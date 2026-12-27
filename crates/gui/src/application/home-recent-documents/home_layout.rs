@@ -28,13 +28,7 @@ impl HomeWorkspace {
         if !self.active {
             return;
         }
-        let size = [area.right - area.left, area.bottom - area.top];
-        crate::widget_abi::window_geometry(
-            ui,
-            [area.left, area.top],
-            size,
-            imgui::Condition::Always,
-        );
+        place_home_window(ui, area);
         ui.window("##home-workspace")
             .flags(HOME_WINDOW_FLAGS)
             .build(|| self.draw_home_contents(ui, state, area, actions, icons));
@@ -105,6 +99,14 @@ impl HomeWorkspace {
         ui.same_line_with_spacing(0., 6.);
         self.columns_control(ui);
     }
+}
+
+fn place_home_window(
+    ui: &Ui,
+    area: crate::application::document_creation::workspaces::WorkspaceArea,
+) {
+    let size = [area.right - area.left, area.bottom - area.top];
+    crate::widget_abi::window_geometry(ui, [area.left, area.top], size, imgui::Condition::Always);
 }
 
 fn draw_rail_divider(ui: &Ui, rail_width: f32) {

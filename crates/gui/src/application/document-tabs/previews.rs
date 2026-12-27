@@ -401,13 +401,8 @@ fn cropped_picture(
     minimum: [f32; 2],
     maximum: [f32; 2],
 ) -> Option<GuiPreviewImage> {
-    let [width, height] = extent.map(|value| value as usize);
-    let bounds = [
-        minimum[0].max(0.) as usize,
-        minimum[1].max(0.) as usize,
-        (maximum[0] as usize).min(width),
-        (maximum[1] as usize).min(height),
-    ];
+    let [width, height] = extent.map(|v| v as usize);
+    let bounds = crop_bounds(width, height, minimum, maximum);
     if bounds[2] <= bounds[0] || bounds[3] <= bounds[1] || pixel_len(pixels) < width * height {
         return None;
     }
@@ -416,6 +411,15 @@ fn cropped_picture(
         extent: SAVED_PREVIEW_EXTENT,
         rgb,
     })
+}
+
+fn crop_bounds(width: usize, height: usize, min: [f32; 2], max: [f32; 2]) -> [usize; 4] {
+    [
+        min[0].max(0.) as usize,
+        min[1].max(0.) as usize,
+        (max[0] as usize).min(width),
+        (max[1] as usize).min(height),
+    ]
 }
 
 fn pixel_len(pixels: ViewportPreviewPixels<'_>) -> usize {

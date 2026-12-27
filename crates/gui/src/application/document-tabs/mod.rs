@@ -161,12 +161,16 @@ impl WindowSwitcher {
         arrangement_rows(ui, state, actions);
         ui.separator();
         if ui.menu_row("More Windows...") {
-            self.opening = true;
-            let other = visible(state)
-                .map(|r| r.id)
-                .find(|id| Some(*id) != state.document);
-            self.selected = other.or(state.document);
+            self.open_more_windows(state);
         }
+    }
+
+    fn open_more_windows(&mut self, state: &GuiCommandState) {
+        self.opening = true;
+        let other = visible(state)
+            .map(|r| r.id)
+            .find(|id| Some(*id) != state.document);
+        self.selected = other.or(state.document);
     }
     /// A frame must follow so the extended list opens without waiting for an event.
     pub(crate) fn needs_frame(&self) -> bool {

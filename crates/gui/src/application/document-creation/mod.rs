@@ -217,6 +217,15 @@ impl TemplateChooser {
         if self.ungrouped {
             return self.tiles(ui, state, &all_template_kinds(), layout, icons);
         }
+        self.grouped_tiles(ui, state, layout, icons);
+    }
+    fn grouped_tiles(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        layout: DetailsLayout,
+        icons: &crate::icons::GuiRibbonIcons,
+    ) {
         for (group, kinds) in TEMPLATE_GROUPS {
             let open = ui.tree_node_config(group).default_open(true).push();
             crate::accessibility::record_tree_item(ui, group, true);

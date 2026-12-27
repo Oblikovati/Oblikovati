@@ -115,11 +115,15 @@ impl FileProperties {
             field_rows(ui, &PROJECT_FIELDS, inspected);
         }
         if ui.page_tab("Thumbnail").is_some() {
-            match inspections.picture_of(path) {
-                Some(image) => draw_preview_image(ui, image),
-                None => ui.muted_text(NO_THUMBNAIL),
-            }
+            draw_thumbnail_tab(ui, inspections, path);
         }
+    }
+}
+
+fn draw_thumbnail_tab(ui: &Ui, inspections: &FileInspections, path: &str) {
+    match inspections.picture_of(path) {
+        Some(image) => draw_preview_image(ui, image),
+        None => ui.muted_text(NO_THUMBNAIL),
     }
 }
 

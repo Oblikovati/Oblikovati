@@ -171,15 +171,14 @@ impl FolderBrowser {
         boxes: &[(String, [f32; 2], [f32; 2])],
         menu_bounds: Option<([f32; 2], [f32; 2])>,
     ) {
-        let pointer = ui.io().mouse_pos;
-        if self.starts_drag(ui, pointer, over_a_row, boxes, menu_bounds) {
-            self.rectangle_start = Some(pointer);
+        let ptr = ui.io().mouse_pos;
+        if self.starts_drag(ui, (ptr, over_a_row), boxes, menu_bounds) {
+            self.rectangle_start = Some(ptr);
         }
         let Some(start) = self.rectangle_start else {
             return;
         };
-        let low = [start[0].min(pointer[0]), start[1].min(pointer[1])];
-        let high = [start[0].max(pointer[0]), start[1].max(pointer[1])];
+        let (low, high) = rect_bounds(start, ptr);
         if ui.is_mouse_down(MouseButton::Left) {
             paint_selection_rect(ui, low, high);
         } else {
@@ -189,22 +188,16 @@ impl FolderBrowser {
     fn starts_drag(
         &self,
         ui: &Ui,
-        pointer: [f32; 2],
-        over_a_row: bool,
+        (ptr, over_a_row): ([f32; 2], bool),
         boxes: &[(String, [f32; 2], [f32; 2])],
         menu_bounds: Option<([f32; 2], [f32; 2])>,
     ) -> bool {
-        let hit_row = over_a_row
-            || boxes.iter().any(|(_, low, high)| {
-                (0..2).all(|axis| pointer[axis] >= low[axis] && pointer[axis] < high[axis])
-            });
-        let outside_menu = menu_bounds
-            .is_some_and(|(o, s)| (0..2).any(|a| pointer[a] < o[a] || pointer[a] >= o[a] + s[a]));
-        let in_list = ui.is_window_hovered()
-            || (outside_menu
-                && ui.is_window_hovered_with_flags(
-                    imgui::WindowHoveredFlags::ALLOW_WHEN_BLOCKED_BY_POPUP,
-                ));
+        let hit_row = over_a_row || boxes.iter().any(|(_, l, h)| point_in_rect(ptr, *l, *h));
+        let outside_menu =
+            menu_bounds.is_some_and(|(o, s)| !point_in_rect(ptr, o, [o[0] + s[0], o[1] + s[1]]));
+        let allow = imgui::WindowHoveredFlags::ALLOW_WHEN_BLOCKED_BY_POPUP;
+        let in_list =
+            ui.is_window_hovered() || (outside_menu && ui.is_window_hovered_with_flags(allow));
         in_list && !hit_row && ui.is_mouse_clicked(MouseButton::Left)
     }
     fn finish_selection_rectangle(
@@ -221,9 +214,7 @@ impl FolderBrowser {
         }
         self.several = boxes
             .iter()
-            .filter(|(_, mn, mx)| {
-                mn[0] < high[0] && mx[0] > low[0] && mn[1] < high[1] && mx[1] > low[1]
-            })
+            .filter(|(_, mn, mx)| rects_overlap(low, high, *mn, *mx))
             .map(|(name, _, _)| name.clone())
             .collect();
         self.selected = (self.several.len() == 1).then(|| self.several.remove(0));
@@ -310,6 +301,21 @@ impl FolderBrowser {
         self.navigate(&name);
         true
     }
+}
+
+fn rect_bounds(a: [f32; 2], b: [f32; 2]) -> ([f32; 2], [f32; 2]) {
+    (
+        [a[0].min(b[0]), a[1].min(b[1])],
+        [a[0].max(b[0]), a[1].max(b[1])],
+    )
+}
+
+fn point_in_rect(p: [f32; 2], low: [f32; 2], high: [f32; 2]) -> bool {
+    (0..2).all(|axis| p[axis] >= low[axis] && p[axis] < high[axis])
+}
+
+fn rects_overlap(a_low: [f32; 2], a_high: [f32; 2], b_low: [f32; 2], b_high: [f32; 2]) -> bool {
+    b_low[0] < a_high[0] && b_high[0] > a_low[0] && b_low[1] < a_high[1] && b_high[1] > a_low[1]
 }
 
 fn paint_selection_rect(ui: &Ui, low: [f32; 2], high: [f32; 2]) {

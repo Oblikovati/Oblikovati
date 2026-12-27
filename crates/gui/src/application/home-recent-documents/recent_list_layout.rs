@@ -124,9 +124,9 @@ fn visible_recent_headings(
         minima.iter().map(|(_, w)| w).sum::<f32>() + (MINIMUM_NAME_WIDTH - minima[0].1).max(0.);
     for field in DROPPABLE_COLUMNS {
         if needed > available
-            && let Some((_, width)) = minima.iter_mut().find(|(col, _)| *col == field)
+            && let Some((_, w)) = minima.iter_mut().find(|(c, _)| *c == field)
         {
-            needed -= std::mem::take(width);
+            needed -= std::mem::take(w);
         }
     }
     minima

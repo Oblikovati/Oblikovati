@@ -55,6 +55,22 @@ impl ClosePrompt {
     pub(super) fn save_changes_buttons(&mut self, ui: &Ui) -> Option<CloseAnswer> {
         use crate::GuiClosePromptChoice as C;
         let pending = self.accessible_choice.take();
+        let chosen = self.save_discard_buttons(ui, pending);
+        let keep = self.prompt_button(ui, "Cancel", C::Cancel)
+            || pending == Some(C::Cancel)
+            || self.escape.pressed(ui);
+        if keep {
+            Some(CloseAnswer::Keep)
+        } else {
+            chosen
+        }
+    }
+    fn save_discard_buttons(
+        &mut self,
+        ui: &Ui,
+        pending: Option<crate::GuiClosePromptChoice>,
+    ) -> Option<CloseAnswer> {
+        use crate::GuiClosePromptChoice as C;
         let mut chosen = None;
         for (label, choice, answer) in [
             ("Yes", C::Save, CloseAnswer::Save),
@@ -65,13 +81,6 @@ impl ClosePrompt {
             }
             ui.same_line();
         }
-        let keep = self.prompt_button(ui, "Cancel", C::Cancel)
-            || pending == Some(C::Cancel)
-            || self.escape.pressed(ui);
-        if keep {
-            Some(CloseAnswer::Keep)
-        } else {
-            chosen
-        }
+        chosen
     }
 }
