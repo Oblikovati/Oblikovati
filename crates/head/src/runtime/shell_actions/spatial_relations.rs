@@ -214,9 +214,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(tool) = &self.frame.spatial_relation else {
             return false;
         };
-        let keeps_pick = tool.relation.kind == GEO3_D_TANGENT;
+        let keeps_pick =
+            tool.relation.kind == GEO3_D_TANGENT || tool.relation.kind == GEO3_D_ON_FACE;
+        let clears_cue_first =
+            tool.relation.kind == GEO3_D_PERPENDICULAR || tool.relation.kind == GEO3_D_EQUAL;
         let has_pick = !tool.picks.is_empty();
-        if has_pick && !keeps_pick && self.frame.spatial_pick.take().is_some() {
+        if has_pick && clears_cue_first && self.frame.spatial_pick.take().is_some() {
             return true;
         }
         let picked = self.relation_items().unwrap_or_default();

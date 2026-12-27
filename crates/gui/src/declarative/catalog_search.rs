@@ -178,14 +178,22 @@ fn to_search_match(
     let shortcut_hint = router
         .and_then(|r| shortcut_hint_for_command(r, &info.id))
         .unwrap_or_default();
+    let category = search_breadcrumb(&info.tab, &info.category, &info.display_name);
     CatalogSearchMatch {
         command_id: info.id,
         display_name: info.display_name,
-        category: info.category,
+        category,
         alias: info.alias,
         shortcut_hint,
         enabled: info.enabled,
     }
+}
+
+fn search_breadcrumb(tab: &str, category: &str, display_name: &str) -> String {
+    if category.contains(" > ") || tab.is_empty() || category.is_empty() {
+        return category.to_owned();
+    }
+    format!("{tab} > {category} > {display_name}")
 }
 
 fn draw_match_rows(
@@ -226,6 +234,9 @@ fn draw_match_row(
 }
 
 fn format_match_label(row: &CatalogSearchMatch, idx: usize) -> String {
+    if row.category.contains(" > ") {
+        return format!("{}  ({})##cat-search-{idx}", row.display_name, row.category);
+    }
     let mut hint_parts = Vec::new();
     if !row.alias.is_empty() {
         hint_parts.push(row.alias.as_str());

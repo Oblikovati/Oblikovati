@@ -278,3 +278,56 @@ fn trim_and_extend_edit_3d_lines_in_one_undo_step_and_end_on_escape() {
     );
     rt.start_command("Edit.Undo").expect("undo extend");
 }
+
+#[test]
+fn on_face_escape_returns_ready_and_keeps_point_pick_cue() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    start(&mut rt, "Sketch3D.OnFace");
+    click_at(&mut rt, [3.5, 0.5]);
+    assert!(rt.end_spatial_relation() && rt.relation_items().is_none());
+    assert_eq!(rt.status_message(), "Ready");
+    let cue = rt.spatial_pick_cue().expect("point pick cue remains");
+    assert_eq!(cue.candidates, ["1. Point (3D Sketch1)"]);
+}
+
+#[test]
+fn point_context_menu_offers_checked_center_point() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    click_at(&mut rt, [3.5, 0.5]);
+    let rows = rt.spatial_mark_rows();
+    let center = rows
+        .iter()
+        .find(|row| row.label == "Center Point")
+        .expect("Center Point row");
+    assert!(center.checked);
+}
+
+#[test]
+fn extend_without_boundary_emits_curve_pick_cue_and_clears_on_escape() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    start(&mut rt, "Sketch3D.Extend");
+    click_at(&mut rt, [3.0, 1.0]);
+    let cue = rt.spatial_pick_cue().expect("curve pick cue");
+    assert_eq!(cue.candidates, ["1. Curve (3D Sketch1)"]);
+    assert!(rt.end_spatial_edit());
+    assert!(rt.spatial_pick_cue().is_none());
+}
+
+#[test]
+fn show_constraints_emits_constraint_pick_cue_for_constrained_line() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    start(&mut rt, "Sketch3D.ParallelX");
+    click_at(&mut rt, [3.0, 1.0]);
+    assert!(rt.end_spatial_relation());
+    start(&mut rt, "Sketch3D.ShowConstraints");
+    click_at(&mut rt, [3.0, 1.0]);
+    assert_eq!(rt.status_message(), "1 constraints");
+    let cue = rt.spatial_pick_cue().expect("constraint cue");
+    assert_eq!(cue.candidates, ["1. Constraint"]);
+    assert!(rt.end_spatial_marks());
+    assert!(rt.spatial_pick_cue().is_none());
+}

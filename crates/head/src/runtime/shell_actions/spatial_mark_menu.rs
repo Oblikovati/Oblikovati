@@ -36,6 +36,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn item_relation_rows(&self) -> Vec<GuiViewportMenuRow> {
         let show = GuiShellAction::Command("Sketch3D.ShowConstraints");
         let mut rows = vec![row("Show Constraints", show)];
+        rows.extend(self.center_point_row());
         let Some(item) = self.clicked_spatial_entity() else {
             return rows;
         };
@@ -49,6 +50,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             rows.push(row("Delete Constraints", remove(all)));
         }
         rows
+    }
+
+    fn center_point_row(&self) -> Option<GuiViewportMenuRow> {
+        let is_point = self
+            .selected_model_items()
+            .iter()
+            .any(|item| item.starts_with("point:"));
+        is_point.then(|| GuiViewportMenuRow {
+            checked: true,
+            ..row("Center Point", GuiShellAction::ToggleCenterPointFormat)
+        })
     }
 
     fn is_fix(&self, relation: u64) -> bool {
