@@ -5,7 +5,6 @@ pub(crate) mod browser_drawing_sheet;
 pub(crate) mod drawing_tree;
 use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::BrowserView;
-use crate::declarative::{drawing_table_rows::DrawingTableRow, drawing_view_rows::DrawingViewRows};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, StyleColor, Ui};
 use oblikovati_foundation::DocumentSketchId;
@@ -32,9 +31,22 @@ pub(crate) fn browser_contents(
         ui.plain_text("(no document)");
         return;
     };
-    if ui.is_window_hovered()
-        && (ui.is_mouse_clicked(MouseButton::Left) || ui.is_mouse_clicked(MouseButton::Right))
-    {
+    reset_browser_frame(ui, state, browser, view, actions);
+    let _document = ui.push_id(format!("document-{:?}", state.document));
+    crate::declarative::browser_edited_in::inside_assemblies(ui, &browser.edited_in, || {
+        document_rows(ui, state, browser, view, actions);
+    });
+}
+
+fn reset_browser_frame(
+    ui: &Ui,
+    state: &GuiCommandState,
+    browser: &GuiModelBrowser,
+    view: &mut BrowserView,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let clicked = ui.is_mouse_clicked(MouseButton::Left) || ui.is_mouse_clicked(MouseButton::Right);
+    if ui.is_window_hovered() && clicked {
         view.focused_origin_row = None;
     }
     view.begin_frame_hover();
@@ -44,10 +56,6 @@ pub(crate) fn browser_contents(
     view.header(ui, browser.kind == crate::GuiBrowserKind::Drawing);
     browser_origin::follow_keys(ui, view, actions, state);
     view.follow_relationships();
-    let _document = ui.push_id(format!("document-{:?}", state.document));
-    crate::declarative::browser_edited_in::inside_assemblies(ui, &browser.edited_in, || {
-        document_rows(ui, state, browser, view, actions);
-    });
 }
 
 /// The rows of the document in front.
@@ -60,24 +68,46 @@ fn document_rows(
 ) {
     crate::application::model_browser::browser_root::root_row(ui, state, browser, view, actions);
     if let Some(query) = view.query().map(str::to_owned) {
-        crate::application::workspace_layout::browser_view::search_results(
-            ui, state, browser, &query, view, actions,
-        );
-        view.feature_expansion = None;
-        view.flush_hover_actions(state, actions);
+        draw_search_rows(ui, state, browser, &query, view, actions);
         return;
     }
-    let tree = BrowserTree {
+    draw_document_tree(ui, state, browser, view, actions);
+}
+
+fn draw_document_tree(
+    ui: &Ui,
+    state: &GuiCommandState,
+    browser: &GuiModelBrowser,
+    view: &mut BrowserView,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let expansion = view.take_expansion();
+    BrowserTree {
         ui,
         state,
         browser,
-        expansion: view.take_expansion(),
-    };
-    tree.draw(view, actions);
+        expansion,
+    }
+    .draw(view, actions);
     view.flush_hover_actions(state, actions);
     // A removed or hidden branch cannot receive a pending keyboard expansion.
     view.feature_expansion = None;
     crate::application::model_browser::feature_keys::follow(ui, state, browser, view, actions);
+}
+
+fn draw_search_rows(
+    ui: &Ui,
+    state: &GuiCommandState,
+    browser: &GuiModelBrowser,
+    query: &str,
+    view: &mut BrowserView,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    crate::application::workspace_layout::browser_view::search_results(
+        ui, state, browser, query, view, actions,
+    );
+    view.feature_expansion = None;
+    view.flush_hover_actions(state, actions);
 }
 /// One frame's tree; `expansion` is set for the single frame after Expand All or Collapse All.
 struct BrowserTree<'a> {
@@ -106,28 +136,21 @@ impl BrowserTree<'_> {
         crate::accessibility::record_tree_item(self.ui, label, true);
         token
     }
-    fn modeling(
-        &self,
-        end_marker: &str,
-        view: &mut BrowserView,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
+    fn modeling(&self, end: &str, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         if self.browser.edited_in.is_empty() {
             self.representations(view, actions);
         }
         self.bodies(view, actions);
-        for (title, bodies) in [
-            ("Surface Bodies", &self.browser.surface_bodies),
-            ("Curves", &self.browser.curve_bodies),
-        ] {
-            if !bodies.is_empty()
-                && let Some(_folder) = self.branch(&format!("{title} ({})", bodies.len()), true)
-            {
-                for body in bodies {
-                    self.body(body, self.expansion, view, actions);
-                }
-            }
-        }
+        self.body_folder(
+            "Surface Bodies",
+            &self.browser.surface_bodies,
+            view,
+            actions,
+        );
+        self.body_folder("Curves", &self.browser.curve_bodies, view, actions);
+        self.modeling_tail(end, view, actions);
+    }
+    fn modeling_tail(&self, end: &str, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         self.origin(view, actions);
         self.parameters();
         self.sketches(view, actions);
@@ -135,7 +158,22 @@ impl BrowserTree<'_> {
         self.scans(actions);
         self.components(view).components_and_patterns(actions);
         if self.browser.has_origin {
-            browser_art::rollback_marker(self.ui, end_marker);
+            browser_art::rollback_marker(self.ui, end);
+        }
+    }
+    fn body_folder(
+        &self,
+        title: &str,
+        bodies: &[GuiBrowserBody],
+        view: &mut BrowserView,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        if !bodies.is_empty()
+            && let Some(_folder) = self.branch(&format!("{title} ({})", bodies.len()), true)
+        {
+            for body in bodies {
+                self.body(body, self.expansion, view, actions);
+            }
         }
     }
     fn representations(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
@@ -200,109 +238,21 @@ impl BrowserTree<'_> {
             .document
             .and_then(|id| self.state.drawing_documents.get(&id));
         view.follow_sheet_selection(self.state.selected_sheet_view.as_deref());
+        let ctx = browser_drawing_sheet::DrawingBranchCtx {
+            ui: self.ui,
+            state: self.state,
+            drawing,
+            expansion: self.expansion,
+        };
         for (branch, (label, rows)) in drawing_tree::drawing_tree(drawing).iter().enumerate() {
-            let token = browser_drawing_sheet::sheet_branch_node(
-                self.ui,
-                self.state,
-                drawing,
-                branch,
-                label,
-                self.expansion,
-                view,
-                actions,
-            );
-            let Some(_node) = token else {
-                continue;
-            };
-            let guide_x = (self.ui.cursor_screen_pos()[0] - 8.).floor() + 0.5;
-            let guide_top = self.ui.cursor_screen_pos()[1];
-            for (row, name) in rows.iter().enumerate() {
-                let raw_name = name.split(" (").next().unwrap_or(name);
-                let selected = view.selected_row == Some((branch, row));
-                if let Some((sheet, shown)) = drawing_tree::view_at_row(drawing, branch, raw_name) {
-                    let rows = DrawingViewRows {
-                        ui: self.ui,
-                        sheet,
-                        drawing: self.state.document,
-                        expansion: self.expansion,
-                    };
-                    rows.show((shown, name), view, actions);
-                    continue;
-                }
-                if let Some(table) = drawing_tree::table_at_row(drawing, branch, name) {
-                    let row = DrawingTableRow {
-                        ui: self.ui,
-                        drawing: self.state.document,
-                        selected: self.state.sheet_tool.table.as_ref(),
-                        table,
-                    };
-                    row.show(name, view, actions);
-                    continue;
-                }
-                let chosen = if name == drawing_tree::SHEET_TITLE_BLOCK {
-                    drawing_tree::title_block_row(self.ui, self.expansion, selected, view)
-                } else {
-                    let clicked = self
-                        .ui
-                        .choice_row_config(format!("     {name}###draw-row-{branch}-{row}"))
-                        .selected(selected)
-                        .build();
-                    let role = crate::GuiAccessibleRole::TreeItem;
-                    let chosen = Some(selected);
-                    crate::accessibility::record_last_item_checked(
-                        self.ui, role, raw_name, true, chosen,
-                    );
-                    let shown = (drawing, self.state.document);
-                    let min = self.ui.item_rect_min();
-                    drawing_tree::use_sheet_format(self.ui, shown, (branch, row), actions);
-                    browser_art::prefix(
-                        self.ui,
-                        view,
-                        drawing_tree::drawing_row_glyph(name),
-                        [min[0] + 2., min[1]],
-                    );
-                    clicked
-                };
-                if chosen {
-                    view.selected_drawing_view = None;
-                    view.selected_drawing_item = None;
-                    view.selected_row = Some((branch, row));
-                }
-            }
-            let guide_bottom = self.ui.cursor_screen_pos()[1];
-            if guide_bottom > guide_top {
-                self.ui
-                    .get_window_draw_list()
-                    .add_line(
-                        [guide_x, guide_top],
-                        [guide_x, guide_bottom],
-                        crate::theme::border_subtle(self.ui),
-                    )
-                    .build();
-            }
+            ctx.draw_branch(branch, label, rows, view, actions);
         }
     }
     fn origin(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         if !self.browser.has_origin || view.hide_work_features {
             return;
         }
-        // Brought back by Display Preferences, the branch starts closed.
-        let closed = std::mem::take(&mut view.origin_closes_on_return);
-        let opened = view.take_opened_branch(BrowserBranch::Origin);
-        let keyed = view.take_origin_open();
-        let node = self
-            .ui
-            .tree_node_config("Origin")
-            .default_open(true)
-            .selected(view.origin_folder_chosen);
-        let node = match (keyed, closed, opened, self.expansion) {
-            (Some(open), ..) => node.opened(open, imgui::Condition::Always),
-            (None, true, ..) => node.opened(false, imgui::Condition::Always),
-            (None, false, true, _) => node.opened(true, imgui::Condition::Always),
-            (None, false, false, Some(open)) => node.opened(open, imgui::Condition::Always),
-            (None, false, false, None) => node,
-        };
-        let token = node.push();
+        let token = self.push_origin_node(view);
         let role = crate::GuiAccessibleRole::TreeItem;
         let chosen = Some(view.origin_folder_chosen);
         crate::accessibility::record_last_item_checked(self.ui, role, "Origin", true, chosen);
@@ -312,6 +262,24 @@ impl BrowserTree<'_> {
             for (row, label) in ORIGIN_ROWS.into_iter().enumerate() {
                 browser_origin::origin_row(self.ui, self.state, view, row, label, actions);
             }
+        }
+    }
+    fn push_origin_node(&self, view: &mut BrowserView) -> Option<imgui::TreeNodeToken<'_>> {
+        // Brought back by Display Preferences, the branch starts closed.
+        let closed = std::mem::take(&mut view.origin_closes_on_return);
+        let opened = view.take_opened_branch(BrowserBranch::Origin);
+        let keyed = view.take_origin_open();
+        let node = self
+            .ui
+            .tree_node_config("Origin")
+            .default_open(true)
+            .selected(view.origin_folder_chosen);
+        match (keyed, closed, opened, self.expansion) {
+            (Some(open), ..) => node.opened(open, imgui::Condition::Always).push(),
+            (None, true, ..) => node.opened(false, imgui::Condition::Always).push(),
+            (None, false, true, _) => node.opened(true, imgui::Condition::Always).push(),
+            (None, false, false, Some(open)) => node.opened(open, imgui::Condition::Always).push(),
+            (None, false, false, None) => node.push(),
         }
     }
     fn parameters(&self) {
@@ -361,94 +329,98 @@ impl BrowserTree<'_> {
         }
         let children = view.take_bodies_expansion();
         let label = format!("Solid Bodies ({})", self.browser.bodies.len());
-        let node = self.ui.tree_node_config("Solid Bodies");
-        let node = node.label::<&str, &str>(&label);
-        // Collapse All Children folds what is under the folder and leaves the folder open.
-        let node = match (children == Some(true), self.expansion) {
-            (true, _) => node.opened(true, imgui::Condition::Always),
-            (false, Some(open)) => node.opened(open, imgui::Condition::Always),
-            (false, None) => node,
-        };
-        let token = node.push();
+        let token = self.push_bodies_node(&label, children);
         crate::accessibility::record_tree_item(self.ui, &label, true);
         browser_feature::bodies_menu(self.ui, self.state, self.browser, view, actions);
-        let Some(_folder) = token else {
-            return;
-        };
-        for body in &self.browser.bodies {
-            self.body(body, children.or(self.expansion), view, actions);
+        if let Some(_folder) = token {
+            for body in &self.browser.bodies {
+                self.body(body, children.or(self.expansion), view, actions);
+            }
+        }
+    }
+    fn push_bodies_node(
+        &self,
+        label: &str,
+        children: Option<bool>,
+    ) -> Option<imgui::TreeNodeToken<'_>> {
+        let node = self
+            .ui
+            .tree_node_config("Solid Bodies")
+            .label::<&str, &str>(label);
+        // Collapse All Children folds what is under the folder and leaves the folder open.
+        match (children == Some(true), self.expansion) {
+            (true, _) => node.opened(true, imgui::Condition::Always).push(),
+            (false, Some(open)) => node.opened(open, imgui::Condition::Always).push(),
+            (false, None) => node.push(),
         }
     }
     fn body(
         &self,
         body: &GuiBrowserBody,
-        expansion: Option<bool>,
+        exp: Option<bool>,
         view: &mut BrowserView,
         actions: &mut Vec<GuiShellAction>,
     ) {
         let _body = self.ui.push_id(format!("body-{}", body.feature.0));
-        let Some(_row) = browser_feature::body_row(
-            self.ui,
-            self.state,
-            self.browser,
-            body,
-            expansion,
-            view,
-            actions,
-        ) else {
+        let (ui, st, br) = (self.ui, self.state, self.browser);
+        if browser_feature::body_row(ui, st, br, body, exp, view, actions).is_none() {
             return;
-        };
-        let made_by = self
-            .browser
-            .features
-            .iter()
-            .find(|feature| feature.id == body.feature);
-        if let Some(feature) = made_by {
-            self.feature(feature, expansion, view, actions, false);
+        }
+        if let Some(f) = br.features.iter().find(|f| f.id == body.feature) {
+            self.feature(f, exp, view, actions, false);
         }
     }
     fn feature(
         &self,
-        feature: &GuiBrowserFeature,
-        expansion: Option<bool>,
+        feat: &GuiBrowserFeature,
+        exp: Option<bool>,
         view: &mut BrowserView,
         actions: &mut Vec<GuiShellAction>,
-        record_rows: bool,
+        record: bool,
     ) {
-        use crate::application::model_browser::feature_keys::FeatureRow;
-        if record_rows {
-            view.feature_rows.push(FeatureRow::Feature(feature.id));
-        }
-        let _feature = self.ui.push_id(format!("feature-{}", feature.id.0));
-        let expansion = if record_rows {
-            view.take_feature_expansion(feature.id).or(expansion)
-        } else {
-            expansion
-        };
-        let token = browser_feature::feature_row(
-            self.ui,
-            self.state,
-            self.browser,
-            feature,
-            expansion,
-            view,
-            actions,
-        );
-        if record_rows {
-            view.feature_open.insert(feature.id, token.is_some());
+        let _feature = self.ui.push_id(format!("feature-{}", feat.id.0));
+        let exp = self.prepare_feature_row(feat.id, exp, record, view);
+        let (ui, st, br) = (self.ui, self.state, self.browser);
+        let token = browser_feature::feature_row(ui, st, br, feat, exp, view, actions);
+        if record {
+            view.feature_open.insert(feat.id, token.is_some());
         }
         if let Some(_children) = token {
-            for row in self
-                .browser
-                .sketches
-                .iter()
-                .filter(|row| row.consumed_by == Some(feature.id))
-            {
-                if record_rows {
-                    view.feature_rows.push(FeatureRow::Sketch(row.id));
-                }
-                sketch_row(self.ui, self.state, row, view, actions);
+            self.feature_sketches(feat.id, record, view, actions);
+        }
+    }
+    fn prepare_feature_row(
+        &self,
+        id: oblikovati_foundation::DatumFeatureId,
+        exp: Option<bool>,
+        record: bool,
+        view: &mut BrowserView,
+    ) -> Option<bool> {
+        use crate::application::model_browser::feature_keys::FeatureRow;
+        if !record {
+            return exp;
+        }
+        view.feature_rows.push(FeatureRow::Feature(id));
+        view.take_feature_expansion(id).or(exp)
+    }
+    fn feature_sketches(
+        &self,
+        feature_id: oblikovati_foundation::DatumFeatureId,
+        record_rows: bool,
+        view: &mut BrowserView,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        use crate::application::model_browser::feature_keys::FeatureRow;
+        for row in self
+            .browser
+            .sketches
+            .iter()
+            .filter(|row| row.consumed_by == Some(feature_id))
+        {
+            if record_rows {
+                view.feature_rows.push(FeatureRow::Sketch(row.id));
             }
+            sketch_row(self.ui, self.state, row, view, actions);
         }
     }
 }
