@@ -46,21 +46,7 @@ pub(super) fn build_section_edges(
 ) -> Result<Vec<Shape>, String> {
     let mut edges = Vec::new();
     for face in target_faces {
-        let section = BRepAlgoAPISection::from_shapes(face, tool_surface, None, true)
-            .map_err(|cause| format!("split face section: {cause}"))?;
-        if !section.is_done() || section.has_errors() {
-            return Err("split face section: expected completed intersection".into());
-        }
-        let mut map = IndexedMapOfShape::default();
-        topexp::map_shapes_of_type(section.shape(), ShapeEnum::Edge, &mut map)
-            .map_err(|cause| cause.to_string())?;
-        for index in 1..=map.extent() {
-            edges.push(
-                map.find_key(index)
-                    .cloned()
-                    .map_err(|cause| cause.to_string())?,
-            );
-        }
+        append_face_section_edges(face, tool_surface, &mut edges)?;
     }
     if edges.is_empty() {
         return Err("split faces: splitting tool does not intersect the selected faces".into());
@@ -68,21 +54,38 @@ pub(super) fn build_section_edges(
     Ok(edges)
 }
 
+fn append_face_section_edges(
+    face: &Shape,
+    tool_surface: &Shape,
+    edges: &mut Vec<Shape>,
+) -> Result<(), String> {
+    let section = BRepAlgoAPISection::from_shapes(face, tool_surface, None, true)
+        .map_err(|c| format!("split face section: {c}"))?;
+    if !section.is_done() || section.has_errors() {
+        return Err("split face section: expected completed intersection".into());
+    }
+    let mut map = IndexedMapOfShape::default();
+    topexp::map_shapes_of_type(section.shape(), ShapeEnum::Edge, &mut map)
+        .map_err(|c| c.to_string())?;
+    for index in 1..=map.extent() {
+        edges.push(map.find_key(index).cloned().map_err(|c| c.to_string())?);
+    }
+    Ok(())
+}
+
 pub(super) fn body_bounds_center_and_extent(body: &Shape) -> Result<([f64; 3], f64), String> {
     let mut bounds = BoundingBox3::default();
     BRepBndLib::add_optimal(body, &mut bounds, false, false)
-        .map_err(|cause| format!("split bounds: {cause}"))?;
+        .map_err(|c| format!("split bounds: {c}"))?;
     let [xmin, ymin, zmin, xmax, ymax, zmax] = bounds
         .get()
-        .map_err(|cause| format!("split bounds extent: {cause}"))?;
+        .map_err(|c| format!("split bounds extent: {c}"))?;
     let center = [
         0.5 * (xmin + xmax),
         0.5 * (ymin + ymax),
         0.5 * (zmin + zmax),
     ];
-    let dx = xmax - xmin;
-    let dy = ymax - ymin;
-    let dz = zmax - zmin;
+    let (dx, dy, dz) = (xmax - xmin, ymax - ymin, zmax - zmin);
     let diag = (dx * dx + dy * dy + dz * dz).sqrt();
     if !diag.is_finite() || diag <= 0.0 {
         return Err("split bounds: expected a nonempty target solid".into());

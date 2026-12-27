@@ -298,31 +298,41 @@ fn shares_endpoint(a: &[[f64; 3]], b: &[[f64; 3]]) -> bool {
 }
 
 fn edge_midpoint_and_tangent(edge: &Shape) -> Result<(Point3, [f64; 3]), String> {
-    let native = topods::edge(edge).map_err(|cause| cause.to_string())?;
-    let curve = BRepAdaptorCurve::with_edge(&native).map_err(|cause| cause.to_string())?;
-    let first = curve.first_parameter().map_err(|cause| cause.to_string())?;
-    let last = curve.last_parameter().map_err(|cause| cause.to_string())?;
+    let native = topods::edge(edge).map_err(|c| c.to_string())?;
+    let curve = BRepAdaptorCurve::with_edge(&native).map_err(|c| c.to_string())?;
+    let first = curve.first_parameter().map_err(|c| c.to_string())?;
+    let last = curve.last_parameter().map_err(|c| c.to_string())?;
     let mid_param = 0.5 * (first + last);
-    let mid = curve.value(mid_param).map_err(|cause| cause.to_string())?;
+    let mid = curve.value(mid_param).map_err(|c| c.to_string())?;
+    let tangent = curve_tangent_at(&curve, first, last, mid_param, edge.orientation())?;
+    Ok((mid, tangent))
+}
+
+fn curve_tangent_at(
+    curve: &BRepAdaptorCurve,
+    first: f64,
+    last: f64,
+    mid: f64,
+    orientation: Orientation,
+) -> Result<[f64; 3], String> {
     let dt = ((last - first) * 1.0e-4).max(crate::tolerances::CONFUSION_TOL);
     let p_a = curve
-        .value((mid_param - dt).max(first))
-        .map_err(|cause| cause.to_string())?;
+        .value((mid - dt).max(first))
+        .map_err(|c| c.to_string())?;
     let p_b = curve
-        .value((mid_param + dt).min(last))
-        .map_err(|cause| cause.to_string())?;
-    let sign = if edge.orientation() == Orientation::Reversed {
+        .value((mid + dt).min(last))
+        .map_err(|c| c.to_string())?;
+    let s = if orientation == Orientation::Reversed {
         -1.0
     } else {
         1.0
     };
-    let tangent = normalize([
-        (p_b.x() - p_a.x()) * sign,
-        (p_b.y() - p_a.y()) * sign,
-        (p_b.z() - p_a.z()) * sign,
+    normalize([
+        (p_b.x() - p_a.x()) * s,
+        (p_b.y() - p_a.y()) * s,
+        (p_b.z() - p_a.z()) * s,
     ])
-    .ok_or_else(|| "ruled surface edge: expected a non-degenerate curve tangent".to_string())?;
-    Ok((mid, tangent))
+    .ok_or_else(|| "ruled surface edge: expected a non-degenerate curve tangent".to_string())
 }
 
 fn adjacent_face_for_edge<'a>(
@@ -405,23 +415,10 @@ fn outward_face_normal(face: &Shape, point: Point3) -> Result<[f64; 3], String> 
     if let Some(normal) = planar_outward_normal(face)? {
         return Ok(normal);
     }
-    let native = topods::face(face).map_err(|cause| cause.to_string())?;
-    let adaptor =
-        BRepAdaptorSurface::with_face(&native, false).map_err(|cause| cause.to_string())?;
-    let raw = match adaptor.get_type().map_err(|cause| cause.to_string())? {
-        SurfaceType::Cylinder => {
-            let cyl = adaptor.cylinder().map_err(|cause| cause.to_string())?;
-            let loc = *cyl.position().location().coordinates();
-            let dir = *cyl.position().direction().coordinates();
-            let rel = [point.x() - loc[0], point.y() - loc[1], point.z() - loc[2]];
-            let along = dot(rel, dir);
-            normalize([
-                rel[0] - along * dir[0],
-                rel[1] - along * dir[1],
-                rel[2] - along * dir[2],
-            ])
-            .ok_or_else(|| "ruled surface: degenerate cylindrical face normal".to_string())?
-        }
+    let native = topods::face(face).map_err(|c| c.to_string())?;
+    let adaptor = BRepAdaptorSurface::with_face(&native, false).map_err(|c| c.to_string())?;
+    let raw = match adaptor.get_type().map_err(|c| c.to_string())? {
+        SurfaceType::Cylinder => cylinder_radial_normal(&adaptor, point)?,
         other => {
             return Err(format!(
                 "ruled surface face type {other:?}: expected a planar or cylindrical face"
@@ -434,6 +431,20 @@ fn outward_face_normal(face: &Shape, point: Point3) -> Result<[f64; 3], String> 
         1.0
     };
     Ok([raw[0] * sign, raw[1] * sign, raw[2] * sign])
+}
+
+fn cylinder_radial_normal(adaptor: &BRepAdaptorSurface, point: Point3) -> Result<[f64; 3], String> {
+    let cyl = adaptor.cylinder().map_err(|c| c.to_string())?;
+    let loc = *cyl.position().location().coordinates();
+    let dir = *cyl.position().direction().coordinates();
+    let rel = [point.x() - loc[0], point.y() - loc[1], point.z() - loc[2]];
+    let along = dot(rel, dir);
+    normalize([
+        rel[0] - along * dir[0],
+        rel[1] - along * dir[1],
+        rel[2] - along * dir[2],
+    ])
+    .ok_or_else(|| "ruled surface: degenerate cylindrical face normal".to_string())
 }
 
 fn shape_bounds_center(shape: &Shape) -> Result<[f64; 3], String> {

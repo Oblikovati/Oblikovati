@@ -146,17 +146,15 @@ fn thread_start_v_ends(
     if !info.conical {
         return Ok((v_min, v_max));
     }
-    let cone = adaptor.cone().map_err(|cause| cause.to_string())?;
-    let axis = cone.axis();
-    let origin = point_coords(axis.location());
-    let dir = *axis.direction().coordinates();
+    let (origin, dir) = surface_axis(adaptor, info)?;
     let p0 = point_coords(adaptor.value(u_mid, v_min).map_err(|e| e.to_string())?);
     let p1 = point_coords(adaptor.value(u_mid, v_max).map_err(|e| e.to_string())?);
-    if radial_distance(p0, origin, dir) <= radial_distance(p1, origin, dir) {
-        Ok((v_min, v_max))
+    let small_first = radial_distance(p0, origin, dir) <= radial_distance(p1, origin, dir);
+    Ok(if small_first {
+        (v_min, v_max)
     } else {
-        Ok((v_max, v_min))
-    }
+        (v_max, v_min)
+    })
 }
 
 /// Parse thread pitch in working units (cm) from a specification designation.
@@ -203,24 +201,27 @@ fn lifted_point(
 ) -> Result<([f64; 3], [f64; 3]), String> {
     let d1 = adaptor.d1(u, v).map_err(|e| e.to_string())?;
     let p = point_coords(d1.point);
-    let du = [d1.d1u.x(), d1.d1u.y(), d1.d1u.z()];
-    let dv = [d1.d1v.x(), d1.d1v.y(), d1.d1v.z()];
-    let mut n = normalize3(cross3(du, dv));
-    let rel = [
-        p[0] - axis_origin[0],
-        p[1] - axis_origin[1],
-        p[2] - axis_origin[2],
-    ];
+    let raw_n = normalize3(cross3(
+        [d1.d1u.x(), d1.d1u.y(), d1.d1u.z()],
+        [d1.d1v.x(), d1.d1v.y(), d1.d1v.z()],
+    ));
+    let n = orient_thread_normal(p, raw_n, axis_origin, axis_dir, internal);
+    Ok(([0, 1, 2].map(|i| p[i] + n[i] * lift), n))
+}
+
+fn orient_thread_normal(
+    p: [f64; 3],
+    n: [f64; 3],
+    axis_origin: [f64; 3],
+    axis_dir: [f64; 3],
+    internal: bool,
+) -> [f64; 3] {
+    let rel = [0, 1, 2].map(|i| p[i] - axis_origin[i]);
     let proj = dot3(rel, axis_dir);
-    let radial = [
-        rel[0] - proj * axis_dir[0],
-        rel[1] - proj * axis_dir[1],
-        rel[2] - proj * axis_dir[2],
-    ];
-    let points_inward = dot3(n, radial) < 0.0;
-    if points_inward != internal {
-        n = n.map(|c| -c);
+    let radial = [0, 1, 2].map(|i| rel[i] - proj * axis_dir[i]);
+    if (dot3(n, radial) < 0.0) != internal {
+        n.map(|c| -c)
+    } else {
+        n
     }
-    let lifted = [p[0] + n[0] * lift, p[1] + n[1] * lift, p[2] + n[2] * lift];
-    Ok((lifted, n))
 }

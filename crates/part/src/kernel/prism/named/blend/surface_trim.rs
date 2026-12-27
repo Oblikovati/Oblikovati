@@ -85,7 +85,6 @@ impl NamedSolid {
     ) -> Result<NamedSolid, String> {
         let primary_body = self.body_reference_key(history, document)?.to_vec();
         let deleted = self.prior_non_body_keys(history, document, &primary_body)?;
-        let resolution = self.derived_resolution();
         let p = PreservedDerivedBody {
             history,
             document,
@@ -93,7 +92,7 @@ impl NamedSolid {
             primary_body,
             deleted,
             shape,
-            resolution,
+            resolution: self.derived_resolution(),
         };
         let topo =
             BlendNamedTopology::from_trimmed_shell_preserving_body(p)?.inherit_splits_from(self);
@@ -229,11 +228,26 @@ fn require_positive_surface_area(target: &Shape) -> Result<f64, String> {
 }
 
 fn run_surface_splitter(target: &Shape, tool_surface: &Shape) -> Result<Vec<Shape>, String> {
-    let mut copier = crate::kernel::checked_shape::copy_shape(target, "surface trim input")
-        .map_err(|c| c.to_string())?;
+    let copied = crate::kernel::checked_shape::copy_shape(target, "surface trim input")
+        .map_err(|c| c.to_string())?
+        .shape()
+        .map_err(|c| c.to_string())?
+        .clone();
+    let split = execute_splitter(copied, tool_surface.clone())?;
+    let faces = collect_faces(&split)?;
+    if faces.len() < 2 {
+        return Err(format!(
+            "surface trim produced {} faces: expected cutting tool to split surface into two regions",
+            faces.len()
+        ));
+    }
+    Ok(faces)
+}
+
+fn execute_splitter(target: Shape, tool: Shape) -> Result<Shape, String> {
     let (mut args, mut tools) = (List::default(), List::default());
-    args.append(copier.shape().map_err(|c| c.to_string())?.clone());
-    tools.append(tool_surface.clone());
+    args.append(target);
+    tools.append(tool);
     let mut splitter = BRepAlgoAPISplitter::new();
     splitter.set_arguments(&args);
     splitter.set_tools(&tools);
@@ -243,14 +257,7 @@ fn run_surface_splitter(target: &Shape, tool_surface: &Shape) -> Result<Vec<Shap
     if !splitter.is_done() || splitter.has_errors() {
         return Err("surface trim: BRepAlgoAPISplitter did not complete without errors".into());
     }
-    let faces = collect_faces(splitter.shape())?;
-    if faces.len() < 2 {
-        return Err(format!(
-            "surface trim produced {} faces: expected cutting tool to split surface into two regions",
-            faces.len()
-        ));
-    }
-    Ok(faces)
+    Ok(splitter.shape().clone())
 }
 
 fn partition_split_faces(
@@ -263,16 +270,13 @@ fn partition_split_faces(
         if area <= crate::tolerances::SINGULARITY_TOL {
             continue;
         }
-        match signed_plane_offset(com, tool.plane_origin, tool.plane_normal).partial_cmp(&0.0) {
-            Some(std::cmp::Ordering::Greater) => {
-                pos_a += area;
-                pos.push(face);
-            }
-            Some(std::cmp::Ordering::Less) => {
-                neg_a += area;
-                neg.push(face);
-            }
-            _ => return Err("surface trim: split face centroid lies on the cutting plane".into()),
+        let off = signed_plane_offset(com, tool.plane_origin, tool.plane_normal);
+        if off > 0.0 {
+            (pos_a += area, pos.push(face));
+        } else if off < 0.0 {
+            (neg_a += area, neg.push(face));
+        } else {
+            return Err("surface trim: split face centroid lies on the cutting plane".into());
         }
     }
     require_both_sides(&pos, &neg)?;

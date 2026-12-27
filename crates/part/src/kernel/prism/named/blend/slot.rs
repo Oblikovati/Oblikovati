@@ -203,26 +203,21 @@ fn slot_frame(axis: [[f64; 3]; 2], rotation_deg: f64) -> Result<SlotFrame, Strin
     let z_dir = Direction3::new(dir[0], dir[1], dir[2]).map_err(|e| e.to_string())?;
     let ax2 = Axis2::new(Point3::new(origin[0], origin[1], origin[2]), z_dir)
         .map_err(|e| e.to_string())?;
-    let base_u = ax2.x_direction();
-    let base_v = ax2.y_direction();
-    let rad = rotation_deg.to_radians();
-    let (s, c) = rad.sin_cos();
-    let u = [
-        base_u.x() * c + base_v.x() * s,
-        base_u.y() * c + base_v.y() * s,
-        base_u.z() * c + base_v.z() * s,
-    ];
-    let v = [
-        -base_u.x() * s + base_v.x() * c,
-        -base_u.y() * s + base_v.y() * c,
-        -base_u.z() * s + base_v.z() * c,
-    ];
+    let (u, v) = rotated_axes(ax2.x_direction(), ax2.y_direction(), rotation_deg);
     Ok(SlotFrame {
         origin,
         u,
         v,
         z: [z_dir.x(), z_dir.y(), z_dir.z()],
     })
+}
+
+fn rotated_axes(bu: Direction3, bv: Direction3, rotation_deg: f64) -> ([f64; 3], [f64; 3]) {
+    let (s, c) = rotation_deg.to_radians().sin_cos();
+    let (u0, v0) = ([bu.x(), bu.y(), bu.z()], [bv.x(), bv.y(), bv.z()]);
+    let u = [0, 1, 2].map(|i| u0[i] * c + v0[i] * s);
+    let v = [0, 1, 2].map(|i| -u0[i] * s + v0[i] * c);
+    (u, v)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -239,29 +234,32 @@ fn build_slot_prism_tool(
     prefix: &str,
     resolution: Option<PrismResolution>,
 ) -> Result<super::solid_boolean::BooleanTool, String> {
-    let wire = build_slot_wire(frame, shape, length, width, z_start)?;
-    let face: Shape = BRepBuilderAPIMakeFace::from_wire(&wire, true)
-        .map_err(|error| format!("slot profile face: {error}"))?
-        .face()
-        .map_err(|error| format!("slot profile face: {error}"))?
-        .into();
-    let vec = Vector3::new(
-        frame.z[0] * extrude_depth,
-        frame.z[1] * extrude_depth,
-        frame.z[2] * extrude_depth,
-    );
-    let mut prism = BRepPrimAPIMakePrism::new(&face, vec, false, true)
-        .map_err(|error| format!("slot prism: {error}"))?;
-    let solid = prism
-        .shape()
-        .map_err(|error| format!("slot prism: {error}"))?
-        .clone();
+    let solid = extrude_slot_wire(frame, shape, (length, width, z_start, extrude_depth))?;
     let sources = name_shape_faces(&solid, document, feature, face_key, prefix)?;
     Ok(super::solid_boolean::BooleanTool {
         shape: solid,
         sources,
         resolution,
     })
+}
+
+fn extrude_slot_wire(
+    frame: &SlotFrame,
+    shape: SlotShape,
+    (length, width, z_start, depth): (f64, f64, f64, f64),
+) -> Result<Shape, String> {
+    let wire = build_slot_wire(frame, shape, length, width, z_start)?;
+    let face: Shape = BRepBuilderAPIMakeFace::from_wire(&wire, true)
+        .map_err(|e| format!("slot profile face: {e}"))?
+        .face()
+        .map_err(|e| format!("slot profile face: {e}"))?
+        .into();
+    let vec = Vector3::new(frame.z[0] * depth, frame.z[1] * depth, frame.z[2] * depth);
+    BRepPrimAPIMakePrism::new(&face, vec, false, true)
+        .map_err(|e| format!("slot prism: {e}"))?
+        .shape()
+        .cloned()
+        .map_err(|e| format!("slot prism: {e}"))
 }
 
 fn build_slot_wire(

@@ -78,6 +78,16 @@ pub(in crate::kernel::prism::named) fn evaluate_stitch_result(
         input.maximum_tolerance_cm,
         input.maintain_as_surface,
     )?;
+    wrap_stitched_shape(history, document, feature, stitched, res)
+}
+
+fn wrap_stitched_shape(
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    feature: FeatureId,
+    stitched: Shape,
+    res: Option<PrismResolution>,
+) -> Result<NamedSolid, String> {
     let topo = if matches!(stitched.shape_type(), Ok(ShapeEnum::Solid)) {
         BlendNamedTopology::from_derived(history, document, feature, stitched, res)?
     } else {
@@ -203,15 +213,7 @@ fn classify_sewed_edges(
     sewing: &BRepBuilderAPISewing,
     sewed: &Shape,
 ) -> Result<StitchAnalysisReport, String> {
-    let mut map = IndexedDataMapOfShapeListOfShape::default();
-    topexp::map_shapes_and_ancestors(sewed, ShapeEnum::Edge, ShapeEnum::Face, &mut map)
-        .map_err(|c| c.to_string())?;
-    let (mut stitched, mut near_tan, mut raw_free) = (Vec::new(), Vec::new(), Vec::new());
-    for i in 1..=map.extent() {
-        if let Some((e, fs)) = non_degenerate_edge_faces(&map, i) {
-            classify_one_sewed_edge(e, fs, &mut stitched, &mut near_tan, &mut raw_free);
-        }
-    }
+    let (stitched, near_tan, raw_free) = collect_classified_edges(sewed)?;
     let nb = usize::try_from(sewing.nb_contigous_edges().max(0)).unwrap_or(0);
     let free = build_free_edge_reports(&raw_free);
     let closed =
@@ -223,6 +225,25 @@ fn classify_sewed_edges(
         stitched_polylines: stitched,
         closed_shell: closed,
     })
+}
+
+type ClassifiedEdges = (
+    Vec<Vec<[f64; 3]>>,
+    Vec<Vec<[f64; 3]>>,
+    Vec<(Edge, f64, Vec<[f64; 3]>)>,
+);
+
+fn collect_classified_edges(sewed: &Shape) -> Result<ClassifiedEdges, String> {
+    let mut map = IndexedDataMapOfShapeListOfShape::default();
+    topexp::map_shapes_and_ancestors(sewed, ShapeEnum::Edge, ShapeEnum::Face, &mut map)
+        .map_err(|c| c.to_string())?;
+    let (mut stitched, mut near_tan, mut raw_free) = (Vec::new(), Vec::new(), Vec::new());
+    for i in 1..=map.extent() {
+        if let Some((e, fs)) = non_degenerate_edge_faces(&map, i) {
+            classify_one_sewed_edge(e, fs, &mut stitched, &mut near_tan, &mut raw_free);
+        }
+    }
+    Ok((stitched, near_tan, raw_free))
 }
 
 fn classify_one_sewed_edge(

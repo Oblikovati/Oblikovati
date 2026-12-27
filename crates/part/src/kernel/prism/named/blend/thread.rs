@@ -66,34 +66,22 @@ fn inspect_cylinder(
     adaptor: &BRepAdaptorSurface,
     orientation: Orientation,
 ) -> Result<ThreadableFaceInfo, String> {
-    let cyl = adaptor.cylinder().map_err(|cause| cause.to_string())?;
-    let radius = cyl.radius();
-    let (u_mid, v_min, v_max) = uv_span(adaptor)?;
-    let p0 = point_coords(adaptor.value(u_mid, v_min).map_err(|e| e.to_string())?);
-    let p1 = point_coords(adaptor.value(u_mid, v_max).map_err(|e| e.to_string())?);
-    let full_depth_cm = distance3(p0, p1);
-    let axis = cyl.axis();
-    let axis_origin = point_coords(axis.location());
-    let axis_dir = *axis.direction().coordinates();
-    let internal = face_points_inward(
+    let cyl = adaptor.cylinder().map_err(|c| c.to_string())?;
+    let (u_mid, v_mid, p0, p1) = surface_v_endpoints(adaptor)?;
+    let axis = (
+        point_coords(cyl.axis().location()),
+        *cyl.axis().direction().coordinates(),
+    );
+    let internal = check_inward(
         body,
         adaptor,
         orientation,
-        u_mid,
-        0.5 * (v_min + v_max),
-        axis_origin,
-        axis_dir,
-        radius,
+        (u_mid, v_mid),
+        axis,
+        cyl.radius(),
     )?;
-    let diameter_cm = 2.0 * radius;
-    Ok(ThreadableFaceInfo {
-        diameter_cm,
-        min_diameter_cm: diameter_cm,
-        max_diameter_cm: diameter_cm,
-        full_depth_cm,
-        internal,
-        conical: false,
-    })
+    let d = 2.0 * cyl.radius();
+    Ok(threadable_info(d, d, d, distance3(p0, p1), internal, false))
 }
 
 fn inspect_cone(
@@ -101,37 +89,64 @@ fn inspect_cone(
     adaptor: &BRepAdaptorSurface,
     orientation: Orientation,
 ) -> Result<ThreadableFaceInfo, String> {
-    let cone = adaptor.cone().map_err(|cause| cause.to_string())?;
+    let cone = adaptor.cone().map_err(|c| c.to_string())?;
+    let (u_mid, v_mid, p0, p1) = surface_v_endpoints(adaptor)?;
+    let axis = (
+        point_coords(cone.axis().location()),
+        *cone.axis().direction().coordinates(),
+    );
+    let (r0, r1) = (
+        radial_distance(p0, axis.0, axis.1),
+        radial_distance(p1, axis.0, axis.1),
+    );
+    let r_mid = 0.5 * (r0 + r1);
+    let internal = check_inward(body, adaptor, orientation, (u_mid, v_mid), axis, r_mid)?;
+    Ok(threadable_info(
+        2.0 * r_mid,
+        2.0 * r0.min(r1),
+        2.0 * r0.max(r1),
+        distance3(p0, p1),
+        internal,
+        true,
+    ))
+}
+
+fn check_inward(
+    body: Option<&Shape>,
+    adaptor: &BRepAdaptorSurface,
+    orientation: Orientation,
+    (u, v): (f64, f64),
+    (origin, dir): ([f64; 3], [f64; 3]),
+    radius: f64,
+) -> Result<bool, String> {
+    face_points_inward(body, adaptor, orientation, u, v, origin, dir, radius)
+}
+
+fn threadable_info(
+    diameter_cm: f64,
+    min_diameter_cm: f64,
+    max_diameter_cm: f64,
+    full_depth_cm: f64,
+    internal: bool,
+    conical: bool,
+) -> ThreadableFaceInfo {
+    ThreadableFaceInfo {
+        diameter_cm,
+        min_diameter_cm,
+        max_diameter_cm,
+        full_depth_cm,
+        internal,
+        conical,
+    }
+}
+
+fn surface_v_endpoints(
+    adaptor: &BRepAdaptorSurface,
+) -> Result<(f64, f64, [f64; 3], [f64; 3]), String> {
     let (u_mid, v_min, v_max) = uv_span(adaptor)?;
     let p0 = point_coords(adaptor.value(u_mid, v_min).map_err(|e| e.to_string())?);
     let p1 = point_coords(adaptor.value(u_mid, v_max).map_err(|e| e.to_string())?);
-    let full_depth_cm = distance3(p0, p1);
-    let axis = cone.axis();
-    let axis_origin = point_coords(axis.location());
-    let axis_dir = *axis.direction().coordinates();
-    let r0 = radial_distance(p0, axis_origin, axis_dir);
-    let r1 = radial_distance(p1, axis_origin, axis_dir);
-    let r_min = r0.min(r1);
-    let r_max = r0.max(r1);
-    let r_mid = 0.5 * (r0 + r1);
-    let internal = face_points_inward(
-        body,
-        adaptor,
-        orientation,
-        u_mid,
-        0.5 * (v_min + v_max),
-        axis_origin,
-        axis_dir,
-        r_mid,
-    )?;
-    Ok(ThreadableFaceInfo {
-        diameter_cm: 2.0 * r_mid,
-        min_diameter_cm: 2.0 * r_min,
-        max_diameter_cm: 2.0 * r_max,
-        full_depth_cm,
-        internal,
-        conical: true,
-    })
+    Ok((u_mid, 0.5 * (v_min + v_max), p0, p1))
 }
 
 /// Reject geometrically incompatible thread specs (such as straight JIS Pipe Threads with model
@@ -140,24 +155,20 @@ pub(crate) fn validate_thread_compatibility(
     info: &ThreadableFaceInfo,
     input: &ResolvedThread,
 ) -> Result<(), String> {
-    if !info.full_depth_cm.is_finite()
-        || info.full_depth_cm <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
-    {
+    let depth = info.full_depth_cm;
+    if !depth.is_finite() || depth <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(format!(
-            "thread face length {}: expected a finite positive face length",
-            info.full_depth_cm
+            "thread face length {depth}: expected a finite positive face length"
         ));
     }
+    let s = &input.spec;
     if info.conical
         && input.display_in_model
-        && input
-            .spec
-            .thread_type
-            .eq_ignore_ascii_case("JIS Pipe Threads")
+        && s.thread_type.eq_ignore_ascii_case("JIS Pipe Threads")
     {
         return Err(format!(
             "Edit Thread Feature Failed: {} (size {}, class {}) cannot display on a conical face",
-            input.spec.thread_type, input.spec.size, input.spec.class
+            s.thread_type, s.size, s.class
         ));
     }
     Ok(())
