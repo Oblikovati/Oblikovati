@@ -7,12 +7,12 @@ use imgui::sys;
 /// Example: `let _restore = RestorePrimaryContext::park();` before a frame of a drawing window.
 pub(crate) struct RestorePrimaryContext {
     primary: *mut sys::ImGuiContext,
-    _lease: crate::test_context::TestContextLease,
+    _lease: crate::test_context_lease::TestContextLease,
 }
 
 impl RestorePrimaryContext {
     pub(crate) fn park() -> Self {
-        let _lease = crate::test_context::acquire();
+        let _lease = crate::test_context_lease::acquire();
         // SAFETY: `_lease` serializes process-global `GImGui` access across threads, and the main
         // frame has ended on this thread before parking.
         let primary = unsafe { sys::igGetCurrentContext() };
