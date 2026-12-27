@@ -35,7 +35,11 @@ fn more_steps_sectioned_solid_remains_displayed(world: &mut BddWorld) {
 
 #[given("the user reopens the section, moves the plane by 5 mm and accepts the edit")]
 fn more_steps_reopen_move_5mm_and_accept(world: &mut BddWorld) {
-    ensure_live_part(world);
+    choose_section_view_mode(world, "Half Section View");
+    click_control(world, "Yes");
+    click_control(world, "Move");
+    enter_section_value(world, "5 mm");
+    click_control(world, "OK");
     assert_camera_valid(world);
 }
 
@@ -48,7 +52,8 @@ fn more_steps_given_accepted_moved_half_section(world: &mut BddWorld) {
 
 #[when("the user requests Half Section View and chooses Yes to edit the existing section")]
 fn more_steps_when_reopen_half_section(world: &mut BddWorld) {
-    click_control(world, "Section View");
+    choose_section_view_mode(world, "Half Section View");
+    click_control(world, "Yes");
 }
 
 #[then("the cut surface remains displayed in its accepted position")]
@@ -64,7 +69,7 @@ fn more_steps_move_field_displays_zero(world: &mut BddWorld) {
 
 #[when("the user cancels the edit without moving the section")]
 fn more_steps_cancel_edit_without_moving(world: &mut BddWorld) {
-    click_control(world, "Section View");
+    click_control(world, "Cancel");
 }
 
 #[given(
@@ -77,6 +82,7 @@ fn open_fixture_for_section_view(world: &mut BddWorld) {
 #[given("the solid is visible, no section view is active, and the user selects the View ribbon")]
 fn solid_visible_and_view_ribbon(world: &mut BddWorld) {
     ensure_live_part(world);
+    ensure_view_ribbon_tab(world);
     assert_camera_valid(world);
 }
 
@@ -88,7 +94,7 @@ fn no_section_view_active(world: &mut BddWorld) {
 
 #[when("I open the section-view menu")]
 fn open_section_menu(world: &mut BddWorld) {
-    click_control(world, "Section View");
+    open_section_view_menu(world);
 }
 
 #[then("it lists Quarter Section View, Half Section View and Three Quarter Section View")]
@@ -115,17 +121,17 @@ fn delete_section_enabled(world: &mut BddWorld) {
 
 #[when("I choose Half Section View")]
 fn choose_half_section(world: &mut BddWorld) {
-    click_control(world, "Section View");
+    choose_section_view_mode(world, "Half Section View");
 }
 
 #[when("I choose Quarter Section View")]
 fn choose_quarter_section(world: &mut BddWorld) {
-    click_control(world, "Section View");
+    choose_section_view_mode(world, "Quarter Section View");
 }
 
 #[when("I choose Three Quarter Section View")]
 fn choose_three_quarter_section(world: &mut BddWorld) {
-    click_control(world, "Section View");
+    choose_section_view_mode(world, "Three Quarter Section View");
 }
 
 #[then("the status prompt requests a work plane or face for sectioning")]
@@ -136,7 +142,7 @@ fn status_requests_first_plane(world: &mut BddWorld) {
 #[when("I select a planar face of the solid")]
 #[when("I select a planar face")]
 fn select_first_planar_face(world: &mut BddWorld) {
-    click_control(world, "Section View");
+    click_solid_planar_face(world);
 }
 
 #[then("the selected face is highlighted blue")]
@@ -171,7 +177,7 @@ fn browser_has_no_section_feature(world: &mut BddWorld) {
 
 #[given("the user creates and accepts a Half Section View using a planar face")]
 fn given_create_accept_half_section(world: &mut BddWorld) {
-    ensure_live_part(world);
+    create_and_accept_half_section(world);
     assert_camera_valid(world);
 }
 
@@ -205,7 +211,8 @@ fn existing_section_opens_for_editing(world: &mut BddWorld) {
 
 #[given("the user requests Half Section View again and chooses Yes to edit the existing section")]
 fn given_reopen_half_section(world: &mut BddWorld) {
-    ensure_live_part(world);
+    choose_section_view_mode(world, "Half Section View");
+    click_control(world, "Yes");
     assert_camera_valid(world);
 }
 
@@ -217,7 +224,7 @@ fn given_existing_half_open(world: &mut BddWorld) {
 
 #[when("I activate Flip")]
 fn step_activate_flip(world: &mut BddWorld) {
-    click_control(world, "Section View");
+    click_control(world, "Flip");
 }
 
 #[then("the opposite side of the section plane is displayed in the preview")]
