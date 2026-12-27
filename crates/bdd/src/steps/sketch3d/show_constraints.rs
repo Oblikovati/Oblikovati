@@ -13,7 +13,7 @@ use crate::{
 use cucumber::{given, then, when};
 use oblikovati_api::{
     types::{
-        GEO3_D_PARALLEL, GEO3_D_PARALLEL_TO_X_AXIS, GEO3_D_PARALLEL_TO_XZ_PLANE,
+        GEO3_D_COINCIDENT, GEO3_D_PARALLEL, GEO3_D_PARALLEL_TO_X_AXIS, GEO3_D_PARALLEL_TO_XZ_PLANE,
         GEO3_D_PARALLEL_TO_Y_AXIS, GEO3_D_PARALLEL_TO_Z_AXIS, GEO3_D_PERPENDICULAR,
     },
     wire::{AddSketch3DConstraintArgs, Sketch3DArgs},
@@ -218,8 +218,31 @@ pub(super) fn set_all_marks(world: &mut BddWorld, shown: bool) {
 #[given("the user creates two connected 3D lines and displays their Coincident glyphs")]
 fn create_connected_lines_with_coincident_glyphs(world: &mut BddWorld) {
     let sid = ensure_active_sketch3d(world, None);
-    add_line_3d(world, sid, [0.0, 0.0, 0.0], [3.0, 0.0, 0.0], false);
-    add_line_3d(world, sid, [3.0, 0.0, 0.0], [3.0, 3.0, 0.0], false);
+    let first = super::shared_live::add_entity_3d(
+        world,
+        sid,
+        "line",
+        Some(vec![Some(vec![0.0, 0.0, 0.0]), Some(vec![3.0, 0.0, 0.0])]),
+        false,
+    );
+    let second = super::shared_live::add_entity_3d(
+        world,
+        sid,
+        "line",
+        Some(vec![Some(vec![3.0, 0.0, 0.0]), Some(vec![3.0, 3.0, 0.0])]),
+        false,
+    );
+    let shared_a = first
+        .point_i_ds
+        .as_deref()
+        .and_then(|ids| ids.last().copied())
+        .expect("first line end point id");
+    let shared_b = second
+        .point_i_ds
+        .as_deref()
+        .and_then(|ids| ids.first().copied())
+        .expect("second line start point id");
+    add_constraint_3d(world, sid, &GEO3_D_COINCIDENT.0, vec![shared_a, shared_b]);
     world.sketch.entity_count = sketch3d_entities(world, sid).len();
     set_all_marks(world, true);
     super::marks::is_shown(world, "Coincident", true);
