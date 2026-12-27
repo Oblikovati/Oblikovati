@@ -110,6 +110,23 @@ pub(super) fn has_constraint(world: &BddWorld, sid: i64, kind: &str) -> bool {
     constraints3d(world, sid).iter().any(|c| c.kind == kind)
 }
 
+pub(super) fn assert_has_constraint(world: &BddWorld, sid: i64, kind: &str) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
+    loop {
+        if has_constraint(world, sid, kind) {
+            return;
+        }
+        if std::time::Instant::now() >= deadline {
+            let found = constraints3d(world, sid);
+            let status = status_text(world);
+            panic!(
+                "expected 3D constraint {kind:?} on sketch {sid}, got {found:?} (status={status:?})"
+            );
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+}
+
 pub(super) fn assert_status_contains(world: &BddWorld, needle: &str) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
     loop {
@@ -249,9 +266,27 @@ pub(super) fn aim_and_click_3d_point(world: &mut BddWorld, target: [f64; 3]) {
     super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
+pub(super) fn aim_and_right_click_3d_point(world: &mut BddWorld, target: [f64; 3]) {
+    let eye = [target[0], target[1], target[2] + 15.0];
+    set_camera_view(world, eye, target, "aim-3d-target");
+    super::pick_colour::note(world);
+    super::shared_live::right_click_viewport_offset(world, 0, 0);
+}
+
 /// Aim the camera at the `nth` live entity of `kind` and click it; fails when the sketch
 /// has no such entity instead of clicking an arbitrary spot.
 pub(super) fn aim_and_click_nth_entity(world: &mut BddWorld, kind: &str, nth: usize) {
+    let target = nth_entity_click_target(world, kind, nth);
+    aim_and_click_3d_point(world, target);
+}
+
+/// Aim the camera at the `nth` live entity of `kind` and right-click it.
+pub(super) fn aim_and_right_click_nth_entity(world: &mut BddWorld, kind: &str, nth: usize) {
+    let target = nth_entity_click_target(world, kind, nth);
+    aim_and_right_click_3d_point(world, target);
+}
+
+fn nth_entity_click_target(world: &BddWorld, kind: &str, nth: usize) -> [f64; 3] {
     let sid = current_sketch3d(world);
     let matches: Vec<_> = entities3d(world, sid)
         .into_iter()
@@ -263,9 +298,24 @@ pub(super) fn aim_and_click_nth_entity(world: &mut BddWorld, kind: &str, nth: us
             matches.len()
         )
     });
-    let target = entity_click_target(ent)
-        .unwrap_or_else(|| panic!("3D sketch entity {ent:?}: expected at least one point"));
-    aim_and_click_3d_point(world, target);
+    entity_click_target(ent)
+        .unwrap_or_else(|| panic!("3D sketch entity {ent:?}: expected at least one point"))
+}
+
+/// Return `(center, start, end)` for the `nth` arc in the active 3D sketch.
+pub(super) fn arc_points_3d(world: &BddWorld, nth: usize) -> ([f64; 3], [f64; 3], [f64; 3]) {
+    let sid = current_sketch3d(world);
+    let arc = entities3d(world, sid)
+        .into_iter()
+        .filter(|e| e.kind == SKETCH3_D_ENTITY_ARC.0.as_ref())
+        .nth(nth)
+        .unwrap_or_else(|| panic!("expected arc at index {nth} in 3D sketch {sid}"));
+    let pts = arc.points.as_deref().expect("arc points");
+    let to_arr = |i: usize| {
+        let p = pts[i].as_deref().expect("arc point");
+        [p[0], p[1], p[2]]
+    };
+    (to_arr(0), to_arr(1), to_arr(2))
 }
 
 /// Pick point for an entity: a line's midpoint, else its second (mid/through) point, else
@@ -291,10 +341,20 @@ fn entity_click_target(ent: &Sketch3DEntityInfo) -> Option<[f64; 3]> {
 /// The place on the arc that is as far from its start as from its end.
 fn middle_of_arc(center: &[f64], start: &[f64], end: &[f64]) -> Option<[f64; 3]> {
     let side = |axis: usize| (start[axis] + end[axis]) * 0.5 - center[axis];
-    let radius = (0..3).map(|axis| (start[axis] - center[axis]).powi(2));
-    let ratio = radius.sum::<f64>().sqrt() / side(0).hypot(side(1)).hypot(side(2));
-    let place = std::array::from_fn(|axis| center[axis] + ratio * side(axis));
-    ratio.is_finite().then_some(place)
+    let radius = (0..3)
+        .map(|axis| (start[axis] - center[axis]).powi(2))
+        .sum::<f64>()
+        .sqrt();
+    let side_len = side(0).hypot(side(1)).hypot(side(2));
+    if side_len > 1e-9 {
+        let ratio = radius / side_len;
+        let place = std::array::from_fn(|axis| center[axis] + ratio * side(axis));
+        return ratio.is_finite().then_some(place);
+    }
+    // 180-degree semicircle in the XY plane: rotate (start - center) by +90 deg CCW around +Z.
+    let dx = start[0] - center[0];
+    let dy = start[1] - center[1];
+    (dx.hypot(dy) > 1e-9).then_some([center[0] - dy, center[1] + dx, center[2]])
 }
 
 pub(super) fn bodies_list(world: &BddWorld) -> Vec<BodyInfo> {
@@ -372,6 +432,16 @@ mod tests {
         );
         let [x, y, _] = entity_click_target(&arc).expect("arc place");
         assert!((x - 2.0 * 5_f64.sqrt()).abs() < 1e-9 && (y - 5_f64.sqrt()).abs() < 1e-9);
+        let semicircle = entity(
+            "arc",
+            vec![
+                vec![2.0, 0.0, 0.0],
+                vec![1.0, 0.0, 0.0],
+                vec![3.0, 0.0, 0.0],
+            ],
+        );
+        let [sx, sy, sz] = entity_click_target(&semicircle).expect("semicircle place");
+        assert!((sx - 2.0).abs() < 1e-9 && (sy + 1.0).abs() < 1e-9 && sz.abs() < 1e-9);
         let point = entity("point", vec![vec![5.0, 6.0, 7.0]]);
         assert_eq!(entity_click_target(&point), Some([5.0, 6.0, 7.0]));
         assert_eq!(entity_click_target(&entity("point", vec![])), None);

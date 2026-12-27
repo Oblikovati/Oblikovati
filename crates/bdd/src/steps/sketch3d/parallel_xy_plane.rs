@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for 3D Sketch -> Parallel with XY Plane (`features/sketch3d/parallel-xy-plane`) (#4303).
 
 use super::constraint_ops::{
-    assert_status_contains, current_sketch3d, has_constraint, set_camera_view, start_tool,
+    assert_has_constraint, assert_status_contains, current_sketch3d, set_camera_view, start_tool,
 };
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
@@ -31,11 +31,7 @@ fn status_prompt_select_line_arc_or_spline(world: &mut BddWorld) {
 #[then("the visible projection of the segment changes")]
 fn visible_projection_changes(world: &mut BddWorld) {
     let sid = current_sketch3d(world);
-    assert!(has_constraint(
-        world,
-        sid,
-        GEO3_D_PARALLEL_TO_XY_PLANE.0.as_ref()
-    ));
+    assert_has_constraint(world, sid, GEO3_D_PARALLEL_TO_XY_PLANE.0.as_ref());
     capture_and_verify_vulkan_frame(world, "parallel-xy-applied");
 }
 
