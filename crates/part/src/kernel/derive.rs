@@ -62,8 +62,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
         for (index, shape) in shapes.iter().enumerate() {
             let moved = transform_derived_shape(shape, input)
                 .map_err(|c| derive_err(feature, inv_res, format!("derive transform: {c}")))?;
-            let output = u32::try_from(index)
-                .map_err(|_| derive_err(feature, inv_res, "derive body count exceeds u32".into()))?;
+            let output = u32::try_from(index).map_err(|_| {
+                derive_err(feature, inv_res, "derive body count exceeds u32".into())
+            })?;
             bodies.push(self.build_derived_topology(feature, output, moved, res)?);
         }
         Ok(bodies)

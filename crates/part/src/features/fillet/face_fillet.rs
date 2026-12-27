@@ -118,13 +118,12 @@ fn face_fillet_radius(
         return positive_length(doc, v, "radius", "face fillet");
     };
     if width_cm <= 0.0 {
-        return Err(wire_err(
-            format!("face fillet width {width_cm}"),
-            "a positive chord width",
-        ));
+        let subj = format!("face fillet width {width_cm}");
+        return Err(wire_err(subj, "a positive chord width"));
     }
     let alpha = dihedral_angle(part, faces_a, faces_b)?;
-    Ok(DatumLength::Constant(width_cm / (2.0 * (alpha * 0.5).sin())))
+    let radius = width_cm / (2.0 * (alpha * 0.5).sin());
+    Ok(DatumLength::Constant(radius))
 }
 
 fn dihedral_angle(
@@ -133,16 +132,27 @@ fn dihedral_angle(
     faces_b: &BodySelection,
 ) -> Result<f64, DomainError> {
     let body = find_body_by_key(part, &faces_a.body, "face fillet width")?;
-    let (sc, gd) = (part.scope(), part.document_guid());
-    let na = body.face_plane(sc, gd, &faces_a.keys[0]);
-    let nb = body.face_plane(sc, gd, &faces_b.keys[0]);
-    let na = na.map_err(|e| wire_err("face fillet width", e))?.normal();
-    let nb = nb.map_err(|e| wire_err("face fillet width", e))?.normal();
+    let na = planar_normal(part, body, &faces_a.keys[0])?;
+    let nb = planar_normal(part, body, &faces_b.keys[0])?;
     let cos_a = dot(na, nb).clamp(-1.0, 1.0);
     if cos_a.abs() >= 1.0 - DIRECTION_TOL {
-        return Err(wire_err("face fillet width", "two non-parallel planar faces"));
+        return Err(wire_err(
+            "face fillet width",
+            "two non-parallel planar faces",
+        ));
     }
     Ok(cos_a.acos())
+}
+
+fn planar_normal(
+    part: &EvaluatedPart,
+    body: &crate::kernel::NamedSolid,
+    face: &[u8],
+) -> Result<[f64; 3], DomainError> {
+    let plane = body.face_plane(part.scope(), part.document_guid(), face);
+    Ok(plane
+        .map_err(|e| wire_err("face fillet width", e))?
+        .normal())
 }
 
 /// Parse optional `cornerSetback` wire object and attach it to `options`.
@@ -156,11 +166,14 @@ pub(super) fn apply_wire_setback(
     if raw.is_null() {
         return Ok(());
     }
-    let vertex = parse_setback_vertex(raw)?;
     let minimal = raw["minimal"].as_bool().unwrap_or(false);
-    let distances = parse_setback_distances(doc, raw, radius, minimal)?;
+    let setback = FilletCornerSetback {
+        vertex: parse_setback_vertex(raw)?,
+        minimal,
+        distances: parse_setback_distances(doc, raw, radius, minimal)?,
+    };
     options.mode = FilletMode::CornerSetback;
-    options.corner_setback = Some(FilletCornerSetback { vertex, minimal, distances });
+    options.corner_setback = Some(setback);
     Ok(())
 }
 
@@ -168,7 +181,10 @@ fn parse_setback_vertex(raw: &Value) -> Result<Vec<u8>, DomainError> {
     let text = raw["vertexRef"].as_str().unwrap_or_default().trim();
     let hex = text.strip_prefix("vertex:").unwrap_or(text);
     if hex.is_empty() {
-        return Err(wire_err("fillet cornerSetback vertexRef", "a vertex reference"));
+        return Err(wire_err(
+            "fillet cornerSetback vertexRef",
+            "a vertex reference",
+        ));
     }
     decode_wire_ref(hex, "cornerSetback.vertexRef")
 }
@@ -189,7 +205,10 @@ fn parse_setback_distances(
         .collect()
 }
 
-fn empty_setback_distances(radius: DatumLength, minimal: bool) -> Result<Vec<DatumLength>, DomainError> {
+fn empty_setback_distances(
+    radius: DatumLength,
+    minimal: bool,
+) -> Result<Vec<DatumLength>, DomainError> {
     match minimal {
         true => Ok(vec![radius]),
         false => Err(wire_err(

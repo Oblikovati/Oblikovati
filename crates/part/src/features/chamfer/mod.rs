@@ -178,9 +178,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
 }
 
 fn partial_values(partial: Option<&ChamferPartialSpec>) -> InitialPanelValues {
-    let [start, length, end, edge] = partial.map_or([0.0, 1.0, 0.0, 0.0], |s| {
-        [s.to_start_cm, s.chamfer_length_cm, s.to_end_cm, s.edge_length_cm]
-    });
+    let [start, length, end, edge] = partial.map_or([0.0, 1.0, 0.0, 0.0], partial_lengths);
     panel_map([
         ("partial", PanelValue::Toggle(partial.is_some())),
         ("partial_start", expr_val(start, "cm")),
@@ -189,6 +187,15 @@ fn partial_values(partial: Option<&ChamferPartialSpec>) -> InitialPanelValues {
         ("partial_driven", choice_value(driven_label(partial))),
         (EDGE_LENGTH, expr_val(edge, "cm")),
     ])
+}
+
+fn partial_lengths(s: &ChamferPartialSpec) -> [f64; 4] {
+    [
+        s.to_start_cm,
+        s.chamfer_length_cm,
+        s.to_end_cm,
+        s.edge_length_cm,
+    ]
 }
 
 fn driven_label(partial: Option<&ChamferPartialSpec>) -> &'static str {

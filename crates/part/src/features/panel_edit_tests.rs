@@ -142,7 +142,10 @@ fn a_pattern_distance_shows_clean_millimeters_without_rounding_noise() {
         ("sources", super::test_args_fixture::selected([&source])),
         ("count1", typed("4")),
         ("spacing1", typed("20.1 mm")),
-        ("distribution1", super::test_args_fixture::chosen("Distance")),
+        (
+            "distribution1",
+            super::test_args_fixture::chosen("Distance"),
+        ),
     ];
     part.panel(super::PartFeatureKind::RectangularPattern, &values);
     let id = part.doc.features().features().last().unwrap().id();
