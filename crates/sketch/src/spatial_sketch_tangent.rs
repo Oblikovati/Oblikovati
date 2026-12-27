@@ -46,20 +46,18 @@ fn validate_one_tangent(
     arc_ids: &BTreeSet<SketchEntityId>,
     spline_ids: &BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
-    let id = rel.id;
-    if !spline_ids.contains(&rel.spline) {
+    let (id, sp, conn) = (rel.id, rel.spline, rel.connected_curve);
+    if !spline_ids.contains(&sp) {
         return Err(format!(
-            "spatial tangent constraint {id:?} spline {:?}: expected a spline in the same sketch",
-            rel.spline
+            "spatial tangent constraint {id:?} spline {sp:?}: expected a spline in the same sketch"
         ));
     }
     let known = [line_ids, arc_ids, spline_ids]
         .iter()
-        .any(|s| s.contains(&rel.connected_curve));
-    if !known || rel.connected_curve == rel.spline {
+        .any(|s| s.contains(&conn));
+    if !known || conn == sp {
         return Err(format!(
-            "spatial tangent constraint {id:?} ({:?}, {:?}): expected a distinct connected curve in the same sketch",
-            rel.spline, rel.connected_curve
+            "spatial tangent constraint {id:?} ({sp:?}, {conn:?}): expected a distinct connected curve in the same sketch"
         ));
     }
     Ok(())

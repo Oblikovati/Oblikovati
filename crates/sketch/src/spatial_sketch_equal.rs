@@ -51,9 +51,9 @@ fn validate_one_equal(
         ));
     }
     if !matching_equal_pair(equal, line_ids, arc_ids) {
+        let (a, b) = (equal.first_entity, equal.second_entity);
         return Err(format!(
-            "spatial equal constraint {id:?} ({:?}, {:?}): expected two lines or two arcs in the same sketch",
-            equal.first_entity, equal.second_entity
+            "spatial equal constraint {id:?} ({a:?}, {b:?}): expected two lines or two arcs in the same sketch"
         ));
     }
     Ok(())

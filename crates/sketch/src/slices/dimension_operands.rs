@@ -114,11 +114,7 @@ fn two_operands(
             measure,
         }),
         (Shape::Line, Shape::Line) if *kind == DIM_CONSTRAINT_ANGLE => {
-            seeded(if is_in_supplement(sketch, ids, request) {
-                SupplementAngle(ids)
-            } else {
-                Angle(ids)
-            })
+            line_angle_creation(sketch, ids, request)
         }
         (Shape::Point, Shape::Line) if *kind == DIM_CONSTRAINT_OFFSET => seeded(Offset {
             point_line: ids,
@@ -129,6 +125,18 @@ fn two_operands(
         }
         _ => None,
     }
+}
+
+fn line_angle_creation(
+    sketch: &Sketch2D,
+    ids: [SketchEntityId; 2],
+    request: &AddDimensionArgs,
+) -> Option<Creation> {
+    seeded(if is_in_supplement(sketch, ids, request) {
+        SupplementAngle(ids)
+    } else {
+        Angle(ids)
+    })
 }
 
 fn tangent_distance_creation(

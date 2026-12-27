@@ -56,30 +56,29 @@ impl Sketch2D {
         Ok(())
     }
     pub(super) fn require_new_entity(&self, id: SketchEntityId) -> Result<(), SketchError> {
-        if id.0 == 0
-            || self
-                .rectangular_patterns
-                .iter()
-                .any(|pattern| pattern.id == id)
-            || self
-                .circular_patterns
-                .iter()
-                .any(|pattern| pattern.id == id)
-            || self.points.iter().any(|point| point.id == id)
-            || self.lines.iter().any(|line| line.id == id)
-            || self.circles.iter().any(|circle| circle.id == id)
-            || self.arcs.iter().any(|arc| arc.id == id)
-            || self.ellipses.iter().any(|ellipse| ellipse.id() == id)
-            || self.splines.iter().any(|spline| spline.id() == id)
-            || self.offset_splines.iter().any(|offset| offset.id() == id)
-            || self.texts.iter().any(|text| text.id == id)
-            || self.equation_curves.iter().any(|curve| curve.id == id)
-        {
+        if id.0 == 0 || self.has_pattern_or_basic_id(id) || self.has_advanced_curve_id(id) {
             return Err(SketchError::Definition(format!(
                 "sketch entity {id:?}: expected a unique nonzero identity"
             )));
         }
         Ok(())
+    }
+
+    fn has_pattern_or_basic_id(&self, id: SketchEntityId) -> bool {
+        self.rectangular_patterns.iter().any(|p| p.id == id)
+            || self.circular_patterns.iter().any(|p| p.id == id)
+            || self.points.iter().any(|p| p.id == id)
+            || self.lines.iter().any(|l| l.id == id)
+            || self.circles.iter().any(|c| c.id == id)
+            || self.arcs.iter().any(|a| a.id == id)
+    }
+
+    fn has_advanced_curve_id(&self, id: SketchEntityId) -> bool {
+        self.ellipses.iter().any(|e| e.id() == id)
+            || self.splines.iter().any(|s| s.id() == id)
+            || self.offset_splines.iter().any(|o| o.id() == id)
+            || self.texts.iter().any(|t| t.id == id)
+            || self.equation_curves.iter().any(|c| c.id == id)
     }
 }
 /// Verify that a 2D sketch position contains finite coordinates.

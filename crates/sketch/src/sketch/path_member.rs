@@ -19,24 +19,24 @@ impl SketchPathMember {
         construction: bool,
         centerline: bool,
     ) -> Result<SketchPrimitiveCreation, SketchError> {
-        let point = |index| indexed_entity(points, index).map(SketchPointInput::Owned);
-        Ok(match self {
-            Self::Line([a, b]) => SketchPrimitiveCreation::Line {
-                endpoints: [point(a)?, point(b)?],
+        let pt = |i| indexed_entity(points, i).map(SketchPointInput::Owned);
+        match self {
+            Self::Line([a, b]) => Ok(SketchPrimitiveCreation::Line {
+                endpoints: [pt(a)?, pt(b)?],
                 construction,
                 centerline,
-            },
+            }),
             Self::Arc {
                 center,
                 endpoints: [a, b],
                 counter_clockwise,
-            } => SketchPrimitiveCreation::Arc {
-                center: point(center)?,
-                endpoints: [point(a)?, point(b)?],
+            } => Ok(SketchPrimitiveCreation::Arc {
+                center: pt(center)?,
+                endpoints: [pt(a)?, pt(b)?],
                 counter_clockwise,
                 construction,
-            },
-        })
+            }),
+        }
     }
 }
 /// Resolve `index` in `ids`, returning a definition error when out of bounds.

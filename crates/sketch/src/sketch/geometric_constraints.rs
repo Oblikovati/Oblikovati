@@ -78,23 +78,30 @@ impl Sketch2D {
                 "structural relation {id:?}: expected deletion through its owner"
             )));
         }
-        let position = self.constraints.iter().position(|constraint| {
-            constraint.id == id
-                && dimension_parameter(&constraint.relation).is_some() == dimensional
-        });
+        let position = self.authored_relation_index(id, dimensional)?;
+        self.dimension_text_points.remove(&id);
+        self.reference_dimensions.remove(&id);
+        self.dimension_drive_limits.remove(&id);
+        Ok(self.constraints.remove(position))
+    }
+
+    fn authored_relation_index(
+        &self,
+        id: SketchConstraintId,
+        dimensional: bool,
+    ) -> Result<usize, SketchError> {
         let kind = if dimensional {
             "dimensional"
         } else {
             "geometric"
         };
-        let position = position.ok_or_else(|| {
-            SketchError::Definition(format!(
-                "sketch constraint {id:?}: expected an owned {kind} relation for deletion"
-            ))
-        })?;
-        self.dimension_text_points.remove(&id);
-        self.reference_dimensions.remove(&id);
-        self.dimension_drive_limits.remove(&id);
-        Ok(self.constraints.remove(position))
+        self.constraints
+            .iter()
+            .position(|c| c.id == id && (dimension_parameter(&c.relation).is_some() == dimensional))
+            .ok_or_else(|| {
+                SketchError::Definition(format!(
+                    "sketch constraint {id:?}: expected an owned {kind} relation for deletion"
+                ))
+            })
     }
 }

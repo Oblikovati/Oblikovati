@@ -131,14 +131,8 @@ fn place(
     let err = SketchError::into_domain_error;
     let placed = shape.commit(ctx.sketch, ctx.ids).map_err(err)?;
     if inference.is_some_and(LineInference::keeps_picked_curves) {
-        keep_on_curves(
-            (shape, &placed),
-            picked,
-            ctx.sketch,
-            ctx.parameters,
-            ctx.ids,
-        )
-        .map_err(err)?;
+        let s = (shape, &placed);
+        keep_on_curves(s, picked, ctx.sketch, ctx.parameters, ctx.ids).map_err(err)?;
     }
     if recipe.center_point {
         mark_center_points(ctx.sketch, &placed.members)?;

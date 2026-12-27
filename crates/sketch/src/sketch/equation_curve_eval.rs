@@ -258,24 +258,15 @@ fn eval_preferred_point(
     parameters: &ParameterCollection<u64>,
 ) -> Result<(f64, f64), String> {
     let first = eval_equation_expr(&input.expr_a, var, param, parameters)?;
-    let second_src = input.expr_b.as_deref().unwrap_or("0");
+    let second = input.expr_b.as_deref().unwrap_or("0");
+    let repr = input.representation;
     match input.coordinate_system {
-        SketchEquationCoordinateSystem::Cartesian => eval_cartesian_point(
-            input.representation,
-            first,
-            second_src,
-            var,
-            param,
-            parameters,
-        ),
-        SketchEquationCoordinateSystem::Polar => eval_polar_point(
-            input.representation,
-            first,
-            second_src,
-            var,
-            param,
-            parameters,
-        ),
+        SketchEquationCoordinateSystem::Cartesian => {
+            eval_cartesian_point(repr, first, second, var, param, parameters)
+        }
+        SketchEquationCoordinateSystem::Polar => {
+            eval_polar_point(repr, first, second, var, param, parameters)
+        }
     }
 }
 

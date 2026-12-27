@@ -24,7 +24,18 @@ pub fn compute_corner_bend(
         return Err(format!("bend radius {radius}: expected finite positive"));
     }
     let ((ua, la), (ub, lb)) = corner_unit_rays(corner, other_a, other_b)?;
-    let (theta, setback) = bend_angle_and_setback(ua, ub, la, lb, radius)?;
+    let (theta, setback) = bend_angle_and_setback(ua, ub, la.min(lb), radius)?;
+    build_computed_bend(corner, ua, ub, theta, setback, radius)
+}
+
+fn build_computed_bend(
+    corner: [f64; 3],
+    ua: [f64; 3],
+    ub: [f64; 3],
+    theta: f64,
+    setback: f64,
+    radius: f64,
+) -> Result<ComputedBend, String> {
     let (tangent_a, tangent_b) = (
         add(corner, scale(ua, setback)),
         add(corner, scale(ub, setback)),
@@ -63,8 +74,7 @@ fn corner_unit_rays(
 fn bend_angle_and_setback(
     ua: [f64; 3],
     ub: [f64; 3],
-    la: f64,
-    lb: f64,
+    min_len: f64,
     radius: f64,
 ) -> Result<(f64, f64), String> {
     let theta = dot(ua, ub).clamp(-1.0, 1.0).acos();
@@ -76,7 +86,7 @@ fn bend_angle_and_setback(
     if !setback.is_finite() || setback <= tol {
         return Err("bend corner: invalid setback distance".into());
     }
-    if setback >= la.min(lb) - tol {
+    if setback >= min_len - tol {
         return Err("bend radius exceeds adjoining segment length".into());
     }
     Ok((theta, setback))

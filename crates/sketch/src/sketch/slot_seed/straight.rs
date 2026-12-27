@@ -7,23 +7,28 @@ pub(super) fn centers(
     let (unit, _) = direction(first, last)?;
     let offset = [-unit[1] * (width / 2.0), unit[0] * (width / 2.0)];
     let negative = offset.map(|value| -value);
+    let points = vec![
+        shifted(first, offset),
+        shifted(last, offset),
+        shifted(last, negative),
+        shifted(first, negative),
+        last,
+        first,
+    ];
     Ok(SketchSlotLayout {
-        points: vec![
-            shifted(first, offset),
-            shifted(last, offset),
-            shifted(last, negative),
-            shifted(first, negative),
-            last,
-            first,
-        ],
-        // Go aa8297d1: clockwise caps bulge away from the slot centerline.
-        members: [
-            SketchPathMember::Line([0, 1]),
-            arc_member(4, [1, 2], false),
-            SketchPathMember::Line([2, 3]),
-            arc_member(5, [3, 0], false),
-        ],
+        points,
+        members: straight_slot_members(),
     })
+}
+
+fn straight_slot_members() -> [SketchPathMember; 4] {
+    // Go aa8297d1: clockwise caps bulge away from the slot centerline.
+    [
+        SketchPathMember::Line([0, 1]),
+        arc_member(4, [1, 2], false),
+        SketchPathMember::Line([2, 3]),
+        arc_member(5, [3, 0], false),
+    ]
 }
 pub(super) fn overall(
     [first, last]: [[f64; 2]; 2],
