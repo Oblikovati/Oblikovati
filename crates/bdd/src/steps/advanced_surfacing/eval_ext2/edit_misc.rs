@@ -8,6 +8,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_has_features, assert_model_healthy, click_ui, ensure_cv_curve, ensure_subd_body,
     ensure_surface_patch, tap_named_key, type_ui_text,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -131,12 +132,10 @@ fn when_left_click_query_edit(world: &mut BddWorld) {
 
 #[then("the skin options open with the surface's stored settings and its input curves highlighted")]
 fn then_skin_options_open(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    expect::panel_open(world, &["Skin"], true);
 }
 
 #[then("its degree, spans and other geometric information are reported")]
 fn then_geo_info_reported(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    expect::text_shown(world, &["Degree", "Spans"]);
 }

@@ -2,11 +2,12 @@
 //! Geometric evaluation steps (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_mass_properties_finite, assert_surface_health_and_bodies,
+    assert_mass_properties_approx, assert_mass_properties_finite, assert_surface_health_and_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, type_ui_text,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -66,14 +67,12 @@ fn when_compute_mass_properties(world: &mut BddWorld) {
     "the report gives volume 6000 cubic mm, surface area 2200 square mm and the box centre as centroid"
 )]
 fn then_mass_report_box(world: &mut BddWorld) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+    assert_mass_properties_approx(world, 6000.0, 2200.0, 1.0);
 }
 
 #[then(r#"Surface Area is reported and Volume shows "open""#)]
 fn then_open_shell_area_only(world: &mut BddWorld) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+    expect::text_shown(world, &["Surface Area", "open"]);
 }
 
 #[given("a surface with one tight bend")]
@@ -101,8 +100,7 @@ fn then_min_max_curvature_locators(world: &mut BddWorld) {
 
 #[then(r#"one locator labelled "constant" is placed"#)]
 fn then_constant_curvature_locator(world: &mut BddWorld) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+    expect::text_shown(world, &["constant"]);
 }
 
 #[given(regex = r#"^a hood surface (?:with a ground reference|set with ground at 0)$"#)]

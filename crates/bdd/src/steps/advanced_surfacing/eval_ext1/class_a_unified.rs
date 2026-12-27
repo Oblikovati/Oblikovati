@@ -2,12 +2,13 @@
 //! Unified Class-A panel and feature edit steps (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_camera_pose_valid, assert_surface_health_and_bodies,
+    assert_camera_pose_valid, assert_feature_healthy, assert_surface_health_and_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     double_click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
     set_normal_debug, tap_named_key,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,20 +19,17 @@ fn given_part_open_no_preselection(world: &mut BddWorld) {
 
 #[then("its dockable Properties panel opens with focus on the first required Selector Slot")]
 fn then_properties_panel_focuses_first_slot(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    expect::panel_open(world, &["Properties"], true);
 }
 
 #[then("OK and Apply and create new are disabled until all required Selector Slots are populated")]
 fn then_ok_and_apply_new_gated(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    expect::widget_enabled(world, &["OK", "Apply and create new"], false);
 }
 
 #[then("no Demo Defaults mode or synthetic geometry dimensions are shown")]
 fn then_no_demo_defaults_or_synthetic_dims(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    expect::text_absent(world, &["Demo Defaults"]);
 }
 
 #[given(
@@ -90,8 +88,7 @@ fn when_choose_edit_feature(world: &mut BddWorld) {
     "the dockable Properties panel reopens seeded with the stored input references, Class-A options and parameter expressions"
 )]
 fn then_properties_panel_reopens_seeded(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    expect::panel_open(world, &["Properties"], true);
 }
 
 #[then("clicking Cancel restores the prior committed state unchanged")]
@@ -114,8 +111,8 @@ fn when_pull_interior_cv_normal(world: &mut BddWorld) {
     "a parametric CV Sculpt feature is appended in the Model Browser without breaking upstream associativity"
 )]
 fn then_cv_sculpt_appended_preserving_associativity(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    assert_feature_healthy(world, "CV Sculpt");
+    expect::browser_rows(world, &["CV Sculpt"], true);
 }
 
 #[when("I modify an upstream driving curve")]

@@ -2,7 +2,8 @@
 //! Studio deform and modifier steps (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_camera_pose_valid, assert_surface_health_and_bodies,
+    assert_bodies_finite, assert_camera_pose_valid, assert_feature_healthy,
+    assert_features_healthy_min, assert_surface_health_and_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_transaction_and_status_live, click_ui, ensure_cv_curve, ensure_part_doc,
@@ -23,8 +24,7 @@ fn when_run_dynamo_script_creates_curve(world: &mut BddWorld) {
 
 #[then("the curve appears in the scene")]
 fn then_curve_appears_in_scene(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    assert_feature_healthy(world, "Curve");
 }
 
 #[given("no visual-programming runtime is installed")]
@@ -49,8 +49,7 @@ fn when_run_player_with_curve(world: &mut BddWorld) {
 
 #[then("the offset curve is created in the scene")]
 fn then_offset_curve_created(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    assert_features_healthy_min(world, 2);
 }
 
 #[given("a script input expecting a curve")]
@@ -130,6 +129,5 @@ fn when_update_multiple_outputs_on(world: &mut BddWorld) {
 
 #[then("three deformed copies are created")]
 fn then_three_deformed_copies_created(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    assert_bodies_finite(world, 4);
 }

@@ -7,6 +7,7 @@ use crate::steps::advanced_surfacing::assertions::{
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,9 +27,9 @@ fn when_measure_angle(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^(?:a locator displays|the angle shows) (\d+(?:\.\d+)?)(?: degrees)?$"#)]
-fn then_angle_displays(world: &mut BddWorld, _expected_deg: f64) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_angle_displays(world: &mut BddWorld, expected_deg: f64) {
+    let want = format!("{expected_deg}");
+    expect::text_shown(world, &[want.as_str()]);
 }
 
 #[given("a semicircle of radius 10 mm")]
@@ -53,15 +54,15 @@ fn when_drag_arc_marker_percent(world: &mut BddWorld, pct: f64) {
 }
 
 #[then(regex = r#"^a locator displays about (\d+(?:\.\d+)?) mm$"#)]
-fn then_locator_about_mm(world: &mut BddWorld, _expected: f64) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_locator_about_mm(world: &mut BddWorld, expected: f64) {
+    let want = format!("{expected}");
+    expect::text_shown(world, &[want.as_str()]);
 }
 
 #[then(regex = r#"^the partial length shows (\d+(?:\.\d+)?)$"#)]
-fn then_partial_length_shows(world: &mut BddWorld, _expected: f64) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_partial_length_shows(world: &mut BddWorld, expected: f64) {
+    let want = format!("{expected}");
+    expect::text_shown(world, &[want.as_str()]);
 }
 
 #[given("a circle of radius 10 mm")]
@@ -90,15 +91,14 @@ fn when_measure_radius_straight_line(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^a locator displays (\d+(?:\.\d+)?) mm$"#)]
-fn then_locator_displays_mm(world: &mut BddWorld, _expected: f64) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+fn then_locator_displays_mm(world: &mut BddWorld, expected: f64) {
+    let want = format!("{expected}");
+    expect::text_shown(world, &[want.as_str()]);
 }
 
 #[then("the label shows infinity")]
 fn then_label_shows_infinity(world: &mut BddWorld) {
-    assert_mass_properties_finite(world);
-    assert_surface_health_and_bodies(world, 0);
+    expect::text_shown(world, &["infinity"]);
 }
 
 #[given("a nearly planar curve and a construction plane")]
