@@ -78,23 +78,14 @@ impl PartDocument {
     /// column goes away with its parameter or its feature.
     pub(super) fn current_table(&self) -> Option<IpartFactory> {
         let mut table = self.ipart_factory()?.clone();
-        let columns = table.columns.iter();
-        let shown = columns.map(|column| (column.id.clone(), self.shown_value(&column.kind)));
-        let shown: Vec<_> = shown.collect();
+        let shown: Vec<_> = table
+            .columns
+            .iter()
+            .map(|column| (column.id.clone(), self.shown_value(&column.kind)))
+            .collect();
         let active = table.active_member;
         for (column, value) in shown {
-            match value {
-                None => {
-                    table.remove_column(&column);
-                }
-                Some(None) => {}
-                Some(Some(value)) => {
-                    let mut rows = table.members.iter_mut();
-                    if let Some(row) = rows.find(|row| row.id == active) {
-                        row.values.insert(column, value);
-                    }
-                }
-            }
+            apply_shown_column(&mut table, active, column, value);
         }
         Some(table)
     }
@@ -172,6 +163,25 @@ impl PartDocument {
             stored.map_err(|cause| refused(cause.to_string()))?;
         }
         Ok(())
+    }
+}
+
+fn apply_shown_column(
+    table: &mut IpartFactory,
+    active: u64,
+    column: String,
+    value: Option<Option<String>>,
+) {
+    match value {
+        None => {
+            table.remove_column(&column);
+        }
+        Some(None) => {}
+        Some(Some(value)) => {
+            if let Some(row) = table.members.iter_mut().find(|row| row.id == active) {
+                row.values.insert(column, value);
+            }
+        }
     }
 }
 

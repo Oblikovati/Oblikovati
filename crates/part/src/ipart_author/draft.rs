@@ -117,11 +117,7 @@ impl IpartDraft {
         };
         let wrong = || format!("cell {cell:?}: expected a member and a column of the table");
         let (row, column) = cell.split_once('/').ok_or_else(wrong)?;
-        let position = column.parse::<usize>().ok();
-        let columns = &self.table.columns;
-        let id = position
-            .and_then(|at| columns.get(at))
-            .map(|it| it.id.clone());
+        let id = self.column_id(column);
         let member = self.member(row)?;
         match (column, id) {
             ("name", _) => member.member_name = text,
@@ -134,6 +130,11 @@ impl IpartDraft {
         Ok(())
     }
 
+    fn column_id(&self, column: &str) -> Option<String> {
+        let at = column.parse::<usize>().ok()?;
+        Some(self.table.columns.get(at)?.id.clone())
+    }
+
     fn member(&mut self, row: &str) -> Result<&mut IpartMember, String> {
         let id = row.parse::<u64>().ok();
         let mut members = self.table.members.iter_mut();
@@ -144,30 +145,47 @@ impl IpartDraft {
 
 fn parameter_sources(part: &PartDocument) -> Vec<Source> {
     let sheet = part.parameters();
-    let states = sheet
+    sheet
         .ids()
         .iter()
-        .filter_map(|id| Some((*id, sheet.get(*id)?)));
-    let driving = states.filter(|(_, it)| it.kind == MODEL_PARAM || it.kind == USER_PARAM);
-    let source = |(id, state): (u64, _)| {
-        let state: &oblikovati_parameters::ParameterState<u64> = state;
-        let mut features = part.features().features().iter();
-        let owner = features.find(|feature| {
-            let reads = feature.definition().reads();
-            state.kind == MODEL_PARAM && reads.keys().contains(&FeatureReadKey::Parameter(id))
-        });
-        Source {
-            tab: PARAMETERS,
-            label: owner.map_or_else(
-                || state.name.clone(),
-                |feature| format!("{} {}", feature.name(), state.name),
-            ),
-            header: state.name.clone(),
-            kind: IpartColumnKind::Parameter { parameter_id: id },
-            value: state.source.clone(),
-        }
-    };
-    driving.map(source).collect()
+        .filter_map(|id| Some((*id, sheet.get(*id)?)))
+        .filter(|(_, it)| it.kind == MODEL_PARAM || it.kind == USER_PARAM)
+        .map(|(id, state)| parameter_source_entry(part, id, state))
+        .collect()
+}
+
+fn parameter_source_entry(
+    part: &PartDocument,
+    id: u64,
+    state: &oblikovati_parameters::ParameterState<u64>,
+) -> Source {
+    let label = parameter_owner_label(part, id, state);
+    Source {
+        tab: PARAMETERS,
+        label,
+        header: state.name.clone(),
+        kind: IpartColumnKind::Parameter { parameter_id: id },
+        value: state.source.clone(),
+    }
+}
+
+fn parameter_owner_label(
+    part: &PartDocument,
+    id: u64,
+    state: &oblikovati_parameters::ParameterState<u64>,
+) -> String {
+    let owner = part.features().features().iter().find(|feature| {
+        state.kind == MODEL_PARAM
+            && feature
+                .definition()
+                .reads()
+                .keys()
+                .contains(&FeatureReadKey::Parameter(id))
+    });
+    owner.map_or_else(
+        || state.name.clone(),
+        |feature| format!("{} {}", feature.name(), state.name),
+    )
 }
 
 fn property_sources(part: &PartDocument) -> Vec<Source> {
