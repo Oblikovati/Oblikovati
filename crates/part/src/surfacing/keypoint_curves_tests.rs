@@ -62,25 +62,6 @@ fn keypoint_arc_three_point_hits_all_points_and_exact_radius() {
 }
 
 #[test]
-fn keypoint_ellipse_satisfies_exact_conic_equation() {
-    let center = [2.0, -1.0, 0.5];
-    let a = 6.0;
-    let b = 2.5;
-    let major = [a, 0.0, 0.0];
-    let minor = [0.0, b, 0.0];
-    let ellipse = keypoint_ellipse(center, major, minor).expect("ellipse");
-
-    for i in 0..=48 {
-        let t = i as f64 / 48.0;
-        let d = vec3::sub(ellipse.eval(t), center);
-        let conic = (d[0] / a).powi(2) + (d[1] / b).powi(2);
-        let err = (conic - 1.0).abs();
-        assert!(err < 1e-12, "ellipse conic error {err} at t={t}");
-        assert!(d[2].abs() < 1e-12);
-    }
-}
-
-#[test]
 fn keypoint_line_is_exact_linear_interpolation() {
     let line = keypoint_line([1.0, 2.0, 3.0], [5.0, -2.0, 7.0]).expect("line");
     assert!(vec3::dist(line.eval(0.5), [3.0, 0.0, 5.0]) < 1e-12);

@@ -7,18 +7,17 @@ use super::super::{
     blend_curve::{BlendCurveSpec, BlendEndpointState, build_blend_curve},
     curves::NurbsCurve3D,
     primary_surfaces::{NurbsSurfacePatch, skin_surface},
-    tool_contract::{ClassAContinuityTolerances, ContinuityOrder},
+    tool_contract::ContinuityOrder,
 };
 use super::edge_eval::clamped_bezier_knots;
 use super::fillet_solver::{
-    FilletStation, closest_surface_uv, surface_normal_curvature, trace_fillet_stations_symmetric,
+    FilletStation, surface_normal_curvature, trace_fillet_stations_symmetric,
 };
 use super::fillet_trim::{SurfaceFilletResult, assemble_fillet_result};
 use crate::vec3;
 use serde::{Deserialize, Serialize};
 
 const GEOM_EPS: f64 = 1e-12;
-const CM_TO_MM: f64 = 10.0;
 
 /// Cross-section profile law for a Class-A surface fillet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -227,28 +226,6 @@ impl SurfaceFilletSpec {
     }
 }
 
-/// Contact-line G0/G1 verification report between a fillet strip and its two support surfaces.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FilletContactReport {
-    pub max_gap_a_mm: f64,
-    pub max_gap_b_mm: f64,
-    pub max_normal_angle_a_deg: f64,
-    pub max_normal_angle_b_deg: f64,
-}
-
-impl FilletContactReport {
-    /// Return `true` if both contact rails satisfy G0 position and G1 tangency within `tol`.
-    ///
-    /// Example: `assert!(report.satisfies_g1(ClassAContinuityTolerances::default()));`
-    pub fn satisfies_g1(&self, tol: ClassAContinuityTolerances) -> bool {
-        tol.passes_g0(self.max_gap_a_mm)
-            && tol.passes_g0(self.max_gap_b_mm)
-            && tol.passes_g1(self.max_normal_angle_a_deg)
-            && tol.passes_g1(self.max_normal_angle_b_deg)
-    }
-}
-
 /// Build a clean NURBS fillet strip between `spec.surface_a` and `spec.surface_b`.
 ///
 /// The resulting patch has `v = 0` on `surface_a`, `v = 1` on `surface_b`, and `u` running
@@ -323,53 +300,6 @@ pub(crate) fn build_fillet_patch_and_stations(
     let raw = skin_surface(&sections).map_err(|e| e.to_string())?;
     let patch = transpose_patch(&raw)?;
     Ok((patch, stations))
-}
-
-/// Measure contact position gaps (mm) and normal tangency angles (deg) along both rails
-/// (`v = 0` on `surface_a`, `v = 1` on `surface_b`) of `fillet`.
-///
-/// Example: `let report = verify_fillet_contact(&fillet, &surf_a, &surf_b, 12)?;`
-pub fn verify_fillet_contact(
-    fillet: &NurbsSurfacePatch,
-    surface_a: &NurbsSurfacePatch,
-    surface_b: &NurbsSurfacePatch,
-    samples: usize,
-) -> Result<FilletContactReport, String> {
-    let n = samples.max(2);
-    let (u0, u1) = fillet.u_domain();
-    let (v0, v1) = fillet.v_domain();
-
-    let mut max_gap_a = 0.0_f64;
-    let mut max_gap_b = 0.0_f64;
-    let mut max_ang_a = 0.0_f64;
-    let mut max_ang_b = 0.0_f64;
-
-    for i in 0..=n {
-        let u = u0 + (u1 - u0) * (i as f64) / (n as f64);
-
-        let pa = fillet.eval(u, v0);
-        let (ua, va) = closest_surface_uv(surface_a, pa);
-        max_gap_a = max_gap_a.max(vec3::dist(pa, surface_a.eval(ua, va)) * CM_TO_MM);
-        if let (Some(nf), Some(na)) = (fillet.normal(u, v0), surface_a.normal(ua, va)) {
-            let ang = vec3::dot(nf, na).abs().clamp(0.0, 1.0).acos().to_degrees();
-            max_ang_a = max_ang_a.max(ang);
-        }
-
-        let pb = fillet.eval(u, v1);
-        let (ub, vb) = closest_surface_uv(surface_b, pb);
-        max_gap_b = max_gap_b.max(vec3::dist(pb, surface_b.eval(ub, vb)) * CM_TO_MM);
-        if let (Some(nf), Some(nb)) = (fillet.normal(u, v1), surface_b.normal(ub, vb)) {
-            let ang = vec3::dot(nf, nb).abs().clamp(0.0, 1.0).acos().to_degrees();
-            max_ang_b = max_ang_b.max(ang);
-        }
-    }
-
-    Ok(FilletContactReport {
-        max_gap_a_mm: max_gap_a,
-        max_gap_b_mm: max_gap_b,
-        max_normal_angle_a_deg: max_ang_a,
-        max_normal_angle_b_deg: max_ang_b,
-    })
 }
 
 fn build_fillet_section(

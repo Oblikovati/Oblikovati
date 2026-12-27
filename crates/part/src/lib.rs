@@ -23,9 +23,6 @@ mod prism_name;
 mod shape_generator;
 mod sketch_placement;
 mod sketch_projection;
-// The commands Surface.* and Freeform.* have no slice yet, and this is the only implementation of
-// their geometry. The parity check of #4308 decides which modules get a slice and which go.
-#[allow(dead_code, unused_imports)]
 mod surfacing;
 #[cfg(test)]
 mod tests;
@@ -39,9 +36,6 @@ mod vec3 {
 }
 mod dependency {
     pub(crate) use oblikovati_foundation::{DependencyError, DependencyGraph};
-}
-mod named_view {
-    pub(crate) use oblikovati_foundation::{NamedViewCamera, NamedViews};
 }
 mod quantity {
     pub(crate) use oblikovati_foundation::{Dimension, Quantity};

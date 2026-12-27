@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::surfacing::tool_contract::ClassAContinuityTolerances;
 
 fn parent_curves() -> (NurbsCurve3D, NurbsCurve3D) {
     let curve_a = NurbsCurve3D::from_cvs(
@@ -55,7 +56,7 @@ fn blend_curves_satisfy_g0_g1_g2_g3_within_class_a_tolerances() {
             scale_a: 1.0,
             scale_b: 1.0,
         };
-        let blend = spec.build().expect("blend curve");
+        let blend = build_blend_curve(&spec).expect("blend curve");
         assert_eq!(blend.degree, expected_degree);
 
         let ja =

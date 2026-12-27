@@ -3,7 +3,6 @@
 //! (Sederberg & Parry, 1986; Milestone M49 P4, #4259).
 
 use super::DeformError;
-use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 use serde::{Deserialize, Serialize};
 
@@ -82,14 +81,6 @@ impl LatticeFfdBox {
         })
     }
 
-    /// Return the 3D position of lattice control point `(i, j, k)`.
-    ///
-    /// Example: `let cp = ffd.lattice_point(1, 1, 0)?;`
-    pub fn lattice_point(&self, i: usize, j: usize, k: usize) -> Result<[f64; 3], DeformError> {
-        let idx = self.flat_index(i, j, k)?;
-        Ok(self.control_points[idx])
-    }
-
     /// Translate lattice control point `(i, j, k)` by `delta`.
     ///
     /// Example: `ffd.move_lattice_point(1, 1, 1, [0.0, 0.0, 2.5])?;`
@@ -146,31 +137,6 @@ impl LatticeFfdBox {
     /// Example: `let q = ffd.deform_point([2.0, 3.0, 4.0]);`
     pub fn deform_point(&self, p: [f64; 3]) -> [f64; 3] {
         self.eval_point(p)
-    }
-
-    /// Deform a 3D NURBS curve by transforming its control points through the lattice,
-    /// preserving degree, knot vector, rational weights, and periodicity.
-    ///
-    /// Example: `let deformed = ffd.deform_curve(&curve)?;`
-    pub fn deform_curve(&self, curve: &NurbsCurve3D) -> Result<NurbsCurve3D, DeformError> {
-        self.validate()?;
-        let mut control_points = Vec::with_capacity(curve.control_points.len());
-        for &pt in &curve.control_points {
-            let deformed = self.deform_point(pt);
-            if deformed.iter().any(|c| !c.is_finite()) {
-                return Err(DeformError::InvalidInput(
-                    "deformed curve control point is non-finite".into(),
-                ));
-            }
-            control_points.push(deformed);
-        }
-        Ok(NurbsCurve3D {
-            degree: curve.degree,
-            control_points,
-            weights: curve.weights.clone(),
-            knots: curve.knots.clone(),
-            periodic: curve.periodic,
-        })
     }
 
     /// Deform a tensor-product NURBS surface patch by transforming its control vertex grid

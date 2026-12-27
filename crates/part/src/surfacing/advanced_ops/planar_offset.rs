@@ -4,7 +4,6 @@
 
 use super::super::{
     curves::NurbsCurve3D,
-    fillets_blends::{FlangeDirection, FlangeSpec, SurfaceEdgeSide, build_flange},
     primary_surfaces::{
         NurbsSurfacePatch,
         basis::{collocation_matrix, greville_abscissae, solve_linear_system},
@@ -197,51 +196,6 @@ pub fn variable_offset_surface(
         None,
     )
     .map_err(|e| e.to_string())
-}
-
-/// Build coordinated draft flanges along a multi-surface chain sharing a common die-pull direction.
-///
-/// Each `(patches[i], edge_sides[i])` produces a draft flange tilted by `draft_angle_deg`
-/// from `pull_dir` with ruling length `length` (`cm`).
-///
-/// Example: `let flanges = multi_surface_draft(&[p0, p1], &[SurfaceEdgeSide::VMax, SurfaceEdgeSide::VMax], [0.,0.,1.], 5.0, 2.0)?;`
-pub fn multi_surface_draft(
-    patches: &[NurbsSurfacePatch],
-    edge_sides: &[SurfaceEdgeSide],
-    pull_dir: [f64; 3],
-    draft_angle_deg: f64,
-    length: f64,
-) -> Result<Vec<NurbsSurfacePatch>, String> {
-    if patches.is_empty() {
-        return Err("multi_surface_draft requires at least one surface patch".into());
-    }
-    if patches.len() != edge_sides.len() {
-        return Err(format!(
-            "multi_surface_draft patches length ({}) != edge_sides length ({})",
-            patches.len(),
-            edge_sides.len()
-        ));
-    }
-    if !pull_dir.iter().all(|c| c.is_finite()) || vec3::norm(pull_dir) <= GEOM_EPS {
-        return Err("multi_surface_draft pull_dir must be finite and non-zero".into());
-    }
-
-    let mut result = Vec::with_capacity(patches.len());
-    for (idx, (patch, &edge)) in patches.iter().zip(edge_sides.iter()).enumerate() {
-        let spec = FlangeSpec {
-            base_surface: patch.clone(),
-            edge,
-            direction: FlangeDirection::PullDirection(pull_dir),
-            draft_angle_deg,
-            length,
-            crown: 0.0,
-            flip: false,
-        };
-        let flange = build_flange(&spec)
-            .map_err(|e| format!("multi_surface_draft patch[{idx}] failed: {e}"))?;
-        result.push(flange);
-    }
-    Ok(result)
 }
 
 fn sample_closed_boundary(boundary: &NurbsCurve3D) -> Result<Vec<[f64; 3]>, String> {

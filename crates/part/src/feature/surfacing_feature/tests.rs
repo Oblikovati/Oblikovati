@@ -134,8 +134,12 @@ fn recipe_round_trips_for_all_primary_operations() {
             spans: None,
         },
         SurfacingOperation::SetPlanar {
-            boundary: crate::surfacing::keypoint_circle([0.0; 3], [0.0, 0.0, 1.0], 2.0)
-                .expect("circle"),
+            boundary: crate::surfacing::keypoint_curves::keypoint_circle(
+                [0.0; 3],
+                [0.0, 0.0, 1.0],
+                2.0,
+            )
+            .expect("circle"),
             planarity_tol: 1e-4,
         },
         SurfacingOperation::SurfaceOffset {

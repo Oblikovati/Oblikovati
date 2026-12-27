@@ -3,13 +3,12 @@
 //! Class-A cross-boundary continuity measurement (Milestone M49 P1, #4252).
 
 use super::super::{
-    blend_curve::{CurveEnd, measure_curve_junction_continuity},
+    blend_curve::CurveEnd,
     curves::NurbsCurve3D,
     primary_surfaces::{
         NurbsSurfacePatch,
         basis::{basis_functions, find_span},
     },
-    tool_contract::{ClassAContinuityTolerances, ContinuityOrder},
 };
 use crate::vec3;
 use serde::{Deserialize, Serialize};
@@ -71,46 +70,6 @@ pub struct EdgePointFrame {
     pub edge_tangent: [f64; 3],
     pub outward_tangent: [f64; 3],
     pub normal: [f64; 3],
-}
-
-/// Measured worst-case geometric continuity across a junction between two surface edges.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SurfaceJunctionContinuity {
-    /// Maximum 3D position gap along the shared edge in millimetres (`cm * 10`).
-    pub position_gap_mm: f64,
-    /// Maximum cross-boundary tangent angle deviation in degrees (`0.0..=180.0`).
-    pub tangent_angle_deg: f64,
-    /// Maximum surface normal angle deviation in degrees (`0.0..=90.0`).
-    pub normal_angle_deg: f64,
-    /// Maximum relative cross-boundary curvature deviation.
-    pub curvature_relative_dev: f64,
-    /// Maximum relative cross-boundary curvature-rate deviation.
-    pub curvature_rate_relative_dev: f64,
-}
-
-impl SurfaceJunctionContinuity {
-    /// Return `true` if the measured surface junction satisfies `order` within `tol`.
-    ///
-    /// Example: `assert!(report.satisfies(ContinuityOrder::G2Curvature, ClassAContinuityTolerances::default()));`
-    pub fn satisfies(&self, order: ContinuityOrder, tol: ClassAContinuityTolerances) -> bool {
-        let rank = continuity_rank(order);
-        if !tol.passes_g0(self.position_gap_mm) {
-            return false;
-        }
-        if rank >= 1
-            && (!tol.passes_g1(self.tangent_angle_deg) || !tol.passes_g1(self.normal_angle_deg))
-        {
-            return false;
-        }
-        if rank >= 2 && self.curvature_relative_dev > tol.curvature_ratio {
-            return false;
-        }
-        if rank >= 3 && self.curvature_rate_relative_dev > tol.curvature_rate_ratio {
-            return false;
-        }
-        true
-    }
 }
 
 /// Extract the exact clamped boundary curve along `side` as a `NurbsCurve3D` on `[0.0, 1.0]`.
@@ -283,65 +242,6 @@ pub fn eval_edge_frame(
         outward_tangent,
         normal,
     })
-}
-
-/// Measure worst-case G0/G1/G2/G3 continuity across the boundary junction between
-/// `(patch_a, side_a)` and `(patch_b, side_b)` over `samples + 1` uniform stations.
-///
-/// Example: `let rep = measure_surface_junction_continuity(&a, SurfaceEdgeSide::UMax, &blend, SurfaceEdgeSide::VMin, false, 16)?;`
-pub fn measure_surface_junction_continuity(
-    patch_a: &NurbsSurfacePatch,
-    side_a: SurfaceEdgeSide,
-    patch_b: &NurbsSurfacePatch,
-    side_b: SurfaceEdgeSide,
-    flip_b: bool,
-    samples: usize,
-) -> Result<SurfaceJunctionContinuity, String> {
-    let n = samples.max(2);
-    let end_a = side_a.curve_end();
-    let end_b = side_b.curve_end();
-
-    let mut max_pos = 0.0_f64;
-    let mut max_tan = 0.0_f64;
-    let mut max_norm = 0.0_f64;
-    let mut max_curv = 0.0_f64;
-    let mut max_rate = 0.0_f64;
-
-    for i in 0..=n {
-        let s_a = (i as f64) / (n as f64);
-        let s_b = if flip_b { 1.0 - s_a } else { s_a };
-        let iso_a = extract_isoparam_across(patch_a, side_a, s_a)?;
-        let iso_b = extract_isoparam_across(patch_b, side_b, s_b)?;
-        let m = measure_curve_junction_continuity(&iso_a, end_a, &iso_b, end_b);
-        max_pos = max_pos.max(m.position_gap_mm);
-        max_tan = max_tan.max(m.tangent_angle_deg);
-        max_curv = max_curv.max(m.curvature_relative_dev);
-        max_rate = max_rate.max(m.curvature_rate_relative_dev);
-
-        let (ua, va) = side_a.surface_uv(patch_a, s_a);
-        let (ub, vb) = side_b.surface_uv(patch_b, s_b);
-        if let (Some(na), Some(nb)) = (patch_a.normal(ua, va), patch_b.normal(ub, vb)) {
-            let dot = vec3::dot(na, nb).abs().clamp(0.0, 1.0);
-            max_norm = max_norm.max(dot.acos().to_degrees());
-        }
-    }
-
-    Ok(SurfaceJunctionContinuity {
-        position_gap_mm: max_pos,
-        tangent_angle_deg: max_tan,
-        normal_angle_deg: max_norm,
-        curvature_relative_dev: max_curv,
-        curvature_rate_relative_dev: max_rate,
-    })
-}
-
-pub(crate) fn continuity_rank(order: ContinuityOrder) -> usize {
-    match order {
-        ContinuityOrder::FreeBoundary | ContinuityOrder::G0Position => 0,
-        ContinuityOrder::G1Tangent | ContinuityOrder::ImpliedTangent => 1,
-        ContinuityOrder::G2Curvature | ContinuityOrder::ImpliedCurvature => 2,
-        ContinuityOrder::G3CurvatureRate => 3,
-    }
 }
 
 pub(crate) fn clamped_bezier_knots(degree: usize) -> Vec<f64> {

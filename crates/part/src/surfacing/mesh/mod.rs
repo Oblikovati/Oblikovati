@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Hybrid triangle mesh processing, OBJ/XYZ I/O, scan repair, smoothing, decimation,
-//! planar slicing, and Mesh-to-NURBS surface fitting (Milestone M49 P4, #4258).
+//! Hybrid triangle mesh processing, OBJ I/O, scan repair, smoothing, decimation,
+//! and Mesh-to-NURBS surface fitting (Milestone M49 P4, #4258).
 
-pub mod cloud_to_mesh;
 mod decimate_large;
 pub mod fit_nurbs;
 pub mod io;
 pub mod ops_ext;
-pub mod options;
 pub mod repair;
 mod repair_helpers;
 
@@ -16,25 +14,12 @@ mod ops_ext_tests;
 #[cfg(test)]
 mod tests;
 
-pub use cloud_to_mesh::{
-    CloudToMeshOptions, EstimatedCloudTolerances, estimate_cloud_tolerances,
-    estimate_cloud_tolerances_from_spacing, triangulate_point_cloud,
-};
-
-pub use fit_nurbs::{MeshFitReport, fit_nurbs_patch_to_points};
-pub use io::{PointCloud3D, TriangleMesh};
-pub use ops_ext::{
-    mesh_collar, mesh_cut_with_plane, mesh_extract_boundaries, mesh_offset,
-    mesh_reverse_orientation, mesh_stitch,
-};
-pub use options::{
-    MeshHoleFillOptionWindowState, MeshHoleFillQuality, MeshReduceMode,
-    MeshReduceOptionWindowState, MeshSmoothOptionWindowState, MeshSmoothSelectionMode,
-};
+pub use fit_nurbs::fit_nurbs_patch_to_points;
+pub use io::TriangleMesh;
+pub use ops_ext::mesh_offset;
 pub use repair::{
-    HoleFillReport, decimate_mesh_shortest_edge, fill_planar_boundary_holes,
-    fill_planar_boundary_holes_with_max_size, remove_degenerate_triangles, slice_mesh_with_plane,
-    taubin_smooth_mesh, weld_duplicate_vertices,
+    decimate_mesh_shortest_edge, fill_planar_boundary_holes_with_max_size, taubin_smooth_mesh,
+    weld_duplicate_vertices,
 };
 
 use super::primary_surfaces::PrimarySurfaceError;

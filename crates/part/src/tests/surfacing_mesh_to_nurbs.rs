@@ -7,9 +7,8 @@ use crate::tests::harness::TestSnapshotExt as _;
 use crate::tests::harness::oblikovati_martensite::TransientBrepRegistry;
 use crate::tests::harness::oblikovati_model::feature::non_parametric_base::BrepBodyModel;
 use crate::tests::harness::oblikovati_model::surfacing::mesh::{
-    PointCloud3D, TriangleMesh, decimate_mesh_shortest_edge, fill_planar_boundary_holes,
-    fit_nurbs_patch_to_points, remove_degenerate_triangles, taubin_smooth_mesh,
-    weld_duplicate_vertices,
+    TriangleMesh, decimate_mesh_shortest_edge, fill_planar_boundary_holes_with_max_size,
+    fit_nurbs_patch_to_points, taubin_smooth_mesh, weld_duplicate_vertices,
 };
 use martensite_tkgeombase::gprop::GProps;
 use martensite_tktopalgo::{brep_check::BRepCheckAnalyzer, brep_gprop::BRepGProp};
@@ -53,21 +52,19 @@ fn certify_nurbs_body(reg: &mut TransientBrepRegistry, body: &BrepBodyModel, lab
 }
 
 #[test]
-fn xyz_point_cloud_fits_to_certified_martensite_nurbs_brep() {
-    let mut xyz = String::from("# Curved dome scan in database units (cm)\n\n");
+fn point_cloud_fits_to_certified_martensite_nurbs_brep() {
+    let mut points = Vec::new();
     for iu in 0..=14 {
         let x = -5.0 + 10.0 * (iu as f64 / 14.0);
         for iv in 0..=14 {
             let y = -4.0 + 8.0 * (iv as f64 / 14.0);
             let z = 1.5 * (-(x * x + y * y) / 30.0).exp();
-            let _ = writeln!(xyz, "{x:.6} {y:.6} {z:.6}");
+            points.push([x, y, z]);
         }
     }
+    assert_eq!(points.len(), 225);
 
-    let cloud = PointCloud3D::from_xyz_str(&xyz).expect("parse XYZ scan");
-    assert_eq!(cloud.points.len(), 225);
-
-    let fit = fit_nurbs_patch_to_points(&cloud.points, 3, 3, 6, 6).expect("fit NURBS to XYZ");
+    let fit = fit_nurbs_patch_to_points(&points, 3, 3, 6, 6).expect("fit NURBS to points");
     assert!(
         fit.rms_deviation < 1e-2,
         "expected small RMS deviation for smooth dome, got {}",
@@ -131,11 +128,8 @@ fn obj_curved_scan_mesh_repair_smooth_and_fit_certifies_in_martensite() {
     let welded = weld_duplicate_vertices(&raw, 1e-4).expect("weld duplicates");
     assert_eq!(welded.vertices.len(), (nx + 1) * (ny + 1));
 
-    let cleaned = remove_degenerate_triangles(&welded, 1e-9).expect("remove degenerate");
-    assert_eq!(cleaned.triangles.len(), nx * ny * 2);
-
-    // Verify hole-fill works on a closed subset, and smooth + decimate + fit the panel.
-    let smoothed = taubin_smooth_mesh(&cleaned, 0.5, -0.53, 6, true).expect("Taubin smooth");
+    // Verify smooth + decimate + fit the panel.
+    let smoothed = taubin_smooth_mesh(&welded, 0.5, -0.53, 6, true).expect("Taubin smooth");
     let reduced = decimate_mesh_shortest_edge(&smoothed, 140).expect("decimate");
     assert!(reduced.triangles.len() <= 140);
 
@@ -180,7 +174,8 @@ fn obj_curved_scan_mesh_repair_smooth_and_fit_certifies_in_martensite() {
         ],
     )
     .expect("open box");
-    let filled = fill_planar_boundary_holes(&open_box).expect("fill box hole");
+    let filled =
+        fill_planar_boundary_holes_with_max_size(&open_box, usize::MAX).expect("fill box hole");
     assert_eq!(filled.holes_filled, 1);
     assert!((filled.mesh.surface_area() - 24.0).abs() < 1e-9);
 }

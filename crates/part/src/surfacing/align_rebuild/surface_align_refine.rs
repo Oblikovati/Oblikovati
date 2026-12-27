@@ -352,35 +352,3 @@ pub(super) fn refine_slave_to_match_master_edge(
 
     Ok(work)
 }
-
-/// Compute maximum displacement between `before` and `after` patches (CV-wise if grids match,
-/// otherwise sampled across the parametric domain).
-pub(super) fn max_patch_displacement(before: &NurbsSurfacePatch, after: &NurbsSurfacePatch) -> f64 {
-    if before.poles_u() == after.poles_u() && before.poles_v() == after.poles_v() {
-        let mut max_d = 0.0_f64;
-        for (row_old, row_new) in before.cv_grid.iter().zip(after.cv_grid.iter()) {
-            for (&p_old, &p_new) in row_old.iter().zip(row_new.iter()) {
-                max_d = max_d.max(vec3::dist(p_old, p_new));
-            }
-        }
-        return max_d;
-    }
-    let (u0_b, u1_b) = before.u_domain();
-    let (v0_b, v1_b) = before.v_domain();
-    let (u0_a, u1_a) = after.u_domain();
-    let (v0_a, v1_a) = after.v_domain();
-    let n = 17_usize;
-    let mut max_d = 0.0_f64;
-    for iu in 0..n {
-        let su = iu as f64 / (n - 1) as f64;
-        let ub = u0_b + su * (u1_b - u0_b);
-        let ua = u0_a + su * (u1_a - u0_a);
-        for iv in 0..n {
-            let sv = iv as f64 / (n - 1) as f64;
-            let vb = v0_b + sv * (v1_b - v0_b);
-            let va = v0_a + sv * (v1_a - v0_a);
-            max_d = max_d.max(vec3::dist(before.eval(ub, vb), after.eval(ua, va)));
-        }
-    }
-    max_d
-}

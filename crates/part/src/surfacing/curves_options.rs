@@ -52,57 +52,6 @@ impl KnotSpacing {
     }
 }
 
-/// Serializable specification for Alias-parity CV Curve creation (`UI-COMPARE.md §1`).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CvCurveSpec {
-    pub degree: usize,
-    pub control_points: Vec<[f64; 3]>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub weights: Option<Vec<f64>>,
-    #[serde(default)]
-    pub knot_spacing: KnotSpacing,
-    #[serde(default)]
-    pub progressive_degree: bool,
-}
-
-impl CvCurveSpec {
-    /// Build the 3D NURBS CV curve respecting `knot_spacing` and `progressive_degree`.
-    pub fn build(&self) -> Result<NurbsCurve3D, String> {
-        NurbsCurve3D::from_cvs_with_options(
-            self.degree,
-            self.control_points.clone(),
-            self.weights.clone(),
-            self.knot_spacing,
-            self.progressive_degree,
-        )
-    }
-}
-
-/// Serializable specification for Alias-parity Edit-Point Curve interpolation (`UI-COMPARE.md §4`).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EditPointCurveSpec {
-    pub degree: usize,
-    pub edit_points: Vec<[f64; 3]>,
-    #[serde(default)]
-    pub knot_spacing: KnotSpacing,
-    #[serde(default)]
-    pub progressive_degree: bool,
-}
-
-impl EditPointCurveSpec {
-    /// Build the 3D NURBS Edit-Point curve respecting `knot_spacing` and `progressive_degree`.
-    pub fn build(&self) -> Result<NurbsCurve3D, String> {
-        NurbsCurve3D::interpolate_edit_points_with_options(
-            self.degree,
-            &self.edit_points,
-            self.knot_spacing,
-            self.progressive_degree,
-        )
-    }
-}
-
 /// Request bundle for rational, custom-knot, and/or endpoint-snapped Edit-Point curve interpolation.
 #[derive(Clone, Copy, Debug)]
 pub struct EditPointInterpRequest<'a> {

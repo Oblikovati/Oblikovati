@@ -2,8 +2,6 @@
 //! Curve-on-Surface (COS) projection (normal & directional ray-surface) on NURBS patches
 //! (Milestone M49 P2, #4253).
 
-pub use super::cos_intersect::surface_plane_intersection_cos;
-
 use super::{TrimExtendError, cos_fit::fit_projection, solve_dense_system};
 use crate::feature::non_parametric_base::{
     BrepBodyModel, BrepFaceModel, BsplineCurve2dModel, BsplinePoint2,

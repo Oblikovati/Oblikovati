@@ -29,8 +29,12 @@ fn unit_patch() -> BsplineSurfaceModel {
 
 #[test]
 fn translate_rotate_and_scale_about_pivot() {
-    let mut pivot = ObjectPivot::at([1.0, 2.0, 0.0]);
-    pivot.set_axes([0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]).unwrap();
+    let pivot = ObjectPivot {
+        origin: [1.0, 2.0, 0.0],
+        x_axis: [0.0, 1.0, 0.0],
+        y_axis: [-1.0, 0.0, 0.0],
+        z_axis: [0.0, 0.0, 1.0],
+    };
 
     let rot = SurfacingTransform::RotateAxis {
         axis: [0.0, 0.0, 1.0],

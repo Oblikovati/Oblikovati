@@ -132,18 +132,6 @@ pub enum UntrimStages {
 /// Restore the full untrimmed natural domain of face `face_index` in an ADR-0044 `BrepBodyModel`
 /// by removing its UV trim loops while preserving the underlying NURBS surface.
 ///
-/// Example:
-/// ```ignore
-/// let restored = untrim_surface(&trimmed_body, 0)?;
-/// assert!(restored.faces[0].loops.is_empty());
-/// ```ignore
-pub fn untrim_surface(
-    body: &BrepBodyModel,
-    face_index: usize,
-) -> Result<BrepBodyModel, TrimExtendError> {
-    untrim_surface_stages(body, face_index, UntrimStages::All)
-}
-
 /// Untrim face `face_index` according to `stages`: `UntrimStages::All` removes all trim loops,
 /// while `UntrimStages::Last` pops only the most recent trim stage (`untrim-20`).
 pub fn untrim_surface_stages(
@@ -178,49 +166,6 @@ pub fn untrim_surface_stages(
         }
     }
     Ok(restored)
-}
-
-/// Append a subsequent interior hole UV trim loop onto an already-trimmed `BrepBodyModel` face,
-/// recording a second sequential trim stage that can be popped individually with `UntrimStages::Last`.
-pub fn append_trim_hole_uv_loop(
-    body: &BrepBodyModel,
-    face_index: usize,
-    patch: &NurbsSurfacePatch,
-    uv_loop: &[[f64; 2]],
-) -> Result<BrepBodyModel, TrimExtendError> {
-    let face = body.faces.get(face_index).ok_or_else(|| {
-        TrimExtendError::InvalidInput(format!(
-            "face_index {face_index} out of range 0..{}",
-            body.faces.len()
-        ))
-    })?;
-    if face.surface.kind != "bspline" || face.surface.bspline.is_none() {
-        return Err(TrimExtendError::InvalidInput(format!(
-            "face[{face_index}] has surface kind {:?}, expected \"bspline\" with payload",
-            face.surface.kind
-        )));
-    }
-    let cleaned = validate_and_normalize_uv_loop(patch, uv_loop)?;
-    let (u_min, u_max) = patch.u_domain();
-    let (v_min, v_max) = patch.v_domain();
-    ensure_strictly_interior(&cleaned, u_min, u_max, v_min, v_max)?;
-    let cw_loop = orient_uv_polygon(&cleaned, false);
-    let mut out = body.clone();
-    if out.faces[face_index].loops.is_empty() {
-        let natural_ccw = vec![
-            [u_min, v_min],
-            [u_max, v_min],
-            [u_max, v_max],
-            [u_min, v_max],
-        ];
-        out.faces[face_index]
-            .loops
-            .push(pcurve_loop_from_polygon(&natural_ccw));
-    }
-    out.faces[face_index]
-        .loops
-        .push(pcurve_loop_from_polygon(&cw_loop));
-    Ok(out)
 }
 
 pub(super) fn validate_and_normalize_uv_loop(
@@ -289,27 +234,6 @@ fn build_outside_faces<F: Fn(Vec<BrepLoopModel>) -> BrepFaceModel>(
         .into_iter()
         .map(|outer| make_face(vec![pcurve_loop_from_polygon(&outer)]))
         .collect())
-}
-
-fn ensure_strictly_interior(
-    pts: &[[f64; 2]],
-    u_min: f64,
-    u_max: f64,
-    v_min: f64,
-    v_max: f64,
-) -> Result<(), TrimExtendError> {
-    for (idx, p) in pts.iter().enumerate() {
-        if p[0] <= u_min + DOMAIN_TOL
-            || p[0] >= u_max - DOMAIN_TOL
-            || p[1] <= v_min + DOMAIN_TOL
-            || p[1] >= v_max - DOMAIN_TOL
-        {
-            return Err(TrimExtendError::InvalidInput(format!(
-                "hole UV loop vertex[{idx}] {p:?} must lie strictly inside ({u_min}, {u_max}) x ({v_min}, {v_max})"
-            )));
-        }
-    }
-    Ok(())
 }
 
 /// Signed area of a 2D polygon (> 0 for CCW, < 0 for CW).

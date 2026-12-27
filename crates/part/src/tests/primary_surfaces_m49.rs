@@ -8,8 +8,8 @@ use crate::tests::harness::oblikovati_martensite::TransientBrepRegistry;
 use crate::tests::harness::oblikovati_model::surfacing::{
     NurbsCurve3D,
     primary_surfaces::{
-        NurbsSurfacePatch, primitive_cylinder, primitive_plane, primitive_sphere, rail_surface,
-        revolve_nurbs_surface, skin_surface, square_coons_patch,
+        NurbsSurfacePatch, primitive_plane, primitive_sphere, primitives::primitive_cylinder,
+        rail_surface, revolve_nurbs_surface, skin_surface, square_coons_patch,
     },
 };
 use martensite_tkbrep::{
@@ -198,10 +198,12 @@ fn m49_skin_square_rail_and_revolve_pass_brep_check_and_boundary_agreement() {
 #[test]
 fn m49_unified_curve_to_surface_brep_roundtrip_and_align_chain() {
     use crate::tests::harness::oblikovati_model::surfacing::{
-        BlendCurveSpec, BlendEndpointState, ClassAContinuityTolerances, ContinuityOrder,
-        SurfaceBoundaryEdge,
-        align_rebuild::{align_surface_edge, measure_surface_edge_continuity},
-        build_blend_curve, keypoint_arc_three_point, keypoint_line,
+        BlendEndpointState, ClassAContinuityTolerances, ContinuityOrder, SurfaceBoundaryEdge,
+        align_rebuild::{
+            AlignSurfaceOptions, align_surface_edge_with_options, measure_surface_edge_continuity,
+        },
+        blend_curve::{BlendCurveSpec, build_blend_curve},
+        keypoint_curves::{keypoint_arc_three_point, keypoint_line},
     };
 
     let mut reg = TransientBrepRegistry::new();
@@ -294,12 +296,13 @@ fn m49_unified_curve_to_surface_brep_roundtrip_and_align_chain() {
     .to_brep_body_model();
     let slave = NurbsSurfacePatch::from_brep_body_first_surface(&slave_body).expect("reload slave");
 
-    let aligned = align_surface_edge(
+    let aligned = align_surface_edge_with_options(
         &master,
         SurfaceBoundaryEdge::UMax,
         &slave,
         SurfaceBoundaryEdge::UMin,
         ContinuityOrder::G1Tangent,
+        AlignSurfaceOptions::default(),
     )
     .expect("align G1");
     let report = measure_surface_edge_continuity(
@@ -322,14 +325,11 @@ fn m49_unified_curve_to_surface_brep_roundtrip_and_align_chain() {
 }
 
 #[test]
-fn m49_step6a_crowned_skin_multigen_birail_3boundary_square_and_stitched_cube() {
-    use crate::tests::harness::oblikovati_model::surfacing::{
-        ContinuityOrder,
-        primary_surfaces::{
-            RailOptions, RailTransformControl, SkinCrownMode, SkinOptions, SquareBoundarySpec,
-            primitive_cube_brep_body, rail_surface_multi, skin_surface_with_options,
-            square_patch_from_boundaries,
-        },
+fn m49_step6a_crowned_skin_and_multigen_birail() {
+    use crate::tests::harness::oblikovati_model::surfacing::primary_surfaces::{
+        SkinCrownMode, SkinOptions,
+        rail::{RailOptions, RailTransformControl, rail_surface_multi},
+        skin_surface_with_options,
     };
 
     let mut reg = TransientBrepRegistry::new();
@@ -368,56 +368,4 @@ fn m49_step6a_crowned_skin_multigen_birail_3boundary_square_and_stitched_cube() 
     .expect("multi-gen non-proportional birail");
     let (_, bi_face) = build_and_certify_patch(&mut reg, &multi_bi, "multigen_birail");
     assert_boundary_agreement(&bi_face, &multi_bi, "multigen_birail");
-
-    // 3. 3-boundary Square patch (auto-generated closing 4th edge).
-    let c0 = NurbsCurve3D::from_bezier(vec![[0.0, 0.0, 0.0], [5.0, 0.0, 0.8], [10.0, 0.0, 0.0]])
-        .expect("c0");
-    let c1 = NurbsCurve3D::from_bezier(vec![[0.0, 8.0, 0.0], [5.0, 8.0, 0.6], [10.0, 8.0, 0.0]])
-        .expect("c1");
-    let d0 = NurbsCurve3D::from_bezier(vec![[0.0, 0.0, 0.0], [0.0, 4.0, 0.7], [0.0, 8.0, 0.0]])
-        .expect("d0");
-    let sq3 = square_patch_from_boundaries(&SquareBoundarySpec {
-        curves: vec![c0, c1, d0],
-        continuities: [ContinuityOrder::G0Position; 4],
-    })
-    .expect("3-boundary square");
-    let (_, sq3_face) = build_and_certify_patch(&mut reg, &sq3, "square_3boundary");
-    assert_boundary_agreement(&sq3_face, &sq3, "square_3boundary");
-
-    // 4. Stitched 6-face NURBS Cube primitive -> 1 closed shell, 6 faces, BRepCheckAnalyzer valid,
-    //    exact analytic surface area 2*(dx*dy + dy*dz + dz*dx).
-    let (dx, dy, dz) = (5.0, 4.0, 3.0);
-    let cube_body = primitive_cube_brep_body([0.0; 3], dx, dy, dz).expect("cube brep body");
-    let res = reg
-        .create_from_model_definition(&cube_body)
-        .expect("create_from_model_definition cube");
-    assert!(res.issues.is_none(), "cube issues: {:?}", res.issues);
-    assert_eq!(res.stats.faces, 6, "expected 6 faces in stitched cube");
-    assert_eq!(
-        res.stats.shells, 1,
-        "expected 1 sewn shell in stitched cube"
-    );
-
-    let cube_shape = reg
-        .shape_for_handle(res.handle)
-        .expect("cube shape")
-        .clone();
-    let valid = BRepCheckAnalyzer::new(&cube_shape, true, false, false)
-        .expect("cube analyzer")
-        .is_valid()
-        .expect("cube is_valid");
-    assert!(valid, "stitched 6-face cube failed BRepCheckAnalyzer");
-
-    let shell = topods::shell(&cube_shape).expect("stitched cube should be a Shell");
-    assert!(
-        shell.closed().expect("shell closed"),
-        "stitched 6-face cube shell must be closed"
-    );
-
-    let expected_area = 2.0 * (dx * dy + dy * dz + dz * dx);
-    let actual_area = surface_area(&cube_shape, "stitched_cube");
-    assert!(
-        (actual_area - expected_area).abs() < 1e-4,
-        "stitched cube area {actual_area} != {expected_area}"
-    );
 }

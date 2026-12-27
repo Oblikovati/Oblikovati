@@ -7,7 +7,7 @@ use super::{
     io::{TriangleMesh, triangle_normal},
 };
 use crate::surfacing::primary_surfaces::{
-    orthogonal_unit, vec_add, vec_cross, vec_dist, vec_dot, vec_normalize, vec_scale, vec_sub,
+    orthogonal_unit, vec_add, vec_cross, vec_dot, vec_normalize, vec_scale, vec_sub,
 };
 use oblikovati_foundation::PlanarRegion;
 use std::collections::{BTreeMap, BTreeSet};
@@ -239,81 +239,4 @@ pub(crate) fn compact_mesh(verts: &[[f64; 3]], tris: &[Option<[usize; 3]>]) -> T
         vertices: out_verts,
         triangles: out_tris,
     }
-}
-
-pub(crate) fn intersect_triangle_plane(
-    pts: [[f64; 3]; 3],
-    origin: [f64; 3],
-    normal: [f64; 3],
-) -> Option<([f64; 3], [f64; 3])> {
-    let eps = crate::tolerances::SINGULARITY_TOL;
-    let d = [
-        vec_dot(vec_sub(pts[0], origin), normal),
-        vec_dot(vec_sub(pts[1], origin), normal),
-        vec_dot(vec_sub(pts[2], origin), normal),
-    ];
-    let mut hits: Vec<[f64; 3]> = Vec::new();
-    for (i, j) in [(0, 1), (1, 2), (2, 0)] {
-        if d[i].abs() <= eps {
-            push_unique_point(&mut hits, pts[i], crate::tolerances::DIRECTION_TOL);
-        } else if (d[i] > 0.0 && d[j] < 0.0) || (d[i] < 0.0 && d[j] > 0.0) {
-            let t = d[i] / (d[i] - d[j]);
-            let p = vec_add(pts[i], vec_scale(vec_sub(pts[j], pts[i]), t));
-            push_unique_point(&mut hits, p, crate::tolerances::DIRECTION_TOL);
-        }
-    }
-    if hits.len() >= 2 && vec_dist(hits[0], hits[1]) > crate::tolerances::SINGULARITY_TOL {
-        Some((hits[0], hits[1]))
-    } else {
-        None
-    }
-}
-
-fn push_unique_point(pts: &mut Vec<[f64; 3]>, p: [f64; 3], tol: f64) {
-    if !pts.iter().any(|&q| vec_dist(p, q) <= tol) {
-        pts.push(p);
-    }
-}
-
-pub(crate) fn chain_segments_into_polylines(
-    segments: &[([f64; 3], [f64; 3])],
-    tol: f64,
-) -> Vec<Vec<[f64; 3]>> {
-    let mut used = vec![false; segments.len()];
-    let mut polylines = Vec::new();
-    for start in 0..segments.len() {
-        if used[start] {
-            continue;
-        }
-        used[start] = true;
-        let mut chain = vec![segments[start].0, segments[start].1];
-        loop {
-            let mut extended = false;
-            for (i, &(a, b)) in segments.iter().enumerate() {
-                if used[i] {
-                    continue;
-                }
-                let head = chain[0];
-                let tail = *chain.last().unwrap_or(&head);
-                if vec_dist(tail, a) <= tol {
-                    chain.push(b);
-                } else if vec_dist(tail, b) <= tol {
-                    chain.push(a);
-                } else if vec_dist(head, b) <= tol {
-                    chain.insert(0, a);
-                } else if vec_dist(head, a) <= tol {
-                    chain.insert(0, b);
-                } else {
-                    continue;
-                }
-                used[i] = true;
-                extended = true;
-            }
-            if !extended {
-                break;
-            }
-        }
-        polylines.push(chain);
-    }
-    polylines
 }

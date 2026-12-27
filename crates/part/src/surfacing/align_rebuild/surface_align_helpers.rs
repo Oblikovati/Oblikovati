@@ -174,27 +174,3 @@ pub(super) fn write_boundary_row(
         }
     }
 }
-
-/// Compute discrete second-difference bending energy of the surface CV net.
-/// Lower values indicate a fairer, less oscillatory control hull.
-pub fn surface_bending_energy(patch: &NurbsSurfacePatch) -> f64 {
-    let nu = patch.poles_u();
-    let nv = patch.poles_v();
-    let mut energy = 0.0;
-    for iu in 1..nu.saturating_sub(1) {
-        for iv in 0..nv {
-            let d2 = vec3::sub(
-                vec3::add(patch.cv_grid[iu - 1][iv], patch.cv_grid[iu + 1][iv]),
-                vec3::scale(patch.cv_grid[iu][iv], 2.0),
-            );
-            energy += vec3::norm_sq(d2);
-        }
-    }
-    for row in &patch.cv_grid {
-        for poles in row.windows(3) {
-            let d2 = vec3::sub(vec3::add(poles[0], poles[2]), vec3::scale(poles[1], 2.0));
-            energy += vec3::norm_sq(d2);
-        }
-    }
-    energy
-}

@@ -1,18 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Surface trimming, untrimming, curve-on-surface projection/intersection, Class-A surface
-//! extension, and surface/shell normal orientation unification (Milestone M49 P2, #4253).
+//! Surface trimming, untrimming, curve-on-surface projection/intersection, and Class-A surface
+//! extension (Milestone M49 P2, #4253).
 
 pub mod cos;
 mod cos_fit;
 mod cos_intersect;
 pub mod extend;
 mod extend_helpers;
-pub mod orientation;
-pub mod report;
 pub mod trim;
 pub mod trim_3d;
 pub mod trim_chain;
-pub mod trim_convert;
 mod uv_notch;
 mod uv_poly;
 
@@ -23,22 +20,12 @@ mod tests;
 #[cfg(test)]
 mod tests_uv_notch;
 
-pub use cos::{CurveOnSurface2D, project_curve_onto_surface, surface_plane_intersection_cos};
+pub use cos::{CurveOnSurface2D, project_curve_onto_surface};
 pub use cos_intersect::surface_plane_section_curve;
 pub use extend::{ExtendMode, extend_surface_edge};
-pub use orientation::{ShellOrientationResult, reverse_surface_orientation, unify_shell_normals};
-pub use report::{TrimReport, compute_trim_report};
-pub use trim::{
-    TrimKeepRegion, UntrimStages, append_trim_hole_uv_loop, trim_surface_with_uv_loop,
-    untrim_surface, untrim_surface_stages,
-};
-pub use trim_3d::{
-    trim_surface_by_3d_curve, trim_surface_by_cos_strict, trim_surface_by_plane,
-    validate_cos_encloses_region,
-};
+pub use trim::{TrimKeepRegion, UntrimStages, trim_surface_with_uv_loop, untrim_surface_stages};
+pub use trim_3d::{trim_surface_by_3d_curve, trim_surface_by_plane};
 pub use trim_chain::{trim_body_by_3d_curve, trim_body_by_plane, trim_body_with_uv_loop};
-pub use trim_convert::trim_convert_uv_region;
-pub use uv_poly::clip_uv_polygon_to_unit_square;
 
 use super::primary_surfaces::PrimarySurfaceError;
 use std::fmt;

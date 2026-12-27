@@ -12,8 +12,6 @@ mod simplify_shapes;
 mod sketch_prism;
 pub(crate) mod snapshot_ops;
 pub(crate) mod snapshot_ops_ext;
-mod studio_coverage_a;
-mod studio_coverage_b;
 mod surfacing_geom_coverage;
 mod surfacing_promote_coverage;
 mod transient_brep_coverage;

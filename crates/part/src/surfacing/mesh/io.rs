@@ -163,86 +163,6 @@ impl TriangleMesh {
     }
 }
 
-/// 3D point cloud parsed from or serialized to ASCII `.xyz` scan files.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PointCloud3D {
-    pub points: Vec<[f64; 3]>,
-}
-
-impl PointCloud3D {
-    /// Construct and validate a 3D point cloud ensuring all coordinates are finite.
-    ///
-    /// Example: `let cloud = PointCloud3D::new(vec![[0.0, 0.0, 0.0], [1.0, 2.0, 3.0]])?;`
-    pub fn new(points: Vec<[f64; 3]>) -> Result<Self, MeshError> {
-        for (idx, p) in points.iter().enumerate() {
-            if p.iter().any(|c| !c.is_finite()) {
-                return Err(MeshError::InvalidXyz {
-                    line: idx + 1,
-                    message: format!("non-finite point coordinate: {p:?}"),
-                });
-            }
-        }
-        Ok(Self { points })
-    }
-
-    /// Compute axis-aligned bounding box `(min, max)`, or `None` if the cloud is empty.
-    ///
-    /// Example: `let bounds = cloud.bounding_box();`
-    pub fn bounding_box(&self) -> Option<([f64; 3], [f64; 3])> {
-        let first = *self.points.first()?;
-        let mut lo = first;
-        let mut hi = first;
-        for p in &self.points[1..] {
-            for k in 0..3 {
-                lo[k] = lo[k].min(p[k]);
-                hi[k] = hi[k].max(p[k]);
-            }
-        }
-        Some((lo, hi))
-    }
-
-    /// Parse an ASCII `.xyz` point cloud, ignoring blank lines and `#` comment lines.
-    ///
-    /// Example: `let cloud = PointCloud3D::from_xyz_str("# scan\n0.0 1.0 2.0\n")?;`
-    pub fn from_xyz_str(input: &str) -> Result<Self, MeshError> {
-        let mut points = Vec::new();
-        for (idx, raw) in input.lines().enumerate() {
-            let line_no = idx + 1;
-            let trimmed = raw.trim();
-            if trimmed.is_empty() || trimmed.starts_with('#') {
-                continue;
-            }
-            let tokens: Vec<&str> = trimmed
-                .split(|c: char| c.is_whitespace() || c == ',')
-                .filter(|s| !s.is_empty())
-                .collect();
-            if tokens.len() < 3 {
-                return Err(MeshError::InvalidXyz {
-                    line: line_no,
-                    message: format!("expected at least 3 XYZ coordinates, got {}", tokens.len()),
-                });
-            }
-            let x = parse_finite_xyz(tokens[0], "x", line_no)?;
-            let y = parse_finite_xyz(tokens[1], "y", line_no)?;
-            let z = parse_finite_xyz(tokens[2], "z", line_no)?;
-            points.push([x, y, z]);
-        }
-        Ok(Self { points })
-    }
-
-    /// Serialize this point cloud to a deterministic ASCII `.xyz` string.
-    ///
-    /// Example: `let xyz = cloud.to_xyz_str();`
-    pub fn to_xyz_str(&self) -> String {
-        let mut out = String::new();
-        for p in &self.points {
-            let _ = writeln!(out, "{:.9} {:.9} {:.9}", p[0], p[1], p[2]);
-        }
-        out
-    }
-}
-
 pub(crate) fn triangle_normal(
     vertices: &[[f64; 3]],
     a: usize,
@@ -363,18 +283,4 @@ fn resolve_obj_index(signed: isize, vertex_count: usize, line: usize) -> Result<
         });
     }
     Ok(idx)
-}
-
-fn parse_finite_xyz(tok: &str, axis: &str, line: usize) -> Result<f64, MeshError> {
-    let val: f64 = tok.parse().map_err(|_| MeshError::InvalidXyz {
-        line,
-        message: format!("invalid {axis} float '{tok}'"),
-    })?;
-    if !val.is_finite() {
-        return Err(MeshError::InvalidXyz {
-            line,
-            message: format!("non-finite {axis} coordinate '{tok}'"),
-        });
-    }
-    Ok(val)
 }

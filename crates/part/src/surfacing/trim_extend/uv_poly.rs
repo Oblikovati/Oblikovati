@@ -101,11 +101,6 @@ pub(crate) fn clip_uv_polygon_to_domain(
     out
 }
 
-/// Clip a 2D UV polygon against the unit square `[0, 1] x [0, 1]` using Sutherland-Hodgman.
-pub fn clip_uv_polygon_to_unit_square(subject: &[[f64; 2]]) -> Vec<[f64; 2]> {
-    clip_uv_polygon_to_domain(subject, 0.0, 1.0, 0.0, 1.0)
-}
-
 /// Return `true` when `poly` (assumed CCW) is convex.
 pub(super) fn is_convex_ccw(poly: &[[f64; 2]]) -> bool {
     let n = poly.len();

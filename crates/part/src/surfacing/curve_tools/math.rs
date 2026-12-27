@@ -207,68 +207,6 @@ fn jacobi_eigen_3x3(mut a: [[f64; 3]; 3]) -> ([f64; 3], [[f64; 3]; 3]) {
     ([a[0][0], a[1][1], a[2][2]], v)
 }
 
-/// Apply the minimal-angle 3D rotation mapping unit vector `from_dir` to unit vector `to_dir`.
-pub(crate) fn rotate_vector_minimal(v: [f64; 3], from_dir: [f64; 3], to_dir: [f64; 3]) -> [f64; 3] {
-    let cos_t = vec3::dot(from_dir, to_dir).clamp(-1.0, 1.0);
-    if cos_t > 1.0 - crate::tolerances::SUB_PARAMETRIC_TOL {
-        return v;
-    }
-    if cos_t < -1.0 + crate::tolerances::SUB_PARAMETRIC_TOL {
-        let (axis, _) = orthonormal_basis(from_dir);
-        let proj = vec3::scale(axis, 2.0 * vec3::dot(v, axis));
-        return vec3::sub(proj, v);
-    }
-    let cross = vec3::cross(from_dir, to_dir);
-    let sin_t = vec3::norm(cross);
-    let axis = vec3::scale(cross, 1.0 / sin_t);
-    let term1 = vec3::scale(v, cos_t);
-    let term2 = vec3::scale(vec3::cross(axis, v), sin_t);
-    let term3 = vec3::scale(axis, vec3::dot(axis, v) * (1.0 - cos_t));
-    vec3::add(vec3::add(term1, term2), term3)
-}
-
-/// Centripetal chord-length parameterization on `[0.0, 1.0]` for `points`.
-pub(crate) fn centripetal_params(points: &[[f64; 3]]) -> Result<Vec<f64>, String> {
-    if points.len() < 2 {
-        return Err("at least 2 points are required for parameterization".into());
-    }
-    for (idx, &p) in points.iter().enumerate() {
-        validate_point(p, &format!("points[{idx}]"))?;
-    }
-    let mut cum = Vec::with_capacity(points.len());
-    cum.push(0.0);
-    for pair in points.windows(2) {
-        let d = vec3::dist(pair[0], pair[1]);
-        if d <= GEOM_EPS {
-            return Err("consecutive data points coincide".into());
-        }
-        cum.push(cum.last().copied().unwrap_or(0.0) + d.sqrt());
-    }
-    let total = *cum.last().unwrap_or(&1.0);
-    let last_idx = cum.len() - 1;
-    let mut params: Vec<f64> = cum.into_iter().map(|c| c / total).collect();
-    params[0] = 0.0;
-    params[last_idx] = 1.0;
-    Ok(params)
-}
-
-/// Piegl & Tiller eq. (9.69) knot vector for least-squares curve approximation.
-pub(crate) fn approx_knots_piegl_969(params: &[f64], degree: usize, num_ctrl: usize) -> Vec<f64> {
-    let m_last = params.len() - 1;
-    let n_last = num_ctrl - 1;
-    let mut knots = Vec::with_capacity(num_ctrl + degree + 1);
-    knots.extend(std::iter::repeat_n(0.0, degree + 1));
-    let d = (m_last + 1) as f64 / (n_last - degree + 1) as f64;
-    for j in 1..=(n_last - degree) {
-        let jd = j as f64 * d;
-        let i = (jd.floor() as usize).min(m_last - 1);
-        let alpha = jd - i as f64;
-        knots.push((1.0 - alpha) * params[i.saturating_sub(1)] + alpha * params[i]);
-    }
-    knots.extend(std::iter::repeat_n(1.0, degree + 1));
-    knots
-}
-
 pub(crate) fn solve_2x2(
     a00: f64,
     a01: f64,
