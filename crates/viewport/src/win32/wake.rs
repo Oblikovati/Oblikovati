@@ -46,33 +46,43 @@ impl ViewportWake {
     }
 
     pub(crate) fn wait(&self, timeout: Option<Duration>) -> Result<ViewportReady, String> {
-        let millis = timeout.map_or(INFINITE, |duration| {
-            duration
-                .as_nanos()
-                .div_ceil(1_000_000)
-                .min(u128::from(INFINITE - 1)) as u32
-        });
+        let millis = timeout_millis(timeout);
         let handle = self.0.as_raw_handle();
         let status = unsafe {
             MsgWaitForMultipleObjectsEx(1, &handle, millis, QS_ALLINPUT, MWMO_INPUTAVAILABLE)
         };
-        match status {
-            WAIT_OBJECT_0 => Ok(ViewportReady {
-                worker_wake: true,
-                native_events: false,
-            }),
-            s if s == WAIT_OBJECT_0 + 1 => Ok(ViewportReady {
-                worker_wake: unsafe { WaitForSingleObject(handle, 0) } == WAIT_OBJECT_0,
-                native_events: true,
-            }),
-            WAIT_TIMEOUT => Ok(ViewportReady::default()),
-            WAIT_FAILED => Err(format!(
-                "viewport event wait: {}",
-                std::io::Error::last_os_error()
-            )),
-            _ => Err(format!(
-                "viewport event wait {status}: expected event, input or timeout"
-            )),
-        }
+        classify_wait_status(status, handle)
+    }
+}
+
+fn timeout_millis(timeout: Option<Duration>) -> u32 {
+    timeout.map_or(INFINITE, |d| {
+        d.as_nanos()
+            .div_ceil(1_000_000)
+            .min(u128::from(INFINITE - 1)) as u32
+    })
+}
+
+fn classify_wait_status(
+    status: u32,
+    handle: windows_sys::Win32::Foundation::HANDLE,
+) -> Result<ViewportReady, String> {
+    match status {
+        WAIT_OBJECT_0 => Ok(ViewportReady {
+            worker_wake: true,
+            native_events: false,
+        }),
+        s if s == WAIT_OBJECT_0 + 1 => Ok(ViewportReady {
+            worker_wake: unsafe { WaitForSingleObject(handle, 0) } == WAIT_OBJECT_0,
+            native_events: true,
+        }),
+        WAIT_TIMEOUT => Ok(ViewportReady::default()),
+        WAIT_FAILED => Err(format!(
+            "viewport event wait: {}",
+            std::io::Error::last_os_error()
+        )),
+        _ => Err(format!(
+            "viewport event wait {status}: expected event, input or timeout"
+        )),
     }
 }

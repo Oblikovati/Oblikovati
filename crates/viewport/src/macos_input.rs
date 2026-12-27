@@ -206,56 +206,62 @@ fn letter_or_digit_key(keycode: u16) -> Option<ViewportPhysicalKey> {
     lookup_key(LETTER_DIGIT_KEYS, keycode)
 }
 
-fn punctuation_or_control_key(keycode: u16) -> Option<ViewportPhysicalKey> {
+const PUNCTUATION_CONTROL_KEYS: &[(u16, ViewportPhysicalKey)] = {
     use ViewportPhysicalKey::*;
-    Some(match keycode {
-        0x18 => Equal,
-        0x1B => Minus,
-        0x1E => RightBracket,
-        0x21 => LeftBracket,
-        0x24 => Enter,
-        0x27 => Apostrophe,
-        0x29 => Semicolon,
-        0x2A => Backslash,
-        0x2B => Comma,
-        0x2C => Slash,
-        0x2F => Period,
-        0x30 => Tab,
-        0x31 => Space,
-        0x32 => GraveAccent,
-        0x33 => Backspace,
-        0x35 => Escape,
-        _ => return None,
-    })
+    &[
+        (0x18, Equal),
+        (0x1B, Minus),
+        (0x1E, RightBracket),
+        (0x21, LeftBracket),
+        (0x24, Enter),
+        (0x27, Apostrophe),
+        (0x29, Semicolon),
+        (0x2A, Backslash),
+        (0x2B, Comma),
+        (0x2C, Slash),
+        (0x2F, Period),
+        (0x30, Tab),
+        (0x31, Space),
+        (0x32, GraveAccent),
+        (0x33, Backspace),
+        (0x35, Escape),
+    ]
+};
+
+const FUNCTION_NAV_KEYS: &[(u16, ViewportPhysicalKey)] = {
+    use ViewportPhysicalKey::*;
+    &[
+        (0x60, F5),
+        (0x61, F6),
+        (0x62, F7),
+        (0x63, F3),
+        (0x64, F8),
+        (0x65, F9),
+        (0x67, F11),
+        (0x6D, F10),
+        (0x6F, F12),
+        (0x72, Insert),
+        (0x73, Home),
+        (0x74, PageUp),
+        (0x75, Delete),
+        (0x76, F4),
+        (0x77, End),
+        (0x78, F2),
+        (0x79, PageDown),
+        (0x7A, F1),
+        (0x7B, LeftArrow),
+        (0x7C, RightArrow),
+        (0x7D, DownArrow),
+        (0x7E, UpArrow),
+    ]
+};
+
+fn punctuation_or_control_key(keycode: u16) -> Option<ViewportPhysicalKey> {
+    lookup_key(PUNCTUATION_CONTROL_KEYS, keycode)
 }
 
 fn function_or_nav_key(keycode: u16) -> Option<ViewportPhysicalKey> {
-    use ViewportPhysicalKey::*;
-    Some(match keycode {
-        0x60 => F5,
-        0x61 => F6,
-        0x62 => F7,
-        0x63 => F3,
-        0x64 => F8,
-        0x65 => F9,
-        0x67 => F11,
-        0x6D => F10,
-        0x6F => F12,
-        0x72 => Insert,
-        0x73 => Home,
-        0x74 => PageUp,
-        0x75 => Delete,
-        0x76 => F4,
-        0x77 => End,
-        0x78 => F2,
-        0x79 => PageDown,
-        0x7A => F1,
-        0x7B => LeftArrow,
-        0x7C => RightArrow,
-        0x7D => DownArrow,
-        0x7E => UpArrow,
-        _ => return None,
-    })
+    lookup_key(FUNCTION_NAV_KEYS, keycode)
 }
 
 fn keypad_or_modifier_key(keycode: u16) -> Option<ViewportPhysicalKey> {

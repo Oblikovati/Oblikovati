@@ -77,6 +77,14 @@ impl NativeWindow {
             CocoaWindow::new(title, 120, 120, width, height)
                 .map_err(|err| format!("create Cocoa viewport window: {err}"))?,
         );
+        Self::finish_setup(mtm, cocoa, setup)
+    }
+
+    fn finish_setup(
+        mtm: MainThreadMarker,
+        cocoa: Handle<CocoaWindow>,
+        setup: impl FnOnce(WindowHandle),
+    ) -> Result<Self, String> {
         let events = Rc::new(WindowEvents::default());
         let win_delegate = configure_ns_window(mtm, &cocoa, events.clone())?;
         setup(cocoa.h_view());
@@ -206,8 +214,7 @@ impl NativeWindow {
     }
 
     fn pump_appkit_events(&self, app: &NSApplication, limit: usize) -> Result<(), String> {
-        let ns_window = ns_window_for(&self.cocoa)?;
-        let ns_view = ns_view_for(&self.cocoa)?;
+        let (ns_window, ns_view) = (ns_window_for(&self.cocoa)?, ns_view_for(&self.cocoa)?);
         let win_num = ns_window.windowNumber();
         // SAFETY: NSDefaultRunLoopMode is an immutable AppKit constant string.
         let mode = unsafe { NSDefaultRunLoopMode };
