@@ -21,28 +21,36 @@ pub(crate) fn curve_parameters(
             "display deflection {deflection}: expected positive finite centimetres"
         ));
     }
-    let edge = topods::edge(shape).map_err(|cause| cause.to_string())?;
-    let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|cause| cause.to_string())?;
+    let edge = topods::edge(shape).map_err(|c| c.to_string())?;
+    let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|c| c.to_string())?;
     require_capacity(&curve, deflection)?;
+    let mut parameters = sample_curve_parameters(&curve, range, deflection)?;
+    canonicalize_sample_endpoints(&mut parameters, range)?;
+    Ok(parameters)
+}
+
+fn sample_curve_parameters(
+    curve: &BRepAdaptorCurve,
+    range: [f64; 2],
+    deflection: f64,
+) -> Result<Vec<f64>, String> {
     let sampling = QuasiUniformDeflection::with_range(
-        &curve as &dyn Adaptor3dCurve,
+        curve as &dyn Adaptor3dCurve,
         deflection,
         range[0],
         range[1],
         geom_abs::Shape::C1,
     )
-    .map_err(|cause| format!("drawing curve display sampling: {cause}"))?;
-    let count = sampling.nb_points().map_err(|cause| cause.to_string())?;
-    if count < 2 || i64::from(count) > i64::from(MAXIMUM_CURVE_POINTS) {
+    .map_err(|c| format!("drawing curve display sampling: {c}"))?;
+    let count = sampling.nb_points().map_err(|c| c.to_string())?;
+    if !(2..=MAXIMUM_CURVE_POINTS as i32).contains(&count) {
         return Err(format!(
             "drawing curve sample count {count}: expected 2..={MAXIMUM_CURVE_POINTS}"
         ));
     }
-    let mut parameters: Vec<f64> = (1..=count)
-        .map(|index| sampling.parameter(index).map_err(|cause| cause.to_string()))
-        .collect::<Result<_, _>>()?;
-    canonicalize_sample_endpoints(&mut parameters, range)?;
-    Ok(parameters)
+    (1..=count)
+        .map(|i| sampling.parameter(i).map_err(|c| c.to_string()))
+        .collect()
 }
 
 fn canonicalize_sample_endpoints(parameters: &mut [f64], range: [f64; 2]) -> Result<(), String> {

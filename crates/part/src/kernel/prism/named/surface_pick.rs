@@ -33,13 +33,9 @@ impl NamedSolid {
         let mut best: Option<NamedSurfaceHit> = None;
         for key in self.face_reference_keys(history, document)? {
             let face = self.native_face(history, document, &key)?;
-            let Some(hit) = face_hit(face, &line, span, &key)? else {
-                continue;
-            };
-            let order = |b: &NamedSurfaceHit| {
-                (hit.distance.total_cmp(&b.distance)).then(hit.face_key.cmp(&b.face_key))
-            };
-            if best.as_ref().is_none_or(|b| order(b).is_lt()) {
+            if let Some(hit) = face_hit(face, &line, span, &key)?
+                && is_nearer_hit(&hit, best.as_ref())
+            {
                 best = Some(hit);
             }
         }
@@ -55,25 +51,42 @@ impl NamedSolid {
         document: DocumentGuid,
         key: &[u8],
     ) -> Result<Option<[[f64; 3]; 4]>, String> {
-        let text = |cause: martensite_tkernel::standard::Failure| cause.to_string();
+        let text = |c: martensite_tkernel::standard::Failure| c.to_string();
         let face = self.native_face(history, document, key)?;
-        let surface = BRepAdaptorSurface::with_face(&topods::face(face).map_err(text)?, false);
-        let surface = surface.map_err(text)?;
-        if surface.get_type().map_err(text)? != SurfaceType::Plane {
+        let surf = BRepAdaptorSurface::with_face(&topods::face(face).map_err(text)?, false)
+            .map_err(text)?;
+        if surf.get_type().map_err(text)? != SurfaceType::Plane {
             return Ok(None);
         }
-        let plane = surface.plane().map_err(text)?;
-        let frame = plane.position();
-        let [x, y] = [frame.x_direction(), frame.y_direction()].map(|axis| *axis.coordinates());
-        // A mirrored body can have a left-handed plane, thus the axes give the normal.
-        let normal: [f64; 3] = std::array::from_fn(|i| {
-            let (j, k) = ((i + 1) % 3, (i + 2) % 3);
-            x[j].mul_add(y[k], -(x[k] * y[j]))
-        });
-        let sign = outward_sign(face);
-        let outward = normal.map(|part| sign * part);
-        Ok(Some([*frame.location().coordinates(), x, y, outward]))
+        let plane = surf.plane().map_err(text)?;
+        Ok(Some(planar_frame_axes(
+            plane.position(),
+            outward_sign(face),
+        )))
     }
+}
+
+fn is_nearer_hit(hit: &NamedSurfaceHit, best: Option<&NamedSurfaceHit>) -> bool {
+    best.is_none_or(|b| {
+        hit.distance
+            .total_cmp(&b.distance)
+            .then(hit.face_key.cmp(&b.face_key))
+            .is_lt()
+    })
+}
+
+fn planar_frame_axes(frame: martensite_tkmath::gp::Axis3, sign: f64) -> [[f64; 3]; 4] {
+    let [x, y] = [frame.x_direction(), frame.y_direction()].map(|a| *a.coordinates());
+    let normal: [f64; 3] = std::array::from_fn(|i| {
+        let (j, k) = ((i + 1) % 3, (i + 2) % 3);
+        x[j].mul_add(y[k], -(x[k] * y[j]))
+    });
+    [
+        *frame.location().coordinates(),
+        x,
+        y,
+        normal.map(|p| sign * p),
+    ]
 }
 
 fn outward_sign(face: &Shape) -> f64 {
@@ -90,29 +103,41 @@ fn face_hit(
     [enter, leave]: [f64; 2],
     key: &[u8],
 ) -> Result<Option<NamedSurfaceHit>, String> {
+    let text = |c: martensite_tkernel::standard::Failure| c.to_string();
     let mut hits = IntCurvesFaceShapeIntersector::new();
-    let text = |cause: martensite_tkernel::standard::Failure| cause.to_string();
     hits.load(face, PICK_TOLERANCE).map_err(text)?;
     hits.perform_nearest(line, enter, leave.min(f64::MAX / 2.0))
         .map_err(text)?;
     if hits.nb_pnt() == 0 {
         return Ok(None);
     }
-    let [u, v] = [
+    let uv = [
         hits.u_parameter(1).map_err(text)?,
         hits.v_parameter(1).map_err(text)?,
     ];
-    let surface = BRepAdaptorSurface::with_face(&topods::face(face).map_err(text)?, true);
-    let frame = surface.map_err(text)?.d1(u, v).map_err(text)?;
+    let distance = hits.w_parameter(1).map_err(text)?;
+    build_surface_hit(face, key, distance, uv).map(Some)
+}
+
+fn build_surface_hit(
+    face: &Shape,
+    key: &[u8],
+    distance: f64,
+    [u, v]: [f64; 2],
+) -> Result<NamedSurfaceHit, String> {
+    let text = |c: martensite_tkernel::standard::Failure| c.to_string();
+    let surf =
+        BRepAdaptorSurface::with_face(&topods::face(face).map_err(text)?, true).map_err(text)?;
+    let frame = surf.d1(u, v).map_err(text)?;
     let normal = frame.d1u.crossed(frame.d1v);
-    let sign = outward_sign(face);
-    let length = normal.magnitude();
-    Ok(Some(NamedSurfaceHit {
+    let (sign, len) = (outward_sign(face), normal.magnitude());
+    let unit = (len > crate::tolerances::SINGULARITY_TOL)
+        .then(|| [normal.x(), normal.y(), normal.z()].map(|c| sign * c / len));
+    Ok(NamedSurfaceHit {
         face_key: key.to_vec(),
-        distance: hits.w_parameter(1).map_err(text)?,
+        distance,
         point: [frame.point.x(), frame.point.y(), frame.point.z()],
         uv: [u, v],
-        normal: (length > crate::tolerances::SINGULARITY_TOL)
-            .then(|| [normal.x(), normal.y(), normal.z()].map(|c| sign * c / length)),
-    }))
+        normal: unit,
+    })
 }

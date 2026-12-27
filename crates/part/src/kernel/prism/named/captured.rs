@@ -10,16 +10,9 @@ impl NamedSolid {
         document: DocumentGuid,
     ) -> Result<Self, String> {
         match self {
-            Self::Prism(body) => Ok(Self::Prism(Box::new(NamedPrismSnapshot {
-                snapshot: body.snapshot.clone(),
-                bindings: body.bindings.rebind_scope(history, document)?,
-                subentity_bindings: body
-                    .subentity_bindings
-                    .as_ref()
-                    .map(|bindings| bindings.rebind_scope(history, document))
-                    .transpose()?,
-                certification: body.certification.clone(),
-            }))),
+            Self::Prism(body) => Ok(Self::Prism(Box::new(rebind_prism(
+                body, history, document,
+            )?))),
             Self::Derived(body) => {
                 let mut rebound = (**body).clone();
                 rebound.bindings = rebound.bindings.rebind_scope(history, document)?;
@@ -27,4 +20,21 @@ impl NamedSolid {
             }
         }
     }
+}
+
+fn rebind_prism(
+    body: &NamedPrismSnapshot,
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+) -> Result<NamedPrismSnapshot, String> {
+    Ok(NamedPrismSnapshot {
+        snapshot: body.snapshot.clone(),
+        bindings: body.bindings.rebind_scope(history, document)?,
+        subentity_bindings: body
+            .subentity_bindings
+            .as_ref()
+            .map(|b| b.rebind_scope(history, document))
+            .transpose()?,
+        certification: body.certification.clone(),
+    })
 }

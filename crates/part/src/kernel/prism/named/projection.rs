@@ -11,26 +11,20 @@ pub struct DrawingProjectionFrame {
 }
 
 pub(super) fn projection_axis(frame: DrawingProjectionFrame) -> Result<Axis2, String> {
-    if frame
+    if !frame
         .origin
         .iter()
         .chain(&frame.normal)
         .chain(&frame.x_direction)
-        .any(|value| !value.is_finite())
+        .all(|v| v.is_finite())
     {
         return Err(format!(
             "drawing frame {frame:?}: expected finite coordinates"
         ));
     }
-    let direction = |values: [f64; 3]| {
-        Direction3::new(values[0], values[1], values[2]).map_err(|cause| cause.to_string())
-    };
-    Axis2::with_x_direction(
-        Point3::new(frame.origin[0], frame.origin[1], frame.origin[2]),
-        direction(frame.normal)?,
-        direction(frame.x_direction)?,
-    )
-    .map_err(|cause| {
-        format!("drawing frame {frame:?}: expected independent normal and x direction: {cause}")
+    let dir = |v: [f64; 3]| Direction3::new(v[0], v[1], v[2]).map_err(|c| c.to_string());
+    let origin = Point3::new(frame.origin[0], frame.origin[1], frame.origin[2]);
+    Axis2::with_x_direction(origin, dir(frame.normal)?, dir(frame.x_direction)?).map_err(|c| {
+        format!("drawing frame {frame:?}: expected independent normal and x direction: {c}")
     })
 }
