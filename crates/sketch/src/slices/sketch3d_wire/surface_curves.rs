@@ -93,23 +93,15 @@ fn compute_offset_shift(
     normal: [f64; 3],
     dist: f64,
 ) -> Result<[f64; 3], Error> {
-    let dir = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
-    let side = [
-        normal[1] * dir[2] - normal[2] * dir[1],
-        normal[2] * dir[0] - normal[0] * dir[2],
-        normal[0] * dir[1] - normal[1] * dir[0],
-    ];
-    let len = (side[0] * side[0] + side[1] * side[1] + side[2] * side[2]).sqrt();
+    let dir = crate::vec3::sub(p1, p0);
+    let side = crate::vec3::cross(normal, dir);
+    let len = crate::vec3::norm(side);
     if len <= PARAMETRIC_TOL {
         return Err(Error(format!(
             "sketch3d.addSurfaceCurve: offset normal {normal:?} is parallel to line direction {dir:?} (expected non-collinear normal)"
         )));
     }
-    Ok([
-        side[0] / len * dist,
-        side[1] / len * dist,
-        side[2] / len * dist,
-    ])
+    Ok(crate::vec3::scale(side, dist / len))
 }
 
 fn add_on_face(

@@ -105,22 +105,31 @@ impl SketchCornerEdit {
         ends: [SketchLineEndpointReport; 2],
     ) -> SketchPrimitiveCreation {
         let endpoints = ends.map(|end| SketchPointInput::Owned(end.created));
-        let construction = self.construction;
-        let Some((center, counter_clockwise)) = seed.arc else {
-            return SketchPrimitiveCreation::Line {
-                endpoints,
-                construction,
-                centerline: false,
-            };
-        };
-        SketchPrimitiveCreation::Arc {
+        blend_primitive(seed.arc, endpoints, self.construction)
+    }
+}
+
+fn blend_primitive(
+    arc: Option<([f64; 2], bool)>,
+    endpoints: [SketchPointInput; 2],
+    construction: bool,
+) -> SketchPrimitiveCreation {
+    match arc {
+        Some((center, counter_clockwise)) => SketchPrimitiveCreation::Arc {
             center: SketchPointInput::New(center),
             endpoints,
             counter_clockwise,
             construction,
-        }
+        },
+        None => SketchPrimitiveCreation::Line {
+            endpoints,
+            construction,
+            centerline: false,
+        },
     }
+}
 
+impl SketchCornerEdit {
     fn keep_virtual_corner(
         &self,
         sketch: &mut Sketch2D,

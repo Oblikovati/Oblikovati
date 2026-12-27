@@ -227,13 +227,9 @@ fn plan_arc_dimension(
         return Ok(None);
     }
     let offset = (radius * 1.35).max(0.05);
+    let ops = MeasuredDimensionOperands::Radius { curve: arc.id };
     let place = [center[0] + offset, center[1] + offset];
-    Ok(Some(measured_entry(
-        MeasuredDimensionOperands::Radius { curve: arc.id },
-        radius,
-        place,
-        units,
-    )))
+    Ok(Some(measured_entry(ops, radius, place, units)))
 }
 
 fn arc_center_radius(

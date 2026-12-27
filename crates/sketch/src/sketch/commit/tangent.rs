@@ -119,6 +119,15 @@ fn leaving_direction(
             .position;
         return Ok([at[0] - other[0], at[1] - other[1]]);
     }
+    arc_leaving_direction(sketch, curve, end, at)
+}
+
+fn arc_leaving_direction(
+    sketch: &Sketch2D,
+    curve: SketchEntityId,
+    end: SketchEntityId,
+    at: [f64; 2],
+) -> Result<[f64; 2], SketchError> {
     let arc = sketch.arc(curve)?;
     let center = sketch.point(arc.center)?.position;
     let radial = [at[0] - center[0], at[1] - center[1]];

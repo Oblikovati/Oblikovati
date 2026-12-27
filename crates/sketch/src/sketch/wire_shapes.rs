@@ -312,15 +312,27 @@ impl Sketch2D {
             SketchPathMember::Line([a, b]) => {
                 self.push_line(pt_ids[a], pt_ids[b], construction, alloc)
             }
-            SketchPathMember::Arc {
-                center,
-                endpoints,
-                counter_clockwise,
-            } => {
-                let ends = [pt_ids[endpoints[0]], pt_ids[endpoints[1]]];
-                self.push_arc(pt_ids[center], ends, counter_clockwise, construction, alloc)
-            }
+            arc => self.push_slot_arc_member(arc, pt_ids, construction, alloc),
         }
+    }
+
+    fn push_slot_arc_member(
+        &mut self,
+        member: SketchPathMember,
+        pt_ids: &[SketchEntityId],
+        construction: bool,
+        alloc: &mut impl FnMut() -> Result<SketchEntityId, SketchError>,
+    ) -> Result<SketchEntityId, SketchError> {
+        let SketchPathMember::Arc {
+            center,
+            endpoints: [a, b],
+            counter_clockwise,
+        } = member
+        else {
+            unreachable!()
+        };
+        let ends = [pt_ids[a], pt_ids[b]];
+        self.push_arc(pt_ids[center], ends, counter_clockwise, construction, alloc)
     }
 
     fn push_construction_circle(

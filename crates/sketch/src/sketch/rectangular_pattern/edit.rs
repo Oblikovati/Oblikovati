@@ -53,11 +53,7 @@ impl Sketch2D {
     fn apply_pattern_edit(
         &mut self,
         (id, position, preview_fractional): (SketchEntityId, usize, bool),
-        (old, definition, desired): (
-            &SketchRectangularPattern,
-            SketchRectangularPatternDefinition,
-            &[PatternOccurrence],
-        ),
+        (old, definition, desired): PatternEditData<'_>,
         parameters: &ParameterCollection<u64>,
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<(SketchRectangularPattern, SketchEntityDeletion), SketchCopyError> {
@@ -71,7 +67,15 @@ impl Sketch2D {
         let pattern = self.finalize_pattern_edit(id, position, definition, members, preview)?;
         Ok((pattern, deletion))
     }
+}
 
+type PatternEditData<'a> = (
+    &'a SketchRectangularPattern,
+    SketchRectangularPatternDefinition,
+    &'a [PatternOccurrence],
+);
+
+impl Sketch2D {
     fn finalize_pattern_edit(
         &mut self,
         id: SketchEntityId,

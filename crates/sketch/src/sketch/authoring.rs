@@ -118,18 +118,10 @@ impl SketchPrimitiveCreation {
         id: SketchEntityId,
         points: &[SketchEntityId],
     ) -> Result<(), SketchError> {
-        if let Self::Ellipse {
-            major_axis, radii, ..
-        } = self
-        {
-            return geometry.add_ellipse(super::SketchEllipse2D::new(
-                id,
-                points[0],
-                *major_axis,
-                *radii,
-            )?);
-        }
         match self {
+            Self::Ellipse {
+                major_axis, radii, ..
+            } => append_ellipse(geometry, id, points[0], *major_axis, *radii),
             Self::Arc {
                 counter_clockwise, ..
             } => geometry.add_arc(id, points[0], [points[1], points[2]], *counter_clockwise),
@@ -139,6 +131,19 @@ impl SketchPrimitiveCreation {
             _ => Ok(()),
         }
     }
+}
+
+fn append_ellipse(
+    geometry: &mut Sketch2D,
+    id: SketchEntityId,
+    center: SketchEntityId,
+    major_axis: [f64; 2],
+    radii: [f64; 2],
+) -> Result<(), SketchError> {
+    geometry.add_ellipse(super::SketchEllipse2D::new(id, center, major_axis, radii)?)
+}
+
+impl SketchPrimitiveCreation {
     fn construction(&self) -> bool {
         match self {
             Self::Line { construction, .. }

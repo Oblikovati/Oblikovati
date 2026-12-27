@@ -231,21 +231,17 @@ fn polygon_area_vector(pts: &[[f64; 3]]) -> [f64; 3] {
 
 fn extract_planar_2d_rings(sketch: &SpatialSketch) -> Vec<Vec<[f64; 2]>> {
     let adj = line_adjacency(sketch);
-    let mut visited = BTreeSet::new();
-    let mut rings = Vec::new();
+    let (mut visited, mut rings) = (BTreeSet::new(), Vec::new());
     for &start in adj.keys() {
         if visited.contains(&start) {
             continue;
         }
-        let Some(order) = walk_closed_cycle(start, &adj, &mut visited) else {
-            continue;
-        };
-        let pts: Vec<_> = order
-            .iter()
-            .filter_map(|id| sketch.point(*id).map(|p| p.position))
-            .collect();
-        if let Some(ring2) = project_ring_to_2d(&pts) {
-            rings.push(ring2);
+        if let Some(order) = walk_closed_cycle(start, &adj, &mut visited) {
+            let pts: Vec<_> = order
+                .iter()
+                .filter_map(|id| sketch.point(*id).map(|p| p.position))
+                .collect();
+            rings.extend(project_ring_to_2d(&pts));
         }
     }
     rings

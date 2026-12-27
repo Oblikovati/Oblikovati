@@ -98,21 +98,34 @@ fn linear_measurement(
     relation: &PlanarConstraint,
     variables: &[DualNumber],
 ) -> Result<DualNumber, ResidualError> {
+    if let Some(val) = scalar_length_measurement(relation, variables)? {
+        return Ok(val);
+    }
     use PlanarConstraint::*;
     match relation {
         Distance { measure, .. } => super::residual::distance(variables, *measure),
         CornerSetback { .. } => super::corner_setback::measure(variables),
-        OffsetSplineDistance { signed: true, .. }
-        | Radius { .. }
-        | EllipseRadius { .. }
-        | EllipseMinorRadius { .. } => Ok(variables[0].clone()),
-        OffsetSplineDistance { .. } => Ok(variables[0].abs()?),
         CircleOffset { inward, .. } => circle_offset_measure(variables, *inward),
-        Diameter { .. } => Ok(variables[0].scaled(2.0)?),
         Offset {
             linear_diameter, ..
         } => offset_measure(variables, *linear_diameter),
         _ => Err(unsupported_measurement(relation)),
+    }
+}
+
+fn scalar_length_measurement(
+    relation: &PlanarConstraint,
+    variables: &[DualNumber],
+) -> Result<Option<DualNumber>, ResidualError> {
+    use PlanarConstraint::*;
+    match relation {
+        OffsetSplineDistance { signed: true, .. }
+        | Radius { .. }
+        | EllipseRadius { .. }
+        | EllipseMinorRadius { .. } => Ok(Some(variables[0].clone())),
+        OffsetSplineDistance { .. } => Ok(Some(variables[0].abs()?)),
+        Diameter { .. } => Ok(Some(variables[0].scaled(2.0)?)),
+        _ => Ok(None),
     }
 }
 

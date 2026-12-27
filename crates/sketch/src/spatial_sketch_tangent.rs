@@ -89,14 +89,7 @@ pub fn align_line_tangent_to_spline_endpoint(
     free_end: [f64; 3],
     tangent_dir: [f64; 3],
 ) -> Result<[f64; 3], String> {
-    if [shared, free_end].iter().flatten().any(|v| !v.is_finite()) {
-        return Err("3D tangent: non-finite line endpoint coordinates".into());
-    }
-    let seg_dir = crate::vec3::sub(free_end, shared);
-    let seg_len = norm3(seg_dir);
-    if !seg_len.is_finite() || seg_len < crate::tolerances::DIRECTION_TOL {
-        return Err("3D tangent: connected line has degenerate length".into());
-    }
+    let (seg_dir, seg_len) = checked_segment_dir(shared, free_end)?;
     let unit_t = normalize3(tangent_dir, "tangent direction")?;
     let sign = if dot3(seg_dir, unit_t) < 0.0 {
         -1.0
@@ -107,6 +100,18 @@ pub fn align_line_tangent_to_spline_endpoint(
         shared,
         crate::vec3::scale(unit_t, sign * seg_len),
     ))
+}
+
+fn checked_segment_dir(shared: [f64; 3], free_end: [f64; 3]) -> Result<([f64; 3], f64), String> {
+    if [shared, free_end].iter().flatten().any(|v| !v.is_finite()) {
+        return Err("3D tangent: non-finite line endpoint coordinates".into());
+    }
+    let seg_dir = crate::vec3::sub(free_end, shared);
+    let seg_len = norm3(seg_dir);
+    if !seg_len.is_finite() || seg_len < crate::tolerances::DIRECTION_TOL {
+        return Err("3D tangent: connected line has degenerate length".into());
+    }
+    Ok((seg_dir, seg_len))
 }
 
 /// Rotate a spline's endpoint-adjacent control vertex around `shared` to align with a fixed

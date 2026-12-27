@@ -247,10 +247,9 @@ fn check_var_node(
             depends_on_var: true,
         });
     }
-    let powers = if builtin_constant(name).is_some() {
-        (0, 0)
-    } else {
-        parameter_unit_powers(name, parameters)?
+    let powers = match builtin_constant(name) {
+        Some(_) => (0, 0),
+        None => parameter_unit_powers(name, parameters)?,
     };
     Ok(CheckInfo {
         powers,
