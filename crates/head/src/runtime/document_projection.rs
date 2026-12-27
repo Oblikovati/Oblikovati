@@ -117,19 +117,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             key: None,
             browser,
             units: self.query(METHOD_DOCUMENTS_GET_UNITS, issues),
-            parameters: self
-                .query::<ListParametersResult>(METHOD_PARAMETERS_LIST, issues)
-                .and_then(|r| r.parameters)
-                .unwrap_or_default(),
-            properties: self
-                .query::<ListPropertiesResult>(METHOD_DOCUMENTS_LIST_PROPERTIES, issues)
-                .and_then(|r| r.properties)
-                .unwrap_or_default(),
+            parameters: self.read_parameters(issues),
+            properties: self.read_properties(issues),
             sketch_settings: self.read_part_sketch_settings(issues),
             history: self.query(METHOD_TRANSACTION_HISTORY, issues),
             components,
             drawing: self.read_drawing(issues),
         }
+    }
+
+    fn read_parameters(
+        &mut self,
+        issues: &mut Vec<String>,
+    ) -> Vec<oblikovati_api::wire::ParameterInfo> {
+        self.query::<ListParametersResult>(METHOD_PARAMETERS_LIST, issues)
+            .and_then(|r| r.parameters)
+            .unwrap_or_default()
+    }
+
+    fn read_properties(
+        &mut self,
+        issues: &mut Vec<String>,
+    ) -> Vec<oblikovati_api::wire::PropertyInfo> {
+        self.query::<ListPropertiesResult>(METHOD_DOCUMENTS_LIST_PROPERTIES, issues)
+            .and_then(|r| r.properties)
+            .unwrap_or_default()
     }
 
     fn read_part_sketch_settings(&mut self, issues: &mut Vec<String>) -> Option<SketchSettings> {

@@ -33,24 +33,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match command_id {
             "Help.CheckForUpdates" => self.open_software_update_modal(),
             // `Tool.Cancel` is the ID that `KeyboardRouter` binds to Escape.
-            "Cancel" | "Command.Cancel" | "Tool.Cancel" if !self.is_in_equation_field() => {
-                self.escape_active_interaction();
+            "Cancel" | "Command.Cancel" | "Tool.Cancel" => {
+                if !self.is_in_equation_field() {
+                    self.escape_active_interaction();
+                }
             }
-            "Cancel" | "Command.Cancel" | "Tool.Cancel" => {}
-            "Tools.CommandBar" | "View.CommandWindow" => {
-                let window = self.shell.command_window_mut();
-                window.set_open(!window.is_open());
-            }
-            "Manage.Parameters" => {
-                self.shell.set_parameters_open(true);
-                self.status_message = "Parameters".into();
-            }
+            "Tools.CommandBar" | "View.CommandWindow" => self.toggle_builtin_command_window(),
+            "Manage.Parameters" => self.open_parameters_panel(),
             "Tools.AppearanceBrowser" => {
                 self.appearance_action(&oblikovati_gui::GuiAppearanceAction::OpenBrowser);
             }
             _ => return false,
         }
         true
+    }
+
+    fn toggle_builtin_command_window(&mut self) {
+        let window = self.shell.command_window_mut();
+        window.set_open(!window.is_open());
+    }
+
+    fn open_parameters_panel(&mut self) {
+        self.shell.set_parameters_open(true);
+        self.status_message = "Parameters".into();
     }
 
     fn try_sketch_and_view_builtin(&mut self, command_id: &str) -> Result<bool, String> {

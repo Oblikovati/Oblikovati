@@ -70,20 +70,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let created = serde_json::from_slice::<CreateSketchResult>(reply);
                 self.open_created_sketch(created.ok().map(|created| created.sketch_index));
             }
-            METHOD_SKETCH_EDIT => {
-                let opened = serde_json::from_slice::<EditSketchResult>(reply);
-                let before = self.frame.edited_sketch;
-                self.note_edited_sketch(opened.ok().map(|opened| opened.sketch_index));
-                // The text of an earlier save must not stay; the sketch waits for a command now.
-                if self.frame.edited_sketch != before {
-                    self.status_message = "Ready".into();
-                }
-            }
+            METHOD_SKETCH_EDIT => self.apply_sketch_edit_reply(reply),
             METHOD_SKETCH_EXIT_EDIT => self.frame.edited_sketch = None,
             METHOD_FEATURES_ADD => self.clear_active_sketch_for_part_feature(),
             _ => self.forget_closed_sketch(),
         }
         self.follow_sketch_environment();
+    }
+
+    fn apply_sketch_edit_reply(&mut self, reply: &[u8]) {
+        let opened = serde_json::from_slice::<EditSketchResult>(reply);
+        let before = self.frame.edited_sketch;
+        self.note_edited_sketch(opened.ok().map(|opened| opened.sketch_index));
+        // The text of an earlier save must not stay; the sketch waits for a command now.
+        if self.frame.edited_sketch != before {
+            self.status_message = "Ready".into();
+        }
     }
 
     /// The sketch commands and their shortcuts are only for the time that a sketch is open.

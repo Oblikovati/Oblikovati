@@ -79,19 +79,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn draw_feature_preview(&mut self) -> Result<(), String> {
-        let started = Instant::now();
-        let preview = match self.frame.feature_preview.key {
-            Some(_) => self.workspace.feature_preview(),
-            None => Ok(None),
-        };
-        self.frame.feature_preview.cost = started.elapsed();
-        let snapshot = match preview {
-            Ok(snapshot) => snapshot,
-            Err(cause) => {
-                self.status_message = format!("No preview: {cause}");
-                None
-            }
-        };
+        let snapshot = self.evaluate_feature_preview();
         let was_drawn =
             std::mem::replace(&mut self.frame.feature_preview.is_drawn, snapshot.is_some());
         if let Some(snapshot) = snapshot {
@@ -100,6 +88,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.show_accepted_scene()?;
         }
         Ok(())
+    }
+
+    fn evaluate_feature_preview(&mut self) -> Option<WorkspaceDisplaySnapshot> {
+        let started = Instant::now();
+        let preview = match self.frame.feature_preview.key {
+            Some(_) => self.workspace.feature_preview(),
+            None => Ok(None),
+        };
+        self.frame.feature_preview.cost = started.elapsed();
+        match preview {
+            Ok(snapshot) => snapshot,
+            Err(cause) => {
+                self.status_message = format!("No preview: {cause}");
+                None
+            }
+        }
     }
 
     /// Draw a model that is not accepted yet.

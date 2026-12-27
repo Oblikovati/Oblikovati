@@ -240,30 +240,45 @@ pub(super) fn framed(
     fill: f64,
 ) -> Option<CameraState> {
     let frame = ViewFrame::of(camera)?;
-    let [low, high] = projected_bounds(&frame, points)?;
+    let bounds = projected_bounds(&frame, points)?;
     let [left, top, right, bottom] = area.map(f64::from);
-    let [width, height] = [right - left, bottom - top];
-    let pixel =
-        ((high[0] - low[0]) / width.max(1.0)).max((high[1] - low[1]) / height.max(1.0)) / fill;
-    let factor = (pixel / units_per_pixel(camera, extent)).max(MIN_DIRECTION_LENGTH);
-    let target = framed_target(&frame, low, high);
-    // A single point has no size: keep the scale and only centre it.
-    let distance = if pixel > 0.0 {
-        frame.distance * factor
-    } else {
-        frame.distance.max(high[2] - low[2])
-    };
-    let centred = CameraState {
+    let rect = [left, top, right - left, bottom - top];
+    let distance = framed_distance(camera, &frame, bounds, [rect[2], rect[3]], extent, fill);
+    let centred = centred_camera(camera, &frame, bounds, distance);
+    Some(recenter_in_area(&centred, &frame, rect, extent))
+}
+
+fn centred_camera(
+    camera: &CameraState,
+    frame: &ViewFrame,
+    [low, high]: [Vector; 2],
+    distance: f64,
+) -> CameraState {
+    let target = framed_target(frame, low, high);
+    CameraState {
         eye: along(target, frame.toward, distance),
         target,
         ..camera.clone()
-    };
-    Some(recenter_in_area(
-        &centred,
-        &frame,
-        [left, top, width, height],
-        extent,
-    ))
+    }
+}
+
+fn framed_distance(
+    camera: &CameraState,
+    frame: &ViewFrame,
+    [low, high]: [Vector; 2],
+    [width, height]: [f64; 2],
+    extent: [u32; 2],
+    fill: f64,
+) -> f64 {
+    let pixel =
+        ((high[0] - low[0]) / width.max(1.0)).max((high[1] - low[1]) / height.max(1.0)) / fill;
+    let factor = (pixel / units_per_pixel(camera, extent)).max(MIN_DIRECTION_LENGTH);
+    // A single point has no size: keep the scale and only centre it.
+    if pixel > 0.0 {
+        frame.distance * factor
+    } else {
+        frame.distance.max(high[2] - low[2])
+    }
 }
 
 fn framed_target(frame: &ViewFrame, low: Vector, high: Vector) -> Vector {

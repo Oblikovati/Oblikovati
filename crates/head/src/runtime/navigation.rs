@@ -155,25 +155,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn run_view_command(&mut self, command: &GuiViewCommand) {
+        use GuiViewCommand as C;
         match command {
-            GuiViewCommand::Prompt(text) => {
-                self.status_message = text.unwrap_or("Ready").to_owned();
-            }
-            GuiViewCommand::Pan(pixels) => self.navigate_view(ViewportNavigation::Pan(*pixels)),
-            GuiViewCommand::Zoom(factor) => self.navigate_view(ViewportNavigation::Zoom {
+            C::Prompt(text) => self.status_message = text.unwrap_or("Ready").to_owned(),
+            C::Pan(pixels) => self.navigate_view(ViewportNavigation::Pan(*pixels)),
+            C::Zoom(factor) => self.navigate_view(ViewportNavigation::Zoom {
                 factor: *factor,
                 anchor: None,
             }),
-            GuiViewCommand::Orbit { yaw, pitch } => {
-                let (yaw, pitch) = (*yaw, *pitch);
-                self.navigate_view(ViewportNavigation::Orbit { yaw, pitch });
+            C::Orbit { yaw, pitch } => {
+                self.navigate_view(ViewportNavigation::Orbit {
+                    yaw: *yaw,
+                    pitch: *pitch,
+                });
             }
-            GuiViewCommand::Roll(angle) => {
-                self.show_view(camera_math::rolled(self.workspace.camera(), *angle));
-            }
-            GuiViewCommand::MarkView => {
-                self.frame.navigation.marked = Some(self.workspace.camera().clone());
-            }
+            C::Roll(angle) => self.show_view(camera_math::rolled(self.workspace.camera(), *angle)),
+            C::MarkView => self.frame.navigation.marked = Some(self.workspace.camera().clone()),
             other => self.run_framing_command(other),
         }
     }

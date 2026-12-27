@@ -97,14 +97,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         let revision = self.sheet_revision_for(id, document);
-        if self
-            .frame
-            .shown_sheets
-            .get(&id)
-            .is_some_and(|k| k.revision == revision)
-        {
+        if self.sheet_matches_revision(id, &revision) {
             return;
         }
+        let sheet = self.load_shown_sheet(document, is_active);
+        let entry = ShownSheet {
+            revision,
+            sheet,
+            preview: None,
+        };
+        self.frame.shown_sheets.insert(id, entry);
+    }
+
+    fn load_shown_sheet(&mut self, document: DocumentId, is_active: bool) -> GuiDrawingSheet {
         let sheet = self
             .workspace
             .drawing_sheet_scene(document)
@@ -115,14 +120,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.frame.sheet_tool.forget_picks();
             self.report_first_defect(&sheet);
         }
-        self.frame.shown_sheets.insert(
-            id,
-            ShownSheet {
-                revision,
-                sheet,
-                preview: None,
-            },
-        );
+        sheet
+    }
+
+    fn sheet_matches_revision(&self, id: u64, revision: &Option<Vec<(u64, u64)>>) -> bool {
+        self.frame
+            .shown_sheets
+            .get(&id)
+            .is_some_and(|k| k.revision == *revision)
     }
 
     fn sheet_revision_for(&self, id: u64, document: DocumentId) -> Option<Vec<(u64, u64)>> {

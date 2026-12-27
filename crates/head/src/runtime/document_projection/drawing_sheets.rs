@@ -90,12 +90,10 @@ fn note<T>(row: Result<T, String>, issues: &mut Vec<String>) -> Option<T> {
 }
 
 fn sheet_recipe(sheet: SheetInfo) -> GuiDrawingSheetRecipe {
-    let orientation = if sheet.height_mm > sheet.width_mm {
-        SHEET_PORTRAIT
-    } else {
-        SHEET_LANDSCAPE
+    let orientation = match sheet.height_mm > sheet.width_mm {
+        true => SHEET_PORTRAIT,
+        false => SHEET_LANDSCAPE,
     };
-    let title_block = if sheet.has_title_block { "Default" } else { "" };
     GuiDrawingSheetRecipe {
         // The real size is in the two lengths, also for a standard sheet.
         size: SHEET_SIZE_CUSTOM,
@@ -105,7 +103,7 @@ fn sheet_recipe(sheet: SheetInfo) -> GuiDrawingSheetRecipe {
         border: sheet.has_border,
         border_h_zones: sheet.border_h_zones,
         border_v_zones: sheet.border_v_zones,
-        title_block: title_block.into(),
+        title_block: if sheet.has_title_block { "Default" } else { "" }.into(),
         revision: sheet.revision,
         ..GuiDrawingSheetRecipe::a3_landscape(&sheet.name)
     }

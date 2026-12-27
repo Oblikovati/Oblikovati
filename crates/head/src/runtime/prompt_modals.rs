@@ -28,12 +28,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             return true;
         }
+        self.try_modal_prompt_action(action)
+    }
+
+    fn try_modal_prompt_action(&mut self, action: &GuiShellAction) -> bool {
         use GuiShellAction as A;
         match action {
-            A::SetPromptFrequency {
-                prompt: p,
-                frequency: f,
-            } => self.apply_prompt_frequency_action(*p, *f),
+            A::SetPromptFrequency { prompt, frequency } => {
+                self.apply_prompt_frequency_action(*prompt, *frequency)
+            }
             A::SectionView(sv) => self.apply_section_view_shell_action(sv),
             A::DismissConstraintDialog => drop(self.dismiss_constraint_dialog()),
             A::AnswerSuppression(ok) => self.answer_suppression(*ok),

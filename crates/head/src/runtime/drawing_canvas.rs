@@ -63,7 +63,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         mode: ToolLaunchMode,
     ) -> PropertyPanelSpec {
         // Obtain the panel spec from the registered `oblikovati-drawing` vertical slice via `Workspace`.
-        let spec = match mode {
+        let spec = self.start_drawing_repl_spec(kind, mode);
+        match spec {
+            Ok(spec) if !spec.sections.is_empty() => spec,
+            _ => kind.default_panel_spec(mode),
+        }
+    }
+
+    fn start_drawing_repl_spec(
+        &mut self,
+        kind: DrawingPanelKind,
+        mode: ToolLaunchMode,
+    ) -> Result<PropertyPanelSpec, oblikovati_workspace::WorkspaceError> {
+        match mode {
             ToolLaunchMode::Edit { target_id } if kind == DrawingPanelKind::Sheet => {
                 self.workspace.edit_drawing_sheet_in_repl(target_id.raw())
             }
@@ -73,13 +85,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ToolLaunchMode::Create => self
                 .workspace
                 .start_command_in_repl(kind.command_id(), mode),
-        };
-        if let Ok(spec) = spec
-            && !spec.sections.is_empty()
-        {
-            return spec;
         }
-        kind.default_panel_spec(mode)
     }
 
     /// Replace the active sheet's view hitboxes for drawing canvas selection and double-click edit.

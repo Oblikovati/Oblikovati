@@ -21,21 +21,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         kind: ShellPanelKind,
         spec: Option<&PropertyPanelSpec>,
     ) -> Result<String, String> {
+        use ShellPanelKind as K;
         match kind {
-            ShellPanelKind::HomeNewDocument => self.apply_home_new_document(spec),
-            ShellPanelKind::Projects => Ok(self.apply_projects(spec)),
-            ShellPanelKind::DocumentSettings => self.apply_document_settings(spec),
-            ShellPanelKind::ApplicationOptions => self.apply_application_options(spec),
-            ShellPanelKind::RibbonCustomization => Ok(self.apply_ribbon_customization(spec)),
-            ShellPanelKind::KeyboardMarkingMenu => self.apply_keyboard_marking_menu(spec),
-            ShellPanelKind::ThemeColorScheme => self.apply_theme_color_scheme(spec),
-            ShellPanelKind::MaterialAppearanceBrowser => self.apply_material_browser(spec),
-            ShellPanelKind::ModelStateTable => self.apply_model_state_table(spec),
-            ShellPanelKind::CommandSearch => self.apply_command_search(spec),
-            ShellPanelKind::WindowLayoutDocking => self.apply_window_layout(spec),
-            ShellPanelKind::AttachPointCloud => self.attach_typed_scan(spec),
-            ShellPanelKind::SketchOptions => self.apply_sketch_options(spec),
-            ShellPanelKind::ImportBodies => self.import_typed_file(spec),
+            K::HomeNewDocument => self.apply_home_new_document(spec),
+            K::Projects => Ok(self.apply_projects(spec)),
+            K::DocumentSettings => self.apply_document_settings(spec),
+            K::ApplicationOptions => self.apply_application_options(spec),
+            K::RibbonCustomization => Ok(self.apply_ribbon_customization(spec)),
+            K::KeyboardMarkingMenu => self.apply_keyboard_marking_menu(spec),
+            K::ThemeColorScheme => self.apply_theme_color_scheme(spec),
+            other => self.dispatch_secondary_shell_panel_apply(other, spec),
+        }
+    }
+
+    fn dispatch_secondary_shell_panel_apply(
+        &mut self,
+        kind: ShellPanelKind,
+        spec: Option<&PropertyPanelSpec>,
+    ) -> Result<String, String> {
+        use ShellPanelKind as K;
+        match kind {
+            K::MaterialAppearanceBrowser => self.apply_material_browser(spec),
+            K::ModelStateTable => self.apply_model_state_table(spec),
+            K::CommandSearch => self.apply_command_search(spec),
+            K::WindowLayoutDocking => self.apply_window_layout(spec),
+            K::AttachPointCloud => self.attach_typed_scan(spec),
+            K::SketchOptions => self.apply_sketch_options(spec),
+            K::ImportBodies => self.import_typed_file(spec),
+            _ => unreachable!("handled by dispatch_shell_panel_apply"),
         }
     }
 

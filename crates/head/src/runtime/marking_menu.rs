@@ -96,24 +96,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             OpenMenu::Environment(environment) => return self.environment_menu(environment),
             OpenMenu::Measure => self.measure_rows(),
             OpenMenu::Priority if self.marks_take_the_mouse() => self.priority_rows(),
-            OpenMenu::Priority => Vec::new(),
             OpenMenu::Line if self.line_is_active() => {
                 return Some(self.menu_of(self.line_sectors(), self.line_rows()));
             }
-            OpenMenu::Line => Vec::new(),
             OpenMenu::Assembly => return self.assembly_menu(),
             OpenMenu::Placement if self.places_component() => {
-                let sectors = self.placement_sectors();
-                return Some(self.menu_of(sectors, self.placement_rows()));
+                return Some(self.menu_of(self.placement_sectors(), self.placement_rows()));
             }
-            OpenMenu::Placement => Vec::new(),
-            OpenMenu::Sheet => {
-                let (sectors, rows) = self.frame.viewport_menu.sheet.clone();
-                let has_items = !sectors.is_empty() || !rows.is_empty();
-                return has_items.then(|| self.menu_of(sectors, rows));
-            }
+            OpenMenu::Sheet => return self.sheet_menu(),
+            OpenMenu::Priority | OpenMenu::Line | OpenMenu::Placement => Vec::new(),
         };
         (!rows.is_empty()).then(|| self.menu_of(Vec::new(), rows))
+    }
+
+    fn sheet_menu(&self) -> Option<GuiViewportMenu> {
+        let (sectors, rows) = self.frame.viewport_menu.sheet.clone();
+        (!sectors.is_empty() || !rows.is_empty()).then(|| self.menu_of(sectors, rows))
     }
 
     fn assembly_menu(&self) -> Option<GuiViewportMenu> {
