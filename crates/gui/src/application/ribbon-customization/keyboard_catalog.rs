@@ -28,18 +28,16 @@ impl RibbonCustomization {
             self.keyboard_draft = Some(current.clone());
             self.keyboard_base = Some(prefs);
             self.keyboard_conflict = false;
-            return;
-        }
-        if self
+        } else if self
             .keyboard_draft
             .as_ref()
             .is_some_and(|d| d.preferences() == prefs)
         {
             self.keyboard_base = Some(prefs);
             self.keyboard_conflict = false;
-            return;
+        } else {
+            self.keyboard_conflict = self.keyboard_base.as_ref().is_some_and(|b| *b != prefs);
         }
-        self.keyboard_conflict = self.keyboard_base.as_ref().is_some_and(|b| *b != prefs);
     }
     pub(super) fn keyboard_changed(&self) -> bool {
         self.keyboard_draft
@@ -91,23 +89,26 @@ impl RibbonCustomization {
         ui.child_window("##keyboard-list")
             .size([0., 190.])
             .border(true)
-            .build(|| {
-                ui.columns(4, "##keyboard-columns", true);
-                for title in ["Keys", "Command Name", "Type", "Category"] {
-                    ui.plain_text(title);
-                    ui.next_column();
-                }
-                ui.separator();
-                for binding in filtered(
-                    bindings,
-                    &self.keyboard_search,
-                    self.keyboard_category,
-                    self.keyboard_kind,
-                ) {
-                    self.keyboard_binding_row(ui, binding);
-                }
-                ui.columns(1, "##keyboard-columns-end", false);
-            });
+            .build(|| self.keyboard_table_columns(ui, bindings));
+    }
+
+    fn keyboard_table_columns(&mut self, ui: &Ui, bindings: &[BindingInfo]) {
+        ui.columns(4, "##keyboard-columns", true);
+        for title in ["Keys", "Command Name", "Type", "Category"] {
+            ui.plain_text(title);
+            ui.next_column();
+        }
+        ui.separator();
+        let rows = filtered(
+            bindings,
+            &self.keyboard_search,
+            self.keyboard_category,
+            self.keyboard_kind,
+        );
+        for binding in rows {
+            self.keyboard_binding_row(ui, binding);
+        }
+        ui.columns(1, "##keyboard-columns-end", false);
     }
 
     fn keyboard_binding_row(&mut self, ui: &Ui, binding: &BindingInfo) {
@@ -125,16 +126,20 @@ impl RibbonCustomization {
             .selected(sel)
             .build();
         if a || b {
-            self.keyboard_selected = Some(binding.action_id.clone());
-            self.keyboard_chord = binding.chord.clone();
-            self.keyboard_alias = binding.alias.clone();
-            self.keyboard_error = None;
+            self.select_keyboard_binding(binding);
         }
         ui.next_column();
         for value in [&binding.kind, &category(binding)] {
             ui.plain_text(value);
             ui.next_column();
         }
+    }
+
+    fn select_keyboard_binding(&mut self, binding: &BindingInfo) {
+        self.keyboard_selected = Some(binding.action_id.clone());
+        self.keyboard_chord = binding.chord.clone();
+        self.keyboard_alias = binding.alias.clone();
+        self.keyboard_error = None;
     }
 
     fn keyboard_footer(&mut self, ui: &Ui, bindings: &[BindingInfo], mut default_aliases: bool) {
@@ -147,18 +152,22 @@ impl RibbonCustomization {
             self.close_after_apply = false;
         }
         if ui.push_button("Reset All Keys") {
-            if let Some(draft) = &mut self.keyboard_draft {
-                draft.reset_all_chords();
-            }
-            if let Some(id) = self.keyboard_selected.clone() {
-                self.refresh_keyboard_fields(&id);
-            }
-            self.close_after_apply = false;
+            self.reset_all_keyboard_chords();
         }
         ui.same_line();
         if ui.push_button("Copy to Clipboard") {
             ui.set_clipboard_text(clipboard_table(bindings));
         }
+    }
+
+    fn reset_all_keyboard_chords(&mut self) {
+        if let Some(draft) = &mut self.keyboard_draft {
+            draft.reset_all_chords();
+        }
+        if let Some(id) = self.keyboard_selected.clone() {
+            self.refresh_keyboard_fields(&id);
+        }
+        self.close_after_apply = false;
     }
 
     fn keyboard_editor(&mut self, ui: &Ui) {

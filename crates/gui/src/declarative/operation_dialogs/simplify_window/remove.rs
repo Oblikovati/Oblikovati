@@ -14,10 +14,10 @@ pub(super) fn components(ui: &Ui, window: &GuiSimplifyWindow, draft: &mut GuiSim
         let _ = input(ui, "Max. Diagonal", &mut draft.max_diagonal, true);
     }
     // An envelope around a component at the top takes that component as one item.
-    let is_top = draft.envelope == GuiEnvelopeScope::Top;
-    let (items, ask) = match is_top {
-        true => ("Components", "Select Components"),
-        false => ("Parts", "Select Parts"),
+    let (items, ask) = if draft.envelope == GuiEnvelopeScope::Top {
+        ("Components", "Select Components")
+    } else {
+        ("Parts", "Select Parts")
     };
     ui.plain_text("Exclude");
     ui.same_line();

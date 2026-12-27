@@ -33,16 +33,18 @@ fn choices(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) 
     for material in &browser.materials {
         let selected = browser.part_material.as_deref() == Some(material.id.as_str());
         let _id = ui.push_id(&material.id);
-        if ui
+        let picked = ui
             .menu_row_config(&material.name)
             .selected(selected)
-            .build()
+            .build();
+        if picked
             && !selected
             && let Some(document) = state.document
         {
+            let kind = GuiPartAssetKind::Material;
             actions.push(GuiShellAction::AssignPartAsset {
                 document,
-                kind: GuiPartAssetKind::Material,
+                kind,
                 id: material.id.clone(),
             });
         }
