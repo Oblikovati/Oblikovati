@@ -28,18 +28,25 @@ pub(super) fn evaluate(
 ) -> Result<RootCheck, String> {
     validate_preconditioner(center.len(), matrix)?;
     let coefficient = coefficients(box_rows, matrix)?;
-    let contraction_upper = contraction(&coefficient)?;
-    if contraction_upper >= 1.0 {
-        return Err(format!(
-            "Krawczyk contraction upper {contraction_upper:?}: expected less than 1"
-        ));
-    }
+    let contraction_upper = checked_contraction(&coefficient)?;
     let enclosure = image(center, bounds, point_rows, matrix, &coefficient)?;
     require_strict_interior(&enclosure, bounds)?;
     Ok(RootCheck {
         enclosure,
         contraction_upper,
     })
+}
+
+fn checked_contraction(
+    coefficient: &[Vec<crate::sketch::interval_equations::enclosure::Enclosure>],
+) -> Result<f64, String> {
+    let upper = contraction(coefficient)?;
+    if upper >= 1.0 {
+        return Err(format!(
+            "Krawczyk contraction upper {upper:?}: expected less than 1"
+        ));
+    }
+    Ok(upper)
 }
 
 fn validate_preconditioner(n: usize, matrix: &[Vec<f64>]) -> Result<(), String> {

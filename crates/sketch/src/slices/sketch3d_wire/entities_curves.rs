@@ -21,7 +21,7 @@ pub(super) fn add_bend(
     let [id1, id2] = require_two_bend_lines(request)?;
     let radius = eval_length_cm(params, "radius", &request.radius)?;
     let (l1, l2) = (find_line_idx(recipe, id1)?, find_line_idx(recipe, id2)?);
-    let c = find_shared_corner(recipe, id1, id2, l1, l2)?;
+    let c = find_shared_corner(recipe, (id1, id2), (l1, l2))?;
     let bend = compute_corner_bend(c.corner, c.other_a, c.other_b, radius).map_err(Error)?;
     commit_bend_arc(recipe, ids, [l1, l2], &c, &bend, radius, request)
 }
@@ -61,19 +61,18 @@ fn push_bend_points(
     ids: &mut RecipeIdAllocator,
     bend: &crate::spatial_sketch::ComputedBend,
 ) -> Result<[SketchEntityId; 3], Error> {
-    let [cid, sid, eid] = [
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-    ];
-    for (id, position) in [
-        (cid, bend.center),
-        (sid, bend.tangent_a),
-        (eid, bend.tangent_b),
-    ] {
-        recipe.points.push(SpatialSketchPoint { id, position });
+    let mut out = [SketchEntityId(0); 3];
+    for (slot, position) in out
+        .iter_mut()
+        .zip([bend.center, bend.tangent_a, bend.tangent_b])
+    {
+        *slot = alloc_entity_id(ids)?;
+        recipe.points.push(SpatialSketchPoint {
+            id: *slot,
+            position,
+        });
     }
-    Ok([cid, sid, eid])
+    Ok(out)
 }
 
 fn build_bend_arc(
@@ -122,22 +121,14 @@ fn recipe_point_pos(recipe: &SpatialSketchRecipe, id: SketchEntityId) -> Result<
 
 fn find_shared_corner(
     recipe: &SpatialSketchRecipe,
-    l1_id: u64,
-    l2_id: u64,
-    l1_idx: usize,
-    l2_idx: usize,
+    (l1_id, l2_id): (u64, u64),
+    (l1_idx, l2_idx): (usize, usize),
 ) -> Result<SharedCorner, Error> {
     let (l1_ep, p1) = line_endpoints_and_coords(recipe, l1_idx)?;
     let (l2_ep, p2) = line_endpoints_and_coords(recipe, l2_idx)?;
-    for (i, &a) in p1.iter().enumerate() {
-        if let Some(j) = matching_corner_slot(l1_ep[i], a, l2_ep, p2) {
-            return Ok(SharedCorner {
-                corner: a,
-                other_a: p1[1 - i],
-                other_b: p2[1 - j],
-                l1_slot: i,
-                l2_slot: j,
-            });
+    for (i, &corner) in p1.iter().enumerate() {
+        if let Some(j) = matching_corner_slot(l1_ep[i], corner, l2_ep, p2) {
+            return Ok(shared_corner(corner, (p1[1 - i], p2[1 - j]), (i, j)));
         }
     }
     Err(Error(format!(
@@ -145,18 +136,30 @@ fn find_shared_corner(
     )))
 }
 
+fn shared_corner(
+    corner: [f64; 3],
+    (other_a, other_b): ([f64; 3], [f64; 3]),
+    (l1_slot, l2_slot): (usize, usize),
+) -> SharedCorner {
+    SharedCorner {
+        corner,
+        other_a,
+        other_b,
+        l1_slot,
+        l2_slot,
+    }
+}
+
 fn line_endpoints_and_coords(
     recipe: &SpatialSketchRecipe,
     line_idx: usize,
 ) -> Result<([SketchEntityId; 2], [[f64; 3]; 2]), Error> {
     let ep = recipe.lines[line_idx].endpoints;
-    Ok((
-        ep,
-        [
-            recipe_point_pos(recipe, ep[0])?,
-            recipe_point_pos(recipe, ep[1])?,
-        ],
-    ))
+    let pts = [
+        recipe_point_pos(recipe, ep[0])?,
+        recipe_point_pos(recipe, ep[1])?,
+    ];
+    Ok((ep, pts))
 }
 
 fn matching_corner_slot(
@@ -178,21 +181,26 @@ pub(super) fn add_spline(
     request: &AddSketch3DEntityArgs,
 ) -> Result<AddSketch3DEntityResult, Error> {
     let count = require_spline_point_count(&request.points)?;
-    let vertex_ids = push_spline_vertices(recipe, ids, &request.points, count)?;
-    let spline_id = alloc_entity_id(ids)?;
-    let wire_ids = vertex_ids.iter().map(|id| id.0).collect();
-    recipe.splines.push(SpatialSketchControlVertexSpline {
-        id: spline_id,
-        control_vertices: vertex_ids,
+    let control_vertices = push_spline_vertices(recipe, ids, &request.points, count)?;
+    let id = alloc_entity_id(ids)?;
+    let point_i_ds = Some(control_vertices.iter().map(|v| v.0).collect());
+    let spline = build_spline(id, control_vertices, request);
+    recipe.splines.push(spline);
+    Ok(entities::entity_reply(id.0, &request.kind, point_i_ds))
+}
+
+fn build_spline(
+    id: SketchEntityId,
+    control_vertices: Vec<SketchEntityId>,
+    request: &AddSketch3DEntityArgs,
+) -> SpatialSketchControlVertexSpline {
+    SpatialSketchControlVertexSpline {
+        id,
+        control_vertices,
         construction: request.construction,
         polygon_visible: true,
         kind: spline_kind_for(&request.kind),
-    });
-    Ok(AddSketch3DEntityResult {
-        entity_id: spline_id.0,
-        kind: request.kind.clone(),
-        point_i_ds: Some(wire_ids),
-    })
+    }
 }
 
 fn require_spline_point_count(points: &Option<Vec<Option<Vec<f64>>>>) -> Result<usize, Error> {

@@ -50,13 +50,21 @@ fn validate_one_equal(
             "spatial equal constraint {id:?}: expected two distinct entities"
         ));
     }
-    if !matching_equal_pair(equal, line_ids, arc_ids) {
-        let (a, b) = (equal.first_entity, equal.second_entity);
-        return Err(format!(
-            "spatial equal constraint {id:?} ({a:?}, {b:?}): expected two lines or two arcs in the same sketch"
-        ));
+    require_matching_equal_pair(equal, line_ids, arc_ids)
+}
+
+fn require_matching_equal_pair(
+    equal: &SpatialSketchEqualConstraint,
+    line_ids: &BTreeSet<SketchEntityId>,
+    arc_ids: &BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    if matching_equal_pair(equal, line_ids, arc_ids) {
+        return Ok(());
     }
-    Ok(())
+    let (id, a, b) = (equal.id, equal.first_entity, equal.second_entity);
+    Err(format!(
+        "spatial equal constraint {id:?} ({a:?}, {b:?}): expected two lines or two arcs in the same sketch"
+    ))
 }
 
 fn matching_equal_pair(

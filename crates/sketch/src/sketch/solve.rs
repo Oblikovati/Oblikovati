@@ -296,14 +296,9 @@ impl Sketch2D {
         let equations = prepared.equation_evidence(self);
         let deps = prepared.parameter_dependencies;
         let stamp = super::parameter_stamp::ParameterStamp::capture(parameters, &deps);
+        let orig = prepared.origins;
         Ok(pack_solve_outcome(
-            stamp,
-            equations,
-            operands,
-            prepared.origins,
-            candidate,
-            numerical,
-            deps,
+            stamp, equations, operands, orig, candidate, numerical, deps,
         ))
     }
     pub(super) fn solve_prepared_grounded(

@@ -100,29 +100,32 @@ fn resolve_analyzed_units(
     parameters: &ParameterCollection<u64>,
 ) -> EquationExprStatus {
     let units = parameters.units();
-    let (len, ang) = (
-        units.preferred_name(Dimension::Length),
-        units.preferred_name(Dimension::Angle),
-    );
+    let len = units.preferred_name(Dimension::Length);
+    let ang = units.preferred_name(Dimension::Angle);
     if let Some(with_units) = implicit_unit_rewrite(ast, check.powers, expected, len, ang) {
-        return EquationExprStatus::Valid {
-            depends_on_var: check.depends_on_var,
-            with_units,
-        };
+        return valid_status(check.depends_on_var, with_units);
     }
     if check.powers != expected.powers() {
-        return EquationExprStatus::UnitError {
-            field: field.to_owned(),
-            expected,
-            message: format!(
-                "{field} contains unit errors. Expected units are {}.",
-                expected.label()
-            ),
-        };
+        return unit_error_status(field, expected);
     }
+    valid_status(check.depends_on_var, format_node(ast))
+}
+
+fn valid_status(depends_on_var: bool, with_units: String) -> EquationExprStatus {
     EquationExprStatus::Valid {
-        depends_on_var: check.depends_on_var,
-        with_units: format_node(ast),
+        depends_on_var,
+        with_units,
+    }
+}
+
+fn unit_error_status(field: &str, expected: ExpectedEquationUnit) -> EquationExprStatus {
+    EquationExprStatus::UnitError {
+        field: field.to_owned(),
+        expected,
+        message: format!(
+            "{field} contains unit errors. Expected units are {}.",
+            expected.label()
+        ),
     }
 }
 
@@ -172,28 +175,43 @@ pub fn eval_bound_expr(
     expected: ExpectedEquationUnit,
     parameters: &ParameterCollection<u64>,
 ) -> Result<f64, String> {
+    let ast = parse_nonempty_expr(src, "empty bound")?;
     let spec = EquationVarSpec {
         name: "",
         unit: ExpectedEquationUnit::Dimensionless,
     };
-    let trimmed = src.trim();
-    if trimmed.is_empty() {
-        return Err("empty bound".to_owned());
-    }
-    let ast = parse_expr(trimmed)?;
-    let check = check_node(&ast, spec, parameters)?;
-    if check.powers != (0, 0) && check.powers != expected.powers() {
-        return Err(format!(
-            "bound {src:?}: expected {} units",
-            expected.label()
-        ));
-    }
+    check_bound_units(src, &ast, spec, expected, parameters)?;
     let len_unit = parameters.units().preferred_name(Dimension::Length);
     let value = eval_node(&ast, spec, 0.0, parameters, len_unit)?;
     value
         .is_finite()
         .then_some(value)
         .ok_or_else(|| format!("non-finite bound {src:?}"))
+}
+
+fn parse_nonempty_expr(src: &str, empty_msg: &str) -> Result<ExprNode, String> {
+    let trimmed = src.trim();
+    if trimmed.is_empty() {
+        return Err(empty_msg.to_owned());
+    }
+    parse_expr(trimmed)
+}
+
+fn check_bound_units(
+    src: &str,
+    ast: &ExprNode,
+    spec: EquationVarSpec,
+    expected: ExpectedEquationUnit,
+    parameters: &ParameterCollection<u64>,
+) -> Result<(), String> {
+    let check = check_node(ast, spec, parameters)?;
+    if check.powers != (0, 0) && check.powers != expected.powers() {
+        return Err(format!(
+            "bound {src:?}: expected {} units",
+            expected.label()
+        ));
+    }
+    Ok(())
 }
 
 struct CheckInfo {
@@ -229,10 +247,9 @@ fn check_var_node(
             depends_on_var: true,
         });
     }
-    let powers = if name.eq_ignore_ascii_case("pi") || name.eq_ignore_ascii_case("e") {
-        (0, 0)
-    } else {
-        parameter_unit_powers(name, parameters)?
+    let powers = match builtin_constant(name) {
+        Some(_) => (0, 0),
+        None => parameter_unit_powers(name, parameters)?,
     };
     Ok(CheckInfo {
         powers,
@@ -416,17 +433,24 @@ fn eval_var(
     if !var.name.is_empty() && name.eq_ignore_ascii_case(var.name) {
         return Ok(var_value);
     }
-    if name.eq_ignore_ascii_case("pi") {
-        return Ok(std::f64::consts::PI);
-    }
-    if name.eq_ignore_ascii_case("e") {
-        return Ok(std::f64::consts::E);
+    if let Some(constant) = builtin_constant(name) {
+        return Ok(constant);
     }
     parameters
         .find(name)
         .and_then(|id| parameters.model_value(id).ok())
         .map(|qty| parameters.units().to_preferred(qty))
         .ok_or_else(|| format!("unknown identifier {name:?}"))
+}
+
+fn builtin_constant(name: &str) -> Option<f64> {
+    if name.eq_ignore_ascii_case("pi") {
+        Some(std::f64::consts::PI)
+    } else if name.eq_ignore_ascii_case("e") {
+        Some(std::f64::consts::E)
+    } else {
+        None
+    }
 }
 
 fn eval_binary(op: char, l: f64, r: f64) -> Result<f64, String> {

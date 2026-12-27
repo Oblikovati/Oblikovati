@@ -101,18 +101,24 @@ fn single_target(
     parameter: Option<u64>,
 ) -> Option<(f64, SketchTargetSource)> {
     use SketchTargetSource as S;
+    if let Some(value) = authored_position_target(equation, row) {
+        return Some((value, S::AuthoredPosition));
+    }
     match equation {
-        PlanarEquation::Fix(pos) => Some((*pos.get(row)?, S::AuthoredPosition)),
-        PlanarEquation::FixCircle { center, radius } => Some((
-            *[center[0], center[1], *radius].get(row)?,
-            S::AuthoredPosition,
-        )),
-        PlanarEquation::Ground(pos) => {
-            Some((*pos.get(row / 2)?.get(row % 2)?, S::AuthoredPosition))
-        }
         PlanarEquation::Distance { target, .. } | PlanarEquation::ScalarLength { target, .. } => {
             Some((*target, parameter.map_or(S::Unknown, S::Parameter)))
         }
+        _ => None,
+    }
+}
+
+fn authored_position_target(equation: &PlanarEquation, row: usize) -> Option<f64> {
+    match equation {
+        PlanarEquation::Fix(pos) => pos.get(row).copied(),
+        PlanarEquation::FixCircle { center, radius } => {
+            [center[0], center[1], *radius].get(row).copied()
+        }
+        PlanarEquation::Ground(pos) => pos.get(row / 2)?.get(row % 2).copied(),
         _ => None,
     }
 }

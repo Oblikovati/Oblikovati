@@ -17,14 +17,8 @@ pub(super) fn preserve_free_arc_sweeps(
         return None;
     }
     let mut restored = prepared.restore(&numerical.values).ok()?;
-    if !apply_preserved_arc_sweeps(
-        source,
-        candidate,
-        prepared,
-        anchors,
-        &mut restored,
-        numerical,
-    ) {
+    let ctx = (source, candidate, prepared, anchors);
+    if !apply_preserved_arc_sweeps(ctx, &mut restored, numerical) {
         return None;
     }
     if let Ok(evaluation) = evaluate_residuals(&numerical.values, &prepared.blocks()) {
@@ -33,11 +27,15 @@ pub(super) fn preserve_free_arc_sweeps(
     source.candidate_values(&restored).ok()
 }
 
+type SweepContext<'a> = (
+    &'a Sketch2D,
+    &'a Sketch2D,
+    &'a grounded::GroundedSketch,
+    &'a [SketchPoint2D],
+);
+
 fn apply_preserved_arc_sweeps(
-    source: &Sketch2D,
-    candidate: &Sketch2D,
-    prepared: &grounded::GroundedSketch,
-    anchors: &[SketchPoint2D],
+    (source, candidate, prepared, anchors): SweepContext<'_>,
     restored: &mut [f64],
     numerical: &mut NonlinearResult,
 ) -> bool {

@@ -199,22 +199,22 @@ fn apply_indexed_anchor(
     identities: &mut BTreeSet<super::SketchEntityId>,
     anchor: &SketchPoint2D,
 ) -> Result<(), SketchError> {
-    if !identities.insert(anchor.id) {
-        return Err(SketchError::Definition(format!(
-            "grounded sketch point {:?}: expected one current coordinate source per point",
-            anchor.id
-        )));
+    let id = anchor.id;
+    if !identities.insert(id) {
+        return Err(grounded_anchor_err(
+            id,
+            "one current coordinate source per point",
+        ));
     }
     super::geometry::require_position(anchor.position)?;
-    let index = indexed.index(sketch, anchor.id)?;
-    let point = seed.points.get_mut(index).ok_or_else(|| {
-        SketchError::Definition(format!(
-            "grounded sketch point {:?}: expected a valid indexed position",
-            anchor.id
-        ))
-    })?;
-    point.position = anchor.position;
+    let index = indexed.index(sketch, id)?;
+    let err = || grounded_anchor_err(id, "a valid indexed position");
+    seed.points.get_mut(index).ok_or_else(err)?.position = anchor.position;
     Ok(())
+}
+
+fn grounded_anchor_err(id: super::SketchEntityId, expected: &str) -> SketchError {
+    SketchError::Definition(format!("grounded sketch point {id:?}: expected {expected}"))
 }
 fn grounded_columns(
     seed: &Sketch2D,

@@ -155,11 +155,7 @@ fn contact_equation(
 ) -> Result<(PlanarEquation, Option<SketchEntityId>), SketchError> {
     match *relation {
         PlanarConstraint::LineTangent { line, curve, side } => {
-            let eq = match sketch.shared_line_contact(line, curve)? {
-                Some(at_b) => PlanarEquation::PinnedLineTangent { at_b, side },
-                None => equation,
-            };
-            Ok((eq, None))
+            line_tangent_contact(sketch, line, curve, side, equation)
         }
         PlanarConstraint::CircularTangent { curves, contact } => {
             let touch = sketch.shared_circular_contact(curves)?;
@@ -168,6 +164,20 @@ fn contact_equation(
         }
         _ => Ok((equation, None)),
     }
+}
+
+fn line_tangent_contact(
+    sketch: &Sketch2D,
+    line: SketchEntityId,
+    curve: SketchEntityId,
+    side: super::LineContactSide,
+    equation: PlanarEquation,
+) -> Result<(PlanarEquation, Option<SketchEntityId>), SketchError> {
+    let eq = match sketch.shared_line_contact(line, curve)? {
+        Some(at_b) => PlanarEquation::PinnedLineTangent { at_b, side },
+        None => equation,
+    };
+    Ok((eq, None))
 }
 
 fn analytic_axis_columns(

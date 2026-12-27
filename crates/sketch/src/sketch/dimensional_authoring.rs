@@ -161,18 +161,31 @@ impl SeededDimensionOperands {
             Self::ThreePointAngle([v, a, b]) => {
                 geometry.add_three_point_angle(id, v, [a, b], parameter)
             }
-            Self::Offset {
-                point_line: [p, l],
-                linear_diameter,
-            } => geometry.add_offset_dimension(id, p, l, parameter, linear_diameter),
-            Self::TangentDistance {
-                line_curve: [l, c],
-                options,
-            } => geometry.add_tangent_distance(id, l, c, parameter, options),
-            Self::PointAngle(_) | Self::LineAngle(_) | Self::ArcSweep(_) => unreachable!(),
+            _ => append_offset_or_tangent(self, geometry, id, parameter),
         }
     }
+}
 
+fn append_offset_or_tangent(
+    seed: &SeededDimensionOperands,
+    geometry: &mut Sketch2D,
+    id: SketchConstraintId,
+    parameter: u64,
+) -> Result<(), SketchError> {
+    match *seed {
+        SeededDimensionOperands::Offset {
+            point_line: [p, l],
+            linear_diameter,
+        } => geometry.add_offset_dimension(id, p, l, parameter, linear_diameter),
+        SeededDimensionOperands::TangentDistance {
+            line_curve: [l, c],
+            options,
+        } => geometry.add_tangent_distance(id, l, c, parameter, options),
+        _ => unreachable!(),
+    }
+}
+
+impl SeededDimensionOperands {
     fn direct_relation(&self, parameter: u64) -> Option<PlanarConstraint> {
         Some(match *self {
             Self::PointAngle(points) => PlanarConstraint::PointAngle { points, parameter },

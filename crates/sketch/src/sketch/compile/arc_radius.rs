@@ -57,12 +57,19 @@ fn positive_arc_radius_source(
     if target == 0.0 {
         return coincident_pair(sketch, [arc.center, arc.start]).map(Some);
     }
-    let equation = PlanarEquation::ScalarLength {
+    prepare_positive_length(sketch, constraint, target).map(Some)
+}
+
+fn prepare_positive_length(
+    sketch: &Sketch2D,
+    constraint: &SketchConstraint,
+    target: f64,
+) -> Result<PreparedConstraint, SketchError> {
+    let eq = PlanarEquation::ScalarLength {
         target,
         domain: LengthVariableDomain::Positive,
     };
-    super::super::circular_compile::prepare_relation(sketch, &constraint.relation, equation)
-        .map(Some)
+    super::super::circular_compile::prepare_relation(sketch, &constraint.relation, eq)
 }
 
 fn coincident_pair(

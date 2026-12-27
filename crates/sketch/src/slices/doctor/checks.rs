@@ -193,18 +193,14 @@ fn crossed_loops(curves: &[ProfileCurve], joints: &Joints, contacts: &Contacts) 
 
 /// Ends of two curves that look joined, but that a drag would pull apart.
 fn missing_coincident(curves: &[ProfileCurve], joints: &Joints) -> Vec<Finding> {
-    let mut findings = Vec::new();
-    let mut reported = BTreeSet::new();
+    let (mut findings, mut reported) = (Vec::new(), BTreeSet::new());
     for pair in near_pairs(&joints.places, LOOKS_JOINED) {
         let groups = pair.map(|end| joints.constrained.of(end));
         let owners = pair.map(|end| joints.ends[end].0);
-        if groups[0] == groups[1]
+        let skip = groups[0] == groups[1]
             || owners[0] == owners[1]
-            || !ends_have_points(curves, joints, pair)
-        {
-            continue;
-        }
-        if reported.insert([groups[0].min(groups[1]), groups[0].max(groups[1])]) {
+            || !ends_have_points(curves, joints, pair);
+        if !skip && reported.insert([groups[0].min(groups[1]), groups[0].max(groups[1])]) {
             let entities = owners.map(|curve| curves[curve].id).to_vec();
             findings.push(Finding {
                 problem: Problem::MissingCoincident,

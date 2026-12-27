@@ -99,22 +99,21 @@ impl LineInference {
         units: &UnitsOfMeasure,
     ) -> Result<AlignedLines, SketchError> {
         let policy = SketchInferencePolicy::for_units(units);
-        let current = Self {
-            settings: self.settings.clone(),
-            scope: self.scope.existing_in(sketch),
-        };
+        let current = self.with_scope(sketch);
         let mut chain = KnownLines::new(sketch, points)?;
-        let mut relations = Vec::new();
-        for line in 0..chain.points.len().saturating_sub(1) {
-            relations.extend(chain.align_line(line, &current, policy)?);
-        }
-        if !self.settings.persist_inferred_constraints {
-            relations.clear();
-        }
+        let relations =
+            chain.align_all(&current, policy, self.settings.persist_inferred_constraints)?;
         Ok(AlignedLines {
             points: chain.points,
             relations,
         })
+    }
+
+    fn with_scope(&self, sketch: &Sketch2D) -> Self {
+        Self {
+            settings: self.settings.clone(),
+            scope: self.scope.existing_in(sketch),
+        }
     }
 }
 
@@ -131,6 +130,22 @@ struct KnownLines {
 }
 
 impl KnownLines {
+    fn align_all(
+        &mut self,
+        current: &LineInference,
+        policy: SketchInferencePolicy,
+        persist: bool,
+    ) -> Result<Vec<InferredRelation>, SketchError> {
+        let mut relations = Vec::new();
+        for line in 0..self.points.len().saturating_sub(1) {
+            relations.extend(self.align_line(line, current, policy)?);
+        }
+        if !persist {
+            relations.clear();
+        }
+        Ok(relations)
+    }
+
     fn new(sketch: &Sketch2D, points: Vec<ToolPoint>) -> Result<Self, SketchError> {
         // A new point that no curve uses is not in the entity index yet.
         let drawn = sketch.points().iter().map(|point| point.id.0);
@@ -325,13 +340,8 @@ impl AlignedLines {
         let mut added = Vec::new();
         for inf in &self.relations {
             if let Some(rel) = inf.relation(lines)? {
-                added.extend(apply_inferred(
-                    sketch,
-                    rel,
-                    inf.can_repeat,
-                    parameters,
-                    ids,
-                )?);
+                let res = apply_inferred(sketch, rel, inf.can_repeat, parameters, ids)?;
+                added.extend(res);
             }
         }
         Ok(added)

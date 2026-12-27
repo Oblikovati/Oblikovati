@@ -64,22 +64,19 @@ impl Sketch2D {
         &self,
         selected: &SketchDeletionSelection,
     ) -> Result<BTreeSet<SketchConstraintId>, SketchError> {
-        for &id in &selected.entities {
-            self.entity_kind(id)?;
-        }
-        for &id in &selected.dimensions {
-            self.dimension_source(id)?;
-        }
-        for &id in &selected.geometric_constraints {
-            self.geometric_constraint_index(id)?;
-        }
-        let removed: BTreeSet<_> = selected.geometric_constraints.iter().copied().collect();
-        self.require_corner_connectivity_after_removing(&removed, &selected.entities)?;
-        Ok(selected
+        selected
+            .entities
+            .iter()
+            .try_for_each(|&id| self.entity_kind(id).map(|_| ()))?;
+        selected
             .dimensions
             .iter()
-            .chain(&selected.geometric_constraints)
-            .copied()
-            .collect())
+            .try_for_each(|&id| self.dimension_source(id).map(|_| ()))?;
+        let geos = &selected.geometric_constraints;
+        geos.iter()
+            .try_for_each(|&id| self.geometric_constraint_index(id).map(|_| ()))?;
+        let removed: BTreeSet<_> = geos.iter().copied().collect();
+        self.require_corner_connectivity_after_removing(&removed, &selected.entities)?;
+        Ok(selected.dimensions.iter().chain(geos).copied().collect())
     }
 }

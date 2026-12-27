@@ -43,11 +43,7 @@ impl Sketch2D {
             .adopt_endpoint_replacement(line, end, created, position)
             .map_err(SketchEntityEditError::Sketch)?;
         *self = candidate;
-        Ok(SketchLineEndpointReport {
-            line,
-            previous,
-            created,
-        })
+        Ok(endpoint_report(line, previous, created))
     }
     fn validate_endpoint_replacement(
         &self,
@@ -114,11 +110,7 @@ impl Sketch2D {
             .adopt_arc_endpoint_replacement(arc, end, created, position)
             .map_err(SketchEntityEditError::Sketch)?;
         *self = candidate;
-        Ok(SketchLineEndpointReport {
-            line: arc,
-            previous,
-            created,
-        })
+        Ok(endpoint_report(arc, previous, created))
     }
 
     fn adopt_arc_endpoint_replacement(
@@ -149,5 +141,17 @@ impl Sketch2D {
             }
         }
         Ok(endpoints[end.index()])
+    }
+}
+
+fn endpoint_report(
+    line: SketchEntityId,
+    previous: SketchEntityId,
+    created: SketchEntityId,
+) -> SketchLineEndpointReport {
+    SketchLineEndpointReport {
+        line,
+        previous,
+        created,
     }
 }

@@ -72,18 +72,21 @@ pub struct SketchLineStyle {
 }
 /// Saved sketch identity, in a namespace distinct from entity and constraint IDs.
 pub use oblikovati_foundation::DocumentSketchId;
+/// Private glyph-visibility settings for one placed sketch.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct SketchGlyphDisplay {
+    constraints_shown: bool,
+    degrees_of_freedom_shown: bool,
+    hidden_constraint_glyphs: std::collections::BTreeSet<crate::sketch::SketchConstraintId>,
+}
+
 /// A placed planar sketch with private edit boundaries.
 #[derive(Clone, Debug)]
 pub struct PlacedSketch {
     id: DocumentSketchId,
     name: String,
     visible: bool,
-    /// Whether the sketch draws a mark beside each relation; a saved, undoable display choice.
-    constraints_shown: bool,
-    /// Whether the sketch draws red freedom indicators while edited; undoable within the session.
-    degrees_of_freedom_shown: bool,
-    /// Individually hidden geometric relation marks, keyed by stable sketch relation identity.
-    hidden_constraint_glyphs: std::collections::BTreeSet<crate::sketch::SketchConstraintId>,
+    glyph_display: SketchGlyphDisplay,
     /// How its lines are drawn; a saved, undoable display change.
     line_style: SketchLineStyle,
     placement: SketchPlacement,
@@ -106,7 +109,7 @@ pub struct DocumentSketches {
     hide_format_display: bool,
 }
 /// One authored placed sketch, without solver or normal caches.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlacedSketchRecipe {
     pub id: DocumentSketchId,
@@ -255,14 +258,7 @@ impl DocumentSketches {
         let index = self.index(id)?;
         self.require_unique_entities(Some(id), &geometry)?;
         point_projection::validate_bindings(&geometry, &self.sketches[index].point_projections)?;
-        if !self.sketches[index].hidden_constraint_glyphs.is_empty() {
-            let current = geometry
-                .geometric_relation_ids()
-                .collect::<std::collections::BTreeSet<_>>();
-            self.sketches[index]
-                .hidden_constraint_glyphs
-                .retain(|id| current.contains(id));
-        }
+        prune_hidden_glyphs(&mut self.sketches[index].glyph_display, &geometry);
         self.sketches[index].geometry = geometry;
         self.sketches[index].evaluation = None;
         Ok(())
@@ -425,13 +421,21 @@ fn restore_sketch_extras(
     restored.restore_drafting(sketch, version)
 }
 
+fn prune_hidden_glyphs(glyphs: &mut SketchGlyphDisplay, geometry: &Sketch2D) {
+    if glyphs.hidden_constraint_glyphs.is_empty() {
+        return;
+    }
+    let current: std::collections::BTreeSet<_> = geometry.geometric_relation_ids().collect();
+    glyphs
+        .hidden_constraint_glyphs
+        .retain(|id| current.contains(id));
+}
+
 fn same_placed_recipe(first: &PlacedSketch, second: &PlacedSketch) -> bool {
     first.id == second.id
         && first.name == second.name
         && first.visible == second.visible
-        && first.constraints_shown == second.constraints_shown
-        && first.degrees_of_freedom_shown == second.degrees_of_freedom_shown
-        && first.hidden_constraint_glyphs == second.hidden_constraint_glyphs
+        && first.glyph_display == second.glyph_display
         && first.line_style == second.line_style
         && same_placed_geometry(first, second)
 }

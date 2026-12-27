@@ -91,24 +91,16 @@ impl SketchPlacementRecipe {
         second_point: [f64; 2],
         point_on_slot: [f64; 2],
     ) -> Result<Self, SketchError> {
-        let opposite = [
+        let opp = [
             2.0 * center[0] - second_point[0],
             2.0 * center[1] - second_point[1],
         ];
-        let width = slot_width_from_point([opposite, second_point], point_on_slot)?;
+        let width = slot_width_from_point([opp, second_point], point_on_slot)?;
         let mut layout = SketchSlotPlacement::SlotCenter([center, second_point]).layout(width)?;
         layout.points.push(center);
-        let extra = [
-            SketchPlacementRelation::Parallel([0, 2]),
-            SketchPlacementRelation::Midpoint { point: 6, line: 4 },
-        ];
-        let (members, relations) = straight_slot_base(layout.members, &extra);
-        let fields = straight_slot_driving_fields(
-            [center, second_point],
-            Distance([6, 4]),
-            width,
-            &layout.points,
-        );
+        let (members, relations) = center_point_slot_graph(layout.members);
+        let span = [center, second_point];
+        let fields = straight_slot_driving_fields(span, Distance([6, 4]), width, &layout.points);
         Ok(slot_recipe(layout.points, members, relations, fields))
     }
     /// Build a shared-center arc slot without a redundant centerline arc; example: `SketchPlacementRecipe::arc_slot(center,[start,end],2.0,true)?`.
@@ -200,21 +192,31 @@ impl ArcSlotFrame {
         let (radius, end_on_radius) = normalized_arc_end(center, endpoints)?;
         let inner = validated_arc_slot_inner_radius(radius, width)?;
         let start = endpoints[0];
-        let from_dir = unit_ray(center, start, radius);
-        let to_dir = unit_ray(center, end_on_radius, radius);
         let (start_angle, sweep) = arc_angles(center, start, end_on_radius, ccw);
-        Ok(Self {
+        Ok(Self::from_parts(
+            (center, start, end_on_radius),
+            (radius, width, inner),
+            (start_angle, sweep),
+        ))
+    }
+
+    fn from_parts(
+        (center, start, end_on_radius): ([f64; 2], [f64; 2], [f64; 2]),
+        (radius, width, inner): (f64, f64, f64),
+        (start_angle, sweep): (f64, f64),
+    ) -> Self {
+        Self {
             center,
             start,
             end_on_radius,
-            from_dir,
-            to_dir,
+            from_dir: unit_ray(center, start, radius),
+            to_dir: unit_ray(center, end_on_radius, radius),
             radius,
             width,
             inner,
             start_angle,
             sweep,
-        })
+        }
     }
 }
 
@@ -276,14 +278,34 @@ fn arc_slot_nearest_distance(
     if p_dist <= crate::tolerances::PARAMETRIC_TOL {
         return radius;
     }
-    let (from, sweep) = arc_angles(center, start, end, ccw);
-    let angle = (point[1] - center[1]).atan2(point[0] - center[0]);
-    let offset = (if ccw { angle - from } else { from - angle }).rem_euclid(std::f64::consts::TAU);
-    if offset <= sweep {
+    if within_arc_sweep(center, start, end, ccw, point) {
         (p_dist - radius).abs()
     } else {
         distance([point, start]).min(distance([point, end]))
     }
+}
+
+fn within_arc_sweep(
+    center: [f64; 2],
+    start: [f64; 2],
+    end: [f64; 2],
+    ccw: bool,
+    point: [f64; 2],
+) -> bool {
+    let (from, sweep) = arc_angles(center, start, end, ccw);
+    let angle = (point[1] - center[1]).atan2(point[0] - center[0]);
+    let delta = if ccw { angle - from } else { from - angle };
+    delta.rem_euclid(std::f64::consts::TAU) <= sweep
+}
+
+fn center_point_slot_graph(
+    members: [SketchPathMember; 4],
+) -> (Vec<SketchPlacementMember>, Vec<SketchPlacementRelation>) {
+    let extra = [
+        SketchPlacementRelation::Parallel([0, 2]),
+        SketchPlacementRelation::Midpoint { point: 6, line: 4 },
+    ];
+    straight_slot_base(members, &extra)
 }
 
 fn shared_center_arc_slot_graph(
@@ -323,6 +345,14 @@ fn full_width_center_point_arc_slot(frame: &ArcSlotFrame, ccw: bool) -> SketchPl
         frame.start,
         frame.end_on_radius,
     ];
+    let (members, relations) = full_width_arc_slot_graph(ccw);
+    let fields = center_point_arc_fields(frame, 3, [outer_start, frame.center], 2);
+    slot_recipe(points, members, relations, fields)
+}
+
+fn full_width_arc_slot_graph(
+    ccw: bool,
+) -> (Vec<SketchPlacementMember>, Vec<SketchPlacementRelation>) {
     let members = vec![
         boundary(arc(0, [1, 2], ccw)),
         boundary(arc(4, [2, 0], ccw)),
@@ -332,8 +362,7 @@ fn full_width_center_point_arc_slot(frame: &ArcSlotFrame, ccw: bool) -> SketchPl
     let relations = [[0, 1], [0, 2]]
         .map(SketchPlacementRelation::CircularTangent)
         .to_vec();
-    let fields = center_point_arc_fields(frame, 3, [outer_start, frame.center], 2);
-    slot_recipe(points, members, relations, fields)
+    (members, relations)
 }
 
 fn offset_ray(center: [f64; 2], dir: [f64; 2], radius: f64) -> [f64; 2] {

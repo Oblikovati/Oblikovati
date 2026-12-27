@@ -10,17 +10,12 @@ pub(super) fn derive(
     point: &[SketchIntervalEquation],
     anchor: &[f64],
 ) -> Result<Rows, SketchAffineError> {
-    if domain.len() != point.len() {
-        return Err(SketchAffineError::Input(format!(
-            "affine rows: {} domain and {} anchor rows; expected equal lengths",
-            domain.len(),
-            point.len()
-        )));
-    }
+    require_equal_row_counts(domain.len(), point.len())?;
+    let n = domain.len();
     let (mut coefficients, mut rhs, mut relations) = (
-        Vec::with_capacity(domain.len()),
-        Vec::with_capacity(domain.len()),
-        Vec::with_capacity(domain.len()),
+        Vec::with_capacity(n),
+        Vec::with_capacity(n),
+        Vec::with_capacity(n),
     );
     for (domain, point) in domain.iter().zip(point) {
         let row = coefficients_for(domain, point, anchor.len())?;
@@ -29,6 +24,15 @@ pub(super) fn derive(
         relations.push((domain.relation, domain.equation));
     }
     Ok((coefficients, rhs, relations))
+}
+
+fn require_equal_row_counts(domain: usize, point: usize) -> Result<(), SketchAffineError> {
+    if domain != point {
+        return Err(SketchAffineError::Input(format!(
+            "affine rows: {domain} domain and {point} anchor rows; expected equal lengths"
+        )));
+    }
+    Ok(())
 }
 
 fn coefficients_for(

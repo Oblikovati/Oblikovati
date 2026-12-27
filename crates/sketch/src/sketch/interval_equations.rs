@@ -134,15 +134,8 @@ fn source_rows(
         .iter()
         .map(|&c| variables[c].clone())
         .collect();
-    let values = evaluate_interval_source(
-        sketch,
-        &source.equation,
-        relation,
-        &local,
-        variables.len(),
-        targets,
-        used,
-    )?;
+    let ctx = (sketch, relation, variables.len());
+    let values = evaluate_interval_source(ctx, &source.equation, &local, targets, used)?;
     Ok(pack_interval_equations(relation, values))
 }
 
@@ -163,11 +156,9 @@ fn pack_interval_equations(
 }
 
 fn evaluate_interval_source(
-    sketch: &Sketch2D,
+    (sketch, relation, var_count): (&Sketch2D, SketchRelationId, usize),
     equation: &PlanarEquation,
-    relation: SketchRelationId,
     local: &[IntervalDual],
-    var_count: usize,
     targets: &[SketchIntervalTarget],
     used: &mut [bool],
 ) -> Result<Vec<IntervalDual>, SketchIntervalError> {

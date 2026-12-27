@@ -212,21 +212,45 @@ fn dispatch_command_lifecycle(
     method: &str,
     req: &[u8],
 ) -> Result<Vec<u8>, Error> {
+    let sk = &mut *ctx.sketches;
     match method {
-        METHOD_SKETCH3_D_CREATE => {
-            lifecycle::create(ctx.sketches, ctx.ids, decode_args(method, req)?)
-        }
-        METHOD_SKETCH3_D_DELETE => lifecycle::delete(ctx.sketches, decode_args(method, req)?),
+        METHOD_SKETCH3_D_CREATE => lifecycle::create(sk, ctx.ids, decode_args(method, req)?),
+        METHOD_SKETCH3_D_DELETE => lifecycle::delete(sk, decode_args(method, req)?),
         METHOD_SKETCH3_D_EDIT | METHOD_SKETCH3_D_EXIT_EDIT => lifecycle::set_edit(
-            ctx.sketches,
+            sk,
             decode_args(method, req)?,
             method == METHOD_SKETCH3_D_EDIT,
         ),
-        METHOD_SKETCH3_D_SET_PROPERTY => {
-            lifecycle::set_property(ctx.sketches, decode_args(method, req)?)
-        }
-        METHOD_SKETCH3_D_SOLVE => lifecycle::solve(ctx.sketches, decode_args(method, req)?),
+        METHOD_SKETCH3_D_SET_PROPERTY => lifecycle::set_property(sk, decode_args(method, req)?),
+        METHOD_SKETCH3_D_SOLVE => lifecycle::solve(sk, decode_args(method, req)?),
         _ => dispatch_wire_command_geom(ctx, method, req),
+    }
+}
+
+pub(super) type EntityInfoHead = (
+    i64,
+    u64,
+    oblikovati_api::types::Sketch3DEntityKind,
+    bool,
+    bool,
+);
+
+pub(super) fn build_entity_info(
+    (index, id, kind, construction, fixed): EntityInfoHead,
+    (points, radius): (Vec<[f64; 3]>, f64),
+    (reference_key, coordinate_system): (String, String),
+) -> Sketch3DEntityInfo {
+    let pts = (!points.is_empty()).then(|| points.into_iter().map(|p| Some(p.to_vec())).collect());
+    Sketch3DEntityInfo {
+        index,
+        id,
+        kind: kind.0.into_owned(),
+        construction,
+        points: pts,
+        radius,
+        reference_key,
+        moveable_status: if fixed { "fixed" } else { "free" }.to_owned(),
+        coordinate_system,
     }
 }
 

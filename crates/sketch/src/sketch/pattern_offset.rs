@@ -149,13 +149,20 @@ fn resolve_offset_term_length(
                 parameter: term.parameter,
                 cause: Box::new(cause),
             })?;
+    require_nonnegative_length(offset, term.parameter, quantity)
+}
+
+fn require_nonnegative_length(
+    offset: &SketchPatternOffset,
+    parameter: u64,
+    quantity: crate::quantity::Quantity,
+) -> Result<f64, SketchError> {
     if quantity.dimension != Dimension::Length
         || !quantity.value.is_finite()
         || quantity.value < 0.0
     {
         return Err(offset.invalid(&format!(
-            "parameter {} to be a finite nonnegative length, found {quantity:?}",
-            term.parameter
+            "parameter {parameter} to be a finite nonnegative length, found {quantity:?}"
         )));
     }
     Ok(quantity.value)

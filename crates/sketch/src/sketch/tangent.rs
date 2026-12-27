@@ -217,21 +217,30 @@ impl Sketch2D {
             return Ok(None);
         }
         let warm = prepared.warm_start_values(self);
-        let result = oblikovati_solve::nonlinear::solve_with_preference(
-            &warm,
-            &prepared.blocks(),
-            &prepared.constants,
-            preferences,
-            options,
-            || false,
-        )
-        .map_err(|cause| super::source::source_failure(&prepared.origins, cause))?;
+        let result = run_preference_solve(&warm, prepared, preferences, options)?;
         if result.solution.termination != oblikovati_solve::nonlinear::SolveTermination::Converged {
             return Ok(None);
         }
         self.candidate_values(&prepared.restore(&result.solution.values)?)
             .map(Some)
     }
+}
+
+fn run_preference_solve(
+    warm: &[f64],
+    prepared: &super::grounded::GroundedSketch,
+    preferences: &[(usize, f64)],
+    options: oblikovati_solve::nonlinear::SolveOptions,
+) -> Result<oblikovati_solve::nonlinear::PreferenceResult, SketchError> {
+    oblikovati_solve::nonlinear::solve_with_preference(
+        warm,
+        &prepared.blocks(),
+        &prepared.constants,
+        preferences,
+        options,
+        || false,
+    )
+    .map_err(|cause| super::source::source_failure(&prepared.origins, cause))
 }
 pub(super) fn constants(values: &[f64]) -> Result<Vec<DualNumber>, ResidualError> {
     Ok(values

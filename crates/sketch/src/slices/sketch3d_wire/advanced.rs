@@ -229,15 +229,27 @@ fn push_included_segment(
         push_new_point(recipe, ids, b)?,
     ];
     let id = alloc_entity_id(ids)?;
-    recipe.included_curves.push(SpatialSketchIncludedCurve {
+    recipe.included_curves.push(build_included_curve(
+        (id, endpoints, construction),
+        vec![a, b],
+        source_edge_key,
+    ));
+    Ok(id.0)
+}
+
+fn build_included_curve(
+    (id, endpoints, construction): (SketchEntityId, [SketchEntityId; 2], bool),
+    samples: Vec<[f64; 3]>,
+    source_edge_key: Vec<u8>,
+) -> SpatialSketchIncludedCurve {
+    SpatialSketchIncludedCurve {
         id,
         endpoints,
-        samples: vec![a, b],
+        samples,
         source_edge_key,
         link_broken: false,
         construction,
-    });
-    Ok(id.0)
+    }
 }
 
 pub(super) fn include_sketch(

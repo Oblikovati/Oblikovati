@@ -66,15 +66,24 @@ fn relative_suggestion(
     let mut strongest: Option<SketchDirectionInference> = None;
     for line in sketch.lines().iter().filter(|l| candidates.contains(l.id)) {
         let candidate = relative_for_line(sketch, &indexed, line, direction, policy)?;
-        if let Some(c) = candidate
-            && allows_direction(settings, c.kind)
-            && strongest.is_none_or(|best| c.score > best.score)
-        {
-            strongest = Some(c);
-        }
+        keep_stronger(settings, candidate, &mut strongest);
     }
     Ok(strongest)
 }
+
+fn keep_stronger(
+    settings: &SketchSettings,
+    candidate: Option<SketchDirectionInference>,
+    strongest: &mut Option<SketchDirectionInference>,
+) {
+    if let Some(c) = candidate
+        && allows_direction(settings, c.kind)
+        && strongest.is_none_or(|best| c.score > best.score)
+    {
+        *strongest = Some(c);
+    }
+}
+
 fn relative_for_line(
     sketch: &Sketch2D,
     indexed: &super::super::point_index::PointIndex,
@@ -82,20 +91,27 @@ fn relative_for_line(
     direction: [f64; 2],
     policy: SketchInferencePolicy,
 ) -> Result<Option<SketchDirectionInference>, SketchError> {
-    let points = [
-        indexed.position(sketch, line.endpoints[0])?,
-        indexed.position(sketch, line.endpoints[1])?,
-    ];
-    let Some(reference) = segment_direction(points) else {
+    let p0 = indexed.position(sketch, line.endpoints[0])?;
+    let p1 = indexed.position(sketch, line.endpoints[1])?;
+    let Some(reference) = segment_direction([p0, p1]) else {
         return Ok(None);
     };
-    Ok(classified_suggestion(
-        relative_angle(direction, reference)?,
+    let angle = relative_angle(direction, reference)?;
+    Ok(classify_relative(angle, line.id, policy))
+}
+
+fn classify_relative(
+    angle: f64,
+    line: crate::sketch::SketchEntityId,
+    policy: SketchInferencePolicy,
+) -> Option<SketchDirectionInference> {
+    classified_suggestion(
+        angle,
         INFER_PARALLEL,
         INFER_PERPENDICULAR,
-        Some(line.id),
+        Some(line),
         policy,
-    ))
+    )
 }
 fn relative_angle(first: [f64; 2], second: [f64; 2]) -> Result<f64, SketchError> {
     let (first_sq, second_sq) = (squared_length(first), squared_length(second));

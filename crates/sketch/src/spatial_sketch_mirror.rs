@@ -110,17 +110,13 @@ impl SpatialSketch {
         next: &mut Self,
         alloc_id: &mut impl FnMut() -> Result<SketchEntityId, String>,
     ) -> Result<Option<Vec<SketchEntityId>>, String> {
-        let mut point_map = BTreeMap::new();
-        let mut created = Vec::new();
+        let (mut point_map, mut created) = (BTreeMap::new(), Vec::new());
         for &src in selected {
-            let Some((m0, m1)) = self.mirrored_line_endpoints(src, plane) else {
+            let Some(ends) = self.mirrored_line_endpoints(src, plane) else {
                 return Ok(None);
             };
-            if let Some(id) =
-                Self::push_mirrored_line(src, (m0, m1), &mut point_map, next, alloc_id)?
-            {
-                created.push(id);
-            }
+            let id = Self::push_mirrored_line(src, ends, &mut point_map, next, alloc_id)?;
+            created.extend(id);
         }
         Ok(Some(created))
     }

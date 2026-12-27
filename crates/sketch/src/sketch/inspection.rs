@@ -227,10 +227,7 @@ fn inspect_shape(
 ) -> Result<SketchEntityInspection, SketchError> {
     let point_ids = shape.points();
     let columns = shape.columns(sketch)?;
-    let points = point_ids
-        .iter()
-        .map(|id| Ok(sketch.point(*id)?.position))
-        .collect::<Result<_, SketchError>>()?;
+    let points = point_positions(sketch, &point_ids)?;
     Ok(SketchEntityInspection {
         id: shape.id(),
         kind: shape.kind(),
@@ -240,6 +237,16 @@ fn inspect_shape(
         construction: sketch.is_construction(shape.id())?,
         fit_method: shape.fit_method(),
     })
+}
+
+fn point_positions(
+    sketch: &Sketch2D,
+    point_ids: &[SketchEntityId],
+) -> Result<Vec<[f64; 2]>, SketchError> {
+    point_ids
+        .iter()
+        .map(|id| Ok(sketch.point(*id)?.position))
+        .collect()
 }
 fn movement(
     columns: &[usize],

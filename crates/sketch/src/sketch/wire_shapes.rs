@@ -58,10 +58,21 @@ impl Sketch2D {
             inscribed,
         };
         let (vertices, radius) = seed.boundary()?;
-        let center_id = self.push_point(center, &mut alloc)?;
-        let vertex_ids = self.push_points(&vertices, &mut alloc)?;
-        let circle_id = self.push_construction_circle(center_id, radius, &mut alloc)?;
-        let mut entities = self.push_closed_edges(&vertex_ids, construction, &mut alloc)?;
+        self.materialize_polygon(center, &vertices, radius, construction, &mut alloc)
+    }
+
+    fn materialize_polygon(
+        &mut self,
+        center: [f64; 2],
+        vertices: &[[f64; 2]],
+        radius: f64,
+        construction: bool,
+        alloc: &mut impl FnMut() -> Result<SketchEntityId, SketchError>,
+    ) -> Result<CreatedShapeIds, SketchError> {
+        let center_id = self.push_point(center, alloc)?;
+        let vertex_ids = self.push_points(vertices, alloc)?;
+        let circle_id = self.push_construction_circle(center_id, radius, alloc)?;
+        let mut entities = self.push_closed_edges(&vertex_ids, construction, alloc)?;
         entities.push(circle_id);
         Ok((prepend_id(center_id, vertex_ids), entities))
     }
@@ -110,20 +121,29 @@ impl Sketch2D {
     pub fn insert_equation_curve(
         &mut self,
         variant: &str,
-        exprs: (&str, &str),
-        range: [f64; 2],
+        (x_expr, y_expr): (&str, &str),
+        [t0, t1]: [f64; 2],
         construction: bool,
         parameters: &ParameterCollection<u64>,
         alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
     ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
         let spec = EquationCurveInsertSpec {
             variant,
-            x_expr: exprs.0,
-            y_expr: exprs.1,
-            t0: range[0],
-            t1: range[1],
+            x_expr,
+            y_expr,
+            t0,
+            t1,
             construction,
         };
+        self.insert_equation_curve_spec(spec, parameters, alloc)
+    }
+
+    fn insert_equation_curve_spec(
+        &mut self,
+        spec: EquationCurveInsertSpec<'_>,
+        parameters: &ParameterCollection<u64>,
+        alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
+    ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
         let input = build_equation_input(spec)?;
         let eval = evaluate_sketch_equation_curve(&input, parameters);
         validate_equation_eval(spec, &eval)?;
@@ -141,7 +161,7 @@ impl Sketch2D {
             self.equation_endpoints(&eval.samples, eval.closed, &mut alloc)?;
         let id = alloc()?;
         let ordinal = self.next_equation_curve_ordinal();
-        let curve = build_equation_curve(id, ordinal, input, endpoints, eval.samples);
+        let curve = build_equation_curve((id, ordinal), input, (endpoints, eval.samples));
         self.add_equation_curve(curve)?;
         if construction {
             self.set_curve_construction(&[id], true)?;
@@ -292,18 +312,27 @@ impl Sketch2D {
             SketchPathMember::Line([a, b]) => {
                 self.push_line(pt_ids[a], pt_ids[b], construction, alloc)
             }
-            SketchPathMember::Arc {
-                center,
-                endpoints: [a, b],
-                counter_clockwise: ccw,
-            } => self.push_arc(
-                pt_ids[center],
-                [pt_ids[a], pt_ids[b]],
-                ccw,
-                construction,
-                alloc,
-            ),
+            arc => self.push_slot_arc_member(arc, pt_ids, construction, alloc),
         }
+    }
+
+    fn push_slot_arc_member(
+        &mut self,
+        member: SketchPathMember,
+        pt_ids: &[SketchEntityId],
+        construction: bool,
+        alloc: &mut impl FnMut() -> Result<SketchEntityId, SketchError>,
+    ) -> Result<SketchEntityId, SketchError> {
+        let SketchPathMember::Arc {
+            center,
+            endpoints: [a, b],
+            counter_clockwise,
+        } = member
+        else {
+            unreachable!()
+        };
+        let ends = [pt_ids[a], pt_ids[b]];
+        self.push_arc(pt_ids[center], ends, counter_clockwise, construction, alloc)
     }
 
     fn push_construction_circle(

@@ -103,16 +103,10 @@ impl<'a> SourceBounds<'a> {
             .parameters
             .get(id)
             .ok_or_else(|| format!("parameter {id}: expected an existing source"))?;
-        if !matches!(state.kind, MODEL_PARAM | USER_PARAM)
-            || state.model_value_type != MODEL_VALUE_NOMINAL
-        {
-            return Err(format!(
-                "parameter {id}: expected an authored nominal model or user parameter"
-            ));
-        }
+        require_nominal_source(id, state.kind, state.model_value_type)?;
         let value = state
             .current_value()
-            .filter(|value| value.value.is_finite())
+            .filter(|v| v.value.is_finite())
             .ok_or_else(|| format!("parameter {id}: expected a healthy finite value"))?;
         Ok((state.source.clone(), value))
     }
@@ -154,4 +148,17 @@ impl<'a> SourceBounds<'a> {
         }
         Ok(())
     }
+}
+
+fn require_nominal_source(
+    id: u64,
+    kind: oblikovati_api::types::ParameterKind,
+    value_type: oblikovati_api::types::ModelValueType,
+) -> Result<(), String> {
+    if !matches!(kind, MODEL_PARAM | USER_PARAM) || value_type != MODEL_VALUE_NOMINAL {
+        return Err(format!(
+            "parameter {id}: expected an authored nominal model or user parameter"
+        ));
+    }
+    Ok(())
 }

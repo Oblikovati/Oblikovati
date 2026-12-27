@@ -85,22 +85,18 @@ fn eval_circle_and_arc(
     vars: &[DualNumber],
 ) -> Option<Result<Vec<DualNumber>, ResidualError>> {
     use PlanarEquation as E;
-    match equation {
+    match *equation {
         E::ArcCircularity => Some(arc_residual::circularity(vars)),
-        E::ArcMidpoint(ccw) => Some(arc_midpoint::midpoint_residual(vars, *ccw)),
+        E::ArcMidpoint(ccw) => Some(arc_midpoint::midpoint_residual(vars, ccw)),
         E::ArcLength {
             target,
             counter_clockwise,
-        } => Some(arc_length::length_residual(
-            vars,
-            *target,
-            *counter_clockwise,
-        )),
+        } => Some(arc_length::length_residual(vars, target, counter_clockwise)),
         E::ArcSweep {
             target,
             counter_clockwise,
-        } => Some(arc_sweep::sweep_residual(vars, *target, *counter_clockwise)),
-        other => eval_circle_only(other, vars),
+        } => Some(arc_sweep::sweep_residual(vars, target, counter_clockwise)),
+        _ => eval_circle_only(equation, vars),
     }
 }
 

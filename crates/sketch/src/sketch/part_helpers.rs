@@ -81,14 +81,12 @@ impl Sketch2D {
         } else {
             DistanceMeasure::Vertical
         };
-        self.add_constraint(
-            SketchConstraintId(id),
-            PlanarConstraint::Distance {
-                points,
-                parameter,
-                measure,
-            },
-        )
+        let rel = PlanarConstraint::Distance {
+            points,
+            parameter,
+            measure,
+        };
+        self.add_constraint(SketchConstraintId(id), rel)
     }
 
     /// Add an aligned Euclidean distance constraint between two points driven by `parameter`.

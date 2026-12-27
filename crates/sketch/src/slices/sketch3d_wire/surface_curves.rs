@@ -9,9 +9,8 @@ use super::{
 };
 use crate::{
     spatial_sketch::{
-        SpatialProjectDirection, SpatialProjectFacePlane, SpatialProjectOutputMode,
-        SpatialSketchCurveOnFace, SpatialSketchIntersectionCurve, SpatialSketchLine,
-        SpatialSketchPoint, SpatialSketchProjectedCurve, SpatialSketchRecipe,
+        SpatialProjectDirection, SpatialProjectOutputMode, SpatialSketchCurveOnFace,
+        SpatialSketchIntersectionCurve, SpatialSketchLine, SpatialSketchPoint, SpatialSketchRecipe,
         intersect_planar_face_with_plane, project_point_onto_plane_along_vector,
     },
     tolerances::PARAMETRIC_TOL,
@@ -94,23 +93,15 @@ fn compute_offset_shift(
     normal: [f64; 3],
     dist: f64,
 ) -> Result<[f64; 3], Error> {
-    let dir = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
-    let side = [
-        normal[1] * dir[2] - normal[2] * dir[1],
-        normal[2] * dir[0] - normal[0] * dir[2],
-        normal[0] * dir[1] - normal[1] * dir[0],
-    ];
-    let len = (side[0] * side[0] + side[1] * side[1] + side[2] * side[2]).sqrt();
+    let dir = crate::vec3::sub(p1, p0);
+    let side = crate::vec3::cross(normal, dir);
+    let len = crate::vec3::norm(side);
     if len <= PARAMETRIC_TOL {
         return Err(Error(format!(
             "sketch3d.addSurfaceCurve: offset normal {normal:?} is parallel to line direction {dir:?} (expected non-collinear normal)"
         )));
     }
-    Ok([
-        side[0] / len * dist,
-        side[1] / len * dist,
-        side[2] / len * dist,
-    ])
+    Ok(crate::vec3::scale(side, dist / len))
 }
 
 fn add_on_face(
@@ -221,27 +212,18 @@ fn push_projected_curve(
     ids: &mut RecipeIdAllocator,
     frame: ResolvedPlane,
     source_line: SketchEntityId,
-    (output_mode, direction): (SpatialProjectOutputMode, Option<SpatialProjectDirection>),
+    mode: (SpatialProjectOutputMode, Option<SpatialProjectDirection>),
     projected_points: Vec<[f64; 3]>,
 ) -> Result<SketchEntityId, Error> {
     let id = alloc_entity_id(ids)?;
     let ordinal = next_ordinal(recipe.projected_curves.iter().map(|c| c.ordinal));
-    let face = Some(SpatialProjectFacePlane {
-        face_index: frame.face_index,
-        origin: frame.origin,
-        x_axis: frame.u_axis,
-        y_axis: frame.v_axis,
-        normal: frame.normal,
-    });
-    recipe.projected_curves.push(SpatialSketchProjectedCurve {
-        id,
-        ordinal,
-        face,
-        source_line,
-        output_mode,
-        direction,
+    let curve = model_curves::build_projected_curve(
+        (id, ordinal, source_line),
+        frame,
+        mode,
         projected_points,
-    });
+    );
+    recipe.projected_curves.push(curve);
     Ok(id)
 }
 

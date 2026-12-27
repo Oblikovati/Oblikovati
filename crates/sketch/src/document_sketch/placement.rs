@@ -148,22 +148,28 @@ impl SketchPlacement {
         recipe: &PlacedSketchRecipe,
         version: u32,
     ) -> Result<Option<Self>, SketchError> {
-        let fixed_or_work = (
-            recipe.plane,
-            recipe.plane_options,
-            recipe.plane_feature,
-            recipe.plane_face.is_some(),
-            recipe.plane_origin.is_some(),
-            recipe.wrapped_cylinder.is_some(),
-        );
-        match fixed_or_work {
-            (Some(f), Some(o), None, false, false, false) => {
-                Ok(Some(SketchPlane::from_recipe(f, o).map(Self::Fixed)?))
-            }
-            (None, None, Some(f), false, false, false) if version >= 2 && f.0 != 0 => {
-                Ok(Some(Self::WorkPlane(f)))
-            }
-            (None, None, None, _, _, _) => Self::decode_surface_placement(recipe, version),
+        if let Some(fixed) = Self::decode_fixed_or_work_plane(recipe, version)? {
+            return Ok(Some(fixed));
+        }
+        if recipe.plane.is_none()
+            && recipe.plane_options.is_none()
+            && recipe.plane_feature.is_none()
+        {
+            return Self::decode_surface_placement(recipe, version);
+        }
+        Ok(None)
+    }
+
+    fn decode_fixed_or_work_plane(
+        recipe: &PlacedSketchRecipe,
+        version: u32,
+    ) -> Result<Option<Self>, SketchError> {
+        if has_surface_placement(recipe) {
+            return Ok(None);
+        }
+        match (recipe.plane, recipe.plane_options, recipe.plane_feature) {
+            (Some(f), Some(o), None) => Ok(Some(SketchPlane::from_recipe(f, o).map(Self::Fixed)?)),
+            (None, None, Some(f)) if version >= 2 && f.0 != 0 => Ok(Some(Self::WorkPlane(f))),
             _ => Ok(None),
         }
     }
@@ -187,6 +193,12 @@ impl SketchPlacement {
         }
     }
 }
+fn has_surface_placement(recipe: &PlacedSketchRecipe) -> bool {
+    recipe.plane_face.is_some()
+        || recipe.plane_origin.is_some()
+        || recipe.wrapped_cylinder.is_some()
+}
+
 impl PlacedSketch {
     /// Inspect the authored reference; example: `placed.placement()` for dependency queries.
     pub fn placement(&self) -> SketchPlacement {

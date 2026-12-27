@@ -201,23 +201,15 @@ impl SketchModification<'_> {
         stem_end: SketchLineEnd,
         radius: f64,
     ) -> Result<Vec<SketchEntityId>, DomainError> {
-        let side_point = through.at.ok_or_else(|| {
+        let side = through.at.ok_or_else(|| {
             self.recipe
                 .refused("the picked position on the through line")
         })?;
         let bound = self.residual_bound()?;
-        let fillet = SketchTFillet {
-            through: through.id,
-            stem,
-            stem_end,
-            side_point,
-            radius,
-            construction: self.recipe.construction,
-        };
-        fillet
-            .commit(self.sketch, &MartensiteSketchConstruction, bound, self.ids)
-            .map(|arc| vec![arc])
-            .map_err(invalid)
+        let c = self.recipe.construction;
+        let fillet = build_t_fillet(through.id, (stem, stem_end), side, radius, c);
+        let arc = fillet.commit(self.sketch, &MartensiteSketchConstruction, bound, self.ids);
+        arc.map(|id| vec![id]).map_err(invalid)
     }
 
     fn arc_line_fillet(
@@ -226,20 +218,12 @@ impl SketchModification<'_> {
         line: SketchEntityId,
         radius: f64,
     ) -> Result<Vec<SketchEntityId>, DomainError> {
-        let (arc_end, line_end) = shared_arc_line_ends(self.sketch, arc, line)
-            .map_err(invalid)?
-            .ok_or_else(|| {
-                self.recipe
-                    .refused("an arc and a line that meet at one point")
-            })?;
-        let fillet = SketchArcLineFillet {
-            arc,
-            arc_end,
-            line,
-            line_end,
-            radius,
-            construction: self.recipe.construction,
-        };
+        let ends = shared_arc_line_ends(self.sketch, arc, line).map_err(invalid)?;
+        let (ae, le) = ends.ok_or_else(|| {
+            self.recipe
+                .refused("an arc and a line that meet at one point")
+        })?;
+        let fillet = build_arc_line_fillet((arc, ae), (line, le), radius, self.recipe.construction);
         fillet
             .commit(self.sketch, self.ids)
             .map(|b| vec![b])
@@ -412,6 +396,39 @@ fn end_inside_line(
         }
     }
     Ok(None)
+}
+
+fn build_t_fillet(
+    through: SketchEntityId,
+    (stem, stem_end): (SketchEntityId, SketchLineEnd),
+    side_point: [f64; 2],
+    radius: f64,
+    construction: bool,
+) -> SketchTFillet {
+    SketchTFillet {
+        through,
+        stem,
+        stem_end,
+        side_point,
+        radius,
+        construction,
+    }
+}
+
+fn build_arc_line_fillet(
+    (arc, arc_end): (SketchEntityId, SketchLineEnd),
+    (line, line_end): (SketchEntityId, SketchLineEnd),
+    radius: f64,
+    construction: bool,
+) -> SketchArcLineFillet {
+    SketchArcLineFillet {
+        arc,
+        arc_end,
+        line,
+        line_end,
+        radius,
+        construction,
+    }
 }
 
 fn point_inside_segment(pt: [f64; 2], a: [f64; 2], dir: [f64; 2], len: f64) -> bool {

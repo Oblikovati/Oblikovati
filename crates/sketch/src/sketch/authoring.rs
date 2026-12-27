@@ -107,23 +107,43 @@ impl SketchPrimitiveCreation {
     ) -> Result<(), SketchError> {
         match self {
             Self::Line { .. } => geometry.add_line(id, [points[0], points[1]]),
-            Self::Ellipse {
-                major_axis, radii, ..
-            } => {
-                let e = super::SketchEllipse2D::new(id, points[0], *major_axis, *radii)?;
-                geometry.add_ellipse(e)
-            }
             Self::Circle { radius, .. } => geometry.add_circle(id, points[0], *radius),
-            Self::Arc {
-                counter_clockwise: ccw,
-                ..
-            } => geometry.add_arc(id, points[0], [points[1], points[2]], *ccw),
-            Self::Spline { kind, closed, .. } => {
-                let s = SketchSpline2D::new(id, points.to_vec(), *closed, *kind)?;
-                geometry.add_spline(s)
-            }
+            _ => self.append_curved_geometry(geometry, id, points),
         }
     }
+
+    fn append_curved_geometry(
+        &self,
+        geometry: &mut Sketch2D,
+        id: SketchEntityId,
+        points: &[SketchEntityId],
+    ) -> Result<(), SketchError> {
+        match self {
+            Self::Ellipse {
+                major_axis, radii, ..
+            } => append_ellipse(geometry, id, points[0], *major_axis, *radii),
+            Self::Arc {
+                counter_clockwise, ..
+            } => geometry.add_arc(id, points[0], [points[1], points[2]], *counter_clockwise),
+            Self::Spline { kind, closed, .. } => {
+                geometry.add_spline(SketchSpline2D::new(id, points.to_vec(), *closed, *kind)?)
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+fn append_ellipse(
+    geometry: &mut Sketch2D,
+    id: SketchEntityId,
+    center: SketchEntityId,
+    major_axis: [f64; 2],
+    radii: [f64; 2],
+) -> Result<(), SketchError> {
+    geometry.add_ellipse(super::SketchEllipse2D::new(id, center, major_axis, radii)?)
+}
+
+impl SketchPrimitiveCreation {
     fn construction(&self) -> bool {
         match self {
             Self::Line { construction, .. }

@@ -31,9 +31,7 @@ impl Sketch2D {
         counter_clockwise: bool,
     ) -> Result<(), SketchError> {
         self.require_new_entity(id)?;
-        for point in [center, start, end] {
-            self.point(point)?;
-        }
+        self.require_points([center, start, end])?;
         self.arcs.push(SketchArc2D {
             id,
             center,
@@ -43,6 +41,10 @@ impl Sketch2D {
         });
         self.entity_order.push(id);
         Ok(())
+    }
+
+    fn require_points(&self, pts: [SketchEntityId; 3]) -> Result<(), SketchError> {
+        pts.into_iter().try_for_each(|p| self.point(p).map(|_| ()))
     }
     /// Derive radius from center and start without an independent scalar; example: `sketch.arc_radius(id)?`.
     pub fn arc_radius(&self, id: SketchEntityId) -> Result<f64, SketchError> {

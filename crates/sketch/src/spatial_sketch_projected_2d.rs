@@ -380,21 +380,30 @@ fn validate_circle_frame(
     normal: [f64; 3],
     x_axis: [f64; 3],
 ) -> Result<(), String> {
-    if [center, normal, x_axis]
-        .iter()
-        .flatten()
-        .any(|v| !v.is_finite())
-    {
-        return Err(format!(
-            "spatial circle {id:?}: center, normal, and x_axis must be finite"
-        ));
-    }
+    require_finite_circle_frame(id, [center, normal, x_axis])?;
     let (Some(n), Some(x)) = (normalize3(normal), normalize3(x_axis)) else {
         return Err(format!(
             "spatial circle {id:?}: normal {normal:?} and x_axis {x_axis:?} must be nonzero"
         ));
     };
-    let ortho = dot3(n, x).abs();
+    require_orthogonal_circle_axes(id, normal, x_axis, dot3(n, x).abs())
+}
+
+fn require_finite_circle_frame(id: SketchEntityId, vecs: [[f64; 3]; 3]) -> Result<(), String> {
+    if vecs.iter().flatten().any(|v| !v.is_finite()) {
+        return Err(format!(
+            "spatial circle {id:?}: center, normal, and x_axis must be finite"
+        ));
+    }
+    Ok(())
+}
+
+fn require_orthogonal_circle_axes(
+    id: SketchEntityId,
+    normal: [f64; 3],
+    x_axis: [f64; 3],
+    ortho: f64,
+) -> Result<(), String> {
     if ortho > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(format!(
             "spatial circle {id:?}: x_axis {x_axis:?} not orthogonal to normal {normal:?} (|dot|={ortho:.3e})"

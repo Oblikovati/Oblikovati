@@ -34,21 +34,27 @@ impl Sketch2D {
         parameter: u64,
         options: TangentDistanceOptions,
     ) -> Result<(), SketchError> {
-        let at_b = self.shared_line_contact(line, curve)?;
-        let values = self.line_curve_values(line, curve)?;
-        let contact =
-            select_contact(&values, at_b).map_err(|cause| SketchError::ContactSelection {
-                constraint: id,
-                cause,
-            })?;
-        let relation = PlanarConstraint::TangentDistance {
+        let contact = self.resolve_tangent_distance_contact(id, line, curve)?;
+        let rel = PlanarConstraint::TangentDistance {
             line,
             curve,
             parameter,
             options,
             contact,
         };
-        self.add_constraint(id, relation)
+        self.add_constraint(id, rel)
+    }
+
+    fn resolve_tangent_distance_contact(
+        &self,
+        constraint: SketchConstraintId,
+        line: SketchEntityId,
+        curve: SketchEntityId,
+    ) -> Result<TangentDistanceContact, SketchError> {
+        let at_b = self.shared_line_contact(line, curve)?;
+        let values = self.line_curve_values(line, curve)?;
+        select_contact(&values, at_b)
+            .map_err(|cause| SketchError::ContactSelection { constraint, cause })
     }
 }
 fn select_contact(

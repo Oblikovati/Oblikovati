@@ -129,13 +129,8 @@ pub fn sample_equation_curve(
     length_scale: f64,
 ) -> Result<Vec<[f64; 3]>, String> {
     validate_equation_range(t_min, t_max, length_scale)?;
-    let out = sample_equation_points(
-        system,
-        [expr_1, expr_2, expr_3],
-        (t_min, t_max),
-        steps.max(4),
-        length_scale,
-    )?;
+    let exprs = [expr_1, expr_2, expr_3];
+    let out = sample_equation_points(system, exprs, (t_min, t_max), steps.max(4), length_scale)?;
     if polyline_arc_length(&out) <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err("equation curve has zero length".to_owned());
     }
@@ -190,20 +185,16 @@ fn map_equation_coords(
     [v1, v2, v3]: [f64; 3],
     scale: f64,
 ) -> [f64; 3] {
+    use SpatialEquationCoordinateSystem as S;
+    let r = v1 * scale;
     match system {
-        SpatialEquationCoordinateSystem::Cartesian => [v1 * scale, v2 * scale, v3 * scale],
-        SpatialEquationCoordinateSystem::Cylindrical => {
-            let r = v1 * scale;
-            [r * v2.cos(), r * v2.sin(), v3 * scale]
-        }
-        SpatialEquationCoordinateSystem::Spherical => {
-            let r = v1 * scale;
-            [
-                r * v2.sin() * v3.cos(),
-                r * v2.sin() * v3.sin(),
-                r * v2.cos(),
-            ]
-        }
+        S::Cartesian => [r, v2 * scale, v3 * scale],
+        S::Cylindrical => [r * v2.cos(), r * v2.sin(), v3 * scale],
+        S::Spherical => [
+            r * v2.sin() * v3.cos(),
+            r * v2.sin() * v3.sin(),
+            r * v2.cos(),
+        ],
     }
 }
 

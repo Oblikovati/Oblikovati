@@ -17,7 +17,7 @@ pub(super) fn corner_tangent_source(
         )));
     }
     let corner = find_owned_virtual_corner(sketch, constraint, *owner, line)?;
-    build_corner_tangent_constraint(sketch, *owner, line, curve, side, corner).map(Some)
+    build_corner_tangent_constraint(sketch, [*owner, line, curve, corner], side).map(Some)
 }
 
 fn find_owned_virtual_corner(
@@ -54,11 +54,8 @@ fn owned_corner_point(
 
 fn build_corner_tangent_constraint(
     sketch: &Sketch2D,
-    owner: SketchEntityId,
-    line: SketchEntityId,
-    curve: SketchEntityId,
+    [owner, line, curve, corner]: [SketchEntityId; 4],
     side: super::super::LineContactSide,
-    corner: SketchEntityId,
 ) -> Result<PreparedConstraint, SketchError> {
     let first = corner_trimmed_first(sketch, line, owner)?;
     let (trim, far) = ordered_line_endpoints(sketch, line, first)?;

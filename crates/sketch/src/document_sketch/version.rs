@@ -17,31 +17,32 @@ fn apply_placement_recipe(placement: &SketchPlacement, recipe: &mut PlacedSketch
 
 impl PlacedSketch {
     pub(super) fn recipe(&self) -> PlacedSketchRecipe {
+        let glyphs = &self.glyph_display;
+        let line_style =
+            (self.line_style != SketchLineStyle::default()).then(|| self.line_style.clone());
         let mut recipe = PlacedSketchRecipe {
             id: self.id,
             name: self.name.clone(),
             visible: (!self.visible).then_some(false),
-            constraints_shown: self.constraints_shown.then_some(true),
-            hidden_constraint_glyphs: self.hidden_constraint_glyphs.iter().copied().collect(),
-            line_style: (self.line_style != SketchLineStyle::default())
-                .then(|| self.line_style.clone()),
-            plane: None,
-            plane_options: None,
-            plane_feature: None,
-            plane_face: None,
-            wrapped_cylinder: None,
-            plane_origin: None,
+            constraints_shown: glyphs.constraints_shown.then_some(true),
+            hidden_constraint_glyphs: glyphs.hidden_constraint_glyphs.iter().copied().collect(),
+            line_style,
             orientation: self.orientation,
             frame_edit: self.frame_edit.clone(),
-            point_projections: self.point_projections.clone(),
-            geometry_projections: self.geometry_projections.clone(),
-            block_instances: self.block_instances.clone(),
-            images: self.images.clone(),
-            drafting: self.drafting.clone(),
             geometry: self.geometry.recipe(),
+            ..PlacedSketchRecipe::default()
         };
         apply_placement_recipe(&self.placement, &mut recipe);
+        self.copy_recipe_collections(&mut recipe);
         recipe
+    }
+
+    fn copy_recipe_collections(&self, recipe: &mut PlacedSketchRecipe) {
+        recipe.point_projections = self.point_projections.clone();
+        recipe.geometry_projections = self.geometry_projections.clone();
+        recipe.block_instances = self.block_instances.clone();
+        recipe.images = self.images.clone();
+        recipe.drafting = self.drafting.clone();
     }
 
     pub(super) fn recipe_version(&self) -> u32 {
@@ -60,7 +61,7 @@ impl PlacedSketch {
             ),
             (!self.geometry_projections.is_empty(), 19),
             (!self.images.is_empty(), 18),
-            (!self.hidden_constraint_glyphs.is_empty(), 17),
+            (!self.glyph_display.hidden_constraint_glyphs.is_empty(), 17),
             (self.frame_edit.is_some(), 15),
             (
                 matches!(self.placement, SketchPlacement::OriginPlane(_)),
@@ -75,7 +76,7 @@ impl PlacedSketch {
         let rules = [
             (!self.block_instances.is_empty(), 11),
             (self.line_style != SketchLineStyle::default(), 7),
-            (self.constraints_shown, 6),
+            (self.glyph_display.constraints_shown, 6),
             (!self.visible, 5),
             (!self.point_projections.is_empty(), 4),
             (self.orientation.is_some(), 3),
@@ -111,7 +112,10 @@ impl DocumentSketches {
             (self.has_block_line_properties(), 20),
             (any(|s| !s.geometry_projections.is_empty()), 19),
             (any(|s| !s.images.is_empty()), 18),
-            (any(|s| !s.hidden_constraint_glyphs.is_empty()), 17),
+            (
+                any(|s| !s.glyph_display.hidden_constraint_glyphs.is_empty()),
+                17,
+            ),
             (self.has_block_colors(), 16),
             (any(|s| s.frame_edit.is_some()), 15),
         ];

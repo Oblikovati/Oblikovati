@@ -32,25 +32,49 @@ impl Sketch2D {
         parameter: u64,
         source: &impl Fn(u64) -> Option<(String, String)>,
     ) -> Result<DimensionInfo, SketchError> {
-        let (name, expression) = source(parameter).ok_or_else(|| {
-            SketchError::Definition(format!(
-                "sketch dimension {:?} parameter {parameter}: expected a parameter of the document",
-                constraint.id
-            ))
-        })?;
+        let (name, expression) = resolve_dimension_param(constraint.id, parameter, source)?;
         let (kind, orientation, linear_diameter) = shape(&constraint.relation);
         let text_point = self.dimension_text_point(constraint.id)?;
-        Ok(DimensionInfo {
-            index: index as i64,
-            kind: kind.0.into_owned(),
-            name,
-            expression,
-            value: self.measure_dimension(constraint.id)?.value,
-            driven: self.dimension_is_reference(constraint.id)?,
-            orientation: orientation.into(),
-            text_point: text_point.map(|at| at.to_vec()),
-            linear_diameter,
-        })
+        let value = self.measure_dimension(constraint.id)?.value;
+        let driven = self.dimension_is_reference(constraint.id)?;
+        Ok(pack_dimension_info(
+            (index, kind, orientation, linear_diameter),
+            (name, expression),
+            (value, driven, text_point),
+        ))
+    }
+}
+
+fn resolve_dimension_param(
+    id: super::SketchConstraintId,
+    parameter: u64,
+    source: &impl Fn(u64) -> Option<(String, String)>,
+) -> Result<(String, String), SketchError> {
+    source(parameter).ok_or_else(|| {
+        SketchError::Definition(format!(
+            "sketch dimension {id:?} parameter {parameter}: expected a parameter of the document"
+        ))
+    })
+}
+
+type DimShape = (usize, DimensionConstraintKind, &'static str, bool);
+type DimMeasured = (f64, bool, Option<[f64; 2]>);
+
+fn pack_dimension_info(
+    (index, kind, orientation, linear_diameter): DimShape,
+    (name, expression): (String, String),
+    (value, driven, text_point): DimMeasured,
+) -> DimensionInfo {
+    DimensionInfo {
+        index: index as i64,
+        kind: kind.0.into_owned(),
+        name,
+        expression,
+        value,
+        driven,
+        orientation: orientation.into(),
+        text_point: text_point.map(|at| at.to_vec()),
+        linear_diameter,
     }
 }
 

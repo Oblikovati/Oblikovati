@@ -119,13 +119,24 @@ fn leaving_direction(
             .position;
         return Ok([at[0] - other[0], at[1] - other[1]]);
     }
+    arc_leaving_direction(sketch, curve, end, at)
+}
+
+fn arc_leaving_direction(
+    sketch: &Sketch2D,
+    curve: SketchEntityId,
+    end: SketchEntityId,
+    at: [f64; 2],
+) -> Result<[f64; 2], SketchError> {
     let arc = sketch.arc(curve)?;
     let center = sketch.point(arc.center)?.position;
     let radial = [at[0] - center[0], at[1] - center[1]];
-    if (arc.end == end) == arc.counter_clockwise {
-        return Ok([-radial[1], radial[0]]);
-    }
-    Ok([radial[1], -radial[0]])
+    let ccw = (arc.end == end) == arc.counter_clockwise;
+    Ok(if ccw {
+        [-radial[1], radial[0]]
+    } else {
+        [radial[1], -radial[0]]
+    })
 }
 
 /// The center, and the counter-clockwise direction, of the arc that leaves `start` along `along`.
@@ -238,17 +249,13 @@ fn touching_circle(lines: [LineFrame; 3], sides: [f64; 3]) -> Option<TouchingCir
     let rows = [0, 1, 2].map(|i| [lines[i].normal[0], lines[i].normal[1], -sides[i]]);
     let offsets = lines.map(|line| line.offset);
     let det = determinant(rows);
-    if det.abs() <= DIRECTION_TOL {
-        return None;
-    }
+    (det.abs() > DIRECTION_TOL).then_some(())?;
     let center = [
         cramer_solve(rows, offsets, det, 0),
         cramer_solve(rows, offsets, det, 1),
     ];
     let signed = cramer_solve(rows, offsets, det, 2);
-    if signed.abs() <= DIRECTION_TOL {
-        return None;
-    }
+    (signed.abs() > DIRECTION_TOL).then_some(())?;
     let contacts = touching_contacts(lines, sides, center, signed);
     Some(TouchingCircle {
         center,

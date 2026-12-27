@@ -62,13 +62,21 @@ impl Sketch2D {
             .collect();
         let mut candidate = self.clone();
         let reports = candidate.copy_selected_entities_batch(entities, &ops, reserve)?;
-        for (report, &offset) in reports.iter().zip(offsets) {
-            candidate
-                .link_translation(report, offset)
-                .map_err(SketchCopyError::Sketch)?;
-        }
+        candidate.link_translations(&reports, offsets)?;
         *self = candidate;
         Ok(reports)
+    }
+
+    fn link_translations(
+        &mut self,
+        reports: &[SketchCopyReport],
+        offsets: &[[f64; 2]],
+    ) -> Result<(), SketchCopyError> {
+        for (report, &offset) in reports.iter().zip(offsets) {
+            self.link_translation(report, offset)
+                .map_err(SketchCopyError::Sketch)?;
+        }
+        Ok(())
     }
 
     fn validate_associative_offsets(

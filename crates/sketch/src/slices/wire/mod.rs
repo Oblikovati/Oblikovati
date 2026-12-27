@@ -169,17 +169,35 @@ pub(super) fn dispatch_extra_wire(
         return None;
     }
     let mut host = take_host_context(session, &units);
+    let args = (sketches, allocator, guid, units, &mut *session, &mut host);
+    let result = run_extra_wire(args, method, request);
+    store_host_context(session, host);
+    Some(result)
+}
+
+type ExtraWireArgs<'a> = (
+    &'a mut DocumentSketches,
+    &'a mut RecipeIdAllocator,
+    DocumentGuid,
+    UnitsOfMeasure,
+    &'a mut SketchWireSession,
+    &'a mut SketchWireHostContext,
+);
+
+fn run_extra_wire(
+    (sketches, allocator, guid, units, session, host): ExtraWireArgs<'_>,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
     let mut ctx = SketchWireContext {
         sketches,
         allocator,
         guid,
         units,
         session,
-        host: &mut host,
+        host,
     };
-    let result = route_extra_wire(&mut ctx, method, request);
-    store_host_context(session, host);
-    Some(result)
+    route_extra_wire(&mut ctx, method, request)
 }
 
 fn take_host_context(

@@ -85,14 +85,23 @@ fn oriented_rectangle(
         .map(SketchPlacementRelation::Perpendicular)
         .to_vec();
     let fields = oriented_rectangle_fields(length_span, width_span, axis);
-    checked_rectangle(SketchPlacementRecipe {
+    checked_rectangle(build_rectangle_recipe(points, members, relations, fields))
+}
+
+fn build_rectangle_recipe(
+    points: Vec<[f64; 2]>,
+    members: Vec<SketchPlacementMember>,
+    relations: Vec<SketchPlacementRelation>,
+    fields: Vec<SketchPlacementField>,
+) -> SketchPlacementRecipe {
+    SketchPlacementRecipe {
         picked_points: Default::default(),
         circular_checks: Vec::new(),
         points,
         members,
         relations,
         fields,
-    })
+    }
 }
 
 fn oriented_rectangle_fields(
