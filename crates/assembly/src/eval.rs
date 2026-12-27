@@ -11,7 +11,7 @@ use crate::{
     occurrence_frame::{IDENTITY, mul_mat4, parse_transform},
     tolerances::MAX_ASSEMBLY_DEPTH,
 };
-use oblikovati_api::wire::OccurrenceInfo;
+use oblikovati_api::{types::SectionPlane, wire::OccurrenceInfo};
 use oblikovati_foundation::DomainError;
 use oblikovati_part::{AssemblyBodySummary, EvaluatedPart, PrismMeshOptions};
 use std::{
@@ -68,12 +68,13 @@ pub struct EvaluatedOccurrence {
 }
 
 /// Immutable generation-stamped assembly evaluation snapshot.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct EvaluatedAssembly {
     generation: u64,
     mode: AssemblyLoadMode,
     occurrences: Vec<EvaluatedOccurrence>,
     occurrence_tree: Vec<OccurrenceInfo>,
+    section_planes: Vec<SectionPlane>,
     express_triangles: Vec<SavedAssemblyTriangle>,
     total_volume: f64,
     total_area: f64,
@@ -155,6 +156,17 @@ impl EvaluatedAssembly {
     pub fn occurrence_tree(&self) -> &[OccurrenceInfo] {
         &self.occurrence_tree
     }
+    /// Return the section planes of the active Design View representation.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{AssemblyDocument, AssemblyEvaluationService};
+    /// let doc = AssemblyDocument::new(oblikovati_foundation::DocumentId::new(1).unwrap(), "A");
+    /// assert!(AssemblyEvaluationService::new().evaluate_full(&doc, &Default::default()).unwrap().section_planes().is_empty());
+    /// ```
+    pub fn section_planes(&self) -> &[SectionPlane] {
+        &self.section_planes
+    }
     /// Return cached Express-mode display triangles, if any.
     pub fn express_triangles(&self) -> &[SavedAssemblyTriangle] {
         &self.express_triangles
@@ -208,13 +220,8 @@ impl AssemblyEvaluationService {
         let evaluated = Arc::new(EvaluatedAssembly {
             generation: doc.generation(),
             mode: AssemblyLoadMode::Express,
-            occurrences: Vec::new(),
-            occurrence_tree: Vec::new(),
             express_triangles: view.triangles.clone(),
-            total_volume: 0.0,
-            total_area: 0.0,
-            feature_failures: Failures::new(),
-            unresolved: Vec::new(),
+            ..EvaluatedAssembly::default()
         });
         self.cached = Some(Arc::clone(&evaluated));
         Ok(evaluated)
@@ -232,7 +239,7 @@ impl AssemblyEvaluationService {
         let failures = self.machining.run(doc, &mut out)?;
         let tree = crate::slices::wire::occurrence_tree_rows(doc, snapshots)?;
         let evaluated = Arc::new(finalize_full(
-            doc.generation(),
+            doc,
             (out, tree),
             failures,
             ctx.unresolved,
@@ -317,7 +324,7 @@ fn eval_one_occurrence(
         return Ok(());
     };
     enter_component(stack, &row.component)?;
-    let asset = doc.occurrence_asset_override(row.session_id).cloned();
+    let asset = doc.effective_asset_override(row.session_id);
     push_snapshot_occurrences(snap, row, world, asset, ctx, out)?;
     stack.remove(&row.component);
     Ok(())
@@ -442,17 +449,18 @@ fn rebase_child(
 }
 
 fn finalize_full(
-    generation: u64,
+    doc: &AssemblyDocument,
     (occurrences, occurrence_tree): (Vec<EvaluatedOccurrence>, Vec<OccurrenceInfo>),
     feature_failures: Failures,
     unresolved: Vec<UnresolvedComponent>,
 ) -> EvaluatedAssembly {
     let (total_volume, total_area) = totals(&occurrences);
     EvaluatedAssembly {
-        generation,
+        generation: doc.generation(),
         mode: AssemblyLoadMode::Full,
         occurrences,
         occurrence_tree,
+        section_planes: doc.shown_sections().to_vec(),
         express_triangles: Vec::new(),
         total_volume,
         total_area,
