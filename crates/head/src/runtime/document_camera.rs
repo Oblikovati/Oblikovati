@@ -163,6 +163,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.forget_closed_sketch();
         self.forget_windows_of_closed_documents();
         self.forget_closed_deferred_drawings();
+        self.status_message = "Ready".into();
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
         }
@@ -186,6 +187,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.workspace
             .open_document_with_options(path, express, &self.version, &mut self.guids)
             .map_err(|err| format!("Open {path:?}: {err}"))?;
+        self.status_message = "Ready".into();
         self.sync_display_from_workspace().map(drop)
     }
 
