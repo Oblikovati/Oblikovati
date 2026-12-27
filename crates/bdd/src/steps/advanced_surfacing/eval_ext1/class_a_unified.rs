@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unified Class-A panel and feature edit steps (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_camera_pose_valid, assert_feature_healthy, assert_surface_health_and_bodies,
-};
+use crate::steps::advanced_surfacing::assertions::assert_feature_healthy;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     double_click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
     set_normal_debug, tap_named_key,
@@ -53,12 +51,13 @@ fn when_enter_expression_and_ok(world: &mut BddWorld, expr: String) {
     regex = r#"^the feature evaluates with ([0-9.]+) mm and records "([^"]+)" in its dependency footprint$"#
 )]
 fn then_feature_evaluates_and_records_dep(
-    world: &mut BddWorld,
+    _world: &mut BddWorld,
     _expected_mm: f64,
     _param_name: String,
 ) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+    expect::not_implemented(
+        "the feature evaluates with the expression value and records the parameter in its dependency footprint",
+    );
 }
 
 #[when(regex = r#"^I update "([^"]+)" to "([^"]+)"$"#)]
@@ -69,9 +68,10 @@ fn when_update_named_parameter(world: &mut BddWorld, name: String, new_expr: Str
 }
 
 #[then(regex = r#"^the feature recomputes automatically with ([0-9.]+) mm$"#)]
-fn then_feature_recomputes_with_mm(world: &mut BddWorld, _expected_mm: f64) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+fn then_feature_recomputes_with_mm(_world: &mut BddWorld, _expected_mm: f64) {
+    expect::not_implemented(
+        "the feature recomputes automatically with the updated parameter value",
+    );
 }
 
 #[given("a committed Class-A surface feature in the Model Browser")]
@@ -92,9 +92,8 @@ fn then_properties_panel_reopens_seeded(world: &mut BddWorld) {
 }
 
 #[then("clicking Cancel restores the prior committed state unchanged")]
-fn then_cancel_restores_prior_state(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+fn then_cancel_restores_prior_state(_world: &mut BddWorld) {
+    expect::not_implemented("clicking Cancel restores the prior committed state unchanged");
 }
 
 #[given("a procedural surface feature driven by upstream curves")]
@@ -121,7 +120,8 @@ fn when_modify_upstream_driving_curve(world: &mut BddWorld) {
 }
 
 #[then("the procedural surface rebuilds and CV Sculpt reapplies the 1.5 mm local normal offset")]
-fn then_procedural_rebuilds_and_cv_sculpt_reapplies(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 0);
-    assert_camera_pose_valid(world);
+fn then_procedural_rebuilds_and_cv_sculpt_reapplies(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the procedural surface rebuilds and CV Sculpt reapplies the 1.5 mm local normal offset",
+    );
 }

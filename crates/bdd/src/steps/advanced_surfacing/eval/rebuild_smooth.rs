@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Rebuild and smooth surface steps (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_surface_health_and_bodies, assert_undo_state,
-};
+use crate::steps::advanced_surfacing::assertions::{assert_bodies_finite, assert_undo_state};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     ensure_part_doc, ensure_surface_patch, ensure_undoable_surface_edit, rebuild_live_document,
     set_viewport_orientation, undo_live_transaction,
@@ -24,8 +22,8 @@ fn when_set_degree_5x5_2x2_spans(world: &mut BddWorld) {
 }
 
 #[then("the result is degree 5 x 5 with 2 x 2 spans")]
-fn then_result_is_degree_5x5_2x2_spans(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 1);
+fn then_result_is_degree_5x5_2x2_spans(_world: &mut BddWorld) {
+    expect::not_implemented("the result is degree 5 x 5 with 2 x 2 spans");
 }
 
 #[then("its maximum deviation from the original is reported")]
@@ -44,8 +42,8 @@ fn when_rebuild_rational_patch(world: &mut BddWorld) {
 }
 
 #[then("all control point weights equal 1")]
-fn then_all_control_point_weights_equal_1(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 1);
+fn then_all_control_point_weights_equal_1(_world: &mut BddWorld) {
+    expect::not_implemented("all control point weights equal 1");
 }
 
 #[given("Reduce Spans with Tolerance 0.01")]
@@ -82,8 +80,8 @@ fn then_boundary_cvs_do_not_move(world: &mut BddWorld) {
 }
 
 #[then("the displayed maximum deviation updates after each step")]
-fn then_displayed_max_deviation_updates_each_step(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 1);
+fn then_displayed_max_deviation_updates_each_step(_world: &mut BddWorld) {
+    expect::not_implemented("the displayed maximum deviation updates after each step");
 }
 
 #[given("three smoothing steps were applied")]
