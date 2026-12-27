@@ -17,10 +17,7 @@ pub(super) fn construct(
 ) -> Result<SketchCornerSeed, PlanarCurveFailure> {
     require_bound(bound)?;
     let frame = frame(points)?;
-    let (distances, radius) = match size {
-        SketchCornerSize::Chamfer(distances) => (distances, None),
-        SketchCornerSize::Fillet(radius) => ([fillet_setback(&frame, radius)?; 2], Some(radius)),
-    };
+    let (distances, radius) = corner_setbacks(&frame, size)?;
     require_setbacks(distances, frame.lengths)?;
     let endpoints =
         std::array::from_fn(|i| add_scaled(frame.origin, frame.directions[i], distances[i]));
@@ -28,6 +25,18 @@ pub(super) fn construct(
     let seed = SketchCornerSeed { endpoints, arc };
     verify_seed(&frame, seed, distances, radius, bound)?;
     Ok(seed)
+}
+fn corner_setbacks(
+    frame: &CornerFrame,
+    size: SketchCornerSize,
+) -> Result<([f64; 2], Option<f64>), PlanarCurveFailure> {
+    Ok(match size {
+        SketchCornerSize::Chamfer(distances) => (distances, None),
+        SketchCornerSize::ChamferDistanceAngle { distance, angle } => {
+            (chamfer_angle_setbacks(frame, distance, angle)?, None)
+        }
+        SketchCornerSize::Fillet(radius) => ([fillet_setback(frame, radius)?; 2], Some(radius)),
+    })
 }
 fn require_bound(bound: f64) -> Result<(), PlanarCurveFailure> {
     if !bound.is_finite() || bound < 0.0 {
@@ -80,6 +89,30 @@ fn fillet_setback(frame: &CornerFrame, radius: f64) -> Result<f64, PlanarCurveFa
         )));
     }
     Ok(value)
+}
+fn chamfer_angle_setbacks(
+    frame: &CornerFrame,
+    distance: f64,
+    angle: f64,
+) -> Result<[f64; 2], PlanarCurveFailure> {
+    if !angle.is_finite() || angle <= 0.0 || angle >= std::f64::consts::PI {
+        return Err(PlanarCurveFailure::input(format!(
+            "chamfer angle {angle}: expected finite angle in (0, pi)"
+        )));
+    }
+    let corner = corner_angle(frame.directions);
+    let opposite = (corner + angle).sin();
+    if corner + angle >= std::f64::consts::PI || !opposite.is_finite() || opposite <= 0.0 {
+        return Err(PlanarCurveFailure::input(format!(
+            "chamfer angle {angle} on corner {corner}: expected corner + angle < pi"
+        )));
+    }
+    Ok([distance, distance * angle.sin() / opposite])
+}
+fn corner_angle([a, b]: [Point; 2]) -> f64 {
+    (a[0] * b[1] - a[1] * b[0])
+        .abs()
+        .atan2(a[0] * b[0] + a[1] * b[1])
 }
 fn require_setbacks(distances: [f64; 2], lengths: [f64; 2]) -> Result<(), PlanarCurveFailure> {
     for (distance, length) in distances.into_iter().zip(lengths) {

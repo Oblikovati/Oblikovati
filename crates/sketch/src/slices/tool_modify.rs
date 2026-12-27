@@ -128,18 +128,28 @@ impl SketchModification<'_> {
     }
 
     fn chamfer(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
-        let first = self.recipe.value("primary", self.sheet)?;
-        // One distance makes a symmetric chamfer; the second distance is on the second line.
-        let second = self.recipe.optional("secondary", self.sheet)?;
+        let size = self.chamfer_size()?;
         let lines = [self.entity(0)?.id, self.entity(1)?.id];
         let ends = shared_line_ends(self.sketch, lines)
             .map_err(invalid)?
             .ok_or_else(|| self.recipe.refused("two lines that meet at a corner"))?;
-        self.corner(
-            lines,
-            ends,
-            SketchCornerSize::Chamfer([first, second.unwrap_or(first)]),
-        )
+        self.corner(lines, ends, size)
+    }
+
+    fn chamfer_size(&self) -> Result<SketchCornerSize, DomainError> {
+        let first = self.recipe.value("primary", self.sheet)?;
+        let second = self.recipe.optional("secondary", self.sheet)?;
+        let angle = self.recipe.optional("angle", self.sheet)?;
+        match (second, angle) {
+            (Some(_), Some(_)) => Err(self
+                .recipe
+                .refused("either a second distance or an angle, not both")),
+            (None, Some(angle)) => Ok(SketchCornerSize::ChamferDistanceAngle {
+                distance: first,
+                angle,
+            }),
+            (second, None) => Ok(SketchCornerSize::Chamfer([first, second.unwrap_or(first)])),
+        }
     }
 
     fn corner(

@@ -140,6 +140,7 @@ const FILLET_FIELDS: &[ToolField] = &[length("primary", "Radius", "2 mm")];
 const CHAMFER_FIELDS: &[ToolField] = &[
     length("primary", "Distance", "2 mm"),
     length("secondary", "Second distance", ""),
+    angle("angle", "Angle", ""),
 ];
 const OFFSET_FIELDS: &[ToolField] = &[length("primary", "Distance", "2 mm")];
 const ROTATE_FIELDS: &[ToolField] = &[angle("primary", "Angle", "90 deg")];

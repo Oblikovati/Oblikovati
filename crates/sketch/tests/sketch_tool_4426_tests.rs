@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Regression tests for #4426 sketch tool domain functions.
+#![allow(unused_crate_dependencies)]
+
+use oblikovati_command_core::{CommandSlice, PanelValue, Surface};
+use oblikovati_foundation::{RecipeIdAllocator, UnitsOfMeasure};
+use oblikovati_parameters::ParameterSheet;
+use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchToolKind as K, SketchToolSlice};
+use std::collections::BTreeMap;
+use std::f64::consts::PI;
+
+const EXACT: f64 = 1.0e-9; // tol:test
+
+struct Bench {
+    sketch: Sketch2D,
+    sheet: ParameterSheet,
+    ids: RecipeIdAllocator,
+}
+
+impl Default for Bench {
+    fn default() -> Self {
+        Self {
+            sketch: Sketch2D::default(),
+            sheet: ParameterSheet::new(UnitsOfMeasure::default()),
+            ids: RecipeIdAllocator::default(),
+        }
+    }
+}
+
+fn values(
+    points: &[&str],
+    entities: &[&str],
+    fields: &[(&str, &str)],
+) -> BTreeMap<String, PanelValue> {
+    let list = |items: &[&str]| PanelValue::Selection(items.iter().map(|s| (*s).into()).collect());
+    let mut out: BTreeMap<_, _> = fields
+        .iter()
+        .map(|(id, raw)| ((*id).to_owned(), PanelValue::Text((*raw).into())))
+        .collect();
+    out.insert("points".into(), list(points));
+    out.insert("entities".into(), list(entities));
+    out
+}
+
+impl Bench {
+    fn run(&mut self, kind: K, values: &BTreeMap<String, PanelValue>) -> Result<Vec<u64>, String> {
+        SketchToolSlice::new(kind)
+            .edit_sketch(values, &mut self.sketch, &self.sheet, &mut self.ids, None)
+            .map(|(entities, _)| entities)
+            .map_err(|cause| cause.to_string())
+    }
+
+    fn draw(&mut self, kind: K, points: &[&str]) -> Vec<u64> {
+        self.run(kind, &values(points, &[], &[]))
+            .unwrap_or_else(|cause| panic!("{kind:?}: {cause}"))
+    }
+
+    fn line(&self, id: u64) -> [[f64; 2]; 2] {
+        let ends = self
+            .sketch
+            .line(SketchEntityId(id))
+            .expect("line")
+            .endpoints;
+        ends.map(|end| self.sketch.point(end).expect("point").position)
+    }
+
+    fn corner() -> (Self, [u64; 2]) {
+        let mut bench = Self::default();
+        let lines = bench.draw(K::Line, &["10 cm,0", "0,0", "0,10 cm"]);
+        (bench, [lines[0], lines[1]])
+    }
+}
+
+fn near(actual: [f64; 2], expected: [f64; 2]) {
+    let distance = (actual[0] - expected[0]).hypot(actual[1] - expected[1]);
+    assert!(distance < EXACT, "{actual:?} is not {expected:?}");
+}
+
+#[test]
+fn chamfer_supports_two_distances_and_distance_angle() {
+    let (mut bench, [a, b]) = Bench::corner();
+    let picks = [a.to_string(), b.to_string()];
+    let two_dist = values(
+        &[],
+        &[&picks[0], &picks[1]],
+        &[("primary", "2 cm"), ("secondary", "3 cm")],
+    );
+    let bevel = bench.run(K::Chamfer, &two_dist).unwrap()[0];
+    let [p0, p1] = bench.line(bevel);
+    near(p0, [2.0, 0.0]);
+    near(p1, [0.0, 3.0]);
+
+    let (mut bench, [a, b]) = Bench::corner();
+    let picks = [a.to_string(), b.to_string()];
+    let dist_angle = values(
+        &[],
+        &[&picks[0], &picks[1]],
+        &[("primary", "2 cm"), ("angle", "30 deg")],
+    );
+    let bevel = bench.run(K::Chamfer, &dist_angle).unwrap()[0];
+    let [p0, p1] = bench.line(bevel);
+    near(p0, [2.0, 0.0]);
+    near(p1, [0.0, 2.0 * (PI / 6.0).tan()]);
+
+    let (mut bench, [a, b]) = Bench::corner();
+    let picks = [a.to_string(), b.to_string()];
+    let both = values(
+        &[],
+        &[&picks[0], &picks[1]],
+        &[
+            ("primary", "2 cm"),
+            ("secondary", "3 cm"),
+            ("angle", "45 deg"),
+        ],
+    );
+    assert!(
+        bench
+            .run(K::Chamfer, &both)
+            .unwrap_err()
+            .contains("not both")
+    );
+}
+
+#[test]
+fn stretch_copy_preserves_original_entities_and_panel_exposes_copy_toggle() {
+    let mut bench = Bench::default();
+    let line = bench.draw(K::Line, &["0,0", "2 cm,0"])[0];
+    let pick = line.to_string();
+    let mut input = values(&["0,0", "1 cm,3 cm"], &[&pick], &[]);
+    input.insert("copy".into(), PanelValue::Toggle(true));
+    let copied = bench.run(K::Stretch, &input).unwrap();
+    assert_eq!(copied.len(), 1);
+    assert_eq!(bench.sketch.lines().len(), 2);
+    near(bench.line(line)[0], [0.0, 0.0]);
+    near(bench.line(line)[1], [2.0, 0.0]);
+    near(bench.line(copied[0])[0], [1.0, 3.0]);
+    near(bench.line(copied[0])[1], [3.0, 3.0]);
+    let Surface::Provided(panel) = SketchToolSlice::new(K::Stretch).ui_panel_spec() else {
+        panic!("Sketch.Stretch should provide a panel spec");
+    };
+    assert!(
+        panel
+            .sections
+            .iter()
+            .flat_map(|s| &s.controls)
+            .any(|c| c.id() == "copy"),
+        "Sketch.Stretch panel should expose Copy toggle"
+    );
+}
