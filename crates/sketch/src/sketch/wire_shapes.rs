@@ -51,13 +51,13 @@ impl Sketch2D {
         construction: bool,
         mut alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
     ) -> Result<CreatedShapeIds, SketchError> {
-        let (vertices, radius) = SketchPolygonSeed {
+        let seed = SketchPolygonSeed {
             center,
             through,
             sides,
             inscribed,
-        }
-        .boundary()?;
+        };
+        let (vertices, radius) = seed.boundary()?;
         let center_id = self.push_point(center, &mut alloc)?;
         let vertex_ids = self.push_points(&vertices, &mut alloc)?;
         let circle_id = self.push_construction_circle(center_id, radius, &mut alloc)?;

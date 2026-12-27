@@ -38,6 +38,8 @@ struct IndicatorCtx<'a> {
     active_slots: &'a [Option<usize>],
 }
 
+type FreedomState = (ResidualEvaluation, Vec<bool>, Vec<Option<usize>>);
+
 impl Sketch2D {
     /// Compute local translation and rotation freedom indicators for display overlays.
     /// Example: `sketch.freedom_indicators(&parameters, &anchors, Default::default())?;`.
@@ -47,6 +49,23 @@ impl Sketch2D {
         anchors: &[SketchPoint2D],
         options: SketchMovementOptions,
     ) -> Result<Vec<SketchFreedomIndicator>, SketchError> {
+        let (evaluated, free, active_slots) =
+            self.evaluate_freedom_state(parameters, anchors, options)?;
+        let ctx = IndicatorCtx {
+            sketch: self,
+            free: &free,
+            evaluated: &evaluated,
+            active_slots: &active_slots,
+        };
+        collect_all_indicators(&ctx)
+    }
+
+    fn evaluate_freedom_state(
+        &self,
+        parameters: &ParameterCollection<u64>,
+        anchors: &[SketchPoint2D],
+        options: SketchMovementOptions,
+    ) -> Result<FreedomState, SketchError> {
         let prepared = grounded::prepare(self, parameters, anchors)?;
         let evaluated = evaluate_residuals(&prepared.values, &prepared.blocks())
             .map_err(|cause| super::source::source_failure(&prepared.origins, cause.into()))?;
@@ -56,16 +75,8 @@ impl Sketch2D {
             options.squared_freedom_tolerance,
         )
         .map_err(SolveError::from)?;
-        let (free, active_slots) = (
-            prepared.restore_freedoms(&active_free)?,
-            prepared.active_slots(),
-        );
-        collect_all_indicators(&IndicatorCtx {
-            sketch: self,
-            free: &free,
-            evaluated: &evaluated,
-            active_slots: &active_slots,
-        })
+        let free = prepared.restore_freedoms(&active_free)?;
+        Ok((evaluated, free, prepared.active_slots()))
     }
 }
 
@@ -119,18 +130,17 @@ fn push_indicator(
 fn push_circle_indicator(
     ctx: &IndicatorCtx<'_>,
     circle: super::SketchCircle2D,
-    indicators: &mut Vec<SketchFreedomIndicator>,
+    out: &mut Vec<SketchFreedomIndicator>,
 ) -> Result<(), SketchError> {
     let col = ctx
         .sketch
         .variable_column(SketchVariable::Radius(circle.id))?;
-    if ctx.free.get(col).copied().unwrap_or(false)
-        && circle.radius > crate::tolerances::DIRECTION_TOL
-    {
-        let center = ctx.sketch.point(circle.center)?.position;
-        let pos = [center[0] + circle.radius, center[1]];
+    let is_free = ctx.free.get(col).copied().unwrap_or(false);
+    if is_free && circle.radius > crate::tolerances::DIRECTION_TOL {
+        let c = ctx.sketch.point(circle.center)?.position;
+        let pos = [c[0] + circle.radius, c[1]];
         push_indicator(
-            indicators,
+            out,
             circle.id,
             FreedomIndicatorKind::Translation,
             pos,
@@ -171,7 +181,7 @@ fn push_point_indicator(
     sketch: &Sketch2D,
     point_id: SketchEntityId,
     free: &[bool],
-    indicators: &mut Vec<SketchFreedomIndicator>,
+    out: &mut Vec<SketchFreedomIndicator>,
 ) -> Result<(), SketchError> {
     let [cx, cy] = coord_columns(sketch, point_id)?;
     let mut axes = Vec::new();
@@ -183,13 +193,7 @@ fn push_point_indicator(
     }
     if !axes.is_empty() {
         let pos = sketch.point(point_id)?.position;
-        push_indicator(
-            indicators,
-            point_id,
-            FreedomIndicatorKind::Translation,
-            pos,
-            axes,
-        );
+        push_indicator(out, point_id, FreedomIndicatorKind::Translation, pos, axes);
     }
     Ok(())
 }
@@ -238,29 +242,22 @@ fn push_line_motion(
     line_id: SketchEntityId,
     [mid, normal]: [[f64; 2]; 2],
     (cols, flags): ([usize; 4], [bool; 4]),
-    indicators: &mut Vec<SketchFreedomIndicator>,
+    out: &mut Vec<SketchFreedomIndicator>,
 ) {
-    let [f0x, f0y, f1x, f1y] = flags;
-    let tol = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
-    if (normal[0].abs() > tol && (f0x || f1x)) || (normal[1].abs() > tol && (f0y || f1y)) {
-        push_indicator(
-            indicators,
-            line_id,
-            FreedomIndicatorKind::Translation,
-            mid,
-            vec![normal],
-        );
+    if line_can_translate_along_normal(normal, flags) {
+        let kind = FreedomIndicatorKind::Translation;
+        push_indicator(out, line_id, kind, mid, vec![normal]);
     }
     let rot = line_rotation_deltas(cols, flags, normal);
     if !rot.is_empty() && is_nullspace_direction(ctx.evaluated, ctx.active_slots, &rot) {
-        push_indicator(
-            indicators,
-            line_id,
-            FreedomIndicatorKind::Rotation,
-            mid,
-            vec![normal],
-        );
+        let kind = FreedomIndicatorKind::Rotation;
+        push_indicator(out, line_id, kind, mid, vec![normal]);
     }
+}
+
+fn line_can_translate_along_normal(normal: [f64; 2], [f0x, f0y, f1x, f1y]: [bool; 4]) -> bool {
+    let tol = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
+    (normal[0].abs() > tol && (f0x || f1x)) || (normal[1].abs() > tol && (f0y || f1y))
 }
 
 fn line_rotation_deltas(

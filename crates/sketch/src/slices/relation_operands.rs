@@ -111,16 +111,22 @@ fn one_operand(
         Shape::Circle if *kind == GEO_CONSTRAINT_FIX => Some(Creation::FixCircle { circle: id }),
         Shape::Line if h => relation(LineHorizontal { line: id }),
         Shape::Line if v => relation(LineVertical { line: id }),
-        Shape::Ellipse if h || v => {
-            let major_axis = uses_major_axis(&request.use_ellipse_major_axis);
-            relation(EllipseAxisAlignment {
-                ellipse: id,
-                major_axis,
-                vertical: v,
-            })
-        }
+        Shape::Ellipse if h || v => ellipse_alignment(id, v, request),
         _ => None,
     }
+}
+
+fn ellipse_alignment(
+    ellipse: SketchEntityId,
+    vertical: bool,
+    request: &AddConstraintArgs,
+) -> Option<Creation> {
+    let major_axis = uses_major_axis(&request.use_ellipse_major_axis);
+    relation(EllipseAxisAlignment {
+        ellipse,
+        major_axis,
+        vertical,
+    })
 }
 
 fn symmetry(
@@ -261,12 +267,13 @@ fn axes(
         return relation(AxisCollinear { axes });
     }
     let perpendicular = *kind == GEO_CONSTRAINT_PERPENDICULAR;
-    (perpendicular || *kind == GEO_CONSTRAINT_PARALLEL).then_some(Creation::Relation(
-        AxisRelation {
-            axes,
-            perpendicular,
-        },
-    ))
+    if !perpendicular && *kind != GEO_CONSTRAINT_PARALLEL {
+        return None;
+    }
+    relation(AxisRelation {
+        axes,
+        perpendicular,
+    })
 }
 
 fn axis(operand: Operand, major_axis: bool) -> Option<SketchAxisOperand> {

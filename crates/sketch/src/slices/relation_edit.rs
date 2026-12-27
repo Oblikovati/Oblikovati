@@ -315,8 +315,7 @@ fn dimension_request(
     let shapes: Vec<Shape> = selected.iter().map(|o| o.shape).collect();
     let (kind, entities) = resolve_dimension_kind(sketch, selected, &shapes)?;
     let measure = chosen_measure(values, &shapes)?;
-    let automatic = measure.is_none();
-    let (chosen, orientation) = measure.unwrap_or_default();
+    let (chosen, orientation) = measure.clone().unwrap_or_default();
     let mut request = build_dimension_args(
         sketch_index,
         values,
@@ -324,7 +323,7 @@ fn dimension_request(
         orientation,
         entities,
     )?;
-    if automatic {
+    if measure.is_none() {
         request.kind = kind_at_text(sketch, selected, &request)?;
         request.orientation = orientation_at_text(sketch, &request)?.into();
     }
@@ -352,9 +351,9 @@ fn build_dimension_args(
     orientation: String,
     entities: Vec<u64>,
 ) -> Result<AddDimensionArgs, DomainError> {
-    let typed = match values.get("value") {
-        Some(PanelValue::Expression(raw) | PanelValue::Text(raw)) => raw.trim(),
-        _ => "",
+    let expression = match values.get("value") {
+        Some(PanelValue::Expression(raw) | PanelValue::Text(raw)) => raw.trim().into(),
+        _ => String::new(),
     };
     let driven = matches!(values.get("driven"), Some(PanelValue::Toggle(true)));
     let text_point = text_place(values)?;
@@ -363,7 +362,7 @@ fn build_dimension_args(
         kind: kind.0.into_owned(),
         orientation,
         entities: Some(entities),
-        expression: typed.into(),
+        expression,
         driven,
         text_point,
         ..Default::default()

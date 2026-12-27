@@ -63,30 +63,41 @@ impl Sketch2D {
         edit: SketchTrimEdit,
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<SketchTrimReport, SketchEntityEditError> {
-        use SketchTrimEdit as E;
         match edit {
-            E::ShortenLine {
+            SketchTrimEdit::ShortenLine {
                 line,
                 end,
                 position,
             } => self.apply_shorten_line(line, end, position, reserve),
-            E::SplitRemoveLine { line, gap } => {
+            SketchTrimEdit::SplitRemoveLine { line, gap } => {
                 self.apply_split_remove_line(source, line, gap, reserve)
             }
-            E::CircleToArc {
+            other => self.dispatch_curved_trim(source, other, reserve),
+        }
+    }
+
+    fn dispatch_curved_trim(
+        &mut self,
+        source: &Self,
+        edit: SketchTrimEdit,
+        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
+    ) -> Result<SketchTrimReport, SketchEntityEditError> {
+        match edit {
+            SketchTrimEdit::CircleToArc {
                 circle,
                 start,
                 end,
                 counter_clockwise: ccw,
             } => self.apply_circle_to_arc(source, circle, [start, end], ccw, reserve),
-            E::ShortenArc {
+            SketchTrimEdit::ShortenArc {
                 arc,
                 replace_start,
                 position,
             } => self.apply_shorten_arc(arc, replace_start, position, reserve),
-            E::SplitRemoveArc { arc, gap } => {
+            SketchTrimEdit::SplitRemoveArc { arc, gap } => {
                 self.apply_split_remove_arc(source, arc, gap, reserve)
             }
+            _ => unreachable!("line trims handled in dispatch_trim_edit"),
         }
     }
 
@@ -125,20 +136,26 @@ impl Sketch2D {
         gap: [[f64; 2]; 2],
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<SketchTrimReport, SketchEntityEditError> {
-        let err = SketchEntityEditError::Sketch;
-        let original = *self.line(line).map_err(err)?;
-        let [first_cut, second_cut, second_line] =
-            self.reserve_two_points_and_curve(gap, reserve)?;
-        self.add_line(second_line, [second_cut, original.endpoints[1]])
-            .map_err(err)?;
-        self.copy_entity_roles(source, original.id, second_line)
-            .map_err(err)?;
-        self.rewire_line_endpoint(original.id, SketchLineEnd::Last, first_cut)
-            .map_err(err)?;
+        let original = *self.line(line).map_err(SketchEntityEditError::Sketch)?;
+        let [cut_a, cut_b, second] = self.reserve_two_points_and_curve(gap, reserve)?;
+        self.finish_split_line(source, original, [cut_a, cut_b], second)
+            .map_err(SketchEntityEditError::Sketch)?;
         Ok(SketchTrimReport {
-            created_curves: vec![second_line],
+            created_curves: vec![second],
             retired_curves: Vec::new(),
         })
+    }
+
+    fn finish_split_line(
+        &mut self,
+        source: &Self,
+        original: super::SketchLine2D,
+        [cut_a, cut_b]: [SketchEntityId; 2],
+        second: SketchEntityId,
+    ) -> Result<(), SketchError> {
+        self.add_line(second, [cut_b, original.endpoints[1]])?;
+        self.copy_entity_roles(source, original.id, second)?;
+        self.rewire_line_endpoint(original.id, SketchLineEnd::Last, cut_a)
     }
 
     fn apply_circle_to_arc(
@@ -146,21 +163,34 @@ impl Sketch2D {
         source: &Self,
         circle_id: SketchEntityId,
         endpoints: [[f64; 2]; 2],
-        counter_clockwise: bool,
+        ccw: bool,
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<SketchTrimReport, SketchEntityEditError> {
-        let err = SketchEntityEditError::Sketch;
-        let circle = *self.circle(circle_id).map_err(err)?;
-        let [start_id, end_id, arc_id] = self.reserve_two_points_and_curve(endpoints, reserve)?;
-        self.add_arc(arc_id, circle.center, [start_id, end_id], counter_clockwise)
-            .map_err(err)?;
-        self.copy_entity_roles(source, circle_id, arc_id)
-            .map_err(err)?;
-        self.retire_entity_and_relations(circle_id)?;
+        let circle = *self
+            .circle(circle_id)
+            .map_err(SketchEntityEditError::Sketch)?;
+        let [start, end, arc_id] = self.reserve_two_points_and_curve(endpoints, reserve)?;
+        self.finish_circle_to_arc(source, circle, arc_id, [start, end], ccw)?;
+        let created_curves = vec![arc_id];
         Ok(SketchTrimReport {
-            created_curves: vec![arc_id],
+            created_curves,
             retired_curves: vec![circle_id],
         })
+    }
+
+    fn finish_circle_to_arc(
+        &mut self,
+        source: &Self,
+        circle: super::SketchCircle2D,
+        arc_id: SketchEntityId,
+        ends: [SketchEntityId; 2],
+        ccw: bool,
+    ) -> Result<(), SketchEntityEditError> {
+        self.add_arc(arc_id, circle.center, ends, ccw)
+            .map_err(SketchEntityEditError::Sketch)?;
+        self.copy_entity_roles(source, circle.id, arc_id)
+            .map_err(SketchEntityEditError::Sketch)?;
+        self.retire_entity_and_relations(circle.id)
     }
 
     fn apply_shorten_arc(
@@ -190,21 +220,27 @@ impl Sketch2D {
         gap: [[f64; 2]; 2],
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<SketchTrimReport, SketchEntityEditError> {
-        let err = SketchEntityEditError::Sketch;
-        let original = *self.arc(arc_id).map_err(err)?;
-        let [first_cut, second_cut, second_arc] =
-            self.reserve_two_points_and_curve(gap, reserve)?;
-        let ccw = original.counter_clockwise;
-        self.add_arc(second_arc, original.center, [second_cut, original.end], ccw)
-            .map_err(err)?;
-        self.copy_entity_roles(source, original.id, second_arc)
-            .map_err(err)?;
-        self.rewire_arc_endpoint(original.id, false, first_cut)
-            .map_err(err)?;
+        let original = *self.arc(arc_id).map_err(SketchEntityEditError::Sketch)?;
+        let [cut_a, cut_b, second] = self.reserve_two_points_and_curve(gap, reserve)?;
+        self.finish_split_arc(source, original, [cut_a, cut_b], second)
+            .map_err(SketchEntityEditError::Sketch)?;
         Ok(SketchTrimReport {
-            created_curves: vec![second_arc],
+            created_curves: vec![second],
             retired_curves: Vec::new(),
         })
+    }
+
+    fn finish_split_arc(
+        &mut self,
+        source: &Self,
+        original: super::SketchArc2D,
+        [cut_a, cut_b]: [SketchEntityId; 2],
+        second: SketchEntityId,
+    ) -> Result<(), SketchError> {
+        let ccw = original.counter_clockwise;
+        self.add_arc(second, original.center, [cut_b, original.end], ccw)?;
+        self.copy_entity_roles(source, original.id, second)?;
+        self.rewire_arc_endpoint(original.id, false, cut_a)
     }
 
     pub(super) fn rewire_arc_endpoint(

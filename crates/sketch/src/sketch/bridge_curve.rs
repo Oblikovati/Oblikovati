@@ -118,18 +118,9 @@ fn pick_line_end(
         sketch.point(endpoints[0])?.position,
         sketch.point(endpoints[1])?.position,
     );
-    let (endpoint, position, other) = if dist_sq(pick, a) <= dist_sq(pick, b) {
-        (endpoints[0], a, b)
-    } else {
-        (endpoints[1], b, a)
-    };
-    let outward_tangent = unit_vector([position[0] - other[0], position[1] - other[1]], curve)?;
-    Ok(SketchBridgeCurveEnd {
-        curve,
-        endpoint,
-        position,
-        outward_tangent,
-    })
+    let (ep, pos, other) = nearest_endpoint(pick, (endpoints[0], a), (endpoints[1], b));
+    let dir = [pos[0] - other[0], pos[1] - other[1]];
+    bridge_end(curve, ep, pos, dir)
 }
 
 fn pick_arc_end(
@@ -143,15 +134,36 @@ fn pick_arc_end(
         sketch.point(arc.end)?.position,
     );
     let pick_start = dist_sq(pick, a) <= dist_sq(pick, b);
-    let (endpoint, position) = if pick_start {
+    let (ep, pos) = if pick_start {
         (arc.start, a)
     } else {
         (arc.end, b)
     };
-    let outward = arc_outward_dir(center, position, arc.counter_clockwise, pick_start);
-    let outward_tangent = unit_vector(outward, arc.id)?;
+    let outward = arc_outward_dir(center, pos, arc.counter_clockwise, pick_start);
+    bridge_end(arc.id, ep, pos, outward)
+}
+
+fn nearest_endpoint(
+    pick: [f64; 2],
+    first: (SketchEntityId, [f64; 2]),
+    second: (SketchEntityId, [f64; 2]),
+) -> (SketchEntityId, [f64; 2], [f64; 2]) {
+    if dist_sq(pick, first.1) <= dist_sq(pick, second.1) {
+        (first.0, first.1, second.1)
+    } else {
+        (second.0, second.1, first.1)
+    }
+}
+
+fn bridge_end(
+    curve: SketchEntityId,
+    endpoint: SketchEntityId,
+    position: [f64; 2],
+    raw_dir: [f64; 2],
+) -> Result<SketchBridgeCurveEnd, SketchError> {
+    let outward_tangent = unit_vector(raw_dir, curve)?;
     Ok(SketchBridgeCurveEnd {
-        curve: arc.id,
+        curve,
         endpoint,
         position,
         outward_tangent,
@@ -173,24 +185,15 @@ fn pick_spline_end(
     spline: &SketchSpline2D,
     pick: [f64; 2],
 ) -> Result<SketchBridgeCurveEnd, SketchError> {
-    let [first_id, second_id, prev_last_id, last_id] = open_spline_end_ids(spline)?;
-    let (p_first, p_last) = (
-        sketch.point(first_id)?.position,
-        sketch.point(last_id)?.position,
-    );
-    let (endpoint, position, neighbor_id) = if dist_sq(pick, p_first) <= dist_sq(pick, p_last) {
-        (first_id, p_first, second_id)
+    let [first, second, prev_last, last] = open_spline_end_ids(spline)?;
+    let (p_first, p_last) = (sketch.point(first)?.position, sketch.point(last)?.position);
+    let (ep, pos, neighbor_id) = if dist_sq(pick, p_first) <= dist_sq(pick, p_last) {
+        (first, p_first, second)
     } else {
-        (last_id, p_last, prev_last_id)
+        (last, p_last, prev_last)
     };
     let n = sketch.point(neighbor_id)?.position;
-    let outward_tangent = unit_vector([position[0] - n[0], position[1] - n[1]], spline.id())?;
-    Ok(SketchBridgeCurveEnd {
-        curve: spline.id(),
-        endpoint,
-        position,
-        outward_tangent,
-    })
+    bridge_end(spline.id(), ep, pos, [pos[0] - n[0], pos[1] - n[1]])
 }
 
 fn open_spline_end_ids(spline: &SketchSpline2D) -> Result<[SketchEntityId; 4], SketchError> {

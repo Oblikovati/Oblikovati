@@ -92,7 +92,7 @@ impl DocumentSketches {
         projections: impl Fn(&PlacedSketch) -> Result<Vec<SketchPoint2D>, SketchError>,
     ) -> Result<(DocumentSketches, bool), SketchError> {
         self.get(id)?;
-        let limits = (
+        let lim = (
             max_iterations,
             max_trial_steps,
             relative_tolerance,
@@ -100,7 +100,7 @@ impl DocumentSketches {
         );
         Ok(self.solve_scoped_limits(
             parameters,
-            limits,
+            lim,
             cancelled,
             SketchSolveScope::One(id),
             projections,
@@ -122,7 +122,7 @@ impl DocumentSketches {
         cancelled: impl FnMut() -> bool,
         projections: impl Fn(&PlacedSketch) -> Result<Vec<SketchPoint2D>, SketchError>,
     ) -> (DocumentSketches, bool) {
-        let limits = (
+        let lim = (
             max_iterations,
             max_trial_steps,
             relative_tolerance,
@@ -130,7 +130,7 @@ impl DocumentSketches {
         );
         self.solve_scoped_limits(
             parameters,
-            limits,
+            lim,
             cancelled,
             SketchSolveScope::Pending,
             projections,
