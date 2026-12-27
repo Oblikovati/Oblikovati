@@ -105,13 +105,15 @@ pub(crate) fn follow(
 ) {
     let current = selected(browser).filter(|row| belongs_to_feature_tree(browser, view, *row));
     view.feature_keyboard_focus = current.is_some() && has_keyboard(ui);
-    let Some(current) = current.filter(|_| view.feature_keyboard_focus) else {
+    if !view.feature_keyboard_focus {
+        return;
+    }
+    let (Some(current), Some(key)) = (current, pressed_arrow(ui)) else {
         return;
     };
-    let Some(key) = pressed_arrow(ui) else { return };
-    let target = neighbour(&view.feature_rows, current, key)
+    let next = neighbour(&view.feature_rows, current, key)
         .or_else(|| horizontal(view, browser, current, key));
-    if let Some(row) = target {
+    if let Some(row) = next {
         view.arrow_consumed = true;
         if row != current {
             push_feature_selection(state, row, actions);

@@ -112,15 +112,9 @@ impl FindDialog {
             return;
         }
         let title = format!("Find: {}###find-dialog", self.object.label());
-        let mut still_open = true;
-        let mut window_open = true;
-        // Beside the model, since what it finds is chosen behind it.
-        Self::fit_dockable(
-            ui,
-            &title,
-            [ui.io().display_size[0] - SIZE[0] - EDGE_MARGIN, TOP],
-            SIZE,
-        );
+        let (mut still_open, mut window_open) = (true, true);
+        let origin = [ui.io().display_size[0] - SIZE[0] - EDGE_MARGIN, TOP];
+        Self::fit_dockable(ui, &title, origin, SIZE);
         Self::dockable_window(ui, &title, &mut window_open).build(|| {
             self.contents(ui, state, browser, &mut still_open, actions);
             self.prompts(ui);
@@ -144,32 +138,8 @@ impl FindDialog {
         self.buttons(ui, state, browser, still_open, actions);
     }
     fn object_row(&mut self, ui: &Ui) {
-        let style = ui.clone_style();
-        let available = ui.content_region_avail()[0];
-        let find_width = CONTROL_WIDTH + style.item_inner_spacing[0] + ui.calc_text_size("Find")[0];
-        let case_width =
-            ui.frame_height() + style.item_inner_spacing[0] + ui.calc_text_size("Match case")[0];
-        let joins_width = 2. * (ui.frame_height() + style.item_inner_spacing[0])
-            + ui.calc_text_size("And")[0]
-            + ui.calc_text_size("Or")[0];
-        let case_on_line = find_width + style.item_spacing[0] + case_width <= available;
-        let joins_on_line = case_on_line
-            && find_width + case_width + joins_width + 3. * style.item_spacing[0] <= available;
-        ui.set_next_item_width(CONTROL_WIDTH);
-        if let Some(_list) = ui.drop_list("Find##object", self.object.label()).open() {
-            for (object, label) in FindObject::ALL {
-                if ui
-                    .choice_row_config(label)
-                    .selected(object == self.object)
-                    .build()
-                    && object != self.object
-                {
-                    self.object = object;
-                    self.pending = PendingCriterion::default();
-                    self.selected = None;
-                }
-            }
-        }
+        let (case_on_line, joins_on_line) = object_row_layout(ui);
+        self.draw_object_combo(ui);
         if case_on_line {
             ui.same_line();
         }
@@ -185,34 +155,62 @@ impl FindDialog {
             self.pending.join = FindJoin::Or;
         }
     }
-    fn criterion_row(&mut self, ui: &Ui) {
-        let property_width = combo_width(ui, self.object.properties());
-        let condition_width = combo_width(ui, conditions_of(self.pending.property));
-        let together = criteria_fit_on_one_line(ui, property_width, condition_width);
-        ui.set_next_item_width(property_width);
-        if let Some(_list) = ui.drop_list("Property", self.pending.property).open() {
-            for property in self.object.properties() {
-                let chosen = *property == self.pending.property;
-                if ui.choice_row_config(property).selected(chosen).build() && !chosen {
-                    let join = self.pending.join;
-                    self.pending = PendingCriterion::of_property(property);
-                    self.pending.join = join;
-                }
+    fn draw_object_combo(&mut self, ui: &Ui) {
+        ui.set_next_item_width(CONTROL_WIDTH);
+        let Some(_list) = ui.drop_list("Find##object", self.object.label()).open() else {
+            return;
+        };
+        for (object, label) in FindObject::ALL {
+            if ui
+                .choice_row_config(label)
+                .selected(object == self.object)
+                .build()
+                && object != self.object
+            {
+                (self.object, self.pending, self.selected) =
+                    (object, PendingCriterion::default(), None);
             }
         }
+    }
+    fn criterion_row(&mut self, ui: &Ui) {
+        let prop_w = combo_width(ui, self.object.properties());
+        let cond_w = combo_width(ui, conditions_of(self.pending.property));
+        let together = criteria_fit_on_one_line(ui, prop_w, cond_w);
+        self.draw_property_combo(ui, prop_w);
         if together {
             ui.same_line();
         }
-        ui.set_next_item_width(condition_width);
-        if let Some(_list) = ui.drop_list("Condition", self.pending.condition).open() {
-            for condition in conditions_of(self.pending.property) {
-                let chosen = *condition == self.pending.condition;
-                if ui.choice_row_config(condition).selected(chosen).build() {
-                    self.pending.condition = condition;
-                }
+        self.draw_condition_combo(ui, cond_w);
+        self.value_field(ui);
+    }
+    fn draw_property_combo(&mut self, ui: &Ui, width: f32) {
+        ui.set_next_item_width(width);
+        let Some(_list) = ui.drop_list("Property", self.pending.property).open() else {
+            return;
+        };
+        for &property in self.object.properties() {
+            let chosen = property == self.pending.property;
+            if ui.choice_row_config(property).selected(chosen).build() && !chosen {
+                let join = self.pending.join;
+                self.pending = PendingCriterion::of_property(property);
+                self.pending.join = join;
             }
         }
-        self.value_field(ui);
+    }
+    fn draw_condition_combo(&mut self, ui: &Ui, width: f32) {
+        ui.set_next_item_width(width);
+        let Some(_list) = ui.drop_list("Condition", self.pending.condition).open() else {
+            return;
+        };
+        for &cond in conditions_of(self.pending.property) {
+            if ui
+                .choice_row_config(cond)
+                .selected(cond == self.pending.condition)
+                .build()
+            {
+                self.pending.condition = cond;
+            }
+        }
     }
     fn value_field(&mut self, ui: &Ui) {
         ui.set_next_item_width(CONTROL_WIDTH);
@@ -231,54 +229,51 @@ impl FindDialog {
         }
     }
     fn add_row(&mut self, ui: &Ui) {
-        let added = self.pending.criterion();
-        let listed = self.criteria.iter().any(|row| {
-            row.property == added.property
-                && row.condition == added.condition
-                && row.value == added.value
-        });
-        let can_add = self.pending.complete() && !listed;
-        let pressed = {
-            let _muted = ui.begin_disabled(!can_add);
-            crate::widget_abi::button(ui, "Add to list", [0.; 2])
-        };
+        let mut added = self.pending.criterion();
+        let can_add = self.pending.complete() && !self.criterion_listed(&added);
+        let _muted = ui.begin_disabled(!can_add);
+        let pressed = crate::widget_abi::button(ui, "Add to list", [0.; 2]);
+        drop(_muted);
         if !pressed {
             return;
         }
         if needs_grouping(&self.criteria, &added) {
-            self.grouping = true;
-            self.opening_prompt = Some(GROUP_TITLE);
+            (self.grouping, self.opening_prompt) = (true, Some(GROUP_TITLE));
             return;
         }
-        // An Or with nothing above it has nothing to group with.
-        let mut added = added;
         if self.criteria.is_empty() {
             added.join = FindJoin::And;
         }
         self.criteria.push(added);
         self.selected = None;
     }
+    fn criterion_listed(&self, added: &FindCriterion) -> bool {
+        self.criteria.iter().any(|r| {
+            r.property == added.property && r.condition == added.condition && r.value == added.value
+        })
+    }
     fn criteria_list(&mut self, ui: &Ui) {
-        ui.child_window("##find-criteria")
+        let mut chosen = None;
+        let child = ui
+            .child_window("##find-criteria")
             .size([0., LIST_HEIGHT])
-            .border(true)
-            .build(|| {
-                let mut chosen = None;
-                for (index, row) in self.criteria.iter().enumerate() {
-                    let label = format!("{}##criterion-{index}", row.row_text());
-                    if ui
-                        .choice_row_config(&label)
-                        .selected(self.selected == Some(index))
-                        .build()
-                    {
-                        chosen = Some(index);
-                    }
+            .border(true);
+        child.build(|| {
+            for (i, row) in self.criteria.iter().enumerate() {
+                let label = format!("{}##criterion-{i}", row.row_text());
+                if ui
+                    .choice_row_config(&label)
+                    .selected(self.selected == Some(i))
+                    .build()
+                {
+                    chosen = Some(i);
                 }
-                if let Some(index) = chosen {
-                    self.selected = chosen;
-                    self.pending = PendingCriterion::of_listed(&self.criteria[index]);
-                }
-            });
+            }
+        });
+        if let Some(index) = chosen {
+            self.selected = chosen;
+            self.pending = PendingCriterion::of_listed(&self.criteria[index]);
+        }
     }
     fn buttons(
         &mut self,
@@ -288,26 +283,32 @@ impl FindDialog {
         still_open: &mut bool,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        {
-            let _muted = ui.begin_disabled(self.criteria.is_empty());
-            if crate::widget_abi::button(ui, "Find Now", [0.; 2]) {
-                self.find_now(state, browser, actions);
-            }
-            ui.same_line();
-            if crate::widget_abi::button(ui, "Save Search", [0.; 2]) {
-                self.save_name.clear();
-                self.opening_prompt = Some(SAVE_TITLE);
-            }
-            ui.same_line();
-        }
+        self.draw_search_buttons(ui, state, browser, actions);
         if crate::widget_abi::button(ui, "Open Search", [0.; 2]) {
-            self.picked = 0;
-            self.opening_prompt = Some(OPEN_TITLE);
+            (self.picked, self.opening_prompt) = (0, Some(OPEN_TITLE));
         }
         ui.same_line();
         if crate::widget_abi::button(ui, "Close", [0.; 2]) {
             *still_open = false;
         }
+    }
+    fn draw_search_buttons(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        browser: &GuiModelBrowser,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let _muted = ui.begin_disabled(self.criteria.is_empty());
+        if crate::widget_abi::button(ui, "Find Now", [0.; 2]) {
+            self.find_now(state, browser, actions);
+        }
+        ui.same_line();
+        if crate::widget_abi::button(ui, "Save Search", [0.; 2]) {
+            self.save_name.clear();
+            self.opening_prompt = Some(SAVE_TITLE);
+        }
+        ui.same_line();
     }
     /// The first row met is chosen; with none, a message says so and the dialog stays.
     fn find_now(
@@ -328,40 +329,49 @@ impl FindDialog {
     ) -> Option<GuiShellAction> {
         let document = state.document?;
         match self.object {
-            FindObject::Features => browser
-                .features
-                .iter()
-                .find(|row| {
-                    let facts = FindRow {
-                        name: &row.name,
-                        kind: row.kind,
-                        suppressed: row.suppressed,
-                        parameters: Vec::new(),
-                    };
-                    row_meets(&self.criteria, &facts, self.match_case)
-                })
-                .map(|row| GuiShellAction::SelectBrowserFeature {
-                    document,
-                    feature: row.id,
-                }),
-            FindObject::Sketches => browser
-                .sketches
-                .iter()
-                .find(|row| {
-                    let parameters = state.parameters.iter().map(|known| known.name.as_str());
-                    let facts = FindRow {
-                        name: &row.name,
-                        parameters: parameters.collect(),
-                        ..Default::default()
-                    };
-                    row_meets(&self.criteria, &facts, self.match_case)
-                })
-                .map(|row| GuiShellAction::SelectBrowserSketch {
-                    document,
-                    sketch: row.id,
-                    toggle: false,
-                }),
+            FindObject::Features => self.first_matching_feature(document, browser),
+            FindObject::Sketches => self.first_matching_sketch(document, state, browser),
         }
+    }
+    fn first_matching_feature(
+        &self,
+        doc: u64,
+        browser: &GuiModelBrowser,
+    ) -> Option<GuiShellAction> {
+        let row = browser.features.iter().find(|r| {
+            let facts = FindRow {
+                name: &r.name,
+                kind: r.kind,
+                suppressed: r.suppressed,
+                parameters: Vec::new(),
+            };
+            row_meets(&self.criteria, &facts, self.match_case)
+        })?;
+        Some(GuiShellAction::SelectBrowserFeature {
+            document: doc,
+            feature: row.id,
+        })
+    }
+    fn first_matching_sketch(
+        &self,
+        document: u64,
+        state: &GuiCommandState,
+        browser: &GuiModelBrowser,
+    ) -> Option<GuiShellAction> {
+        let row = browser.sketches.iter().find(|r| {
+            let parameters = state.parameters.iter().map(|k| k.name.as_str()).collect();
+            let facts = FindRow {
+                name: &r.name,
+                parameters,
+                ..Default::default()
+            };
+            row_meets(&self.criteria, &facts, self.match_case)
+        })?;
+        Some(GuiShellAction::SelectBrowserSketch {
+            document,
+            sketch: row.id,
+            toggle: false,
+        })
     }
     fn prompts(&mut self, ui: &Ui) {
         if let Some(title) = self.opening_prompt.take() {
@@ -375,13 +385,19 @@ impl FindDialog {
         }
         no_match_message(ui);
         if let Some(name) = save_prompt(ui, &mut self.save_name) {
-            self.saved.push(SavedSearch {
-                name,
-                object: self.object,
-                match_case: self.match_case,
-                criteria: self.criteria.clone(),
-            });
+            self.save_search(name);
         }
+        self.handle_open_picker(ui);
+    }
+    fn save_search(&mut self, name: String) {
+        self.saved.push(SavedSearch {
+            name,
+            object: self.object,
+            match_case: self.match_case,
+            criteria: self.criteria.clone(),
+        });
+    }
+    fn handle_open_picker(&mut self, ui: &Ui) {
         match open_picker(ui, &self.saved, &mut self.picked) {
             Some(PickerAnswer::Open(index)) => self.open_saved(index),
             Some(PickerAnswer::Delete(index)) => {
@@ -402,6 +418,20 @@ impl FindDialog {
         self.criteria = search.criteria.clone();
         self.selected = None;
     }
+}
+
+fn object_row_layout(ui: &Ui) -> (bool, bool) {
+    let style = ui.clone_style();
+    let avail = ui.content_region_avail()[0];
+    let find_w = CONTROL_WIDTH + style.item_inner_spacing[0] + ui.calc_text_size("Find")[0];
+    let case_w =
+        ui.frame_height() + style.item_inner_spacing[0] + ui.calc_text_size("Match case")[0];
+    let joins_w = 2. * (ui.frame_height() + style.item_inner_spacing[0])
+        + ui.calc_text_size("And")[0]
+        + ui.calc_text_size("Or")[0];
+    let case_on = find_w + style.item_spacing[0] + case_w <= avail;
+    let joins_on = case_on && find_w + case_w + joins_w + 3. * style.item_spacing[0] <= avail;
+    (case_on, joins_on)
 }
 
 fn combo_width(ui: &Ui, options: &[&str]) -> f32 {

@@ -121,45 +121,66 @@ impl GeometryProperties {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if std::mem::take(&mut self.opening) {
-            self.document = state.document;
-        }
-        if self.document.is_none() || self.document != state.document {
-            self.clear();
-        }
-        if self.editing.is_none() {
+        if !self.sync_active_document(state.document) {
             return;
         }
         Self::center_dockable(ui, TITLE, SIZE);
-        let mut open = true;
-        let mut closed = false;
+        let (mut open, mut closed) = (true, false);
         Self::dockable_window(ui, TITLE, &mut open).build(|| {
-            let Some(editing) = self.editing.as_mut() else {
-                return;
-            };
-            self.color_opening |= color_row(ui, editing);
-            type_row(ui, editing);
-            weight_row(ui, editing);
-            scale_row(ui, editing);
-            ui.separator();
-            match controls::answer_row(ui, state, editing, actions) {
-                AnswerOutcome::Close => closed = true,
-                AnswerOutcome::InvalidScale => self.scale_warning_opening = true,
-                AnswerOutcome::Stay => {}
-            }
-            if !closed
-                && !crate::widget_abi::any_popup_open(ui)
-                && ui.is_window_focused()
-                && ui.is_key_pressed_no_repeat(imgui::Key::Escape)
-            {
-                closed = true;
-            }
-            self.color_popup(ui);
-            self.scale_warning_popup(ui);
+            closed = self.draw_panel_body(ui, state, actions);
         });
         if closed || !open {
             self.clear();
         }
+    }
+
+    fn sync_active_document(&mut self, document: Option<u64>) -> bool {
+        if std::mem::take(&mut self.opening) {
+            self.document = document;
+        }
+        if self.document.is_none() || self.document != document {
+            self.clear();
+        }
+        self.editing.is_some()
+    }
+
+    fn draw_panel_body(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> bool {
+        let Some(editing) = self.editing.as_mut() else {
+            return false;
+        };
+        self.color_opening |= color_row(ui, editing);
+        type_row(ui, editing);
+        weight_row(ui, editing);
+        scale_row(ui, editing);
+        ui.separator();
+        let closed = self.handle_answer(ui, state, actions);
+        self.color_popup(ui);
+        self.scale_warning_popup(ui);
+        closed
+    }
+
+    fn handle_answer(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> bool {
+        let Some(editing) = self.editing.as_mut() else {
+            return false;
+        };
+        let outcome = controls::answer_row(ui, state, editing, actions);
+        if matches!(outcome, AnswerOutcome::InvalidScale) {
+            self.scale_warning_opening = true;
+        }
+        let esc = !crate::widget_abi::any_popup_open(ui)
+            && ui.is_window_focused()
+            && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
+        matches!(outcome, AnswerOutcome::Close) || esc
     }
     fn color_popup(&mut self, ui: &Ui) {
         if std::mem::take(&mut self.color_opening) {
