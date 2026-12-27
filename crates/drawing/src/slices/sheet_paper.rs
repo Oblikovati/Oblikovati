@@ -141,12 +141,18 @@ pub(super) fn set_paper(
     let orient = orientation.to_ascii_lowercase();
     let paper = DrawingSheetRecipe::with_paper(&edit.name, &api_size(size), &orient, sides)
         .map_err(|cause| refusal(cause.to_string()))?;
-    edit.size_preset = (paper.size == SHEET_SIZE_CUSTOM && size != CUSTOM_MM)
-        .then(|| size.to_owned())
-        .unwrap_or_default();
+    edit.size_preset = custom_size_preset(paper.size, size);
     (edit.size, edit.orientation) = (paper.size, paper.orientation);
     [edit.width_mm, edit.height_mm] = [paper.width_mm, paper.height_mm];
     Ok(())
+}
+
+fn custom_size_preset(paper_size: oblikovati_api::types::SheetSize, size: &str) -> String {
+    if paper_size == SHEET_SIZE_CUSTOM && size != CUSTOM_MM {
+        size.to_owned()
+    } else {
+        String::new()
+    }
 }
 
 pub(super) fn orientation_label(sheet: &DrawingSheetRecipe) -> &'static str {

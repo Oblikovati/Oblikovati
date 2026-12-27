@@ -97,9 +97,11 @@ fn csv_columns(
 }
 
 fn csv_column(id: usize, first_row: &[String], use_headers: bool) -> TableColumnDefinition {
-    let heading = use_headers
-        .then(|| first_row.get(id).cloned().unwrap_or_default())
-        .unwrap_or_default();
+    let heading = if use_headers {
+        first_row.get(id).cloned().unwrap_or_default()
+    } else {
+        String::new()
+    };
     TableColumnDefinition {
         id,
         heading,

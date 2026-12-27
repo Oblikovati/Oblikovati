@@ -111,10 +111,11 @@ impl ViewportCamera {
         if self.perspective && depth < self.near {
             return Ok(None);
         }
-        let shrink = self
-            .perspective
-            .then(|| screen.distance / depth)
-            .unwrap_or(1.0);
+        let shrink = if self.perspective {
+            screen.distance / depth
+        } else {
+            1.0
+        };
         Ok(project_screen_pixel(&screen, from_eye, shrink, extent))
     }
 }

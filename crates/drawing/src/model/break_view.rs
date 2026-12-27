@@ -201,12 +201,10 @@ fn propagate_break_to_parent(
 
 fn scaled_parent_break(
     existing: &[DrawingBreakSpec],
-    [parent_scale, child_scale]: [f64; 2],
+    scales: [f64; 2],
     spec: &DrawingBreakSpec,
 ) -> Result<DrawingBreakSpec, DrawingError> {
-    let ratio = (parent_scale > 0.0 && child_scale > 0.0)
-        .then(|| parent_scale / child_scale)
-        .unwrap_or(1.0);
+    let ratio = scale_ratio(scales);
     let (start, end) = (spec.start_offset_mm * ratio, spec.end_offset_mm * ratio);
     DrawingBreakSpec {
         name: next_break_name(existing),
@@ -217,6 +215,14 @@ fn scaled_parent_break(
         ..spec.clone()
     }
     .normalized()
+}
+
+fn scale_ratio([parent, child]: [f64; 2]) -> f64 {
+    if parent > 0.0 && child > 0.0 {
+        parent / child
+    } else {
+        1.0
+    }
 }
 
 /// Generate the next unique browser name (`Break1`, `Break2`, ...) for a view's breaks.

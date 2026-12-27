@@ -64,10 +64,7 @@ pub(super) fn frame_presentation(
     datums: &[String],
 ) -> DrawingTablePresentation {
     let glyph = characteristic_glyph(characteristic, [x + 4., y - 4.], 2.2);
-    let symbol = glyph
-        .is_empty()
-        .then(|| characteristic_text(characteristic))
-        .unwrap_or("");
+    let symbol = fallback_symbol(&glyph, characteristic);
     let labels = frame_labels(symbol, tolerance, datums);
     let widths = frame_column_widths(symbol, tolerance, datums);
     let mut frame = grid_table([x, y], &widths, &labels, std::iter::empty());
@@ -76,6 +73,17 @@ pub(super) fn frame_presentation(
         .map(|[start, end]| DrawingTableLine { start, end });
     frame.lines.extend(lines);
     frame
+}
+
+fn fallback_symbol(
+    glyph: &[[[f64; 2]; 2]],
+    characteristic: GeometricCharacteristic,
+) -> &'static str {
+    if glyph.is_empty() {
+        characteristic_text(characteristic)
+    } else {
+        ""
+    }
 }
 
 fn frame_labels(symbol: &str, tolerance: &str, datums: &[String]) -> Vec<String> {
