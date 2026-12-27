@@ -2,14 +2,17 @@
 //! Step-driven browser desktop host running the canonical `DesktopRuntime` and `GuiFrameEngine`
 //! over a worker-owned WebGPU viewport (`#4308`, `#4326`).
 
-use crate::runtime::{DesktopRuntime, view_upload::upload_viewport_state};
+use crate::{
+    runtime::{DesktopRuntime, view_upload::upload_viewport_state},
+    web_files,
+};
 use oblikovati_gui::GuiWindowChrome;
 use oblikovati_viewport::{
     GuiFrameCompiler, GuiTextureResources, Viewport, ViewportCapture, ViewportEvent,
     ViewportRuntime,
 };
 use oblikovati_workspace::MemoryDocumentFiles;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const MAX_SETTLE_TICKS: usize = 8;
 const WEB_FRAME_DT_SECONDS: f32 = 1.0 / 60.0;
@@ -43,6 +46,8 @@ impl WebDesktopHost {
         _validate_webgpu: bool,
     ) -> Result<Self, String> {
         let files = MemoryDocumentFiles::default();
+        let listed = files.clone();
+        oblikovati_gui::show_stored_files(web_files::WEB_HOME, move || web_files::listing(&listed));
         let version = oblikovati_cli::BuildIdentity::parse(oblikovati_cli::BUILD_MANIFEST)
             .map(|id| id.version)
             .unwrap_or_else(|_| "0.1.0".into());
@@ -122,28 +127,92 @@ impl WebDesktopHost {
 
     /// Stage an uploaded `.opd` file into virtual `/web/` storage and open it in the desktop UI.
     pub fn open_uploaded_document(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
-        let sanitized: String = name
-            .chars()
-            .map(|c| {
-                if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .collect();
-        let file_name = if sanitized.is_empty() {
-            "Uploaded.opd".to_string()
+        let name = if name.is_empty() {
+            "Uploaded.opd"
         } else {
-            sanitized
+            name
         };
-        let virtual_path = PathBuf::from(format!("/web/{file_name}"));
-        let stored_path = self
-            .files
-            .insert(&virtual_path, bytes.to_vec())
-            .map_err(|cause| format!("upload {file_name:?}: {cause}"))?;
-        self.desktop.open_initial_paths(&[stored_path])?;
+        let place = web_files::place_of(name)?;
+        if self.files.read_with(&place, |old| old == bytes) != Some(true) {
+            self.add_file(name, bytes.to_vec(), false)?;
+        }
+        self.desktop.open_initial_paths(&[place])?;
         Ok(())
+    }
+
+    /// Put a file of the user in the document store with its folders; it does not open. Another
+    /// file with this path stays, unless the user agreed to `replace` it.
+    /// Example: `let path = host.add_file("rig/parts/post.opd", bytes, false)?;`.
+    pub fn add_file(
+        &mut self,
+        relative: &str,
+        bytes: Vec<u8>,
+        replace: bool,
+    ) -> Result<String, String> {
+        let place = web_files::place_of(relative)?;
+        self.require_closed(&place)?;
+        if !replace && self.files.contains(&place) {
+            return Err(format!("file {relative:?}: a file with this name exists"));
+        }
+        let stored = self.files.insert(&place, bytes);
+        let stored = stored.map_err(|cause| format!("file {relative:?}: {cause}"))?;
+        Ok(stored.to_string_lossy().into_owned())
+    }
+
+    /// Put back a file that the page has in permanent storage.
+    /// Example: `host.restore_file("/web/Part1.opd", bytes)?;`.
+    pub fn restore_file(&mut self, path: &str, bytes: Vec<u8>) -> Result<(), String> {
+        let restored = self.files.restore(path, bytes);
+        restored
+            .map(|_| ())
+            .map_err(|cause| format!("file {path:?}: {cause}"))
+    }
+
+    /// Open a file of the document store. Example: `host.open_file("/web/rig/top.oad")?;`.
+    pub fn open_file(&mut self, path: &str) -> Result<(), String> {
+        self.desktop.open_initial_paths(&[PathBuf::from(path)])
+    }
+
+    /// Remove a file from the document store; an unknown file is no error.
+    /// Example: `host.remove_file("/web/Part1.opd")?;`.
+    pub fn remove_file(&mut self, path: &str) -> Result<(), String> {
+        self.require_closed(Path::new(path))?;
+        self.files.remove(path);
+        Ok(())
+    }
+
+    /// An open document keeps its own contents, thus its file must not change behind it.
+    fn require_closed(&self, path: &Path) -> Result<(), String> {
+        let mut open = self.desktop.workspace().documents().values();
+        match open.any(|document| document.path() == Some(path)) {
+            true => Err(format!("file {path:?}: close the document first")),
+            false => Ok(()),
+        }
+    }
+
+    /// Report whether a document has changes without a save.
+    /// Example: `let ask_before_the_page_closes = host.has_unsaved_documents();`.
+    pub fn has_unsaved_documents(&self) -> bool {
+        self.desktop.has_unsaved_documents()
+    }
+
+    /// Use the contents of a file. Example: `host.read_file("/web/Part1.opd", <[u8]>::len);`.
+    pub fn read_file<R>(&self, path: &str, read: impl FnOnce(&[u8]) -> R) -> Option<R> {
+        self.files.read_with(path, read)
+    }
+
+    /// The path and the size of each file. Example: `let files = host.files();`.
+    pub fn files(&self) -> Vec<(PathBuf, u64)> {
+        web_files::listing(&self.files)
+    }
+
+    /// Give each changed file to the page, which must store it; one without contents was removed.
+    /// Example: `host.keep_changes(|path, bytes| store(path, bytes))?;`.
+    pub fn keep_changes<E>(
+        &self,
+        keep: impl FnMut(&str, Option<&[u8]>) -> Result<(), E>,
+    ) -> Result<(), E> {
+        web_files::keep_changes(&self.files, keep)
     }
 
     /// Capture the current composed WebGPU framebuffer asynchronously for verification.

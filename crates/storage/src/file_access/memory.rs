@@ -10,7 +10,7 @@ use crate::{
 };
 use std::{
     cell::RefCell,
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     io,
     path::{Component, Path, PathBuf},
     rc::Rc,
@@ -26,12 +26,32 @@ use std::{
 /// ```
 #[derive(Clone, Default)]
 pub struct MemoryDocumentFiles {
-    entries: Rc<RefCell<BTreeMap<PathBuf, Vec<u8>>>>,
+    entries: Rc<RefCell<Entries>>,
+}
+
+/// The files, and the paths that a host with permanent storage did not store yet.
+#[derive(Default)]
+struct Entries {
+    files: BTreeMap<PathBuf, Vec<u8>>,
+    changed: BTreeSet<PathBuf>,
+}
+
+impl Entries {
+    fn insert(&mut self, path: PathBuf, bytes: Vec<u8>) {
+        self.changed.insert(path.clone());
+        self.files.insert(path, bytes);
+    }
+
+    fn remove(&mut self, path: &Path) -> Option<Vec<u8>> {
+        let bytes = self.files.remove(path)?;
+        self.changed.insert(path.to_path_buf());
+        Some(bytes)
+    }
 }
 
 /// Staged in-memory write that replaces the target only when committed.
 pub struct MemoryStagedFile {
-    entries: Rc<RefCell<BTreeMap<PathBuf, Vec<u8>>>>,
+    entries: Rc<RefCell<Entries>>,
     buffer: Vec<u8>,
     synchronized: bool,
 }
@@ -49,7 +69,7 @@ impl MemoryDocumentFiles {
     /// Example: `let bytes = files.get("/web/Part1.opd");`.
     pub fn get(&self, path: impl AsRef<Path>) -> Option<Vec<u8>> {
         let normalized = normalize_virtual_path(path.as_ref()).ok()?;
-        self.entries.borrow().get(&normalized).cloned()
+        self.entries.borrow().files.get(&normalized).cloned()
     }
 
     /// Report whether a normalized path exists in the store.
@@ -57,7 +77,7 @@ impl MemoryDocumentFiles {
     pub fn contains(&self, path: impl AsRef<Path>) -> bool {
         normalize_virtual_path(path.as_ref())
             .ok()
-            .is_some_and(|key| self.entries.borrow().contains_key(&key))
+            .is_some_and(|key| self.entries.borrow().files.contains_key(&key))
     }
 
     /// Remove a stored entry and return its previous bytes, if present.
@@ -70,14 +90,43 @@ impl MemoryDocumentFiles {
     /// List all stored paths in sorted deterministic order.
     /// Example: `let paths = files.paths();`.
     pub fn paths(&self) -> Vec<PathBuf> {
-        self.entries.borrow().keys().cloned().collect()
+        self.entries.borrow().files.keys().cloned().collect()
+    }
+
+    /// Use the contents of a file without a copy of them, because a file can be large.
+    /// Example: `let size = files.read_with("/web/Part1.opd", <[u8]>::len);`.
+    pub fn read_with<R>(&self, path: impl AsRef<Path>, read: impl FnOnce(&[u8]) -> R) -> Option<R> {
+        let normalized = normalize_virtual_path(path.as_ref()).ok()?;
+        let entries = self.entries.borrow();
+        entries.files.get(&normalized).map(|bytes| read(bytes))
+    }
+
+    /// Put back a file that the host has in permanent storage; it does not count as a change.
+    /// Example: `files.restore("/web/Part1.opd", stored_bytes)?;`.
+    pub fn restore(&mut self, path: impl AsRef<Path>, bytes: Vec<u8>) -> io::Result<PathBuf> {
+        let normalized = normalize_virtual_path(path.as_ref())?;
+        let mut entries = self.entries.borrow_mut();
+        entries.files.insert(normalized.clone(), bytes);
+        Ok(normalized)
+    }
+
+    /// The next path that was written or removed; one without a file was removed.
+    /// Example: `while let Some(path) = files.next_change() { store(&path); files.clear_change(&path); }`.
+    pub fn next_change(&self) -> Option<PathBuf> {
+        self.entries.borrow().changed.first().cloned()
+    }
+
+    /// The host has the change of this path.
+    /// Example: `files.clear_change(&path);`.
+    pub fn clear_change(&self, path: &Path) {
+        self.entries.borrow_mut().changed.remove(path);
     }
 }
 
 impl ProjectFileProbe for MemoryDocumentFiles {
     fn is_regular_file(&mut self, path: &Path) -> io::Result<bool> {
         let normalized = normalize_virtual_path(path)?;
-        Ok(self.entries.borrow().contains_key(&normalized))
+        Ok(self.entries.borrow().files.contains_key(&normalized))
     }
 }
 
@@ -86,6 +135,7 @@ impl PackageFileReader for MemoryDocumentFiles {
         let normalized = normalize_virtual_path(path)?;
         self.entries
             .borrow()
+            .files
             .get(&normalized)
             .cloned()
             .ok_or_else(|| {
@@ -130,7 +180,7 @@ impl StagedFile for MemoryStagedFile {
     fn commit_new(self, destination: &Path) -> io::Result<()> {
         let normalized = normalize_virtual_path(destination)?;
         let mut entries = self.entries.borrow_mut();
-        if entries.contains_key(&normalized) {
+        if entries.files.contains_key(&normalized) {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
                 format!("memory file {normalized:?}: expected an unused destination"),
@@ -148,7 +198,7 @@ impl DocumentFiles for MemoryDocumentFiles {
 
     fn canonical_path(&mut self, requested: &Path) -> io::Result<PathBuf> {
         let normalized = normalize_virtual_path(requested)?;
-        if !self.entries.borrow().contains_key(&normalized) {
+        if !self.entries.borrow().files.contains_key(&normalized) {
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
                 format!("memory file {normalized:?}: expected an existing entry"),
@@ -160,17 +210,19 @@ impl DocumentFiles for MemoryDocumentFiles {
     fn keep_old_version(&mut self, file: &Path, count: usize) -> io::Result<()> {
         let file = normalize_virtual_path(file)?;
         let mut entries = self.entries.borrow_mut();
-        let (Some(bytes), true) = (entries.get(&file).cloned(), count > 0) else {
+        let (Some(bytes), true) = (entries.files.get(&file).cloned(), count > 0) else {
             return Ok(());
         };
-        let versions = existing_versions(&file, |path| entries.contains_key(path));
+        let versions = existing_versions(&file, |path| entries.files.contains_key(path));
         let older: Vec<_> = versions
             .iter()
             .filter_map(|path| entries.remove(path))
             .collect();
         let kept = std::iter::once(bytes).chain(older).take(count);
         let places = (1..).map_while(|number| version_path(&file, number));
-        entries.extend(places.zip(kept));
+        for (place, bytes) in places.zip(kept) {
+            entries.insert(place, bytes);
+        }
         Ok(())
     }
 }

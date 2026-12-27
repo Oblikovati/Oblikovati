@@ -2,6 +2,8 @@
 // Thin browser host: hands a full-viewport OffscreenCanvas and DOM events to the
 // Orchestrator Worker running the exact Oblikovati desktop UI (oblikovati-gui + oblikovati-head).
 
+import { connectFiles } from "./file-host.js";
+
 const canvas = document.getElementById("viewport");
 const bootOverlay = document.getElementById("boot-overlay");
 const bootMessage = document.getElementById("boot-message");
@@ -10,6 +12,7 @@ let worker = null;
 let nextRequestId = 1;
 const pending = new Map();
 let ready = false;
+let fileHost = null;
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 let mcpState = {
@@ -81,6 +84,10 @@ function watchDevicePixelRatio() {
 }
 
 function wireCanvasInput() {
+  const post = (message) => {
+    if (worker && ready) worker.postMessage(message);
+  };
+  fileHost = connectFiles(post, rpc);
   const sendPointer = (kind, event) => {
     if (!worker || !ready) return;
     const rect = canvas.getBoundingClientRect();
@@ -138,7 +145,7 @@ function wireCanvasInput() {
   );
 
   const forwardKey = (pressed, event) => {
-    if (!worker || !ready) return;
+    if (!worker || !ready || (pressed && fileHost.ownsKey(event))) return;
     if (
       event.code === "Tab" ||
       event.code.startsWith("F") && event.code.length <= 3 ||
@@ -176,10 +183,8 @@ function wireCanvasInput() {
   window.addEventListener("drop", async (event) => {
     event.preventDefault();
     if (!worker || !ready) return;
-    const file = event.dataTransfer?.files?.[0];
-    if (!file) return;
-    const buffer = await file.arrayBuffer();
-    await rpc({ type: "openDocument", name: file.name, bytes: buffer }, [buffer]);
+    const files = [...(event.dataTransfer?.files ?? [])];
+    if (files.length > 0) await fileHost.addDropped(files);
   });
 }
 
@@ -216,6 +221,14 @@ async function boot() {
     }
     if (msg.type === "addinChannel") {
       handleAddInChannel(msg.addInId, msg.channel, msg.payload);
+      return;
+    }
+    if (msg.type === "fileState") {
+      fileHost?.setState(msg.state, msg.cause);
+      return;
+    }
+    if (msg.type === "hasUnsaved") {
+      fileHost?.setUnsaved(msg.value);
       return;
     }
     if (msg.type === "addinLog") {

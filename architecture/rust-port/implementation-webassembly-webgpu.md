@@ -87,3 +87,28 @@ a local correction of the compile fault that #4453 removes:
 - Component copies and the capture without a path were not run in a browser.
 
 No automatic check finds a fault of this kind, because `wasm-check` only compiles.
+
+## Stored documents (#4476)
+
+- `MemoryDocumentFiles` (`crates/storage/src/file_access/memory.rs`) marks each path that changes.
+  A mark goes away only after the page has the contents, thus a fault loses none.
+- `web/document-store.js` writes each changed file to IndexedDB in its own transaction. A file
+  without space does not stop the others, and a removal gives the failed ones another try. The
+  storage opens again if the browser closed it.
+- Only the page with the Web Lock writes. Another page says that it keeps nothing.
+- `web/file-panel.js` is the list of the files. It shows a fault all the time on its button.
+- A file that exists is replaced only after a question. The file of an open document is neither
+  replaced nor deleted.
+- The page asks before it closes while a document has changes or waits for the storage. When the
+  page hides, the worker finishes the queued input, thus a Save just before it is kept.
+- The page asks the browser to keep the storage. If the browser refuses, the list says so.
+- The page holds at most 256 MB of files, because the application has 1 GiB of memory.
+
+Checked on 2026-12-27 on Windows 11 with Chromium `151.0.7922.34` and real WebGPU, with a local
+correction of the compile fault that #4453 removes:
+
+- `python3 web/e2e_files_chromium.py`: add, open, refuse to delete and to replace an open
+  document, Save of a new part, reload, copy out, and a second page.
+- `node --test "web/*.test.js"`: the order of the writes, no space, a closed storage, and no lock.
+
+Not checked: Safari, an iPad, and the share sheet. No CI job runs these two commands.

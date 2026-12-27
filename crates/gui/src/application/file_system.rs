@@ -2,6 +2,9 @@
 //! File-system reads behind the document dialogs, so tests name a fake instead of touching disk.
 use std::time::SystemTime;
 
+#[path = "file_system/stored_files.rs"]
+pub(crate) mod stored_files;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct FolderEntry {
     pub name: String,
@@ -33,6 +36,9 @@ pub(crate) struct NativeFolders;
 
 impl GuiFolders for NativeFolders {
     fn system_locations(&self) -> Vec<(String, String)> {
+        if let Some(home) = stored_files::home() {
+            return vec![("This browser".to_string(), home)];
+        }
         let mut places = Vec::new();
         if let Some(home) = std::env::var_os("HOME") {
             let home = std::path::PathBuf::from(home);
@@ -49,11 +55,16 @@ impl GuiFolders for NativeFolders {
         places
     }
     fn default_folder(&self) -> String {
-        std::env::current_dir()
-            .map(|path| path.display().to_string())
-            .unwrap_or_default()
+        stored_files::home().unwrap_or_else(|| {
+            std::env::current_dir()
+                .map(|path| path.display().to_string())
+                .unwrap_or_default()
+        })
     }
     fn entries(&self, folder: &str) -> Result<Vec<FolderEntry>, String> {
+        if let Some(rows) = stored_files::entries(folder) {
+            return Ok(rows);
+        }
         let entries = std::fs::read_dir(folder)
             .map_err(|cause| format!("folder {folder:?}: expected a readable folder: {cause}"))?;
         let mut rows: Vec<FolderEntry> = entries.filter_map(Result::ok).map(folder_entry).collect();
@@ -61,6 +72,9 @@ impl GuiFolders for NativeFolders {
         Ok(rows)
     }
     fn file_facts(&self, path: &str) -> Result<FileFacts, String> {
+        if let Some(facts) = stored_files::facts(path) {
+            return facts;
+        }
         let facts = std::fs::metadata(path)
             .map_err(|cause| format!("file {path:?}: expected a readable file: {cause}"))?;
         Ok(FileFacts {
