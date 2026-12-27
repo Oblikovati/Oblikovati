@@ -4,7 +4,10 @@ use imgui::Ui;
 
 /// A grid of filled cells: the GUI binds one font texture, and a preview needs no other.
 pub(crate) fn draw_preview_image(ui: &Ui, image: &crate::GuiPreviewImage) {
-    draw_preview_cells(ui, image, ui.cursor_screen_pos(), ui.content_region_avail());
+    let origin = ui.cursor_screen_pos();
+    let size = ui.content_region_avail();
+    draw_preview_cells(ui, image, origin, size);
+    ui.dummy(size);
 }
 const MAX_DRAW_CELLS: u32 = 64;
 
