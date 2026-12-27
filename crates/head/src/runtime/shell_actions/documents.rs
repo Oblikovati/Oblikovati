@@ -36,6 +36,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::NewDocumentWindow => self.open_document_window(),
             GuiShellAction::ActivateWindow(id) => self.activate_document_window(*id),
             GuiShellAction::CloseDocumentWindow(id) => self.close_document_window(*id),
+            _ => self.run_workspace_file_action(action),
+        }
+    }
+
+    fn run_workspace_file_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
+        match action {
             GuiShellAction::DrawingSheet(action) => self.run_sheet_action(action),
             GuiShellAction::Recent(action) => self.change_recent_files(action),
             GuiShellAction::InspectFile(path) => {
@@ -91,29 +97,42 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn create_from_template(&mut self, template: &GuiDocumentTemplate) -> Result<(), String> {
         let (type_, prefix) = new_document_names(template.kind);
-        let sheet_metal = template.kind == GuiTemplateKind::SheetMetal;
-        let args = CreateDocumentArgs {
-            type_: type_.into(),
-            name: self.unused_name(prefix),
-            sub_type: if sheet_metal {
-                SUB_TYPE_SHEET_METAL_PART.0.to_string()
-            } else {
-                String::new()
-            },
-        };
+        let args = self.create_document_args(type_, prefix, template.kind);
         self.run_request(&WireRequest::new(METHOD_DOCUMENTS_CREATE, &args)?)?;
         if template.units == GuiTemplateUnits::Inch {
-            let units = SetDocumentUnitsArgs {
-                length_unit: Some(Box::new("in".into())),
-                ..Default::default()
-            };
-            self.run_request(&WireRequest::new(METHOD_DOCUMENTS_SET_UNITS, &units)?)?;
+            self.set_document_inch_units()?;
         }
         self.status_message = format!("Created {}", args.name);
         if type_ == "part" {
             return self.open_startup_sketch();
         }
         Ok(())
+    }
+
+    fn create_document_args(
+        &self,
+        type_: &str,
+        prefix: &str,
+        kind: GuiTemplateKind,
+    ) -> CreateDocumentArgs {
+        let sub_type = if kind == GuiTemplateKind::SheetMetal {
+            SUB_TYPE_SHEET_METAL_PART.0.to_string()
+        } else {
+            String::new()
+        };
+        CreateDocumentArgs {
+            type_: type_.into(),
+            name: self.unused_name(prefix),
+            sub_type,
+        }
+    }
+
+    fn set_document_inch_units(&mut self) -> Result<(), String> {
+        let units = SetDocumentUnitsArgs {
+            length_unit: Some(Box::new("in".into())),
+            ..Default::default()
+        };
+        self.run_request(&WireRequest::new(METHOD_DOCUMENTS_SET_UNITS, &units)?)
     }
 
     /// `Part1`, or the next number that no open document uses.

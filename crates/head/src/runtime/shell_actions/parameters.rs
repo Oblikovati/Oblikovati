@@ -142,25 +142,26 @@ fn apply(
             ..
         } => change_row(sheet, last_id, *parameter, *operation),
         A::Text(edit) => change_text(sheet, edit),
+        other => apply_extended(sheet, other),
+    }
+}
+
+fn apply_extended(sheet: &mut ParameterSheet, action: &GuiParameterAction) -> Result<(), String> {
+    use GuiParameterAction as A;
+    match action {
         A::Toggle {
             parameter,
             field,
             value,
             ..
         } => toggle(sheet, *parameter, *field, *value),
-        other => apply_extended(sheet, other),
-    }
-}
-
-fn apply_extended(sheet: &mut ParameterSheet, action: &GuiParameterAction) -> Result<(), String> {
-    match action {
-        GuiParameterAction::Choices(edit) => apply_choices(sheet, edit),
-        GuiParameterAction::Tolerance(edit) => apply_tolerance(sheet, edit),
-        GuiParameterAction::Group(edit) => {
+        A::Choices(edit) => apply_choices(sheet, edit),
+        A::Tolerance(edit) => apply_tolerance(sheet, edit),
+        A::Group(edit) => {
             edit.validate()?;
             join_group(sheet, edit.target.parameter, &edit.key.0)
         }
-        GuiParameterAction::DeleteLinkedTable { table, .. } => sheet
+        A::DeleteLinkedTable { table, .. } => sheet
             .delete_derived_table(*table)
             .map_err(|c| c.to_string()),
         _ => Err(unavailable(action)),
@@ -272,26 +273,28 @@ fn manage_group(sheet: &mut ParameterSheet, edit: &GuiParameterGroupAction) -> R
     edit.validate()?;
     match edit {
         G::Create {
-            internal_name: i,
-            display_name: d,
-            client_id: c,
+            internal_name,
+            display_name,
+            client_id,
             ..
-        } => sheet.add_group(i, d, c).map(|_| ()),
+        } => sheet
+            .add_group(internal_name, display_name, client_id)
+            .map(|_| ()),
         G::Rename {
-            internal_name: i,
-            display_name: d,
+            internal_name,
+            display_name,
             ..
-        } => sheet.set_group_display_name(i, d),
+        } => sheet.set_group_display_name(internal_name, display_name),
         G::Delete {
-            internal_name: i,
-            delete_parameters: del,
+            internal_name,
+            delete_parameters,
             ..
-        } => sheet.delete_group(i, *del),
+        } => sheet.delete_group(internal_name, *delete_parameters),
         G::RemoveMember {
-            internal_name: i,
-            parameter: p,
+            internal_name,
+            parameter,
             ..
-        } => sheet.remove_from_group(*p, i),
+        } => sheet.remove_from_group(*parameter, internal_name),
     }
     .map_err(|cause| cause.to_string())
 }

@@ -26,11 +26,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let entity_first = self.entity_has_priority(position);
-        let mut marks = self.marks_at(position).into_iter();
-        let mark = marks.find(|mark| !(entity_first && mark.dimension));
+        let mark = self
+            .marks_at(position)
+            .into_iter()
+            .find(|mark| !(entity_first && mark.dimension));
         if mark.is_none() && !entity_first && self.pixel_is_over_ui(position) {
             return;
         }
+        self.select_sketch_menu_target(position, mark);
+    }
+
+    fn select_sketch_menu_target(
+        &mut self,
+        position: [i32; 2],
+        mark: Option<oblikovati_gui::GuiSketchMark>,
+    ) {
         self.note_cursor(position);
         match mark {
             Some(mark) => self.select_mark_for_menu(mark.constraint),
@@ -41,8 +51,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 }
             }
         }
-        let relation = mark.filter(|mark| !mark.dimension);
-        let relation = relation.map(|mark| mark.constraint);
+        let relation = mark.filter(|m| !m.dimension).map(|m| m.constraint);
         let menu = OpenMenu::Environment(SKETCH_ENVIRONMENT);
         self.frame.viewport_menu.show(menu, relation);
     }
@@ -60,12 +69,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn sketch_menu_rows(&self) -> Vec<GuiViewportMenuRow> {
-        let options = self.workspace.sketch_options();
         let mut rows: Vec<_> = self.repeat_row().into_iter().collect();
         rows.extend(self.sketch_item_rows());
         rows.extend(self.driven_row());
         rows.extend(self.properties_row());
         rows.extend(self.display_group());
+        self.append_sketch_visibility_rows(&mut rows);
+        rows.push(snap_row(self.workspace.sketch_options()));
+        let panel = ShellPanelKind::SketchOptions.command_id();
+        rows.push(row("Sketch Options...", GuiShellAction::Command(panel)));
+        rows.push(row("Finish 2D Sketch", GuiShellAction::FinishSketch));
+        rows
+    }
+
+    fn append_sketch_visibility_rows(&self, rows: &mut Vec<GuiViewportMenuRow>) {
         if let Some(relation) = self.frame.viewport_menu.relation {
             rows.push(row("Hide", GuiShellAction::HideSketchConstraint(relation)));
         }
@@ -73,16 +90,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         rows.push(row("Show All Constraints", marks(true)));
         rows.push(row("Hide All Constraints", marks(false)));
         let [_, freedom] = self.workspace.sketch_marks_shown();
-        let marks = GuiShellAction::Command("Sketch.ShowDegreesOfFreedom");
+        let dof = GuiShellAction::Command("Sketch.ShowDegreesOfFreedom");
         rows.push(GuiViewportMenuRow {
             checked: freedom,
-            ..row("Show Degrees of Freedom", marks)
+            ..row("Show Degrees of Freedom", dof)
         });
-        rows.push(snap_row(options));
-        let panel = ShellPanelKind::SketchOptions.command_id();
-        rows.push(row("Sketch Options...", GuiShellAction::Command(panel)));
-        rows.push(row("Finish 2D Sketch", GuiShellAction::FinishSketch));
-        rows
     }
 
     /// The actions of the menu on relation marks; `None` for each other action.

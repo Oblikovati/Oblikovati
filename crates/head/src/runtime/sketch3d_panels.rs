@@ -93,24 +93,40 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         panel.clear_diagnostics();
-        if let PanelValue::Selection(refs) = &value {
-            let max_count = panel
-                .active_spec()
-                .and_then(|s| selector_slots(s).into_iter().find(|c| c.id == field_id))
-                .and_then(|c| c.max_count);
-            self.sketch3d_panels
-                .set_selector_picks(field_id, refs, max_count);
-        }
+        self.sync_sketch3d_selection_field(field_id, &value);
+        let text = panel_value_string(&value);
+        self.sketch3d_panels.set_field(field_id, text.clone());
+        self.update_sketch3d_field_status(kind, field_id, &text);
+        self.forward_sketch3d_field_to_repl(kind, field_id, value);
+        true
+    }
+
+    fn sync_sketch3d_selection_field(&mut self, field_id: &str, value: &PanelValue) {
+        let PanelValue::Selection(refs) = value else {
+            return;
+        };
+        let max_count = self
+            .shell
+            .property_panel()
+            .active_spec()
+            .and_then(|s| selector_slots(s).into_iter().find(|c| c.id == field_id))
+            .and_then(|c| c.max_count);
         self.sketch3d_panels
-            .set_field(field_id, panel_value_string(&value));
+            .set_selector_picks(field_id, refs, max_count);
+    }
+
+    fn update_sketch3d_field_status(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        field_id: &str,
+        text: &str,
+    ) {
         if kind == Sketch3DPanelKind::EquationCurve {
-            self.follow_equation_system(field_id, &panel_value_string(&value));
+            self.follow_equation_system(field_id, text);
             self.status_message = kind.prompt().to_owned();
         } else {
             self.status_message = format!("{}: updated {field_id}", kind.title());
         }
-        self.forward_sketch3d_field_to_repl(kind, field_id, value);
-        true
     }
 
     /// Route a 3D viewport entity/point pick into the active declarative 3D Sketch panel.
@@ -186,7 +202,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         target_id: Option<&str>,
         pick_count: usize,
     ) {
-        let selected: Vec<String> = target_id
+        let selected = self.selected_sketch3d_names(target_id);
+        let panel = self.shell.property_panel_mut();
+        panel.clear_diagnostics();
+        if let Some(id) = target_id {
+            advance_sketch3d_selector_pick(panel, id, selected);
+        }
+        self.status_message = format!("{}: {pick_count} selected", kind.title());
+    }
+
+    fn selected_sketch3d_names(&self, target_id: Option<&str>) -> Vec<String> {
+        target_id
             .map(|id| {
                 self.sketch3d_panels
                     .selector_picks(id)
@@ -194,13 +220,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     .map(|(_, e)| e.clone())
                     .collect()
             })
-            .unwrap_or_default();
-        let panel = self.shell.property_panel_mut();
-        panel.clear_diagnostics();
-        if let Some(id) = target_id {
-            advance_sketch3d_selector_pick(panel, id, selected);
-        }
-        self.status_message = format!("{}: {pick_count} selected", kind.title());
+            .unwrap_or_default()
     }
 
     /// Begin a 3D Triad drag gesture along `axis` starting at `origin`.
@@ -425,21 +445,28 @@ fn next_active_selector_after_pick(
     if next_count < slots[idx].min_count {
         return slots[idx].id.clone();
     }
-    if let Some((_, s)) = slots
-        .iter()
-        .enumerate()
-        .find(|(i, s)| *i != idx && s.selected_count < s.min_count)
-    {
-        return s.id.clone();
+    if let Some(id) = find_other_selector(slots, idx, |s| s.selected_count < s.min_count) {
+        return id;
     }
     if slots[idx].max_count.is_none_or(|m| next_count < m) {
         return slots[idx].id.clone();
     }
+    find_other_selector(slots, idx, |s| {
+        s.max_count.is_none_or(|m| s.selected_count < m)
+    })
+    .unwrap_or_else(|| slots[idx].id.clone())
+}
+
+fn find_other_selector(
+    slots: &[SelectorSlot],
+    idx: usize,
+    pred: fn(&SelectorSlot) -> bool,
+) -> Option<String> {
     slots
         .iter()
         .enumerate()
-        .find(|(i, s)| *i != idx && s.max_count.is_none_or(|m| s.selected_count < m))
-        .map_or_else(|| slots[idx].id.clone(), |(_, s)| s.id.clone())
+        .find(|(i, s)| *i != idx && pred(s))
+        .map(|(_, s)| s.id.clone())
 }
 
 fn advance_sketch3d_selector_pick(

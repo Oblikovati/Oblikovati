@@ -26,22 +26,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         template: &GuiComponentTemplate,
         folder: &str,
     ) -> Result<Option<PathBuf>, String> {
-        if folder.trim().is_empty() {
+        let folder = folder.trim();
+        if folder.is_empty() {
             return Ok(None);
         }
-        let extension = match template.kind {
-            GuiTemplateKind::Assembly => "oad",
-            _ => "opd",
+        let ext = if template.kind == GuiTemplateKind::Assembly {
+            "oad"
+        } else {
+            "opd"
         };
-        let file = Path::new(folder.trim()).join(format!("{name}.{extension}"));
-        if self
+        let file = Path::new(folder).join(format!("{name}.{ext}"));
+        let exists = self
             .workspace
             .has_file(&file)
-            .map_err(|cause| cause.to_string())?
-        {
-            let file = file.display();
+            .map_err(|cause| cause.to_string())?;
+        if exists {
             return Err(format!(
-                "{file}: expected a new file name, but this file exists"
+                "{}: expected a new file name, but this file exists",
+                file.display()
             ));
         }
         Ok(Some(file))
@@ -65,18 +67,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         item: &str,
         plane: [[f64; 3]; 2],
     ) -> Result<(), String> {
-        let assembly = self.workspace.active_document_id();
-        let assembly = assembly.ok_or("Create In-Place: expected an open assembly, got none")?;
+        let assembly = self
+            .workspace
+            .active_document_id()
+            .ok_or("Create In-Place: expected an open assembly, got none")?;
         let made = self.new_component_document(component);
-        let shown = self.workspace.set_active_document(assembly);
-        shown.map_err(|cause| cause.to_string())?;
+        self.workspace
+            .set_active_document(assembly)
+            .map_err(|c| c.to_string())?;
         let made = made?;
         let placed = self
             .save_component(made, component)
             .and_then(|()| self.place_as_one_step(made, component, item, plane));
         if placed.is_err() {
-            let closed = self.workspace.close_document(made, true);
-            closed.map_err(|cause| cause.to_string())?;
+            self.workspace
+                .close_document(made, true)
+                .map_err(|c| c.to_string())?;
         }
         self.edit_component(&[placed?])
     }

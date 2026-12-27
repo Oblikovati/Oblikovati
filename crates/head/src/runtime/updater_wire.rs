@@ -23,21 +23,24 @@ pub(crate) fn status_to_wire(status: &UpdateStatus) -> UpdateStatusInfo {
         .available
         .as_ref()
         .map(|a| Box::new(available_to_wire(a, pm_cmd)));
-    let staged_path = status
-        .staged_path
-        .as_ref()
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_default();
     UpdateStatusInfo {
         current_version: status.current_version.clone(),
         channel: channel_to_wire(status.channel),
         origin: origin_to_wire(status.origin),
         phase: phase_to_wire(status.phase),
         available,
-        staged_path,
+        staged_path: staged_path_string(status),
         last_checked_unix: status.last_checked_unix.map(Box::new),
         last_error: status.last_error.clone().unwrap_or_default(),
     }
+}
+
+fn staged_path_string(status: &UpdateStatus) -> String {
+    status
+        .staged_path
+        .as_ref()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 fn package_manager_cmd(status: &UpdateStatus) -> String {
@@ -151,27 +154,28 @@ pub(crate) fn dispatch_updater_method(
     }))
 }
 
+type UpdaterMethodResult =
+    Result<(Option<oblikovati_gui::SoftwareUpdateSnapshot>, bool), oblikovati_api::Error>;
+
 fn run_updater_method(
     updater: &mut super::RuntimeUpdater,
     has_unsaved: bool,
     method: &str,
     request: &[u8],
-) -> Option<Result<(Option<oblikovati_gui::SoftwareUpdateSnapshot>, bool), oblikovati_api::Error>> {
-    use oblikovati_api::wire::*;
-    match method {
-        METHOD_APPLICATION_UPDATE_STATUS => Some(Ok((None, false))),
-        METHOD_APPLICATION_CHECK_UPDATES => {
-            Some(Ok((Some(updater.check_for_updates(has_unsaved).0), false)))
+) -> Option<UpdaterMethodResult> {
+    use oblikovati_api::wire as w;
+    Some(match method {
+        w::METHOD_APPLICATION_UPDATE_STATUS => Ok((None, false)),
+        w::METHOD_APPLICATION_CHECK_UPDATES => {
+            Ok((Some(updater.check_for_updates(has_unsaved).0), false))
         }
-        METHOD_APPLICATION_DOWNLOAD_UPDATE => {
-            Some(Ok((Some(updater.download_update(has_unsaved).0), false)))
+        w::METHOD_APPLICATION_DOWNLOAD_UPDATE => {
+            Ok((Some(updater.download_update(has_unsaved).0), false))
         }
-        METHOD_APPLICATION_APPLY_UPDATE => Some(apply_updater_wire(updater, has_unsaved, request)),
-        METHOD_APPLICATION_SET_UPDATE_CHANNEL => {
-            Some(set_channel_wire(updater, has_unsaved, request))
-        }
-        _ => None,
-    }
+        w::METHOD_APPLICATION_APPLY_UPDATE => apply_updater_wire(updater, has_unsaved, request),
+        w::METHOD_APPLICATION_SET_UPDATE_CHANNEL => set_channel_wire(updater, has_unsaved, request),
+        _ => return None,
+    })
 }
 
 fn apply_updater_wire(
@@ -260,24 +264,38 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
         request: &[u8],
         capture: &mut CaptureFn<'_>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
-        use oblikovati_api::wire::METHOD_COMMANDS_EXECUTE;
         if in_catalog {
-            let reply = self.call_display_host(METHOD_COMMANDS_EXECUTE, request, capture)?;
-            if self.workspace.is_addin_command(command_id) {
-                // The call above started it. The add-in does the work after command.started.
-                return Ok(reply);
-            }
-            self.start_command(command_id)
-                .map_err(oblikovati_api::Error)?;
-            return Ok(reply);
+            return self.execute_catalog_wire_command(command_id, request, capture);
         }
         let Err(cause) = self.start_command(command_id) else {
             return encode_ok_wire_reply();
         };
         // The catalog does not list each command of the window. Its "not found" would hide why
         // a known command does not start (#4395).
-        self.call_display_host(METHOD_COMMANDS_EXECUTE, request, capture)
-            .map_err(|_| oblikovati_api::Error(cause))
+        self.call_display_host(
+            oblikovati_api::wire::METHOD_COMMANDS_EXECUTE,
+            request,
+            capture,
+        )
+        .map_err(|_| oblikovati_api::Error(cause))
+    }
+
+    fn execute_catalog_wire_command(
+        &mut self,
+        command_id: &str,
+        request: &[u8],
+        capture: &mut CaptureFn<'_>,
+    ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        let reply = self.call_display_host(
+            oblikovati_api::wire::METHOD_COMMANDS_EXECUTE,
+            request,
+            capture,
+        )?;
+        if !self.workspace.is_addin_command(command_id) {
+            self.start_command(command_id)
+                .map_err(oblikovati_api::Error)?;
+        }
+        Ok(reply)
     }
 
     fn has_exact_catalog_command(&self, command_id: &str) -> bool {

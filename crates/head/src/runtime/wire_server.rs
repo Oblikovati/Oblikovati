@@ -108,14 +108,17 @@ impl AutomationTcpServer {
         wake: Option<oblikovati_viewport::ViewportWake>,
     ) -> Result<Self, String> {
         let (listener, local_addr) = bind_loopback_listener(addr)?;
-        let (tx, rx) = mpsc::channel();
+        let (requests, rx) = mpsc::channel();
         let open_clients = OpenClients::default();
-        let door = ClientDoor {
-            requests: tx,
-            wake,
-            open: open_clients.clone(),
-        };
-        spawn_accept_thread(listener, door)?;
+        let open = open_clients.clone();
+        spawn_accept_thread(
+            listener,
+            ClientDoor {
+                requests,
+                wake,
+                open,
+            },
+        )?;
         Ok(Self {
             local_addr,
             rx,
@@ -285,18 +288,26 @@ pub fn serve_reader_writer<F: DocumentFiles, R: BufRead, W: Write>(
     for line in reader.lines() {
         let raw = line.map_err(|e| format!("wire stdio read: {e}"))?;
         let trimmed = raw.trim();
-        if trimmed.is_empty() {
-            continue;
+        if !trimmed.is_empty() {
+            serve_wire_line(desktop, &mut writer, trimmed, capture)?;
         }
-        let response = dispatch_json_line(desktop, trimmed, capture);
-        desktop.save_changed_options();
-        write_response_line(&mut writer, &response)?;
-        write_event_lines(&mut writer, &desktop.take_viewport_pick_events())?;
         if desktop.exit_requested() {
             break;
         }
     }
     Ok(())
+}
+
+fn serve_wire_line<F: DocumentFiles, W: Write>(
+    desktop: &mut DesktopRuntime<F>,
+    writer: &mut W,
+    trimmed: &str,
+    capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
+) -> Result<(), String> {
+    let response = dispatch_json_line(desktop, trimmed, capture);
+    desktop.save_changed_options();
+    write_response_line(writer, &response)?;
+    write_event_lines(writer, &desktop.take_viewport_pick_events())
 }
 
 fn dispatch_json_line<F: DocumentFiles>(

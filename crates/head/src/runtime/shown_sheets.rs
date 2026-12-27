@@ -58,28 +58,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Show what OK in the open panel will do, before the user presses OK (#4434).
     fn refresh_panel_preview(&mut self, active: Option<u64>) {
         let panel = self.drawing_panel_values();
-        let shown = active.and_then(|id| self.frame.shown_sheets.get_mut(&id));
-        let Some(shown) = shown else {
+        let Some(shown) = active.and_then(|id| self.frame.shown_sheets.get_mut(&id)) else {
             return;
         };
-        let known = shown.preview.as_ref().map(|preview| &preview.panel);
-        if known == panel.as_ref() {
+        if shown.preview.as_ref().map(|p| &p.panel) == panel.as_ref() {
             return;
         }
         shown.preview = None;
         let Some(panel) = panel else {
             return;
         };
-        let scene = self.workspace.drawing_tool_preview();
-        let scene = scene.unwrap_or_else(|cause| {
-            self.status_message = cause.to_string();
-            None
-        });
-        let scene = scene.map(Arc::new);
-        let shown = active.and_then(|id| self.frame.shown_sheets.get_mut(&id));
-        if let Some(shown) = shown {
+        let scene = self.compute_panel_preview_scene();
+        if let Some(shown) = active.and_then(|id| self.frame.shown_sheets.get_mut(&id)) {
             shown.preview = Some(PanelPreview { panel, scene });
         }
+    }
+
+    fn compute_panel_preview_scene(&mut self) -> Option<Arc<SheetScene>> {
+        self.workspace
+            .drawing_tool_preview()
+            .unwrap_or_else(|cause| {
+                self.status_message = cause.to_string();
+                None
+            })
+            .map(Arc::new)
     }
 
     fn drawing_panel_values(&self) -> Option<String> {
@@ -94,6 +96,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Ok(document) = DocumentId::new(id) else {
             return;
         };
+        let revision = self.sheet_revision_for(id, document);
+        if self
+            .frame
+            .shown_sheets
+            .get(&id)
+            .is_some_and(|k| k.revision == revision)
+        {
+            return;
+        }
+        let sheet = self
+            .workspace
+            .drawing_sheet_scene(document)
+            .map(Arc::new)
+            .map_err(|cause| cause.to_string());
+        if is_active {
+            // The curves changed, thus the selected ones are not valid.
+            self.frame.sheet_tool.forget_picks();
+            self.report_first_defect(&sheet);
+        }
+        self.frame.shown_sheets.insert(
+            id,
+            ShownSheet {
+                revision,
+                sheet,
+                preview: None,
+            },
+        );
+    }
+
+    fn sheet_revision_for(&self, id: u64, document: DocumentId) -> Option<Vec<(u64, u64)>> {
         let mut revision = self.workspace.drawing_sheet_revision(document);
         if self.frame.deferred_drawings.contains(&id) {
             // Only a change of the drawing itself counts while it holds its updates.
@@ -101,23 +133,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .iter_mut()
                 .for_each(|it| it.retain(|row| row.0 == id));
         }
-        let known = self.frame.shown_sheets.get(&id);
-        if known.is_some_and(|known| known.revision == revision) {
-            return;
-        }
-        let scene = self.workspace.drawing_sheet_scene(document);
-        let sheet = scene.map(Arc::new).map_err(|cause| cause.to_string());
-        if is_active {
-            // The curves changed, thus the selected ones are not valid.
-            self.frame.sheet_tool.forget_picks();
-            self.report_first_defect(&sheet);
-        }
-        let shown = ShownSheet {
-            revision,
-            sheet,
-            preview: None,
-        };
-        self.frame.shown_sheets.insert(id, shown);
+        revision
     }
 
     fn report_first_defect(&mut self, sheet: &GuiDrawingSheet) {

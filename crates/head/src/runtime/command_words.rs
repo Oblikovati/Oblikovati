@@ -49,41 +49,70 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Some(self.command_word_reply(shown, String::new()));
         }
         // An empty line starts the last command again.
-        let repeated = self.workspace.repl().scrollback().last_command();
-        let word = if line.is_empty() { repeated? } else { word }.to_owned();
+        let word = if line.is_empty() {
+            self.workspace.repl().scrollback().last_command()?
+        } else {
+            word
+        }
+        .to_owned();
         let command = self.command_without_tool(&word)?;
+        Some(self.execute_command_word(line, &word, &command, arguments.trim(), shown))
+    }
+
+    fn execute_command_word(
+        &mut self,
+        line: &str,
+        word: &str,
+        command: &str,
+        arguments: &str,
+        shown: usize,
+    ) -> CommandLineResult {
         let window = self.workspace.repl_mut().window_mut();
-        window.append_echo(if line.is_empty() { &word } else { line });
-        window.scrollback_mut().record_command(&word);
-        let done = self.start_command_with(&command, arguments.trim());
-        let error = done.err().unwrap_or_default();
+        window.append_echo(if line.is_empty() { word } else { line });
+        window.scrollback_mut().record_command(word);
+        let error = self
+            .start_command_with(command, arguments)
+            .err()
+            .unwrap_or_default();
         self.report_command_word(&error);
-        Some(self.command_word_reply(shown, error))
+        self.command_word_reply(shown, error)
     }
 
     fn run_local_word(&mut self, line: &str, word: &str) -> bool {
         if word.eq_ignore_ascii_case("STATUS") {
-            let document = self.workspace.active_document_id();
-            let document = document.map_or_else(|| "none".to_owned(), |id| id.to_string());
-            let state = self.workspace.repl().catalog().catalog_state();
-            let environment = state.active_environment;
-            let window = self.workspace.repl_mut().window_mut();
-            window.append_echo(line);
-            window.append_info(format!(
-                "Document: {document} | Environment: {environment:?}"
-            ));
+            self.report_status_word(line);
             return true;
         }
-        let local = LOCAL_WORDS.iter();
-        if !local
-            .into_iter()
+        if !LOCAL_WORDS
+            .iter()
             .any(|name| word.eq_ignore_ascii_case(name))
         {
             return false;
         }
-        let window = self.workspace.repl_mut().window_mut();
-        let _ = window.classify_submission(line, false, &[]);
+        let _ = self
+            .workspace
+            .repl_mut()
+            .window_mut()
+            .classify_submission(line, false, &[]);
         true
+    }
+
+    fn report_status_word(&mut self, line: &str) {
+        let document = self
+            .workspace
+            .active_document_id()
+            .map_or_else(|| "none".to_owned(), |id| id.to_string());
+        let environment = self
+            .workspace
+            .repl()
+            .catalog()
+            .catalog_state()
+            .active_environment;
+        let window = self.workspace.repl_mut().window_mut();
+        window.append_echo(line);
+        window.append_info(format!(
+            "Document: {document} | Environment: {environment:?}"
+        ));
     }
 
     /// The command of `word` when no tool of the workspace is for the same environment.

@@ -21,32 +21,39 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         document: u64,
         choice: &GuiBrowserChoice,
     ) -> Option<Result<(), String>> {
+        use GuiBrowserChoice as C;
         Some(match choice {
-            GuiBrowserChoice::EditOccurrence(path) => self.edit_browser_component(path),
-            GuiBrowserChoice::OpenOccurrence(path) => self
-                .occurrence_id(path)
-                .and_then(|id| self.open_document_of_component(id)),
-            GuiBrowserChoice::OccurrenceProperties(path) => self
-                .occurrence_id(path)
-                .and_then(|id| self.open_component_properties(path, id)),
-            GuiBrowserChoice::CopyOccurrence(path) => {
-                self.start_with_component(document, path, "Assembly.Copy")
-            }
-            GuiBrowserChoice::FreeMoveOccurrence(path) => {
+            C::EditOccurrence(path) => self.edit_browser_component(path),
+            C::OpenOccurrence(path) => self.open_occurrence_doc(path),
+            C::OccurrenceProperties(path) => self.open_occurrence_props(path),
+            C::CopyOccurrence(path) => self.start_with_component(document, path, "Assembly.Copy"),
+            C::FreeMoveOccurrence(path) => {
                 self.start_with_component(document, path, "Assembly.FreeMove")
             }
-            GuiBrowserChoice::OccurrenceFolder(path) => self.open_component_folder(path),
-            GuiBrowserChoice::DeleteOccurrence(path) => self.delete_component(path),
-            GuiBrowserChoice::SetOccurrenceSuppressed { path, suppressed } => {
+            C::OccurrenceFolder(path) => self.open_component_folder(path),
+            C::DeleteOccurrence(path) => self.delete_component(path),
+            C::SetOccurrenceSuppressed { path, suppressed } => {
                 self.ask_suppression(document, path, *suppressed)
             }
-            GuiBrowserChoice::PartSelectOtherChoose(index) => self.choose_select_other(*index),
-            GuiBrowserChoice::PartSelectOtherDismiss => {
-                self.close_select_other();
-                Ok(())
-            }
+            C::PartSelectOtherChoose(index) => self.choose_select_other(*index),
+            C::PartSelectOtherDismiss => self.dismiss_select_other(),
             _ => return None,
         })
+    }
+
+    fn open_occurrence_doc(&mut self, path: &GuiOccurrencePath) -> Result<(), String> {
+        let id = self.occurrence_id(path)?;
+        self.open_document_of_component(id)
+    }
+
+    fn open_occurrence_props(&mut self, path: &GuiOccurrencePath) -> Result<(), String> {
+        let id = self.occurrence_id(path)?;
+        self.open_component_properties(path, id)
+    }
+
+    fn dismiss_select_other(&mut self) -> Result<(), String> {
+        self.close_select_other();
+        Ok(())
     }
 
     fn start_with_component(

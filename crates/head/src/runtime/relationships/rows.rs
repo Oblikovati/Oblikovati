@@ -28,19 +28,26 @@ pub(in crate::runtime) fn browser_row(
             };
             (row, [info.a.occurrence, info.b.occurrence])
         }
-        RelationshipRecord::Joint { info, shown, .. } => {
-            let row = GuiBrowserRelationship {
-                value: joint_value(info),
-                guards: Some(GuiJointGuards {
-                    has_motion: info.type_ != "rigid",
-                    locked: info.locked,
-                    protected: info.protected,
-                }),
-                ..named_row(record, &info.name, [info.suppressed, *shown])
-            };
-            (row, [info.a.occurrence, info.b.occurrence])
-        }
+        RelationshipRecord::Joint { info, shown, .. } => joint_browser_row(record, info, *shown),
     }
+}
+
+fn joint_browser_row(
+    record: &RelationshipRecord,
+    info: &JointInfo,
+    shown: bool,
+) -> (GuiBrowserRelationship, [u64; 2]) {
+    let guards = GuiJointGuards {
+        has_motion: info.type_ != "rigid",
+        locked: info.locked,
+        protected: info.protected,
+    };
+    let row = GuiBrowserRelationship {
+        value: joint_value(info),
+        guards: Some(guards),
+        ..named_row(record, &info.name, [info.suppressed, shown])
+    };
+    (row, [info.a.occurrence, info.b.occurrence])
 }
 
 /// What the rows of a constraint and of a joint have in common.
@@ -101,9 +108,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match choice {
             Choice::Edit => self.edit_relationship(key),
             Choice::Suppress(suppressed) => self.suppress_relationship(key, suppressed),
-            Choice::Show(shown) => {
-                self.change_relationship("Visibility", &RelationshipChange::Show(key, shown))
-            }
+            Choice::Show(shown) => self.show_relationship(key, shown),
             Choice::Drive => self.open_drive(key),
             Choice::Modify => self.open_modify(key),
             Choice::Repeat => self.repeat_relationship(key),
@@ -112,6 +117,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Choice::Delete => self.change_relationship("Delete", &RelationshipChange::Delete(key)),
             Choice::OtherHalf(component) => self.select_component(component),
         }
+    }
+
+    fn show_relationship(&mut self, key: RelationshipKey, shown: bool) -> Result<(), String> {
+        self.change_relationship("Visibility", &RelationshipChange::Show(key, shown))
     }
 
     /// Lock or protect a joint, or take one of the two back.

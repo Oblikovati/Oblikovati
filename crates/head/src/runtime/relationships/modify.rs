@@ -69,18 +69,19 @@ pub(super) fn parameters(record: &RelationshipRecord) -> Vec<Parameter> {
         RelationshipRecord::Constraint { info, .. } => {
             vec![constraint_parameter(caption, unit, info)]
         }
-        RelationshipRecord::Joint { info, .. } => {
-            let has_gap = draft.kind != GuiConstraintKind::Joint(GuiJointKind::Ball);
-            let gap = has_gap.then_some(Parameter {
-                caption,
-                unit,
-                slot: 0,
-                value: info.gap,
-                limits: [None; 2],
-            });
-            gap.into_iter().chain(motions(draft.kind, info)).collect()
-        }
+        RelationshipRecord::Joint { info, .. } => joint_parameters(draft.kind, caption, unit, info),
     }
+}
+
+fn joint_parameters(
+    kind: GuiConstraintKind,
+    caption: &'static str,
+    unit: &'static str,
+    info: &oblikovati_api::wire::JointInfo,
+) -> Vec<Parameter> {
+    let has_gap = kind != GuiConstraintKind::Joint(GuiJointKind::Ball);
+    let gap = has_gap.then_some(motion_param(caption, unit, 0, info.gap, [None; 2]));
+    gap.into_iter().chain(motions(kind, info)).collect()
 }
 
 fn constraint_parameter(
@@ -111,23 +112,27 @@ fn motions(
         _ => (false, false),
     };
     let [turn_lim, slide_lim] = saved_limits(info);
-    let turn = Parameter {
-        caption: "Angular",
-        unit: "deg",
-        slot: 2,
-        value: info.angular_position,
-        limits: turn_lim,
-    };
-    let slide = Parameter {
-        caption: "Linear",
-        unit: "mm",
-        slot: 1,
-        value: info.linear_position,
-        limits: slide_lim,
-    };
+    let turn = motion_param("Angular", "deg", 2, info.angular_position, turn_lim);
+    let slide = motion_param("Linear", "mm", 1, info.linear_position, slide_lim);
     [turns.then_some(turn), slides.then_some(slide)]
         .into_iter()
         .flatten()
+}
+
+const fn motion_param(
+    caption: &'static str,
+    unit: &'static str,
+    slot: usize,
+    value: f64,
+    limits: [Option<f64>; 2],
+) -> Parameter {
+    Parameter {
+        caption,
+        unit,
+        slot,
+        value,
+        limits,
+    }
 }
 
 pub(super) fn has_motion(record: &RelationshipRecord) -> bool {

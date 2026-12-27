@@ -20,35 +20,41 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         command_id: &str,
     ) -> Result<bool, String> {
+        if self.try_ui_builtin_command(command_id)
+            || self.try_sketch_and_view_builtin(command_id)?
+            || self.try_assembly_builtin(command_id)?
+        {
+            return Ok(true);
+        }
+        self.try_active_document_builtin_command(command_id)
+    }
+
+    fn try_ui_builtin_command(&mut self, command_id: &str) -> bool {
         match command_id {
-            "Help.CheckForUpdates" => {
-                self.open_software_update_modal();
-                return Ok(true);
-            }
+            "Help.CheckForUpdates" => self.open_software_update_modal(),
             // `Tool.Cancel` is the ID that `KeyboardRouter` binds to Escape.
-            "Cancel" | "Command.Cancel" | "Tool.Cancel" => {
-                if !self.is_in_equation_field() {
-                    self.escape_active_interaction();
-                }
-                return Ok(true);
+            "Cancel" | "Command.Cancel" | "Tool.Cancel" if !self.is_in_equation_field() => {
+                self.escape_active_interaction();
             }
+            "Cancel" | "Command.Cancel" | "Tool.Cancel" => {}
             "Tools.CommandBar" | "View.CommandWindow" => {
                 let window = self.shell.command_window_mut();
                 window.set_open(!window.is_open());
-                return Ok(true);
             }
             "Manage.Parameters" => {
                 self.shell.set_parameters_open(true);
                 self.status_message = "Parameters".into();
-                return Ok(true);
             }
             "Tools.AppearanceBrowser" => {
                 self.appearance_action(&oblikovati_gui::GuiAppearanceAction::OpenBrowser);
-                return Ok(true);
             }
-            _ => {}
+            _ => return false,
         }
-        if self.try_view_command(command_id)
+        true
+    }
+
+    fn try_sketch_and_view_builtin(&mut self, command_id: &str) -> Result<bool, String> {
+        Ok(self.try_view_command(command_id)
             || self.try_visibility_command(command_id)?
             || self.try_toggle_sketch_marks(command_id)?
             || self.try_open_priority_menu(command_id)?
@@ -56,19 +62,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_start_measure(command_id)?
             || self.try_start_spatial_relation(command_id)?
             || self.try_spatial_marks_command(command_id)?
-            || self.try_selection_command(command_id)?
-            || self.try_component_creation_command(command_id)?
+            || self.try_selection_command(command_id)?)
+    }
+
+    fn try_assembly_builtin(&mut self, command_id: &str) -> Result<bool, String> {
+        Ok(self.try_component_creation_command(command_id)?
             || self.try_relationship_command(command_id)?
             || self.try_pattern_command(command_id)?
             || self.try_copy_command(command_id)?
             || self.try_simplify_command(command_id)?
             || self.try_bill_command(command_id)?
             || self.try_free_move_command(command_id)?
-            || self.try_place_command(command_id)?
-        {
-            return Ok(true);
-        }
-        self.try_active_document_builtin_command(command_id)
+            || self.try_place_command(command_id)?)
     }
 
     /// Open a panel with one choice made, for example a constraint of the type "Flush".

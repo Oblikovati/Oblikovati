@@ -102,8 +102,15 @@ fn point_from(c: [f64; 3]) -> Point {
     }
 }
 
+fn vector_from(c: [f64; 3]) -> Vector {
+    Vector {
+        x: c[0],
+        y: c[1],
+        z: c[2],
+    }
+}
+
 fn saved_camera(camera: &ViewportCamera) -> PartDesignViewCamera {
-    let [ux, uy, uz] = camera.up;
     let projection = if camera.perspective {
         PERSPECTIVE_PROJECTION
     } else {
@@ -112,11 +119,7 @@ fn saved_camera(camera: &ViewportCamera) -> PartDesignViewCamera {
     PartDesignViewCamera {
         eye: point_from(camera.eye),
         target: point_from(camera.target),
-        up: Vector {
-            x: ux,
-            y: uy,
-            z: uz,
-        },
+        up: vector_from(camera.up),
         scale: camera.scale,
         near: camera.near,
         far: camera.far,

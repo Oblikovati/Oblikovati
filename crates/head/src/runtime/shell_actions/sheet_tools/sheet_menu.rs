@@ -289,34 +289,40 @@ fn view_sectors(drawing: u64, view: &str) -> Vec<GuiMarkingSector> {
 fn text_rows(drawing: u64, name: &str, is_note: bool) -> Vec<Row> {
     let mut rows = primary_text_rows(drawing, name, is_note);
     let note = name.to_owned();
-    rows.push(sheet_row(
-        "Edit Unit Attributes",
-        Sheet::EditUnitAttributes {
-            drawing,
-            note: note.clone(),
-        },
-    ));
-    for label in later_text_commands(is_note) {
-        let action = Sheet::EditNote {
-            drawing,
-            note: note.clone(),
-        };
-        rows.push(Row {
-            enabled: false,
-            ..sheet_row(label, action)
-        });
-    }
+    let unit = Sheet::EditUnitAttributes {
+        drawing,
+        note: note.clone(),
+    };
+    rows.push(sheet_row("Edit Unit Attributes", unit));
+    rows.extend(later_text_rows(drawing, &note, is_note));
     rows.push(sheet_row("Delete", Sheet::DeleteNote { drawing, note }));
     rows
 }
 
+fn later_text_rows(drawing: u64, note: &str, is_note: bool) -> Vec<Row> {
+    later_text_commands(is_note)
+        .iter()
+        .map(|label| {
+            let action = Sheet::EditNote {
+                drawing,
+                note: note.to_owned(),
+            };
+            Row {
+                enabled: false,
+                ..sheet_row(label, action)
+            }
+        })
+        .collect()
+}
+
 fn primary_text_rows(drawing: u64, name: &str, is_note: bool) -> Vec<Row> {
+    let label = if is_note {
+        "Edit Text"
+    } else {
+        "Edit Leader Text"
+    };
     let edit = sheet_row(
-        if is_note {
-            "Edit Text"
-        } else {
-            "Edit Leader Text"
-        },
+        label,
         Sheet::EditNote {
             drawing,
             note: name.to_owned(),
@@ -329,16 +335,11 @@ fn primary_text_rows(drawing: u64, name: &str, is_note: bool) -> Vec<Row> {
             sheet_row("Rotate 90 CCW", turn(drawing, name.to_owned(), false)),
         ];
     }
-    vec![
-        edit,
-        sheet_row(
-            "Edit Arrowhead",
-            Sheet::EditLeaderArrow {
-                drawing,
-                note: name.to_owned(),
-            },
-        ),
-    ]
+    let arrow = Sheet::EditLeaderArrow {
+        drawing,
+        note: name.to_owned(),
+    };
+    vec![edit, sheet_row("Edit Arrowhead", arrow)]
 }
 
 fn sheet_row(label: &str, action: Sheet) -> Row {

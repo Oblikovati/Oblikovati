@@ -94,17 +94,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         else {
             return None;
         };
+        let value = visible.to_string();
         let Some(sketch_index) = self.spatial_index(*sketch) else {
             let index = self.sketch_index(*sketch);
-            let value = visible.to_string();
-            return Some(
-                index.and_then(|index| requests::sketch_property(index, "visible", value)),
-            );
+            return Some(index.and_then(|i| requests::sketch_property(i, "visible", value)));
         };
         let args = SetSketch3DPropertyArgs {
             sketch_index,
             property: "visible".into(),
-            value: visible.to_string(),
+            value,
         };
         Some(WireRequest::new(METHOD_SKETCH3_D_SET_PROPERTY, &args))
     }

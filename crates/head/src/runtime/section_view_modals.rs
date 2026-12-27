@@ -50,7 +50,7 @@ impl SectionPlaneDraft {
 
     fn to_transformed_axes(self) -> [[f64; 3]; 3] {
         let mut normal = if self.flipped {
-            [-self.normal[0], -self.normal[1], -self.normal[2]]
+            self.normal.map(|v| -v)
         } else {
             self.normal
         };
@@ -62,11 +62,7 @@ impl SectionPlaneDraft {
             u_axis = normalize3(rodrigues3(u_axis, v_axis, rad));
         }
         let dist_cm = self.offset_mm / 10.0;
-        let origin = [
-            self.origin[0] + normal[0] * dist_cm,
-            self.origin[1] + normal[1] * dist_cm,
-            self.origin[2] + normal[2] * dist_cm,
-        ];
+        let origin = std::array::from_fn(|i| self.origin[i] + normal[i] * dist_cm);
         [origin, normal, u_axis]
     }
 }
@@ -213,11 +209,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let planes = self.build_accepted_planes(session.mode);
         let mode_str = gui_mode_to_wire(session.mode);
         if self.workspace.active_document_id().is_some()
-            && let Err(err) = self
+            && let Err(e) = self
                 .workspace
                 .set_active_part_section_view(Some(mode_str), &planes)
         {
-            self.status_message = err.to_string();
+            self.status_message = e.to_string();
         }
         self.frame.section_view.active_section = Some(session.mode);
         self.end_section_view_session();

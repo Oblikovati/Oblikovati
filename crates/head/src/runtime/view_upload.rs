@@ -13,6 +13,15 @@ pub(crate) fn upload_viewport_state<F: DocumentFiles>(
     last_title: &mut String,
 ) -> Result<(), String> {
     upload_scene(view, desktop)?;
+    upload_overlays(view, desktop)?;
+    upload_client_data(view, desktop)?;
+    upload_window_title(view, desktop, last_title)
+}
+
+fn upload_overlays<F: DocumentFiles>(
+    view: &mut Viewport,
+    desktop: &mut DesktopRuntime<F>,
+) -> Result<(), String> {
     if let Some(source) = desktop.take_sketch_overlay() {
         view.set_sketch_overlay_source(source)?;
         desktop.report_sketch_declines(view.sketch_overlay_declines()?);
@@ -21,6 +30,19 @@ pub(crate) fn upload_viewport_state<F: DocumentFiles>(
         view.set_datum_planes(&overlay.planes)?;
         view.set_datum_axes(&overlay.lines)?;
     }
+    if let Some(source) = desktop.take_sketch_preview() {
+        show_sketch_preview(view, desktop, source)?;
+    }
+    if let Some(palette) = desktop.sketch_palette() {
+        view.set_sketch_palette(palette)?;
+    }
+    Ok(())
+}
+
+fn upload_client_data<F: DocumentFiles>(
+    view: &mut Viewport,
+    desktop: &mut DesktopRuntime<F>,
+) -> Result<(), String> {
     if let Some(graphics) = desktop.take_client_graphics()
         && let Err(cause) = view.set_client_graphics(graphics)
     {
@@ -33,12 +55,14 @@ pub(crate) fn upload_viewport_state<F: DocumentFiles>(
         desktop.report_scan_failure(&cause);
         view.set_point_cloud(&[])?;
     }
-    if let Some(source) = desktop.take_sketch_preview() {
-        show_sketch_preview(view, desktop, source)?;
-    }
-    if let Some(palette) = desktop.sketch_palette() {
-        view.set_sketch_palette(palette)?;
-    }
+    Ok(())
+}
+
+fn upload_window_title<F: DocumentFiles>(
+    view: &mut Viewport,
+    desktop: &DesktopRuntime<F>,
+    last_title: &mut String,
+) -> Result<(), String> {
     let title = desktop.window_title();
     if title != last_title.as_str() {
         view.set_title(title)?;

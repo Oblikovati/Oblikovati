@@ -113,72 +113,72 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(request) = request.or_else(|| requests::wire_request(action)) {
             return self.run_request(&request?);
         }
-        if let Some(done) = self.selection_action(action) {
+        if let Some(done) = self.try_delegated_shell_action(action) {
             return done;
         }
-        if let Some(done) = self.sketch_selection_action(action) {
-            return done;
-        }
-        if let Some(done) = self.curvature_settings_action(action) {
-            return done;
-        }
-        if let Some(done) = self.relation_mark_action(action) {
-            return done;
-        }
-        if let Some(done) = self.property_action(action) {
-            return done;
-        }
-        if let Some(done) = self.pick_filter_action(action) {
-            return done;
-        }
-        if let Some(done) = self.selection_view_action(action) {
-            return done;
-        }
-        if let Some(done) = self.preference_action(action) {
-            return done;
-        }
-        if let Some(done) = self.theme_action(action) {
-            return done;
-        }
-        if let Some(done) = self.picture_action(action) {
-            return done;
-        }
+        self.run_direct_shell_action(action)
+    }
+
+    fn try_delegated_shell_action(
+        &mut self,
+        action: &GuiShellAction,
+    ) -> Option<Result<(), String>> {
+        self.selection_action(action)
+            .or_else(|| self.sketch_selection_action(action))
+            .or_else(|| self.curvature_settings_action(action))
+            .or_else(|| self.relation_mark_action(action))
+            .or_else(|| self.property_action(action))
+            .or_else(|| self.pick_filter_action(action))
+            .or_else(|| self.selection_view_action(action))
+            .or_else(|| self.preference_action(action))
+            .or_else(|| self.theme_action(action))
+            .or_else(|| self.picture_action(action))
+    }
+
+    fn run_direct_shell_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
+        use GuiShellAction as A;
         match action {
-            GuiShellAction::SetSketchLineStyle {
+            A::SetSketchLineStyle {
                 document,
                 sketch,
                 style,
             } => self.set_sketch_line_style(*document, *sketch, style),
-            GuiShellAction::BrowserChoice { document, choice } => {
-                self.run_browser_choice(*document, choice)
-            }
-            GuiShellAction::EditSketch { document, sketch } => self.edit_sketch(*document, *sketch),
-            GuiShellAction::SetSketchOptions(options) => {
-                self.workspace.set_sketch_options(options.clone())
-            }
-            GuiShellAction::PickSheet(pick) => self.pick_on_sheet(pick),
-            GuiShellAction::OpenSheetMenu(pick) => self.open_sheet_menu(pick),
+            A::BrowserChoice { document, choice } => self.run_browser_choice(*document, choice),
+            A::EditSketch { document, sketch } => self.edit_sketch(*document, *sketch),
+            A::SetSketchOptions(opts) => self.workspace.set_sketch_options(opts.clone()),
+            A::PickSheet(pick) => self.pick_on_sheet(pick),
+            A::OpenSheetMenu(pick) => self.open_sheet_menu(pick),
+            A::EditText(edit) => self.edit_text(edit),
+            A::AnswerDrawingPrompt(accepted) => self.answer_drawing_prompt(*accepted),
+            A::RunCommand(command) => self.start_command(command),
+            A::EditDimensionValue(value) => self.edit_and_prompt_dimension(value),
+            _ => self.run_misc_shell_action(action),
+        }
+    }
+
+    fn run_misc_shell_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
+        match action {
             GuiShellAction::CancelModelFile => {
                 self.frame.drawing_prompt.chooses_model = false;
                 Ok(())
             }
-            GuiShellAction::EditText(edit) => self.edit_text(edit),
-            GuiShellAction::AnswerDrawingPrompt(accepted) => self.answer_drawing_prompt(*accepted),
             GuiShellAction::PointAtSheet(drawing, at) => {
                 self.require_active(*drawing)?;
                 self.frame.sheet_tool.point_at(*at);
                 Ok(())
             }
-            GuiShellAction::RunCommand(command) => self.start_command(command),
-            GuiShellAction::EditDimensionValue(value) => {
-                let edited = self.edit_dimension_value(value);
-                // The editor closed when it sent the value; the user corrects the text there.
-                let shown =
-                    edited.inspect_err(|cause| self.shell.reject_dimension_edit(value, cause));
-                self.prompt_after_refused_size(shown)
-            }
             _ => self.run_file_action(action),
         }
+    }
+
+    fn edit_and_prompt_dimension(
+        &mut self,
+        value: &oblikovati_gui::GuiDimensionValue,
+    ) -> Result<(), String> {
+        let edited = self.edit_dimension_value(value);
+        // The editor closed when it sent the value; the user corrects the text there.
+        let shown = edited.inspect_err(|cause| self.shell.reject_dimension_edit(value, cause));
+        self.prompt_after_refused_size(shown)
     }
 
     /// One API call that changes the document, made by another part of the window.

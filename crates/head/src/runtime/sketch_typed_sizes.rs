@@ -44,9 +44,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.active_sketch_tool().is_none() {
             return false;
         }
-        if !event.pressed {
-            return true;
+        if event.pressed {
+            self.handle_sketch_tool_key(event);
         }
+        true
+    }
+
+    fn handle_sketch_tool_key(&mut self, event: &KeyInputEvent) {
         match event.key {
             PhysicalKey::Tab => self.go_to_next_size(),
             PhysicalKey::Enter | PhysicalKey::KeypadEnter => self.enter_typed_size(),
@@ -54,10 +58,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.frame.sketch_input.typing.typed.pop();
                 self.show_typed_size();
             }
-            PhysicalKey::Comma => {
-                let character = self.typed_comma();
-                self.type_character(character);
-            }
+            PhysicalKey::Comma => self.type_character(self.typed_comma()),
             PhysicalKey::A if event.modifiers.ctrl => {
                 self.frame.sketch_input.typing.replaces = true;
             }
@@ -67,7 +68,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 }
             }
         }
-        true
     }
 
     /// The status names the next field, because the keys go there without a click. A step with one
@@ -253,30 +253,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 fn size_field(control: PanelControlSpec) -> Option<SizeField> {
-    match control {
+    let (id, label, value, optional) = match control {
         PanelControlSpec::QuantityInput {
             id,
             label,
             expression,
             ..
-        } => Some(SizeField {
-            id,
-            label,
-            value: expression,
-            optional: false,
-        }),
+        } => (id, label, expression, false),
         PanelControlSpec::TextInput {
             id,
             label,
             value,
             required,
-        } => Some(SizeField {
+        } => (id, label, value, !required),
+        _ => return None,
+    };
+    Some(SizeField::new(id, label, value, optional))
+}
+
+impl SizeField {
+    const fn new(id: String, label: String, value: String, optional: bool) -> Self {
+        Self {
             id,
             label,
             value,
-            optional: !required,
-        }),
-        _ => None,
+            optional,
+        }
     }
 }
 

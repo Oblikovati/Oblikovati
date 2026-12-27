@@ -34,22 +34,7 @@ pub(super) type NearEntities = [(u64, SketchEntityKind)];
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Keep what is at `pixel` for the cue of the selection that the click made.
     pub(super) fn note_sketch_pick(&mut self, pixel: [i32; 2], entities: &NearEntities) {
-        let sketch = self.open_sketch_name();
-        let entity = |(id, kind): &(u64, SketchEntityKind)| {
-            let label = format!("{} ({sketch})", entity_word(kind));
-            (PickedItem::Entity(*id), label)
-        };
-        let points = entities.iter().take_while(|(_, kind)| is_point(kind));
-        let curves = entities.iter().skip_while(|(_, kind)| is_point(kind));
-        // A tool cannot use a mark, thus the marks are no candidates for it.
-        let [covering, beside] = match self.active_sketch_tool() {
-            Some(_) => Default::default(),
-            None => self.marks_around(pixel),
-        };
-        let mut items = covering;
-        items.extend(points.map(entity));
-        items.extend(beside);
-        items.extend(curves.map(entity));
+        let items = self.collect_sketch_pick_items(pixel, entities);
         self.frame.sketch_pick = self.document_state().map(|state| SketchPick {
             state,
             pixel,
@@ -58,31 +43,67 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         });
     }
 
+    fn collect_sketch_pick_items(
+        &self,
+        pixel: [i32; 2],
+        entities: &NearEntities,
+    ) -> Vec<(PickedItem, String)> {
+        let sketch = self.open_sketch_name();
+        let entity = |(id, kind): &(u64, SketchEntityKind)| {
+            (
+                PickedItem::Entity(*id),
+                format!("{} ({sketch})", entity_word(kind)),
+            )
+        };
+        let points = entities.iter().take_while(|(_, kind)| is_point(kind));
+        let curves = entities.iter().skip_while(|(_, kind)| is_point(kind));
+        // A tool cannot use a mark, thus the marks are no candidates for it.
+        let [mut items, beside] = match self.active_sketch_tool() {
+            Some(_) => Default::default(),
+            None => self.marks_around(pixel),
+        };
+        items.extend(points.map(entity));
+        items.extend(beside);
+        items.extend(curves.map(entity));
+        items
+    }
+
     /// The labels and marks that cover `pixel`, and the marks of the points at `pixel`.
     fn marks_around(&self, pixel: [i32; 2]) -> [Vec<(PickedItem, String)>; 2] {
-        let item = |id: u64, dimension: bool| {
-            let word = if dimension { "Dimension" } else { "Constraint" };
-            (PickedItem::Constraint(id), word.to_owned())
-        };
-        let shown = self.frame.marks.shown.iter();
-        let covering = shown.filter(|mark| mark.constraint != 0);
-        let covering = covering.filter(|mark| bounds_contain(mark.bounds, pixel));
-        let mut covering: Vec<_> = covering
-            .map(|mark| item(mark.constraint, mark.dimension))
-            .collect();
-        let lines = self.dimensions_with_line_at(pixel).into_iter();
-        let lines: Vec<_> = lines.map(|id| item(id, true)).collect();
-        covering.extend(
-            lines
-                .into_iter()
-                .filter(|it| !covering.contains(it))
-                .collect::<Vec<_>>(),
-        );
-        let glyphs = self.sketch_relation_glyphs().into_iter();
-        let beside = glyphs.filter(|glyph| glyph.constraint.0 != 0 && is_beside(glyph, pixel));
-        let beside = beside.map(|glyph| item(glyph.constraint.0, false));
-        let beside = beside.filter(|found| !covering.contains(found)).collect();
+        let covering = self.covering_marks_at(pixel);
+        let beside = self.beside_marks_at(pixel, &covering);
         [covering, beside]
+    }
+
+    fn covering_marks_at(&self, pixel: [i32; 2]) -> Vec<(PickedItem, String)> {
+        let mut covering: Vec<_> = self
+            .frame
+            .marks
+            .shown
+            .iter()
+            .filter(|m| m.constraint != 0 && bounds_contain(m.bounds, pixel))
+            .map(|m| mark_pick_item(m.constraint, m.dimension))
+            .collect();
+        for id in self.dimensions_with_line_at(pixel) {
+            let item = mark_pick_item(id, true);
+            if !covering.contains(&item) {
+                covering.push(item);
+            }
+        }
+        covering
+    }
+
+    fn beside_marks_at(
+        &self,
+        pixel: [i32; 2],
+        covering: &[(PickedItem, String)],
+    ) -> Vec<(PickedItem, String)> {
+        self.sketch_relation_glyphs()
+            .into_iter()
+            .filter(|glyph| glyph.constraint.0 != 0 && is_beside(glyph, pixel))
+            .map(|glyph| mark_pick_item(glyph.constraint.0, false))
+            .filter(|found| !covering.contains(found))
+            .collect()
     }
 
     pub(super) fn document_state(&self) -> Option<(DocumentId, u64)> {
@@ -209,6 +230,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.set_pick_list_open(false);
         open
     }
+}
+
+fn mark_pick_item(id: u64, dimension: bool) -> (PickedItem, String) {
+    let word = if dimension { "Dimension" } else { "Constraint" };
+    (PickedItem::Constraint(id), word.to_owned())
 }
 
 fn is_point(kind: &SketchEntityKind) -> bool {

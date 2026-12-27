@@ -79,18 +79,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         match text_of(&tool.commit_values(), fields) {
-            Ok(text) => {
-                // A caption has no model, and the first list of a note is for the model.
-                let kind = [KINDS[0], SHEET_KIND][usize::from(fields == LABEL_FIELDS)];
-                self.frame.text_session = Some(TextSession {
-                    fields,
-                    before: text.clone(),
-                    text,
-                    kind,
-                    name: String::new(),
-                    digits: START_DIGITS,
-                });
-            }
+            Ok(text) => self.frame.text_session = Some(TextSession::new(fields, text)),
             Err(reason) => self.status_message = reason,
         }
     }
@@ -167,23 +156,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         edit: &GuiTextEdit,
     ) -> Result<(), String> {
-        let session = self.frame.text_session.as_mut();
-        let session = session.ok_or("Format Text: expected an open text, got none")?;
+        let session = self
+            .frame
+            .text_session
+            .as_mut()
+            .ok_or("Format Text: expected an open text, got none")?;
         match edit {
             GuiTextEdit::Text(text) => {
                 session.text.clone_from(text);
                 self.give_text_to_tool()
             }
             GuiTextEdit::Choose(id, option) => self.choose_for_text(id, option),
-            GuiTextEdit::Accept => {
-                self.accept_text();
-                Ok(())
-            }
-            GuiTextEdit::Cancel => {
-                self.cancel_text();
-                Ok(())
-            }
+            GuiTextEdit::Accept => self.finish_text_edit(true),
+            GuiTextEdit::Cancel => self.finish_text_edit(false),
         }
+    }
+
+    fn finish_text_edit(&mut self, accept: bool) -> Result<(), String> {
+        if accept {
+            self.accept_text();
+        } else {
+            let _ = self.cancel_text();
+        }
+        Ok(())
     }
 
     fn give_text_to_tool(&mut self) -> Result<(), String> {
@@ -220,24 +215,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         };
         match id {
-            "kind" => {
-                let kind = KINDS.into_iter().find(|kind| *kind == option);
-                let refused = || format!("Type: expected one of {KINDS:?}, got {option:?}");
-                session.kind = kind.ok_or_else(refused)?;
-                session.name.clear();
-            }
+            "kind" => choose_text_kind(session, option)?,
             "source" => {}
             "name" => option
                 .split(" = ")
                 .next()
                 .unwrap_or_default()
                 .clone_into(&mut session.name),
-            "precision" => {
-                let digits = PRECISIONS.iter().position(|name| *name == option);
-                let refused =
-                    || format!("Precision: expected one of {PRECISIONS:?}, got {option:?}");
-                session.digits = digits.ok_or_else(refused)? as u8;
-            }
+            "precision" => choose_text_precision(session, option)?,
             field => return self.give_text_field(field, PanelValue::Choice(option.to_owned())),
         }
         Ok(())
@@ -346,6 +331,40 @@ fn fields_of(tool: &dyn InteractiveTool) -> Option<Fields> {
     super::view_panels::is_view_panel(id).then_some(LABEL_FIELDS)
 }
 
+impl TextSession {
+    fn new(fields: Fields, text: GuiRichText) -> Self {
+        // A caption has no model, and the first list of a note is for the model.
+        let kind = [KINDS[0], SHEET_KIND][usize::from(fields == LABEL_FIELDS)];
+        Self {
+            fields,
+            before: text.clone(),
+            text,
+            kind,
+            name: String::new(),
+            digits: START_DIGITS,
+        }
+    }
+}
+
+fn choose_text_kind(session: &mut TextSession, option: &str) -> Result<(), String> {
+    let kind = KINDS
+        .into_iter()
+        .find(|kind| *kind == option)
+        .ok_or_else(|| format!("Type: expected one of {KINDS:?}, got {option:?}"))?;
+    session.kind = kind;
+    session.name.clear();
+    Ok(())
+}
+
+fn choose_text_precision(session: &mut TextSession, option: &str) -> Result<(), String> {
+    let digits = PRECISIONS
+        .iter()
+        .position(|name| *name == option)
+        .ok_or_else(|| format!("Precision: expected one of {PRECISIONS:?}, got {option:?}"))?;
+    session.digits = digits as u8;
+    Ok(())
+}
+
 fn text_of(
     values: &BTreeMap<String, PanelValue>,
     [text, runs]: Fields,
@@ -354,18 +373,17 @@ fn text_of(
         Some(PanelValue::Text(value)) => value.as_str(),
         _ => "",
     };
-    let encoded = read(runs);
+    let (plain, encoded) = (read(text), read(runs));
     if encoded.is_empty() {
-        return Ok(GuiRichText::plain(read(text)));
+        return Ok(GuiRichText::plain(plain));
     }
     let runs: Vec<GuiTextRun> = serde_json::from_str(encoded)
         .map_err(|cause| format!("{runs}: expected pieces of text, got {encoded:?}: {cause}"))?;
-    let known = GuiRichText { runs };
     // A text without a style has no pieces.
-    Ok(if known.runs.is_empty() {
-        GuiRichText::plain(read(text))
+    Ok(if runs.is_empty() {
+        GuiRichText::plain(plain)
     } else {
-        known
+        GuiRichText { runs }
     })
 }
 

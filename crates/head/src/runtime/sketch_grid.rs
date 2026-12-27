@@ -87,16 +87,12 @@ impl GridSteps {
             };
         };
         let snaps = settings.snaps_per_minor_grid.max(1) as f64;
-        let step = |snap: f64| {
-            let valid = snap.is_finite() && snap > 0.0;
-            if valid {
-                snap * snaps
-            } else {
-                options.grid_spacing_cm
-            }
-        };
+        let fallback = options.grid_spacing_cm;
         Self {
-            minor: [step(settings.x_snap_spacing), step(settings.y_snap_spacing)],
+            minor: [
+                valid_grid_step(settings.x_snap_spacing, snaps, fallback),
+                valid_grid_step(settings.y_snap_spacing, snaps, fallback),
+            ],
             major_every: settings.minor_lines_per_major_grid_line.max(1),
         }
     }
@@ -126,5 +122,13 @@ impl GridSteps {
             [[[x, -half_y], [x, half_y]], [[-half_x, y], [half_x, y]]]
         };
         indexes.flat_map(cross).collect()
+    }
+}
+
+fn valid_grid_step(snap: f64, snaps: f64, fallback: f64) -> f64 {
+    if snap.is_finite() && snap > 0.0 {
+        snap * snaps
+    } else {
+        fallback
     }
 }

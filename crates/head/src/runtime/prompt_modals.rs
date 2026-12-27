@@ -22,24 +22,36 @@ const RELATION_METHODS: [&str; 3] = [
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_prompt_modal_shell_action(&mut self, action: &GuiShellAction) -> bool {
-        if self.try_spatial_mark_action(action) || self.try_assembly_modal_action(action) {
+        if self.try_spatial_mark_action(action)
+            || self.try_assembly_modal_action(action)
+            || self.try_editor_modal_action(action)
+        {
             return true;
         }
         use GuiShellAction as A;
         match action {
-            A::SetPromptFrequency { prompt, frequency } => {
-                self.apply_prompt_frequency_action(*prompt, *frequency)
-            }
+            A::SetPromptFrequency {
+                prompt: p,
+                frequency: f,
+            } => self.apply_prompt_frequency_action(*p, *f),
             A::SectionView(sv) => self.apply_section_view_shell_action(sv),
             A::DismissConstraintDialog => drop(self.dismiss_constraint_dialog()),
-            A::AnswerSuppression(accepted) => self.answer_suppression(*accepted),
+            A::AnswerSuppression(ok) => self.answer_suppression(*ok),
+            A::SketchMove(mv) => self.apply_sketch_move_shell_action(*mv),
+            A::ConstrainSketch(c) => self.start_sketch_relation(constraint_command(*c)),
+            _ => return false,
+        }
+        true
+    }
+
+    fn try_editor_modal_action(&mut self, action: &GuiShellAction) -> bool {
+        use GuiShellAction as A;
+        match action {
             A::CloseSheetNotice => self.frame.sheet_notice = None,
             A::StyleEditor(it) => self.style_editor_action(it),
             A::Table(it) => self.table_action(it),
             A::CloseComponentProperties => self.frame.component_properties = None,
             A::Appearance(it) => self.appearance_action(it),
-            A::SketchMove(mv) => self.apply_sketch_move_shell_action(*mv),
-            A::ConstrainSketch(c) => self.start_sketch_relation(constraint_command(*c)),
             _ => return false,
         }
         true
@@ -218,12 +230,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         res: &oblikovati_api::wire::CommandLineResult,
     ) {
         if !res.error.is_empty() {
-            self.status_message = res.error.clone();
-            if prev_cmd.is_some_and(is_sketch_command_id) {
-                self.reset_constraint_once_prompts();
-            }
-            self.maybe_open_constraint_dialog_for_error(&res.error);
-            return;
+            return self.handle_repl_submit_error(prev_cmd, &res.error);
         }
         if !res.prompt.is_empty() {
             self.status_message = res.prompt.clone();
@@ -232,6 +239,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if no_tool && repl_committed_part_feature(prev_cmd, line) {
             self.clear_active_sketch_for_part_feature();
         }
+    }
+
+    fn handle_repl_submit_error(&mut self, prev_cmd: Option<&str>, error: &str) {
+        self.status_message = error.to_owned();
+        if prev_cmd.is_some_and(is_sketch_command_id) {
+            self.reset_constraint_once_prompts();
+        }
+        self.maybe_open_constraint_dialog_for_error(error);
     }
 }
 

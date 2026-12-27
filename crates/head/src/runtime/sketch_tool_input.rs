@@ -71,7 +71,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn try_route_sketch_click(&mut self, position: [i32; 2], extend: bool) -> bool {
-        let waits = self.frame.sketch_move.is_some() || self.active_sketch_tool().is_some();
         if let Some(taken) = self.press_sketch_mark(position, extend) {
             self.note_cursor(position);
             return taken;
@@ -83,6 +82,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.click_is_for_dimension_line(position) {
             return false;
         }
+        self.dispatch_sketch_click(position, extend)
+    }
+
+    fn dispatch_sketch_click(&mut self, position: [i32; 2], extend: bool) -> bool {
+        let waits = self.frame.sketch_move.is_some() || self.active_sketch_tool().is_some();
         if !waits {
             return self.select_in_sketch(position, extend);
         }
@@ -163,18 +167,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(command) = self.active_sketch_tool() else {
             return;
         };
-        if self.stops_sketch_step(&command, (point, radius)) {
-            return;
+        if !self.stops_sketch_step(&command, (point, radius)) {
+            self.pick_active_sketch_tool(&command, point, radius);
         }
+    }
+
+    fn pick_active_sketch_tool(&mut self, command: &str, point: [f64; 2], radius: f64) {
         let (sizes, picks) = (self.kept_sizes(), self.sketch_picks("").len());
         let newest = self.newest_dimension().map(|label| label.constraint);
         let step = self.workspace.pick_with_sketch_tool(point, radius);
         // The document refused the finished tool: its picks are used, and the next click must not
         // add to them.
         if !step.error.is_empty() && self.sketch_picks("").len() > picks {
-            self.restart_sketch_tool(&command, Some(sizes.clone()));
+            self.restart_sketch_tool(command, Some(sizes.clone()));
         }
-        self.follow_sketch_step(&command, &step, Some(sizes));
+        self.follow_sketch_step(command, &step, Some(sizes));
         if self.dimension_tool_is_active() {
             self.edit_placed_dimension(newest);
         }
@@ -214,8 +221,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) {
         self.frame.sketch_input.typing = SizeTyping::default();
         if !step.error.is_empty() {
-            self.on_panel_commit_err(step.error.clone());
-            return;
+            return self.on_panel_commit_err(step.error.clone());
         }
         // The Line command stays active and puts each segment into the sketch.
         if (!step.awaiting || command == LINE)
@@ -224,6 +230,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = reason;
             return;
         }
+        self.finish_sketch_step(command, step, again);
+    }
+
+    fn finish_sketch_step(
+        &mut self,
+        command: &str,
+        step: &CommandLineResult,
+        again: Option<Vec<(String, PanelValue)>>,
+    ) {
         if !step.awaiting {
             self.restart_sketch_tool(command, again);
         }

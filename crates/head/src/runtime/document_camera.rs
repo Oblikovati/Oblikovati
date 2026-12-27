@@ -106,18 +106,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.guard_sketch_before_save(doc_id) {
             return Ok(());
         }
-        let has_path = self
-            .workspace
-            .documents()
-            .get(&doc_id)
-            .and_then(OpenDocument::path)
-            .is_some();
-        if !has_path && self.save_simplified(doc_id)? {
-            return Ok(());
-        }
-        if !has_path {
-            self.shell.request_save_path(doc_id.raw())?;
-            self.status_message = "Save As required for unsaved document".into();
+        if !self.document_has_path(doc_id) {
+            if !self.save_simplified(doc_id)? {
+                self.shell.request_save_path(doc_id.raw())?;
+                self.status_message = "Save As required for unsaved document".into();
+            }
             return Ok(());
         }
         let _ = self
@@ -126,6 +119,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map_err(|err| err.to_string())?;
         self.status_message = "Saved document".into();
         Ok(())
+    }
+
+    fn document_has_path(&self, doc_id: DocumentId) -> bool {
+        self.workspace
+            .documents()
+            .get(&doc_id)
+            .and_then(OpenDocument::path)
+            .is_some()
     }
 
     pub(super) fn guard_sketch_before_save(&mut self, doc_id: DocumentId) -> bool {
@@ -174,20 +175,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             return;
         }
-        let path = Path::new(&req.full_document_name);
-        let opened = self.workspace.open_document_with_options(
-            path,
-            req.express,
-            &self.version,
-            &mut self.guids,
-        );
-        if let Err(err) = opened {
-            self.status_message = format!("Open {path:?}: {err}");
-            return;
-        }
-        if let Err(err) = self.sync_display_from_workspace() {
+        if let Err(err) =
+            self.open_workspace_document(Path::new(&req.full_document_name), req.express)
+        {
             self.status_message = err;
         }
+    }
+
+    fn open_workspace_document(&mut self, path: &Path, express: bool) -> Result<(), String> {
+        self.workspace
+            .open_document_with_options(path, express, &self.version, &mut self.guids)
+            .map_err(|err| format!("Open {path:?}: {err}"))?;
+        self.sync_display_from_workspace().map(drop)
     }
 
     fn save_document_as_shell_action(&mut self, req: &SaveDocumentAsArgs) {

@@ -217,25 +217,38 @@ fn view_styled_shape(shape: DrawnShape) -> Result<ViewportGraphicShape, String> 
             segments,
             line_type,
             width,
-        } => {
-            let segments = segments.into_iter().map(|ends| ends.map(view_corner));
-            Ok(ViewportGraphicShape::Lines {
-                segments: segments.collect(),
-                pattern: line_pattern(&line_type)?,
-                width,
-            })
-        }
+        } => view_lines_shape(segments, &line_type, width),
         DrawnShape::Points {
             points,
             style,
             size,
-        } => Ok(ViewportGraphicShape::Points {
-            points: points.into_iter().map(view_corner).collect(),
-            mark: point_mark(&style)?,
-            size,
-        }),
+        } => view_points_shape(points, &style, size),
         other => Err(format!("graphic {other:?}: expected lines or points")),
     }
+}
+
+fn view_lines_shape(
+    segments: Vec<[GraphicsCorner; 2]>,
+    line_type: &str,
+    width: f64,
+) -> Result<ViewportGraphicShape, String> {
+    Ok(ViewportGraphicShape::Lines {
+        segments: segments.into_iter().map(|e| e.map(view_corner)).collect(),
+        pattern: line_pattern(line_type)?,
+        width,
+    })
+}
+
+fn view_points_shape(
+    points: Vec<GraphicsCorner>,
+    style: &str,
+    size: f64,
+) -> Result<ViewportGraphicShape, String> {
+    Ok(ViewportGraphicShape::Points {
+        points: points.into_iter().map(view_corner).collect(),
+        mark: point_mark(style)?,
+        size,
+    })
 }
 
 fn view_corner(corner: GraphicsCorner) -> ViewportCorner {

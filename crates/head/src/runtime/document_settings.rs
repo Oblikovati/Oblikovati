@@ -49,11 +49,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let before = self.document_settings()?;
         let after = read_document_settings(panel, before.clone())?;
         if after.display != before.display {
-            let args = SetDisplaySettingsArgs {
-                settings: after.display.clone(),
-                ..Default::default()
-            };
-            self.call_workspace_json(METHOD_DOCUMENT_SET_DISPLAY_SETTINGS, &args)?;
+            self.write_display_settings(&after.display)?;
         }
         self.write_document_settings(document, &before, &after)?;
         self.apply_non_undo_settings(&before, &after);
@@ -61,6 +57,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Applied Document Settings ({}/{})",
             after.units.length_unit, after.units.angle_unit
         ))
+    }
+
+    fn write_display_settings(
+        &mut self,
+        settings: &oblikovati_api::wire::DisplaySettingsView,
+    ) -> Result<(), String> {
+        let args = SetDisplaySettingsArgs {
+            settings: settings.clone(),
+            ..Default::default()
+        };
+        self.call_workspace_json(METHOD_DOCUMENT_SET_DISPLAY_SETTINGS, &args)
+            .map(drop)
     }
 
     fn apply_non_undo_settings(
@@ -126,18 +134,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn document_settings(&mut self) -> Result<GuiDocumentSettings, String> {
         self.settings_document()?;
         let nothing = EmptyObject::default();
-        let display_modes = self.read_display_mode_list()?;
         let defer_updates = self.drawing_defers_updates();
         let tolerances = match defer_updates {
             Some(_) => None,
             None => Some(self.read_reply(METHOD_PARAMETERS_GET_SETTINGS, &nothing)?),
         };
         Ok(GuiDocumentSettings {
-            display: self.read_reply(
-                METHOD_DOCUMENT_GET_DISPLAY_SETTINGS,
-                &GetDisplaySettingsArgs::default(),
-            )?,
-            display_modes,
+            display: self.read_display_settings()?,
+            display_modes: self.read_display_mode_list()?,
             units: self.read_reply(METHOD_DOCUMENTS_GET_UNITS, &nothing)?,
             sketch: self.active_sketch_settings(),
             recompute: self
@@ -148,6 +152,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             tolerances,
             defer_updates,
         })
+    }
+
+    fn read_display_settings(
+        &mut self,
+    ) -> Result<oblikovati_api::wire::DisplaySettingsView, String> {
+        self.read_reply(
+            METHOD_DOCUMENT_GET_DISPLAY_SETTINGS,
+            &GetDisplaySettingsArgs::default(),
+        )
     }
 
     fn read_display_mode_list(

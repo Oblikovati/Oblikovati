@@ -37,11 +37,7 @@ pub struct WebDesktopHost {
 impl WebDesktopHost {
     /// Initialize the full Oblikovati desktop UI around a worker-owned WebGPU viewport.
     /// Example: `let host = WebDesktopHost::new(runtime, view, false)?;`.
-    pub fn new(
-        runtime: ViewportRuntime,
-        view: Viewport,
-        _validate_webgpu: bool,
-    ) -> Result<Self, String> {
+    pub fn new(runtime: ViewportRuntime, view: Viewport, _validate: bool) -> Result<Self, String> {
         let files = MemoryDocumentFiles::default();
         let desktop = init_web_desktop(files.clone())?;
         let resources = desktop.shell().resources().clone();

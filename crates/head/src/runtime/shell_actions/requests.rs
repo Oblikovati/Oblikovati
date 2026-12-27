@@ -33,26 +33,22 @@ pub(super) fn wire_request(action: &GuiShellAction) -> Option<Result<WireRequest
 }
 
 fn document_request(action: &GuiShellAction) -> Option<Result<WireRequest, String>> {
+    use GuiShellAction as A;
     Some(match action {
-        GuiShellAction::LoadFullDocument(id) => WireRequest::new(
+        A::LoadFullDocument(id) => WireRequest::new(
             METHOD_DOCUMENTS_LOAD_FULL,
             &LoadFullDocumentArgs { id: *id },
         ),
-        GuiShellAction::UpdatePart => {
-            WireRequest::new(METHOD_DOCUMENTS_UPDATE, &UpdateDocumentArgs::default())
-        }
-        GuiShellAction::JumpHistoryTo { document, position } => WireRequest::new(
-            METHOD_TRANSACTION_JUMP_TO,
-            &TransactionJumpToArgs {
-                document: *document,
-                position: *position,
-            },
-        ),
-        GuiShellAction::SetDocumentProperty(args) => {
-            WireRequest::new(METHOD_DOCUMENTS_SET_PROPERTY, args)
-        }
+        A::UpdatePart => WireRequest::new(METHOD_DOCUMENTS_UPDATE, &UpdateDocumentArgs::default()),
+        A::JumpHistoryTo { document, position } => jump_history_request(*document, *position),
+        A::SetDocumentProperty(args) => WireRequest::new(METHOD_DOCUMENTS_SET_PROPERTY, args),
         _ => return None,
     })
+}
+
+fn jump_history_request(document: u64, position: i64) -> Result<WireRequest, String> {
+    let args = TransactionJumpToArgs { document, position };
+    WireRequest::new(METHOD_TRANSACTION_JUMP_TO, &args)
 }
 
 fn sketch_request(action: &GuiShellAction) -> Option<Result<WireRequest, String>> {
@@ -109,7 +105,7 @@ pub(super) fn line_style_requests(
     let color = style
         .color
         .map(|[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}"));
-    let weight = style.weight.map(|weight| weight.to_string());
+    let weight = style.weight.map(|w| w.to_string());
     [
         ("color", color),
         ("lineType", style.line_type.clone()),

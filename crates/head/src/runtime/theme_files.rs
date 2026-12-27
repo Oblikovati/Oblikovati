@@ -26,25 +26,29 @@ impl ThemeFiles {
     /// Read the saved themes. A file that is not a usable theme does not hide the other themes;
     /// the list has the reason for each such file.
     fn load(options: &Path) -> Result<(Self, ThemeLibrary, Vec<String>), String> {
-        let folder = options.with_file_name("themes");
         let mut files = Self {
             options: options.into(),
-            folder,
+            folder: options.with_file_name("themes"),
             sources: BTreeMap::new(),
         };
+        let (customs, refused) = files.read_all()?;
+        let active: Option<String> = prompt_preferences::load_section(options, ACTIVE_KEY)?;
+        let library = ThemeLibrary::new(customs, &active.unwrap_or_default())?;
+        Ok((files, library, refused))
+    }
+
+    fn read_all(&mut self) -> Result<(Vec<ThemeDefinition>, Vec<String>), String> {
         let (mut customs, mut refused) = (Vec::new(), Vec::new());
-        for path in theme_paths(&files.folder)? {
-            match files.read(&path) {
+        for path in theme_paths(&self.folder)? {
+            match self.read(&path) {
                 Ok(theme) => {
-                    files.sources.insert(theme.name().into(), path);
+                    self.sources.insert(theme.name().into(), path);
                     customs.push(theme);
                 }
                 Err(cause) => refused.push(format!("theme file '{}': {cause}", path.display())),
             }
         }
-        let active: Option<String> = prompt_preferences::load_section(options, ACTIVE_KEY)?;
-        let library = ThemeLibrary::new(customs, &active.unwrap_or_default())?;
-        Ok((files, library, refused))
+        Ok((customs, refused))
     }
 
     fn read(&self, path: &Path) -> Result<ThemeDefinition, String> {

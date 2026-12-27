@@ -14,6 +14,20 @@ pub(super) type Solved = Result<(PatternLayout, Vec<Matrix>), String>;
 /// More copies than this make the program stop for a long time.
 const MOST_ELEMENTS: f64 = 1000.0;
 
+fn apply_circle_draft(
+    draft: &mut oblikovati_gui::GuiPatternDraft,
+    reversed: bool,
+    count: i64,
+    angle: f64,
+    fitted: bool,
+    keeps_orientation: bool,
+) {
+    (draft.mode, draft.reversed[2], draft.counts[2]) =
+        (GuiPatternMode::Circular, reversed, count.to_string());
+    (draft.angle, draft.fitted, draft.keeps_orientation) =
+        (value_text(angle, "deg"), fitted, keeps_orientation);
+}
+
 fn reference(side: &GuiRelationshipSide) -> ConstraintGeomRef {
     ConstraintGeomRef {
         occurrence: side.component,
@@ -56,10 +70,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err(format!("{layout:?}: expected a rectangular pattern"));
         };
         for index in 0..2 {
-            window.directions[index] = along[index]
-                .as_ref()
-                .map(|s| self.saved_side(s))
-                .transpose()?;
+            window.directions[index] = self.saved_opt_side(along[index].as_ref())?;
             window.draft.reversed[index] = reversed[index];
             window.draft.counts[index] = counts[index].to_string();
             window.draft.spacings[index] = value_text(spacings[index], "mm");
@@ -83,17 +94,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         else {
             return Err(format!("{layout:?}: expected a circular pattern"));
         };
-        let draft = &mut window.draft;
-        (draft.mode, draft.reversed[2], draft.counts[2]) =
-            (GuiPatternMode::Circular, *reversed, count.to_string());
-        (draft.angle, draft.fitted, draft.keeps_orientation) =
-            (value_text(*angle, "deg"), *fitted, radius_point.is_some());
+        apply_circle_draft(
+            &mut window.draft,
+            *reversed,
+            *count,
+            *angle,
+            *fitted,
+            radius_point.is_some(),
+        );
         window.directions[2] = Some(self.saved_side(axis)?);
-        window.radius_point = radius_point
-            .as_ref()
-            .map(|s| self.saved_side(s))
-            .transpose()?;
+        window.radius_point = self.saved_opt_side(radius_point.as_ref())?;
         Ok(())
+    }
+
+    fn saved_opt_side(
+        &mut self,
+        side: Option<&ConstraintGeomRef>,
+    ) -> Result<Option<GuiRelationshipSide>, String> {
+        side.map(|s| self.saved_side(s)).transpose()
     }
 
     pub(super) fn solve_pattern(&mut self) {
@@ -132,17 +150,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if along[0].is_none() {
             return Err(String::new());
         }
-        let has_rows = along[1].is_some();
-        let row_count = if has_rows {
-            self.pattern_count(window, 1)?
-        } else {
-            1
-        };
-        let row_spacing = if has_rows {
-            self.pattern_value(window, &draft.spacings[1], "mm")?
-        } else {
-            0.0
-        };
+        let (row_count, row_spacing) = self.rectangular_row_step(window, along[1].is_some())?;
         Ok(PatternLayout::Rectangular {
             along,
             reversed: [draft.reversed[0], draft.reversed[1]],
@@ -152,6 +160,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 row_spacing,
             ],
         })
+    }
+
+    fn rectangular_row_step(
+        &self,
+        window: &PatternWindow,
+        has_rows: bool,
+    ) -> Result<(i64, f64), String> {
+        if !has_rows {
+            return Ok((1, 0.0));
+        }
+        let count = self.pattern_count(window, 1)?;
+        let spacing = self.pattern_value(window, &window.draft.spacings[1], "mm")?;
+        Ok((count, spacing))
     }
 
     fn circular_layout(&self, window: &PatternWindow) -> Result<PatternLayout, String> {

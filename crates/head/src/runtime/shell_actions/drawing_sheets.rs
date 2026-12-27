@@ -15,12 +15,22 @@ use oblikovati_workspace::DocumentFiles;
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn run_sheet_action(&mut self, action: &Sheet) -> Result<(), String> {
         match action {
+            Sheet::PreviousSheet { drawing } => self.activate_sheet(*drawing, |a| a.checked_sub(1)),
+            Sheet::NextSheet { drawing } => self.activate_sheet(*drawing, |a| a.checked_add(1)),
+            Sheet::PasteSheet { drawing } => self.paste_sheet(*drawing),
+            Sheet::NewSheet { drawing, format } => self.new_sheet(*drawing, format.as_deref()),
+            Sheet::EditView { drawing, view } => self.edit_sheet_view(*drawing, view),
+            Sheet::FinishCommand { drawing } => self.finish_active_sheet_command(*drawing),
+            other => self.run_sheet_index_action(other),
+        }
+    }
+
+    fn run_sheet_index_action(&mut self, action: &Sheet) -> Result<(), String> {
+        match action {
             Sheet::Activate {
                 drawing,
                 sheet_index,
             } => self.activate_sheet(*drawing, |_| Some(*sheet_index)),
-            Sheet::PreviousSheet { drawing } => self.activate_sheet(*drawing, |a| a.checked_sub(1)),
-            Sheet::NextSheet { drawing } => self.activate_sheet(*drawing, |a| a.checked_add(1)),
             Sheet::DeleteSheet {
                 drawing,
                 sheet_index,
@@ -29,7 +39,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 drawing,
                 sheet_index,
             } => self.copy_sheet(*drawing, *sheet_index),
-            Sheet::PasteSheet { drawing } => self.paste_sheet(*drawing),
             Sheet::EditSheet {
                 drawing,
                 sheet_index,
@@ -38,9 +47,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 drawing,
                 sheet_index,
             } => self.open_format_panel(*drawing, *sheet_index),
-            Sheet::NewSheet { drawing, format } => self.new_sheet(*drawing, format.as_deref()),
-            Sheet::EditView { drawing, view } => self.edit_sheet_view(*drawing, view),
-            Sheet::FinishCommand { drawing } => self.finish_active_sheet_command(*drawing),
             other => self.run_view_action(other),
         }
     }
@@ -228,15 +234,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .filter(|d| d.kind() == DocumentKind::Drawing)
             .map(|d| d.id().raw())
             .ok_or_else(|| format!("{command}: expected an open drawing"))?;
-        let action = match command {
-            "Drawing.NewSheet" => Sheet::NewSheet {
-                drawing,
-                format: None,
-            },
-            "Drawing.PreviousSheet" => Sheet::PreviousSheet { drawing },
-            _ => Sheet::NextSheet { drawing },
-        };
-        self.run_sheet_action(&action).map(|()| true)
+        self.run_sheet_action(&sheet_command_action(command, drawing))
+            .map(|()| true)
     }
 
     fn paste_sheet(&mut self, drawing: u64) -> Result<(), String> {
@@ -280,6 +279,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             format!("Drawing sheet {index:?}: expected one of {count} sheets")
         })?;
         Ok((sheet.name.clone(), index == Some(document.active_sheet())))
+    }
+}
+
+fn sheet_command_action(command: &str, drawing: u64) -> Sheet {
+    match command {
+        "Drawing.NewSheet" => Sheet::NewSheet {
+            drawing,
+            format: None,
+        },
+        "Drawing.PreviousSheet" => Sheet::PreviousSheet { drawing },
+        _ => Sheet::NextSheet { drawing },
     }
 }
 

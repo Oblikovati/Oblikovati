@@ -123,25 +123,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn output_of(&self, id: DocumentId, is_new: bool) -> Result<Output, String> {
-        let document = self.workspace.document(id);
-        let document = document.ok_or_else(|| format!("document {id}: expected it open"))?;
-        let name = document.display_name().to_owned();
+        let document = self
+            .workspace
+            .document(id)
+            .ok_or_else(|| format!("document {id}: expected it open"))?;
+        let display = document.display_name().to_owned();
         let path = document.path().map(PathBuf::from);
         if path.is_none() && is_new {
             return Err(format!(
-                "{name}: expected a saved source for a new file. Save it, or use Reuse."
+                "{display}: expected a saved source for a new file. Save it, or use Reuse."
             ));
         }
-        let output = Output {
-            document: id,
-            source: path.unwrap_or_else(|| PathBuf::from(&name)),
-            name: String::new(),
-            display: name,
-            is_new,
-        };
+        let source = path.unwrap_or_else(|| PathBuf::from(&display));
+        let name = source
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
         Ok(Output {
-            name: output.stem(),
-            ..output
+            document: id,
+            source,
+            name,
+            display,
+            is_new,
         })
     }
 
@@ -151,25 +155,44 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         facts: &NameFacts,
         found: &mut Outputs,
     ) -> Result<(), String> {
-        let draft = &window.draft;
         let (mut names, mut displays) = (Vec::new(), Vec::new());
         let new_rows = found.rows.iter_mut().filter(|row| row.is_new);
         for (index, row) in new_rows.enumerate() {
-            let source = row.stem();
-            let mut of_row = RowFacts::unnamed(&source, index + 1);
-            let wanted = expanded(&draft.file_rule, facts, of_row);
-            let exists = self.name_file(row, &wanted, &names, draft.increment)?;
+            let exists = self.name_one_output(
+                &window.draft,
+                facts,
+                index + 1,
+                row,
+                &mut names,
+                &mut displays,
+            )?;
             found.can_increment |= exists;
-            if exists && !draft.increment && found.refusal.is_empty() {
+            if exists && !window.draft.increment && found.refusal.is_empty() {
                 found.refusal = name_in_use(row);
             }
-            names.push(row.name.clone());
-            of_row.file = &row.name;
-            let shown = expanded(&draft.display_rule, facts, of_row);
-            row.display = free_name(&shown, |name| is_in(&displays, name));
-            displays.push(row.display.clone());
         }
         Ok(())
+    }
+
+    fn name_one_output(
+        &mut self,
+        draft: &oblikovati_gui::GuiCopyDraft,
+        facts: &NameFacts,
+        ordinal: usize,
+        row: &mut Output,
+        names: &mut Vec<String>,
+        displays: &mut Vec<String>,
+    ) -> Result<bool, String> {
+        let source = row.stem();
+        let mut of_row = RowFacts::unnamed(&source, ordinal);
+        let wanted = expanded(&draft.file_rule, facts, of_row);
+        let exists = self.name_file(row, &wanted, names, draft.increment)?;
+        names.push(row.name.clone());
+        of_row.file = &row.name;
+        let shown = expanded(&draft.display_rule, facts, of_row);
+        row.display = free_name(&shown, |name| is_in(displays, name));
+        displays.push(row.display.clone());
+        Ok(exists)
     }
 
     /// Give a row its file name, and tell if the first name that is free in the window is in use

@@ -22,21 +22,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.frame.parameter_rows_key = None;
             return;
         }
-        let key = self
-            .workspace
-            .active_document()
-            .map(|document| (document.id(), document.generation(), self.frame.wire_calls));
+        let key = self.parameter_rows_key();
         if key.is_some() && self.frame.parameter_rows_key == key {
             return;
         }
         let shown = self
             .parameter_snapshot()
-            .and_then(|snapshot| self.shell.set_parameter_snapshot(snapshot));
-        let shown = shown.or_else(|issue| self.shell.report_parameter_view_issue(issue));
+            .and_then(|snapshot| self.shell.set_parameter_snapshot(snapshot))
+            .or_else(|issue| self.shell.report_parameter_view_issue(issue));
         if let Err(issue) = shown {
             self.status_message = issue;
         }
         self.frame.parameter_rows_key = key;
+    }
+
+    fn parameter_rows_key(&self) -> Option<(oblikovati_foundation::DocumentId, u64, u64)> {
+        self.workspace
+            .active_document()
+            .map(|doc| (doc.id(), doc.generation(), self.frame.wire_calls))
     }
 
     /// Read all rows and groups. A drawing has no parameters.
@@ -47,13 +50,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(sheet) = document.parameters() else {
             return Ok(None);
         };
-        let consumers = feature_consumers(document);
-        let units = Arc::new(sheet.units().clone());
-        let rows = sheet
-            .ids()
-            .iter()
-            .map(|id| parameter_row(sheet, *id, &units, &consumers))
-            .collect::<Result<Vec<_>, String>>()?;
+        let rows = build_parameter_rows(document, sheet)?;
         Ok(Some(GuiParameterSnapshot {
             document: document.id().raw(),
             document_name: name_for_files(document),
@@ -79,6 +76,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         });
         rows.collect()
     }
+}
+
+fn build_parameter_rows(
+    document: &OpenDocument,
+    sheet: &ParameterSheet,
+) -> Result<Vec<GuiParameterRow>, String> {
+    let consumers = feature_consumers(document);
+    let units = Arc::new(sheet.units().clone());
+    sheet
+        .ids()
+        .iter()
+        .map(|id| parameter_row(sheet, *id, &units, &consumers))
+        .collect()
 }
 
 fn parameter_row(

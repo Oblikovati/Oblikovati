@@ -216,6 +216,20 @@ fn click<S: DisplaySurface>(surface: &mut S, method: &str, bytes: &[u8]) -> Resu
         alt: args.alt,
         super_key: false,
     };
+    push_click_events(surface, button, position, modifiers);
+    encode_wire_reply(&ClickViewportResult {
+        x: args.x,
+        y: args.y,
+        ..Default::default()
+    })
+}
+
+fn push_click_events<S: DisplaySurface>(
+    surface: &mut S,
+    button: ViewportButton,
+    position: [i32; 2],
+    modifiers: ViewportModifiers,
+) {
     for pressed in [true, false] {
         let input = ViewportInput::Button {
             button,
@@ -225,11 +239,6 @@ fn click<S: DisplaySurface>(surface: &mut S, method: &str, bytes: &[u8]) -> Resu
         };
         surface.push_event(ViewportEvent::Input(input));
     }
-    encode_wire_reply(&ClickViewportResult {
-        x: args.x,
-        y: args.y,
-        ..Default::default()
-    })
 }
 
 fn parse_viewport_button(raw: &str) -> Result<ViewportButton, Error> {
@@ -261,30 +270,35 @@ fn push_key_events<S: DisplaySurface>(
     modifiers: ViewportModifiers,
 ) -> Result<(), Error> {
     if let Some(key) = named_physical_key(raw_key) {
-        let command = (key == ViewportPhysicalKey::Escape).then_some(ViewportKey::Cancel);
-        for pressed in [true, false] {
-            let input = ViewportInput::PhysicalKey {
-                key,
-                layout_key: key,
-                command,
-                pressed,
-                modifiers,
-            };
-            surface.push_event(ViewportEvent::Input(input));
-        }
+        push_physical_key(surface, key, modifiers);
         return Ok(());
     }
-    if !modifiers.control
-        && !modifiers.alt
-        && raw_key.chars().count() == 1
-        && let Some(ch) = raw_key.chars().next().filter(|c| !c.is_control())
-    {
+    let plain = !modifiers.control && !modifiers.alt && raw_key.chars().count() == 1;
+    if plain && let Some(ch) = raw_key.chars().next().filter(|c| !c.is_control()) {
         surface.push_event(ViewportEvent::Input(ViewportInput::Text(ch)));
         return Ok(());
     }
     Err(Error(format!(
         "viewport key {raw_key:?}: expected a supported named key or printable character"
     )))
+}
+
+fn push_physical_key<S: DisplaySurface>(
+    surface: &mut S,
+    key: ViewportPhysicalKey,
+    modifiers: ViewportModifiers,
+) {
+    let command = (key == ViewportPhysicalKey::Escape).then_some(ViewportKey::Cancel);
+    for pressed in [true, false] {
+        let input = ViewportInput::PhysicalKey {
+            key,
+            layout_key: key,
+            command,
+            pressed,
+            modifiers,
+        };
+        surface.push_event(ViewportEvent::Input(input));
+    }
 }
 
 fn scroll<S: DisplaySurface>(

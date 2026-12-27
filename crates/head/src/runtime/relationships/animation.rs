@@ -39,26 +39,34 @@ impl Animation {
     /// The approach, each free motion, and the position in which the joint rests.
     fn of(draft: &GuiConstraintDraft, values: DraftValues) -> Self {
         let mut pictures = approach_pictures();
-        let (turns, slides) = match draft.kind {
-            GuiConstraintKind::Joint(kind) => kind.motions(),
-            _ => (false, false),
-        };
         let rest = [values.linear[1], values.angular[1]];
-        if turns {
-            pictures
-                .extend(path(values.angular, TAU, true).map(|t| Picture::At([rest[0], Some(t)])));
-        }
-        if slides {
-            pictures.extend(
-                path(values.linear, FREE_SLIDE, false).map(|s| Picture::At([Some(s), rest[1]])),
-            );
-        }
+        append_motion_pictures(&mut pictures, draft.kind, values, rest);
         pictures.push_back(Picture::At(rest));
         Self {
             pictures,
             values,
             waited: 0.0,
         }
+    }
+}
+
+fn append_motion_pictures(
+    pictures: &mut VecDeque<Picture>,
+    kind: GuiConstraintKind,
+    values: DraftValues,
+    rest: [Option<f64>; 2],
+) {
+    let (turns, slides) = match kind {
+        GuiConstraintKind::Joint(kind) => kind.motions(),
+        _ => (false, false),
+    };
+    if turns {
+        pictures.extend(path(values.angular, TAU, true).map(|t| Picture::At([rest[0], Some(t)])));
+    }
+    if slides {
+        pictures.extend(
+            path(values.linear, FREE_SLIDE, false).map(|s| Picture::At([Some(s), rest[1]])),
+        );
     }
 }
 
@@ -75,22 +83,27 @@ fn path(
     free: f64,
     is_turn: bool,
 ) -> impl Iterator<Item = f64> {
+    let (from, to) = path_bounds([start, rest, end], free);
+    let closes = is_turn && start.is_none() && end.is_none();
+    (0..=MOTION_PICTURES).map(move |index| {
+        let part = index as f64 / MOTION_PICTURES as f64;
+        let part = if closes {
+            part
+        } else {
+            1.0 - (2.0 * part - 1.0).abs()
+        };
+        from + (to - from) * part
+    })
+}
+
+fn path_bounds([start, rest, end]: [Option<f64>; 3], free: f64) -> (f64, f64) {
     let rest = rest.unwrap_or_default();
-    let (from, to) = match (start, end) {
+    match (start, end) {
         (Some(from), Some(to)) => (from, to),
         (Some(from), None) => (from, from + free),
         (None, Some(to)) => (to - free, to),
         (None, None) => (rest, rest + free),
-    };
-    let closes = is_turn && start.is_none() && end.is_none();
-    (0..=MOTION_PICTURES).map(move |index| {
-        let part = index as f64 / MOTION_PICTURES as f64;
-        let part = match closes {
-            true => part,
-            false => 1.0 - (2.0 * part - 1.0).abs(),
-        };
-        from + (to - from) * part
-    })
+    }
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {

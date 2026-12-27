@@ -89,22 +89,23 @@ pub(super) fn find_with(
     (at, reach): ([f64; 2], f64),
     snaps: Snaps,
 ) -> Option<SheetPick> {
-    let geometry_at = |scene, at, reach| geometry_at(scene, at, reach, snaps);
-    let view = || {
-        view_at(scene, at).map(|view| SheetPick {
-            view: Some(view),
-            at,
-            shape: Shape::View,
-        })
-    };
+    let geom = || geometry_at(scene, at, reach, snaps);
     match need {
-        Need::Geometry => geometry_at(scene, at, reach),
-        Need::GeometryOrPlace => geometry_at(scene, at, reach).or(Some(SheetPick::place(at))),
-        Need::Point => geometry_at(scene, at, reach).and_then(as_point),
-        Need::View => view(),
-        Need::ViewOrPlace => view().or(Some(SheetPick::place(at))),
+        Need::Geometry => geom(),
+        Need::GeometryOrPlace => geom().or(Some(SheetPick::place(at))),
+        Need::Point => geom().and_then(as_point),
+        Need::View => view_pick_at(scene, at),
+        Need::ViewOrPlace => view_pick_at(scene, at).or(Some(SheetPick::place(at))),
         Need::Place => Some(SheetPick::place(at)),
     }
+}
+
+fn view_pick_at(scene: &SheetScene, at: [f64; 2]) -> Option<SheetPick> {
+    view_at(scene, at).map(|view| SheetPick {
+        view: Some(view),
+        at,
+        shape: Shape::View,
+    })
 }
 
 fn as_point(pick: SheetPick) -> Option<SheetPick> {
@@ -141,32 +142,44 @@ fn view_at(scene: &SheetScene, at: [f64; 2]) -> Option<usize> {
 
 /// The nearest end of a curve, or else the nearest curve.
 fn geometry_at(scene: &SheetScene, at: [f64; 2], reach: f64, snaps: Snaps) -> Option<SheetPick> {
-    let curves = || scene.curves.iter();
-    let points = |curve| {
-        let ends = ends(curve, reach).filter(|_| snaps.ends);
-        ends.chain(middle(curve, reach).filter(|_| snaps.middles))
-    };
-    let ends = curves().flat_map(|(view, curve)| points(curve).map(|end| (*view, end)));
-    let ends = ends.map(|(view, (at, reach))| {
-        (
-            reach,
-            SheetPick {
-                view: Some(view),
-                at,
-                shape: Shape::Point,
-            },
-        )
-    });
-    let near = |(reach, pick): (f64, SheetPick)| {
+    let near = |(limit, pick): (f64, SheetPick)| {
         let gap = distance(pick.at, at);
-        (gap <= reach).then_some((gap, pick))
+        (gap <= limit).then_some((gap, pick))
     };
-    let along = curves().filter_map(|(view, curve)| Some((reach, nearest_on(*view, curve, at)?)));
-    let closest = |found: Vec<(f64, SheetPick)>| {
-        let best = found.into_iter().min_by(|a, b| a.0.total_cmp(&b.0));
-        best.map(|(_, pick)| pick)
-    };
-    closest(ends.filter_map(near).collect()).or_else(|| closest(along.filter_map(near).collect()))
+    let end_hits = snap_point_picks(scene, reach, snaps).filter_map(near);
+    let curve_hits = scene
+        .curves
+        .iter()
+        .filter_map(|(view, curve)| Some((reach, nearest_on(*view, curve, at)?)))
+        .filter_map(near);
+    closest_pick(end_hits).or_else(|| closest_pick(curve_hits))
+}
+
+fn snap_point_picks(
+    scene: &SheetScene,
+    reach: f64,
+    snaps: Snaps,
+) -> impl Iterator<Item = (f64, SheetPick)> + '_ {
+    scene.curves.iter().flat_map(move |(view, curve)| {
+        let ends = ends(curve, reach).filter(move |_| snaps.ends);
+        ends.chain(middle(curve, reach).filter(move |_| snaps.middles))
+            .map(move |(pt, limit)| {
+                (
+                    limit,
+                    SheetPick {
+                        view: Some(*view),
+                        at: pt,
+                        shape: Shape::Point,
+                    },
+                )
+            })
+    })
+}
+
+fn closest_pick(found: impl Iterator<Item = (f64, SheetPick)>) -> Option<SheetPick> {
+    found
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, pick)| pick)
 }
 
 /// The ends of a curve with the reach of each. A quarter of a short curve at its end is the end,

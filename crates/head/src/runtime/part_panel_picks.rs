@@ -38,46 +38,57 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_route_panel_click(&mut self, position: [i32; 2]) -> bool {
         let over_ui = self.frame.popup_open
             || point_hits_any_widget(&self.frame.accessible_widgets, position);
-        if !over_ui && self.takes_relationship_items() {
-            self.pick_relationship_side(position);
-            return true;
-        }
-        if !over_ui && self.takes_pattern_items() {
-            self.pick_pattern_item(position);
-            return true;
-        }
-        if !over_ui && self.takes_copy_items() {
-            self.pick_copy_item(position);
-            return true;
-        }
-        if !over_ui && self.takes_simplify_items() {
-            self.pick_simplify_item(position);
-            return true;
-        }
-        if over_ui || !(self.part_panel_is_open() || self.assembly_panel_takes_items()) {
+        if over_ui {
             return false;
         }
+        if self.try_route_assembly_window_click(position) {
+            return true;
+        }
+        if !(self.part_panel_is_open() || self.assembly_panel_takes_items()) {
+            return false;
+        }
+        self.apply_panel_field_click(position);
+        true
+    }
+
+    fn try_route_assembly_window_click(&mut self, position: [i32; 2]) -> bool {
+        if self.takes_relationship_items() {
+            self.pick_relationship_side(position);
+        } else if self.takes_pattern_items() {
+            self.pick_pattern_item(position);
+        } else if self.takes_copy_items() {
+            self.pick_copy_item(position);
+        } else if self.takes_simplify_items() {
+            self.pick_simplify_item(position);
+        } else {
+            return false;
+        }
+        true
+    }
+
+    fn apply_panel_field_click(&mut self, position: [i32; 2]) {
         let Some(field) = self.selector_for_click() else {
             let spec = self.shell.property_panel().active_spec();
             let title = spec.map_or("The panel", |spec| spec.title.as_str());
             self.status_message = format!("{title} has no selection field");
-            return true;
+            return;
         };
         self.status_message = match self.items_for_click(&field, position) {
             Ok(Some(items)) => self.toggle_items(&field, items),
-            Ok(None) => {
-                let wanted = match self.edge_group_rule(&field) {
-                    Some(_) => "face",
-                    None => self.wanted_item(field.kind),
-                };
-                format!(
-                    "{}: no {wanted} at this point. Select a {wanted}.",
-                    field.label
-                )
-            }
+            Ok(None) => self.missing_item_message(&field),
             Err(reason) => reason,
         };
-        true
+    }
+
+    fn missing_item_message(&self, field: &SelectorField) -> String {
+        let wanted = match self.edge_group_rule(field) {
+            Some(_) => "face",
+            None => self.wanted_item(field.kind),
+        };
+        format!(
+            "{}: no {wanted} at this point. Select a {wanted}.",
+            field.label
+        )
     }
 
     fn has_tool(&self) -> bool {
@@ -210,16 +221,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let before = self.selected_items(&field.id);
         let mut items = before.clone();
-        let verb = if group.iter().all(|item| items.contains(item)) {
-            items.retain(|item| !group.contains(item));
-            "removed"
-        } else {
-            items.retain(|item| !group.contains(item));
-            // A full selector takes the new item in place of its newest one.
-            items.truncate(field.most.unwrap_or(usize::MAX).saturating_sub(1));
-            items.extend(group);
-            "selected"
-        };
+        let verb = toggle_item_group(&mut items, group, field.most);
         if field.kind == SelectorKind::Edge {
             self.note_clicked_edges(&before, &clicked, &items);
         }
@@ -288,9 +290,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
+fn toggle_item_group(
+    items: &mut Vec<String>,
+    group: Vec<String>,
+    most: Option<usize>,
+) -> &'static str {
+    let all_present = group.iter().all(|item| items.contains(item));
+    items.retain(|item| !group.contains(item));
+    if all_present {
+        return "removed";
+    }
+    // A full selector takes the new item in place of its newest one.
+    items.truncate(most.unwrap_or(usize::MAX).saturating_sub(1));
+    items.extend(group);
+    "selected"
+}
+
 fn selector_fields(spec: &PropertyPanelSpec) -> Vec<SelectorField> {
-    let controls = spec.sections.iter().flat_map(|section| &section.controls);
-    let field = |control: &PanelControlSpec| match control {
+    spec.sections
+        .iter()
+        .flat_map(|section| &section.controls)
+        .filter_map(selector_field_from_control)
+        .collect()
+}
+
+fn selector_field_from_control(control: &PanelControlSpec) -> Option<SelectorField> {
+    match control {
         PanelControlSpec::Selector {
             id,
             label,
@@ -307,8 +332,7 @@ fn selector_fields(spec: &PropertyPanelSpec) -> Vec<SelectorField> {
             count: *selected_count,
         }),
         _ => None,
-    };
-    controls.filter_map(field).collect()
+    }
 }
 
 pub(super) const fn kind_name(kind: SelectorKind) -> &'static str {

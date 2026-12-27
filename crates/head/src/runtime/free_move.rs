@@ -80,21 +80,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         }
         match event {
-            ViewportEvent::Input(ViewportInput::Button {
-                button: ViewportButton::Left,
-                pressed,
-                position,
-                ..
-            }) => self.press_or_drop(*pressed, *position),
-            ViewportEvent::Input(ViewportInput::Motion { position, .. }) => {
-                let drag = self.free_drag();
-                drag.map(|drag| drag.pointer = *position).is_some()
-            }
+            ViewportEvent::Input(input) => self.route_free_move_input(input),
             // The window can lose the release of the button, thus the drag ends at its last place.
             ViewportEvent::Focus(false) | ViewportEvent::Mapped(false) => {
                 self.drop_component();
                 false
             }
+            _ => false,
+        }
+    }
+
+    fn route_free_move_input(&mut self, input: &ViewportInput) -> bool {
+        match input {
+            ViewportInput::Button {
+                button: ViewportButton::Left,
+                pressed,
+                position,
+                ..
+            } => self.press_or_drop(*pressed, *position),
+            ViewportInput::Motion { position, .. } => self
+                .free_drag()
+                .map(|drag| drag.pointer = *position)
+                .is_some(),
             _ => false,
         }
     }
@@ -128,15 +135,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let _ = self.call_assembly_wire(METHOD_TRANSACTION_BEGIN, &label)?;
         self.status_message = format!("Moving {}", placed.name);
-        let drag = Drag {
-            component,
-            name: placed.name,
-            start: placed.transform,
-            grabbed,
-            pointer: position,
-            moved_to: position,
-            related,
-        };
+        let drag = Drag::start(component, placed, grabbed, position, related);
         self.frame.free_move = Some(FreeMove {
             target: Some(component),
             drag: Some(drag),
@@ -171,21 +170,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(drag) = self.free_drag() else {
             return Ok(());
         };
-        let (id, mut transform) = (drag.component, drag.start);
-        let (pointer, grabbed) = (drag.moved_to, drag.grabbed);
-        let name = drag.name.clone();
-        let way = Vec3::sub(self.point_beside(pointer, grabbed)?, grabbed);
-        for (cell, step) in [3, 7, 11].into_iter().zip(way) {
-            transform.cells[cell] += step;
-        }
-        let reached = self.workspace.reach_before_contact(id, &transform);
-        let reached = reached.map_err(|cause| cause.to_string())?;
+        let (id, start, pointer, grabbed, name) = (
+            drag.component,
+            drag.start,
+            drag.moved_to,
+            drag.grabbed,
+            drag.name.clone(),
+        );
+        let transform = translated_matrix(
+            start,
+            Vec3::sub(self.point_beside(pointer, grabbed)?, grabbed),
+        );
+        let reached = self
+            .workspace
+            .reach_before_contact(id, &transform)
+            .map_err(|cause| cause.to_string())?;
         self.status_message = match reached.cells == transform.cells {
             true => format!("Moving {name}"),
             false => format!("Moving {name}: a contact set stops the component"),
         };
-        let transform = reached;
-        let args = TransformOccurrenceArgs { id, transform };
+        let args = TransformOccurrenceArgs {
+            id,
+            transform: reached,
+        };
         self.call_assembly_wire(METHOD_ASSEMBLY_TRANSFORM, &args)
             .map(drop)
     }
@@ -270,6 +277,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
         }
     }
+}
+
+impl Drag {
+    fn start(
+        component: u64,
+        placed: OccurrenceInfo,
+        grabbed: [f64; 3],
+        position: [i32; 2],
+        related: Vec<[f64; 3]>,
+    ) -> Self {
+        Self {
+            component,
+            name: placed.name,
+            start: placed.transform,
+            grabbed,
+            pointer: position,
+            moved_to: position,
+            related,
+        }
+    }
+}
+
+fn translated_matrix(mut transform: Matrix, way: [f64; 3]) -> Matrix {
+    for (cell, step) in [3, 7, 11].into_iter().zip(way) {
+        transform.cells[cell] += step;
+    }
+    transform
 }
 
 fn place_of(transform: &Matrix) -> [f64; 3] {

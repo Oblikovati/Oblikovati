@@ -96,21 +96,21 @@ impl PatternWindow {
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The commands that open Pattern Component, two of them with a mode.
     pub(super) fn try_pattern_command(&mut self, command: &str) -> Result<bool, String> {
-        let mode = match command {
-            "Assembly.Pattern" => GuiPatternMode::Associative,
-            "Assembly.RectangularPattern" => GuiPatternMode::Rectangular,
-            "Assembly.CircularPattern" => GuiPatternMode::Circular,
-            _ => return Ok(false),
+        let Some(mode) = pattern_mode_for_command(command) else {
+            return Ok(false);
         };
-        let front = self.workspace.active_document();
-        let front = front.filter(|it| it.as_assembly().is_some());
-        let assembly = front.map(|it| it.id());
-        let assembly =
-            assembly.ok_or_else(|| format!("{command}: expected an open assembly in front"))?;
+        let assembly = self
+            .workspace
+            .active_document()
+            .filter(|it| it.as_assembly().is_some())
+            .map(|it| it.id())
+            .ok_or_else(|| format!("{command}: expected an open assembly in front"))?;
         let selected = self.selected_model_items().to_vec();
         self.show_pattern_window(PatternWindow::new(assembly, mode));
-        let components = selected.iter();
-        for item in components.filter(|item| component_number(item).is_ok()) {
+        for item in selected
+            .iter()
+            .filter(|item| component_number(item).is_ok())
+        {
             self.offer_pattern_item(item)?;
         }
         if let Some(window) = &mut self.frame.pattern {
@@ -128,29 +128,44 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn edit_component_pattern(&mut self, id: u64) -> Result<(), String> {
-        let assembly = self.workspace.active_document_id();
-        let assembly = assembly.ok_or("Edit Component Pattern: expected an open assembly")?;
-        let records = self.workspace.pattern_records();
-        let record = records.into_iter().find(|record| record.id == id);
-        let record = record.ok_or_else(|| format!("pattern {id}: expected a pattern"))?;
-        let layout = record.layout.ok_or_else(|| {
-            let name = &record.name;
-            format!("{name}: expected a pattern with axes, got one that the API made from numbers")
-        })?;
+        let assembly = self
+            .workspace
+            .active_document_id()
+            .ok_or("Edit Component Pattern: expected an open assembly")?;
+        let (seed_ids, layout) = self.editable_pattern_record(id)?;
         let mut window = PatternWindow::new(assembly, GuiPatternMode::Rectangular);
         window.editing = Some(id);
         window.draft.active = None;
-        for seed in record
-            .elements
-            .first()
-            .iter()
-            .flat_map(|it| &it.occurrences)
-        {
-            window.seeds.push(self.placed_component(*seed)?);
+        for seed in seed_ids {
+            window.seeds.push(self.placed_component(seed)?);
         }
         self.read_layout(&mut window, &layout)?;
         self.show_pattern_window(window);
         Ok(())
+    }
+
+    fn editable_pattern_record(
+        &self,
+        id: u64,
+    ) -> Result<(Vec<u64>, oblikovati_workspace::PatternLayout), String> {
+        let record = self
+            .workspace
+            .pattern_records()
+            .into_iter()
+            .find(|record| record.id == id)
+            .ok_or_else(|| format!("pattern {id}: expected a pattern"))?;
+        let layout = record.layout.ok_or_else(|| {
+            format!(
+                "{}: expected a pattern with axes, got one that the API made from numbers",
+                record.name
+            )
+        })?;
+        let seeds = record
+            .elements
+            .first()
+            .map(|it| it.occurrences.clone())
+            .unwrap_or_default();
+        Ok((seeds, layout))
     }
 
     pub(super) fn pattern_action(&mut self, action: &GuiPatternAction) {
@@ -303,26 +318,43 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match choice {
             GuiPatternChoice::Edit => self.edit_component_pattern(id),
             GuiPatternChoice::Suppress(element, suppressed) => {
-                let args = SetPatternElementSuppressedArgs {
-                    pattern: id,
-                    element: element as i64,
-                    suppressed,
-                };
-                let method = METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS;
-                let _ = self.call_assembly_wire(method, &args)?;
-                self.sync_display_from_workspace().map(drop)
+                self.suppress_pattern_element(id, element, suppressed)
             }
             GuiPatternChoice::Independent(element, independent) => {
-                let assembly = self.workspace.active_document_id();
-                let assembly = assembly.ok_or("Independent: expected an open assembly")?;
-                let element = (id, element);
-                let done = self
-                    .workspace
-                    .free_pattern_element(assembly, element, independent);
-                done.map_err(|cause| cause.to_string())?;
-                self.sync_display_from_workspace().map(drop)
+                self.set_pattern_element_independent(id, element, independent)
             }
         }
+    }
+
+    fn suppress_pattern_element(
+        &mut self,
+        pattern: u64,
+        element: usize,
+        suppressed: bool,
+    ) -> Result<(), String> {
+        let args = SetPatternElementSuppressedArgs {
+            pattern,
+            element: element as i64,
+            suppressed,
+        };
+        let _ = self.call_assembly_wire(METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS, &args)?;
+        self.sync_display_from_workspace().map(drop)
+    }
+
+    fn set_pattern_element_independent(
+        &mut self,
+        id: u64,
+        element: usize,
+        independent: bool,
+    ) -> Result<(), String> {
+        let assembly = self
+            .workspace
+            .active_document_id()
+            .ok_or("Independent: expected an open assembly")?;
+        self.workspace
+            .free_pattern_element(assembly, (id, element), independent)
+            .map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace().map(drop)
     }
 
     pub(super) fn apply_pattern_window(&self, commands: &mut GuiCommandState) {
@@ -336,6 +368,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let lines = direction_arrows(&seed.transform, layout, places);
             self.draw_lines(commands, ARROW, &lines);
         }
+    }
+}
+
+fn pattern_mode_for_command(command: &str) -> Option<GuiPatternMode> {
+    match command {
+        "Assembly.Pattern" => Some(GuiPatternMode::Associative),
+        "Assembly.RectangularPattern" => Some(GuiPatternMode::Rectangular),
+        "Assembly.CircularPattern" => Some(GuiPatternMode::Circular),
+        _ => None,
     }
 }
 

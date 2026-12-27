@@ -25,20 +25,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(kind) = self.sketch3d_panels.active_panel() else {
             return false;
         };
-        match event {
-            ViewportEvent::Input(ViewportInput::Motion { position, .. }) => {
-                self.drag_sketch3d_triad(*position)
-            }
-            ViewportEvent::Input(ViewportInput::Button {
+        let ViewportEvent::Input(input) = event else {
+            return false;
+        };
+        self.route_sketch3d_input(kind, input)
+    }
+
+    fn route_sketch3d_input(&mut self, kind: Sketch3DPanelKind, input: &ViewportInput) -> bool {
+        match input {
+            ViewportInput::Motion { position, .. } => self.drag_sketch3d_triad(*position),
+            ViewportInput::Button {
                 button: ViewportButton::Left,
                 pressed: true,
                 position,
                 modifiers,
-            }) => self.press_sketch3d(kind, *position, *modifiers),
-            ViewportEvent::Input(ViewportInput::Button {
+            } => self.press_sketch3d(kind, *position, *modifiers),
+            ViewportInput::Button {
                 button: ViewportButton::Left,
                 ..
-            }) => self.end_sketch3d_triad_drag().is_some(),
+            } => self.end_sketch3d_triad_drag().is_some(),
             _ => false,
         }
     }

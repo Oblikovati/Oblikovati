@@ -80,15 +80,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn commit_panel_shrinkwrap(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
         let source = self.active_assembly_source("Shrinkwrap")?;
         let min_vol = spec_scalar_cm(spec, "min_volume")?.max(0.0);
+        let style = spec_choice(spec, "style", "Single Solid Body");
         let args = ShrinkwrapCreateArgs {
             source,
             remove_style: remove_style_for_min_volume(min_vol),
             min_part_volume: min_vol,
-            envelope_style: shrinkwrap_envelope_style(&spec_choice(
-                spec,
-                "style",
-                "Single Solid Body",
-            )),
+            envelope_style: shrinkwrap_envelope_style(&style),
             patch_holes: spec_toggle(spec, "fill_voids", true),
             max_hole_diameter: 0.0,
         };

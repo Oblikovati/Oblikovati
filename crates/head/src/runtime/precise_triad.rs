@@ -57,15 +57,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 return true;
             }
         };
-        if waiting == TriadPick::Triad {
-            let [x, y] = self.triad_place();
-            let is_triad = (point[0] - x).hypot(point[1] - y) <= radius;
-            if is_triad {
-                self.frame.precise_triad.moving = Some(TriadPick::Place);
-                self.status_message = SECOND_PROMPT.into();
-            }
-            return true;
+        match waiting {
+            TriadPick::Triad => self.pick_triad_origin(point, radius),
+            TriadPick::Place => self.place_triad_at(point, radius),
         }
+        true
+    }
+
+    fn pick_triad_origin(&mut self, point: [f64; 2], radius: f64) {
+        let [x, y] = self.triad_place();
+        if (point[0] - x).hypot(point[1] - y) <= radius {
+            self.frame.precise_triad.moving = Some(TriadPick::Place);
+            self.status_message = SECOND_PROMPT.into();
+        }
+    }
+
+    fn place_triad_at(&mut self, point: [f64; 2], radius: f64) {
         let near = self.workspace.sketch_point_near(point, radius);
         self.frame.precise_triad = PreciseTriad {
             sketch: self.active_sketch(),
@@ -73,7 +80,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             moving: None,
         };
         self.show_sketch_tool_panel();
-        true
     }
 
     /// Stop the movement of the triad; false when it does not move.
