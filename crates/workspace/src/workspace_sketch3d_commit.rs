@@ -106,39 +106,63 @@ pub(crate) fn commit_sketch3d_repl_tool(
     let points = parse_repl_points(command_id, values)?;
     let flags = repl_entity_flags(values);
     let label = format!("Create {}", spec.title);
+    let info = (label.as_str(), command_id);
     if command_id == "Sketch3D.Circle" {
-        let radius_expr = parse_repl_radius_expr(command_id, values)?;
-        let axis = points
-            .get(1)
-            .map(|n| n.to_vec())
-            .or_else(|| repl_plane_axis(values));
-        commit_circle3d_repl(state, doc_id, &label, points[0], axis, radius_expr, flags.0)?;
-        return Ok(format!("Committed {}", spec.title));
+        let args = (points.as_slice(), values, flags.0);
+        commit_circle3d_from_values(state, doc_id, info, args)?;
+    } else {
+        commit_point_entity_repl(state, doc_id, info, points, flags)?;
     }
-    let entity_kind = entity_kind_for_sketch3d_command(command_id)?;
-    let _ = commit_sketch3d_batch(state, doc_id, &label, false, |sid| {
-        encode_entity_cmd(sid, entity_kind, points, None, String::new(), flags)
-    })?;
     Ok(format!("Committed {}", spec.title))
+}
+
+fn commit_point_entity_repl(
+    state: &mut WorkspaceState,
+    doc_id: DocumentId,
+    (label, command_id): (&str, &str),
+    points: Vec<[f64; 3]>,
+    flags: (bool, bool),
+) -> Result<(), WorkspaceError> {
+    let kind = entity_kind_for_sketch3d_command(command_id)?;
+    let _ = commit_sketch3d_batch(state, doc_id, label, false, |sid| {
+        encode_entity_cmd((sid, kind), points, (None, String::new()), flags)
+    })?;
+    Ok(())
+}
+
+fn commit_circle3d_from_values(
+    state: &mut WorkspaceState,
+    doc_id: DocumentId,
+    (label, command_id): (&str, &str),
+    (points, values, construction): (&[[f64; 3]], &BTreeMap<String, PanelValue>, bool),
+) -> Result<(), WorkspaceError> {
+    let radius_expr = parse_repl_radius_expr(command_id, values)?;
+    let axis = points
+        .get(1)
+        .map(|n| n.to_vec())
+        .or_else(|| repl_plane_axis(values));
+    commit_circle3d_repl(
+        state,
+        doc_id,
+        label,
+        (points[0], axis, radius_expr),
+        construction,
+    )
 }
 
 fn commit_circle3d_repl(
     state: &mut WorkspaceState,
     doc_id: DocumentId,
     label: &str,
-    center: [f64; 3],
-    axis: Option<Vec<f64>>,
-    radius_expr: String,
+    (center, axis, radius_expr): ([f64; 3], Option<Vec<f64>>, String),
     construction: bool,
 ) -> Result<(), WorkspaceError> {
     let kind = SKETCH3_D_ENTITY_CIRCLE.0.as_ref();
     let _ = commit_sketch3d_batch(state, doc_id, label, false, |sid| {
         encode_entity_cmd(
-            sid,
-            kind,
+            (sid, kind),
             vec![center],
-            axis,
-            radius_expr,
+            (axis, radius_expr),
             (construction, false),
         )
     })?;
@@ -146,11 +170,9 @@ fn commit_circle3d_repl(
 }
 
 fn encode_entity_cmd(
-    sid: i64,
-    entity_kind: &str,
+    (sid, entity_kind): (i64, &str),
     points: Vec<[f64; 3]>,
-    axis: Option<Vec<f64>>,
-    radius: String,
+    (axis, radius): (Option<Vec<f64>>, String),
     (construction, closed): (bool, bool),
 ) -> Result<Vec<(String, Vec<u8>)>, WorkspaceError> {
     let args = AddSketch3DEntityArgs {
@@ -193,10 +215,15 @@ fn parse_repl_radius_expr(
     let raw = match values.get("radius") {
         Some(PanelValue::Expression(s) | PanelValue::Text(s)) => s.trim(),
         other => {
-            let msg = format!("{command_id}: missing radius {other:?} (expected positive length)");
-            return Err(WorkspaceError::Invalid(msg));
+            return Err(WorkspaceError::Invalid(format!(
+                "{command_id}: missing radius {other:?} (expected positive length)"
+            )));
         }
     };
+    validate_repl_radius_text(command_id, raw)
+}
+
+fn validate_repl_radius_text(command_id: &str, raw: &str) -> Result<String, WorkspaceError> {
     if raw.is_empty() {
         return Err(WorkspaceError::Invalid(format!(
             "{command_id}: empty radius {raw:?} (expected finite > 0)"
@@ -232,18 +259,13 @@ fn parse_repl_points(
     values: &BTreeMap<String, PanelValue>,
 ) -> Result<Vec<[f64; 3]>, WorkspaceError> {
     let raw = match values.get("points") {
-        Some(PanelValue::Text(text)) => text.trim(),
+        Some(PanelValue::Text(text)) if !text.trim().is_empty() => text.trim(),
         other => {
             return Err(WorkspaceError::Invalid(format!(
                 "{command_id}: invalid points payload {other:?} (expected semicolon-delimited x,y,z)"
             )));
         }
     };
-    if raw.is_empty() {
-        return Err(WorkspaceError::Invalid(format!(
-            "{command_id}: empty points payload {raw:?} (expected >= 1 x,y,z point)"
-        )));
-    }
     raw.split(';')
         .map(|entry| parse_repl_point(command_id, entry))
         .collect()
@@ -251,23 +273,25 @@ fn parse_repl_points(
 
 fn parse_repl_point(command_id: &str, entry: &str) -> Result<[f64; 3], WorkspaceError> {
     let parts: Vec<&str> = entry.split(',').map(str::trim).collect();
-    if parts.len() != 3 {
+    let [x, y, z] = parts.as_slice() else {
         return Err(WorkspaceError::Invalid(format!(
             "{command_id}: invalid 3D point {entry:?} (expected x,y,z)"
         )));
-    }
-    let mut coords = [0.0_f64; 3];
-    for (idx, part) in parts.iter().enumerate() {
-        let err = || {
+    };
+    Ok([
+        parse_repl_coord(command_id, entry, x)?,
+        parse_repl_coord(command_id, entry, y)?,
+        parse_repl_coord(command_id, entry, z)?,
+    ])
+}
+
+fn parse_repl_coord(command_id: &str, entry: &str, part: &str) -> Result<f64, WorkspaceError> {
+    part.parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite())
+        .ok_or_else(|| {
             WorkspaceError::Invalid(format!(
                 "{command_id}: invalid coordinate {part:?} in {entry:?} (expected finite number)"
             ))
-        };
-        let val = part.parse::<f64>().map_err(|_| err())?;
-        if !val.is_finite() {
-            return Err(err());
-        }
-        coords[idx] = val;
-    }
-    Ok(coords)
+        })
 }

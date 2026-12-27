@@ -178,28 +178,36 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.delete_sketch_selection().is_err());
     /// ```
     pub fn delete_sketch_selection(&mut self) -> Result<[usize; 2], WorkspaceError> {
-        let entities = self.selected_sketch_entities().into_iter();
-        let entities: Vec<_> = entities.map(SketchEntityId).collect();
-        let relations = self.selected_sketch_constraints().into_iter();
-        let relations: Vec<_> = relations.map(SketchConstraintId).collect();
-        let empty = entities.is_empty() && relations.is_empty();
-        let Some((document, sketch)) = self.open_sketch().filter(|_| !empty) else {
-            return Err(WorkspaceError::Invalid(
-                "delete sketch geometry: expected selected entities or constraints in an open \
-                 sketch, got none"
-                    .into(),
-            ));
-        };
-        let label = if entities.is_empty() {
-            "Delete Sketch Constraints"
-        } else {
-            "Delete Sketch Geometry"
+        let (entities, relations) = self.selected_sketch_delete_targets();
+        let non_empty = !entities.is_empty() || !relations.is_empty();
+        let (document, sketch) = self.open_sketch().filter(|_| non_empty).ok_or_else(|| {
+            WorkspaceError::Invalid(
+                "delete sketch geometry: expected selected entities or constraints in an open sketch, got none".into(),
+            )
+        })?;
+        let label = match entities.is_empty() {
+            true => "Delete Sketch Constraints",
+            false => "Delete Sketch Geometry",
         };
         let deleted = self.state.edit_sketch_owner(document, label, |part| {
             part.delete_sketch_items(sketch, &entities, &relations)
         })?;
         self.clear_selection();
         Ok([deleted, relations.len()])
+    }
+
+    fn selected_sketch_delete_targets(&self) -> (Vec<SketchEntityId>, Vec<SketchConstraintId>) {
+        let entities = self
+            .selected_sketch_entities()
+            .into_iter()
+            .map(SketchEntityId)
+            .collect();
+        let relations = self
+            .selected_sketch_constraints()
+            .into_iter()
+            .map(SketchConstraintId)
+            .collect();
+        (entities, relations)
     }
 
     /// Put the label of a dimension of the open sketch at `to`, in sketch centimeters, as one undo
@@ -314,13 +322,7 @@ impl<F: DocumentFiles> Workspace<F> {
         self.clear_selection();
         let mut step = None;
         for id in selected {
-            // The point role is for a click: it makes a second point the base point of the tool.
-            let pick = ToolPick::Entity {
-                id: id.to_string(),
-                role: SELECTED_ENTITY_ROLE.into(),
-            };
-            let taken = self.state.repl.apply_viewport_pick(pick);
-            let finished = self.commit_finished_tool(taken);
+            let finished = self.pick_selected_entity_for_tool(id);
             let more = finished.awaiting && finished.error.is_empty();
             step = Some(finished);
             if !more {
@@ -328,6 +330,15 @@ impl<F: DocumentFiles> Workspace<F> {
             }
         }
         step
+    }
+
+    fn pick_selected_entity_for_tool(&mut self, id: u64) -> CommandLineResult {
+        let pick = ToolPick::Entity {
+            id: id.to_string(),
+            role: SELECTED_ENTITY_ROLE.into(),
+        };
+        let taken = self.state.repl.apply_viewport_pick(pick);
+        self.commit_finished_tool(taken)
     }
 
     /// The format that new geometry gets in the sketches of the active document.

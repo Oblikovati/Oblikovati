@@ -30,9 +30,8 @@ impl WorkspaceState {
     /// the followers of part patterns their elements. This is a derived result, thus it makes no
     /// undo step.
     pub(crate) fn settle_assembly(&mut self, id: DocumentId) -> Result<(), WorkspaceError> {
-        let session = self.require_assembly(id)?;
-        let document = session.document();
-        if !document.has_live_relationships() && !document.follows_part_patterns() {
+        let doc = self.require_assembly(id)?.document();
+        if !doc.has_live_relationships() && !doc.follows_part_patterns() {
             return Ok(());
         }
         let sources = AssemblySources {

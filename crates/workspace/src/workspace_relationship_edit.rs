@@ -85,31 +85,53 @@ impl<F: DocumentFiles> Workspace<F> {
         text: &str,
         unit: &str,
     ) -> Result<f64, WorkspaceError> {
-        let document = self.state.require_assembly(assembly)?.document();
-        let wanted = unit_dimension(unit);
-        let refused = |cause: String| {
-            WorkspaceError::Invalid(format!(
-                "value {text:?}: expected a value in {unit}; {cause}"
-            ))
-        };
-        let value = document
-            .parameters()
-            .evaluate_expression(text.trim())
-            .map_err(|c| refused(c.to_string()))?;
-        if value.dimension == wanted {
-            return Ok(value.value);
-        }
-        if value.dimension != Dimension::Unitless {
-            return Err(refused(format!("got {:?}", value.dimension)));
-        }
-        let expr = format!("({}) * 1 {unit}", text.trim());
-        Ok(document
-            .parameters()
-            .evaluate_expression(&expr)
-            .map_err(|c| refused(c.to_string()))?
-            .value)
+        let params = self
+            .state
+            .require_assembly(assembly)?
+            .document()
+            .parameters();
+        eval_quantity_in_unit(params, text, unit)
     }
+}
 
+fn eval_quantity_in_unit(
+    params: &oblikovati_parameters::ParameterSheet,
+    text: &str,
+    unit: &str,
+) -> Result<f64, WorkspaceError> {
+    let value = eval_in_unit_expr(params, text, text.trim(), unit)?;
+    if value.dimension == unit_dimension(unit) {
+        return Ok(value.value);
+    }
+    if value.dimension != Dimension::Unitless {
+        return Err(quantity_error(
+            text,
+            unit,
+            format!("got {:?}", value.dimension),
+        ));
+    }
+    let expr = format!("({}) * 1 {unit}", text.trim());
+    Ok(eval_in_unit_expr(params, text, &expr, unit)?.value)
+}
+
+fn eval_in_unit_expr(
+    params: &oblikovati_parameters::ParameterSheet,
+    raw: &str,
+    expr: &str,
+    unit: &str,
+) -> Result<oblikovati_foundation::Quantity, WorkspaceError> {
+    params
+        .evaluate_expression(expr)
+        .map_err(|c| quantity_error(raw, unit, c.to_string()))
+}
+
+fn quantity_error(text: &str, unit: &str, cause: String) -> WorkspaceError {
+    WorkspaceError::Invalid(format!(
+        "value {text:?}: expected a value in {unit}; {cause}"
+    ))
+}
+
+impl<F: DocumentFiles> Workspace<F> {
     /// Solve a change on a copy of the assembly.
     ///
     /// # Example

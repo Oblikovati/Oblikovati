@@ -139,16 +139,17 @@ impl<F: DocumentFiles> Workspace<F> {
         sheet_metal: bool,
         length_unit: &'static str,
     ) -> TemplateFile {
+        let title = path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
         let material = document
             .as_part()
-            .map(|part| self.template_material(part.document().assets()));
+            .map(|p| self.template_material(p.document().assets()));
         let drawing = document.as_drawing().map(|d| d.document().recipe().clone());
-        assemble_template_file(
-            (path, folder, size),
-            document.kind(),
-            (sheet_metal, length_unit),
-            (material, drawing),
-        )
+        let meta = (document.kind(), sheet_metal, length_unit);
+        assemble_template_file((path, title, folder, size), meta, (material, drawing))
     }
 
     pub(crate) fn template_material(&self, assets: &DocumentAssets) -> TemplateMaterial {
@@ -335,19 +336,13 @@ fn list_template_folder(root: &Path, name: &str, issues: &mut Vec<String>) -> Op
 }
 
 fn assemble_template_file(
-    (path, folder, size): (PathBuf, TemplateFolder, u64),
-    kind: DocumentKind,
-    (sheet_metal, length_unit): (bool, &'static str),
+    (path, title, folder, size): (PathBuf, String, TemplateFolder, u64),
+    (kind, sheet_metal, length_unit): (DocumentKind, bool, &'static str),
     (material, drawing): (
         Option<TemplateMaterial>,
         Option<oblikovati_drawing::DrawingRecipe>,
     ),
 ) -> TemplateFile {
-    let title = path
-        .file_stem()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned();
     TemplateFile {
         path,
         title,

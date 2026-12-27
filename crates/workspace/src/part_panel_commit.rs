@@ -21,15 +21,9 @@ pub(crate) fn commit_part_feature_create(
             "commit {command_id:?}: expected a tool that makes a part feature"
         )));
     }
+    let way = (command_id, ToolLaunchMode::Create);
     let label = format!("Create {}", spec.title);
-    apply_part_commit(
-        state,
-        doc_id,
-        label,
-        (command_id, ToolLaunchMode::Create),
-        values,
-        source,
-    )?;
+    apply_part_commit(state, doc_id, label, way, values, source)?;
     Ok(format!("Created {}", spec.title))
 }
 

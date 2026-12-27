@@ -12,10 +12,7 @@ use crate::{
 };
 use oblikovati_api::{
     types::{OVER_CONSTRAINED_PROMPT, OverConstrainedDimensionBehavior},
-    wire::{
-        AddConstraintArgs, AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT,
-        METHOD_SKETCH_ADD_DIMENSION,
-    },
+    wire::{AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT, METHOD_SKETCH_ADD_DIMENSION},
 };
 use oblikovati_command_core::{CommandSlice, PanelValue, SketchDimensionLabel};
 use oblikovati_foundation::{DocumentId, DomainError};
@@ -262,18 +259,28 @@ fn add_new_relation(
     let (method, body) = slice.contract_request(index, values, placed.geometry())?;
     match method {
         METHOD_SKETCH_ADD_CONSTRAINT => {
-            let request: AddConstraintArgs = decode(method, &body)?;
-            part.add_new_sketch_constraint(sketch, &request)?;
+            part.add_new_sketch_constraint(sketch, &decode(method, &body)?)?;
         }
         METHOD_SKETCH_ADD_DIMENSION => {
-            let mut request: AddDimensionArgs = decode(method, &body)?;
-            if !has_typed_size(values) {
-                request.expression = part.measured_dimension_source(sketch, &request)?;
-            }
-            part.add_tool_sketch_dimension(sketch, &request, over_constrained)?;
+            add_new_dimension(part, sketch, &body, values, over_constrained)?;
         }
         other => return Err(unknown_relation(other)),
     }
+    Ok(())
+}
+
+fn add_new_dimension(
+    part: &mut PartDocument,
+    sketch: DocumentSketchId,
+    body: &serde_json::Value,
+    values: &PanelValues,
+    over_constrained: OverConstrainedDimensionBehavior,
+) -> Result<(), DomainError> {
+    let mut request: AddDimensionArgs = decode(METHOD_SKETCH_ADD_DIMENSION, body)?;
+    if !has_typed_size(values) {
+        request.expression = part.measured_dimension_source(sketch, &request)?;
+    }
+    part.add_tool_sketch_dimension(sketch, &request, over_constrained)?;
     Ok(())
 }
 

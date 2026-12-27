@@ -7,7 +7,7 @@
 
 use crate::{DocumentFiles, Workspace, WorkspaceError};
 use oblikovati_api::wire::ViewportPickedEvent;
-use oblikovati_assembly::{AssemblyLoadMode, EvaluatedAssembly, EvaluatedOccurrence};
+use oblikovati_assembly::{AssemblyLoadMode, EvaluatedOccurrence};
 use oblikovati_command_core::{ComponentItem, GeometryKind, ModelItem, OriginItem, SelectorKind};
 use oblikovati_foundation::DocumentId;
 use oblikovati_part::{EvaluatedPart, PartDocument};
