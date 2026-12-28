@@ -9,7 +9,7 @@ use crate::feature::{
     part::PartFeatureDefinition, sketch_driven_pattern::SketchDrivenPatternBasePoint,
     ucs::UcsDefinition,
 };
-use oblikovati_command_core::SelectorKind;
+use oblikovati_command_core::{PanelValue, SelectorKind};
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use serde_json::{Value, json};
 
@@ -206,10 +206,17 @@ fn the_base_point_of_a_sketch_pattern_goes_to_each_sketch_point() {
     let values = [
         ("sources", selected([&format!("feature:{source}")])),
         ("points", selected([&format!("sketch:{sketch}")])),
+        ("orientation", PanelValue::Choice("Reference Face".into())),
         ("reference_face", selected([&top])),
+        ("compute_method", PanelValue::Choice("Adjust".into())),
     ];
     part.panel(Kind::SketchDrivenPattern, &values);
     part.assert_volume(2.0 + 2.0 * PIN);
+    assert!(matches!(
+        part.last(),
+        PartFeatureDefinition::SketchDrivenPattern(p)
+            if p.recipe().compute_method == crate::feature::sketch_driven_pattern::SketchDrivenPatternComputeMethod::Adjust
+    ));
     let (mut part, source, sketch) = pinned(&[[1.5, 0.5]]);
     let base = json!({ "sourceFeatures": [source], "sketchIndex": part.position(sketch) });
     let short = json!([1.0, 2.0]);

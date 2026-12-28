@@ -70,6 +70,10 @@ fn modify_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         "Modify.MoveBodies" => move_shows(field, shown),
         "Modify.Sculpt" => field != "solid" || shown.choice("operation", "Fill") != NEW_SOLID,
         "Modify.Thread" => !matches!(field, "length" | "offset") || shown.is_off("full_length"),
+        "Pattern.SketchDriven" => {
+            field != "reference_face"
+                || shown.choice("orientation", "Identical") == "Reference Face"
+        }
         thicken_offset::COMMAND => thicken_shows(field, shown),
         _ => true,
     }

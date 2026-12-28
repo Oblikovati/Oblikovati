@@ -16,7 +16,7 @@ use crate::{
 
 pub(crate) const ARGS: ArgTable = ArgTable {
     integer: &["sketchIndex"],
-    text: &["baseVertexRef", "referenceFaceRef"],
+    text: &["baseVertexRef", "referenceFaceRef", "computeMethod"],
     list: &["sourceFeatures", "points", "pointEntities", "basePoint"],
     ..NO_ARGS
 };
@@ -38,7 +38,7 @@ fn build_pattern_recipe(
         reference_face,
         base_point: base_point(v)?,
         target_body: None,
-        compute_method: SketchDrivenPatternComputeMethod::default(),
+        compute_method: compute_method(v)?,
     })
 }
 
@@ -52,7 +52,19 @@ pub(crate) fn wire_add(
     let pattern = SketchDrivenPatternDefinition::new(recipe)
         .map_err(|cause| wire_err("patternSketchDriven", cause))?;
     let def = PartFeatureDefinition::SketchDrivenPattern(Box::new(pattern));
-    Ok((json_name(v, "SketchDrivenPattern"), def))
+    Ok((json_name(v, "Sketch Driven Pattern"), def))
+}
+
+fn compute_method(v: &Value) -> Result<SketchDrivenPatternComputeMethod, DomainError> {
+    match v["computeMethod"].as_str().unwrap_or("").trim() {
+        "" | "identical" | "Identical" => Ok(SketchDrivenPatternComputeMethod::Identical),
+        "optimized" | "Optimized" => Ok(SketchDrivenPatternComputeMethod::Optimized),
+        "adjust" | "Adjust" => Ok(SketchDrivenPatternComputeMethod::Adjust),
+        other => Err(wire_err(
+            format!("computeMethod {other:?}"),
+            "optimized, identical, or adjust",
+        )),
+    }
 }
 
 type Orientation = (SketchDrivenPatternOrientation, Option<Vec<u8>>);
