@@ -85,36 +85,7 @@ pub(in crate::steps::assembly) fn type_into_widget(world: &mut BddWorld, widget:
         .unwrap_or_else(|e| panic!("type {text:?} into {widget:?}: {e}"));
 }
 
-fn live_window_bounds(world: &BddWorld) -> [i16; 4] {
-    if let Ok(nodes) = world.query_widgets()
-        && let Some(b) = nodes
-            .iter()
-            .find(|n| n.role == "frame")
-            .and_then(|n| n.bounds)
-    {
-        return b;
-    }
-    world
-        .shell
-        .os_window
-        .as_ref()
-        .expect("live OS window bounds required for viewport pick")
-        .bounds
-}
-
-pub(super) fn click_viewport_point(world: &mut BddWorld, dx: i16, dy: i16) {
-    let win = live_window_bounds(world);
-    let min_x = win[0].saturating_add(740);
-    let base_x = win[0].saturating_add((win[2] * 7) / 10);
-    let base_y = win[1].saturating_add((win[3] * 6) / 10);
-    let pos = [
-        base_x.saturating_add(dx).max(min_x),
-        base_y.saturating_add(dy),
-    ];
-    world
-        .click_at(pos)
-        .unwrap_or_else(|e| panic!("click viewport point {pos:?}: {e}"));
-}
+pub(super) use super::viewport_pick::{TargetGeom, pick_occurrence_geometry};
 
 pub(super) fn open_place_on(world: &mut BddWorld, tab: &str, type_index: u8, solution: u8) {
     ensure_assembly_document(world);
@@ -299,8 +270,8 @@ fn expand_occurrence_origin(world: &mut BddWorld, occ_name: &str) {
     click_tree_arrow(world, bounds, "Origin");
 }
 
-pub(super) fn pick_viewport_reference(world: &mut BddWorld, dx: i16, dy: i16) {
-    click_viewport_point(world, dx, dy);
+pub(super) fn pick_viewport_geom(world: &mut BddWorld, occ_index: usize, target: TargetGeom) {
+    pick_occurrence_geometry(world, occ_index, target);
 }
 
 pub(super) fn active_value_label(world: &BddWorld) -> &'static str {

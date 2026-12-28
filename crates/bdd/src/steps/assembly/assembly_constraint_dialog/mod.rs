@@ -16,4 +16,5 @@ mod steps_then_viewport;
 mod steps_when;
 mod steps_when_dialog;
 mod steps_when_extra;
+mod viewport_pick;
 mod wire_ops;
