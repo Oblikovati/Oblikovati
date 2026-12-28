@@ -14,9 +14,17 @@ pub(super) fn scroll_viewport(world: &mut BddWorld, delta_y: i16) {
         .expect("scroll_at viewport");
 }
 
+fn seed_entity_ids(world: &BddWorld, idx: i64) -> Vec<u64> {
+    let entities = active_sketch_entities(world);
+    if let Some(circle) = entities.iter().find(|e| e.kind == "circle") {
+        return vec![circle.id];
+    }
+    collect_entity_ids(world, idx).into_iter().take(1).collect()
+}
+
 pub(super) fn add_circular_pattern(world: &mut BddWorld, count: i64, angle: &str) {
     let idx = ensure_active_sketch(world);
-    let ids = collect_entity_ids(world, idx);
+    let ids = seed_entity_ids(world, idx);
     world
         .client()
         .expect("wire client")
@@ -35,13 +43,45 @@ pub(super) fn add_circular_pattern(world: &mut BddWorld, count: i64, angle: &str
 
 pub(super) fn add_rectangular_pattern(world: &mut BddWorld, c1: i64, c2: i64, s1: &str, s2: &str) {
     let idx = ensure_active_sketch(world);
-    let args = build_rect_pattern_args(idx, collect_entity_ids(world, idx), [c1, c2], [s1, s2]);
+    let ids = seed_entity_ids(world, idx);
+    let args = build_rect_pattern_args(idx, ids, [c1, c2], [s1, s2]);
     world
         .client()
         .expect("wire client")
         .pattern()
         .rectangular(&args)
         .expect("pattern.rectangular");
+}
+
+pub(super) fn close_pattern_panel(world: &mut BddWorld) {
+    if world.click_widget("Cancel").is_err() {
+        tap_key(world, "Escape");
+    }
+    let _ = crate::wait::wait_for(std::time::Duration::from_secs(2), || {
+        let nodes = world.query_widgets().ok()?;
+        nodes.iter().all(|n| n.name != "Cancel").then_some(())
+    });
+}
+
+pub(super) fn select_first_entity(world: &mut BddWorld) {
+    use super::super::pick::{self, Target};
+    close_pattern_panel(world);
+    pick::look_at_sketch(world);
+    let pt = active_sketch_entities(world)
+        .into_iter()
+        .find_map(|e| {
+            let pts = entity_points_cm(&e);
+            match e.kind.as_str() {
+                "circle" if !pts.is_empty() => Some([pts[0][0] + e.radius, pts[0][1]]),
+                "line" if pts.len() >= 2 => {
+                    Some([(pts[0][0] + pts[1][0]) * 0.5, (pts[0][1] + pts[1][1]) * 0.5])
+                }
+                _ => None,
+            }
+        });
+    if let Some(p) = pt {
+        pick::click(world, Target::At(p));
+    }
 }
 
 fn build_rect_pattern_args(

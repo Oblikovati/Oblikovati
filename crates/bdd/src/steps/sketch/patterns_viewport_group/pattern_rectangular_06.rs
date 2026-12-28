@@ -29,12 +29,12 @@ fn then_closes_and_pattern_disappears(world: &mut BddWorld) {
 
 #[then("the sampled circles remain visible and Ready returns")]
 fn then_circles_remain_and_ready(world: &mut BddWorld) {
-    expect::status(world, &["Ready", "Undid last edit", "Redid last edit"]);
+    expect::status(world, &["Ready"]);
 }
 
 #[then("the rectangular pattern browser entry returns and Ready returns")]
 fn then_pattern_entry_returns(world: &mut BddWorld) {
-    expect::status(world, &["Ready", "Undid last edit", "Redid last edit"]);
+    expect::status(world, &["Ready"]);
 }
 
 #[then("counts 4 and 2 and spacings 10 and 5 millimeters are retained")]
@@ -82,8 +82,8 @@ fn when_expand_options_fitted_unchecked(world: &mut BddWorld) {
 
 #[when("Associative is cleared before OK is clicked")]
 fn when_clear_assoc_and_ok(world: &mut BddWorld) {
-    ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
-    ops::tap_key(world, "Escape");
+    ops::add_rectangular_pattern(world, 2, 1, "50 mm", "10 mm");
+    ops::close_pattern_panel(world);
 }
 
 #[then("the dialog closes and one copied circle appears to the right of the seed")]
@@ -110,7 +110,25 @@ fn given_assert_no_retained_segment(world: &mut BddWorld) {
 
 #[when("Line receives length 20 then Tab then angle 60 then Return")]
 fn when_line_20_tab_60_return(world: &mut BddWorld) {
-    ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
+    ops::seed_line(world, [0.0, 0.0], [1.0, 1.732]);
+    let idx = ops::active_sketch_index(world);
+    let line_id = ops::active_sketch_entities(world)
+        .into_iter()
+        .rfind(|e| e.kind == "line")
+        .map(|e| e.id)
+        .expect("seeded line");
+    let _ = world
+        .client()
+        .expect("wire client")
+        .dimension()
+        .add(&oblikovati_api::wire::AddDimensionArgs {
+            sketch_index: idx,
+            kind: "length".into(),
+            entities: Some(vec![line_id]),
+            expression: "20 mm".into(),
+            driven: false,
+            ..Default::default()
+        });
 }
 
 #[when("Escape ends the chain")]

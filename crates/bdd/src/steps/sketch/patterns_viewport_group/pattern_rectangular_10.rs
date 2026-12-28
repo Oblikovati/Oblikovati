@@ -26,7 +26,7 @@ fn then_copy_returns(world: &mut BddWorld) {
     "the user creates an initial rectangular pattern from the direction line, then starts a second pattern of the circle along Z with count 3, distance 100 mm and Fitted off"
 )]
 fn given_pattern1_then_start_fitted_preview(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.RectangularPattern");
 }
 
 #[given("a circle seed and horizontal direction reference")]

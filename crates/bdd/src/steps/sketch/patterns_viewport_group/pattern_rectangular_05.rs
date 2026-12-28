@@ -88,7 +88,7 @@ fn given_assert_4x2_exists(world: &mut BddWorld) {
 
 #[when("the user edit the pattern and activate Suppress")]
 fn when_edit_and_activate_suppress(world: &mut BddWorld) {
-    ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
+    ops::invoke_command(world, "Sketch.RectangularPattern");
 }
 
 #[when("the user zoom in and click the lower-left circle boundary")]
