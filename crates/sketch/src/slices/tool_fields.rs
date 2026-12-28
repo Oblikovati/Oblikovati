@@ -183,10 +183,14 @@ const POLYGON_FIELDS: &[ToolField] = &[
     length("primary", "Radius", ""),
 ];
 const ARC_SLOT_FIELDS: &[ToolField] = &[length("secondary", "Width", "")];
+const TEXT_FONTS: &[&str] = &["Tahoma", "Arial", "Times New Roman"];
 const TEXT_FIELDS: &[ToolField] = &[
     text("text", "Text", "Label"),
-    length("primary", "Height", "3.5 mm"),
+    choice("font", "Font", TEXT_FONTS),
+    length("primary", "Height", "3.05 mm"),
     choice("text_style", "Style", TEXT_STYLES),
+    angle("start_angle", "Start Angle", "0.00 deg"),
+    number("stretch", "Stretch", "100"),
 ];
 const EQUATION_FIELDS: &[ToolField] = &[
     text("text", "x(t); y(t)", "10 mm * t; 5 mm * sin(t)"),

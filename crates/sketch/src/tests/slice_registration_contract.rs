@@ -261,6 +261,38 @@ fn sketch_text_style_choice_closed_slot_and_all_tool_codecs_roundtrip() {
         has_style,
         "Sketch.Text must give the style of its characters"
     );
+    let has_control = |pred: &dyn Fn(&PanelControlSpec) -> bool| {
+        text_panel
+            .sections
+            .iter()
+            .any(|sec| sec.controls.iter().any(pred))
+    };
+    assert!(
+        has_control(&|c| matches!(
+            c,
+            PanelControlSpec::EnumChoice { id, selected, options, .. }
+                if id == "font" && selected == "Tahoma" && options.iter().any(|o| o == "Arial")
+        )),
+        "Sketch.Text must expose Font defaulting to Tahoma"
+    );
+    assert!(
+        has_control(
+            &|c| matches!(c, PanelControlSpec::QuantityInput { id, .. } if id == "start_angle")
+        ),
+        "Sketch.Text must expose Start Angle"
+    );
+    assert!(
+        has_control(
+            &|c| matches!(c, PanelControlSpec::TextInput { id, value, .. } if id == "stretch" && value == "100")
+        ),
+        "Sketch.Text must expose Stretch defaulting to 100"
+    );
+    assert!(
+        has_control(
+            &|c| matches!(c, PanelControlSpec::Button { id, label, enabled } if id == "update" && label == "Update" && *enabled)
+        ),
+        "Sketch.Text must expose an enabled Update button when text is present"
+    );
 
     let mut sheet = ParameterSheet::new(UnitsOfMeasure::default());
     sheet.insert_auto_model(10, "15 mm").unwrap();

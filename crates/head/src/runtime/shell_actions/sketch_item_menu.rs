@@ -36,6 +36,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }];
         rows.extend(self.format_row());
         rows.extend(self.curvature_rows());
+        rows.extend(self.projection_rows());
         let relations = self.relations_of_selected_items();
         if !relations.is_empty() {
             let remove = GuiShellAction::RemoveSketchRelations(relations);
@@ -104,6 +105,82 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         // A relation can have two marks.
         let ids: std::collections::BTreeSet<u64> = ids.collect();
         ids.into_iter().collect()
+    }
+
+    /// Projected curves offer Break Link and Replace Reference in their context menu.
+    fn projection_rows(&self) -> Vec<GuiViewportMenuRow> {
+        if self.workspace.selected_projected_entities().is_empty() {
+            return Vec::new();
+        }
+        vec![
+            row("Break Link", GuiShellAction::Command("Sketch.BreakLink")),
+            row(
+                "Replace Reference",
+                GuiShellAction::Command("Sketch.ReplaceReference"),
+            ),
+        ]
+    }
+
+    /// Built-in 2D sketch projection commands (`Sketch.BreakLink`, `Sketch.ReplaceReference`).
+    pub(in crate::runtime) fn try_sketch_projection_command(
+        &mut self,
+        command_id: &str,
+    ) -> Result<bool, String> {
+        match command_id {
+            "Sketch.BreakLink" => self.break_selected_projection_links().map(|()| true),
+            "Sketch.ReplaceReference" => self.start_replace_projection_reference().map(|()| true),
+            _ => Ok(false),
+        }
+    }
+
+    fn break_selected_projection_links(&mut self) -> Result<(), String> {
+        let count = self
+            .workspace
+            .break_selected_sketch_projection_links()
+            .map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
+        self.status_message = match count {
+            1 => "Broke 1 projection link".into(),
+            n => format!("Broke {n} projection links"),
+        };
+        Ok(())
+    }
+
+    fn start_replace_projection_reference(&mut self) -> Result<(), String> {
+        if self.workspace.selected_projected_entities().is_empty() {
+            return Err("Replace Reference: select a projected sketch entity first".into());
+        }
+        self.workspace.clear_selection();
+        let _ = self.try_start_repl_tool("Sketch.ProjectGeometry");
+        self.status_message = "Select an edge or curve to replace the reference with".into();
+        Ok(())
+    }
+
+    /// Replace the associative source reference of the first selected projected 2D sketch entity.
+    #[cfg(test)]
+    pub(in crate::runtime) fn replace_selected_projection_reference(
+        &mut self,
+        source_ref: &str,
+    ) -> Result<bool, String> {
+        let entity = self
+            .workspace
+            .selected_projected_entities()
+            .into_iter()
+            .next()
+            .ok_or_else(|| {
+                "Replace Reference: select a projected sketch entity first".to_owned()
+            })?;
+        let replaced = self
+            .workspace
+            .replace_sketch_projection_source(entity, source_ref)
+            .map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
+        self.status_message = if replaced {
+            "Replaced projection reference".into()
+        } else {
+            "Projection reference unchanged".into()
+        };
+        Ok(replaced)
     }
 
     /// Remove relations of the open 2D sketch as one step of Undo; the geometry stays.

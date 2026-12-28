@@ -70,6 +70,14 @@ fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
         field_control(field, value)
     }));
     append_tool_toggles(recipe, &mut controls);
+    if recipe.kind == SketchToolKind::Text {
+        let enabled = !recipe.text("text").trim().is_empty();
+        controls.push(PanelControlSpec::Button {
+            id: "update".into(),
+            label: "Update".into(),
+            enabled,
+        });
+    }
     controls
 }
 

@@ -149,3 +149,112 @@ fn project_cut_edges_cuts_intersecting_xz_plane_and_refuses_outside_plane() {
     // Log whether coplanar XY succeeded or failed for diagnostic visibility.
     let _ = xy_res;
 }
+
+#[test]
+fn cut_edge_contour_updates_automatically_when_extrusion_depth_parameter_changes() {
+    use crate::{Workspace, WorkspaceHost};
+    use oblikovati_api::{client::Caller, wire::*};
+    use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
+    use oblikovati_storage::MemoryDocumentFiles;
+    use serde_json::json;
+
+    struct SeqGuids(u64);
+    impl GuidSource for SeqGuids {
+        fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
+            self.0 += 1;
+            Ok(format!("4f424c4b-5654-4000-8000-{:012x}", self.0)
+                .parse()
+                .unwrap())
+        }
+    }
+
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SeqGuids(100);
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "1.0");
+    let call_ok = |method: &str, body: serde_json::Value| -> serde_json::Value {
+        let raw = host
+            .call(method, serde_json::to_string(&body).unwrap().as_bytes())
+            .unwrap_or_else(|e| panic!("{method} failed: {e}"));
+        serde_json::from_slice(&raw).unwrap()
+    };
+
+    call_ok(
+        METHOD_DOCUMENTS_CREATE,
+        json!({"type": "part", "name": "CutDepthUpdate"}),
+    );
+    call_ok(METHOD_SKETCH_CREATE, json!({"plane": "XY"}));
+    for (a, b) in [
+        ([-2.0, -1.5], [2.0, -1.5]),
+        ([2.0, -1.5], [2.0, 1.5]),
+        ([2.0, 1.5], [-2.0, 1.5]),
+        ([-2.0, 1.5], [-2.0, -1.5]),
+    ] {
+        call_ok(
+            METHOD_SKETCH_ADD_ENTITY,
+            json!({"sketchIndex": 0, "kind": "line", "points": [a, b]}),
+        );
+    }
+    call_ok(
+        METHOD_PARAMETERS_ADD,
+        json!({"name": "depth", "expression": "10 mm"}),
+    );
+    call_ok(
+        METHOD_FEATURES_ADD,
+        json!({"kind": "extrude", "args": {"sketchIndex": 0, "distance": "depth"}}),
+    );
+
+    let sk_xz = call_ok(METHOD_SKETCH_CREATE, json!({"plane": "XZ"}))["sketchIndex"]
+        .as_i64()
+        .unwrap();
+    let res = call_ok(
+        METHOD_SKETCH_PROJECT_CUT_EDGES,
+        json!({"sketchIndex": sk_xz}),
+    );
+    assert_eq!(res["healthy"], true);
+    assert_eq!(res["created"].as_array().unwrap().len(), 4);
+
+    let max_depth = || -> f64 {
+        let list = call_ok(METHOD_SKETCH_ENTITIES, json!({"sketchIndex": sk_xz}));
+        list["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|e| e.get("points").and_then(|p| p.as_array()))
+            .flatten()
+            .filter_map(|pt| {
+                pt.as_array()
+                    .and_then(|a| a.get(1))
+                    .and_then(|v| v.as_f64())
+            })
+            .fold(0.0_f64, |acc, y| acc.max(y.abs()))
+    };
+    assert!(
+        (max_depth() - 1.0).abs() < 1e-4,
+        "initial cut-edge depth should be 1.0 cm (10 mm), got {}",
+        max_depth()
+    );
+
+    call_ok(
+        METHOD_PARAMETERS_SET,
+        json!({"name": "depth", "expression": "20 mm"}),
+    );
+    assert!(
+        (max_depth() - 2.0).abs() < 1e-4,
+        "updated cut-edge depth should be 2.0 cm (20 mm), got {}",
+        max_depth()
+    );
+
+    call_ok(METHOD_TRANSACTION_UNDO, json!({}));
+    assert!(
+        (max_depth() - 1.0).abs() < 1e-4,
+        "undo should restore cut-edge depth to 1.0 cm, got {}",
+        max_depth()
+    );
+
+    call_ok(METHOD_TRANSACTION_REDO, json!({}));
+    assert!(
+        (max_depth() - 2.0).abs() < 1e-4,
+        "redo should restore cut-edge depth to 2.0 cm, got {}",
+        max_depth()
+    );
+}

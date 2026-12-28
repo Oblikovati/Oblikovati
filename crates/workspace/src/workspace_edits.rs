@@ -271,12 +271,14 @@ impl WorkspaceState {
         let Some(generation) = generation else {
             return Ok(DownstreamRefreshReport::default());
         };
+        if kind == DocumentKind::Part {
+            let _ = self.sync_part_cut_edges(id);
+        }
         self.events.publish(DomainEvent::DocumentCommitted {
             id,
             kind,
             generation,
         });
-        // After undo, the older state of the document has older copies of its sources.
         self.refresh_links(id)?;
         self.refresh_downstream(id)
     }

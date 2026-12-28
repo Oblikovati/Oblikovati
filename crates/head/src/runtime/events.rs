@@ -288,7 +288,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.edit_shell_panel_field(field_id, value);
             return;
         }
-        if self.browse_for_model(field_id)
+        if self.press_text_update_button(field_id, &value)
+            || self.browse_for_model(field_id)
             || self.press_table_button(field_id)
             || self.edit_label_text(field_id)
             || self.apply_sliceless_assembly_field_change(field_id, &value)
@@ -298,6 +299,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.keep_editor_choice(field_id, &value);
         self.apply_shared_panel_field_change(field_id, value);
+    }
+
+    fn press_text_update_button(&mut self, field_id: &str, value: &PanelValue) -> bool {
+        let clicked = field_id == "update"
+            && matches!(value, PanelValue::Toggle(true))
+            && self.active_sketch_tool().as_deref() == Some("Sketch.Text");
+        if clicked {
+            self.commit_panel_tool(true);
+        }
+        clicked
     }
 
     /// Edit the shared property panel, then forward to the REPL tool.

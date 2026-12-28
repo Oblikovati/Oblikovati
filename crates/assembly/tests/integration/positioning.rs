@@ -411,3 +411,40 @@ fn a_contradiction_stays_with_its_relationship_until_that_goes_away() {
     let state = health(&mut assembly);
     assert_ne!(state.status, "inconsistent", "the gap has a place now");
 }
+
+#[test]
+fn constraint_set_assembly_offset_and_occ_flush_converge_when_grounded_matches_offset() {
+    let part = block([1.0; 3]);
+    let mut consistent = WireAssembly::with_part(part.clone(), &[[0.0, 0.0, 0.5], [6.0, 0.0, 0.0]]);
+    consistent
+        .document
+        .set_occurrence_grounded(1, true)
+        .unwrap();
+    for (plane, offset) in [("XY Plane", 0.5), ("YZ Plane", 0.0), ("XZ Plane", 0.0)] {
+        let req = json!({"a": on(0, plane), "b": on(2, plane), "offset": offset});
+        let added = constrain(&mut consistent, METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH, req);
+        assert_eq!(added.health, "healthy");
+    }
+    for plane in ["YZ Plane", "XZ Plane", "XY Plane"] {
+        let req = json!({"a": on(2, plane), "b": on(1, plane), "offset": 0.0});
+        let added = constrain(&mut consistent, METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH, req);
+        assert_eq!(added.health, "healthy");
+    }
+    assert!(health(&mut consistent).converged);
+    near(position(&consistent.component(2)), [0.0, 0.0, 0.5]);
+
+    // When the grounded reference sits at z = 0 instead of z = 5 mm, the 5 mm vs 0 mm XY
+    // Flush pair is a genuine geometric conflict and must report inconsistent.
+    let mut conflicting = grounded(part, &[[6.0, 0.0, 0.0]]);
+    for (plane, offset) in [("XY Plane", 0.5), ("YZ Plane", 0.0), ("XZ Plane", 0.0)] {
+        let req = json!({"a": on(0, plane), "b": on(2, plane), "offset": offset});
+        constrain(&mut conflicting, METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH, req);
+    }
+    let bad = constrain(
+        &mut conflicting,
+        METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH,
+        json!({"a": on(2, "XY Plane"), "b": on(1, "XY Plane"), "offset": 0.0}),
+    );
+    assert_eq!(bad.health, "inconsistent");
+    assert!(!health(&mut conflicting).converged);
+}
