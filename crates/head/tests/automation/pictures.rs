@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Find where the picture of the real window changes.
-use super::{Window, capture};
+use super::{Window, capture_window};
 use serde_json::json;
 use std::path::Path;
 
@@ -16,16 +16,16 @@ pub(super) struct Pictures<'a> {
 impl<'a> Pictures<'a> {
     pub(super) fn new(window: &mut Window, folder: &'a Path) -> Self {
         let ask = json!({"path": folder.join("size.png")});
-        let size = window.call("viewport.capture", ask).unwrap();
+        let size = window.call("viewport.captureWindow", ask).unwrap();
         let width = size["width"].as_u64().unwrap() as usize;
         Self { folder, width }
     }
 
     /// The picture after the window is settled: a layout can need more than one frame.
     pub(super) fn take(&self, window: &mut Window, name: &str) -> Vec<u8> {
-        let mut last = capture(window, &self.folder.join(name));
+        let mut last = capture_window(window, &self.folder.join(name));
         for _ in 0..10 {
-            let next = capture(window, &self.folder.join(name));
+            let next = capture_window(window, &self.folder.join(name));
             if next == last {
                 return next;
             }
