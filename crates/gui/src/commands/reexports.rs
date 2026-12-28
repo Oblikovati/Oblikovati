@@ -15,7 +15,9 @@ pub use super::misc::GuiSelectionMode;
 pub use super::presentation::{
     GuiDocumentStorage, GuiPreviewImage, GuiProject, GuiProjectGroup, GuiProjectSettings,
 };
-pub use super::state::{GuiAuthoringContext, GuiCommandState, GuiWindowChrome};
+pub use super::state::{
+    GuiAuthoringContext, GuiCommandState, GuiFreeformDisplay, GuiWindowChrome,
+};
 #[cfg(test)]
 #[path = "reexports/tests.rs"]
 mod tests;

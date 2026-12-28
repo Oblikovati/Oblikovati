@@ -111,7 +111,10 @@ pub(crate) enum RibbonPanel {
 impl RibbonPanel {
     /// The way out of a sketch or of an edit in place must not hide in a narrow window.
     pub(crate) const fn stays_expanded(self) -> bool {
-        matches!(self, Self::Exit | Self::Sketch3DExit | Self::InPlaceReturn)
+        matches!(
+            self,
+            Self::Exit | Self::Sketch3DExit | Self::FreeformExit | Self::InPlaceReturn
+        )
     }
 
     pub(crate) fn label(self) -> &'static str {

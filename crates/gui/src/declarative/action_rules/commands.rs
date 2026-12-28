@@ -26,6 +26,9 @@ fn command(id: &str, state: &GuiCommandState) -> bool {
         let in_sketch = state.active_sketch.is_some() || state.active_spatial_sketch.is_some();
         return in_sketch && !state.transaction_open;
     }
+    if id == "Freeform.AddDistance" && !state.freeform_display.smooth {
+        return false;
+    }
     let target = in_place_return::has_target(id, state).unwrap_or(true);
     let held = state.drawing_updates_deferred && drawing_command_needs_model(id);
     let blocked_in_express =

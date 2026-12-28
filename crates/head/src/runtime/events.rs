@@ -300,6 +300,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .shell
             .property_panel_mut()
             .edit_field(field_id, value.clone());
+        if self.is_head_owned_contextual_panel() {
+            return;
+        }
         let local_panel = self.part_panel.is_active();
         if !local_panel || self.workspace.repl().active_tool().is_some() {
             self.forward_repl_field_change(field_id, value);
@@ -381,6 +384,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn commit_owned_declarative_panel(&mut self, keep_open: bool) -> bool {
         if self.shell.active_shell_panel().is_some() {
             self.commit_shell_panel(keep_open);
+            return true;
+        }
+        if self.commit_head_owned_contextual_panel(keep_open) {
             return true;
         }
         self.commit_viewport_panel(keep_open)

@@ -37,9 +37,8 @@ pub(super) fn draw_part_and_surface(d: &mut PanelDraw<'_, '_>, panel: RibbonPane
 fn draw_freeform_and_surface(d: &mut PanelDraw<'_, '_>, panel: RibbonPanel) -> bool {
     let (ui, o, s, ic, a) = (d.ui, d.origin, d.state, d.owners.icons, &mut *d.actions);
     match panel {
-        RibbonPanel::PartFreeform | RibbonPanel::FreeformCreate => {
-            muted::part_freeform_controls(ui, o, s, ic, a)
-        }
+        RibbonPanel::PartFreeform => muted::part_freeform_controls(ui, o, s, ic, a),
+        RibbonPanel::FreeformCreate => freeform::freeform_create_controls(ui, o, s, ic, a),
         RibbonPanel::FreeformEdit => freeform::freeform_edit_controls(ui, o, s, ic, a),
         RibbonPanel::FreeformModify => freeform::freeform_modify_controls(ui, o, s, ic, a),
         RibbonPanel::FreeformTools => freeform::freeform_tools_controls(ui, o, s, ic, a),

@@ -52,6 +52,7 @@ mod free_move;
 mod gui_documents;
 mod guid_source;
 pub mod in_place_edit;
+mod freeform_commands;
 mod input_routing;
 mod key_routing;
 mod line_menu;
