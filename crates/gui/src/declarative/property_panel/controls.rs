@@ -63,26 +63,40 @@ pub(super) fn draw_controls(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     for control in &mut section.controls {
-        let _state = ui.begin_disabled(fields.disabled.contains(control.id()));
-        let _refused = fields.refusal_color(ui, control.id());
-        let is_drawn = draw_text_input(ui, control, fields, events)
-            || draw_quantity_input(ui, control, fields.parameters, events)
-            || draw_choice(ui, control, fields.lists, events);
-        if !is_drawn {
-            draw_control(ui, control, active_selector, custom_drawer, events);
-        }
+        draw_one_control(
+            (ui, control, fields),
+            active_selector,
+            custom_drawer,
+            events,
+        );
+    }
+}
+
+fn draw_one_control(
+    (ui, control, fields): (&Ui, &mut PanelControlSpec, &FieldStates<'_>),
+    active: &mut Option<String>,
+    drawer: &mut Option<CustomViewDrawer<'_>>,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    let disabled = fields.disabled.contains(control.id());
+    let _state = ui.begin_disabled(disabled);
+    let _refused = fields.refusal_color(ui, control.id());
+    let drawn = draw_text_input(ui, control, fields, events)
+        || draw_quantity_input(ui, control, fields, events)
+        || draw_choice(ui, control, fields.lists, events);
+    if !drawn {
+        draw_control((ui, control, !disabled), active, drawer, events);
     }
 }
 
 fn draw_control(
-    ui: &Ui,
-    control: &mut PanelControlSpec,
+    (ui, control, enabled): (&Ui, &mut PanelControlSpec, bool),
     active_selector: &mut Option<String>,
     custom_drawer: &mut Option<CustomViewDrawer<'_>>,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     if let Some((field, count)) = SelectorField::from_control(control) {
-        field.draw(ui, count, active_selector, events);
+        field.draw(ui, count, enabled, active_selector, events);
     } else {
         draw_simple_control(ui, control, custom_drawer, events);
     }
@@ -185,11 +199,12 @@ impl<'a> SelectorField<'a> {
         &self,
         ui: &Ui,
         selected_count: &mut usize,
+        enabled: bool,
         active_selector: &mut Option<String>,
         events: &mut Vec<PropertyPanelEvent>,
     ) {
         let is_active = active_selector.as_deref() == Some(self.id);
-        if self.draw_button(ui, *selected_count, is_active) {
+        if self.draw_button(ui, *selected_count, is_active, enabled) {
             self.activate(active_selector, events);
         }
         if *selected_count > 0 && draw_clear_button(ui, self.id, self.label) {
@@ -208,7 +223,7 @@ impl<'a> SelectorField<'a> {
     }
 
     /// True when the user clicked the button.
-    fn draw_button(&self, ui: &Ui, selected_count: usize, is_active: bool) -> bool {
+    fn draw_button(&self, ui: &Ui, selected_count: usize, is_active: bool, enabled: bool) -> bool {
         let Self { id, label, .. } = *self;
         let range = match self.max_count {
             Some(max) => format!("{selected_count}/{max}"),
@@ -221,7 +236,7 @@ impl<'a> SelectorField<'a> {
         });
         let clicked = ui.push_button(format!("{caption}##sel-{id}"));
         let role = crate::GuiAccessibleRole::Button;
-        crate::declarative::accessible_values::record_last_value(ui, role, label, &range, true);
+        crate::declarative::accessible_values::record_last_value(ui, role, label, &range, enabled);
         clicked
     }
 }

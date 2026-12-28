@@ -80,10 +80,43 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Vec::new();
         };
         let mut rows = entity_menu_rows(self.workspace.spatial_entity_menu_flags(id, is_point));
-        if !is_point && self.is_included_curve(id) {
-            push_included_curve_rows(&mut rows);
+        if !is_point {
+            self.append_special_curve_rows(id, &mut rows);
         }
         rows
+    }
+
+    fn append_special_curve_rows(&self, id: u64, rows: &mut Vec<GuiViewportMenuRow>) {
+        if self.is_included_curve(id) {
+            push_included_curve_rows(rows);
+        }
+        if self.is_helical_curve(id) {
+            rows.insert(
+                0,
+                row(
+                    "Edit Helical Curve",
+                    GuiShellAction::Command("Sketch3D.HelicalCurve"),
+                ),
+            );
+            if !rows.iter().any(|r| r.label == "Display Curvature") {
+                rows.push(row(
+                    "Display Curvature",
+                    GuiShellAction::RunCommand(CURVATURE_COMB.into()),
+                ));
+            }
+        }
+    }
+
+    fn is_helical_curve(&self, id: u64) -> bool {
+        let Some(part) = self.workspace.active_document().and_then(|it| it.as_part()) else {
+            return false;
+        };
+        part.document()
+            .sketches()
+            .spatial_sketches()
+            .iter()
+            .filter(|s| s.editing())
+            .any(|s| s.helices().iter().any(|h| h.id.0 == id))
     }
 
     fn is_included_curve(&self, id: u64) -> bool {

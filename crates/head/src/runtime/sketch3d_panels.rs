@@ -71,7 +71,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(kind) = self.sketch3d_panels.active_panel() else {
             return false;
         };
-        if self.dismiss_sketch3d_error_edit(field_id) {
+        if self.try_handle_sketch3d_button_edit(kind, field_id) {
             return true;
         }
         let panel = self.shell.property_panel_mut();
@@ -106,6 +106,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.follow_equation_system(field, text);
         }
         self.sync_project_to_surface_direction_enabled(kind, field, text);
+        self.sync_helical_curve_fields(kind, field, text);
         self.status_message = match kind {
             Sketch3DPanelKind::EquationCurve | Sketch3DPanelKind::Dimension => kind.prompt().into(),
             _ => format!("{}: updated {field}", kind.title()),
@@ -158,6 +159,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } = &action
         {
             self.sync_sketch3d_pick_panel(*kind, target_id.as_deref(), *pick_count);
+            self.maybe_note_panel_face_pick(*kind, target_id.as_deref(), entity);
         }
         Some((action, target_id))
     }
@@ -344,6 +346,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// assert!(!rt.cancel_sketch3d_panel());
     /// ```
     pub fn cancel_sketch3d_panel(&mut self) -> bool {
+        let include_had_pick = self.sketch3d_panels.active_panel()
+            == Some(Sketch3DPanelKind::IncludeGeometry)
+            && !self.sketch3d_panels.selector_picks("geometry").is_empty();
         if !self.sketch3d_panels.cancel() {
             return false;
         }
@@ -351,6 +356,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.close_property_panel();
         self.escape_active_sketch3d_repl_tool();
         self.status_message = "Ready".into();
+        if include_had_pick && let Some(id) = self.last_included_curve_id() {
+            self.note_included_curve_cue(id);
+            self.status_message = "Ready".into();
+        }
         true
     }
 

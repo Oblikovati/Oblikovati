@@ -101,9 +101,36 @@ fn context_menu_offers_copy_curvature_export(world: &mut BddWorld) {
     assert_a11y_contains(world, "Export Object");
 }
 
+fn helix_start_endpoint(world: &BddWorld) -> [f64; 3] {
+    let sid = crate::steps::sketch3d::arc::live::sketch_index(world);
+    let helix = crate::steps::sketch3d::constraint_ops::first_entity_of_kind(
+        world,
+        sid,
+        SKETCH3_D_ENTITY_HELICAL.0.as_ref(),
+    );
+    let pts = helix.points.as_deref().expect("helix points");
+    let p = pts
+        .get(2)
+        .or_else(|| pts.first())
+        .and_then(Option::as_deref)
+        .expect("helix start point");
+    [p[0], p[1], p[2]]
+}
+
+fn aim_at_helix_endpoint(world: &mut BddWorld, tag: &str) {
+    let pt = helix_start_endpoint(world);
+    crate::steps::sketch3d::constraint_ops::set_camera_view(
+        world,
+        [pt[0], pt[1], pt[2] + 5.0],
+        pt,
+        tag,
+    );
+}
+
 #[when("the user clicks an unobstructed endpoint of the helical curve")]
 fn click_unobstructed_helix_endpoint(world: &mut BddWorld) {
-    click_viewport(world, 30, 40);
+    aim_at_helix_endpoint(world, "helix-endpoint-click");
+    click_viewport(world, 0, 0);
 }
 
 #[then("the list includes Point and Curve for 3D Sketch1")]
@@ -159,7 +186,8 @@ fn helix_and_axis_unselected(world: &mut BddWorld) {
     "the user clicks an unobstructed helix endpoint and chooses Point from the selection candidate list"
 )]
 fn click_endpoint_and_choose_point(world: &mut BddWorld) {
-    click_viewport(world, 30, 40);
+    aim_at_helix_endpoint(world, "helix-endpoint-choose-point");
+    click_viewport(world, 0, 0);
     click_control(world, "Show candidates");
     click_control(world, "Point");
 }

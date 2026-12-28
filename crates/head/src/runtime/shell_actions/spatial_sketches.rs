@@ -7,9 +7,37 @@
 use super::{WireRequest, requests};
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::*;
-use oblikovati_foundation::DocumentSketchId;
-use oblikovati_gui::GuiShellAction;
+use oblikovati_command_core::{PanelControlSpec, PanelValue, ToolLaunchMode};
+use oblikovati_foundation::{DocumentSketchId, FeatureId};
+use oblikovati_gui::{GuiShellAction, Sketch3DPanelKind};
 use oblikovati_workspace::DocumentFiles;
+
+const SILHOUETTE_CHILD_TAG: u64 = 1 << 60;
+const PROJECT_CHILD_TAG: u64 = 1 << 61;
+
+pub(in crate::runtime) type SpatialSketchRow =
+    (DocumentSketchId, bool, Vec<(DocumentSketchId, String)>);
+
+type SilhouetteChildData = (String, [f64; 3], bool, bool);
+type ProjectChildData = (String, String, &'static str, Option<&'static str>);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SpatialChildKind {
+    Silhouette,
+    ProjectToSurface,
+}
+
+#[derive(Clone, Debug)]
+struct SpatialChildRow {
+    name: String,
+    kind: SpatialChildKind,
+    sketch_id: DocumentSketchId,
+    entity_id: u64,
+}
+
+fn spatial_child_row_id(tag: u64, sketch: DocumentSketchId, entity: u64) -> DocumentSketchId {
+    DocumentSketchId(tag | ((sketch.0 & 0x000F_FFFF) << 24) | (entity & 0x00FF_FFFF))
+}
 
 type Request = Result<WireRequest, String>;
 
@@ -61,6 +89,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn edit_chosen_spatial_sketch(&mut self) -> Result<(), String> {
         let chosen = self.selected_browser_sketch().map(DocumentSketchId);
+        if let Some(child) = chosen.and_then(|id| self.find_spatial_child(id)) {
+            return self.open_spatial_child_edit(&child);
+        }
         let index = chosen.and_then(|id| self.spatial_index(id));
         let index =
             index.ok_or("Edit 3D Sketch: expected one 3D sketch, selected in the browser")?;
@@ -68,6 +99,122 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.run_request(&open_request(index)?)?;
         self.status_message = "Editing 3D sketch".into();
         Ok(())
+    }
+
+    fn find_spatial_child(&self, id: DocumentSketchId) -> Option<SpatialChildRow> {
+        let part = self.workspace.active_document()?.as_part()?;
+        part.document()
+            .sketches()
+            .spatial_sketches()
+            .iter()
+            .find_map(|s| {
+                let sil = s.silhouette_curves().iter().map(|c| (c.id.0, c.ordinal));
+                let proj = s.projected_curves().iter().map(|c| (c.id.0, c.ordinal));
+                find_child_in_sketch(s.id(), sil, proj, id)
+            })
+    }
+
+    fn open_spatial_child_edit(&mut self, child: &SpatialChildRow) -> Result<(), String> {
+        match child.kind {
+            SpatialChildKind::Silhouette => self.open_silhouette_child_edit(child),
+            SpatialChildKind::ProjectToSurface => self.open_project_child_edit(child),
+        }
+    }
+
+    fn open_silhouette_child_edit(&mut self, child: &SpatialChildRow) -> Result<(), String> {
+        let (body_name, direction, ex_str, ex_int) = self.read_silhouette_child(child)?;
+        self.open_sketch3d_panel(
+            Sketch3DPanelKind::SilhouetteCurve,
+            child_edit_mode(child.entity_id),
+        );
+        let body_ref = self.body_ref_for_name(&body_name);
+        let dir = axis_ref_for_direction(direction);
+        let _ = self.apply_sketch3d_field_edit("faces", PanelValue::Selection(vec![body_ref]));
+        let _ =
+            self.apply_sketch3d_field_edit("direction", PanelValue::Selection(vec![dir.into()]));
+        let _ = self.apply_sketch3d_field_edit("excludeStraightFaces", PanelValue::Toggle(ex_str));
+        let _ = self.apply_sketch3d_field_edit("excludeInternalFaces", PanelValue::Toggle(ex_int));
+        self.status_message = "Select faces to exclude".into();
+        Ok(())
+    }
+
+    fn read_silhouette_child(
+        &self,
+        child: &SpatialChildRow,
+    ) -> Result<SilhouetteChildData, String> {
+        let err = || format!("Edit {}: silhouette curve not found", child.name);
+        let part = self.workspace.active_document().and_then(|d| d.as_part());
+        let part = part.ok_or_else(err)?;
+        let sketches = part.document().sketches().spatial_sketches();
+        let sketch = sketches.iter().find(|s| s.id() == child.sketch_id);
+        let c = sketch
+            .and_then(|s| {
+                s.silhouette_curves()
+                    .iter()
+                    .find(|c| c.id.0 == child.entity_id)
+            })
+            .ok_or_else(err)?;
+        let flags = (c.exclude_straight_faces, c.exclude_internal_faces);
+        Ok((c.body_name.clone(), c.direction, flags.0, flags.1))
+    }
+
+    fn body_ref_for_name(&mut self, name: &str) -> String {
+        self.active_body_rows()
+            .ok()
+            .and_then(|rows| rows.into_iter().find(|b| b.name == name))
+            .map_or_else(|| "body/0".to_owned(), |b| format!("body/{}", b.index))
+    }
+
+    fn open_project_child_edit(&mut self, child: &SpatialChildRow) -> Result<(), String> {
+        let (face_ref, curve_ref, output, axis_ref) = self.read_project_child(child)?;
+        self.open_sketch3d_panel(
+            Sketch3DPanelKind::ProjectToSurface,
+            child_edit_mode(child.entity_id),
+        );
+        let _ = self.apply_sketch3d_field_edit("faces", PanelValue::Selection(vec![face_ref]));
+        let _ = self.apply_sketch3d_field_edit("curves", PanelValue::Selection(vec![curve_ref]));
+        let _ = self.apply_sketch3d_field_edit("output", PanelValue::Choice(output.into()));
+        if let Some(axis) = axis_ref {
+            let _ = self
+                .apply_sketch3d_field_edit("direction", PanelValue::Selection(vec![axis.into()]));
+        }
+        Ok(())
+    }
+
+    fn read_project_child(&self, child: &SpatialChildRow) -> Result<ProjectChildData, String> {
+        let part = self.workspace.active_document().and_then(|d| d.as_part());
+        let err = || format!("Edit {}: projected curve not found", child.name);
+        let part = part.ok_or_else(err)?;
+        let sketches = part.document().sketches().spatial_sketches();
+        let sketch = sketches.iter().find(|s| s.id() == child.sketch_id);
+        let curves = sketch.map(|s| s.projected_curves()).unwrap_or_default();
+        let c = curves
+            .iter()
+            .find(|c| c.id.0 == child.entity_id)
+            .ok_or_else(err)?;
+        let mode = format!("{:?}", c.output_mode);
+        let dir = c.direction.map(|d| d.label());
+        Ok(project_child_fields(
+            c.face.map(|f| f.face_index),
+            c.source_line.0,
+            &mode,
+            dir,
+        ))
+    }
+
+    /// The most recently included curve in the active 3D sketch, if any.
+    pub(in crate::runtime) fn last_included_curve_id(&self) -> Option<u64> {
+        let part = self
+            .workspace
+            .active_document()
+            .and_then(|it| it.as_part())?;
+        let sketch = part
+            .document()
+            .sketches()
+            .spatial_sketches()
+            .iter()
+            .find(|s| s.editing())?;
+        sketch.included_curves().last().map(|c| c.id.0)
     }
 
     fn finish_spatial_sketch(&mut self) -> Result<(), String> {
@@ -146,8 +293,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn open_driven_spatial_dimension(&mut self) {
-        use oblikovati_command_core::{PanelControlSpec, ToolLaunchMode};
-        use oblikovati_gui::Sketch3DPanelKind;
         self.open_sketch3d_panel(Sketch3DPanelKind::Dimension, ToolLaunchMode::Create);
         if let Some(mut spec) = self.shell.property_panel().active_spec().cloned() {
             for control in spec.sections.iter_mut().flat_map(|s| &mut s.controls) {
@@ -164,20 +309,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The 3D sketch that is open in the active part.
     pub(in crate::runtime) fn edited_spatial_sketch(&self) -> Option<DocumentSketchId> {
         let mut sketches = self.spatial_sketches().into_iter();
-        sketches.find(|(_, open)| *open).map(|(id, _)| id)
+        sketches.find(|(_, open, _)| *open).map(|(id, _, _)| id)
     }
 
-    /// Each 3D sketch of the active part, and if it is open.
-    pub(in crate::runtime) fn spatial_sketches(&self) -> Vec<(DocumentSketchId, bool)> {
+    /// Each 3D sketch of the active part, whether it is open, and its projected child curve rows.
+    pub(in crate::runtime) fn spatial_sketches(&self) -> Vec<SpatialSketchRow> {
         let part = self.workspace.active_document().and_then(|it| it.as_part());
         let sketches = part.map(|part| part.document().sketches().spatial_sketches());
-        let sketches = sketches.unwrap_or_default().iter();
-        sketches.map(|it| (it.id(), it.editing())).collect()
+        sketches
+            .unwrap_or_default()
+            .iter()
+            .map(|s| {
+                let sil = s.silhouette_curves().iter().map(|c| (c.id.0, c.ordinal));
+                let proj = s.projected_curves().iter().map(|c| (c.id.0, c.ordinal));
+                (
+                    s.id(),
+                    s.editing(),
+                    spatial_child_entries(s.id(), sil, proj),
+                )
+            })
+            .collect()
     }
 
     fn spatial_index(&self, id: DocumentSketchId) -> Option<i64> {
         let sketches = self.spatial_sketches();
-        let place = sketches.iter().position(|(known, _)| *known == id)?;
+        let place = sketches.iter().position(|(known, _, _)| *known == id)?;
         wire_count(place).ok()
     }
 
@@ -228,4 +384,96 @@ fn open_request(sketch_index: i64) -> Request {
 
 fn wire_count(count: usize) -> Result<i64, String> {
     i64::try_from(count).map_err(|_| format!("3D sketch {count}: expected a number of the API"))
+}
+
+fn child_edit_mode(entity_id: u64) -> ToolLaunchMode {
+    FeatureId::new(entity_id)
+        .map(|target_id| ToolLaunchMode::Edit { target_id })
+        .unwrap_or(ToolLaunchMode::Create)
+}
+
+fn axis_ref_for_direction([dx, dy, dz]: [f64; 3]) -> &'static str {
+    if dx.abs() >= dy.abs() && dx.abs() >= dz.abs() {
+        "origin/axis/x"
+    } else if dy.abs() >= dz.abs() {
+        "origin/axis/y"
+    } else {
+        "origin/axis/z"
+    }
+}
+
+fn spatial_child_entries(
+    id: DocumentSketchId,
+    sil: impl Iterator<Item = (u64, u64)>,
+    proj: impl Iterator<Item = (u64, u64)>,
+) -> Vec<(DocumentSketchId, String)> {
+    let sil = sil.map(|(eid, ord)| {
+        (
+            spatial_child_row_id(SILHOUETTE_CHILD_TAG, id, eid),
+            format!("Silhouette Curve{ord}"),
+        )
+    });
+    let proj = proj.map(|(eid, ord)| {
+        (
+            spatial_child_row_id(PROJECT_CHILD_TAG, id, eid),
+            format!("Project to Surface{ord}"),
+        )
+    });
+    sil.chain(proj).collect()
+}
+
+fn find_child_in_sketch(
+    sid: DocumentSketchId,
+    sil: impl Iterator<Item = (u64, u64)>,
+    proj: impl Iterator<Item = (u64, u64)>,
+    target: DocumentSketchId,
+) -> Option<SpatialChildRow> {
+    let hit = |tag| move |&(e, _): &(u64, u64)| spatial_child_row_id(tag, sid, e) == target;
+    if let Some((e, o)) = sil.into_iter().find(hit(SILHOUETTE_CHILD_TAG)) {
+        let name = format!("Silhouette Curve{o}");
+        return Some(make_child_row(sid, e, name, SpatialChildKind::Silhouette));
+    }
+    let (e, o) = proj.into_iter().find(hit(PROJECT_CHILD_TAG))?;
+    let name = format!("Project to Surface{o}");
+    Some(make_child_row(
+        sid,
+        e,
+        name,
+        SpatialChildKind::ProjectToSurface,
+    ))
+}
+
+fn make_child_row(
+    sketch_id: DocumentSketchId,
+    entity_id: u64,
+    name: String,
+    kind: SpatialChildKind,
+) -> SpatialChildRow {
+    SpatialChildRow {
+        name,
+        kind,
+        sketch_id,
+        entity_id,
+    }
+}
+
+fn project_child_fields(
+    face_index: Option<usize>,
+    source_line: u64,
+    mode_dbg: &str,
+    dir_label: Option<&str>,
+) -> (String, String, &'static str, Option<&'static str>) {
+    let face_ref = face_index.map_or_else(|| "face:0".into(), |i| format!("face:{i}"));
+    let curve_ref = format!("entity:{source_line}");
+    let output = match mode_dbg {
+        "ClosestPoint" => "Project to Closest Point",
+        "WrapToSurface" => "Wrap to Surface",
+        _ => "Project Along Vector",
+    };
+    let axis = dir_label.map(|l| match l {
+        "X Axis" => "origin/axis/x",
+        "Y Axis" => "origin/axis/y",
+        _ => "origin/axis/z",
+    });
+    (face_ref, curve_ref, output, axis)
 }
