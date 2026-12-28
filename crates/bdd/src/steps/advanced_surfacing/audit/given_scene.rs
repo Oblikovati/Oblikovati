@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Saved-document audit Given steps (part 2: scene, locators, layers, rigs, #4405).
 
+use super::super::domain_checks::create_creased_freeform_box;
 use super::super::eval::blackbox::ensure_surface_patch;
 use super::super::shared::create_nurbs_primitive;
 use super::verify::{ensure_quoted_collections, ensure_quoted_layers_if_mentioned};
@@ -113,8 +114,20 @@ fn given_audit_group_22(world: &mut BddWorld, step: &Step) {
     a subdivision cube with one cage edge creased at 10 and all other edges smooth\
     )$")]
 fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
-    ensure_surface_patch(world, "AuditSrf23");
-    ensure_quoted_collections(world, &step.value);
+    match step.value.as_str() {
+        "a subdivision body with one creased edge that I have uncreased" => {
+            create_creased_freeform_box(world, "AuditSubD", 0.0);
+        }
+        "a subdivision cube primitive with one cage edge creased at 10"
+        | "a subdivision cube with one cage edge creased at 10 and all other edges smooth"
+        | "a subdivision body imported from an OBJ file with one edge creased at sharpness 10" => {
+            create_creased_freeform_box(world, "AuditSubD", 1.0);
+        }
+        _ => {
+            ensure_surface_patch(world, "AuditSrf23");
+            ensure_quoted_collections(world, &step.value);
+        }
+    }
 }
 
 #[given(regex = "^(?:\

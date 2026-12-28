@@ -2,8 +2,9 @@
 //! Saved-document audit When steps (save, reopen, edit, options, #4405).
 
 use super::super::{
+    domain_checks::save_close_and_reopen_active_part,
     eval::blackbox::{ensure_cv_curve, ensure_surface_patch},
-    shared::{ensure_part_doc, exec_cmd},
+    shared::{ensure_part_doc, exec_cmd, list_model_features},
 };
 use super::verify::{create_next_numbered_layer, quoted_literals, rename_layer_by_name};
 use crate::world::BddWorld;
@@ -253,6 +254,14 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value == "I save the document and reopen it"
+        && list_model_features(world)
+            .iter()
+            .any(|f| f.kind.to_ascii_lowercase().contains("freeform"))
+    {
+        save_close_and_reopen_active_part(world);
+        return;
+    }
     if step.value.contains("Edit Feature")
         || step.value == "I save the document, close it and open it again"
         || step.value == "I save the document and reopen it"
