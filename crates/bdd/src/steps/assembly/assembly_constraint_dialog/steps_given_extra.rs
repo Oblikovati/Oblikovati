@@ -148,6 +148,7 @@ fn given_angle_sol1_70_named(world: &mut BddWorld) {
     set_expanded(world, true);
     set_name(world, "AngleCapture");
     accept_dialog(world);
+    crate::steps::assembly::helpers::wait_for_widget(world, "AngleCapture");
 }
 
 pub(in crate::steps::assembly) fn apply_angle_limits_gui(

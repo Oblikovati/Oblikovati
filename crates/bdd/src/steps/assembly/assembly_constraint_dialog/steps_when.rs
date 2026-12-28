@@ -251,9 +251,13 @@ fn when_pick_first_planar_face(world: &mut BddWorld) {
 #[when("selects a planar face on another solid")]
 #[when("the user clicks the observed planar face on another solid")]
 #[when("the user selects the second solid face")]
-#[when("the user picks the captured planar face on the second occurrence")]
 fn when_pick_second_planar_face(world: &mut BddWorld) {
     pick_viewport_geom(world, 1, TargetGeom::PlanarFace);
+}
+
+#[when("the user picks the captured planar face on the second occurrence")]
+fn when_pick_captured_planar_on_second(world: &mut BddWorld) {
+    super::viewport_pick::pick_planar_on_other_occurrence(world, 1);
 }
 
 #[when("the user selects another solid face")]

@@ -4,7 +4,7 @@
 use super::{
     actions::{click_widget_live, right_click_widget_fast, type_into_widget},
     state::{find_constraint_by_kind, last_browser_relationship},
-    wire_ops::{commit_constraint_wire, redo_wire, solve_and_refresh_wire, undo_wire},
+    wire_ops::{commit_constraint_wire, redo_wire, refresh_constraints_wire, undo_wire},
 };
 use crate::steps::assembly::geometry_refs::{FACING_SIDE, Y_EDGE};
 use crate::{steps::assembly::helpers::wait_for_widget, world::BddWorld};
@@ -121,8 +121,21 @@ pub(super) fn drive_set_end(world: &mut BddWorld, text: &str) {
     type_into_widget(world, "End", text);
 }
 
+fn wait_widget_enabled(world: &BddWorld, label: &str) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while std::time::Instant::now() < deadline {
+        if let Ok(nodes) = world.query_widgets()
+            && crate::a11y::find_widget_by_name(&nodes, label).is_some_and(|n| n.enabled)
+        {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(30));
+    }
+}
+
 pub(super) fn drive_play_forward(world: &mut BddWorld) {
     let button = drive_button(world, ">", "Play Forward");
+    wait_widget_enabled(world, button);
     click_widget_live(world, button);
 }
 
@@ -138,26 +151,20 @@ fn drive_button(world: &BddWorld, constraint: &'static str, joint: &'static str)
 
 pub(super) fn drive_play_backward(world: &mut BddWorld) {
     let button = drive_button(world, "<", "Play Reverse");
+    wait_widget_enabled(world, button);
     click_widget_live(world, button);
 }
 
 pub(super) fn drive_go_end(world: &mut BddWorld) {
+    wait_widget_enabled(world, ">|");
     click_widget_live(world, ">|");
 }
 
 pub(super) fn drive_accept(world: &mut BddWorld) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while std::time::Instant::now() < deadline {
-        if let Ok(nodes) = world.query_widgets()
-            && crate::a11y::find_widget_by_name(&nodes, "OK").is_some_and(|n| n.enabled)
-        {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(30));
-    }
+    wait_widget_enabled(world, "OK");
     click_widget_live(world, "OK");
     world.assembly.active_dialog = None;
-    solve_and_refresh_wire(world);
+    refresh_constraints_wire(world);
 }
 
 pub(super) fn drive_cancel(world: &mut BddWorld) {

@@ -267,7 +267,6 @@ fn build_preview(
     sources: &AssemblySources,
     key: RelationshipKey,
 ) -> Result<RelationshipPreview, WorkspaceError> {
-    let known = unhealthy(before);
     let frame = match key {
         RelationshipKey::Joint(id) => AssemblyCommandSlice::joint_frame(after, sources, id),
         RelationshipKey::Constraint(_) => None,
@@ -275,10 +274,24 @@ fn build_preview(
     Ok(RelationshipPreview {
         key,
         moved: moved_components(before, after)?,
-        conflicts: unhealthy(after).difference(&known).copied().collect(),
+        conflicts: preview_conflicts(before, after, key),
         frame,
         collides: false,
     })
+}
+
+fn preview_conflicts(
+    before: &AssemblyDocument,
+    after: &AssemblyDocument,
+    key: RelationshipKey,
+) -> Vec<RelationshipKey> {
+    let known = unhealthy(before);
+    let after_unhealthy = unhealthy(after);
+    let mut conflicts: Vec<_> = after_unhealthy.difference(&known).copied().collect();
+    if conflicts.is_empty() && after_unhealthy.contains(&key) {
+        conflicts.push(key);
+    }
+    conflicts
 }
 
 fn unit_dimension(unit: &str) -> Dimension {

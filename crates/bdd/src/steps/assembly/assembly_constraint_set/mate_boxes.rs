@@ -87,7 +87,12 @@ fn find_box_top_and_bottom_face_keys(world: &mut BddWorld) -> (String, String) {
     let docs = list_documents(world);
     let asm_id = docs
         .iter()
-        .find(|d| d.type_.eq_ignore_ascii_case("assembly"))
+        .find(|d| d.name == "MateBoxes" && d.type_.eq_ignore_ascii_case("assembly"))
+        .or_else(|| {
+            docs.iter()
+                .rev()
+                .find(|d| d.type_.eq_ignore_ascii_case("assembly"))
+        })
         .expect("open assembly document")
         .id;
     let part_id = docs
@@ -111,8 +116,8 @@ fn find_box_top_and_bottom_face_keys(world: &mut BddWorld) -> (String, String) {
         .and_then(|b| b.faces)
         .unwrap_or_default();
 
-    let mut top = None;
-    let mut bottom = None;
+    let mut top: Option<(f64, String)> = None;
+    let mut bottom: Option<(f64, String)> = None;
     for face in faces {
         let geom = client
             .body()
@@ -122,21 +127,27 @@ fn find_box_top_and_bottom_face_keys(world: &mut BddWorld) -> (String, String) {
                 ..Default::default()
             })
             .expect("body.faceGeometry");
-        if let Some(normal) = geom.surface.normal.as_deref()
+        if geom.surface.kind == "plane"
+            && let Some(normal) = geom.surface.normal.as_deref()
             && normal.len() == 3
+            && normal[2].abs() > 0.9
+            && let Some(origin) = geom.surface.origin.as_deref()
+            && origin.len() == 3
         {
-            if normal[2] > 0.9 {
-                top = Some(face.key);
-            } else if normal[2] < -0.9 {
-                bottom = Some(face.key);
+            let z = origin[2];
+            if top.as_ref().is_none_or(|(best_z, _)| z > *best_z) {
+                top = Some((z, face.key.clone()));
+            }
+            if bottom.as_ref().is_none_or(|(best_z, _)| z < *best_z) {
+                bottom = Some((z, face.key));
             }
         }
     }
 
     activate_document(world, asm_id, "reactivate assembly after reading face keys");
     (
-        top.expect("box top face (+Z normal)"),
-        bottom.expect("box bottom face (-Z normal)"),
+        top.map(|(_, k)| k).expect("box top face (+Z normal)"),
+        bottom.map(|(_, k)| k).expect("box bottom face (-Z normal)"),
     )
 }
 

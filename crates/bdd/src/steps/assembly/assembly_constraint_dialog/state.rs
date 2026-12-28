@@ -105,9 +105,15 @@ pub(super) fn assert_widget_enabled(world: &BddWorld, query: &str, expected: boo
         }
         if std::time::Instant::now() >= deadline {
             let node = wait_for_widget(world, query);
+            let tail: Vec<&str> = nodes
+                .iter()
+                .rev()
+                .take(25)
+                .map(|n| n.name.as_str())
+                .collect();
             assert_eq!(
                 node.enabled, expected,
-                "expected widget {query:?} enabled={expected}, got {}",
+                "expected widget {query:?} enabled={expected}, got {} (dialog tail: {tail:?})",
                 node.enabled
             );
             return;
@@ -206,9 +212,14 @@ fn is_context_menu_item(node: &crate::a11y::A11yNode) -> bool {
                 | "Diagnose"
                 | "Recover"
                 | "Delete"
+                | "Model"
                 | "Model Browser menu"
                 | "Find in Model Browser"
                 | "Open dockable windows"
+                | "Navigation Wheel"
+                | "Pan"
+                | "Zoom"
+                | "Orbit"
         )
 }
 
@@ -224,13 +235,21 @@ fn is_constraint_browser_row(n: &crate::a11y::A11yNode) -> bool {
         && !n.name.starts_with("Rotational:")
 }
 
+fn is_relationships_section_end(name: &str) -> bool {
+    name.eq_ignore_ascii_case("Origin")
+        || name.eq_ignore_ascii_case("Parameters")
+        || name.eq_ignore_ascii_case("Sketches")
+        || name.eq_ignore_ascii_case("Features")
+        || name.eq_ignore_ascii_case("End of Assembly")
+}
+
 /// Name of the last constraint row between the Relationships and Origin browser nodes.
 fn last_relationship_row_name(nodes: &[crate::a11y::A11yNode]) -> Option<String> {
     nodes
         .iter()
         .skip_while(|n| !n.name.eq_ignore_ascii_case("Relationships"))
         .skip(1)
-        .take_while(|n| !n.name.eq_ignore_ascii_case("Origin"))
+        .take_while(|n| !is_relationships_section_end(&n.name))
         .filter(|n| is_constraint_browser_row(n))
         .last()
         .map(|row| row.name.clone())
@@ -238,6 +257,11 @@ fn last_relationship_row_name(nodes: &[crate::a11y::A11yNode]) -> Option<String>
 
 pub(super) fn last_browser_relationship(world: &BddWorld) -> String {
     let nodes = world.query_widgets().expect("query live AccessKit widgets");
+    if let Some(c) = last_constraint(world)
+        && crate::a11y::find_widget_by_name(&nodes, &c.name).is_some()
+    {
+        return c.name;
+    }
     if let Some(name) = last_relationship_row_name(&nodes) {
         return name;
     }
