@@ -4,7 +4,7 @@
 use crate::runtime::{DesktopRuntime, assembly_panels_helpers::geometry_ref};
 use oblikovati_api::wire::ConstraintGeomRef;
 use oblikovati_command_core::{ComponentItem, GeometryKind, ModelItem, OriginItem, SelectorKind};
-use oblikovati_gui::GuiRelationshipSide;
+use oblikovati_gui::{GuiConstraintDraft, GuiConstraintKind, GuiRelationshipSide};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -88,5 +88,86 @@ fn item_reference(item: &str) -> Result<ConstraintGeomRef, String> {
             Ok(of(path[0], origin.label()))
         }
         _ => geometry_ref(item),
+    }
+}
+
+/// A type that connects edges cannot keep selected faces, and the other way around.
+pub(super) fn without_unusable(draft: &GuiConstraintDraft) -> GuiConstraintDraft {
+    let mut draft = draft.clone();
+    let Some(unwanted) = unwanted_geometry_tag(draft.kind) else {
+        return draft;
+    };
+    let mut is_changed = false;
+    for sides in &mut draft.sides {
+        let before = sides.len();
+        sides.retain(|side| !side.item.contains(unwanted));
+        is_changed |= sides.len() != before;
+    }
+    let first = draft.sides.iter().position(Vec::is_empty);
+    if is_changed && let Some(first) = first {
+        draft.active = first;
+    }
+    draft
+}
+
+const fn unwanted_geometry_tag(kind: GuiConstraintKind) -> Option<&'static str> {
+    match kind {
+        GuiConstraintKind::Insert => Some("/face:"),
+        GuiConstraintKind::Mate | GuiConstraintKind::Angle | GuiConstraintKind::Joint(_) => None,
+        _ => Some("/edge:"),
+    }
+}
+
+/// Reject geometry that the active constraint type cannot accept, keeping the active selector.
+pub(super) fn refuses_side(draft: &GuiConstraintDraft, side: &GuiRelationshipSide) -> bool {
+    let is_origin_plane = matches!(side.entity.as_str(), "XY Plane" | "XZ Plane" | "YZ Plane");
+    let is_origin_axis = matches!(side.entity.as_str(), "X Axis" | "Y Axis" | "Z Axis");
+    let is_center_point = side.entity == "Center Point";
+    match draft.kind {
+        GuiConstraintKind::Transitional | GuiConstraintKind::ConstraintSet => {
+            is_origin_plane || is_origin_axis || is_center_point
+        }
+        GuiConstraintKind::Insert => {
+            is_origin_plane || is_center_point || side.item.contains("/face:")
+        }
+        GuiConstraintKind::Rotation | GuiConstraintKind::RotationTranslation => {
+            is_origin_plane || is_center_point
+        }
+        _ => false,
+    }
+}
+
+/// The component of the opposite side, when the active button takes one of the first two sides.
+pub(super) fn other_component(draft: &GuiConstraintDraft) -> Option<u64> {
+    let takes_side = draft.active < 2 && draft.joint.aligning.is_none();
+    let opposite = draft.sides[1 - draft.active.min(1)].first();
+    let component = opposite.filter(|_| takes_side)?.component;
+    (component != 0).then_some(component)
+}
+
+/// Put a selection into the active button, and go to the next button that needs one.
+pub(super) fn take_side(draft: &mut GuiConstraintDraft, side: GuiRelationshipSide) {
+    draft.joint.replaces_origin = false;
+    let active = draft.active;
+    if let Some(to) = draft.joint.alignment.get_mut(active) {
+        let _ = to.take_if(|to| to.component != side.component);
+    }
+    let sides = &mut draft.sides[active];
+    let known = sides.iter().position(|own| {
+        (own.component, own.entity.as_str()) == (side.component, side.entity.as_str())
+    });
+    match (draft.multiselect && active == 1, known) {
+        (true, Some(index)) => drop(sides.remove(index)),
+        (true, None) => sides.push(side),
+        (false, _) => *sides = vec![side],
+    }
+    advance_active_side(draft, active);
+}
+
+fn advance_active_side(draft: &mut GuiConstraintDraft, active: usize) {
+    let needed = draft.kind.needed(draft.solution);
+    let next = (0..needed).find(|index| draft.sides[*index].is_empty());
+    if let Some(next) = next.filter(|_| !(draft.multiselect && active == 1)) {
+        draft.active = next;
     }
 }

@@ -20,23 +20,23 @@ use serde_json::{Value, json};
 
 const FIRST_ID: GuiRelationshipId = GuiRelationshipId::Constraint(1);
 
-fn start(rt: &mut Runtime) {
+pub(super) fn start(rt: &mut Runtime) {
     rt.start_command("Assembly.Constraint").unwrap();
     frame(rt);
 }
 
-fn window(rt: &mut Runtime) -> Option<GuiRelationshipWindow> {
+pub(super) fn window(rt: &mut Runtime) -> Option<GuiRelationshipWindow> {
     rt.refresh_document_projection();
     rt.build_frame_commands().relationship_window
 }
 
-fn draft(rt: &mut Runtime) -> GuiConstraintDraft {
+pub(super) fn draft(rt: &mut Runtime) -> GuiConstraintDraft {
     window(rt)
         .and_then(|window| window.draft)
         .expect("an open window")
 }
 
-fn act(rt: &mut Runtime, action: Action) {
+pub(super) fn act(rt: &mut Runtime, action: Action) {
     rt.handle_shell_action(&GuiShellAction::Relationship(action));
 }
 

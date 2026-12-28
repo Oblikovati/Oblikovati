@@ -8,6 +8,7 @@ use super::{
     id_of,
     manipulator::Manipulator,
     preview::PREVIEW_COLOR,
+    sides::{other_component, refuses_side, take_side, without_unusable},
 };
 use crate::runtime::DesktopRuntime;
 use oblikovati_command_core::SelectorKind;
@@ -35,6 +36,8 @@ pub(in crate::runtime) struct RelationshipWindow {
     pub(super) draft: Option<GuiConstraintDraft>,
     pub(super) changes: Vec<RelationshipChange>,
     pub(super) refusal: String,
+    pub(super) range_error: Option<String>,
+    pub(super) range_warning: Option<String>,
     pub(super) has_conflict: bool,
     /// The change waits for the answer to the warning.
     pub(super) asks: bool,
@@ -76,7 +79,8 @@ impl RelationshipWindow {
         GuiRelationshipWindow {
             editing: self.editing.map(id_of),
             draft: self.draft.clone(),
-            can_accept: !self.changes.is_empty() && !self.waits_for_origin(),
+            can_accept: (!self.changes.is_empty() || self.range_error.is_some())
+                && !self.waits_for_origin(),
             refusal: self.refusal.clone(),
             conflict: self.asks.then_some(warning),
             question: self
@@ -84,6 +88,7 @@ impl RelationshipWindow {
                 .as_ref()
                 .map_or("", |(_, text)| *text)
                 .to_owned(),
+            range_warning: self.range_warning.clone().unwrap_or_default(),
         }
     }
 }
@@ -113,6 +118,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         editing: Option<RelationshipKey>,
         mut draft: GuiConstraintDraft,
     ) {
+        draft.expanded = self.frame.constraint_expanded;
         draft.joint.plays_by_hand = self.frame.plays_joints_by_hand;
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
@@ -175,6 +181,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let _ = self.escape_relationship();
             }
             GuiRelationshipAction::Confirm(accepted) => self.confirm_side(*accepted),
+            GuiRelationshipAction::DismissWarning => {
+                if let Some(window) = &mut self.frame.relationship {
+                    window.range_warning = None;
+                }
+            }
             _ => {
                 if let Err(reason) = self.run_relationship_action(action) {
                     self.status_message = reason;
@@ -195,7 +206,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn change_relationship_draft(&mut self, draft: &GuiConstraintDraft) {
         self.frame.plays_joints_by_hand = draft.joint.plays_by_hand;
+        self.frame.constraint_expanded = draft.expanded;
         if let Some(window) = &mut self.frame.relationship {
+            window.range_warning = None;
             let new = without_unusable(draft);
             if let Some(old) = window.draft.replace(new.clone()) {
                 window.manipulator.follow(&old, &new);
@@ -272,6 +285,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn offer_side(&mut self, side: GuiRelationshipSide) -> Result<(), String> {
+        if self.refuses_current_side(&side) {
+            return Ok(());
+        }
         if self.align_origin(&side)? {
             self.solve_relationship_draft();
             self.animate_alone();
@@ -285,6 +301,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.store_side(side);
         Ok(())
+    }
+
+    fn refuses_current_side(&self, side: &GuiRelationshipSide) -> bool {
+        self.relationship_draft()
+            .is_some_and(|d| refuses_side(d, side))
     }
 
     fn store_side(&mut self, side: GuiRelationshipSide) {
@@ -354,6 +375,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(window) = &mut self.frame.relationship else {
             return Ok(());
         };
+        if let Some(warning) = window.range_error.clone() {
+            window.range_warning = Some(warning);
+            return Ok(());
+        }
         if window.changes.is_empty() {
             return Err(format!("{}: {}", window.label(), window.refusal));
         }
@@ -428,68 +453,5 @@ fn default_relationship_draft(kind: GuiConstraintKind, solution: usize) -> GuiCo
         value: kind.value().map_or("", |(.., text)| text).to_owned(),
         preview: true,
         ..GuiConstraintDraft::default()
-    }
-}
-
-/// A type that connects edges cannot keep selected faces, and the other way around.
-fn without_unusable(draft: &GuiConstraintDraft) -> GuiConstraintDraft {
-    let mut draft = draft.clone();
-    let Some(unwanted) = unwanted_geometry_tag(draft.kind) else {
-        return draft;
-    };
-    let mut is_changed = false;
-    for sides in &mut draft.sides {
-        let before = sides.len();
-        sides.retain(|side| !side.item.contains(unwanted));
-        is_changed |= sides.len() != before;
-    }
-    let first = draft.sides.iter().position(Vec::is_empty);
-    if is_changed && let Some(first) = first {
-        draft.active = first;
-    }
-    draft
-}
-
-const fn unwanted_geometry_tag(kind: GuiConstraintKind) -> Option<&'static str> {
-    match kind {
-        GuiConstraintKind::Insert => Some("/face:"),
-        GuiConstraintKind::Mate | GuiConstraintKind::Angle | GuiConstraintKind::Joint(_) => None,
-        _ => Some("/edge:"),
-    }
-}
-
-/// The component of the opposite side, when the active button takes one of the first two sides.
-fn other_component(draft: &GuiConstraintDraft) -> Option<u64> {
-    let takes_side = draft.active < 2 && draft.joint.aligning.is_none();
-    let opposite = draft.sides[1 - draft.active.min(1)].first();
-    let component = opposite.filter(|_| takes_side)?.component;
-    (component != 0).then_some(component)
-}
-
-/// Put a selection into the active button, and go to the next button that needs one.
-fn take_side(draft: &mut GuiConstraintDraft, side: GuiRelationshipSide) {
-    draft.joint.replaces_origin = false;
-    let active = draft.active;
-    // The direction of an origin is on the same component as the origin.
-    if let Some(to) = draft.joint.alignment.get_mut(active) {
-        let _ = to.take_if(|to| to.component != side.component);
-    }
-    let sides = &mut draft.sides[active];
-    let known = sides.iter().position(|own| {
-        (own.component, own.entity.as_str()) == (side.component, side.entity.as_str())
-    });
-    match (draft.multiselect && active == 1, known) {
-        (true, Some(index)) => drop(sides.remove(index)),
-        (true, None) => sides.push(side),
-        (false, _) => *sides = vec![side],
-    }
-    advance_active_side(draft, active);
-}
-
-fn advance_active_side(draft: &mut GuiConstraintDraft, active: usize) {
-    let needed = draft.kind.needed(draft.solution);
-    let next = (0..needed).find(|index| draft.sides[*index].is_empty());
-    if let Some(next) = next.filter(|_| !(draft.multiselect && active == 1)) {
-        draft.active = next;
     }
 }

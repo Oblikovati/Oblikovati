@@ -93,6 +93,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) motion: super::relationships::Motion,
     /// The user cleared Automatic Playing in this session.
     pub(super) plays_joints_by_hand: bool,
+    /// The user expanded Place/Edit Constraint in this session.
+    pub(super) constraint_expanded: bool,
     pub(super) analysis: Option<super::relationships::ConflictAnalysis>,
     pub(super) bill: Option<super::bill_window::BillWindow>,
     pub(super) pattern: Option<super::component_pattern::PatternWindow>,

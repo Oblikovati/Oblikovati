@@ -156,6 +156,28 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(solved)
     }
 
+    /// Solve a batch of changes together on one copy of the assembly (e.g. Multiselect).
+    pub fn preview_relationships(
+        &mut self,
+        assembly: DocumentId,
+        changes: &[RelationshipChange],
+    ) -> Result<RelationshipPreview, WorkspaceError> {
+        let sources = self.state.assembly_sources(assembly);
+        let before = self.state.require_assembly(assembly)?.document();
+        let mut after = before.clone();
+        let mut last_key = RelationshipKey::Constraint(0);
+        for change in changes {
+            last_key = AssemblyCommandSlice::change_relationship(&mut after, &sources, change)?;
+        }
+        let mut solved = build_preview(before, &after, &sources, last_key)?;
+        if (!solved.conflicts.is_empty() || changes.iter().all(is_suppressed))
+            && let Some(first) = changes.first()
+        {
+            solved.moved = self.moved_alone(assembly, &sources, first)?;
+        }
+        Ok(solved)
+    }
+
     /// The components that move when only the relationship of `change` holds them (#4378).
     fn moved_alone(
         &self,
