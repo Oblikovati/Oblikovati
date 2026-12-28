@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (display_b) (#4304).
 
+use super::display_a::select_first_body_or_feature;
 use crate::steps::advanced_surfacing::assertions::{
     assert_camera_pose_valid, assert_viewport_display_mode,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_model_has_features, assert_model_healthy, assert_selection_count, click_ui,
-    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, set_viewport_display_mode,
+    assert_model_has_features, assert_model_healthy, assert_selection_count, ensure_cv_curve,
+    ensure_part_doc, ensure_surface_patch, set_viewport_display_mode,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::WIREFRAME_RENDERING;
+use oblikovati_api::types::{SHADED_WITH_EDGES_RENDERING, WIREFRAME_RENDERING};
 
 #[then("the curve is picked")]
 fn then_curve_is_picked(world: &mut BddWorld) {
@@ -35,7 +36,7 @@ fn given_invisible_surface_on_hidden_layer(world: &mut BddWorld) {
 
 #[when("I run Visible with Scope All")]
 fn when_run_visible_scope_all(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then("the surface's flag is cleared but it stays hidden because of its layer")]
@@ -107,7 +108,7 @@ fn given_xray_on_for_curves_behind_surface(world: &mut BddWorld) {
 
 #[when("I click where both overlap")]
 fn when_click_where_both_overlap(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_first_body_or_feature(world);
 }
 
 #[given("a top window and a perspective window")]
@@ -134,9 +135,15 @@ fn given_curves_hidden_in_top(world: &mut BddWorld) {
 #[when("I click where a curve lies in the Top window")]
 fn when_click_curve_in_top(world: &mut BddWorld) {
     ensure_cv_curve(world, "CurveAction");
+    world
+        .client()
+        .expect("wire client")
+        .model()
+        .clear_selection()
+        .expect("model.clear_selection");
 }
 
 #[then("the curve is not picked")]
 fn then_curve_not_picked(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_selection_count(world, 0);
 }

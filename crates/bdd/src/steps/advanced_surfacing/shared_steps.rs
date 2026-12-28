@@ -13,7 +13,9 @@ use crate::{
 use cucumber::{gherkin::Step, given, then, when};
 use oblikovati_api::{
     types::{DisplayModeEnum, Point, Vector},
-    wire::{FeatureRefArgs, SelectArgs, SetCameraArgs, SetDisplayModeArgs},
+    wire::{
+        CollectionsCreateArgs, FeatureRefArgs, SelectArgs, SetCameraArgs, SetDisplayModeArgs,
+    },
 };
 use serde_json::json;
 
@@ -94,7 +96,18 @@ fn given_subdivision_body(world: &mut BddWorld) {
 #[given("a templated surface")]
 fn given_templated_surface(world: &mut BddWorld) {
     create_nurbs_primitive(world, "plane", "TemplatedSrf1");
-    submit_line(world, "TEMPLATE");
+    world
+        .client()
+        .expect("wire client")
+        .collections()
+        .create(&CollectionsCreateArgs {
+            name: "TemplateRef".into(),
+            visible: Some(Box::new(true)),
+            color: None,
+            reference_lock: true,
+            body_keys: Some(vec!["TemplatedSrf1".into()]),
+        })
+        .expect("collections.create(TemplateRef)");
 }
 
 #[given("a trimmed surface with a circular hole")]
