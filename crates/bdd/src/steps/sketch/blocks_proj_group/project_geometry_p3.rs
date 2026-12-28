@@ -68,7 +68,21 @@ fn dest_sketch3_fully_constrained(world: &mut BddWorld) {
 #[when("the user right-click the projected line and choose Break Link")]
 #[given("the user chooses Break Link on the projected line in this session")]
 fn right_click_projected_line_break_link(world: &mut BddWorld) {
-    ops::project_geometry(world, "edge");
+    let line_ref = ops::active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "line" && e.reference)
+        .map(|e| e.reference_key)
+        .expect("Break Link: expected a projected reference line in active sketch");
+    world
+        .client()
+        .expect("wire client")
+        .model()
+        .select(&oblikovati_api::wire::SelectArgs {
+            refs: Some(vec![line_ref]),
+            mode: "replace".into(),
+        })
+        .expect("model.select(projected line)");
+    ops::invoke_command(world, "Sketch.BreakLink");
 }
 
 #[then("the line remains at its recorded location and becomes purple")]
