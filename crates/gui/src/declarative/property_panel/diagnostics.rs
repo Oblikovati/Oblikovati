@@ -29,6 +29,11 @@ pub(super) fn diagnostics_height(ui: &Ui, diagnostics: &[Diagnostic]) -> f32 {
     }
 }
 
+/// Height reserved below the scrolling fields for faults and lifecycle buttons.
+pub(super) fn footer_height(ui: &Ui, faults: &[Diagnostic]) -> f32 {
+    ui.frame_height() + 2.0 * ui.clone_style().item_spacing[1] + diagnostics_height(ui, faults)
+}
+
 pub(super) fn draw_diagnostics(ui: &Ui, diagnostics: &[Diagnostic]) {
     if diagnostics.is_empty() {
         return;

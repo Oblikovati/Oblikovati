@@ -253,6 +253,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             return true;
         }
+        if let GuiShellAction::SelectBrowserFeature { feature, .. } = action
+            && self.try_route_sketch3d_browser_feature(*feature)
+        {
+            return true;
+        }
         if self.open_spatial_sketch().is_none() {
             return false;
         }

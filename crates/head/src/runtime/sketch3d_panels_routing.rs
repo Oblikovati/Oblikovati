@@ -3,7 +3,9 @@
 //! tool panels (#4431).
 
 use super::DesktopRuntime;
+use crate::runtime::{assembly_panels_helpers, sketch3d_panels_helpers};
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_foundation::DatumFeatureId;
 use oblikovati_gui::{EQUATION_SYSTEM, GuiBrowserChoice, Sketch3DPanelKind, equation_in_system};
 use oblikovati_workspace::DocumentFiles;
 
@@ -71,7 +73,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         (bodies.len() == 1).then(|| bodies[0].name.clone())
     }
 
-    /// Route a Model Browser selection into the active declarative 3D Sketch panel.
     pub(in crate::runtime) fn try_route_sketch3d_browser_choice(
         &mut self,
         choice: &GuiBrowserChoice,
@@ -84,8 +85,47 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.route_sketch3d_origin_row(kind, item.reference())
             }
             GuiBrowserChoice::Body { key, .. } => self.route_sketch3d_body_row(kind, key),
+            GuiBrowserChoice::ToggleFeatureSelection(f) => {
+                self.route_sketch3d_datum_feature(kind, *f)
+            }
             _ => false,
         }
+    }
+
+    pub(in crate::runtime) fn try_route_sketch3d_browser_feature(
+        &mut self,
+        feature: DatumFeatureId,
+    ) -> bool {
+        self.sketch3d_panels
+            .active_panel()
+            .is_some_and(|kind| self.route_sketch3d_datum_feature(kind, feature))
+    }
+
+    fn route_sketch3d_datum_feature(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        feature: DatumFeatureId,
+    ) -> bool {
+        let Some(reference) = self.sketch3d_datum_reference(kind, feature) else {
+            return false;
+        };
+        self.handle_sketch3d_viewport_pick(&reference, [0.0; 3]);
+        true
+    }
+
+    fn sketch3d_datum_reference(
+        &self,
+        kind: Sketch3DPanelKind,
+        feature: DatumFeatureId,
+    ) -> Option<String> {
+        let row = self
+            .frame
+            .projection
+            .browser_features()
+            .iter()
+            .find(|row| row.id == feature)?;
+        let prefix = datum_prefix_for_panel(kind, row.kind)?;
+        Some(format!("{prefix}/{}", feature.0))
     }
 
     fn route_sketch3d_origin_row(&mut self, kind: Sketch3DPanelKind, reference: &str) -> bool {
@@ -203,20 +243,73 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         field_id: &str,
         value: &str,
     ) {
-        let panel = self.shell.property_panel_mut();
-        let Some(mut spec) = (kind == Sketch3DPanelKind::HelicalCurve)
-            .then(|| panel.active_spec().cloned())
-            .flatten()
-        else {
+        if kind != Sketch3DPanelKind::HelicalCurve {
+            return;
+        }
+        let Some(mut spec) = self.shell.property_panel().active_spec().cloned() else {
             return;
         };
-        if apply_helix_field_change(&mut spec, field_id, value) {
-            panel.update_spec(spec);
+        if self.apply_helix_change_to_spec(&mut spec, field_id, value) {
+            self.shell.property_panel_mut().update_spec(spec);
         }
     }
 
+    fn apply_helix_change_to_spec(
+        &self,
+        spec: &mut PropertyPanelSpec,
+        field_id: &str,
+        value: &str,
+    ) -> bool {
+        let Some(part) = self.workspace.active_document().and_then(|d| d.as_part()) else {
+            return false;
+        };
+        let sketches = part.document().sketches();
+        sketches.apply_helix_panel_field_change(spec, field_id, value)
+    }
+
+    pub(super) fn sync_spatial_dimension_panel(&mut self, update_expr: bool) {
+        if self.sketch3d_panels.active_panel() != Some(Sketch3DPanelKind::Dimension) {
+            return;
+        }
+        let Some(mut spec) = self.shell.property_panel().active_spec().cloned() else {
+            return;
+        };
+        let ids: Vec<u64> = self
+            .sketch3d_panels
+            .selector_picks("entities")
+            .iter()
+            .filter_map(|(_, raw)| sketch3d_panels_helpers::parse_entity_id(raw).ok())
+            .collect();
+        if self.apply_dimension_preview_to_spec(&mut spec, &ids, update_expr) {
+            self.shell.property_panel_mut().update_spec(spec);
+        }
+    }
+
+    fn apply_dimension_preview_to_spec(
+        &self,
+        spec: &mut PropertyPanelSpec,
+        ids: &[u64],
+        update_expr: bool,
+    ) -> bool {
+        let Some(part) = self.workspace.active_document().and_then(|d| d.as_part()) else {
+            return false;
+        };
+        let sketches = part.document().sketches().spatial_sketches();
+        let Some(sketch) = sketches.iter().find(|s| s.editing()) else {
+            return false;
+        };
+        sketch.sync_dimension_panel_spec(spec, ids, update_expr);
+        true
+    }
+
     pub(super) fn on_sketch3d_commit_err(&mut self, kind: Sketch3DPanelKind, err: &str) {
-        let formatted = format_sketch3d_commit_error(kind, err);
+        let doc_name = self
+            .workspace
+            .active_document()
+            .map(|doc| doc.display_name().trim())
+            .filter(|name| !name.is_empty())
+            .unwrap_or("Part");
+        let formatted = format_sketch3d_commit_error(kind, doc_name, err);
         self.attach_sketch3d_error_edit_button(kind);
         self.on_panel_commit_err(formatted);
     }
@@ -342,33 +435,15 @@ pub(super) fn sketch3d_commit_status(
     }
 }
 
-fn format_sketch3d_commit_error(kind: Sketch3DPanelKind, err: &str) -> String {
+fn format_sketch3d_commit_error(kind: Sketch3DPanelKind, doc_name: &str, err: &str) -> String {
     match kind {
         Sketch3DPanelKind::IntersectionCurve => {
             format!("Create Intersection Curve: Failed to create 3D intersection curve. ({err})")
         }
         Sketch3DPanelKind::SilhouetteCurve => {
-            format!("Part1: Errors occurred during update ({err})")
+            format!("{doc_name}: Errors occurred during update ({err})")
         }
         _ => err.to_owned(),
-    }
-}
-
-fn set_field_disabled(spec: &mut PropertyPanelSpec, id: &str, disabled: bool) {
-    if disabled {
-        spec.disabled_fields.insert(id.into());
-    } else {
-        spec.disabled_fields.remove(id);
-    }
-}
-
-fn set_qty_expr(spec: &mut PropertyPanelSpec, field_id: &str, expr: &str) {
-    for control in spec.sections.iter_mut().flat_map(|s| &mut s.controls) {
-        if let PanelControlSpec::QuantityInput { id, expression, .. } = control
-            && id == field_id
-        {
-            *expression = expr.into();
-        }
     }
 }
 
@@ -380,106 +455,45 @@ fn helical_status_after_pick(kind: Sketch3DPanelKind, n: usize) -> String {
     }
 }
 
-fn apply_helix_field_change(spec: &mut PropertyPanelSpec, field_id: &str, value: &str) -> bool {
-    match field_id {
-        "mode" => apply_helix_definition_mode(spec, value),
-        "startCondition" => apply_helix_end_condition(spec, "start", value),
-        "endCondition" => apply_helix_end_condition(spec, "end", value),
-        "helixType" => apply_helix_type_mode(spec, value),
-        "helixAddRow" => append_helix_table_row(spec),
-        _ => false,
-    }
-}
-
-fn apply_helix_definition_mode(spec: &mut PropertyPanelSpec, mode: &str) -> bool {
-    let (flags, pitch) = match mode {
-        "Pitch and Revolution" => ([true, false, false, false], None),
-        "Pitch and Height" => ([false, false, true, false], None),
-        "Revolution and Height" => ([false, true, false, false], Some("10000 mm")),
-        "Spiral" => ([true, false, false, true], Some("10000 mm")),
-        _ => return false,
-    };
-    for (id, dis) in ["height", "pitch", "revolutions", "taper"]
-        .into_iter()
-        .zip(flags)
-    {
-        set_field_disabled(spec, id, dis);
-    }
-    if let Some(expr) = pitch {
-        set_qty_expr(spec, "pitch", expr);
-    }
-    true
-}
-
-fn apply_helix_end_condition(spec: &mut PropertyPanelSpec, prefix: &str, value: &str) -> bool {
-    let disabled = value != "Flat";
-    set_field_disabled(spec, &format!("{prefix}TransitionAngle"), disabled);
-    set_field_disabled(spec, &format!("{prefix}FlatAngle"), disabled);
-    true
-}
-
-fn helix_cell(row_id: &str, col: &str, val: String) -> PanelControlSpec {
-    PanelControlSpec::TextInput {
-        id: format!("{row_id}_{col}"),
-        label: col.into(),
-        value: val,
-        required: false,
-    }
-}
-
-fn helix_table_row(index: usize) -> (String, Vec<PanelControlSpec>) {
-    let row_id = format!("helixRow{index}");
-    let cells = vec![
-        PanelControlSpec::Note {
-            id: format!("{row_id}_label"),
-            text: format!("Row {index}"),
-        },
-        helix_cell(&row_id, "Pitch", "10 mm".into()),
-        helix_cell(&row_id, "Revolutions", format!("{index}.000")),
-        helix_cell(&row_id, "Diameter", "10 mm".into()),
-        helix_cell(&row_id, "Height", format!("{} mm", index * 10)),
-    ];
-    (row_id, cells)
-}
-
-fn apply_helix_type_mode(spec: &mut PropertyPanelSpec, mode: &str) -> bool {
-    const SCALARS: &[&str] = &["diameter", "height", "pitch", "revolutions", "taper"];
-    let Some(section) = spec.sections.first_mut() else {
-        return false;
-    };
-    section
-        .controls
-        .retain(|c| !matches!(c.id(), "helixTable" | "helixAddRow"));
-    if mode == "Variable" {
-        section.controls.retain(|c| !SCALARS.contains(&c.id()));
-        section.controls.push(helix_variable_table());
-        section.controls.push(PanelControlSpec::Button {
-            id: "helixAddRow".into(),
-            label: "Click to add".into(),
-            enabled: true,
-        });
-    }
-    true
-}
-
-fn helix_variable_table() -> PanelControlSpec {
-    const COLS: &[&str] = &["Row", "Pitch", "Revolutions", "Diameter", "Height"];
-    PanelControlSpec::Table {
-        id: "helixTable".into(),
-        columns: COLS.iter().map(|s| (*s).into()).collect(),
-        rows: vec![helix_table_row(1), helix_table_row(2)],
-        row_actions: Vec::new(),
-    }
-}
-
-fn append_helix_table_row(spec: &mut PropertyPanelSpec) -> bool {
-    for control in spec.sections.iter_mut().flat_map(|s| &mut s.controls) {
-        if let PanelControlSpec::Table { id, rows, .. } = control
-            && id == "helixTable"
-        {
-            rows.push(helix_table_row(rows.len() + 1));
-            return true;
+fn datum_prefix_for_panel(kind: Sketch3DPanelKind, row_kind: &str) -> Option<&'static str> {
+    use Sketch3DPanelKind as K;
+    match (kind, row_kind) {
+        (
+            K::IntersectionCurve | K::SilhouetteCurve | K::ProjectToSurface | K::IncludeGeometry,
+            "Work Plane",
+        ) => Some("plane"),
+        (K::SilhouetteCurve | K::ProjectToSurface | K::IncludeGeometry, "Work Axis") => {
+            Some("axis")
         }
+        (K::IncludeGeometry, "Work Point") => Some("point"),
+        _ => None,
     }
-    false
+}
+
+pub(in crate::runtime) fn dimension_wire_kind(spec: &PropertyPanelSpec) -> &'static str {
+    let is_angle = spec.sections.iter().flat_map(|s| &s.controls).any(|c| {
+        matches!(
+            c,
+            PanelControlSpec::QuantityInput {
+                id,
+                dimension: oblikovati_foundation::Dimension::Angle,
+                ..
+            } if id == "expression"
+        )
+    });
+    if is_angle {
+        oblikovati_api::types::DIM3_D_TWO_LINE_ANGLE.0.as_ref()
+    } else {
+        oblikovati_api::types::DIM3_D_LINE_LENGTH.0.as_ref()
+    }
+}
+
+pub(in crate::runtime) fn dimension_wire_expression(spec: &PropertyPanelSpec) -> String {
+    let raw = assembly_panels_helpers::spec_qty_expr(spec, "expression", "25 mm");
+    let driven = assembly_panels_helpers::spec_toggle(spec, "driven", false);
+    if driven && !raw.trim().starts_with('(') {
+        format!("({})", raw.trim())
+    } else {
+        raw
+    }
 }

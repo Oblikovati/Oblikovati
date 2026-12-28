@@ -215,12 +215,31 @@ impl DocumentSketches {
         line: [[f64; 3]; 2],
         near: impl Fn([f64; 3]) -> Option<f64>,
     ) -> Vec<(DocumentSketchId, String, u64)> {
+        self.visible_planar_curves_with_planes_at(line, None, near)
+    }
+
+    /// Visible planar sketch curves intersected by `line` within `near`, resolving custom work
+    /// planes and face placements through `planes` when supplied.
+    ///
+    /// # Examples
+    /// ```
+    /// use oblikovati_sketch::DocumentSketches;
+    /// let sketches = DocumentSketches::default();
+    /// let line = [[0.0, 0.0, 9.0], [0.0, 0.0, -1.0]];
+    /// assert!(sketches.visible_planar_curves_with_planes_at(line, None, |_| Some(0.0)).is_empty());
+    /// ```
+    pub fn visible_planar_curves_with_planes_at(
+        &self,
+        line: [[f64; 3]; 2],
+        planes: Option<&dyn crate::document_sketch::SketchPlaneResolver>,
+        near: impl Fn([f64; 3]) -> Option<f64>,
+    ) -> Vec<(DocumentSketchId, String, u64)> {
         let mut out = Vec::new();
         for placed in self.sketches() {
             if !placed.visible() {
                 continue;
             }
-            let Some(plane) = resolved_planar_plane(placed) else {
+            let Some(plane) = resolved_planar_plane(placed, planes) else {
                 continue;
             };
             if let Some(entity_id) = nearest_planar_line_in(placed.geometry(), plane, line, &near) {
@@ -233,6 +252,7 @@ impl DocumentSketches {
 
 fn resolved_planar_plane(
     placed: &crate::document_sketch::PlacedSketch,
+    planes: Option<&dyn crate::document_sketch::SketchPlaneResolver>,
 ) -> Option<crate::sketch::SketchPlane> {
     use crate::document_sketch::SketchPlacement;
     match placed.placement() {
@@ -240,7 +260,8 @@ fn resolved_planar_plane(
         SketchPlacement::OriginPlane(origin) => {
             Some(crate::sketch::SketchPlane::from_origin(origin))
         }
-        _ => None,
+        SketchPlacement::WorkPlane(_) | SketchPlacement::Face(_) => placed.plane(planes).ok(),
+        SketchPlacement::WrappedCylinder(_) => None,
     }
 }
 

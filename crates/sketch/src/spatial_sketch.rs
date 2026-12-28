@@ -16,6 +16,10 @@ pub use constraints::{
 };
 #[path = "spatial_sketch_dimension.rs"]
 mod dimension;
+#[path = "spatial_sketch_dimension_preview.rs"]
+mod dimension_preview;
+#[path = "spatial_sketch_helix_panel.rs"]
+mod helix_panel;
 #[cfg(test)]
 pub use dimension::connected_lines_shared_vertex;
 pub use dimension::{
