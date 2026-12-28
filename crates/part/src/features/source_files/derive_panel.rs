@@ -19,26 +19,46 @@ const PLANE: &str = "plane";
 const PLANE_LABEL: &str = "Mirror Plane";
 pub(crate) const COMMAND: &str = "Create.Derive";
 
-const SECTIONS: &[SectionBlueprint] = &[open_section(
-    "derive",
-    "Derived Part",
-    &[
-        FieldBlueprint::Text {
-            id: SOURCE,
-            label: "Source Part File",
-            required: true,
-        },
-        choice(
-            "style",
-            "Derive Style",
-            &["SingleSolid", "MaintainSolids"],
-            "SingleSolid",
-        ),
-        size("scale", "Scale Factor", Dimension::Unitless, "1"),
-        toggle("mirror", "Mirror Part", false),
-        picks(PLANE, PLANE_LABEL, SelectorKind::WorkPlane, 0, Some(1)),
-    ],
-)];
+const SECTIONS: &[SectionBlueprint] = &[
+    open_section(
+        "objects",
+        "Objects",
+        &[
+            FieldBlueprint::Text {
+                id: SOURCE,
+                label: "Source Part File",
+                required: true,
+            },
+            choice(
+                "style",
+                "Derive Style",
+                &["SingleSolid", "MaintainSolids"],
+                "SingleSolid",
+            ),
+            toggle("include_bodies", "Solid Bodies", true),
+            toggle("include_sketches", "Sketches", false),
+            toggle("include_work", "Work Geometry", false),
+            toggle("include_parameters", "Parameters", false),
+        ],
+    ),
+    open_section(
+        "options",
+        "Options",
+        &[
+            size("scale", "Scale Factor", Dimension::Unitless, "1"),
+            toggle("mirror", "Mirror Part", false),
+            picks(PLANE, PLANE_LABEL, SelectorKind::WorkPlane, 0, Some(1)),
+        ],
+    ),
+    open_section(
+        "representation",
+        "Representation",
+        &[
+            choice("model_state", "Model State", &["[Primary]"], "[Primary]"),
+            choice("design_view", "Design View", &["[Primary]"], "[Primary]"),
+        ],
+    ),
+];
 
 pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
     command_id: COMMAND,
@@ -60,6 +80,14 @@ pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
 });
 
 fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    input.not_applicable(&[
+        "include_bodies",
+        "include_sketches",
+        "include_work",
+        "include_parameters",
+        "model_state",
+        "design_view",
+    ]);
     let mut args = json!({
         "sourcePath": input.text(SOURCE)?,
         "style": input.choice("style")?,
