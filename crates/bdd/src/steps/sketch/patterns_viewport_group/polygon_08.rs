@@ -24,12 +24,13 @@ fn when_redo_creation(world: &mut BddWorld) {
 
 #[when("the user open Polygon and enter digits 1, 2 and 0 individually in the side-count field")]
 fn when_open_polygon_enter_120(world: &mut BddWorld) {
-    ops::add_polygon(world, 6, "inscribed");
+    ops::invoke_command(world, "Sketch.Polygon");
+    ops::set_field(world, "Sides", "120");
 }
 
 #[when("the user reopen Polygon")]
 fn when_reopen_polygon(world: &mut BddWorld) {
-    ops::add_polygon(world, 6, "inscribed");
+    ops::invoke_command(world, "Sketch.Polygon");
 }
 
 #[then("12 appears black and 121 appears red")]

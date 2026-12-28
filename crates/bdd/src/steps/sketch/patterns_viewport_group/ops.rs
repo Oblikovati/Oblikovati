@@ -64,6 +64,14 @@ fn build_rect_pattern_args(
     }
 }
 
+pub(super) fn set_field(world: &mut BddWorld, label: &str, value: &str) {
+    click_ui(world, label);
+    press_ctrl(world, 'a');
+    world
+        .type_text(value)
+        .unwrap_or_else(|e| panic!("type {value:?} into {label:?}: {e}"));
+}
+
 pub(super) fn add_polygon(world: &mut BddWorld, sides: i64, variant: &str) {
     let idx = ensure_active_sketch(world);
     world

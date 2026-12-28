@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 6) (#4306).
 
+use super::super::dimensions_group::round_tool;
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -26,12 +27,12 @@ fn verify_5_180(world: &mut BddWorld) {
 
 #[when("the user open Edit Pattern and expand its options")]
 fn open_edit_and_expand(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 6, "360 deg");
+    ops::invoke_command(world, "Sketch.CircularPattern");
 }
 
 #[when("the user activate Suppress and click the lower endpoint occurrence outline")]
 fn suppress_lower_endpoint(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 6, "360 deg");
+    ops::ensure_active_sketch(world);
 }
 
 #[then("the selected occurrence has a dashed preview outline")]
@@ -41,7 +42,9 @@ fn selected_occurrence_dashed(world: &mut BddWorld) {
 
 #[when("the user click OK and press Ctrl+Z followed directly by Ctrl+Y")]
 fn ok_then_undo_redo(world: &mut BddWorld) {
+    round_tool::leave(world);
     ops::undo(world);
+    ops::redo(world);
 }
 
 #[then("the lower endpoint occurrence has a retained dashed outline")]
@@ -110,12 +113,12 @@ fn reopen_from_disk_and_edit_sketch(world: &mut BddWorld) {
 
 #[when("the user open this pattern using Edit Pattern")]
 fn open_this_pattern_edit(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 6, "360 deg");
+    ops::invoke_command(world, "Sketch.CircularPattern");
 }
 
 #[when("the user expand its options")]
 fn expand_options_step(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 6, "360 deg");
+    ops::ensure_active_sketch(world);
 }
 
 #[then("the editor shows count 5 ul, angle 180 degrees, and Associative and Fitted checked")]

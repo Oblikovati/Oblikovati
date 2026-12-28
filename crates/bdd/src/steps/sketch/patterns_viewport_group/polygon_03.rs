@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Polygon (part 3) (#4306).
 
+use super::super::{
+    dimensions_group::{line_tool, round_tool},
+    measure_tool,
+    pick::{self, Target},
+};
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -108,30 +113,35 @@ fn given_sloped_resized_polygon(world: &mut BddWorld) {
 
 #[when("the user invoke Polygon and choose Circumscribed")]
 fn when_invoke_polygon_circumscribed(world: &mut BddWorld) {
-    ops::add_polygon(world, 6, "inscribed");
+    ops::invoke_command(world, "Sketch.Polygon");
+    ops::click_ui(world, "Circumscribed");
 }
 
 #[when("the user replace its side count with four")]
 fn when_replace_sides_four(world: &mut BddWorld) {
-    ops::add_polygon(world, 6, "inscribed");
+    ops::set_field(world, "Sides", "4");
 }
 
 #[when("the user invoke Polygon with four sides and select Inscribed")]
 fn when_invoke_polygon_4_inscribed(world: &mut BddWorld) {
-    ops::add_polygon(world, 6, "inscribed");
+    ops::invoke_command(world, "Sketch.Polygon");
+    ops::set_field(world, "Sides", "4");
 }
 
 #[when("the user reuse the fixture center and size point without changing the view")]
 fn when_reuse_center_and_size(world: &mut BddWorld) {
-    ops::add_polygon(world, 6, "inscribed");
+    pick::click(world, Target::At([-7.9636, 0.9477]));
+    pick::click(world, Target::At([-6.8330, 0.9477]));
 }
 
 #[when("the user open Measure and select the recorded right edge away from its midpoint")]
 fn when_measure_right_edge(world: &mut BddWorld) {
-    ops::add_polygon(world, 6, "inscribed");
+    round_tool::leave(world);
+    let edge = line_tool::curve(world, 0);
+    measure_tool::select(world, &[edge]);
 }
 
 #[when("the user add the recorded center point")]
 fn when_measure_add_center(world: &mut BddWorld) {
-    ops::add_polygon(world, 6, "inscribed");
+    pick::click(world, Target::At([-7.9636, 0.9477]));
 }

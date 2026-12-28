@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `line-midpoint` (line_midpoint_a) Cucumber steps (#4306).
 
-use super::common;
+use super::super::{
+    dimensions_group::{line_tool, round_tool},
+    measure_tool,
+    pick::{self, Target},
+};
+use super::{common, rect_tool};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
@@ -9,12 +14,14 @@ use cucumber::{given, then, when};
 
 #[when("the user change the length dimension to 12 mm and accept")]
 fn accept_length_twelve(world: &mut BddWorld) {
-    common::add_line(world, [0.0, 0.0], [10.0, 0.0]);
+    round_tool::change(world, "10", "12");
 }
 
 #[when("the user measure both endpoints")]
 fn measure_both_endpoints(world: &mut BddWorld) {
-    common::add_line(world, [0.0, 0.0], [10.0, 0.0]);
+    round_tool::leave(world);
+    let ends = line_tool::both_ends(world, 0);
+    measure_tool::select(world, &ends);
 }
 
 #[then("their distance is 12.000 mm")]
@@ -34,18 +41,19 @@ fn differences_twelve(world: &mut BddWorld) {
 
 #[when("the user close Measure and undo the accepted edit")]
 fn close_measure_and_undo(world: &mut BddWorld) {
+    measure_tool::close(world);
     common::undo_step(world);
 }
 
 #[then("the visible length and extent return to 10 mm")]
 #[then("the recorded 10 mm baseline is restored")]
 fn baseline_length(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    line_tool::is_long(world, 0, 10.0);
 }
 
 #[then("the visible length and extent return to 12 mm")]
 fn edited_length(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    line_tool::is_long(world, 0, 12.0);
 }
 
 #[then("the 30.00-degree annotation remains")]
@@ -55,23 +63,28 @@ fn angle_remains(world: &mut BddWorld) {
 
 #[when("the user open Measure and select the segment away from its midpoint")]
 fn measure_segment(world: &mut BddWorld) {
-    common::add_point(world, [5.0, 5.0]);
+    round_tool::leave(world);
+    let curve = line_tool::curve(world, 0);
+    measure_tool::select(world, &[curve]);
 }
 
 #[then("the curve length is 10.000 mm")]
 fn curve_is_ten_millimetres(world: &mut BddWorld) {
-    expect::text_shown(world, &["curve length", "10.000 mm"]);
+    measure_tool::reports(world, &["Length 10.000 mm"]);
 }
 
 #[when("the user click empty canvas to clear the selection")]
 #[when("the user click empty canvas to clear the endpoint pair")]
 fn clear_measure_selection(world: &mut BddWorld) {
-    common::add_point(world, [5.0, 5.0]);
+    pick::click(world, Target::Empty);
 }
 
 #[when("the user select both endpoints")]
 fn select_endpoints(world: &mut BddWorld) {
-    common::add_point(world, [5.0, 5.0]);
+    let ends = line_tool::both_ends(world, 0);
+    for end in ends {
+        pick::click(world, end);
+    }
 }
 
 #[then("their distance is 10.000 mm")]
@@ -97,7 +110,7 @@ fn displayed_midpoint_is_origin(world: &mut BddWorld) {
 
 #[when("the user select the origin")]
 fn select_origin_in_measure(world: &mut BddWorld) {
-    common::add_point(world, [5.0, 5.0]);
+    pick::click(world, Target::At([0.0, 0.0]));
 }
 
 #[then("Measure reports Point (0.000, 0.000, 0.000) mm")]
@@ -107,12 +120,14 @@ fn measure_origin(world: &mut BddWorld) {
 
 #[when("the user invoke Midpoint Line")]
 fn invoke_midpoint_line(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Point");
+    pick::look_at_area(world, [0.0, 0.0], rect_tool::EMPTY_VIEW);
+    common::invoke_tool(world, "Sketch.MidpointLine");
 }
 
 #[given("an empty sketch in RIGHT view in a metric part document")]
 fn empty_right_sketch(world: &mut BddWorld) {
-    common::add_point(world, [0.0, 0.0]);
+    common::ensure_active_sketch(world);
+    common::set_view_orientation(world, "RIGHT");
 }
 
 #[given(
@@ -131,22 +146,25 @@ fn native_right_fixture(world: &mut BddWorld, fixture_name: String) {
 
 #[when("the user invoke Midpoint Line and choose the sketch origin as midpoint")]
 fn midpoint_at_origin(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Point");
+    invoke_midpoint_line(world);
+    pick::click(world, Target::At([0.0, 0.0]));
+    expect::status(world, &["Select end of line"]);
 }
 
 #[when("the user press 1 and then 0 in the length field")]
 fn enter_length(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Point");
+    pick::hover(world, Target::Empty);
+    rect_tool::keys(world, &["10"]);
 }
 
 #[then("length 10.000 mm is locked and the angle field is selected")]
 fn length_locked(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    expect::field_value(world, "Length", "10");
 }
 
 #[when("the user press 3 and then 0 in the angle field")]
 fn enter_angle(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Point");
+    rect_tool::keys(world, &["30"]);
 }
 
 #[then("the command requests another midpoint")]
