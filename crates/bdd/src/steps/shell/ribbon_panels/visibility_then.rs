@@ -64,7 +64,6 @@ use cucumber::{gherkin::Step, then};
 #[then("a small Modify title strip remains beneath the ribbon")]
 #[then("a small Modify title strip with a pin remains visible beneath the ribbon")]
 #[then("both menus close")]
-#[then("each listed Tools panel is checked")]
 #[then("every listed Manage panel is checked")]
 #[then("it contains the Parameters panel")]
 #[then("its 3D Model ribbon also shows the Parameters panel")]
@@ -85,6 +84,21 @@ use cucumber::{gherkin::Step, then};
 )]
 fn named_part_is(world: &mut BddWorld, step: &Step) {
     super::checks::check_step(world, step);
+}
+
+#[then("each listed Tools panel is checked")]
+fn each_listed_tools_panel_is_checked(world: &mut BddWorld) {
+    let listed = [
+        "Measure",
+        "Material and Appearance",
+        "Options",
+        "Clipboard",
+        "Find",
+        "Team Web",
+        "Tutorials",
+    ];
+    let claims = listed.map(|name| super::claims::Claim::Checked(name, true));
+    super::checks::check(world, &claims);
 }
 
 #[then("the 3D Model ribbon and part remain visible")]

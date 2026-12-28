@@ -47,6 +47,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.follow_front_window()?;
         let changed = change(&mut self.workspace);
         self.follow_front_window()?;
+        self.sync_section_view_for_active_document();
         self.sync_display_from_workspace()?;
         self.name_front_window();
         changed

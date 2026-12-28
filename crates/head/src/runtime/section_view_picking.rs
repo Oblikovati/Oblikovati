@@ -39,6 +39,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut session = self.frame.section_view.session.clone()?;
         let idx = session.active_plane.min(1);
         self.apply_picked_row_axes(idx, row)?;
+        self.model_selection()
+            .click(row.to_owned(), super::model_selection::ClickMode::Replace);
+        self.report_model_selection();
         advance_section_after_pick(&mut session);
         load_draft_into_session(&self.frame.section_planes[idx], &mut session);
         self.frame.section_view.session = Some(session);
@@ -101,6 +104,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.push_live_clipping_planes(&planes);
     }
 
+    pub(super) fn sync_section_view_for_active_document(&mut self) {
+        let active_doc = self.active_doc_raw();
+        if self
+            .frame
+            .section_view
+            .session
+            .as_ref()
+            .is_some_and(|s| s.document != active_doc)
+        {
+            self.frame.section_view.session = None;
+            self.frame.section_view.existing_prompt_mode = None;
+        }
+        let saved = self.workspace.active_part_section_view();
+        self.frame.section_view.active_section =
+            saved.as_ref().map(|(mode, _)| wire_mode_to_gui(mode));
+        if self.frame.section_view.session.is_none() {
+            let planes = saved.map(|(_, planes)| planes).unwrap_or_default();
+            self.push_live_clipping_planes(&planes);
+        }
+    }
+
     pub(super) fn sync_live_clipping_from_workspace(&mut self) {
         let planes = self
             .workspace
@@ -160,6 +184,14 @@ fn parse_prefixed_work_plane_id(trimmed: &str) -> Option<u64> {
 fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
     (len > 1e-12 && len.is_finite()).then(|| v.map(|c| c / len))
+}
+
+fn wire_mode_to_gui(mode: &str) -> oblikovati_gui::GuiSectionViewMode {
+    match mode {
+        "quarter" => oblikovati_gui::GuiSectionViewMode::Quarter,
+        "three_quarter" => oblikovati_gui::GuiSectionViewMode::ThreeQuarter,
+        _ => oblikovati_gui::GuiSectionViewMode::Half,
+    }
 }
 
 #[cfg(test)]

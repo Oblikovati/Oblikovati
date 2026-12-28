@@ -32,7 +32,7 @@ pub(super) enum ClickMode {
 }
 
 impl ModelSelection {
-    fn click(&mut self, item: String, mode: ClickMode) {
+    pub(super) fn click(&mut self, item: String, mode: ClickMode) {
         let index = self.items.iter().position(|selected| *selected == item);
         match (mode, index) {
             (ClickMode::Toggle, Some(index)) => {
@@ -266,7 +266,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The selection of the active document; another document starts with nothing selected.
-    fn model_selection(&mut self) -> &mut ModelSelection {
+    pub(super) fn model_selection(&mut self) -> &mut ModelSelection {
         let active = self.workspace.active_document_id();
         let selection = &mut self.frame.selection;
         if selection.document != active {
@@ -336,7 +336,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if is_active { &selection.items } else { &[] }
     }
 
-    fn report_model_selection(&mut self) {
+    pub(super) fn report_model_selection(&mut self) {
         self.status_message = match self.selected_model_items().len() {
             0 => "Ready".into(),
             1 => "1 item selected".into(),

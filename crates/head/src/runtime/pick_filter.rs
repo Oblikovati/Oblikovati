@@ -112,6 +112,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.is_active_part() {
             return self.item_at(SelectorKind::AnyEntity, at);
         }
+        if self.section_view_awaits_plane() {
+            if let Some(face) = self.item_at(SelectorKind::Face, at)? {
+                return Ok(Some(face));
+            }
+            return self.item_at(SelectorKind::WorkPlane, at);
+        }
         for kind in self.frame.pick_filter.active_kinds() {
             let (selector, accepts) = pick_of(kind);
             let item = self.item_at(selector, at)?;

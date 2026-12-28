@@ -287,6 +287,7 @@ fn draw_existing_prompt(
     }
     let config = ui.modal_popup_config(EXISTING_PROMPT_TITLE);
     if let Some(_modal) = config.always_auto_resize(true).begin_popup() {
+        crate::declarative::accessible_values::record_modal(ui, EXISTING_PROMPT_TITLE);
         draw_existing_prompt_body(ui, state, actions);
     }
 }

@@ -29,24 +29,34 @@ pub(crate) fn choose_section_view_mode(world: &mut BddWorld, mode: &str) {
     click_menu_row(world, mode);
 }
 
-pub(crate) fn viewport_center(world: &BddWorld) -> [i16; 2] {
-    let [wx, wy, ww, wh] = world
-        .window_bounds()
-        .or_else(|_| {
-            world
-                .shell
-                .os_window
-                .as_ref()
-                .map(|w| w.bounds)
-                .ok_or_else(|| "no window bounds".to_owned())
-        })
-        .expect("live window bounds");
-    [wx + ww / 2, wy + wh / 2]
+pub(crate) fn click_solid_planar_face(world: &mut BddWorld) {
+    let [px, py] = crate::steps::part::part_viewport_center(world);
+    let points = [
+        [px, py],
+        [px - 30, py - 40],
+        [px + 30, py - 30],
+        [px - 40, py + 30],
+        crate::steps::shell::ribbon_panels::face_of_block(world),
+        [px + 40, py + 20],
+        [px, py - 50],
+        [px, py + 50],
+    ];
+    for pt in points {
+        world.click_at(pt).expect("click planar face on solid");
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        if section_clipping_active(world) {
+            return;
+        }
+    }
 }
 
-pub(crate) fn click_solid_planar_face(world: &mut BddWorld) {
-    let center = viewport_center(world);
-    world.click_at(center).expect("click planar face on solid");
+fn section_clipping_active(world: &BddWorld) -> bool {
+    world
+        .client()
+        .ok()
+        .and_then(|c| c.view().clipping_planes().ok())
+        .and_then(|r| r.planes)
+        .is_some_and(|p| !p.is_empty())
 }
 
 pub(crate) fn ensure_origin_expanded(world: &mut BddWorld) {

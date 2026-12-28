@@ -2,13 +2,16 @@
 //! Home and recent documents black-box Cucumber steps (part 2 of 10) (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::{
+    expect,
+    shell::{gestures, verify},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the header checkbox shows a partial selection")]
-fn then_history_and_checks_header_partial(_world: &mut BddWorld) {
-    expect::not_implemented("the header checkbox shows a partial selection");
+fn then_history_and_checks_header_partial(world: &mut BddWorld) {
+    expect::field_value(world, gestures::ALL_RECENT, "partial");
 }
 
 #[then("the visible recent-document rows are unchecked")]

@@ -111,6 +111,9 @@ fn menu_lists_modes(world: &mut BddWorld) {
 
 #[then("Delete Section View is disabled")]
 fn delete_section_disabled(world: &mut BddWorld) {
+    if world.find_widget("Delete Section View").is_err() {
+        open_section_view_menu(world);
+    }
     expect::widget_enabled(world, &["Delete Section View"], false);
 }
 

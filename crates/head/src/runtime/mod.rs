@@ -406,6 +406,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sync_head_contextual_panel_selection(method, reply);
         self.sync_camera_from_workspace();
         self.adopt_workspace_status(before);
+        if matches!(
+            method,
+            "documents.open" | "documents.close" | "documents.create" | "documents.activate"
+        ) {
+            self.sync_section_view_for_active_document();
+        }
         if matches!(method, "documents.open" | "documents.close") {
             self.status_message = "Ready".into();
         } else if matches!(method, "documents.save" | "documents.saveAs") {

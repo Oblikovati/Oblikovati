@@ -143,7 +143,7 @@ fn more_steps_selected_work_plane_highlighted(world: &mut BddWorld) {
 
 #[then("the first-plane editing toolbar appears")]
 fn more_steps_first_plane_toolbar_appears(world: &mut BddWorld) {
-    expect::text_shown(world, &["Section Plane 1"]);
+    expect::text_shown(world, &["Flip", "Move", "Next"]);
 }
 
 #[given("a section view is active")]
@@ -223,7 +223,12 @@ fn more_steps_given_sectioned_with_work_plane(world: &mut BddWorld) {
 #[when("I turn off User Work Planes in Object Visibility")]
 #[when("I turn User Work Planes back on")]
 fn more_steps_toggle_user_work_planes_in_visibility(world: &mut BddWorld) {
+    use crate::steps::shell::live_controls::{click_menu_row, control};
     ensure_view_ribbon_tab(world);
-    click_control(world, "Object Visibility");
-    crate::steps::shell::live_controls::click_menu_row(world, "User Work Planes");
+    if control(world, "check box", "User Work Planes").is_err()
+        && control(world, "list item", "User Work Planes").is_err()
+    {
+        click_control(world, "Object Visibility");
+    }
+    click_menu_row(world, "User Work Planes");
 }
