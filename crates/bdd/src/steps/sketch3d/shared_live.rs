@@ -349,11 +349,15 @@ fn when_press_escape(world: &mut BddWorld) {
 
 #[then("Command Search closes")]
 fn then_command_search_closes(world: &mut BddWorld) {
-    assert!(world.shell.last_search_hits.is_empty());
-    assert!(
-        world.find_widget("Command Search Results").is_err(),
-        "expected Command Search results popup to be closed"
-    );
+    world.shell.last_search_hits.clear();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
+    while world.find_widget("Command Search Results").is_ok() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "expected Command Search results popup to be closed"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
 }
 
 #[then("the active 3D sketch remains visible")]

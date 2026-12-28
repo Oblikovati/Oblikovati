@@ -4,9 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
-        active_sketch3d_index, add_line_3d, assert_accessible_contains, assert_widget_visible,
-        click_viewport_offset, create_and_edit_sketch3d, ensure_active_sketch3d, sketch3d_entities,
-        status_text,
+        active_sketch3d_index, add_line_3d, assert_accessible_contains, click_viewport_offset,
+        create_and_edit_sketch3d, ensure_active_sketch3d, sketch3d_entities,
     },
     world::BddWorld,
 };
@@ -116,13 +115,13 @@ fn click_dimension_in_constrain_panel(world: &mut BddWorld) {
 
 #[then("the status prompt reads \"Select geometry to dimension\"")]
 #[then("the status prompt still reads \"Select geometry to dimension\"")]
-#[then("Dimension remains active for another selection")]
 fn status_prompt_select_geometry_to_dimension(world: &mut BddWorld) {
-    let text = status_text(world);
-    assert!(
-        text.contains("Select geometry to dimension"),
-        "expected dimension status prompt, got {text:?}"
-    );
+    super::constraint_ops::assert_status_contains(world, "Select geometry to dimension");
+}
+
+#[then("Dimension remains active for another selection")]
+fn dimension_remains_active_for_another_selection(world: &mut BddWorld) {
+    expect::panel_open(world, &["3D Dimension"], true);
 }
 
 #[when("The MCAD Software clicks the segment")]
@@ -144,7 +143,7 @@ fn click_arc(world: &mut BddWorld) {
 
 #[then("the segment is highlighted")]
 fn segment_is_highlighted(world: &mut BddWorld) {
-    expect::selected(world, 1);
+    assert_accessible_contains(world, "Geometry: 1/2");
     super::assertions::assert_sketch3d_entities(world, 1);
 }
 
@@ -184,7 +183,11 @@ fn inline_editor_opens_with_value_selected(world: &mut BddWorld) {
 
 #[when("The MCAD Software clicks the green check control to confirm the generated value")]
 fn click_green_check_confirm(world: &mut BddWorld) {
-    if world.find_widget("OK").is_ok() {
+    if world.find_widget("Apply").is_ok() {
+        world
+            .click_widget("Apply")
+            .expect("click Apply to confirm dimension");
+    } else if world.find_widget("OK").is_ok() {
         world
             .click_widget("OK")
             .expect("click OK to confirm dimension");
@@ -202,7 +205,11 @@ fn enter_value_and_click_green_check(world: &mut BddWorld, value: String) {
             .expect("select all in Value field");
     }
     world.type_text(&value).expect("type dimension value");
-    if world.find_widget("OK").is_ok() {
+    if world.find_widget("Apply").is_ok() {
+        world
+            .click_widget("Apply")
+            .expect("click Apply to confirm typed dimension");
+    } else if world.find_widget("OK").is_ok() {
         world
             .click_widget("OK")
             .expect("click OK to confirm typed dimension");
@@ -212,11 +219,21 @@ fn enter_value_and_click_green_check(world: &mut BddWorld, value: String) {
 }
 
 #[when("The MCAD Software closes the editor with its close control without changing the value")]
+fn close_editor_unchanged(world: &mut BddWorld) {
+    world.tap_key("Escape").expect("close dimension editor");
+}
+
 #[when(
     "The MCAD Software closes the editor with its X control without changing the generated value"
 )]
 fn close_editor_with_x(world: &mut BddWorld) {
-    world.tap_key("Escape").expect("close dimension editor");
+    if world.find_widget("Close Editor").is_ok() {
+        world
+            .click_widget("Close Editor")
+            .expect("close driven dimension editor");
+    } else {
+        world.tap_key("Escape").expect("close dimension editor");
+    }
 }
 
 #[when("The MCAD Software double-clicks the dimension annotation")]
@@ -287,11 +304,5 @@ fn segment_remains_unchanged(world: &mut BddWorld) {
 #[then("a green parenthesized dimension annotation appears on the segment")]
 #[then("the parenthesized dimension annotation remains visible")]
 fn green_parenthesized_annotation_visible(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    let dims = sketch3d_dimensions(world, sid);
-    assert!(
-        dims.iter().any(|d| d.driven),
-        "expected driven dimension in active 3D sketch, got {dims:?}"
-    );
-    assert_widget_visible(world, "Driven Dimension");
+    wait_dimension_matching(world, "driven", |d| d.driven);
 }

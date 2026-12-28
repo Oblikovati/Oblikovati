@@ -139,7 +139,7 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Inspect context-menu capabilities for `entity_id` in the open 3D sketch:
-    /// `(is_equation_curve, is_cv_spline, polygon_visible, construction, has_curvature)`.
+    /// `(is_equation_curve, is_cv_spline, is_interp_spline, polygon_visible, construction, has_curvature)`.
     ///
     /// # Example
     /// ```
@@ -151,13 +151,13 @@ impl<F: DocumentFiles> Workspace<F> {
         &self,
         entity_id: u64,
         is_point: bool,
-    ) -> (bool, bool, Option<bool>, Option<bool>, bool) {
+    ) -> (bool, bool, bool, Option<bool>, Option<bool>, bool) {
         let sketch = self
             .require_open_spatial_sketch("Menu")
             .ok()
             .and_then(|(doc, sk)| self.state.sketches_of(doc)?.spatial(sk));
         let Some(sketch) = sketch else {
-            return (false, false, None, None, false);
+            return (false, false, false, None, None, false);
         };
         let id = SketchEntityId(entity_id);
         match is_point {
@@ -301,26 +301,29 @@ fn same_endpoint(sketch: &Sketch3D, pa: SketchEntityId, pb: SketchEntityId) -> b
 fn point_menu_flags(
     sketch: &Sketch3D,
     id: SketchEntityId,
-) -> (bool, bool, Option<bool>, Option<bool>, bool) {
+) -> (bool, bool, bool, Option<bool>, Option<bool>, bool) {
     let poly = sketch
         .splines()
         .iter()
-        .find(|s| s.control_vertices.contains(&id))
+        .find(|s| !s.is_interpolation() && s.control_vertices.contains(&id))
         .map(|s| s.polygon_visible);
-    (false, false, poly, None, false)
+    (false, false, false, poly, None, false)
 }
 
 fn curve_menu_flags(
     sketch: &Sketch3D,
     id: SketchEntityId,
-) -> (bool, bool, Option<bool>, Option<bool>, bool) {
+) -> (bool, bool, bool, Option<bool>, Option<bool>, bool) {
     let spline = sketch.splines().iter().find(|s| s.id == id);
+    let is_interp = spline.is_some_and(|s| s.is_interpolation());
+    let is_cv = spline.is_some_and(|s| !s.is_interpolation());
     let is_eq = sketch.equation_curves().iter().any(|c| c.id == id);
     let has_curv = is_eq || spline.is_some() || sketch.arcs().iter().any(|a| a.id == id);
     (
         is_eq,
-        spline.is_some(),
-        spline.map(|s| s.polygon_visible),
+        is_cv,
+        is_interp,
+        is_cv.then(|| spline.map(|s| s.polygon_visible)).flatten(),
         sketch.is_entity_construction(id),
         has_curv,
     )
