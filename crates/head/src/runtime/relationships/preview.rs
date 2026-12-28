@@ -38,6 +38,7 @@ pub(super) struct SolvedRequest {
 struct SolvedDraft {
     changes: Vec<RelationshipChange>,
     has_conflict: bool,
+    range_error: Option<String>,
     lines: Segments,
     frame: Option<JointFrame>,
 }
@@ -45,11 +46,16 @@ struct SolvedDraft {
 impl RelationshipWindow {
     fn show(&mut self, solved: Result<SolvedDraft, String>, preview: bool) {
         self.refusal.clear();
+        self.range_error = None;
         self.animation = Animation::default();
         let solved = solved.unwrap_or_else(|reason| {
             self.refusal = reason;
             SolvedDraft::default()
         });
+        if let Some(ref err) = solved.range_error {
+            self.refusal.clone_from(err);
+        }
+        self.range_error = solved.range_error;
         (self.changes, self.has_conflict) = (solved.changes, solved.has_conflict);
         self.preview = if preview {
             solved.lines
@@ -74,7 +80,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = prompt(&draft).into();
         window.lines = self.side_lines(&draft);
         let solved = self.solved_changes(&window, &draft);
-        window.show(solved, draft.preview);
+        window.show(solved, draft.preview && !draft.suppressed);
         if let Some(assembly) = window.assembly {
             self.read_edited_value(assembly, &mut window.manipulator);
         }
@@ -90,10 +96,46 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .assembly
             .ok_or("expected an open assembly, got none")?;
         let values = self.draft_values(assembly, draft)?;
+        let built = requests(draft, &values)?;
+        if let Some(err) = range_violation(draft, &values) {
+            return Ok(range_error_draft(err));
+        }
+        if built.len() > 1 && window.editing.is_none() {
+            return self.solved_batch(assembly, built);
+        }
+        self.solved_each(assembly, window.editing, built)
+    }
+
+    fn solved_each(
+        &mut self,
+        assembly: DocumentId,
+        editing: Option<RelationshipKey>,
+        built: Vec<RelationshipRequest>,
+    ) -> Result<SolvedDraft, String> {
         let mut all = SolvedDraft::default();
-        for request in requests(draft, &values)? {
-            let solved = self.solved_request(assembly, window.editing, request)?;
+        for request in built {
+            let solved = self.solved_request(assembly, editing, request)?;
             self.merge_solved_request(&mut all, solved)?;
+        }
+        Ok(all)
+    }
+
+    fn solved_batch(
+        &mut self,
+        assembly: DocumentId,
+        built: Vec<RelationshipRequest>,
+    ) -> Result<SolvedDraft, String> {
+        let changes: Vec<_> = built.into_iter().map(RelationshipChange::Add).collect();
+        let solved = self.workspace.preview_relationships(assembly, &changes);
+        let solved = solved.map_err(|cause| cause.to_string())?;
+        let mut all = SolvedDraft {
+            changes,
+            has_conflict: !solved.conflicts.is_empty(),
+            frame: solved.frame,
+            ..SolvedDraft::default()
+        };
+        for (component, placement) in solved.moved {
+            all.lines.extend(self.moved_outline(component, &placement)?);
         }
         Ok(all)
     }
@@ -258,10 +300,39 @@ const fn prompt(draft: &GuiConstraintDraft) -> &'static str {
         (0, GuiConstraintKind::Joint(_)) => "Select an origin on the first component",
         (_, GuiConstraintKind::Joint(_)) => "Select an origin on the next component",
         (0, _) => "Select the first geometry to constrain",
+        (1, _) if draft.multiselect && !draft.sides[1].is_empty() => {
+            "Select the second geometry to constrain (Ctrl+click to deselect)"
+        }
         (1, _) => "Select the second geometry to constrain",
         (_, GuiConstraintKind::Symmetry) => "Select the symmetry plane",
         _ => "Select a reference vector",
     }
+}
+
+fn range_error_draft(err: String) -> SolvedDraft {
+    SolvedDraft {
+        range_error: Some(err),
+        ..Default::default()
+    }
+}
+
+fn range_violation(draft: &GuiConstraintDraft, values: &DraftValues) -> Option<String> {
+    if !draft.kind.has_limits_for(draft.solution) {
+        return None;
+    }
+    const RANGE_MSG: &str = "The expression evaluates outside the expected range.";
+    if let (Some(min), Some(max)) = (values.minimum, values.maximum)
+        && min > max + 1e-9
+    {
+        return Some(RANGE_MSG.into());
+    }
+    if draft.resting
+        && (values.minimum.is_some_and(|min| values.value < min - 1e-9)
+            || values.maximum.is_some_and(|max| values.value > max + 1e-9))
+    {
+        return Some(RANGE_MSG.into());
+    }
+    None
 }
 
 fn placed(at: &Matrix, [x, y, z]: [f64; 3]) -> [f64; 3] {

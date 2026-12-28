@@ -14,6 +14,7 @@ pub use types::{
     GuiRelationshipSide, GuiRelationshipWindow,
 };
 
+use super::modal_frame::{ModalFrame, withdraw};
 use super::rows::button;
 use crate::accessible_controls::AccessibleControls;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
@@ -96,8 +97,38 @@ fn finish_constraint_window(
     if !open {
         asked.push(GuiRelationshipAction::Close);
     }
+    draw_follow_ups(ui, window, asked);
+}
+
+fn draw_follow_ups(
+    ui: &Ui,
+    window: &GuiRelationshipWindow,
+    asked: &mut Vec<GuiRelationshipAction>,
+) {
     if !window.question.is_empty() {
         joint::question(ui, &window.question, asked);
+    }
+    if !window.range_warning.is_empty() {
+        range_warning(ui, &window.range_warning, asked);
+    } else {
+        withdraw(ui, "Expression Warning");
+    }
+}
+
+fn range_warning(ui: &Ui, text: &str, asked: &mut Vec<GuiRelationshipAction>) {
+    const TITLE: &str = "Expression Warning";
+    let modal = ModalFrame {
+        title: TITLE,
+        size: [420., 140.],
+        is_new: true,
+    };
+    let done = modal.draw(ui, || {
+        ui.plain_text_wrapped(text);
+        ui.spacing();
+        button(ui, "OK", true).then_some(())
+    });
+    if done.is_some() {
+        asked.push(GuiRelationshipAction::DismissWarning);
     }
 }
 
@@ -127,7 +158,7 @@ fn contents(
         _ => controls::draw(ui, window, draft),
     }
     if !window.refusal.is_empty() {
-        ui.plain_text_wrapped(&window.refusal);
+        ui.colored_text(crate::theme::error_accent(ui), &window.refusal);
     }
     footer(ui, window, draft, asked);
     if draft.expanded {

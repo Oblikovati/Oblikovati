@@ -3,7 +3,8 @@
 
 use super::{
     actions::{
-        open_edit_last, open_place_on, pick_viewport_reference, set_expanded, set_multiselect,
+        TargetGeom, open_edit_last, open_place_on, pick_viewport_geom, set_expanded,
+        set_multiselect,
     },
     actions_drive::{click_context_item_for, create_origin_constraint, open_drive_last},
     state::{any_relationship_exists, require_constraint_by_kind},
@@ -164,8 +165,8 @@ fn given_tangent_drive_state(world: &mut BddWorld) {
 fn given_warning_transitional(world: &mut BddWorld) {
     given_curved_conflict_state(world);
     open_place_on(world, "Transitional", 0, 0);
-    pick_viewport_reference(world, -30, 10);
-    pick_viewport_reference(world, 35, -10);
+    pick_viewport_geom(world, 0, TargetGeom::CurvedFace);
+    pick_viewport_geom(world, 1, TargetGeom::CurvedFace);
     super::actions::accept_dialog(world);
     wait_for_widget(world, "Assembly Solver Warning");
     super::actions::conflict_choice(world, "accept");
@@ -249,15 +250,15 @@ fn given_place_open_transitional(world: &mut BddWorld) {
 #[given("Place Constraint contains one first face and two second faces in Multiselect mode")]
 fn given_place_multiselect_two_faces(world: &mut BddWorld) {
     open_place_on(world, "Assembly", 0, 0);
-    pick_viewport_reference(world, -40, 0);
+    pick_viewport_geom(world, 0, TargetGeom::PlanarFace);
     set_multiselect(world, true);
-    pick_viewport_reference(world, 40, 0);
-    pick_viewport_reference(world, 60, 20);
+    pick_viewport_geom(world, 1, TargetGeom::PlanarFace);
+    pick_viewport_geom(world, 1, TargetGeom::AlternatePlanarFace);
 }
 
 #[given("a planar face has been accepted as the first reference")]
 fn given_planar_face_first_ref(world: &mut BddWorld) {
-    pick_viewport_reference(world, -40, 0);
+    pick_viewport_geom(world, 0, TargetGeom::PlanarFace);
 }
 
 #[given(

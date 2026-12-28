@@ -21,9 +21,15 @@ pub(in crate::runtime) fn browser_row(
     record: &RelationshipRecord,
 ) -> (GuiBrowserRelationship, [u64; 2]) {
     match record {
-        RelationshipRecord::Constraint { info, shown, .. } => {
+        RelationshipRecord::Constraint {
+            info,
+            shown,
+            lock_rotation,
+            ..
+        } => {
             let row = GuiBrowserRelationship {
                 value: constraint_value(info),
+                lock_rotation: (info.type_ == "insert").then_some(*lock_rotation),
                 ..named_row(record, &info.name, [info.suppressed, *shown])
             };
             (row, [info.a.occurrence, info.b.occurrence])
@@ -67,6 +73,7 @@ fn named_row(
         healthy: record.is_healthy(),
         other_half: None,
         guards: None,
+        lock_rotation: None,
     }
 }
 
@@ -103,20 +110,42 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         id: GuiRelationshipId,
         choice: GuiRelationshipChoice,
     ) -> Result<(), String> {
-        use GuiRelationshipChoice as Choice;
+        use GuiRelationshipChoice as C;
         let key = key_of(id);
         match choice {
-            Choice::Edit => self.edit_relationship(key),
-            Choice::Suppress(suppressed) => self.suppress_relationship(key, suppressed),
-            Choice::Show(shown) => self.show_relationship(key, shown),
-            Choice::Drive => self.open_drive(key),
-            Choice::Modify => self.open_modify(key),
-            Choice::Repeat => self.repeat_relationship(key),
-            Choice::Lock(locked) => self.guard_joint("Lock", key, [Some(locked), None]),
-            Choice::Protect(on) => self.guard_joint("Protect", key, [None, Some(on)]),
-            Choice::Delete => self.change_relationship("Delete", &RelationshipChange::Delete(key)),
-            Choice::OtherHalf(component) => self.select_component(component),
+            C::Edit => self.edit_relationship(key),
+            C::Drive => self.open_drive(key),
+            C::Modify => self.open_modify(key),
+            C::Repeat => self.repeat_relationship(key),
+            C::Diagnose => {
+                self.open_conflict_analysis();
+                Ok(())
+            }
+            C::OtherHalf(c) => self.select_component(c),
+            other => self.relationship_mutation(key, other),
         }
+    }
+
+    fn relationship_mutation(
+        &mut self,
+        key: RelationshipKey,
+        choice: GuiRelationshipChoice,
+    ) -> Result<(), String> {
+        use GuiRelationshipChoice as C;
+        match choice {
+            C::Suppress(s) => self.suppress_relationship(key, s),
+            C::Show(s) => self.show_relationship(key, s),
+            C::Lock(l) => self.guard_joint("Lock", key, [Some(l), None]),
+            C::Protect(on) => self.guard_joint("Protect", key, [None, Some(on)]),
+            C::LockRotation(l) => self.lock_rotation(key, l),
+            C::Delete => self.change_relationship("Delete", &RelationshipChange::Delete(key)),
+            _ => Ok(()),
+        }
+    }
+
+    fn lock_rotation(&mut self, key: RelationshipKey, locked: bool) -> Result<(), String> {
+        let change = RelationshipChange::LockRotation(key, locked);
+        self.change_relationship("Lock Rotation", &change)
     }
 
     fn show_relationship(&mut self, key: RelationshipKey, shown: bool) -> Result<(), String> {

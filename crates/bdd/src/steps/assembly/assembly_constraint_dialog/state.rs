@@ -140,10 +140,9 @@ pub(super) fn assert_named_value(world: &BddWorld, name: &str, value_str: &str) 
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
     loop {
         let nodes = world.query_widgets().expect("query live AccessKit widgets");
-        if nodes
-            .iter()
-            .any(|n| n.name.contains(name) && n.name.contains(value_str))
-        {
+        if nodes.iter().any(|n| {
+            n.name.contains(name) && (n.name.contains(value_str) || n.value.contains(value_str))
+        }) {
             return;
         }
         if std::time::Instant::now() >= deadline {
@@ -165,10 +164,12 @@ pub(super) fn assert_last_constraint_value(world: &BddWorld, expected: f64) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
     loop {
         let nodes = world.query_widgets().expect("query live AccessKit widgets");
-        if nodes
-            .iter()
-            .any(|n| n.name.contains(&mm) || n.name.contains(&deg))
-        {
+        if nodes.iter().any(|n| {
+            n.name.contains(&mm)
+                || n.name.contains(&deg)
+                || n.value.contains(&mm)
+                || n.value.contains(&deg)
+        }) {
             return;
         }
         if std::time::Instant::now() >= deadline {
@@ -297,5 +298,5 @@ pub(super) fn assert_constraint_has_limits(world: &BddWorld, kind: &str) {
     if wire_has {
         return;
     }
-    wait_for_widget(world, &format!("{} (+/-)", info.name));
+    assert_named_value(world, &info.name, "(+/-)");
 }

@@ -3,7 +3,7 @@
 
 use super::{
     actions::{
-        accept_dialog, open_edit_last, open_place_on, pick_viewport_reference, set_expanded,
+        TargetGeom, accept_dialog, open_edit_last, open_place_on, pick_viewport_geom, set_expanded,
         set_max_enabled, set_max_text, set_min_enabled, set_min_text, set_name, set_use_resting,
         set_value_text,
     },
@@ -179,9 +179,9 @@ pub(in crate::steps::assembly) fn apply_angle_limits_gui(
 )]
 fn given_angle_sol3_x_edge(world: &mut BddWorld) {
     open_place_on(world, "Assembly", 1, 2);
-    pick_viewport_reference(world, -40, 0);
-    pick_viewport_reference(world, 40, 0);
-    pick_viewport_reference(world, 20, -20);
+    pick_viewport_geom(world, 0, TargetGeom::PlanarFace);
+    pick_viewport_geom(world, 1, TargetGeom::PlanarFace);
+    pick_viewport_geom(world, 1, TargetGeom::XEdge);
     accept_dialog(world);
 }
 

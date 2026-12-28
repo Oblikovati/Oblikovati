@@ -8,7 +8,8 @@ use crate::{
     slices::{
         AssemblyCommandSlice, AssemblySources,
         joint_definition::{
-            constraint_record, joint_record, store_frames, take_constraint_place, take_joint_place,
+            constraint_record, joint_record, lock_rotation, show, store_frames,
+            take_constraint_place, take_joint_place,
         },
         joint_motion::{drive_joint, guard_joint, move_joint},
         wire,
@@ -37,6 +38,8 @@ pub enum RelationshipRecord {
         /// The plane of a symmetry, or the reference vector of an angle.
         third: Option<ConstraintGeomRef>,
         shown: bool,
+        /// An Insert constraint holds rotation around its axis fixed.
+        lock_rotation: bool,
     },
     Joint {
         info: Box<JointInfo>,
@@ -82,6 +85,8 @@ pub enum RelationshipChange {
     Suppress(RelationshipKey, bool),
     /// Show or hide the glyph of the relationship in the view.
     Show(RelationshipKey, bool),
+    /// Lock or unlock rotation around the axis of an Insert constraint.
+    LockRotation(RelationshipKey, bool),
     Rename(RelationshipKey, String),
     /// The offset (cm), the angle (rad), or the ratio of a constraint; the gap (cm) of a joint.
     Value(RelationshipKey, f64),
@@ -219,6 +224,7 @@ fn apply_relationship_change(
         RelationshipChange::Replace(k, r) => replace(doc, sources, *k, r),
         RelationshipChange::Suppress(k, s) => suppress(doc, *k, *s),
         RelationshipChange::Show(k, s) => show(doc, *k, *s),
+        RelationshipChange::LockRotation(k, l) => lock_rotation(doc, *k, *l),
         RelationshipChange::Rename(k, n) => rename(doc, *k, n),
         RelationshipChange::Value(k, v) => set_value(doc, *k, *v),
         RelationshipChange::Move(k, m) => move_joint(doc, sources, *k, *m),
@@ -456,21 +462,6 @@ fn change_row(
             let found = state.joints.iter_mut().find(|row| row.id == id);
             found.into_iter().for_each(|row| change(Row::Joint(row)));
         }
-    });
-    Ok(key)
-}
-
-fn show(
-    doc: &mut AssemblyDocument,
-    key: RelationshipKey,
-    shown: bool,
-) -> Result<RelationshipKey, DomainError> {
-    let _ = record(doc, key)?;
-    doc.mutate_wire_state(|state| match key {
-        RelationshipKey::Constraint(id) => {
-            state.constraint_extras.entry(id).or_default().shown = shown;
-        }
-        RelationshipKey::Joint(id) => state.joint_extras.entry(id).or_default().shown = shown,
     });
     Ok(key)
 }

@@ -28,6 +28,8 @@ pub struct GuiBrowserRelationship {
     pub other_half: Option<u64>,
     /// A joint can have a lock and a protection.
     pub guards: Option<GuiJointGuards>,
+    /// An Insert constraint can lock rotation around its axis; none for other kinds.
+    pub lock_rotation: Option<bool>,
 }
 
 /// The lock keeps the position of a joint; the protection refuses relationships against it.
@@ -100,5 +102,7 @@ pub enum GuiRelationshipChoice {
     Repeat,
     Lock(bool),
     Protect(bool),
+    LockRotation(bool),
+    Diagnose,
     Delete,
 }

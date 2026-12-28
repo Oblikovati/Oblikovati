@@ -9,6 +9,20 @@ use imgui::Ui;
 const VALUE_COLUMN: f32 = 170.;
 
 pub(super) fn draw(ui: &Ui, draft: &mut GuiConstraintDraft) {
+    draw_name(ui, draft);
+    ui.plain_text("Limits");
+    let _disabled = ui.begin_disabled(!draft.kind.has_limits_for(draft.solution));
+    let caption = draft.kind.value().map_or("Offset", |(caption, ..)| caption);
+    ui.check_row(
+        format!("Use {caption} As Resting Position"),
+        &mut draft.resting,
+    );
+    let init = limit_init(draft);
+    limit(ui, "Maximum", &init, &mut draft.maximum);
+    limit(ui, "Minimum", &init, &mut draft.minimum);
+}
+
+fn draw_name(ui: &Ui, draft: &mut GuiConstraintDraft) {
     ui.separator();
     ui.plain_text("Name");
     ui.same_line_with_pos(VALUE_COLUMN);
@@ -16,15 +30,17 @@ pub(super) fn draw(ui: &Ui, draft: &mut GuiConstraintDraft) {
     ui.input_text("##relationship-name", &mut draft.name)
         .build();
     record_input(ui, "Name", &draft.name, true);
-    ui.plain_text("Limits");
-    let can_limit = draft.kind.has_limits();
-    let _disabled = ui.begin_disabled(!can_limit);
-    let caption = draft.kind.value().map_or("Offset", |(caption, ..)| caption);
-    let resting = format!("Use {caption} As Resting Position");
-    ui.check_row(&resting, &mut draft.resting);
-    let start = draft.kind.value().map_or("", |(.., start)| start);
-    limit(ui, "Maximum", start, &mut draft.maximum);
-    limit(ui, "Minimum", start, &mut draft.minimum);
+}
+
+fn limit_init(draft: &GuiConstraintDraft) -> String {
+    if !draft.value.trim().is_empty() {
+        return draft.value.clone();
+    }
+    draft
+        .kind
+        .value()
+        .map_or("", |(.., start)| start)
+        .to_owned()
 }
 
 fn limit(ui: &Ui, caption: &str, start: &str, value: &mut Option<String>) {

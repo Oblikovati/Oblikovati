@@ -21,6 +21,8 @@ use std::collections::{BTreeMap, VecDeque};
 const MOST_STEPS: f64 = 10_000.0;
 /// The time of one step; a drive without a pause is then still visible.
 const STEP_SECONDS: f64 = 0.05;
+const UNSOLVED_DRIVE: &str = "The assembly cannot solve at or near this point. \
+    Check drive parameters and adaptivity settings.";
 
 /// The open window that moves components, and the inputs of the earlier drives.
 #[derive(Default)]
@@ -351,7 +353,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .relationship_motion(assembly, &change, finds_collisions);
         let (solved, picture) = solved.map_err(|cause| cause.to_string())?;
         if !solved.conflicts.is_empty() {
-            return Err("The other relationships do not permit this position".into());
+            return Err(UNSOLVED_DRIVE.into());
         }
         self.show_scene_of(&picture);
         Ok(SolvedMotion {

@@ -22,6 +22,7 @@ pub(super) fn draw(ui: &Ui, window: &GuiRelationshipWindow, draft: &mut GuiConst
     value(ui, draft);
     ui.check_row("Suppress", &mut draft.suppressed);
     ui.same_line();
+    let _preview_disabled = ui.begin_disabled(draft.suppressed);
     ui.check_row("Preview", &mut draft.preview);
 }
 
@@ -91,6 +92,9 @@ impl GuiConstraintDraft {
         if needed == 3 && self.sides[..2].iter().all(|side| !side.is_empty()) {
             self.active = 2;
         }
+        if !self.kind.has_limits_for(solution) {
+            (self.maximum, self.minimum, self.resting) = (None, None, false);
+        }
     }
 }
 
@@ -102,6 +106,7 @@ fn selections(ui: &Ui, draft: &mut GuiConstraintDraft) {
         let label = format!("{}##selection", index + 1);
         if toggle(ui, &label, draft.active == index, index < needed) {
             draft.active = index;
+            draft.sides[index].clear();
         }
         if index == 1 {
             ui.same_line();
@@ -116,7 +121,9 @@ pub(super) fn selected_names(ui: &Ui, draft: &GuiConstraintDraft) {
         let names: Vec<&str> = side.iter().map(|side| side.label.as_str()).collect();
         match names.as_slice() {
             [] => {}
-            [name] => ui.plain_text(format!("{}: {name}", index + 1)),
+            [name] if !(draft.multiselect && index == 1) => {
+                ui.plain_text(format!("{}: {name}", index + 1));
+            }
             names => ui.plain_text(format!("{}: Selections ({})", index + 1, names.len())),
         }
     }
@@ -160,16 +167,20 @@ fn value(ui: &Ui, draft: &mut GuiConstraintDraft) {
     let Some((caption, _, start)) = draft.kind.value() else {
         return;
     };
+    let has_limits = draft.maximum.is_some() || draft.minimum.is_some();
+    let enabled = !has_limits || draft.resting;
     ui.plain_text(caption);
     ui.same_line();
+    let _disabled = ui.begin_disabled(!enabled);
     ui.set_next_item_width(FIELD_WIDTH);
     ui.input_text("##relationship-value", &mut draft.value)
         .build();
-    record_input(ui, caption, &draft.value, true);
+    record_input(ui, caption, &draft.value, enabled);
     ui.same_line();
     if widget_abi::button(ui, &format!("{caption} Menu"), [0.; 2]) {
         ui.open_popup(VALUE_MENU);
     }
+    drop(_disabled);
     draw_value_menu(ui, start, &mut draft.value);
 }
 

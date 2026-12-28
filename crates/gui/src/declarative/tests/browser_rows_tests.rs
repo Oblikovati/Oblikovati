@@ -157,6 +157,7 @@ fn mate() -> crate::GuiBrowserRelationship {
         healthy: true,
         other_half: None,
         guards: None,
+        lock_rotation: None,
     }
 }
 

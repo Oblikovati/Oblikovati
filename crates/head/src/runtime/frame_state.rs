@@ -93,6 +93,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) motion: super::relationships::Motion,
     /// The user cleared Automatic Playing in this session.
     pub(super) plays_joints_by_hand: bool,
+    /// The user expanded Place/Edit Constraint in this session.
+    pub(super) constraint_expanded: bool,
     pub(super) analysis: Option<super::relationships::ConflictAnalysis>,
     /// Last active surface diagnostic shading mode remembered across View.Analysis off/on toggles.
     pub(super) last_analysis_mode: Option<String>,

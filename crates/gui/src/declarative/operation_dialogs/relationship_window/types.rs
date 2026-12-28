@@ -109,6 +109,7 @@ const ANGLE: [&str; 3] = [
 ];
 const TANGENT: [&str; 2] = ["Inside", "Outside"];
 const INSERT: [&str; 2] = ["Opposed", "Aligned"];
+const SYMMETRY: [&str; 2] = ["Solution 1", "Solution 2"];
 const MOTION: [&str; 2] = ["Forward", "Reverse"];
 const OFFSET: GuiConstraintValue = ("Offset", "mm", "0.000 mm");
 
@@ -154,6 +155,7 @@ impl GuiConstraintKind {
             Self::Angle => &ANGLE,
             Self::Tangent => &TANGENT,
             Self::Insert => &INSERT,
+            Self::Symmetry => &SYMMETRY,
             Self::Rotation | Self::RotationTranslation => &MOTION,
             _ => &[],
         }
@@ -213,6 +215,14 @@ impl GuiConstraintKind {
             self,
             Self::Mate | Self::Angle | Self::Tangent | Self::Insert
         )
+    }
+
+    /// Directed Angle (solution 0) does not support limits; Undirected and Reference Vector do.
+    pub const fn has_limits_for(self, solution: usize) -> bool {
+        match self {
+            Self::Angle => solution != 0,
+            _ => self.has_limits(),
+        }
     }
 }
 
@@ -337,6 +347,8 @@ pub struct GuiRelationshipWindow {
     pub conflict: Option<GuiRelationshipConflict>,
     /// A question about the last selection of a joint; empty when there is none.
     pub question: String,
+    /// Out-of-range expression warning popup; empty when there is none.
+    pub range_warning: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -348,6 +360,8 @@ pub enum GuiRelationshipAction {
     Answer(GuiConflictAnswer),
     /// The answer to the question about the last selection.
     Confirm(bool),
+    /// Dismiss the out-of-range expression warning popup.
+    DismissWarning,
     /// Show the connection and the free motions of the joint.
     Animate,
 }

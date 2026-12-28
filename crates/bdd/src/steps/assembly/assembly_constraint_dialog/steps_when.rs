@@ -3,10 +3,10 @@
 
 use super::{
     actions::{
-        accept_dialog, click_widget_live, open_place_on, pick_browser_reference,
-        pick_occurrence_origin_ref, pick_viewport_reference, select_solution, select_tab,
-        select_type, set_active_selector, set_expanded, set_max_enabled, set_min_enabled,
-        set_multiselect, set_use_resting,
+        TargetGeom, accept_dialog, click_widget_live, open_place_on, pick_browser_reference,
+        pick_occurrence_origin_ref, pick_viewport_geom, select_solution, select_tab, select_type,
+        set_active_selector, set_expanded, set_max_enabled, set_min_enabled, set_multiselect,
+        set_use_resting,
     },
     actions_drive::open_last_context_menu,
 };
@@ -244,7 +244,7 @@ fn when_pick_occ_x_axis(world: &mut BddWorld) {
 #[when("selects the first solid face")]
 #[when("the user clicks the observed planar side face of the solid")]
 fn when_pick_first_planar_face(world: &mut BddWorld) {
-    pick_viewport_reference(world, -40, 0);
+    pick_viewport_geom(world, 0, TargetGeom::PlanarFace);
 }
 
 #[when("the user selects a planar face on another solid")]
@@ -253,12 +253,12 @@ fn when_pick_first_planar_face(world: &mut BddWorld) {
 #[when("the user selects the second solid face")]
 #[when("the user picks the captured planar face on the second occurrence")]
 fn when_pick_second_planar_face(world: &mut BddWorld) {
-    pick_viewport_reference(world, 40, 0);
+    pick_viewport_geom(world, 1, TargetGeom::PlanarFace);
 }
 
 #[when("the user selects another solid face")]
 fn when_pick_another_solid_face(world: &mut BddWorld) {
-    pick_viewport_reference(world, 60, 20);
+    pick_viewport_geom(world, 1, TargetGeom::AlternatePlanarFace);
 }
 
 #[when("selects a planar face on each occurrence")]
@@ -270,27 +270,27 @@ fn when_pick_face_on_each_occurrence(world: &mut BddWorld) {
 #[when("selects the curved face as the first reference")]
 #[when("selects the curved face around the first occurrence's opening")]
 fn when_pick_first_curved_face(world: &mut BddWorld) {
-    pick_viewport_reference(world, -30, 10);
+    pick_viewport_geom(world, 0, TargetGeom::CurvedFace);
 }
 
 #[when("the user selects the face on the other occurrence")]
 fn when_pick_other_occurrence_face(world: &mut BddWorld) {
-    pick_viewport_reference(world, 30, 10);
+    super::viewport_pick::pick_planar_on_other_occurrence(world, 1);
 }
 
 #[when("the user selects the curved reference around the second occurrence's opening")]
 fn when_pick_second_curved_ref(world: &mut BddWorld) {
-    pick_viewport_reference(world, 35, -10);
+    pick_viewport_geom(world, 1, TargetGeom::CurvedFace);
 }
 
 #[when("selects a circular opening edge on the first occurrence")]
 fn when_pick_first_opening_edge(world: &mut BddWorld) {
-    pick_viewport_reference(world, -35, 0);
+    pick_viewport_geom(world, 0, TargetGeom::OpeningEdge);
 }
 
 #[when("the user selects an opening edge on the second occurrence")]
 fn when_pick_second_opening_edge(world: &mut BddWorld) {
-    pick_viewport_reference(world, 35, 0);
+    pick_viewport_geom(world, 1, TargetGeom::OpeningEdge);
 }
 
 #[when("the user selects the work plane in the browser")]
@@ -313,7 +313,7 @@ fn when_activate_sel3_and_pick_wp2(world: &mut BddWorld) {
     "the user selects the movable occurrence's local X-directed edge from (0, 0, 0) to (40, 0, 0) mm"
 )]
 fn when_pick_x_edge(world: &mut BddWorld) {
-    pick_viewport_reference(world, 20, -20);
+    pick_viewport_geom(world, 1, TargetGeom::XEdge);
 }
 
 #[when(
@@ -323,7 +323,7 @@ fn when_pick_x_edge(world: &mut BddWorld) {
     "selects the different local Y-directed edge from (0, 0, 0) to (0, 30, 0) mm on the movable occurrence"
 )]
 fn when_pick_y_edge(world: &mut BddWorld) {
-    pick_viewport_reference(world, 20, 20);
+    pick_viewport_geom(world, 1, TargetGeom::YEdge);
 }
 
 #[when("the user activates the second geometry selector")]
