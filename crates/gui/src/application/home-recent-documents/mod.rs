@@ -306,8 +306,83 @@ impl GuiRecentDocument {
             size_bytes: facts.as_ref().map(std::fs::Metadata::len),
             size_text: format_file_size(facts.as_ref()),
             pinned,
-            design_views: Vec::new(),
+            design_views: read_design_view_names(file),
         }
+    }
+}
+
+const MAX_DESIGN_VIEW_SCAN_BYTES: usize = 512 * 1024;
+
+fn read_design_view_names(file: &std::path::Path) -> Vec<String> {
+    let Ok(bytes) = std::fs::read(file) else {
+        return Vec::new();
+    };
+    let slice = bytes
+        .get(..bytes.len().min(MAX_DESIGN_VIEW_SCAN_BYTES))
+        .unwrap_or(&bytes);
+    parse_design_view_names(&String::from_utf8_lossy(slice))
+}
+
+fn parse_design_view_names(text: &str) -> Vec<String> {
+    let mut views = Vec::new();
+    let mut mode = 0u8;
+    for raw in text.lines() {
+        let line = raw.trim_end();
+        let trimmed = line.trim_start();
+        if line.len() == trimmed.len() && is_top_level_key(trimmed) {
+            mode = enter_view_section(trimmed, &mut views);
+        } else {
+            collect_view_line(mode, trimmed, &mut views);
+        }
+    }
+    views
+}
+
+fn is_top_level_key(trimmed: &str) -> bool {
+    !trimmed.is_empty() && !trimmed.starts_with('#') && !trimmed.starts_with("- ")
+}
+
+fn enter_view_section(trimmed: &str, views: &mut Vec<String>) -> u8 {
+    if let Some(rest) = trimmed.strip_prefix("designViews:") {
+        push_inline_yaml_list(rest.trim(), views);
+        1
+    } else if trimmed.starts_with("partDesignViews:") {
+        2
+    } else {
+        0
+    }
+}
+
+fn collect_view_line(mode: u8, trimmed: &str, views: &mut Vec<String>) {
+    let candidate = match mode {
+        1 => trimmed.strip_prefix("- "),
+        2 => trimmed
+            .strip_prefix("- name:")
+            .or_else(|| trimmed.strip_prefix("name:")),
+        _ => None,
+    };
+    if let Some(item) = candidate {
+        push_view_name(item, views);
+    }
+}
+
+fn push_inline_yaml_list(rest: &str, out: &mut Vec<String>) {
+    let Some(inner) = rest.strip_prefix('[').and_then(|s| s.strip_suffix(']')) else {
+        return;
+    };
+    for part in inner.split(',') {
+        push_view_name(part, out);
+    }
+}
+
+fn push_view_name(raw: &str, out: &mut Vec<String>) {
+    let cleaned = raw.trim().trim_matches('"').trim_matches('\'').trim();
+    if !cleaned.is_empty()
+        && cleaned != "Primary"
+        && cleaned != "Last Active"
+        && !out.iter().any(|existing| existing == cleaned)
+    {
+        out.push(cleaned.to_owned());
     }
 }
 fn format_opened_stamp(last_opened: u64) -> String {
@@ -387,5 +462,17 @@ mod dock_tests {
             .reconcile(|title| closed.push(title.to_string_lossy().into_owned()))
             .unwrap();
         assert_eq!(closed.len(), 1);
+    }
+
+    #[test]
+    fn parse_design_view_names_reads_legacy_and_part_view_sections() {
+        let legacy = "manifest:\n  type: part\ndesignViews:\n- Primary\n- Front\n- \"Section A\"\nother: 1\n";
+        assert_eq!(parse_design_view_names(legacy), vec!["Front", "Section A"]);
+
+        let inline = "designViews: [Primary, Front, Iso]\n";
+        assert_eq!(parse_design_view_names(inline), vec!["Front", "Iso"]);
+
+        let modern = "partDesignViews:\n  active: 1\n  views:\n    - id: 1\n      name: Primary\n    - id: 2\n      name: Front\nnextSection:\n  name: Ignored\n";
+        assert_eq!(parse_design_view_names(modern), vec!["Front"]);
     }
 }

@@ -232,15 +232,8 @@ impl HomeWorkspace {
         let pad = ui.clone_style().frame_padding;
         let left = x + pad[0] + ui.calc_text_size(before)[0];
         let right = left + ui.calc_text_size(matched)[0];
-        let color = ui.style_color(imgui::StyleColor::TextSelectedBg);
-        ui.get_foreground_draw_list()
-            .add_rect(
-                [left, y + pad[1]],
-                [right, y + ui.frame_height() - pad[1]],
-                color,
-            )
-            .filled(true)
-            .build();
+        let bounds = [left, y + pad[1], right, y + ui.frame_height() - pad[1]];
+        paint_search_highlight(ui, matched, bounds);
     }
     fn match_slices<'a>(&self, name: &'a str) -> Option<(&'a str, &'a str)> {
         let start = (!self.applied.is_empty())
@@ -412,4 +405,29 @@ fn draw_unavailable_folder_items(ui: &Ui) {
             ui.tip_text(NOT_AVAILABLE);
         }
     }
+}
+
+fn paint_search_highlight(ui: &Ui, matched: &str, [left, top, right, bottom]: [f32; 4]) {
+    let color = ui.style_color(imgui::StyleColor::TextSelectedBg);
+    ui.get_foreground_draw_list()
+        .add_rect([left, top], [right, bottom], color)
+        .filled(true)
+        .build();
+    crate::declarative::accessible_values::record_annotation(
+        "Recent Search Highlight",
+        matched,
+        [left, top, right, bottom],
+        None,
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn match_slices_finds_case_insensitive_recent_query() {
+    let home = HomeWorkspace {
+        applied: "part2".to_owned(),
+        ..Default::default()
+    };
+    assert_eq!(home.match_slices("Part26.opd"), Some(("", "Part2")));
+    assert_eq!(home.match_slices("Assembly1.oad"), None);
 }
