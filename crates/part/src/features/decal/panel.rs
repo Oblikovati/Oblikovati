@@ -14,7 +14,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
     &[
         picks("image", "Image", SelectorKind::SketchEntity, 1, Some(1)),
         picks("face", "Face", SelectorKind::Face, 1, Some(1)),
-        toggle("chain_faces", "Chain Faces", true),
+        toggle("chain_faces", "Automatic Face Chain", true),
         toggle("wrap_to_face", "Wrap to Face", false),
     ],
 )];
