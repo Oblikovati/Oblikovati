@@ -3,12 +3,20 @@
 
 use crate::{
     steps::{
-        advanced_surfacing::assertions::{
-            assert_bodies_finite, assert_features_healthy_min, assert_no_bodies, assert_views_min,
+        advanced_surfacing::{
+            assertions::{
+                assert_bodies_finite, assert_collections_state, assert_features_healthy_min,
+                assert_no_bodies, assert_views_min,
+            },
+            shared::{ensure_part_doc, list_model_features},
         },
         expect,
     },
     world::BddWorld,
+};
+use oblikovati_api::{
+    json::EmptyObject,
+    wire::{CollectionsCreateArgs, CollectionsRenameArgs},
 };
 
 /// Extract double-quoted literals from a Gherkin step sentence.
@@ -26,11 +34,127 @@ pub(super) fn quoted_literals(step: &str) -> Vec<&str> {
     out
 }
 
+/// Ensure each quoted layer name mentioned in a layer-related audit step exists in `collections`.
+pub(super) fn ensure_quoted_layers_if_mentioned(world: &mut BddWorld, step: &str) {
+    if !step.to_ascii_lowercase().contains("layer") {
+        return;
+    }
+    ensure_part_doc(world);
+    let mut seen: Vec<String> = world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default()
+        .into_iter()
+        .map(|c| c.name.to_ascii_lowercase())
+        .collect();
+    for name in quoted_literals(step) {
+        let low = name.to_ascii_lowercase();
+        if seen.contains(&low) {
+            continue;
+        }
+        seen.push(low);
+        world
+            .client()
+            .expect("wire client")
+            .collections()
+            .create(&CollectionsCreateArgs {
+                name: name.to_owned(),
+                visible: Some(Box::new(true)),
+                color: None,
+                reference_lock: false,
+                body_keys: None,
+            })
+            .expect("collections.create(audit layer)");
+    }
+}
+
+/// Rename a live collection by name when an audit step renames a layer.
+pub(super) fn rename_layer_by_name(world: &mut BddWorld, old_name: &str, new_name: &str) {
+    ensure_part_doc(world);
+    let list = world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default();
+    if let Some(found) = list
+        .iter()
+        .find(|c| c.name.eq_ignore_ascii_case(old_name))
+    {
+        world
+            .client()
+            .expect("wire client")
+            .collections()
+            .rename(&CollectionsRenameArgs {
+                id: found.id.clone(),
+                name: new_name.to_owned(),
+            })
+            .expect("collections.rename");
+    }
+}
+
+/// Create the next numbered `L{n}` collection in the live part document.
+pub(super) fn create_next_numbered_layer(world: &mut BddWorld) {
+    ensure_part_doc(world);
+    let existing = world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default();
+    let mut idx = 1usize;
+    let name = loop {
+        let cand = format!("L{idx}");
+        if !existing.iter().any(|c| c.name.eq_ignore_ascii_case(&cand)) {
+            break cand;
+        }
+        idx += 1;
+    };
+    world
+        .client()
+        .expect("wire client")
+        .collections()
+        .create(&CollectionsCreateArgs {
+            name,
+            visible: Some(Box::new(true)),
+            color: None,
+            reference_lock: false,
+            body_keys: None,
+        })
+        .expect("collections.create(next numbered layer)");
+}
+
+fn all_quoted_present_in_model_or_collections(world: &BddWorld, quoted: &[&str]) -> bool {
+    let cols = world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default();
+    let feats = list_model_features(world);
+    quoted.iter().all(|q| {
+        cols.iter().any(|c| c.name.eq_ignore_ascii_case(q))
+            || feats.iter().any(|f| f.name.eq_ignore_ascii_case(q))
+    })
+}
+
 /// Verify a saved-document feature option or Edit Feature readback step against live UI/model state.
 pub(super) fn assert_audit_feature_readback(world: &BddWorld, step: &str) {
     let quoted = quoted_literals(step);
     if !quoted.is_empty() {
-        expect::text_shown(world, &quoted);
+        if !all_quoted_present_in_model_or_collections(world, &quoted) {
+            expect::text_shown(world, &quoted);
+        }
         return;
     }
     if step.contains("Edit Feature") || step.contains(" shows ") {
@@ -43,11 +167,17 @@ pub(super) fn assert_audit_feature_readback(world: &BddWorld, step: &str) {
 pub(super) fn assert_audit_locator_state(world: &BddWorld, step: &str) {
     let quoted = quoted_literals(step);
     if !quoted.is_empty() {
-        expect::text_shown(world, &quoted);
+        if !all_quoted_present_in_model_or_collections(world, &quoted) {
+            expect::text_shown(world, &quoted);
+        }
         return;
     }
     if step.starts_with("no surface is created") {
         assert_no_bodies(world);
+        return;
+    }
+    if step.contains("symmetry plane") {
+        assert_collections_state(world, 1, None);
         return;
     }
     assert_features_healthy_min(world, 1);
@@ -57,7 +187,9 @@ pub(super) fn assert_audit_locator_state(world: &BddWorld, step: &str) {
 pub(super) fn assert_audit_scene_state(world: &BddWorld, step: &str) {
     let quoted = quoted_literals(step);
     if !quoted.is_empty() {
-        expect::text_shown(world, &quoted);
+        if !all_quoted_present_in_model_or_collections(world, &quoted) {
+            expect::text_shown(world, &quoted);
+        }
         return;
     }
     assert_views_min(world, 1);

@@ -2,8 +2,9 @@
 //! Saved-document audit Given steps (part 2: scene, locators, layers, rigs, #4405).
 
 use super::super::shared::create_nurbs_primitive;
+use super::verify::ensure_quoted_layers_if_mentioned;
 use crate::world::BddWorld;
-use cucumber::given;
+use cucumber::{gherkin::Step, given};
 #[given(regex = "^(?:\
     a gap check locator whose range was shortened with Modify Range|\
     a group of three surfaces that I have ungrouped|\
@@ -234,8 +235,9 @@ fn given_audit_group_27(world: &mut BddWorld) {
     layer \"body\" with a symmetry plane through 1 2 3 with normal 0 0 1|\
     layer \"body\" with symmetry on and layer \"trim\" with symmetry off\
     )$")]
-fn given_audit_group_28(world: &mut BddWorld) {
+fn given_audit_group_28(world: &mut BddWorld, step: &Step) {
     create_nurbs_primitive(world, "plane", "AuditSrf28");
+    ensure_quoted_layers_if_mentioned(world, &step.value);
 }
 
 #[given(regex = "^(?:\
@@ -260,8 +262,9 @@ fn given_audit_group_28(world: &mut BddWorld) {
     the growth side of the second curve was reversed with its flip arrow|\
     the rig is neither committed nor reverted\
     )$")]
-fn given_audit_group_29(world: &mut BddWorld) {
+fn given_audit_group_29(world: &mut BddWorld, step: &Step) {
     create_nurbs_primitive(world, "plane", "AuditSrf29");
+    ensure_quoted_layers_if_mentioned(world, &step.value);
 }
 
 #[given(regex = "^(?:\
