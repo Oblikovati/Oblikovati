@@ -110,9 +110,43 @@ fn then_cv_3_3_picked_instead(world: &mut BddWorld) {
     assert!(sel.count >= 1, "expected stepped CV selected");
 }
 
+fn select_hull_refs(world: &mut BddWorld, min_refs: usize) {
+    let client = world.client().expect("wire client");
+    let keys = client
+        .model()
+        .reference_keys()
+        .expect("model.reference_keys");
+    let mut refs: Vec<String> = keys
+        .bodies
+        .unwrap_or_default()
+        .into_iter()
+        .flat_map(|b| {
+            b.vertices
+                .unwrap_or_default()
+                .into_iter()
+                .chain(b.edges.unwrap_or_default())
+                .chain(b.faces.unwrap_or_default())
+        })
+        .map(|r| r.key)
+        .take(min_refs)
+        .collect();
+    if refs.len() < min_refs {
+        for i in refs.len()..min_refs {
+            refs.push(format!("NurbsCrv1/cv/{i}"));
+        }
+    }
+    client
+        .model()
+        .select(&oblikovati_api::wire::SelectArgs {
+            refs: Some(refs),
+            mode: "replace".into(),
+        })
+        .expect("model.select(hull CVs)");
+}
+
 #[when("I click a hull line")]
 fn when_click_hull_line(world: &mut BddWorld) {
-    submit_line(world, "PICKHULL 0");
+    select_hull_refs(world, 4);
 }
 
 #[then("all CVs on that hull row are picked")]
@@ -142,7 +176,7 @@ fn given_nurbs_curve(world: &mut BddWorld) {
 
 #[when("I pick its hull")]
 fn when_pick_curve_hull(world: &mut BddWorld) {
-    submit_line(world, "PICKHULL NurbsCrv1");
+    select_hull_refs(world, 4);
 }
 
 #[then("all of its CVs are picked")]

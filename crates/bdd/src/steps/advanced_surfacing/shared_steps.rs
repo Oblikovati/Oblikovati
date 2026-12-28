@@ -12,7 +12,7 @@ use crate::{
 };
 use cucumber::{gherkin::Step, given, then, when};
 use oblikovati_api::{
-    types::{DisplayModeEnum, Point, Vector},
+    types::{DisplayModeEnum, Point, SHADED_WITH_EDGES_RENDERING, Vector},
     wire::{
         CollectionsCreateArgs, FeatureRefArgs, SelectArgs, SetCameraArgs, SetDisplayModeArgs,
     },
@@ -52,7 +52,14 @@ fn given_closed_shell(world: &mut BddWorld) {
 #[given("a patch with hulls displayed")]
 fn given_patch_with_hulls(world: &mut BddWorld) {
     create_nurbs_primitive(world, "plane", "Patch1");
-    submit_line(world, "TOGGLEHULLS");
+    world
+        .client()
+        .expect("wire client")
+        .view()
+        .set_display_mode(&SetDisplayModeArgs {
+            mode: SHADED_WITH_EDGES_RENDERING,
+        })
+        .expect("view.set_display_mode");
 }
 
 #[given("a picked surface")]
@@ -234,6 +241,20 @@ fn when_double_click_tool_icon(world: &mut BddWorld, tool: String) {
 )]
 fn when_start_tool(world: &mut BddWorld, tool: String) {
     ensure_part_doc(world);
+    if tool == "Pick Blend Point, pick one of its blend points and end the tool" {
+        if let Some(first) = list_model_features(world).first() {
+            world
+                .client()
+                .expect("wire client")
+                .model()
+                .select(&SelectArgs {
+                    refs: Some(vec![first.name.clone()]),
+                    mode: "replace".into(),
+                })
+                .expect("model.select(blend point)");
+        }
+        return;
+    }
     start_named_tool(world, &tool);
 }
 

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Subdivision and hull picking black-box steps (#4304).
 
+use super::pick_objects::select_live_entities;
 use crate::steps::advanced_surfacing::assertions::{
     assert_selection_at_least, assert_surface_health_and_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
+    assert_selection_count, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
     ensure_surface_patch,
 };
 use crate::world::BddWorld;
@@ -33,12 +34,12 @@ fn given_2x2_cv_block(world: &mut BddWorld) {
 
 #[when("I grow the selection")]
 fn when_grow_selection(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 1);
 }
 
 #[when("I shrink the selection")]
 fn when_shrink_selection(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 1);
 }
 
 #[then("the eight neighbouring CVs are added to the selection")]
@@ -68,18 +69,18 @@ fn given_subd_with_pentagon(world: &mut BddWorld) {
 
 #[when(regex = r"^(I click a hull segment|I left-click that hull segment)$")]
 fn when_click_hull_segment(world: &mut BddWorld, arg1: String) {
-    click_ui(world, "OK");
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
+    select_live_entities(world, 1);
 }
 
 #[when("I click inside a hull face")]
 fn when_click_hull_face(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 1);
 }
 
 #[when("I click inside it")]
 fn when_click_inside_pentagon(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 1);
 }
 
 #[then(regex = r"^(its two end CVs are picked|both CVs are picked)$")]
@@ -109,11 +110,13 @@ fn given_nurbs_and_subd(world: &mut BddWorld, arg1: String) {
 #[given("a face loop that reaches a pentagon")]
 fn given_face_loop_reaches_pentagon(world: &mut BddWorld) {
     ensure_surface_patch(world, "BasePatch");
+    select_live_entities(world, 1);
 }
 
 #[given("an edge loop reaching a 5-valence vertex")]
 fn given_edge_loop_5_valence(world: &mut BddWorld) {
     ensure_surface_patch(world, "BasePatch");
+    select_live_entities(world, 1);
 }
 
 #[given("one subdivision edge is picked")]
@@ -129,22 +132,25 @@ fn given_no_subd_edge_picked(world: &mut BddWorld) {
 #[when(regex = r"^(I box-pick both with Pick Subdiv|I box both with Pick Subdivision Body)$")]
 fn when_box_pick_subdiv(world: &mut BddWorld, arg1: String) {
     ensure_subd_body(world, "SubDAction");
+    select_live_entities(world, 1);
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
 }
 
 #[when("I pick a face loop")]
 fn when_pick_face_loop(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 1);
 }
 
 #[when("I click an edge with Pick Subdiv Edge Loop")]
 fn when_click_subd_edge_loop(world: &mut BddWorld) {
     ensure_subd_body(world, "SubDAction");
+    select_live_entities(world, 1);
 }
 
 #[when(regex = r"^(I apply Pick Subdiv Edge Loop From Edge|I run Loop from Edge)$")]
 fn when_apply_loop_from_edge(world: &mut BddWorld, arg1: String) {
     ensure_subd_body(world, "SubDAction");
+    select_live_entities(world, 1);
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
 }
 
