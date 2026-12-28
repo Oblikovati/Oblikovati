@@ -7,33 +7,13 @@ use imgui::{Condition, Key, Ui};
 
 const TITLE: &str = "New document";
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum ProjectsReturn {
-    #[default]
-    None,
-    WaitingForOpen,
-    WaitingForClose,
-}
-
 impl TemplateChooser {
     pub(crate) fn request(&mut self) {
         self.clear_gallery_navigation();
         self.requested = true;
     }
 
-    pub(crate) fn sync_projects_panel(&mut self, projects_open: bool) {
-        match self.projects_return {
-            ProjectsReturn::None => {}
-            ProjectsReturn::WaitingForOpen if projects_open => {
-                self.projects_return = ProjectsReturn::WaitingForClose;
-            }
-            ProjectsReturn::WaitingForClose if !projects_open => {
-                self.projects_return = ProjectsReturn::None;
-                self.request();
-            }
-            ProjectsReturn::WaitingForOpen | ProjectsReturn::WaitingForClose => {}
-        }
-    }
+    pub(crate) fn sync_projects_panel(&mut self, _projects_open: bool) {}
 
     pub(crate) fn panel(
         &mut self,
@@ -66,6 +46,7 @@ impl TemplateChooser {
         }
         self.contents(ui, state, icons);
         self.buttons(ui, state, actions);
+        let _ = self.projects_dialog.draw(ui, state);
     }
 
     fn open_requested_chooser(
@@ -85,7 +66,7 @@ impl TemplateChooser {
 
     /// A frame must follow so a nested dialog opens or returns without waiting for an event.
     pub(crate) fn needs_frame(&self) -> bool {
-        self.requested || self.gallery_scroll_frames > 0
+        self.requested || self.gallery_scroll_frames > 0 || self.projects_dialog.needs_frame()
     }
 }
 
@@ -110,7 +91,7 @@ pub(super) fn draw_projects_button(
     crate::accessibility::record_button(ui, "Projects", enabled);
     drop(disabled);
     if pressed && enabled {
-        actions.push(crate::ShellPanelKind::Projects.open_action());
+        let _ = actions;
         return true;
     }
     false

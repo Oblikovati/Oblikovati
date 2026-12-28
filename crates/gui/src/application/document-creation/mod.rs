@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 mod chooser_modal;
 mod kind_selection;
+mod projects_dialog;
 mod template_catalog;
 mod template_material;
 mod template_navigation;
@@ -47,8 +48,8 @@ pub(crate) struct TemplateChooser {
     folder_focus: Option<TemplateFolder>,
     /// A double click on a tile asks for what Create does.
     create_requested: bool,
-    /// Reopen the template chooser once the Projects panel opened from it closes.
-    projects_return: chooser_modal::ProjectsReturn,
+    /// Native Projects dialog and wizard opened from the template chooser.
+    projects_dialog: projects_dialog::ProjectsDialog,
 }
 fn size_text(bytes: Option<u64>) -> String {
     bytes.map_or_else(|| "-".to_string(), |bytes| format!("{bytes} B"))
@@ -388,8 +389,7 @@ impl TemplateChooser {
             ui.close_current_popup();
         }
         if chooser_modal::draw_projects_button(ui, state, actions) {
-            self.projects_return = chooser_modal::ProjectsReturn::WaitingForOpen;
-            ui.close_current_popup();
+            self.projects_dialog.request_open();
         }
         draw_active_project_label(ui, state);
     }

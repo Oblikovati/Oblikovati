@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/project-dialog` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -26,7 +26,7 @@ fn workspace_folder_select_documents(world: &mut BddWorld) {
 
 #[then("Documents is selected and its child folders are displayed")]
 fn workspace_folder_documents_open(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["Designs"]);
 }
 
 #[then("the Folder field displays Documents")]
@@ -42,12 +42,12 @@ fn workspace_folder_cancel_browser(world: &mut BddWorld) {
 
 #[then("the folder browser closes")]
 fn workspace_folder_browser_closed(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Folder", "workspace_folder_browser_closed");
+    expect::text_absent(world, &["Make New Folder"]);
 }
 
 #[then("the wizard still displays the previous workspace folder and project file location")]
 fn workspace_folder_locations_kept(world: &mut BddWorld) {
-    expect::text_shown(world, &[".opj"]);
+    expect::text_shown(world, &["New Project 1", "opj"]);
 }
 
 #[when("I cancel the project wizard")]
@@ -76,5 +76,5 @@ fn workspace_folder_workspace_is_documents(world: &mut BddWorld) {
     "the displayed project file location is inside Documents and uses the displayed project name"
 )]
 fn workspace_folder_file_in_documents(world: &mut BddWorld) {
-    expect::text_shown(world, &["Documents", ".opj"]);
+    expect::text_shown(world, &["Documents", "New Project 1", "opj"]);
 }

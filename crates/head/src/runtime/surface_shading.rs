@@ -39,6 +39,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ..Default::default()
         };
         self.run_wire_change(METHOD_INSPECT_SET_DIAGNOSTIC_SHADING, &args)?;
+        self.sync_analysis_browser_row();
         self.status_message = format!("Surface shading: {next}");
         Ok(())
     }
@@ -55,8 +56,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ..Default::default()
         };
         self.run_wire_change(METHOD_INSPECT_SET_DIAGNOSTIC_SHADING, &args)?;
+        self.sync_analysis_browser_row();
         self.status_message = format!("Analysis display: {next}");
         Ok(())
+    }
+
+    /// Keep the Model Browser row for the active or remembered surface analysis in sync.
+    pub(super) fn sync_analysis_browser_row(&mut self) {
+        self.frame.browser_rows.retain(|row| row.kind != "Analysis");
+        let active = self.surface_shader().is_some();
+        let mode = self
+            .shading_args()
+            .map(|args| args.mode)
+            .filter(|m| m != OFF)
+            .or_else(|| self.frame.last_analysis_mode.clone());
+        if let Some(row) = mode.and_then(|m| analysis_browser_row(&m, active)) {
+            self.frame.browser_rows.push(row);
+        }
     }
 
     fn next_analysis_mode(&mut self, shown: String) -> String {
@@ -93,6 +109,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         (sym.enabled && sym.show_zebra)
             .then(|| ViewportDiagnosticShader::from_mode(DiagnosticShaderMode::Zebra))
     }
+}
+
+fn analysis_label(mode: &str) -> &'static str {
+    match mode {
+        "zebra" => "Zebra",
+        "isophotes" => "Isophotes",
+        "gaussianCurvature" => "Gaussian Curvature",
+        "meanCurvature" => "Mean Curvature",
+        "draft" => "Draft Angle",
+        _ => "Analysis",
+    }
+}
+
+fn analysis_browser_row(mode: &str, active: bool) -> Option<oblikovati_gui::BrowserFeatureRow> {
+    let id = oblikovati_foundation::FeatureId::new(u64::MAX - 101).ok()?;
+    let state = if active { "On" } else { "Off" };
+    Some(oblikovati_gui::BrowserFeatureRow {
+        id,
+        name: format!("{} ({state})", analysis_label(mode)),
+        kind: "Analysis",
+        editable: false,
+        suppressed: !active,
+        healthy: true,
+        health_summary: String::new(),
+        extended_name: None,
+    })
 }
 
 fn shader_of(args: &DiagnosticShadingArgs) -> Option<ViewportDiagnosticShader> {

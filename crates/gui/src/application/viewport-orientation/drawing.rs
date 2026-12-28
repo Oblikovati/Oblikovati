@@ -51,6 +51,9 @@ pub(super) fn draw_control(
     let bg = ui.style_color(StyleColor::WindowBg);
     let paint = cube_paint(bg);
     let params = CubeDrawParams::new(axes, layout, origin, faces, hit);
+    let side = layout.center[0] * 2.;
+    let cube_bounds = [origin[0], origin[1], origin[0] + side, origin[1] + side];
+    crate::declarative::accessible_values::record_annotation("ViewCube", "", cube_bounds, None);
     draw_cube_geometry(ui, &params, &paint, opacity);
     draw_cube_labels(ui, layout.half, faces, &paint, bg[0] > 0.5, opacity[0]);
 }
@@ -118,6 +121,33 @@ fn draw_cube_hit(ui: &Ui, list: &imgui::DrawListMut, hit: &hotspots::CubeHit, ch
     list.add_polyline(hit.outline(), faded(accent, chrome))
         .thickness(1.5)
         .build();
+    if let Some(bounds) = hit_bounds(&hit.regions) {
+        let label = hit_annotation_label(hit.command);
+        crate::declarative::accessible_values::record_annotation(&label, "", bounds, None);
+    }
+}
+
+fn hit_annotation_label(command: GuiOrientCommand) -> String {
+    match command {
+        GuiOrientCommand::Face(face) => format!("ViewCube Hover: {}", face.label()),
+        GuiOrientCommand::Bevel(dir) if dir.iter().filter(|&&v| v != 0).count() >= 3 => {
+            "ViewCube Hover: Corner".to_owned()
+        }
+        GuiOrientCommand::Bevel(_) => "ViewCube Hover: Edge".to_owned(),
+        GuiOrientCommand::Corner { .. } => "ViewCube Hover: Corner".to_owned(),
+        GuiOrientCommand::Step(_) | GuiOrientCommand::Roll { .. } => {
+            "ViewCube Hover: Control".to_owned()
+        }
+    }
+}
+
+fn hit_bounds(regions: &[[[f32; 2]; 4]]) -> Option<[f32; 4]> {
+    let first = regions.first()?[0];
+    let mut b = [first[0], first[1], first[0], first[1]];
+    for &[x, y] in regions.iter().flatten() {
+        b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
+    }
+    Some(b)
 }
 
 fn draw_cube_chrome(
@@ -128,16 +158,26 @@ fn draw_cube_chrome(
     origin: [f32; 2],
     chrome: f32,
 ) {
-    let at = |point: [f32; 2]| [origin[0] + point[0], origin[1] + point[1]];
+    let at = |p: [f32; 2]| [origin[0] + p[0], origin[1] + p[1]];
     let ink = faded(ui.style_color(StyleColor::Text), chrome);
-    draw_home(list, at(layout.home), ink);
-    let [x, y] = at(layout.menu);
-    list.add_triangle([x - 4., y - 2.], [x + 4., y - 2.], [x, y + 2.], ink)
-        .filled(true)
-        .build();
+    let home = at(layout.home);
+    draw_home(list, home, ink);
+    record_label_box("Home", home, 8., 8.);
+    draw_menu_chevron(list, at(layout.menu), ink);
     if is_face_on(axes) {
         draw_arrows(list, layout, origin, ink);
     }
+}
+
+fn draw_menu_chevron(list: &imgui::DrawListMut, [x, y]: [f32; 2], ink: [f32; 4]) {
+    list.add_triangle([x - 4., y - 2.], [x + 4., y - 2.], [x, y + 2.], ink)
+        .filled(true)
+        .build();
+}
+
+fn record_label_box(label: &str, c: [f32; 2], hx: f32, hy: f32) {
+    let bounds = [c[0] - hx, c[1] - hy, c[0] + hx, c[1] + hy];
+    crate::declarative::accessible_values::record_annotation(label, "", bounds, None);
 }
 
 fn draw_cube_labels(
@@ -168,6 +208,7 @@ fn draw_face_label(ui: &Ui, shown: &ShownFace, half: f32, color: [f32; 4]) {
         .label_basis(half)
         .map(|edge| edge.map(|component| component * scale));
     crate::widget_abi::projected_text(ui, center, color, &label, basis);
+    record_label_box(&label, center, 10., 8.);
 }
 
 struct CubePaint {

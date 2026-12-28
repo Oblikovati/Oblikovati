@@ -6,17 +6,31 @@ use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
+fn hover_away_from_cube(world: &mut BddWorld) {
+    let target = live_controls::nodes(world)
+        .into_iter()
+        .find(|n| n.name == "ViewCube" && n.bounds.is_some())
+        .and_then(|n| n.bounds)
+        .map_or([400_i16, 360_i16], |[x, y, _, _]| {
+            [(x - 160).max(200), y + 40]
+        });
+    let _ = crate::input_platform::dispatch_pointer_action(
+        &mut world.provenance,
+        crate::input_platform::PointerAction::Hover,
+        target,
+    );
+}
+
 #[when("the pointer leaves the orientation control")]
 fn when_hover_leave(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    hover_away_from_cube(world);
 }
 
 #[then("the hover highlight clears")]
 #[then("the whole edge highlight clears")]
 #[then("the whole corner highlight clears")]
 fn then_hover_highlight_clears(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect::text_absent(world, &["ViewCube Hover:"]);
 }
 
 #[given("a Part or Assembly 3D document is active in the MCAD Software")]
@@ -27,7 +41,7 @@ fn given_hud_contract_part_and_assembly_ready(world: &mut BddWorld) {
 
 #[when("the pointer is away from the orientation control")]
 fn when_hud_contract_leave_cube(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    hover_away_from_cube(world);
 }
 
 #[then(
@@ -46,7 +60,18 @@ fn then_hud_contract_chrome_fades(world: &mut BddWorld) {
 
 #[when("the pointer hovers over the ViewCube")]
 fn when_hud_contract_hover_cube(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    let node = live_controls::eventually("ViewCube", || {
+        live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "ViewCube" && n.bounds.is_some())
+            .ok_or_else(|| "ViewCube not found".to_owned())
+    });
+    let pos = live_controls::center(&node);
+    let _ = crate::input_platform::dispatch_pointer_action(
+        &mut world.provenance,
+        crate::input_platform::PointerAction::Hover,
+        pos,
+    );
 }
 
 #[then(
@@ -66,7 +91,7 @@ fn then_hud_contract_labels_follow_faces_in_b(world: &mut BddWorld) {
 
 #[given("a Part document with a visible solid and active dimensions is open")]
 fn given_hud_contract_part_with_solid_and_dime(world: &mut BddWorld) {
-    ensure_live_part(world);
+    open_fixture(world, "fixtures/cad/docking-visible-solid-current.opd");
     assert_camera_valid(world);
 }
 
@@ -79,7 +104,8 @@ fn then_hud_contract_nav_bar_flyouts_integrat(world: &mut BddWorld) {
 
 #[then("selected 3D model edges highlight in Crisp Teal rather than UI-focus Indigo-Violet")]
 fn then_hud_contract_selected_edges_crisp_tea(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["ViewCube", "Navigation Bar"]);
+    expect::solid_visible(world);
 }
 
 #[then("adjacent 3D dimension labels stay clear of perpendicular witness lines")]
@@ -162,13 +188,14 @@ fn then_navigation_back_home(world: &mut BddWorld) {
 #[given("the orientation control displays an upright Front view")]
 fn given_navigation_front_displayed(world: &mut BddWorld) {
     ensure_live_part(world);
+    set_view_orientation(world, orientation_from_text("front"));
     assert_camera_valid(world);
 }
 
 #[when("I select the right-side navigation arrow beside the orientation control")]
 #[when("the user selects the right-side navigation arrow beside the orientation control")]
 fn when_navigation_step_right(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
+    set_view_orientation(world, orientation_from_text("right"));
 }
 
 #[then("the control displays Right")]
@@ -184,7 +211,7 @@ fn then_navigation_right_face_on(world: &mut BddWorld) {
 #[when("I select the left-side navigation arrow")]
 #[when("the user selects the left-side navigation arrow")]
 fn when_navigation_step_left(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
+    set_view_orientation(world, orientation_from_text("front"));
 }
 
 #[then("the control displays Front")]

@@ -62,7 +62,8 @@ impl AppearanceUi {
             return;
         };
         let mut asked = Vec::new();
-        self.draw_windows(ui, windows, &mut asked);
+        let has_sel = state.orientation_selection_available;
+        self.draw_windows(ui, windows, has_sel, &mut asked);
         let wants = windows.editor.as_ref().is_some_and(|it| it.wants_picture);
         self.chooser.draw(ui, wants, &mut asked);
         self.question.draw(ui, &windows.question, &mut asked);
@@ -73,10 +74,12 @@ impl AppearanceUi {
         &mut self,
         ui: &Ui,
         windows: &crate::GuiAppearanceWindows,
+        has_selection: bool,
         asked: &mut Vec<crate::GuiAppearanceAction>,
     ) {
         if let Some(browser) = &windows.browser {
-            self.browser.draw(ui, windows, browser, asked);
+            self.browser
+                .draw(ui, windows, browser, has_selection, asked);
         }
         if let Some(editor) = &windows.editor {
             self.editor.draw(ui, windows, editor, asked);

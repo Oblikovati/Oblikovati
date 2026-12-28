@@ -124,10 +124,21 @@ impl OrientationControl {
         crate::widget_abi::window_geometry(ui, position, size, imgui::Condition::Always);
         let flags = control_flags() - WindowFlags::NO_BACKGROUND;
         ui.window(NAVIGATION_WINDOW).flags(flags).build(|| {
+            record_nav_bar_annotation(position, size);
             self.navigation
                 .buttons(ui, icons, &request.commands, request.extent, actions)
         });
     }
+}
+
+fn record_nav_bar_annotation(position: [f32; 2], size: [f32; 2]) {
+    let bounds = [
+        position[0],
+        position[1],
+        position[0] + size[0],
+        position[1] + size[1],
+    ];
+    crate::declarative::accessible_values::record_annotation("Navigation Bar", "", bounds, None);
 }
 
 fn push_navigation_capsule_style(

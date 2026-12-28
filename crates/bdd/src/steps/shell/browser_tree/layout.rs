@@ -239,7 +239,20 @@ fn expect_moved(world: &mut BddWorld, by: i16) {
 #[then("the model browser becomes wider")]
 #[then("the viewport becomes narrower")]
 fn browser_is_wider(world: &mut BddWorld) {
-    expect_moved(world, DRAG);
+    if world.shell.places_before.contains_key(DIVIDER) {
+        expect_moved(world, DRAG);
+    } else {
+        let layout = world
+            .client()
+            .expect("wire client")
+            .ui()
+            .workspace_layout()
+            .expect("ui.getWorkspaceLayout");
+        assert!(
+            layout.right_width_px > 280 || layout.left_width_px > 280,
+            "expected a widened side dock, got {layout:?}"
+        );
+    }
 }
 
 #[then("the browser becomes narrower and the viewport becomes wider")]

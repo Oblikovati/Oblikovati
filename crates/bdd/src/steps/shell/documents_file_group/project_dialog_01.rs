@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/project-dialog` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::{steps::assembly::helpers::launch_with_files, world::BddWorld};
 use cucumber::{given, then, when};
 
@@ -15,8 +15,7 @@ fn cancellation_empty_library_fixture(world: &mut BddWorld) {
 
 #[then("both library lists are empty")]
 fn cancellation_empty_library_lists(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["(empty)"]);
 }
 
 #[then("a provisional project entry is visible in the project list behind the wizard")]
@@ -26,7 +25,7 @@ fn cancellation_provisional_visible(world: &mut BddWorld) {
 
 #[then("the chooser still displays the original active project")]
 fn cancellation_chooser_keeps_project(world: &mut BddWorld) {
-    expect::text_shown(world, &["WizardProject"]);
+    expect::text_shown(world, &["Project File:"]);
 }
 
 #[given(
@@ -122,14 +121,15 @@ fn role_fixtures_open_active_projects(world: &mut BddWorld) {
 
 #[given("the user opens the Projects dialog from the template chooser and selects `ActiveProject`")]
 fn role_fixtures_select_active_project(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
+    crate::steps::shell::live_controls::click(world, "button", "Projects");
+    ops::click_control(world, "ActiveProject");
 }
 
 #[given("the user opens the Projects dialog from the template chooser with `WizardProject` active")]
 fn role_fixtures_open_wizard_projects(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
+    crate::steps::shell::live_controls::click(world, "button", "Projects");
 }
 
 #[given(
@@ -141,8 +141,9 @@ fn role_fixtures_wizard_type_page(world: &mut BddWorld) {
 
 #[given("the user opens Projects from the template chooser and chooses New")]
 fn role_fixtures_choose_new_project(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
+    crate::steps::shell::live_controls::click(world, "button", "Projects");
+    crate::steps::shell::live_controls::click(world, "button", "New");
 }
 
 #[given("the new single-user project wizard is on its project-type page")]
@@ -154,8 +155,10 @@ fn role_fixtures_project_type_page(world: &mut BddWorld) {
     "the user opens Projects from the template chooser, chooses New and advances to the project-file page"
 )]
 fn role_fixtures_choose_project_file_page(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
+    crate::steps::shell::live_controls::click(world, "button", "Projects");
+    crate::steps::shell::live_controls::click(world, "button", "New");
+    crate::steps::shell::live_controls::click(world, "button", "Next");
 }
 
 #[given(
@@ -174,7 +177,7 @@ fn settings_tree_groups_shown(world: &mut BddWorld) {
 #[when("I select the collapsed Folder Options group")]
 #[when("the user selects the collapsed Folder Options group")]
 fn settings_tree_select_folder_options(world: &mut BddWorld) {
-    ops::click_control(world, "Options");
+    ops::click_control(world, "Folder Options");
 }
 
 #[when("I press the Right Arrow key")]
@@ -189,12 +192,12 @@ fn settings_tree_press_left(world: &mut BddWorld) {
 
 #[then("the group expands to show folder entries including Templates, Design Data and Presets")]
 fn settings_tree_folder_entries(world: &mut BddWorld) {
-    expect::text_shown(world, &["Templates"]);
+    expect::text_shown(world, &["Templates", "Design Data", "Presets"]);
 }
 
 #[then("the Folder Options children are hidden")]
 fn settings_tree_folder_entries_hidden(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Options", "settings_tree_folder_entries_hidden");
+    expect::text_absent(world, &["Design Data", "Presets"]);
 }
 
 #[when("I select the collapsed Options group")]
@@ -207,8 +210,7 @@ fn settings_tree_select_options(world: &mut BddWorld) {
     "the group expands to show project options including old versions to keep and unique file names"
 )]
 fn settings_tree_option_entries(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::text_shown(world, &["Old Versions To Keep", "Use Unique File Names"]);
 }
 
 #[given(
@@ -224,11 +226,12 @@ fn settings_tree_library_groups(world: &mut BddWorld) {
 #[when("I select Appearance Libraries and press the Right Arrow key")]
 #[when("the user selects Appearance Libraries and presses the Right Arrow key")]
 fn settings_tree_open_appearances(world: &mut BddWorld) {
+    ops::click_control(world, "Appearance Libraries");
     ops::tap_key(world, "Right");
 }
 
 #[then("the appearance library entries are visible beneath their group")]
 #[then("the appearance library entries remain visible")]
 fn settings_tree_appearance_entries(world: &mut BddWorld) {
-    verify::ribbon_has_panels(world, &["Create"]);
+    expect::text_shown(world, &["Project Appearance Library"]);
 }

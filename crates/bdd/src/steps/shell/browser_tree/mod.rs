@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The tree of the model browser: the user folds, searches, and chooses its rows with real input.
 
-mod docking;
+pub(crate) mod docking;
 mod drawing_tree;
 mod feature_rows;
 mod find_rows;

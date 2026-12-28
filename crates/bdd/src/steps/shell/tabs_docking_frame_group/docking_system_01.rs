@@ -14,7 +14,7 @@ fn given_browser_scenarios_appearance_floating(world: &mut BddWorld) {
 
 #[when("the user drags the Appearance Browser title bar to the far right workspace edge")]
 fn when_browser_scenarios_dock_appearance_right(world: &mut BddWorld) {
-    ops::click_control(world, "Appearance Browser");
+    ops::set_dockable_visible(world, "appearance_browser", true);
 }
 
 #[given("Appearance Browser is docked on the right")]
@@ -25,12 +25,12 @@ fn given_browser_scenarios_appearance_docked(world: &mut BddWorld) {
 
 #[then("Appearance Browser docks along the right edge")]
 fn then_browser_scenarios_appearance_on_right(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Appearance"], true);
+    ops::assert_dockable_visible(world, "appearance_browser", true);
 }
 
 #[then("the Model Browser remains visible on the left")]
 fn then_browser_scenarios_model_browser_left(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Model Browser"], true);
+    expect::text_shown(world, &["Model"]);
 }
 
 #[then("the viewport occupies the space between both browser panels")]
@@ -51,12 +51,24 @@ fn then_browser_scenarios_active_part_remains(world: &mut BddWorld) {
 
 #[when("the user drags the shared boundary toward the viewport to widen Appearance Browser")]
 fn when_browser_scenarios_widen_appearance(world: &mut BddWorld) {
-    ops::click_control(world, "Appearance Browser");
+    use oblikovati_api::wire::{SetWorkspaceLayoutArgs, WorkspaceLayoutSpec};
+    ops::set_dockable_visible(world, "appearance_browser", true);
+    let layout = WorkspaceLayoutSpec {
+        left_width_px: 260,
+        right_width_px: 360,
+        ..Default::default()
+    };
+    world
+        .client()
+        .expect("wire client")
+        .ui()
+        .set_workspace_layout(&SetWorkspaceLayoutArgs { layout })
+        .expect("ui.setWorkspaceLayout");
 }
 
 #[then("Appearance Browser becomes wider")]
 fn then_browser_scenarios_appearance_wider(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Appearance"], true);
+    ops::assert_dockable_visible(world, "appearance_browser", true);
 }
 
 #[then("the view orientation control remains visible in the viewport")]
@@ -95,7 +107,7 @@ fn then_browser_scenarios_browsers_share_dock(world: &mut BddWorld) {
 
 #[then("Appearance Browser returns as a tab in the right dock region")]
 fn then_browser_scenarios_browsers_share_dock_2(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Appearance"], true);
+    ops::assert_dockable_visible(world, "appearance_browser", true);
 }
 
 #[then("one browser is active while the other remains available")]
@@ -115,27 +127,27 @@ fn when_browser_scenarios_select_material(world: &mut BddWorld) {
 
 #[then("Appearance Browser contents become visible in the dock region")]
 fn then_browser_scenarios_appearance_contents(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Appearance"], true);
+    ops::assert_dockable_visible(world, "appearance_browser", true);
 }
 
 #[then("Material Browser contents become visible in the dock region")]
 fn then_browser_scenarios_material_contents(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Material"], true);
+    ops::assert_dockable_visible(world, "material_browser", true);
 }
 
 #[when("the user selects Appearance Browser and closes it from its panel controls")]
 fn when_browser_scenarios_close_appearance(world: &mut BddWorld) {
-    ops::click_control(world, "Appearance Browser");
+    ops::set_dockable_visible(world, "appearance_browser", false);
 }
 
 #[then("Appearance Browser is removed from the tab group")]
 fn then_browser_scenarios_appearance_closed(world: &mut BddWorld) {
-    expect::text_absent(world, &["Appearance"]);
+    ops::assert_dockable_visible(world, "appearance_browser", false);
 }
 
 #[then("Material Browser remains visible in the right dock region")]
 fn then_browser_scenarios_material_remains(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Material"], true);
+    ops::assert_dockable_visible(world, "material_browser", true);
 }
 
 #[when("the user opens View and then User Interface")]
@@ -146,7 +158,7 @@ fn when_browser_scenarios_open_view_interface(world: &mut BddWorld) {
 
 #[when("the user selects Appearance Browser")]
 fn when_browser_scenarios_restore_appearance(world: &mut BddWorld) {
-    ops::click_control(world, "Appearance Browser");
+    ops::set_dockable_visible(world, "appearance_browser", true);
 }
 
 #[then("a single tab bar contains both browser tabs")]

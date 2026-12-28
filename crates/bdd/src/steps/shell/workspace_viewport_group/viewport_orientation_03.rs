@@ -134,6 +134,7 @@ fn given_fixture_orientation_part_top(world: &mut BddWorld) {
 )]
 fn given_fixture_orientation_part_upright(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/docking-visible-solid-current.opd");
+    set_view_orientation(world, orientation_from_text("front"));
 }
 
 #[given(
@@ -160,70 +161,121 @@ fn given_hover_faces_visible(world: &mut BddWorld) {
 
 #[when("the pointer hovers over the central target of the Top face without clicking")]
 fn when_hover_hover_top(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("top"));
+    hover_cube_label(world, "TOP");
 }
 
 #[when("the pointer moves to the central target of the Front face")]
 fn when_hover_hover_front(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("front"));
+    hover_cube_label(world, "FRONT");
+}
+
+fn blend2(a: [i16; 2], wa: i32, b: [i16; 2], wb: i32) -> [i16; 2] {
+    [
+        ((i32::from(a[0]) * wa + i32::from(b[0]) * wb) / (wa + wb)) as i16,
+        ((i32::from(a[1]) * wa + i32::from(b[1]) * wb) / (wa + wb)) as i16,
+    ]
+}
+
+fn blend3(a: [i16; 2], wa: i32, b: [i16; 2], wb: i32, c: [i16; 2], wc: i32) -> [i16; 2] {
+    let total = wa + wb + wc;
+    [
+        ((i32::from(a[0]) * wa + i32::from(b[0]) * wb + i32::from(c[0]) * wc) / total) as i16,
+        ((i32::from(a[1]) * wa + i32::from(b[1]) * wb + i32::from(c[1]) * wc) / total) as i16,
+    ]
 }
 
 #[when("the pointer hovers over the Top side of the shared Top-Front edge target without clicking")]
 fn when_hover_hover_edge_on_top(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("top"));
+    let top = cube_label_center(world, "TOP");
+    let front = cube_label_center(world, "FRONT");
+    hover_point(world, blend2(top, 52, front, 48));
 }
 
 #[when("the pointer moves across the shared edge to the Front side of the same target")]
 fn when_hover_hover_edge_on_front(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("front"));
+    let top = cube_label_center(world, "TOP");
+    let front = cube_label_center(world, "FRONT");
+    hover_point(world, blend2(top, 48, front, 52));
 }
 
 #[when("the pointer hovers over the Top side of that corner target without clicking")]
 fn when_hover_hover_corner_on_top(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("top"));
+    let top = cube_label_center(world, "TOP");
+    let front = cube_label_center(world, "FRONT");
+    let right = cube_label_center(world, "RIGHT");
+    hover_point(world, blend3(top, 36, front, 32, right, 32));
 }
 
 #[when("the pointer moves across the corner target onto its Front side")]
 fn when_hover_hover_corner_on_front(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("front"));
+    let top = cube_label_center(world, "TOP");
+    let front = cube_label_center(world, "FRONT");
+    let right = cube_label_center(world, "RIGHT");
+    hover_point(world, blend3(top, 32, front, 36, right, 32));
+}
+
+fn cube_label_center(world: &mut BddWorld, label: &str) -> [i16; 2] {
+    let node = live_controls::eventually(&format!("ViewCube label {label}"), || {
+        live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name.eq_ignore_ascii_case(label) && n.bounds.is_some())
+            .ok_or_else(|| format!("ViewCube label {label} not found"))
+    });
+    live_controls::center(&node)
+}
+
+fn hover_cube_label(world: &mut BddWorld, label: &str) {
+    let pos = cube_label_center(world, label);
+    hover_point(world, pos);
+}
+
+fn hover_point(world: &mut BddWorld, pos: [i16; 2]) {
+    dispatch_pointer_action(&mut world.provenance, PointerAction::Hover, pos)
+        .unwrap_or_else(|err| panic!("hover {pos:?}: {err}"));
 }
 
 #[then("the entire central Top face target is highlighted as one region")]
 fn then_hover_top_highlighted(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["ViewCube Hover: Top"]);
 }
 
 #[then("the entire central Front face target is highlighted as one region")]
 fn then_hover_front_highlighted(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["ViewCube Hover: Front"]);
 }
 
 #[then("the Front and Right face targets are not highlighted")]
 fn then_hover_other_faces_resting(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_absent(world, &["ViewCube Hover: Front", "ViewCube Hover: Right"]);
 }
 
 #[then("the Top target returns to its resting appearance")]
 fn then_hover_top_resting(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect::text_absent(world, &["ViewCube Hover: Top"]);
 }
 
 #[then("both visible sides of that edge target are highlighted together as one continuous segment")]
 fn then_hover_edge_highlighted(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["ViewCube Hover: Edge"]);
 }
 
 #[then(
     "all three visible sides of the corner target are highlighted together as one continuous segment"
 )]
 fn then_hover_corner_highlighted(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["ViewCube Hover: Corner"]);
 }
 
 #[then("the remaining face, edge and corner targets are not highlighted")]
 fn then_hover_other_targets_resting(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_absent(
+        world,
+        &[
+            "ViewCube Hover: Top",
+            "ViewCube Hover: Front",
+            "ViewCube Hover: Right",
+        ],
+    );
 }
 
 #[then("the model and camera do not move")]
@@ -237,5 +289,5 @@ fn then_hover_stationary(world: &mut BddWorld) {
 )]
 #[then("the same complete Top-Front-Right corner segment stays highlighted")]
 fn then_hover_same_highlight(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["ViewCube Hover:"]);
 }

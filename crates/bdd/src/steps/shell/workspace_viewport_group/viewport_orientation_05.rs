@@ -127,12 +127,12 @@ fn when_option_rows_select_front_plane(world: &mut BddWorld) {
 
 #[then("the Front View Plane displays XZ(+Y)")]
 fn then_option_rows_front_now_top(world: &mut BddWorld) {
-    expect::standard_view(world, "front");
+    expect::text_shown(world, &["XZ(+Y)"]);
 }
 
 #[then("the Top View Plane displays XY(+Z)")]
 fn then_option_rows_top_now_front(world: &mut BddWorld) {
-    expect::standard_view(world, "top");
+    expect::text_shown(world, &["XY(+Z)"]);
 }
 
 #[when("I cancel the options and reopen them")]
@@ -144,12 +144,12 @@ fn when_option_rows_cancel_and_reopen(world: &mut BddWorld) {
 
 #[then("the Front View Plane displays XY(+Z)")]
 fn then_option_rows_front_restored(world: &mut BddWorld) {
-    expect::standard_view(world, "front");
+    expect::text_shown(world, &["XY(+Z)"]);
 }
 
 #[then("the Top View Plane displays XZ(+Y)")]
 fn then_option_rows_top_restored(world: &mut BddWorld) {
-    expect::standard_view(world, "top");
+    expect::text_shown(world, &["XZ(+Y)"]);
 }
 
 #[given("its compass preference is off")]

@@ -57,6 +57,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some((pixels?, color, name))
         });
         commands.gizmo_lines = lines.collect();
+        if self.frame.cog_visible {
+            self.append_cog_triad_lines(commands, &scale, &pixel);
+        }
+    }
+
+    fn append_cog_triad_lines(
+        &self,
+        commands: &mut GuiCommandState,
+        scale: &PixelScale,
+        pixel: &impl Fn(&[f64; 3]) -> Option<[i32; 2]>,
+    ) {
+        let center = cog_center(self.frame.scene_bounds);
+        let arm = (scale.at(center) * 36.0).max(1.0);
+        for (tip, color, label) in cog_axis_specs(center, arm) {
+            if let (Some(p0), Some(p1)) = (pixel(&center), pixel(&tip)) {
+                commands
+                    .gizmo_lines
+                    .push((vec![p0, p1], color, label.to_owned()));
+            }
+        }
     }
 
     pub(super) fn pixel_scale(&self) -> Result<PixelScale, String> {
@@ -152,6 +172,28 @@ fn drag_context_from_ray(
         ctrl: modifiers.control,
         ..DragContext::default()
     }
+}
+
+fn cog_center(bounds: Option<[[f64; 3]; 2]>) -> [f64; 3] {
+    bounds.map_or([0.0, 0.0, 0.0], |[lo, hi]| {
+        [
+            0.5 * (lo[0] + hi[0]),
+            0.5 * (lo[1] + hi[1]),
+            0.5 * (lo[2] + hi[2]),
+        ]
+    })
+}
+
+fn cog_axis_specs(c: [f64; 3], arm: f64) -> [([f64; 3], [f32; 4], &'static str); 3] {
+    [
+        (
+            [c[0] + arm, c[1], c[2]],
+            [0.92, 0.25, 0.25, 1.0],
+            "Center of Gravity Triad",
+        ),
+        ([c[0], c[1] + arm, c[2]], [0.25, 0.85, 0.35, 1.0], ""),
+        ([c[0], c[1], c[2] + arm], [0.28, 0.56, 0.96, 1.0], ""),
+    ]
 }
 
 fn point3([x, y, z]: [f64; 3]) -> Point {

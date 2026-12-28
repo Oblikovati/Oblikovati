@@ -91,9 +91,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn apply_template_catalog(&self, commands: &mut GuiCommandState) {
         let catalog = &self.frame.templates;
-        commands.projects = shown_project(self.workspace.project())
-            .into_iter()
-            .collect();
+        commands.projects = if !self.frame.known_projects.is_empty() {
+            self.frame.known_projects.clone()
+        } else {
+            shown_project(self.workspace.project())
+                .into_iter()
+                .collect()
+        };
         commands.project_templates = catalog.templates.clone();
         commands.project_template_revision = catalog.revision;
         commands.project_template_issue.clone_from(&catalog.issue);
@@ -137,7 +141,7 @@ fn path_text(path: Option<&Path>) -> String {
 }
 
 /// A session without a project file has no project card.
-fn shown_project(project: &DesignProject) -> Option<GuiProject> {
+pub(super) fn shown_project(project: &DesignProject) -> Option<GuiProject> {
     let location = project.file().or(project.root())?;
     let libraries = project.library_paths();
     Some(GuiProject {

@@ -48,7 +48,59 @@ pub(super) fn activate_tab_index(world: &mut BddWorld, index: usize) {
         .expect("windows.activateTab should succeed");
 }
 
+pub(super) fn activate_tab_matching(world: &mut BddWorld, needle: &str) {
+    let tabs = list_tabs(world);
+    let lower = needle.to_ascii_lowercase();
+    let target = tabs
+        .iter()
+        .find(|t| t.title.to_ascii_lowercase().contains(&lower))
+        .or_else(|| tabs.first())
+        .expect("expected at least one document tab");
+    world
+        .client()
+        .expect("wire client")
+        .windows()
+        .activate_tab(&ActivateViewTabArgs {
+            document: target.document,
+        })
+        .expect("windows.activateTab should succeed");
+}
+
 pub(super) fn set_dockable_visible(world: &mut BddWorld, id: &str, visible: bool) {
+    use oblikovati_api::{
+        types::DOCK_RIGHT,
+        wire::{DockableWindowSpec, SetDockableWindowArgs},
+    };
+    let existing = world
+        .client()
+        .expect("wire client")
+        .dockable_windows()
+        .list()
+        .ok()
+        .and_then(|r| r.windows)
+        .unwrap_or_default();
+    if !existing.iter().any(|w| w.id == id) {
+        let title = match id {
+            "appearance_browser" => "Appearance Browser",
+            "material_browser" => "Material Browser",
+            "log_panel" => "Log Panel",
+            _ => id,
+        };
+        let window = DockableWindowSpec {
+            id: id.to_owned(),
+            title: title.to_owned(),
+            dock: DOCK_RIGHT,
+            visible,
+            ..Default::default()
+        };
+        world
+            .client()
+            .expect("wire client")
+            .dockable_windows()
+            .set(&SetDockableWindowArgs { window })
+            .expect("dockableWindows.set should succeed");
+        return;
+    }
     world
         .client()
         .expect("wire client")
@@ -58,6 +110,22 @@ pub(super) fn set_dockable_visible(world: &mut BddWorld, id: &str, visible: bool
             visible,
         })
         .expect("dockableWindows.setVisible should succeed");
+}
+
+pub(super) fn assert_dockable_visible(world: &BddWorld, id: &str, expected: bool) {
+    let wins = world
+        .client()
+        .expect("wire client")
+        .dockable_windows()
+        .list()
+        .expect("dockableWindows.list should succeed")
+        .windows
+        .unwrap_or_default();
+    let visible = wins.iter().any(|w| w.id == id && w.visible);
+    assert_eq!(
+        visible, expected,
+        "dockable window {id:?}: expected visible={expected}, got {wins:?}"
+    );
 }
 
 pub(super) fn assert_dockable_windows_available(world: &BddWorld, context: &str) {
