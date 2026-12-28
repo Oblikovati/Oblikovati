@@ -46,7 +46,7 @@ fn verify_both_targets(world: &mut BddWorld) {
 #[given("the user opens Move with Copy and Precise Input off and optimization on")]
 #[when("the user opens Move with Copy and Precise Input off and optimization on")]
 fn open_rect_move_options(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Move");
 }
 
 #[given("dimensional relaxation is Always and geometric breaking is Never")]

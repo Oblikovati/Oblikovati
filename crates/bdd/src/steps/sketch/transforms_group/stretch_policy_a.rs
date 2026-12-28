@@ -93,7 +93,7 @@ fn prior_rect_returns(world: &mut BddWorld) {
     "the user opens Stretch with Precise Input off and optimization on, selects dimensional Always and geometric Never, stretches the upper edge 5 mm upward, finishes and undoes the edit"
 )]
 fn setup_always_never_undone(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[given("the preceding accepted Always/Never result has been undone")]

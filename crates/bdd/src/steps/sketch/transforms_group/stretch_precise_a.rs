@@ -10,7 +10,7 @@ use cucumber::{given, then, when};
 #[given("the user opens Stretch, enables Precise Input and selects the diagonal")]
 #[given("the user opens Stretch, enables Precise Input and selects the standalone diagonal")]
 fn open_precise_select_diag(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[given("the standalone diagonal is selected with Precise Input enabled")]

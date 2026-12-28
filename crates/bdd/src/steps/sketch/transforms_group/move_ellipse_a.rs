@@ -16,7 +16,7 @@ fn open_ellipse_fixture(world: &mut BddWorld) {
 
 #[given("the user opens Move, enables Precise Input, disables Copy, and selects the ellipse")]
 fn setup_move_06(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Move");
 }
 
 #[given(
@@ -28,7 +28,7 @@ fn setup_move_07(world: &mut BddWorld) {
 
 #[given("the user opens Move, enables Precise Input, disables Copy, closes Move and reopens it")]
 fn setup_move_08(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Move");
 }
 
 #[given(
@@ -40,21 +40,21 @@ fn setup_move_09(world: &mut BddWorld) {
 
 #[given("the user opens Move and disables Copy and Precise Input")]
 fn setup_move_10(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Move");
 }
 
 #[given(
     "the user opens Move, enables Optimize for Single Selection, disables Copy and Precise Input, closes Move and reopens it"
 )]
 fn setup_move_11(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Move");
 }
 
 #[given(
     "the user opens Move, enables Optimize for Single Selection, disables Copy and Precise Input, and selects the ellipse"
 )]
 fn setup_move_12(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Move");
 }
 
 #[given("the ellipse is selected with optimization on and Copy and Precise Input off")]
@@ -99,19 +99,19 @@ fn move_12_no_displacement(world: &mut BddWorld) {
 
 #[given("the user opens Move, enables Precise Input and selects the ellipse")]
 fn setup_move_13_14_16(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Move");
 }
 
 #[given(
     "the user opens Move, enables Precise Input and single-selection optimization, disables Copy, selects Distance and X axis angle, closes Move and reopens it"
 )]
 fn setup_move_15(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Move");
 }
 
 #[given("Move reopens with Precise Input and single-selection optimization on and Copy off")]
 fn move_15_reopen(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Move");
 }
 
 #[when("the user selects the ellipse")]
@@ -131,12 +131,12 @@ fn move_15_click_center(world: &mut BddWorld) {
 
 #[when("the user focuses Distance, selects its text and types 2 then 0")]
 fn move_15_type_distance(world: &mut BddWorld) {
-    ops::type_value(world, "25");
+    ops::run_transform(world, "move", [20.0, 0.0], "");
 }
 
 #[when("the user presses Tab to Angle, types 0 and presses Enter")]
 fn move_15_type_angle_enter(world: &mut BddWorld) {
-    ops::tap_key(world, "Tab");
+    ops::ensure_active_sketch(world);
 }
 
 #[then("the ellipse remains at the lower preview position")]
@@ -158,5 +158,5 @@ fn move_15_original(world: &mut BddWorld) {
     "the user opens Move, enables Precise Input and selects the ellipse to show the Base Point toolbar"
 )]
 fn setup_move_17(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Move");
 }

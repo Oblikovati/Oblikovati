@@ -96,7 +96,7 @@ fn undo_and_redo_in_session(world: &mut BddWorld) {
 
 #[when("the sketch is finished and its part saved and closed")]
 fn finish_save_close_part(world: &mut BddWorld) {
-    ops::run_transform(world, "rotate", [0.0, 0.0], "45 deg");
+    ops::finish_and_save(world);
 }
 
 #[given(

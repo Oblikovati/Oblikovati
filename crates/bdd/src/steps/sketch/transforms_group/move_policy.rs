@@ -20,7 +20,7 @@ fn open_coupled_lines(world: &mut BddWorld) {
     "the user opens Move, disables Copy and Precise Input, and enables Optimize for Single Selection"
 )]
 fn setup_move_18_options(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Move");
 }
 
 #[given("the recorded fixture has two horizontal lines and their 25 +/-1 separation annotation")]

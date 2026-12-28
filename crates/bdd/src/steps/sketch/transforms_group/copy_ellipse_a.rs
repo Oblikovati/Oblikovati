@@ -8,7 +8,7 @@ use cucumber::{given, then, when};
 
 #[given("Copy has Clipboard and Precise Input unchecked")]
 fn copy_clipboard_precise_unchecked(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Copy");
 }
 
 #[when("Optimize for Single Selection is enabled")]
@@ -40,7 +40,7 @@ fn status_requests_base_point(world: &mut BddWorld) {
     "the user opens Copy, enables Precise Input and single-selection optimization, and selects the ellipse"
 )]
 fn open_copy_precise_opt_select_ellipse(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Copy");
 }
 
 #[given("X/Y mode and Relative reference are selected")]
@@ -81,7 +81,7 @@ fn only_original_ellipse_remains(world: &mut BddWorld) {
 
 #[given("Copy has Clipboard checked and the ellipse selected")]
 fn copy_clipboard_checked_ellipse_selected(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Copy");
 }
 
 #[when("the center base and displaced endpoint are clicked")]
@@ -125,7 +125,7 @@ fn undo_paste_and_copy(world: &mut BddWorld) {
 
 #[when("Copy is reopened")]
 fn reopen_copy(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    ops::invoke_command(world, "Sketch.Copy");
 }
 
 #[then("Clipboard is unchecked and Precise Input and optimization are checked")]
@@ -141,7 +141,7 @@ fn copy_and_toolbar_close_no_ellipse(world: &mut BddWorld) {
 #[given("Copy has the ellipse selected with X/Y precise input")]
 #[given("Copy is at Base Point with the ellipse selected and X/Y input visible")]
 fn copy_ellipse_selected_xy_precise(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Copy");
 }
 
 #[when("Absolute is selected before the base point")]

@@ -117,7 +117,7 @@ fn longer_and_widened_visible(world: &mut BddWorld) {
     "the user opens Stretch, enables Precise Input, selects a diagonal endpoint and chooses it as base"
 )]
 fn open_precise_select_diag_endpoint_base(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[given("the selected endpoint has reached precise endpoint entry")]

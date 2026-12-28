@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch move (rectangle_steps part b) (#4306).
 
 use super::ops;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{assertions, measure_tool};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -54,7 +54,7 @@ fn when_close_and_reopen_move_part(world: &mut BddWorld) {
 
 #[when("edit the saved sketch and measures the lower-left rectangle endpoint")]
 fn when_edit_saved_sketch_and_measure(world: &mut BddWorld) {
-    ops::run_transform(world, "move", [10.0, 0.0], "");
+    measure_tool::open(world);
 }
 
 #[then("Measure closes and the saved geometry remains")]

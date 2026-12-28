@@ -14,7 +14,7 @@ fn standalone_diagonal_visible(world: &mut BddWorld) {
 
 #[when("the user open Rotate, select that line and choose the origin region as center")]
 fn open_rotate_select_line_origin(world: &mut BddWorld) {
-    ops::run_transform(world, "rotate", [0.0, 0.0], "45 deg");
+    ops::invoke_command(world, "Sketch.Rotate");
 }
 
 #[when("enter 9 followed by 0 into Angle")]

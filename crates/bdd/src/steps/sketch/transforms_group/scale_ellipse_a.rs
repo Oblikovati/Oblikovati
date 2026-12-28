@@ -9,7 +9,7 @@ use cucumber::{given, then, when};
 
 #[given("Scale opens with Precise Input on and optimization off")]
 fn scale_opens_precise_on_opt_off(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Scale");
 }
 
 #[when("optimization is enabled and the ellipse is selected")]
@@ -44,12 +44,12 @@ fn ellipse_retains_location(world: &mut BddWorld) {
 
 #[given("Scale has Precise Input and optimized selection enabled")]
 fn scale_precise_and_opt_enabled(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Scale");
 }
 
 #[when("the ellipse and its visible center are selected")]
 fn select_ellipse_and_center(world: &mut BddWorld) {
-    ops::run_transform(world, "scale", [1.5, 1.5], "");
+    ops::select_first_kind(world, "ellipse");
 }
 
 #[then("the initial factor is selected zero and the ellipse outline is absent in preview")]
@@ -148,5 +148,6 @@ fn original_ellipse_returns(world: &mut BddWorld) {
 
 #[given("the user opens Scale, enables Precise Input and optimization, and selects the ellipse")]
 fn open_scale_precise_opt_select_ellipse(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Scale");
+    ops::select_first_kind(world, "ellipse");
 }

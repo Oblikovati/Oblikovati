@@ -3,7 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{assertions, measure_tool};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -32,12 +32,15 @@ fn displaced_circle_disappears(world: &mut BddWorld) {
     "the user copies the circle by 59.338 mm, finishes Copy, then invokes Undo and Redo in this session"
 )]
 fn copy_circle_59_338_and_undo_redo(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::run_transform(world, "copy", [59.338, 0.0], "");
+    ops::undo(world);
+    ops::redo(world);
 }
 
 #[when("the user measure its circumference and the source circumference as Curves")]
 fn measure_pair_as_curves(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    let pair = ops::circle_pair(world);
+    measure_tool::select(world, &pair);
 }
 
 #[then("their center distance is 59.338 mm")]
