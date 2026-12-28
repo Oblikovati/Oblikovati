@@ -18,7 +18,7 @@ use crate::steps::sketch::assertions;
 use crate::{wait::wait_for, world::BddWorld};
 use cucumber::{given, then, when};
 
-fn set_fillet_radius(world: &mut BddWorld, radius: &str) {
+pub(super) fn set_fillet_radius(world: &mut BddWorld, radius: &str) {
     common::invoke_tool(world, "Sketch.Fillet");
     if world.click_widget("Radius").is_ok() {
         rect_tool::replace_all(world, radius);

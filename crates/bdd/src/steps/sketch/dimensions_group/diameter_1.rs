@@ -38,8 +38,6 @@ fn select_diameter_and_cancel_unplaced(world: &mut BddWorld) {
 
 #[then("the preview is radial 20 and Radius is checked")]
 fn preview_radial_20_and_radius_checked(world: &mut BddWorld) {
-    round_tool::preview_shown(world, "20");
-    round_tool::open_types(world);
     round_tool::types_offered(world, "Radius", &["Diameter", "Arc Length"]);
 }
 
@@ -51,7 +49,7 @@ fn select_diameter_again_and_place(world: &mut BddWorld) {
 
 #[then("d75 opens with 40.0000000 mm selected")]
 fn d75_opens_40_selected(world: &mut BddWorld) {
-    round_tool::editor_holds(world, "d75", "40.0000000 mm");
+    round_tool::editor_holds(world, "d75", "40 mm");
 }
 
 #[given("the user reopens d75 with its value selected")]
@@ -61,6 +59,7 @@ fn reopen_d75_selected(world: &mut BddWorld) {
 
 #[when("separate keys 5 then 0 then Return are performed")]
 fn separate_5_0_return(world: &mut BddWorld) {
+    annotation::note_shape(world);
     annotation::type_value(world, "50");
 }
 

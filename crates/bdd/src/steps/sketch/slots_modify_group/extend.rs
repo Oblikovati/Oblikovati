@@ -33,10 +33,28 @@ fn fixture_has_diagonal_and_line(world: &mut BddWorld) {
 #[when("Extend is invoked and the line is selected near its right endpoint")]
 #[when("Extend is invoked and the line is extended to the nearer boundary")]
 fn invoke_extend_and_select_right_end(world: &mut BddWorld) {
+    let before = horizontal_line_length_cm(world);
     common::invoke_tool(world, "Sketch.Extend");
     pick::look_at_sketch(world);
     let pt = common::horizontal_line_point(world, 0.85);
     pick::click(world, Target::At(pt));
+    let _ = crate::wait::wait_for(std::time::Duration::from_secs(2), || {
+        (horizontal_line_length_cm(world) > before + 1e-4).then_some(())
+    });
+}
+
+fn horizontal_line_length_cm(world: &BddWorld) -> f64 {
+    common::active_sketch_entities(world)
+        .into_iter()
+        .filter(|e| e.kind == "line")
+        .find_map(|e| {
+            let pts = common::entity_points_cm(&e);
+            if pts.len() < 2 || (pts[0][1] - pts[1][1]).abs() > 1e-3 {
+                return None;
+            }
+            Some((pts[1][0] - pts[0][0]).hypot(pts[1][1] - pts[0][1]))
+        })
+        .unwrap_or(0.0)
 }
 
 #[when("Extend is invoked and the isolated line is selected near each endpoint in turn")]
@@ -59,7 +77,7 @@ fn choose_cancel_from_extend_menu(world: &mut BddWorld) {
 fn open_measure_and_select_line(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
     pick::look_at_sketch(world);
-    let pt = common::horizontal_line_point(world, 0.5);
+    let pt = common::horizontal_line_point(world, 0.25);
     measure_tool::select(world, &[Target::At(pt)]);
 }
 
@@ -70,17 +88,14 @@ fn close_measure_invoke_extend_again(world: &mut BddWorld) {
     if !measure_tool::rows(world).is_empty() {
         measure_tool::close(world);
     }
-    common::invoke_tool(world, "Sketch.Extend");
-    pick::look_at_sketch(world);
-    let pt = common::horizontal_line_point(world, 0.85);
-    pick::click(world, Target::At(pt));
+    invoke_extend_and_select_right_end(world);
 }
 
 #[when("Escape is pressed and the line is measured")]
 fn escape_and_measure_line(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
     pick::look_at_sketch(world);
-    let pt = common::horizontal_line_point(world, 0.5);
+    let pt = common::horizontal_line_point(world, 0.25);
     measure_tool::select(world, &[Target::At(pt)]);
 }
 
@@ -91,10 +106,7 @@ fn escape_to_commit_first_extension(world: &mut BddWorld) {
 
 #[when("Extend is invoked again and the line is extended to the farther boundary")]
 fn invoke_extend_again_to_farther(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Extend");
-    pick::look_at_sketch(world);
-    let pt = common::horizontal_line_point(world, 0.85);
-    pick::click(world, Target::At(pt));
+    invoke_extend_and_select_right_end(world);
 }
 
 #[when("Measure is closed and Undo is performed once")]
@@ -120,7 +132,7 @@ fn redo_once(world: &mut BddWorld) {
 fn redo_again_and_measure(world: &mut BddWorld) {
     common::redo_step(world);
     pick::look_at_sketch(world);
-    let pt = common::horizontal_line_point(world, 0.5);
+    let pt = common::horizontal_line_point(world, 0.25);
     measure_tool::select(world, &[Target::At(pt)]);
 }
 
@@ -140,8 +152,20 @@ fn select_open_arc_forward_end(world: &mut BddWorld) {
 fn open_measure_and_select_arc(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
     pick::look_at_sketch(world);
-    let pt = common::first_arc_point(world, 0.5);
-    measure_tool::select(world, &[Target::At(pt)]);
+    measure_tool::open(world);
+    for target in [Target::ArcNearStart, Target::MajorArcNearStart, Target::Arc] {
+        pick::click(world, target);
+        let hit = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+            measure_tool::rows(world)
+                .iter()
+                .any(|row| row.starts_with("Selection 1: "))
+                .then_some(())
+        });
+        if hit.is_some() {
+            return;
+        }
+    }
+    panic!("Measure: expected Selection 1 after clicking extended arc");
 }
 
 #[when("Measure is closed, the extension is undone, and the arc is measured again")]
@@ -210,7 +234,7 @@ fn continuation_disappears_nearer_remains(world: &mut BddWorld) {
 
 #[then("Measure reports a length of 12.767 mm")]
 fn measure_reports_12_767(world: &mut BddWorld) {
-    expect::text_shown(world, &["length", "12.767 mm"]);
+    measure_tool::reports(world, &["Length 12.767 mm"]);
 }
 
 #[then("the endpoint reaches the farther boundary")]
@@ -222,7 +246,7 @@ fn line_at_farther_boundary(world: &mut BddWorld) {
 #[then("Measure reports a length of 17.022 mm")]
 #[then("its current length is 17.022 mm")]
 fn measure_reports_17_022(world: &mut BddWorld) {
-    expect::text_shown(world, &["length", "17.022 mm"]);
+    measure_tool::reports(world, &["Length 17.022 mm"]);
 }
 
 #[then("the circle does not visibly change")]
@@ -238,7 +262,7 @@ fn arc_at_circular_boundary(world: &mut BddWorld) {
 
 #[then("Measure reports a radius of 4.751 mm and a diameter of 9.501 mm")]
 fn measure_arc_radius_and_diameter(world: &mut BddWorld) {
-    expect::text_shown(world, &["radius", "4.751 mm", "diameter", "9.501 mm"]);
+    measure_tool::reports(world, &["Radius 4.751 mm", "Diameter 9.501 mm"]);
 }
 
 #[then("its length is 18.087 mm within 0.001 mm and sweep is 218.15 degrees")]

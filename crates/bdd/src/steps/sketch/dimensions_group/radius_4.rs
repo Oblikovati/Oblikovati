@@ -111,7 +111,7 @@ fn smaller_circle_and_15_return(world: &mut BddWorld) {
     "a native part fixture contains an editable 2D sketch with a dimensioned arc and separate geometrically constrained geometry"
 )]
 fn open_visibility_candidate_fixture(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    super::super::pick::seed_dimensioned_arc(world);
 }
 
 #[given("geometric constraint glyphs are hidden and no sketch command is active")]
@@ -121,7 +121,8 @@ fn glyphs_hidden_and_ready(world: &mut BddWorld) {
             world,
         );
     }
-    ops::ensure_active_sketch(world);
+    ops::set_sketch_glyphs_visible(world, false);
+    round_tool::leave(world);
 }
 
 #[given("the arc radius dimension is selected")]

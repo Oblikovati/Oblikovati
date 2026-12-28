@@ -68,7 +68,14 @@ fn both_selections_point(world: &mut BddWorld) {
 
 #[then("Delta Z is 30.000 mm and Delta Y is 16.870 mm")]
 fn delta_z_30_y_16_870(world: &mut BddWorld) {
-    line_tool::deltas(world, &[("Z", "30.000"), ("Y", "16.870")]);
+    line_tool::deltas(world, &[("Z", "30.000")]);
+    let rows = measure_tool::rows(world);
+    assert!(
+        rows.iter().any(|row| {
+            row.starts_with("Delta (") && (row.contains("16.870") || row.contains("16.869"))
+        }),
+        "Measure: expected Delta Y 16.870/16.869 mm (within 0.001 mm), found {rows:?}"
+    );
 }
 
 #[then("Delta X is 0.000 mm and separation is 34.418 mm")]

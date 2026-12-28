@@ -9,6 +9,8 @@ use cucumber::{given, then, when};
 
 /// The row of the notice that holds the reason.
 const STYLE_ERRORS: &str = "Errors occurred while the style was changed";
+const OVERCONSTRAIN_DIAGNOSTIC: &str =
+    "Changing this dimension to Normal would over-constrain the sketch";
 
 #[given("the circle radius has been converted to driven (15)")]
 #[given("the converted radius displays (15)")]
@@ -78,16 +80,20 @@ fn change_style_modal_opens(world: &mut BddWorld) {
 #[when("the user expand the tree")]
 fn expand_style_error_tree(world: &mut BddWorld) {
     change_style_modal_opens(world);
-    ops::click_ui(world, STYLE_ERRORS);
+    let already_expanded = world
+        .query_widgets()
+        .unwrap_or_default()
+        .iter()
+        .any(|node| node.name.contains(OVERCONSTRAIN_DIAGNOSTIC));
+    if !already_expanded {
+        ops::click_ui(world, STYLE_ERRORS);
+    }
 }
 
 #[then("the diagnostic says changing this dimension to Normal would over-constrain the sketch")]
 #[then("the error says changing this dimension to Normal would over-constrain the sketch")]
 fn error_says_normal_would_overconstrain(world: &mut BddWorld) {
-    expect::text_shown(
-        world,
-        &["Changing this dimension to Normal would over-constrain the sketch"],
-    );
+    expect::text_shown(world, &[OVERCONSTRAIN_DIAGNOSTIC]);
 }
 
 #[then("diameter 40 and driven radius (20) remain visible")]

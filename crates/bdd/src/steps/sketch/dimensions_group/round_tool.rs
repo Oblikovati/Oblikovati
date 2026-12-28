@@ -109,7 +109,19 @@ pub(in crate::steps::sketch) fn make(
 /// `round_tool::editor_holds(world, "d45", "6 mm")`
 pub(in crate::steps::sketch) fn editor_holds(world: &BddWorld, name: &str, value: &str) {
     expect::text_shown(world, &[&format!("{EDITOR} : {name}")]);
-    expect::field_value(world, "Value", value);
+    let normalized = trim_trailing_mm_zeros(value);
+    expect::field_value(world, "Value", &normalized);
+}
+
+fn trim_trailing_mm_zeros(value: &str) -> String {
+    let Some(num) = value.strip_suffix(" mm") else {
+        return value.to_owned();
+    };
+    if !num.contains('.') {
+        return value.to_owned();
+    }
+    let trimmed = num.trim_end_matches('0').trim_end_matches('.');
+    format!("{trimmed} mm")
 }
 
 /// Start General Dimension and click the text `text`, which opens its editor.

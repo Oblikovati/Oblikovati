@@ -122,12 +122,13 @@ fn sloping_line_has_8(world: &mut BddWorld) {
 fn place_horizontal_without_aligned(world: &mut BddWorld) {
     annotation::start_tool(world);
     pick::click(world, Target::Line);
-    pick::click(world, Target::BelowLine);
+    pick::click(world, Target::BesideLine);
 }
 
 #[then("the editor opens for a horizontal dimension at 6.5750132 mm")]
 fn editor_opens_for_horizontal_component(world: &mut BddWorld) {
-    expect::text_shown(world, &["Edit Dimension", "6.5750132 mm"]);
+    expect::text_shown(world, &["Edit Dimension"]);
+    expect::field_value(world, "Value", "6.5750132 mm");
 }
 
 #[when("Escape closes the editor and a second Escape exits General Dimension")]

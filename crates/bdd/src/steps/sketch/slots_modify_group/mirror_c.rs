@@ -3,7 +3,10 @@
 
 use super::common;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions, measure_tool,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -93,12 +96,22 @@ fn given_self_symmetric_arch_applied(world: &mut BddWorld) {
 
 #[then("the original diagonal spline is visible and Ready returns")]
 fn then_original_diagonal_visible_and_ready(world: &mut BddWorld) {
-    expect::status(world, &["Ready"]);
+    assertions::assert_sketch_editing(world, 1);
+    let state = world
+        .client()
+        .expect("wire client")
+        .interaction()
+        .state()
+        .expect("interaction.state");
+    assert!(
+        state.active_command.is_empty() && state.active_tool.is_empty(),
+        "expected no active command after undo, got {state:?}"
+    );
 }
 
 #[then("the arch is visible again and Ready returns")]
 fn then_arch_visible_again_and_ready(world: &mut BddWorld) {
-    expect::status(world, &["Ready"]);
+    then_original_diagonal_visible_and_ready(world);
 }
 
 #[given("the recorded sketch contains a separate lower circle and a vertical rectangle edge")]
@@ -138,7 +151,7 @@ fn then_added_circle_disappears_and_returns(world: &mut BddWorld) {
 
 #[given("the user finishes the sketch and saves the working native document")]
 fn given_finish_sketch_and_save(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::finish_and_save(world);
 }
 
 #[given("the recorded reflected circle and source diameter edit have been saved")]
@@ -148,7 +161,7 @@ fn given_saved_part_exists(world: &mut BddWorld) {
 
 #[when("the user close and reopen the part in the same session")]
 fn when_close_and_reopen_part(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Mirror");
+    common::close_and_reopen(world, "Sketch1");
 }
 
 #[when("edit the saved sketch and inspect the source diameter dimension")]
@@ -164,6 +177,16 @@ fn then_retained_value_is_80_mm(world: &mut BddWorld) {
 #[when("the user cancel parameter inspection and measure the reflected circle")]
 fn when_cancel_inspection_and_measure_reflected(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    pick::look_at_sketch(world);
+    let reflected = common::active_sketch_entities(world)
+        .into_iter()
+        .rfind(|e| e.kind == "circle")
+        .and_then(|c| {
+            let center = common::entity_points_cm(&c).into_iter().next()?;
+            Some([center[0] + c.radius, center[1]])
+        })
+        .expect("expected reflected circle in mirror fixture");
+    measure_tool::select(world, &[Target::At(reflected)]);
 }
 
 #[then("it reports diameter 80.000 mm and center (0.000, -129.560, -338.229) mm")]

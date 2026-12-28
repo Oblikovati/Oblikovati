@@ -3,7 +3,12 @@
 
 use super::common;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions,
+    dimensions_group::round_tool,
+    measure_tool,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -57,20 +62,29 @@ fn given_source_diameter_80_accepted(world: &mut BddWorld) {
 
 #[when("the user measure the source and reflected circles separately")]
 fn when_measure_source_and_reflected_circles(world: &mut BddWorld) {
-    common::solve_active(world);
+    pick::look_at_sketch(world);
+    let circles: Vec<[f64; 2]> = common::active_sketch_entities(world)
+        .into_iter()
+        .filter(|e| e.kind == "circle")
+        .filter_map(|c| {
+            let center = common::entity_points_cm(&c).into_iter().next()?;
+            Some([center[0] + c.radius, center[1]])
+        })
+        .take(2)
+        .collect();
+    let targets: Vec<Target> = circles.into_iter().map(Target::At).collect();
+    assert!(!targets.is_empty(), "expected circles in mirror fixture");
+    measure_tool::select(world, &targets);
 }
 
 #[then("each reports diameter 80.000, radius 40.000 and length 251.327 mm")]
 fn then_each_reports_80_40_251(world: &mut BddWorld) {
-    expect::text_shown(
+    measure_tool::reports(
         world,
         &[
-            "diameter",
-            "80.000",
-            "radius",
-            "40.000",
-            "length",
-            "251.327 mm",
+            "Diameter 80.000 mm",
+            "Radius 40.000 mm",
+            "Length 251.327 mm",
         ],
     );
 }
@@ -108,7 +122,7 @@ fn given_place_67_133_diameter(world: &mut BddWorld) {
 
 #[given("the user edits that dimension to 80 mm and accepts it")]
 fn given_edit_diameter_to_80(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    round_tool::change(world, "67.133", "80");
 }
 
 #[when("the user undoes the diameter edit without opening Measure")]
@@ -138,7 +152,7 @@ fn then_returns_to_80(world: &mut BddWorld) {
     "the user edits that dimension to 80 mm and measures the source and reflected circles in this session"
 )]
 fn given_edit_to_80_and_measure_circles(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    round_tool::change(world, "67.133", "80");
 }
 
 #[given(
@@ -188,7 +202,7 @@ fn given_open_mirror_select_segment(world: &mut BddWorld) {
 
 #[given("Mirror is open with only the independent source segment selected")]
 fn given_mirror_open_only_segment(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::invoke_tool(world, "Sketch.Mirror");
 }
 
 #[given(

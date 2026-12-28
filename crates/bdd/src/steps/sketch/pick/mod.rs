@@ -70,8 +70,8 @@ pub(super) enum Target {
     At([f64; 2]),
     /// A free place in the sector of this angle, in degrees, between two of the lines.
     Sector(f64),
-    /// Straight below the middle of the first line, away from all curves.
-    BelowLine,
+    /// Straight to the right of the middle of the first line, away from all curves.
+    BesideLine,
     Empty,
 }
 
@@ -178,7 +178,7 @@ fn locate(world: &BddWorld, target: Target) -> [i16; 2] {
         Target::At(at) => view
             .pixel(at)
             .ok_or_else(|| "expected a place in the view".into()),
-        Target::BelowLine => shapes.below_line(),
+        Target::BesideLine => shapes.beside_line(),
         Target::Empty => Ok(shapes.empty_place(view.window(), &label_places(world))),
         Target::Sector(degrees) => {
             shapes.place_in_sector(view.window(), &label_places(world), degrees)

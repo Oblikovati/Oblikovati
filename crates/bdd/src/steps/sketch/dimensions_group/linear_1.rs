@@ -141,7 +141,16 @@ fn subsequent_escape_and_undo(world: &mut BddWorld) {
 #[then("the annotation disappears and Ready is displayed")]
 fn annotation_disappears_ready(world: &mut BddWorld) {
     annotation::absent(world, "33.739");
-    expect::status(world, &["Ready"]);
+    let state = world
+        .client()
+        .expect("wire client")
+        .interaction()
+        .state()
+        .expect("interaction.state");
+    assert!(
+        state.active_command.is_empty() && state.active_tool.is_empty(),
+        "expected no active command after undo, got {state:?}"
+    );
 }
 
 #[then("the 33.739 annotation returns")]

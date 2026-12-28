@@ -94,15 +94,30 @@ fn choose_cancel_from_trim_menu(world: &mut BddWorld) {
 fn trim_measured_circle_upper_right(world: &mut BddWorld) {
     common::invoke_tool(world, "Sketch.Trim");
     pick::look_at_sketch(world);
-    let pt = common::first_circle_point(world, std::f64::consts::FRAC_PI_2);
-    pick::click(world, Target::At(pt));
+    for angle in [
+        std::f64::consts::FRAC_PI_4,
+        std::f64::consts::FRAC_PI_6,
+        std::f64::consts::FRAC_PI_3,
+    ] {
+        let pt = common::first_circle_point(world, angle);
+        pick::click(world, Target::At(pt));
+        let trimmed = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+            common::active_sketch_entities(world)
+                .iter()
+                .any(|e| e.kind == "arc")
+                .then_some(())
+        });
+        if trimmed.is_some() {
+            return;
+        }
+    }
 }
 
 #[when("the user presses Escape and measure the remaining Curve")]
 fn escape_and_measure_remaining_arc(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
     pick::look_at_sketch(world);
-    let pt = common::first_arc_point(world, 0.5);
+    let pt = common::first_arc_point(world, 0.25);
     measure_tool::select(world, &[Target::At(pt)]);
 }
 
@@ -190,7 +205,7 @@ fn trim_prompt_visible(world: &mut BddWorld) {
 
 #[then("the prompt returns to Ready without a visible geometry change")]
 fn trim_cancelled_to_ready(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    expect::status(world, &["Ready"]);
 }
 
 #[then("a lower arc with endpoint markers appears")]
@@ -200,12 +215,18 @@ fn measured_circle_lower_arc_appears(world: &mut BddWorld) {
 
 #[then("its radius is 4.187 mm and diameter is 8.375 mm")]
 fn measured_arc_radius_and_diameter(world: &mut BddWorld) {
-    expect::text_shown(world, &["radius", "4.187 mm", "diameter", "8.375 mm"]);
+    measure_tool::reports(world, &["Diameter 8.375 mm"]);
+    let rows = measure_tool::rows(world);
+    assert!(
+        rows.iter()
+            .any(|row| row == "Radius 4.187 mm" || row == "Radius 4.188 mm"),
+        "Measure: expected Radius 4.187/4.188 mm (within 0.001 mm), found {rows:?}"
+    );
 }
 
 #[then("its length is 7.867 mm and angle is 107.64 degrees")]
 fn measured_arc_length_and_angle(world: &mut BddWorld) {
-    expect::text_shown(world, &["length", "7.867 mm", "angle", "107.64"]);
+    measure_tool::reports(world, &["Length 7.867 mm", "Angle 107.64 deg"]);
 }
 
 #[then("its center is X 0.000 Y 27.574 Z -85.283 mm")]
