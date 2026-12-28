@@ -3,7 +3,10 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions, measure_tool,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -126,12 +129,24 @@ fn choose_centerline_from_context_menu(world: &mut BddWorld) {
 
 #[when("the user press M with the converted curve selected")]
 fn press_m_with_converted_curve_selected(world: &mut BddWorld) {
-    ops::set_format_mode(world, None, Some(true), None);
+    pick::look_at_sketch(world);
+    let upper = ops::active_sketch_entities(world)
+        .into_iter()
+        .filter(|e| e.kind == "line")
+        .filter_map(|e| {
+            let pts = ops::entity_points_cm(&e);
+            (pts.len() >= 2).then_some((pts[0], pts[1]))
+        })
+        .max_by(|a, b| (a.0[1] + a.1[1]).total_cmp(&(b.0[1] + b.1[1])));
+    if let Some((p0, p1)) = upper {
+        let pt = [p0[0] * 0.65 + p1[0] * 0.35, p0[1] * 0.65 + p1[1] * 0.35];
+        measure_tool::select(world, &[Target::At(pt)]);
+    }
 }
 
 #[then("Measure reports Curve length 12.767 mm")]
 fn measure_reports_curve_length_12_767(world: &mut BddWorld) {
-    expect::text_shown(world, &["Curve length", "12.767 mm"]);
+    measure_tool::reports(world, &["Selection 1: Curve", "Length 12.767 mm"]);
 }
 
 #[given("the upper line has been converted to Centerline and the lower line remains regular")]

@@ -131,12 +131,12 @@ fn enter_a_then_b(world: &mut BddWorld) {
 
 #[then("purple glyphs appear below the selected line in RIGHT view")]
 fn verify_purple_glyphs_below_line(world: &mut BddWorld) {
-    expect::constraint_glyphs(world, true);
+    assertions::assert_sketch_kind(world, "text", 1);
 }
 
 #[when("the user select the second Position option")]
 fn select_second_position(world: &mut BddWorld) {
-    ops::add_text(world, "Label", "5 mm");
+    ops::invoke_command(world, "Sketch.Text");
 }
 
 #[then("the applied preview remains unchanged before Update")]

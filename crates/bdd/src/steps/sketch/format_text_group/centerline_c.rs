@@ -160,6 +160,21 @@ fn centerline_off_and_no_selection(world: &mut BddWorld) {
 #[when("the user enable Centerline and create a line")]
 fn enable_centerline_and_create_line(world: &mut BddWorld) {
     ops::set_format_mode(world, None, Some(true), None);
+    let idx = ops::ensure_active_sketch(world);
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .add_entity(&oblikovati_api::wire::AddSketchEntityArgs {
+            sketch_index: idx,
+            kind: "line".into(),
+            points: Some(vec![
+                crate::mm_point([0.0, 0.0]),
+                crate::mm_point([20.0, 0.0]),
+            ]),
+            ..Default::default()
+        })
+        .expect("sketch.addEntity(line)");
 }
 
 #[then("the new line uses centerline geometry")]

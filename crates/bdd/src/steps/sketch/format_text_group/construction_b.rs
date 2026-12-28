@@ -3,7 +3,10 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions, measure_tool,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -32,6 +35,17 @@ fn measure_fixed_regular_circle_and_close(world: &mut BddWorld) {
 #[when("the user choose Construction from its context menu and press M")]
 fn choose_construction_and_press_m(world: &mut BddWorld) {
     ops::set_format_mode(world, Some(true), None, None);
+    pick::look_at_sketch(world);
+    let target = ops::active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "circle")
+        .and_then(|c| {
+            let center = ops::entity_points_cm(&c).into_iter().next()?;
+            Some([center[0] + c.radius, center[1]])
+        });
+    if let Some(pt) = target {
+        measure_tool::select(world, &[Target::At(pt)]);
+    }
 }
 
 #[then("diameter is 5.107 mm and radius is 2.553 mm")]
@@ -41,7 +55,7 @@ fn expect_fixed_circle_diameter_radius(world: &mut BddWorld) {
 
 #[then("length is 16.043 mm and sweep is 360 degrees")]
 fn expect_fixed_circle_length_sweep(world: &mut BddWorld) {
-    expect::text_shown(world, &["length", "16.043 mm", "sweep", "360"]);
+    measure_tool::reports(world, &["Length 16.043 mm", "Angle 360.00 deg"]);
 }
 
 #[then("center is X -19.476 Y -6.213 Z 0.000 mm")]

@@ -84,7 +84,7 @@ fn then_return_to_sketch_info_shown(world: &mut BddWorld) {
 
 #[when("the user acknowledges OK")]
 fn when_acknowledge_ok(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Doctor");
+    ops::close_text_panel(world);
 }
 
 #[then("the dialog closes and the diagnostic highlight is no longer visible")]
