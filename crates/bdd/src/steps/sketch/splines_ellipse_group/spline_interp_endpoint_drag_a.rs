@@ -77,7 +77,8 @@ fn click_second_point_40(world: &mut BddWorld) {
 
 #[when("the user dismisses the point chooser and presses F8")]
 fn dismiss_chooser_and_f8(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Spline");
+    common::tap_key_step(world, "Escape");
+    common::tap_key_step(world, "F8");
 }
 
 #[then(

@@ -11,7 +11,7 @@ use cucumber::{then, when};
     "the user clicks positions 50 pixels right and 20 pixels down, 150 pixels right and 20 pixels down, and 200 pixels right at the first point's screen height"
 )]
 fn sc15_curved_clicks(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    super::spline_draw::click_mm(world, &[[10.0, -4.0], [30.0, -4.0], [40.0, 0.0]]);
 }
 
 #[then("the two lower-edge clicks show no additional preview")]

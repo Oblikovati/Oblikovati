@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Interpolation spline steps (creation part b, #4306).
 
-use super::common;
+use super::{super::measure_tool, spline_draw};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
@@ -15,7 +15,7 @@ fn curved_spline_remains(world: &mut BddWorld) {
 
 #[then("Create Spline reports that at least two points were not defined")]
 fn create_spline_reports_min_points(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "spline", 1);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the first-point prompt returns without retaining that pending input")]
@@ -25,6 +25,7 @@ fn first_point_prompt_returns_clean(world: &mut BddWorld) {
 
 #[then("the pending preview disappears and Ready returns")]
 fn preview_disappears_ready(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
     assertions::assert_sketch_editing(world, 0);
 }
 
@@ -85,22 +86,23 @@ fn ready_76_dof(world: &mut BddWorld) {
 
 #[given("the user measures the resulting curve and closes Measure")]
 fn measure_and_close(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::measure_curve(world);
+    measure_tool::close(world);
 }
 
 #[given("Measure has closed after the two-point result inspection")]
 fn measure_closed(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    expect::text_absent(world, &["Clear Selections"]);
 }
 
 #[when("the user presses M and select its curve")]
 fn press_m_and_select_curve(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::measure_curve(world);
 }
 
 #[then("Measure identifies Curve with Length 3.865 mm")]
 fn measure_identifies_3865(world: &mut BddWorld) {
-    expect::text_shown(world, &["Curve with Length", "3.865 mm"]);
+    measure_tool::reports(world, &["Selection 1: Curve", "Length 3.865 mm"]);
 }
 
 #[then("no spline subtype or straightness classification is exposed")]
@@ -110,5 +112,6 @@ fn no_spline_subtype_exposed(world: &mut BddWorld) {
 
 #[then("the panel closes and the result remains")]
 fn measure_panel_closes(world: &mut BddWorld) {
+    expect::text_absent(world, &["Clear Selections"]);
     assertions::assert_sketch_entities(world, 1);
 }

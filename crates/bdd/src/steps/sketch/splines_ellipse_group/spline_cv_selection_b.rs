@@ -18,7 +18,7 @@ fn chooser_closes_endpoint_selected(world: &mut BddWorld) {
 )]
 #[then("the polygon and interior vertices are hidden while the spline remains visible")]
 fn polygon_hidden_spline_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "spline", 1);
+    super::spline_draw::assert_has_spline(world, 1);
 }
 
 #[then("the dotted polygon and its interior vertices reappear")]
@@ -56,7 +56,7 @@ fn nothing_selected_cv(world: &mut BddWorld) {
 #[then("the spline and rectangle remain in their original positions")]
 #[then("both curves remain in place")]
 fn curves_remain_in_place(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "spline", 1);
+    super::spline_draw::assert_has_spline(world, 1);
 }
 
 #[then("the ellipse Horizontal relation is selected instead of the spline")]
@@ -72,7 +72,7 @@ fn spline_curve_selected_instead(world: &mut BddWorld) {
 
 #[then("the spline context offers Polygon Visibility and Convert to Interpolation")]
 fn spline_context_poly_and_convert(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "spline", 1);
+    super::spline_draw::assert_has_spline(world, 1);
 }
 
 #[then("the point marking menu offers Center Point and Finish 2D Sketch")]

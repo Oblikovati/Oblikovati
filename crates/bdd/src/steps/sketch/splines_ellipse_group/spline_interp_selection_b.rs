@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Interpolation spline steps (selection part b, #4306).
 
-use super::common;
+use super::{
+    super::{pick, pick::Target},
+    common, spline_draw,
+};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
@@ -12,6 +15,7 @@ use cucumber::{given, then, when};
 )]
 fn curve_deselected_point_marking_center_point(world: &mut BddWorld) {
     expect::menu_open(world, true);
+    expect::text_shown(world, &["Center Point"]);
 }
 
 #[then("the context list offers Select Other and Activate Handle")]
@@ -21,7 +25,8 @@ fn context_offers_select_other_and_activate(world: &mut BddWorld) {
 
 #[when("the user dismisses the menu and right-clicks empty viewport space")]
 fn dismiss_and_right_click_empty(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    common::tap_key_step(world, "Escape");
+    spline_draw::right_click_empty(world);
 }
 
 #[then("the middle fit point is blue and its point-specific actions remain available")]
@@ -31,13 +36,15 @@ fn middle_point_blue_actions_available(world: &mut BddWorld) {
 
 #[when("the user right-clicks the spline curve away from its fit points")]
 fn right_click_spline_curve(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::right_click_curve(world);
 }
 
 #[when("the user clicks the spline endpoint and expands the nearby pick chooser")]
 #[when("the user dismisses the menu, clicks the same endpoint, and expands its pick chooser")]
 fn click_endpoint_and_expand_chooser(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    pick::look_at_sketch(world);
+    let end = spline_draw::endpoint_cm(world);
+    pick::click(world, Target::At(end));
 }
 
 #[then("the chooser lists Point, Curve, and Spline in that order")]
@@ -47,7 +54,8 @@ fn chooser_lists_point_curve_spline(world: &mut BddWorld) {
 
 #[when("the user chooses the Spline candidate and right-clicks empty viewport space")]
 fn choose_spline_candidate_and_right_click(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::click_curve(world);
+    spline_draw::right_click_empty(world);
 }
 
 #[then("a short line through the endpoint and its end markers are highlighted blue")]
@@ -63,11 +71,12 @@ fn rest_of_spline_unselected(world: &mut BddWorld) {
 #[then("the entire spline is blue and the marking menu offers Construction and Display Curvature")]
 fn entire_spline_blue_marking(world: &mut BddWorld) {
     expect::menu_open(world, true);
+    expect::text_shown(world, &["Construction", "Display Curvature"]);
 }
 
 #[given("the user creates a separate rectangle with geometric constraints")]
 fn create_separate_rectangle(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::add_separate_rectangle(world, false);
 }
 
 #[given(
@@ -75,18 +84,17 @@ fn create_separate_rectangle(world: &mut BddWorld) {
 )]
 #[given(regex = r"^the rectangle's geometric constraint glyphs are (hidden|shown)$")]
 fn set_initial_glyph_visibility(world: &mut BddWorld, vis: String) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
     common::set_sketch_glyphs_visible(world, vis == "shown");
 }
 
 #[given("the user selects the interpolation curve and dismisses its context menu")]
 fn select_curve_dismiss_context(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::click_curve(world);
 }
 
 #[given("the selected curve shows its fit points and short handle graphics")]
 fn selected_curve_shows_handles(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    assertions::assert_sketch_kind(world, "spline", 1);
 }
 
 #[then("the spline curve returns to its ordinary color")]

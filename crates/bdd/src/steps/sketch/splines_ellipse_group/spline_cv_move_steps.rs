@@ -9,7 +9,7 @@ use cucumber::{given, then, when};
 
 #[when("the user clicks that apparent interior vertex region")]
 fn click_interior_vertex_region(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    super::spline_draw::click_middle_point(world);
 }
 
 #[then("a Point Sketch1 chooser appears")]
@@ -20,7 +20,7 @@ fn point_sketch1_selected(world: &mut BddWorld) {
 #[when("the user drags from (1450, 920) to (1450, 880) and releases")]
 #[when("the user drags from (309, 243) to (320, 180) and releases")]
 fn drag_interior_vertex_no_displacement(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    super::spline_draw::click_middle_point(world);
 }
 
 #[then("the post-release view does not establish visible vertex displacement or curve reshaping")]
@@ -103,7 +103,7 @@ fn choose_move_destination(world: &mut BddWorld) {
 #[then("the spline changes shape while the right-side points remain at their initial locations")]
 #[then("the coupled deformation returns")]
 fn coupled_deformation_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "spline", 1);
+    super::spline_draw::assert_has_spline(world, 1);
 }
 
 #[then("the deformation remains and Ready returns")]

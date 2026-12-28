@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Interpolation spline steps (`sketch/spline-interpolation/fixtures.rs`, #4306).
 
-use super::common;
+use super::{super::pick, common, spline_draw};
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::given;
 
@@ -15,12 +16,12 @@ fn open_spline_fixture(world: &mut BddWorld, fixture: String, sketch_name: Strin
 
 #[given("the sketch is zoomed to show a 100 mm wide region")]
 fn zoom_100mm_wide(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    pick::look_at_area(world, [2.0, 0.5], 10.0);
 }
 
 #[given(regex = r"^the viewport is framed at approximately (10|200) pixels per millimetre$")]
 fn frame_viewport_scale(world: &mut BddWorld, _px_per_mm: f64) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    pick::look_at_sketch(world);
 }
 
 #[given("the three-point spline exists")]
@@ -29,34 +30,37 @@ fn frame_viewport_scale(world: &mut BddWorld, _px_per_mm: f64) {
 #[given("the deeper three-point interpolation spline is visible")]
 #[given("the native comparison spline is visible in the editable sketch")]
 fn spline_exists(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    assertions::assert_sketch_kind(world, "spline", 1);
+    pick::look_at_sketch(world);
 }
 
 #[given("the closed Standard-fit spline is selected")]
 fn closed_standard_spline_selected(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    assertions::assert_sketch_kind(world, "spline", 1);
+    spline_draw::click_curve(world);
 }
 
 #[given("the interpolation curve has Close Spline checked")]
 fn interpolation_curve_closed(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    assertions::assert_sketch_kind(world, "spline", 1);
 }
 
 #[given("the loop-shaped result offers unchecked Close Spline")]
 fn loop_shaped_unchecked_close(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    assertions::assert_sketch_kind(world, "spline", 1);
 }
 
 #[given(
     "the sketch shows 77 dimensions needed and the lower endpoint of the sloping line is visible"
 )]
 fn sketch_shows_77_and_sloping_line(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    common::verify_dof_queried(world, Some(77));
+    pick::look_at_sketch(world);
 }
 
 #[given("the sloping line's upper endpoint meets a horizontal segment")]
 fn sloping_line_meets_horizontal(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    assertions::assert_sketch_kind(world, "line", 2);
 }
 
 #[given(
@@ -66,5 +70,6 @@ fn sloping_line_meets_horizontal(world: &mut BddWorld) {
     "the reconstructed closed spline has a fit point on its lower side and the sketch shows 81 dimensions needed"
 )]
 fn reconstructed_81_fit_point(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    common::verify_dof_queried(world, Some(81));
+    pick::look_at_sketch(world);
 }
