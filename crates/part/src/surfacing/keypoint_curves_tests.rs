@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use std::f64::consts::FRAC_PI_2;
 
 #[test]
 fn keypoint_circle_has_exact_radius_and_curvature() {

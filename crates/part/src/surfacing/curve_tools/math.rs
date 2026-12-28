@@ -50,17 +50,19 @@ fn rational_arc_poles(
     frame: ([f64; 3], [f64; 3], [f64; 3]),
     (radius, sweep, n_segs): (f64, f64, usize),
 ) -> (Vec<[f64; 3]>, Vec<f64>) {
-    let seg_angle = sweep / n_segs as f64;
+    let (seg_angle, first) = (sweep / n_segs as f64, arc_circle_pt(frame, 0.0, radius));
     let w_mid = (0.5 * seg_angle).cos();
-    let (mut poles, mut weights) = (vec![arc_circle_pt(frame, 0.0, radius)], vec![1.0]);
+    let (mut poles, mut weights) = (vec![first], vec![1.0]);
     for seg in 0..n_segs {
         let (a_mid, a_end) = ((seg as f64 + 0.5) * seg_angle, (seg + 1) as f64 * seg_angle);
         poles.push(arc_circle_pt(frame, a_mid, radius / w_mid));
         poles.push(arc_circle_pt(frame, a_end, radius));
         weights.extend([w_mid, 1.0]);
     }
-    if (sweep - TAU).abs() <= GEOM_EPS {
-        *poles.last_mut().unwrap() = poles[0];
+    if (sweep - TAU).abs() <= GEOM_EPS
+        && let Some(last) = poles.last_mut()
+    {
+        *last = first;
     }
     (poles, weights)
 }

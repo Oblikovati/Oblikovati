@@ -2,11 +2,10 @@
 //! Exact rational NURBS representations for keypoint primitives: line, 3-point arc,
 //! circle, and ellipse (Milestone M49, #4250).
 
+use super::curve_tools::{GEOM_EPS, build_rational_arc, orthonormal_basis, validate_point};
 use super::curves::NurbsCurve3D;
 use crate::vec3;
-use std::f64::consts::{FRAC_PI_2, TAU};
-
-const GEOM_EPS: f64 = 1e-12;
+use std::f64::consts::TAU;
 
 /// Construct an exact degree-1 NURBS keypoint line segment from `p0` to `p1`.
 /// Example: `keypoint_line([0.0, 0.0, 0.0], [10.0, 0.0, 0.0])?`.
@@ -92,81 +91,6 @@ pub fn keypoint_circle(
         .ok_or_else(|| "keypoint circle normal vector must be non-zero".to_string())?;
     let (u_hat, v_hat) = orthonormal_basis(n_hat);
     build_rational_arc(center, u_hat, v_hat, radius, TAU)
-}
-
-fn build_rational_arc(
-    center: [f64; 3],
-    u_hat: [f64; 3],
-    v_hat: [f64; 3],
-    radius: f64,
-    sweep: f64,
-) -> Result<NurbsCurve3D, String> {
-    let n_segs = (sweep / FRAC_PI_2).ceil().clamp(1.0, 4.0) as usize;
-    let (poles, weights) = build_arc_poles((center, u_hat, v_hat), (radius, sweep, n_segs));
-    let knots = build_arc_knots(n_segs);
-    NurbsCurve3D::from_explicit(2, poles, Some(weights), knots)
-}
-
-type ArcFrame = ([f64; 3], [f64; 3], [f64; 3]);
-
-fn build_arc_poles(
-    frame: ArcFrame,
-    (r, sweep, n_segs): (f64, f64, usize),
-) -> (Vec<[f64; 3]>, Vec<f64>) {
-    let seg_angle = sweep / n_segs as f64;
-    let w_mid = (0.5 * seg_angle).cos();
-    let (mut poles, mut weights) = (vec![circle_point(frame, 0.0, r)], vec![1.0]);
-    for seg in 0..n_segs {
-        let (a_mid, a_end) = ((seg as f64 + 0.5) * seg_angle, (seg + 1) as f64 * seg_angle);
-        poles.push(circle_point(frame, a_mid, r / w_mid));
-        poles.push(circle_point(frame, a_end, r));
-        weights.extend([w_mid, 1.0]);
-    }
-    if (sweep - TAU).abs() <= GEOM_EPS {
-        *poles.last_mut().unwrap() = poles[0];
-    }
-    (poles, weights)
-}
-
-fn circle_point(frame: ([f64; 3], [f64; 3], [f64; 3]), ang: f64, r: f64) -> [f64; 3] {
-    let (center, u_hat, v_hat) = frame;
-    vec3::add(
-        center,
-        vec3::add(
-            vec3::scale(u_hat, r * ang.cos()),
-            vec3::scale(v_hat, r * ang.sin()),
-        ),
-    )
-}
-
-fn build_arc_knots(n_segs: usize) -> Vec<f64> {
-    let mut knots = Vec::with_capacity(2 * n_segs + 4);
-    knots.extend([0.0, 0.0, 0.0]);
-    for seg in 1..n_segs {
-        let k = seg as f64 / n_segs as f64;
-        knots.push(k);
-        knots.push(k);
-    }
-    knots.extend([1.0, 1.0, 1.0]);
-    knots
-}
-
-fn orthonormal_basis(normal: [f64; 3]) -> ([f64; 3], [f64; 3]) {
-    let ref_vec = if normal[0].abs() < 0.9 {
-        [1.0, 0.0, 0.0]
-    } else {
-        [0.0, 1.0, 0.0]
-    };
-    let u_hat = vec3::normalize(vec3::cross(ref_vec, normal), GEOM_EPS).unwrap_or([1.0, 0.0, 0.0]);
-    let v_hat = vec3::cross(normal, u_hat);
-    (u_hat, v_hat)
-}
-
-fn validate_point(p: [f64; 3], label: &str) -> Result<(), String> {
-    if p.iter().any(|c| !c.is_finite()) {
-        return Err(format!("{label} has non-finite coordinates {p:?}"));
-    }
-    Ok(())
 }
 
 #[cfg(test)]
