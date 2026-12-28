@@ -134,16 +134,17 @@ fn try_draft_fallback(
     &(pull_dir, ref neutral_plane, angle_rad): &DraftFrame,
     err: String,
 ) -> Result<BlendCandidate, String> {
-    let fallback = super::draft_fallback::try_topology_changing_draft(
+    if request.angle_mode != DraftAngleMode::Absolute {
+        return Err(err);
+    }
+    super::draft_fallback::try_topology_changing_draft(
         input,
         (history, document, request.feature),
         (body, sources, request.faces),
         (pull_dir, neutral_plane, angle_rad),
-    );
-    match fallback {
-        Some(Ok(candidate)) => Ok(candidate),
-        _ => Err(err),
-    }
+    )
+    .and_then(Result::ok)
+    .ok_or(err)
 }
 
 fn draft_tolerance(
