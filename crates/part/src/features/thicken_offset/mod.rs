@@ -8,11 +8,15 @@ use crate::{
         ThickenApproximationTolerance, ThickenApproximationType, ThickenBoolean, ThickenDirection,
         ThickenOffsetDefinition, ThickenOffsetRecipe, ThickenOutputMode,
     },
-    features::{field::NEW_SOLID, spec::prelude::*},
+    features::{
+        body_name,
+        field::{NEW_SOLID, choice, note, size, toggle},
+        spec::prelude::*,
+    },
 };
 pub(crate) use panel::panel_request;
 
-const FIELDS: &[FieldBlueprint] = &[
+const INPUT_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {
         id: "faces",
         label: "Faces",
@@ -20,6 +24,10 @@ const FIELDS: &[FieldBlueprint] = &[
         min_count: 1,
         max_count: None,
     },
+    toggle("automatic_face_chain", "Automatic Face Chain", false),
+];
+
+const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Quantity {
         id: "distance",
         label: "Distance",
@@ -33,6 +41,10 @@ const FIELDS: &[FieldBlueprint] = &[
         default_selected: "Positive",
         radio: true,
     },
+    toggle("automatic_blending", "Automatic Blending", false),
+];
+
+const OUTPUT_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: OUTPUT,
         label: "Output",
@@ -40,30 +52,58 @@ const FIELDS: &[FieldBlueprint] = &[
         default_selected: "Join",
         radio: true,
     },
-    FieldBlueprint::Toggle {
-        id: "automatic_face_chain",
-        label: "Automatic Face Chain",
-        default_checked: false,
-    },
-    FieldBlueprint::Toggle {
-        id: "automatic_blending",
-        label: "Automatic Blending",
-        default_checked: false,
-    },
+    note(body_name::FIELD, "Body Name"),
+];
+
+const ADVANCED_FIELDS: &[FieldBlueprint] = &[
+    toggle("allow_approximation", "Allow Approximation", false),
+    choice(
+        "approx_type",
+        "Type",
+        &["Mean", "Never too thin", "Never too thick"],
+        "Mean",
+    ),
+    choice(
+        "approx_tolerance",
+        "Tolerance",
+        &["Optimized", "Specified"],
+        "Optimized",
+    ),
+    size("approx_percent", "Tolerance %", Dimension::Unitless, ""),
 ];
 
 pub(crate) const COMMAND: &str = "Modify.ThickenOffset";
-/// The field that tells what becomes of the new material.
-pub(crate) const OUTPUT: &str = "output";
+/// The field that tells what becomes of the new material (named `"boolean"` so `panel_body_name` tracks it).
+pub(crate) const OUTPUT: &str = "boolean";
 /// The output that has no thickness, thus it can lie on its source face.
 pub(crate) const SURFACE: &str = "Surface";
 
-const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "thicken_offset",
-    title: "Thicken / Offset",
-    collapsed: false,
-    fields: FIELDS,
-}];
+const SECTIONS: &[SectionBlueprint] = &[
+    SectionBlueprint {
+        id: "input",
+        title: "Input Geometry",
+        collapsed: false,
+        fields: INPUT_FIELDS,
+    },
+    SectionBlueprint {
+        id: "behavior",
+        title: "Behavior",
+        collapsed: false,
+        fields: BEHAVIOR_FIELDS,
+    },
+    SectionBlueprint {
+        id: "output",
+        title: "Output",
+        collapsed: false,
+        fields: OUTPUT_FIELDS,
+    },
+    SectionBlueprint {
+        id: "advanced",
+        title: "Advanced Properties",
+        collapsed: false,
+        fields: ADVANCED_FIELDS,
+    },
+];
 
 pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
     command_id: COMMAND,
@@ -96,7 +136,7 @@ pub(crate) fn wire_add(
         Some(first) => owner_body_for_face(&evaluated, first, "faceRefs")?,
         None => last_solid_body_key(&evaluated, "thicken target")?,
     };
-    let recipe = build_thicken_recipe(doc, target_body, faces, &args)?;
+    let recipe = build_thicken_recipe(doc, target_body, faces, &args, v)?;
     let def = ThickenOffsetDefinition::from_recipe(recipe).map_err(|e| wire_err("thicken", e))?;
     Ok((
         json_name(v, default_name(&def)),
@@ -116,6 +156,7 @@ fn build_thicken_recipe(
     target_body: Vec<u8>,
     faces: Vec<Vec<u8>>,
     args: &featureargs::Thicken,
+    v: &Value,
 ) -> Result<ThickenOffsetRecipe, DomainError> {
     let (output, boolean) = parse_operation(&args.operation)?;
     let distance = eval_length_expr_cm(doc, &args.thickness, "thickness", 0.2)?;
@@ -124,7 +165,22 @@ fn build_thicken_recipe(
         base_thicken_recipe((target_body, faces), (output, distance, direction, boolean));
     recipe.automatic_face_chain = args.automatic_face_chain;
     recipe.automatic_blending = args.automatic_blending;
+    apply_approx_args(&mut recipe, v);
     Ok(recipe)
+}
+
+fn apply_approx_args(recipe: &mut ThickenOffsetRecipe, v: &Value) {
+    recipe.allow_approximation = v["allowApproximation"].as_bool().unwrap_or(false);
+    recipe.approximation_type = match v["approximationType"].as_str().unwrap_or("") {
+        "neverTooThin" => ThickenApproximationType::NeverTooThin,
+        "neverTooThick" => ThickenApproximationType::NeverTooThick,
+        _ => ThickenApproximationType::Mean,
+    };
+    recipe.approximation_tolerance = match v["approximationTolerance"].as_str().unwrap_or("") {
+        "specified" => ThickenApproximationTolerance::Specified,
+        _ => ThickenApproximationTolerance::Optimized,
+    };
+    recipe.approximation_percent = v["approximationPercent"].as_f64();
 }
 
 type ThickenParams = (ThickenOutputMode, f64, ThickenDirection, ThickenBoolean);
@@ -186,6 +242,13 @@ fn thicken_dir_label(dir: ThickenDirection) -> &'static str {
     }
 }
 
+fn approx_tol_label(tol: ThickenApproximationTolerance) -> &'static str {
+    match tol {
+        ThickenApproximationTolerance::Optimized => "Optimized",
+        ThickenApproximationTolerance::Specified => "Specified",
+    }
+}
+
 fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::ThickenOffset(d) = def else {
         return InitialPanelValues::new();
@@ -193,16 +256,33 @@ fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPane
     let r = d.recipe();
     let chain = PanelValue::Toggle(r.automatic_face_chain);
     let blend = PanelValue::Toggle(r.automatic_blending);
-    panel_map([
+    let mut values = panel_map([
         ("faces", face_values(&r.faces)),
         ("distance", expr_val(r.distance, "cm")),
-        (
-            "direction",
-            PanelValue::Choice(thicken_dir_label(r.direction).into()),
-        ),
+        ("direction", choice_value(thicken_dir_label(r.direction))),
         (OUTPUT, choice_value(output_name(r.output, r.boolean))),
         ("automatic_face_chain", chain),
         ("automatic_blending", blend),
+    ]);
+    values.extend(hydrate_approx(&r));
+    values
+}
+
+fn hydrate_approx(r: &ThickenOffsetRecipe) -> InitialPanelValues {
+    let pct = r
+        .approximation_percent
+        .map_or(String::new(), |p| format!("{p}"));
+    panel_map([
+        (
+            "allow_approximation",
+            PanelValue::Toggle(r.allow_approximation),
+        ),
+        ("approx_type", choice_value(r.approximation_type.label())),
+        (
+            "approx_tolerance",
+            choice_value(approx_tol_label(r.approximation_tolerance)),
+        ),
+        ("approx_percent", PanelValue::Expression(pct)),
     ])
 }
 

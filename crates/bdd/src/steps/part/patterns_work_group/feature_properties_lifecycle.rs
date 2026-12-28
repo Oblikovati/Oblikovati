@@ -4,6 +4,7 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::{
             assert_body_count_at_least, assert_feature_exists, model_tree, select_refs,
             work_surface_count,
@@ -11,7 +12,6 @@ use crate::{
         shared::{
             add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_visible,
             click_part_widget, execute_part_command, right_click_part_widget, tap_part_key,
-            type_part_text,
         },
         shared_fixtures::{ensure_live_solid_box, import_into_part},
     },
@@ -44,6 +44,7 @@ fn surface_command_and_title(surface: &str) -> (&'static str, &'static str) {
 }
 
 fn open_surface_for_create(world: &mut BddWorld, cmd: &str) {
+    ensure_live_solid_box(world);
     execute_part_command(world, cmd);
 }
 
@@ -66,7 +67,7 @@ fn ensure_target_feature_for_edit(world: &mut BddWorld, title: &str) {
         add_feature_wire(
             world,
             "chamfer",
-            serde_json::json!({ "edges": [edge_key], "distance": "1 mm" }),
+            serde_json::json!({ "edgeRefs": [edge_key], "distance": "1 mm" }),
         );
     }
 }
@@ -130,9 +131,10 @@ fn browser_matches_initial_state(world: &mut BddWorld) {
 
 #[given("the user opens Chamfer, selects an eligible block edge and enters 1 mm")]
 fn open_chamfer_select_edge_1mm(world: &mut BddWorld) {
-    execute_part_command(world, "Modify.Chamfer");
-    select_refs(world, &["body/0/edge/0"]);
-    type_part_text(world, "1 mm");
+    panel::open(world, "Modify.Chamfer", "Chamfer");
+    let edge = crate::steps::part::shared::select_first_body_edge(world);
+    panel::pick_edges(world, "Edges", &[edge]);
+    panel::enter(world, "Distance", "1 mm");
 }
 
 #[given("Chamfer has a valid one millimetre preview in its task dialog")]
@@ -142,8 +144,8 @@ fn chamfer_has_valid_1mm_preview(world: &mut BddWorld) {
 
 #[then("the chamfer appears in the browser and the dialog remains open")]
 fn chamfer_appears_and_dialog_stays_open(world: &mut BddWorld) {
-    assert_feature_exists(world, "Chamfer");
-    assert_widget_visible(world, "Chamfer");
+    expect::browser_rows(world, &["Chamfer1"], true);
+    expect::panel_open(world, &["Chamfer"], true);
 }
 
 #[then("the dialog closes and that chamfer remains in the browser")]

@@ -58,8 +58,8 @@ pub(crate) const DESIGNATIONS: &[&str] = &[
 
 pub(super) const SECTIONS: &[SectionBlueprint] = &[
     open_section(
-        "thread",
-        "Thread",
+        "input",
+        "Input Geometry",
         &[
             one_pick("face", "Face", SelectorKind::Face),
             choice("designation", "Designation", DESIGNATIONS, "M10x1.5"),

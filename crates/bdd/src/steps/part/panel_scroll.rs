@@ -21,7 +21,8 @@ pub(super) fn reveal(world: &mut BddWorld, name: &str) {
 
 fn is_shown(world: &BddWorld, name: &str) -> Option<()> {
     let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let shown = |node: &A11yNode| node.name == name && node.center().is_some();
+    let shown =
+        |node: &A11yNode| node.name == name && node.role != "label" && node.center().is_some();
     nodes.iter().any(shown).then_some(())
 }
 

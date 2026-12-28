@@ -344,8 +344,9 @@ fn verify_boolean_volume_change(
 }
 
 fn boolean_volume_changed(before: f64, after: f64, kind: PrismBoolean) -> bool {
+    let tol = crate::tolerances::DIRECTION_TOL * before.max(1.);
     match kind {
-        PrismBoolean::Cut => after > 0. && after < before,
+        PrismBoolean::Cut => after > 0. && after < before - tol,
         PrismBoolean::Join => after > before,
         PrismBoolean::Intersect => after > 0. && after <= before,
     }

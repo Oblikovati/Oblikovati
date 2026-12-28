@@ -47,8 +47,8 @@ const NOTES: [(&str, &str); 7] = [
 
 pub(super) const SECTIONS: &[SectionBlueprint] = &[
     open_section(
-        "finish",
-        "Finish",
+        "input",
+        "Input Geometry",
         &[
             picks("faces", "Faces", SelectorKind::Face, 1, None),
             picks("excluded", "Excluded Faces", SelectorKind::Face, 0, None),

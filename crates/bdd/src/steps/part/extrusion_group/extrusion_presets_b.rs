@@ -45,6 +45,7 @@ fn changed_value(world: &BddWorld) -> (&'static str, &'static str) {
 #[when("the user changes the main value and chooses Save Current")]
 fn when_save_edited_distance(world: &mut BddWorld) {
     let (field, value) = changed_value(world);
+    panel::reveal(world, field);
     panel::enter(world, field, value);
     preset_ops::settings_row(world, "Save Current Preset");
 }

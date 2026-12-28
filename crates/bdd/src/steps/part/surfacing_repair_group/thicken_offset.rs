@@ -19,8 +19,6 @@ use crate::{
 use cucumber::{given, then, when};
 
 pub(super) const TITLE: &str = "Thicken / Offset";
-const NO_APPROXIMATION: &str =
-    "the Thicken arguments of the API have no approximation (Oblikovati issue 4432)";
 
 pub(super) fn open_thicken(world: &mut BddWorld) {
     panel::open(world, "Modify.ThickenOffset", TITLE);
@@ -32,11 +30,19 @@ pub(super) fn thicken_top(world: &mut BddWorld, distance: &str, output: &str) {
     let top = panel::top_face(world);
     panel::pick_faces(world, "Faces", &[top]);
     panel::enter(world, "Distance", distance);
+    let anchor = if output == "Surface" {
+        "New Solid"
+    } else {
+        output
+    };
+    panel::reveal(world, anchor);
     panel::press(world, output, "radio button");
 }
 
-pub(super) fn assert_one_face(world: &BddWorld, distance: &str) {
+pub(super) fn assert_one_face(world: &mut BddWorld, distance: &str) {
+    panel::reveal(world, "Faces");
     expect::field_value(world, "Faces", "1 (min 1)");
+    panel::reveal(world, "Distance");
     expect::field_value(world, "Distance", distance);
 }
 
@@ -64,7 +70,9 @@ fn planar_face_selected_in_thicken(world: &mut BddWorld) {
 
 #[when("the user enters 0 as the distance in solid Thicken mode")]
 fn enter_zero_distance_solid(world: &mut BddWorld) {
+    panel::reveal(world, "Join");
     expect::widget_checked(world, &["Join"], true);
+    panel::reveal(world, "Distance");
     type_distance(world, "0 mm");
 }
 
@@ -105,13 +113,20 @@ fn create_offsetsrf1_1mm(world: &mut BddWorld) {
 #[given(
     "OffsetSrf1 is open for editing with Allow Approximation enabled and Optimized tolerance selected"
 )]
-fn reopen_offsetsrf1_with_optimized_approx(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn reopen_offsetsrf1_with_optimized_approx(world: &mut BddWorld) {
+    panel::reopen(world, "OffsetSrf1", TITLE);
+    panel::reveal(world, "Allow Approximation");
+    panel::press(world, "Allow Approximation", "check box");
+    panel::reveal(world, "Tolerance");
+    expect::field_value(world, "Tolerance", "Optimized");
 }
 
 #[when("the user chooses Specified and replaces the displayed value with 1")]
-fn choose_specified_and_enter_1(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn choose_specified_and_enter_1(world: &mut BddWorld) {
+    panel::reveal(world, "Tolerance");
+    panel::choose(world, "Tolerance", "Specified");
+    panel::reveal(world, "Tolerance %");
+    panel::enter(world, "Tolerance %", "1");
 }
 
 #[then("the validation indicator clears and OK becomes enabled")]
@@ -132,8 +147,9 @@ fn specified_one_comma_zero_percent_invalid(world: &mut BddWorld) {
 }
 
 #[when("the user turns off Allow Approximation")]
-fn turn_off_allow_approximation(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn turn_off_allow_approximation(world: &mut BddWorld) {
+    panel::reveal(world, "Allow Approximation");
+    panel::press(world, "Allow Approximation", "check box");
 }
 
 #[then("the Type and Tolerance controls disappear and OK is enabled")]
@@ -170,6 +186,7 @@ fn replace_with_1_and_choose_first_direction(world: &mut BddWorld) {
 fn panel_shows_one_face_1mm_first_dir(world: &mut BddWorld) {
     assert_one_face(world, "1 mm");
     expect::radio_chosen(world, "Positive");
+    panel::reveal(world, "New Solid");
     expect::radio_chosen(world, "Surface");
 }
 
@@ -187,8 +204,11 @@ fn open_solid_thicken_1mm(world: &mut BddWorld) {
 }
 
 #[given("Allow Approximation and Automatic Face Chain are enabled before selection")]
-fn enable_approx_and_face_chain(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn enable_approx_and_face_chain(world: &mut BddWorld) {
+    panel::reveal(world, "Allow Approximation");
+    panel::press(world, "Allow Approximation", "check box");
+    panel::reveal(world, "Automatic Face Chain");
+    panel::press(world, "Automatic Face Chain", "check box");
 }
 
 #[given("the second direction is selected")]

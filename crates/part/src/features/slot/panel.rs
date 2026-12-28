@@ -16,8 +16,8 @@ const FASTENER_SIZES: &[&str] = &[
 
 pub(super) const SECTIONS: &[SectionBlueprint] = &[
     open_section(
-        "slot",
-        "Slot Geometry",
+        "input",
+        "Input Geometry",
         &[
             one_pick("placement", "Placement Face", SelectorKind::Face),
             choice("shape", "Shape", &["Rounded", "Rectangular"], "Rounded"),

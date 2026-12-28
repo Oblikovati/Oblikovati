@@ -89,6 +89,25 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         default_expr: "10 mm",
     },
     ends::SECOND_FACE,
+    FieldBlueprint::Button {
+        id: "swap_sides",
+        label: "Swap Sides",
+        press: ends::swap_sides,
+    },
+];
+
+const OUTPUT_FIELDS: &[FieldBlueprint] = &[
+    FieldBlueprint::Choice {
+        id: "boolean",
+        label: "Boolean",
+        options: &["Join", "Cut", "Intersect", NEW_SOLID],
+        default_selected: "Join",
+        radio: true,
+    },
+    note(body_name::FIELD, "Body Name"),
+];
+
+const ADVANCED_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Quantity {
         id: "taper",
         label: "Taper A",
@@ -101,19 +120,6 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         press: direction::reverse_taper,
     },
     ends::SECOND_TAPER,
-    FieldBlueprint::Button {
-        id: "swap_sides",
-        label: "Swap Sides",
-        press: ends::swap_sides,
-    },
-    FieldBlueprint::Choice {
-        id: "boolean",
-        label: "Boolean",
-        options: &["Join", "Cut", "Intersect", NEW_SOLID],
-        default_selected: "Join",
-        radio: true,
-    },
-    note(body_name::FIELD, "Body Name"),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[
@@ -128,6 +134,18 @@ const SECTIONS: &[SectionBlueprint] = &[
         title: "Behavior",
         collapsed: false,
         fields: BEHAVIOR_FIELDS,
+    },
+    SectionBlueprint {
+        id: "output",
+        title: "Output",
+        collapsed: false,
+        fields: OUTPUT_FIELDS,
+    },
+    SectionBlueprint {
+        id: "advanced",
+        title: "Advanced Properties",
+        collapsed: false,
+        fields: ADVANCED_FIELDS,
     },
 ];
 

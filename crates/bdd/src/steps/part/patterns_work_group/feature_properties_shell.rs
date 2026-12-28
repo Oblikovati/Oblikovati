@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Feature Properties (part 5: Revolve presets, edit breadcrumb, disclosure) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::{
             feature_properties_core::assert_viewport_exposed_beside_panel,
-            ops::{assert_feature_exists, model_tree, select_refs},
+            ops::{model_tree, select_refs},
         },
         preset_ops, preview_view,
         shared::{
             add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_visible,
-            click_part_widget, execute_part_command, right_click_part_widget,
+            click_part_widget, right_click_part_widget,
         },
     },
     world::BddWorld,
@@ -123,8 +124,7 @@ fn properties_closes_and_feature_remains(world: &mut BddWorld) {
     regex = r"^(Extrude|Revolve) Properties is open with a valid preview and Advanced Properties expanded$"
 )]
 fn open_properties_with_advanced_expanded(world: &mut BddWorld, command: String) {
-    execute_part_command(world, &format!("Part.{command}"));
-    assert_widget_visible(world, &command);
+    preset_ops::open_draft(world, &command);
 }
 
 #[given("the rectangular sketch profile is selected")]
@@ -139,7 +139,12 @@ fn click_advanced_properties_disclosure(world: &mut BddWorld) {
 
 #[then("its rows are hidden while the heading and action footer remain visible")]
 fn advanced_rows_hidden_footer_visible(world: &mut BddWorld) {
+    let hidden = if preset_ops::open_command(world) == "Extrude" {
+        "Taper A"
+    } else {
+        "Surface Output"
+    };
+    expect::text_absent(world, &[hidden]);
     assert_text_visible(world, "Advanced Properties");
     assert_widget_visible(world, "OK");
-    assert_feature_exists(world, "");
 }

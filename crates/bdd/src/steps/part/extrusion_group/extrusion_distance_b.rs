@@ -29,7 +29,7 @@ fn then_distance_fields_follow_drag(world: &mut BddWorld) {
 
 #[when("the user enters 8 mm in Distance A")]
 fn when_set_distance_a_from_panel(world: &mut BddWorld) {
-    type_part_text(world, "8");
+    crate::steps::part::panel::enter(world, "Distance", "8 mm");
 }
 
 #[then("the viewport dimension reads 8 mm and the preview returns to that depth")]

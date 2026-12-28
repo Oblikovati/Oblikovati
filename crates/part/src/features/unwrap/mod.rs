@@ -15,8 +15,8 @@ use serde_json::json;
 pub(crate) use wire_add::wire_add;
 
 const SECTIONS: &[SectionBlueprint] = &[open_section(
-    "unwrap",
-    "Unwrap",
+    "input",
+    "Input Geometry",
     &[
         one_pick("face", "Face", SelectorKind::Face),
         choice("alignment", "Alignment", &["XY", "XZ", "YZ", "Flip"], "XY"),

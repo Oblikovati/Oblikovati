@@ -8,8 +8,8 @@ use crate::features::{
 use serde_json::json;
 
 pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
-    "sketch_pattern",
-    "Sketch Driven Pattern",
+    "input",
+    "Input Geometry",
     &[
         picks("sources", "Features", SelectorKind::Body, 1, None),
         picks(

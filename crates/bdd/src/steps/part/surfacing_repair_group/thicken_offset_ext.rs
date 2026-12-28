@@ -19,8 +19,6 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
-const NO_APPROXIMATION: &str =
-    "the Thicken arguments of the API have no approximation (Oblikovati issue 4432)";
 /// The block of 40 mm by 25 mm by 20 mm, with 5 mm more on its top face (cm3).
 const THICK_BLOCK_CM3: f64 = 24.0;
 
@@ -78,7 +76,9 @@ fn panel_displays_one_face_and_enables_ok(world: &mut BddWorld) {
 
 #[when("the user chooses New Solid and accepts a 1 mm distance")]
 fn choose_new_solid_and_accept_1mm(world: &mut BddWorld) {
+    panel::reveal(world, "New Solid");
     panel::press(world, "New Solid", "radio button");
+    panel::reveal(world, "Distance");
     panel::enter(world, "Distance", "1 mm");
     panel::accept(world, TITLE);
 }
@@ -97,8 +97,10 @@ fn create_thicken1_new_solid(world: &mut BddWorld) {
 }
 
 #[given("Thicken1 is open for editing with Allow Approximation enabled")]
-fn reopen_thicken1_with_allow_approx(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn reopen_thicken1_with_allow_approx(world: &mut BddWorld) {
+    panel::reopen(world, "Thicken1", TITLE);
+    panel::reveal(world, "Allow Approximation");
+    panel::press(world, "Allow Approximation", "check box");
 }
 
 #[then("the options include Never too thin, Never too thick, and Mean")]
@@ -107,8 +109,11 @@ fn approx_type_options_listed(world: &mut BddWorld) {
 }
 
 #[when("the user chooses Specified tolerance")]
-fn choose_specified_tolerance(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn choose_specified_tolerance(world: &mut BddWorld) {
+    panel::press(world, "Mean", "list item");
+    panel::reveal(world, "Tolerance");
+    panel::choose(world, "Tolerance", "Specified");
+    panel::reveal(world, "Tolerance %");
 }
 
 #[then("a percentage field appears with a red validation indicator and OK is disabled")]
@@ -125,13 +130,16 @@ fn thicken_offset_is_open(world: &mut BddWorld) {
 #[when("the user switches the output type control")]
 #[when("the user switches to Offset Surface")]
 fn switch_to_offset_surface(world: &mut BddWorld) {
+    panel::reveal(world, "New Solid");
     panel::press(world, "Surface", "radio button");
     expect::radio_chosen(world, "Surface");
 }
 
 #[then("the panel changes to OffsetSrf and displays a surface body name")]
 fn panel_shows_offsetsrf_and_surface_name(world: &mut BddWorld) {
-    expect::text_shown(world, &["OffsetSrf", "Srf"]);
+    panel::reveal(world, "Body Name");
+    expect::text_shown(world, &["OffsetSrf"]);
+    expect::field_value(world, "Body Name", "Srf1");
 }
 
 #[when("the user selects a planar face and accepts a 1 mm offset")]
@@ -203,6 +211,7 @@ fn create_thicken1_5mm_join(world: &mut BddWorld) {
 
 #[when("the user selects the second Boolean option and clicks OK")]
 fn select_cut_and_click_ok(world: &mut BddWorld) {
+    panel::reveal(world, "Cut");
     panel::press(world, "Cut", "radio button");
     panel::press(world, "OK", "button");
 }

@@ -100,8 +100,8 @@ const FIELDS: &[FieldBlueprint] = &[
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "fillet",
-    title: "Edge Fillet",
+    id: "selection_sets",
+    title: "Selection Sets",
     collapsed: false,
     fields: FIELDS,
 }];

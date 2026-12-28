@@ -108,27 +108,30 @@ fn then_retain_extrude_preview_on_enter(world: &mut BddWorld) {
 
 #[given("a valid feature is being edited and its Properties breadcrumb offers preview visibility")]
 fn given_edit_with_preview(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Create.Extrude", "Extrude");
+    let _ = crate::steps::part::shared::ensure_live_sketch_rect(world);
+    crate::steps::part::preset_ops::open_draft(world, "Extrude");
 }
 
 #[when("the user hides the preview using that control")]
 fn when_hide_preview(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    panel::press(world, "Preview", "check box");
 }
 
 #[then("the feature preview disappears while the input selections and values remain displayed")]
 fn then_assert_hidden(world: &mut BddWorld) {
-    assert_panel_closed(world, "Extrude");
+    expect::panel_open(world, &["Extrude"], true);
+    expect::widget_checked(world, &["Preview"], false);
+    expect::field_value(world, "Profiles", "1 (min 1)");
 }
 
 #[when("the user shows the preview again")]
 fn when_show_preview(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    panel::press(world, "Preview", "check box");
 }
 
 #[then("it returns using the same definition")]
 fn then_assert_preview(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Preview"], true);
     preview_view::shown_on_a_side(world);
 }
 

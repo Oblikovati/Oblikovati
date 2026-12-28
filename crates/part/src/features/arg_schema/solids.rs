@@ -383,10 +383,12 @@ pub(crate) const SHELL: ArgTable = ArgTable {
 
 pub(crate) const THICKEN: ArgTable = ArgTable {
     text: &["thickness", "approximation"],
+    number: &["approximationPercent"],
     boolean: &[
         "createVerticalSurfaces",
         "automaticFaceChain",
         "automaticBlending",
+        "allowApproximation",
     ],
     list: &["faceRefs"],
     choice: &[
@@ -395,6 +397,11 @@ pub(crate) const THICKEN: ArgTable = ArgTable {
             "operation",
             &["join", "cut", "intersect", "newSolid", "surface"],
         ),
+        (
+            "approximationType",
+            &["mean", "neverTooThin", "neverTooThick"],
+        ),
+        ("approximationTolerance", &["optimized", "specified"]),
     ],
     ..NO_ARGS
 };
