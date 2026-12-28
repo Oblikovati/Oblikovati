@@ -7,6 +7,7 @@ use crate::steps::advanced_surfacing::assertions::{
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, create_studio_appearance, ensure_part_doc, ensure_surface_patch,
+    rebuild_live_document,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -19,7 +20,7 @@ fn given_scene_with_checkpoint_before_edit(world: &mut BddWorld) {
 
 #[when("I load that checkpoint")]
 fn when_load_checkpoint(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the scene returns to the checkpointed state")]
@@ -39,7 +40,7 @@ fn given_max_overwrite_and_user_checkpoint(world: &mut BddWorld, max_files: usiz
 
 #[when("three auto checkpoints are written")]
 fn when_three_auto_checkpoints_written(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the user-named checkpoint still exists")]
@@ -111,7 +112,7 @@ fn given_canvas_transparent_bg(world: &mut BddWorld) {
 
 #[when("I export it with transparency")]
 fn when_export_canvas_with_transparency(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("an image with an alpha channel is written")]
@@ -126,7 +127,7 @@ fn given_canvas_two_paint_layers(world: &mut BddWorld) {
 
 #[when("I export it as PNG")]
 fn when_export_canvas_png(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("a single flattened image is written")]

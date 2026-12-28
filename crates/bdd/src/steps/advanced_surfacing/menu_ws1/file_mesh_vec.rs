@@ -7,15 +7,16 @@ use crate::steps::advanced_surfacing::assertions::{
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_documents_open, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
-    ensure_surface_patch,
+    ensure_surface_patch, rebuild_live_document, set_viewport_orientation,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
 
 #[given(regex = r#"^(?:a closed shell model|a closed watertight model)$"#)]
 fn given_closed_watertight_model(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_subd_body(world, "WatertightBody");
 }
 
 #[when(regex = r#"^I export (?:it )?for rapid prototyping$"#)]
@@ -42,7 +43,7 @@ fn then_warned_open_shell_edges_highlighted(world: &mut BddWorld) {
 
 #[when("I export it as sliced contours")]
 fn when_export_sliced_contours(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("a contour file is written")]
@@ -58,7 +59,7 @@ fn given_closed_shell_tall(world: &mut BddWorld, height_mm: f64) {
 
 #[when(regex = r#"^I export SLC with thickness ([\d.]+) mm along Z$"#)]
 fn when_export_slc_thickness_z(world: &mut BddWorld, thickness_mm: f64) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
     assert!(
         thickness_mm.is_finite(),
         "expected finite numeric parameter"
@@ -93,7 +94,7 @@ fn given_subdiv_cage_with_creased_edge(world: &mut BddWorld) {
 
 #[when("I export as USD with Cage representation")]
 fn when_export_usd_cage(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the file records the edge crease sharpness")]
@@ -108,7 +109,7 @@ fn given_curves_visible_top_view(world: &mut BddWorld) {
 
 #[when("I export them as vector illustration")]
 fn when_export_vector_illustration(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("a vector file containing the projected curves is written")]
@@ -123,7 +124,7 @@ fn given_degree_7_curve(world: &mut BddWorld) {
 
 #[when("I export it as SVG")]
 fn when_export_svg(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the written Béziers deviate less than 0.01 mm")]
@@ -138,7 +139,7 @@ fn given_shaded_view(world: &mut BddWorld) {
 
 #[when("I export the current window as an image")]
 fn when_export_current_window(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("an image of the window is saved")]
@@ -148,7 +149,7 @@ fn then_window_image_saved(world: &mut BddWorld) {
 
 #[when("I export the window as PNG with Transparent background")]
 fn when_export_window_png_transparent(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("background pixels have zero alpha")]

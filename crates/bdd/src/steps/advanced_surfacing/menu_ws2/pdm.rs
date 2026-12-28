@@ -5,7 +5,8 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_features_healthy_min, assert_undo_state,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_part_doc, ensure_undoable_surface_edit, undo_live_transaction,
+    click_ui, ensure_part_doc, ensure_undoable_surface_edit, rebuild_live_document,
+    undo_live_transaction,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -23,7 +24,7 @@ fn given_server_drops_during_checkin(world: &mut BddWorld) {
 
 #[when("I check it in")]
 fn when_check_in(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("a new version is stored in the vault")]

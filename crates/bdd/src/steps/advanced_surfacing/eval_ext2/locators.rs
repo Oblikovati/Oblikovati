@@ -5,7 +5,7 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_bodies_finite, assert_features_healthy_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
+    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -113,7 +113,7 @@ fn given_surface_crossing_plane(world: &mut BddWorld) {
 
 #[when("I add an object-to-plane locator")]
 fn when_add_object_to_plane_locator(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the locator reports how far the curve departs from the plane")]

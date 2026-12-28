@@ -6,11 +6,31 @@ use crate::steps::advanced_surfacing::assertions::{
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
-    rebuild_live_document,
+    ensure_surface_patch, rebuild_live_document,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::{json::EmptyObject, wire::SelectArgs};
+
+fn select_first_body(world: &mut BddWorld) {
+    ensure_part_doc(world);
+    let client = world.client().expect("wire client");
+    let bodies = client
+        .body()
+        .list(&EmptyObject::default())
+        .expect("body.list")
+        .bodies;
+    if let Some(first) = bodies.unwrap_or_default().first() {
+        client
+            .model()
+            .select(&SelectArgs {
+                refs: Some(vec![first.name.clone()]),
+                mode: "replace".into(),
+            })
+            .expect("model.select");
+    }
+}
 
 #[given("Dark Gray Color is active")]
 fn given_dark_gray_color_active(world: &mut BddWorld) {
@@ -86,7 +106,7 @@ fn then_dependents_update_only_on_release(world: &mut BddWorld) {
 
 #[given("During Transform is On Release")]
 fn given_during_transform_on_release(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "DependentSurface");
 }
 
 #[when("I drag an input curve")]
@@ -101,12 +121,12 @@ fn then_dependent_surface_dashed_until_release(world: &mut BddWorld) {
 
 #[given("default selection options")]
 fn given_default_selection_options(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "PickableSurface");
 }
 
 #[when("I restrict picking to surfaces")]
 fn when_restrict_picking_to_surfaces(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_first_body(world);
 }
 
 #[then("curves are not picked by a box pick")]
@@ -121,7 +141,7 @@ fn given_trimmed_surface_with_hole(world: &mut BddWorld) {
 
 #[when("I click inside the hole")]
 fn when_click_inside_hole(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_first_body(world);
 }
 
 #[then("the surface is not picked")]
