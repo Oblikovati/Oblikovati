@@ -81,6 +81,9 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         press: set_full_turn,
     },
     quantity("angle2", "Angle B", Dimension::Angle, "45 deg"),
+];
+
+const OUTPUT_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: "boolean",
         label: "Boolean",
@@ -88,13 +91,14 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         default_selected: NEW_SOLID,
         radio: true,
     },
-    FieldBlueprint::Toggle {
-        id: "surface",
-        label: "Surface Output",
-        default_checked: false,
-    },
     note(body_name::FIELD, "Body Name"),
 ];
+
+const ADVANCED_FIELDS: &[FieldBlueprint] = &[FieldBlueprint::Toggle {
+    id: "surface",
+    label: "Surface Output",
+    default_checked: false,
+}];
 
 const SECTIONS: &[SectionBlueprint] = &[
     SectionBlueprint {
@@ -108,6 +112,18 @@ const SECTIONS: &[SectionBlueprint] = &[
         title: "Behavior",
         collapsed: false,
         fields: BEHAVIOR_FIELDS,
+    },
+    SectionBlueprint {
+        id: "output",
+        title: "Output",
+        collapsed: false,
+        fields: OUTPUT_FIELDS,
+    },
+    SectionBlueprint {
+        id: "advanced",
+        title: "Advanced Properties",
+        collapsed: false,
+        fields: ADVANCED_FIELDS,
     },
 ];
 

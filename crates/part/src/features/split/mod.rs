@@ -45,8 +45,8 @@ const FIELDS: &[FieldBlueprint] = &[
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "split",
-    title: "Split",
+    id: "input",
+    title: "Input Geometry",
     collapsed: false,
     fields: FIELDS,
 }];

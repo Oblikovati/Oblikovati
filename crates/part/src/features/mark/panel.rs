@@ -12,8 +12,8 @@ use crate::{
 use serde_json::json;
 
 pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
-    "mark",
-    "Mark",
+    "selection_sets",
+    "Selection Sets",
     &[
         picks(
             "curves",

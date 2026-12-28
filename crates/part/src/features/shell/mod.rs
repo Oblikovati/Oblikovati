@@ -97,8 +97,8 @@ const FIELDS: &[FieldBlueprint] = &[
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "shell",
-    title: "Shell",
+    id: "behavior",
+    title: "Behavior",
     collapsed: false,
     fields: FIELDS,
 }];

@@ -109,8 +109,8 @@ const FIELDS: &[FieldBlueprint] = &[
 
 const SECTIONS: &[SectionBlueprint] = &[
     SectionBlueprint {
-        id: "rectangular_pattern",
-        title: "Rectangular Pattern",
+        id: "input",
+        title: "Input Geometry",
         collapsed: false,
         fields: FIELDS,
     },

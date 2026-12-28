@@ -98,8 +98,8 @@ const FIELDS: &[FieldBlueprint] = &[
 
 const SECTIONS: &[SectionBlueprint] = &[
     SectionBlueprint {
-        id: "circular_pattern",
-        title: "Circular Pattern",
+        id: "input",
+        title: "Input Geometry",
         collapsed: false,
         fields: FIELDS,
     },

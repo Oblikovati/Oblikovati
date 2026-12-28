@@ -9,8 +9,8 @@ use crate::features::{
 use serde_json::json;
 
 pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
-    "decal",
-    "Decal",
+    "input",
+    "Input Geometry",
     &[
         picks("image", "Image", SelectorKind::SketchEntity, 1, Some(1)),
         picks("face", "Face", SelectorKind::Face, 1, Some(1)),
