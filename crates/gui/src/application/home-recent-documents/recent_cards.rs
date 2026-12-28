@@ -68,6 +68,9 @@ impl HomeWorkspace {
         mut box_state: bool,
         actions: &mut Vec<GuiShellAction>,
     ) {
+        let _name = crate::declarative::accessible_values::name_hidden_caption(
+            &card_checkbox_caption(&row.name),
+        );
         let id = format!("##card-check-{}", row.path);
         if checkbox(ui, &id, &mut box_state, false) {
             self.checks.set(&row.path, box_state);
@@ -115,6 +118,10 @@ fn recent_card_grid(available: f32, gap: f32) -> (f32, usize) {
     (width, columns.clamp(1, MAX_CARDS_PER_ROW))
 }
 
+fn card_checkbox_caption(name: &str) -> String {
+    format!("Select {name}")
+}
+
 fn pin_control(ui: &Ui, row: &GuiRecentDocument, actions: &mut Vec<GuiShellAction>) {
     let label = if row.pinned { "Unpin" } else { "Pin" };
     if ui.push_button(format!("{label}###pin-{}", row.path)) {
@@ -133,4 +140,10 @@ fn recent_cards_wrap_at_the_available_width() {
     assert_eq!(recent_card_grid(367., 8.), (180., 1));
     assert_eq!(recent_card_grid(368., 8.), (180., 2));
     assert_eq!(recent_card_grid(140., 8.), (140., 1));
+}
+
+#[cfg(test)]
+#[test]
+fn card_checkbox_caption_matches_list_row_convention() {
+    assert_eq!(card_checkbox_caption("Part26.opd"), "Select Part26.opd");
 }

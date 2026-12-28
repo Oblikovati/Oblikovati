@@ -208,7 +208,7 @@ fn and_chosen(world: &mut BddWorld) {
 
 #[then("And is selected")]
 fn and_chosen_2(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::widget_checked(world, &["And"], true);
 }
 
 #[when("I choose Type equals Fillet and click Add to list")]
@@ -269,8 +269,8 @@ fn highlight_gone(world: &mut BddWorld) {
 #[given("the Find dialog contains Type equals Extrusion OR Type equals Fillet")]
 fn grouped_list(world: &mut BddWorld) {
     ops::add_find_criterion(world, "Features", "Type", "Extrusion");
+    live_controls::click(world, "radio button", "Or");
     add_fillet(world);
-    live_controls::click(world, "button", "Yes");
 }
 
 #[given("the MCAD Software Find dialog lists Type equals Extrusion and OR Type equals Fillet")]

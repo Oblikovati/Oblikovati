@@ -106,7 +106,8 @@ fn go_to_sketch_parent(world: &mut BddWorld) {
 
 #[then("the Relationships dialog closes")]
 fn dialog_closed(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Relationships", "dialog_closed");
+    live_controls::await_absent(world, "button", "Done");
+    expect::text_absent(world, &["Relationships"]);
 }
 
 #[when("I choose Relationships from the XY plane row context menu")]
@@ -207,7 +208,7 @@ fn open_primary_view_menu(world: &mut BddWorld) {
 
 #[then("the entry is selected")]
 fn primary_view_entry_selected(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::widget_checked(world, &["Primary"], true);
 }
 
 #[then("its context menu offers Activate and Copy")]

@@ -34,32 +34,32 @@ fn given_steps_displayed_as_list_5(world: &mut BddWorld) {
 
 #[when("the user enters \"Part26\" in Search recent")]
 fn when_steps_enter_part26(world: &mut BddWorld) {
-    ops::tap_key(world, "Return");
+    ops::enter_recent_search(world, "Part26");
 }
 
 #[when(regex = r#"^I enter "Part26" in Search recent$"#)]
 fn when_steps_enter_part26_2(world: &mut BddWorld) {
-    ops::tap_key(world, "Return");
+    ops::enter_recent_search(world, "Part26");
 }
 
 #[when("the user activates the Search control")]
 fn when_steps_activate_search(world: &mut BddWorld) {
-    ops::activate_tab_index(world, 0);
+    ops::live_controls::click(world, "button", "Search");
 }
 
 #[when("I activate the Search control")]
 fn when_steps_activate_search_2(world: &mut BddWorld) {
-    ops::click_control(world, "Search");
+    ops::live_controls::click(world, "button", "Search");
 }
 
 #[when("the user activates the Search control again")]
 fn when_steps_activate_search_3(world: &mut BddWorld) {
-    ops::activate_tab_index(world, 0);
+    ops::live_controls::click(world, "button", "Search");
 }
 
 #[when("I activate the Search control again")]
 fn when_steps_activate_search_4(world: &mut BddWorld) {
-    ops::click_control(world, "Search");
+    ops::live_controls::click(world, "button", "Search");
 }
 
 #[then("the recent list shows the matching part")]
@@ -135,12 +135,14 @@ fn then_steps_others_back_3(world: &mut BddWorld) {
 
 #[given("the user has searched recent documents for \"Part26\"")]
 fn given_steps_searched(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    ops::ensure_home_list_view(world);
+    ops::search_recent(world, "Part26");
 }
 
 #[given(regex = r#"^I have searched recent documents for "Part26"$"#)]
 fn given_steps_searched_2(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    ops::ensure_home_list_view(world);
+    ops::search_recent(world, "Part26");
 }
 
 #[then("a Search History panel appears beneath the field")]
@@ -186,7 +188,7 @@ fn then_steps_grid_cards(world: &mut BddWorld) {
 
 #[then("each visible card shows a document name and date")]
 fn then_steps_card_facts(world: &mut BddWorld) {
-    expect::text_shown(world, &[".opd"]);
+    ops::assert_recent_extensions(world, &[".opd"]);
 }
 
 #[then("a Sort by control is displayed")]

@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `browser_core` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -161,26 +161,30 @@ fn bodies_remain(world: &mut BddWorld) {
 
 #[given("the user opens a Part, an Assembly, and a Drawing document in the MCAD Software")]
 fn open_part_assembly_and_drawing(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
+    ops::open_fixture(world, "fixtures/cad/workspace-layout-native.opd");
+    ops::open_fixture(world, "fixtures/cad/blank-metric-assembly.oad");
+    ops::open_fixture(world, "fixtures/cad/blank-drawing.odd");
 }
 
 #[then(
     "every browser tree renders rows at a consistent 24px scan height with 16px nesting indentation and subtle 1px vertical guide lines"
 )]
 fn consistent_tree_rhythm_across_workspaces(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    expect::browser_rows(world, &["Sheet:1"], true);
 }
 
 #[then(
     "Assembly Representations and Relationships branches display matching disclosure chevrons and entity icons"
 )]
 fn assembly_branches_present(world: &mut BddWorld) {
-    expect::text_shown(world, &["Representations"]);
+    crate::steps::shell::gestures::activate_document_tab(world, "Blank metric assembly");
+    expect::browser_rows(world, &["Representations", "Relationships"], true);
 }
 
 #[then(
     "Drawing Resources, Sheet, Border, Title Block, and Field Text rows display crisp 16px entity icons matching the Part Model Browser grammar"
 )]
 fn drawing_browser_rows_present(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Model Browser"], true);
+    crate::steps::shell::gestures::activate_document_tab(world, "Blank drawing");
+    expect::browser_rows(world, &["Drawing Resources", "Sheet:1"], true);
 }

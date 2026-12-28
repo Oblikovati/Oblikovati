@@ -155,7 +155,8 @@ fn cancel_properties(world: &mut BddWorld) {
 #[then("the dialog closes without applying a color change")]
 fn closed_unapplied(world: &mut BddWorld) {
     live_controls::await_absent(world, "button", "Define Custom Colors");
-    expect::text_shown(world, &["Default"]);
+    live_controls::await_absent(world, "button", "Apply");
+    expect::solid_visible(world);
 }
 
 #[when("I open the Line Weight list")]

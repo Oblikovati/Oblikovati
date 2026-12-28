@@ -55,7 +55,7 @@ fn when_steps_filter_assembly_2(world: &mut BddWorld) {
 
 #[then("the recent list displays assembly documents")]
 fn then_steps_assemblies_shown(world: &mut BddWorld) {
-    expect::text_shown(world, &[".oad"]);
+    ops::assert_recent_extensions(world, &[".oad"]);
 }
 
 #[then("the filter control indicates one active filter")]
@@ -82,12 +82,12 @@ fn then_steps_assembly_unchecked(world: &mut BddWorld) {
 
 #[then("recent parts and assemblies are displayed again")]
 fn then_steps_both_again(world: &mut BddWorld) {
-    expect::text_shown(world, &[".opd", ".oad"]);
+    ops::assert_recent_extensions(world, &[".opd", ".oad"]);
 }
 
 #[then("the broader recent list includes parts and assemblies")]
 fn then_steps_both_again_2(world: &mut BddWorld) {
-    expect::text_shown(world, &[".opd", ".oad"]);
+    ops::assert_recent_extensions(world, &[".opd", ".oad"]);
 }
 
 #[then("the Get Started tab is selected alongside the Tools tab")]
@@ -105,24 +105,36 @@ fn then_workspace_chrome_home_rail_2(world: &mut BddWorld) {
     expect::text_shown(world, &["Open", "Home", "New"]);
 }
 
+fn assert_document_side_docks_hidden(world: &BddWorld) {
+    ops::live_controls::eventually("document-only side dock tabs hidden on Home", || {
+        let nodes = ops::live_controls::nodes(world);
+        let dock_tabs: Vec<&str> = nodes
+            .iter()
+            .filter(|n| {
+                n.role == "tab"
+                    && matches!(
+                        n.name.as_str(),
+                        "Model" | "Material Browser" | "Appearance Browser"
+                    )
+            })
+            .map(|n| n.name.as_str())
+            .collect();
+        dock_tabs.is_empty().then_some(()).ok_or_else(|| {
+            format!("expected document-only side dock tabs hidden, got {dock_tabs:?}")
+        })
+    });
+}
+
 #[then(
     "document-only side docks such as Model, Material Browser, and Appearance Browser are hidden"
 )]
 fn then_workspace_chrome_home_spans_workspace(world: &mut BddWorld) {
-    ops::assert_ui_absent(
-        world,
-        "Appearance Browser",
-        "then_workspace_chrome_home_spans_workspace",
-    );
+    assert_document_side_docks_hidden(world);
 }
 
 #[then("document-only side docks are hidden and the Recent list spans the workspace")]
 fn then_workspace_chrome_home_spans_workspace_2(world: &mut BddWorld) {
-    ops::assert_ui_absent(
-        world,
-        "Appearance Browser",
-        "then_workspace_chrome_home_spans_workspace_2",
-    );
+    assert_document_side_docks_hidden(world);
     expect::text_shown(world, &["Recent"]);
 }
 
@@ -163,7 +175,18 @@ fn then_workspace_chrome_home_title(world: &mut BddWorld) {
 
 #[then("the status bar clears document viewport zoom telemetry")]
 fn then_workspace_chrome_home_clears_zoom(world: &mut BddWorld) {
-    expect::status(world, &["Zoom"]);
+    ops::live_controls::eventually("status bar clears viewport zoom telemetry", || {
+        let text = world
+            .client()
+            .map_err(|e| format!("wire client: {e}"))?
+            .status()
+            .text()
+            .map_err(|e| format!("status.getText: {e}"))?
+            .text;
+        (!text.contains("Zoom"))
+            .then_some(())
+            .ok_or_else(|| format!("expected status bar without Zoom telemetry, got {text:?}"))
+    });
 }
 
 #[then("the part's docked panels, ribbon tabs, title bar, and viewport telemetry are restored")]
