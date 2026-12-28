@@ -5,11 +5,11 @@ use crate::{
     steps::part::{
         patterns_work_group::ops::{
             assert_body_count_at_least, assert_body_valid, create_angled_work_plane,
-            create_work_plane, model_tree, select_refs, set_work_feature_visible, work_plane_count,
+            create_work_plane, model_tree, select_refs, work_plane_count,
         },
         shared::{
-            add_feature_wire, assert_text_visible, ensure_live_solid_box, execute_part_command,
-            right_click_part_widget, tap_part_key,
+            add_feature_wire, assert_text_visible, click_part_widget, ensure_live_solid_box,
+            execute_part_command, right_click_part_widget, tap_part_key,
         },
     },
     world::BddWorld,
@@ -75,7 +75,8 @@ fn work_plane_2_visible_in_browser(world: &mut BddWorld) {
 
 #[when("the user opens its context menu and clicks the checked Visibility command")]
 fn open_wp2_context_menu_and_uncheck_visibility(world: &mut BddWorld) {
-    set_work_feature_visible(world, "plane/2", false);
+    right_click_part_widget(world, "Work Plane2");
+    click_part_widget(world, "Visibility");
 }
 
 #[when("the user reopens the menu")]
@@ -85,7 +86,7 @@ fn reopen_wp2_context_menu(world: &mut BddWorld) {
 
 #[when("the user clicks Visibility and reopens the menu")]
 fn click_visibility_and_reopen_menu(world: &mut BddWorld) {
-    set_work_feature_visible(world, "plane/2", true);
+    click_part_widget(world, "Visibility");
     right_click_part_widget(world, "Work Plane2");
 }
 
