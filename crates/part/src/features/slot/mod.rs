@@ -5,8 +5,8 @@ mod wire_add;
 
 use crate::{
     feature::{
-        hole::{HoleExtent, HoleSeat},
-        slot::{SlotSeat, SlotShape},
+        hole::{HoleExtent, HoleFastenerFit, HoleKind, HoleSeat},
+        slot::{SlotCenterMarks, SlotSeat, SlotShape},
     },
     features::{
         arg_edit::{ScalarArg, edit_with_args, scalar_list},
@@ -61,18 +61,59 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         return InitialPanelValues::new();
     };
     let r = slot.recipe();
-    let mut values = panel_map([
+    let mut values = hydrate_slot_core(&r, doc);
+    if let Some(fastener) = &r.fastener {
+        values.insert("fastener".into(), choice_value(&fastener.size));
+        values.insert("fit".into(), choice_value(fit_label(fastener.fit)));
+    }
+    values.extend(extent_values(&r.extent, doc));
+    values.extend(seat_values(&seat_as_of_hole(&r.seat), doc));
+    values
+}
+
+fn hydrate_slot_core(
+    r: &crate::feature::slot::SlotRecipe,
+    doc: &PartDocument,
+) -> InitialPanelValues {
+    panel_map([
         ("placement", face_values(std::slice::from_ref(&r.face))),
         ("shape", choice_value(slot_shape_label(r.shape))),
+        ("hole_type", choice_value(slot_hole_kind_label(r.kind))),
+        ("fastener", choice_value("M2")),
+        (
+            "center_marks",
+            choice_value(center_marks_label(r.center_marks)),
+        ),
         ("length", length_value(&r.length, doc)),
         ("width", length_value(&r.width, doc)),
         ("rotation", expr_val(r.rotation_deg, "deg")),
         ("flip", PanelValue::Toggle(r.direction_flipped)),
         ("extend_start", PanelValue::Toggle(r.extend_start)),
-    ]);
-    values.extend(extent_values(&r.extent, doc));
-    values.extend(seat_values(&seat_as_of_hole(&r.seat), doc));
-    values
+    ])
+}
+
+fn slot_hole_kind_label(kind: HoleKind) -> &'static str {
+    match kind {
+        HoleKind::Clearance => "Clearance",
+        _ => "Simple",
+    }
+}
+
+fn fit_label(fit: HoleFastenerFit) -> &'static str {
+    match fit {
+        HoleFastenerFit::Close => "Close",
+        HoleFastenerFit::Normal => "Normal",
+        HoleFastenerFit::Loose => "Loose",
+    }
+}
+
+fn center_marks_label(marks: SlotCenterMarks) -> &'static str {
+    match marks {
+        SlotCenterMarks::None => "None",
+        SlotCenterMarks::Center => "Center",
+        SlotCenterMarks::EndCenters => "End Centers",
+        SlotCenterMarks::All => "All",
+    }
 }
 
 fn slot_shape_label(shape: SlotShape) -> &'static str {

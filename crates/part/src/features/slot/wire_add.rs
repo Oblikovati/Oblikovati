@@ -6,14 +6,15 @@ use super::KIND_SLOT;
 use crate::{
     eval::EvaluatedPart,
     feature::{
-        hole::HoleSeat,
-        slot::{SlotDefinition, SlotRecipe, SlotSeat, SlotShape},
+        hole::{HoleKind, HoleSeat},
+        slot::{SlotCenterMarks, SlotDefinition, SlotRecipe, SlotSeat, SlotShape},
+        work_geometry::DatumLength,
     },
     features::{
         add_registry::AddedFeature,
         arg_schema::{ArgTable, NO_ARGS},
         feature_args::{contract_args, datum_angle, flag_arg, named_arg, positive_length},
-        hole::{extent, placement_face, position, seat},
+        hole::{clearance_bore, extent, placement_face, position, seat},
         spec::prelude::*,
     },
 };
@@ -34,7 +35,7 @@ pub(crate) const ARGS: ArgTable = ArgTable {
     ],
     boolean: &["flipDirection", "extendStart"],
     list: &["center", "centerExpr"],
-    object: &["placementFaceGeom", "toFaceGeom"],
+    object: &["placementFaceGeom", "toFaceGeom", "clearance"],
     choice: &[
         ("shape", &["rounded", "rectangular"]),
         ("termination", &["through-all", "distance", "to-face"]),
@@ -42,6 +43,7 @@ pub(crate) const ARGS: ArgTable = ArgTable {
             "type",
             &["drilled", "counterbore", "countersink", "spotface"],
         ),
+        ("centerMarks", &["none", "center", "end-centers", "all"]),
     ],
     ..NO_ARGS
 };
@@ -49,6 +51,13 @@ pub(crate) const ARGS: ArgTable = ArgTable {
 const SHAPES: &[(&str, SlotShape)] = &[
     ("rounded", SlotShape::Rounded),
     ("rectangular", SlotShape::Rectangular),
+];
+
+const CENTER_MARKS: &[(&str, SlotCenterMarks)] = &[
+    ("none", SlotCenterMarks::None),
+    ("center", SlotCenterMarks::Center),
+    ("end-centers", SlotCenterMarks::EndCenters),
+    ("all", SlotCenterMarks::All),
 ];
 
 /// Cut one slot. The center is the centroid of the face when there is no `center`.
@@ -79,10 +88,27 @@ fn recipe(
     let mut r = empty_slot_recipe((body, face), pos, extent);
     r.shape = named_arg(v, "shape", SHAPES, KIND_SLOT)?;
     r.length = positive_length(doc, v, "length", KIND_SLOT)?;
-    r.width = positive_length(doc, v, "width", KIND_SLOT)?;
+    populate_slot_width(doc, v, tool, &mut r)?;
     r.rotation_deg = rotation_deg(doc, v)?;
     populate_slot_flags(doc, v, tool, &mut r)?;
     Ok(r)
+}
+
+fn populate_slot_width(
+    doc: &PartDocument,
+    v: &Value,
+    tool: &Hole,
+    r: &mut SlotRecipe,
+) -> Result<(), DomainError> {
+    if let Some(clearance) = &tool.clearance {
+        let (fastener, width_cm) = clearance_bore(clearance)?;
+        r.kind = HoleKind::Clearance;
+        r.fastener = Some(fastener);
+        r.width = DatumLength::Constant(width_cm);
+        return Ok(());
+    }
+    r.width = positive_length(doc, v, "width", KIND_SLOT)?;
+    Ok(())
 }
 
 fn populate_slot_flags(
@@ -92,6 +118,7 @@ fn populate_slot_flags(
     r: &mut SlotRecipe,
 ) -> Result<(), DomainError> {
     r.seat = slot_seat(seat(doc, v, tool, KIND_SLOT)?);
+    r.center_marks = named_arg(v, "centerMarks", CENTER_MARKS, KIND_SLOT)?;
     r.direction_flipped = flag_arg(v, "flipDirection", KIND_SLOT)?;
     r.extend_start = flag_arg(v, "extendStart", KIND_SLOT)?;
     Ok(())

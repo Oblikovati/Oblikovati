@@ -62,8 +62,12 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
 }
 
 fn slot_shows(command: &str, field: &str, shown: Shown<'_>, values: &InitialPanelValues) -> bool {
-    if command == "Modify.Slot" && field == "end_mill_point_angle" {
-        return shown.choice("end_mill", "Flat") == "Angle";
+    if command == "Modify.Slot" {
+        match field {
+            "end_mill_point_angle" => return shown.choice("end_mill", "Flat") == "Angle",
+            "width" => return shown.choice("hole_type", "Simple") == "Simple",
+            _ => {}
+        }
     }
     hole::is_shown(field, values)
 }
@@ -220,7 +224,7 @@ pub(crate) fn computed_size(
         "Modify.Chamfer" => {
             chamfer::driven_note(values, parameters).map(|text| ("partial_driven", text))
         }
-        hole::COMMAND => hole::bore_note(values, parameters),
+        hole::COMMAND | "Modify.Slot" => hole::bore_note(values, parameters),
         _ => None,
     }
 }
