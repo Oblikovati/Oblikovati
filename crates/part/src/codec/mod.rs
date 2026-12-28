@@ -181,6 +181,7 @@ fn encode_optional_sections(
     if !doc.body_names().is_empty() {
         part_pkg = part_pkg.with_body_names(doc.body_names())?;
     }
+    part_pkg = part_pkg.with_freeform_cages(&doc.extras.freeform_cages)?;
     let raw = with_dimension_names(part_pkg.raw, doc)?;
     SketchCodec::with_sketch_settings(&raw, doc.extras.sketch_settings.as_ref())
 }
@@ -271,6 +272,7 @@ fn apply_pkg_sections(pkg: &PartPackage, extras: &mut PartExtras) -> Result<(), 
     extras.export_objects = pkg.restore_export_objects()?;
     extras.shape_generator = pkg.restore_shape_generator()?;
     extras.body_names = pkg.restore_body_names()?;
+    extras.freeform_cages = pkg.restore_freeform_cages()?;
     extras.sketch_settings = SketchCodec::restore_sketch_settings(&pkg.raw)?;
     Ok(())
 }
