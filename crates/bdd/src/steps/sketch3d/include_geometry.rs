@@ -59,9 +59,7 @@ fn included_edge_present_in_sketch3(world: &mut BddWorld) {
 
 #[when("the user hovers over Include Geometry in the 3D Sketch ribbon's Draw panel")]
 fn when_hover_include_geometry_in_draw_panel(world: &mut BddWorld) {
-    let _ = world
-        .find_widget("Include Geometry")
-        .expect("find Include Geometry");
+    super::constraint_ops::hover_panel_button(world, "Draw", "Include Geometry");
 }
 
 #[then(

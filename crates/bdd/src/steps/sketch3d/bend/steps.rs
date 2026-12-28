@@ -4,9 +4,9 @@
 use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
-        add_line_mm, assert_a11y_contains, assert_widget_visible, click_control, click_viewport,
-        count_kind, create_named_sketch3d, ensure_active_sketch3d, entities,
-        record_entity_baseline, sketch_index, tap_key_checked, verify_frame,
+        add_line_mm, assert_a11y_contains, assert_widget_visible, click_control, count_kind,
+        create_named_sketch3d, ensure_active_sketch3d, entities, record_entity_baseline,
+        sketch_index, tap_key_checked, verify_frame,
     },
     world::BddWorld,
 };
@@ -137,7 +137,17 @@ fn create_connected_corner_lines(world: &mut BddWorld) {
 
 #[when("the user clicks the shared corner")]
 fn click_shared_corner(world: &mut BddWorld) {
-    click_viewport(world, 40, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_LINE.0.as_ref(),
+        0,
+    );
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_LINE.0.as_ref(),
+        1,
+    );
+    click_control(world, "Apply");
 }
 
 #[then("a purple rounded curve replaces the sharp corner")]
@@ -214,7 +224,17 @@ fn sketch_contains_two_corners(world: &mut BddWorld) {
 
 #[when("the user clicks the first shared corner")]
 fn click_first_shared_corner(world: &mut BddWorld) {
-    click_viewport(world, 40, -20);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_LINE.0.as_ref(),
+        0,
+    );
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_LINE.0.as_ref(),
+        2,
+    );
+    click_control(world, "Apply");
 }
 
 #[then("a rounded curve appears at the first corner")]
@@ -228,7 +248,17 @@ fn first_rounded_curve_present(world: &mut BddWorld) {
 
 #[when("the user clicks the second shared corner")]
 fn click_second_shared_corner(world: &mut BddWorld) {
-    click_viewport(world, 40, 20);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_LINE.0.as_ref(),
+        1,
+    );
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_LINE.0.as_ref(),
+        2,
+    );
+    click_control(world, "Apply");
 }
 
 #[then("a second rounded curve appears at the second corner")]

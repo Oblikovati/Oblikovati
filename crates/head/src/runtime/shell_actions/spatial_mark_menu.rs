@@ -43,6 +43,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn item_relation_rows(&self) -> Vec<GuiViewportMenuRow> {
         let show = GuiShellAction::Command("Sketch3D.ShowConstraints");
         let mut rows = vec![row("Show Constraints", show)];
+        if let Some(item) = self.clicked_spatial_entity() {
+            self.push_relation_removal_rows(&mut rows, item);
+        }
         if !self.selected_model_items().is_empty() {
             rows.push(row(
                 "Edit 3D Sketch",
@@ -54,9 +57,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             rows.push(row("Select Other...", cue));
         }
         rows.extend(self.center_point_rows());
-        if let Some(item) = self.clicked_spatial_entity() {
-            self.push_relation_removal_rows(&mut rows, item);
-        }
         rows.extend(self.selected_spatial_entity_rows());
         rows
     }
@@ -68,9 +68,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !fixed.is_empty() {
             rows.push(row("Remove Fix Constraints", remove(fixed)));
         }
-        if !all.is_empty() {
-            rows.push(row("Delete Constraints", remove(all)));
-        }
+        rows.push(row("Delete Constraints", remove(all)));
     }
 
     fn selected_spatial_entity_rows(&self) -> Vec<GuiViewportMenuRow> {
@@ -137,13 +135,22 @@ fn entity_menu_rows(flags: EntityMenuFlags) -> Vec<GuiViewportMenuRow> {
     if is_eq {
         let edit = GuiShellAction::Command("Sketch3D.EquationCurve");
         rows.push(row("Edit Equation Curve", edit));
-        rows.push(row("Delete", GuiShellAction::DeleteSketchSelection));
-        rows.push(row("Copy", GuiShellAction::Command("Edit.Copy")));
-        rows.push(row("Export Object", GuiShellAction::Command("File.Export")));
     }
+    push_common_entity_rows(&mut rows);
     push_spline_rows(is_cv, is_interp, poly, &mut rows);
     push_format_rows(construction, has_curv, &mut rows);
     rows
+}
+
+fn push_common_entity_rows(rows: &mut Vec<GuiViewportMenuRow>) {
+    rows.push(row("Delete", GuiShellAction::DeleteSketchSelection));
+    rows.push(row("Copy", GuiShellAction::Command("Edit.Copy")));
+    rows.push(row(
+        "Properties...",
+        GuiShellAction::Command("File.Properties"),
+    ));
+    rows.push(row("Measure", GuiShellAction::Command("Inspect.Measure")));
+    rows.push(row("Export Object", GuiShellAction::Command("File.Export")));
 }
 
 fn push_spline_rows(

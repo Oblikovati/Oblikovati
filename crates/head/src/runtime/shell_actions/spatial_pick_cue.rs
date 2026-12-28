@@ -36,7 +36,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let items = self.spatial_items_at(pixel)?;
         let kept = items.iter().position(|(item, _)| self.is_chosen(item));
-        if mode == ClickMode::Keep && kept.is_none() && self.has_spatial_selection() {
+        if self.keeps_spatial_selection(mode, kept.is_none(), !items.is_empty()) {
             return Ok(true);
         }
         let active = kept.filter(|_| mode == ClickMode::Keep).unwrap_or(0);
@@ -60,8 +60,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    fn has_spatial_selection(&self) -> bool {
-        self.selected_spatial_mark().is_some() || !self.selected_model_items().is_empty()
+    fn keeps_spatial_selection(&self, mode: ClickMode, miss: bool, hit_item: bool) -> bool {
+        mode == ClickMode::Keep
+            && miss
+            && (!self.selected_model_items().is_empty()
+                || (hit_item && self.selected_spatial_mark().is_some()))
     }
 
     pub(in crate::runtime) fn has_multiple_spatial_pick_candidates(&self) -> bool {
