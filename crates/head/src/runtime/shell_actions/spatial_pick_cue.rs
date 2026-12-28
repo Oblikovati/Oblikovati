@@ -37,7 +37,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(false);
         }
         let items = self.spatial_items_at(pixel)?;
-        let kept = items.iter().position(|(item, _)| self.is_chosen(item));
+        let kept = self.selected_spatial_item_index(&items);
         if self.keeps_spatial_selection(mode, kept.is_none(), !items.is_empty()) {
             return Ok(true);
         }
@@ -47,6 +47,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(false);
         };
         Ok(self.apply_spatial_pick(pixel, items, active, item, mode))
+    }
+
+    fn selected_spatial_item_index(&self, items: &[(SpatialItem, String)]) -> Option<usize> {
+        items
+            .iter()
+            .position(|(item, _)| self.is_selected_item(item))
     }
 
     fn apply_spatial_pick(
@@ -112,6 +118,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(in crate::runtime) fn note_included_curve_cue(&mut self, id: u64) {
         self.click_model_item(format!("entity:{id}"), ClickMode::Replace);
         self.note_relation_pick([400, 300], (id, false));
+    }
+
+    /// Show a `"1. Point (3D Sketch*)"` pick cue after placing a Point/Line at a 3D sketch endpoint.
+    pub(in crate::runtime) fn note_point_vertex_cue(&mut self, id: u64) {
+        let key = format!("point:{id}");
+        self.click_model_item(key.clone(), ClickMode::Replace);
+        let label = format!("Point ({})", self.spatial_sketch_name());
+        self.frame.spatial_pick = self.document_state().map(|state| SpatialPick {
+            state,
+            pixel: [400, 300],
+            items: vec![(SpatialItem::Entity(key), label)],
+            active: 0,
+            list_open: false,
+        });
     }
 
     /// The cue names the item that the running relation command took.
@@ -300,6 +320,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         pos.map_or_else(|| "3D Sketch".into(), |i| format!("3D Sketch{}", i + 1))
     }
 
+    fn is_selected_item(&self, item: &SpatialItem) -> bool {
+        match item {
+            SpatialItem::Mark(id) => self.selected_spatial_mark() == Some(*id),
+            SpatialItem::Entity(item) => match self.relation_items() {
+                Some(items) => items.contains(item),
+                None => self.selected_model_items().contains(item),
+            },
+            SpatialItem::PanelPick(kind) => self.active_sketch3d_panel() == Some(*kind),
+        }
+    }
+
     fn is_chosen(&self, item: &SpatialItem) -> bool {
         match item {
             SpatialItem::Mark(id) => {
@@ -332,7 +363,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(in crate::runtime) fn clicked_spatial_entity(&self) -> Option<u64> {
         let pick = self.shown_spatial_pick()?;
         match &pick.items[pick.active].0 {
-            SpatialItem::Entity(item) => item.split_once(':')?.1.parse().ok(),
+            SpatialItem::Entity(item) => item.rsplit_once(':')?.1.parse().ok(),
             SpatialItem::Mark(_) | SpatialItem::PanelPick(_) => None,
         }
     }

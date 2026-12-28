@@ -284,6 +284,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn prepare_sketch3d_repl_line(&mut self, line: &str) -> bool {
         let trimmed = line.trim();
         if trimmed.is_empty() && self.should_swallow_empty_repl_enter() {
+            if self.has_typed_dynamic_sketch3d_input() {
+                drop(self.commit_sketch3d_panel(true));
+            }
             return true;
         }
         let first = trimmed.split_whitespace().next().unwrap_or("");

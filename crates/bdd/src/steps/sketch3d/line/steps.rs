@@ -17,6 +17,7 @@ fn start_line_tool(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
     record_entity_baseline(world);
     click_control(world, "Line");
+    crate::steps::sketch3d::arc::live::assert_widget_visible(world, "3D Line");
 }
 
 #[given("the user creates and enters an empty 3D Sketch1 in Front view")]
@@ -144,7 +145,6 @@ fn click_third_point(world: &mut BddWorld) {
 #[then("the 3D coordinate triad and translucent plane markers appear in the viewport")]
 fn triad_and_planes_visible(world: &mut BddWorld) {
     crate::steps::sketch3d::assertions::assert_sketch3d_tool_active(world);
-    assert_a11y_contains(world, "Line");
 }
 
 #[then("no dynamic length input is visible before a point is clicked")]

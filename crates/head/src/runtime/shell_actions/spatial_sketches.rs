@@ -70,6 +70,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch3D.PolygonVisibility" => self.toggle_spatial_polygon_visibility()?,
             "Sketch3D.DrivenDimension" => self.toggle_spatial_driven_dimension()?,
             "Sketch3D.DynamicDimension" => self.toggle_spatial_dynamic_dimension(),
+            "Sketch3D.SnapObject" => self.toggle_spatial_snap_object(),
+            "Sketch3D.InferConstraints" => self.toggle_spatial_infer_constraints(),
             _ => return Ok(false),
         }
         Ok(true)

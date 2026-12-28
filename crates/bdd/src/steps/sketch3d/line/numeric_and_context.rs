@@ -16,6 +16,10 @@ use oblikovati_api::types::SKETCH3_D_ENTITY_LINE;
 #[given("the dynamic length input is focused")]
 fn dynamic_length_focused(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
+    record_entity_baseline(world);
+    click_control(world, "Line");
+    assert_widget_visible(world, "3D Line");
+    click_viewport(world, 0, 0);
     assert_widget_visible(world, "Length");
 }
 

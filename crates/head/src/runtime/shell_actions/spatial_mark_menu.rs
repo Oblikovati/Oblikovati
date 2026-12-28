@@ -18,15 +18,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ],
             None => self.item_relation_rows(),
         };
-        let marks = GuiShellAction::SetSketchConstraintMarks;
-        let dyn_dim = GuiShellAction::Command("Sketch3D.DynamicDimension");
-        let on = self.spatial_dynamic_dimension();
-        rows.extend([
-            checked_row("Dynamic Dimension", dyn_dim, on),
-            row("Show All Constraints", marks(true)),
-            row("Hide All Constraints", marks(false)),
-        ]);
+        self.append_spatial_toggle_rows(&mut rows);
         rows
+    }
+
+    fn append_spatial_toggle_rows(&self, rows: &mut Vec<GuiViewportMenuRow>) {
+        let marks = GuiShellAction::SetSketchConstraintMarks;
+        let (d, s, i) = (
+            self.spatial_dynamic_dimension(),
+            self.spatial_snap_object(),
+            self.spatial_infer_constraints(),
+        );
+        let toggles = [
+            ("Dynamic Dimension", "Sketch3D.DynamicDimension", d),
+            ("Snap Object", "Sketch3D.SnapObject", s),
+            ("Infer Constraints", "Sketch3D.InferConstraints", i),
+        ];
+        for (label, cmd, on) in toggles {
+            rows.push(checked_row(label, GuiShellAction::Command(cmd), on));
+        }
+        rows.push(row("Show All Constraints", marks(true)));
+        rows.push(row("Hide All Constraints", marks(false)));
     }
 
     fn active_mark_for_menu(&self) -> Option<u64> {
@@ -127,17 +139,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Some(("Repeat Line", "Sketch3D.Line"));
         }
         if sketch.arcs().iter().any(|a| a.id.0 == id) {
-            return Some(("Repeat Three Point Arc", "Sketch3D.Arc"));
+            return Some(repeat_arc_label_and_cmd(self.spatial_arc_center_mode()));
         }
         let s = sketch.splines().iter().find(|s| s.id.0 == id)?;
-        Some(if s.is_interpolation() {
-            ("Repeat Interpolation Spline", "Sketch3D.Spline")
-        } else {
-            (
-                "Repeat Control Vertex Spline",
-                "Sketch3D.ControlPointSpline",
-            )
-        })
+        Some(repeat_spline_label_and_cmd(s.is_interpolation()))
     }
 
     fn special_selection_rows(&self) -> Option<Vec<GuiViewportMenuRow>> {
@@ -351,6 +356,26 @@ fn push_format_rows(
 
 fn row(label: &str, action: GuiShellAction) -> GuiViewportMenuRow {
     GuiViewportMenuRow::new(label, action)
+}
+
+fn repeat_arc_label_and_cmd(center: bool) -> (&'static str, &'static str) {
+    let label = if center {
+        "Repeat Center Arc"
+    } else {
+        "Repeat Three Point Arc"
+    };
+    (label, "Sketch3D.Arc")
+}
+
+fn repeat_spline_label_and_cmd(interp: bool) -> (&'static str, &'static str) {
+    if interp {
+        ("Repeat Interpolation Spline", "Sketch3D.Spline")
+    } else {
+        (
+            "Repeat Control Vertex Spline",
+            "Sketch3D.ControlPointSpline",
+        )
+    }
 }
 
 fn checked_row(label: &str, action: GuiShellAction, checked: bool) -> GuiViewportMenuRow {

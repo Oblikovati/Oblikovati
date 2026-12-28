@@ -53,4 +53,9 @@ impl GenericPropertyPanel {
         self.close();
         Some(PropertyPanelEvent::Cancel)
     }
+
+    /// Request keyboard focus on `field_id` during the next rendered frame.
+    pub fn focus_field(&mut self, field_id: &str) {
+        super::inputs::set_pending_focus(Some(field_id.to_owned()));
+    }
 }

@@ -50,11 +50,11 @@ pub(super) fn basic_entity_payload(
     delta: [f64; 3],
 ) -> Result<(&'static str, Vec<[f64; 3]>, String), String> {
     let pts = picks.for_selector("points");
+    if let Some(typed) = super::sketch3d_panels::dynamic::typed_dynamic_points(kind, spec, pts)? {
+        return Ok((basic_entity_wire_kind(kind), typed, String::new()));
+    }
     ensure_min_points(kind, pts.len(), required_points(kind, delta))?;
-    let radius = match kind {
-        Sketch3DPanelKind::Circle => circle_radius_expr(spec)?,
-        _ => String::new(),
-    };
+    let radius = super::sketch3d_panels::dynamic::circle_radius_if_needed(kind, spec)?;
     let out_pts = adjust_basic_entity_points(kind, pts.iter().map(|(at, _)| *at).collect(), delta);
     Ok((basic_entity_wire_kind(kind), out_pts, radius))
 }
@@ -96,7 +96,7 @@ fn basic_entity_wire_kind(kind: Sketch3DPanelKind) -> &'static str {
     }
 }
 
-fn circle_radius_expr(spec: &PropertyPanelSpec) -> Result<String, String> {
+pub(super) fn circle_radius_expr(spec: &PropertyPanelSpec) -> Result<String, String> {
     let r = spec_scalar_cm(spec, "radius")?;
     if !r.is_finite() || r <= VEC3_NORM_TOL {
         return Err(format!(
