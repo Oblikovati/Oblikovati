@@ -140,6 +140,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.surface_curve_status_after_pick(kind, n)
             }
             Sketch3DPanelKind::HelicalCurve => helical_status_after_pick(kind, n),
+            Sketch3DPanelKind::Line if n >= 1 => {
+                "Pick next point (Ctrl+R: Ortho Mode, Shift+Space: switch sketch plane)".into()
+            }
             _ => format!("{}: {n} selected", kind.title()),
         }
     }
@@ -256,6 +259,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             && entity.starts_with("face:")
         {
             self.note_panel_face_pick(kind);
+        }
+    }
+
+    pub(in crate::runtime) fn finish_repl_pick_commit(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        entity: &str,
+        point: [f64; 3],
+    ) {
+        if !matches!(kind, Sketch3DPanelKind::Point | Sketch3DPanelKind::Line) {
+            drop(self.commit_sketch3d_panel(false));
+            return;
+        }
+        if self.commit_sketch3d_panel(true).is_none() {
+            return;
+        }
+        let _ = self
+            .workspace
+            .start_command_in_repl(kind.command_id(), ToolLaunchMode::Create);
+        if kind == Sketch3DPanelKind::Line {
+            let _ = self.handle_sketch3d_viewport_pick(entity, point);
         }
     }
 

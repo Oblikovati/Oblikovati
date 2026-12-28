@@ -92,6 +92,60 @@ impl DocumentSketches {
         nearest(hits.collect())
     }
 
+    /// The visible control polygon segment of a CV spline in the edited 3D sketch nearest to `line`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::DocumentSketches;
+    /// let sketches = DocumentSketches::default();
+    /// let line = [[0.0, 0.0, 9.0], [0.0, 0.0, -1.0]];
+    /// assert!(sketches.spatial_spline_polygon_at(line, |_| Some(0.0)).is_none());
+    /// ```
+    pub fn spatial_spline_polygon_at(
+        &self,
+        line: [[f64; 3]; 2],
+        near: impl Fn([f64; 3]) -> Option<f64>,
+    ) -> Option<SpatialHit> {
+        let sketch = self.spatial_sketches().iter().find(|it| it.editing())?;
+        let mut hits = Vec::new();
+        for spline in sketch
+            .splines()
+            .iter()
+            .filter(|s| !s.is_interpolation() && s.polygon_visible)
+        {
+            let Some(pos) = sketch.spline_control_positions(spline) else {
+                continue;
+            };
+            push_segment_hits(&mut hits, spline.id.0, &pos, line, &near);
+        }
+        nearest(hits)
+    }
+
+    /// An active tangent handle segment of an interpolation spline in the edited 3D sketch.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::DocumentSketches;
+    /// let sketches = DocumentSketches::default();
+    /// let line = [[0.0, 0.0, 9.0], [0.0, 0.0, -1.0]];
+    /// assert!(sketches.spatial_spline_handle_at(line, |_| Some(0.0)).is_none());
+    /// ```
+    pub fn spatial_spline_handle_at(
+        &self,
+        line: [[f64; 3]; 2],
+        near: impl Fn([f64; 3]) -> Option<f64>,
+    ) -> Option<SpatialHit> {
+        let sketch = self.spatial_sketches().iter().find(|it| it.editing())?;
+        let mut hits = Vec::new();
+        for handle in sketch.spline_handles() {
+            let Some(seg) = spline_handle_segment(sketch, handle) else {
+                continue;
+            };
+            push_segment_hits(&mut hits, handle.id.0, &seg, line, &near);
+        }
+        nearest(hits)
+    }
+
     /// The chords of one curve of the edited 3D sketch; `None` when the sketch has no such curve.
     ///
     /// # Example
@@ -133,7 +187,12 @@ impl DocumentSketches {
     /// ```
     pub fn spatial_point_at(&self, near: impl Fn([f64; 3]) -> Option<f64>) -> Option<SpatialHit> {
         let shown = self.spatial_sketches().iter().filter(|it| it.visible());
-        let points = shown.flat_map(|sketch| sketch.points());
+        let points = shown.flat_map(|sketch| {
+            sketch
+                .points()
+                .iter()
+                .filter(move |p| !sketch.is_hidden_spline_interior_vertex(p.id))
+        });
         let hits = points.filter_map(|point| {
             let distance = near(point.position)?;
             Some((distance, (point.id.0, point.position)))
@@ -246,6 +305,32 @@ fn sorted_hits(best: std::collections::BTreeMap<u64, (f64, [f64; 3])>) -> Vec<Sp
         .collect();
     ordered.sort_by(|a, b| a.0.total_cmp(&b.0));
     ordered.into_iter().map(|(_, hit)| hit).collect()
+}
+
+fn push_segment_hits(
+    hits: &mut Vec<(f64, SpatialHit)>,
+    id: u64,
+    pts: &[[f64; 3]],
+    line: [[f64; 3]; 2],
+    near: &impl Fn([f64; 3]) -> Option<f64>,
+) {
+    for pair in pts.windows(2) {
+        let at = SketchKernelService::nearest_on_segment(line, pair[0], pair[1]);
+        hits.extend(near(at).map(|d| (d, (id, at))));
+    }
+}
+
+fn spline_handle_segment(
+    sketch: &SpatialSketch,
+    handle: &crate::spatial_sketch::SpatialSplineHandle,
+) -> Option<[[f64; 3]; 2]> {
+    let spline = sketch.splines().iter().find(|s| s.id == handle.spline)?;
+    let positions = sketch.spline_control_positions(spline)?;
+    let origin = *positions.get(handle.fit_point_index)?;
+    let half = handle.weight.max(1.0);
+    let a = std::array::from_fn(|i| origin[i] - handle.tangent[i] * half);
+    let b = std::array::from_fn(|i| origin[i] + handle.tangent[i] * half);
+    Some([a, b])
 }
 
 impl SpatialSketch {
