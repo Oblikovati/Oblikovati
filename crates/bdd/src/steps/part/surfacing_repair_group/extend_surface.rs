@@ -7,7 +7,7 @@ use crate::{
         panel,
         patterns_work_group::ops::{edge_keys, thicken_face, top_planar_face, work_surface_count},
         preview_view,
-        shared::{assert_widget_disabled, assert_widget_visible, click_part_widget},
+        shared::{assert_widget_disabled, assert_widget_visible},
         solid_pick,
     },
     world::BddWorld,
@@ -61,7 +61,7 @@ fn extend_surface_open_one_edge_distance_active(world: &mut BddWorld) {
 
 #[when("I choose To")]
 fn choose_to_extent(world: &mut BddWorld) {
-    click_part_widget(world, "To");
+    panel::choose(world, "Extent", "To");
 }
 
 #[then(

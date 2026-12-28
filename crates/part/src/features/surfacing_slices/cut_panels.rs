@@ -55,13 +55,23 @@ pub(super) const TRIM_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
+pub(super) const EXTEND_EXTENT_OPTS: &[&str] = &["Distance", "To"];
+
 pub(super) const EXTEND_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "surface_extend",
     title: "Surface Extend",
     collapsed: false,
     fields: &[
         pick("edges", "Boundary Edge", SelectorKind::Edge),
+        choice("extent", "Extent", EXTEND_EXTENT_OPTS, "Distance"),
         quantity("distance", "Distance", Dimension::Length, "1.5 cm"),
+        FieldBlueprint::Selector {
+            id: "target",
+            label: "Termination",
+            kind: SelectorKind::AnyEntity,
+            min_count: 0,
+            max_count: Some(1),
+        },
         choice("extendMode", "Extend Mode", EXTEND_MODE_OPTS, "Linear"),
         toggle("merge", "Merge with Surface", false),
     ],
@@ -113,6 +123,11 @@ pub(super) fn extend_request(input: &mut PanelInput<'_>) -> Result<PanelRequest,
     let [edge] = edges.as_slice() else {
         return Err(input.refuse("edges", "one edge"));
     };
+    if input.choice("extent")? == "To" {
+        let _ = input.single_pick("target")?;
+        return Err(input.refuse("target", "Distance extent"));
+    }
+    input.not_applicable(&["target"]);
     let args = json!({
         "edgeRef": edge,
         "distance": input.expression("distance")?,
@@ -173,22 +188,16 @@ fn extend_mode_name(mode: ExtendMode) -> &'static str {
 }
 
 pub(super) fn hydrate_extend(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
-    let Some(SurfacingOperation::ExtendSurface {
-        distance,
-        mode,
-        merge,
-        ..
-    }) = operation(def)
-    else {
+    let Some(SurfacingOperation::ExtendSurface { distance, mode, merge, .. }) = operation(def) else {
         return InitialPanelValues::new();
     };
+    let mode_val = shown_choice(EXTEND_MODES, extend_mode_name(*mode));
     panel_map([
         ("edges", shown_tool(def)),
+        ("extent", PanelValue::Choice("Distance".into())),
         ("distance", expr_val(distance.unwrap_or(0.0), "cm")),
-        (
-            "extendMode",
-            shown_choice(EXTEND_MODES, extend_mode_name(*mode)),
-        ),
+        ("target", sel_val(Vec::new())),
+        ("extendMode", mode_val),
         ("merge", PanelValue::Toggle(*merge)),
     ])
 }
