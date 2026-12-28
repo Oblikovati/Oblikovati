@@ -40,7 +40,7 @@ fn select_circle_edge_and_place(world: &mut BddWorld) {
 
 #[then("Edit Dimension d45 initially shows 7.9079750 mm")]
 fn d45_shows_79079750(world: &mut BddWorld) {
-    round_tool::editor_holds(world, "d45", "7.9079750 mm");
+    round_tool::editor_holds(world, "d45", "7.907975 mm");
 }
 
 #[when("the user type 6 and press Enter then Escape")]

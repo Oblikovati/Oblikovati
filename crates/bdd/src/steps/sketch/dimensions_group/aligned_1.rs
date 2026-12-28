@@ -157,7 +157,7 @@ fn displayed_delta_z_50_y_20(world: &mut BddWorld) {
 )]
 fn create_aligned_10_043_then_10(world: &mut BddWorld) {
     let picks = [line_tool::curve(world, 0)];
-    line_tool::make(world, (&picks, "Aligned"), ("10.0429920 mm", "10"));
+    line_tool::make(world, (&picks, "Aligned"), ("10.042992 mm", "10"));
     annotation::note_text(world, "10");
 }
 

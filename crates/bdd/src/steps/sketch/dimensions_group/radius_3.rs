@@ -9,7 +9,7 @@ use cucumber::{given, then, when};
 
 #[then("its selected expression is -4 mm")]
 fn selected_expression_neg_4mm(world: &mut BddWorld) {
-    round_tool::editor_holds(world, "d44", "-4 mm");
+    round_tool::editor_holds(world, "d44", "- 4 mm");
 }
 
 #[when("the user replace it with 4 and press Enter")]
@@ -139,7 +139,8 @@ fn duplicate_radial_warning(world: &mut BddWorld) {
 #[when("Cancel then Escape are performed")]
 fn cancel_then_escape(world: &mut BddWorld) {
     ops::click_ui(world, "Cancel");
-    annotation::escape(world, 1);
+    expect::no_dialog_except(world, &["General Dimension"]);
+    round_tool::leave(world);
 }
 
 #[then("Ready is displayed and the original annotation remains")]

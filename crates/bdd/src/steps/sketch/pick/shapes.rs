@@ -274,11 +274,11 @@ impl ScreenSketch {
     }
 
     /// Straight below the middle of the first line, away from all curves.
-    pub(super) fn below_line(&self) -> Result<Pixel, String> {
+    pub(super) fn beside_line(&self) -> Result<Pixel, String> {
         let line = self.lines.first().ok_or_else(|| self.missing("a line"))?;
-        let lowest = self.lines.iter().flatten().map(|at| at[1]);
-        let lowest = lowest.fold(f64::NEG_INFINITY, f64::max);
-        Ok([part_of(*line, 0.5)[0], lowest + BELOW])
+        let rightmost = self.lines.iter().flatten().map(|at| at[0]);
+        let rightmost = rightmost.fold(f64::NEG_INFINITY, f64::max);
+        Ok([rightmost + BELOW, part_of(*line, 0.5)[1]])
     }
 
     fn clearance(&self, at: Pixel, taken: &[Pixel]) -> f64 {
