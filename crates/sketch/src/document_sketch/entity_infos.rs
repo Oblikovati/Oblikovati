@@ -24,14 +24,19 @@ impl DocumentSketches {
         anchors: &[SketchPoint2D],
         guid: DocumentGuid,
     ) -> Result<Vec<SketchEntityInfo>, SketchError> {
-        let geometry = self.get(id)?.geometry();
+        let placed = self.get(id)?;
+        let geometry = placed.geometry();
+        let projections = placed.geometry_projections();
         let shapes = geometry.inspect_entities(parameters, anchors, Default::default())?;
         let names = DocumentSketchReferenceIndex::new(self, guid)?;
         let scale = parameters.units().working_scale();
         let rows = (0_i64..).zip(shapes);
         rows.map(|(index, shape)| {
             let reference_key = names.entity_key(id, shape.id)?;
-            let reference = anchors.iter().any(|anchor| anchor.id == shape.id);
+            let reference = anchors.iter().any(|anchor| anchor.id == shape.id)
+                || projections
+                    .iter()
+                    .any(|proj| proj.entity == shape.id || proj.points.contains(&shape.id));
             let info = entity_info(index, shape, reference_key, scale)?;
             Ok(SketchEntityInfo { reference, ..info })
         })

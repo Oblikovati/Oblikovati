@@ -200,6 +200,7 @@ fn collect_projected_anchors(placed: &PlacedSketch) -> Vec<SketchPoint2D> {
             placed
                 .geometry_projections()
                 .iter()
+                .filter(|proj| proj.ground_constraint.is_none())
                 .flat_map(|proj| proj.points.iter().copied()),
         )
         .collect();

@@ -56,9 +56,23 @@ impl PlacedSketch {
         parameters: &ParameterCollection<u64>,
         rank_tolerance: f64,
     ) -> Result<ConstraintStructure, SketchError> {
-        let anchors = self.point_projections.iter();
-        let anchors = anchors.map(|projection| geometry.point(projection.anchor).copied());
-        let anchors = anchors.collect::<Result<Vec<_>, _>>()?;
+        let mut anchor_ids: Vec<_> = self
+            .point_projections
+            .iter()
+            .map(|projection| projection.anchor)
+            .chain(
+                self.geometry_projections
+                    .iter()
+                    .filter(|proj| proj.ground_constraint.is_none())
+                    .flat_map(|proj| proj.points.iter().copied()),
+            )
+            .collect();
+        anchor_ids.sort_by_key(|id| id.0);
+        anchor_ids.dedup();
+        let anchors = anchor_ids
+            .into_iter()
+            .map(|id| geometry.point(id).copied())
+            .collect::<Result<Vec<_>, _>>()?;
         geometry.analyze_with_grounded_points(parameters, &anchors, rank_tolerance)
     }
     /// A copy with other geometry, for a preview that the document does not keep.

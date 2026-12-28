@@ -122,6 +122,46 @@ impl DocumentSketches {
         Ok(())
     }
 
+    /// Append new associative geometry projection records while preserving all existing records.
+    pub fn append_geometry_projections(
+        &mut self,
+        id: DocumentSketchId,
+        added: Vec<SketchGeometryProjection>,
+    ) -> Result<(), SketchError> {
+        if added.is_empty() {
+            return Ok(());
+        }
+        let index = self.index(id)?;
+        let mut next = self.sketches[index].geometry_projections.clone();
+        next.extend(added);
+        self.set_geometry_projections(id, next)
+    }
+
+    /// Break the associative link for `entity`, removing its projection record and ground
+    /// constraint so the curve becomes editable sketch geometry with its natural DOF.
+    pub fn break_geometry_projection_link(
+        &mut self,
+        id: DocumentSketchId,
+        entity: SketchEntityId,
+    ) -> Result<bool, SketchError> {
+        let index = self.index(id)?;
+        let Some(pos) = self.sketches[index]
+            .geometry_projections
+            .iter()
+            .position(|p| p.entity == entity)
+        else {
+            return Ok(false);
+        };
+        let removed = self.sketches[index].geometry_projections.remove(pos);
+        if let Some(cid) = removed.ground_constraint {
+            let _ = self.sketches[index]
+                .geometry
+                .remove_geometric_constraint(cid);
+        }
+        self.sketches[index].evaluation = None;
+        Ok(true)
+    }
+
     /// Append new associative `CutEdge` projection records while preserving all existing records.
     pub fn append_cut_edge_projections(
         &mut self,
