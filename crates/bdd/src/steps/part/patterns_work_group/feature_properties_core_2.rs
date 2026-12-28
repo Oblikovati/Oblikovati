@@ -6,16 +6,18 @@ use crate::{
     steps::part::{
         panel,
         patterns_work_group::{
-            feature_properties_core::active_dialog_and_window_bounds,
-            ops::{model_tree, select_refs},
+            feature_properties_core::active_dialog_and_window_bounds, ops::model_tree,
         },
+        preview_view,
         shared::{
             assert_text_visible, assert_widget_visible, execute_part_command, open_part_fixture,
         },
+        solid_pick,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_api::wire::RegionPropertiesArgs;
 
 #[when("the user opens Extrude, Revolution, Hole, or Chamfer")]
 fn open_unified_part_panels(world: &mut BddWorld) {
@@ -98,22 +100,38 @@ fn profiles_selector_requests_profiles(world: &mut BddWorld) {
     assert_text_visible(world, "Profile");
 }
 
+fn click_sketch_profile_region(world: &mut BddWorld, profile_index: i64) {
+    let props = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .region_properties(&RegionPropertiesArgs {
+            sketch_index: 0,
+            profile_index,
+            accuracy: "medium".into(),
+        })
+        .expect("sketch.regionProperties");
+    let c = props.centroid.expect("profile centroid");
+    solid_pick::click_space(world, [c[0], c[1], 0.0]);
+}
+
 #[when("the user clicks inside the first region")]
 fn click_inside_first_region(world: &mut BddWorld) {
-    select_refs(world, &["sketch/0/profile/0"]);
+    click_sketch_profile_region(world, 0);
 }
 
 #[then("Profiles shows 1 Profile and a preview appears for that region")]
 fn profiles_shows_one_profile(world: &mut BddWorld) {
-    assert_text_visible(world, "1 Profile");
+    expect::field_value(world, "Profiles", "1 (min 1)");
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("the user clicks inside the second region without dragging a selection box")]
 fn click_inside_second_region(world: &mut BddWorld) {
-    select_refs(world, &["sketch/0/profile/1"]);
+    click_sketch_profile_region(world, 1);
 }
 
 #[then("the first region remains selected")]
 fn first_region_remains_selected(world: &mut BddWorld) {
-    assert_text_visible(world, "Profile");
+    expect::field_value(world, "Profiles", "2 (min 1)");
 }

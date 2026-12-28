@@ -142,6 +142,7 @@ fn click_ok_and_reopen_offsetsrf1(world: &mut BddWorld) {
 
 #[then("Specified and 1,0 % are displayed with a validation indicator and OK disabled")]
 fn specified_one_comma_zero_percent_invalid(world: &mut BddWorld) {
+    panel::reveal(world, "Tolerance %");
     expect::text_shown(world, &["Specified", "1,0 %"]);
     expect::widget_enabled(world, &["OK"], false);
 }

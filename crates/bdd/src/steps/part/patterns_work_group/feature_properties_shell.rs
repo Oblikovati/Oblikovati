@@ -4,6 +4,7 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::{
             feature_properties_core::assert_viewport_exposed_beside_panel,
             ops::{model_tree, select_refs},
@@ -66,11 +67,8 @@ fn browser_has_no_committed_feature(world: &mut BddWorld) {
 fn create_and_accept_feature_from_sketch1(world: &mut BddWorld, feature: String, detail: String) {
     assert!(!detail.trim().is_empty(), "expected feature detail");
     if feature == "Revolution1" {
-        add_feature_wire(
-            world,
-            "revolve",
-            json!({ "sketchIndex": 0, "angle": "360 deg" }),
-        );
+        preset_ops::open_draft(world, "Revolve");
+        panel::accept(world, "Revolve");
         return;
     }
     add_feature_wire(
