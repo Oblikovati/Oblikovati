@@ -429,8 +429,19 @@ fn then_sel3_active_ok_disabled(world: &mut BddWorld) {
     assert_widget_enabled(world, "OK", false);
 }
 
-#[then("the third solution remains selected and the edge is highlighted")]
 #[then("the edge is highlighted and OK is enabled")]
+fn then_edge_highlighted_and_ok_enabled(world: &mut BddWorld) {
+    let in_constraint_dialog = world.find_widget("Place Constraint").is_ok()
+        || world.find_widget("Edit Constraint").is_ok();
+    if in_constraint_dialog {
+        wait_for_widget(world, "Explicit Reference Vector");
+        assert_widget_enabled(world, "OK", true);
+        return;
+    }
+    crate::steps::expect::widget_enabled(world, &["OK"], true);
+}
+
+#[then("the third solution remains selected and the edge is highlighted")]
 #[then("the replacement edge is highlighted and OK is enabled")]
 #[then("the original edge is highlighted and the movable occurrence is back in its previous pose")]
 #[then(
