@@ -123,7 +123,7 @@ fn when_retention_scenario_switch_to_other(world: &mut BddWorld) {
 
 #[when("the user switches to PartOne")]
 fn when_retention_scenario_switch_to_other_2(world: &mut BddWorld) {
-    ops::activate_tab_index(world, 0);
+    ops::activate_tab_matching(world, "PartOne");
 }
 
 #[then("the docked panel arrangement remains in place")]

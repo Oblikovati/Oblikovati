@@ -217,8 +217,19 @@ fn show_dimensions(world: &mut BddWorld) {
 
 #[then("dimension annotations appear around the block")]
 #[then("the selection highlight clears and the dimensions remain displayed")]
-fn annotations_up(_world: &mut BddWorld) {
-    expect::not_implemented("dimension annotations appear around the block");
+fn annotations_up(world: &mut BddWorld) {
+    live_controls::eventually("dimension annotations visible", || {
+        let nodes = live_controls::nodes(world);
+        let has_dim = nodes.iter().any(|n| {
+            n.role == "static text"
+                && !n.name.is_empty()
+                && n.value.chars().any(|c| c.is_ascii_digit())
+                && n.bounds.is_some_and(|[_, _, w, h]| w > 0 && h > 0)
+        });
+        has_dim.then_some(()).ok_or_else(|| {
+            "expected at least one numeric dimension annotation around the block".to_owned()
+        })
+    });
 }
 
 #[then("the dimensions disappear and the extrusion context menu opens")]

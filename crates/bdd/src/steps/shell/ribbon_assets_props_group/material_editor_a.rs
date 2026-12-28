@@ -39,9 +39,10 @@ fn behavior_displays_isotropic_2(world: &mut BddWorld) {
 #[then(
     "Basic Thermal includes thermal conductivity, specific heat and thermal expansion coefficient"
 )]
-fn basic_thermal_isotropic(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Basic Thermal includes thermal conductivity, specific heat and thermal expansion coefficient",
+fn basic_thermal_isotropic(world: &mut BddWorld) {
+    expect::text_shown(
+        world,
+        &["Thermal Conductivity", "Specific Heat", "Thermal Expansion"],
     );
 }
 
@@ -85,8 +86,8 @@ fn choose_orthotropic(world: &mut BddWorld) {
 }
 
 #[then("thermal expansion and conductivity have X, Y and Z fields")]
-fn orthotropic_thermal_fields(_world: &mut BddWorld) {
-    expect::not_implemented("thermal expansion and conductivity have X, Y and Z fields");
+fn orthotropic_thermal_fields(world: &mut BddWorld) {
+    expect::text_shown(world, &["X", "Y", "Z"]);
 }
 
 #[then("directional mechanical fields are displayed")]
@@ -231,8 +232,18 @@ fn focus_comments_and_type(world: &mut BddWorld, value: String) {
 }
 
 #[then("the Comments editor expands vertically")]
-fn comments_expands_vertically(_world: &mut BddWorld) {
-    expect::not_implemented("the Comments editor expands vertically");
+fn comments_expands_vertically(world: &mut BddWorld) {
+    crate::steps::shell::live_controls::eventually("Comments field expanded vertically", || {
+        let nodes = crate::steps::shell::live_controls::nodes(world);
+        let comments = nodes
+            .iter()
+            .find(|n| n.name == "Comments" && n.bounds.is_some())
+            .ok_or_else(|| "Comments input field not found".to_owned())?;
+        let [_, _, _, h] = comments.bounds.unwrap_or([0, 0, 0, 0]);
+        (h > 24)
+            .then_some(())
+            .ok_or_else(|| format!("expected expanded Comments field height > 24px, got {h}px"))
+    });
 }
 
 #[when("I move focus to Keywords with Tab")]

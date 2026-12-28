@@ -183,8 +183,18 @@ fn solid_black(world: &mut BddWorld) {
 }
 
 #[then("the solid is displayed with the part appearance")]
-fn solid_part(_world: &mut BddWorld) {
-    expect::not_implemented("the solid is displayed with the part appearance");
+fn solid_part(world: &mut BddWorld) {
+    capture_viewport_frame(world, "body-properties-as-part");
+    crate::steps::shell::live_controls::eventually("solid body appearance As Part", || {
+        let nodes = crate::steps::shell::live_controls::nodes(world);
+        let found = nodes
+            .iter()
+            .find(|n| n.name.starts_with("Body Appearance ("))
+            .ok_or_else(|| "Body Appearance annotation not found".to_owned())?;
+        (found.value == "As Part")
+            .then_some(())
+            .ok_or_else(|| format!("expected body appearance As Part, got {:?}", found.value))
+    });
 }
 
 #[then("the body row remains selected in the model browser")]

@@ -173,17 +173,22 @@ pub(crate) fn clipping_plane_count(world: &BddWorld, expected: usize) {
 
 /// Assert the live camera projection matches `expected`.
 pub(crate) fn camera_projection(world: &BddWorld, expected: ProjectionTypeEnum) {
-    let cam = world
-        .client()
-        .expect("wire client")
-        .view()
-        .camera()
-        .expect("view.getCamera");
-    assert_eq!(
-        cam.projection, expected,
-        "view.getCamera: expected projection {expected:?}, got {:?}",
-        cam.projection
-    );
+    crate::steps::shell::live_controls::eventually("view.getCamera projection", || {
+        let cam = world
+            .client()
+            .map_err(|e| format!("wire client: {e:?}"))?
+            .view()
+            .camera()
+            .map_err(|e| format!("view.getCamera: {e:?}"))?;
+        if cam.projection == expected {
+            Ok(())
+        } else {
+            Err(format!(
+                "view.getCamera: expected projection {expected:?}, got {:?}",
+                cam.projection
+            ))
+        }
+    });
 }
 
 /// Assert the live camera eye-to-target distance is finite and positive.

@@ -55,8 +55,8 @@ fn chooser_details_component_dialog_open(world: &mut BddWorld) {
 }
 
 #[then("the dialog displays a document name field and a browse control")]
-fn chooser_details_component_controls(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog displays a document name field and a browse control");
+fn chooser_details_component_controls(world: &mut BddWorld) {
+    expect::text_shown(world, &["Document Name", "Browse"]);
 }
 
 #[when("I cancel component selection")]
@@ -135,8 +135,8 @@ fn chooser_details_select_different_file(world: &mut BddWorld) {
 }
 
 #[then("the component-selection dialog displays the selected file name")]
-fn chooser_details_component_shows_file(_world: &mut BddWorld) {
-    expect::not_implemented("the component-selection dialog displays the selected file name");
+fn chooser_details_component_shows_file(world: &mut BddWorld) {
+    expect::text_shown(world, &[".opd"]);
 }
 
 #[then("it displays a file list, a file name field and Open and Cancel controls")]
