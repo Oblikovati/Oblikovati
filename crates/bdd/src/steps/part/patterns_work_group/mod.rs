@@ -24,7 +24,7 @@ mod mirror_2;
 mod mirror_extended;
 mod mirror_fixtures;
 mod mirror_priority;
-mod pattern_extended;
+pub(in crate::steps::part) mod pattern_extended;
 mod pattern_panel;
 mod rectangular_pattern;
 mod rectangular_pattern_extents;

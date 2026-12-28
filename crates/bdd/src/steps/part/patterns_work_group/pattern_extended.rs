@@ -19,7 +19,7 @@ use cucumber::{given, then, when};
 use oblikovati_api::wire::{AddSketchEntityArgs, CreateSketchArgs};
 use serde_json::json;
 
-pub(super) fn create_sketch(world: &BddWorld, plane: &str) -> i64 {
+pub(in crate::steps::part) fn create_sketch(world: &BddWorld, plane: &str) -> i64 {
     world
         .client()
         .expect("wire client")
@@ -32,7 +32,14 @@ pub(super) fn create_sketch(world: &BddWorld, plane: &str) -> i64 {
         .sketch_index
 }
 
-pub(super) fn add_rect(world: &BddWorld, sid: i64, x0: f64, y0: f64, x1: f64, y1: f64) {
+pub(in crate::steps::part) fn add_rect(
+    world: &BddWorld,
+    sid: i64,
+    x0: f64,
+    y0: f64,
+    x1: f64,
+    y1: f64,
+) {
     let client = world.client().expect("wire client");
     for (p0, p1) in [
         ([x0, y0], [x1, y0]),
