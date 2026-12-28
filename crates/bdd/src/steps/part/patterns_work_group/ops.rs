@@ -8,8 +8,8 @@ use oblikovati_api::{
     types::WORK_PLANE_LINE_PLANE_ANGLE,
     wire::{
         BodyFaceGeometryArgs, BodyPhysicalPropertiesArgs, BodySetVisibleArgs, BodyTopology,
-        CreaseFreeformEdgesArgs, CreateWorkAxisArgs, CreateWorkPlaneArgs, CreateWorkPointArgs,
-        ModelTreeResult, SelectArgs, SetWorkFeatureVisibleArgs, ValidateBodyArgs, featureargs,
+        CreateWorkAxisArgs, CreateWorkPlaneArgs, CreateWorkPointArgs, ModelTreeResult, SelectArgs,
+        SetWorkFeatureVisibleArgs, ValidateBodyArgs, featureargs,
     },
 };
 use serde_json::json;
@@ -433,25 +433,6 @@ pub(in crate::steps::part) fn work_surface_count(world: &BddWorld) -> usize {
         .surfaces
         .unwrap_or_default()
         .len()
-}
-
-/// Crease freeform edges via `freeform.creaseEdges`.
-pub(in crate::steps::part) fn crease_freeform_edges(
-    world: &BddWorld,
-    id: u64,
-    edges: Vec<[i64; 2]>,
-    sharpness: f64,
-) {
-    world
-        .client()
-        .expect("wire client")
-        .freeform()
-        .crease_edges(&CreaseFreeformEdgesArgs {
-            id,
-            edges: Some(edges),
-            sharpness,
-        })
-        .unwrap_or_else(|e| panic!("freeform.creaseEdges({id}) failed: {e}"));
 }
 
 #[cfg(test)]

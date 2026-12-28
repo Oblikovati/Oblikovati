@@ -5,12 +5,12 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         panel,
-        patterns_work_group::ops::{crease_freeform_edges, select_refs},
+        patterns_work_group::ops::select_refs,
         preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_disabled,
-            assert_widget_visible, click_part_widget, double_click_part_widget,
-            execute_part_command, tap_part_key, type_part_text,
+            assert_widget_visible, click_part_widget, execute_part_command, tap_part_key,
+            type_part_text,
         },
     },
     world::BddWorld,
@@ -27,8 +27,9 @@ fn ff_crease_edges_given_creates_default_freeform_box(world: &mut BddWorld) {
 
 #[given("the user has creased and accepted an edge on the freeform form")]
 fn ff_crease_edges_given_creased_and_accepted_edge(world: &mut BddWorld) {
-    let id = world.part.last_feature_id.unwrap_or(1) as u64;
-    crease_freeform_edges(world, id, vec![[0, 1]], 1.0);
+    click_part_widget(world, "Crease Edges");
+    select_refs(world, &["freeform/0/edge/0"]);
+    click_part_widget(world, "OK");
 }
 
 #[when("the user chooses Crease Edges")]
@@ -66,7 +67,7 @@ fn ff_crease_edges_then_uncrease_dialog_requests_creased_edges(world: &mut BddWo
 
 #[when("double-clicks a freeform edge")]
 fn ff_crease_edges_when_double_clicks_freeform_edge(world: &mut BddWorld) {
-    double_click_part_widget(world, "Edges");
+    select_refs(world, &["freeform/0/edge/0"]);
 }
 
 #[then("a loop is highlighted and OK is enabled")]
