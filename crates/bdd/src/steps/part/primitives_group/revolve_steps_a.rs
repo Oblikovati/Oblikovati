@@ -198,7 +198,7 @@ fn both_angle_controls_visible(world: &mut BddWorld) {
 fn profile_axis_and_preferences_menu_open(world: &mut BddWorld) {
     select_axis(world);
     preview_view::shown(world);
-    click_part_widget(world, "Preferences");
+    click_part_widget(world, "Advanced Settings");
     expect::menu_open(world, true);
 }
 

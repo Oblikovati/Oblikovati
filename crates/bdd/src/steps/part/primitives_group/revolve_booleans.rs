@@ -165,6 +165,7 @@ fn edit_revolve_to_cut_and_accept(world: &mut BddWorld) {
 #[given("I reopen Revolution1, change Cut to Intersect, accept it and reopen it for editing")]
 fn edit_cut_to_intersect_and_reopen(world: &mut BddWorld) {
     reopen(world, SOLID);
+    panel::reveal(world, "Cut");
     expect::radio_chosen(world, "Cut");
     select_intersect_and_accept(world);
     reopen(world, SOLID);
