@@ -36,6 +36,7 @@ mod spline_cv_move_steps;
 mod spline_cv_region_steps;
 mod spline_cv_selection_a;
 mod spline_cv_selection_b;
+mod spline_draw;
 mod spline_interp_creation_a;
 mod spline_interp_creation_b;
 mod spline_interp_editing_a;

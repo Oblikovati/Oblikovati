@@ -39,7 +39,9 @@ fn enter_xt_yt(world: &mut BddWorld) {
 #[when("the user accept with the green check")]
 #[when("the user click the green check with bounds zero to one")]
 fn click_green_check(world: &mut BddWorld) {
-    common::solve_active(world);
+    if world.click_widget("OK").is_err() {
+        common::solve_active(world);
+    }
 }
 
 #[then("the panel closes and Ready appears with the small curve retained near the origin")]

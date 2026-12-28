@@ -71,7 +71,11 @@ fn last_or_seed_spline(world: &mut BddWorld, sid: i64) -> u64 {
         .sketch()
         .entities(&SketchArgs { sketch_index: sid })
         .expect("sketch.entities");
-    match list.entities.as_deref().and_then(|e| e.last()) {
+    match list.entities.as_deref().and_then(|e| {
+        e.iter()
+            .rev()
+            .find(|ent| ent.kind.to_ascii_lowercase().contains("spline"))
+    }) {
         Some(last) => last.id,
         None => add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]),
     }

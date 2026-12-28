@@ -86,7 +86,8 @@ fn then_smaller_arc_returns(world: &mut BddWorld) {
 
 #[when("the user click its top-left and top-right corners without exiting the command")]
 fn when_click_top_left_and_right(world: &mut BddWorld) {
-    common::solve_active(world);
+    super::fillet_b::click_rect_corner_edges(world, "top", "left");
+    super::fillet_b::click_rect_corner_edges(world, "top", "right");
 }
 
 #[then("both corners are rounded and equal-shaped constraint glyphs are visible")]

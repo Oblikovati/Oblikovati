@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Control-vertex spline steps (`sketch/spline-control-vertex/fixtures.rs`, #4306).
 
-use super::common;
+use super::{
+    super::{pick, primitives_group::rect_tool},
+    common, spline_draw,
+};
 use crate::world::BddWorld;
 use cucumber::given;
 
@@ -25,7 +28,8 @@ fn open_cv_fixture(world: &mut BddWorld, fixture: String, ready: String, right: 
 
 #[given("the user creates and enters a 2D sketch on an origin plane")]
 fn create_and_enter_origin_sketch(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    let _ = common::ensure_active_sketch(world);
+    rect_tool::leave(world);
 }
 
 #[given("the open control-vertex spline exists")]
@@ -38,7 +42,8 @@ fn create_and_enter_origin_sketch(world: &mut BddWorld) {
 #[given("the accepted two-vertex control spline is present")]
 #[given("the open control-vertex spline and separate rectangle are visible")]
 fn cv_spline_visible(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::assert_has_spline(world, 1);
+    pick::look_at_sketch(world);
 }
 
 #[given(regex = r"^the sketch is Ready with (\d+) dimensions needed$")]
@@ -75,5 +80,5 @@ fn bowed_spline_with_dof(world: &mut BddWorld, dof: i64) {
 )]
 #[given("the left endpoint appears at (758, 371) in the recorded 1700 by 1012 pixel window layout")]
 fn frame_recorded_layout(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    pick::look_at_sketch(world);
 }
