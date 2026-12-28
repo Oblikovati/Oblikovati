@@ -4,7 +4,7 @@
 use super::{append_primitive, definition, relation_id};
 use crate::{
     sketch::{Sketch2D, SketchEntityId, SketchError, SketchPointInput, SketchPrimitiveCreation},
-    tolerances::DIRECTION_TOL,
+    tolerances::{DIRECTION_TOL, GEOMETRIC_COINCIDENCE_TOL},
 };
 use oblikovati_foundation::RecipeIdAllocator;
 
@@ -33,12 +33,13 @@ impl SketchTangentArc {
         ids: &mut RecipeIdAllocator,
     ) -> Result<SketchEntityId, SketchError> {
         let mut candidate = sketch.clone();
-        let source = curve_that_ends_at(&candidate, self.start)?;
-        let start = candidate.point(self.start)?.position;
+        let (source, start_id) = curve_that_ends_at(&candidate, self.start)?;
+        let start = candidate.point(start_id)?.position;
         let end = resolve_point_input(&candidate, self.end)?;
-        let along = leaving_direction(&candidate, source, self.start)?;
+        let along = leaving_direction(&candidate, source, start_id)?;
         let (center, counter_clockwise) = tangent_circle(start, along, end)?;
-        let arc = self.append_tangent_arc(&mut candidate, center, counter_clockwise, ids)?;
+        let arc =
+            self.append_tangent_arc(&mut candidate, start_id, center, counter_clockwise, ids)?;
         attach_tangent_relation(&mut candidate, source, arc, ids)?;
         *sketch = candidate;
         Ok(arc)
@@ -47,13 +48,14 @@ impl SketchTangentArc {
     fn append_tangent_arc(
         &self,
         candidate: &mut Sketch2D,
+        start_id: SketchEntityId,
         center: [f64; 2],
         counter_clockwise: bool,
         ids: &mut RecipeIdAllocator,
     ) -> Result<SketchEntityId, SketchError> {
         let arc = SketchPrimitiveCreation::Arc {
             center: SketchPointInput::New(center),
-            endpoints: [SketchPointInput::Owned(self.start), self.end],
+            endpoints: [SketchPointInput::Owned(start_id), self.end],
             counter_clockwise,
             construction: self.construction,
         };
@@ -88,21 +90,66 @@ fn attach_tangent_relation(
 fn curve_that_ends_at(
     sketch: &Sketch2D,
     point: SketchEntityId,
-) -> Result<SketchEntityId, SketchError> {
+) -> Result<(SketchEntityId, SketchEntityId), SketchError> {
+    direct_curve_endpoint(sketch, point)
+        .or_else(|| coincident_curve_endpoint(sketch, point))
+        .ok_or_else(|| {
+            SketchError::Definition(format!(
+                "tangent arc from point {point:?}: expected the end of a line or an arc"
+            ))
+        })
+}
+
+fn direct_curve_endpoint(
+    sketch: &Sketch2D,
+    point: SketchEntityId,
+) -> Option<(SketchEntityId, SketchEntityId)> {
     let line = sketch
         .lines()
         .iter()
         .find(|line| line.endpoints.contains(&point))
-        .map(|line| line.id);
-    let arc = || {
-        let ends_here = |arc: &&crate::sketch::SketchArc2D| arc.start == point || arc.end == point;
-        sketch.arcs().iter().find(ends_here).map(|arc| arc.id)
-    };
-    line.or_else(arc).ok_or_else(|| {
-        SketchError::Definition(format!(
-            "tangent arc from point {point:?}: expected the end of a line or an arc"
-        ))
+        .map(|line| (line.id, point));
+    line.or_else(|| {
+        sketch
+            .arcs()
+            .iter()
+            .find(|arc| arc.start == point || arc.end == point)
+            .map(|arc| (arc.id, point))
     })
+}
+
+fn coincident_curve_endpoint(
+    sketch: &Sketch2D,
+    point: SketchEntityId,
+) -> Option<(SketchEntityId, SketchEntityId)> {
+    let picked = sketch.point(point).ok()?.position;
+    sketch
+        .lines()
+        .iter()
+        .find_map(|line| close_endpoint(sketch, line.id, line.endpoints, picked))
+        .or_else(|| {
+            sketch
+                .arcs()
+                .iter()
+                .find_map(|arc| close_endpoint(sketch, arc.id, [arc.start, arc.end], picked))
+        })
+}
+
+fn close_endpoint(
+    sketch: &Sketch2D,
+    curve: SketchEntityId,
+    endpoints: [SketchEntityId; 2],
+    picked: [f64; 2],
+) -> Option<(SketchEntityId, SketchEntityId)> {
+    endpoints
+        .into_iter()
+        .find(|&ep| {
+            sketch.point(ep).ok().is_some_and(|p| {
+                (p.position[0] - picked[0]).hypot(p.position[1] - picked[1])
+                    <= GEOMETRIC_COINCIDENCE_TOL
+            })
+        })
+        .map(|ep| (curve, ep))
 }
 
 /// The direction in which `curve` leaves the sketch point `end`.

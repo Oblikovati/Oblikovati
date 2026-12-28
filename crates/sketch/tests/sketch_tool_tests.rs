@@ -176,6 +176,22 @@ fn a_tangent_arc_continues_the_curve() {
 }
 
 #[test]
+fn tangent_arc_resolves_coincident_origin_endpoint() {
+    let mut bench = Bench::default();
+    let origin = SketchEntityId(bench.ids.allocate().unwrap());
+    bench.sketch.add_point(origin, [0.0, 0.0]).unwrap();
+    // Line leaves (1, 0) and ends at (0, 0) using its own endpoint distinct from `origin`.
+    let line = bench.draw(K::Line, &["1 cm,0", "0,0"])[0];
+    let line_end = bench.sketch.line(SketchEntityId(line)).unwrap().endpoints[1];
+    assert_ne!(line_end, origin);
+    let arc_id = bench.draw(K::TangentArc, &[&format!("#{}", origin.0), "-1 cm,1 cm"])[0];
+    let arc = bench.sketch.arc(SketchEntityId(arc_id)).unwrap();
+    assert_eq!(arc.start, line_end);
+    near(bench.at(arc.center), [0.0, 1.0]);
+    assert_eq!(bench.sketch.constraints().len(), 1);
+}
+
+#[test]
 fn the_picks_select_the_tangent_circle_of_three_lines() {
     let mut bench = Bench::default();
     let sides = bench.draw(K::Line, &["0,0", "3 cm,0", "0,4 cm", "0,0"]);
