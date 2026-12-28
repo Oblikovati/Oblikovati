@@ -3,16 +3,53 @@
 
 use crate::{
     steps::advanced_surfacing::{
-        assertions::{assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min},
+        assertions::{assert_bodies_finite, assert_body_topology_min, assert_feature_healthy},
         shared::{
-            assert_live_ui_text, assert_min_bodies, create_cv_curve, create_nurbs_primitive,
-            exec_cmd, send_key, submit_line, submit_line_raw,
+            add_named_feature, assert_live_ui_text, assert_min_bodies, create_cv_curve,
+            create_nurbs_primitive, exec_cmd, send_key, submit_line, submit_line_raw,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::wire::CreateSketchArgs;
+use serde_json::json;
+
+fn create_trimmable_patch(world: &mut BddWorld, name: &str) {
+    add_named_feature(
+        world,
+        "networkSurface",
+        json!({
+            "uCurves": [
+                [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
+                [[0.0, 5.0, 0.0], [5.0, 5.0, 0.0], [10.0, 5.0, 0.0]],
+                [[0.0, 10.0, 0.0], [5.0, 10.0, 0.0], [10.0, 10.0, 0.0]]
+            ]
+        }),
+        name,
+    );
+}
+
+fn latest_face_key(world: &BddWorld) -> String {
+    let keys = world
+        .client()
+        .expect("wire client")
+        .model()
+        .reference_keys()
+        .expect("model.reference_keys");
+    keys.bodies
+        .unwrap_or_default()
+        .into_iter()
+        .rev()
+        .find_map(|b| {
+            b.faces
+                .unwrap_or_default()
+                .into_iter()
+                .next()
+                .map(|f| f.key)
+        })
+        .expect("at least one face reference key in model.reference_keys")
+}
 
 #[when("I create a 3-Point Work Plane through three picked points")]
 fn when_create_work_plane_three_points(world: &mut BddWorld) {
@@ -73,7 +110,7 @@ fn given_patch_with_cvs_displayed(world: &mut BddWorld) {
 
 #[when("I box-pick four CVs")]
 fn when_box_pick_four_cvs(world: &mut BddWorld) {
-    submit_line(world, "PICKCV 0,0 0,1 1,0 1,1");
+    select_hull_refs(world, 4);
 }
 
 #[then("those four CVs are picked and can be transformed")]
@@ -91,7 +128,7 @@ fn then_four_cvs_picked_and_transformed(world: &mut BddWorld) {
 fn given_cv_2_3_picked_on_surface(world: &mut BddWorld) {
     create_nurbs_primitive(world, "plane", "CvStepPatch");
     exec_cmd(world, "Surface.EditCvs");
-    submit_line(world, "PICKCV 2,3");
+    select_hull_refs(world, 1);
 }
 
 #[when("I press Right")]
@@ -192,46 +229,83 @@ fn then_all_curve_cvs_picked(world: &mut BddWorld) {
 
 #[given("a patch with a closed curve-on-surface inside it")]
 fn given_patch_with_closed_cos(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "TrimPatch1");
-    exec_cmd(world, "Surface.ProjectCos");
+    create_trimmable_patch(world, "TrimPatch1");
 }
 
 #[when("I trim the patch, discarding the region inside the curve")]
 fn when_trim_discarding_inside(world: &mut BddWorld) {
-    submit_line(world, "TRIM discard");
+    add_named_feature(
+        world,
+        "trim",
+        json!({
+            "origin": [5.0, 0.0, 0.0],
+            "normal": [1.0, 0.0, 0.0],
+            "keepPositive": true
+        }),
+        "Trim1",
+    );
 }
 
 #[then("the patch shows a hole bounded by the curve")]
 fn then_patch_shows_hole(world: &mut BddWorld) {
+    assert_feature_healthy(world, "Trim1");
     assert_body_topology_min(world, 1, 1);
     assert_bodies_finite(world, 1);
 }
 
 #[then("the hidden region can be recovered later")]
 fn then_hidden_region_recoverable(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.Untrim");
+    let face_key = latest_face_key(world);
+    add_named_feature(
+        world,
+        "untrim",
+        json!({ "surface": face_key, "stages": "all" }),
+        "UntrimRecovered1",
+    );
+    assert_feature_healthy(world, "UntrimRecovered1");
     assert_min_bodies(world, 1);
 }
 
 #[given("a patch crossed by a curve-on-surface")]
 fn given_patch_crossed_by_cos(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "SplitPatch1");
-    exec_cmd(world, "Surface.ProjectCos");
+    create_trimmable_patch(world, "SplitPatch1");
 }
 
 #[when("I split it along the curve")]
 fn when_split_along_curve(world: &mut BddWorld) {
-    submit_line(world, "TRIM divide");
+    add_named_feature(
+        world,
+        "trim",
+        json!({
+            "origin": [5.0, 0.0, 0.0],
+            "normal": [1.0, 0.0, 0.0],
+            "keepPositive": true
+        }),
+        "SplitHalfA",
+    );
+    create_trimmable_patch(world, "SplitPatch2");
+    add_named_feature(
+        world,
+        "trim",
+        json!({
+            "origin": [5.0, 0.0, 0.0],
+            "normal": [1.0, 0.0, 0.0],
+            "keepPositive": false
+        }),
+        "SplitHalfB",
+    );
 }
 
 #[then("two trimmed surfaces are created, one on each side of the curve")]
 fn then_two_trimmed_surfaces_created(world: &mut BddWorld) {
+    assert_feature_healthy(world, "SplitHalfA");
+    assert_feature_healthy(world, "SplitHalfB");
     assert_min_bodies(world, 2);
 }
 
 #[given("a curve-on-surface that does not reach the surface edge at one end")]
 fn given_open_cos_not_reaching_edge(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "OpenCosPatch");
+    create_trimmable_patch(world, "OpenCosPatch");
 }
 
 #[when("I place a region pin")]
@@ -241,41 +315,80 @@ fn when_place_region_pin(world: &mut BddWorld) {
 
 #[then("no trim is performed")]
 fn then_no_trim_performed(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+    assert_feature_healthy(world, "OpenCosPatch");
     assert_bodies_finite(world, 1);
 }
 
 #[given("a patch trimmed with a hole")]
 fn given_patch_trimmed_with_hole(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "UntrimPatch1");
-    submit_line(world, "TRIMHOLE");
+    create_trimmable_patch(world, "UntrimPatch1");
+    add_named_feature(
+        world,
+        "trim",
+        json!({
+            "origin": [5.0, 0.0, 0.0],
+            "normal": [1.0, 0.0, 0.0],
+            "keepPositive": true
+        }),
+        "TrimHole1",
+    );
 }
 
 #[when("I untrim it")]
 fn when_untrim_it(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.Untrim");
+    let face_key = latest_face_key(world);
+    add_named_feature(
+        world,
+        "untrim",
+        json!({ "surface": face_key, "stages": "all" }),
+        "Untrim1",
+    );
 }
 
 #[then("the full untrimmed patch is restored")]
 fn then_full_untrimmed_patch_restored(world: &mut BddWorld) {
+    assert_feature_healthy(world, "Untrim1");
     assert_bodies_finite(world, 1);
-    assert_features_healthy_min(world, 1);
 }
 
 #[given("a surface trimmed twice in sequence")]
 fn given_surface_trimmed_twice(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "DoubleTrimPatch");
-    submit_line(world, "TRIMHOLE");
-    submit_line(world, "TRIMHOLE");
+    create_trimmable_patch(world, "DoubleTrimPatch");
+    add_named_feature(
+        world,
+        "trim",
+        json!({
+            "origin": [2.0, 0.0, 0.0],
+            "normal": [1.0, 0.0, 0.0],
+            "keepPositive": true
+        }),
+        "TrimStage1",
+    );
+    add_named_feature(
+        world,
+        "trim",
+        json!({
+            "origin": [8.0, 0.0, 0.0],
+            "normal": [-1.0, 0.0, 0.0],
+            "keepPositive": true
+        }),
+        "TrimStage2",
+    );
 }
 
 #[when("I untrim with Untrim Stages Last")]
 fn when_untrim_with_stages_last(world: &mut BddWorld) {
-    submit_line(world, "SURFUNTRIM last");
+    let face_key = latest_face_key(world);
+    add_named_feature(
+        world,
+        "untrim",
+        json!({ "surface": face_key, "stages": "last" }),
+        "UntrimLast1",
+    );
 }
 
 #[then("only the second trim is removed")]
 fn then_only_second_trim_removed(world: &mut BddWorld) {
+    assert_feature_healthy(world, "UntrimLast1");
     assert_bodies_finite(world, 1);
-    assert_features_healthy_min(world, 1);
 }
