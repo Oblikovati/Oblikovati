@@ -155,7 +155,7 @@ fn then_dropdown_has_params_and_recent(world: &mut BddWorld) {
 
 #[when("the user choose Parameters")]
 fn when_choose_parameters(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Chamfer");
+    common::invoke_tool(world, "Manage.Parameters");
 }
 
 #[then("the Parameters window opens")]

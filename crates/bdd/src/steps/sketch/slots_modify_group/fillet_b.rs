@@ -136,9 +136,46 @@ fn then_dialog_closes_rounded_remains(world: &mut BddWorld) {
     expect::dialog_open(world, false);
 }
 
+fn fillet_shared_l_corner(world: &mut BddWorld) {
+    pick::look_at_sketch(world);
+    let lines: Vec<([f64; 2], [f64; 2])> = common::active_sketch_entities(world)
+        .into_iter()
+        .filter(|e| e.kind == "line")
+        .filter_map(|e| {
+            let pts = common::entity_points_cm(&e);
+            (pts.len() >= 2).then_some((pts[0], pts[1]))
+        })
+        .collect();
+    let pair = lines.iter().enumerate().find_map(|(i, &(a0, a1))| {
+        lines[i + 1..].iter().find_map(|&(b0, b1)| {
+            let adj = [a0, a1]
+                .iter()
+                .any(|p| [b0, b1].iter().any(|q| (p[0] - q[0]).hypot(p[1] - q[1]) < 1e-2));
+            adj.then_some((
+                [(a0[0] + a1[0]) * 0.5, (a0[1] + a1[1]) * 0.5],
+                [(b0[0] + b1[0]) * 0.5, (b0[1] + b1[1]) * 0.5],
+            ))
+        })
+    });
+    let already_open = world
+        .client()
+        .expect("wire client")
+        .interaction()
+        .state()
+        .ok()
+        .is_some_and(|s| s.active_command == "Sketch.Fillet");
+    if !already_open {
+        common::invoke_tool(world, "Sketch.Fillet");
+    }
+    if let Some((m0, m1)) = pair {
+        pick::click(world, Target::At(m0));
+        pick::click(world, Target::At(m1));
+    }
+}
+
 #[given("the user opens Fillet, enters a 2 mm radius and selects the shared L-corner point")]
 fn given_fillet_2mm_isolated_corner(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    fillet_shared_l_corner(world);
 }
 
 #[given("the isolated L corner has been rounded by point selection while Fillet remains open")]
@@ -347,7 +384,7 @@ fn when_invoke_fillet_2000(world: &mut BddWorld) {
 
 #[when("the user pause over its shared corner")]
 fn when_pause_over_shared_corner(world: &mut BddWorld) {
-    common::solve_active(world);
+    pick::look_at_sketch(world);
 }
 
 #[then("no rounded preview is visible")]
@@ -357,7 +394,7 @@ fn then_no_rounded_preview(world: &mut BddWorld) {
 
 #[when("the user click the shared corner once")]
 fn when_click_shared_corner_once(world: &mut BddWorld) {
-    common::solve_active(world);
+    fillet_shared_l_corner(world);
 }
 
 #[then("a rounded corner replaces the square intersection and both legs are trimmed")]
