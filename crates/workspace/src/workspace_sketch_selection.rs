@@ -9,7 +9,7 @@ use crate::{
     workspace_sketch_commit::{edited_sketch, sketch_error},
 };
 use oblikovati_api::{
-    types::{INFERENCE_SCOPE_ALL_GEOMETRY, SketchFormatModes},
+    types::{INFERENCE_SCOPE_CURRENT_COMMAND, SketchFormatModes},
     wire::{CommandLineResult, SketchInferenceScopeView},
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue, ToolPick};
@@ -361,7 +361,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// let scope = Workspace::new(MemoryDocumentFiles::default()).sketch_inference_scope(1);
-    /// assert_eq!(scope.scope, oblikovati_api::types::INFERENCE_SCOPE_ALL_GEOMETRY);
+    /// assert_eq!(scope.scope, oblikovati_api::types::INFERENCE_SCOPE_CURRENT_COMMAND);
     /// ```
     pub fn sketch_inference_scope(&self, sketch: u64) -> SketchInferenceScopeView {
         let document = self.state.active_document_id();
@@ -370,7 +370,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let stored = session.and_then(|session| session.inference_scope(sketch));
         let (scope, entities) = stored
             .cloned()
-            .unwrap_or((INFERENCE_SCOPE_ALL_GEOMETRY, Vec::new()));
+            .unwrap_or((INFERENCE_SCOPE_CURRENT_COMMAND, Vec::new()));
         SketchInferenceScopeView {
             sketch_index: self.sketch_wire_index(sketch).unwrap_or_default(),
             scope,

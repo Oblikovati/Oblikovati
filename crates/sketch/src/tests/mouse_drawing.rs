@@ -113,7 +113,8 @@ fn a_typed_length_keeps_its_size_in_the_aligned_direction() {
 
 #[test]
 fn a_line_is_parallel_or_perpendicular_to_a_near_line() {
-    let session = SketchWireSession::default();
+    let mut session = SketchWireSession::default();
+    session.set_inference_scope(1, oblikovati_api::types::INFERENCE_SCOPE_ALL_GEOMETRY, Vec::new());
     for (end, relation) in [
         ("*13.01,3.99", LineRelation::Parallel),
         ("*6.01,2.99", LineRelation::Perpendicular),

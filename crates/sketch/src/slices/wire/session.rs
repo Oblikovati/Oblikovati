@@ -51,7 +51,7 @@ impl SketchWireSession {
         self.settings = settings;
     }
 
-    /// The geometry that inference may use in `sketch`; `None` means all geometry.
+    /// The geometry that inference may use in `sketch`; `None` means the lines of the current command.
     ///
     /// # Example
     /// ```
@@ -60,6 +60,25 @@ impl SketchWireSession {
     /// ```
     pub fn inference_scope(&self, sketch: u64) -> Option<&(SketchInferenceScope, Vec<u64>)> {
         self.inference_scopes.get(&sketch)
+    }
+
+    /// Set the geometry that inference may use in `sketch`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_api::types::INFERENCE_SCOPE_ALL_GEOMETRY;
+    /// use oblikovati_sketch::SketchWireSession;
+    /// let mut session = SketchWireSession::default();
+    /// session.set_inference_scope(1, INFERENCE_SCOPE_ALL_GEOMETRY, Vec::new());
+    /// assert_eq!(session.inference_scope(1).map(|(s, _)| s), Some(&INFERENCE_SCOPE_ALL_GEOMETRY));
+    /// ```
+    pub fn set_inference_scope(
+        &mut self,
+        sketch: u64,
+        scope: SketchInferenceScope,
+        entities: Vec<u64>,
+    ) {
+        self.inference_scopes.insert(sketch, (scope, entities));
     }
 
     /// Load host parameter collection and downstream feature dependents before wire dispatch.

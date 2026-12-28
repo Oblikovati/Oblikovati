@@ -25,7 +25,7 @@ use crate::{
 use oblikovati_api::{
     Error,
     types::{
-        INFERENCE_SCOPE_ALL_GEOMETRY, SketchFormatModes, SketchInferenceScope, SketchSettings,
+        INFERENCE_SCOPE_CURRENT_COMMAND, SketchFormatModes, SketchInferenceScope, SketchSettings,
     },
     wire::*,
 };
@@ -352,7 +352,7 @@ pub(super) fn parse_angle_rad(
 }
 
 pub(super) fn default_inference_scope() -> SketchInferenceScope {
-    INFERENCE_SCOPE_ALL_GEOMETRY
+    INFERENCE_SCOPE_CURRENT_COMMAND
 }
 
 pub(super) fn extract_vec2_or_origin(raw: Option<&[f64]>) -> [f64; 2] {
