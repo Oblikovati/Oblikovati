@@ -133,10 +133,11 @@ fn pin_clicked_and_settings_reopened(world: &mut BddWorld) {
         ops::click_ui(world, "Options");
     }
     ops::click_ui(world, "Pin Mini-Toolbar Position");
+    expect::menu_open(world, false);
     ops::click_ui(world, "Options");
 }
 
 #[then("the settings toggle dismisses the menu without canceling Stretch")]
 fn settings_toggle_keeps_stretch(world: &mut BddWorld) {
-    expect::menu_open(world, false);
+    assertions::assert_sketch_tool_active(world);
 }

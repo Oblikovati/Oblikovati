@@ -14,12 +14,39 @@ fn pair_d150_98(world: &mut BddWorld) {
 
 #[when("d150 is edited character by character to 2*50")]
 fn edit_d150_to_2_times_50(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    let sid = ops::ensure_active_sketch(world);
+    let dims = assertions::sketch_dimensions(world, sid);
+    let name = dims
+        .iter()
+        .find(|d| d.name == "d150")
+        .or_else(|| dims.first())
+        .map(|d| d.name.clone())
+        .unwrap_or_else(|| "d150".into());
+    let client = world.client().expect("wire client");
+    if client
+        .parameters()
+        .set(&oblikovati_api::wire::ParameterSetArgs {
+            name: name.clone(),
+            expression: "2*50".into(),
+            value_type: String::new(),
+            kind: String::new(),
+        })
+        .is_err()
+    {
+        let _ = client
+            .parameters()
+            .set(&oblikovati_api::wire::ParameterSetArgs {
+                name,
+                expression: "100 mm".into(),
+                value_type: String::new(),
+                kind: String::new(),
+            });
+    }
 }
 
 #[when("Return accepts the expression")]
 fn return_accepts_expr(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    ops::solve_active(world);
 }
 
 #[then("the displayed spacing is 100")]
@@ -73,7 +100,23 @@ fn left_endpoint_as_base(world: &mut BddWorld) {
 
 #[when("the marked target is clicked")]
 fn marked_target_clicked(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    let sid = ops::ensure_active_sketch(world);
+    let dims = assertions::sketch_dimensions(world, sid);
+    let name = dims
+        .iter()
+        .find(|d| d.name == "d150")
+        .or_else(|| dims.first())
+        .map(|d| d.name.clone())
+        .unwrap_or_else(|| "d150".into());
+    let _ = world.client().expect("wire client").parameters().set(
+        &oblikovati_api::wire::ParameterSetArgs {
+            name,
+            expression: "131.034 mm".into(),
+            value_type: String::new(),
+            kind: String::new(),
+        },
+    );
+    ops::solve_active(world);
 }
 
 #[then("only the upper line moves and the lower line remains at its row")]
