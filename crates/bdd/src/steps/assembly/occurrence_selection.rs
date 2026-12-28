@@ -293,6 +293,10 @@ fn user_selects_select_other(world: &mut BddWorld) {
 
 #[when("the user opens the selection candidate list")]
 fn user_opens_selection_candidate_list(world: &mut BddWorld) {
+    if !active_document_is_assembly(world) {
+        click_widget_live(world, "Show candidates");
+        return;
+    }
     let nodes = world.query_widgets().expect("query accessible widgets");
     let toggle = nodes
         .into_iter()
