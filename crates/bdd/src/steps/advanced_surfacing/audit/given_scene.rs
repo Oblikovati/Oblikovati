@@ -2,7 +2,7 @@
 //! Saved-document audit Given steps (part 2: scene, locators, layers, rigs, #4405).
 
 use super::super::domain_checks::{
-    create_creased_freeform_box, create_keypoint_arc, create_keypoint_circle,
+    create_creased_freeform_box, create_keypoint_arc, create_keypoint_circle, create_keypoint_line,
 };
 use super::super::eval::blackbox::ensure_surface_patch;
 use super::super::ops::fillet::{add_live_surface_fillet, create_perpendicular_fillet_sets};
@@ -33,6 +33,10 @@ use cucumber::{gherkin::Step, given};
     a new blend curve with two blend points\
     )$")]
 fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
+    if step.value == "a keypoint line from 0 0 0 to 20 0 0" {
+        create_keypoint_line(world, "AuditKpLine20", [0.0, 0.0, 0.0], [20.0, 0.0, 0.0]);
+        return;
+    }
     if step.value == "a keypoint circle of radius 10 mm" {
         create_keypoint_circle(world, "AuditKpCircle10", "10 mm");
         return;
