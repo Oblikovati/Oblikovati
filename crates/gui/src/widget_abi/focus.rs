@@ -8,3 +8,22 @@ pub(crate) fn window_has_keyboard(_ui: &imgui::Ui) -> bool {
     // SAFETY: `_ui` proves that a frame is open, which is all that the query needs.
     unsafe { imgui::sys::igIsWindowFocused(flags as i32) }
 }
+
+/// Draw and hit-test a control inside the current window's titlebar band.
+/// Example: `with_titlebar_clip_rect(ui, || { ... })` places a titlebar action above the body.
+pub(crate) fn with_titlebar_clip_rect(ui: &imgui::Ui, draw: impl FnOnce()) {
+    let [wx, wy] = ui.window_pos();
+    let min = imgui::sys::ImVec2 { x: wx, y: wy };
+    let max = imgui::sys::ImVec2 {
+        x: wx + ui.window_size()[0],
+        y: wy + ui.frame_height(),
+    };
+    // SAFETY: `igPushClipRect` and `igPopClipRect` are paired inside the active ImGui window.
+    unsafe {
+        imgui::sys::igPushClipRect(min, max, false);
+    }
+    draw();
+    unsafe {
+        imgui::sys::igPopClipRect();
+    }
+}
