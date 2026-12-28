@@ -9,6 +9,7 @@ use cucumber::{given, then, when};
 #[given("the Model browser tab is active")]
 fn model_active(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
+    verify::record_camera_before(world);
 }
 
 #[when("I open the add-pane menu in the browser header")]
