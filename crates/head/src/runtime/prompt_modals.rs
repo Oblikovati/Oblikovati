@@ -80,11 +80,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The user read the cause in the notice, thus the status bar does not keep it. False when no
     /// notice is open.
     pub(super) fn dismiss_constraint_dialog(&mut self) -> bool {
-        let closed = self.frame.constraint_dialog.take().is_some();
-        if closed {
+        let Some(dialog) = self.frame.constraint_dialog.take() else {
+            return false;
+        };
+        if let Some(command) = self.active_sketch_tool() {
+            if matches!(
+                dialog.kind,
+                GuiConstraintDialogKind::DimensionExists(_)
+                    | GuiConstraintDialogKind::OverConstrainedDimension(_)
+            ) {
+                self.restart_sketch_tool(&command, Some(self.kept_sizes()));
+            }
+            self.show_sketch_tool_panel();
+        } else {
             self.status_message = "Ready".into();
         }
-        closed
+        true
     }
 
     pub(super) fn clear_sketch_operation_prompts(&mut self) {
@@ -323,7 +334,7 @@ fn noticed_dimension(refusal: &str) -> GuiNoticedDimension {
 
 pub(super) fn constraint_dialog_kind_for_error(message: &str) -> Option<GuiConstraintDialogKind> {
     let lower = message.to_ascii_lowercase();
-    if is_smooth_constraint_failure(&lower) {
+    if is_smooth_constraint_failure(&lower) || is_slot_creation_failure(&lower) {
         return Some(GuiConstraintDialogKind::FailedToCreate);
     }
     if lower.contains("already exists")
@@ -338,6 +349,10 @@ pub(super) fn constraint_dialog_kind_for_error(message: &str) -> Option<GuiConst
         return Some(GuiConstraintDialogKind::OverConstrained);
     }
     None
+}
+
+fn is_slot_creation_failure(lower: &str) -> bool {
+    lower.contains("slot overall length")
 }
 
 fn is_smooth_constraint_failure(lower: &str) -> bool {

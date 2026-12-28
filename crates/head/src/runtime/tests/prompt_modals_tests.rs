@@ -314,3 +314,22 @@ fn smooth_constraint_failure_opens_failed_to_create_modal() {
         Some(GuiConstraintDialogKind::FailedToCreate)
     );
 }
+
+#[test]
+fn slot_overall_failure_opens_modal_and_dismiss_restores_tool_prompt() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = seed_constrained_line_sketch(&mut rt);
+    rt.start_command("Sketch.Slot.Overall")
+        .expect("start overall slot");
+    rt.maybe_open_constraint_dialog_for_error(
+        "slot overall length 1, width 2: expected length greater than width",
+    );
+    assert_eq!(
+        rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
+        Some(GuiConstraintDialogKind::FailedToCreate)
+    );
+    rt.handle_shell_action(&GuiShellAction::DismissConstraintDialog);
+    assert!(rt.build_frame_commands().constraint_dialog.is_none());
+    assert_eq!(rt.status_message(), "Select start point");
+}
