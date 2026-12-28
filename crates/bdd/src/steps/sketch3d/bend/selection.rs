@@ -290,11 +290,8 @@ fn right_click_axis_glyph(world: &mut BddWorld) {
     "the adjoining straight segment and the constraint reference line appear in the selection color"
 )]
 fn adjoining_line_and_ref_selected_blue(world: &mut BddWorld) {
-    let text = a11y_text(world);
-    assert!(
-        text.contains("Hide") && text.contains("Delete"),
-        "expected selected constraint context actions (Hide/Delete):\n{text}"
-    );
+    assert_a11y_contains(world, "Hide");
+    assert_a11y_contains(world, "Delete");
 }
 
 #[then("the bend radius annotation remains visible")]

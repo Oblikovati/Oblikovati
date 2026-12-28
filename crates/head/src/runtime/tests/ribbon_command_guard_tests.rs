@@ -44,14 +44,18 @@ const STEP_COMMANDS_WITHOUT_WORK: &[&str] = &[
 fn command_names(sources: &str, families: &[&str]) -> BTreeSet<String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join(sources);
     let mut names = BTreeSet::new();
-    let mut folders = vec![root];
+    let mut folders = vec![root.clone()];
     while let Some(folder) = folders.pop() {
         for entry in std::fs::read_dir(folder).unwrap() {
             let path = entry.unwrap().path();
-            let text = path.to_string_lossy().into_owned();
+            let rel = path
+                .strip_prefix(&root)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .into_owned();
             if path.is_dir() {
                 folders.push(path);
-            } else if text.ends_with(".rs") && !text.contains("test") {
+            } else if rel.ends_with(".rs") && !rel.contains("test") {
                 let source = std::fs::read_to_string(path).unwrap();
                 names.extend(quoted_names(&source, families));
             }
