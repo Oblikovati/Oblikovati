@@ -138,3 +138,59 @@ fn every_side_of_a_bevel_highlights_the_same_region_with_only_an_outer_border() 
         assert_eq!(outline.first(), outline.last());
     }
 }
+
+#[test]
+fn axis_triad_and_compass_record_accessible_annotations() {
+    let mut ctx = crate::test_context::create();
+    ctx.io_mut().display_size = [1000., 800.];
+    ctx.fonts().build_rgba32_texture();
+    let area = WorkspaceArea {
+        left: 200.,
+        top: 100.,
+        right: 980.,
+        bottom: 760.,
+    };
+    let front = GuiViewAxes {
+        right: [1., 0., 0.],
+        up: [0., 1., 0.],
+        toward: [0., 0., 1.],
+    };
+    let layout = GuiOrientationLayout::for_side(120.);
+
+    let guard = crate::accessibility::begin_frame_capture();
+    {
+        let ui = ctx.frame();
+        axis_triad::draw(ui, area, &front);
+        ui.window("##compass-probe").build(|| {
+            draw_compass(ui, &layout, [800., 120.], 1., 90.);
+        });
+    }
+    ctx.render();
+    let widgets = crate::accessibility::finish_frame_capture(guard, [1., 1.]);
+
+    let triad = widgets
+        .iter()
+        .find(|w| w.label == "Axis Triad")
+        .expect("Axis Triad annotation");
+    assert_eq!(triad.value.as_deref(), Some("X=red,Y=green,Z=blue"));
+    assert!(triad.bounds[0] >= area.left - 1. && triad.bounds[3] <= area.bottom + 1.);
+
+    let z = widgets
+        .iter()
+        .find(|w| w.label == "Axis Triad Z")
+        .expect("Axis Triad Z annotation");
+    assert_eq!(z.value.as_deref(), Some("blue"));
+
+    let compass = widgets
+        .iter()
+        .find(|w| w.label == "ViewCube Compass")
+        .expect("ViewCube Compass annotation");
+    assert_eq!(compass.value.as_deref(), Some("N,E,S,W north=90"));
+
+    let north = widgets
+        .iter()
+        .find(|w| w.label == "ViewCube Compass N")
+        .expect("ViewCube Compass N annotation");
+    let cube_cx = 800. + layout.center[0];
+    assert!(north.bounds[0] > cube_cx);
+}

@@ -337,28 +337,35 @@ impl NavigationBar {
         if !self.is_rotating() {
             return;
         }
-        let list = ui.get_background_draw_list();
         let radius = reach * GUIDE_SHARE;
-        let [x, y] = center;
-        crate::declarative::accessible_values::record_annotation(
-            "Orbit Guide",
-            "ring,cross,marks",
-            [x - radius, y - radius, x + radius, y + radius],
-            None,
-        );
-        list.add_circle(center, radius, GUIDE_COLOR)
-            .num_segments(64)
-            .build();
-        list.add_line([x - GUIDE_MARK, y], [x + GUIDE_MARK, y], GUIDE_COLOR)
-            .build();
-        list.add_line([x, y - GUIDE_MARK], [x, y + GUIDE_MARK], GUIDE_COLOR)
-            .build();
-        for [across, down] in [[1., 0.], [-1., 0.], [0., 1.], [0., -1.]] {
-            let outer = [x + across * radius, y + down * radius];
-            let inner = [outer[0] - across * GUIDE_MARK, outer[1] - down * GUIDE_MARK];
-            list.add_line(inner, outer, GUIDE_COLOR).build();
-        }
+        record_orbit_guide(center, radius);
+        draw_guide_ring(&ui.get_background_draw_list(), center, radius);
     }
+}
+
+fn draw_guide_ring(list: &imgui::DrawListMut<'_>, [x, y]: [f32; 2], radius: f32) {
+    list.add_circle([x, y], radius, GUIDE_COLOR)
+        .num_segments(64)
+        .build();
+    list.add_line([x - GUIDE_MARK, y], [x + GUIDE_MARK, y], GUIDE_COLOR)
+        .build();
+    list.add_line([x, y - GUIDE_MARK], [x, y + GUIDE_MARK], GUIDE_COLOR)
+        .build();
+    for [across, down] in [[1., 0.], [-1., 0.], [0., 1.], [0., -1.]] {
+        let outer = [x + across * radius, y + down * radius];
+        let inner = [outer[0] - across * GUIDE_MARK, outer[1] - down * GUIDE_MARK];
+        list.add_line(inner, outer, GUIDE_COLOR).build();
+    }
+}
+
+fn record_orbit_guide([x, y]: [f32; 2], radius: f32) {
+    let bounds = [x - radius, y - radius, x + radius, y + radius];
+    crate::declarative::accessible_values::record_annotation(
+        "Orbit Guide",
+        "ring,cross,marks",
+        bounds,
+        None,
+    );
 }
 fn pointer_pixel(ui: &Ui, request: &GuiFrameRequest) -> [i32; 2] {
     let scale = request.layout_scale();

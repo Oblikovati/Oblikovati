@@ -48,6 +48,15 @@ impl FrameStage<'_> {
         if popup_open {
             self.panels.document_tabs.previews.showing = None;
         }
+        self.draw_operation_dialogs();
+        if self.request.commands.document_pictures_available {
+            let previews = &mut self.panels.document_tabs.previews;
+            previews.enqueue_picture(&mut self.actions);
+        }
+        (popup_open, doubled)
+    }
+
+    fn draw_operation_dialogs(&mut self) {
         let look = ViewportMenuLook {
             icons: self.icons,
             marking_menu_enabled: self.workspace.marking_menu_enabled,
@@ -59,11 +68,6 @@ impl FrameStage<'_> {
         if self.surfaces.operation_dialogs.take_repeat_wheel_request() {
             self.orientation.repeat_wheel();
         }
-        if self.request.commands.document_pictures_available {
-            let previews = &mut self.panels.document_tabs.previews;
-            previews.enqueue_picture(&mut self.actions);
-        }
-        (popup_open, doubled)
     }
 
     pub(super) fn draw_surfaces(

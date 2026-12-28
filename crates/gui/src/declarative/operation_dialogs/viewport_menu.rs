@@ -147,14 +147,8 @@ impl ViewportMenuUi {
         // A flick or a tool started, or the sketch closed, thus the rows are not valid now.
         let menu = menu.filter(|_| flicked.is_none());
         actions.extend(flicked);
-        self.is_shown = draw_popup(
-            ui,
-            state,
-            menu,
-            look,
-            &mut self.repeat_wheel_requested,
-            actions,
-        );
+        let repeat = &mut self.repeat_wheel_requested;
+        self.is_shown = draw_popup(ui, state, menu, look, repeat, actions);
     }
 
     /// The command that a drag of the right button starts. The classic menu has no directions.
@@ -220,18 +214,23 @@ fn draw_popup_body(
     repeat_wheel: &mut bool,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    if look.can_repeat_wheel {
-        if ui.menu_row("Repeat Navigation Wheel") {
-            *repeat_wheel = true;
-        }
-        ui.separator();
-    }
+    draw_repeat_wheel_row(ui, look.can_repeat_wheel, repeat_wheel);
     if shows_sectors(menu, look) {
         draw_sectors(ui, state, menu, look, actions);
     }
     for row in &menu.rows {
         draw_row(ui, state, row, actions);
     }
+}
+
+fn draw_repeat_wheel_row(ui: &Ui, can_repeat: bool, repeat_wheel: &mut bool) {
+    if !can_repeat {
+        return;
+    }
+    if ui.menu_row("Repeat Navigation Wheel") {
+        *repeat_wheel = true;
+    }
+    ui.separator();
 }
 
 /// The classic menu is a list, thus it has no directions.

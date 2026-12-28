@@ -14,6 +14,7 @@ pub(super) fn draw_compass(
     let center = [origin[0] + layout.center[0], origin[1] + layout.center[1]];
     let radius = layout.half + COMPASS_REACH;
     let color = faded(ui.style_color(StyleColor::Text), alpha);
+    record_compass_ring(center, radius, north_degrees);
     ui.get_window_draw_list()
         .add_circle(center, radius, color)
         .num_segments(48)
@@ -22,6 +23,22 @@ pub(super) fn draw_compass(
     for (letter, quarter) in [("N", 0.), ("E", 90.), ("S", 180.), ("W", 270.)] {
         draw_compass_letter(ui, center, radius, north_degrees + quarter, letter, color);
     }
+}
+
+fn record_compass_ring(center: [f32; 2], radius: f32, north_degrees: f32) {
+    let bounds = [
+        center[0] - radius,
+        center[1] - radius,
+        center[0] + radius,
+        center[1] + radius,
+    ];
+    let val = format!("N,E,S,W north={:.0}", north_degrees.rem_euclid(360.));
+    crate::declarative::accessible_values::record_annotation(
+        "ViewCube Compass",
+        &val,
+        bounds,
+        None,
+    );
 }
 
 fn draw_compass_letter(
@@ -35,8 +52,26 @@ fn draw_compass_letter(
     let (sin, cos) = degrees.to_radians().sin_cos();
     let at = [center[0] + sin * radius, center[1] - cos * radius];
     let [width, height] = ui.calc_text_size(letter);
-    ui.get_window_draw_list()
-        .add_text([at[0] - width / 2., at[1] - height / 2.], color, letter);
+    let pos = [at[0] - width / 2., at[1] - height / 2.];
+    ui.get_window_draw_list().add_text(pos, color, letter);
+    if letter == "N" {
+        record_compass_north(pos, [width, height]);
+    }
+}
+
+fn record_compass_north(pos: [f32; 2], [width, height]: [f32; 2]) {
+    let bounds = [
+        pos[0],
+        pos[1],
+        pos[0] + width.max(8.),
+        pos[1] + height.max(8.),
+    ];
+    crate::declarative::accessible_values::record_annotation(
+        "ViewCube Compass N",
+        "N",
+        bounds,
+        None,
+    );
 }
 
 pub(super) fn draw_control(

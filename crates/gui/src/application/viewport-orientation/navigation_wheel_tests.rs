@@ -44,7 +44,10 @@ fn wheel_overlay_records_layout_segments_and_scaled_bounds() {
     };
 
     let full_normal = capture(&mut ctx, &wheel);
-    assert_eq!(full_normal.value.as_deref(), Some("Full Navigation Wheel (8)"));
+    assert_eq!(
+        full_normal.value.as_deref(),
+        Some("Full Navigation Wheel (8)")
+    );
     let normal_w = full_normal.bounds[2] - full_normal.bounds[0];
 
     wheel.options.big_size = 2; // Large

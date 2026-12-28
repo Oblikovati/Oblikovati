@@ -18,18 +18,7 @@ impl NavigationWheel {
         let fill = [r, g, b, OPACITY_ALPHAS[self.options.opacity]];
         let radius = side * RING_SHARE;
         let (rim, hub) = self.layout.tools();
-        let segments = rim.len() + hub.len();
-        crate::declarative::accessible_values::record_annotation(
-            "Navigation Wheel Overlay",
-            &format!("{} ({segments})", self.layout.label()),
-            [
-                center[0] - radius,
-                center[1] - radius,
-                center[0] + radius,
-                center[1] + radius,
-            ],
-            None,
-        );
+        record_wheel_overlay(self.layout.label(), rim.len() + hub.len(), center, radius);
         list.add_circle(center, radius, fill)
             .num_segments(48)
             .filled(true)
@@ -187,6 +176,22 @@ fn draw_tool_ring(
         list.add_text(pos, text, tool);
         record_tool_label(tool, pos, [w, h]);
     }
+}
+
+fn record_wheel_overlay(label: &str, segments: usize, center: [f32; 2], radius: f32) {
+    let bounds = [
+        center[0] - radius,
+        center[1] - radius,
+        center[0] + radius,
+        center[1] + radius,
+    ];
+    let val = format!("{label} ({segments})");
+    crate::declarative::accessible_values::record_annotation(
+        "Navigation Wheel Overlay",
+        &val,
+        bounds,
+        None,
+    );
 }
 
 fn record_tool_label(tool: &str, pos: [f32; 2], [w, h]: [f32; 2]) {
