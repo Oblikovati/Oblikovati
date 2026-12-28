@@ -253,6 +253,7 @@ fn sketch_contains_two_corners(world: &mut BddWorld) {
 
 #[when("the user clicks the first shared corner")]
 fn click_first_shared_corner(world: &mut BddWorld) {
+    expect::panel_open(world, &["Bend"], true);
     crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
         world,
         SKETCH3_D_ENTITY_LINE.0.as_ref(),
@@ -269,9 +270,10 @@ fn click_first_shared_corner(world: &mut BddWorld) {
 #[then("a rounded curve appears at the first corner")]
 #[then("the first rounded corner remains")]
 fn first_rounded_curve_present(world: &mut BddWorld) {
+    let status = crate::steps::sketch3d::constraint_ops::status_text(world);
     assert!(
         count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref()) >= 1,
-        "expected first bend arc to exist"
+        "expected first bend arc to exist (status={status:?})"
     );
 }
 
@@ -293,10 +295,14 @@ fn click_second_shared_corner(world: &mut BddWorld) {
 #[then("a second rounded curve appears at the second corner")]
 #[then("both rounded curves remain in the sketch")]
 fn two_rounded_curves_present(world: &mut BddWorld) {
-    assert_eq!(
+    let settled = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+        (count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref()) == 2).then_some(())
+    });
+    assert!(
+        settled.is_some(),
+        "expected 2 bend arcs in the active 3D sketch, got {} (status={:?})",
         count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref()),
-        2,
-        "expected 2 bend arcs in the active 3D sketch"
+        crate::steps::sketch3d::constraint_ops::status_text(world),
     );
 }
 

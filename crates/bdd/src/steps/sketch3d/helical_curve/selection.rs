@@ -42,9 +42,9 @@ fn start_helical_curve_in_sketch1(world: &mut BddWorld) {
 
 #[given("the user places two axis points and a helix start point")]
 fn place_two_axis_points_and_start(world: &mut BddWorld) {
-    click_viewport(world, -120, 40);
-    click_viewport(world, -120, -40);
-    click_viewport(world, -90, 40);
+    click_viewport(world, 60, 40);
+    click_viewport(world, 60, -40);
+    click_viewport(world, 90, 40);
 }
 
 #[given("the user accepts the preview and no sketch command is active")]
@@ -52,6 +52,9 @@ fn place_two_axis_points_and_start(world: &mut BddWorld) {
 fn accept_preview_no_command_active(world: &mut BddWorld) {
     if world.find_widget("OK").is_ok() {
         click_control(world, "OK");
+        let _ = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+            (count_kind(world, SKETCH3_D_ENTITY_HELICAL.0.as_ref()) >= 1).then_some(())
+        });
     } else {
         add_default_helix(world);
     }
@@ -101,7 +104,7 @@ fn context_menu_offers_copy_curvature_export(world: &mut BddWorld) {
     assert_a11y_contains(world, "Export Object");
 }
 
-fn helix_start_endpoint(world: &BddWorld) -> [f64; 3] {
+fn helix_key_points(world: &BddWorld) -> ([f64; 3], [f64; 3], [f64; 3]) {
     let sid = crate::steps::sketch3d::arc::live::sketch_index(world);
     let helix = crate::steps::sketch3d::constraint_ops::first_entity_of_kind(
         world,
@@ -109,12 +112,72 @@ fn helix_start_endpoint(world: &BddWorld) -> [f64; 3] {
         SKETCH3_D_ENTITY_HELICAL.0.as_ref(),
     );
     let pts = helix.points.as_deref().expect("helix points");
-    let p = pts
-        .get(2)
-        .or_else(|| pts.first())
-        .and_then(Option::as_deref)
-        .expect("helix start point");
-    [p[0], p[1], p[2]]
+    let at = |i: usize| {
+        let p = pts[i].as_deref().expect("helix point");
+        [p[0], p[1], p[2]]
+    };
+    (at(0), at(1), at(2))
+}
+
+fn helix_start_endpoint(world: &BddWorld) -> [f64; 3] {
+    helix_key_points(world).2
+}
+
+fn aim_at_helix_axis(world: &mut BddWorld, crossing: bool, tag: &str) {
+    let (a0, a1, s) = helix_key_points(world);
+    let mid: [f64; 3] = std::array::from_fn(|i| 0.5 * (a0[i] + a1[i]));
+    let unit = helix_view_unit(a0, a1, s, crossing);
+    let eye: [f64; 3] = std::array::from_fn(|i| mid[i] + 5.0 * unit[i]);
+    let up = if unit[1].abs() > 0.9 {
+        [0.0, 0.0, 1.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    set_helix_camera(world, eye, mid, up, tag);
+}
+
+fn helix_view_unit(a0: [f64; 3], a1: [f64; 3], s: [f64; 3], crossing: bool) -> [f64; 3] {
+    let r = [s[0] - a0[0], s[1] - a0[1], s[2] - a0[2]];
+    let ax = [a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]];
+    let dir = if crossing {
+        r
+    } else {
+        [
+            ax[1] * r[2] - ax[2] * r[1],
+            ax[2] * r[0] - ax[0] * r[2],
+            ax[0] * r[1] - ax[1] * r[0],
+        ]
+    };
+    let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2])
+        .sqrt()
+        .max(1e-6);
+    [dir[0] / len, dir[1] / len, dir[2] / len]
+}
+
+fn set_helix_camera(world: &mut BddWorld, eye: [f64; 3], mid: [f64; 3], up: [f64; 3], tag: &str) {
+    let pt = |v: [f64; 3]| oblikovati_api::types::Point {
+        x: v[0],
+        y: v[1],
+        z: v[2],
+    };
+    let args = oblikovati_api::wire::SetCameraArgs {
+        eye: pt(eye),
+        target: pt(mid),
+        up: oblikovati_api::types::Vector {
+            x: up[0],
+            y: up[1],
+            z: up[2],
+        },
+        fov: 45.0_f64.to_radians(),
+        ..Default::default()
+    };
+    let _ = world
+        .client()
+        .expect("wire client")
+        .view()
+        .set_camera(&args)
+        .expect("view.setCamera");
+    verify_frame(world, tag);
 }
 
 fn aim_at_helix_endpoint(world: &mut BddWorld, tag: &str) {
@@ -142,6 +205,7 @@ fn list_includes_point_and_curve(world: &mut BddWorld) {
 
 #[when("the user right-clicks an unobstructed interior portion of the dotted helix axis")]
 fn right_click_interior_dotted_axis(world: &mut BddWorld) {
+    aim_at_helix_axis(world, false, "helix-axis-right-click");
     right_click_viewport(world, 0, 0);
 }
 
@@ -163,7 +227,9 @@ fn marking_menu_omits_edit_helical_curve(world: &mut BddWorld) {
 
 #[when("the user right-clicks the diameter annotation text")]
 fn right_click_diameter_annotation(world: &mut BddWorld) {
-    right_click_viewport(world, 45, -20);
+    let (a0, _, s) = helix_key_points(world);
+    let at = std::array::from_fn(|i| 0.5 * (a0[i] + s[i]));
+    crate::steps::sketch3d::constraint_ops::aim_and_right_click_3d_point(world, at);
 }
 
 #[then("the annotation is highlighted in the selection color")]
@@ -189,7 +255,19 @@ fn click_endpoint_and_choose_point(world: &mut BddWorld) {
     aim_at_helix_endpoint(world, "helix-endpoint-choose-point");
     click_viewport(world, 0, 0);
     click_control(world, "Show candidates");
-    click_control(world, "Point");
+    let at = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+        let nodes = world.query_widgets().ok()?;
+        nodes
+            .iter()
+            .any(|n| n.name == "Close candidates")
+            .then_some(())?;
+        nodes
+            .into_iter()
+            .find(|n| n.name.ends_with("Point (3D Sketch1)"))?
+            .center()
+    })
+    .expect("expected Point (3D Sketch1) candidate in open list");
+    world.click_at(at).expect("click Point candidate");
 }
 
 #[then(
@@ -238,7 +316,8 @@ fn view_shows_helix_crossing_axis(world: &mut BddWorld) {
 
 #[when("the user clicks that crossing and opens the selection candidate list")]
 fn click_crossing_and_open_candidates(world: &mut BddWorld) {
-    click_viewport(world, 0, 10);
+    aim_at_helix_axis(world, true, "helix-axis-crossing");
+    click_viewport(world, 0, 0);
     click_control(world, "Show candidates");
 }
 
@@ -253,7 +332,7 @@ fn list_contains_two_curve_entries(world: &mut BddWorld) {
 
 #[when("the user chooses the candidate corresponding to the dotted axis")]
 fn choose_dotted_axis_candidate(world: &mut BddWorld) {
-    click_control(world, "Curve");
+    click_control(world, "2. Curve (3D Sketch1)");
 }
 
 #[then("the dotted axis appears in the selection color")]
@@ -278,7 +357,11 @@ fn select_dotted_axis_at_crossing(world: &mut BddWorld) {
 
 #[when("the user clicks an unobstructed interior portion of the helical curve without a modifier")]
 fn click_interior_helical_curve(world: &mut BddWorld) {
-    click_viewport(world, 30, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_HELICAL.0.as_ref(),
+        0,
+    );
 }
 
 #[given("the helical curve is selected")]
@@ -288,5 +371,6 @@ fn helical_curve_is_selected(world: &mut BddWorld) {
 
 #[when("the user clicks an unobstructed interior portion of the dotted axis without a modifier")]
 fn click_interior_dotted_axis(world: &mut BddWorld) {
+    aim_at_helix_axis(world, false, "helix-axis-click");
     click_viewport(world, 0, 0);
 }

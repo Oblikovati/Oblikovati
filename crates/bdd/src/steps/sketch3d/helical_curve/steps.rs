@@ -144,16 +144,18 @@ fn dialog_closes_and_preview_disappears(world: &mut BddWorld) {
 
 #[when("the user clicks the Helix Ends tab")]
 fn click_helix_ends_tab(world: &mut BddWorld) {
-    let _ = world.click_widget("Helical Shape");
     click_control(world, "Helix Ends");
 }
 
 #[then("Start and End are set to Natural")]
 fn start_and_end_natural(world: &mut BddWorld) {
-    let text = a11y_text(world);
+    let settled = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+        (a11y_text(world).matches("Natural").count() >= 2).then_some(())
+    });
     assert!(
-        text.matches("Natural").count() >= 2,
-        "expected Start and End to be Natural:\n{text}"
+        settled.is_some(),
+        "expected Start and End to be Natural:\n{}",
+        a11y_text(world)
     );
 }
 

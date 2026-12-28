@@ -121,7 +121,10 @@ fn green_endpoint_markers(world: &mut BddWorld) {
 
 #[then("the status prompt reads \"Release to accept position, press ESC to cancel\"")]
 fn reposition_status_prompt(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Release to accept position, press ESC to cancel");
+    crate::steps::sketch3d::shared_live::assert_status_contains_or_a11y(
+        world,
+        "Release to accept position, press ESC to cancel",
+    );
 }
 
 #[then("the segment returns to its unselected purple appearance")]
