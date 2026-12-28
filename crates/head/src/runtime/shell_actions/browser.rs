@@ -95,10 +95,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             C::OccurrenceOrigin { path, item } => {
                 self.click_occurrence(document, path, Some(item.reference()))
             }
+            C::OccurrenceUcs { path, id } => {
+                self.click_occurrence(document, path, Some(&format!("ucs/{}", id.0)))
+            }
             C::Relationship { id, choice } => self.relationship_choice(*id, *choice),
             C::AssemblyFeature { id, choice } => self.assembly_feature_choice(*id, *choice),
             C::ComponentPattern { id, choice } => self.pattern_choice(*id, *choice),
-            C::ShowFeatureDimensions(None) | C::HoverDatumFeature(_) => Ok(()),
+            _ => self.run_passive_browser_choice(choice),
+        }
+    }
+
+    fn run_passive_browser_choice(&self, choice: &GuiBrowserChoice) -> Result<(), String> {
+        match choice {
+            GuiBrowserChoice::ShowFeatureDimensions(None)
+            | GuiBrowserChoice::HoverDatumFeature(_) => Ok(()),
             other => Err(unavailable(other)),
         }
     }

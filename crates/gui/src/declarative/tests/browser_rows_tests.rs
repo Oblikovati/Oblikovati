@@ -119,6 +119,7 @@ pub(super) fn bolt() -> GuiBrowserOccurrence {
         bom_override: String::new(),
         deferred: false,
         error: None,
+        ucs: Vec::new(),
         relationships: Vec::new(),
         children: Vec::new(),
     }
@@ -464,4 +465,18 @@ fn a_scan_row_shows_its_points_or_that_it_cannot_be_read() {
     assert!(asks(&probe.choose(row, "Visibility"), &hide));
     let delete = GuiBrowserChoice::DeleteScan("Cloud1".into());
     assert!(asks(&probe.choose(row, "Delete"), &delete));
+}
+
+#[test]
+fn an_occurrence_ucs_row_emits_occurrence_ucs_choice() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    let occ = &mut probe.request.commands.browser.as_mut().unwrap().occurrences[0];
+    let id = oblikovati_foundation::DatumFeatureId(4);
+    occ.ucs.push((id, "UCS1".into()));
+    let path = occ.path.clone();
+    open_branch(&mut probe, "Bolt:1");
+    let actions = probe.press("UCS1", GuiPointerButton::Left);
+    let expected = GuiBrowserChoice::OccurrenceUcs { path, id };
+    assert!(asks(&actions, &expected));
 }

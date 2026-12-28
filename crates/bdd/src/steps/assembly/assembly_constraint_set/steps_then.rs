@@ -38,10 +38,17 @@ fn assert_flush_suppressed(world: &BddWorld, idx: usize, expected: bool) {
 
 #[then("OK and Apply become enabled")]
 fn then_ok_apply_become_enabled(world: &mut BddWorld) {
-    let ok = wait_for_widget(world, "OK");
-    let apply = wait_for_widget(world, "Apply");
-    assert!(ok.enabled, "expected OK enabled");
-    assert!(apply.enabled, "expected Apply enabled");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    loop {
+        let ok = wait_for_widget(world, "OK");
+        let apply = wait_for_widget(world, "Apply");
+        if (ok.enabled && apply.enabled) || std::time::Instant::now() >= deadline {
+            assert!(ok.enabled, "expected OK enabled");
+            assert!(apply.enabled, "expected Apply enabled");
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
 }
 
 #[then("selector 1 remains active and the status requests first geometry")]

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Rows of the Model browser from the wire DTOs of the active document.
 
-use super::ProjectionKey;
+use super::{DesktopRuntime, ProjectionKey};
 use oblikovati_api::wire::{BodyInfo, OccurrenceInfo, OccurrencesResult, Sketch3DInfo, SketchInfo};
 use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
 use oblikovati_gui::{
@@ -9,6 +9,7 @@ use oblikovati_gui::{
     GuiBrowserSketch, GuiModelBrowser, GuiOccurrencePath, GuiSketchLineStyle,
     declarative::model_browser::BrowserFeatureRow,
 };
+use oblikovati_workspace::DocumentFiles;
 
 pub(super) fn features(rows: &[BrowserFeatureRow]) -> Vec<GuiBrowserFeature> {
     rows.iter()
@@ -250,14 +251,46 @@ fn occurrence(path: GuiOccurrencePath, info: OccurrenceInfo, children: Vec<Row>)
         disabled: !info.enabled,
         grounded: info.grounded,
         virtual_: info.virtual_,
-        bom_default: String::new(),
-        bom_override: String::new(),
-        model_state: String::new(),
-        file: String::new(),
-        deferred: false,
-        error: None,
-        relationships: Vec::new(),
         children,
+        ..Row::default()
+    }
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Populate each top-level occurrence row with the unsuppressed UCS features of its part (#4433).
+    pub(super) fn populate_occurrence_ucs(&self, rows: &mut [GuiBrowserOccurrence]) {
+        let Some(asm) = self
+            .workspace
+            .active_document()
+            .and_then(|doc| doc.as_assembly())
+        else {
+            return;
+        };
+        let occs = asm.document().occurrences();
+        for (row, occ) in rows.iter_mut().zip(occs) {
+            row.ucs = self.occurrence_ucs_rows(occ.session_id);
+        }
+    }
+
+    fn occurrence_ucs_rows(&self, occurrence: u64) -> Vec<(DatumFeatureId, String)> {
+        let Ok(Some(doc_id)) = self.workspace.document_of_component(occurrence) else {
+            return Vec::new();
+        };
+        let Some(part) = self
+            .workspace
+            .documents()
+            .get(&doc_id)
+            .and_then(|doc| doc.as_part())
+        else {
+            return Vec::new();
+        };
+        part.document()
+            .features()
+            .features()
+            .iter()
+            .filter(|f| !f.suppressed() && f.definition().kind() == "ucs")
+            .map(|f| (DatumFeatureId(f.id().0), f.name().to_owned()))
+            .collect()
     }
 }
 

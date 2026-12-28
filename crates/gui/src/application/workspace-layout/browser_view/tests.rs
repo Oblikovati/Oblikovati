@@ -66,6 +66,7 @@ fn occurrence_search_keeps_nested_ancestors() {
         bom_override: String::new(),
         deferred: false,
         error: None,
+        ucs: Vec::new(),
         relationships: Vec::new(),
         children,
     };

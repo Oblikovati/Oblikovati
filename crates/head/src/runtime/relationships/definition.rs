@@ -42,14 +42,19 @@ pub(super) fn requests(
 }
 
 /// A Constraint Set aligns two User Coordinate Systems by emitting three zero-offset Flush
-/// constraints on their XY, YZ, and XZ planes.
+/// constraints on their XY, YZ, and XZ planes. Checking Suppress suppresses only the third
+/// generated Flush so the first two still align the occurrences until the third is restored (#4433).
 fn constraint_set_requests(draft: &GuiConstraintDraft) -> Result<Vec<RelationshipRequest>, String> {
     let (a, b) = (&draft.sides[0][0], &draft.sides[1][0]);
     if !a.entity.starts_with("ucs/") || !b.entity.starts_with("ucs/") {
         return Err(CONSTRAINT_SET_ERR.into());
     }
-    let flush = |plane| constraint_set_flush(a, b, plane, draft.suppressed);
-    Ok(["xy", "yz", "xz"].into_iter().map(flush).collect())
+    let flush = |(idx, plane)| constraint_set_flush(a, b, plane, draft.suppressed && idx == 2);
+    Ok(["yz", "xz", "xy"]
+        .into_iter()
+        .enumerate()
+        .map(flush)
+        .collect())
 }
 
 fn constraint_set_flush(
