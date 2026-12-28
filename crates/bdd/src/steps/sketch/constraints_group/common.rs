@@ -192,8 +192,7 @@ fn shares_endpoint(a: &SketchEntityInfo, b: &SketchEntityInfo) -> bool {
 
 pub(super) fn resolve_smooth_pair(world: &mut BddWorld, sid: i64) -> Vec<u64> {
     let entities = list_sketch_entities(world, sid);
-    let splines: Vec<&SketchEntityInfo> =
-        entities.iter().filter(|e| e.kind == "spline").collect();
+    let splines: Vec<&SketchEntityInfo> = entities.iter().filter(|e| e.kind == "spline").collect();
     for (idx, a) in splines.iter().enumerate() {
         if let Some(b) = splines[idx + 1..].iter().find(|b| shares_endpoint(a, b)) {
             return vec![a.id, b.id];

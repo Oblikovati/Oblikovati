@@ -30,16 +30,14 @@ fn measured_length_20mm(world: &mut BddWorld) {
 
 #[given("the user edits Sketch2 d0 from 10 mm to 20 mm and finishes that sketch in this session")]
 fn given_edit_sketch2_d0_and_finish(world: &mut BddWorld) {
-    let _ = world
-        .client()
-        .expect("wire client")
-        .parameters()
-        .set(&oblikovati_api::wire::ParameterSetArgs {
+    let _ = world.client().expect("wire client").parameters().set(
+        &oblikovati_api::wire::ParameterSetArgs {
             name: "d0".into(),
             expression: "20 mm".into(),
             value_type: String::new(),
             kind: String::new(),
-        });
+        },
+    );
 }
 
 #[then("source Sketch2 reopens with the 20 value retained")]

@@ -173,9 +173,11 @@ fn chamfer_first_two_lines(world: &mut BddWorld) {
         .collect();
     let pair = lines.iter().enumerate().find_map(|(i, &(a0, a1))| {
         lines[i + 1..].iter().find_map(|&(b0, b1)| {
-            let adj = [a0, a1]
-                .iter()
-                .any(|p| [b0, b1].iter().any(|q| (p[0] - q[0]).hypot(p[1] - q[1]) < 1e-2));
+            let adj = [a0, a1].iter().any(|p| {
+                [b0, b1]
+                    .iter()
+                    .any(|q| (p[0] - q[0]).hypot(p[1] - q[1]) < 1e-2)
+            });
             adj.then_some((
                 [(a0[0] + a1[0]) * 0.5, (a0[1] + a1[1]) * 0.5],
                 [(b0[0] + b1[0]) * 0.5, (b0[1] + b1[1]) * 0.5],
