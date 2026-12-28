@@ -5,12 +5,13 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         panel,
-        patterns_work_group::ops::{assert_body_count_at_least, select_refs, work_plane_count},
+        patterns_work_group::ops::{assert_body_count_at_least, top_planar_face, work_plane_count},
         preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
             execute_part_command, right_click_part_widget,
         },
+        solid_pick,
     },
     world::BddWorld,
 };
@@ -29,7 +30,8 @@ fn waiting_for_reference_with_solid(world: &mut BddWorld) {
 
 #[when("the user selects the top planar face")]
 fn select_top_planar_face(world: &mut BddWorld) {
-    select_refs(world, &["body/0/face/0"]);
+    let top = top_planar_face(world, 0);
+    solid_pick::click_face(world, 0, &top.key);
 }
 
 #[then("an in-canvas distance field and plane preview appear")]
@@ -53,7 +55,7 @@ fn create_default_freeform_box_and_reopen(world: &mut BddWorld) {
     click_part_widget(world, "OK");
     click_part_widget(world, "Finish Freeform");
     right_click_part_widget(world, "Form1");
-    click_part_widget(world, "Edit Form");
+    click_part_widget(world, "Edit Feature");
 }
 
 #[given("the previously accepted freeform Box is open for editing")]
