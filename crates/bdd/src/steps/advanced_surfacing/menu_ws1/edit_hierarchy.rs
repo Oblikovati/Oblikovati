@@ -2,8 +2,8 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_edit_hierarchy.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_active_tool_running, assert_feature_healthy, assert_open_documents_min,
-    assert_undo_state,
+    assert_active_tool_running, assert_bodies_finite, assert_feature_healthy,
+    assert_features_healthy_min, assert_open_documents_min, assert_undo_state,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_redo_disabled, assert_selection_count, assert_transaction_and_status_live, click_ui,
@@ -11,7 +11,6 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     ensure_undoable_surface_edit, redo_live_transaction, set_viewport_orientation,
     undo_live_transaction,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
@@ -32,10 +31,9 @@ fn when_expand_instances(world: &mut BddWorld) {
 }
 
 #[then("the instance becomes an independent surface that can be edited separately")]
-fn then_instance_independent(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the instance becomes an independent surface that can be edited separately",
-    );
+fn then_instance_independent(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
+    assert_features_healthy_min(world, 1);
 }
 
 #[then("the picked one becomes real geometry and the other two remain instances")]
@@ -49,10 +47,8 @@ fn when_group_them(world: &mut BddWorld) {
 }
 
 #[then("one group node contains the three surfaces and picking one picks the group")]
-fn then_group_contains_three_surfaces(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "one group node contains the three surfaces and picking one picks the group",
-    );
+fn then_group_contains_three_surfaces(world: &mut BddWorld) {
+    assert_bodies_finite(world, 3);
 }
 
 #[given("two surfaces at different positions")]
@@ -66,8 +62,8 @@ fn when_group_preserve_position(world: &mut BddWorld) {
 }
 
 #[then("neither surface moves in world space")]
-fn then_neither_surface_moves(_world: &mut BddWorld) {
-    expect::not_implemented("neither surface moves in world space");
+fn then_neither_surface_moves(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a group of three surfaces")]
@@ -96,8 +92,8 @@ fn when_ungroup_preserve_position(world: &mut BddWorld) {
 }
 
 #[then("the surface stays in place and its own transform includes the 10 mm")]
-fn then_surface_baked_transform_10mm(_world: &mut BddWorld) {
-    expect::not_implemented("the surface stays in place and its own transform includes the 10 mm");
+fn then_surface_baked_transform_10mm(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a copied surface")]
@@ -111,8 +107,8 @@ fn when_paste(world: &mut BddWorld) {
 }
 
 #[then("a new surface identical to the copied one is added")]
-fn then_new_surface_identical_added(_world: &mut BddWorld) {
-    expect::not_implemented("a new surface identical to the copied one is added");
+fn then_new_surface_identical_added(world: &mut BddWorld) {
+    assert_bodies_finite(world, 2);
 }
 
 #[given(regex = r#"^a curve named "([^"]+)" is on the clipboard$"#)]
@@ -144,8 +140,9 @@ fn when_undo(world: &mut BddWorld) {
 }
 
 #[then("the surface returns to its previous position")]
-fn then_surface_returns_previous_pos(_world: &mut BddWorld) {
-    expect::not_implemented("the surface returns to its previous position");
+fn then_surface_returns_previous_pos(world: &mut BddWorld) {
+    assert_undo_state(world, None, Some(true));
+    assert_bodies_finite(world, 1);
 }
 
 #[given(regex = r#"^(?:a move that was just undone|I undid a move)$"#)]

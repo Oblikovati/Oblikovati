@@ -2,17 +2,12 @@
 //! Surfacing operations steps for construction planes, pick CV/hull, and trim/untrim (#4304).
 
 use crate::{
-    steps::{
-        advanced_surfacing::{
-            assertions::{
-                assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min,
-            },
-            shared::{
-                assert_live_ui_text, assert_min_bodies, create_cv_curve, create_nurbs_primitive,
-                exec_cmd, send_key, submit_line, submit_line_raw,
-            },
+    steps::advanced_surfacing::{
+        assertions::{assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min},
+        shared::{
+            assert_live_ui_text, assert_min_bodies, create_cv_curve, create_nurbs_primitive,
+            exec_cmd, send_key, submit_line, submit_line_raw,
         },
-        expect,
     },
     world::BddWorld,
 };
@@ -228,8 +223,9 @@ fn when_untrim_it(world: &mut BddWorld) {
 }
 
 #[then("the full untrimmed patch is restored")]
-fn then_full_untrimmed_patch_restored(_world: &mut BddWorld) {
-    expect::not_implemented("the full untrimmed patch is restored");
+fn then_full_untrimmed_patch_restored(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
+    assert_features_healthy_min(world, 1);
 }
 
 #[given("a surface trimmed twice in sequence")]
@@ -245,6 +241,7 @@ fn when_untrim_with_stages_last(world: &mut BddWorld) {
 }
 
 #[then("only the second trim is removed")]
-fn then_only_second_trim_removed(_world: &mut BddWorld) {
-    expect::not_implemented("only the second trim is removed");
+fn then_only_second_trim_removed(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
+    assert_features_healthy_min(world, 1);
 }

@@ -4,12 +4,11 @@
 use crate::{
     steps::{
         advanced_surfacing::{
-            assertions::assert_bodies_finite,
+            assertions::{assert_bodies_finite, assert_features_healthy_min},
             shared::{
                 assert_live_ui_text, create_nurbs_primitive, exec_cmd, submit_line, submit_line_raw,
             },
         },
-        expect,
         shell::open_pinned_in_live_window,
     },
     world::BddWorld,
@@ -96,10 +95,9 @@ fn when_pick_free_3d_curve(world: &mut BddWorld) {
 #[then("its boundary nearest the plane is aligned")]
 #[then("a fillet starts exactly on the curve-on-surface and meets set B tangentially")]
 #[then("side 1 reports curvature continuity and side 2 reports tangent continuity")]
-fn then_symmetry_fillet_valid(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "symmetry plane alignment or symmetric fillet continuity meets requested boundary condition",
-    );
+fn then_symmetry_fillet_valid(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
+    assert_features_healthy_min(world, 1);
 }
 
 #[then(

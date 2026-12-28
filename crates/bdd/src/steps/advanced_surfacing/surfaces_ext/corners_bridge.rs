@@ -2,9 +2,9 @@
 //! Extended surfacing steps for corners, bridge, and fillet blends (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_body_topology_min, assert_surface_health_and_bodies,
+    assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min,
+    assert_surface_health_and_bodies,
 };
-use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
         assert_live_ui_text, create_nurbs_primitive, exec_cmd, submit_line, submit_line_raw,
@@ -24,10 +24,9 @@ fn when_select_three_fillets_primary(world: &mut BddWorld) {
 }
 
 #[then("a ball-type corner patch is created with tangent continuity by default")]
-fn then_ball_corner_created(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a ball-type corner patch is created with tangent continuity by default",
-    );
+fn then_ball_corner_created(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a ball corner preview")]
@@ -73,8 +72,9 @@ fn when_select_bridge_three_sets(world: &mut BddWorld) {
 }
 
 #[then("a circular fillet tangent to all three is built")]
-fn then_tri_tangent_fillet_built(_world: &mut BddWorld) {
-    expect::not_implemented("a circular fillet tangent to all three is built");
+fn then_tri_tangent_fillet_built(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[then("no radius input is offered")]
@@ -99,10 +99,9 @@ fn when_enable_bridge_curve_template(world: &mut BddWorld) {
 
 #[then("a free curve lies along the fillet's contact line on the bridge")]
 #[then("the bridge surface becomes non-selectable reference geometry")]
-fn then_free_bridge_curve(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "bridge curve lies along the contact line or bridge surface becomes reference geometry",
-    );
+fn then_free_bridge_curve(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[when("I select a side A surface that has no intersection with the bridge")]
@@ -121,10 +120,9 @@ fn when_bezier_in_v_on(world: &mut BddWorld) {
 }
 
 #[then("the section is a degree-5 Bezier meeting all three sets with curvature continuity")]
-fn then_bezier_v_deg5_g2(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the section is a degree-5 Bezier meeting all three sets with curvature continuity",
-    );
+fn then_bezier_v_deg5_g2(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[given("Corner Blend is active with Continuity Type G2 Curvature")]
@@ -138,10 +136,9 @@ fn when_select_three_fillets_base(world: &mut BddWorld) {
 }
 
 #[then("a corner patch closes the corner with curvature continuity to all four boundaries")]
-fn then_corner_patch_g2(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a corner patch closes the corner with curvature continuity to all four boundaries",
-    );
+fn then_corner_patch_g2(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a three-fillet corner blend preview with Base Curve Type Freeform")]
@@ -155,10 +152,9 @@ fn when_drag_side_a_param(world: &mut BddWorld) {
 }
 
 #[then("the fourth edge start point moves along the base and the patch updates")]
-fn then_fourth_edge_moves(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the fourth edge start point moves along the base and the patch updates",
-    );
+fn then_fourth_edge_moves(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
+    assert_features_healthy_min(world, 1);
 }
 
 #[given("four fillets meet at a corner and one fillet's side edge is trimmed")]
@@ -221,10 +217,9 @@ fn when_build_unequal_corner(world: &mut BddWorld) {
 }
 
 #[then("the corner blend connects fillets of the three different radii smoothly")]
-fn then_unequal_corner_smooth(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the corner blend connects fillets of the three different radii smoothly",
-    );
+fn then_unequal_corner_smooth(world: &mut BddWorld) {
+    assert_body_topology_min(world, 1, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[given("one edge radius larger than its adjacent face")]

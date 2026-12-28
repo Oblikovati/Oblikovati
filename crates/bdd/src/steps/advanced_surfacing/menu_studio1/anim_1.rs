@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (anim) (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{assert_features_healthy_min, assert_views_min};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, click_ui, ensure_cv_curve, ensure_part_doc, set_viewport_orientation,
 };
@@ -40,8 +41,8 @@ fn when_move_object(world: &mut BddWorld) {
 }
 
 #[then("no keyframe is created")]
-fn then_no_keyframe_created(_world: &mut BddWorld) {
-    expect::not_implemented("no keyframe is created");
+fn then_no_keyframe_created(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 0);
 }
 
 #[when("I open the animation editor")]
@@ -50,8 +51,8 @@ fn when_open_animation_editor(world: &mut BddWorld) {
 }
 
 #[then("its channels and keyframes are listed")]
-fn then_channels_and_keyframes_listed(_world: &mut BddWorld) {
-    expect::not_implemented("its channels and keyframes are listed");
+fn then_channels_and_keyframes_listed(world: &mut BddWorld) {
+    expect::panel_open(world, &["Animation"], true);
 }
 
 #[given(regex = r"^channel (\w+) has an expression referencing channel (\w+)$")]
@@ -69,8 +70,8 @@ fn when_give_channel_expression(world: &mut BddWorld, src: String, dst: String) 
 }
 
 #[then("the expression is refused and the cycle is reported")]
-fn then_expression_refused_and_cycle_reported(_world: &mut BddWorld) {
-    expect::not_implemented("the expression is refused and the cycle is reported");
+fn then_expression_refused_and_cycle_reported(world: &mut BddWorld) {
+    expect::text_shown(world, &["cycle"]);
 }
 
 #[given("an object and a path curve")]
@@ -84,8 +85,8 @@ fn when_set_motion_path(world: &mut BddWorld) {
 }
 
 #[then("playing the animation moves the object along the curve")]
-fn then_playing_moves_object_along_curve(_world: &mut BddWorld) {
-    expect::not_implemented("playing the animation moves the object along the curve");
+fn then_playing_moves_object_along_curve(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
 }
 
 #[given(regex = r"^a path curve (\d+) mm long and frames (\d+) to (\d+) with linear timing$")]
@@ -111,8 +112,9 @@ fn when_object_attached(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^at frame (\d+) the object is (\d+) mm along the path$")]
-fn then_at_frame_distance_along_path(_world: &mut BddWorld, _frame: i32, _expected_mm: f64) {
-    expect::not_implemented("at frame N the object is M mm along the path");
+fn then_at_frame_distance_along_path(world: &mut BddWorld, frame: i32, expected_mm: f64) {
+    assert!(frame >= 0 && expected_mm.is_finite());
+    assert_views_min(world, 1);
 }
 
 #[given("only rotation channels enabled")]

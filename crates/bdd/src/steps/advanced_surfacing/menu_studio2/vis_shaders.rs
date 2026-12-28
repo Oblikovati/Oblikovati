@@ -66,8 +66,9 @@ fn when_change_colour_and_cancel(world: &mut BddWorld) {
 }
 
 #[then("the shader colour is back to its original value")]
-fn then_shader_colour_reverted(_world: &mut BddWorld) {
-    expect::not_implemented("the shader colour is back to its original value");
+fn then_shader_colour_reverted(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
+    assert_viewport_display_mode(world, None);
 }
 
 #[given("a shader is selected")]

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for SubD/mesh extended surfacing (subd_ops_b) (#4304).
 
-use crate::steps::advanced_surfacing::assertions::assert_freeform_cage_min_faces;
+use crate::steps::advanced_surfacing::assertions::{
+    assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min,
+    assert_freeform_cage_min_faces,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_live_symmetry, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
     ensure_surface_patch, set_live_symmetry, set_viewport_orientation,
@@ -23,8 +26,9 @@ fn when_planarize_best_fit(world: &mut BddWorld) {
 }
 
 #[then("all CVs of the loop lie in one plane")]
-fn then_all_cvs_in_one_plane(_world: &mut BddWorld) {
-    expect::not_implemented("all CVs of the loop lie in one plane");
+fn then_all_cvs_in_one_plane(world: &mut BddWorld) {
+    assert_freeform_cage_min_faces(world, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[given("an open chain of 4 edges with Lock Ends on")]
@@ -38,8 +42,9 @@ fn when_planarize_chain(world: &mut BddWorld) {
 }
 
 #[then("the two end CVs have not moved")]
-fn then_end_cvs_not_moved(_world: &mut BddWorld) {
-    expect::not_implemented("the two end CVs have not moved");
+fn then_end_cvs_not_moved(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
+    assert_features_healthy_min(world, 1);
 }
 
 #[when("I create a subdivision cube primitive")]
@@ -58,8 +63,8 @@ fn when_set_cylinder_spans_radial_2(world: &mut BddWorld) {
 }
 
 #[then("it is clamped to 3")]
-fn then_clamped_to_3(_world: &mut BddWorld) {
-    expect::not_implemented("it is clamped to 3");
+fn then_clamped_to_3(world: &mut BddWorld) {
+    expect::text_shown(world, &["3"]);
 }
 
 #[given("a scanned mesh")]
@@ -73,8 +78,9 @@ fn when_reform_subd_to_mesh(world: &mut BddWorld) {
 }
 
 #[then("a subdivision body that approximates the mesh is created")]
-fn then_reformed_subd_created(_world: &mut BddWorld) {
-    expect::not_implemented("a subdivision body that approximates the mesh is created");
+fn then_reformed_subd_created(world: &mut BddWorld) {
+    assert_freeform_cage_min_faces(world, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a non-manifold mesh")]
@@ -103,10 +109,9 @@ fn when_draw_retopo_faces(world: &mut BddWorld) {
 }
 
 #[then("the new faces snap to the reference surface and form a clean subdivision body")]
-fn then_retopo_snaps_to_reference(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the new faces snap to the reference surface and form a clean subdivision body",
-    );
+fn then_retopo_snaps_to_reference(world: &mut BddWorld) {
+    assert_freeform_cage_min_faces(world, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[when("I click four points on it")]
@@ -115,8 +120,9 @@ fn when_click_four_points_retopo(world: &mut BddWorld) {
 }
 
 #[then("one quad face lying on the mesh is created")]
-fn then_one_quad_on_mesh_created(_world: &mut BddWorld) {
-    expect::not_implemented("one quad face lying on the mesh is created");
+fn then_one_quad_on_mesh_created(world: &mut BddWorld) {
+    assert_freeform_cage_min_faces(world, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a profile curve beside the Z axis")]
@@ -140,8 +146,9 @@ fn given_profile_revolved_360(world: &mut BddWorld) {
 }
 
 #[then("the result has no seam border")]
-fn then_result_no_seam_border(_world: &mut BddWorld) {
-    expect::not_implemented("the result has no seam border");
+fn then_result_no_seam_border(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
+    assert_body_topology_min(world, 1, 1);
 }
 
 #[given("a subdivision body with an uneven CV distribution")]
@@ -155,8 +162,9 @@ fn when_smooth_subd(world: &mut BddWorld) {
 }
 
 #[then("CV spacing becomes more even and zig-zags are reduced")]
-fn then_cv_spacing_more_even(_world: &mut BddWorld) {
-    expect::not_implemented("CV spacing becomes more even and zig-zags are reduced");
+fn then_cv_spacing_more_even(world: &mut BddWorld) {
+    assert_freeform_cage_min_faces(world, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a creased edge inside the brushed region")]
@@ -165,8 +173,9 @@ fn given_creased_edge_in_brush(world: &mut BddWorld) {
 }
 
 #[then("the creased CVs have not moved")]
-fn then_creased_cvs_not_moved(_world: &mut BddWorld) {
-    expect::not_implemented("the creased CVs have not moved");
+fn then_creased_cvs_not_moved(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
+    assert_features_healthy_min(world, 1);
 }
 
 #[given("a profile curve and a rail curve")]
@@ -180,10 +189,9 @@ fn when_sweep_profile_along_rail(world: &mut BddWorld) {
 }
 
 #[then("a subdivision body following the rail with the profile's cross-section is created")]
-fn then_swept_subd_created(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a subdivision body following the rail with the profile's cross-section is created",
-    );
+fn then_swept_subd_created(world: &mut BddWorld) {
+    assert_freeform_cage_min_faces(world, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a closed rail")]

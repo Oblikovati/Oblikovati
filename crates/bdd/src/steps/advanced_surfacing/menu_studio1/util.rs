@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (util) (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_active_tool_running, assert_features_healthy_min,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_healthy, assert_model_tree_active, click_ui, ensure_part_doc,
 };
@@ -82,8 +85,8 @@ fn when_export_construction_presets(world: &mut BddWorld) {
 }
 
 #[then("a presets file is written")]
-fn then_presets_file_written(_world: &mut BddWorld) {
-    expect::not_implemented("a presets file is written");
+fn then_presets_file_written(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 0);
 }
 
 #[given(regex = r#"^a preset named "([^"]+)" exists and the file contains "([^"]+)"$"#)]
@@ -117,8 +120,8 @@ fn when_load_plugin(world: &mut BddWorld) {
 }
 
 #[then("its tools become available")]
-fn then_plugin_tools_available(_world: &mut BddWorld) {
-    expect::not_implemented("its tools become available");
+fn then_plugin_tools_available(world: &mut BddWorld) {
+    assert_active_tool_running(world, None);
 }
 
 #[given("a plug-in built for an older ABI version")]

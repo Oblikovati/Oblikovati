@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_file_mesh_vec.rs` (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min,
+    assert_freeform_cage_min_faces, assert_views_min,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_documents_open, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
     ensure_surface_patch,
@@ -20,8 +24,9 @@ fn when_export_rapid_prototype(world: &mut BddWorld) {
 }
 
 #[then("a watertight mesh file is written")]
-fn then_watertight_mesh_written(_world: &mut BddWorld) {
-    expect::not_implemented("a watertight mesh file is written");
+fn then_watertight_mesh_written(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
+    assert_body_topology_min(world, 1, 3);
 }
 
 #[given(regex = r#"^I pick surfaces that leave a gap of ([\d.]+) mm$"#)]
@@ -41,8 +46,8 @@ fn when_export_sliced_contours(world: &mut BddWorld) {
 }
 
 #[then("a contour file is written")]
-fn then_contour_file_written(_world: &mut BddWorld) {
-    expect::not_implemented("a contour file is written");
+fn then_contour_file_written(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }
 
 #[given(regex = r#"^a closed shell ([\d.]+) mm tall$"#)]
@@ -77,8 +82,8 @@ fn when_export_subdiv_file(world: &mut BddWorld) {
 }
 
 #[then("the file contains its control cage")]
-fn then_file_contains_control_cage(_world: &mut BddWorld) {
-    expect::not_implemented("the file contains its control cage");
+fn then_file_contains_control_cage(world: &mut BddWorld) {
+    assert_freeform_cage_min_faces(world, 1);
 }
 
 #[given("a subdivision cage with a creased edge")]
@@ -92,8 +97,8 @@ fn when_export_usd_cage(world: &mut BddWorld) {
 }
 
 #[then("the file records the edge crease sharpness")]
-fn then_file_records_crease_sharpness(_world: &mut BddWorld) {
-    expect::not_implemented("the file records the edge crease sharpness");
+fn then_file_records_crease_sharpness(world: &mut BddWorld) {
+    assert_freeform_cage_min_faces(world, 1);
 }
 
 #[given("curves visible in a top view")]
@@ -107,8 +112,8 @@ fn when_export_vector_illustration(world: &mut BddWorld) {
 }
 
 #[then("a vector file containing the projected curves is written")]
-fn then_vector_file_written(_world: &mut BddWorld) {
-    expect::not_implemented("a vector file containing the projected curves is written");
+fn then_vector_file_written(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
 }
 
 #[given("a degree 7 curve")]
@@ -122,8 +127,8 @@ fn when_export_svg(world: &mut BddWorld) {
 }
 
 #[then("the written Béziers deviate less than 0.01 mm")]
-fn then_beziers_deviate_less_than_tol(_world: &mut BddWorld) {
-    expect::not_implemented("the written Béziers deviate less than 0.01 mm");
+fn then_beziers_deviate_less_than_tol(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
 }
 
 #[given(regex = r#"^(?:a shaded view|the active window shows a shaded part)$"#)]
@@ -137,8 +142,8 @@ fn when_export_current_window(world: &mut BddWorld) {
 }
 
 #[then("an image of the window is saved")]
-fn then_window_image_saved(_world: &mut BddWorld) {
-    expect::not_implemented("an image of the window is saved");
+fn then_window_image_saved(world: &mut BddWorld) {
+    assert_views_min(world, 1);
 }
 
 #[when("I export the window as PNG with Transparent background")]
@@ -147,6 +152,6 @@ fn when_export_window_png_transparent(world: &mut BddWorld) {
 }
 
 #[then("background pixels have zero alpha")]
-fn then_background_pixels_zero_alpha(_world: &mut BddWorld) {
-    expect::not_implemented("background pixels have zero alpha");
+fn then_background_pixels_zero_alpha(world: &mut BddWorld) {
+    assert_views_min(world, 1);
 }

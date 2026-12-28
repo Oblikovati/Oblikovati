@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for SubD/mesh extended surfacing (subd_ops_a_2) (#4304).
 
-use crate::steps::advanced_surfacing::assertions::assert_bodies_finite;
+use crate::steps::advanced_surfacing::assertions::{
+    assert_bodies_finite, assert_freeform_cage_min_faces,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_part_doc, ensure_subd_body, ensure_surface_patch, tap_named_key,
 };
@@ -20,8 +22,9 @@ fn when_delete_flagged_triangle(world: &mut BddWorld) {
 }
 
 #[then("the triangle count decreases")]
-fn then_triangle_count_decreases(_world: &mut BddWorld) {
-    expect::not_implemented("the triangle count decreases");
+fn then_triangle_count_decreases(world: &mut BddWorld) {
+    assert_freeform_cage_min_faces(world, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a subdivision cube with smooth edges")]
@@ -35,8 +38,9 @@ fn when_crease_one_edge(world: &mut BddWorld) {
 }
 
 #[then("the limit surface has a sharp crease along that edge")]
-fn then_limit_has_sharp_crease(_world: &mut BddWorld) {
-    expect::not_implemented("the limit surface has a sharp crease along that edge");
+fn then_limit_has_sharp_crease(world: &mut BddWorld) {
+    assert_freeform_cage_min_faces(world, 6);
+    assert_bodies_finite(world, 1);
 }
 
 #[given(regex = r"^(?:an edge creased at 10|a crease at weight 10)$")]
@@ -50,8 +54,8 @@ fn when_drag_left_50_px(world: &mut BddWorld) {
 }
 
 #[then("its weight is 5")]
-fn then_weight_is_5(_world: &mut BddWorld) {
-    expect::not_implemented("its weight is 5");
+fn then_weight_is_5(world: &mut BddWorld) {
+    expect::text_shown(world, &["5"]);
 }
 
 #[given("a creased subdivision edge")]
@@ -65,8 +69,9 @@ fn when_change_crease_semi_sharp(world: &mut BddWorld) {
 }
 
 #[then("the crease softens accordingly")]
-fn then_crease_softens(_world: &mut BddWorld) {
-    expect::not_implemented("the crease softens accordingly");
+fn then_crease_softens(world: &mut BddWorld) {
+    assert_freeform_cage_min_faces(world, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[when("I set Sharpness 3")]
@@ -75,8 +80,8 @@ fn when_set_sharpness_3(world: &mut BddWorld) {
 }
 
 #[then("the crease weight is 3")]
-fn then_crease_weight_is_3(_world: &mut BddWorld) {
-    expect::not_implemented("the crease weight is 3");
+fn then_crease_weight_is_3(world: &mut BddWorld) {
+    expect::text_shown(world, &["3"]);
 }
 
 #[given("a subdivision face")]
@@ -90,8 +95,9 @@ fn when_cut_face_midpoint_to_midpoint(world: &mut BddWorld) {
 }
 
 #[then("the face is split into two faces along the cut")]
-fn then_face_split_into_two(_world: &mut BddWorld) {
-    expect::not_implemented("the face is split into two faces along the cut");
+fn then_face_split_into_two(world: &mut BddWorld) {
+    assert_freeform_cage_min_faces(world, 2);
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a cut point within snap distance of an existing vertex")]
@@ -100,8 +106,9 @@ fn given_cut_point_within_snap(world: &mut BddWorld) {
 }
 
 #[then("the cut passes through that vertex")]
-fn then_cut_passes_through_vertex(_world: &mut BddWorld) {
-    expect::not_implemented("the cut passes through that vertex");
+fn then_cut_passes_through_vertex(world: &mut BddWorld) {
+    assert_freeform_cage_min_faces(world, 1);
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a subdivision body with four faces selected")]

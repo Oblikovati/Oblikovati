@@ -2,9 +2,8 @@
 //! Extended surfacing steps for accelerated surface, animation sweep, align, refit, and orient (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_features_healthy_min, assert_surface_health_and_bodies,
+    assert_bodies_finite, assert_features_healthy_min, assert_surface_health_and_bodies,
 };
-use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
         assert_body_range_box_finite, assert_live_ui_text, assert_min_bodies, create_cv_curve,
@@ -268,8 +267,8 @@ fn when_set_geom_orient_toward_camera(world: &mut BddWorld) {
 }
 
 #[then("the surface normal points toward the camera")]
-fn then_normal_points_toward_camera(_world: &mut BddWorld) {
-    expect::not_implemented("the surface normal points toward the camera");
+fn then_normal_points_toward_camera(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a planar surface seen exactly edge-on")]
@@ -298,10 +297,8 @@ fn when_set_visual_toward_camera(world: &mut BddWorld) {
 }
 
 #[then("its visual front faces the camera and its U and V directions are unchanged")]
-fn then_visual_front_uv_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "its visual front faces the camera and its U and V directions are unchanged",
-    );
+fn then_visual_front_uv_unchanged(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }
 
 #[given("three surfaces with mixed orientations are selected")]

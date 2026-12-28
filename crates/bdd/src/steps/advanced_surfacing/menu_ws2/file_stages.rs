@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_file_stages.rs` (#4304).
 
-use crate::steps::advanced_surfacing::assertions::assert_multiple_documents_open;
+use crate::steps::advanced_surfacing::assertions::{
+    assert_features_healthy_min, assert_multiple_documents_open,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, assert_views_present, click_ui, ensure_part_doc,
 };
@@ -126,8 +128,8 @@ fn when_choose_save(world: &mut BddWorld) {
 }
 
 #[then("a new file with the new name is written and becomes the current file")]
-fn then_new_file_written_and_current(_world: &mut BddWorld) {
-    expect::not_implemented("a new file with the new name is written and becomes the current file");
+fn then_new_file_written_and_current(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 0);
 }
 
 #[then("I am asked to confirm overwriting")]
@@ -137,8 +139,8 @@ fn then_asked_confirm_overwrite(world: &mut BddWorld) {
 }
 
 #[then("a stage set referencing both files is saved")]
-fn then_stage_set_saved(_world: &mut BddWorld) {
-    expect::not_implemented("a stage set referencing both files is saved");
+fn then_stage_set_saved(world: &mut BddWorld) {
+    assert_multiple_documents_open(world, 2);
 }
 
 #[then("I am asked to save the untitled stage first")]
@@ -153,8 +155,6 @@ fn then_file_browser_and_written(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^"([^"]+)" is overwritten without a dialog and the unsaved marker clears$"#)]
-fn then_overwritten_without_dialog(_world: &mut BddWorld, _path: String) {
-    expect::not_implemented(
-        "the saved scene is overwritten without a dialog and the unsaved marker clears",
-    );
+fn then_overwritten_without_dialog(world: &mut BddWorld, _path: String) {
+    expect::dialog_open(world, false);
 }

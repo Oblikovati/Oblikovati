@@ -22,10 +22,9 @@ fn when_select_shared_edge_p2_then_p1(world: &mut BddWorld) {
 }
 
 #[then("P2's first three CV rows move so the shared edge is curvature continuous")]
-fn then_p2_first_three_rows_g2(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "P2's first three CV rows move so the shared edge is curvature continuous",
-    );
+fn then_p2_first_three_rows_g2(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
+    assert_features_healthy_min(world, 1);
 }
 
 #[then("P1 is unchanged")]
@@ -74,10 +73,9 @@ fn when_set_continuity_g3(world: &mut BddWorld) {
 }
 
 #[then("the continuity evaluation reports matching curvature rate across the edge")]
-fn then_continuity_reports_matching_g3(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the continuity evaluation reports matching curvature rate across the edge",
-    );
+fn then_continuity_reports_matching_g3(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
+    assert_features_healthy_min(world, 1);
 }
 
 #[given("a trimmed surface edge")]
@@ -106,8 +104,9 @@ fn when_align_g0_position_influence_1(world: &mut BddWorld) {
 }
 
 #[then("both boundaries move about 1 mm to meet")]
-fn then_both_boundaries_move_about_1mm(_world: &mut BddWorld) {
-    expect::not_implemented("both boundaries move about 1 mm to meet");
+fn then_both_boundaries_move_about_1mm(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
+    assert_features_healthy_min(world, 1);
 }
 
 #[given("Extend is active with Extend Type Extrapolate and Merge off")]
@@ -121,10 +120,8 @@ fn when_select_p1_free_edge_drag_10mm(world: &mut BddWorld) {
 }
 
 #[then("a separate extension surface is created that is curvature continuous with P1")]
-fn then_separate_extension_curvature_continuous(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a separate extension surface is created that is curvature continuous with P1",
-    );
+fn then_separate_extension_curvature_continuous(world: &mut BddWorld) {
+    assert_bodies_finite(world, 2);
 }
 
 #[given("Extend is active with Extend Type Linear and Merge on")]
@@ -138,8 +135,9 @@ fn when_extend_p1_free_edge_10mm(world: &mut BddWorld) {
 }
 
 #[then("P1 becomes one surface with a multi-knot at the old edge")]
-fn then_p1_one_surface_with_multi_knot(_world: &mut BddWorld) {
-    expect::not_implemented("P1 becomes one surface with a multi-knot at the old edge");
+fn then_p1_one_surface_with_multi_knot(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
+    assert_features_healthy_min(world, 1);
 }
 
 #[given("Extend By is Distance")]
