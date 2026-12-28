@@ -309,3 +309,136 @@ fn text_input(id: &str, label: &str, value: &str) -> PanelControlSpec {
         required: false,
     }
 }
+
+pub(super) fn build_study_entry(
+    id: u64,
+    name: &str,
+    kind: super::analysis_study::AnalysisItemKind,
+    face_ref: &str,
+    mag: f64,
+) -> Option<(&'static str, serde_json::Value)> {
+    use super::analysis_study::AnalysisItemKind as K;
+    let wrap = |inner| serde_json::json!({"id": id, "name": name, "kind": inner});
+    Some(match kind {
+        k if k.is_constraint() => ("constraints", wrap(constraint_kind_json(k, face_ref))),
+        k if k.is_load() => ("loads", wrap(load_kind_json(k, face_ref, mag))),
+        K::PreserveRegion => ("preserveRegions", region_json(id, name, face_ref)),
+        K::SymmetryPlane => ("symmetryPlanes", sym_plane_json(id, name)),
+        _ => return None,
+    })
+}
+
+fn sym_plane_json(id: u64, name: &str) -> serde_json::Value {
+    serde_json::json!({
+        "id": id, "name": name, "origin": [0.0, 0.0, 0.0],
+        "activePlanes": [true, false, false], "displayGlyph": true
+    })
+}
+
+fn region_json(id: u64, name: &str, face_ref: &str) -> serde_json::Value {
+    serde_json::json!({
+        "id": id, "name": name, "shape": "box", "faceRef": face_ref,
+        "center": [0.0, 0.0, 0.0], "normal": [0.0, 0.0, 1.0],
+        "radiusMm": 10.0, "lengthMm": 20.0, "widthMm": 10.0, "heightMm": 10.0,
+        "displayGlyph": true
+    })
+}
+
+fn constraint_kind_json(
+    kind: super::analysis_study::AnalysisItemKind,
+    face_ref: &str,
+) -> serde_json::Value {
+    use super::analysis_study::AnalysisItemKind as K;
+    let z = [0.0, 0.0, 0.0];
+    let up = [0.0, 0.0, 1.0];
+    match kind {
+        K::FixedConstraint => {
+            serde_json::json!({"kind": "fixed", "face_ref": face_ref, "face_center": z, "face_normal": up})
+        }
+        K::FrictionlessConstraint => {
+            serde_json::json!({"kind": "frictionless", "face_ref": face_ref, "face_center": z, "face_normal": up})
+        }
+        _ => {
+            serde_json::json!({"kind": "pin", "face_ref": face_ref, "face_center": z, "axis": up, "fix_radial": true, "fix_axial": true, "fix_tangential": false})
+        }
+    }
+}
+
+fn load_kind_json(
+    kind: super::analysis_study::AnalysisItemKind,
+    face_ref: &str,
+    mag: f64,
+) -> serde_json::Value {
+    use super::analysis_study::AnalysisItemKind as K;
+    match kind {
+        K::Force => force_json(face_ref, mag),
+        K::Pressure => pressure_json(face_ref, mag),
+        K::Gravity => gravity_json(face_ref, mag),
+        K::Moment => moment_json(face_ref, mag),
+        _ => bearing_json(face_ref, mag),
+    }
+}
+
+fn force_json(face_ref: &str, mag: f64) -> serde_json::Value {
+    serde_json::json!({
+        "kind": "force", "face_ref": face_ref, "face_center": [0.0, 0.0, 0.0],
+        "face_normal": [0.0, 0.0, -1.0], "magnitude_n": mag,
+        "use_vector_components": false, "components_n": [0.0, 0.0, -mag],
+        "display_glyph": true, "glyph_scale": 1.0
+    })
+}
+
+fn pressure_json(face_ref: &str, mag: f64) -> serde_json::Value {
+    serde_json::json!({
+        "kind": "pressure", "face_ref": face_ref, "face_center": [0.0, 0.0, 0.0],
+        "face_normal": [0.0, 0.0, -1.0], "magnitude_mpa": mag,
+        "display_glyph": true, "glyph_scale": 1.0
+    })
+}
+
+fn gravity_json(edge_ref: &str, mag: f64) -> serde_json::Value {
+    serde_json::json!({
+        "kind": "gravity", "direction_edge_ref": edge_ref, "direction": [0.0, 0.0, -1.0],
+        "reversed": false, "magnitude_mm_s2": mag, "use_vector_components": false,
+        "components_mm_s2": [0.0, 0.0, -mag], "display_glyph": true
+    })
+}
+
+fn moment_json(face_ref: &str, mag: f64) -> serde_json::Value {
+    serde_json::json!({
+        "kind": "moment", "face_ref": face_ref, "face_center": [0.0, 0.0, 0.0],
+        "direction_edge_ref": "", "axis": [0.0, 0.0, 1.0],
+        "magnitude_n_mm": mag, "display_glyph": true, "glyph_scale": 1.0
+    })
+}
+
+fn bearing_json(face_ref: &str, mag: f64) -> serde_json::Value {
+    serde_json::json!({
+        "kind": "bearing", "face_ref": face_ref, "face_center": [0.0, 0.0, 0.0],
+        "axis": [0.0, 0.0, 1.0], "magnitude_n": mag,
+        "display_glyph": true, "glyph_scale": 1.0
+    })
+}
+
+pub(super) type LoadMeta = (
+    super::analysis_study::AnalysisItemKind,
+    &'static str,
+    &'static str,
+    &'static str,
+);
+
+pub(super) fn load_meta(kind_str: Option<&str>) -> LoadMeta {
+    use super::analysis_study::AnalysisItemKind as K;
+    match kind_str {
+        Some("pressure") => (K::Pressure, "/kind/magnitude_mpa", "MPa", "/kind/face_ref"),
+        Some("gravity") => (
+            K::Gravity,
+            "/kind/magnitude_mm_s2",
+            "mm/s^2",
+            "/kind/direction_edge_ref",
+        ),
+        Some("moment") => (K::Moment, "/kind/magnitude_n_mm", "N mm", "/kind/face_ref"),
+        Some("bearing") => (K::BearingLoad, "/kind/magnitude_n", "N", "/kind/face_ref"),
+        _ => (K::Force, "/kind/magnitude_n", "N", "/kind/face_ref"),
+    }
+}
