@@ -202,11 +202,31 @@ fn active_sketch_has_solid_purple_arc(world: &mut BddWorld) {
     add_arc_3d(world, sid, false);
 }
 
-#[given("the arc is visible as a cyan dashed curve")]
 #[given("the user selects the three-point arc and applies Construction format")]
-fn active_sketch_has_construction_arc(world: &mut BddWorld) {
+fn select_arc_and_apply_construction(world: &mut BddWorld) {
     let sid = ensure_active_sketch3d(world, None);
-    add_arc_3d(world, sid, true);
+    if !sketch3d_entities(world, sid)
+        .iter()
+        .any(|e| e.kind == SKETCH3_D_ENTITY_ARC.0)
+    {
+        add_arc_3d(world, sid, false);
+    }
+    super::constraint_ops::aim_and_click_nth_entity(world, "arc", 0);
+    click_construction_in_format_panel(world);
+    wait_construction_entity(world, true);
+}
+
+#[given("the arc is visible as a cyan dashed curve")]
+fn arc_visible_as_cyan_dashed(world: &mut BddWorld) {
+    let sid = ensure_active_sketch3d(world, None);
+    if !sketch3d_entities(world, sid)
+        .iter()
+        .any(|e| e.kind == SKETCH3_D_ENTITY_ARC.0 && e.construction)
+    {
+        super::constraint_ops::aim_and_click_nth_entity(world, "arc", 0);
+        click_construction_in_format_panel(world);
+    }
+    wait_construction_entity(world, true);
 }
 
 #[given("the arc is not selected")]
@@ -280,7 +300,7 @@ fn select_primary_curve_only(world: &mut BddWorld) {
 #[when("the user clicks the interior control vertex without a modifier")]
 #[given("the interior vertex is selected")]
 fn click_interior_control_vertex(world: &mut BddWorld) {
-    click_viewport_offset(world, 15, -15);
+    super::constraint_ops::aim_and_click_3d_point(world, [2.0, 2.0, 1.0]);
 }
 
 #[then("the context list offers Convert to Interpolation and Insert Vertex")]
