@@ -184,3 +184,70 @@ fn align_form_resolves_face_pick_and_refuses_unresolvable_pick() {
         .unwrap_err();
     assert!(err.to_string().contains("geometry"), "{err}");
 }
+
+#[test]
+fn align_form_matches_freeform_by_one_based_feature_id_before_positional_fallback() {
+    let mut doc = part_with_freeform_box();
+    let second_box = FreeformBoxSpec {
+        center_cm: [6.0, 0.0],
+        ..FreeformBoxSpec::default()
+    };
+    let second_recipe = FreeformRecipe {
+        version: 1,
+        finished: false,
+        primitives: vec![FreeformPrimitive::Box(second_box)],
+        thickens: Vec::new(),
+    };
+    let second_def = FreeformDefinition::from_recipe(second_recipe).unwrap();
+    let second_id = doc
+        .append_feature(
+            "Freeform2",
+            PartFeatureDefinition::Freeform(Box::new(second_def)),
+        )
+        .unwrap();
+    let first_id = doc.features().features()[0].id();
+    assert_ne!(first_id, second_id);
+
+    let eval = PartEvaluationService::new().evaluate(&mut doc).unwrap();
+    let mut tool = doc.editor(COMMAND, &eval).unwrap();
+    tool.on_panel_edit("mode", PanelValue::Choice("Vertex".into()));
+    tool.on_panel_edit(
+        "geometry",
+        PanelValue::Selection(vec![format!("freeform/{}/vertex/0", first_id.0)]),
+    );
+    tool.on_panel_edit(
+        "target_plane",
+        PanelValue::Selection(vec!["origin/plane/yz".into()]),
+    );
+    doc.adopt_editor(COMMAND, &tool.commit_values()).unwrap();
+
+    assert!(
+        doc.freeform_cage(first_id.0).is_some(),
+        "expected first freeform (FeatureId {}) to receive cage edits",
+        first_id.0
+    );
+    assert!(
+        doc.freeform_cage(second_id.0).is_none(),
+        "expected second freeform (FeatureId {}) to remain untouched",
+        second_id.0
+    );
+
+    let eval2 = PartEvaluationService::new().evaluate(&mut doc).unwrap();
+    let mut tool2 = doc.editor(COMMAND, &eval2).unwrap();
+    tool2.on_panel_edit("mode", PanelValue::Choice("Vertex".into()));
+    tool2.on_panel_edit(
+        "geometry",
+        PanelValue::Selection(vec![format!("freeform/{}/vertex/0", second_id.0)]),
+    );
+    tool2.on_panel_edit(
+        "target_plane",
+        PanelValue::Selection(vec!["origin/plane/yz".into()]),
+    );
+    doc.adopt_editor(COMMAND, &tool2.commit_values()).unwrap();
+
+    assert!(
+        doc.freeform_cage(second_id.0).is_some(),
+        "expected second freeform (FeatureId {}) to receive cage edits",
+        second_id.0
+    );
+}
