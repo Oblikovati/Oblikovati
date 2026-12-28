@@ -183,14 +183,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiViewCommand::ZoomWindow { corners, extent } => self.zoom_window(*corners, *extent),
             GuiViewCommand::ZoomSelected { .. } => {
                 let zoomed = self.zoom_selected();
-                self.report_view(zoomed);
+                self.finish_zoom_result(zoomed);
             }
             GuiViewCommand::ZoomFaceAt { pixel, .. } => {
                 let zoomed = self.zoom_face_at(*pixel);
-                self.report_view(zoomed);
+                self.finish_zoom_result(zoomed);
             }
             _ => {}
         }
+    }
+
+    fn finish_zoom_result(&mut self, zoomed: Result<(), String>) {
+        if zoomed.is_ok() {
+            self.status_message = "Ready".into();
+            self.shell
+                .request_action(GuiShellAction::ViewCommand(GuiViewCommand::Navigate(None)));
+        }
+        self.report_view(zoomed);
     }
 
     fn report_view(&mut self, shown: Result<(), String>) {

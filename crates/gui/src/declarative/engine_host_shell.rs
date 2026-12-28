@@ -241,6 +241,21 @@ impl GuiFrameEngine {
             PromptPreferences::default(),
         )
     }
+    /// Close a temporary ribbon group panel (for example, a docked group opened via key tips)
+    /// when key tips are not active.
+    pub fn close_temporary_ribbon_group(&mut self) -> bool {
+        if self.ribbon.tips.active()
+            || !matches!(
+                self.ribbon.display.temporary,
+                Some(crate::application::ribbon_display::TemporaryPanel::Group(_))
+            )
+        {
+            return false;
+        }
+        self.ribbon.display.temporary = None;
+        self.ribbon.display.side_anchor = None;
+        true
+    }
 }
 
 pub(super) fn build_workspace_commands_with_prompts(

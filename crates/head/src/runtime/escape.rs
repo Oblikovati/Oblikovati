@@ -22,6 +22,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             return;
         }
+        self.clear_navigation_mode();
         let res = self.workspace.escape_command_line();
         self.restart_table_panel();
         self.show_panel_after_escape();
@@ -32,10 +33,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
     }
 
+    fn clear_navigation_mode(&mut self) {
+        self.shell
+            .request_action(oblikovati_gui::GuiShellAction::ViewCommand(
+                oblikovati_gui::GuiViewCommand::Navigate(None),
+            ));
+    }
+
     /// End what waits for an answer before all other work.
     fn escape_question(&mut self) -> bool {
         self.dismiss_constraint_dialog()
             || self.close_viewport_menu()
+            || self.shell.close_temporary_ribbon_group()
             || self.cancel_drawing_prompt()
             || self.cancel_text()
             || self.cancel_viewport_pick()
