@@ -18,7 +18,9 @@ use crate::{
 use cucumber::{given, then, when};
 use oblikovati_api::{
     types::{GEO3_D_PARALLEL_TO_X_AXIS, SKETCH3_D_ENTITY_EQUATION_CURVE, SKETCH3_D_ENTITY_LINE},
-    wire::{AddSketch3DConstraintArgs, AddSketchEntityArgs, CreateSketchArgs, Sketch3DArgs},
+    wire::{
+        AddSketch3DConstraintArgs, AddSketchEntityArgs, CreateSketchArgs, Sketch3DArgs, SketchArgs,
+    },
 };
 
 #[given("the user starts Equation Curve in 3D Sketch1")]
@@ -327,7 +329,19 @@ fn finish_3d_and_create_planar_rectangle(world: &mut BddWorld) {
 
 #[given("the user finishes the planar sketch, leaves it visible, and edits 3D Sketch1 again")]
 fn leave_planar_visible_and_edit_3d_sketch1(world: &mut BddWorld) {
-    let _ = world.click_widget("Finish Sketch");
+    let client = world.client().expect("wire client");
+    if let Ok(list) = client.sketch().list() {
+        for sketch in list.sketches.unwrap_or_default() {
+            if sketch.editing {
+                client
+                    .sketch()
+                    .exit_edit(&SketchArgs {
+                        sketch_index: sketch.index,
+                    })
+                    .expect("sketch.exitEdit");
+            }
+        }
+    }
     ensure_active_sketch3d(world);
 }
 

@@ -4,8 +4,7 @@
 use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
-        add_line_mm, assert_a11y_contains, assert_widget_absent, assert_widget_visible,
-        click_control, click_viewport, count_kind, create_named_sketch3d, ensure_active_sketch3d,
+        add_line_mm, assert_a11y_contains, assert_widget_visible, click_control, click_viewport, count_kind, create_named_sketch3d, ensure_active_sketch3d,
         entities, record_entity_baseline, sketch_index, tap_key_checked, verify_frame,
     },
     world::BddWorld,
@@ -74,7 +73,7 @@ fn bend_palette_appears(world: &mut BddWorld) {
 #[then("its numeric distance field displays \"5.000 mm\"")]
 #[then("the Bend palette shows a distance of 5.000 mm")]
 fn bend_distance_displays_5mm(world: &mut BddWorld) {
-    assert_a11y_contains(world, "5.000 mm");
+    expect::field_value(world, "Bend Radius", "5.000 mm");
 }
 
 #[then("a small equals-marked button appears beside the field")]
@@ -84,18 +83,18 @@ fn bend_equals_button_visible(world: &mut BddWorld) {
 
 #[then("the palette shows a close control")]
 fn bend_close_control_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Close");
+    assert_widget_visible(world, "Cancel");
 }
 
 #[when("the user clicks the Bend palette's close control")]
 fn click_bend_close_control(world: &mut BddWorld) {
-    click_control(world, "Close");
+    click_control(world, "Cancel");
 }
 
 #[then("the palette closes")]
 #[then("the Bend palette closes")]
 fn bend_palette_closes(world: &mut BddWorld) {
-    assert_widget_absent(world, "Bend Radius");
+    expect::panel_open(world, &["Bend"], false);
 }
 
 #[then("the 3D sketch remains active with no geometry added")]
