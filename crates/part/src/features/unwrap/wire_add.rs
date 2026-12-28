@@ -10,6 +10,10 @@ use crate::{
 };
 use oblikovati_api::wire::featureargs::Unwrap;
 
+fn bool_arg(v: &Value, key: &str, default: bool) -> bool {
+    v.get(key).and_then(Value::as_bool).unwrap_or(default)
+}
+
 fn build_unwrap_recipe(
     target_body: Vec<u8>,
     face: Vec<u8>,
@@ -20,8 +24,8 @@ fn build_unwrap_recipe(
         target_body,
         faces: vec![face],
         alignment_vertex: None,
-        auto_face_chain: false,
-        merge_result_body: true,
+        auto_face_chain: bool_arg(v, "autoFaceChain", false),
+        merge_result_body: bool_arg(v, "mergeResultBody", true),
         alignment: named_arg(v, "alignment", &UnwrapAlignment::ALL.map(named), "unwrap")?,
         linear_result_edges: Vec::new(),
         rigid_result_edges: Vec::new(),

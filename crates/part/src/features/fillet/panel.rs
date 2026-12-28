@@ -36,31 +36,54 @@ fn middle_of_largest_gap(rows: &[Vec<String>]) -> Vec<String> {
 const OPTIONAL_FIELDS: &[&str] = &[
     "radius",
     "positions",
+    "smooth_transition",
     "chain",
     "select",
     "rho",
     "setback_vertex",
     "setback_minimal",
     "setback_distance",
+    "roll_along_sharp",
+    "rolling_ball",
+    "preserve_all",
 ];
 
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let edges = input.edges("edges")?;
     let kind = input.choice("type")?;
-    let mut args = match kind.as_str() {
-        VARIABLE => json!({ "edgeSets": [radius_along(input, &edges)?] }),
+    let mut args = base_fillet_args(input, &kind, &edges)?;
+    if kind == SETBACK {
+        add_setback_args(input, &mut args)?;
+    }
+    add_section_args(input, &mut args)?;
+    add_advanced_args(input, &mut args)?;
+    input.not_applicable(OPTIONAL_FIELDS);
+    Ok(PanelRequest::feature(featureargs::KIND_FILLET, args))
+}
+
+fn base_fillet_args(
+    input: &mut PanelInput<'_>,
+    kind: &str,
+    edges: &[String],
+) -> Result<Value, DomainError> {
+    Ok(match kind {
+        VARIABLE => json!({
+            "edgeSets": [radius_along(input, edges)?],
+            "smoothRadiusTransition": input.toggle("smooth_transition")?,
+        }),
         _ => json!({
             "edgeRefs": edges,
             "radius": input.expression("radius")?,
             "tangentPropagation": input.toggle("chain")?,
         }),
-    };
-    if kind == SETBACK {
-        add_setback_args(input, &mut args)?;
-    }
-    add_section_args(input, &mut args)?;
-    input.not_applicable(OPTIONAL_FIELDS);
-    Ok(PanelRequest::feature(featureargs::KIND_FILLET, args))
+    })
+}
+
+fn add_advanced_args(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), DomainError> {
+    args["rollAlongSharpEdges"] = json!(input.toggle("roll_along_sharp")?);
+    args["rollingBallWherePossible"] = json!(input.toggle("rolling_ball")?);
+    args["preserveAllFeatures"] = json!(input.toggle("preserve_all")?);
+    Ok(())
 }
 
 fn add_setback_args(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), DomainError> {

@@ -94,11 +94,13 @@ fn expand_advanced_properties(world: &mut BddWorld) {
 
 #[then("Roll Along Sharp Edges is unchecked")]
 fn roll_along_sharp_unchecked(world: &mut BddWorld) {
+    panel::reveal(world, "Roll Along Sharp Edges");
     expect::widget_checked(world, &["Roll Along Sharp Edges"], false);
 }
 
 #[then("Rolling Ball Where Possible and Preserve All Features are checked")]
 fn rolling_ball_and_preserve_checked(world: &mut BddWorld) {
+    panel::reveal(world, "Rolling Ball Where Possible");
     expect::widget_checked(
         world,
         &["Rolling Ball Where Possible", "Preserve All Features"],
@@ -148,11 +150,13 @@ fn variable_radius_row_appears(world: &mut BddWorld) {
 
 #[given("Smooth Radius Transition is checked")]
 fn smooth_radius_transition_checked(world: &mut BddWorld) {
+    panel::reveal(world, "Smooth Radius Transition");
     expect::widget_checked(world, &["Smooth Radius Transition"], true);
 }
 
 #[then("Smooth Radius Transition is checked")]
 fn smooth_radius_transition_checked_2(world: &mut BddWorld) {
+    panel::reveal(world, "Smooth Radius Transition");
     expect::widget_checked(world, &["Smooth Radius Transition"], true);
 }
 
