@@ -161,7 +161,10 @@ fn sort_opened_down(world: &mut BddWorld) {
 #[when("the user inspects the recent-document list")]
 #[when("I inspect the recent-document list")]
 fn inspect_list(world: &mut BddWorld) {
-    click_control(world, "Customize");
+    if crate::steps::shell::live_controls::control(world, "button", "Filter").is_err() {
+        crate::steps::shell::live_controls::click(world, "tab", "Home");
+    }
+    let _ = crate::steps::shell::live_controls::await_control(world, "button", "Filter");
 }
 
 #[given("one recent-document row is checked and no other rows are checked")]

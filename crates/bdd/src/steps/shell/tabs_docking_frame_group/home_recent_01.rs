@@ -15,11 +15,13 @@ fn given_date_filter_native_rows_modified_today(world: &mut BddWorld) {
 #[when("the user opens Filter and chooses Today under Date Modified")]
 fn when_date_filter_filter_today(world: &mut BddWorld) {
     ops::click_control(world, "Filter");
+    ops::click_control(world, "Today");
 }
 
 #[when("I open Filter and choose Today under Date Modified")]
 fn when_date_filter_filter_today_2(world: &mut BddWorld) {
-    ops::click_control(world, "Open");
+    ops::click_control(world, "Filter");
+    ops::click_control(world, "Today");
 }
 
 #[then("the recent list includes the parts and assembly modified today")]

@@ -2,10 +2,12 @@
 //! Tabs, docking, home/recent, QAT, and frame helpers delegating shared operations to
 //! [`crate::steps::shell::shared`].
 
+pub(super) use crate::steps::shell::live_controls;
 pub(super) use crate::steps::shell::shared::{
     assert_a11y_active, assert_checkbox_unchecked, assert_no_duplicate_tabs,
     assert_no_modal_prompt, assert_ui_absent, assert_ui_contains_any, assert_zero_open_documents,
-    click_control, ensure_open_document, list_documents, open_fixture_doc as open_fixture,
+    click_control, ensure_app_running, ensure_open_document, list_documents,
+    open_fixture_doc as open_fixture,
     open_recent_profile, press_live_chord, press_live_combo, right_click_control, tap_key,
 };
 use crate::world::BddWorld;
@@ -20,6 +22,14 @@ pub(super) fn list_tabs(world: &BddWorld) -> Vec<ViewTabInfo> {
         .expect("windows.tabs should succeed")
         .tabs
         .unwrap_or_default()
+}
+
+pub(super) fn show_home_workspace(world: &mut BddWorld) {
+    ensure_app_running(world);
+    if live_controls::control(world, "button", "Filter").is_err() {
+        live_controls::click(world, "tab", "Home");
+        let _ = live_controls::await_control(world, "button", "Filter");
+    }
 }
 
 pub(super) fn activate_tab_index(world: &mut BddWorld, index: usize) {

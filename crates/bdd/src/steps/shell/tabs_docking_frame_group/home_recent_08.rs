@@ -96,7 +96,8 @@ fn then_sort_and_rows_location_back(world: &mut BddWorld) {
 
 #[given("the MCAD Software is launched without opening a document")]
 fn given_startup_observation_start_without_recent_document(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    world.require_fresh_profile();
+    ops::ensure_app_running(world);
 }
 
 #[then("the Get Started tab is selected")]
@@ -126,12 +127,12 @@ fn then_startup_observation_selected_asset_browser_requests_a_part(world: &mut B
 
 #[given("Home is active in the MCAD Software")]
 fn given_steps_home_active(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    ops::show_home_workspace(world);
 }
 
 #[given("the Home workspace is active in the MCAD Software")]
 fn given_steps_home_active_2(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    ops::show_home_workspace(world);
 }
 
 #[given(regex = r#"^the recent list contains a part named "Part26" and other documents$"#)]
@@ -161,8 +162,7 @@ fn then_steps_recent_area(world: &mut BddWorld) {
 
 #[then("the Recent area offers list view, grid view, search and filter controls")]
 fn then_steps_recent_controls(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::text_shown(world, &["List View", "Grid View", "Search", "Filter"]);
 }
 
 #[given("the recent documents are displayed as a list")]

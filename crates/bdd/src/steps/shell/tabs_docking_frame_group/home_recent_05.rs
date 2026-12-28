@@ -52,7 +52,7 @@ fn given_published_profile_no_other_matches_2(world: &mut BddWorld) {
 
 #[given("the Home workspace is active with recent documents in List View")]
 fn given_responsive_list_recent_list_with_dates(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    ops::show_home_workspace(world);
 }
 
 #[when("the user narrows or shortens the main application window")]
@@ -90,8 +90,7 @@ fn then_responsive_list_rail_divider_and_action_break(world: &mut BddWorld) {
     "the Recent heading and single-row search/view toolbar sit cleanly above a full-width 36px sticky table header with crisp Unicode sort chevrons"
 )]
 fn then_responsive_list_recent_heading_toolbar_and_sticky_header(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::text_shown(world, &["Recent", "Name", "Date Modified"]);
 }
 
 #[then(

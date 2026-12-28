@@ -8,17 +8,17 @@ use cucumber::{given, then, when};
 
 #[when("I select List View")]
 fn when_steps_select_list(world: &mut BddWorld) {
-    ops::click_control(world, "List");
+    ops::click_control(world, "List View");
 }
 
 #[when("the user switches back to List View")]
 fn when_steps_select_list_2(world: &mut BddWorld) {
-    ops::click_control(world, "List");
+    ops::click_control(world, "List View");
 }
 
 #[when("I switch back to List View")]
 fn when_steps_select_list_3(world: &mut BddWorld) {
-    ops::click_control(world, "List");
+    ops::click_control(world, "List View");
 }
 
 #[then("recent documents appear as rows with metadata columns")]
@@ -43,12 +43,14 @@ fn given_steps_no_filters_2(world: &mut BddWorld) {
 
 #[when("the user opens Filter and selects Assembly")]
 fn when_steps_filter_assembly(world: &mut BddWorld) {
+    ops::click_control(world, "Filter");
     ops::click_control(world, "Assembly");
 }
 
 #[when("I open Filter and select Assembly")]
 fn when_steps_filter_assembly_2(world: &mut BddWorld) {
-    ops::click_control(world, "Open");
+    ops::click_control(world, "Filter");
+    ops::click_control(world, "Assembly");
 }
 
 #[then("the recent list displays assembly documents")]
@@ -118,9 +120,10 @@ fn then_workspace_chrome_home_spans_workspace(world: &mut BddWorld) {
 fn then_workspace_chrome_home_spans_workspace_2(world: &mut BddWorld) {
     ops::assert_ui_absent(
         world,
-        "Recent",
+        "Appearance Browser",
         "then_workspace_chrome_home_spans_workspace_2",
     );
+    expect::text_shown(world, &["Recent"]);
 }
 
 #[then("the Recent list occupies the remaining workspace width with readable columns")]
