@@ -103,7 +103,8 @@ fn a_mark_stands_on_its_geometry() {
     };
     let places = |kind: &str, entities: &[u64]| mark(&document(related(kind, entities))).1;
     near(places("horizontal", &[FLAT_LINE])[0], [2.0, 0.1]);
-    near(places("horizontalAlign", &[FREE_POINT, 5])[0], [2.9, 2.0]);
+    // The first point moved onto the anchor point's horizontal line.
+    near(places("horizontalAlign", &[FREE_POINT, 5])[0], [2.9, 2.5]);
     near(places("smooth", &[SPLINE, SPLINE_LINE])[0], [4.0, -5.0]);
     let equal = places("equalRadius", &[CIRCLE, ARC]);
     let half = 0.5_f64.sqrt();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! G2 Smooth constraint resolution and residual evaluation for splines with splines, lines, or arcs.
 use super::{
-    PlanarConstraint, Sketch2D, SketchEntityId, SketchError, SketchSplineKind,
+    Sketch2D, SketchEntityId, SketchError, SketchSplineKind,
     line_residual::unit_direction,
     residual::{PlanarEquation, point},
 };
@@ -203,12 +203,14 @@ fn curve_endpoints(sketch: &Sketch2D, id: SketchEntityId) -> Option<[SketchEntit
 }
 
 fn points_coincident(sketch: &Sketch2D, a: SketchEntityId, b: SketchEntityId) -> bool {
-    sketch.constraints().iter().any(|c| {
-        matches!(
-            c.relation,
-            PlanarConstraint::Coincident { points } if points == [a, b] || points == [b, a]
-        )
-    })
+    if sketch.points_coincident(a, b).unwrap_or(false) {
+        return true;
+    }
+    let (Ok(pa), Ok(pb)) = (sketch.point(a), sketch.point(b)) else {
+        return false;
+    };
+    (pa.position[0] - pb.position[0]).hypot(pa.position[1] - pb.position[1])
+        <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
 }
 
 pub(super) fn smooth_points(

@@ -2,7 +2,7 @@
 use super::*;
 use crate::{
     parameter::ParameterCollection,
-    sketch::{SketchConstraintId, SketchSpline2D},
+    sketch::{PlanarConstraint, SketchConstraintId, SketchSpline2D},
     units::UnitsOfMeasure,
 };
 use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
@@ -242,4 +242,66 @@ fn smooth_line_and_arc_with_spline_keep_first_curve_and_reshape_spline() {
         arc_out.point(SketchEntityId(7)).unwrap().position,
     );
     assert!((c[0] + 2.).hypot(c[1] + 1.5) < 1e-6);
+}
+
+#[test]
+fn smooth_junction_accepts_transitive_and_geometric_coincidence_and_rejects_disjoint() {
+    let mut sketch = Sketch2D::default();
+    let a = add_fit_spline(
+        &mut sketch,
+        5,
+        &[(2, [0.0, 0.0]), (3, [1.0, 0.5]), (4, [2.0, 0.0])],
+    );
+    let b = add_fit_spline(
+        &mut sketch,
+        9,
+        &[(6, [2.0, 0.0]), (7, [3.0, -0.5]), (8, [4.0, 0.0])],
+    );
+    // Geometrically coincident endpoints at (2.0, 0.0) without explicit Coincident constraint.
+    let j_geo = sketch
+        .smooth_junction([a, b])
+        .expect("geometrically coincident endpoints must resolve");
+    assert_eq!(j_geo.endpoints, [SketchEntityId(4), SketchEntityId(6)]);
+
+    // Transitive coincidence through a third point when endpoints are slightly separated.
+    let mut trans = Sketch2D::default();
+    let sa = add_fit_spline(
+        &mut trans,
+        5,
+        &[(2, [0.0, 0.0]), (3, [1.0, 0.5]), (4, [2.0, 0.0])],
+    );
+    let sb = add_fit_spline(
+        &mut trans,
+        9,
+        &[(6, [2.1, 0.0]), (7, [3.0, -0.5]), (8, [4.0, 0.0])],
+    );
+    trans.add_point(SketchEntityId(10), [2.0, 0.0]).unwrap();
+    trans
+        .add_constraint(
+            SketchConstraintId(1),
+            PlanarConstraint::Coincident {
+                points: [SketchEntityId(4), SketchEntityId(10)],
+            },
+        )
+        .unwrap();
+    trans
+        .add_constraint(
+            SketchConstraintId(2),
+            PlanarConstraint::Coincident {
+                points: [SketchEntityId(10), SketchEntityId(6)],
+            },
+        )
+        .unwrap();
+    let j_trans = trans
+        .smooth_junction([sa, sb])
+        .expect("transitively coincident endpoints must resolve");
+    assert_eq!(j_trans.endpoints, [SketchEntityId(4), SketchEntityId(6)]);
+
+    // Truly disjoint line must still be rejected.
+    trans.add_point(SketchEntityId(20), [10.0, 10.0]).unwrap();
+    trans.add_point(SketchEntityId(21), [12.0, 10.0]).unwrap();
+    trans
+        .add_line(SketchEntityId(22), [SketchEntityId(20), SketchEntityId(21)])
+        .unwrap();
+    assert!(trans.smooth_junction([sb, SketchEntityId(22)]).is_none());
 }
