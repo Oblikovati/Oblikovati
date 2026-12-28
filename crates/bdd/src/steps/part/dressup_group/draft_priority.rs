@@ -9,7 +9,7 @@ use crate::{
             pattern_extended::{add_rect, create_sketch},
         },
         preview_view,
-        shared::{add_feature_wire, click_part_widget, ensure_live_solid_box},
+        shared::{add_feature_wire, ensure_live_solid_box},
         shared_fixtures::new_part,
     },
     world::BddWorld,
@@ -184,19 +184,19 @@ fn then_draft_60_deg_plane_and_cone_succeed(world: &mut BddWorld) {
 
 #[given("a 3-feature connecting rod solid with 4 degree tapered flanks")]
 fn given_connecting_rod_3_features(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    super::draft_rod::build_connecting_rod_solid(world);
 }
 
 #[when(
     "the automation bridge drafts both positive-side flanks by 60 degrees about the outer planar face"
 )]
 fn when_bridge_drafts_connecting_rod_flanks_60_deg(world: &mut BddWorld) {
-    click_part_widget(world, "Face Draft");
+    super::draft_rod::draft_positive_flanks_60_deg(world);
 }
 
 #[then("the draft succeeds and the part volume increases by 2.929 cm3")]
 fn then_connecting_rod_draft_increases_volume_by_2_929_cm3(world: &mut BddWorld) {
-    panel::healthy(world, "FaceDraft1");
+    panel::healthy(world, "Draft1");
     let before = world.part.last_volume_cm3.unwrap_or(0.0);
     let delta = body_volume_cm3(world, 0) - before;
     assert!(

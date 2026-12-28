@@ -12,6 +12,7 @@ mod direct_edit_core;
 mod direct_edit_ops;
 mod draft_core;
 mod draft_priority;
+mod draft_rod;
 mod fillet_core;
 mod fillet_dish;
 mod fillet_modes;
