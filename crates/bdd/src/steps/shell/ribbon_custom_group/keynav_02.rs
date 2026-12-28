@@ -131,8 +131,7 @@ fn open_named_solid(world: &mut BddWorld) {
 
 #[given("the full 3D Model ribbon is selected")]
 fn model_selected(world: &mut BddWorld) {
-    ensure_live_part(world);
-    click_control(world, "3D Model");
+    crate::steps::shell::ribbon_panels::ensure_full_ribbon(world, "3D Model");
     assert_ribbon_populated(world);
 }
 
