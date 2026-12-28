@@ -214,15 +214,28 @@ impl<'a> SelectorField<'a> {
             Some(max) => format!("{selected_count}/{max}"),
             None => format!("{selected_count} (min {})", self.min_count),
         };
+        let caption = selector_button_caption(label, selected_count, &range);
         let _color = is_active.then(|| {
             let pressed = ui.style_color(StyleColor::ButtonActive);
             crate::widget_abi::push_style_color(ui, StyleColor::Button, pressed)
         });
-        let clicked = ui.push_button(format!("{label}: {range}##sel-{id}"));
+        let clicked = ui.push_button(format!("{caption}##sel-{id}"));
         let role = crate::GuiAccessibleRole::Button;
         crate::declarative::accessible_values::record_last_value(ui, role, label, &range, true);
         clicked
     }
+}
+
+fn selector_button_caption(label: &str, selected_count: usize, range: &str) -> String {
+    if label == "Profiles" && selected_count > 0 {
+        let noun = if selected_count == 1 {
+            "Profile"
+        } else {
+            "Profiles"
+        };
+        return format!("{label}: {selected_count} {noun}");
+    }
+    format!("{label}: {range}")
 }
 
 /// Remove all items of a selection field in one step.
