@@ -227,4 +227,103 @@ mod tests {
         engine.sync_tool_visibility(&Default::default());
         assert_eq!(engine.workspace.tool_visibility, Default::default());
     }
+
+    #[test]
+    fn switching_documents_restores_per_document_left_dock_tab() {
+        let mut engine = GuiFrameEngine::new().unwrap();
+        let part = |id: u64, name: &str| oblikovati_api::wire::DocumentInfo {
+            id,
+            name: name.to_owned(),
+            type_: "part".to_owned(),
+            ..Default::default()
+        };
+        let mut request = GuiFrameRequest {
+            extent: [1280, 800],
+            events: Vec::new(),
+            commands: crate::GuiCommandState {
+                document: Some(1),
+                authoring: crate::GuiAuthoringContext::Part,
+                documents: vec![part(1, "PartOne"), part(2, "PartTwo")],
+                ..Default::default()
+            },
+            status: None,
+            delta_seconds: 1. / 60.,
+            framebuffer_scale: [1.; 2],
+        };
+        let tab_checked = |frame: &crate::GuiFrameOutput, name: &str| {
+            frame
+                .accessible_widgets
+                .iter()
+                .find(|w| w.role == crate::GuiAccessibleRole::Tab && w.label == name)
+                .and_then(|w| w.checked)
+        };
+        for _ in 0..3 {
+            engine.frame(&request).unwrap();
+        }
+        engine.workspace.panels.set_open(
+            crate::application::workspace_layout::panel_tabs::DockPanel::Log,
+            true,
+        );
+        let mut out = engine.frame(&request).unwrap();
+        for _ in 0..3 {
+            out = engine.frame(&request).unwrap();
+        }
+        // Select Log in doc 1 by clicking its tab.
+        let log_tab = out
+            .accessible_widgets
+            .iter()
+            .find(|w| w.role == crate::GuiAccessibleRole::Tab && w.label == "Log")
+            .expect("Log tab")
+            .bounds;
+        let click_tab =
+            |engine: &mut GuiFrameEngine, request: &mut GuiFrameRequest, bounds: [f32; 4]| {
+                let pos = [bounds[0] + 8., (bounds[1] + bounds[3]) * 0.5];
+                request.events = vec![GuiInputEvent::PointerMoved(pos)];
+                engine.frame(request).unwrap();
+                request.events = vec![GuiInputEvent::PointerButton {
+                    button: crate::GuiPointerButton::Left,
+                    pressed: true,
+                }];
+                engine.frame(request).unwrap();
+                request.events = vec![GuiInputEvent::PointerButton {
+                    button: crate::GuiPointerButton::Left,
+                    pressed: false,
+                }];
+                engine.frame(request).unwrap();
+                request.events.clear();
+                engine.frame(request).unwrap()
+            };
+        out = click_tab(&mut engine, &mut request, log_tab);
+        assert_eq!(tab_checked(&out, "Log"), Some(true), "Log active in doc 1");
+
+        // Switch to doc 2 and select Model.
+        request.commands.document = Some(2);
+        for _ in 0..2 {
+            out = engine.frame(&request).unwrap();
+        }
+        let model_tab = out
+            .accessible_widgets
+            .iter()
+            .find(|w| w.role == crate::GuiAccessibleRole::Tab && w.label == "Model")
+            .expect("Model tab")
+            .bounds;
+        out = click_tab(&mut engine, &mut request, model_tab);
+        assert_eq!(
+            tab_checked(&out, "Model"),
+            Some(true),
+            "Model active in doc 2"
+        );
+
+        // Switch back to doc 1: Log must be restored automatically.
+        request.commands.document = Some(1);
+        for _ in 0..3 {
+            out = engine.frame(&request).unwrap();
+        }
+        assert_eq!(
+            tab_checked(&out, "Log"),
+            Some(true),
+            "expected Log tab restored when returning to doc 1; dock_tabs={:?}",
+            engine.workspace.document_dock_tabs
+        );
+    }
 }

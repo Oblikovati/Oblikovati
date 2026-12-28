@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The user drags the Model tab: the browser floats over the view, or docks at a side.
 
-use super::layout::{Place, assert_near, browser, home_tab, place, status, window};
+use super::layout::{Place, assert_near, browser, home_tab, place, ribbon_end, status, window};
 use super::tree;
 use crate::{
     steps::shell::live_controls::{await_control, center, eventually},
@@ -61,6 +61,18 @@ pub(crate) fn dock_left(world: &mut BddWorld) {
 pub(crate) fn dock_right(world: &mut BddWorld) {
     let [left, _, width, _] = window(world);
     let to = [left + width - IN_TARGET, middle_row(world)];
+    drag_tab_to(world, to);
+}
+
+pub(crate) fn dock_top(world: &mut BddWorld) {
+    let [left, _, width, _] = window(world);
+    let to = [left + width / 2, ribbon_end(world) + IN_TARGET];
+    drag_tab_to(world, to);
+}
+
+pub(crate) fn dock_bottom(world: &mut BddWorld) {
+    let [left, _, width, _] = window(world);
+    let to = [left + width / 2, status(world)[1] - IN_TARGET];
     drag_tab_to(world, to);
 }
 
@@ -124,6 +136,55 @@ pub(crate) fn is_right(world: &mut BddWorld) {
 pub(crate) fn view_is_beside(world: &mut BddWorld) {
     let ([x, _, wide, _], view) = (browser(world), home_tab(world)[0]);
     assert_near("left side of the view", view, x + wide);
+}
+
+pub(crate) fn is_top(world: &BddWorld) {
+    let [_, _, width, _] = window(world);
+    let top = ribbon_end(world);
+    let bottom = status(world)[1];
+    let mid = (top + bottom) / 2;
+    eventually("browser at the top", || {
+        let [_, y, wide, height] = browser(world);
+        let spans = wide > width / 2;
+        let upper = y >= top && y < mid && y + height < bottom - 100;
+        (spans && upper).then_some(()).ok_or_else(|| {
+            format!("expected top-docked browser below {top}, got y={y} h={height} w={wide}")
+        })
+    });
+}
+
+pub(crate) fn view_is_below(world: &BddWorld) {
+    let [_, y, _, height] = browser(world);
+    let tabs_y = home_tab(world)[1];
+    assert!(
+        tabs_y - (y + height) >= 100,
+        "expected usable viewport below top-docked panel: panel bottom {}, tabs top {tabs_y}",
+        y + height
+    );
+}
+
+pub(crate) fn is_bottom(world: &BddWorld) {
+    let [_, _, width, _] = window(world);
+    let top = ribbon_end(world);
+    let bottom = status(world)[1];
+    let mid = (top + bottom) / 2;
+    eventually("browser at the bottom", || {
+        let [_, y, wide, height] = browser(world);
+        let spans = wide > width / 2;
+        let lower = y > top + 100 && y + height > mid;
+        (spans && lower).then_some(()).ok_or_else(|| {
+            format!("expected bottom-docked browser above {bottom}, got y={y} h={height} w={wide}")
+        })
+    });
+}
+
+pub(crate) fn view_is_above(world: &BddWorld) {
+    let [_, y, _, _] = browser(world);
+    let top = ribbon_end(world);
+    assert!(
+        y - top >= 100,
+        "expected usable viewport above bottom-docked panel: ribbon bottom {top}, panel top {y}"
+    );
 }
 
 #[then("its tree remains visible")]

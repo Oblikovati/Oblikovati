@@ -171,10 +171,18 @@ bool oblikovati_gui_dock_window_beside(const char* title, const char* group) {
 // the browser away from there, the panel opened in a dock of its own (#4404). A place that the
 // user gave to the panel stays.
 void oblikovati_gui_follow_tab_group(const char* title, const char* group) {
-    if (ImGui::FindWindowByName(title)) return;
     const ImGuiWindow* leader = ImGui::FindWindowByName(group);
+    if (!leader || !leader->DockNode) return;
+    if (const ImGuiWindow* existing = ImGui::FindWindowByName(title)) {
+        if (existing->Active) return;
+        const ImGuiDockNode* previous =
+            existing->DockId != 0 ? ImGui::DockBuilderGetNode(existing->DockId) : nullptr;
+        if (previous && previous->Windows.Size > 0) return;
+        ImGui::DockBuilderDockWindow(title, leader->DockNode->ID);
+        return;
+    }
     const ImGuiWindowSettings* saved = ImGui::FindWindowSettings(ImHashStr(title));
-    if (!leader || !leader->DockNode || !saved || saved->DockId == 0) return;
+    if (!saved || saved->DockId == 0) return;
     const ImGuiDockNode* seeded = ImGui::DockBuilderGetNode(saved->DockId);
     if (seeded && seeded->Windows.Size > 0) return;
     ImGui::DockBuilderDockWindow(title, leader->DockNode->ID);
@@ -186,17 +194,32 @@ void oblikovati_gui_ensure_tabbed_window(const char* title, const char* group) {
 
 std::uint32_t oblikovati_gui_exchange_model_dock_tab(std::uint32_t selected) {
     ImGuiWindow* model = ImGui::FindWindowByName("Model");
-    if (!model || !model->Active || !model->DockNode) return 0;
+    const int last_frame = GImGui ? GImGui->FrameCount : 0;
+    const bool model_open =
+        model && model->DockNode && (model->Active || model->LastFrameActive >= last_frame);
+    if (!model_open) return 0;
     ImGuiDockNode* node = model->DockNode;
     ImGuiTabBar* tabs = node->TabBar;
     if (!tabs) return model->TabId;
 
-    const ImGuiID outgoing = tabs->VisibleTabId;
+    const ImGuiID outgoing = tabs->NextSelectedTabId != 0
+        ? tabs->NextSelectedTabId
+        : (tabs->SelectedTabId != 0 ? tabs->SelectedTabId : tabs->VisibleTabId);
     if (!selected || selected == outgoing) return outgoing;
     const ImGuiTabItem* target = ImGui::TabBarFindTabByID(tabs, selected);
-    if (!target || !target->Window || !target->Window->Active || target->Window->DockNode != node)
-        selected = model->TabId;
-    if (selected != outgoing) tabs->NextSelectedTabId = selected;
+    const bool target_open = target && target->Window && target->Window->DockNode == node &&
+        (target->Window->Active || target->Window->LastFrameActive >= last_frame);
+    if (!target_open) selected = model->TabId;
+    if (selected != outgoing) {
+        node->SelectedTabId = selected;
+        tabs->SelectedTabId = selected;
+        tabs->NextSelectedTabId = selected;
+        if (target_open && target && target->Window) {
+            ImGui::FocusWindow(target->Window);
+        } else {
+            ImGui::FocusWindow(model);
+        }
+    }
     return outgoing;
 }
 

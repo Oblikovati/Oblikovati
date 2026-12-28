@@ -33,34 +33,32 @@ fn then_edges_scenario_right_edge(world: &mut BddWorld) {
 
 #[when("the user docks the panel to the top workspace edge")]
 fn when_edges_scenario_dock_top(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    crate::steps::shell::browser_tree::docking::dock_top(world);
 }
 
 #[then("the panel is attached below the ribbon")]
-fn then_edges_scenario_top_edge(_world: &mut BddWorld) {
-    expect::not_implemented("the panel is attached below the ribbon");
+fn then_edges_scenario_top_edge(world: &mut BddWorld) {
+    crate::steps::shell::browser_tree::docking::is_top(world);
 }
 
 #[then("the viewport occupies the workspace below the panel")]
-fn then_edges_scenario_viewport_below(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport occupies the workspace below the panel");
+fn then_edges_scenario_viewport_below(world: &mut BddWorld) {
+    crate::steps::shell::browser_tree::docking::view_is_below(world);
 }
 
 #[when("the user docks the panel to the bottom workspace edge")]
 fn when_edges_scenario_dock_bottom(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    crate::steps::shell::browser_tree::docking::dock_bottom(world);
 }
 
 #[then("the panel is attached above the document tabs and status area")]
-fn then_edges_scenario_bottom_edge(_world: &mut BddWorld) {
-    expect::not_implemented("the panel is attached above the document tabs and status area");
+fn then_edges_scenario_bottom_edge(world: &mut BddWorld) {
+    crate::steps::shell::browser_tree::docking::is_bottom(world);
 }
 
 #[then("the viewport occupies the workspace above the panel")]
-fn then_edges_scenario_viewport_above(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport occupies the workspace above the panel");
+fn then_edges_scenario_viewport_above(world: &mut BddWorld) {
+    crate::steps::shell::browser_tree::docking::view_is_above(world);
 }
 
 #[when("the user drags its title bar away from the dock targets")]

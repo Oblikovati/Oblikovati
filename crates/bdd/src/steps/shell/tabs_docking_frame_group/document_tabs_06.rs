@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Document tabs black-box Cucumber steps (part 6 of 10) (#4307).
 
-use super::ops;
-use crate::steps::{expect, shell::verify};
-use crate::world::BddWorld;
+use super::{ops, tab_driver as tabs, tab_window_steps::assert_preview_above};
+use crate::{
+    input_platform::{PointerAction, dispatch_pointer_action},
+    steps::{expect, shell::verify},
+    world::BddWorld,
+};
 use cucumber::{given, then, when};
 
 #[when(
@@ -72,14 +75,19 @@ fn given_saved_preview_quality_open_shared_part(world: &mut BddWorld) {
 #[when("the user hovers over that document's tab")]
 fn when_saved_preview_quality_hover_shared_tab(world: &mut BddWorld) {
     let name = verify::active_doc(world).name;
-    world
-        .hover_widget(&name)
-        .unwrap_or_else(|e| panic!("hover active document tab {name:?}: {e}"));
+    let tab = tabs::await_control(world, "tab", &name);
+    dispatch_pointer_action(
+        &mut world.provenance,
+        PointerAction::Hover,
+        tabs::center(&tab),
+    )
+    .unwrap_or_else(|e| panic!("hover active document tab {name:?}: {e}"));
 }
 
 #[then("a smooth high-DPI thumbnail preview appears above the tab")]
-fn then_saved_preview_quality_shared_thumbnail(_world: &mut BddWorld) {
-    expect::not_implemented("a smooth high-DPI thumbnail preview appears above the tab");
+fn then_saved_preview_quality_shared_thumbnail(world: &mut BddWorld) {
+    let name = verify::active_doc(world).name;
+    assert_preview_above(world, &format!("Preview of {name}"), &name);
 }
 
 #[then(r#"the preview path displays a normalized user-facing path without raw OS prefixes such as "\\?\\" or "\\?\\UNC\\""#)]

@@ -90,8 +90,19 @@ fn steps_recent_documents(world: &mut BddWorld) {
 }
 
 #[then("the model workspace remains visible behind the menu")]
-fn steps_workspace_behind_menu(_world: &mut BddWorld) {
-    expect::not_implemented("the model workspace remains visible behind the menu");
+fn steps_workspace_behind_menu(world: &mut BddWorld) {
+    let [win_left, _, win_width, _] = world.window_bounds().expect("main window bounds");
+    let item = crate::steps::shell::live_controls::await_control(world, "list item", "Save As");
+    let [item_x, _, item_w, _] = item.bounds.expect("Save As bounds");
+    assert!(
+        item_x + item_w < win_left + win_width - 100,
+        "expected File menu to leave model workspace visible to its right: item=[{item_x}, w={item_w}], win=[{win_left}, w={win_width}]"
+    );
+    let docs = ops::list_documents(world);
+    assert!(
+        !docs.is_empty(),
+        "expected an open model document behind the File menu"
+    );
 }
 
 #[then("the menu also shows Share, Manage and document properties entries")]
