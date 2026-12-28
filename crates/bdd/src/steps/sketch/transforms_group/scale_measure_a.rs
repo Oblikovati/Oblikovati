@@ -58,18 +58,22 @@ fn longer_diagonal_remains(world: &mut BddWorld) {
 #[when("Measure selects the diagonal curve and the horizontal reference")]
 fn measure_selects_diag_and_horiz(world: &mut BddWorld) {
     pick::look_at_sketch(world);
-    let mids: Vec<Target> = ops::active_sketch_entities(world)
+    let curve_pts: Vec<Target> = ops::active_sketch_entities(world)
         .into_iter()
         .filter(|e| e.kind == "line")
         .filter_map(|e| {
             let pts = ops::entity_points_cm(&e);
-            (pts.len() >= 2)
-                .then(|| Target::At([(pts[0][0] + pts[1][0]) * 0.5, (pts[0][1] + pts[1][1]) * 0.5]))
+            (pts.len() >= 2).then(|| {
+                Target::At([
+                    pts[0][0] * 0.65 + pts[1][0] * 0.35,
+                    pts[0][1] * 0.65 + pts[1][1] * 0.35,
+                ])
+            })
         })
         .take(2)
         .collect();
-    if !mids.is_empty() {
-        measure_tool::select(world, &mids);
+    if !curve_pts.is_empty() {
+        measure_tool::select(world, &curve_pts);
     }
 }
 

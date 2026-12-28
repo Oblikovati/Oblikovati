@@ -49,18 +49,20 @@ fn apply_zero_to_circle(world: &mut BddWorld) {
 )]
 fn ellipse_unit_and_negative_trials(world: &mut BddWorld) {
     let idx = ops::ensure_active_sketch(world);
-    let _ = world.client().expect("wire client").sketch().add_entity(
-        &oblikovati_api::wire::AddSketchEntityArgs {
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .add_entity(&oblikovati_api::wire::AddSketchEntityArgs {
             sketch_index: idx,
             kind: "ellipse".into(),
-            points: Some(vec![
-                Some(vec![0.0, 0.0]),
-                Some(vec![2.0, 0.0]),
-                Some(vec![0.0, 1.0]),
-            ]),
+            points: Some(vec![crate::mm_point([0.0, 0.0])]),
+            axis: Some(vec![1.0, 0.0]),
+            major_radius: "20 mm".into(),
+            minor_radius: "10 mm".into(),
             ..Default::default()
-        },
-    );
+        })
+        .expect("sketch.addEntity(ellipse)");
     ops::run_transform(world, "scale", [1.0, 1.0], "");
 }
 

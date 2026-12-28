@@ -84,7 +84,7 @@ fn when_select_upper_right_lower_left(world: &mut BddWorld) {
 
 #[when("the user rights-click and choose the marking-menu OK")]
 fn when_right_click_and_marking_ok(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Doctor");
+    ops::tap_key(world, "Escape");
 }
 
 #[then("the endpoint gap remains visible")]

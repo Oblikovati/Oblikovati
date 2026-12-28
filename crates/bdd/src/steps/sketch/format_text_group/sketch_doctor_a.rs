@@ -113,7 +113,7 @@ fn then_construction_diagonal_excluded(world: &mut BddWorld) {
 
 #[given("the post-conversion diagnostic selection shows only Self-intersecting loops checked")]
 fn given_only_self_intersecting_checked(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Doctor");
 }
 
 #[then("the resulting tree includes Open loop findings")]

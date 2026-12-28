@@ -47,17 +47,17 @@ fn verify_inputs_and_ok_unavailable(world: &mut BddWorld) {
 
 #[when("the user set count 4 and angle 180 degrees")]
 fn set_count_4_angle_180(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 6, "360 deg");
+    ops::add_circular_pattern(world, 4, "180 deg");
 }
 
 #[when("the user retain Associative and Fitted checked and reverse direction")]
 fn retain_assoc_fitted_and_reverse(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 6, "360 deg");
+    ops::ensure_active_sketch(world);
 }
 
 #[then("three additional construction-style circles and a 180-degree annotation appear")]
 fn three_construction_circles_and_annotation(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    assertions::assert_sketch_kind(world, "circle", 4);
 }
 
 #[then("the browser contains a circular pattern entry")]

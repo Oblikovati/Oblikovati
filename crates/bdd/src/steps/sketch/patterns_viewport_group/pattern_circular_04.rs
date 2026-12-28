@@ -41,7 +41,7 @@ fn retain_assoc_fitted_and_accept(world: &mut BddWorld) {
 
 #[then("five additional circles and distribution annotations appear")]
 fn five_additional_circles_appear(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    assertions::assert_sketch_kind(world, "circle", 6);
 }
 
 #[when("the user undo and immediately redo")]
@@ -93,7 +93,7 @@ fn user_accept(world: &mut BddWorld) {
     "three additional circles, the half-turn annotation, and a browser pattern entry are created"
 )]
 fn three_circles_annotation_and_browser(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    assertions::assert_sketch_kind(world, "circle", 4);
 }
 
 #[then("the added circle representations retain construction-style outlines")]

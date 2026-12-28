@@ -62,7 +62,7 @@ fn measure_circle_dia_and_rad(world: &mut BddWorld) {
 
 #[then("its circumference is 52.619 mm and angle is 360.00 degrees")]
 fn measure_circle_circ_and_angle(world: &mut BddWorld) {
-    expect::text_shown(world, &["circumference", "52.619 mm", "angle", "360.00"]);
+    measure_tool::reports(world, &["Length 52.619 mm", "Angle 360.00 deg"]);
 }
 
 #[then("its displayed center matches the pre-Scale center")]

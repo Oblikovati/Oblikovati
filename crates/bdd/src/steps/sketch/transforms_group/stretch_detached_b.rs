@@ -110,12 +110,15 @@ fn drag_handle_200_100(world: &mut BddWorld) {
     "the user enables Pin Mini-Toolbar Position at the relocated toolbar and drags its handle another 200 pixels right and 100 pixels down"
 )]
 fn enable_pin_and_drag_again(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::ensure_precise_input_open(world);
+    ops::click_ui(world, "Options");
+    ops::click_ui(world, "Pin Mini-Toolbar Position");
 }
 
 #[when("Stretch is reopened and Base Point is entered")]
 fn stretch_reopened_base_entered(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    ops::invoke_command(world, "Sketch.Stretch");
+    ops::ensure_precise_input_open(world);
 }
 
 #[then("the toolbar is visible at the second dragged location")]
@@ -125,7 +128,12 @@ fn toolbar_visible_at_second_loc(world: &mut BddWorld) {
 
 #[when("Pin is clicked and settings reopened")]
 fn pin_clicked_and_settings_reopened(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    let nodes = world.query_widgets().unwrap_or_default();
+    if !nodes.iter().any(|n| n.name == "Pin Mini-Toolbar Position") {
+        ops::click_ui(world, "Options");
+    }
+    ops::click_ui(world, "Pin Mini-Toolbar Position");
+    ops::click_ui(world, "Options");
 }
 
 #[then("the settings toggle dismisses the menu without canceling Stretch")]

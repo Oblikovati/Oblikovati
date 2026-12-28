@@ -20,7 +20,7 @@ fn top_edge_is_only_selected(world: &mut BddWorld) {
 #[then("the rectangle remains in place")]
 #[then("the rectangle and dimension remain in place")]
 fn rectangle_remains_in_place(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    assertions::assert_sketch_kind(world, "line", 4);
 }
 
 #[given("the user selects the top edge and applies Construction")]
@@ -97,6 +97,21 @@ fn no_selection_and_construction_off(world: &mut BddWorld) {
 #[when("the user enable Construction and create a line")]
 fn enable_construction_and_create_line(world: &mut BddWorld) {
     ops::set_format_mode(world, Some(true), None, None);
+    let idx = ops::ensure_active_sketch(world);
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .add_entity(&oblikovati_api::wire::AddSketchEntityArgs {
+            sketch_index: idx,
+            kind: "line".into(),
+            points: Some(vec![
+                crate::mm_point([0.0, 0.0]),
+                crate::mm_point([20.0, 0.0]),
+            ]),
+            ..Default::default()
+        })
+        .expect("sketch.addEntity(line)");
 }
 
 #[then("the new line uses construction geometry")]
