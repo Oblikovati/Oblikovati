@@ -66,17 +66,13 @@ fn has_construction_entity(world: &BddWorld, expected: bool) -> bool {
 }
 
 fn wait_construction_entity(world: &BddWorld, expected: bool) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-    loop {
-        if has_construction_entity(world, expected) {
-            return;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected construction={expected} entity in active 3D sketch"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(25));
-    }
+    let matched = crate::wait::wait_for(std::time::Duration::from_millis(600), || {
+        has_construction_entity(world, expected).then_some(())
+    });
+    assert!(
+        matched.is_some(),
+        "expected construction={expected} entity in active 3D sketch"
+    );
 }
 
 fn aim_and_click_primary_curve(world: &mut BddWorld) {
