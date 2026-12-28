@@ -139,10 +139,11 @@ fn stretch_closes_no_change(world: &mut BddWorld) {
 
 #[given("Stretch is open in selection mode")]
 fn stretch_open_selection_mode(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[when("empty canvas is right-clicked")]
 fn empty_canvas_right_clicked(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    super::super::pick::look_at_sketch(world);
+    super::super::pick::right_click(world, super::super::pick::Target::Empty);
 }
