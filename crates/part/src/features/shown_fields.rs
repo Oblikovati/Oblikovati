@@ -35,6 +35,10 @@ impl Shown<'_> {
         self.0.get(id) == Some(&PanelValue::Toggle(true))
     }
 
+    fn is_off(&self, id: &str) -> bool {
+        self.0.get(id) == Some(&PanelValue::Toggle(false))
+    }
+
     fn has_steps(&self, id: &str) -> bool {
         has_steps(self.0.get(id))
     }
@@ -52,6 +56,7 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         "Modify.Chamfer" => chamfer_shows(field, shown),
         "Modify.MoveBodies" => move_shows(field, shown),
         "Modify.Sculpt" => field != "solid" || shown.choice("operation", "Fill") != NEW_SOLID,
+        "Modify.Thread" => !matches!(field, "length" | "offset") || shown.is_off("full_length"),
         "Modify.CopyObject" | "Surface.Extend" | "Surface.RuledSurface" | decal::COMMAND => {
             surfacing_or_decal_shows(command, field, shown, values)
         }
