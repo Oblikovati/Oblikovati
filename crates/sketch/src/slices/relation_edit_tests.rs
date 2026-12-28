@@ -274,3 +274,35 @@ fn a_tool_refuses_an_item_that_is_not_an_entity_number() {
     let reason = refusal.expect_err("no number").to_string();
     assert!(reason.contains("\"edge\""), "{reason}");
 }
+
+#[test]
+fn coincident_free_point_to_fixed_circle_center_converges_without_stalling() {
+    let mut sketch = Sketch2D::default();
+    let center = SketchEntityId(1);
+    let circle = SketchEntityId(2);
+    let free = SketchEntityId(3);
+    sketch.add_defining_point(center, [3.0, 4.0]).unwrap();
+    sketch.add_circle(circle, center, 1.5).unwrap();
+    sketch.add_point(free, [-2.0, 1.0]).unwrap();
+    SketchConstraintSlice::add_constraint(
+        &mut sketch,
+        &request("fix", &[circle.0]),
+        90,
+        &no_parameters(),
+        &[],
+    )
+    .expect("fix circle");
+    SketchConstraintSlice::add_constraint(
+        &mut sketch,
+        &request("coincident", &[free.0, center.0]),
+        91,
+        &no_parameters(),
+        &[],
+    )
+    .expect("coincident free point to fixed circle center");
+    let solved = solved(&sketch, &no_parameters());
+    near(at(&solved, free.0)[0], 3.0);
+    near(at(&solved, free.0)[1], 4.0);
+    near(at(&solved, center.0)[0], 3.0);
+    near(at(&solved, center.0)[1], 4.0);
+}

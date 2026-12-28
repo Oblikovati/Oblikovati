@@ -11,8 +11,6 @@ use crate::sketch::{
     SketchSplitEdit,
 };
 
-const POINT_PICK_SNAP: f64 = 2e-2;
-
 /// Planned split mutation together with its visible split marker positions.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SketchSplitPlan {
@@ -67,10 +65,10 @@ fn plan_line_split(
     let Some(frame) = LineFrame::resolve(sketch, line)? else {
         return Ok(None);
     };
-    let splits = frame.interior_splits(sketch, line.id, options)?;
+    let splits = collect_line_splits(sketch, line.id, &frame, options)?;
     let pick_t = frame.project(pick).clamp(0.0, frame.length);
     if splits.is_empty() {
-        return Ok(split_line_at_pick(sketch, line.id, &frame, pick_t, options));
+        return Ok(split_line_at_pick(line.id, &frame, pick_t));
     }
     let cuts = interval_cuts(0.0, frame.length, &splits, pick_t, PARAM_TOLERANCE)
         .into_iter()
@@ -79,35 +77,45 @@ fn plan_line_split(
     Ok(line_split_plan(line.id, cuts))
 }
 
-fn split_line_at_pick(
+fn collect_line_splits(
     sketch: &Sketch2D,
+    line_id: SketchEntityId,
+    frame: &LineFrame,
+    options: SketchIntersectionOptionsV1,
+) -> Result<Vec<f64>, SketchCurveFailure> {
+    let mut splits = frame.interior_splits(sketch, line_id, options)?;
+    collect_line_point_splits(
+        sketch,
+        frame,
+        options.maximum_endpoint_residual,
+        &mut splits,
+    );
+    dedup_sorted(&mut splits, PARAM_TOLERANCE);
+    Ok(splits)
+}
+
+fn collect_line_point_splits(
+    sketch: &Sketch2D,
+    frame: &LineFrame,
+    tol: f64,
+    splits: &mut Vec<f64>,
+) {
+    for pt in independent_points(sketch) {
+        let t = frame.project(pt);
+        if t > PARAM_TOLERANCE && t < frame.length - PARAM_TOLERANCE && frame.perp(pt) <= tol {
+            splits.push(t);
+        }
+    }
+}
+
+fn split_line_at_pick(
     line: SketchEntityId,
     frame: &LineFrame,
     pick_t: f64,
-    options: SketchIntersectionOptionsV1,
 ) -> Option<SketchSplitPlan> {
-    let cut_t = snap_line_pick_t(sketch, frame, pick_t, options).unwrap_or(pick_t);
-    (cut_t > PARAM_TOLERANCE && cut_t < frame.length - PARAM_TOLERANCE)
-        .then(|| line_split_plan(line, vec![frame.point_at(cut_t)]))
+    (pick_t > PARAM_TOLERANCE && pick_t < frame.length - PARAM_TOLERANCE)
+        .then(|| line_split_plan(line, vec![frame.point_at(pick_t)]))
         .flatten()
-}
-
-fn snap_line_pick_t(
-    sketch: &Sketch2D,
-    frame: &LineFrame,
-    pick_t: f64,
-    options: SketchIntersectionOptionsV1,
-) -> Option<f64> {
-    independent_points(sketch)
-        .into_iter()
-        .filter_map(|pt| {
-            let t = frame.project(pt);
-            let on_line = t > PARAM_TOLERANCE
-                && t < frame.length - PARAM_TOLERANCE
-                && frame.perp(pt) <= options.maximum_endpoint_residual;
-            (on_line && (pick_t - t).abs() <= POINT_PICK_SNAP).then_some(t)
-        })
-        .min_by(|a, b| (pick_t - a).abs().total_cmp(&(pick_t - b).abs()))
 }
 
 fn line_split_plan(line: SketchEntityId, cuts: Vec<[f64; 2]>) -> Option<SketchSplitPlan> {

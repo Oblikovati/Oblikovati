@@ -50,7 +50,11 @@ impl Window {
         let output = process.stdout.take().unwrap();
         BufReader::new(output).read_line(&mut first).unwrap();
         let address = first.trim().strip_prefix("OBK_AUTOMATION_ADDR=").unwrap();
-        let lines = BufReader::new(TcpStream::connect(address).unwrap());
+        let stream = TcpStream::connect(address).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(90)))
+            .unwrap();
+        let lines = BufReader::new(stream);
         Self {
             process,
             lines,
@@ -71,6 +75,17 @@ impl Window {
             Some(cause) => Err(cause.to_owned()),
             None => Ok(reply["ok"].take()),
         }
+    }
+
+    /// Return the next event already buffered during [`Self::call`], or wait for the next event
+    /// line from the window.
+    pub(crate) fn next_event(&mut self) -> Value {
+        if !self.events.is_empty() {
+            return self.events.remove(0);
+        }
+        let mut line = self.next_line();
+        assert!(!line["event"].is_null(), "expected event line, got {line}");
+        line["event"].take()
     }
 
     fn next_line(&mut self) -> Value {
@@ -101,10 +116,19 @@ fn a_program_captures_each_change_of_the_window() {
     assert_ne!(std::fs::read(empty).unwrap(), std::fs::read(block).unwrap());
 }
 
-/// The pixels of one capture of the real window.
+/// The pixels of one capture of the real window (3D viewport area).
 pub(crate) fn capture(window: &mut Window, path: &Path) -> Vec<u8> {
+    capture_with(window, "viewport.capture", path)
+}
+
+/// The pixels of one full-window capture, in window coordinates matching `viewport.click`.
+pub(crate) fn capture_window(window: &mut Window, path: &Path) -> Vec<u8> {
+    capture_with(window, "viewport.captureWindow", path)
+}
+
+fn capture_with(window: &mut Window, method: &str, path: &Path) -> Vec<u8> {
     let ask = json!({"path": path});
-    window.call("viewport.capture", ask).unwrap();
+    window.call(method, ask).unwrap();
     let file = std::fs::File::open(path).unwrap();
     let mut picture = png::Decoder::new(std::io::BufReader::new(file))
         .read_info()

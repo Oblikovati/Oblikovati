@@ -85,17 +85,17 @@ fn pick_the_mesh(window: &mut Window, [left, top, right, bottom]: Area) {
     window.call("interaction.beginPick", pick).unwrap();
     let [x, y] = [left + (right - left) * 3 / 4, top + (bottom - top) / 4];
     let click = json!({"x": x, "y": y, "button": "left"});
+    window.events.clear();
     window.call("viewport.click", click).unwrap();
-    let line = window.next_line();
-    let event = &line["event"];
+    let event = window.next_event();
     let named = ["type", "pickId", "clientGraphicsId", "nodeId"].map(|name| event[name].as_str());
     let expected = ["viewport.picked", "probe", "fea", "mesh"].map(Some);
-    assert_eq!(named, expected, "{line}");
+    assert_eq!(named, expected, "{event}");
     // The outline of the picture is exact to some pixels.
     let tolerance = 4. * 2. * HALF[0] / (right - left) as f64; // tol:display
     for (axis, wanted) in [HALF[0] / 2., HALF[1] / 2., 0.].into_iter().enumerate() {
         let picked = event["point"][axis].as_f64().unwrap();
-        assert!((picked - wanted).abs() < tolerance, "axis {axis}: {line}");
+        assert!((picked - wanted).abs() < tolerance, "axis {axis}: {event}");
     }
 }
 
