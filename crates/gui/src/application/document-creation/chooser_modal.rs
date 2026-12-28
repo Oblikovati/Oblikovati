@@ -49,7 +49,7 @@ impl TemplateChooser {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if std::mem::take(&mut self.requested) {
+        if std::mem::take(&mut self.requested) && !state.transaction_open {
             actions.push(GuiShellAction::ReadProjectTemplates);
             self.reveal_project_folder(state);
             self.restore_project_selection(state);
@@ -60,7 +60,7 @@ impl TemplateChooser {
 
     /// A frame must follow so a nested dialog opens or returns without waiting for an event.
     pub(crate) fn needs_frame(&self) -> bool {
-        self.gallery_scroll_frames > 0
+        self.requested || self.gallery_scroll_frames > 0
     }
 }
 

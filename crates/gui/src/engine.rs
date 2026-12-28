@@ -310,6 +310,10 @@ impl GuiFrameEngine {
     pub fn request_application_close(&mut self) {
         self.panels.document_files.request_application_close();
     }
+    /// Open the New document template chooser modal; example: `engine.request_new()`.
+    pub fn request_new(&mut self) {
+        self.panels.document_files.request_new();
+    }
     /// Show a captured window picture in Save As; example: after `CaptureWindowPreview`.
     pub fn receive_window_preview(&mut self, image: crate::GuiPreviewImage) {
         self.panels.document_files.receive_window_preview(image);

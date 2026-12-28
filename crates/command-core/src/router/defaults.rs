@@ -85,9 +85,9 @@ const DEFAULT_GLOBAL_OPS: &[(&str, &str, &str, TriggerMode, ShortcutChord)] = &[
         ShortcutChord::constant(PhysicalKey::F6, PLAIN),
     ),
     (
-        "GetStarted.NewPart",
-        "GetStarted.NewPart",
-        "New Part",
+        "File.New",
+        "File.New",
+        "New",
         TriggerMode::PressOnce,
         ShortcutChord::constant(PhysicalKey::N, CTRL),
     ),

@@ -32,6 +32,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn try_ui_builtin_command(&mut self, command_id: &str) -> bool {
         match command_id {
             "Help.CheckForUpdates" => self.open_software_update_modal(),
+            "File.New" => self.open_new_document_modal(),
             // `Tool.Cancel` is the ID that `KeyboardRouter` binds to Escape.
             "Cancel" | "Command.Cancel" | "Tool.Cancel" => {
                 if !self.is_in_equation_field() {
@@ -56,6 +57,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn open_parameters_panel(&mut self) {
         self.shell.set_parameters_open(true);
         self.status_message = "Parameters".into();
+    }
+
+    fn open_new_document_modal(&mut self) {
+        self.shell.request_new();
+        self.status_message = "New document".into();
     }
 
     fn try_sketch_and_view_builtin(&mut self, command_id: &str) -> Result<bool, String> {
