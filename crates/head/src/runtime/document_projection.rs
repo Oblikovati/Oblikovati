@@ -54,6 +54,8 @@ struct ProjectionKey {
     generation: u64,
     name: String,
     wire_calls: u64,
+    study_revision: u64,
+    in_shape_generator: bool,
 }
 
 impl DocumentProjection {
@@ -103,6 +105,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 generation: document.generation(),
                 name: document.display_name().to_owned(),
                 wire_calls: self.frame.wire_calls,
+                study_revision: self.frame.analysis_study.revision,
+                in_shape_generator: self.frame.in_shape_generator,
             })
     }
 
@@ -283,6 +287,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         browser.scans = self.scan_rows(issues);
         self.read_part_assets(browser, issues);
         self.read_representations(browser, issues);
+        let study_rows = self
+            .frame
+            .analysis_study
+            .browser_rows(self.frame.in_shape_generator);
+        browser.features.extend(study_rows);
     }
 
     /// The 2D sketches of a part or of an assembly.

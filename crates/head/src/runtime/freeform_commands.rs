@@ -57,7 +57,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.is_head_owned_contextual_panel() {
             return false;
         }
-        if self.commit_freeform_special() {
+        if self.commit_analysis_panel(keep_open) || self.commit_freeform_special() {
             return true;
         }
         let title = self

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Contextual Shape Generator (Analysis) environment mode and command panels (#4432).
+//! Contextual Shape Generator (Analysis) environment mode, study commits, and command panels (#4432).
 
-use super::DesktopRuntime;
-use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec, SelectorKind};
+use super::{
+    DesktopRuntime, analysis_specs,
+    analysis_study::{ANALYSIS_BROWSER_ID_BASE, AnalysisItemKind},
+};
+use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -15,18 +18,45 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.frame.shape_generator_mesh_view = !self.frame.shape_generator_mesh_view;
             return true;
         }
-        let Some(spec) = analysis_panel_spec(command_id) else {
+        let body_count = self.active_part_body_count();
+        let Some(spec) =
+            analysis_specs::panel_spec(command_id, body_count, &self.frame.analysis_study)
+        else {
             return false;
         };
+        self.frame.analysis_study.editing_id = None;
+        self.frame.analysis_study.pending_refs.clear();
         self.open_analysis_panel(spec);
         true
     }
 
+    pub(super) fn try_edit_analysis_browser_item(&mut self, feature_id: u64) -> bool {
+        if feature_id < ANALYSIS_BROWSER_ID_BASE {
+            return false;
+        }
+        let Some(item) = self.frame.analysis_study.find_item(feature_id).cloned() else {
+            return true;
+        };
+        self.frame.analysis_study.editing_id = Some(feature_id);
+        self.frame.analysis_study.pending_refs = item.refs.clone();
+        self.open_analysis_panel(analysis_specs::edit_item_spec(&item));
+        true
+    }
+
+    pub(super) fn is_analysis_panel_open(&self) -> bool {
+        self.shell
+            .property_panel()
+            .active_spec()
+            .is_some_and(|s| s.command_id.starts_with("Analysis."))
+    }
+
     fn open_analysis_panel(&mut self, spec: PropertyPanelSpec) {
         self.frame.in_shape_generator = true;
+        self.frame.freeform_preview_drawn = false;
         self.dismiss_all_domain_panels(true);
-        self.status_message = spec.title.clone();
+        self.status_message = format!("{} panel", spec.title);
         self.shell.open_property_panel(spec);
+        self.consume_pending_freeform_refs();
     }
 
     fn finish_analysis_mode(&mut self) {
@@ -36,200 +66,163 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.shape_generator_mesh_view = false;
         self.status_message = "Returned to 3D Model".into();
     }
-}
 
-fn analysis_panel_spec(command_id: &str) -> Option<PropertyPanelSpec> {
-    Some(match command_id {
-        "Analysis.Fixed" => constraint_spec(command_id, "Fixed Constraint", false),
-        "Analysis.Pin" => constraint_spec(command_id, "Pin Constraint", true),
-        "Analysis.Frictionless" => constraint_spec(command_id, "Frictionless Constraint", false),
-        "Analysis.Force" => load_spec(command_id, "Force", "100 N", SelectorKind::Face),
-        "Analysis.Pressure" => load_spec(command_id, "Pressure", "1 MPa", SelectorKind::Face),
-        "Analysis.BearingLoad" => load_spec(command_id, "Bearing Load", "10 N", SelectorKind::Face),
-        "Analysis.Moment" => load_spec(command_id, "Moment", "10 N mm", SelectorKind::Face),
-        "Analysis.Gravity" => load_spec(command_id, "Gravity", "9.81 m/s^2", SelectorKind::Edge),
-        _ => analysis_study_spec(command_id)?,
-    })
-}
-
-fn analysis_study_spec(command_id: &str) -> Option<PropertyPanelSpec> {
-    Some(match command_id {
-        "Analysis.PreserveRegion" => preserve_region_spec(),
-        "Analysis.SymmetryPlane" => symmetry_plane_spec(),
-        "Analysis.MeshSettings" => mesh_settings_spec(),
-        "Analysis.GenerateShape" => generate_shape_spec(),
-        "Analysis.PromoteShape" => promote_shape_spec(),
-        "Analysis.Report" => report_spec(),
-        _ => return None,
-    })
-}
-
-fn constraint_spec(command_id: &str, title: &str, has_pin_opts: bool) -> PropertyPanelSpec {
-    let mut controls = vec![selector("faces", "Location", SelectorKind::Face)];
-    if has_pin_opts {
-        controls.push(toggle("more", "More", false));
-        controls.push(toggle("tangential", "Tangential", false));
+    pub(super) fn record_analysis_refs(&mut self, refs: &[String]) {
+        let is_analysis = self
+            .shell
+            .property_panel()
+            .active_spec()
+            .is_some_and(|s| s.command_id.starts_with("Analysis."));
+        if is_analysis {
+            self.frame.analysis_study.pending_refs = refs.to_vec();
+        }
     }
-    section_spec(command_id, title, controls)
-}
 
-fn load_spec(
-    command_id: &str,
-    title: &str,
-    default_mag: &str,
-    kind: SelectorKind,
-) -> PropertyPanelSpec {
-    section_spec(
-        command_id,
-        title,
-        vec![
-            selector("location", "Location", kind),
-            text_input("magnitude", "Magnitude", default_mag),
-            toggle("flip", "Flip", false),
-            toggle("more", "More", false),
-            toggle("vector_components", "Use Vector Components", false),
-        ],
-    )
-}
+    pub(super) fn on_analysis_field_changed(&mut self, field_id: &str, value: &PanelValue) -> bool {
+        let Some(spec) = self.shell.property_panel().active_spec().cloned() else {
+            return false;
+        };
+        if !spec.command_id.starts_with("Analysis.") {
+            return false;
+        }
+        match (spec.command_id.as_str(), field_id) {
+            ("Analysis.GenerateShape", "run") => self.run_shape_generator_study(),
+            ("Analysis.GenerateShape", "details") => self.toggle_readiness_details(value),
+            ("Analysis.Report", "format") => self.update_report_format(spec, value),
+            _ => {}
+        }
+        true
+    }
 
-fn preserve_region_spec() -> PropertyPanelSpec {
-    section_spec(
-        "Analysis.PreserveRegion",
-        "Preserve Region",
-        vec![
-            selector("face", "Location", SelectorKind::Face),
-            choice("shape", "Shape", &["Box", "Cylinder"]),
-            text_input("radius", "Radius", "10 mm"),
-            text_input("length", "Length", "20 mm"),
-        ],
-    )
-}
+    fn run_shape_generator_study(&mut self) {
+        if !self.frame.analysis_study.has_unconstrained_load() {
+            let msg = "Results were not obtained. Warning: Non-zero strain energy is required for design optimization.";
+            self.frame.analysis_study.last_run_error = Some(msg.into());
+            let bodies = self.active_part_body_count();
+            let spec = analysis_specs::generate_shape_spec(bodies, &self.frame.analysis_study);
+            self.shell.update_property_panel(spec);
+            self.status_message = msg.into();
+            return;
+        }
+        self.status_message = self.frame.analysis_study.record_success();
+        self.shell.close_property_panel();
+    }
 
-fn symmetry_plane_spec() -> PropertyPanelSpec {
-    section_spec(
-        "Analysis.SymmetryPlane",
-        "Symmetry Plane",
-        vec![
-            toggle("center_bbox", "Center of bounding box", false),
-            toggle("display_glyph", "Display Glyph", true),
-            text_input("name", "Name", "Symmetry Plane:1"),
-        ],
-    )
-}
+    fn toggle_readiness_details(&mut self, value: &PanelValue) {
+        if let PanelValue::Toggle(show) = value {
+            self.frame.analysis_study.show_details = *show;
+            let bodies = self.active_part_body_count();
+            let spec = analysis_specs::generate_shape_spec(bodies, &self.frame.analysis_study);
+            self.shell.update_property_panel(spec);
+        }
+    }
 
-fn mesh_settings_spec() -> PropertyPanelSpec {
-    section_spec(
-        "Analysis.MeshSettings",
-        "Mesh Settings",
-        vec![
-            text_input("avg_size", "Average Element Size", "0.1"),
-            text_input("min_size", "Minimum Element Size", "0.2"),
-            text_input("grading", "Grading Factor", "1.5"),
-            text_input("turn_angle", "Maximum Turn Angle", "60 deg"),
-        ],
-    )
-}
+    fn update_report_format(&mut self, mut spec: PropertyPanelSpec, value: &PanelValue) {
+        if let PanelValue::Choice(fmt) = value {
+            if fmt == "PDF" {
+                spec.disabled_fields.insert("dynamic_content".into());
+            } else {
+                spec.disabled_fields.remove("dynamic_content");
+            }
+            self.shell.update_property_panel(spec);
+        }
+    }
 
-fn generate_shape_spec() -> PropertyPanelSpec {
-    section_spec(
-        "Analysis.GenerateShape",
-        "Generate Shape",
-        vec![
-            PanelControlSpec::Note {
-                id: "readiness".into(),
-                text: "Study readiness check".into(),
-            },
-            PanelControlSpec::Button {
-                id: "run".into(),
-                label: "Run".into(),
-                enabled: true,
-            },
-        ],
-    )
-}
+    pub(super) fn commit_analysis_panel(&mut self, keep_open: bool) -> bool {
+        let Some(spec) = self.shell.property_panel().active_spec().cloned() else {
+            return false;
+        };
+        if !spec.command_id.starts_with("Analysis.") {
+            return false;
+        }
+        if spec.command_id == "Analysis.PromoteShape" {
+            self.commit_promote_shape(&spec);
+            return true;
+        }
+        self.commit_analysis_item_or_status(&spec, keep_open);
+        true
+    }
 
-fn promote_shape_spec() -> PropertyPanelSpec {
-    section_spec(
-        "Analysis.PromoteShape",
-        "Promote Shape",
-        vec![
-            choice("dest", "Destination", &["Current Part File", "STL File"]),
-            text_input("filename", "Filename", "ShapeGeneratorResult.stl"),
-        ],
-    )
-}
+    fn commit_promote_shape(&mut self, spec: &PropertyPanelSpec) {
+        let dest = choice_of(spec, "dest").unwrap_or("Current Part File");
+        self.shell.close_property_panel();
+        if dest == "Current Part File" {
+            self.frame.analysis_study.promoted = true;
+            self.frame.analysis_study.bump();
+            self.frame.in_shape_generator = false;
+            self.status_message = "Promoted shape added to part browser".into();
+        } else {
+            self.status_message = "Promoted shape exported to STL".into();
+        }
+    }
 
-fn report_spec() -> PropertyPanelSpec {
-    let formats = [
-        "Web Page Single File",
-        "HTML",
-        "RTF",
-        "PDF",
-        "Word Document",
-    ];
-    section_spec(
-        "Analysis.Report",
-        "Report",
-        vec![
-            choice("scope", "Scope", &["Complete", "Custom"]),
-            toggle("properties", "Properties", true),
-            toggle("studies", "Studies", true),
-            choice("format", "Format", &formats),
-        ],
-    )
-}
+    fn commit_analysis_item_or_status(&mut self, spec: &PropertyPanelSpec, keep_open: bool) {
+        if let Some(kind) = AnalysisItemKind::from_command_id(&spec.command_id) {
+            let refs = std::mem::take(&mut self.frame.analysis_study.pending_refs);
+            let mag = text_of(spec, "magnitude").unwrap_or_default().to_owned();
+            let custom = text_of(spec, "name").map(str::to_owned);
+            let name = self
+                .frame
+                .analysis_study
+                .upsert_item(kind, refs, mag, custom);
+            self.status_message = format!("Saved {name}");
+        } else {
+            self.status_message = format!("Completed {}", spec.title);
+        }
+        if !keep_open {
+            self.shell.close_property_panel();
+        }
+    }
 
-fn section_spec(
-    command_id: &str,
-    title: &str,
-    controls: Vec<PanelControlSpec>,
-) -> PropertyPanelSpec {
-    let mut spec = PropertyPanelSpec::new(command_id, title);
-    spec.sections.push(PanelSection {
-        id: "main".into(),
-        title: title.into(),
-        collapsed: false,
-        controls,
-    });
-    spec
-}
+    pub(super) fn should_draw_analysis_preview(&self) -> bool {
+        let Some(spec) = self.shell.property_panel().active_spec() else {
+            return false;
+        };
+        if !spec.command_id.starts_with("Analysis.") {
+            return false;
+        }
+        spec_has_selection(spec)
+            || !self.frame.analysis_study.pending_refs.is_empty()
+            || (spec.command_id == "Analysis.SymmetryPlane" && toggle_of(spec, "center_bbox"))
+    }
 
-fn choice(id: &str, label: &str, options: &[&str]) -> PanelControlSpec {
-    PanelControlSpec::EnumChoice {
-        id: id.into(),
-        label: label.into(),
-        options: options.iter().map(|s| (*s).to_owned()).collect(),
-        selected: options.first().copied().unwrap_or_default().to_owned(),
-        radio: true,
+    fn active_part_body_count(&mut self) -> usize {
+        self.active_body_rows().map_or(1, |rows| rows.len())
     }
 }
 
-fn selector(id: &str, label: &str, kind: SelectorKind) -> PanelControlSpec {
-    PanelControlSpec::Selector {
-        id: id.into(),
-        label: label.into(),
-        kind,
-        min_count: 0,
-        max_count: None,
-        selected_count: 0,
-    }
+fn spec_has_selection(spec: &PropertyPanelSpec) -> bool {
+    spec.sections.iter().flat_map(|s| &s.controls).any(
+        |c| matches!(c, PanelControlSpec::Selector { selected_count, .. } if *selected_count > 0),
+    )
 }
 
-fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
-    PanelControlSpec::Toggle {
-        id: id.into(),
-        label: label.into(),
-        checked,
-    }
+fn text_of<'a>(spec: &'a PropertyPanelSpec, id: &str) -> Option<&'a str> {
+    spec.sections
+        .iter()
+        .flat_map(|s| &s.controls)
+        .find_map(|c| match c {
+            PanelControlSpec::TextInput { id: cid, value, .. } if cid == id => Some(value.as_str()),
+            _ => None,
+        })
 }
 
-fn text_input(id: &str, label: &str, value: &str) -> PanelControlSpec {
-    PanelControlSpec::TextInput {
-        id: id.into(),
-        label: label.into(),
-        value: value.into(),
-        required: false,
-    }
+fn choice_of<'a>(spec: &'a PropertyPanelSpec, id: &str) -> Option<&'a str> {
+    spec.sections
+        .iter()
+        .flat_map(|s| &s.controls)
+        .find_map(|c| match c {
+            PanelControlSpec::EnumChoice {
+                id: cid, selected, ..
+            } if cid == id => Some(selected.as_str()),
+            _ => None,
+        })
+}
+
+fn toggle_of(spec: &PropertyPanelSpec, id: &str) -> bool {
+    spec.sections.iter().flat_map(|s| &s.controls).any(
+        |c| matches!(c, PanelControlSpec::Toggle { id: cid, checked, .. } if cid == id && *checked),
+    )
 }
 
 #[cfg(test)]

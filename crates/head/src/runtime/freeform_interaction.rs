@@ -19,6 +19,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             METHOD_MODEL_CLEAR_SELECTION | METHOD_DOCUMENTS_OPEN | METHOD_DOCUMENTS_CLOSE
         ) {
             self.frame.pending_freeform_refs.clear();
+            if method != METHOD_MODEL_CLEAR_SELECTION {
+                self.frame.analysis_study.reset();
+            }
         } else if method == METHOD_MODEL_SELECT
             && let Ok(sel) = serde_json::from_slice::<SelectionResult>(reply)
         {
@@ -51,6 +54,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .property_panel()
             .active_selector()
             .map(str::to_owned);
+        self.record_analysis_refs(refs);
+        self.frame.freeform_preview_drawn = false;
         let next_active = route_refs_into_spec(&mut spec, active.as_deref(), refs);
         self.update_freeform_selection_status(&spec);
         self.shell.update_property_panel(spec);
@@ -75,6 +80,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         field_id: &str,
         value: &PanelValue,
     ) {
+        if self.on_analysis_field_changed(field_id, value) {
+            return;
+        }
         let Some(mut spec) = self.shell.property_panel().active_spec().cloned() else {
             return;
         };
@@ -140,6 +148,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(spec) = self.shell.property_panel().active_spec() else {
             return false;
         };
+        if self.should_draw_analysis_preview() {
+            return true;
+        }
         spec.command_id.starts_with("Freeform.")
             && spec.validate().is_empty()
             && has_any_selected_item(spec)

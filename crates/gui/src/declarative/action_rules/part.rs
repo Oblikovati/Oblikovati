@@ -38,9 +38,20 @@ fn new_feature(action: &Action, state: &GuiCommandState) -> Option<bool> {
         | Action::OpenFillet
         | Action::OpenChamfer => ready,
         Action::OpenExtrude => extrude::open(state),
-        Action::OpenFeatureEdit(feature) => ready && has_feature(state, *feature),
+        Action::OpenFeatureEdit(feature) => can_edit_feature(state, *feature),
         _ => return None,
     })
+}
+
+fn can_edit_feature(state: &GuiCommandState, feature: DatumFeatureId) -> bool {
+    let editable_ctx = matches!(
+        state.authoring,
+        GuiAuthoringContext::Part | GuiAuthoringContext::ShapeGenerator
+    );
+    editable_ctx
+        && state.document.is_some()
+        && !state.transaction_open
+        && has_feature(state, feature)
 }
 
 fn has_feature(state: &GuiCommandState, feature: DatumFeatureId) -> bool {

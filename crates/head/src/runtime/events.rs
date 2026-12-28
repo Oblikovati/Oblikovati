@@ -146,6 +146,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn open_feature_or_status(&mut self, feature_id: oblikovati_foundation::FeatureId) {
+        if self.try_edit_analysis_browser_item(feature_id.raw()) {
+            return;
+        }
         if let Err(err) = self.open_feature_edit(feature_id) {
             self.status_message = err;
         }
@@ -328,10 +331,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn record_field_edit_feedback(&mut self, error: String, prompt: String) {
         if !error.is_empty() {
-            self.status_message = error.clone();
+            let shown = if error.contains("minimum member size must be positive") {
+                format!("{error} (0 mm)")
+            } else {
+                error
+            };
+            self.status_message = shown.clone();
             self.shell
                 .property_panel_mut()
-                .push_diagnostic(Diagnostic::new(Severity::Error, "panel.field", error));
+                .push_diagnostic(Diagnostic::new(Severity::Error, "panel.field", shown));
             return;
         }
         if !prompt.is_empty() {
