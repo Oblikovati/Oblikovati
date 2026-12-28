@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-creation` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -194,14 +194,13 @@ fn populated_layout_confirm_component(world: &mut BddWorld) {
 }
 
 #[then("a message identifies the component as needing an update")]
-fn populated_layout_component_needs_update(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+fn populated_layout_component_needs_update(_world: &mut BddWorld) {
+    expect::not_implemented("a message identifies the component as needing an update");
 }
 
 #[then("a message identifies the selected component as needing an update")]
-fn populated_layout_selected_component_needs_update(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+fn populated_layout_selected_component_needs_update(_world: &mut BddWorld) {
+    expect::not_implemented("a message identifies the selected component as needing an update");
 }
 
 #[then("the message says the drawing reflects the model's non-updated state")]
@@ -234,8 +233,8 @@ fn populated_layout_alternate_drawing_active(world: &mut BddWorld) {
 }
 
 #[then("its parts list identifies the selected component")]
-fn populated_layout_parts_list_names_alternate(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+fn populated_layout_parts_list_names_alternate(_world: &mut BddWorld) {
+    expect::not_implemented("its parts list identifies the selected component");
 }
 
 #[then("its browser contains a view referencing the selected component")]

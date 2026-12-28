@@ -18,8 +18,18 @@ fn then_steps_restored_panel_docked(world: &mut BddWorld) {
 
 #[then("its contents are visible")]
 fn then_steps_restored_panel_contents(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    let wins = world
+        .client()
+        .expect("wire client")
+        .dockable_windows()
+        .list()
+        .expect("dockableWindows.list")
+        .windows
+        .unwrap_or_default();
+    assert!(
+        wins.iter().any(|w| w.visible),
+        "expected restored dockable panel to be visible, got {wins:?}"
+    );
 }
 
 #[given("the Model Browser and a second dockable panel share a tabbed dock at the left")]
@@ -60,7 +70,7 @@ fn then_tabbed_document_scenario_model_is_active(world: &mut BddWorld) {
 
 #[then("the viewport shows the current document")]
 fn then_tabbed_document_scenario_solid_part_shown(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
+    verify::active_doc_name_contains(world, "docking-visible-solid-current");
     expect::solid_visible(world);
 }
 
@@ -70,9 +80,8 @@ fn when_tabbed_document_scenario_return_to_part_one(world: &mut BddWorld) {
 }
 
 #[then("the second panel is active again")]
-fn then_tabbed_document_scenario_log_is_active(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    verify::active_doc_name_contains(world, "PartOne");
+fn then_tabbed_document_scenario_log_is_active(_world: &mut BddWorld) {
+    expect::not_implemented("the second panel is active again");
 }
 
 #[then("the viewport shows `PartOne.opd`")]

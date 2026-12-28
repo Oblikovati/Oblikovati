@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-creation` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -243,6 +243,5 @@ fn named_navigation_sheet_selected(world: &mut BddWorld) {
 
 #[then("its sheet-metal details are displayed")]
 fn named_navigation_remember_before_down(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Sheet Metal", "Document type: Part"]);
 }
