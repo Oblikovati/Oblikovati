@@ -146,6 +146,12 @@ fn the_fillet_panel_builds_and_edits_corner_setback() {
         Ok(true)
     );
     assert!(part.volume() < 2.0 && part.volume() > 1.9);
+    let minimal_edit = [("setback_minimal".to_owned(), ON)].into();
+    assert_eq!(
+        super::PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &minimal_edit),
+        Ok(true)
+    );
+    assert!(part.volume() < 2.0 && part.volume() > 1.9);
 }
 
 #[test]

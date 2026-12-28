@@ -90,20 +90,36 @@ pub(super) fn now(world: &BddWorld) -> PreviewArea {
 /// # Example
 /// `preview_view::shown_on_a_side(world);`
 pub(super) fn shown_on_a_side(world: &BddWorld) -> PreviewArea {
-    let visible = |time| {
+    let mut best = PreviewArea::default();
+    let visible = |time, best: &mut PreviewArea| {
         wait_for(time, || {
             let area = measure(world);
+            if area.pixels > best.pixels {
+                *best = area;
+            }
             (area.pixels >= FACE_PIXELS).then_some(area)
         })
     };
-    visible(PREVIEW_TIME / 4).unwrap_or_else(|| {
-        let mut sides = SIDES.into_iter().chain(CORNERS);
-        let found = sides.find_map(|side| {
-            set_view_orientation(world, side);
-            visible(PREVIEW_TIME / 4)
-        });
-        found.unwrap_or_else(|| panic!("view: expected a preview from a side or a corner"))
-    })
+    if let Some(area) = visible(PREVIEW_TIME / 4, &mut best) {
+        return area;
+    }
+    for side in SIDES.into_iter().chain(CORNERS) {
+        set_view_orientation(world, side);
+        if let Some(area) = visible(PREVIEW_TIME / 4, &mut best) {
+            return area;
+        }
+    }
+    let note = world
+        .query_widgets()
+        .ok()
+        .and_then(|nodes| {
+            nodes
+                .into_iter()
+                .find(|n| n.name.contains("No preview"))
+                .map(|n| n.name)
+        })
+        .unwrap_or_default();
+    panic!("view: expected a preview from a side or a corner (max {best:?}, note {note:?})")
 }
 
 /// Wait until the view shows no preview.

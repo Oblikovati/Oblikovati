@@ -378,6 +378,16 @@ fn is_first_on_sight(
         others.all(|(_, of_body)| nearest(of_body) > hit.distance + margin)
     };
     let on_it = hits[body].iter().find(|hit| hit.key == key);
+    if reach == 0.0 {
+        let other_face_nearest = hits[body]
+            .iter()
+            .filter(|hit| hit.key != key)
+            .map(|hit| hit.distance)
+            .fold(f64::MAX, f64::min);
+        return on_it.is_some_and(|hit| {
+            hit.distance + PLACE_TOLERANCE_CM < other_face_nearest && is_clear(hit)
+        });
+    }
     on_it.is_some_and(|hit| hit.distance <= nearest(&hits[body]) + margin && is_clear(hit))
 }
 

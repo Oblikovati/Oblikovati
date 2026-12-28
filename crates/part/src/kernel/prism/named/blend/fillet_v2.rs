@@ -113,7 +113,7 @@ fn apply_corner_setback(
     sources: &[(Vec<u8>, Shape)],
     resolved: &ResolvedFillet,
 ) -> Result<(), String> {
-    let Some((vertex_key, _minimal, distances)) = &resolved.corner_setback else {
+    let Some((vertex_key, minimal, distances)) = &resolved.corner_setback else {
         return match resolved.mode == FilletMode::CornerSetback {
             true => Err("fillet corner setback: expected vertex and setback distances".into()),
             false => Ok(()),
@@ -121,27 +121,43 @@ fn apply_corner_setback(
     };
     let shape = named_edge_source(sources, vertex_key)?;
     let vertex = martensite_tkbrep::topods::vertex(shape).map_err(|cause| cause.to_string())?;
-    set_vertex_setbacks(maker, &vertex, distances)
+    set_vertex_setbacks(maker, &vertex, *minimal, distances)
 }
 
 fn set_vertex_setbacks(
     maker: &mut BRepFilletAPIMakeFillet,
     vertex: &martensite_tkbrep::topods::Vertex,
+    minimal: bool,
     distances: &[f64],
 ) -> Result<(), String> {
     let touching: Vec<i32> = (1..=maker.nb_contours())
         .filter(|&ic| contour_touches(maker, ic, vertex))
         .collect();
-    for (applied, ic) in touching.iter().copied().enumerate() {
-        let dist = distances.get(applied).or_else(|| distances.first());
-        let dist = *dist.ok_or("fillet corner setback: expected a setback distance")?;
+    if touching.is_empty() {
+        return Err("fillet corner setback: expected a vertex ending a filleted edge".into());
+    }
+    if !minimal {
+        apply_explicit_setbacks(maker, vertex, &touching, distances)?;
+    }
+    Ok(())
+}
+
+fn apply_explicit_setbacks(
+    maker: &mut BRepFilletAPIMakeFillet,
+    vertex: &martensite_tkbrep::topods::Vertex,
+    touching: &[i32],
+    distances: &[f64],
+) -> Result<(), String> {
+    for (applied, &ic) in touching.iter().enumerate() {
+        let dist = *distances
+            .get(applied)
+            .or_else(|| distances.first())
+            .ok_or("fillet corner setback: expected a setback distance")?;
         maker
             .set_setback(ic, vertex, dist)
             .map_err(|e| e.to_string())?;
     }
-    (!touching.is_empty())
-        .then_some(())
-        .ok_or_else(|| "fillet corner setback: expected a vertex ending a filleted edge".into())
+    Ok(())
 }
 
 fn contour_touches(

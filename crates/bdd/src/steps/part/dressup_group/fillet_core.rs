@@ -167,7 +167,9 @@ fn choose_corner_setback_icon(world: &mut BddWorld) {
 
 #[then("the panel displays Corner Setbacks")]
 fn panel_displays_corner_setbacks(world: &mut BddWorld) {
-    expect::text_shown(world, &["Corner Setbacks"]);
+    panel::field_holds(world, "Type", "Corner Setback");
+    panel::reveal(world, "Setback Vertex");
+    expect::text_shown(world, &["Corner Setback", "Setback Vertex"]);
 }
 
 #[then("the status bar reports no vertex available")]

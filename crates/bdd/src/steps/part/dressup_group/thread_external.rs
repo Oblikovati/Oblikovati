@@ -304,7 +304,7 @@ fn edit_thread1_20mm_display_enabled(world: &mut BddWorld) {
 #[when("the user enters a 99 mm offset and accepts")]
 fn enter_99mm_offset_and_accept(world: &mut BddWorld) {
     panel::enter(world, "Offset", "99 mm");
-    panel::press(world, "OK", "button");
+    panel::accept(world, TITLE);
 }
 
 #[then("Thread1 remains in the browser and no thread is visible on the face")]
