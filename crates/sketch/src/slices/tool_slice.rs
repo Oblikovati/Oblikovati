@@ -39,6 +39,21 @@ impl SketchToolSlice {
         Self { kind }
     }
 
+    /// Whether 2D Mirror's `Self Symmetric` option is enabled for `entities` (source curves
+    /// followed by the mirror line) in `sketch`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_sketch::{Sketch2D, SketchToolSlice};
+    /// assert!(!SketchToolSlice::mirror_allows_self_symmetric(&Sketch2D::default(), &[]));
+    /// ```
+    pub fn mirror_allows_self_symmetric(
+        sketch: &crate::Sketch2D,
+        entities: &[crate::SketchEntityId],
+    ) -> bool {
+        super::tool_panel::mirror_allows_self_symmetric(sketch, entities)
+    }
+
     /// Return the underlying [`SketchToolKind`].
     ///
     /// # Example

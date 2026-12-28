@@ -20,10 +20,39 @@ pub(crate) fn build_tool_panel(recipe: &SketchToolRecipe) -> PropertyPanelSpec {
         collapsed: false,
         controls: controls_for(recipe),
     });
-    if recipe.kind == SketchToolKind::Mirror && recipe.entities.len() < 2 {
+    if recipe.kind == SketchToolKind::Mirror && !mirror_recipe_allows_self_symmetric(recipe) {
         spec.disabled_fields.insert("self_symmetric".into());
     }
     spec
+}
+
+fn mirror_recipe_allows_self_symmetric(recipe: &SketchToolRecipe) -> bool {
+    let Some((mirror_line, sources)) = recipe.entities.split_last() else {
+        return false;
+    };
+    let mirror_id = mirror_line.split('@').next().unwrap_or(mirror_line);
+    !sources.is_empty()
+        && sources
+            .iter()
+            .all(|src| src.split('@').next().unwrap_or(src) != mirror_id)
+}
+
+pub(crate) fn mirror_allows_self_symmetric(
+    sketch: &crate::Sketch2D,
+    entities: &[crate::SketchEntityId],
+) -> bool {
+    let Some((mirror_line, sources)) = entities.split_last() else {
+        return false;
+    };
+    if sources.is_empty() || sketch.line(*mirror_line).is_err() || sources.contains(mirror_line) {
+        return false;
+    }
+    sources.iter().any(|id| {
+        sketch
+            .splines()
+            .iter()
+            .any(|s| s.id() == *id || s.points().contains(id))
+    })
 }
 
 pub(crate) fn panel_has_control(spec: &PropertyPanelSpec, field_id: &str) -> bool {

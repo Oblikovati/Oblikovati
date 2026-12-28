@@ -237,7 +237,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         self.dismiss_all_domain_panels(false);
-        let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) else {
+        let Some(spec) = self.active_tool_panel_spec() else {
             self.shell.close_property_panel();
             return;
         };
@@ -319,7 +319,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn forward_repl_field_change(&mut self, field_id: &str, value: PanelValue) {
         let res = self.workspace.edit_active_tool_field(field_id, value);
-        if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+        if let Some(spec) = self.active_tool_panel_spec() {
             self.shell.update_property_panel(spec);
         }
         let refused = !res.error.is_empty();
@@ -435,7 +435,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn sync_panel_after_commit(&mut self, keep_open: bool) {
-        if let Some(mut spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+        if let Some(mut spec) = self.active_tool_panel_spec() {
             if keep_open {
                 spec.actions.cancel_label = "Done";
             }
@@ -452,8 +452,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.maybe_open_constraint_dialog_for_error(&msg);
         // The command line tool of a 3D sketch command has no selection fields, but its panel does.
         let has_own_panel = self.sketch3d_panels.active_panel().is_some();
-        let tool = self.workspace.repl().active_tool();
-        if let Some(spec) = tool.filter(|_| !has_own_panel).map(|t| t.panel_spec()) {
+        if !has_own_panel && let Some(spec) = self.active_tool_panel_spec() {
             self.shell.update_property_panel(spec);
         }
         self.shell
