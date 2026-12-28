@@ -4,14 +4,15 @@
 use super::fillet_core::{COMMAND, TITLE};
 use crate::steps::{
     expect,
-    part::{panel, patterns_work_group::ops::assert_body_count, preview_view, solid_pick},
+    part::{
+        panel,
+        patterns_work_group::ops::{assert_body_count, planar_faces},
+        preview_view, solid_pick,
+    },
     shell::workspace_viewport_group::common::set_view_orientation,
 };
 use crate::{
-    steps::part::shared::{
-        accept_part_panel, assert_panel_closed, cancel_part_panel, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_panel, type_part_text,
-    },
+    steps::part::shared::{accept_part_panel, assert_panel_closed, cancel_part_panel},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -60,7 +61,9 @@ fn select_setbacks_vertex_and_minimal(world: &mut BddWorld) {
 #[then("Corner Setback Behavior shows three edge values of 2 mm")]
 fn corner_setback_shows_three_2mm(world: &mut BddWorld) {
     panel::field_holds(world, "Type", "Corner Setback");
-    panel::field_holds(world, "Setback Distance", "2 mm");
+    for edge in ["Edge 1", "Edge 2", "Edge 3"] {
+        panel::field_holds(world, edge, "2 mm");
+    }
 }
 
 #[when("I enable Minimal and accept the feature")]
@@ -87,12 +90,17 @@ fn corner_setback_shows_vertex_and_minimal_2(world: &mut BddWorld) {
 
 #[when("I clear Minimal and change Edge 1 to 3 mm")]
 fn clear_minimal_and_change_edge1_to_3mm(world: &mut BddWorld) {
-    type_part_text(world, "3");
+    panel::reveal(world, "Minimal");
+    panel::press(world, "Minimal", "check box");
+    expect::widget_checked(world, &["Minimal"], false);
+    panel::enter(world, "Edge 1", "3 mm");
 }
 
 #[then("Edge 1 is 3 mm and Edges 2 and 3 are 2 mm")]
 fn edge1_3mm_edges2_3_2mm(world: &mut BddWorld) {
-    expect::text_shown(world, &["Edge 1", "3 mm", "Edge 2", "Edge 3", "2 mm"]);
+    panel::field_holds(world, "Edge 1", "3 mm");
+    panel::field_holds(world, "Edge 2", "2 mm");
+    panel::field_holds(world, "Edge 3", "2 mm");
 }
 
 #[when("I choose feature selection and click the extrusion")]
@@ -127,7 +135,21 @@ fn cancel_reopen_loop_click_rounded_body(world: &mut BddWorld) {
     panel::choose(world, "Selection Mode", "Loop");
     panel::press(world, "Edges", "button");
     let (_, cylinders) = panel::block_and_cylinders(world);
-    solid_pick::click_body(world, *cylinders.first().expect("the rounded body"));
+    let rounded = *cylinders.first().expect("the rounded body");
+    let faces = planar_faces(world, rounded);
+    let five_edge = faces
+        .iter()
+        .find(|f| f.loop_edges.iter().sum::<usize>() == 5)
+        .or_else(|| {
+            faces
+                .iter()
+                .max_by_key(|f| f.loop_edges.iter().sum::<usize>())
+        });
+    if let Some(face) = five_edge {
+        solid_pick::click_face(world, rounded, &face.key);
+    } else {
+        solid_pick::click_body(world, rounded);
+    }
 }
 
 #[then("the selection set shows five edges and a loop indicator")]
@@ -176,30 +198,32 @@ fn uncommitted_preview_closes_without_fillet(world: &mut BddWorld) {
 
 #[given("the model contains a joined cylindrical boss and a swept cut as two saved Sweep features")]
 fn swept_fixture_has_two_sweeps(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Modify.Fillet", "Fillet");
+    expect::browser_rows(world, &["Sweep1", "Sweep2"], true);
 }
 
 #[given("the boss uses the 6 mm radius Sketch2 profile and 10 mm outward Sketch3 path")]
 #[given("the cut uses a reconstructed 2.5 mm radius Sketch4 profile and 10 mm inward Sketch5 path")]
 fn swept_fixture_verified(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
+    expect::browser_rows(world, &["Sketch2", "Sketch3", "Sketch4", "Sketch5"], true);
 }
 
 #[given("the model contains one solid body")]
 fn model_contains_one_solid(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Modify.Fillet", "Fillet");
+    assert_body_count(world, 1);
 }
 
 #[given("the swept solid is selected for a 2 mm fillet")]
 fn swept_solid_selected_for_2mm_fillet(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    panel::open(world, COMMAND, TITLE);
+    panel::field_holds(world, "Radius", "2 mm");
+    panel::choose(world, "Selection Mode", "Solid");
+    panel::press(world, "Edges", "button");
+    solid_pick::click_body(world, 0);
 }
 
 #[given("the selection lists groups of one and three edges")]
 fn selection_lists_1_and_3_edge_groups(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    panel::field_holds(world, "Edges", "6 (min 1)");
 }
 
 #[then("Create Fillet reports that one of four edges cannot be blended at the current size")]
