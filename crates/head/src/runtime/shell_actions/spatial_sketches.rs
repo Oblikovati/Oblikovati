@@ -11,6 +11,9 @@ use oblikovati_command_core::{PanelControlSpec, PanelValue, ToolLaunchMode};
 use oblikovati_foundation::{DocumentSketchId, FeatureId};
 use oblikovati_gui::{GuiShellAction, Sketch3DPanelKind};
 use oblikovati_workspace::DocumentFiles;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+static SPATIAL_DYNAMIC_DIMENSION: AtomicBool = AtomicBool::new(true);
 
 const SILHOUETTE_CHILD_TAG: u64 = 1 << 60;
 const PROJECT_CHILD_TAG: u64 = 1 << 61;
@@ -66,6 +69,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch3D.Construction" => self.toggle_spatial_construction()?,
             "Sketch3D.PolygonVisibility" => self.toggle_spatial_polygon_visibility()?,
             "Sketch3D.DrivenDimension" => self.toggle_spatial_driven_dimension()?,
+            "Sketch3D.DynamicDimension" => self.toggle_spatial_dynamic_dimension(),
             _ => return Ok(false),
         }
         Ok(true)
@@ -256,7 +260,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let id = self
             .selected_model_items()
             .iter()
-            .find_map(|item| item.split_once(':')?.1.parse().ok());
+            .find_map(|item| item.rsplit_once(':')?.1.parse().ok());
         if let Some(id) = id
             && self
                 .workspace
@@ -267,6 +271,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.status_message = "Ready".into();
         Ok(())
+    }
+
+    pub(in crate::runtime) fn spatial_dynamic_dimension(&self) -> bool {
+        SPATIAL_DYNAMIC_DIMENSION.load(Ordering::Relaxed)
+    }
+
+    fn toggle_spatial_dynamic_dimension(&mut self) {
+        let next = !self.spatial_dynamic_dimension();
+        SPATIAL_DYNAMIC_DIMENSION.store(next, Ordering::Relaxed);
+        self.status_message = if next {
+            "Dynamic Dimension enabled".into()
+        } else {
+            "Dynamic Dimension disabled".into()
+        };
     }
 
     fn toggle_spatial_driven_dimension(&mut self) -> Result<(), String> {

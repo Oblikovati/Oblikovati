@@ -112,8 +112,7 @@ fn marks_of(sketch: &SpatialSketch) -> Vec<SketchAnnotation> {
             let count = used.entry(item.0).or_insert(0_usize);
             let part = PARTS[*count % PARTS.len()];
             *count += 1;
-            let point = sketch.point(*item).map(|point| point.position);
-            let at = point.or_else(|| part_of(paths.get(&item.0)?, part));
+            let at = mark_position(sketch, &paths, *item, part);
             marks.extend(at.map(|at| relation.mark(sketch, at)));
         }
     }
@@ -185,6 +184,30 @@ fn axis_text(axis: SpatialAxis) -> &'static str {
         SpatialAxis::Yz => "YZ",
         SpatialAxis::Xz => "XZ",
     }
+}
+
+fn mark_position(
+    sketch: &SpatialSketch,
+    paths: &BTreeMap<u64, Vec<[f64; 3]>>,
+    item: SketchEntityId,
+    part: f64,
+) -> Option<[f64; 3]> {
+    sketch
+        .point(item)
+        .map(|p| p.position)
+        .or_else(|| paths.get(&item.0).and_then(|p| part_of(p, part)))
+        .or_else(|| handle_mark_position(sketch, item))
+}
+
+fn handle_mark_position(sketch: &SpatialSketch, id: SketchEntityId) -> Option<[f64; 3]> {
+    let handle = sketch.spline_handles().iter().find(|h| h.id == id)?;
+    let spline = sketch.splines().iter().find(|s| s.id == handle.spline)?;
+    let positions = sketch.spline_control_positions(spline)?;
+    let origin = *positions.get(handle.fit_point_index)?;
+    let offset = 0.5 * handle.weight.max(1.0);
+    Some(std::array::from_fn(|i| {
+        origin[i] + handle.tangent[i] * offset
+    }))
 }
 
 /// The position at `part` of the length of a path.

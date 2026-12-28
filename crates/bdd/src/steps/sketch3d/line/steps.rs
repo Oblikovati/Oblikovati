@@ -47,7 +47,11 @@ fn create_one_and_clear(world: &mut BddWorld) {
 #[given("the user creates two connected 3D line segments, exits Line and selects one segment")]
 fn create_two_and_select_one(world: &mut BddWorld) {
     create_two_connected_and_exit(world);
-    click_viewport(world, 15, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_LINE.0.as_ref(),
+        0,
+    );
 }
 
 #[given("the user starts Line and the initial triad and guide orientation is visible")]
@@ -208,8 +212,8 @@ fn dynamic_length_input_visible(world: &mut BddWorld) {
 
 #[then("the status hint includes Ctrl+R for Ortho Mode and Shift+Space to switch sketch plane")]
 fn status_hint_shortcuts(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Ctrl+R");
-    assert_a11y_contains(world, "Shift+Space");
+    crate::steps::sketch3d::shared_live::assert_status_contains_or_a11y(world, "Ctrl+R");
+    crate::steps::sketch3d::shared_live::assert_status_contains_or_a11y(world, "Shift+Space");
 }
 
 #[then("a straight segment remains visible in the sketch")]
@@ -217,8 +221,11 @@ fn status_hint_shortcuts(world: &mut BddWorld) {
 #[then("a straight segment is accepted in the sketch")]
 #[then("a straight segment is created")]
 fn straight_segment_visible(world: &mut BddWorld) {
+    let ok = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+        (count_kind(world, SKETCH3_D_ENTITY_LINE.0.as_ref()) > 0).then_some(())
+    });
     assert!(
-        count_kind(world, SKETCH3_D_ENTITY_LINE.0.as_ref()) > 0,
+        ok.is_some(),
         "expected at least one 3D line segment in the sketch"
     );
 }

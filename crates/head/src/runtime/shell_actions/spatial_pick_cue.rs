@@ -183,13 +183,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         sketch: &str,
         items: &mut Vec<(SpatialItem, String)>,
     ) -> Result<(), String> {
-        let curves = self.spatial_curves_at(pixel)?;
-        for id in curves {
+        for id in self.spatial_curves_at(pixel)? {
             items.push(entity_item("entity:", "Curve", sketch, id));
         }
-        if let Some(id) = self.spatial_helix_axis_at(pixel)? {
-            items.push(entity_item("occurrence:helix_axis:", "Curve", sketch, id));
-        }
+        self.append_spatial_aux_curves(pixel, sketch, items)
+    }
+
+    fn append_spatial_aux_curves(
+        &mut self,
+        pixel: [i32; 2],
+        sketch: &str,
+        items: &mut Vec<(SpatialItem, String)>,
+    ) -> Result<(), String> {
+        let hits = [
+            self.spatial_helix_axis_at(pixel)?,
+            self.spatial_spline_polygon_at(pixel)?,
+            self.spatial_spline_handle_at(pixel)?,
+        ];
+        items.extend(
+            AUX_CURVE_KEYS
+                .into_iter()
+                .zip(hits)
+                .filter_map(|(k, id)| Some(entity_item(k, "Curve", sketch, id?))),
+        );
         Ok(())
     }
 
@@ -216,6 +232,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .document()
             .sketches()
             .spatial_helix_axis_at(line, |pt| ray_near(line, aperture, pt));
+        Ok(hit.map(|(id, _)| id))
+    }
+
+    fn spatial_spline_polygon_at(&mut self, pixel: [i32; 2]) -> Result<Option<u64>, String> {
+        let ((ray, _), aperture) = self.pick_sight(pixel)?;
+        let Some(part) = self.workspace.active_document().and_then(|it| it.as_part()) else {
+            return Ok(None);
+        };
+        let line = [ray.origin, ray.direction];
+        let hit = part
+            .document()
+            .sketches()
+            .spatial_spline_polygon_at(line, |pt| ray_near(line, aperture, pt));
+        Ok(hit.map(|(id, _)| id))
+    }
+
+    fn spatial_spline_handle_at(&mut self, pixel: [i32; 2]) -> Result<Option<u64>, String> {
+        let ((ray, _), aperture) = self.pick_sight(pixel)?;
+        let Some(part) = self.workspace.active_document().and_then(|it| it.as_part()) else {
+            return Ok(None);
+        };
+        let line = [ray.origin, ray.direction];
+        let hit = part
+            .document()
+            .sketches()
+            .spatial_spline_handle_at(line, |pt| ray_near(line, aperture, pt));
         Ok(hit.map(|(id, _)| id))
     }
 
@@ -370,6 +412,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         is_mark
     }
 }
+
+const AUX_CURVE_KEYS: [&str; 3] = [
+    "occurrence:helix_axis:",
+    "occurrence:spline_polygon:",
+    "occurrence:spline_handle:",
+];
 
 fn entity_item(prefix: &str, word: &str, sketch: &str, id: u64) -> (SpatialItem, String) {
     (

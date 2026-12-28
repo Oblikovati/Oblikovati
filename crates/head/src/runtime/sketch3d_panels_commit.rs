@@ -384,16 +384,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         point: [f64; 3],
     ) {
         let pick = sketch3d_tool_pick(target_id, entity, point);
-        let Some(tool) = self.workspace.repl_mut().active_tool_mut() else {
-            return;
-        };
-        if tool.command_id() == kind.command_id()
-            && matches!(
-                tool.on_viewport_pick(pick),
-                ToolStepOutcome::Committed { .. }
-            )
-        {
-            drop(self.commit_sketch3d_panel(false));
+        let committed = self
+            .workspace
+            .repl_mut()
+            .active_tool_mut()
+            .is_some_and(|t| {
+                t.command_id() == kind.command_id()
+                    && matches!(t.on_viewport_pick(pick), ToolStepOutcome::Committed { .. })
+            });
+        if committed {
+            self.finish_repl_pick_commit(kind, entity, point);
         }
     }
 

@@ -12,17 +12,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The rows for the clicked mark or the clicked item, and the rows for all marks.
     pub(in crate::runtime) fn spatial_mark_rows(&self) -> Vec<GuiViewportMenuRow> {
         let mut rows = match self.active_mark_for_menu() {
-            Some(relation) => vec![
-                row("Hide", GuiShellAction::HideSketchConstraint(relation)),
-                row(
-                    "Delete",
-                    GuiShellAction::RemoveSpatialRelations(vec![relation]),
-                ),
+            Some(rel) => vec![
+                row("Hide", GuiShellAction::HideSketchConstraint(rel)),
+                row("Delete", GuiShellAction::RemoveSpatialRelations(vec![rel])),
             ],
             None => self.item_relation_rows(),
         };
         let marks = GuiShellAction::SetSketchConstraintMarks;
+        let dyn_dim = GuiShellAction::Command("Sketch3D.DynamicDimension");
+        let on = self.spatial_dynamic_dimension();
         rows.extend([
+            checked_row("Dynamic Dimension", dyn_dim, on),
             row("Show All Constraints", marks(true)),
             row("Hide All Constraints", marks(false)),
         ]);
@@ -83,10 +83,61 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Vec::new();
         };
         let mut rows = entity_menu_rows(self.workspace.spatial_entity_menu_flags(id, is_point));
+        if let Some(repeat) = self.repeat_spatial_entity_row(id, is_point) {
+            rows.insert(0, repeat);
+        }
         if !is_point {
             self.append_special_curve_rows(id, &mut rows);
         }
         rows
+    }
+
+    fn repeat_spatial_entity_row(&self, id: u64, is_point: bool) -> Option<GuiViewportMenuRow> {
+        let (label, cmd) = if is_point {
+            self.repeat_point_label_and_cmd(id)?
+        } else {
+            self.repeat_curve_label_and_cmd(id)?
+        };
+        Some(row(label, GuiShellAction::Command(cmd)))
+    }
+
+    fn repeat_point_label_and_cmd(&self, id: u64) -> Option<(&'static str, &'static str)> {
+        let part = self.workspace.active_document()?.as_part()?;
+        let sketch = part
+            .document()
+            .sketches()
+            .spatial_sketches()
+            .iter()
+            .find(|s| s.editing())?;
+        let on_cv = sketch
+            .splines()
+            .iter()
+            .any(|s| !s.is_interpolation() && s.control_vertices.iter().any(|p| p.0 == id));
+        on_cv.then_some((
+            "Repeat Control Vertex Spline",
+            "Sketch3D.ControlPointSpline",
+        ))
+    }
+
+    fn repeat_curve_label_and_cmd(&self, id: u64) -> Option<(&'static str, &'static str)> {
+        let part = self.workspace.active_document()?.as_part()?;
+        let sketches = part.document().sketches().spatial_sketches();
+        let sketch = sketches.iter().find(|s| s.editing())?;
+        if sketch.lines().iter().any(|l| l.id.0 == id) {
+            return Some(("Repeat Line", "Sketch3D.Line"));
+        }
+        if sketch.arcs().iter().any(|a| a.id.0 == id) {
+            return Some(("Repeat Three Point Arc", "Sketch3D.Arc"));
+        }
+        let s = sketch.splines().iter().find(|s| s.id.0 == id)?;
+        Some(if s.is_interpolation() {
+            ("Repeat Interpolation Spline", "Sketch3D.Spline")
+        } else {
+            (
+                "Repeat Control Vertex Spline",
+                "Sketch3D.ControlPointSpline",
+            )
+        })
     }
 
     fn special_selection_rows(&self) -> Option<Vec<GuiViewportMenuRow>> {
@@ -97,16 +148,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 row("Delete", GuiShellAction::DeleteSketchSelection),
             ]);
         }
-        if self.selected_spatial_id("occurrence:helix_axis:").is_some() {
-            let finish = GuiShellAction::Command("Sketch3D.Finish");
-            let constr = GuiShellAction::Command("Sketch3D.Construction");
-            return Some(vec![
-                checked_row("Construction", constr, true),
-                row("Delete", GuiShellAction::DeleteSketchSelection),
-                row("Finish 3D Sketch", finish),
-            ]);
+        if self.selected_spatial_id("occurrence:helix_axis:").is_some()
+            || self
+                .selected_spatial_id("occurrence:spline_handle:")
+                .is_some()
+        {
+            return Some(construction_aux_rows(false));
         }
-        None
+        self.selected_spatial_id("occurrence:spline_polygon:")
+            .map(|_| construction_aux_rows(true))
     }
 
     fn append_special_curve_rows(&self, id: u64, rows: &mut Vec<GuiViewportMenuRow>) {
@@ -308,4 +358,23 @@ fn checked_row(label: &str, action: GuiShellAction, checked: bool) -> GuiViewpor
         checked,
         ..row(label, action)
     }
+}
+
+fn construction_aux_rows(is_polygon: bool) -> Vec<GuiViewportMenuRow> {
+    let constr = GuiShellAction::Command("Sketch3D.Construction");
+    let mut rows = vec![checked_row("Construction", constr, true)];
+    if is_polygon {
+        let poly = GuiShellAction::Command("Sketch3D.PolygonVisibility");
+        rows.push(checked_row("Polygon Visibility", poly, true));
+        rows.push(row(
+            "Insert Vertex",
+            GuiShellAction::Command("Sketch3D.Point"),
+        ));
+    }
+    rows.push(row("Delete", GuiShellAction::DeleteSketchSelection));
+    rows.push(row(
+        "Finish 3D Sketch",
+        GuiShellAction::Command("Sketch3D.Finish"),
+    ));
+    rows
 }
