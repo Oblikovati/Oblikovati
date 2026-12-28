@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Polygon (part 7) (#4306).
 
+use super::super::pick::{self, Target};
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -95,13 +96,14 @@ fn when_tab_and_choose_center(world: &mut BddWorld) {
 
 #[when("the user choose the recorded size point")]
 fn when_choose_recorded_size(world: &mut BddWorld) {
-    ops::add_polygon(world, 6, "inscribed");
+    pick::click(world, Target::At([0.8, 0.0]));
 }
 
 #[when("the user choose a center and a distinct second placement point")]
 #[when("the user select the recorded center and size point")]
 fn when_choose_center_and_distinct_second(world: &mut BddWorld) {
-    ops::add_polygon(world, 6, "inscribed");
+    pick::click(world, Target::At([0.0, 0.0]));
+    pick::click(world, Target::At([0.8, 0.0]));
 }
 
 #[when("the user dismiss the out-of-range dialog")]

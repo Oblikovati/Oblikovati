@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Polygon (part 4) (#4306).
 
+use super::super::{
+    dimensions_group::{line_tool, round_tool},
+    measure_tool,
+    pick::Target,
+};
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -9,12 +14,16 @@ use cucumber::{given, then, when};
 
 #[when("the user measure its recorded upper-right edge and center point")]
 fn when_measure_upper_right_and_center(world: &mut BddWorld) {
-    ops::add_polygon(world, 6, "inscribed");
+    round_tool::leave(world);
+    let edge = line_tool::curve(world, 0);
+    measure_tool::select(world, &[edge, Target::At([-7.9636, 0.9477])]);
 }
 
 #[when("the user open Measure and select the recorded upper side")]
 fn when_measure_upper_side(world: &mut BddWorld) {
-    ops::add_polygon(world, 6, "inscribed");
+    round_tool::leave(world);
+    let edge = line_tool::curve(world, 0);
+    measure_tool::select(world, &[edge]);
 }
 
 #[then("the four-sided profile remains and Ready returns")]

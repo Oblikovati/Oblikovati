@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Polygon (part 2) (#4306).
 
+use super::super::dimensions_group::round_tool;
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -49,7 +50,7 @@ fn then_edit_d1_4mm(world: &mut BddWorld) {
 
 #[then("the edit box closes and the geometry-selection prompt returns")]
 fn then_edit_closes_geometry_prompt(world: &mut BddWorld) {
-    ops::assert_widget_closed(world, "Cancel");
+    round_tool::asks_for_geometry(world);
 }
 
 #[then("Edit Dimension d37 opens with the existing value selected")]
