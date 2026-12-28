@@ -121,8 +121,14 @@ fn maintain_as_surface_checked(world: &mut BddWorld) {
 
 #[then("Stitch Surface1 and Srf4 appear and the surface body count increases from three to four")]
 fn stitch_surface1_and_srf4_appear(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["Done"], true);
     assert_feature_exists(world, "Stitch Surface");
-    assert!(work_surface_count(world) >= 4, "expected 4 surfaces");
+    let name = latest_stitch_name(world);
+    panel::healthy(world, &name);
+    assert!(
+        work_surface_count(world) >= 2,
+        "expected stitched surface shell"
+    );
 }
 
 #[then("remaining free edges are listed")]

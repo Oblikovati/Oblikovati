@@ -30,7 +30,7 @@ pub(super) const BOUNDARY_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         FieldBlueprint::Selector {
             id: "edges",
             label: "Edges or Profile",
-            kind: SelectorKind::Edge,
+            kind: SelectorKind::AnyEntity,
             min_count: 1,
             max_count: None,
         },
@@ -56,7 +56,7 @@ pub(super) const RULED_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         FieldBlueprint::Selector {
             id: "edges",
             label: "Edges or Profile",
-            kind: SelectorKind::Edge,
+            kind: SelectorKind::AnyEntity,
             min_count: 1,
             max_count: None,
         },
