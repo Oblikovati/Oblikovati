@@ -4,6 +4,9 @@ use std::collections::BTreeSet;
 
 use super::SpatialSketch;
 use crate::sketch::SketchEntityId;
+#[path = "spatial_sketch_spline_eval.rs"]
+mod handle_eval;
+use handle_eval::{sample_bspline_with_handles, sample_interpolation_spline_with_handles};
 
 fn is_false(value: &bool) -> bool {
     !*value
@@ -92,10 +95,43 @@ impl SpatialSketchControlVertexSpline {
 
     /// Evaluate `segments + 1` points along the spline curve (open-uniform B-spline or Catmull-Rom interpolation).
     pub fn sample_points(&self, positions: &[[f64; 3]], segments: usize) -> Vec<[f64; 3]> {
+        self.sample_points_with_handles(positions, &[], segments)
+    }
+
+    /// Evaluate `segments + 1` points along the spline curve, applying any active tangent handles
+    /// attached to this spline.
+    ///
+    /// # Examples
+    /// ```ignore
+    /// let handle = SpatialSplineHandle {
+    ///     id: SketchEntityId(20),
+    ///     spline: spline.id,
+    ///     fit_point_index: 0,
+    ///     tangent: [0.0, 1.0, 0.0],
+    ///     weight: 1.0,
+    /// };
+    /// let pts = [[0.0, 0.0, 0.0], [5.0, 5.0, 0.0], [10.0, 0.0, 0.0]];
+    /// let sampled = spline.sample_points_with_handles(&pts, &[handle], 16);
+    /// assert!(sampled.len() >= 9);
+    /// ```
+    pub fn sample_points_with_handles(
+        &self,
+        positions: &[[f64; 3]],
+        handles: &[SpatialSplineHandle],
+        segments: usize,
+    ) -> Vec<[f64; 3]> {
+        let active: Vec<SpatialSplineHandle> = handles
+            .iter()
+            .copied()
+            .filter(|h| h.spline == self.id)
+            .collect();
         if self.kind == SpatialSplineKind::Interpolation {
-            return sample_interpolation_spline(positions, segments);
+            return sample_interpolation_spline_with_handles(positions, &active, segments);
         }
-        sample_bspline_curve(positions, segments)
+        if active.is_empty() {
+            return sample_bspline_curve(positions, segments);
+        }
+        sample_bspline_with_handles(positions, &active, segments)
     }
 
     /// Exact structural comparison for persistence and round-trip tests.
@@ -149,6 +185,26 @@ impl SpatialSketch {
             .collect()
     }
 
+    /// Evaluate `segments + 1` points along `spline`, incorporating any active tangent handles
+    /// stored in `extended.spline_handles`.
+    ///
+    /// # Examples
+    /// ```no_run
+    /// fn sample(sketch: &oblikovati_sketch::Sketch3D) {
+    ///     if let Some(spline) = sketch.splines().first() {
+    ///         let _ = sketch.sample_spline_points(spline, 24);
+    ///     }
+    /// }
+    /// ```
+    pub fn sample_spline_points(
+        &self,
+        spline: &SpatialSketchControlVertexSpline,
+        segments: usize,
+    ) -> Option<Vec<[f64; 3]>> {
+        let positions = self.spline_control_positions(spline)?;
+        Some(spline.sample_points_with_handles(&positions, &self.extended.spline_handles, segments))
+    }
+
     /// Return true when `point_id` is an interior vertex of a spline whose control polygon is hidden
     /// and is not exposed by any other visible curve endpoint or free point.
     pub fn is_hidden_spline_interior_vertex(&self, point_id: SketchEntityId) -> bool {
@@ -190,32 +246,6 @@ pub fn sample_bspline_curve(positions: &[[f64; 3]], segments: usize) -> Vec<[f64
             evaluate_bspline(positions, degree, &knots, t)
         })
         .collect()
-}
-
-/// Evaluate a smooth Catmull-Rom interpolation spline passing through every point in `positions`.
-pub fn sample_interpolation_spline(positions: &[[f64; 3]], segments: usize) -> Vec<[f64; 3]> {
-    let n = positions.len();
-    if n < 2 {
-        return positions.to_vec();
-    }
-    let spans = n - 1;
-    let per_span = (segments / spans).max(4);
-    let mut out = Vec::with_capacity(spans * per_span + 1);
-    for i in 0..spans {
-        sample_catmull_span(positions, i, per_span, &mut out);
-    }
-    out
-}
-
-fn sample_catmull_span(positions: &[[f64; 3]], i: usize, per_span: usize, out: &mut Vec<[f64; 3]>) {
-    let (p0, p1) = (positions[i.saturating_sub(1)], positions[i]);
-    let (p2, p3) = (
-        positions[i + 1],
-        positions[(i + 2).min(positions.len() - 1)],
-    );
-    for s in usize::from(i > 0)..=per_span {
-        out.push(catmull_rom(p0, p1, p2, p3, s as f64 / per_span as f64));
-    }
 }
 
 pub(super) fn catmull_rom(
@@ -371,3 +401,7 @@ fn align_one_handle(handle: &mut SpatialSplineHandle, target: [f64; 3]) -> f64 {
     handle.tangent = aligned;
     err
 }
+
+#[cfg(test)]
+#[path = "spatial_sketch_spline_tests.rs"]
+mod tests;

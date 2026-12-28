@@ -71,8 +71,7 @@ impl SpatialStrokes {
     fn freeform(&self) -> Vec<(SketchEntityId, Stroke)> {
         let sketch = &self.0;
         let splines = sketch.splines().iter().map(|spline| {
-            let vertices = sketch.spline_control_positions(spline);
-            let points = vertices.map(|points| spline.sample_points(&points, FREEFORM_SEGMENTS));
+            let points = sketch.sample_spline_points(spline, FREEFORM_SEGMENTS);
             (spline.id, points.ok_or_else(missing_points))
         });
         let helices = sketch.helices().iter();
