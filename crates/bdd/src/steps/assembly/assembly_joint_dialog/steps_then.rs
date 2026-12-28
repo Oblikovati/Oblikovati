@@ -11,7 +11,7 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::then;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const ALL_JOINT_TYPES: [&str; 7] = [
     "Automatic",
@@ -230,14 +230,10 @@ pub(super) fn wait_until_cached_or_live(
     if cached_snapshot_matches(world, &check) {
         return;
     }
-    let deadline = Instant::now() + timeout;
-    loop {
-        if live_snapshot_matches(world, &check) {
-            return;
-        }
-        assert!(Instant::now() < deadline, "{failure}");
-        std::thread::sleep(Duration::from_millis(40));
-    }
+    let matched = crate::wait::wait_for(timeout, || {
+        live_snapshot_matches(world, &check).then_some(())
+    });
+    assert!(matched.is_some(), "{failure}");
 }
 
 #[then(

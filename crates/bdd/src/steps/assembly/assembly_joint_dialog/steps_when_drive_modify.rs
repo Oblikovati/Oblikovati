@@ -437,17 +437,16 @@ fn conflict_joint_kind(step_text: &str) -> &'static str {
 
 /// Waits up to 800 ms for either the conflict confirmation (answered Yes) or an enabled OK.
 fn accept_joint_confirmation_or_ok(world: &mut BddWorld) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(800);
-    while std::time::Instant::now() < deadline {
+    let _ = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
         if world.find_widget("Joint Confirmation").is_ok() {
             click_widget_live(world, "Yes");
-            return;
+            return Some(());
         }
-        if world.find_widget("OK").is_ok_and(|n| n.enabled) {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
+        world
+            .find_widget("OK")
+            .is_ok_and(|n| n.enabled)
+            .then_some(())
+    });
 }
 
 #[when(regex = r#"^the user (?:undoes the edit|invokes Undo)$"#)]

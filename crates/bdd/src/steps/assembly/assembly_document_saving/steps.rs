@@ -308,12 +308,11 @@ fn reopen_saved_assembly(world: &mut BddWorld) {
 
 #[then("the command status is Ready")]
 fn command_status_is_ready(world: &mut BddWorld) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    while std::time::Instant::now() < deadline {
-        if world.find_widget("Ready").is_ok() || world.find_widget("Saved document").is_ok() {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
+    let ready = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
+        (world.find_widget("Ready").is_ok() || world.find_widget("Saved document").is_ok())
+            .then_some(())
+    });
+    if ready.is_none() {
+        wait_for_widget(world, "Ready");
     }
-    wait_for_widget(world, "Ready");
 }

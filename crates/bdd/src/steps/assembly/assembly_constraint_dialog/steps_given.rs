@@ -348,15 +348,11 @@ fn given_create_tangent_5mm(world: &mut BddWorld) {
     open_edit_last(world);
     super::actions::set_value_text(world, "5 mm");
     super::actions::accept_dialog(world);
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-    while std::time::Instant::now() < deadline {
+    let _ = crate::wait::wait_for(std::time::Duration::from_millis(600), || {
         if world.find_widget("Assembly Solver Warning").is_ok() {
             super::actions::conflict_choice(world, "accept");
-            break;
+            return Some(());
         }
-        if world.find_widget("Edit Constraint").is_err() {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(30));
-    }
+        world.find_widget("Edit Constraint").is_err().then_some(())
+    });
 }

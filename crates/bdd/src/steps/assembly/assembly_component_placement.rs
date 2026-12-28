@@ -170,15 +170,10 @@ fn click_once_in_assembly_viewport(world: &mut BddWorld) {
     world
         .click_at(center)
         .expect("click once in assembly viewport");
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    while std::time::Instant::now() < deadline {
+    let _ = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
         refresh_assembly_state(world);
-        if !world.assembly.occurrence_names.is_empty() {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-    refresh_assembly_state(world);
+        (!world.assembly.occurrence_names.is_empty()).then_some(())
+    });
 }
 
 #[then("one occurrence named \"LayoutComponent:1\" is listed in the assembly browser")]

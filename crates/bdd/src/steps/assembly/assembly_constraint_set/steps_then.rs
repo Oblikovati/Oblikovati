@@ -21,34 +21,32 @@ fn assert_flush_suppressed(world: &BddWorld, idx: usize, expected: bool) {
         .get(idx)
         .unwrap_or_else(|| panic!("expected Flush at index {idx}, got {}", names.len()));
     let expected_enabled = !expected;
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    loop {
-        let node = wait_for_widget(world, name);
-        if node.enabled == expected_enabled || std::time::Instant::now() >= deadline {
-            assert_eq!(
-                node.enabled, expected_enabled,
-                "expected Flush {name} suppressed={expected} (browser enabled={expected_enabled}), got {}",
-                node.enabled
-            );
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
+    let node = crate::wait::wait_until_or_last(
+        std::time::Duration::from_secs(3),
+        || wait_for_widget(world, name),
+        |node| node.enabled == expected_enabled,
+    );
+    assert_eq!(
+        node.enabled, expected_enabled,
+        "expected Flush {name} suppressed={expected} (browser enabled={expected_enabled}), got {}",
+        node.enabled
+    );
 }
 
 #[then("OK and Apply become enabled")]
 fn then_ok_apply_become_enabled(world: &mut BddWorld) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    loop {
-        let ok = wait_for_widget(world, "OK");
-        let apply = wait_for_widget(world, "Apply");
-        if (ok.enabled && apply.enabled) || std::time::Instant::now() >= deadline {
-            assert!(ok.enabled, "expected OK enabled");
-            assert!(apply.enabled, "expected Apply enabled");
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
+    let (ok_enabled, apply_enabled) = crate::wait::wait_until_or_last(
+        std::time::Duration::from_secs(3),
+        || {
+            (
+                wait_for_widget(world, "OK").enabled,
+                wait_for_widget(world, "Apply").enabled,
+            )
+        },
+        |&(ok, apply)| ok && apply,
+    );
+    assert!(ok_enabled, "expected OK enabled");
+    assert!(apply_enabled, "expected Apply enabled");
 }
 
 #[then("selector 1 remains active and the status requests first geometry")]

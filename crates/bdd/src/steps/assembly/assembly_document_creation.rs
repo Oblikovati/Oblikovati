@@ -97,20 +97,15 @@ fn user_chooses_create(world: &mut BddWorld) {
 
 #[then("a new assembly document becomes active")]
 fn new_assembly_document_becomes_active(world: &mut BddWorld) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    while std::time::Instant::now() < deadline {
-        if let Some(doc) = list_open_docs_wire(world)
+    let doc = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
+        list_open_docs_wire(world)
             .into_iter()
             .find(|d| d.active && !d.name.contains("blank-metric-assembly"))
-        {
-            world.shell.active_document_id = Some(doc.id);
-            world.shell.active_document_name = Some(doc.name.clone());
-            world.shell.open_documents.push((doc.name, doc.id));
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-    panic!("expected a new assembly document to become active");
+    })
+    .expect("expected a new assembly document to become active");
+    world.shell.active_document_id = Some(doc.id);
+    world.shell.active_document_name = Some(doc.name.clone());
+    world.shell.open_documents.push((doc.name, doc.id));
 }
 
 #[given(

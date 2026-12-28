@@ -69,20 +69,13 @@ pub(super) fn wait_for_all_cached(world: &BddWorld, queries: &[&str]) -> Vec<A11
     {
         return found;
     }
-    let deadline = Instant::now() + Duration::from_secs(3);
-    loop {
-        if let Ok(nodes) = world.query_widgets()
-            && let Some(found) = match_all(&nodes, queries)
-        {
-            store(world, nodes);
-            return found;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "accessible widgets {queries:?} did not all appear within 3s"
-        );
-        std::thread::sleep(Duration::from_millis(40));
-    }
+    crate::wait::wait_for(Duration::from_secs(3), || {
+        let nodes = world.query_widgets().ok()?;
+        let found = match_all(&nodes, queries)?;
+        store(world, nodes);
+        Some(found)
+    })
+    .unwrap_or_else(|| panic!("accessible widgets {queries:?} did not all appear within 3s"))
 }
 
 pub(super) fn wait_for_one_cached(world: &BddWorld, query: &str) -> A11yNode {
@@ -100,17 +93,20 @@ pub(super) fn assert_all_absent_cached(world: &BddWorld, queries: &[&str]) {
     {
         return;
     }
-    let deadline = Instant::now() + Duration::from_secs(3);
-    while Instant::now() < deadline {
-        if let Ok(nodes) = world.query_widgets()
-            && queries
-                .iter()
-                .all(|q| crate::a11y::find_widget_by_name(&nodes, q).is_none())
+    let absent = crate::wait::wait_for(Duration::from_secs(3), || {
+        let nodes = world.query_widgets().ok()?;
+        if queries
+            .iter()
+            .all(|q| crate::a11y::find_widget_by_name(&nodes, q).is_none())
         {
             store(world, nodes);
-            return;
+            Some(())
+        } else {
+            None
         }
-        std::thread::sleep(Duration::from_millis(40));
-    }
-    panic!("expected accessible widgets {queries:?} to all be absent");
+    });
+    assert!(
+        absent.is_some(),
+        "expected accessible widgets {queries:?} to all be absent"
+    );
 }
