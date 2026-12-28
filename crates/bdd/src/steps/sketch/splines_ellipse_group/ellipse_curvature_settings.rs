@@ -95,13 +95,7 @@ fn expect_denser(world: &mut BddWorld) {
 #[when("the user click Cancel")]
 #[when("the user click Cancel without making changes")]
 fn cancel(world: &mut BddWorld) {
-    let has_cancel = world
-        .query_widgets()
-        .map(|nodes| nodes.iter().any(|n| n.name == "Cancel"))
-        .unwrap_or(false);
-    if has_cancel {
-        curvature_window::click(world, "Cancel");
-    } else {
+    if world.click_widget("Cancel").is_err() {
         crate::steps::sketch::shared::tap_key(world, "Escape");
     }
 }
