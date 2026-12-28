@@ -30,8 +30,8 @@ fn create_sketch(world: &BddWorld, plane: &str) -> i64 {
         .sketch_index
 }
 
-fn add_line(world: &BddWorld, sid: i64, p0: [f64; 2], p1: [f64; 2], construction: bool) {
-    world
+fn add_line(world: &BddWorld, sid: i64, p0: [f64; 2], p1: [f64; 2], construction: bool) -> i64 {
+    let id = world
         .client()
         .expect("wire client")
         .sketch()
@@ -42,7 +42,9 @@ fn add_line(world: &BddWorld, sid: i64, p0: [f64; 2], p1: [f64; 2], construction
             construction,
             ..Default::default()
         })
-        .expect("sketch.add_entity(line)");
+        .expect("sketch.add_entity(line)")
+        .entity_id;
+    i64::try_from(id).expect("sketch entity id")
 }
 
 fn add_circle(world: &BddWorld, sid: i64, center: [f64; 2], radius_mm: f64) {
@@ -92,14 +94,18 @@ fn when_add_coil_flipped(world: &mut BddWorld) {
         .sketch
         .active_sketch_index
         .expect("coil profile sketch");
+    let axis_ref = match world.part.last_feature_id {
+        Some(entity_id) => format!("entity/{entity_id}"),
+        None => "origin/axis/z".to_owned(),
+    };
     add_feature_wire(
         world,
         "coil",
         json!({
             "sketchIndex": sid,
-            "axisRef": "origin/axis/z",
-            "pitch": "4 mm",
-            "revolutions": "4",
+            "axisRef": axis_ref,
+            "pitch": "15 mm",
+            "revolutions": "2",
             "direction": "negative",
         }),
     );
@@ -223,13 +229,14 @@ fn then_solid_1mm_follows_chain(world: &mut BddWorld) {
 #[given("a profile and a construction line axis")]
 fn given_profile_and_construction_line_axis(world: &mut BddWorld) {
     new_part(world);
-    let sid = create_sketch(world, "xy");
+    let sid = create_sketch(world, "xz");
     add_line(world, sid, [5.0, 0.0], [15.0, 0.0], false);
     add_line(world, sid, [15.0, 0.0], [15.0, 10.0], false);
     add_line(world, sid, [15.0, 10.0], [5.0, 10.0], false);
     add_line(world, sid, [5.0, 10.0], [5.0, 0.0], false);
-    add_line(world, sid, [0.0, -5.0], [0.0, 15.0], true);
+    let axis_id = add_line(world, sid, [0.0, -5.0], [0.0, 15.0], true);
     world.sketch.active_sketch_index = Some(sid);
+    world.part.last_feature_id = Some(axis_id);
 }
 
 #[given("a solid cylinder")]
