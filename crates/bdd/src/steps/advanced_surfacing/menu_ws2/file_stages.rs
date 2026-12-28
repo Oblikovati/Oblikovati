@@ -5,10 +5,25 @@ use crate::steps::advanced_surfacing::assertions::assert_multiple_documents_open
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, assert_views_present, click_ui, ensure_part_doc,
 };
+use crate::steps::advanced_surfacing::shared::create_nurbs_primitive;
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::wire::{CreateDocumentArgs, SaveDocumentArgs, SaveDocumentAsArgs};
+use std::path::Path;
+
+fn normalized_opd_name(raw: &str) -> String {
+    let base = Path::new(raw.trim())
+        .file_name()
+        .and_then(|s| s.to_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("saved_scene.opd");
+    if base.to_ascii_lowercase().ends_with(".opd") {
+        base.to_owned()
+    } else {
+        format!("{base}.opd")
+    }
+}
 
 #[given("a saved stage set of two scene files")]
 fn given_saved_stage_set_two(world: &mut BddWorld) {
@@ -137,8 +152,10 @@ fn given_new_unsaved_scene(world: &mut BddWorld) {
 
 #[given(regex = r#"^a modified scene already saved as "([^"]+)"$"#)]
 fn given_modified_saved_scene(world: &mut BddWorld, path: String) {
-    ensure_part_doc(world);
     assert!(!path.is_empty(), "expected non-empty step parameter");
+    let filename = normalized_opd_name(&path);
+    save_active_part_as(world, &filename);
+    create_nurbs_primitive(world, "box", "ModifiedSaveBox");
 }
 
 #[when("I save it as a new name")]
@@ -170,7 +187,28 @@ fn when_save_it(world: &mut BddWorld) {
 
 #[when("I choose Save")]
 fn when_choose_save(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_part_doc(world);
+    let client = world.client().expect("wire client");
+    let docs = client
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default();
+    let active = docs
+        .iter()
+        .find(|d| d.active)
+        .expect("expected an active document to save");
+    assert!(
+        active.dirty,
+        "expected modified scene to have dirty=true before Save"
+    );
+    client
+        .documents()
+        .save(&SaveDocumentArgs {
+            document: active.id,
+        })
+        .expect("documents.save");
 }
 
 #[then("a new file with the new name is written and becomes the current file")]
@@ -241,6 +279,33 @@ fn then_file_browser_and_written(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^"([^"]+)" is overwritten without a dialog and the unsaved marker clears$"#)]
-fn then_overwritten_without_dialog(world: &mut BddWorld, _path: String) {
+fn then_overwritten_without_dialog(world: &mut BddWorld, path: String) {
     expect::dialog_open(world, false);
+    let filename = normalized_opd_name(&path);
+    let expected_path = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join(&filename);
+    let meta = std::fs::metadata(&expected_path)
+        .unwrap_or_else(|e| panic!("expected saved file {expected_path:?} to exist on disk: {e}"));
+    assert!(
+        meta.len() > 0,
+        "expected saved file {expected_path:?} to be non-empty"
+    );
+    let docs = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default();
+    let active = docs
+        .iter()
+        .find(|d| d.active)
+        .expect("expected an active document after Save");
+    assert!(
+        !active.dirty,
+        "expected unsaved marker to clear after Save, got dirty=true"
+    );
 }

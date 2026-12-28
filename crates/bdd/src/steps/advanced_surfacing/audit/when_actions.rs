@@ -5,12 +5,13 @@ use super::super::{
     domain_checks::save_close_and_reopen_active_part,
     eval::blackbox::{ensure_cv_curve, ensure_surface_patch},
     ops::fillet::add_live_surface_fillet,
-    shared::{ensure_part_doc, exec_cmd, list_model_features},
+    shared::{add_named_feature, ensure_part_doc, exec_cmd, list_model_features},
 };
 use super::verify::{create_next_numbered_layer, quoted_literals, rename_layer_by_name};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, when};
 use oblikovati_api::wire::FeatureRefArgs;
+use serde_json::json;
 
 fn audit_edit_command(step: &str) -> &'static str {
     let low = step.to_ascii_lowercase();
@@ -113,6 +114,31 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value == "I create a curve fillet between them with Trim Type Off" {
+        let features = list_model_features(world);
+        let id_a = features
+            .iter()
+            .find(|f| f.name == "LineA")
+            .unwrap_or_else(|| panic!("expected LineA in model.tree before curve fillet"))
+            .id;
+        let id_b = features
+            .iter()
+            .find(|f| f.name == "LineB")
+            .unwrap_or_else(|| panic!("expected LineB in model.tree before curve fillet"))
+            .id;
+        add_named_feature(
+            world,
+            "editCurve",
+            json!({
+                "curve": { "featureId": id_a },
+                "second": { "featureId": id_b },
+                "operation": "fillet",
+                "radius": "5 mm"
+            }),
+            "CurveFilletUntrimmed",
+        );
+        return;
+    }
     if step.value == "I delete the round feature" {
         let features = list_model_features(world);
         let round = features
@@ -289,9 +315,12 @@ fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
             .iter()
             .any(|f| f.kind.to_ascii_lowercase().contains("freeform")))
         || (step.value == "I save the document, close it and open it again"
-            && features
-                .iter()
-                .any(|f| matches!(f.name.as_str(), "AuditKpCircle10" | "AuditKpArc15")));
+            && features.iter().any(|f| {
+                matches!(
+                    f.name.as_str(),
+                    "AuditKpLine20" | "AuditKpCircle10" | "AuditKpArc15"
+                )
+            }));
     if is_roundtrip {
         save_close_and_reopen_active_part(world);
         return;

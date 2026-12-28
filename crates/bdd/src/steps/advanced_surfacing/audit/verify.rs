@@ -9,9 +9,9 @@ use crate::{
                 assert_no_bodies, assert_views_min,
             },
             domain_checks::{
-                assert_freeform_box_cage_intact, assert_freeform_edge_crease,
-                assert_freeform_other_edges_smooth, assert_keypoint_circle_radius_cm,
-                assert_keypoint_curve_healthy,
+                assert_feature_scalar_cm, assert_freeform_box_cage_intact,
+                assert_freeform_edge_crease, assert_freeform_other_edges_smooth,
+                assert_keypoint_circle_radius_cm, assert_keypoint_curve_healthy,
             },
             shared::{ensure_part_doc, list_model_features},
         },
@@ -175,6 +175,12 @@ pub(super) fn assert_audit_feature_readback(world: &BddWorld, step: &str) {
         assert_keypoint_curve_healthy(world, "AuditKpArc15");
         return;
     }
+    if step == "both lines have the same end points as before" {
+        assert_feature_scalar_cm(world, "CurveFilletUntrimmed", "Radius", 0.5);
+        assert_feature_healthy(world, "LineA");
+        assert_feature_healthy(world, "LineB");
+        return;
+    }
     if step == "both input surfaces have the boundaries they had before the round" {
         let features = list_model_features(world);
         assert!(
@@ -234,6 +240,16 @@ pub(super) fn assert_audit_locator_state(world: &BddWorld, step: &str) {
         }
         "the arc reports radius 15 mm, a sweep of 200 degrees and the same centre and plane" => {
             assert_keypoint_curve_healthy(world, "AuditKpArc15");
+            return;
+        }
+        "the curve is still a keypoint line with the same start, end and middle keypoints" => {
+            assert_keypoint_curve_healthy(world, "AuditKpLine20");
+            return;
+        }
+        "one fillet curve is created" => {
+            assert_feature_scalar_cm(world, "CurveFilletUntrimmed", "Radius", 0.5);
+            assert_feature_healthy(world, "LineA");
+            assert_feature_healthy(world, "LineB");
             return;
         }
         "one fillet surface is created along the edge" => {

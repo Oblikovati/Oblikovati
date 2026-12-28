@@ -290,21 +290,32 @@ pub(crate) fn assert_keypoint_curve_healthy(world: &BddWorld, name: &str) {
     );
 }
 
+/// Assert a named feature is healthy and reports scalar `label` equal to `expected_cm` in `features.get`.
+pub(crate) fn assert_feature_scalar_cm(
+    world: &BddWorld,
+    name: &str,
+    label: &str,
+    expected_cm: f64,
+) {
+    assert_feature_healthy(world, name);
+    let detail = live_feature_detail(world, name);
+    let scalars = detail.scalars.unwrap_or_default();
+    let scalar = scalars
+        .iter()
+        .find(|s| s.label.eq_ignore_ascii_case(label))
+        .unwrap_or_else(|| {
+            panic!("expected {label:?} scalar on feature {name:?}, got {scalars:?}")
+        });
+    assert!(
+        (scalar.value - expected_cm).abs() <= 1e-4,
+        "expected feature {name:?} {label:?} = {expected_cm} cm, got {} {}",
+        scalar.value,
+        scalar.unit
+    );
+}
+
 /// Assert a named `keypointCurve` circle is healthy and reports `expected_cm` radius in `features.get`.
 pub(crate) fn assert_keypoint_circle_radius_cm(world: &BddWorld, name: &str, expected_cm: f64) {
     assert_keypoint_curve_healthy(world, name);
-    let detail = live_feature_detail(world, name);
-    let scalars = detail.scalars.unwrap_or_default();
-    let radius = scalars
-        .iter()
-        .find(|s| s.label.eq_ignore_ascii_case("Radius"))
-        .unwrap_or_else(|| {
-            panic!("expected Radius scalar on keypoint circle {name:?}, got {scalars:?}")
-        });
-    assert!(
-        (radius.value - expected_cm).abs() <= 1e-4,
-        "expected keypoint circle {name:?} radius {expected_cm} cm, got {} {}",
-        radius.value,
-        radius.unit
-    );
+    assert_feature_scalar_cm(world, name, "Radius", expected_cm);
 }
