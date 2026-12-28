@@ -4,7 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
-        patterns_work_group::ops::{assert_body_valid, select_refs},
+        panel,
+        patterns_work_group::ops::assert_body_valid,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget, execute_part_command, open_part_fixture,
@@ -23,14 +24,16 @@ fn ff_select_through_given_writable_blank_metric_part_open(world: &mut BddWorld)
 #[given("the user starts a Freeform Box on XY Plane and selects its center")]
 fn ff_select_through_given_starts_freeform_box_on_xy_and_center(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Box");
-    select_refs(world, &["origin/plane/xy"]);
+    panel::pick_row(world, "Plane", "XY Plane");
 }
 
 #[given(
     "the box uses length 75 mm, width 50 mm, height 25 mm, two faces per axis and symmetry off"
 )]
 fn ff_select_through_given_box_uses_default_dimensions(world: &mut BddWorld) {
-    assert_text_visible(world, "75");
+    panel::field_holds(world, "Length", "75 mm");
+    panel::field_holds(world, "Width", "50 mm");
+    panel::field_holds(world, "Height", "25 mm");
 }
 
 #[given("the user accepts the box and remains in Freeform editing")]
@@ -137,7 +140,7 @@ fn ff_toggle_smooth_then_resulting_solid_appears_smooth(world: &mut BddWorld) {
 #[when("the form is reopened for editing in the same document session")]
 fn ff_toggle_smooth_when_form_reopened_for_editing(world: &mut BddWorld) {
     right_click_part_widget(world, "Form1");
-    click_part_widget(world, "Edit Form");
+    click_part_widget(world, "Edit Feature");
 }
 
 #[then("the smooth editing view is displayed")]

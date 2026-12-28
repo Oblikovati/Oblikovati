@@ -3,6 +3,7 @@
 
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::{
             assert_body_count, model_tree, select_refs, sketch_index_named,
         },
@@ -102,6 +103,7 @@ fn verify_eight_solids_with_torus(world: &mut BddWorld) {
 #[given("the user creates Simplify1 with size-based exclusion disabled and reopens it for editing")]
 fn create_and_reopen_simplify1(world: &mut BddWorld) {
     execute_part_command(world, "Part.Simplify");
+    panel::choose(world, "Envelope", "All in One Envelope");
     click_part_widget(world, "OK");
     double_click_part_widget(world, "Simplify1");
 }

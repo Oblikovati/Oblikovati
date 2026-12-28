@@ -76,7 +76,7 @@ const ROUND: SurfacingSliceConfig = SurfacingSliceConfig {
     prompt: "",
     options: &[],
     button_style: LARGE_ICON_BUTTON,
-    min_picks: 0,
+    min_picks: 1,
     sections: &[],
     primary_quantity_id: Some("radius"),
     require_positive_primary: true,

@@ -4,13 +4,14 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::{
             assert_body_count_at_least, assert_feature_exists, select_refs, work_surface_count,
         },
         preview_view,
         shared::{
             assert_text_visible, assert_widget_disabled, assert_widget_visible, click_part_widget,
-            double_click_part_widget, execute_part_command, type_part_text,
+            double_click_part_widget, execute_part_command,
         },
     },
     world::BddWorld,
@@ -20,7 +21,7 @@ use cucumber::{given, then, when};
 #[given("the user creates and finishes a default freeform Box as Form1")]
 fn given_create_default_freeform_box(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Box");
-    select_refs(world, &["origin/plane/xy"]);
+    panel::pick_row(world, "Plane", "XY Plane");
     click_part_widget(world, "OK");
     click_part_widget(world, "Finish Freeform");
 }
@@ -30,9 +31,8 @@ fn given_create_default_freeform_box(world: &mut BddWorld) {
 )]
 fn given_create_freeform_sphere_60mm(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Sphere");
-    select_refs(world, &["origin/plane/xy"]);
-    click_part_widget(world, "Radius");
-    type_part_text(world, "60 mm");
+    panel::pick_row(world, "Plane", "XY Plane");
+    panel::enter(world, "Radius", "60 mm");
     click_part_widget(world, "OK");
     click_part_widget(world, "Finish Freeform");
 }
@@ -42,8 +42,8 @@ fn given_create_freeform_sphere_60mm(world: &mut BddWorld) {
 )]
 fn given_create_uncapped_freeform_cylinder(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Cylinder");
-    select_refs(world, &["origin/plane/xy"]);
-    click_part_widget(world, "Capped");
+    panel::pick_row(world, "Plane", "XY Plane");
+    panel::press(world, "Cap Ends", "check box");
     click_part_widget(world, "OK");
     click_part_widget(world, "Finish Freeform");
 }

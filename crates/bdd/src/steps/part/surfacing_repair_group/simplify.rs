@@ -4,6 +4,7 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::{assert_body_count_at_least, assert_feature_exists},
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
@@ -82,6 +83,7 @@ fn panel_closes_and_preview_removed(world: &mut BddWorld) {
 fn simplify_open_size_exclusion_cleared(world: &mut BddWorld) {
     execute_part_command(world, "Part.Simplify");
     assert_widget_visible(world, "Simplify");
+    panel::choose(world, "Envelope", "All in One Envelope");
 }
 
 #[then("the properties panel closes and the part view returns.")]
@@ -91,8 +93,8 @@ fn panel_closes_and_part_returns(world: &mut BddWorld) {
 
 #[given("the user confirms Simplify with size-based exclusion disabled, creating Simplify1")]
 fn confirm_simplify1(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Simplify");
-    click_part_widget(world, "OK");
+    simplify_open_size_exclusion_cleared(world);
+    panel::accept(world, "Simplify");
     assert_feature_exists(world, "Simplify1");
 }
 
@@ -104,7 +106,7 @@ fn double_click_simplify1_in_browser(world: &mut BddWorld) {
 #[then("its properties reopen with size-based exclusion cleared")]
 fn reopened_with_size_exclusion_cleared(world: &mut BddWorld) {
     expect::panel_open(world, &["Simplify"], true);
-    expect::widget_checked(world, &["Exclude Bodies by size"], false);
+    expect::widget_checked(world, &["Exclude by Size"], false);
 }
 
 #[when("the user cancels editing")]

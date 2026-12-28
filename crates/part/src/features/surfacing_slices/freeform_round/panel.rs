@@ -18,7 +18,7 @@ use crate::{
 };
 use serde_json::{Value, json};
 
-const PLANE: FieldBlueprint = picks("plane", "Plane", SelectorKind::WorkPlane, 0, Some(1));
+const PLANE: FieldBlueprint = picks("plane", "Plane", SelectorKind::WorkPlane, 1, Some(1));
 
 const fn length(id: &'static str, label: &'static str, default: &'static str) -> FieldBlueprint {
     quantity(id, label, Dimension::Length, default)
@@ -35,12 +35,15 @@ pub(super) const CYLINDER: &[SectionBlueprint] = &[open_section(
     "Freeform Cylinder",
     &[
         PLANE,
-        length("radius", "Radius", "5 cm"),
-        length("height", "Height", "5 cm"),
+        length("radius", "Radius", "50 mm"),
+        length("height", "Height", "50 mm"),
         choice("direction", "Direction", DIRECTIONS, "Symmetric"),
         faces("around", "Faces Around", "4"),
         faces("along", "Faces along Height", "2"),
         toggle("capped", "Cap Ends", true),
+        toggle("symX", "X Symmetry", false),
+        toggle("symY", "Y Symmetry", false),
+        toggle("symZ", "Z Symmetry", false),
     ],
 )];
 
@@ -49,9 +52,12 @@ pub(super) const SPHERE: &[SectionBlueprint] = &[open_section(
     "Freeform Sphere",
     &[
         PLANE,
-        length("radius", "Radius", "5 cm"),
+        length("radius", "Radius", "50 mm"),
         faces("around", "Longitude Faces", "4"),
         faces("along", "Latitude Faces", "4"),
+        toggle("symX", "X Symmetry", false),
+        toggle("symY", "Y Symmetry", false),
+        toggle("symZ", "Z Symmetry", false),
     ],
 )];
 
@@ -60,10 +66,13 @@ pub(super) const TORUS: &[SectionBlueprint] = &[open_section(
     "Freeform Torus",
     &[
         PLANE,
-        length("radius", "Radius", "5 cm"),
-        length("ring", "Ring Radius", "1.2 cm"),
+        length("radius", "Radius", "50 mm"),
+        length("ring", "Ring Radius", "12 mm"),
         faces("around", "Faces around Axis", "8"),
         faces("along", "Faces around Ring", "4"),
+        toggle("symX", "X Symmetry", false),
+        toggle("symY", "Y Symmetry", false),
+        toggle("symZ", "Z Symmetry", false),
     ],
 )];
 
@@ -75,6 +84,9 @@ fn round_args(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
         "radius": input.expression("radius")?,
         "facesAround": input.count("around")?,
         "facesAlong": input.count("along")?,
+        "symX": input.toggle("symX")?,
+        "symY": input.toggle("symY")?,
+        "symZ": input.toggle("symZ")?,
     }))
 }
 
@@ -96,12 +108,20 @@ pub(super) fn torus_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     Ok(PanelRequest::feature(KIND_TORUS, args))
 }
 
-fn shown_round(plane: &WorkPlaneReference, radius: f64, faces: [u32; 2]) -> InitialPanelValues {
+fn shown_round(
+    plane: &WorkPlaneReference,
+    radius: f64,
+    faces: [u32; 2],
+    sym: [bool; 3],
+) -> InitialPanelValues {
     panel_map([
         ("plane", sel_val(vec![format_plane_ref(plane)])),
         ("radius", expr_val(radius, "cm")),
         ("around", number(f64::from(faces[0]))),
         ("along", number(f64::from(faces[1]))),
+        ("symX", PanelValue::Toggle(sym[0])),
+        ("symY", PanelValue::Toggle(sym[1])),
+        ("symZ", PanelValue::Toggle(sym[2])),
     ])
 }
 
@@ -110,7 +130,8 @@ pub(super) fn show_cylinder(def: &PartFeatureDefinition, _: &PartDocument) -> In
         return InitialPanelValues::new();
     };
     let faces = [shown.diameter_faces, shown.height_faces];
-    let mut values = shown_round(&shown.plane, shown.radius_cm, faces);
+    let sym = [shown.symmetry_x, shown.symmetry_y, shown.symmetry_z];
+    let mut values = shown_round(&shown.plane, shown.radius_cm, faces, sym);
     let direction = match shown.direction {
         FreeformCylinderDirection::Symmetric => DIRECTIONS[0],
         FreeformCylinderDirection::OneSide => DIRECTIONS[1],
@@ -128,7 +149,8 @@ pub(super) fn show_sphere(def: &PartFeatureDefinition, _: &PartDocument) -> Init
         return InitialPanelValues::new();
     };
     let faces = [shown.longitude, shown.latitude];
-    shown_round(&shown.plane, shown.radius_cm, faces)
+    let sym = [shown.symmetry_x, shown.symmetry_y, shown.symmetry_z];
+    shown_round(&shown.plane, shown.radius_cm, faces, sym)
 }
 
 pub(super) fn show_torus(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
@@ -136,7 +158,8 @@ pub(super) fn show_torus(def: &PartFeatureDefinition, _: &PartDocument) -> Initi
         return InitialPanelValues::new();
     };
     let faces = [shown.radius_faces, shown.ring_faces];
-    let mut values = shown_round(&shown.plane, shown.radius_cm, faces);
+    let sym = [shown.symmetry_x, shown.symmetry_y, shown.symmetry_z];
+    let mut values = shown_round(&shown.plane, shown.radius_cm, faces, sym);
     values.extend(panel_map([("ring", expr_val(shown.ring_cm, "cm"))]));
     values
 }

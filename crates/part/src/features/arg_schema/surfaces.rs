@@ -186,19 +186,22 @@ pub(crate) const DEFORM: ArgTable = ArgTable {
 
 pub(crate) const FREEFORM_BOX: ArgTable = ArgTable {
     integer: &["level"],
-    text: &["sizeX", "sizeY", "sizeZ"],
+    text: &["sizeX", "sizeY", "sizeZ", "plane"],
+    boolean: &["symLength", "symWidth", "symHeight"],
     ..NO_ARGS
 };
 
 pub(crate) const FREEFORM_PLANE: ArgTable = ArgTable {
     integer: &["level"],
-    text: &["sizeX", "sizeY"],
+    text: &["sizeX", "sizeY", "plane"],
+    boolean: &["symLength", "symWidth"],
     ..NO_ARGS
 };
 
 pub(crate) const FREEFORM_QUAD_BALL: ArgTable = ArgTable {
     integer: &["level"],
-    text: &["radius"],
+    text: &["radius", "plane"],
+    boolean: &["symX", "symY", "symZ"],
     ..NO_ARGS
 };
 

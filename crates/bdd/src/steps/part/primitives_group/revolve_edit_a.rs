@@ -161,12 +161,12 @@ fn click_output_type_control(world: &mut BddWorld) {
 
 #[then("Profiles displays 4 Curves")]
 fn profiles_displays_4_curves(world: &mut BddWorld) {
-    expect::field_value(world, "Profile", "1/1");
+    panel::field_holds(world, "Profile", "1/1");
 }
 
 #[then("Body Name displays Srf1")]
 fn body_name_displays_srf1(world: &mut BddWorld) {
-    expect::field_value(world, "Body Name", "Srf1");
+    panel::field_holds(world, "Body Name", "Srf1");
 }
 
 #[when("the rectangle edge is selected as axis")]

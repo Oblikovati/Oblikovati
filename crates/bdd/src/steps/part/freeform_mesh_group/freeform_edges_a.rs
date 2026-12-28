@@ -4,6 +4,7 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::{crease_freeform_edges, select_refs},
         preview_view,
         shared::{
@@ -19,7 +20,7 @@ use cucumber::{given, then, when};
 #[given("the user creates a default freeform Box and enters Freeform editing")]
 fn ff_crease_edges_given_creates_default_freeform_box(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Box");
-    select_refs(world, &["origin/plane/xy"]);
+    panel::pick_row(world, "Plane", "XY Plane");
     click_part_widget(world, "OK");
     assert_text_visible(world, "Freeform");
 }

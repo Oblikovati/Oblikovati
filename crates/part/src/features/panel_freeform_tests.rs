@@ -21,10 +21,11 @@ fn primitive(definition: &Definition) -> &FreeformPrimitive {
 fn a_freeform_box_has_three_sizes_and_a_level() {
     let mut part = fixture();
     let values = [
+        ("plane", selected(["origin/plane/xy"])),
         ("sizeX", typed("10 mm")),
         ("sizeY", typed("20 mm")),
         ("sizeZ", typed("30 mm")),
-        ("level", chosen("Level4")),
+        ("faces", typed("4")),
     ];
     part.panel(Kind::FreeformBox, &values);
     let FreeformPrimitive::Box(made) = primitive(part.last()) else {
@@ -43,7 +44,11 @@ fn a_freeform_box_has_three_sizes_and_a_level() {
 #[test]
 fn a_freeform_plane_and_a_ball_use_their_fields() {
     let mut part = fixture();
-    let plane = [("sizeY", typed("20 mm")), ("level", chosen("Level1"))];
+    let plane = [
+        ("plane", selected(["origin/plane/xy"])),
+        ("sizeY", typed("20 mm")),
+        ("faces", typed("1")),
+    ];
     part.panel(Kind::FreeformPlane, &plane);
     let FreeformPrimitive::Plane(made) = primitive(part.last()) else {
         panic!("{:?}", part.last());
@@ -52,7 +57,11 @@ fn a_freeform_plane_and_a_ball_use_their_fields() {
         (made.length_cm, made.width_cm, made.length_faces),
         (7.5, 2.0, 1)
     );
-    let ball = [("radius", typed("15 mm")), ("level", chosen("Level3"))];
+    let ball = [
+        ("plane", selected(["origin/plane/xy"])),
+        ("radius", typed("15 mm")),
+        ("faces", chosen("3 Span")),
+    ];
     part.panel(Kind::FreeformQuadBall, &ball);
     let FreeformPrimitive::Quadball(made) = primitive(part.last()) else {
         panic!("{:?}", part.last());
@@ -92,28 +101,46 @@ fn a_freeform_cylinder_uses_all_fields() {
 #[test]
 fn a_freeform_sphere_and_a_torus_use_their_fields() {
     let mut part = fixture();
-    let sphere = [("radius", typed("20 mm")), ("around", typed("5"))];
+    let sphere = [
+        ("plane", selected(["origin/plane/xy"])),
+        ("radius", typed("20 mm")),
+        ("around", typed("5")),
+    ];
     part.panel(Kind::FreeformSphere, &sphere);
     let FreeformPrimitive::Sphere(made) = primitive(part.last()) else {
         panic!("{:?}", part.last());
     };
     assert_eq!((made.radius_cm, made.longitude, made.latitude), (2.0, 5, 4));
-    let torus = [("radius", typed("30 mm")), ("ring", typed("5 mm"))];
+    let torus = [
+        ("plane", selected(["origin/plane/xy"])),
+        ("radius", typed("30 mm")),
+        ("ring", typed("5 mm")),
+    ];
     part.panel(Kind::FreeformTorus, &torus);
     let FreeformPrimitive::Torus(made) = primitive(part.last()) else {
         panic!("{:?}", part.last());
     };
     assert_eq!((made.radius_cm, made.ring_cm), (3.0, 0.5));
-    let thick = [("radius", typed("10 mm")), ("ring", typed("20 mm"))];
+    let thick = [
+        ("plane", selected(["origin/plane/xy"])),
+        ("radius", typed("10 mm")),
+        ("ring", typed("20 mm")),
+    ];
     part.assert_panel_refused(Kind::FreeformTorus, &thick, "strictly greater");
 }
 
 #[test]
 fn a_freeform_panel_refuses_values_that_it_cannot_use() {
     let mut part = fixture();
-    let level = [("level", chosen("Level9"))];
-    part.assert_panel_refused(Kind::FreeformBox, &level, "Level4");
-    let flat = [("sizeZ", typed("0 mm"))];
+    let level = [
+        ("plane", selected(["origin/plane/xy"])),
+        ("faces", chosen("9 Span")),
+    ];
+    part.assert_panel_refused(Kind::FreeformQuadBall, &level, "4 Span");
+    let flat = [
+        ("plane", selected(["origin/plane/xy"])),
+        ("sizeZ", typed("0 mm")),
+    ];
     assert!(part.try_panel(Kind::FreeformBox, &flat).is_err());
     assert!(part.doc.features().features().is_empty());
 }
