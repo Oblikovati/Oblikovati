@@ -12,7 +12,10 @@ fn given_object_visibility_open_part(world: &mut BddWorld) {
     if world.is_sketch3d() {
         return crate::steps::sketch3d::constraint_ops::given_mcad_has_part_document_open(world);
     }
-    ensure_live_part(world);
+    crate::steps::shell::shared::open_fixture_doc(
+        world,
+        "fixtures/cad/docking-visible-solid-current.opd",
+    );
     assert_live_window_frame(world);
 }
 
@@ -106,6 +109,15 @@ fn then_object_visibility_others_unchanged(world: &mut BddWorld) {
 
 #[when("I uncheck Origin Planes")]
 fn when_object_visibility_toggle_planes(world: &mut BddWorld) {
+    let already_open = world
+        .query_widgets()
+        .ok()
+        .is_some_and(|nodes| nodes.iter().any(|n| n.name == "All Workfeatures"));
+    if !already_open {
+        click_control(world, "Object Visibility");
+        let _ = crate::steps::shell::live_controls::await_menu_row(world, "Origin Planes");
+    }
+    crate::steps::shell::live_controls::click_menu_row(world, "Origin Planes");
     uncheck_origin_planes(world);
 }
 

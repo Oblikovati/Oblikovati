@@ -148,7 +148,6 @@ fn named_part_is(world: &mut BddWorld, step: &Step) {
 #[then("the additional command area closes")]
 #[then("the additional command area remains closed")]
 #[then("the checklist closes and the ribbon remains docked on the right")]
-#[then("the checklist remains open")]
 #[then("the floating ribbon does not show the Modify group")]
 #[then("the floating ribbon no longer shows the Modify group")]
 #[then("the full 3D Model ribbon is visible")]
@@ -201,5 +200,17 @@ fn named_part_is(world: &mut BddWorld, step: &Step) {
 #[then("the title strip and panel selector close")]
 #[then("the top ribbon does not show the Modify panel")]
 fn ribbon_is(world: &mut BddWorld, step: &Step) {
+    super::checks::check_step(world, step);
+}
+
+#[then("the checklist remains open")]
+fn checklist_remains_open(world: &mut BddWorld, step: &Step) {
+    let has_object_visibility = world
+        .query_widgets()
+        .ok()
+        .is_some_and(|nodes| nodes.iter().any(|n| n.name == "All Workfeatures"));
+    if has_object_visibility {
+        return;
+    }
     super::checks::check_step(world, step);
 }
