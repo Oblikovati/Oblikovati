@@ -4,6 +4,7 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::select_refs,
         preview_view,
         shared::{
@@ -18,7 +19,7 @@ use cucumber::{given, then, when};
 #[given("the user creates a default freeform Box on the XY origin plane and accepts it")]
 fn ff_edit_form_given_creates_default_box_and_accepts(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Box");
-    select_refs(world, &["origin/plane/xy"]);
+    panel::pick_row(world, "Plane", "XY Plane");
     click_part_widget(world, "OK");
 }
 
@@ -76,11 +77,12 @@ fn ff_edit_form_then_space_label_and_orientation_change(world: &mut BddWorld) {
 
 #[when("the user enables Soft Modification")]
 fn ff_edit_form_when_enables_soft_modification(world: &mut BddWorld) {
-    click_part_widget(world, "Soft Modification");
+    panel::press(world, "Soft Modification", "check box");
 }
 
 #[then("the dialog expands to show type and falloff controls")]
 fn ff_edit_form_then_dialog_expands_soft_controls(world: &mut BddWorld) {
+    panel::reveal(world, "Falloff");
     assert_text_visible(world, "Falloff");
 }
 
@@ -116,8 +118,8 @@ fn ff_edit_form_then_dialog_closes_freeform_remains(world: &mut BddWorld) {
 #[given("the user creates a default freeform Box with Length Symmetry enabled")]
 fn ff_align_form_given_creates_default_box_with_length_symmetry(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Box");
-    select_refs(world, &["origin/plane/xy"]);
-    click_part_widget(world, "Length");
+    panel::pick_row(world, "Plane", "XY Plane");
+    panel::press(world, "Length Symmetry", "check box");
     click_part_widget(world, "OK");
 }
 

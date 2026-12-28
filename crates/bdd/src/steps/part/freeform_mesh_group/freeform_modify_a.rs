@@ -4,6 +4,7 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::{assert_body_count_at_least, select_refs},
         preview_view,
         shared::{
@@ -19,7 +20,7 @@ use cucumber::{given, then, when};
 #[given("the user creates and accepts a default freeform Box on the XY origin plane")]
 fn ff_add_distance_given_creates_default_box_on_xy(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Box");
-    select_refs(world, &["origin/plane/xy"]);
+    panel::pick_row(world, "Plane", "XY Plane");
     click_part_widget(world, "OK");
 }
 
@@ -131,7 +132,7 @@ fn ff_add_distance_then_distance_annotation_visible_again(world: &mut BddWorld) 
 #[given("the user creates a default Plane on XY Plane and enters Freeform editing")]
 fn ff_thicken_given_creates_default_plane_and_enters_freeform(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Plane");
-    select_refs(world, &["origin/plane/xy"]);
+    panel::pick_row(world, "Plane", "XY Plane");
     click_part_widget(world, "OK");
 }
 

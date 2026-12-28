@@ -4,11 +4,12 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::{assert_body_valid, select_refs},
         preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_disabled,
-            assert_widget_visible, click_part_widget, tap_part_key, type_part_text,
+            assert_widget_visible, click_part_widget, type_part_text,
         },
     },
     world::BddWorld,
@@ -187,14 +188,12 @@ fn ff_subdivide_then_ok_enabled_and_subdivision_preview_appears(world: &mut BddW
 
 #[when("the user increases Width to 3")]
 fn ff_subdivide_when_user_increases_width_to_3(world: &mut BddWorld) {
-    click_part_widget(world, "Width");
-    type_part_text(world, "3");
-    tap_part_key(world, "Return");
+    panel::enter(world, "Width", "3");
 }
 
 #[then("Width displays 3")]
 fn ff_subdivide_then_width_displays_3(world: &mut BddWorld) {
-    assert_text_visible(world, "3");
+    panel::field_holds(world, "Width", "3");
 }
 
 #[given("Subdivide is open with a face selected, Width 3, and Length 2")]
@@ -206,12 +205,12 @@ fn ff_subdivide_given_subdivide_open_face_w3_l2(world: &mut BddWorld) {
 
 #[when("the user selects Exact")]
 fn ff_subdivide_when_user_selects_exact(world: &mut BddWorld) {
-    click_part_widget(world, "Exact");
+    panel::choose(world, "Insertion Mode", "Exact");
 }
 
 #[then("the displayed subdivision changes")]
 fn ff_subdivide_then_displayed_subdivision_changes(world: &mut BddWorld) {
-    assert_text_visible(world, "Exact");
+    panel::field_holds(world, "Insertion Mode", "Exact");
 }
 
 #[then("the denser grid remains visible in Freeform")]

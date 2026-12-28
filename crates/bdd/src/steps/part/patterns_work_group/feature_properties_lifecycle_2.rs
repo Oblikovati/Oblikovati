@@ -4,6 +4,7 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::{assert_body_count_at_least, select_refs, work_plane_count},
         preview_view,
         shared::{
@@ -48,7 +49,7 @@ fn new_work_plane_in_browser(world: &mut BddWorld) {
 )]
 fn create_default_freeform_box_and_reopen(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Box");
-    select_refs(world, &["origin/plane/xy"]);
+    panel::pick_row(world, "Plane", "XY Plane");
     click_part_widget(world, "OK");
     click_part_widget(world, "Finish Freeform");
     right_click_part_widget(world, "Form1");
@@ -64,7 +65,7 @@ fn freeform_body_open_for_editing(world: &mut BddWorld) {
 #[when("the user starts another Box and provides its placement and center")]
 fn start_another_freeform_box(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Box");
-    select_refs(world, &["origin/plane/xy"]);
+    panel::pick_row(world, "Plane", "XY Plane");
 }
 
 #[then("its task dialog and pending preview are shown")]
@@ -87,7 +88,7 @@ fn second_box_removed_freeform_active(world: &mut BddWorld) {
 #[given("the user starts a freeform Box, selects XY Plane and places its center")]
 fn start_freeform_box_xy_center(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Box");
-    select_refs(world, &["origin/plane/xy"]);
+    panel::pick_row(world, "Plane", "XY Plane");
 }
 
 #[given("the Box has a valid preview and its task dialog is open")]

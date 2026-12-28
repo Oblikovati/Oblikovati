@@ -4,11 +4,12 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
-        patterns_work_group::ops::{select_refs, work_surface_count},
+        panel,
+        patterns_work_group::ops::work_surface_count,
         preview_view,
         shared::{
             assert_text_visible, click_part_widget, execute_part_command, open_part_fixture,
-            right_click_part_widget, type_part_text,
+            right_click_part_widget,
         },
     },
     world::BddWorld,
@@ -27,18 +28,23 @@ fn ff_cylinder_when_opens_cylinder_command(world: &mut BddWorld) {
 
 #[then("Radius is 50 mm and Height is 50 mm")]
 fn ff_cylinder_then_radius_and_height_are_50mm(world: &mut BddWorld) {
-    assert_text_visible(world, "50");
+    panel::field_holds(world, "Radius", "50 mm");
+    panel::field_holds(world, "Height", "50 mm");
 }
 
 #[then("the Faces values are 4 and 2")]
 fn ff_cylinder_then_faces_values_are_4_and_2(world: &mut BddWorld) {
-    assert_text_visible(world, "4");
-    assert_text_visible(world, "2");
+    panel::field_holds(world, "Faces Around", "4");
+    panel::field_holds(world, "Faces along Height", "2");
 }
 
 #[then("Direction is 2, Capped is selected, and symmetry is cleared")]
 fn ff_cylinder_then_direction_2_capped_and_symmetry_cleared(world: &mut BddWorld) {
-    assert_text_visible(world, "Capped");
+    panel::field_holds(world, "Direction", "Symmetric");
+    panel::reveal(world, "Z Symmetry");
+    expect::widget_checked(world, &["Cap Ends"], true);
+    expect::widget_checked(world, &["X Symmetry", "Y Symmetry", "Z Symmetry"], false);
+    panel::reveal(world, "Radius");
 }
 
 #[then("a cylinder preview appears and OK becomes available")]
@@ -50,28 +56,27 @@ fn ff_cylinder_then_cylinder_preview_and_ok_available(world: &mut BddWorld) {
 #[given("a cylinder preview is placed on XY Plane with Capped selected")]
 fn ff_cylinder_given_cylinder_preview_on_xy_capped(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Cylinder");
-    select_refs(world, &["origin/plane/xy"]);
+    panel::pick_row(world, "Plane", "XY Plane");
 }
 
 #[when(
     "the user clears Capped, increases the first Faces value from 4 to 5, and enables X symmetry"
 )]
 fn ff_cylinder_when_clears_capped_faces_5_x_symmetry(world: &mut BddWorld) {
-    click_part_widget(world, "Capped");
-    click_part_widget(world, "Faces");
-    type_part_text(world, "5");
-    click_part_widget(world, "X");
+    panel::press(world, "Cap Ends", "check box");
+    panel::enter(world, "Faces Around", "5");
+    panel::press(world, "X Symmetry", "check box");
 }
 
 #[then("the preview shows an open cylinder")]
 fn ff_cylinder_then_preview_shows_open_cylinder(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Capped"], false);
+    expect::widget_checked(world, &["Cap Ends"], false);
     preview_view::shown_on_a_side(world);
 }
 
 #[then("a symmetry plane appears")]
 fn ff_cylinder_then_symmetry_plane_appears(world: &mut BddWorld) {
-    expect::widget_checked(world, &["X"], true);
+    expect::widget_checked(world, &["X Symmetry"], true);
     preview_view::shown_on_a_side(world);
 }
 
@@ -91,7 +96,7 @@ fn ff_cylinder_when_accepts_cylinder_and_finishes_freeform(world: &mut BddWorld)
 
 #[then("the generated form appears in the model browser")]
 fn ff_cylinder_then_generated_form_in_model_browser(world: &mut BddWorld) {
-    assert_text_visible(world, "Form");
+    assert_text_visible(world, "Form1");
 }
 
 #[then("the MCAD Software returns to 3D Model with a surface body")]
@@ -108,37 +113,37 @@ fn ff_cylinder_given_cylinder_form_created_and_finished(world: &mut BddWorld) {
 #[when("the user opens the form for Freeform editing")]
 fn ff_cylinder_when_opens_form_for_freeform_editing(world: &mut BddWorld) {
     right_click_part_widget(world, "Form1");
-    click_part_widget(world, "Edit Form");
+    click_part_widget(world, "Edit Feature");
 }
 
 #[when("starts Cylinder, chooses XZ Plane, and specifies a center")]
 fn ff_cylinder_when_starts_cylinder_xz_and_center(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Cylinder");
-    select_refs(world, &["origin/plane/xz"]);
+    panel::pick_row(world, "Plane", "XZ Plane");
 }
 
 #[then("a capped preview appears and OK is enabled")]
 fn ff_cylinder_then_capped_preview_and_ok_enabled(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Capped"], true);
+    expect::widget_checked(world, &["Cap Ends"], true);
     expect::widget_enabled(world, &["OK"], true);
     preview_view::shown_on_a_side(world);
 }
 
 #[then("the preview becomes wider")]
 fn ff_cylinder_then_preview_becomes_wider(world: &mut BddWorld) {
-    expect::text_shown(world, &["80"]);
+    panel::field_holds(world, "Radius", "80 mm");
     preview_view::shown_on_a_side(world);
 }
 
 #[when("the user selects the second Direction and enables Y and Z Symmetry")]
 fn ff_cylinder_when_selects_second_direction_and_y_z_symmetry(world: &mut BddWorld) {
-    click_part_widget(world, "Direction");
-    click_part_widget(world, "Y");
-    click_part_widget(world, "Z");
+    panel::choose(world, "Direction", "One Side");
+    panel::press(world, "Y Symmetry", "check box");
+    panel::press(world, "Z Symmetry", "check box");
 }
 
 #[then("those controls are selected and symmetry indicators appear in the preview")]
 fn ff_cylinder_then_controls_selected_and_symmetry_indicators_appear(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Y", "Z"], true);
+    expect::widget_checked(world, &["Y Symmetry", "Z Symmetry"], true);
     preview_view::shown_on_a_side(world);
 }

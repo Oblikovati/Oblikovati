@@ -4,11 +4,12 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
-        patterns_work_group::ops::{assert_body_count_at_least, select_refs},
+        panel,
+        patterns_work_group::ops::assert_body_count_at_least,
         preview_view,
         shared::{
             assert_text_visible, assert_widget_disabled, click_part_widget, execute_part_command,
-            right_click_part_widget, tap_part_key, type_part_text,
+            right_click_part_widget,
         },
     },
     world::BddWorld,
@@ -20,7 +21,7 @@ use cucumber::{given, then, when};
 )]
 fn ff_sphere_given_creates_default_freeform_box(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Box");
-    select_refs(world, &["origin/plane/xy"]);
+    panel::pick_row(world, "Plane", "XY Plane");
     click_part_widget(world, "OK");
 }
 
@@ -36,17 +37,18 @@ fn ff_sphere_when_opens_sphere_command(world: &mut BddWorld) {
 
 #[then("Radius is 50 mm")]
 fn ff_sphere_then_radius_is_50_mm(world: &mut BddWorld) {
-    assert_text_visible(world, "50");
+    panel::field_holds(world, "Radius", "50 mm");
 }
 
 #[then("Longitude and Latitude are both 4")]
 fn ff_sphere_then_longitude_and_latitude_are_4(world: &mut BddWorld) {
-    assert_text_visible(world, "4");
+    panel::field_holds(world, "Longitude Faces", "4");
+    panel::field_holds(world, "Latitude Faces", "4");
 }
 
 #[then("X, Y and Z symmetry are cleared")]
 fn ff_sphere_then_xyz_symmetry_are_cleared(world: &mut BddWorld) {
-    expect::widget_checked(world, &["X", "Y", "Z"], false);
+    expect::widget_checked(world, &["X Symmetry", "Y Symmetry", "Z Symmetry"], false);
 }
 
 #[then("OK is disabled before placement")]
@@ -56,7 +58,7 @@ fn ff_sphere_then_ok_disabled_before_placement(world: &mut BddWorld) {
 
 #[when("the user selects XY Plane and specifies a center")]
 fn ff_sphere_when_selects_xy_plane_and_center(world: &mut BddWorld) {
-    select_refs(world, &["origin/plane/xy"]);
+    panel::pick_row(world, "Plane", "XY Plane");
 }
 
 #[then("a sphere preview appears and OK becomes available")]
@@ -69,26 +71,29 @@ fn ff_sphere_then_sphere_preview_and_ok_enabled(world: &mut BddWorld) {
 #[given("a sphere preview is placed on XY Plane with Longitude and Latitude set to 4")]
 fn ff_sphere_given_sphere_preview_placed_lon4_lat4(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Sphere");
-    select_refs(world, &["origin/plane/xy"]);
+    panel::pick_row(world, "Plane", "XY Plane");
 }
 
 #[when("the user increases each count to 5 and enables X symmetry")]
 fn ff_sphere_when_increases_counts_to_5_and_x_symmetry(world: &mut BddWorld) {
-    click_part_widget(world, "Longitude");
-    type_part_text(world, "5");
-    click_part_widget(world, "Latitude");
-    type_part_text(world, "5");
-    click_part_widget(world, "X");
+    panel::enter(world, "Longitude Faces", "5");
+    panel::enter(world, "Latitude Faces", "5");
+    panel::press(world, "X Symmetry", "check box");
 }
 
 #[then("the preview subdivisions change")]
 fn ff_sphere_then_preview_subdivisions_change(world: &mut BddWorld) {
-    assert_text_visible(world, "5");
+    let nodes = world.query_widgets().expect("query widgets");
+    let has_five = nodes
+        .iter()
+        .any(|n| n.role == "text" && n.value.trim() == "5");
+    assert!(has_five, "expected a subdivision count field holding 5");
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("a blue symmetry plane appears")]
 fn ff_sphere_then_blue_symmetry_plane_appears(world: &mut BddWorld) {
-    expect::widget_checked(world, &["X"], true);
+    expect::widget_checked(world, &["X Symmetry"], true);
     preview_view::shown_on_a_side(world);
 }
 
@@ -116,35 +121,34 @@ fn ff_sphere_then_returns_to_3d_model_with_solid_body(world: &mut BddWorld) {
 #[given("the generated form is open for editing in Freeform")]
 fn ff_sphere_given_generated_form_open_for_editing(world: &mut BddWorld) {
     right_click_part_widget(world, "Form1");
-    click_part_widget(world, "Edit Form");
+    click_part_widget(world, "Edit Feature");
 }
 
 #[when("the user starts Sphere, selects XZ Plane and specifies a center")]
 fn ff_sphere_when_starts_sphere_xz_and_center(world: &mut BddWorld) {
     execute_part_command(world, "Freeform.Sphere");
-    select_refs(world, &["origin/plane/xz"]);
+    panel::pick_row(world, "Plane", "XZ Plane");
 }
 
 #[when("the user changes Radius from 50 mm to 80 mm")]
 fn ff_sphere_when_changes_radius_to_80_mm(world: &mut BddWorld) {
-    click_part_widget(world, "Radius");
-    type_part_text(world, "80 mm");
-    tap_part_key(world, "Return");
+    panel::enter(world, "Radius", "80 mm");
 }
 
 #[then("the preview becomes larger")]
 fn ff_sphere_then_preview_becomes_larger(world: &mut BddWorld) {
-    assert_text_visible(world, "80");
+    panel::field_holds(world, "Radius", "80 mm");
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("the user enables Y and Z Symmetry")]
 fn ff_sphere_when_enables_y_and_z_symmetry(world: &mut BddWorld) {
-    click_part_widget(world, "Y");
-    click_part_widget(world, "Z");
+    panel::press(world, "Y Symmetry", "check box");
+    panel::press(world, "Z Symmetry", "check box");
 }
 
 #[then("both controls are checked and symmetry indicators appear")]
 fn ff_sphere_then_both_controls_checked_and_indicators_appear(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Y", "Z"], true);
+    expect::widget_checked(world, &["Y Symmetry", "Z Symmetry"], true);
     preview_view::shown_on_a_side(world);
 }
