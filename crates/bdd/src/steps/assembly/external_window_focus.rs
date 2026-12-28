@@ -104,6 +104,59 @@ fn focused_window_title() -> Result<String, String> {
     parse_wm_name(&name)
 }
 
+/// Send `modifiers + keysym` to whichever X11 window currently owns keyboard focus, without
+/// refocusing Oblikovati first. Used to close an external file browser with `Alt+F4`.
+#[cfg(target_os = "linux")]
+pub(crate) fn send_focused_key_combo(modifiers: &[u32], keysym: u32) -> Result<(), String> {
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::{ConnectionExt as _, KEY_PRESS_EVENT, KEY_RELEASE_EVENT};
+    use x11rb::protocol::xtest::ConnectionExt as _;
+
+    let (conn, screen) = crate::input::x11_connect()?;
+    let root = conn.setup().roots[screen].root;
+    let setup = conn.setup();
+    let min = setup.min_keycode;
+    let count = setup.max_keycode.saturating_sub(min).saturating_add(1);
+    let reply = conn
+        .get_keyboard_mapping(min, count)
+        .map_err(|e| format!("X11 get_keyboard_mapping: {e}"))?
+        .reply()
+        .map_err(|e| format!("X11 keyboard_mapping reply: {e}"))?;
+    let per = usize::from(reply.keysyms_per_keycode);
+    let lookup = |sym: u32| -> Result<u8, String> {
+        let idx = reply
+            .keysyms
+            .chunks(per.max(1))
+            .position(|chunk| chunk.contains(&sym))
+            .ok_or_else(|| format!("X11 keycode not found for keysym {sym:#x}"))?;
+        Ok(min.saturating_add(idx as u8))
+    };
+    let mods: Vec<u8> = modifiers
+        .iter()
+        .map(|&m| lookup(m))
+        .collect::<Result<_, _>>()?;
+    let main = lookup(keysym)?;
+    let fake = |ev: u8, code: u8| -> Result<(), String> {
+        conn.xtest_fake_input(ev, code, 0, root, 0, 0, 0)
+            .map_err(|e| format!("XTest {code}: {e}"))?
+            .check()
+            .map_err(|e| format!("XTest check {code}: {e}"))
+    };
+    for &m in &mods {
+        fake(KEY_PRESS_EVENT, m)?;
+    }
+    conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
+    thread::sleep(Duration::from_millis(60));
+    fake(KEY_PRESS_EVENT, main)?;
+    conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
+    thread::sleep(Duration::from_millis(80));
+    fake(KEY_RELEASE_EVENT, main)?;
+    for &m in mods.iter().rev() {
+        fake(KEY_RELEASE_EVENT, m)?;
+    }
+    conn.flush().map_err(|e| format!("X11 flush: {e}"))
+}
+
 #[cfg(target_os = "windows")]
 const WIN32_FOREGROUND_TITLE: &str = "Add-Type @\"\nusing System; using System.Runtime.InteropServices; using System.Text;\npublic static class ObkForeground {\n  [DllImport(\"user32.dll\")] public static extern IntPtr GetForegroundWindow();\n  [DllImport(\"user32.dll\", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);\n}\n\"@\n$h = [ObkForeground]::GetForegroundWindow(); if ($h -eq [IntPtr]::Zero) { exit 2 }\n$sb = New-Object System.Text.StringBuilder 512; [void][ObkForeground]::GetWindowText($h, $sb, 512); $sb.ToString()";
 
