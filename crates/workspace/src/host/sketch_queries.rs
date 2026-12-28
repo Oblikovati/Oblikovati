@@ -60,8 +60,51 @@ pub(super) fn sketch_constraint_status(
     let args: SketchArgs = decode_wire_arguments(METHOD_SKETCH_CONSTRAINT_STATUS, request)?;
     let doc = active_part(ws)?;
     let sid = resolve_sketch_id(doc, args.sketch_index).map_err(|e| Error(e.to_string()))?;
-    let result = doc
-        .analyze_sketch_constraints(sid, super::sketch::SKETCH_SOLVE_TOL_CM)
-        .map_err(|e| Error(e.to_string()))?;
+    let placed = doc.sketches().get(sid).map_err(|e| Error(e.to_string()))?;
+    let result = if placed
+        .geometry_projections()
+        .iter()
+        .any(|p| p.ground_constraint.is_none())
+    {
+        analyze_with_unconstrained_projections(doc, placed)?
+    } else {
+        doc.analyze_sketch_constraints(sid, super::sketch::SKETCH_SOLVE_TOL_CM)
+            .map_err(|e| Error(e.to_string()))?
+    };
     encode_wire_reply(&result)
+}
+
+fn analyze_with_unconstrained_projections(
+    doc: &oblikovati_part::PartDocument,
+    placed: &oblikovati_sketch::PlacedSketch,
+) -> Result<ConstraintStatusResult, Error> {
+    let geom = placed.geometry();
+    let mut ids: Vec<_> = placed
+        .point_projections()
+        .iter()
+        .map(|binding| binding.anchor)
+        .chain(
+            placed
+                .geometry_projections()
+                .iter()
+                .filter(|p| p.ground_constraint.is_none())
+                .flat_map(|p| p.points.iter().copied()),
+        )
+        .collect();
+    ids.sort_by_key(|id| id.0);
+    ids.dedup();
+    let anchors: Vec<_> = ids
+        .into_iter()
+        .filter_map(|id| geom.point(id).ok().copied())
+        .collect();
+    let s = geom
+        .analyze_with_grounded_points(doc.parameters(), &anchors, super::sketch::SKETCH_SOLVE_TOL_CM)
+        .map_err(|e| Error(e.to_string()))?;
+    Ok(ConstraintStatusResult {
+        status: oblikovati_sketch::Sketch2D::constraint_status_name(s.status),
+        dof: s.degrees_of_freedom as i64,
+        variables: s.variables as i64,
+        equations: s.equations as i64,
+        redundant: s.redundant_equations as i64,
+    })
 }
