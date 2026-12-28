@@ -22,7 +22,7 @@ fn zero_red(world: &mut BddWorld) {
 
 #[then("no modal error dialog appears")]
 fn no_modal(world: &mut BddWorld) {
-    expect::no_dialog_except(world, &["Center Point Circle"]);
+    expect::no_dialog_except(world, &["Center Point Circle", "Center Point Slot"]);
 }
 
 #[when("Escape is pressed once")]

@@ -2,7 +2,10 @@
 //! Black-box 2D Sketch `slot-center-point` (slot_center_point_b) Cucumber steps (#4430).
 
 use super::{
-    super::{dimensions_group::annotation, measure_tool, primitives_group::rect_tool},
+    super::{
+        dimensions_group::annotation, format_text_group::precise_tool, measure_tool,
+        primitives_group::rect_tool,
+    },
     common, slot_tool, slot_variants,
 };
 use crate::steps::expect;
@@ -85,22 +88,24 @@ fn each_cap_reports_length_6283_angle_180(world: &mut BddWorld) {
 #[given("the user enables Precise Input, starts Center Point Slot and selects its center")]
 fn enable_precise_start_center_slot(world: &mut BddWorld) {
     slot_variants::start_variant(world, "Center Point Slot", "Select center");
+    precise_tool::open(world);
     slot_variants::click_first(world, "Select second point");
 }
 
 #[given("Precise Input is visible")]
 fn precise_input_visible(world: &mut BddWorld) {
-    expect::text_shown(world, &["Length", "Angle"]);
+    expect::panel_open(world, &["Precise Input"], true);
 }
 
 #[when("the user opens the toolbar options")]
 fn open_toolbar_options(world: &mut BddWorld) {
-    common::click_ui(world, "Toolbar Options");
+    common::click_ui(world, "Options");
 }
 
 #[then("Precise Input and its triad disappear")]
 fn precise_input_and_triad_disappear(world: &mut BddWorld) {
-    expect::text_absent(world, &["Precise Input"]);
+    expect::panel_open(world, &["Precise Input"], false);
+    expect::text_absent(world, &["Coordinate triad"]);
 }
 
 #[then("Select second point remains active with dynamic length and angle inputs")]

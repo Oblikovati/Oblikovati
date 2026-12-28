@@ -8,7 +8,8 @@ use cucumber::{given, then, when};
 
 #[given("the ellipse is selected in precise Base Point mode")]
 fn select_precise_ellipse(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Move");
+    super::super::format_text_group::precise_tool::open(world);
 }
 
 #[given("the triad remains at its prior visible position")]
@@ -24,7 +25,7 @@ fn triad_away_from_origin(world: &mut BddWorld) {
 
 #[when("the user clicks Reset to Origin")]
 fn reset_triad(world: &mut BddWorld) {
-    ops::click_ui(world, "Reset");
+    ops::click_ui(world, "Reset to Origin");
 }
 
 #[then("the visible triad moves to the sketch axes intersection")]

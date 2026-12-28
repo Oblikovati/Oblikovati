@@ -67,7 +67,9 @@ fn enable_precise_and_select_circle(world: &mut BddWorld) {
 
 #[when("the user activate Base Point and expose the input bar")]
 fn activate_base_and_expose_bar(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    ops::invoke_command(world, "Sketch.Copy");
+    super::super::format_text_group::precise_tool::open(world);
+    ops::click_ui(world, "Coordinate mode");
 }
 
 #[when("the user press Escape without accepting a base point or endpoint")]

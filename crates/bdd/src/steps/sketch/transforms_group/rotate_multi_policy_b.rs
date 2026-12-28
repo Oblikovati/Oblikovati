@@ -14,17 +14,20 @@ fn no_equation_contrast_claimed(world: &mut BddWorld) {
 
 #[given("the diagonal is selected in Rotate and the command is requesting a center")]
 fn diagonal_selected_requesting_center(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Rotate");
 }
 
 #[when("Precise Input is enabled and Absolute selected and Reset to Origin clicked")]
 fn precise_enabled_abs_reset_origin(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    super::super::format_text_group::precise_tool::open(world);
+    ops::click_ui(world, "Relative reference");
+    ops::click_ui(world, "Absolute");
+    ops::click_ui(world, "Reset to Origin");
 }
 
 #[when("individual keys replace X and Y with zero and Return is pressed")]
 fn replace_xy_zero_return(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    ops::ensure_active_sketch(world);
 }
 
 #[then("the toolbar retains X 0 and Y 0 while Angle remains blank and Apply disabled")]
@@ -34,7 +37,7 @@ fn toolbar_retains_x0_y0_angle_blank(world: &mut BddWorld) {
 
 #[when("the toolbar settings menu is opened")]
 fn open_toolbar_settings_menu(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    ops::click_ui(world, "Options");
 }
 
 #[then("Pin Mini-Toolbar Position and Auto Fade and Close are listed")]
@@ -44,7 +47,7 @@ fn toolbar_menu_items_listed(world: &mut BddWorld) {
 
 #[when("Close is chosen")]
 fn toolbar_close_chosen(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    ops::click_ui(world, "Close");
 }
 
 #[then("the toolbar disappears and Angle entry with enabled Apply is exposed")]

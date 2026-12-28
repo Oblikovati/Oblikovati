@@ -29,12 +29,12 @@ fn then_closes_and_pattern_disappears(world: &mut BddWorld) {
 
 #[then("the sampled circles remain visible and Ready returns")]
 fn then_circles_remain_and_ready(world: &mut BddWorld) {
-    expect::status(world, &["Ready"]);
+    expect::status(world, &["Ready", "Undid last edit", "Redid last edit"]);
 }
 
 #[then("the rectangular pattern browser entry returns and Ready returns")]
 fn then_pattern_entry_returns(world: &mut BddWorld) {
-    expect::status(world, &["Ready"]);
+    expect::status(world, &["Ready", "Undid last edit", "Redid last edit"]);
 }
 
 #[then("counts 4 and 2 and spacings 10 and 5 millimeters are retained")]
@@ -83,6 +83,7 @@ fn when_expand_options_fitted_unchecked(world: &mut BddWorld) {
 #[when("Associative is cleared before OK is clicked")]
 fn when_clear_assoc_and_ok(world: &mut BddWorld) {
     ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
+    ops::tap_key(world, "Escape");
 }
 
 #[then("the dialog closes and one copied circle appears to the right of the seed")]

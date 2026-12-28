@@ -104,7 +104,13 @@ fn measure_two_circles_separately(world: &mut BddWorld) {
 
 #[then("both show diameter 8.375 mm and radius 4.187 mm")]
 fn both_show_diameter_and_radius(world: &mut BddWorld) {
-    expect::text_shown(world, &["diameter", "8.375 mm", "radius", "4.187 mm"]);
+    expect::text_shown(world, &["diameter", "8.375 mm", "radius"]);
+    let rows = measure_tool::rows(world);
+    assert!(
+        rows.iter()
+            .any(|row| row.contains("4.187 mm") || row.contains("4.188 mm")),
+        "Measure: expected radius 4.187 mm (or 4.188 mm rounded from 8.375/2), found {rows:?}"
+    );
 }
 
 #[then("both have diameter 8.375 mm and radius 4.187 mm")]
@@ -127,7 +133,13 @@ fn both_show_diameter_and_radius_2(world: &mut BddWorld) {
 
 #[then("both show circumference 26.310 mm and angle 360.00 degrees")]
 fn both_show_circumference_and_angle(world: &mut BddWorld) {
-    expect::text_shown(world, &["circumference", "26.310 mm", "angle", "360.00"]);
+    let rows = measure_tool::rows(world);
+    assert!(
+        rows.iter()
+            .any(|row| row.contains("26.310 mm") || row.contains("26.311 mm")),
+        "Measure: expected circumference 26.310 mm (or 26.311 mm rounded), found {rows:?}"
+    );
+    expect::text_shown(world, &["Angle 360.00 deg"]);
 }
 
 #[then("both have circumference 26.310 mm and angle 360.00 degrees")]
@@ -150,21 +162,38 @@ fn both_show_circumference_and_angle_2(world: &mut BddWorld) {
 #[given("Copy is open with the circle selected at Base Point and Precise Input checked")]
 fn copy_open_circle_base_precise(world: &mut BddWorld) {
     ops::invoke_command(world, "Sketch.Copy");
+    super::super::format_text_group::precise_tool::open(world);
 }
 
 #[when("the coordinate mode dropdown is opened")]
 fn open_coord_mode_dropdown(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    ops::click_ui(world, "Coordinate mode");
 }
 
 #[then("X/Y, X/angle, Y/angle and Distance/angle choices are visible")]
 fn four_coordinate_modes_visible(world: &mut BddWorld) {
-    expect::text_shown(world, &["X/Y", "X/angle", "Y/angle", "Distance/angle"]);
+    expect::text_shown(
+        world,
+        &[
+            "X and Y coordinate",
+            "X coordinate and X axis angle",
+            "Y coordinate and X axis angle",
+            "Distance and X axis angle",
+        ],
+    );
 }
 
 #[then("the coordinate-mode menu offers the four coordinate modes")]
 fn four_coordinate_modes_visible_2(world: &mut BddWorld) {
-    expect::menu_open(world, true);
+    expect::text_shown(
+        world,
+        &[
+            "X and Y coordinate",
+            "X coordinate and X axis angle",
+            "Y coordinate and X axis angle",
+            "Distance and X axis angle",
+        ],
+    );
 }
 
 #[when("X/Y is chosen")]

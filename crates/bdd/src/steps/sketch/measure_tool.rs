@@ -45,6 +45,24 @@ pub(super) fn select(world: &mut BddWorld, targets: &[Target]) {
     }
 }
 
+/// Start Measure and click the first candidate in `candidates` that selects a curve or point.
+pub(super) fn select_any(world: &mut BddWorld, candidates: &[Target]) {
+    open(world);
+    for target in candidates {
+        pick::click(world, *target);
+        let found = wait_for(Duration::from_millis(800), || {
+            rows(world)
+                .iter()
+                .any(|row| row.starts_with("Selection 1: "))
+                .then_some(())
+        });
+        if found.is_some() {
+            return;
+        }
+    }
+    panic!("Measure: expected \"Selection 1: \" after trying {candidates:?}");
+}
+
 /// Forget the selected items, and wait until the panel asks for the next one.
 ///
 /// # Example

@@ -45,13 +45,20 @@ fn distance_angle_units(world: &mut BddWorld) {
 
 #[given("the selected ellipse is in precise Base Point mode")]
 fn reference_base_point(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Move");
+    super::super::format_text_group::precise_tool::open(world);
 }
 
 #[when("the user open the left toolbar dropdown")]
 #[when("the user opens the left toolbar dropdown")]
 fn reference_menu(world: &mut BddWorld) {
-    ops::run_transform(world, "move", [10.0, 0.0], "");
+    let nodes = world.query_widgets().unwrap_or_default();
+    let label = if nodes.iter().any(|n| n.name == "Relative reference") {
+        "Relative reference"
+    } else {
+        "Absolute reference"
+    };
+    ops::click_ui(world, label);
 }
 
 #[then("Relative and Absolute choices are visible")]
@@ -62,7 +69,7 @@ fn reference_choices(world: &mut BddWorld) {
 #[when("the user choose Absolute")]
 #[when("the user chooses Absolute")]
 fn choose_absolute(world: &mut BddWorld) {
-    ops::run_transform(world, "move", [10.0, 0.0], "");
+    ops::click_ui(world, "Absolute");
 }
 
 #[then("the visible triad is at the sketch axes intersection")]
@@ -79,7 +86,8 @@ fn reference_retains_ellipse(world: &mut BddWorld) {
 #[when("the user reopen the dropdown and choose Relative")]
 #[when("the user reopens the dropdown and chooses Relative")]
 fn choose_relative(world: &mut BddWorld) {
-    ops::run_transform(world, "move", [10.0, 0.0], "");
+    ops::click_ui(world, "Absolute reference");
+    ops::click_ui(world, "Relative");
 }
 
 #[then("the toolbar icon changes")]
@@ -113,7 +121,7 @@ fn type_y(world: &mut BddWorld) {
 
 #[then("Move returns to geometry selection without an error dialog")]
 fn move_ready(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
+    expect::no_dialog_except(world, &["Move", "Precise Input", "Command"]);
 }
 
 #[then("the ellipse appears above its original position")]

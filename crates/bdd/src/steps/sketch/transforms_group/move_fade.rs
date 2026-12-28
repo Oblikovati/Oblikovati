@@ -9,12 +9,14 @@ use cucumber::{given, then, when};
 
 #[given("the mini-toolbar is visible with Pin checked and Auto Fade unchecked")]
 fn pinned_toolbar(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Move");
+    super::super::format_text_group::precise_tool::open(world);
 }
 
 #[when("Auto Fade is enabled and the pointer remains away")]
 fn fade_away(world: &mut BddWorld) {
-    ops::run_transform(world, "move", [10.0, 0.0], "");
+    ops::click_ui(world, "Options");
+    ops::click_ui(world, "Auto Fade");
 }
 
 #[then("the mode selector and lower toolbar row disappear while numeric fields remain")]
@@ -39,7 +41,9 @@ fn checked_fade(world: &mut BddWorld) {
 
 #[when("Auto Fade is disabled and Settings is reopened")]
 fn disable_fade(world: &mut BddWorld) {
-    ops::run_transform(world, "move", [10.0, 0.0], "");
+    ops::click_ui(world, "Options");
+    ops::click_ui(world, "Auto Fade");
+    ops::click_ui(world, "Options");
 }
 
 #[then("Auto Fade is unchecked")]
