@@ -6,6 +6,13 @@ use oblikovati_api::wire::featureargs;
 use oblikovati_foundation::DomainError;
 use serde_json::{Value, json};
 
+const APPROX_FIELDS: &[&str] = &[
+    "allow_approximation",
+    "approx_type",
+    "approx_tolerance",
+    "approx_percent",
+];
+
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let directions = [
         ("Inside", "inside"),
@@ -21,12 +28,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     args[SHELL_TYPE] = input
         .choice_as("shell_type", &[("Sharp", "sharp"), ("Rounded", "rounded")])?
         .into();
-    input.not_applicable(&[
-        "allow_approximation",
-        "approx_type",
-        "approx_tolerance",
-        "approx_percent",
-    ]);
+    input.not_applicable(APPROX_FIELDS);
     Ok(PanelRequest::feature(featureargs::KIND_SHELL, args))
 }
 
