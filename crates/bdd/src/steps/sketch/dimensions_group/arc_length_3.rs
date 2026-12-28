@@ -12,7 +12,11 @@ use cucumber::{given, then, when};
 
 #[then("Dimension Type is not offered in that menu")]
 fn dimension_type_not_offered(world: &mut BddWorld) {
-    expect::text_absent(world, &["Arc Length"]);
+    let nodes = world.query_widgets().expect("query widgets");
+    assert!(
+        nodes.iter().all(|node| node.name != "Arc Length"),
+        "expected Dimension Type / Arc Length absent in mixed-selection menu"
+    );
 }
 
 #[when("the command is cleared and General Dimension is restarted")]
@@ -44,7 +48,7 @@ fn edit_arc_length_to_20_accept(world: &mut BddWorld) {
 
 #[when("the user open Measure and select the arc")]
 fn open_measure_select_arc(world: &mut BddWorld) {
-    round_tool::measure(world, Target::ArcNearStart);
+    round_tool::measure(world, Target::MajorArcNearStart);
 }
 
 #[then("Measure reports Curve Length 20.000 mm")]
@@ -60,6 +64,7 @@ fn measure_radius_6_068_angle_188_83(world: &mut BddWorld) {
 #[given("d73 drives the open arc to length 20 mm")]
 fn d73_drives_arc_to_20(world: &mut BddWorld) {
     annotation::shown(world, &["20"]);
+    annotation::note_shape(world);
 }
 
 #[when("the user reopen d73 and replace its value with 0")]
@@ -87,7 +92,8 @@ fn center_point_remains_visible(world: &mut BddWorld) {
 
 #[then("the 20 mm arc outline and annotation return")]
 fn twenty_mm_arc_and_annotation_return(world: &mut BddWorld) {
-    round_tool::shows_size(world, "20", ("arc", 6.068_5));
+    annotation::shown(world, &["20"]);
+    annotation::shape_unmoved(world);
 }
 
 #[given("an upper-right arc is available for dimensioning")]

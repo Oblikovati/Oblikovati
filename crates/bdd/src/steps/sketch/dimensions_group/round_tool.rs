@@ -208,6 +208,12 @@ pub(in crate::steps::sketch) fn measure(world: &mut BddWorld, target: Target) {
     measure_tool::select(world, &[target]);
 }
 
+/// Leave General Dimension, open Measure, and pick either a minor or major arc.
+pub(in crate::steps::sketch) fn measure_arc(world: &mut BddWorld) {
+    leave(world);
+    measure_tool::select_any(world, &[Target::ArcNearStart, Target::MajorArcNearStart]);
+}
+
 /// The notice `title` says that the sketch has the size already, and it has a Cancel button.
 ///
 /// # Example

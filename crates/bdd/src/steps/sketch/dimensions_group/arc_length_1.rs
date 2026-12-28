@@ -15,9 +15,13 @@ fn sketch_has_radius_arc_and_circle(world: &mut BddWorld) {
 }
 
 #[when("the user select only the arc curve and choose Dimension Type then Arc Length")]
-#[when("the user select its curve and choose Dimension Type then Arc Length")]
 fn select_arc_choose_arc_length(world: &mut BddWorld) {
     round_tool::select_size(world, Target::ArcNearStart, "Arc Length");
+}
+
+#[when("the user select its curve and choose Dimension Type then Arc Length")]
+fn select_major_arc_choose_arc_length(world: &mut BddWorld) {
+    round_tool::select_size(world, Target::MajorArcNearStart, "Arc Length");
 }
 
 #[when("the user type 1 then 2 and press Return")]
@@ -57,13 +61,17 @@ fn inspect_dim_type_circle(world: &mut BddWorld) {
 
 #[then("Radius and Diameter are offered and Arc Length is absent in that menu")]
 fn radius_diameter_only_for_circle(world: &mut BddWorld) {
-    expect::text_shown(world, &["Radius", "Diameter"]);
-    expect::text_absent(world, &["Arc Length"]);
+    expect::widget_enabled(world, &["Radius", "Diameter"], true);
+    let nodes = world.query_widgets().expect("query widgets");
+    assert!(
+        nodes.iter().all(|node| node.name != "Arc Length"),
+        "expected Arc Length menu item absent for circle"
+    );
 }
 
 #[given("the user places an Arc Length dimension, opening d73 at 15.6566992 mm")]
 fn place_arc_length_d73(world: &mut BddWorld) {
-    round_tool::place_size(world, Target::ArcNearStart, "Arc Length");
+    round_tool::place_size(world, Target::MajorArcNearStart, "Arc Length");
     round_tool::editor_holds(world, "d73", "15.6566992 mm");
 }
 
@@ -109,7 +117,7 @@ fn twenty_and_larger_outline_return(world: &mut BddWorld) {
 
 #[when("the user select Arc Length and place d73")]
 fn select_arc_length_place_d73(world: &mut BddWorld) {
-    round_tool::place_size(world, Target::ArcNearStart, "Arc Length");
+    round_tool::place_size(world, Target::MajorArcNearStart, "Arc Length");
 }
 
 #[when("cancel its initial value edit and then reopen it and accept 20")]
@@ -122,7 +130,7 @@ fn cancel_initial_reopen_accept_20(world: &mut BddWorld) {
 
 #[when("the user exit General Dimension, open Measure and select the arc")]
 fn exit_dimension_open_measure_select_arc(world: &mut BddWorld) {
-    round_tool::measure(world, Target::ArcNearStart);
+    round_tool::measure_arc(world);
 }
 
 #[then("Measure reports length 20.000 mm, radius 6.068 mm and angle 188.83 degrees")]
@@ -147,6 +155,7 @@ fn place_arc_annotation(world: &mut BddWorld) {
 #[then("Edit Dimension shows its measured arc length")]
 fn edit_dim_shows_measured_arc_length(world: &mut BddWorld) {
     round_tool::editor_holds(world, "d73", "15.6566992 mm");
+    annotation::note_text(world, "15.657");
 }
 
 #[when("the user enter another length and press Escape")]

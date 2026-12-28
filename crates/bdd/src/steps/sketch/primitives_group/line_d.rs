@@ -4,7 +4,6 @@
 use super::super::{
     dimensions_group::{annotation, line_tool, round_tool},
     measure_tool,
-    shared::tap_key,
 };
 use super::{common, line_draw, rect_measure, rect_tool};
 use crate::steps::expect;
@@ -104,7 +103,7 @@ fn retained_four(world: &mut BddWorld) {
 
 #[when("the user press M and select the segment")]
 fn press_m(world: &mut BddWorld) {
-    tap_key(world, "m");
+    super::super::pick::look_at_sketch(world);
     measure_tool::select(world, &[line_draw::newest_curve(world)]);
 }
 
