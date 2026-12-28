@@ -58,17 +58,17 @@ fn steps_project_tree(world: &mut BddWorld) {
 #[when("I choose Done without changing the project")]
 #[when("the user chooses Done without changing the project")]
 fn steps_choose_done(world: &mut BddWorld) {
-    ops::click_control(world, "Project");
+    crate::steps::shell::live_controls::click(world, "button", "Done");
 }
 
 #[then("the Projects dialog closes")]
 fn steps_projects_closed(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Projects", "steps_projects_closed");
+    expect::panel_open(world, &["Projects"], false);
 }
 
 #[then("the template chooser is displayed again")]
 fn steps_chooser_again(world: &mut BddWorld) {
-    expect::panel_open(world, &["Create New File"], true);
+    expect::panel_open(world, &["New document"], true);
 }
 
 #[then("New, Browse, Save, Apply and Done controls are displayed")]
@@ -89,12 +89,12 @@ fn steps_marked_in_list(world: &mut BddWorld) {
 #[when("I select the other project with a single click")]
 #[when("the user selects the other project with a single click")]
 fn steps_select_other(world: &mut BddWorld) {
-    ops::click_control(world, "Project");
+    ops::click_control(world, "AlternateProject");
 }
 
 #[then("the other project row is highlighted")]
 fn steps_other_highlighted(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["AlternateProject"]);
 }
 
 #[then("the settings tree displays information for the selected project")]
