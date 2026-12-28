@@ -160,17 +160,28 @@ fn then_sort_and_rows_none_checked(world: &mut BddWorld) {
 
 #[then("Open Selected and Remove Selected are no longer displayed above the list")]
 fn then_sort_and_rows_selected_gone(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Open", "then_sort_and_rows_selected_gone");
+    ops::assert_ui_absent(world, "Open Selected", "then_sort_and_rows_selected_gone");
+    ops::assert_ui_absent(world, "Remove Selected", "then_sort_and_rows_selected_gone");
 }
 
 #[then("Open Selected and Remove Selected are no longer displayed")]
 fn then_sort_and_rows_selected_gone_2(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Open", "then_sort_and_rows_selected_gone_2");
+    ops::assert_ui_absent(world, "Open Selected", "then_sort_and_rows_selected_gone_2");
+    ops::assert_ui_absent(
+        world,
+        "Remove Selected",
+        "then_sort_and_rows_selected_gone_2",
+    );
 }
 
 #[then("Open Selected and Remove Selected remain absent")]
 fn then_sort_and_rows_selected_gone_3(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Open", "then_sort_and_rows_selected_gone_3");
+    ops::assert_ui_absent(world, "Open Selected", "then_sort_and_rows_selected_gone_3");
+    ops::assert_ui_absent(
+        world,
+        "Remove Selected",
+        "then_sort_and_rows_selected_gone_3",
+    );
 }
 
 #[given("an unpinned recent part is displayed in Grid View")]

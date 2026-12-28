@@ -2,14 +2,14 @@
 //! Black-box Model Browser Cucumber steps: `line_properties` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::{expect, shell::live_controls, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("the sketch line type is Default")]
 #[given("its line color is Default")]
 fn sketch_default(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
+    ops::ensure_sketch_row_visible(world);
 }
 
 #[when("I open Properties from the sketch row context menu")]
@@ -17,7 +17,7 @@ fn sketch_default(world: &mut BddWorld) {
 #[given("its geometry properties dialog is open")]
 #[given("its geometry properties dialog is open with Scale unchecked")]
 fn open_dialog(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
+    ops::open_sketch_properties(world);
 }
 
 #[then("the geometry properties dialog shows line color, line type and line weight controls")]
@@ -41,7 +41,7 @@ fn apply_off(world: &mut BddWorld) {
 #[when("I choose Dashed as the line type")]
 #[when("the user chooses Dashed as the line type")]
 fn choose_dashed(world: &mut BddWorld) {
-    ops::click_control(world, "Type");
+    ops::choose_combo(world, "Line Type", "Dashed");
 }
 
 #[then("the line type field displays Dashed and Apply is enabled")]
@@ -53,7 +53,8 @@ fn type_dashed(world: &mut BddWorld) {
 #[when("I click Cancel and reopen the sketch properties")]
 #[when("the user clicks Cancel and reopens the sketch properties")]
 fn cancel_reopen(world: &mut BddWorld) {
-    ops::click_control(world, "Sketch");
+    live_controls::click(world, "button", "Cancel");
+    ops::open_sketch_properties(world);
 }
 
 #[then("the properties dialog closes")]
@@ -65,7 +66,7 @@ fn dialog_closed(world: &mut BddWorld) {
 #[when("I open the Line Color list")]
 #[when("the user opens the Line Color list")]
 fn open_colors(world: &mut BddWorld) {
-    ops::click_control(world, "Color");
+    live_controls::click(world, "list item", "Line Color");
 }
 
 #[then("the list offers Default, Black, Red, Yellow, Green, Cyan, Blue, Magenta and White")]
@@ -109,7 +110,7 @@ fn color_default_2(world: &mut BddWorld) {
 #[when("I choose Select from the Line Color list")]
 #[when("the user chooses Select from the Line Color list")]
 fn choose_select(world: &mut BddWorld) {
-    ops::click_control(world, "Color");
+    ops::choose_combo(world, "Line Color", "Select");
 }
 
 #[then("a color dialog opens with basic color swatches and custom color slots")]
@@ -143,24 +144,25 @@ fn add_custom(world: &mut BddWorld) {
 #[when("I cancel the color dialog")]
 #[when("the user cancels the color dialog")]
 fn cancel_colors(world: &mut BddWorld) {
-    ops::click_control(world, "Color");
+    live_controls::click(world, "button", "Cancel");
 }
 
 #[when("I cancel the geometry properties dialog")]
 #[when("the user cancels the geometry properties dialog")]
 fn cancel_properties(world: &mut BddWorld) {
-    ops::click_control(world, "Properties");
+    live_controls::click(world, "button", "Cancel");
 }
 
 #[then("the dialog closes without applying a color change")]
 fn closed_unapplied(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Color", "closed_unapplied");
+    live_controls::await_absent(world, "button", "Define Custom Colors");
+    expect::text_shown(world, &["Default"]);
 }
 
 #[when("I open the Line Weight list")]
 #[when("the user opens the Line Weight list")]
 fn open_weights(world: &mut BddWorld) {
-    ops::click_control(world, "Weight");
+    live_controls::click(world, "list item", "Line Weight");
 }
 
 #[then("the list shows Default and numeric millimeter weights with line samples")]

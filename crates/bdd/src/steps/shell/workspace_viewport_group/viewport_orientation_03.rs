@@ -2,20 +2,31 @@
 //! Black-box Application / Shell Cucumber steps for `viewport_orientation_03` (#4307).
 
 use super::common::*;
-use crate::steps::{expect, shell::verify};
-use crate::world::BddWorld;
+use crate::{
+    input_platform::{PointerAction, dispatch_pointer_action},
+    steps::{expect, shell::verify},
+    world::BddWorld,
+};
 use cucumber::{given, then, when};
+
+fn hover_menu_row(world: &mut BddWorld, label: &str) {
+    let row = live_controls::await_menu_row(world, label);
+    let pos = live_controls::center(&row);
+    dispatch_pointer_action(&mut world.provenance, PointerAction::Hover, pos)
+        .unwrap_or_else(|err| panic!("hover {label:?}: {err}"));
+}
 
 #[when("I clear the face selection and reopen the orientation control context menu")]
 #[when("the user clears the face selection and reopens the orientation control context menu")]
 fn when_behaviour_clear_face(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    crate::steps::shell::click_free_space(world);
+    open_orientation_menu(world);
 }
 
 #[when("I expand Set Current View as")]
 #[when("the user expands Set Current View as")]
 fn when_behaviour_expand_set_view(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    hover_menu_row(world, "Set Current View as");
 }
 
 #[then("the submenu offers Top and Front")]
@@ -26,7 +37,7 @@ fn then_behaviour_top_and_front(world: &mut BddWorld) {
 #[when("I expand Set Current View as Home")]
 #[when("the user expands Set Current View as Home")]
 fn when_behaviour_expand_set_home(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    hover_menu_row(world, "Set Current View as Home");
 }
 
 #[then("the submenu offers Fixed Distance and Fit to View")]
@@ -115,6 +126,7 @@ fn given_fixture_open_orientation_part(world: &mut BddWorld) {
 )]
 fn given_fixture_orientation_part_top(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/docking-visible-solid-current.opd");
+    set_view_orientation(world, orientation_from_text("top"));
 }
 
 #[given(

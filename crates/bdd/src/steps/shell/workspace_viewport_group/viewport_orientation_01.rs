@@ -98,7 +98,7 @@ fn given_appearance_oblique_orthographic(world: &mut BddWorld) {
 #[when("the user opens the orientation control context menu")]
 #[when("the user reopens the orientation control context menu")]
 fn when_appearance_open_control_menu(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    open_orientation_menu(world);
 }
 
 #[then("Orthographic is marked as the current projection")]
@@ -114,7 +114,7 @@ fn then_appearance_offers_perspective(world: &mut BddWorld) {
 #[when("I choose Perspective")]
 #[when("the user chooses Perspective")]
 fn when_appearance_choose_perspective(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    live_controls::click_menu_row(world, "Perspective");
 }
 
 #[then("the block remains visible in an oblique view with a changed projection")]
@@ -131,7 +131,7 @@ fn then_appearance_marks_perspective(world: &mut BddWorld) {
 #[when("I choose Orthographic")]
 #[when("the user chooses Orthographic")]
 fn when_appearance_choose_orthographic(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    live_controls::click_menu_row(world, "Orthographic");
 }
 
 #[then("the block returns to its orthographic appearance")]
@@ -142,7 +142,8 @@ fn then_appearance_orthographic_again(world: &mut BddWorld) {
 #[when("I choose Perspective with Ortho Faces from the orientation control menu")]
 #[when("the user chooses Perspective with Ortho Faces from the orientation control menu")]
 fn when_appearance_choose_hybrid(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    open_orientation_menu(world);
+    live_controls::click_menu_row(world, "Perspective with Ortho Faces");
 }
 
 #[when("I select Top on the orientation control")]
@@ -172,6 +173,7 @@ fn then_appearance_same_part_top(world: &mut BddWorld) {
 #[given("a part is active in the MCAD Software with its Top view displayed")]
 fn given_appearance_part_top_view(world: &mut BddWorld) {
     ensure_live_part(world);
+    set_view_orientation(world, orientation_from_text("top"));
     assert_camera_valid(world);
 }
 
@@ -186,7 +188,9 @@ fn given_appearance_compass_disabled(world: &mut BddWorld) {
 #[when("I disable the compass and confirm the options")]
 #[when("the user disables the compass and confirms the options")]
 fn when_appearance_toggle_compass(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    open_orientation_options(world);
+    live_controls::click(world, "check box", "Show the compass");
+    confirm_orientation_options(world);
 }
 
 #[then(
@@ -205,7 +209,7 @@ fn then_appearance_stays_top(world: &mut BddWorld) {
 #[when("I reopen the orientation control options")]
 #[when("the user reopens the orientation control options")]
 fn when_appearance_reopen_options(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    open_orientation_options(world);
 }
 
 #[then("the compass option is checked and its north angle field is available")]
@@ -229,6 +233,7 @@ fn then_appearance_control_and_part(world: &mut BddWorld) {
 #[given("a rectangular block is active in the MCAD Software in Top view")]
 fn given_behaviour_block_in_top(world: &mut BddWorld) {
     ensure_live_part(world);
+    set_view_orientation(world, orientation_from_text("top"));
     assert_camera_valid(world);
 }
 
@@ -241,5 +246,6 @@ fn given_behaviour_compass_at_zero(world: &mut BddWorld) {
 #[when("I enable the compass and enter 90 degrees as the north angle")]
 #[when("the user enables the compass and enters 90 degrees as the north angle")]
 fn when_behaviour_enable_with_ninety(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    open_orientation_options(world);
+    live_controls::click(world, "check box", "Show the compass");
 }

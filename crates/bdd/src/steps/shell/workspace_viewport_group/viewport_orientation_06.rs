@@ -33,7 +33,8 @@ fn given_steps_automatic_size(world: &mut BddWorld) {
 #[when("I open the orientation control options and expand the size list")]
 #[when("the user opens the orientation control options and expands the size list")]
 fn when_steps_expand_size(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    open_orientation_options(world);
+    live_controls::click(world, "list item", "Size");
 }
 
 #[then("the list offers Automatic, Tiny, Small, Normal and Large")]
@@ -44,7 +45,8 @@ fn then_steps_size_rows(world: &mut BddWorld) {
 #[when("I choose Large and confirm the options")]
 #[when("the user chooses Large and confirms the options")]
 fn when_steps_choose_large(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    live_controls::click_menu_row(world, "Large");
+    confirm_orientation_options(world);
 }
 
 #[then("the orientation control is visibly larger in the viewport")]
@@ -62,7 +64,7 @@ fn then_steps_earlier_size(world: &mut BddWorld) {
 #[when("I reopen the options")]
 #[when("the user reopens the options")]
 fn when_steps_reopen_options(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    open_orientation_options(world);
 }
 
 #[then("the on-screen position displays Top Left")]
@@ -73,7 +75,8 @@ fn then_steps_position_top_left(world: &mut BddWorld) {
 #[when("I choose Top Right and confirm")]
 #[when("the user chooses Top Right and confirms")]
 fn when_steps_choose_top_right(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("top"));
+    choose_orientation_combo(world, "On-screen Position", "Top Right");
+    confirm_orientation_options(world);
 }
 
 #[then("the size displays Large")]
@@ -84,7 +87,8 @@ fn then_steps_size_large(world: &mut BddWorld) {
 #[when("I choose Automatic and confirm")]
 #[when("the user chooses Automatic and confirms")]
 fn when_steps_choose_automatic(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    choose_orientation_combo(world, "Size", "Automatic");
+    confirm_orientation_options(world);
 }
 
 #[given("the viewport orientation control displays the Front view")]

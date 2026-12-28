@@ -90,12 +90,12 @@ fn then_steps_others_hidden(world: &mut BddWorld) {
 
 #[when("the user clears the search field with its clear control")]
 fn when_steps_clear_field(world: &mut BddWorld) {
-    ops::click_control(world, "Search");
+    ops::live_controls::click(world, "button", "Clear search");
 }
 
 #[when("I clear the search field with its clear control")]
 fn when_steps_clear_field_2(world: &mut BddWorld) {
-    ops::click_control(world, "Search");
+    ops::live_controls::click(world, "button", "Clear search");
 }
 
 #[then("the search field is empty")]
@@ -171,7 +171,7 @@ fn when_steps_select_grid_2(world: &mut BddWorld) {
 
 #[when("the user switches to Grid View")]
 fn when_steps_select_grid_3(world: &mut BddWorld) {
-    ops::activate_tab_index(world, 0);
+    ops::click_control(world, "Grid View");
 }
 
 #[when("I switch to Grid View")]

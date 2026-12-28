@@ -81,7 +81,7 @@ fn named_list(world: &mut BddWorld) {
 #[when("I choose Black")]
 #[when("the user chooses Black")]
 fn choose_black(world: &mut BddWorld) {
-    click_control(world, "OK");
+    crate::steps::shell::live_controls::click_menu_row(world, "Black");
 }
 
 #[then("Body Appearance displays Black")]

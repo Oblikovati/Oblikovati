@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon-display` part E (#4307).
 
 use super::common::*;
-use crate::steps::{expect, shell::verify};
+use crate::steps::{expect, shell::live_controls, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,6 +23,7 @@ fn quiet_tiles_contract_trailing_display_controls_clamped(world: &mut BddWorld) 
 #[given("the View ribbon is expanded")]
 fn view_expanded(world: &mut BddWorld) {
     ensure_live_part(world);
+    live_controls::click(world, "tab", "View");
     assert_ribbon_populated(world);
 }
 
@@ -30,13 +31,13 @@ fn view_expanded(world: &mut BddWorld) {
 #[when("I activate the ribbon display control once")]
 #[when("I activate the ribbon display control again")]
 fn activate(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
+    live_controls::click(world, "button", "Ribbon Display");
 }
 
 #[when("I select the Windows group button")]
 #[when("I select the Windows group title")]
 fn open_windows_group(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
+    click_control(world, "Windows");
 }
 
 #[then("a temporary panel displays the Windows commands")]

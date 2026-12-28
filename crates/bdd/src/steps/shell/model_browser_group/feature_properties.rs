@@ -2,13 +2,14 @@
 //! Black-box Model Browser Cucumber steps: `feature_properties` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::{expect, shell::browser_tree::tree, shell::live_controls, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("an unsuppressed extrusion is selected in the MCAD Software model browser")]
 fn extrusion_selected(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
+    tree::choose(world, "Extrusion");
 }
 
 #[when("I choose Properties from the extrusion context menu")]
@@ -16,7 +17,7 @@ fn extrusion_selected(world: &mut BddWorld) {
 #[when("I open Feature Properties from its browser context menu")]
 #[when("the user opens Feature Properties from its browser context menu")]
 fn from_menu(world: &mut BddWorld) {
-    ops::click_control(world, "Extrusion");
+    ops::open_feature_properties(world);
 }
 
 #[then(
@@ -65,7 +66,7 @@ fn ok_off(world: &mut BddWorld) {
 #[when("I open the comparison operator list")]
 #[when("the user opens the comparison operator list")]
 fn open_operators(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    live_controls::click(world, "list item", "Comparison");
 }
 
 #[then(
@@ -79,7 +80,7 @@ fn operator_rows(world: &mut BddWorld) {
 #[when("I choose greater than or equal")]
 #[when("the user chooses greater than or equal")]
 fn choose_operator(world: &mut BddWorld) {
-    ops::click_control(world, ">=");
+    live_controls::click_menu_row(world, "greater than or equal");
 }
 
 #[then("that operator is displayed")]
@@ -91,7 +92,8 @@ fn operator_shown(world: &mut BddWorld) {
 #[when("I click Cancel and reopen Feature Properties")]
 #[when("the user clicks Cancel and reopens Feature Properties")]
 fn cancel_reopen(world: &mut BddWorld) {
-    ops::click_control(world, "Properties");
+    live_controls::click(world, "button", "Cancel");
+    ops::open_feature_properties(world);
 }
 
 #[then("If is unchecked and the conditional controls are disabled")]
@@ -108,7 +110,7 @@ fn closed_solid(world: &mut BddWorld) {
 #[given("an unsuppressed extrusion in the MCAD Software has Feature Properties open")]
 #[given("an extrusion in the MCAD Software has Feature Properties open")]
 fn dialog_open(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
+    ops::open_feature_properties(world);
 }
 
 #[when("I check Always")]
@@ -133,7 +135,7 @@ fn if_only(world: &mut BddWorld) {
 
 #[then("the conditional controls are disabled and OK is enabled")]
 fn off_and_ok(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["OK"], false);
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[given("the Adaptive Sketch and Parameters options are unchecked")]
@@ -165,7 +167,8 @@ fn from_to_off_2(world: &mut BddWorld) {
 #[when("I check Sketch and Parameters")]
 #[when("the user checks Sketch and Parameters")]
 fn check_adaptive(world: &mut BddWorld) {
-    ops::click_control(world, "Sketch");
+    live_controls::click(world, "check box", "Sketch");
+    live_controls::click(world, "check box", "Parameters");
 }
 
 #[then("both options are checked")]
@@ -182,7 +185,7 @@ fn as_body(world: &mut BddWorld) {
 #[when("I open the Feature Appearance list")]
 #[when("the user opens the Feature Appearance list")]
 fn open_appearances(world: &mut BddWorld) {
-    ops::click_control(world, "Feature");
+    live_controls::click(world, "list item", "Feature Appearance");
 }
 
 #[then("the list offers As Body and named appearances including Black")]
@@ -209,7 +212,7 @@ fn no_annotations(world: &mut BddWorld) {
 #[when("I choose Show Dimensions from the extrusion row context menu")]
 #[when("the user chooses Show Dimensions from the extrusion row context menu")]
 fn show_dimensions(world: &mut BddWorld) {
-    ops::click_control(world, "Extrusion");
+    tree::choose_in_menu(world, "Extrusion", "Show Dimensions");
 }
 
 #[then("dimension annotations appear around the block")]
@@ -243,13 +246,14 @@ fn sketch_hidden(world: &mut BddWorld) {
 #[when("I choose Visibility from the sketch row context menu")]
 #[when("the user chooses Visibility from the sketch row context menu")]
 fn visibility_from_row(world: &mut BddWorld) {
-    ops::click_control(world, "Sketch");
+    ops::ensure_sketch_row_visible(world);
+    tree::choose_in_menu(world, "Sketch", "Visibility");
 }
 
 #[when("I choose Visibility from the sketch context menu")]
 #[when("the user chooses Visibility from the sketch context menu")]
 fn visibility_from_menu(world: &mut BddWorld) {
-    ops::click_control(world, "Sketch");
+    live_controls::click_menu_row(world, "Visibility");
 }
 
 #[then("the sketch is visible and its dimension annotations appear")]
@@ -263,7 +267,8 @@ fn dimensions_shown(world: &mut BddWorld) {
 #[when("I reopen the sketch context menu")]
 #[when("the user reopens the sketch context menu")]
 fn reopen_menu(world: &mut BddWorld) {
-    ops::click_control(world, "Sketch");
+    ops::ensure_sketch_row_visible(world);
+    tree::open_menu(world, "Sketch");
 }
 
 #[then("Visibility and Dimension Visibility are checked")]
@@ -276,7 +281,7 @@ fn both_checked(world: &mut BddWorld) {
 #[when("I choose Dimension Visibility again")]
 #[when("the user chooses Dimension Visibility again")]
 fn choose_dimension_visibility(world: &mut BddWorld) {
-    ops::click_control(world, "Visibility");
+    live_controls::click_menu_row(world, "Dimension Visibility");
 }
 
 #[then("the dimension annotations disappear while the sketch remains visible")]

@@ -14,7 +14,10 @@ fn command_geometry_full_ribbon_on_part(world: &mut BddWorld) {
 
 #[when("the user inspects the 3D Model, Sketch, Tools, Manage, View, and Annotate ribbons")]
 fn command_geometry_inspect_full_ribbons(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
+    for tab in ["3D Model", "Sketch", "Tools", "Manage", "View", "Annotate"] {
+        click(world, "tab", tab);
+    }
+    click(world, "tab", "3D Model");
 }
 
 #[then(

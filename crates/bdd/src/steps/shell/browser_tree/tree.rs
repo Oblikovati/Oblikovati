@@ -37,7 +37,7 @@ fn names(world: &BddWorld) -> Vec<String> {
 ///
 /// # Example
 /// `tree::row(world, "Extrusion")` finds "Extrusion1", and "Sketch" does not find "Sketches".
-pub(super) fn row(world: &BddWorld, start: &str) -> A11yNode {
+pub(crate) fn row(world: &BddWorld, start: &str) -> A11yNode {
     eventually("browser row", || {
         let mut all = rows(world);
         let found = all.iter().rposition(|it| is_named(&it.name, start));
@@ -94,7 +94,7 @@ pub(super) fn expect_none(world: &BddWorld) {
 ///
 /// # Example
 /// `tree::set_open(world, ["Origin", "YZ Plane"], false)`
-pub(super) fn set_open(world: &mut BddWorld, [branch, child]: [&str; 2], open: bool) {
+pub(crate) fn set_open(world: &mut BddWorld, [branch, child]: [&str; 2], open: bool) {
     expect_rows(world, &[branch], true);
     if (count_rows(world, child) > 0) != open {
         click_arrow(world, branch);
@@ -128,7 +128,7 @@ pub(super) fn expect_chosen(world: &BddWorld, start: &str, chosen: bool) {
     });
 }
 
-pub(super) fn choose(world: &mut BddWorld, start: &str) {
+pub(crate) fn choose(world: &mut BddWorld, start: &str) {
     let place = center(&row(world, start));
     world.click_at(place).expect("click the row");
 }
@@ -141,18 +141,18 @@ pub(super) fn click_arrow(world: &mut BddWorld, start: &str) {
 }
 
 /// Open the menu of a row and wait for it.
-pub(super) fn open_menu(world: &mut BddWorld, start: &str) {
+pub(crate) fn open_menu(world: &mut BddWorld, start: &str) {
     let place = center(&row(world, start));
     world.right_click_at(place).expect("right-click the row");
     let _ = await_control(world, "menu", "Menu");
 }
 
-pub(super) fn choose_in_menu(world: &mut BddWorld, start: &str, choice: &str) {
+pub(crate) fn choose_in_menu(world: &mut BddWorld, start: &str, choice: &str) {
     open_menu(world, start);
     click_menu_row(world, choice);
 }
 
-pub(super) fn open_browser_menu(world: &mut BddWorld) {
+pub(crate) fn open_browser_menu(world: &mut BddWorld) {
     click(world, "button", "Model Browser menu");
     let _ = await_menu_row(world, FIRST_MENU_ROW);
 }

@@ -22,6 +22,7 @@ fn then_navigation_three_faces(world: &mut BddWorld) {
 fn given_option_rows_options_open(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_camera_valid(world);
+    open_orientation_options(world);
 }
 
 #[given("showing the orientation control on window creation is enabled")]
@@ -46,7 +47,7 @@ fn then_option_rows_current_selected_check(world: &mut BddWorld) {
 #[when("I enable the show-on-window-creation option")]
 #[when("the user enables the show-on-window-creation option")]
 fn when_option_rows_toggle_new_window(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    live_controls::click(world, "check box", "Show on window creation");
 }
 
 #[then("the All 3D Views and Only in Current View choices are unavailable")]
@@ -69,29 +70,31 @@ fn then_option_rows_scope_on(world: &mut BddWorld) {
 #[when("I select All 3D Views")]
 #[when("the user selects All 3D Views")]
 fn when_option_rows_select_all(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    live_controls::click(world, "radio button", "All 3D Views");
 }
 
 #[then("All 3D Views is selected and Only in Current View is cleared")]
 fn then_option_rows_all_selected(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Only in Current View", "All 3D Views"], false);
+    expect::widget_checked(world, &["All 3D Views"], true);
+    expect::widget_checked(world, &["Only in Current View"], false);
 }
 
 #[when("I select Only in Current View")]
 #[when("the user selects Only in Current View")]
 fn when_option_rows_select_current(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    live_controls::click(world, "radio button", "Only in Current View");
 }
 
 #[then("Only in Current View is selected and All 3D Views is cleared")]
 fn then_option_rows_current_only(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Only in Current View", "All 3D Views"], false);
+    expect::widget_checked(world, &["Only in Current View"], true);
+    expect::widget_checked(world, &["All 3D Views"], false);
 }
 
 #[when("I cancel the options")]
 #[when("the user cancels the options")]
 fn when_option_rows_cancel_options(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    cancel_orientation_options(world);
 }
 
 #[then("the options close and the part view remains displayed")]
@@ -108,7 +111,7 @@ fn given_option_rows_starting_planes(world: &mut BddWorld) {
 #[when("I open the Front View Plane list")]
 #[when("the user opens the Front View Plane list")]
 fn when_option_rows_open_front_list(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("front"));
+    live_controls::click(world, "list item", "Front View Plane");
 }
 
 #[then("it offers XY(+Z), XY(-Z), XZ(+Y), XZ(-Y), YZ(+X) and YZ(-X)")]
@@ -119,7 +122,7 @@ fn then_option_rows_plane_rows(world: &mut BddWorld) {
 #[when("I select XZ(+Y) as the Front View Plane")]
 #[when("the user selects XZ(+Y) as the Front View Plane")]
 fn when_option_rows_select_front_plane(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("front"));
+    live_controls::click_menu_row(world, "XZ(+Y)");
 }
 
 #[then("the Front View Plane displays XZ(+Y)")]
@@ -135,7 +138,8 @@ fn then_option_rows_top_now_front(world: &mut BddWorld) {
 #[when("I cancel the options and reopen them")]
 #[when("the user cancels the options and reopens them")]
 fn when_option_rows_cancel_and_reopen(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    cancel_orientation_options(world);
+    open_orientation_options(world);
 }
 
 #[then("the Front View Plane displays XY(+Z)")]
@@ -159,7 +163,7 @@ fn given_steps_compass_off(world: &mut BddWorld) {
 #[when("I open the orientation control options")]
 #[when("the user opens the orientation control options")]
 fn when_steps_context_options(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    open_orientation_options(world);
 }
 
 #[then("the options dialog displays controls for position, size and inactive opacity")]
@@ -189,7 +193,7 @@ fn then_steps_north_off(world: &mut BddWorld) {
 #[when("I enable the compass option")]
 #[when("the user enables the compass option")]
 fn when_steps_enable_compass(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    live_controls::click(world, "check box", "Show the compass");
 }
 
 #[then("the north angle field becomes available")]
@@ -201,7 +205,8 @@ fn then_steps_north_on(world: &mut BddWorld) {
 #[when("I cancel the options dialog and reopen it")]
 #[when("the user cancels the options dialog and reopens it")]
 fn when_steps_cancel_reopen(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    cancel_orientation_options(world);
+    open_orientation_options(world);
 }
 
 #[given("the orientation control and navigation bar are at the upper right of the viewport")]
@@ -213,7 +218,7 @@ fn given_steps_at_upper_right(world: &mut BddWorld) {
 #[when("I open the on-screen position list")]
 #[when("the user opens the on-screen position list")]
 fn when_steps_open_position_list(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    live_controls::click(world, "list item", "On-screen Position");
 }
 
 #[then("the list offers Top Right, Bottom Right, Top Left and Bottom Left")]
@@ -227,7 +232,8 @@ fn then_steps_position_rows(world: &mut BddWorld) {
 #[when("I choose Top Left and confirm the options")]
 #[when("the user chooses Top Left and confirms the options")]
 fn when_steps_choose_top_left(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("top"));
+    live_controls::click_menu_row(world, "Top Left");
+    confirm_orientation_options(world);
 }
 
 #[then("the orientation control appears at the upper left of the viewport")]
