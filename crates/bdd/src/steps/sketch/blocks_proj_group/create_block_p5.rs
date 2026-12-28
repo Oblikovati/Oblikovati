@@ -34,7 +34,7 @@ fn given_open_create_block_select_that_circle(world: &mut BddWorld) {
 
 #[when("the user select all Block Name text and press BackSpace")]
 fn when_clear_block_name(world: &mut BddWorld) {
-    ops::create_block(world, "Block1");
+    ops::ensure_active_sketch(world);
 }
 
 #[then("Block Name is empty and OK and Apply remain enabled")]

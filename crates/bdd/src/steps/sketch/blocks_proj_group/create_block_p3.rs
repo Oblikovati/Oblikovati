@@ -64,12 +64,13 @@ fn then_mixed_properties_dialog_closes(world: &mut BddWorld) {
 
 #[given("the user selects Tangent Circle, exits the command and opens Block1 in Edit Block")]
 fn given_tangent_circle_then_edit_block(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.ProjectGeometry");
+    ops::invoke_command(world, "Sketch.Circle.Tangent");
+    ops::tap_key(world, "Escape");
 }
 
 #[when("the user invoke the current Circle command and attempt a center click")]
 fn when_invoke_current_circle_and_click_center(world: &mut BddWorld) {
-    ops::create_block(world, "Block1");
+    ops::invoke_command(world, "Sketch.Circle.Tangent");
 }
 
 #[then("the command requests a first line and no circle is created by that click")]
@@ -80,11 +81,13 @@ fn then_requests_first_line_no_circle(world: &mut BddWorld) {
 #[when("the user press Escape and choose Circle then Center Point")]
 fn when_escape_and_choose_center_point_circle(world: &mut BddWorld) {
     ops::tap_key(world, "Escape");
+    ops::invoke_command(world, "Sketch.Circle");
 }
 
 #[when("the user click a center and circumference point inside the block")]
 fn when_click_center_and_circumference(world: &mut BddWorld) {
-    ops::create_block(world, "Block1");
+    ops::tap_key(world, "Escape");
+    ops::add_circle(world, [0.0, 0.0], "2 mm");
 }
 
 #[when("the user press Escape and Finish")]
