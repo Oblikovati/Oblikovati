@@ -117,10 +117,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             C::Drive => self.open_drive(key),
             C::Modify => self.open_modify(key),
             C::Repeat => self.repeat_relationship(key),
-            C::Diagnose => {
-                self.open_conflict_analysis();
-                Ok(())
-            }
+            C::Diagnose => self.open_diagnose(),
+            C::Recover => self.open_recover(key),
             C::OtherHalf(c) => self.select_component(c),
             other => self.relationship_mutation(key, other),
         }
@@ -141,6 +139,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             C::Delete => self.change_relationship("Delete", &RelationshipChange::Delete(key)),
             _ => Ok(()),
         }
+    }
+
+    fn open_diagnose(&mut self) -> Result<(), String> {
+        self.open_conflict_analysis();
+        Ok(())
     }
 
     fn lock_rotation(&mut self, key: RelationshipKey, locked: bool) -> Result<(), String> {

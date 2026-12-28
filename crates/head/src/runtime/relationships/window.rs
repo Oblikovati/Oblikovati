@@ -14,8 +14,8 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::{DocumentId, DocumentKind};
 use oblikovati_gui::{
-    GuiCommandState, GuiConstraintDraft, GuiConstraintKind, GuiJointKind, GuiRelationshipAction,
-    GuiRelationshipConflict, GuiRelationshipSide, GuiRelationshipWindow,
+    GuiCommandState, GuiConstraintDraft, GuiConstraintKind, GuiJointKind, GuiRecoverWindow,
+    GuiRelationshipAction, GuiRelationshipConflict, GuiRelationshipSide, GuiRelationshipWindow,
 };
 use oblikovati_workspace::DocumentFiles;
 use oblikovati_workspace::{RelationshipChange, RelationshipKey, RelationshipRecord};
@@ -52,6 +52,8 @@ pub(in crate::runtime) struct RelationshipWindow {
     pub(super) manipulator: Manipulator,
     /// A selection that waits for the answer to a question.
     pub(super) pending: Option<(GuiRelationshipSide, &'static str)>,
+    /// Active Recover wizard for an inconsistent relationship.
+    pub(super) recover: Option<(RelationshipKey, GuiRecoverWindow)>,
 }
 
 impl RelationshipWindow {
@@ -76,19 +78,18 @@ impl RelationshipWindow {
             count: self.changes.len(),
             undo: self.undo,
         };
+        let question = self.pending.as_ref().map_or("", |(_, t)| *t).to_owned();
+        let can_accept =
+            (!self.changes.is_empty() || self.range_error.is_some()) && !self.waits_for_origin();
         GuiRelationshipWindow {
             editing: self.editing.map(id_of),
             draft: self.draft.clone(),
-            can_accept: (!self.changes.is_empty() || self.range_error.is_some())
-                && !self.waits_for_origin(),
+            can_accept,
             refusal: self.refusal.clone(),
             conflict: self.asks.then_some(warning),
-            question: self
-                .pending
-                .as_ref()
-                .map_or("", |(_, text)| *text)
-                .to_owned(),
+            question,
             range_warning: self.range_warning.clone().unwrap_or_default(),
+            recover: self.recover.as_ref().map(|(_, r)| r.clone()),
         }
     }
 }
@@ -177,20 +178,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(in crate::runtime) fn relationship_action(&mut self, action: &GuiRelationshipAction) {
         match action {
             GuiRelationshipAction::Change(draft) => self.change_relationship_draft(draft),
-            GuiRelationshipAction::Close => {
-                let _ = self.escape_relationship();
-            }
+            GuiRelationshipAction::Close => drop(self.escape_relationship()),
             GuiRelationshipAction::Confirm(accepted) => self.confirm_side(*accepted),
-            GuiRelationshipAction::DismissWarning => {
-                if let Some(window) = &mut self.frame.relationship {
-                    window.range_warning = None;
-                }
-            }
+            GuiRelationshipAction::DismissWarning => self.dismiss_range_warning(),
+            GuiRelationshipAction::Recover(next) => self.update_recover(next),
             _ => {
                 if let Err(reason) = self.run_relationship_action(action) {
                     self.status_message = reason;
                 }
             }
+        }
+    }
+
+    fn dismiss_range_warning(&mut self) {
+        if let Some(window) = &mut self.frame.relationship {
+            window.range_warning = None;
+        }
+    }
+
+    fn update_recover(&mut self, next: &GuiRecoverWindow) {
+        if let Some(window) = &mut self.frame.relationship
+            && let Some((_, state)) = &mut window.recover
+        {
+            *state = next.clone();
         }
     }
 
@@ -200,6 +210,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiRelationshipAction::Accept => self.accept_relationship(false),
             GuiRelationshipAction::Apply => self.accept_relationship(true),
             GuiRelationshipAction::Answer(answer) => self.answer_conflict(*answer),
+            GuiRelationshipAction::RecoverFinish => self.finish_recover(),
             _ => Ok(()),
         }
     }

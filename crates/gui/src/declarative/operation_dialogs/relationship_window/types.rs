@@ -334,6 +334,15 @@ pub struct GuiRelationshipConflict {
     pub undo: Option<&'static str>,
 }
 
+/// State of the 3-step Recover wizard for an inconsistent relationship.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiRecoverWindow {
+    pub name: String,
+    pub step: u8,
+    pub highlighted: bool,
+    pub treatment: u8,
+}
+
 /// The state of the relationship windows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GuiRelationshipWindow {
@@ -349,6 +358,8 @@ pub struct GuiRelationshipWindow {
     pub question: String,
     /// Out-of-range expression warning popup; empty when there is none.
     pub range_warning: String,
+    /// Recover wizard for an inconsistent relationship.
+    pub recover: Option<GuiRecoverWindow>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -362,6 +373,10 @@ pub enum GuiRelationshipAction {
     Confirm(bool),
     /// Dismiss the out-of-range expression warning popup.
     DismissWarning,
+    /// Update Recover wizard state.
+    Recover(GuiRecoverWindow),
+    /// Execute the selected Recover treatment.
+    RecoverFinish,
     /// Show the connection and the free motions of the joint.
     Animate,
 }

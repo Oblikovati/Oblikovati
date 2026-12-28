@@ -104,5 +104,6 @@ pub enum GuiRelationshipChoice {
     Protect(bool),
     LockRotation(bool),
     Diagnose,
+    Recover,
     Delete,
 }

@@ -318,22 +318,39 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn modified_values(&self, window: &Modify) -> Result<Vec<(Parameter, f64)>, (usize, String)> {
         let mut values = Vec::new();
         for (index, (own, text)) in window.fields.iter().enumerate() {
-            let is_same = *text == value_text(own.value, own.unit);
-            let read = self
-                .workspace
-                .assembly_quantity(window.assembly, text, own.unit);
-            let value = read.map_err(|cause| (index, cause.to_string()))?;
-            if !is_same && own.refuses(value) {
-                return Err((index, own.expected_range(text)));
-            }
-            if !is_same {
-                values.push((*own, value));
+            if let Some(val) = self.read_modify_field(window.assembly, index, own, text)? {
+                values.push((*own, val));
             }
         }
         if values.is_empty() {
             values.extend(window.fields.first().map(|(own, _)| (*own, own.value)));
         }
         Ok(values)
+    }
+
+    fn read_modify_field(
+        &self,
+        assembly: DocumentId,
+        index: usize,
+        own: &Parameter,
+        text: &str,
+    ) -> Result<Option<f64>, (usize, String)> {
+        let is_same = text == value_text(own.value, own.unit);
+        let read = self.workspace.assembly_quantity(assembly, text, own.unit);
+        let value =
+            read.map_err(|c| (index, format!("The expression cannot be evaluated: {c}")))?;
+        if !is_same && own.refuses(value) {
+            return Err((index, own.expected_range(text)));
+        }
+        Ok((!is_same).then_some(value))
+    }
+
+    fn is_protected_rotational(&self, key: RelationshipKey) -> bool {
+        matches!(
+            self.relationship_record(key),
+            Ok(RelationshipRecord::Joint { info, .. })
+                if info.protected && info.type_ == "rotational"
+        )
     }
 
     pub(super) fn accept_modify(&mut self) -> Result<(), String> {
@@ -343,6 +360,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(change) = window.change.clone() else {
             return Err(format!("Modify {}: {}", window.name, window.refusal));
         };
+        let (assembly, key) = (window.assembly, window.key);
+        if self.is_protected_rotational(key) {
+            let _ = self.close_motion_window();
+            self.open_conflict_warning(assembly, change, None);
+            return Ok(());
+        }
         self.change_relationship("Modify", &change)?;
         let _ = self.close_motion_window();
         Ok(())

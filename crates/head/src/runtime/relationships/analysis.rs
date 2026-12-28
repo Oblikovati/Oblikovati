@@ -2,12 +2,12 @@
 //! Relationship Conflict Analysis: the relationships of each component, and one step that
 //! suppresses or deletes the broken ones (#4433).
 
-use super::key_of;
+use super::{definition::saved_draft, key_of, window::RelationshipWindow};
 use crate::runtime::DesktopRuntime;
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::{
     GuiAnalysisAction, GuiAnalysisChoices, GuiAnalysisComponent, GuiBrowserOccurrence,
-    GuiCommandState, GuiConflictAnalysis,
+    GuiCommandState, GuiConflictAnalysis, GuiRecoverWindow,
 };
 use oblikovati_workspace::{DocumentFiles, RelationshipChange, RelationshipKey};
 
@@ -34,6 +34,47 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             assembly: self.workspace.active_document_id(),
             choices: GuiAnalysisChoices::default(),
         });
+    }
+
+    pub(super) fn open_recover(&mut self, key: RelationshipKey) -> Result<(), String> {
+        let record = self.relationship_record(key)?;
+        let name = saved_draft(&record)?.name;
+        self.dismiss_all_domain_panels(true);
+        self.shell.close_property_panel();
+        self.frame.relationship = Some(RelationshipWindow {
+            assembly: self.workspace.active_document_id(),
+            recover: Some((
+                key,
+                GuiRecoverWindow {
+                    name,
+                    step: 0,
+                    highlighted: true,
+                    treatment: 0,
+                },
+            )),
+            ..RelationshipWindow::default()
+        });
+        Ok(())
+    }
+
+    pub(super) fn finish_recover(&mut self) -> Result<(), String> {
+        let Some((key, state)) = self
+            .frame
+            .relationship
+            .take()
+            .and_then(|window| window.recover)
+        else {
+            return Ok(());
+        };
+        match state.treatment {
+            0 | 3 => self.edit_relationship(key),
+            1 => self.change_relationship("Delete", &RelationshipChange::Delete(key)),
+            2 => self.suppress_relationship(key, true),
+            _ => {
+                self.open_conflict_analysis();
+                Ok(())
+            }
+        }
     }
 
     pub(in crate::runtime) fn analysis_action(&mut self, action: GuiAnalysisAction) {

@@ -217,7 +217,7 @@ pub(crate) fn tangent(mut base: Relation, inside: bool, offset: f64) -> Result<R
     } else {
         a.radius + b.radius + offset
     };
-    if distance < 0.0 {
+    if !a.is_plane() && distance < 0.0 {
         return Err(format!(
             "tangent offset {offset} cm: expected one that leaves the smaller face in the larger one"
         ));

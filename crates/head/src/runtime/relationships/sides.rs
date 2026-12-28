@@ -94,28 +94,17 @@ fn item_reference(item: &str) -> Result<ConstraintGeomRef, String> {
 /// A type that connects edges cannot keep selected faces, and the other way around.
 pub(super) fn without_unusable(draft: &GuiConstraintDraft) -> GuiConstraintDraft {
     let mut draft = draft.clone();
-    let Some(unwanted) = unwanted_geometry_tag(draft.kind) else {
-        return draft;
-    };
+    let check = draft.clone();
     let mut is_changed = false;
     for sides in &mut draft.sides {
         let before = sides.len();
-        sides.retain(|side| !side.item.contains(unwanted));
+        sides.retain(|side| !refuses_side(&check, side));
         is_changed |= sides.len() != before;
     }
-    let first = draft.sides.iter().position(Vec::is_empty);
-    if is_changed && let Some(first) = first {
+    if is_changed && let Some(first) = draft.sides.iter().position(Vec::is_empty) {
         draft.active = first;
     }
     draft
-}
-
-const fn unwanted_geometry_tag(kind: GuiConstraintKind) -> Option<&'static str> {
-    match kind {
-        GuiConstraintKind::Insert => Some("/face:"),
-        GuiConstraintKind::Mate | GuiConstraintKind::Angle | GuiConstraintKind::Joint(_) => None,
-        _ => Some("/edge:"),
-    }
 }
 
 /// Reject geometry that the active constraint type cannot accept, keeping the active selector.

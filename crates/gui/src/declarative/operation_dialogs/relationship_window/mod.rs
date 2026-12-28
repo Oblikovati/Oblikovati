@@ -10,8 +10,8 @@ mod types;
 
 pub use types::{
     GuiConflictAnswer, GuiConstraintDraft, GuiConstraintKind, GuiConstraintTab, GuiConstraintValue,
-    GuiJointInputs, GuiJointKind, GuiJointRange, GuiRelationshipAction, GuiRelationshipConflict,
-    GuiRelationshipSide, GuiRelationshipWindow,
+    GuiJointInputs, GuiJointKind, GuiJointRange, GuiRecoverWindow, GuiRelationshipAction,
+    GuiRelationshipConflict, GuiRelationshipSide, GuiRelationshipWindow,
 };
 
 use super::modal_frame::{ModalFrame, withdraw};
@@ -55,9 +55,13 @@ impl RelationshipWindowUi {
             return;
         };
         let mut asked = Vec::new();
-        match &window.conflict {
-            Some(warning) => conflict::draw(ui, *warning, &mut asked),
-            None => self.constraint_window(ui, window, &mut asked),
+        if let Some(warning) = &window.conflict {
+            conflict::draw(ui, *warning, &mut asked);
+        } else if let Some(recover) = &window.recover {
+            conflict::draw_recover(ui, recover, &mut asked);
+        } else {
+            withdraw(ui, "Recover");
+            self.constraint_window(ui, window, &mut asked);
         }
         actions.extend(asked.into_iter().map(GuiShellAction::Relationship));
     }

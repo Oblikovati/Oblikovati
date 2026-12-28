@@ -80,7 +80,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = prompt(&draft).into();
         window.lines = self.side_lines(&draft);
         let solved = self.solved_changes(&window, &draft);
-        window.show(solved, draft.preview && !draft.suppressed);
+        let show_preview = draft.preview
+            && (!draft.suppressed || matches!(draft.kind, GuiConstraintKind::Joint(_)));
+        window.show(solved, show_preview);
         if let Some(assembly) = window.assembly {
             self.read_edited_value(assembly, &mut window.manipulator);
         }

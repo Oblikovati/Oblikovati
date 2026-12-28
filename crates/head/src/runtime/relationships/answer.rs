@@ -38,21 +38,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if solved.conflicts.is_empty() {
             return self.change_relationship(label, &change);
         }
-        self.open_conflict_warning(assembly, change, undo);
+        self.open_conflict_warning(assembly, change, Some(undo));
         Ok(())
     }
 
-    fn open_conflict_warning(
+    pub(super) fn open_conflict_warning(
         &mut self,
         assembly: oblikovati_foundation::DocumentId,
         change: RelationshipChange,
-        undo: &'static str,
+        undo: Option<&'static str>,
     ) {
         self.frame.relationship = Some(RelationshipWindow {
             assembly: Some(assembly),
             changes: vec![change],
             asks: true,
-            undo: Some(undo),
+            undo,
             ..RelationshipWindow::default()
         });
     }
