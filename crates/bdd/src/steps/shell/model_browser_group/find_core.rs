@@ -33,7 +33,13 @@ fn features_property(world: &mut BddWorld) {
 fn feature_properties(world: &mut BddWorld) {
     expect::text_shown(
         world,
-        &["Name", "Note contents", "Note title", "Suppress status", "Type"],
+        &[
+            "Name",
+            "Note contents",
+            "Note title",
+            "Suppress status",
+            "Type",
+        ],
     );
 }
 
