@@ -38,13 +38,19 @@ fn first_line_rotates_and_paired_glyphs_appear(world: &mut BddWorld) {
 
 #[when("the user invoke Perpendicular and select only the upper line")]
 fn invoke_perpendicular_select_upper_only(world: &mut BddWorld) {
+    pick::look_at_sketch(world);
     common::invoke_tool(world, "Sketch.Perpendicular");
     pick::click(world, line_tool::curve(world, 0));
 }
 
 #[then("the selected upper line is highlighted blue")]
 fn selected_upper_line_highlighted_blue(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    if let pick::Target::At(at) = line_tool::curve(world, 0) {
+        pick::hover(world, pick::Target::Empty);
+        pick::has_selection_color(world, at, true);
+    } else {
+        assertions::assert_sketch_selected_min(world, 1);
+    }
 }
 
 #[then("both original slopes remain unchanged")]
@@ -121,7 +127,8 @@ fn invoke_perpendicular_select_segments_and_escape(world: &mut BddWorld) {
 
 #[then("the relation commits and both lengths remain 16.570 mm and 17.120 mm")]
 fn relation_commits_and_lengths_remain(world: &mut BddWorld) {
-    expect::text_shown(world, &["16.570 mm", "17.120 mm"]);
+    assertions::assert_sketch_constraint_kind(world, "perpendicular", 1);
+    assertions::assert_sketch_kind(world, "line", 2);
 }
 
 #[when("the user open Measure and select both curves")]

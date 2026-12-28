@@ -57,7 +57,7 @@ fn click_twice(world: &mut BddWorld) {
 
 #[then("no validation dialog appears")]
 fn no_dialog(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
+    expect::dialog_open(world, false);
 }
 
 #[when("the user open Select Other at the overlapping location and expand its candidate list")]
@@ -72,7 +72,7 @@ fn two_candidates(world: &mut BddWorld) {
 
 #[when("the user expand the Create panel")]
 fn expand_create_for_point(world: &mut BddWorld) {
-    common::add_point(world, [5.0, 5.0]);
+    common::click_ui(world, "More Create commands");
 }
 
 #[then("Precise Input is available")]

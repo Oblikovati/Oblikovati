@@ -14,19 +14,37 @@ fn given_chamfer_1mm_dims_off(world: &mut BddWorld) {
 
 #[when("the user select the left edge followed by the bottom edge")]
 fn when_select_left_then_bottom(world: &mut BddWorld) {
+    crate::steps::sketch::pick::look_at_sketch(world);
     common::invoke_tool(world, "Sketch.Chamfer");
+    crate::steps::sketch::pick::click(
+        world,
+        crate::steps::sketch::pick::Target::Edge(crate::steps::sketch::pick::Side::Left),
+    );
+    crate::steps::sketch::pick::click(
+        world,
+        crate::steps::sketch::pick::Target::Edge(crate::steps::sketch::pick::Side::Bottom),
+    );
 }
 
 #[then("the lower-left corner is replaced by a diagonal without visible new distance annotations")]
 fn then_lower_left_diagonal_no_annotations(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    assertions::assert_sketch_kind(world, "line", 5);
 }
 
 #[when(
     "the user highlight the upper-left option and select the left edge followed by the top edge"
 )]
 fn when_enable_dims_select_left_top(world: &mut BddWorld) {
+    crate::steps::sketch::pick::look_at_sketch(world);
     common::invoke_tool(world, "Sketch.Chamfer");
+    crate::steps::sketch::pick::click(
+        world,
+        crate::steps::sketch::pick::Target::Edge(crate::steps::sketch::pick::Side::Left),
+    );
+    crate::steps::sketch::pick::click(
+        world,
+        crate::steps::sketch::pick::Target::Edge(crate::steps::sketch::pick::Side::Top),
+    );
 }
 
 #[then("another diagonal is created with distance annotations including fx:1")]
@@ -91,12 +109,13 @@ fn when_enter_20_select_right_bottom(world: &mut BddWorld) {
 
 #[then("extended geometry and 20 annotations appear without a warning")]
 fn then_extended_geometry_and_20_annotations(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
+    expect::no_dialog_except(world, &["Chamfer"]);
 }
 
 #[when("the user close the dialog and zoom out")]
 fn when_close_dialog_and_zoom_out(world: &mut BddWorld) {
-    common::solve_active(world);
+    crate::steps::sketch::dimensions_group::round_tool::leave(world);
+    crate::steps::sketch::pick::look_at_sketch(world);
 }
 
 #[then("the long diagonal and extended source segments are visible")]

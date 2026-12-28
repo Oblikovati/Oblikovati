@@ -1,12 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `equal` (equal_core) Cucumber steps (#4306).
 
-use super::super::measure_tool;
+use super::super::{dimensions_group::round_tool, measure_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::wait::wait_for;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use std::time::Duration;
+
+fn equal_count(world: &BddWorld) -> usize {
+    let idx = common::active_sketch_index(world);
+    assertions::sketch_constraints(world, idx)
+        .iter()
+        .filter(|c| c.kind.to_ascii_lowercase().contains("equal"))
+        .count()
+}
 
 #[given("a copy of `fixtures/cad/equal/rectangle-unequal.opd` is open with Sketch1 being edited")]
 fn open_rectangle_unequal(world: &mut BddWorld) {
@@ -88,27 +98,45 @@ fn open_circles_equal_12(world: &mut BddWorld) {
 
 #[given("the user starts Equal and selects the smaller circle")]
 fn start_equal_and_select_smaller(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    pick::look_at_sketch(world);
+    let circles = common::circle_pair(world);
+    common::invoke_tool(world, "Sketch.Equal");
+    pick::click(world, circles[0]);
 }
 
 #[given("two separate circles have visibly unequal radii")]
 fn verify_unequal_circles(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    assertions::assert_sketch_kind(world, "circle", 2);
 }
 
 #[given("the user have invoked Equal and selected only the smaller circle")]
 fn verify_equal_first_pick_active(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user press Escape at the second-selection prompt")]
 fn press_escape_at_second_prompt(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
+    round_tool::leave(world);
 }
 
 #[then("both circles retain their unequal sizes")]
 fn both_circles_retain_unequal(world: &mut BddWorld) {
-    assertions::assert_sketch_constraint_kind(world, "equal", 1);
+    let sid = common::active_sketch_index(world);
+    assert_eq!(
+        equal_count(world),
+        0,
+        "expected no Equal constraint after cancel"
+    );
+    let radii: Vec<f64> = assertions::sketch_entities(world, sid)
+        .iter()
+        .filter(|e| e.kind == "circle")
+        .map(|e| e.radius)
+        .collect();
+    assert!(radii.len() >= 2, "expected at least 2 circles");
+    assert!(
+        (radii[0] - radii[1]).abs() > 1e-4,
+        "expected unequal circle radii after cancel, got {radii:?}"
+    );
 }
 
 #[then("the command and its first selection are cancelled")]
@@ -164,12 +192,16 @@ fn verify_equal_pair_center_distance(world: &mut BddWorld) {
 
 #[when("the user create a driving diameter dimension on the first circle")]
 fn create_diameter_on_first_circle(world: &mut BddWorld) {
-    common::apply_constraint(world, "equal", 2);
+    pick::look_at_sketch(world);
+    let circles = common::circle_pair(world);
+    round_tool::place_size(world, circles[0], "Diameter");
 }
 
 #[when("the user enter 1 and 2 and accept 12 millimeters")]
 fn enter_12_and_accept(world: &mut BddWorld) {
-    common::apply_constraint(world, "equal", 2);
+    round_tool::type_keys(world, "12");
+    common::tap_key_step(world, "Return");
+    round_tool::leave(world);
 }
 
 #[then("both circles visibly enlarge")]
@@ -201,7 +233,30 @@ fn verify_two_circle_unequal_fixture(world: &mut BddWorld) {
 
 #[when("Equal selects the smaller circle then larger circle")]
 fn equal_selects_smaller_then_larger(world: &mut BddWorld) {
-    common::apply_constraint(world, "equal", 2);
+    pick::look_at_sketch(world);
+    let before = equal_count(world);
+    let sid = common::active_sketch_index(world);
+    let mut circles: Vec<(f64, pick::Target)> = assertions::sketch_entities(world, sid)
+        .into_iter()
+        .filter(|e| e.kind == "circle")
+        .filter_map(|e| {
+            let r = e.radius;
+            let center = e.points?.into_iter().flatten().next()?;
+            if center.len() < 2 {
+                return None;
+            }
+            Some((r, pick::Target::At([center[0] + r, center[1]])))
+        })
+        .collect();
+    circles.sort_by(|a, b| a.0.total_cmp(&b.0));
+    assert!(circles.len() >= 2, "expected at least 2 circles");
+    common::invoke_tool(world, "Sketch.Equal");
+    pick::click(world, circles[0].1);
+    pick::click(world, circles[1].1);
+    let _ = wait_for(Duration::from_secs(2), || {
+        (equal_count(world) > before).then_some(())
+    });
+    common::set_all_glyphs(world, true);
 }
 
 #[then("the first circle enlarges and paired Equal glyphs appear")]

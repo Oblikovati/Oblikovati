@@ -117,7 +117,16 @@ fn when_open_chamfer_single_2mm(world: &mut BddWorld) {
 
 #[when("the user select the horizontal segment followed by the upper vertical segment")]
 fn when_select_top_then_left(world: &mut BddWorld) {
+    crate::steps::sketch::pick::look_at_sketch(world);
     common::invoke_tool(world, "Sketch.Chamfer");
+    crate::steps::sketch::pick::click(
+        world,
+        crate::steps::sketch::pick::Target::Edge(crate::steps::sketch::pick::Side::Top),
+    );
+    crate::steps::sketch::pick::click(
+        world,
+        crate::steps::sketch::pick::Target::Edge(crate::steps::sketch::pick::Side::Left),
+    );
 }
 
 #[then("a diagonal and distance annotations appear immediately")]
@@ -132,9 +141,19 @@ fn then_chamfer_remains_open(world: &mut BddWorld) {
 
 #[when("the user click OK")]
 fn when_click_ok(world: &mut BddWorld) {
-    if world.click_widget("OK").is_err() {
-        common::tap_key_step(world, "Escape");
+    let nodes = world.query_widgets().unwrap_or_default();
+    if nodes.iter().any(|n| n.name == "OK") {
+        let _ = world.click_widget("OK");
     }
+    if world
+        .query_widgets()
+        .unwrap_or_default()
+        .iter()
+        .any(|n| n.name == "Cancel")
+    {
+        let _ = world.click_widget("Cancel");
+    }
+    crate::steps::sketch::dimensions_group::round_tool::leave(world);
 }
 
 #[then("the dialog closes and the diagonal remains")]

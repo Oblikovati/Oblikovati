@@ -75,7 +75,8 @@ fn then_no_polygon_created(world: &mut BddWorld) {
 
 #[then("the center prompt returns and 121 is selected")]
 fn then_center_prompt_and_121(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    assertions::assert_sketch_tool_active(world);
+    expect::text_shown(world, &["121"]);
 }
 
 #[then("the count is displayed black")]

@@ -68,22 +68,75 @@ fn choose_cancel_esc_from_split_menu(world: &mut BddWorld) {
 
 #[when("the user invokes Split and selects the line interior at the marked point")]
 fn invoke_split_and_select_at_marked_point(world: &mut BddWorld) {
+    pick::look_at_sketch(world);
+    let before = common::active_sketch_entities(world)
+        .iter()
+        .filter(|e| e.kind == "line")
+        .count();
+    let marked = common::active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "point")
+        .and_then(|e| common::entity_points_cm(&e).into_iter().next())
+        .expect("expected marked point in split fixture");
     common::invoke_tool(world, "Sketch.Split");
+    pick::click(world, Target::At(marked));
+    let _ = crate::wait::wait_for(std::time::Duration::from_secs(2), || {
+        let now = common::active_sketch_entities(world)
+            .iter()
+            .filter(|e| e.kind == "line")
+            .count();
+        (now > before).then_some(())
+    });
 }
 
 #[when("the user presses Escape and measures the two selectable portions")]
 fn escape_and_measure_two_portions(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
+    crate::steps::sketch::dimensions_group::round_tool::leave(world);
+    pick::look_at_sketch(world);
+    let lines = crate::steps::sketch::dimensions_group::angle_tool::both_lines(world);
+    measure_tool::select(world, &lines);
 }
 
 #[when("the user closes Measure, undoes Split and measures the line again")]
 fn close_measure_undo_and_measure_line(world: &mut BddWorld) {
+    if !measure_tool::rows(world).is_empty() {
+        measure_tool::close(world);
+    }
+    let before = common::active_sketch_entities(world)
+        .iter()
+        .filter(|e| e.kind == "line")
+        .count();
     common::undo_step(world);
+    let _ = crate::wait::wait_for(std::time::Duration::from_secs(2), || {
+        let now = common::active_sketch_entities(world)
+            .iter()
+            .filter(|e| e.kind == "line")
+            .count();
+        (now < before).then_some(())
+    });
+    let line = crate::steps::sketch::dimensions_group::line_tool::curve(world, 0);
+    measure_tool::select(world, &[line]);
 }
 
 #[when("the user closes Measure, redoes Split and measures both portions again")]
 fn close_measure_redo_and_measure_both(world: &mut BddWorld) {
+    if !measure_tool::rows(world).is_empty() {
+        measure_tool::close(world);
+    }
+    let before = common::active_sketch_entities(world)
+        .iter()
+        .filter(|e| e.kind == "line")
+        .count();
     common::redo_step(world);
+    let _ = crate::wait::wait_for(std::time::Duration::from_secs(2), || {
+        let now = common::active_sketch_entities(world)
+            .iter()
+            .filter(|e| e.kind == "line")
+            .count();
+        (now > before).then_some(())
+    });
+    let lines = crate::steps::sketch::dimensions_group::angle_tool::both_lines(world);
+    measure_tool::select(world, &lines);
 }
 
 #[when("the user invokes Split and selects the circle's upper edge")]
@@ -228,7 +281,7 @@ fn entire_semicircle_is_one_curve(world: &mut BddWorld) {
 
 #[then("Measure reports length 8.021 mm and sweep 180 degrees")]
 fn measure_reports_8_021_and_180(world: &mut BddWorld) {
-    expect::text_shown(world, &["length", "8.021 mm", "sweep", "180"]);
+    expect::text_shown(world, &["length", "8.021 mm", "Angle", "180"]);
 }
 
 #[then("an interior marker appears while the line outline remains visible")]

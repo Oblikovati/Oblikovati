@@ -67,7 +67,7 @@ fn given_start_symmetric_and_pick_relocated_endpoint(world: &mut BddWorld) {
 
 #[when("the user clicks near the descending line's exposed right endpoint")]
 fn click_near_descending_line_endpoint(world: &mut BddWorld) {
-    common::apply_constraint(world, "symmetric", 2);
+    common::invoke_tool(world, "Sketch.Symmetric");
 }
 
 #[then("Symmetric requests a symmetry line")]

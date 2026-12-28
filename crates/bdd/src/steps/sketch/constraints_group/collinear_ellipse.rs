@@ -92,17 +92,28 @@ fn verify_both_collinear_glyphs_highlighted_red(world: &mut BddWorld) {
 
 #[then("both Collinear glyphs disappear without visible geometry movement")]
 fn verify_collinear_glyphs_deleted_without_movement(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, false);
+    let sid = common::active_sketch_index(world);
+    let count = assertions::sketch_constraints(world, sid)
+        .iter()
+        .filter(|c| c.kind.to_ascii_lowercase().contains("collinear"))
+        .count();
+    assert_eq!(
+        count, 0,
+        "expected Collinear constraint removed, found {count}"
+    );
+    common::set_all_glyphs(world, true);
 }
 
 #[then("the neighboring Horizontal glyph and fixed-line lock remain visible")]
 fn verify_neighboring_horizontal_and_fix_remain(world: &mut BddWorld) {
     common::verify_glyphs_visible(world, true);
+    assertions::assert_sketch_constraint_kind(world, "horizontal", 1);
 }
 
 #[when("the user undo then redo removal")]
 fn undo_then_redo_removal(world: &mut BddWorld) {
     common::undo_step(world);
+    common::redo_step(world);
 }
 
 #[then("the Collinear glyphs return and disappear in turn")]
@@ -112,20 +123,34 @@ fn verify_collinear_glyphs_undo_redo(world: &mut BddWorld) {
 
 #[when("the user right-click the nearby Horizontal glyph and choose Delete")]
 fn right_click_nearby_horizontal_and_delete(world: &mut BddWorld) {
-    common::delete_last_constraint_kind(world, &["horizontal"]);
+    super::super::pick::look_at_sketch(world);
+    common::set_all_glyphs(world, true);
+    super::super::pick::right_click_glyph(world, "Horizontal constraint", None);
+    common::click_ui(world, "Delete");
 }
 
 #[then("the Horizontal glyph disappears while the ellipse remains aligned")]
 fn verify_horizontal_removed_ellipse_aligned(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, false);
+    let sid = common::active_sketch_index(world);
+    let count = assertions::sketch_constraints(world, sid)
+        .iter()
+        .filter(|c| c.kind.to_ascii_lowercase().contains("horizontal"))
+        .count();
+    assert_eq!(
+        count, 0,
+        "expected Horizontal constraint removed, found {count}"
+    );
 }
 
 #[then("the intended Collinear glyph remains visible")]
 fn verify_collinear_glyph_remains_visible(world: &mut BddWorld) {
     common::verify_glyphs_visible(world, true);
+    assertions::assert_sketch_constraint_kind(world, "collinear", 1);
 }
 
 #[then("the Horizontal glyph returns and the Collinear relation remains visible")]
 fn verify_horizontal_returns_and_collinear_remains(world: &mut BddWorld) {
     common::verify_glyphs_visible(world, true);
+    assertions::assert_sketch_constraint_kind(world, "horizontal", 1);
+    assertions::assert_sketch_constraint_kind(world, "collinear", 1);
 }

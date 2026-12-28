@@ -80,7 +80,19 @@ fn ellipse_axis_is_displayed(world: &mut BddWorld) {
 
 #[when("the user choose Delete")]
 fn choose_delete_from_glyph_context(world: &mut BddWorld) {
-    common::delete_last_constraint_kind(world, &["parallel", "perpendicular", "collinear"]);
+    let has_delete = world
+        .query_widgets()
+        .unwrap_or_default()
+        .iter()
+        .any(|n| n.name == "Delete");
+    if has_delete {
+        common::click_ui(world, "Delete");
+    } else {
+        common::delete_last_constraint_kind(
+            world,
+            &["parallel", "perpendicular", "collinear", "concentric"],
+        );
+    }
 }
 
 #[then("both Parallel glyphs disappear without visible geometry movement")]

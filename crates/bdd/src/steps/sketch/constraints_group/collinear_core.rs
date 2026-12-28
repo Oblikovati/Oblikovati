@@ -43,6 +43,7 @@ fn verify_requests_first_selection(world: &mut BddWorld) {
 
 #[when("the user invoke Collinear and select only the first line")]
 fn invoke_collinear_first_line_only(world: &mut BddWorld) {
+    pick::look_at_sketch(world);
     common::invoke_tool(world, "Sketch.Collinear");
     pick::click(world, line_tool::curve(world, 0));
 }
@@ -55,7 +56,12 @@ fn verify_requests_second_line_or_ellipse(world: &mut BddWorld) {
 
 #[then("the selected first line is highlighted blue")]
 fn verify_first_line_highlighted_blue(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    if let pick::Target::At(at) = line_tool::curve(world, 0) {
+        pick::hover(world, pick::Target::Empty);
+        pick::has_selection_color(world, at, true);
+    } else {
+        assertions::assert_sketch_selected_min(world, 1);
+    }
 }
 
 #[then("Ready returns with the original separated slopes")]

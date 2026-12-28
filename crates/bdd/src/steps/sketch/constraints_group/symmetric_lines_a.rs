@@ -72,17 +72,35 @@ fn three_lines_blue_and_three_glyphs_red(world: &mut BddWorld) {
 
 #[then("the three relation glyphs disappear while geometry stays visibly in place")]
 fn three_glyphs_disappear_geometry_stays(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, false);
+    let sid = common::active_sketch_index(world);
+    let count = assertions::sketch_constraints(world, sid)
+        .iter()
+        .filter(|c| c.kind.to_ascii_lowercase().contains("symmetr"))
+        .count();
+    assert_eq!(
+        count, 0,
+        "expected Symmetric constraint removed, found {count}"
+    );
+    common::set_all_glyphs(world, true);
 }
 
 #[then("the axis line retains its earlier Vertical glyph")]
 fn axis_retains_vertical_glyph(world: &mut BddWorld) {
     common::verify_glyphs_visible(world, true);
+    assertions::assert_sketch_constraint_kind(world, "vertical", 1);
 }
 
 #[then("the three Symmetric glyphs return and then disappear again")]
 fn three_sym_glyphs_return_then_disappear(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, false);
+    let sid = common::active_sketch_index(world);
+    let count = assertions::sketch_constraints(world, sid)
+        .iter()
+        .filter(|c| c.kind.to_ascii_lowercase().contains("symmetr"))
+        .count();
+    assert_eq!(
+        count, 0,
+        "expected Symmetric constraint removed after undo+redo, found {count}"
+    );
 }
 
 #[given("the user invokes Symmetric and it requests its first sketch element")]

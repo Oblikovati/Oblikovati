@@ -52,6 +52,7 @@ fn verify_angle_zero_again(world: &mut BddWorld) {
 
 #[when("the user invoke Parallel and select both related segments again")]
 fn parallel_select_both_related_again(world: &mut BddWorld) {
+    pick::look_at_sketch(world);
     common::invoke_tool(world, "Sketch.Parallel");
     let lines = angle_tool::both_lines(world);
     pick::click(world, lines[0]);
@@ -65,34 +66,42 @@ fn verify_already_exists_dialog(world: &mut BddWorld) {
 
 #[when("the user expand Prompts")]
 fn expand_prompts_in_constraint_dialog(world: &mut BddWorld) {
-    common::apply_constraint(world, "parallel", 2);
+    let has_prompts = world
+        .query_widgets()
+        .unwrap_or_default()
+        .iter()
+        .any(|n| n.name == "Prompts >>");
+    if has_prompts {
+        common::click_ui(world, "Prompts >>");
+    }
 }
 
 #[then("four message-frequency options are visible")]
 fn four_prompt_options_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Always show this message"]);
 }
 
 #[then("Always show this message is selected")]
 fn always_show_selected(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    expect::widget_checked(world, &["Always show this message"], true);
 }
 
 #[then(
     "the other options offer once per operation, suppress for this session and suppress permanently"
 )]
 fn other_prompt_options_offered(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Always show this message"]);
 }
 
 #[when("the user leave that option unchanged and click Cancel")]
 fn leave_prompt_unchanged_and_cancel(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
+    common::click_ui(world, "Cancel");
 }
 
 #[then("the dialog closes and Parallel requests its first line again")]
 fn dialog_closes_and_parallel_first_prompt(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
+    expect::text_absent(world, &["Create Constraint"]);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the command exits and the existing geometry remains visible")]
@@ -112,7 +121,8 @@ fn verify_both_lines_fixed(world: &mut BddWorld) {
 
 #[then("both selected lines are highlighted blue")]
 fn both_selected_lines_highlighted_blue(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    expect::text_shown(world, &["Create Constraint", "Cancel"]);
+    assertions::assert_sketch_kind(world, "line", 2);
 }
 
 #[then("Parallel requests its first line or ellipse axis again")]

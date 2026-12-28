@@ -1,12 +1,34 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `tangent` (tangent_circles) Cucumber steps (#4306).
 
-use super::super::measure_tool;
+use super::super::{dimensions_group::round_tool, measure_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::wait::wait_for;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use std::time::Duration;
+
+fn tangent_count(world: &BddWorld) -> usize {
+    let idx = common::active_sketch_index(world);
+    assertions::sketch_constraints(world, idx)
+        .iter()
+        .filter(|c| c.kind.to_ascii_lowercase().contains("tangent"))
+        .count()
+}
+
+fn live_tangent_circles(world: &mut BddWorld) {
+    pick::look_at_sketch(world);
+    let before = tangent_count(world);
+    let circles = common::circle_pair(world);
+    common::invoke_tool(world, "Sketch.Tangent");
+    pick::click(world, circles[0]);
+    pick::click(world, circles[1]);
+    let _ = wait_for(Duration::from_secs(2), || {
+        (tangent_count(world) > before).then_some(())
+    });
+}
 
 #[given(
     "a writable copy of `fixtures/cad/tangent/measured-circles-candidate.opd` is open with Sketch1 being edited in RIGHT view"
@@ -17,7 +39,8 @@ fn open_measured_circles(world: &mut BddWorld) {
 
 #[given("the user applies Tangent to the smaller then larger circle and exits the command")]
 fn apply_tangent_circles_and_exit(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    live_tangent_circles(world);
+    round_tool::leave(world);
 }
 
 #[when("the user selects both circles in Measure")]
@@ -106,7 +129,8 @@ fn both_circles_retain_separated_geometry(world: &mut BddWorld) {
 #[when("the user invokes Tangent again and select the small circle then the large circle")]
 #[when("the user invokes Tangent and select the small circle then the large circle")]
 fn tangent_select_small_then_large(world: &mut BddWorld) {
-    common::apply_constraint(world, "tangent", 2);
+    live_tangent_circles(world);
+    common::set_all_glyphs(world, true);
 }
 
 #[then("a tangent glyph appears and the prompt requests the first curve")]
@@ -136,13 +160,17 @@ fn minimum_distance_0000(world: &mut BddWorld) {
 )]
 #[given("the user applies Tangent to the smaller circle followed by the larger circle")]
 fn given_apply_tangent_unequal_circles(world: &mut BddWorld) {
-    common::apply_constraint(world, "tangent", 2);
+    live_tangent_circles(world);
 }
 
 #[when("the user exits the command and press Ctrl+Z")]
 fn exit_command_and_ctrl_z(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
+    round_tool::leave(world);
+    let before = tangent_count(world);
     common::undo_step(world);
+    let _ = wait_for(Duration::from_secs(2), || {
+        (tangent_count(world) < before).then_some(())
+    });
 }
 
 #[when("the user measures the two circles")]
@@ -165,17 +193,22 @@ fn maximum_distance_19452(world: &mut BddWorld) {
 
 #[when("the user closes Measure and press Ctrl+Y")]
 fn close_measure_and_ctrl_y(world: &mut BddWorld) {
-    common::apply_constraint(world, "tangent", 2);
+    measure_tool::close(world);
+    let before = tangent_count(world);
+    common::redo_step(world);
+    let _ = wait_for(Duration::from_secs(2), || {
+        (tangent_count(world) > before).then_some(())
+    });
 }
 
 #[given("the unequal circles already have a Tangent constraint")]
 fn verify_unequal_circles_have_tangent(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    assertions::assert_sketch_constraint_kind(world, "tangent", 1);
 }
 
 #[then("Create Constraint reports \"Sketch constraint already exists.\"")]
 fn create_constraint_reports_duplicate(world: &mut BddWorld) {
-    expect::text_shown(world, &["Sketch constraint already exists."]);
+    expect::text_shown(world, &["Sketch constraint already exists"]);
 }
 
 #[then("the sketch returns to Ready with the previous contact retained")]
@@ -204,7 +237,8 @@ fn verify_internal_radii(world: &mut BddWorld) {
 
 #[when("the user invokes Tangent and select the small circle then outer circle")]
 fn tangent_select_small_then_outer(world: &mut BddWorld) {
-    common::apply_constraint(world, "tangent", 2);
+    live_tangent_circles(world);
+    common::set_all_glyphs(world, true);
 }
 
 #[then("the small circle moves toward the outer boundary while remaining inside")]
@@ -224,7 +258,9 @@ fn tangent_glyph_and_first_curve(world: &mut BddWorld) {
 
 #[when("the user exits and measure both distinct circle edges")]
 fn exit_and_measure_both_circle_edges(world: &mut BddWorld) {
-    common::apply_constraint(world, "tangent", 2);
+    round_tool::leave(world);
+    let circles = common::circle_pair(world);
+    measure_tool::select(world, &circles);
 }
 
 #[then("the radii are 0.582 mm and 3.600 mm")]
