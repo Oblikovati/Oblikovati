@@ -9,14 +9,16 @@ use super::*;
 use crate::feature::{
     FeatureId,
     sketch_prism::PrismBoolean,
-    thicken_offset::{ResolvedThickenOffset, ThickenBoolean, ThickenDirection, ThickenOutputMode},
+    thicken_offset::{
+        ResolvedThickenOffset, ThickenApproximationTolerance, ThickenApproximationType,
+        ThickenBoolean, ThickenDirection, ThickenOutputMode,
+    },
 };
 use martensite_tkbrep::topods::{Builder, Shape, Shell};
 use martensite_tkg3d::top_abs::ShapeEnum;
-use martensite_tkoffset::brep_offset_api::BRepOffsetAPIMakeOffsetShape;
 
 mod solid;
-use solid::{build_thickened_solids, fuse_two_solids, merge_tool_solids};
+use solid::{build_thickened_solids, fuse_two_solids, merge_tool_solids, simple_offset_shape};
 
 impl NamedSolid {
     pub(in crate::kernel::prism::named) fn evaluate_thicken_offset_result(
@@ -26,17 +28,18 @@ impl NamedSolid {
         feature: FeatureId,
         input: &ResolvedThickenOffset,
     ) -> Result<NamedSolid, BooleanFailure> {
+        let approx_tol = resolve_approximation_tolerance(input)?;
         let ctx = (history, document, feature, self.body_resolution());
         let faces = self
             .copied_selected_faces(history, document, &input.faces)
             .map_err(BooleanFailure::Refused)?;
         if input.output == ThickenOutputMode::Surface {
-            return offset_surface_result(ctx, &faces, input);
+            return offset_surface_result(ctx, &faces, input, approx_tol);
         }
         if let Some(blended) = self.try_rounded_blend_result(ctx, &faces, input)? {
             return Ok(blended);
         }
-        self.evaluate_thicken_solid_result(ctx, &faces, input)
+        self.evaluate_thicken_solid_result(ctx, &faces, input, approx_tol)
     }
 
     fn try_rounded_blend_result(
@@ -64,16 +67,14 @@ impl NamedSolid {
         ctx: ThickenCtx<'_>,
         copied_faces: &[Shape],
         input: &ResolvedThickenOffset,
+        approx_tol: Option<f64>,
     ) -> Result<NamedSolid, BooleanFailure> {
         let embed = (input.automatic_blending || input.boolean == ThickenBoolean::Join)
             && input.direction == ThickenDirection::Positive;
-        let solids = build_thickened_solids(copied_faces, input.distance, input.direction, embed)
-            .map_err(BooleanFailure::Refused)?;
+        let args = (input.distance, input.direction, embed, approx_tol);
+        let solids = build_thickened_solids(copied_faces, args).map_err(BooleanFailure::Refused)?;
         if !input.automatic_blending && input.boolean == ThickenBoolean::NewSolid {
-            let single = merge_tool_solids(&solids).map_err(BooleanFailure::Refused)?;
-            let topo = BlendNamedTopology::from_derived(ctx.0, ctx.1, ctx.2, single, ctx.3)
-                .map_err(BooleanFailure::Refused)?;
-            return Ok(NamedSolid::Derived(Box::new(topo)));
+            return new_solid_thicken_result(ctx, &solids);
         }
         self.apply_thicken_boolean(ctx, &solids, input)
     }
@@ -178,12 +179,59 @@ fn analytic_volume(shape: &Shape, label: &str) -> Result<f64, String> {
         .map_err(|c| c.to_string())
 }
 
+fn resolve_approximation_tolerance(
+    input: &ResolvedThickenOffset,
+) -> Result<Option<f64>, BooleanFailure> {
+    if !input.allow_approximation {
+        return Ok(None);
+    }
+    if input.approximation_type != ThickenApproximationType::Mean {
+        return Err(BooleanFailure::Refused(format!(
+            "thicken/offset: approximation type '{}' is not supported by the offset kernel",
+            input.approximation_type.label()
+        )));
+    }
+    match input.approximation_tolerance {
+        ThickenApproximationTolerance::Optimized => Ok(None),
+        ThickenApproximationTolerance::Specified => specified_approximation_tolerance(input),
+    }
+}
+
+fn specified_approximation_tolerance(
+    input: &ResolvedThickenOffset,
+) -> Result<Option<f64>, BooleanFailure> {
+    let pct = input.approximation_percent.ok_or_else(|| {
+        BooleanFailure::Refused(
+            "thicken/offset: specified approximation tolerance requires a percentage".into(),
+        )
+    })?;
+    if !pct.is_finite() || pct <= 0.0 || pct > 100.0 {
+        return Err(BooleanFailure::Refused(format!(
+            "thicken/offset: specified approximation tolerance {pct}% must be in (0, 100]"
+        )));
+    }
+    let tol =
+        (input.distance.abs() * (pct / 100.0)).max(martensite_tkernel::precision::confusion());
+    Ok(Some(tol))
+}
+
+fn new_solid_thicken_result(
+    ctx: ThickenCtx<'_>,
+    solids: &[Shape],
+) -> Result<NamedSolid, BooleanFailure> {
+    let single = merge_tool_solids(solids).map_err(BooleanFailure::Refused)?;
+    let topo = BlendNamedTopology::from_derived(ctx.0, ctx.1, ctx.2, single, ctx.3)
+        .map_err(BooleanFailure::Refused)?;
+    Ok(NamedSolid::Derived(Box::new(topo)))
+}
+
 fn offset_surface_result(
     ctx: ThickenCtx<'_>,
     faces: &[Shape],
     input: &ResolvedThickenOffset,
+    approx_tol: Option<f64>,
 ) -> Result<NamedSolid, BooleanFailure> {
-    let shell = build_offset_surface_shell(faces, input.distance, input.direction)
+    let shell = build_offset_surface_shell(faces, input.distance, input.direction, approx_tol)
         .map_err(BooleanFailure::Refused)?;
     let topo = BlendNamedTopology::from_offset_shell(ctx.0, ctx.1, ctx.2, shell, ctx.3)
         .map_err(BooleanFailure::Refused)?;
@@ -304,21 +352,25 @@ fn build_offset_surface_shell(
     faces: &[Shape],
     distance: f64,
     direction: ThickenDirection,
+    approx_tol: Option<f64>,
 ) -> Result<Shape, String> {
     let mut shell = Shell::default();
     Builder.make_shell(&mut shell);
     let mut shell_shape = shell.into_shape();
     if distance == 0.0 {
-        for face in faces {
-            Builder
-                .add(&mut shell_shape, face)
-                .map_err(|c| c.to_string())?;
-        }
-        return Ok(shell_shape);
+        add_faces_to_shell(&mut shell_shape, faces)?;
+    } else {
+        let offsets = offset_distances(distance, direction);
+        append_offset_faces(&mut shell_shape, faces, &offsets, approx_tol)?;
     }
-    let offsets = offset_distances(distance, direction);
-    append_offset_faces(&mut shell_shape, faces, &offsets)?;
     Ok(shell_shape)
+}
+
+fn add_faces_to_shell(shell: &mut Shape, faces: &[Shape]) -> Result<(), String> {
+    for face in faces {
+        Builder.add(shell, face).map_err(|c| c.to_string())?;
+    }
+    Ok(())
 }
 
 fn offset_distances(distance: f64, direction: ThickenDirection) -> Vec<f64> {
@@ -329,10 +381,15 @@ fn offset_distances(distance: f64, direction: ThickenDirection) -> Vec<f64> {
     }
 }
 
-fn append_offset_faces(shell: &mut Shape, faces: &[Shape], offsets: &[f64]) -> Result<(), String> {
+fn append_offset_faces(
+    shell: &mut Shape,
+    faces: &[Shape],
+    offsets: &[f64],
+    approx_tol: Option<f64>,
+) -> Result<(), String> {
     for &signed_offset in offsets {
         for face in faces {
-            let offset_shape = offset_single_face(face, signed_offset)?;
+            let offset_shape = offset_single_face(face, signed_offset, approx_tol)?;
             for result_face in collect_shapes(&offset_shape, ShapeEnum::Face)? {
                 Builder
                     .add(shell, &result_face)
@@ -343,7 +400,11 @@ fn append_offset_faces(shell: &mut Shape, faces: &[Shape], offsets: &[f64]) -> R
     Ok(())
 }
 
-fn offset_single_face(face: &Shape, signed_offset: f64) -> Result<Shape, String> {
+fn offset_single_face(
+    face: &Shape,
+    signed_offset: f64,
+    approx_tol: Option<f64>,
+) -> Result<Shape, String> {
     if let Some(normal) = planar_outward_normal(face)? {
         let shift = [
             normal[0] * signed_offset,
@@ -352,14 +413,6 @@ fn offset_single_face(face: &Shape, signed_offset: f64) -> Result<Shape, String>
         ];
         return translate_shape(face, shift);
     }
-    let mut maker = BRepOffsetAPIMakeOffsetShape::new();
-    maker
-        .perform_by_simple(face, signed_offset)
-        .map_err(|cause| format!("offset surface {signed_offset}: {cause}"))?;
-    if !maker.is_done() {
-        return Err(format!(
-            "offset surface {signed_offset}: simple offset did not complete"
-        ));
-    }
-    Ok(maker.shape().map_err(|cause| cause.to_string())?.clone())
+    let label = format!("offset surface {signed_offset}");
+    simple_offset_shape(face, signed_offset, approx_tol, false, &label)
 }
