@@ -107,8 +107,30 @@ fn then_ok_and_apply_disabled_cancel_enabled(world: &mut BddWorld) {
 }
 
 #[when("the user clicks a face on Solid1")]
+fn when_click_face_on_solid1(world: &mut BddWorld) {
+    let sid = active_sketch3d(world);
+    let (a, b) = super::constraint_ops::first_line_endpoints(world, sid);
+    let target = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, 0.0];
+    super::constraint_ops::set_camera_view(
+        world,
+        [target[0], target[1], 15.0],
+        target,
+        "pts-solid-face",
+    );
+    super::shared_live::click_viewport_offset(world, 0, 0);
+}
+
 #[when("the user clicks the visible 3D curve")]
-fn when_click_pts_viewport_target(world: &mut BddWorld) {
+fn when_click_visible_3d_curve(world: &mut BddWorld) {
+    let sid = active_sketch3d(world);
+    let (a, b) = super::constraint_ops::first_line_endpoints(world, sid);
+    let mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5];
+    super::constraint_ops::set_camera_view(
+        world,
+        [mid[0], mid[1], mid[2] + 12.0],
+        mid,
+        "pts-3d-curve",
+    );
     super::shared_live::click_viewport_offset(world, 0, 0);
 }
 

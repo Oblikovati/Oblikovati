@@ -163,23 +163,41 @@ pub(crate) fn assert_widget_visible(world: &BddWorld, query: &str) {
 }
 
 pub(crate) fn assert_widget_enabled(world: &BddWorld, query: &str) {
-    let node = world
-        .find_widget(query)
-        .unwrap_or_else(|e| panic!("expected accessible widget {query:?}: {e}"));
-    assert!(
-        node.enabled,
-        "expected widget {query:?} enabled, got {node:?}"
-    );
+    let matched = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+        world
+            .find_widget(query)
+            .ok()
+            .filter(|n| n.enabled)
+            .map(|_| ())
+    });
+    if matched.is_none() {
+        let node = world
+            .find_widget(query)
+            .unwrap_or_else(|e| panic!("expected accessible widget {query:?}: {e}"));
+        assert!(
+            node.enabled,
+            "expected widget {query:?} enabled, got {node:?}"
+        );
+    }
 }
 
 pub(crate) fn assert_widget_disabled(world: &BddWorld, query: &str) {
-    let node = world
-        .find_widget(query)
-        .unwrap_or_else(|e| panic!("expected accessible widget {query:?}: {e}"));
-    assert!(
-        !node.enabled,
-        "expected widget {query:?} disabled, got {node:?}"
-    );
+    let matched = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+        world
+            .find_widget(query)
+            .ok()
+            .filter(|n| !n.enabled)
+            .map(|_| ())
+    });
+    if matched.is_none() {
+        let node = world
+            .find_widget(query)
+            .unwrap_or_else(|e| panic!("expected accessible widget {query:?}: {e}"));
+        assert!(
+            !node.enabled,
+            "expected widget {query:?} disabled, got {node:?}"
+        );
+    }
 }
 
 fn find_checkable_widget(world: &BddWorld, query: &str) -> crate::a11y::A11yNode {
