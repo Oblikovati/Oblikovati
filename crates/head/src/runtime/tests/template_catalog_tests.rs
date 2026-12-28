@@ -37,11 +37,13 @@ fn the_new_window_gets_the_templates_of_the_first_project() {
     let (folder, mut rt) = project_with_a_template();
     rt.refresh_template_catalog();
     let commands = rt.build_frame_commands();
-    let [project] = &commands.projects[..] else {
-        panic!("expected one project, got {:?}", commands.projects);
+    let [project, other] = &commands.projects[..] else {
+        panic!("expected two projects, got {:?}", commands.projects);
     };
     assert_eq!((project.name.as_str(), project.active), ("Shop", true));
     assert!(project.location.ends_with("shop.opj"), "{project:?}");
+    assert_eq!((other.name.as_str(), other.active), ("Empty", false));
+    assert!(other.location.ends_with("empty.opj"), "{other:?}");
     let [template] = &commands.project_templates[..] else {
         panic!(
             "expected one template, got {:?}",
