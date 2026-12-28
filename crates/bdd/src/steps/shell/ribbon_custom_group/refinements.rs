@@ -94,7 +94,9 @@ fn open_selected(world: &mut BddWorld) {
         if docs.iter().any(|d| d.active) {
             Ok(())
         } else {
-            Err(format!("expected an active document after Open, got {docs:?}"))
+            Err(format!(
+                "expected an active document after Open, got {docs:?}"
+            ))
         }
     });
 }

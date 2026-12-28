@@ -119,8 +119,7 @@ pub(super) fn choose_panel(world: &mut BddWorld, panel: &str) {
 
 /// Choose the panel only when its mark is not yet right.
 pub(super) fn set_panel(world: &mut BddWorld, panel: &'static str, on: bool) {
-    if panel == "User Commands" && view(world).list().is_some() && view(world).row(panel).is_err()
-    {
+    if panel == "User Commands" && view(world).list().is_some() && view(world).row(panel).is_err() {
         close_menus(world);
     }
     if view(world).list().is_none() {
