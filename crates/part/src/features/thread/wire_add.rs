@@ -55,12 +55,12 @@ pub(crate) fn wire_add(
 fn resolve_thread_face(
     part: &EvaluatedPart,
     args: &Thread,
-) -> Result<(Vec<u8>, Vec<u8>, bool, f64), DomainError> {
+) -> Result<(Vec<u8>, Vec<u8>, bool), DomainError> {
     let face = decode_wire_ref(&args.face_ref, "thread faceRef")?;
     let mut picked = face_selection(part, vec![face], None, "thread")?;
     let face = picked.keys.remove(0);
-    let (internal, face_length) = round_surface(part, &face)?;
-    Ok((picked.body, face, internal, face_length))
+    let internal = round_surface(part, &face)?;
+    Ok((picked.body, face, internal))
 }
 
 fn recipe(
@@ -69,10 +69,10 @@ fn recipe(
     v: &Value,
     args: &Thread,
 ) -> Result<ThreadRecipe, DomainError> {
-    let (body, face, internal, face_length) = resolve_thread_face(part, args)?;
+    let (body, face, internal) = resolve_thread_face(part, args)?;
     let spec = specification(args, internal)?;
     let (depth, offset) = span(doc, v)?;
-    require_start_on_face(doc, offset, face_length)?;
+    require_nonnegative_offset(doc, offset)?;
     Ok(assemble_thread_recipe(body, face, (depth, offset), spec))
 }
 
@@ -107,32 +107,26 @@ fn span(
     Ok((Some(length), datum_length(doc, v, "offset")?))
 }
 
-/// Tell if the face is the wall of a hole, and the length of the face along its axis.
-fn round_surface(part: &EvaluatedPart, face: &[u8]) -> Result<(bool, f64), DomainError> {
+/// Tell if the face is the wall of a hole.
+fn round_surface(part: &EvaluatedPart, face: &[u8]) -> Result<bool, DomainError> {
     let (scope, guid) = (part.scope(), part.document_guid());
     let mut bodies = part.evaluation().ordered_bodies();
     let info = bodies.find_map(|body| body.threadable_face_info(scope, guid, face).ok());
-    let info = info
-        .flatten()
-        .map(|info| (info.internal, info.full_depth_cm));
-    info.ok_or_else(|| wire_err("thread faceRef", "a cylindrical or conical face"))
+    let internal = info.flatten().map(|info| info.internal);
+    internal.ok_or_else(|| wire_err("thread faceRef", "a cylindrical or conical face"))
 }
 
-/// A thread that starts after the end of its face would show nothing.
-fn require_start_on_face(
+/// An offset beyond the face length is valid and hides the cosmetic display; negative offsets are not.
+fn require_nonnegative_offset(
     doc: &PartDocument,
     offset: Option<DatumLength>,
-    face_length: f64,
 ) -> Result<(), DomainError> {
     let offset = offset.map(|offset| offset.resolve(doc.parameters()));
     let offset = offset.transpose();
     let offset = offset.map_err(|cause| wire_err("thread offset", cause))?;
     match offset.unwrap_or(0.0) {
-        start if (0.0..face_length).contains(&start) => Ok(()),
-        start => Err(wire_err(
-            format!("thread offset {start} cm"),
-            format!("0 or more, and less than the face length of {face_length} cm"),
-        )),
+        start if start >= 0.0 => Ok(()),
+        start => Err(wire_err(format!("thread offset {start} cm"), "0 or more")),
     }
 }
 
@@ -166,4 +160,19 @@ fn thread_class(given: &str, thread: &NamedThread, internal: bool) -> Result<Str
         let expected = format!("one of {names:?} for an {side} {} thread", thread.standard);
         wire_err(format!("thread class {given:?}"), expected)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::require_nonnegative_offset;
+    use crate::{doc::PartDocument, feature::work_geometry::DatumLength};
+
+    #[test]
+    fn offset_beyond_face_length_is_accepted_and_negative_is_rejected() {
+        let doc = PartDocument::new("ThreadOffset");
+        assert!(require_nonnegative_offset(&doc, None).is_ok());
+        assert!(require_nonnegative_offset(&doc, Some(DatumLength::Constant(0.0))).is_ok());
+        assert!(require_nonnegative_offset(&doc, Some(DatumLength::Constant(9.9))).is_ok());
+        assert!(require_nonnegative_offset(&doc, Some(DatumLength::Constant(-0.1))).is_err());
+    }
 }
