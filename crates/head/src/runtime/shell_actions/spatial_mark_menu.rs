@@ -79,7 +79,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } else {
             return Vec::new();
         };
-        entity_menu_rows(self.workspace.spatial_entity_menu_flags(id, is_point))
+        let mut rows = entity_menu_rows(self.workspace.spatial_entity_menu_flags(id, is_point));
+        if !is_point && self.is_included_curve(id) {
+            push_included_curve_rows(&mut rows);
+        }
+        rows
+    }
+
+    fn is_included_curve(&self, id: u64) -> bool {
+        let Some(part) = self.workspace.active_document().and_then(|it| it.as_part()) else {
+            return false;
+        };
+        part.document()
+            .sketches()
+            .spatial_sketches()
+            .iter()
+            .filter(|s| s.editing())
+            .any(|s| s.included_curves().iter().any(|c| c.id.0 == id))
     }
 
     fn selected_spatial_id(&self, prefix: &str) -> Option<u64> {
@@ -140,6 +156,19 @@ fn entity_menu_rows(flags: EntityMenuFlags) -> Vec<GuiViewportMenuRow> {
     push_spline_rows(is_cv, is_interp, poly, &mut rows);
     push_format_rows(construction, has_curv, &mut rows);
     rows
+}
+
+fn push_included_curve_rows(rows: &mut Vec<GuiViewportMenuRow>) {
+    let repeat = GuiShellAction::Command("Sketch3D.IncludeGeometry");
+    rows.insert(0, row("Repeat Include Geometry", repeat));
+    rows.push(row(
+        "Break Link",
+        GuiShellAction::Command("Sketch3D.BreakLink"),
+    ));
+    rows.push(row(
+        "Find in Browser",
+        GuiShellAction::Command("View.FindInBrowser"),
+    ));
 }
 
 fn push_common_entity_rows(rows: &mut Vec<GuiViewportMenuRow>) {

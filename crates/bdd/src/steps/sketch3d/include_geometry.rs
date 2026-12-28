@@ -92,10 +92,38 @@ fn then_include_geometry_visual_cue(world: &mut BddWorld) {
     assert_status_contains(world, "Select edge or sketch geometry to include");
 }
 
+fn included_curve_midpoint(world: &mut BddWorld) -> [f64; 3] {
+    let sid = active_sketch3d(world);
+    let pts: Vec<[f64; 3]> = super::constraint_ops::entities3d(world, sid)
+        .into_iter()
+        .filter(|e| e.kind == "point")
+        .filter_map(|e| {
+            let p = e.points?.into_iter().next()??;
+            (p.len() >= 3).then(|| [p[0], p[1], p[2]])
+        })
+        .collect();
+    match pts.as_slice() {
+        [a, b, ..] => [
+            (a[0] + b[0]) * 0.5,
+            (a[1] + b[1]) * 0.5,
+            (a[2] + b[2]) * 0.5,
+        ],
+        [a] => *a,
+        [] => [0.0, 0.0, 0.0],
+    }
+}
+
+fn aim_close_at_included_curve(world: &mut BddWorld, tag: &str) {
+    let mid = included_curve_midpoint(world);
+    let eye = [mid[0] + 3.0, mid[1] + 2.0, mid[2] + 5.0];
+    super::constraint_ops::set_camera_view(world, eye, mid, tag);
+}
+
 #[when("the user clicks a model edge")]
 #[when("the user clicks the different model edge")]
 fn when_click_different_model_edge(world: &mut BddWorld) {
-    super::shared_live::click_viewport_offset(world, 25, -15);
+    aim_close_at_included_curve(world, "include-edge-click");
+    super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[then("the command remains ready to include more geometry")]
@@ -116,6 +144,7 @@ fn then_no_separate_include_geometry_browser_row(world: &mut BddWorld) {
 
 #[when("the user right-clicks the included curve in the viewport")]
 fn when_right_click_included_curve_in_viewport(world: &mut BddWorld) {
+    aim_close_at_included_curve(world, "include-curve-rclick");
     super::shared_live::right_click_viewport_offset(world, 0, 0);
 }
 
