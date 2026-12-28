@@ -264,14 +264,6 @@ pub(crate) fn click_ui(world: &mut BddWorld, label: &str) {
     shared::click_ui_widget(world, label);
 }
 
-/// Double-click a live accessible UI widget via native OS input.
-pub(crate) fn double_click_ui(world: &mut BddWorld, label: &str) {
-    ensure_part_doc(world);
-    world
-        .double_click_widget(label)
-        .unwrap_or_else(|e| panic!("double_click_widget({label:?}) failed: {e}"));
-}
-
 /// Tap a named key via native OS input.
 pub(crate) fn tap_named_key(world: &mut BddWorld, key: &str) {
     ensure_part_doc(world);

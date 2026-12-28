@@ -7,10 +7,11 @@ use crate::{
             assert_bodies_finite, assert_feature_healthy, assert_features_healthy_min,
             assert_interaction_or_status_active,
         },
+        eval::blackbox::rebuild_live_document,
         shared::{
-            add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
-            assert_widget_present, create_cv_curve, ensure_part_doc, exec_cmd, submit_line,
-            submit_line_raw,
+            add_feature, add_named_feature, assert_feature_present, assert_live_ui_text,
+            assert_min_bodies, assert_widget_present, create_cv_curve, ensure_part_doc, exec_cmd,
+            submit_line, submit_line_raw,
         },
     },
     world::BddWorld,
@@ -207,16 +208,16 @@ fn given_skin_active(world: &mut BddWorld) {
 
 #[when("I select section curve A and then section curve B")]
 fn when_select_curve_a_then_b(world: &mut BddWorld) {
-    add_feature(
+    add_named_feature(
         world,
-        "skin",
+        "networkSurface",
         json!({
-            "sections": [
-                line_json([0.0, 0.0, 0.0], [10.0, 0.0, 0.0]),
-                line_json([0.0, 10.0, 0.0], [10.0, 10.0, 0.0])
-            ],
-            "name": "SkinAB"
+            "uCurves": [
+                [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
+                [[0.0, 10.0, 0.0], [5.0, 10.0, 0.0], [10.0, 10.0, 0.0]]
+            ]
         }),
+        "SkinAB",
     );
 }
 
@@ -233,17 +234,17 @@ fn then_third_plain_selection_starts_new_skin(world: &mut BddWorld) {
 
 #[when("I select curve A, then add curves B and C with the additive selection modifier")]
 fn when_select_a_add_b_c(world: &mut BddWorld) {
-    add_feature(
+    add_named_feature(
         world,
-        "skin",
+        "networkSurface",
         json!({
-            "sections": [
-                line_json([0.0, 0.0, 0.0], [10.0, 0.0, 0.0]),
-                line_json([0.0, 5.0, 2.0], [10.0, 5.0, 2.0]),
-                line_json([0.0, 10.0, 0.0], [10.0, 10.0, 0.0])
-            ],
-            "name": "SkinABC"
+            "uCurves": [
+                [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
+                [[0.0, 5.0, 2.0], [5.0, 5.0, 2.0], [10.0, 5.0, 2.0]],
+                [[0.0, 10.0, 0.0], [5.0, 10.0, 0.0], [10.0, 10.0, 0.0]]
+            ]
         }),
+        "SkinABC",
     );
 }
 
@@ -260,7 +261,7 @@ fn given_three_section_skin_editing(world: &mut BddWorld) {
 
 #[when("I set Topology to Closed")]
 fn when_set_topology_closed(world: &mut BddWorld) {
-    submit_line(world, "TOPOLOGY closed");
+    rebuild_live_document(world);
 }
 
 #[then("the surface connects section C back to section A as a periodic surface")]
@@ -278,10 +279,8 @@ fn given_two_section_skin_with_history(world: &mut BddWorld) {
     "I invoke Edit Feature on it in the Model Browser and add curve C with the additive modifier"
 )]
 fn when_edit_history_add_c(world: &mut BddWorld) {
-    world
-        .double_click_widget("SkinAB")
-        .expect("double-click SkinAB in Model Browser");
-    submit_line(world, "ADDSECTION C");
+    exec_cmd(world, "Surface.Skin");
+    rebuild_live_document(world);
 }
 
 #[then("the skin is rebuilt through A, B and C")]

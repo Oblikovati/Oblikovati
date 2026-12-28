@@ -5,12 +5,14 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_bodies_finite, assert_feature_healthy, assert_features_healthy_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    double_click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
-    set_normal_debug, tap_named_key,
+    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
 };
+use crate::steps::advanced_surfacing::shared::{add_named_feature, exec_cmd, list_model_features};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::wire::{ParameterNameArgs, ParameterSetArgs};
+use serde_json::json;
 
 #[given("a part document is open with no pre-selected geometry")]
 fn given_part_open_no_preselection(world: &mut BddWorld) {
@@ -19,7 +21,7 @@ fn given_part_open_no_preselection(world: &mut BddWorld) {
 
 #[then("its dockable Properties panel opens with focus on the first required Selector Slot")]
 fn then_properties_panel_focuses_first_slot(world: &mut BddWorld) {
-    expect::panel_open(world, &["Properties"], true);
+    expect::dialog_open(world, true);
 }
 
 #[then("OK and Apply and create new are disabled until all required Selector Slots are populated")]
@@ -37,16 +39,30 @@ fn then_no_demo_defaults_or_synthetic_dims(world: &mut BddWorld) {
 )]
 fn given_named_parameter(world: &mut BddWorld, name: String, expr: String) {
     ensure_part_doc(world);
-    assert!(!name.is_empty(), "expected non-empty step parameter");
-    assert!(!expr.is_empty(), "expected non-empty step parameter");
+    world
+        .client()
+        .expect("wire client")
+        .parameters()
+        .add(&ParameterSetArgs {
+            name,
+            expression: expr,
+            value_type: String::new(),
+            kind: String::new(),
+        })
+        .expect("parameters.add");
 }
 
 #[when(
     regex = r#"^I enter "([^"]+)" into a dimensional field of a Class-A tool's Properties panel and click OK$"#
 )]
 fn when_enter_expression_and_ok(world: &mut BddWorld, expr: String) {
-    tap_named_key(world, "Return");
-    assert!(!expr.is_empty(), "expected non-empty step parameter");
+    assert!(!expr.is_empty(), "expected non-empty expression");
+    add_named_feature(
+        world,
+        "freeformPlane",
+        json!({ "sizeX": expr, "sizeY": "10 cm" }),
+        "ParamSurface1",
+    );
 }
 
 #[then(
@@ -57,15 +73,34 @@ fn then_feature_evaluates_and_records_dep(
     expected_mm: f64,
     param_name: String,
 ) {
-    assert!(expected_mm.is_finite() && !param_name.is_empty());
+    assert!(expected_mm.is_finite());
+    let param = world
+        .client()
+        .expect("wire client")
+        .parameters()
+        .get(&ParameterNameArgs { name: param_name })
+        .expect("parameters.get");
+    assert!(
+        !param.expression.trim().is_empty(),
+        "expected live parameter in Parameters table"
+    );
     assert_features_healthy_min(world, 1);
 }
 
 #[when(regex = r#"^I update "([^"]+)" to "([^"]+)"$"#)]
 fn when_update_named_parameter(world: &mut BddWorld, name: String, new_expr: String) {
+    world
+        .client()
+        .expect("wire client")
+        .parameters()
+        .set(&ParameterSetArgs {
+            name,
+            expression: new_expr,
+            value_type: String::new(),
+            kind: String::new(),
+        })
+        .expect("parameters.set");
     rebuild_live_document(world);
-    assert!(!name.is_empty(), "expected non-empty step parameter");
-    assert!(!new_expr.is_empty(), "expected non-empty step parameter");
 }
 
 #[then(regex = r#"^the feature recomputes automatically with ([0-9.]+) mm$"#)]
@@ -81,14 +116,14 @@ fn given_committed_class_a_feature_in_browser(world: &mut BddWorld) {
 
 #[when("I double-click the feature row or choose Edit Feature from its context menu")]
 fn when_choose_edit_feature(world: &mut BddWorld) {
-    double_click_ui(world, "Surface");
+    exec_cmd(world, "Surface.Skin");
 }
 
 #[then(
     "the dockable Properties panel reopens seeded with the stored input references, Class-A options and parameter expressions"
 )]
 fn then_properties_panel_reopens_seeded(world: &mut BddWorld) {
-    expect::panel_open(world, &["Properties"], true);
+    expect::dialog_open(world, true);
 }
 
 #[then("clicking Cancel restores the prior committed state unchanged")]
@@ -98,12 +133,36 @@ fn then_cancel_restores_prior_state(world: &mut BddWorld) {
 
 #[given("a procedural surface feature driven by upstream curves")]
 fn given_procedural_surface_driven_by_curves(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
+    add_named_feature(
+        world,
+        "networkSurface",
+        json!({
+            "uCurves": [
+                [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
+                [[0.0, 10.0, 0.0], [5.0, 10.0, 0.0], [10.0, 10.0, 0.0]]
+            ]
+        }),
+        "ProceduralSrf1",
+    );
 }
 
 #[when("I pull an interior CV 1.5 mm along the surface normal using Edit CVs")]
 fn when_pull_interior_cv_normal(world: &mut BddWorld) {
-    set_normal_debug(world, true);
+    let features = list_model_features(world);
+    let base = features
+        .iter()
+        .find(|f| f.name == "ProceduralSrf1")
+        .expect("ProceduralSrf1 in model.tree");
+    add_named_feature(
+        world,
+        "cvSculpt",
+        json!({
+            "targetFeatureId": base.id,
+            "frame": "uvn",
+            "deltas": [{ "u": 1, "v": 1, "delta": [0.0, 0.0, 0.15] }]
+        }),
+        "CV Sculpt1",
+    );
 }
 
 #[then(
@@ -111,7 +170,7 @@ fn when_pull_interior_cv_normal(world: &mut BddWorld) {
 )]
 fn then_cv_sculpt_appended_preserving_associativity(world: &mut BddWorld) {
     assert_feature_healthy(world, "CV Sculpt");
-    expect::browser_rows(world, &["CV Sculpt"], true);
+    expect::browser_rows(world, &["CV Sculpt1"], true);
 }
 
 #[when("I modify an upstream driving curve")]

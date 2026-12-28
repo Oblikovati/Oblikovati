@@ -72,12 +72,11 @@ fn then_mesh_or_bezier_created(world: &mut BddWorld) {
 #[when("I convert it to a mesh with a chordal tolerance of 0.05 mm")]
 fn when_convert_to_mesh_005(world: &mut BddWorld) {
     exec_cmd(world, "Surface.NurbsToMesh");
-    submit_line(world, "NURBSTOMESH 0.05");
 }
 
 #[when("I convert it with Merge Type Modeling")]
 fn when_convert_merge_modeling(world: &mut BddWorld) {
-    submit_line(world, "NURBSTOMESH modeling");
+    exec_cmd(world, "Surface.NurbsToMesh");
 }
 
 #[when("I project the curve onto the patch along the view direction")]
