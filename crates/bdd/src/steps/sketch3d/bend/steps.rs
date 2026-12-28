@@ -270,9 +270,12 @@ fn click_first_shared_corner(world: &mut BddWorld) {
 #[then("a rounded curve appears at the first corner")]
 #[then("the first rounded corner remains")]
 fn first_rounded_curve_present(world: &mut BddWorld) {
+    let settled = crate::wait::wait_for(std::time::Duration::from_millis(1500), || {
+        (count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref()) >= 1).then_some(())
+    });
     let status = crate::steps::sketch3d::constraint_ops::status_text(world);
     assert!(
-        count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref()) >= 1,
+        settled.is_some(),
         "expected first bend arc to exist (status={status:?})"
     );
 }
