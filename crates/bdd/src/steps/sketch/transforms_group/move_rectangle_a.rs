@@ -185,7 +185,17 @@ fn given_both_prompt(world: &mut BddWorld) {
 #[when("the user selects the moved rectangle left edge and its lower endpoint as base")]
 #[when("the user selects the moved edge and its lower endpoint as base")]
 fn when_select_moved_edge_base(world: &mut BddWorld) {
-    ops::run_transform(world, "move", [10.0, 0.0], "");
+    ops::invoke_command(world, "Sketch.Move");
+    super::super::pick::look_at_sketch(world);
+    super::super::pick::click(
+        world,
+        super::super::pick::Target::Edge(super::super::pick::Side::Left),
+    );
+    ops::click_ui(world, "Base Point");
+    super::super::pick::click(
+        world,
+        super::super::pick::Target::Edge(super::super::pick::Side::Left),
+    );
 }
 
 #[then("the MCAD Software asks whether existing dimensions should be relaxed if necessary")]

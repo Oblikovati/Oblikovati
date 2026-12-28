@@ -10,6 +10,7 @@ use cucumber::{given, then, when};
 #[when("the user clicks Yes and selects the second marked target")]
 fn when_click_yes_and_target_2(world: &mut BddWorld) {
     ops::click_ui(world, "Yes");
+    super::super::pick::click(world, super::super::pick::Target::Empty);
 }
 
 #[then("the loop widens further with linked geometry shifted")]
