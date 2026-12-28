@@ -29,28 +29,30 @@ pub fn resolve_curve_ref<S: crate::eval_source::PartEvalSource + ?Sized>(
 
 /// Resolve a `SurfacingGeometryRef` curve strictly before `before_feature`.
 pub(crate) fn resolve_curve_ref_before(
-    snapshot: &DocumentSnapshot,
+    snap: &DocumentSnapshot,
     r: &SurfacingGeometryRef,
-    before_feature: Option<FeatureId>,
+    before: Option<FeatureId>,
 ) -> Result<NurbsCurve3D, String> {
+    if let Some(res) = try_resolve_sketch_curve(snap, r) {
+        return res;
+    }
     match r {
-        SurfacingGeometryRef::SketchCurve { .. } => resolve_sketch_curve_ref(snapshot, r),
         SurfacingGeometryRef::ModelEdge {
             feature,
             feature_id,
             edge_index,
             ..
-        } => resolve_model_edge(snapshot, feature, *feature_id, *edge_index, before_feature),
+        } => resolve_model_edge(snap, feature, *feature_id, *edge_index, before),
         other => Err(format!(
             "expected sketchCurve or modelEdge reference, got {other:?}"
         )),
     }
 }
 
-fn resolve_sketch_curve_ref(
-    snapshot: &DocumentSnapshot,
+fn try_resolve_sketch_curve(
+    snap: &DocumentSnapshot,
     r: &SurfacingGeometryRef,
-) -> Result<NurbsCurve3D, String> {
+) -> Option<Result<NurbsCurve3D, String>> {
     let SurfacingGeometryRef::SketchCurve {
         sketch,
         sketch_id,
@@ -58,13 +60,13 @@ fn resolve_sketch_curve_ref(
         reference_key,
     } = r
     else {
-        unreachable!()
+        return None;
     };
     let place = (
         entity_index.unwrap_or(0),
         entity_of(reference_key.as_deref()),
     );
-    resolve_sketch_curve(snapshot, sketch, *sketch_id, place)
+    Some(resolve_sketch_curve(snap, sketch, *sketch_id, place))
 }
 
 /// Resolve a `SurfacingGeometryRef` (surface body/face) into its latest `(NurbsSurfacePatch, Option<BrepBodyModel>)`

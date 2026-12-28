@@ -144,44 +144,29 @@ fn resolve_selected_faces(
 }
 
 fn apply_operation(
-    shape: &Shape,
-    tracked: &[Shape],
+    s: &Shape,
+    t: &[Shape],
     (op, faces): (&DirectEditOperationKind, &[Shape]),
 ) -> Result<(Shape, Vec<Shape>), String> {
-    use DirectEditOperationKind as Op;
-    match op {
-        Op::Scale { .. } => apply_scale_variant(shape, tracked, op),
-        Op::Move { translation, .. } => apply_move_op(shape, tracked, faces, *translation),
-        Op::Rotate { .. } => apply_rotate_variant(shape, tracked, op),
-        Op::Size { .. } | Op::Delete { .. } => Err(format!(
+    if let Some(res) = try_apply_scale(s, t, op).or_else(|| try_apply_rotate(s, t, op)) {
+        return res;
+    }
+    match *op {
+        DirectEditOperationKind::Move { translation, .. } => {
+            apply_move_op(s, t, faces, translation)
+        }
+        _ => Err(format!(
             "direct edit {}: expected {FACE_EDIT_EXPECTED}",
             op.mode().label()
         )),
     }
 }
 
-fn apply_rotate_variant(
-    shape: &Shape,
-    tracked: &[Shape],
+fn try_apply_scale(
+    s: &Shape,
+    t: &[Shape],
     op: &DirectEditOperationKind,
-) -> Result<(Shape, Vec<Shape>), String> {
-    let DirectEditOperationKind::Rotate {
-        origin,
-        axis,
-        angle_deg,
-        ..
-    } = *op
-    else {
-        unreachable!()
-    };
-    apply_rotate_op(shape, tracked, origin, axis, angle_deg)
-}
-
-fn apply_scale_variant(
-    shape: &Shape,
-    tracked: &[Shape],
-    op: &DirectEditOperationKind,
-) -> Result<(Shape, Vec<Shape>), String> {
+) -> Option<Result<(Shape, Vec<Shape>), String>> {
     let DirectEditOperationKind::Scale {
         mode,
         uniform,
@@ -189,12 +174,29 @@ fn apply_scale_variant(
         base,
     } = *op
     else {
-        unreachable!()
+        return None;
     };
-    apply_scale_op(shape, tracked, mode, uniform, factors, base)
+    Some(scale_op(s, t, mode, uniform, factors, base))
 }
 
-fn apply_scale_op(
+fn try_apply_rotate(
+    s: &Shape,
+    t: &[Shape],
+    op: &DirectEditOperationKind,
+) -> Option<Result<(Shape, Vec<Shape>), String>> {
+    let DirectEditOperationKind::Rotate {
+        origin,
+        axis,
+        angle_deg,
+        ..
+    } = *op
+    else {
+        return None;
+    };
+    Some(rotate_op(s, t, origin, axis, angle_deg))
+}
+
+fn scale_op(
     shape: &Shape,
     tracked: &[Shape],
     mode: DirectEditScaleMode,
@@ -229,7 +231,7 @@ fn apply_move_op(
     apply_rigid_transform(shape, tracked, trsf, false)
 }
 
-fn apply_rotate_op(
+fn rotate_op(
     shape: &Shape,
     tracked: &[Shape],
     origin: [f64; 3],
