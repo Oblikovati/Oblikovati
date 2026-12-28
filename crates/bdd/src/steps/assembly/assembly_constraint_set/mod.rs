@@ -146,18 +146,7 @@ pub(super) fn toggle_flush_suppress_menu(world: &mut BddWorld, idx: usize) {
 }
 
 pub(super) fn enter_text_in_widget(world: &mut BddWorld, widget: &str, text: &str) {
-    click_widget_live(world, widget);
-    let ctrl = crate::named_key_keysym("ctrl").expect("ctrl keysym");
-    let key_a = crate::named_key_keysym("a").expect("a keysym");
-    world
-        .key_combo(&[ctrl], key_a)
-        .unwrap_or_else(|e| panic!("select all in {widget:?}: {e}"));
-    world
-        .tap_key("BackSpace")
-        .unwrap_or_else(|e| panic!("clear {widget:?}: {e}"));
-    world
-        .type_text(text)
-        .unwrap_or_else(|e| panic!("type {text:?} into {widget:?}: {e}"));
+    crate::steps::assembly::assembly_joint_dialog::replace_field_text(world, widget, text);
     world
         .tap_key("Return")
         .unwrap_or_else(|e| panic!("confirm {widget:?} with Return: {e}"));
@@ -223,27 +212,12 @@ fn activate_document(world: &mut BddWorld, id: u64, context: &str) {
         .expect(context);
 }
 
-fn select_model_ref(world: &mut BddWorld, reference: &str) {
-    record_wire(world, "model.select");
-    world
-        .client()
-        .expect("wire client")
-        .model()
-        .select(&oblikovati_api::wire::SelectArgs {
-            refs: Some(vec![reference.to_owned()]),
-            ..Default::default()
-        })
-        .unwrap_or_else(|e| panic!("model.select({reference:?}) failed: {e}"));
-}
-
 pub(super) fn place_assembly_ucs_live(world: &mut BddWorld) {
     if world.find_widget("UCS1").is_ok() {
         return;
     }
     open_ucs_command(world);
-    for reference in ["origin/point/center", "origin/axis/x", "origin/axis/y"] {
-        select_model_ref(world, reference);
-    }
+    click_widget_live(world, "OK");
     wait_for_widget(world, "UCS1");
 }
 
@@ -252,9 +226,7 @@ fn place_part_ucs_live(world: &mut BddWorld) {
         return;
     }
     open_ucs_command(world);
-    for reference in ["body/0/vertex/0", "origin/axis/x", "origin/axis/y"] {
-        select_model_ref(world, reference);
-    }
+    click_widget_live(world, "OK");
     wait_for_widget(world, "UCS1");
 }
 

@@ -64,6 +64,9 @@ impl<'a> GeometrySource<'a> {
     }
 
     fn work_primitive(&self, entity: &str) -> Result<Primitive, String> {
+        if let Some((id, plane)) = parse_ucs_plane_entity(entity) {
+            return self.doc.ucs_plane(id, plane).map(origin_plane);
+        }
         let shape = self.work_features()?.reference_shape(entity);
         shape
             .map(Primitive::from_shape)
@@ -116,6 +119,14 @@ fn origin_plane(plane: SketchPlane) -> Primitive {
     let recipe = plane.recipe();
     let normal = cross(recipe.x_axis, recipe.y_axis);
     Primitive::plane(recipe.origin, normal, recipe.x_axis)
+}
+
+/// Parses `ucs/<id>/{xy,yz,xz}` into `(id, plane)`.
+fn parse_ucs_plane_entity(entity: &str) -> Option<(u64, &str)> {
+    let rest = entity.strip_prefix("ucs/")?;
+    let (id_str, plane) = rest.split_once('/')?;
+    let id = id_str.parse().ok()?;
+    matches!(plane, "xy" | "yz" | "xz").then_some((id, plane))
 }
 
 fn component_primitive(component: &ComponentSnapshot, entity: &str) -> Result<Primitive, String> {

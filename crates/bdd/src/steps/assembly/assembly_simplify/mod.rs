@@ -260,7 +260,28 @@ pub(super) fn user_chooses_simplify(world: &mut BddWorld) {
 
 #[when("the user clicks Cancel")]
 fn user_clicks_cancel(world: &mut BddWorld) {
-    click_button(world, "Cancel");
+    if world.assembly.active_dialog.as_deref() == Some(SIMPLIFY_WINDOW) {
+        click_button(world, "Cancel");
+        expect::dialog_absent(world, SIMPLIFY_WINDOW);
+        world.assembly.active_dialog = None;
+        return;
+    }
+    let found = wait_for(PATIENCE, || {
+        let nodes = world.query_widgets().ok()?;
+        let button = |label: &str| {
+            nodes
+                .iter()
+                .rev()
+                .find(|n| n.name == label && n.role == "button" && n.center().is_some())
+                .and_then(|n| n.center())
+        };
+        button("Cancel").or_else(|| button("Done"))
+    });
+    if let Some(center) = found {
+        world.click_at(center).expect("click Cancel or Done");
+    } else {
+        click_button(world, "Cancel");
+    }
     expect::dialog_absent(world, SIMPLIFY_WINDOW);
     world.assembly.active_dialog = None;
 }

@@ -108,7 +108,17 @@ fn then_edit_opens_assembly_flush_zero(world: &mut BddWorld) {
 fn then_first_entry_displays_5mm(world: &mut BddWorld) {
     let names = browser_flush_names(world);
     let first = names.first().expect("expected first Flush relationship");
-    wait_for_widget(world, &format!("{first} (5.000 mm)"));
+    let found = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
+        let nodes = world.query_widgets().ok()?;
+        nodes
+            .into_iter()
+            .any(|n| n.name == *first && n.value.contains("5.000 mm"))
+            .then_some(())
+    });
+    assert!(
+        found.is_some(),
+        "expected browser row {first:?} to display 5.000 mm"
+    );
 }
 
 #[then("the two other generated Flush entries remain visible")]

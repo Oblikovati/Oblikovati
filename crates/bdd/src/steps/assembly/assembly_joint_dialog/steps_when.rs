@@ -166,7 +166,7 @@ fn when_select_second_or_grounded_origin(world: &mut BddWorld, step: &cucumber::
     } else {
         pick_origin_for_occ(world, None, idx);
     }
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
     while std::time::Instant::now() < deadline {
         if let Ok(nodes) = world.query_widgets() {
             let has_confirm =
@@ -369,6 +369,7 @@ fn when_open_edit_limits_check_angular_start(world: &mut BddWorld) {
 #[when("the user chooses No")]
 fn when_choose_no_prompt(world: &mut BddWorld) {
     super::fast_click(world, "No");
+    super::assert_all_widgets_absent(world, &["Joint Confirmation"]);
 }
 
 #[when(

@@ -5,8 +5,11 @@
 use super::AssemblyDocument;
 use crate::document_ops::doc_err;
 use oblikovati_api::wire::ConstraintGeomRef;
-use oblikovati_foundation::{Document, DomainError};
-use oblikovati_part::{EvaluatedPart, PartDocument, PartEvaluationService, PartFeatureGraph};
+use oblikovati_foundation::{DatumFeatureId, Document, DomainError};
+use oblikovati_part::{
+    EvaluatedPart, PartDocument, PartEvaluationService, PartFeatureDefinition, PartFeatureGraph,
+};
+use oblikovati_sketch::SketchPlane;
 
 impl AssemblyDocument {
     /// A part with the identity, the parameters, the sketches, and the work features of this
@@ -88,6 +91,43 @@ impl AssemblyDocument {
     pub(crate) fn evaluate_work_features(&self) -> Result<EvaluatedPart, DomainError> {
         let mut part = self.lend_part()?;
         PartEvaluationService::new().evaluate(&mut part)
+    }
+
+    /// Authored User Coordinate Systems belonging to this assembly, in creation order (#4433).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// let doc = oblikovati_assembly::AssemblyDocument::new(DocumentId::new(1).unwrap(), "A");
+    /// assert!(doc.ucs_feature_rows().is_empty());
+    /// ```
+    pub fn ucs_feature_rows(&self) -> Vec<(DatumFeatureId, String, bool)> {
+        let Ok(features) = self.work_features() else {
+            return Vec::new();
+        };
+        features
+            .features()
+            .iter()
+            .filter(|node| matches!(node.definition(), PartFeatureDefinition::Ucs(_)))
+            .map(|node| (node.id(), node.name().to_owned(), node.suppressed()))
+            .collect()
+    }
+
+    /// Resolve one local plane (`xy`, `yz`, `xz`) of an assembly UCS by feature ID (#4433).
+    pub(crate) fn ucs_plane(&self, id: u64, plane: &str) -> Result<SketchPlane, String> {
+        let features = self.work_features().map_err(|e| e.to_string())?;
+        let node = features.features().iter().find(|n| n.id().0 == id);
+        let node = node.ok_or_else(|| format!("assembly UCS {id} not found"))?;
+        let PartFeatureDefinition::Ucs(ucs) = node.definition() else {
+            return Err(format!("feature {id} is not a UCS"));
+        };
+        let frame = ucs.resolved();
+        match plane {
+            "xy" => frame.xy_plane(),
+            "yz" => frame.yz_plane(),
+            "xz" => frame.xz_plane(),
+            _ => Err(format!("unknown UCS plane {plane:?}")),
+        }
     }
 
     fn work_features(&self) -> Result<PartFeatureGraph, DomainError> {

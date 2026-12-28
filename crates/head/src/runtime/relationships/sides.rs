@@ -26,10 +26,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         })
     }
 
-    /// The browser names a work feature of the assembly `feature:4`, and a relationship `plane/4`.
+    /// The browser names a work feature of the assembly `feature:4`, and a relationship `plane/4`
+    /// or `ucs/4`.
     fn work_feature_item(&mut self, item: &str) -> Result<String, String> {
-        if !matches!(ModelItem::of(item), ModelItem::FeatureRow(_)) {
+        let ModelItem::FeatureRow(id) = ModelItem::of(item) else {
             return Ok(item.to_owned());
+        };
+        if self
+            .frame
+            .projection
+            .browser_features()
+            .iter()
+            .any(|row| row.id.0 == id && row.kind == "UCS")
+        {
+            return Ok(format!("ucs/{id}"));
         }
         let found = self.workspace.row_item(SelectorKind::AnyEntity, item);
         found.map_err(|cause| cause.to_string())

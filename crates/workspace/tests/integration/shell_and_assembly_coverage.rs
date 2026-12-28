@@ -67,7 +67,7 @@ fn verify_document_properties(host: &dyn Caller, doc_id: u64) {
         METHOD_DOCUMENTS_LIST_PROPERTIES,
         json!({"document": doc_id}),
     );
-    assert!(initial["properties"].is_null(), "{initial}");
+    assert_eq!(initial["properties"], json!([]), "{initial}");
     let updated = call(
         host,
         METHOD_DOCUMENTS_SET_PROPERTY,

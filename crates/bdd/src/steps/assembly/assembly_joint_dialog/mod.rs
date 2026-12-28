@@ -267,6 +267,7 @@ fn accept_second_joint(world: &mut BddWorld) {
     if !list_joints(world).is_empty() {
         let _ = wait_for_widget(world, "Joint Confirmation");
         fast_click(world, "Yes");
+        assert_all_widgets_absent(world, &["Joint Confirmation"]);
     }
 }
 

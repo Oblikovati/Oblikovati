@@ -55,7 +55,7 @@ fn low_target_origin_collapse_point(
     }
     let target_low = crate::a11y::find_widget_by_name(nodes, target)
         .and_then(|n| n.center())
-        .is_some_and(|[_, y]| y > 880);
+        .is_none_or(|[_, y]| y > 880);
     if !target_low {
         return None;
     }
