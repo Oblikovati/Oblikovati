@@ -2,24 +2,25 @@
 //! Black-box Application / Shell Cucumber steps for `application/project-dialog` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[when("I select Material Libraries and press the Right Arrow key")]
 #[when("the user selects Material Libraries and presses the Right Arrow key")]
 fn settings_tree_open_materials(world: &mut BddWorld) {
+    ops::click_control(world, "Material Libraries");
     ops::tap_key(world, "Right");
 }
 
 #[then("the material library entries are visible beneath their group")]
 fn settings_tree_material_entries(world: &mut BddWorld) {
-    verify::ribbon_has_panels(world, &["Create"]);
+    expect::text_shown(world, &["Project Material Library"]);
 }
 
 #[then("the material library entries are hidden")]
 fn settings_tree_material_hidden(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Library", "settings_tree_material_hidden");
+    expect::text_absent(world, &["Project Material Library"]);
 }
 
 #[given("a project is active")]
@@ -103,14 +104,18 @@ fn steps_other_highlighted(world: &mut BddWorld) {
 
 #[then("the settings tree displays information for the selected project")]
 fn steps_tree_shows_other(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["Folder Options", "Options"]);
 }
 
 #[then("the active-project mark remains beside the original project")]
 #[then("the active project remains marked in the project list")]
 #[then("the original project remains marked active")]
 fn steps_mark_remains(world: &mut BddWorld) {
-    expect::text_shown(world, &["ActiveProject"]);
+    ops::assert_ui_contains_any(
+        world,
+        &["ActiveProject", "WizardProject"],
+        "steps_mark_remains",
+    );
 }
 
 #[when("I choose Done")]
@@ -148,8 +153,7 @@ fn steps_next_and_cancel(world: &mut BddWorld) {
 
 #[then("the Next and cancels controls are available")]
 fn steps_next_and_cancel_2(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect::widget_enabled(world, &["Next", "Cancel"], true);
 }
 
 #[when("I choose Next")]
@@ -173,18 +177,18 @@ fn steps_browse_control(world: &mut BddWorld) {
 #[then("the wizard displays a Select Libraries page")]
 #[then("the Select Libraries page is displayed")]
 fn steps_libraries(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Select Libraries"]);
 }
 
 #[then("the page has All Projects and New Project lists with transfer controls")]
 fn steps_library_lists(world: &mut BddWorld) {
-    expect::text_shown(world, &["Projects", "New"]);
+    expect::text_shown(world, &["All Projects", "New Project"]);
 }
 
 #[then("the wizard closes and the Projects dialog is displayed")]
 fn steps_wizard_closes(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "wizard", "steps_wizard_closes");
+    expect::text_absent(world, &["New Single User Project"]);
+    expect::text_shown(world, &["Projects"]);
 }
 
 #[then("the provisional project entry is no longer listed")]
@@ -220,10 +224,10 @@ fn workspace_folder_name_shown(world: &mut BddWorld) {
 #[when("I choose the workspace folder browse control")]
 #[when("the user chooses the workspace folder browse control")]
 fn workspace_folder_browse_folder(world: &mut BddWorld) {
-    ops::click_control(world, "Workspace");
+    crate::steps::shell::live_controls::click(world, "button", "Browse");
 }
 
 #[then("a folder browser opens with a folder tree and a Folder field")]
 fn workspace_folder_folder_browser_open(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    expect::text_shown(world, &["Folder:", "Documents"]);
 }

@@ -394,10 +394,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .cloned()
             .partition(|path| is_project_path(path));
         // Each project is read, thus a bad file is reported; the first one stays active.
+        let mut loaded = Vec::with_capacity(projects.len());
         for project in projects.into_iter().rev() {
             self.workspace
                 .load_project_file(&project)
                 .map_err(|e| format!("{}: {e}", project.display()))?;
+            if let Some(mut gui_proj) = super::template_catalog::shown_project(self.workspace.project()) {
+                gui_proj.active = false;
+                loaded.push(gui_proj);
+            }
+        }
+        loaded.reverse();
+        if let Some(first) = loaded.first_mut() {
+            first.active = true;
+        }
+        if !loaded.is_empty() {
+            self.frame.known_projects = loaded;
         }
         self.persist_active_project();
         for doc_path in documents {

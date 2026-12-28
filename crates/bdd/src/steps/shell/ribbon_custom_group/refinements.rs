@@ -16,6 +16,17 @@ fn empty_part(world: &mut BddWorld) {
 #[given("a template is selected with its details displayed")]
 fn template_selected(world: &mut BddWorld) {
     ensure_live_part(world);
+    if world.find_widget("Document type:").is_err() {
+        if world.find_widget("Metric").is_ok() {
+            click_control(world, "Metric");
+        }
+        for tile in ["Standard (mm).opd", "Standard metric part", "Part"] {
+            if world.find_widget(tile).is_ok() {
+                click_control(world, tile);
+                break;
+            }
+        }
+    }
     assert_ribbon_populated(world);
 }
 
