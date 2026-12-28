@@ -23,6 +23,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch3D.Start" | "Sketch.Create3D" => self.start_spatial_sketch()?,
             "Sketch3D.Edit" => self.edit_chosen_spatial_sketch()?,
             "Sketch3D.Finish" => self.finish_spatial_sketch()?,
+            "Sketch3D.Construction" => self.toggle_spatial_construction()?,
+            "Sketch3D.PolygonVisibility" => self.toggle_spatial_polygon_visibility()?,
             _ => return Ok(false),
         }
         Ok(true)
@@ -62,6 +64,39 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.dismiss_all_domain_panels(false);
         let args = Sketch3DArgs { sketch_index };
         self.run_request(&WireRequest::new(METHOD_SKETCH3_D_EXIT_EDIT, &args)?)?;
+        self.status_message = "Ready".into();
+        Ok(())
+    }
+
+    fn toggle_spatial_construction(&mut self) -> Result<(), String> {
+        if self.open_spatial_sketch().is_none() {
+            return Err("Construction: expected an open 3D sketch".into());
+        }
+        let ids: Vec<u64> = self
+            .selected_model_items()
+            .iter()
+            .filter_map(|item| item.strip_prefix("entity:")?.parse().ok())
+            .collect();
+        if !ids.is_empty() && self.workspace.toggle_spatial_construction(&ids).map_err(|e| e.to_string())? {
+            self.sync_display_from_workspace()?;
+        }
+        self.status_message = "Ready".into();
+        Ok(())
+    }
+
+    fn toggle_spatial_polygon_visibility(&mut self) -> Result<(), String> {
+        if self.open_spatial_sketch().is_none() {
+            return Err("Polygon Visibility: expected an open 3D sketch".into());
+        }
+        let id = self
+            .selected_model_items()
+            .iter()
+            .find_map(|item| item.split_once(':')?.1.parse().ok());
+        if let Some(id) = id
+            && self.workspace.toggle_spatial_polygon_visibility(id).map_err(|e| e.to_string())?
+        {
+            self.sync_display_from_workspace()?;
+        }
         self.status_message = "Ready".into();
         Ok(())
     }

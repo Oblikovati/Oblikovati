@@ -220,6 +220,7 @@ const SKETCH2D_MODIFY_IDS: &[&str] = &[
 
 fn sketch3d_panel(action_id: &str) -> &'static str {
     match action_id {
+        "Sketch3D.Construction" => "Format",
         "Sketch3D.Trim" | "Sketch3D.Extend" => "Modify",
         "Sketch3D.Finish" => "Exit",
         id if SKETCH3D_CONSTRAIN_IDS.contains(&id) => "Constrain",

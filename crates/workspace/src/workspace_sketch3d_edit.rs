@@ -47,6 +47,42 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
+    /// Toggle construction format on `entity_ids` in the open 3D sketch as one undo step.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.toggle_spatial_construction(&[1]).is_err());
+    /// ```
+    pub fn toggle_spatial_construction(
+        &mut self,
+        entity_ids: &[u64],
+    ) -> Result<bool, WorkspaceError> {
+        let ids: Vec<SketchEntityId> = entity_ids.iter().copied().map(SketchEntityId).collect();
+        self.run_spatial_line_edit("Construction 3D Sketch", 0, &|sketch, _| {
+            Ok(sketch.toggle_construction(&ids))
+        })
+    }
+
+    /// Toggle control-polygon visibility for the CV spline matching `entity_id` as one undo step.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.toggle_spatial_polygon_visibility(1).is_err());
+    /// ```
+    pub fn toggle_spatial_polygon_visibility(
+        &mut self,
+        entity_id: u64,
+    ) -> Result<bool, WorkspaceError> {
+        let id = SketchEntityId(entity_id);
+        self.run_spatial_line_edit("Polygon Visibility", entity_id, &|sketch, _| {
+            Ok(sketch.toggle_spline_polygon_visibility(id))
+        })
+    }
+
     fn run_spatial_line_edit(
         &mut self,
         label: &str,

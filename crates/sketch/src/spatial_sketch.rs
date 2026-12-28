@@ -22,6 +22,8 @@ pub use dimension::{
 };
 #[path = "spatial_sketch_accessors.rs"]
 mod accessors;
+#[path = "spatial_sketch_format.rs"]
+mod format;
 #[path = "spatial_sketch_edit_helpers.rs"]
 mod edit_helpers;
 #[path = "spatial_sketch_equal.rs"]
