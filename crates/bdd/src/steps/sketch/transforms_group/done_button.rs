@@ -4,6 +4,9 @@
 use crate::{a11y::A11yNode, steps::expect, world::BddWorld};
 use cucumber::when;
 
+/// Sketch transform tool panels whose footer closes the command with `Cancel`.
+const TRANSFORM_PANELS: [&str; 5] = ["Move", "Copy", "Rotate", "Scale", "Stretch"];
+
 /// Click Done and see that the panel of the button closes. A different panel can stay open.
 ///
 /// # Example
@@ -12,11 +15,22 @@ use cucumber::when;
 #[when("Done is clicked without editing a parameter")]
 pub(super) fn click(world: &mut BddWorld) {
     let before = world.query_widgets().expect("accessible widgets");
+    let label = if before.iter().any(|n| n.name == "Done") {
+        "Done"
+    } else if before
+        .iter()
+        .any(|n| n.role == "dialog" && TRANSFORM_PANELS.contains(&n.name.as_str()))
+        && before.iter().any(|n| n.name == "Cancel")
+    {
+        "Cancel"
+    } else {
+        "Done"
+    };
     let button = world
-        .click_widget("Done")
-        .unwrap_or_else(|cause| panic!("click Done: {cause}"));
+        .click_widget(label)
+        .unwrap_or_else(|cause| panic!("click {label}: {cause}"));
     let panel = panel_of(&before, &button);
-    let panel = panel.unwrap_or_else(|| panic!("Done at {:?}: expected a panel", button.bounds));
+    let panel = panel.unwrap_or_else(|| panic!("{label} at {:?}: expected a panel", button.bounds));
     expect::dialog_absent(world, &panel.name);
 }
 

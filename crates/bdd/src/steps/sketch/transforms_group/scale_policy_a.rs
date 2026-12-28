@@ -81,7 +81,7 @@ fn displaced_line_approx_original_span(world: &mut BddWorld) {
 #[when("the user restore both policies to Prompt and click Done")]
 #[when("the user restore Prompt policies and click Done")]
 fn user_restore_prompt_and_done(world: &mut BddWorld) {
-    ops::click_ui(world, "Done");
+    super::done_button::click(world);
 }
 
 #[then("the displaced result remains")]

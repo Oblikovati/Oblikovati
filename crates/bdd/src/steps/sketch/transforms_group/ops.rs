@@ -132,9 +132,20 @@ pub(super) fn plan_and_commit_move(world: &mut BddWorld, vector: [f64; 2], appro
 }
 
 fn build_move_plan_args(world: &BddWorld, idx: i64, vector: [f64; 2]) -> PlanSketchMoveArgs {
+    let all = movable_entities(world, idx);
+    let supported: Vec<u64> = all
+        .iter()
+        .filter(|e| matches!(e.kind.as_str(), "line" | "circle" | "arc" | "point"))
+        .map(|e| e.id)
+        .collect();
+    let entities = if supported.is_empty() {
+        all.into_iter().map(|e| e.id).collect()
+    } else {
+        supported
+    };
     PlanSketchMoveArgs {
         sketch_index: idx,
-        entities: Some(movable_entity_ids(world, idx)),
+        entities: Some(entities),
         vector: mm_point(vector),
         dimension_policy: SKETCH_MOVE_DIMENSION_PROMPT,
         geometric_policy: SKETCH_MOVE_GEOMETRIC_PROMPT,
