@@ -16,9 +16,12 @@ use super::inputs_face_key::{resolve_body_face_index, resolve_prism_face_index};
 use super::inputs_resolve::resolve_surface_body_ref_before;
 use super::sketch_curves::extract_sketch2d_entity_curve;
 use crate::feature::{
-    AuthoredFeature, FeatureId, boundary_patch::BoundaryPatchDefinition,
-    non_parametric_base::BrepBodyModel, ruled_surface::RuledSurfaceDefinition,
-    sketch_prism::SketchPrismDefinition, stitch::StitchDefinition,
+    AuthoredFeature, FeatureId,
+    boundary_patch::BoundaryPatchDefinition,
+    non_parametric_base::BrepBodyModel,
+    ruled_surface::RuledSurfaceDefinition,
+    sketch_prism::SketchPrismDefinition,
+    stitch::StitchDefinition,
     thicken_offset::{ThickenDirection, ThickenOffsetDefinition},
     work_geometry::WorkGeometryDefinition,
 };

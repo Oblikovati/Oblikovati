@@ -5,9 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         panel,
-        patterns_work_group::ops::{
-            edge_keys, thicken_face, top_planar_face, work_surface_count,
-        },
+        patterns_work_group::ops::{edge_keys, thicken_face, top_planar_face, work_surface_count},
         preview_view,
         shared::{assert_widget_disabled, assert_widget_visible, click_part_widget},
         solid_pick,
