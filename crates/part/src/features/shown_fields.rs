@@ -105,7 +105,9 @@ fn fillet_shows(field: &str, shown: Shown<'_>) -> bool {
         "radius" | "chain" => mode != "Variable",
         "positions" | "smooth_transition" => mode == "Variable",
         "setback_vertex" | "setback_minimal" => mode == "Corner Setback",
-        "setback_distance" => mode == "Corner Setback" && !shown.is_on("setback_minimal"),
+        "setback_edge_1" | "setback_edge_2" | "setback_edge_3" => {
+            mode == "Corner Setback" && !shown.is_on("setback_minimal")
+        }
         "rho" => shown.choice("section", "Arc") == "Conic",
         _ => true,
     }

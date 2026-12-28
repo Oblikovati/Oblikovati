@@ -121,7 +121,7 @@ fn apply_corner_setback(
     };
     let shape = named_edge_source(sources, vertex_key)?;
     let vertex = martensite_tkbrep::topods::vertex(shape).map_err(|cause| cause.to_string())?;
-    set_vertex_setbacks(maker, &vertex, *minimal, distances)
+    set_vertex_setbacks(maker, &vertex, *minimal, distances, resolved.radius)
 }
 
 fn set_vertex_setbacks(
@@ -129,6 +129,7 @@ fn set_vertex_setbacks(
     vertex: &martensite_tkbrep::topods::Vertex,
     minimal: bool,
     distances: &[f64],
+    radius: f64,
 ) -> Result<(), String> {
     let touching: Vec<i32> = (1..=maker.nb_contours())
         .filter(|&ic| contour_touches(maker, ic, vertex))
@@ -137,9 +138,24 @@ fn set_vertex_setbacks(
         return Err("fillet corner setback: expected a vertex ending a filleted edge".into());
     }
     if !minimal {
-        apply_explicit_setbacks(maker, vertex, &touching, distances)?;
+        apply_explicit_setbacks(maker, vertex, &touching, distances, radius)?;
     }
     Ok(())
+}
+
+/// Relative clearance past the fillet radius so a 90-degree corner setback equal to the radius
+/// does not fail ChFi3d's floating-point neighbour-meeting check.
+const SETBACK_RADIUS_CLEARANCE: f64 = 1.0e-6; // tol:fillet_setback
+/// Relative tolerance for treating an explicit setback as equal to the fillet radius.
+const SETBACK_RADIUS_EQUAL_TOL: f64 = 1.0e-9; // tol:fillet_setback
+
+fn clear_radius_setback(raw: f64, radius: f64) -> f64 {
+    let min_clear = radius * (1.0 + SETBACK_RADIUS_CLEARANCE);
+    if raw >= radius * (1.0 - SETBACK_RADIUS_EQUAL_TOL) && raw < min_clear {
+        min_clear
+    } else {
+        raw
+    }
 }
 
 fn apply_explicit_setbacks(
@@ -147,12 +163,14 @@ fn apply_explicit_setbacks(
     vertex: &martensite_tkbrep::topods::Vertex,
     touching: &[i32],
     distances: &[f64],
+    radius: f64,
 ) -> Result<(), String> {
     for (applied, &ic) in touching.iter().enumerate() {
-        let dist = *distances
+        let raw = *distances
             .get(applied)
             .or_else(|| distances.first())
             .ok_or("fillet corner setback: expected a setback distance")?;
+        let dist = clear_radius_setback(raw, radius);
         maker
             .set_setback(ic, vertex, dist)
             .map_err(|e| e.to_string())?;

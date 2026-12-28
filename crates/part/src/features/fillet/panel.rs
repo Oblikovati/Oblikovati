@@ -42,7 +42,9 @@ const OPTIONAL_FIELDS: &[&str] = &[
     "rho",
     "setback_vertex",
     "setback_minimal",
-    "setback_distance",
+    "setback_edge_1",
+    "setback_edge_2",
+    "setback_edge_3",
     "roll_along_sharp",
     "rolling_ball",
     "preserve_all",
@@ -93,7 +95,11 @@ fn add_setback_args(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), 
     let minimal = input.toggle("setback_minimal")?;
     let distances = match minimal {
         true => Vec::new(),
-        false => vec![input.expression("setback_distance")?],
+        false => vec![
+            input.expression("setback_edge_1")?,
+            input.expression("setback_edge_2")?,
+            input.expression("setback_edge_3")?,
+        ],
     };
     args["cornerSetback"] = json!({
         "vertexRef": vertex,
