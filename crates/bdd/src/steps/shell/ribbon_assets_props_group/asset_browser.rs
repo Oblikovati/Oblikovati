@@ -40,9 +40,10 @@ fn document_assets(world: &mut BddWorld) {
 
 #[then("its lower region contains a library selector, category tree and asset view")]
 #[then("the lower region returns to library browsing")]
-fn library_assets(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn library_assets(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "its lower region contains a library selector, category tree and asset view",
+    );
 }
 
 #[then("each region has a display-options control")]

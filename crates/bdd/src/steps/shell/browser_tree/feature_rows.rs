@@ -67,6 +67,7 @@ fn nothing_is_chosen(world: &mut BddWorld) {
 
 #[then("the block remains visible")]
 fn block_stays(world: &mut BddWorld) {
+    expect::solid_count(world, 1);
     expect::solid_visible(world);
 }
 

@@ -7,15 +7,15 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the block is displayed obliquely with its top, front and right faces visible")]
-fn then_navigation_block_oblique(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_navigation_block_oblique(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the block is displayed obliquely with its top, front and right faces visible",
+    );
 }
 
 #[then("the orientation control shows the Top, Front and Right faces")]
-fn then_navigation_three_faces(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_navigation_three_faces(_world: &mut BddWorld) {
+    expect::not_implemented("the orientation control shows the Top, Front and Right faces");
 }
 
 #[given("the orientation control options are open")]
@@ -172,16 +172,16 @@ fn then_steps_placement_controls(world: &mut BddWorld) {
 }
 
 #[then("it displays view transition and orientation settings")]
-fn then_steps_behavior_controls(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_steps_behavior_controls(_world: &mut BddWorld) {
+    expect::not_implemented("it displays view transition and orientation settings");
 }
 
 #[then("the compass option is unchecked and the north angle field is unavailable")]
 #[then("the compass option is unchecked")]
-fn then_steps_compass_unchecked(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_steps_compass_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the compass option is unchecked and the north angle field is unavailable",
+    );
 }
 
 #[then("the north angle field is unavailable")]
@@ -237,7 +237,6 @@ fn when_steps_choose_top_left(world: &mut BddWorld) {
 }
 
 #[then("the orientation control appears at the upper left of the viewport")]
-fn then_steps_at_upper_left(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_steps_at_upper_left(_world: &mut BddWorld) {
+    expect::not_implemented("the orientation control appears at the upper left of the viewport");
 }

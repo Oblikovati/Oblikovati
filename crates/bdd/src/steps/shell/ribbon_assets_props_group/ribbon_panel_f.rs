@@ -7,9 +7,8 @@ use crate::world::BddWorld;
 use cucumber::{then, when};
 
 #[then("an additional command area opens below the panel over the viewport")]
-fn additional_below(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn additional_below(_world: &mut BddWorld) {
+    expect::not_implemented("an additional command area opens below the panel over the viewport");
 }
 
 #[then("the solid bodies and model browser remain visible")]

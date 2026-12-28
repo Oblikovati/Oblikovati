@@ -110,9 +110,8 @@ fn type_lowercase_a(world: &mut BddWorld) {
 }
 
 #[then("a appears in the editor and the live canvas preview")]
-fn preview_glyph_is_visible(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn preview_glyph_is_visible(_world: &mut BddWorld) {
+    expect::not_implemented("a appears in the editor and the live canvas preview");
 }
 
 #[then("Format Text closes and the pending text preview disappears")]
@@ -158,9 +157,8 @@ fn uppercase_selected_content(world: &mut BddWorld) {
 }
 
 #[then("AB appears in the editor and preview")]
-fn uppercase_preview_changes(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn uppercase_preview_changes(_world: &mut BddWorld) {
+    expect::not_implemented("AB appears in the editor and preview");
 }
 
 #[when(
@@ -199,9 +197,10 @@ fn text13_select_all_and_bold(world: &mut BddWorld) {
 }
 
 #[then("the editor and live preview thicken without changing the entered characters")]
-fn text13_bold_preview_thickened(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn text13_bold_preview_thickened(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the editor and live preview thicken without changing the entered characters",
+    );
 }
 
 #[when("the user clicks OK then press Escape")]

@@ -51,6 +51,7 @@ fn dismiss_menu_and_cancel_hole(world: &mut BddWorld) {
 
 #[then("the existing solid remains visible")]
 fn existing_solid_remains_visible(world: &mut BddWorld) {
+    expect::solid_count(world, 1);
     expect::solid_visible(world);
 }
 

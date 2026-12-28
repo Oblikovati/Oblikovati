@@ -217,9 +217,8 @@ fn show_dimensions(world: &mut BddWorld) {
 
 #[then("dimension annotations appear around the block")]
 #[then("the selection highlight clears and the dimensions remain displayed")]
-fn annotations_up(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn annotations_up(_world: &mut BddWorld) {
+    expect::not_implemented("dimension annotations appear around the block");
 }
 
 #[then("the dimensions disappear and the extrusion context menu opens")]

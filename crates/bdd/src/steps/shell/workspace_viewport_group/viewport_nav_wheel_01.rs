@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `viewport_nav_wheel_01` (#4307).
 
 use super::common::*;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -86,9 +86,8 @@ fn then_big_size_options_closed(world: &mut BddWorld) {
 }
 
 #[then("the full wheel appears larger than before")]
-fn then_big_size_wheel_larger(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_big_size_wheel_larger(_world: &mut BddWorld) {
+    expect::not_implemented("the full wheel appears larger than before");
 }
 
 #[when("I reopen wheel options")]
@@ -111,9 +110,8 @@ fn when_big_size_choose_normal(world: &mut BddWorld) {
 }
 
 #[then("the full wheel returns to its previous apparent size")]
-fn then_big_size_wheel_restored(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_big_size_wheel_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the full wheel returns to its previous apparent size");
 }
 
 #[then("the wheel closes")]
@@ -145,9 +143,8 @@ fn when_home_choose_home(world: &mut BddWorld) {
 }
 
 #[then("the block returns to the known home orientation")]
-fn then_home_at_home(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_home_at_home(_world: &mut BddWorld) {
+    expect::not_implemented("the block returns to the known home orientation");
 }
 
 #[given("the full navigation wheel is open in the MCAD Software")]
@@ -217,9 +214,8 @@ fn when_preferences_choose_extra_large(world: &mut BddWorld) {
 }
 
 #[then("the mini wheel appears larger than before")]
-fn then_preferences_mini_larger(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_preferences_mini_larger(_world: &mut BddWorld) {
+    expect::not_implemented("the mini wheel appears larger than before");
 }
 
 #[when("I choose Normal for mini wheel size and click OK")]
@@ -231,9 +227,8 @@ fn when_preferences_mini_back_to_normal(world: &mut BddWorld) {
 }
 
 #[then("the mini wheel returns to its earlier apparent size")]
-fn then_preferences_mini_earlier(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_preferences_mini_earlier(_world: &mut BddWorld) {
+    expect::not_implemented("the mini wheel returns to its earlier apparent size");
 }
 
 #[when("I choose Full Navigation Wheel from the wheel menu")]
@@ -287,9 +282,8 @@ fn when_preferences_right_click_view(world: &mut BddWorld) {
 }
 
 #[then("the context menu offers to repeat the navigation wheel command")]
-fn then_preferences_offers_repeat(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_preferences_offers_repeat(_world: &mut BddWorld) {
+    expect::not_implemented("the context menu offers to repeat the navigation wheel command");
 }
 
 #[when("I choose the repeat navigation wheel command")]
@@ -299,9 +293,8 @@ fn when_preferences_choose_repeat(world: &mut BddWorld) {
 }
 
 #[then("the full navigation wheel appears over the model")]
-fn then_preferences_full_again(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_preferences_full_again(_world: &mut BddWorld) {
+    expect::not_implemented("the full navigation wheel appears over the model");
 }
 
 #[given("the full navigation wheel is the selected wheel layout")]

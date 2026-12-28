@@ -42,9 +42,8 @@ fn when_steps_wheel_out(world: &mut BddWorld) {
 }
 
 #[then("the block appears smaller in the viewport")]
-fn then_steps_appears_smaller(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_steps_appears_smaller(_world: &mut BddWorld) {
+    expect::not_implemented("the block appears smaller in the viewport");
 }
 
 #[then("the same part and orientation remain active")]
@@ -60,9 +59,8 @@ fn when_steps_wheel_in(world: &mut BddWorld) {
 }
 
 #[then("the block appears larger than after zooming out")]
-fn then_steps_appears_larger(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_steps_appears_larger(_world: &mut BddWorld) {
+    expect::not_implemented("the block appears larger than after zooming out");
 }
 
 fn open_nav_zoom_menu(world: &mut BddWorld) {
@@ -142,9 +140,10 @@ fn when_steps_choose_zoom_all(world: &mut BddWorld) {
 }
 
 #[then("the block appears larger and its visible outline fits within the viewport")]
-fn then_steps_fitted(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_steps_fitted(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the block appears larger and its visible outline fits within the viewport",
+    );
 }
 
 #[then("Zoom All is marked as the selected action")]
@@ -290,9 +289,8 @@ fn when_steps_choose_selected(world: &mut BddWorld) {
 
 #[then("the selected face appears larger and fills most of the viewport")]
 #[then("the face appears larger and fills most of the viewport")]
-fn then_steps_fills_view(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_steps_fills_view(_world: &mut BddWorld) {
+    expect::not_implemented("the selected face appears larger and fills most of the viewport");
 }
 
 #[then("the face remains selected")]
@@ -331,9 +329,8 @@ fn when_steps_escape_window(world: &mut BddWorld) {
 }
 
 #[then("the face retains its previous apparent size and position")]
-fn then_steps_unchanged_face(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_steps_unchanged_face(_world: &mut BddWorld) {
+    expect::not_implemented("the face retains its previous apparent size and position");
 }
 
 #[then("the Zoom control is highlighted")]

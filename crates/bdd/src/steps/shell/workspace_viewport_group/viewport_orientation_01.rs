@@ -18,9 +18,10 @@ fn then_animation_camera_intermediates(world: &mut BddWorld) {
 }
 
 #[then("the model view and orientation control update consistently during the transition")]
-fn then_animation_control_tracks_camera(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_animation_control_tracks_camera(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the model view and orientation control update consistently during the transition",
+    );
 }
 
 #[then("the camera settles with the block shown from the Top")]
@@ -29,9 +30,8 @@ fn then_animation_animation_settles(world: &mut BddWorld) {
 }
 
 #[then("the active document and model geometry remain unchanged")]
-fn then_animation_original_solid_unchanged(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_animation_original_solid_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("the active document and model geometry remain unchanged");
 }
 
 #[given("the orientation control has 50 percent inactive opacity")]
@@ -118,9 +118,10 @@ fn when_appearance_choose_perspective(world: &mut BddWorld) {
 }
 
 #[then("the block remains visible in an oblique view with a changed projection")]
-fn then_appearance_projection_changed(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_appearance_projection_changed(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the block remains visible in an oblique view with a changed projection",
+    );
 }
 
 #[then("Perspective is marked as the current projection")]
@@ -196,9 +197,10 @@ fn when_appearance_toggle_compass(world: &mut BddWorld) {
 #[then(
     "a compass with north, east, south and west indicators appears around the orientation control"
 )]
-fn then_appearance_compass_shown(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_appearance_compass_shown(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a compass with north, east, south and west indicators appears around the orientation control",
+    );
 }
 
 #[then("the part remains in the Top view")]
@@ -213,21 +215,18 @@ fn when_appearance_reopen_options(world: &mut BddWorld) {
 }
 
 #[then("the compass option is checked and its north angle field is available")]
-fn then_appearance_compass_checked(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_appearance_compass_checked(_world: &mut BddWorld) {
+    expect::not_implemented("the compass option is checked and its north angle field is available");
 }
 
 #[then("the compass disappears")]
-fn then_appearance_compass_gone(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_appearance_compass_gone(_world: &mut BddWorld) {
+    expect::not_implemented("the compass disappears");
 }
 
 #[then("the orientation control and the same part remain visible")]
-fn then_appearance_control_and_part(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_appearance_control_and_part(_world: &mut BddWorld) {
+    expect::not_implemented("the orientation control and the same part remain visible");
 }
 
 #[given("a rectangular block is active in the MCAD Software in Top view")]

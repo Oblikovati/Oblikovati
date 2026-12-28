@@ -19,9 +19,8 @@ fn show_user_parameters(world: &mut BddWorld) {
 
 #[then("Source is Part6 and no parameter is available in this fixture")]
 #[then("Source is the current model and no user parameter is available in this fixture")]
-fn user_source_has_no_parameters(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn user_source_has_no_parameters(_world: &mut BddWorld) {
+    expect::not_implemented("Source is Part6 and no parameter is available in this fixture");
 }
 
 #[then("the inserted filename field remains")]
@@ -177,9 +176,8 @@ fn insert_diameter_at_the_end(world: &mut BddWorld) {
 }
 
 #[then("the diameter symbol appears in the editor and preview")]
-fn numbered_diameter_is_visible(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn numbered_diameter_is_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the diameter symbol appears in the editor and preview");
 }
 
 #[given("the saved preset g")]
@@ -213,9 +211,8 @@ fn start_last_used_placement(world: &mut BddWorld) {
 }
 
 #[then("the fraction preview returns with the clock-marked *g selector")]
-fn last_used_restores_modified_fraction(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn last_used_restores_modified_fraction(_world: &mut BddWorld) {
+    expect::not_implemented("the fraction preview returns with the clock-marked *g selector");
 }
 
 #[then("Last Used is checked in settings")]

@@ -7,9 +7,8 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("width is 50 and the preview changes")]
-fn text19_width_50_preview_changed(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn text19_width_50_preview_changed(_world: &mut BddWorld) {
+    expect::not_implemented("width is 50 and the preview changes");
 }
 
 #[when("the user accepts Format Text")]
@@ -60,9 +59,8 @@ fn text20_bold_italic_underline(world: &mut BddWorld) {
 }
 
 #[then("the font field shows Tahoma rather than the earlier Arial preview")]
-fn text20_font_is_tahoma(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn text20_font_is_tahoma(_world: &mut BddWorld) {
+    expect::not_implemented("the font field shows Tahoma rather than the earlier Arial preview");
 }
 
 #[then("the saved text remains")]

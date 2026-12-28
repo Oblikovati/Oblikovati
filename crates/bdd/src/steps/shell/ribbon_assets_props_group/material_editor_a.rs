@@ -39,9 +39,10 @@ fn behavior_displays_isotropic_2(world: &mut BddWorld) {
 #[then(
     "Basic Thermal includes thermal conductivity, specific heat and thermal expansion coefficient"
 )]
-fn basic_thermal_isotropic(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn basic_thermal_isotropic(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Basic Thermal includes thermal conductivity, specific heat and thermal expansion coefficient",
+    );
 }
 
 #[when("I expand Mechanical and Strength")]
@@ -84,9 +85,8 @@ fn choose_orthotropic(world: &mut BddWorld) {
 }
 
 #[then("thermal expansion and conductivity have X, Y and Z fields")]
-fn orthotropic_thermal_fields(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn orthotropic_thermal_fields(_world: &mut BddWorld) {
+    expect::not_implemented("thermal expansion and conductivity have X, Y and Z fields");
 }
 
 #[then("directional mechanical fields are displayed")]
@@ -231,9 +231,8 @@ fn focus_comments_and_type(world: &mut BddWorld, value: String) {
 }
 
 #[then("the Comments editor expands vertically")]
-fn comments_expands_vertically(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn comments_expands_vertically(_world: &mut BddWorld) {
+    expect::not_implemented("the Comments editor expands vertically");
 }
 
 #[when("I move focus to Keywords with Tab")]

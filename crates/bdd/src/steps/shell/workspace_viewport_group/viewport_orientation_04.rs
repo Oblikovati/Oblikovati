@@ -117,9 +117,10 @@ fn then_hud_contract_dimension_labels_clear_w(world: &mut BddWorld) {
 #[then(
     "live feature manipulator readouts render inside semi-opaque bordered contrast capsules legible on both Dark and Light viewports"
 )]
-fn then_hud_contract_manipulator_readouts_leg(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_hud_contract_manipulator_readouts_leg(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "live feature manipulator readouts render inside semi-opaque bordered contrast capsules legible on both Dark and Light viewports",
+    );
 }
 
 #[then(
@@ -157,8 +158,7 @@ fn when_navigation_select_top(world: &mut BddWorld) {
 
 #[then("the viewport shows the top of the block face-on as a rectangle")]
 fn then_navigation_top_face_on(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::standard_view(world, "top");
 }
 
 #[then("the orientation control displays Top")]
@@ -178,9 +178,8 @@ fn when_navigation_press_home(world: &mut BddWorld) {
 }
 
 #[then("the viewport returns to the block's isometric home view")]
-fn then_navigation_back_home(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_navigation_back_home(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport returns to the block's isometric home view");
 }
 
 #[given("the orientation control displays the Front view")]
@@ -231,9 +230,8 @@ fn given_navigation_wider(world: &mut BddWorld) {
 }
 
 #[then("the block's front face is wider than it is tall again")]
-fn then_navigation_wider_check(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_navigation_wider_check(_world: &mut BddWorld) {
+    expect::not_implemented("the block's front face is wider than it is tall again");
 }
 
 #[when("I select the upper curved rotation arrow on the orientation control")]
@@ -249,9 +247,8 @@ fn then_navigation_label_turned(world: &mut BddWorld) {
 }
 
 #[then("the block's front face is taller than it is wide on screen")]
-fn then_navigation_taller(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_navigation_taller(_world: &mut BddWorld) {
+    expect::not_implemented("the block's front face is taller than it is wide on screen");
 }
 
 #[when("I select the other curved rotation arrow")]

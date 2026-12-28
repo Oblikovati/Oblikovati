@@ -45,9 +45,8 @@ fn open_parameters(world: &mut BddWorld) {
 }
 
 #[then("d0 has nominal and model values of 1.5 in")]
-fn nominal_and_model_values(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn nominal_and_model_values(_world: &mut BddWorld) {
+    expect::not_implemented("d0 has nominal and model values of 1.5 in");
 }
 
 #[given("The MCAD Software has a Primary model state with d0 set to 1 in")]
@@ -67,9 +66,10 @@ fn open_parameter_editor(world: &mut BddWorld) {
 }
 
 #[then("d0 shows the arithmetic equation and nominal and model values of 1.5 in")]
-fn copy_parameter_values(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn copy_parameter_values(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "d0 shows the arithmetic equation and nominal and model values of 1.5 in",
+    );
 }
 
 #[when("the user closes Parameters and activates Primary")]
@@ -78,9 +78,8 @@ fn activate_primary(world: &mut BddWorld) {
 }
 
 #[then("d0 shows equation 1 in and nominal and model values of 1 in")]
-fn primary_parameter_values(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn primary_parameter_values(_world: &mut BddWorld) {
+    expect::not_implemented("d0 shows equation 1 in and nominal and model values of 1 in");
 }
 
 #[given("the user creates a fourth model state named Model State1 and reactivates Copy State")]

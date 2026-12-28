@@ -129,9 +129,10 @@ fn top_material(world: &mut BddWorld) {
 }
 
 #[then("the top appearance selector and rendered solid reflect the assignment")]
-fn top_appearance_and_solid(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn top_appearance_and_solid(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the top appearance selector and rendered solid reflect the assignment",
+    );
 }
 
 #[then("the browser remains open")]

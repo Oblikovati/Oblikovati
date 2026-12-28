@@ -89,9 +89,8 @@ fn view_publication_checked(world: &mut BddWorld) {
 }
 
 #[then("the copied view remains active")]
-fn published_copy_remains_active(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn published_copy_remains_active(_world: &mut BddWorld) {
+    expect::not_implemented("the copied view remains active");
 }
 
 #[given("Primary is the active view representation")]
@@ -178,8 +177,7 @@ fn camera_turns_to_top(world: &mut BddWorld) {
 
 #[then("the orientation indicator shows Top")]
 fn camera_indicates_top(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::standard_view(world, "top");
 }
 
 #[when("the user chooses Restore Saved Camera from the active view's Camera View submenu")]
@@ -189,8 +187,7 @@ fn restore_active_view_camera(world: &mut BddWorld) {
 
 #[then("the orientation indicator shows Front")]
 fn camera_indicates_front(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::standard_view(world, "front");
 }
 
 #[given("its annotation scale is Auto")]

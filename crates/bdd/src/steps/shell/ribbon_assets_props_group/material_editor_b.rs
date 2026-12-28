@@ -25,9 +25,8 @@ fn choose_appearance_tab(world: &mut BddWorld) {
 }
 
 #[then("a shaded preview and preview-options control appear")]
-fn appearance_preview_and_options(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn appearance_preview_and_options(_world: &mut BddWorld) {
+    expect::not_implemented("a shaded preview and preview-options control appear");
 }
 
 #[then("Generic shows Color, Image, Image Fade, Glossiness and Highlights")]
@@ -41,9 +40,10 @@ fn appearance_generic_fields(world: &mut BddWorld) {
 #[then(
     "the editor offers expandable Reflectivity, Transparency, Cutouts, Self Illumination, Bump and Tint sections"
 )]
-fn appearance_effect_sections(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn appearance_effect_sections(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the editor offers expandable Reflectivity, Transparency, Cutouts, Self Illumination, Bump and Tint sections",
+    );
 }
 
 #[then("those effect sections have enable checkboxes")]

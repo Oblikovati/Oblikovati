@@ -90,9 +90,8 @@ fn steps_recent_documents(world: &mut BddWorld) {
 }
 
 #[then("the model workspace remains visible behind the menu")]
-fn steps_workspace_behind_menu(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn steps_workspace_behind_menu(_world: &mut BddWorld) {
+    expect::not_implemented("the model workspace remains visible behind the menu");
 }
 
 #[then("the menu also shows Share, Manage and document properties entries")]
