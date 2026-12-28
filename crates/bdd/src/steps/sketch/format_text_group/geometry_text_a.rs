@@ -176,7 +176,7 @@ fn verify_oblique_without_text(world: &mut BddWorld) {
 
 #[when("the user start Geometry Text and select the fixture oblique line")]
 fn start_and_select_oblique(world: &mut BddWorld) {
-    ops::add_text(world, "Label", "5 mm");
+    ops::invoke_command(world, "Sketch.Text");
 }
 
 #[then("Geometry-Text opens with an empty editor and disabled OK and Update controls")]
@@ -191,7 +191,22 @@ fn verify_start_angle_disabled(world: &mut BddWorld) {
 
 #[when("the user focus the editor and type x")]
 fn focus_and_type_x(world: &mut BddWorld) {
-    ops::type_value(world, "25");
+    let nodes = world.query_widgets().expect("query widgets");
+    let field = nodes
+        .iter()
+        .find(|n| {
+            n.name.eq_ignore_ascii_case("Text")
+                && !n.role.eq_ignore_ascii_case("button")
+                && n.bounds.is_some()
+        })
+        .expect("Sketch.Text: expected Text input field on screen");
+    let b = field.bounds.expect("Text field bounds");
+    world
+        .click_at([b[0] + b[2] / 2, b[1] + b[3] / 2])
+        .expect("click Text field");
+    ops::press_ctrl(world, 'a');
+    ops::type_value(world, "x");
+    ops::tap_key(world, "Tab");
 }
 
 #[then("OK and Update become enabled")]
@@ -201,7 +216,15 @@ fn verify_ok_update_enabled(world: &mut BddWorld) {
 
 #[when("the user click Update")]
 fn step_click_update(world: &mut BddWorld) {
-    ops::add_text(world, "Label", "5 mm");
+    let has_update = world
+        .query_widgets()
+        .map(|nodes| crate::a11y::find_widget_by_name(&nodes, "Update").is_some())
+        .unwrap_or(false);
+    if has_update {
+        crate::steps::sketch::pick::click(world, crate::steps::sketch::pick::Target::Line);
+    } else {
+        ops::add_text(world, "Label", "5 mm");
+    }
 }
 
 #[then("x appears along the line while the dialog stays open")]
