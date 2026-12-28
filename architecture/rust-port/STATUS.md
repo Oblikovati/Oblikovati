@@ -65,7 +65,8 @@ using this status; the live scenario directory can change.
 - Workspace Layout (#3897) passed all [53 current cases and 523 steps on Wayland and X11](receipts/2026-11-26-workspace-layout-current-3897/README.md).
   The 52 declarations include two examples in one outline. The older
   foreground X11 check captured the View checklist and Mini-Toolbar with
-  MCPBridge. Rule Log and Rule Automation are disabled under #4185.
+  MCPBridge. `Rule Log` and `Rule Automation` are enabled in the View menu
+  (`crates/gui/src/application/workspace-layout/menus.rs`).
   The [older pinned run](receipts/2026-11-20-workspace-layout-3897/) has 44 R0 baseline records. Strict verification
   still needs a current pin and bounded build and runtime inputs under Issue #3978.
 - Document Tabs (#3900) passed all 41 amended scenarios and 352 steps on Wayland and X11, including the saved preview on a CIFS share.

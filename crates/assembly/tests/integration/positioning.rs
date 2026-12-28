@@ -127,6 +127,58 @@ fn an_insert_leaves_one_turn_about_the_common_axis() {
 }
 
 #[test]
+fn insert_lock_rotation_locks_rotational_dof() {
+    let part = cylinder(1.0, 2.0);
+    let rims = [rim(&part, UP), rim(&part, DOWN)];
+    let mut assembly = grounded(part, &[[8.0, -4.0, 9.0]]);
+    let request = json!({"a": on(1, &rims[0]), "b": on(2, &rims[1]), "offset": 3});
+    let added = constrain(
+        &mut assembly,
+        METHOD_ASSEMBLY_CONSTRAINTS_ADD_INSERT,
+        request,
+    );
+    let key = oblikovati_assembly::RelationshipKey::Constraint(added.id);
+    oblikovati_assembly::AssemblyCommandSlice::change_relationship(
+        &mut assembly.document,
+        &assembly.sources,
+        &oblikovati_assembly::RelationshipChange::LockRotation(key, true),
+    )
+    .unwrap();
+    let locked = health(&mut assembly);
+    assert_eq!(locked.status, "well-constrained");
+    let left = freedom(&locked, 2);
+    assert_eq!((left.translation_count, left.rotation_count), (0, 0));
+
+    oblikovati_assembly::AssemblyCommandSlice::change_relationship(
+        &mut assembly.document,
+        &assembly.sources,
+        &oblikovati_assembly::RelationshipChange::LockRotation(key, false),
+    )
+    .unwrap();
+    let unlocked = health(&mut assembly);
+    assert_eq!(unlocked.status, "under-constrained");
+    let left = freedom(&unlocked, 2);
+    assert_eq!((left.translation_count, left.rotation_count), (0, 1));
+}
+
+#[test]
+fn lock_rotation_rejects_non_insert_constraint() {
+    let (mut assembly, [top, bottom]) = blocks(&[[5.0, 3.0, 7.0]]);
+    let added = mate(&mut assembly, on(1, &top), on(2, &bottom), 0.0);
+    let key = oblikovati_assembly::RelationshipKey::Constraint(added.id);
+    let err = oblikovati_assembly::AssemblyCommandSlice::change_relationship(
+        &mut assembly.document,
+        &assembly.sources,
+        &oblikovati_assembly::RelationshipChange::LockRotation(key, true),
+    )
+    .unwrap_err();
+    assert!(
+        err.to_string().contains("Insert"),
+        "expected Insert refusal, got: {err}"
+    );
+}
+
+#[test]
 fn an_insert_of_origin_axes_puts_the_origins_together() {
     let (mut assembly, _) = blocks(&[[5.0, 3.0, 7.0]]);
     let axis = |occurrence: u64| json!({"occurrence": occurrence, "entity": "Z Axis"});

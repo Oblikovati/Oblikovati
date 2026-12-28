@@ -26,3 +26,8 @@ Implemented the Part Pattern **Circular Pattern** feature (`3D Model > Pattern >
 - `crates/martensite`: `circular_pattern_replay` certified B-rep tests (2/2 passed: 4-occurrence 360-degree Emboss volume increase, irregular member + Fixed orientation + Extents + Program v81 round-trip + count=1 preservation + Optimized failure).
 - `crates/gui`: `ribbon_click` integration suite (49/49 passed).
 - `crates/head`: Live native Wayland BDD suite `OBK_BDD_AREA=solid-model OBK_BDD_FEATURE=circular-pattern` covering all 9 scenarios / 82 steps in `circular-pattern.feature` (9/9 scenarios, 82/82 steps passed).
+
+## M50 Bounded-Context Update (#4424)
+
+- Added Circular Pattern body merge support in `oblikovati-part` for patterned
+  solid bodies evaluated through the M50 `PartFeatureSlice` pipeline.

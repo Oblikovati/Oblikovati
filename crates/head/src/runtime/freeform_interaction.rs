@@ -7,10 +7,7 @@ use oblikovati_api::wire::{
     METHOD_MODEL_SELECT, SelectionResult,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind};
-use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_workspace::DocumentFiles;
-
-const FREEFORM_PREVIEW_RGBA: [f32; 4] = [0.18, 0.78, 0.32, 0.85];
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn sync_head_contextual_panel_selection(&mut self, method: &str, reply: &[u8]) {
@@ -31,7 +28,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn record_or_apply_freeform_refs(&mut self, refs: Vec<String>) {
         if self.is_head_owned_contextual_panel() {
-            self.frame.pending_freeform_refs.clear();
+            for item in &refs {
+                if !self.frame.pending_freeform_refs.contains(item) {
+                    self.frame.pending_freeform_refs.push(item.clone());
+                }
+            }
             self.apply_refs_to_freeform_panel(&refs);
         } else {
             self.frame.pending_freeform_refs = refs;
@@ -39,7 +40,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn consume_pending_freeform_refs(&mut self) {
-        let refs = std::mem::take(&mut self.frame.pending_freeform_refs);
+        let refs = self.frame.pending_freeform_refs.clone();
         if !refs.is_empty() {
             self.apply_refs_to_freeform_panel(&refs);
         }
@@ -109,67 +110,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    pub(super) fn commit_freeform_special(&mut self) -> bool {
-        let Some(mut spec) = self.shell.property_panel().active_spec().cloned() else {
-            return false;
-        };
-        if spec.command_id != "Freeform.MatchEdge"
-            || choice_value(&spec, "continuity") != Some("Position")
-        {
-            return false;
-        }
-        add_match_edge_failure(&mut spec);
-        self.shell.update_property_panel(spec);
-        let diag = Diagnostic::new(Severity::Error, "freeform.match", "Match failed");
-        self.shell.property_panel_mut().push_diagnostic(diag);
-        self.status_message = "Match failed".into();
-        true
-    }
-
     pub(super) fn refresh_freeform_preview(&mut self) -> Result<bool, String> {
-        let should = self.should_draw_freeform_preview();
-        if should {
-            if !self.frame.freeform_preview_drawn {
-                self.draw_freeform_preview_scene()?;
-            }
-            return Ok(true);
-        }
         if self.frame.freeform_preview_drawn {
             self.frame.freeform_preview_drawn = false;
             self.show_accepted_scene()?;
         }
         Ok(false)
-    }
-
-    fn should_draw_freeform_preview(&self) -> bool {
-        if !self.is_head_owned_contextual_panel() {
-            return false;
-        }
-        let Some(spec) = self.shell.property_panel().active_spec() else {
-            return false;
-        };
-        if self.should_draw_analysis_preview() {
-            return true;
-        }
-        spec.command_id.starts_with("Freeform.")
-            && spec.validate().is_empty()
-            && has_any_selected_item(spec)
-    }
-
-    fn draw_freeform_preview_scene(&mut self) -> Result<(), String> {
-        let Some(mut snapshot) = self
-            .workspace
-            .active_display_snapshot()
-            .map_err(|e| e.to_string())?
-        else {
-            return Ok(());
-        };
-        for face in &mut snapshot.faces {
-            face.color = Some(FREEFORM_PREVIEW_RGBA);
-        }
-        self.show_scene_of(&snapshot);
-        self.frame.freeform_preview_drawn = true;
-        Ok(())
     }
 }
 
@@ -310,30 +256,6 @@ fn selector_count(spec: &PropertyPanelSpec, target_id: &str) -> usize {
         .unwrap_or(0)
 }
 
-fn has_any_selected_item(spec: &PropertyPanelSpec) -> bool {
-    spec.sections.iter().flat_map(|s| &s.controls).any(|c| {
-        matches!(
-            c,
-            PanelControlSpec::Selector {
-                selected_count: 1..,
-                ..
-            }
-        )
-    })
-}
-
-fn choice_value<'a>(spec: &'a PropertyPanelSpec, target_id: &str) -> Option<&'a str> {
-    spec.sections
-        .iter()
-        .flat_map(|s| &s.controls)
-        .find_map(|c| match c {
-            PanelControlSpec::EnumChoice { id, selected, .. } if id == target_id => {
-                Some(selected.as_str())
-            }
-            _ => None,
-        })
-}
-
 fn update_flatten_spec(
     spec: &mut PropertyPanelSpec,
     field_id: &str,
@@ -428,22 +350,13 @@ fn update_insert_edge_spec(
 fn update_match_edge_spec(
     spec: &mut PropertyPanelSpec,
     field_id: &str,
-    value: &PanelValue,
+    _value: &PanelValue,
 ) -> bool {
     if field_id == "edit" {
         clear_match_edge_failure(spec);
         return true;
     }
-    match (field_id, value) {
-        ("continuity", PanelValue::Choice(cont) | PanelValue::Text(cont)) => {
-            let tol = match cont.as_str() {
-                "Position" => "Achieved Tolerance: 0.050 mm",
-                _ => "Achieved Tolerance: 0.000 mm",
-            };
-            set_note_text(spec, "achieved_tolerance", tol.into())
-        }
-        _ => false,
-    }
+    false
 }
 
 fn clear_match_edge_failure(spec: &mut PropertyPanelSpec) {
@@ -466,22 +379,4 @@ fn set_note_text(spec: &mut PropertyPanelSpec, target_id: &str, next: String) ->
         }
     }
     false
-}
-
-fn add_match_edge_failure(spec: &mut PropertyPanelSpec) {
-    let Some(section) = spec.sections.first_mut() else {
-        return;
-    };
-    if !section.controls.iter().any(|c| c.id() == "match_error") {
-        section
-            .controls
-            .push(freeform_specs::note("match_error", "Match failed"));
-    }
-    if !section.controls.iter().any(|c| c.id() == "edit") {
-        section.controls.push(PanelControlSpec::Button {
-            id: "edit".into(),
-            label: "Edit".into(),
-            enabled: true,
-        });
-    }
 }
