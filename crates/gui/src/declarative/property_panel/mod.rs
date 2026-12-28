@@ -23,9 +23,7 @@ use crate::declarative::panel_presets::PresetAction;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
-use oblikovati_command_core::{
-    CustomViewId, PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind,
-};
+use oblikovati_command_core::{CustomViewId, PanelValue, PropertyPanelSpec, SelectorKind};
 
 /// Stable ImGui window identity suffix so switching between Create/Edit feature specs preserves dock placement.
 pub const GENERIC_PROPERTY_PANEL_ID: &str = "Properties###generic-property-panel";
@@ -72,25 +70,6 @@ pub type CustomViewDrawer<'a> = &'a mut dyn FnMut(&Ui, &CustomViewId);
 /// Stateless ImGui renderer for any [`PropertyPanelSpec`].
 pub struct PropertyPanelRenderer;
 
-fn draw_sections(
-    ui: &Ui,
-    spec: &mut PropertyPanelSpec,
-    selector: &mut Option<String>,
-    mut drawer: Option<CustomViewDrawer<'_>>,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    let mut sections = std::mem::take(&mut spec.sections);
-    let fields = inputs::FieldStates::of(spec);
-    if spec.has_pages {
-        pages::draw_pages(ui, &mut sections, &fields, selector, &mut drawer, events);
-    } else {
-        for section in &mut sections {
-            controls::draw_section(ui, section, &fields, selector, &mut drawer, events);
-        }
-    }
-    spec.sections = sections;
-}
-
 impl PropertyPanelRenderer {
     /// Render the interior controls, diagnostics, and lifecycle actions of `spec`.
     ///
@@ -117,7 +96,7 @@ impl PropertyPanelRenderer {
         let footer = spatial_dimension::footer_height(ui, &faults);
         crate::widget_abi::scrolling_fields(ui, c"##panel-fields", footer, || {
             spatial_dimension::draw_dim_banner(ui, dim_banner);
-            draw_sections(ui, spec, active_selector, custom_drawer, events);
+            pages::draw_sections(ui, spec, active_selector, custom_drawer, events);
             diagnostics::draw_diagnostics(ui, &hints);
         });
         diagnostics::draw_diagnostics(ui, &faults);
@@ -144,6 +123,8 @@ pub struct GenericPropertyPanel {
     list_fields: std::collections::BTreeSet<String>,
     /// Mini-toolbar option toggles (Pin Mini-toolbar Position, Auto Fade).
     toolbar_options: [bool; 2],
+    /// Whether an inline table text cell was actively being edited in the last rendered frame.
+    table_cell_active: bool,
 }
 
 impl DockableWindow for GenericPropertyPanel {}
@@ -177,9 +158,10 @@ impl GenericPropertyPanel {
     /// ```
     pub fn open(&mut self, mut spec: PropertyPanelSpec) {
         layout_norm::normalize_spec(&mut spec);
-        self.active_selector = first_selector_id(&spec);
+        self.active_selector = pages::first_selector_id(&spec);
         self.presets = preset_row::PresetControls::default();
         self.preview = None;
+        self.table_cell_active = false;
         self.spec = Some(spec);
         self.open.set_open(true);
     }
@@ -242,9 +224,9 @@ impl GenericPropertyPanel {
         if self
             .active_selector
             .as_deref()
-            .is_none_or(|id| !spec_has_selector(&spec, id))
+            .is_none_or(|id| !pages::spec_has_selector(&spec, id))
         {
-            self.active_selector = first_selector_id(&spec);
+            self.active_selector = pages::first_selector_id(&spec);
         }
         self.spec = Some(spec);
         self.open.set_open(true);
@@ -266,7 +248,20 @@ impl GenericPropertyPanel {
         self.bounds = None;
         self.active_selector = None;
         self.presets = preset_row::PresetControls::default();
+        self.table_cell_active = false;
         self.open.set_open(false);
+    }
+
+    /// Consume and return whether an inline table cell was actively being edited.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// assert!(!panel.take_active_table_cell());
+    /// ```
+    pub fn take_active_table_cell(&mut self) -> bool {
+        std::mem::take(&mut self.table_cell_active)
     }
 
     /// Return whether the property panel is currently open with an active spec.
@@ -458,30 +453,38 @@ impl GenericPropertyPanel {
             return;
         };
         self.bounds = Some(crate::widget_abi::window_bounds(ui));
-        let chrome = (
+        let c = (
             &mut self.preview,
             &mut self.presets,
             &mut self.toolbar_options,
         );
-        pages::draw_panel_chrome(ui, spec, chrome, events);
-        let sel = &mut self.active_selector;
-        PropertyPanelRenderer::draw_spec(ui, spec, sel, custom_drawer, events);
+        pages::draw_panel_chrome(ui, spec, c, events);
+        self.draw_spec_body(ui, custom_drawer, events);
     }
-}
 
-fn first_selector_id(spec: &PropertyPanelSpec) -> Option<String> {
-    spec.sections
-        .iter()
-        .flat_map(|s| &s.controls)
-        .find_map(|ctrl| match ctrl {
-            PanelControlSpec::Selector { id, .. } => Some(id.clone()),
-            _ => None,
-        })
-}
+    fn draw_spec_body(
+        &mut self,
+        ui: &Ui,
+        custom_drawer: Option<CustomViewDrawer<'_>>,
+        events: &mut Vec<PropertyPanelEvent>,
+    ) {
+        let Some(spec) = self.spec.as_mut() else {
+            return;
+        };
+        table::reset_frame_cell_active();
+        PropertyPanelRenderer::draw_spec(
+            ui,
+            spec,
+            &mut self.active_selector,
+            custom_drawer,
+            events,
+        );
+        self.sync_table_cell_active(ui);
+    }
 
-fn spec_has_selector(spec: &PropertyPanelSpec, target: &str) -> bool {
-    spec.sections
-        .iter()
-        .flat_map(|s| &s.controls)
-        .any(|ctrl| matches!(ctrl, PanelControlSpec::Selector { id, .. } if id == target))
+    fn sync_table_cell_active(&mut self, _ui: &Ui) {
+        if table::frame_cell_active() {
+            self.table_cell_active = true;
+        }
+    }
 }

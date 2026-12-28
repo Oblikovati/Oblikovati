@@ -5,6 +5,19 @@ use super::PropertyPanelEvent;
 use crate::accessible_controls::AccessibleControls as _;
 use imgui::{TableFlags, Ui};
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
+use std::cell::Cell;
+
+thread_local! {
+    static FRAME_TABLE_CELL_ACTIVE: Cell<bool> = const { Cell::new(false) };
+}
+
+pub(super) fn reset_frame_cell_active() {
+    FRAME_TABLE_CELL_ACTIVE.with(|flag| flag.set(false));
+}
+
+pub(super) fn frame_cell_active() -> bool {
+    FRAME_TABLE_CELL_ACTIVE.with(Cell::get)
+}
 
 /// More rows than this need a scroll bar.
 const VISIBLE_ROWS: usize = 12;
@@ -129,6 +142,9 @@ fn draw_text_cell(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let edited = ui.input_text(format!("##{id}"), value).build();
+    if ui.is_item_activated() {
+        FRAME_TABLE_CELL_ACTIVE.with(|flag| flag.set(true));
+    }
     ui.tell_field(title, value);
     if edited {
         let text = PanelValue::Text(value.clone());

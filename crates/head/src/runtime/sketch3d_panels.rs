@@ -346,6 +346,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// assert!(!rt.cancel_sketch3d_panel());
     /// ```
     pub fn cancel_sketch3d_panel(&mut self) -> bool {
+        if self.shell.property_panel_mut().take_active_table_cell() {
+            return true;
+        }
         let include_had_pick = self.sketch3d_panels.active_panel()
             == Some(Sketch3DPanelKind::IncludeGeometry)
             && !self.sketch3d_panels.selector_picks("geometry").is_empty();

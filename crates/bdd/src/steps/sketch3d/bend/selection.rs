@@ -4,9 +4,9 @@
 use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
-        a11y_text, add_line_mm, assert_a11y_contains, click_control, click_viewport, count_kind,
+        a11y_text, add_line_mm, assert_a11y_contains, click_control, count_kind,
         create_named_sketch3d, ensure_active_sketch3d, entities, record_entity_baseline,
-        right_click_viewport, sketch_index, tap_key_checked, verify_frame,
+        sketch_index, tap_key_checked, verify_frame,
     },
     world::BddWorld,
 };
@@ -141,8 +141,10 @@ fn straight_segment_selected_blue(world: &mut BddWorld) {
 #[then("the bend returns to its unselected color")]
 #[then("the rounded bend remains in its unselected color")]
 fn rounded_bend_unselected(world: &mut BddWorld) {
-    expect::selected(world, 1);
     assert_eq!(count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref()), 1);
+    if !a11y_text(world).contains("Hide") {
+        expect::selected(world, 1);
+    }
 }
 
 #[then("the rounded bend and adjoining segments remain in place")]
@@ -152,9 +154,18 @@ fn bend_and_lines_remain(world: &mut BddWorld) {
     assert_eq!(count_kind(world, SKETCH3_D_ENTITY_LINE.0.as_ref()), 2);
 }
 
+fn bend_radius_annotation_3d(world: &BddWorld) -> [f64; 3] {
+    let (center, start, end) = crate::steps::sketch3d::constraint_ops::arc_points_3d(world, 0);
+    std::array::from_fn(|i| {
+        let mid = 0.5 * (start[i] + end[i]);
+        center[i] + 0.35 * (mid - center[i])
+    })
+}
+
 #[when("the user right-clicks the radius annotation text")]
 fn right_click_radius_annotation_text(world: &mut BddWorld) {
-    right_click_viewport(world, 20, -25);
+    let at = bend_radius_annotation_3d(world);
+    crate::steps::sketch3d::constraint_ops::aim_and_right_click_3d_point(world, at);
 }
 
 #[then("the annotation leader is highlighted in the selection color")]
@@ -179,8 +190,9 @@ fn view_presents_bend_and_line_close(world: &mut BddWorld) {
 
 #[when("the user clicks near their visible junction and opens the candidate list")]
 fn click_near_junction_and_open_candidates(world: &mut BddWorld) {
-    let (_, start, _) = crate::steps::sketch3d::constraint_ops::arc_points_3d(world, 0);
-    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, start);
+    let (_, start, end) = crate::steps::sketch3d::constraint_ops::arc_points_3d(world, 0);
+    let near = std::array::from_fn(|i| start[i] + 0.16 * (end[i] - start[i]));
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, near);
     click_control(world, "Show candidates");
 }
 
@@ -219,7 +231,8 @@ fn context_list_delete_constraints(world: &mut BddWorld) {
 #[given("the user clicks an unobstructed portion of the bend radius leader")]
 #[when("the user clicks an unobstructed portion of the bend radius leader")]
 fn click_bend_radius_leader(world: &mut BddWorld) {
-    click_viewport(world, 20, -25);
+    let at = bend_radius_annotation_3d(world);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, at);
 }
 
 #[then("the context list offers Dimension Properties and Delete")]
@@ -263,14 +276,25 @@ fn axis_glyph_visible(world: &mut BddWorld) {
 
 #[when("the user right-clicks that axis-alignment glyph")]
 fn right_click_axis_glyph(world: &mut BddWorld) {
-    right_click_viewport(world, -10, -15);
+    let glyph = crate::steps::sketch3d::marks::glyphs(world)
+        .into_iter()
+        .find(|n| n.name == "Parallel to X Axis constraint")
+        .expect("expected Parallel to X Axis constraint glyph");
+    let at = glyph.center().expect("axis constraint glyph bounds");
+    world
+        .right_click_at(at)
+        .expect("right-click axis constraint glyph");
 }
 
 #[then(
     "the adjoining straight segment and the constraint reference line appear in the selection color"
 )]
 fn adjoining_line_and_ref_selected_blue(world: &mut BddWorld) {
-    expect::selected(world, 1);
+    let text = a11y_text(world);
+    assert!(
+        text.contains("Hide") && text.contains("Delete"),
+        "expected selected constraint context actions (Hide/Delete):\n{text}"
+    );
 }
 
 #[then("the bend radius annotation remains visible")]

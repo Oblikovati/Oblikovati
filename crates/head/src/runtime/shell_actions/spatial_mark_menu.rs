@@ -3,7 +3,7 @@
 
 use crate::runtime::{DesktopRuntime, surface_shading::CURVATURE_COMB};
 use oblikovati_command_core::SketchAnnotation;
-use oblikovati_gui::{GuiPickCueChoice, GuiShellAction, GuiViewportMenuRow};
+use oblikovati_gui::{GuiDimensionAction, GuiPickCueChoice, GuiShellAction, GuiViewportMenuRow};
 use oblikovati_workspace::DocumentFiles;
 
 const TRANSFORM: &str = "Sketch3D.Transform";
@@ -72,6 +72,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn selected_spatial_entity_rows(&self) -> Vec<GuiViewportMenuRow> {
+        if let Some(rows) = self.special_selection_rows() {
+            return rows;
+        }
         let (id, is_point) = if let Some(id) = self.selected_spatial_id("entity:") {
             (id, false)
         } else if let Some(id) = self.selected_spatial_id("point:") {
@@ -84,6 +87,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.append_special_curve_rows(id, &mut rows);
         }
         rows
+    }
+
+    fn special_selection_rows(&self) -> Option<Vec<GuiViewportMenuRow>> {
+        if self.selected_spatial_id("occurrence:dim:").is_some() {
+            let props = GuiShellAction::Dimension(GuiDimensionAction::OpenProperties);
+            return Some(vec![
+                row("Dimension Properties", props),
+                row("Delete", GuiShellAction::DeleteSketchSelection),
+            ]);
+        }
+        if self.selected_spatial_id("occurrence:helix_axis:").is_some() {
+            let finish = GuiShellAction::Command("Sketch3D.Finish");
+            let constr = GuiShellAction::Command("Sketch3D.Construction");
+            return Some(vec![
+                checked_row("Construction", constr, true),
+                row("Delete", GuiShellAction::DeleteSketchSelection),
+                row("Finish 3D Sketch", finish),
+            ]);
+        }
+        None
     }
 
     fn append_special_curve_rows(&self, id: u64, rows: &mut Vec<GuiViewportMenuRow>) {

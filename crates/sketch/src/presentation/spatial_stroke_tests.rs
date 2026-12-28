@@ -209,7 +209,8 @@ fn the_batch_has_one_item_for_each_stroke_and_each_point() {
         .map(|point| (Some((SKETCH.0, point.id.0)), point.position))
         .collect();
     assert_eq!(dots.collect::<Vec<_>>(), expected);
-    assert_eq!(batch.items.len(), 5 + 9);
+    // 5 curves + 1 dotted helix axis + 9 points.
+    assert_eq!(batch.items.len(), 5 + 1 + 9);
 }
 
 fn document(editing: bool) -> DocumentSketches {

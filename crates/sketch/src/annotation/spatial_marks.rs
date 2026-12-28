@@ -5,9 +5,15 @@
 
 use crate::document_sketch::DocumentSketches;
 use crate::sketch::SketchEntityId;
-use crate::spatial_sketch::{SpatialAxis, SpatialSketch, shared_ends::curves_at};
-use oblikovati_command_core::SketchAnnotation;
+use crate::spatial_sketch::{
+    SpatialAxis, SpatialSketch, SpatialSketchHelix, SpatialSketchRadiusAnnotation,
+    shared_ends::curves_at,
+};
+use oblikovati_command_core::{SketchAnnotation, SketchDimensionLabel};
 use std::collections::BTreeMap;
+
+/// Synthetic constraint tag for helical curve diameter annotations.
+const HELIX_DIAMETER_TAG: u64 = 1 << 59;
 
 /// The marks of more than one relation on a curve stand at different parts of it.
 const PARTS: [f64; 5] = [0.5, 0.3, 0.7, 0.2, 0.8];
@@ -35,9 +41,62 @@ impl Relation {
 
 impl DocumentSketches {
     pub(super) fn spatial_marks(&self) -> Vec<SketchAnnotation> {
-        let open = self.spatial_sketches().iter().find(|it| it.editing());
-        open.map_or_else(Vec::new, marks_of)
+        let Some(open) = self.spatial_sketches().iter().find(|it| it.editing()) else {
+            return Vec::new();
+        };
+        let mut out = marks_of(open);
+        out.extend(dimension_labels_of(open));
+        out
     }
+}
+
+fn dimension_labels_of(sketch: &SpatialSketch) -> Vec<SketchAnnotation> {
+    let radii = sketch
+        .radius_annotations()
+        .iter()
+        .map(|ann| radius_dimension_label(sketch, ann));
+    let helices = sketch
+        .helices()
+        .iter()
+        .map(|helix| helix_diameter_label(sketch, helix));
+    radii.chain(helices).collect()
+}
+
+fn radius_dimension_label(
+    sketch: &SpatialSketch,
+    ann: &SpatialSketchRadiusAnnotation,
+) -> SketchAnnotation {
+    let anchor = bend_arc_center(sketch, ann.arc).unwrap_or(ann.text_position);
+    let text = ann.display_label();
+    SketchAnnotation::Dimension(Box::new(SketchDimensionLabel {
+        sketch: sketch.id().0,
+        constraint: ann.id.0,
+        at: ann.text_position,
+        line: Some([anchor, ann.text_position]),
+        text: text.clone(),
+        expression: text,
+        ..Default::default()
+    }))
+}
+
+fn bend_arc_center(sketch: &SpatialSketch, arc_id: SketchEntityId) -> Option<[f64; 3]> {
+    let arc = sketch.arcs().iter().find(|a| a.id == arc_id)?;
+    sketch.arc_points(arc).map(|(center, _, _)| center)
+}
+
+fn helix_diameter_label(sketch: &SpatialSketch, helix: &SpatialSketchHelix) -> SketchAnnotation {
+    let at = std::array::from_fn(|i| 0.5 * (helix.axis_start[i] + helix.start_point[i]));
+    let mm = helix.diameter * 10.0;
+    let text = format!("\u{2300}{:.0}", mm.round());
+    SketchAnnotation::Dimension(Box::new(SketchDimensionLabel {
+        sketch: sketch.id().0,
+        constraint: helix.id.0 | HELIX_DIAMETER_TAG,
+        at,
+        line: Some([helix.axis_start, helix.start_point]),
+        text: text.clone(),
+        expression: text,
+        ..Default::default()
+    }))
 }
 
 fn marks_of(sketch: &SpatialSketch) -> Vec<SketchAnnotation> {
