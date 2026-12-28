@@ -188,17 +188,34 @@ fn extend_mode_name(mode: ExtendMode) -> &'static str {
 }
 
 pub(super) fn hydrate_extend(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
-    let Some(SurfacingOperation::ExtendSurface { distance, mode, merge, .. }) = operation(def) else {
+    let Some(SurfacingOperation::ExtendSurface {
+        distance,
+        mode,
+        merge,
+        ..
+    }) = operation(def)
+    else {
         return InitialPanelValues::new();
     };
-    let mode_val = shown_choice(EXTEND_MODES, extend_mode_name(*mode));
+    extend_panel_values(def, distance.unwrap_or(0.0), *mode, *merge)
+}
+
+fn extend_panel_values(
+    def: &PartFeatureDefinition,
+    distance: f64,
+    mode: ExtendMode,
+    merge: bool,
+) -> InitialPanelValues {
     panel_map([
         ("edges", shown_tool(def)),
         ("extent", PanelValue::Choice("Distance".into())),
-        ("distance", expr_val(distance.unwrap_or(0.0), "cm")),
+        ("distance", expr_val(distance, "cm")),
         ("target", sel_val(Vec::new())),
-        ("extendMode", mode_val),
-        ("merge", PanelValue::Toggle(*merge)),
+        (
+            "extendMode",
+            shown_choice(EXTEND_MODES, extend_mode_name(mode)),
+        ),
+        ("merge", PanelValue::Toggle(merge)),
     ])
 }
 

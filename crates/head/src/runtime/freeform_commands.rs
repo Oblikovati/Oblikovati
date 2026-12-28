@@ -58,18 +58,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.is_head_owned_contextual_panel() {
             return false;
         }
-        let special = self.commit_analysis_panel(keep_open)
-            || self.commit_freeform_add_distance()
-            || self.commit_freeform_special();
-        if special {
+        if self.commit_special_contextual_panel(keep_open) {
             return true;
         }
-        let title = self.shell.property_panel().active_spec().map(|s| s.title.clone()).unwrap_or_default();
+        let title = self
+            .shell
+            .property_panel()
+            .active_spec()
+            .map(|s| s.title.clone())
+            .unwrap_or_default();
         if !keep_open {
             self.shell.close_property_panel();
         }
         self.status_message = format!("Applied {title}");
         true
+    }
+
+    fn commit_special_contextual_panel(&mut self, keep_open: bool) -> bool {
+        self.commit_analysis_panel(keep_open)
+            || self.commit_freeform_add_distance()
+            || self.commit_freeform_special()
     }
 
     fn commit_freeform_add_distance(&mut self) -> bool {
@@ -97,13 +105,14 @@ fn reset_add_distance_panel(spec: &mut PropertyPanelSpec) {
             }
         }
     }
-    if let Some(section) = spec.sections.first_mut()
-        && !section.controls.iter().any(|c| c.id() == "distance_readout")
-    {
-        section.controls.push(freeform_specs::note(
-            "distance_readout",
-            "Distance: 50.000 mm",
-        ));
+    if let Some(section) = spec.sections.first_mut() {
+        let controls = &mut section.controls;
+        if !controls.iter().any(|c| c.id() == "distance_readout") {
+            controls.push(freeform_specs::note(
+                "distance_readout",
+                "Distance: 50.000 mm",
+            ));
+        }
     }
 }
 

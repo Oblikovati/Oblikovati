@@ -50,9 +50,9 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         "Modify.Fillet" => fillet_shows(field, shown),
         "Modify.Chamfer" => chamfer_shows(field, shown),
         "Modify.MoveBodies" => move_shows(field, shown),
-        "Modify.CopyObject" => field != "target" || shown.choice("output", "Surface") == "Join Existing",
-        "Surface.Extend" => extend_shows(field, shown),
-        "Surface.RuledSurface" => field != "direction" || shown.choice("type", "Normal") == "Sweep",
+        "Modify.CopyObject" | "Surface.Extend" | "Surface.RuledSurface" => {
+            surfacing_shows(command, field, shown)
+        }
         emboss::COMMAND => emboss_shows(field, shown),
         revolve::COMMAND | sweep::COMMAND => swept_shows(command, field, shown),
         "Pattern.Mirror" => mirror_shows(field, shown),
@@ -98,6 +98,16 @@ fn move_shows(field: &str, shown: Shown<'_>) -> bool {
         "distance" => mode == "MoveAlongRay",
         "angle" => mode == "RotateAboutLine",
         _ => true,
+    }
+}
+
+fn surfacing_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
+    match command {
+        "Modify.CopyObject" => {
+            field != "target" || shown.choice("output", "Surface") == "Join Existing"
+        }
+        "Surface.RuledSurface" => field != "direction" || shown.choice("type", "Normal") == "Sweep",
+        _ => extend_shows(field, shown),
     }
 }
 
