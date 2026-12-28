@@ -245,6 +245,31 @@ impl PartFeatureDefinition {
     pub fn requires_plain_plane_metadata(&self) -> bool {
         self.sketch_or_body_kind().is_some() || self.surface_or_pattern_kind().is_some()
     }
+
+    /// Resolve the `(origin, normal)` of a Mirror feature's reflection plane for viewport previews.
+    ///
+    /// # Example
+    /// `if let Some((origin, normal)) = def.mirror_plane_frame(&evaluated) { /* draw quad */ }`
+    pub fn mirror_plane_frame(
+        &self,
+        evaluated: &crate::eval::EvaluatedPart,
+    ) -> Option<([f64; 3], [f64; 3])> {
+        let Self::Mirror(mirror) = self else {
+            return None;
+        };
+        let recipe = mirror.recipe();
+        match recipe.plane_ref {
+            Some(super::mirror::MirrorPlaneRef::Origin(plane)) => Some(([0.0; 3], plane.normal())),
+            Some(super::mirror::MirrorPlaneRef::Custom { origin, normal }) => {
+                Some((origin, normal))
+            }
+            Some(super::mirror::MirrorPlaneRef::WorkPlane(id)) => {
+                let plane = evaluated.datum_plane(id).ok()?;
+                Some((plane.recipe().origin, plane.normal()))
+            }
+            None => Some((recipe.origin, recipe.normal)),
+        }
+    }
 }
 impl super::AuthoredFeature<PartFeatureDefinition> {
     /// Attach prism sources to the common program with current document dependencies.

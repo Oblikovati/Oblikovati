@@ -3,8 +3,9 @@
 //! chosen type stays out of the panel (#4432).
 
 use super::{
-    body_name, chamfer, decal, emboss, extrude, hole, list_field::has_steps, mirror,
-    pattern_fields::BY_POINT, revolve, source_files::derive_panel, spec::InitialPanelValues, sweep,
+    body_name, chamfer, decal, emboss, extrude, field::NEW_SOLID, hole, list_field::has_steps,
+    mirror, pattern_fields::BY_POINT, revolve, source_files::derive_panel,
+    spec::InitialPanelValues, sweep,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
 use oblikovati_parameters::ParameterSheet;
@@ -50,6 +51,7 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         "Modify.Fillet" => fillet_shows(field, shown),
         "Modify.Chamfer" => chamfer_shows(field, shown),
         "Modify.MoveBodies" => move_shows(field, shown),
+        "Modify.Sculpt" => field != "solid" || shown.choice("operation", "Fill") != NEW_SOLID,
         "Modify.CopyObject" | "Surface.Extend" | "Surface.RuledSurface" | decal::COMMAND => {
             surfacing_or_decal_shows(command, field, shown, values)
         }
