@@ -44,6 +44,7 @@ pub(super) const CONVERT: &[SectionBlueprint] = &[open_section(
 )];
 
 pub(super) fn face_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    input.not_applicable(&["mode", "sides"]);
     let args = json!({ "corners": input.points("corners")? });
     Ok(PanelRequest::feature(KIND_FACE, args))
 }
