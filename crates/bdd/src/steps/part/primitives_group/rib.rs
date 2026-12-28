@@ -3,10 +3,13 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        accept_part_panel, assert_panel_closed, assert_widget_disabled, cancel_part_panel,
-        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_fixture,
-        open_part_panel,
+    steps::part::{
+        panel,
+        shared::{
+            accept_part_panel, assert_panel_closed, assert_widget_disabled, cancel_part_panel,
+            click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_fixture,
+            open_part_panel, replace_part_field_text, tap_part_key,
+        },
     },
     world::BddWorld,
 };
@@ -145,6 +148,7 @@ fn reports_create_rib_feature_failed_quoted(world: &mut BddWorld) {
 
 #[then("cancelling the error returns to the model with the sketch visible")]
 fn cancel_error_returns_with_sketch_visible(world: &mut BddWorld) {
+    cancel_part_panel(world);
     assert_panel_closed(world, "Rib");
     let sketches = crate::steps::part::patterns_work_group::ops::model_tree(world).sketches;
     assert!(sketches >= 1, "expected sketch still present in model");
@@ -153,12 +157,12 @@ fn cancel_error_returns_with_sketch_visible(world: &mut BddWorld) {
 #[given("the second sketch containing an open line is visible and the Rib dialog is open")]
 fn second_sketch_visible_rib_open(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Create.Rib", "Rib");
+    panel::open(world, "Create.Rib", "Rib");
 }
 
 #[when("the user replaces Thickness with zero")]
 fn replace_thickness_with_zero(world: &mut BddWorld) {
-    click_part_widget(world, "Rib");
+    replace_part_field_text(world, "Thickness", "0");
 }
 
 #[then("zero is displayed in red")]
@@ -168,7 +172,7 @@ fn zero_is_displayed_in_red(world: &mut BddWorld) {
 
 #[when("the user clicks OK and then cancels while the dialog remains open")]
 fn clicks_ok_and_cancels_while_open(world: &mut BddWorld) {
-    cancel_part_panel(world);
+    tap_part_key(world, "Return");
 }
 
 #[then("the MCAD Software displays an out-of-range expression warning")]
@@ -178,6 +182,7 @@ fn displays_out_of_range_warning(world: &mut BddWorld) {
 
 #[when("the user dismisses the warning, replaces zero with 1, and clicks Cancel")]
 fn dismiss_warning_restore_1_cancel(world: &mut BddWorld) {
+    replace_part_field_text(world, "Thickness", "1 mm");
     cancel_part_panel(world);
 }
 

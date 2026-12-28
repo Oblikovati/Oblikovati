@@ -4,6 +4,7 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::assert_body_valid,
         preview_view,
         shared::{
@@ -84,7 +85,7 @@ fn direct_edit_open_without_selection(world: &mut BddWorld) {
 #[when("I click the red X")]
 #[when("I click the red X again")]
 fn click_direct_edit_red_x(world: &mut BddWorld) {
-    click_part_widget(world, "Direct Edit");
+    panel::cancel(world, "Direct Edit");
 }
 
 #[then("the floating toolbar closes and the model remains visible")]
