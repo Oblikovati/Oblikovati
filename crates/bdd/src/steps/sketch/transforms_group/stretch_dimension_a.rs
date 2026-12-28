@@ -74,17 +74,20 @@ fn first_dim_canceled(world: &mut BddWorld) {
 
 #[when("a fresh Dimension command selects only the diagonal away from its midpoint")]
 fn fresh_dim_selects_diagonal(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    super::super::pick::look_at_sketch(world);
+    ops::invoke_command(world, "Sketch.Dimension");
+    super::super::pick::click(world, super::super::pick::Target::Line);
 }
 
 #[when("the annotation placement is clicked")]
 fn annotation_placement_clicked(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    super::super::pick::click(world, super::super::pick::Target::BesideLine);
 }
 
 #[then("Edit Dimension identifies d150 with 164.5210814 mm")]
 fn edit_dim_d150_164(world: &mut BddWorld) {
     expect::text_shown(world, &["d150", "164.5210814 mm"]);
+    crate::steps::sketch::dimensions_group::annotation::note_text(world, "164.521");
 }
 
 #[then("its extension lines show a vertical-component dimension")]
@@ -94,6 +97,7 @@ fn extension_lines_vertical(world: &mut BddWorld) {
 
 #[when("Return and Escape are pressed")]
 fn return_and_escape(world: &mut BddWorld) {
+    ops::tap_key(world, "Return");
     ops::tap_key(world, "Escape");
 }
 

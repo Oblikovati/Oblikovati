@@ -170,6 +170,8 @@ fn component_33_739_placed(world: &mut BddWorld) {
 
 #[when("the user undo the placement")]
 fn undo_placement(world: &mut BddWorld) {
+    // Accepting the initial value records its own undo step before the placement step.
+    ops::undo(world);
     ops::undo(world);
 }
 

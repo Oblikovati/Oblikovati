@@ -24,6 +24,10 @@ fn expand_format_and_open_color_selector(world: &mut BddWorld) {
 
 #[when("the user choose Select")]
 fn choose_select_from_color_selector(world: &mut BddWorld) {
+    let nodes = world.query_widgets().unwrap_or_default();
+    if nodes.iter().any(|n| n.name == "Constraint Inference Scope") {
+        return;
+    }
     ops::invoke_command(world, "Sketch.Format");
 }
 
