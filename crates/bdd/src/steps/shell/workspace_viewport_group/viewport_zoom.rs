@@ -36,33 +36,6 @@ fn given_steps_no_command(world: &mut BddWorld) {
     assert_camera_valid(world);
 }
 
-fn scroll_viewport_center(world: &mut BddWorld, dy: f64) {
-    let [wx, wy, _, _] = world
-        .window_bounds()
-        .or_else(|_| {
-            world
-                .shell
-                .os_window
-                .as_ref()
-                .map(|w| w.bounds)
-                .ok_or_else(|| "no window bounds".to_owned())
-        })
-        .expect("live window bounds");
-    let [cx, cy] = viewport_center_point(world);
-    let _ = world.hover_at([cx, cy]);
-    world
-        .client()
-        .expect("wire client")
-        .view()
-        .scroll(&oblikovati_api::wire::ScrollViewportArgs {
-            dy,
-            x: f64::from(cx - wx),
-            y: f64::from(cy - wy),
-            ..Default::default()
-        })
-        .expect("viewport.scroll should succeed");
-}
-
 #[when("I scroll the mouse wheel over the block in the direction that zooms out")]
 #[when("the user scrolls the mouse wheel over the block in the direction that zooms out")]
 fn when_steps_wheel_out(world: &mut BddWorld) {
@@ -110,28 +83,6 @@ fn choose_nav_zoom_option(world: &mut BddWorld, label: &str) {
         open_nav_zoom_menu(world);
     }
     crate::steps::shell::live_controls::click_menu_row(world, label);
-}
-
-fn viewport_center_point(world: &BddWorld) -> [i16; 2] {
-    let [wx, wy, ww, wh] = world
-        .window_bounds()
-        .or_else(|_| {
-            world
-                .shell
-                .os_window
-                .as_ref()
-                .map(|w| w.bounds)
-                .ok_or_else(|| "no window bounds".to_owned())
-        })
-        .expect("live window bounds");
-    // Account for the left Model Browser (~280px) and top ribbon (~160px) so the click hits
-    // the actual 3D solid at the center of the viewport.
-    let left_offset = (ww / 5).min(280);
-    let top_offset = 160_i16.min(wh / 3);
-    [
-        wx + left_offset + (ww - left_offset) / 2,
-        wy + top_offset + (wh - top_offset - 28) / 2,
-    ]
 }
 
 #[when("I select Zoom on the navigation bar")]

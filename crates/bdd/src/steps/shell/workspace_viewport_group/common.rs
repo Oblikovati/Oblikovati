@@ -15,7 +15,8 @@ use oblikovati_api::{
         TOP_VIEW_ORIENTATION, ViewOrientationTypeEnum,
     },
     wire::{
-        ClickViewportArgs, ObjectVisibilityView, SetObjectVisibilityArgs, SetOrientationArgs,
+        ClickViewportArgs, ObjectVisibilityView, ScrollViewportArgs, SetObjectVisibilityArgs,
+        SetOrientationArgs,
     },
 };
 
@@ -183,6 +184,53 @@ pub(crate) fn orientation_from_text(text: &str) -> ViewOrientationTypeEnum {
         }
     }
     ISO_TOP_RIGHT_VIEW_ORIENTATION
+}
+
+pub(crate) fn viewport_center_point(world: &BddWorld) -> [i16; 2] {
+    let [wx, wy, ww, wh] = world
+        .window_bounds()
+        .or_else(|_| {
+            world
+                .shell
+                .os_window
+                .as_ref()
+                .map(|w| w.bounds)
+                .ok_or_else(|| "no window bounds".to_owned())
+        })
+        .expect("live window bounds");
+    let left_offset = (ww / 5).min(280);
+    let top_offset = 160_i16.min(wh / 3);
+    [
+        wx + left_offset + (ww - left_offset) / 2,
+        wy + top_offset + (wh - top_offset - 28) / 2,
+    ]
+}
+
+pub(crate) fn scroll_viewport_center(world: &mut BddWorld, dy: f64) {
+    let [wx, wy, _, _] = world
+        .window_bounds()
+        .or_else(|_| {
+            world
+                .shell
+                .os_window
+                .as_ref()
+                .map(|w| w.bounds)
+                .ok_or_else(|| "no window bounds".to_owned())
+        })
+        .expect("live window bounds");
+    let [cx, cy] = viewport_center_point(world);
+    let _ = world.hover_at([cx, cy]);
+    world
+        .client()
+        .expect("wire client")
+        .view()
+        .scroll(&ScrollViewportArgs {
+            dy,
+            x: f64::from(cx - wx),
+            y: f64::from(cy - wy),
+            ..Default::default()
+        })
+        .expect("viewport.scroll should succeed");
 }
 
 pub(crate) fn click_viewport(world: &BddWorld, x: f64, y: f64) {
