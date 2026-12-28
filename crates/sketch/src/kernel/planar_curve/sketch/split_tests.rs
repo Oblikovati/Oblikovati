@@ -44,6 +44,12 @@ fn line_with_fixed_interior_point_snaps_cut_to_point() {
         .expect("expected point-snapped line split");
     assert_eq!(plan.markers.len(), 1);
     assert!((plan.markers[0][0] + 0.03605).abs() < 1e-6);
+
+    let far_pick = plan_sketch_split(&sketch, line, [0.20, 0.0], default_split_options())
+        .unwrap()
+        .expect("expected split at coincident point even when picked away from point");
+    assert_eq!(far_pick.markers.len(), 1);
+    assert!((far_pick.markers[0][0] + 0.03605).abs() < 1e-6);
 }
 
 #[test]
