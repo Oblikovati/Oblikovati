@@ -10,7 +10,9 @@ mod math;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use math::plane_through;
+pub(crate) use math::{
+    GEOM_EPS, build_rational_arc, orthonormal_basis, plane_through, validate_point,
+};
 
 pub use edit::{curve_fillet, planarize_curve, reverse_curve};
 pub use keypoint_ext::keypoint_join_curves;

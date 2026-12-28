@@ -8,22 +8,37 @@ use martensite_tkbo::{bop_algo::Operation, brep_algo_api::BRepAlgoAPIBooleanOper
 use martensite_tkbrep::topods::{Builder, Shape, Shell};
 use martensite_tkernel::ncollection::List;
 use martensite_tkmath::gp::Vector3;
-use martensite_tkoffset::brep_offset_api::{
-    BRepOffsetAPIMakeOffsetShape, BRepOffsetAPIMakeThickSolid,
-};
+use martensite_tkoffset::brep_offset::BRepOffsetMakeSimpleOffset;
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakePrism;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
 
 pub(super) fn build_thickened_solids(
     faces: &[Shape],
-    distance: f64,
-    direction: ThickenDirection,
-    embed_for_join: bool,
+    (distance, direction, embed_for_join, approx_tol): (f64, ThickenDirection, bool, Option<f64>),
 ) -> Result<Vec<Shape>, String> {
     faces
         .iter()
-        .map(|f| build_single_face_thick_solid(f, distance, direction, embed_for_join))
+        .map(|f| build_single_face_thick_solid(f, distance, direction, embed_for_join, approx_tol))
         .collect()
+}
+
+pub(super) fn simple_offset_shape(
+    shape: &Shape,
+    offset: f64,
+    approx_tol: Option<f64>,
+    build_solid: bool,
+    label: &str,
+) -> Result<Shape, String> {
+    let mut maker = BRepOffsetMakeSimpleOffset::with_shape(shape, offset);
+    maker.set_build_solid_flag(build_solid);
+    if let Some(tol) = approx_tol {
+        maker.set_tolerance(tol);
+    }
+    maker.perform().map_err(|c| format!("{label}: {c}"))?;
+    if !maker.is_done() {
+        return Err(format!("{label}: simple offset did not complete"));
+    }
+    Ok(maker.result_shape().clone())
 }
 
 pub(super) fn merge_tool_solids(solids: &[Shape]) -> Result<Shape, String> {
@@ -67,14 +82,15 @@ fn build_single_face_thick_solid(
     distance: f64,
     direction: ThickenDirection,
     embed_for_join: bool,
+    approx_tol: Option<f64>,
 ) -> Result<Shape, String> {
     if let Some(normal) = planar_outward_normal(face)? {
         return build_planar_prism_solid(face, normal, distance, direction);
     }
     let shell_shape = single_face_shell(face)?;
     let (base_shell, signed_offset) =
-        prepare_thick_base(shell_shape, distance, direction, embed_for_join)?;
-    run_simple_thick_solid(&base_shell, signed_offset)
+        prepare_thick_base(shell_shape, distance, direction, embed_for_join, approx_tol)?;
+    run_simple_thick_solid(&base_shell, signed_offset, approx_tol)
 }
 
 fn single_face_shell(face: &Shape) -> Result<Shape, String> {
@@ -92,57 +108,60 @@ fn prepare_thick_base(
     distance: f64,
     direction: ThickenDirection,
     embed_for_join: bool,
+    approx_tol: Option<f64>,
 ) -> Result<(Shape, f64), String> {
     match direction {
-        ThickenDirection::Positive if embed_for_join => embed_join_shell(shell_shape, distance),
+        ThickenDirection::Positive if embed_for_join => {
+            embed_join_shell(shell_shape, distance, approx_tol)
+        }
         ThickenDirection::Positive => Ok((shell_shape, distance)),
         ThickenDirection::Negative => Ok((shell_shape, -distance)),
-        ThickenDirection::Symmetric => {
-            let shifted =
-                simple_offset_shell(&shell_shape, -0.5 * distance, "thicken symmetric shift")?;
-            Ok((shifted, distance))
-        }
+        ThickenDirection::Symmetric => symmetric_thick_base(&shell_shape, distance, approx_tol),
     }
 }
 
-fn embed_join_shell(shell_shape: Shape, distance: f64) -> Result<(Shape, f64), String> {
+fn symmetric_thick_base(
+    shell_shape: &Shape,
+    distance: f64,
+    approx_tol: Option<f64>,
+) -> Result<(Shape, f64), String> {
+    let shifted = simple_offset_shape(
+        shell_shape,
+        -0.5 * distance,
+        approx_tol,
+        false,
+        "thicken symmetric shift",
+    )?;
+    Ok((shifted, distance))
+}
+
+fn embed_join_shell(
+    shell_shape: Shape,
+    distance: f64,
+    approx_tol: Option<f64>,
+) -> Result<(Shape, f64), String> {
     let embed = (distance * 0.2).min(0.02);
-    let mut shift = BRepOffsetAPIMakeOffsetShape::new();
+    let mut shift = BRepOffsetMakeSimpleOffset::with_shape(&shell_shape, -embed);
+    if let Some(tol) = approx_tol {
+        shift.set_tolerance(tol);
+    }
     shift
-        .perform_by_simple(&shell_shape, -embed)
+        .perform()
         .map_err(|c| format!("thicken join embed shift: {c}"))?;
     if shift.is_done() {
-        Ok((
-            shift.shape().map_err(|c| c.to_string())?.clone(),
-            distance + embed,
-        ))
+        Ok((shift.result_shape().clone(), distance + embed))
     } else {
         Ok((shell_shape, distance))
     }
 }
 
-fn simple_offset_shell(shell_shape: &Shape, offset: f64, label: &str) -> Result<Shape, String> {
-    let mut shift = BRepOffsetAPIMakeOffsetShape::new();
-    shift
-        .perform_by_simple(shell_shape, offset)
-        .map_err(|c| format!("{label}: {c}"))?;
-    if !shift.is_done() {
-        return Err(format!("{label} did not complete"));
-    }
-    shift.shape().cloned().map_err(|c| c.to_string())
-}
-
-fn run_simple_thick_solid(base_shell: &Shape, signed_offset: f64) -> Result<Shape, String> {
-    let mut maker = BRepOffsetAPIMakeThickSolid::new();
-    maker
-        .make_thick_solid_by_simple(base_shell, signed_offset)
-        .map_err(|c| format!("thicken solid {signed_offset}: {c}"))?;
-    if !maker.is_done() {
-        return Err(format!(
-            "thicken solid {signed_offset}: simple thick solid did not complete"
-        ));
-    }
-    let result = maker.shape().map_err(|c| c.to_string())?.clone();
+fn run_simple_thick_solid(
+    base_shell: &Shape,
+    signed_offset: f64,
+    approx_tol: Option<f64>,
+) -> Result<Shape, String> {
+    let label = format!("thicken solid {signed_offset}");
+    let result = simple_offset_shape(base_shell, signed_offset, approx_tol, true, &label)?;
     ensure_positive_solid(result, "thicken solid")
 }
 

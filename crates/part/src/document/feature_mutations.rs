@@ -461,6 +461,15 @@ impl PartDocument {
     }
 
     /// Store or clear the persisted Shape Generator study attached to this part (#4424).
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn clear_study(doc: &mut PartDocument) {
+    ///     doc.set_shape_generator_study(None);
+    /// }
+    /// ```
     pub fn set_shape_generator_study(&mut self, study: Option<ShapeGeneratorStudy>) {
         self.extras.shape_generator = study;
         self.bump_generation();

@@ -93,10 +93,13 @@ fn find_freeform(
     geometry: &str,
 ) -> Result<(u64, FreeformDefinition), DomainError> {
     let freeforms = freeform_features(doc);
-    if let Some(idx) = parse_index_after(geometry, "freeform/")
-        && let Some(found) = freeforms.get(idx)
-    {
-        return Ok(found.clone());
+    if let Some(idx) = parse_index_after(geometry, "freeform/") {
+        if let Some(found) = freeforms.iter().find(|(id, _)| *id == idx as u64) {
+            return Ok(found.clone());
+        }
+        if let Some(found) = freeforms.get(idx) {
+            return Ok(found.clone());
+        }
     }
     freeforms
         .into_iter()
