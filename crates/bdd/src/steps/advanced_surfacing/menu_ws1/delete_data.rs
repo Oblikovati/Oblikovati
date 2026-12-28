@@ -17,7 +17,7 @@ use oblikovati_api::types::DIRECTIONAL_LIGHT;
     regex = r#"^(?:a scene with distance locators and annotations|distance locators and annotation locators exist)$"#
 )]
 fn given_distance_and_annotation_locators(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "LocatorSceneSrf");
 }
 
 #[when("I delete locators")]
