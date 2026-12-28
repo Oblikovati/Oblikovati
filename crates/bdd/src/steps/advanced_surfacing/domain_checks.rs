@@ -9,9 +9,9 @@ use crate::{driver::WireCaller, world::BddWorld};
 use oblikovati_api::{
     client::Client,
     wire::{
-        CloseDocumentArgs, CreaseFreeformEdgesArgs, FeatureDetail, FeatureRefArgs,
+        CloseDocumentArgs, CreaseFreeformEdgesArgs, EditFeatureArgs, FeatureDetail, FeatureRefArgs,
         FreeformGetCageArgs, FreeformGetCageResult, MassPropertiesArgs, OpenDocumentArgs,
-        SaveDocumentAsArgs,
+        SaveDocumentAsArgs, ScalarEdit,
     },
 };
 use serde_json::json;
@@ -318,4 +318,63 @@ pub(crate) fn assert_feature_scalar_cm(
 pub(crate) fn assert_keypoint_circle_radius_cm(world: &BddWorld, name: &str, expected_cm: f64) {
     assert_keypoint_curve_healthy(world, name);
     assert_feature_scalar_cm(world, name, "Radius", expected_cm);
+}
+
+/// Edit a named feature's scalar `label` to `value_expr` via `features.edit`.
+pub(crate) fn edit_feature_scalar(world: &BddWorld, name: &str, label: &str, value_expr: &str) {
+    let detail = live_feature_detail(world, name);
+    let scalars = detail.scalars.unwrap_or_default();
+    let scalar = scalars
+        .iter()
+        .find(|s| s.label.eq_ignore_ascii_case(label))
+        .unwrap_or_else(|| {
+            panic!("expected {label:?} scalar on feature {name:?} before edit, got {scalars:?}")
+        });
+    cli(world)
+        .features()
+        .edit(&EditFeatureArgs {
+            id: detail.feature_info.id,
+            scalars: Some(vec![ScalarEdit {
+                index: scalar.index,
+                value: value_expr.to_owned(),
+            }]),
+            ..Default::default()
+        })
+        .unwrap_or_else(|e| panic!("features.edit({name:?}, {label}={value_expr:?}) failed: {e}"));
+}
+
+/// Create two intersecting keypoint lines and a live `editCurve` fillet between them.
+pub(crate) fn create_live_curve_fillet(
+    world: &mut BddWorld,
+    line_a: &str,
+    a_pts: [[f64; 3]; 2],
+    line_b: &str,
+    b_pts: [[f64; 3]; 2],
+    radius_expr: &str,
+    fillet_name: &str,
+) {
+    create_keypoint_line(world, line_a, a_pts[0], a_pts[1]);
+    create_keypoint_line(world, line_b, b_pts[0], b_pts[1]);
+    let features = list_model_features(world);
+    let id_a = features
+        .iter()
+        .find(|f| f.name == line_a)
+        .unwrap_or_else(|| panic!("expected {line_a:?} in model.tree before curve fillet"))
+        .id;
+    let id_b = features
+        .iter()
+        .find(|f| f.name == line_b)
+        .unwrap_or_else(|| panic!("expected {line_b:?} in model.tree before curve fillet"))
+        .id;
+    add_named_feature(
+        world,
+        "editCurve",
+        json!({
+            "curve": { "featureId": id_a },
+            "second": { "featureId": id_b },
+            "operation": "fillet",
+            "radius": radius_expr
+        }),
+        fillet_name,
+    );
 }

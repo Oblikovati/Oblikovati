@@ -72,9 +72,29 @@ fn given_drawing_polyline_three_vertices(world: &mut BddWorld) {
     create_keypoint_line(world, "KpClose2", [20.0, 0.0, 0.0], [10.0, 15.0, 0.0]);
 }
 
+#[given("a parallel line offset 5 mm from a reference line")]
+fn given_parallel_line_offset_5mm(world: &mut BddWorld) {
+    create_keypoint_line(world, "KpRefLine", [0.0, 0.0, 0.0], [20.0, 0.0, 0.0]);
+    let ref_id = list_model_features(world)
+        .iter()
+        .find(|f| f.name == "KpRefLine")
+        .unwrap_or_else(|| panic!("expected KpRefLine in model.tree before 5 mm offset"))
+        .id;
+    add_named_feature(
+        world,
+        "editCurve",
+        json!({
+            "curve": { "featureId": ref_id },
+            "operation": "offset",
+            "plane": "xy",
+            "distance": "5 mm"
+        }),
+        "KpParallel5",
+    );
+}
+
 #[given("two circles are present")]
 #[given("one circle inside another")]
-#[given("a parallel line offset 5 mm from a reference line")]
 #[given("I placed the first corner at the origin")]
 fn given_kp_b_setup(world: &mut BddWorld) {
     ensure_cv_curve(world, "KpSetup1");
@@ -191,10 +211,15 @@ fn then_rect_30x20_created(world: &mut BddWorld) {
     assert_keypoint_rect_healthy(world, "KpRectWH");
 }
 
+#[then("the parallel line stays 5 mm from it")]
+fn then_parallel_line_stays_5mm(world: &mut BddWorld) {
+    assert_keypoint_curve_healthy(world, "KpRefLine");
+    assert_feature_scalar_cm(world, "KpParallel5", "Distance", 0.5);
+}
+
 #[then("an ellipse with a 40 mm major axis and 20 mm minor axis is created")]
 #[then("an open half-ellipse is created")]
 #[then("a straight line touches both circles tangentially")]
-#[then("the parallel line stays 5 mm from it")]
 fn then_kp_b_valid(_world: &mut BddWorld) {
     crate::steps::expect::not_implemented(
         "an ellipse with a 40 mm major axis and 20 mm minor axis is created",
