@@ -54,14 +54,15 @@ fn given_saved_overflow_presentation_active(world: &mut BddWorld) {
 
 #[given("a saved part document on a mapped or network path is open in the MCAD Software")]
 fn given_saved_preview_quality_open_shared_part(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    ops::open_fixture(world, "fixtures/cad/docking-visible-solid-current.opd");
 }
 
 #[when("the user hovers over that document's tab")]
 fn when_saved_preview_quality_hover_shared_tab(world: &mut BddWorld) {
+    let name = verify::active_doc(world).name;
     world
-        .hover_widget("Part1")
-        .expect("hover active document tab");
+        .hover_widget(&name)
+        .unwrap_or_else(|e| panic!("hover active document tab {name:?}: {e}"));
 }
 
 #[then("a smooth high-DPI thumbnail preview appears above the tab")]

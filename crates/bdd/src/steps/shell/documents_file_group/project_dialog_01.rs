@@ -34,6 +34,7 @@ fn cancellation_chooser_keeps_project(world: &mut BddWorld) {
 )]
 fn role_fixtures_open_part_and_chooser(world: &mut BddWorld) {
     ops::open_fixture(world, "fixtures/cad/workspace-layout-native.opd");
+    ops::ensure_template_chooser_open(world);
 }
 
 #[given(
@@ -48,8 +49,7 @@ fn role_fixtures_start_project_with_part(world: &mut BddWorld) {
 
 #[given("`Sketch1` is visible and the new-document template chooser is open")]
 fn role_fixtures_visible_sketch_and_chooser(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
 }
 
 #[given(
@@ -110,14 +110,14 @@ fn role_fixtures_wizard_project(world: &mut BddWorld) {
 
 #[given("the user opens the Projects dialog from the template chooser")]
 fn role_fixtures_open_projects_from_chooser(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
+    crate::steps::shell::live_controls::click(world, "button", "Projects");
 }
 
 #[given("the user opens the Projects dialog from the template chooser with `ActiveProject` active")]
 fn role_fixtures_open_active_projects(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
+    crate::steps::shell::live_controls::click(world, "button", "Projects");
 }
 
 #[given("the user opens the Projects dialog from the template chooser and selects `ActiveProject`")]

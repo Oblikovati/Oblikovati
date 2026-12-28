@@ -48,22 +48,21 @@ fn steps_open_part_with_visible_sketch(world: &mut BddWorld) {
 
 #[when("I press Control+N")]
 #[when("the user presses Control+N")]
-#[given("the user presses Control+N to open the new-document template chooser")]
 fn steps_open_chooser(world: &mut BddWorld) {
     ops::ensure_app_running(world);
     ops::press_ctrl(world, 'n');
 }
 
+#[given("the user presses Control+N to open the new-document template chooser")]
 #[given("the new-document template chooser is open")]
 #[given("the new-document template chooser is open in the MCAD Software")]
 fn steps_ensure_chooser_open(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
 }
 
 #[then("the new-document template chooser opens")]
 fn steps_chooser_open(world: &mut BddWorld) {
-    expect::panel_open(world, &["Create New File"], true);
+    expect::panel_open(world, &["New document"], true);
 }
 
 #[then("templates are grouped by document type")]
@@ -74,25 +73,25 @@ fn steps_grouped_by_type(world: &mut BddWorld) {
 #[when("I select the metric template folder")]
 #[when("the user selects the metric template folder")]
 fn steps_metric_folder(world: &mut BddWorld) {
-    ops::click_control(world, "Metric");
+    ops::select_template_folder(world, "Metric");
 }
 
 #[when("I select the English template folder")]
 #[when("the user selects the English template folder")]
 fn steps_english_folder(world: &mut BddWorld) {
-    ops::click_control(world, "Template");
+    ops::select_template_folder(world, "English");
 }
 
 #[when("I select the standard metric part template")]
 #[when("the user selects the standard metric part template")]
 fn steps_select_metric(world: &mut BddWorld) {
-    ops::click_control(world, "Metric");
+    ops::select_template_tile(world, &["Standard (mm).opd", "Standard metric part"]);
 }
 
 #[when("I select the standard inch part template")]
 #[when("the user selects the standard inch part template")]
 fn steps_select_inch(world: &mut BddWorld) {
-    ops::click_control(world, "Part");
+    ops::select_template_tile(world, &["Standard (in).opd", "Standard inch part"]);
 }
 
 #[then("the template details identify a part with millimeter units")]
@@ -112,12 +111,12 @@ fn steps_inch_details(world: &mut BddWorld) {
 
 #[when("the user cancels the chooser")]
 fn steps_cancel_chooser(world: &mut BddWorld) {
-    ops::click_control(world, "Cancel");
+    crate::steps::shell::live_controls::click(world, "button", "Cancel");
 }
 
 #[then("the chooser closes")]
 fn steps_chooser_closed(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "chooser", "steps_chooser_closed");
+    expect::panel_open(world, &["New document"], false);
 }
 
 #[then("the previously active document remains displayed")]
@@ -127,7 +126,7 @@ fn steps_previous_document(world: &mut BddWorld) {
 
 #[when("I choose Create")]
 fn steps_create_part(world: &mut BddWorld) {
-    ops::click_control(world, "Create");
+    crate::steps::shell::live_controls::click(world, "button", "Create");
 }
 
 #[then("a new part document becomes active")]
@@ -153,21 +152,27 @@ fn steps_new_tab(world: &mut BddWorld) {
 #[when("I select the standard metric assembly template")]
 #[when("the user selects the standard metric assembly template")]
 fn steps_select_assembly(world: &mut BddWorld) {
-    ops::click_control(world, "Metric");
+    ops::select_template_tile(
+        world,
+        &[
+            "Standard Assembly.oad",
+            "Standard (mm).oad",
+            "Standard metric assembly",
+        ],
+    );
 }
 
 #[when("I select the metric sheet-metal part template")]
 #[when("the user selects the metric sheet-metal part template")]
 #[given("a sheet-metal part template is selected")]
 fn steps_select_sheet_metal(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::select_template_tile(world, &["Sheet Metal (mm).opd", "Metric sheet-metal part"]);
 }
 
 #[given("the metric sheet-metal template is selected")]
 fn steps_sheet_metal_selected(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::select_template_folder(world, "Metric");
+    ops::select_template_tile(world, &["Sheet Metal (mm).opd", "Metric sheet-metal part"]);
 }
 
 #[given("its details show millimeter units")]
@@ -192,22 +197,29 @@ fn steps_no_components(world: &mut BddWorld) {
 
 #[then("its model browser shows representations, relationships and origin entries")]
 fn steps_assembly_browser(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    expect::browser_rows(world, &["Origin"], true);
 }
 
 #[then("the assembly ribbon offers commands to place and create components")]
 fn steps_assembly_ribbon(world: &mut BddWorld) {
-    verify::ribbon_has_panels(world, &["Create"]);
+    expect::text_shown(world, &["Place"]);
 }
 
 #[given("a drawing template with a border and title block is available")]
 fn steps_drawing_available(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
 }
 
 #[when("I select the drawing template")]
 #[when("the user selects the drawing template")]
 fn steps_select_drawing(world: &mut BddWorld) {
-    ops::click_control(world, "Drawing");
+    ops::select_template_tile(
+        world,
+        &[
+            "Standard Drawing.odd",
+            "Standard (mm).odd",
+            "ISO.odd",
+            "Metric drawing with title block",
+        ],
+    );
 }

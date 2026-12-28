@@ -434,7 +434,7 @@ fn assembly_is_active(world: &mut BddWorld) {
 fn sheet_metal_tab(world: &mut BddWorld) {
     let tab = await_control(world, "tab", "Sheet Metal");
     assert!(tab.checked, "Sheet Metal: expected it in front");
-    expect_groups(world, &["Create", "Modify"]);
+    expect_groups(world, &["Sketch", "Sheet Metal"]);
 }
 
 #[then("the browser and viewport show the sheet-metal part")]

@@ -136,7 +136,9 @@ impl RibbonView {
 
     /// The pin of the area of this panel; without a name, the pin of the first open area.
     pub(super) fn pin(&self, panel: Option<&str>) -> Result<&A11yNode, String> {
-        let window = self.below(panel, "additional commands");
+        let window = self
+            .below(panel, "additional commands")
+            .or_else(|| self.below(panel, "title strip"));
         let place = window.and_then(|it| it.bounds);
         let within = place.map_or_else(Vec::new, |it| self.inside(it));
         let pin = within.into_iter().find(|it| it.name == "Pin");

@@ -9,24 +9,23 @@ use cucumber::{given, then, when};
 #[when("I choose its Use Template preview")]
 #[when("the user chooses its Use Template preview")]
 fn steps_use_template(world: &mut BddWorld) {
-    ops::click_control(world, "Preview");
+    crate::steps::shell::live_controls::click(world, "list item", "Use Template");
 }
 
 #[then("its viewport displays a sheet with a border and title block")]
 fn steps_sheet_shown(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    ops::assert_active_doc_type(world, "drawing", "steps_sheet_shown");
+    expect::browser_rows(world, &["Sheet:1"], true);
 }
 
 #[then("the drawing browser lists the sheet and its border")]
 fn steps_drawing_browser(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    expect::browser_rows(world, &["Sheet:1"], true);
 }
 
 #[then("the ribbon offers drawing view commands")]
 fn steps_drawing_ribbon(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::text_shown(world, &["Place Views"]);
 }
 
 #[then("the browser shows a folded model and its origin")]
@@ -36,13 +35,12 @@ fn steps_folded_browser(world: &mut BddWorld) {
 
 #[then("the sheet-metal ribbon is active")]
 fn steps_sheet_metal_ribbon(world: &mut BddWorld) {
-    verify::ribbon_has_panels(world, &["Create"]);
+    expect::widget_checked(world, &["Sheet Metal"], true);
 }
 
 #[given("the metric part template group is expanded")]
 fn steps_part_group_expanded(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::select_template_folder(world, "Metric");
 }
 
 #[when("I collapse the part template group")]
@@ -52,22 +50,22 @@ fn steps_part_group_expanded(world: &mut BddWorld) {
 #[when("the user collapses the Part group")]
 #[when("the user expands the Part group")]
 fn steps_toggle_part_group(world: &mut BddWorld) {
-    ops::click_control(world, "Part");
+    crate::steps::shell::live_controls::click(world, "tree item", "Part");
 }
 
 #[then("its template tiles are hidden")]
 fn steps_tiles_hidden(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Template", "steps_tiles_hidden");
+    ops::assert_ui_absent(world, "Standard (mm).opd", "steps_tiles_hidden");
 }
 
 #[then("the assembly and drawing groups remain visible")]
 fn steps_other_groups(world: &mut BddWorld) {
-    verify::ribbon_has_panels(world, &["Create"]);
+    expect::text_shown(world, &["Assembly", "Drawing"]);
 }
 
 #[then("the selected template's details remain displayed")]
 fn steps_details_remain(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["Document type:", "Length:"]);
 }
 
 #[then("its template tiles are visible again")]
@@ -77,7 +75,7 @@ fn steps_tiles_back(world: &mut BddWorld) {
 
 #[then("the sheet-metal template remains selected")]
 fn steps_sheet_metal_remains(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["Sheet Metal", "Document type: Part"]);
 }
 
 #[then("the gallery shows the English folder's templates")]
@@ -87,19 +85,27 @@ fn steps_english_gallery(world: &mut BddWorld) {
 
 #[then("the details still identify the previously selected metric sheet-metal template")]
 fn steps_details_still_metric(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["Sheet Metal", "mm"]);
 }
 
 #[when("I select the inch sheet-metal template")]
 #[when("the user selects the inch sheet-metal template")]
 fn steps_select_inch_sheet_metal(world: &mut BddWorld) {
-    ops::click_control(world, "Sheet");
+    ops::select_template_tile(world, &["Sheet Metal (in).opd", "Inch sheet-metal part"]);
 }
 
 #[when("I select the metric presentation template")]
 #[when("the user selects the metric presentation template")]
 fn steps_select_presentation(world: &mut BddWorld) {
-    ops::click_control(world, "Metric");
+    ops::select_template_folder(world, "Metric");
+    ops::select_template_tile(
+        world,
+        &[
+            "Standard Presentation.ord",
+            "Standard (mm).ipn",
+            "Standard metric presentation",
+        ],
+    );
 }
 
 #[then("an Insert dialog opens for an assembly file")]
@@ -139,7 +145,8 @@ fn steps_insert_model(world: &mut BddWorld) {
 #[when("I open the template display menu")]
 #[when("the user opens the template display menu")]
 fn steps_open_display_menu(world: &mut BddWorld) {
-    ops::click_control(world, "Open");
+    ops::ensure_template_chooser_open(world);
+    crate::steps::shell::live_controls::click(world, "button", "Display");
 }
 
 #[then("the menu offers icon sizes, List, Details, and Grouped by Type")]
@@ -150,7 +157,7 @@ fn steps_display_menu(world: &mut BddWorld) {
 #[when("I choose Details")]
 #[when("the user chooses Details")]
 fn steps_choose_details(world: &mut BddWorld) {
-    ops::click_control(world, "Details");
+    crate::steps::shell::live_controls::click(world, "list item", "Details");
 }
 
 #[then("the template gallery displays rows with Name, Size, and Type columns")]
@@ -160,20 +167,17 @@ fn steps_details_rows(world: &mut BddWorld) {
 
 #[then("the template details pane remains visible")]
 fn steps_details_pane(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::text_shown(world, &["Template details"]);
 }
 
 #[given("template grouping by document type is enabled")]
 fn steps_grouping_on(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
 }
 
 #[given("the template details are blank")]
 fn steps_details_blank(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
 }
 
 #[given("no model document is open")]
@@ -185,27 +189,35 @@ fn template_content_no_open_model(world: &mut BddWorld) {
     "the Metric catalog contains `fixtures/cad/document-creation-template-content/Metric/Geometry Template.opd`"
 )]
 fn template_content_contains_geometry_template(world: &mut BddWorld) {
-    ops::open_fixture(
-        world,
-        "fixtures/cad/document-creation-template-content/Metric/Geometry Template.opd",
-    );
+    ops::ensure_app_running(world);
 }
 
 #[when("the user opens the new-document template chooser")]
 #[given("the user opens the new-document template chooser")]
 fn template_content_open_named_template_chooser(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
 }
 
 #[when("the user selects the Metric folder and the Geometry Template part")]
 fn template_content_select_geometry_template(world: &mut BddWorld) {
-    ops::click_control(world, "Metric");
+    ops::select_template_folder(world, "Metric");
+    ops::select_template_tile(world, &["Geometry Template.opd"]);
 }
 
 #[then("a new unsaved part document is active")]
 fn template_content_unsaved_part_is_active(world: &mut BddWorld) {
-    verify::active_doc_dirty(world, true);
+    ops::assert_active_doc_type(world, "part", "template_content_unsaved_part_is_active");
+    let docs = ops::list_documents(world);
+    let active = docs
+        .iter()
+        .find(|d| d.active)
+        .or_else(|| docs.first())
+        .expect("expected active part document");
+    assert!(
+        active.name.starts_with("Part") && !active.name.ends_with(".opd"),
+        "expected new unsaved part document, got name {:?}",
+        active.name
+    );
 }
 
 #[then("its viewport displays the template's rectangular solid")]

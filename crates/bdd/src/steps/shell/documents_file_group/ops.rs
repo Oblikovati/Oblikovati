@@ -111,3 +111,68 @@ pub(super) fn assert_tabs_present(world: &BddWorld, min: usize, context: &str) {
         tabs.len()
     );
 }
+
+pub(super) fn template_chooser_is_open(world: &BddWorld) -> bool {
+    world.query_widgets().ok().is_some_and(|nodes| {
+        nodes
+            .iter()
+            .any(|n| n.role == "dialog" && n.name == "New document")
+    })
+}
+
+pub(super) fn ensure_template_chooser_open(world: &mut BddWorld) {
+    ensure_app_running(world);
+    if !template_chooser_is_open(world) {
+        crate::steps::shell::live_controls::click(world, "button", "New");
+        crate::steps::expect::panel_open(world, &["New document"], true);
+    }
+}
+
+pub(super) fn select_template_folder(world: &mut BddWorld, folder: &str) {
+    ensure_template_chooser_open(world);
+    crate::steps::shell::live_controls::click(world, "list item", folder);
+    crate::steps::expect::widget_checked(world, &[folder], true);
+}
+
+pub(super) fn find_template_tile(world: &BddWorld, candidates: &[&str]) -> crate::a11y::A11yNode {
+    crate::steps::shell::live_controls::eventually("template tile", || {
+        let nodes = crate::steps::shell::live_controls::nodes(world);
+        candidates
+            .iter()
+            .find_map(|wanted| {
+                nodes
+                    .iter()
+                    .find(|n| n.role == "check box" && n.name == *wanted)
+                    .cloned()
+            })
+            .ok_or_else(|| {
+                let tiles: Vec<_> = nodes
+                    .iter()
+                    .filter(|n| n.role == "check box")
+                    .map(|n| n.name.as_str())
+                    .collect();
+                format!("template tile {candidates:?}: not found in {tiles:?}")
+            })
+    })
+}
+
+pub(super) fn select_template_tile(world: &mut BddWorld, candidates: &[&str]) {
+    ensure_template_chooser_open(world);
+    let node = find_template_tile(world, candidates);
+    crate::steps::shell::live_controls::click_node(world, &node);
+}
+
+pub(super) fn double_click_template_tile(world: &mut BddWorld, candidates: &[&str]) {
+    ensure_template_chooser_open(world);
+    let node = find_template_tile(world, candidates);
+    let pt = crate::steps::shell::live_controls::center(&node);
+    world
+        .double_click_at(pt)
+        .unwrap_or_else(|e| panic!("double-click template tile {:?}: {e}", node.name));
+}
+
+pub(super) fn choose_template_display(world: &mut BddWorld, option: &str) {
+    ensure_template_chooser_open(world);
+    crate::steps::shell::live_controls::click(world, "button", "Display");
+    crate::steps::shell::live_controls::click(world, "list item", option);
+}

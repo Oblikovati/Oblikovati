@@ -11,19 +11,16 @@ use cucumber::{given, then, when};
 )]
 fn basic_catalog_verify_basic_catalog(world: &mut BddWorld) {
     ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
 }
 
 #[given("the native catalog contains metric and inch templates in their respective folders")]
 fn basic_catalog_verify_catalog_folders(world: &mut BddWorld) {
     ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
 }
 
 #[given("the catalog root has no direct template files")]
 fn basic_catalog_catalog_root_is_empty(world: &mut BddWorld) {
     ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
 }
 
 #[given("`fixtures/cad/workspace-layout-native.opd` is open and active in the MCAD Software")]
@@ -33,8 +30,8 @@ fn basic_catalog_open_starting_part(world: &mut BddWorld) {
 
 #[given("the new-document template chooser shows the metric folder in grouped Details view")]
 fn captured_catalog_metric_details_chooser(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::select_template_folder(world, "Metric");
+    ops::choose_template_display(world, "Details");
 }
 
 #[given("the previously selected standard inch part is displayed in the details pane")]
@@ -49,26 +46,27 @@ fn captured_catalog_captured_gallery_view(world: &mut BddWorld) {
 
 #[given("Standard (mm) is selected in the expanded Part group")]
 fn captured_catalog_captured_collapsed_selection(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
+    ops::select_template_folder(world, "Metric");
+    ops::select_template_tile(world, &["Standard (mm).opd", "Standard metric part"]);
 }
 
 #[then("the previously selected template details remain displayed")]
 #[then("the selected template details remain displayed")]
 fn chooser_details_previous_details(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["Document type:", "Length:"]);
 }
 
 #[given("the gallery is grouped by template type and displayed in Details view")]
 #[given("the metric gallery is grouped by template type in Details view")]
 fn chooser_details_details_view_grouped(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::select_template_folder(world, "Metric");
+    ops::choose_template_display(world, "Details");
 }
 
 #[given("the standard metric part template details are displayed")]
 fn chooser_details_metric_part_details_shown(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::select_template_folder(world, "Metric");
+    ops::select_template_tile(world, &["Standard (mm).opd", "Standard metric part"]);
 }
 
 #[when("I click the Size column header")]
@@ -134,8 +132,7 @@ fn chooser_details_ordered_decreasing(world: &mut BddWorld) {
 #[then("the standard metric part template details remain displayed")]
 #[then("the details pane still identifies Standard (mm) as a millimeter part template")]
 fn chooser_details_part_details_remain(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::text_shown(world, &["Standard (mm)", "mm"]);
 }
 
 #[then("the gallery remains grouped by template type")]
@@ -153,82 +150,83 @@ fn chooser_details_still_grouped(world: &mut BddWorld) {
 
 #[given("the visible part templates are sorted by decreasing file size")]
 fn chooser_details_sorted_decreasing(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::select_template_folder(world, "Metric");
+    ops::choose_template_display(world, "Details");
+    ops::click_control(world, "Size");
+    ops::click_control(world, "Size");
 }
 
 #[when("I reopen the chooser in the same session")]
 #[when("the user reopens the chooser in the same session")]
 #[when("the user reopens the template chooser in the same session")]
 fn chooser_details_reopen_same_session(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'o');
+    ops::ensure_template_chooser_open(world);
 }
 
 #[then("the metric template folder and medium icon view are displayed")]
 fn chooser_details_metric_medium(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::widget_checked(world, &["Metric"], true);
 }
 
 #[when("I choose Details in the template display menu")]
 #[when("the user chooses Details in the template display menu")]
 fn chooser_details_choose_details_view(world: &mut BddWorld) {
-    ops::click_control(world, "Details");
+    ops::choose_template_display(world, "Details");
 }
 
 #[then("the Size column indicates descending order")]
 fn chooser_details_size_descending(world: &mut BddWorld) {
-    expect::text_shown(world, &["Size"]);
+    expect::text_shown(world, &["Size v"]);
 }
 
 #[given("the standard metric part template is selected")]
 fn chooser_details_metric_part_selected(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::select_template_folder(world, "Metric");
+    ops::select_template_tile(world, &["Standard (mm).opd", "Standard metric part"]);
 }
 
 #[given("the template root contains no direct template entries")]
 fn chooser_details_root_empty(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
 }
 
 #[when("I choose Home in the template chooser")]
 #[when("the user chooses Home in the template chooser")]
 fn chooser_details_home_in_chooser(world: &mut BddWorld) {
-    ops::click_control(world, "Home");
+    crate::steps::shell::live_controls::click(world, "button", "Home");
 }
 
 #[then("the root is selected and its template groups are empty")]
 fn chooser_details_root_groups_empty(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::widget_checked(world, &["Templates"], true);
+    ops::assert_ui_absent(
+        world,
+        "Standard (mm).opd",
+        "chooser_details_root_groups_empty",
+    );
 }
 
 #[given("no template is selected")]
 fn chooser_details_none_selected(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
 }
 
 #[given(
     "the user opens the new-document template chooser for the first time in this fresh session"
 )]
 fn chooser_details_open_chooser_first_time(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
 }
 
 #[given("the user chooses Home before selecting any template")]
 fn chooser_details_go_home_before_selection(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
+    crate::steps::shell::live_controls::click(world, "button", "Home");
 }
 
 #[given("the selected template root has no direct template entries")]
 fn chooser_details_root_selected_no_entries(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::select_template_folder(world, "Templates");
 }
 
 #[given("Create is disabled")]
@@ -267,14 +265,21 @@ fn chooser_details_can_create_retained_part(world: &mut BddWorld) {
 
 #[given("the standard metric assembly template is selected")]
 fn chooser_details_assembly_chosen(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::select_template_folder(world, "Metric");
+    ops::select_template_tile(
+        world,
+        &[
+            "Standard Assembly.oad",
+            "Standard (mm).oad",
+            "Standard metric assembly",
+        ],
+    );
 }
 
 #[when("I select the English template folder without selecting another template")]
 #[when("the user selects the English template folder without selecting another template")]
 fn chooser_details_english_only(world: &mut BddWorld) {
-    ops::click_control(world, "Template");
+    ops::select_template_folder(world, "English");
 }
 
 #[then("the gallery displays the English folder templates")]
