@@ -3,9 +3,11 @@
 
 use super::super::domain_checks::{
     create_creased_freeform_box, create_keypoint_arc, create_keypoint_circle, create_keypoint_line,
+    create_live_curve_fillet,
 };
 use super::super::eval::blackbox::ensure_surface_patch;
 use super::super::ops::fillet::{add_live_surface_fillet, create_perpendicular_fillet_sets};
+use super::super::ops::plane_pick_trim::create_double_trimmed_surface;
 use super::super::shared::create_nurbs_primitive;
 use super::verify::{ensure_quoted_collections, ensure_quoted_layers_if_mentioned};
 use crate::world::BddWorld;
@@ -178,7 +180,11 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface with a Contour evaluation whose plane origin is 50 40 15 mm and whose plane normal is 0 0 1|\
     a surface with a curvature evaluation in its construction history\
     )$")]
-fn given_audit_group_24(world: &mut BddWorld) {
+fn given_audit_group_24(world: &mut BddWorld, step: &Step) {
+    if step.value == "a surface trimmed twice in sequence, which reports two trim stages" {
+        create_double_trimmed_surface(world);
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf24");
 }
 
@@ -231,6 +237,34 @@ fn given_audit_group_25(world: &mut BddWorld) {
     an accepted freeform curve blend with Side 1 Continuity G2 Curvature, Side 2 Alignment Perpendicular, Flip 2 applied, Planar on and Lock Shape Controls off\
     )$")]
 fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
+    if step.value
+        == "an accepted curve fillet between two intersecting lines that trimmed both lines"
+    {
+        create_live_curve_fillet(
+            world,
+            "FilletLineA",
+            [[0.0, 0.0, 0.0], [20.0, 0.0, 0.0]],
+            "FilletLineB",
+            [[0.0, 0.0, 0.0], [0.0, 20.0, 0.0]],
+            "5 mm",
+            "CurveFilletTrimmed",
+        );
+        return;
+    }
+    if step.value
+        == "an accepted curve fillet built in one of the four quadrants of two crossing lines"
+    {
+        create_live_curve_fillet(
+            world,
+            "CrossLineA",
+            [[-20.0, 0.0, 0.0], [20.0, 0.0, 0.0]],
+            "CrossLineB",
+            [[0.0, -20.0, 0.0], [0.0, 20.0, 0.0]],
+            "5 mm",
+            "CurveFilletQuad",
+        );
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf26");
     ensure_quoted_collections(world, &step.value);
 }

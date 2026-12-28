@@ -382,8 +382,7 @@ fn then_full_untrimmed_patch_restored(world: &mut BddWorld) {
     assert_bodies_finite(world, 1);
 }
 
-#[given("a surface trimmed twice in sequence")]
-fn given_surface_trimmed_twice(world: &mut BddWorld) {
+pub(crate) fn create_double_trimmed_surface(world: &mut BddWorld) {
     create_trimmable_patch(world, "DoubleTrimPatch");
     add_named_feature(
         world,
@@ -407,8 +406,12 @@ fn given_surface_trimmed_twice(world: &mut BddWorld) {
     );
 }
 
-#[when("I untrim with Untrim Stages Last")]
-fn when_untrim_with_stages_last(world: &mut BddWorld) {
+#[given("a surface trimmed twice in sequence")]
+fn given_surface_trimmed_twice(world: &mut BddWorld) {
+    create_double_trimmed_surface(world);
+}
+
+pub(crate) fn untrim_with_stages_last(world: &mut BddWorld) {
     let face_key = latest_face_key(world);
     add_named_feature(
         world,
@@ -416,6 +419,11 @@ fn when_untrim_with_stages_last(world: &mut BddWorld) {
         json!({ "surface": face_key, "stages": "last" }),
         "UntrimLast1",
     );
+}
+
+#[when("I untrim with Untrim Stages Last")]
+fn when_untrim_with_stages_last(world: &mut BddWorld) {
+    untrim_with_stages_last(world);
 }
 
 #[then("only the second trim is removed")]

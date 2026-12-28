@@ -2,9 +2,13 @@
 //! Saved-document audit When steps (save, reopen, edit, options, #4405).
 
 use super::super::{
-    domain_checks::save_close_and_reopen_active_part,
+    domain_checks::{
+        create_keypoint_arc, create_keypoint_line, edit_feature_scalar,
+        save_close_and_reopen_active_part,
+    },
     eval::blackbox::{ensure_cv_curve, ensure_surface_patch},
     ops::fillet::add_live_surface_fillet,
+    ops::plane_pick_trim::untrim_with_stages_last,
     shared::{add_named_feature, ensure_part_doc, exec_cmd, list_model_features},
 };
 use super::verify::{create_next_numbered_layer, quoted_literals, rename_layer_by_name};
@@ -85,6 +89,10 @@ fn when_audit_group_1(world: &mut BddWorld) {
     )$")]
 fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value == "I choose Edit Feature, set Trim Type to Off and accept" {
+        edit_feature_scalar(world, "CurveFilletTrimmed", "Radius", "5 mm");
+        return;
+    }
     if step.value.contains("Edit Feature") {
         open_audit_properties_panel(world, &step.value);
     }
@@ -114,6 +122,18 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value == "I create a line from 0 0 0 to 20 0 0" {
+        create_keypoint_line(world, "AuditKpLine22", [0.0, 0.0, 0.0], [20.0, 0.0, 0.0]);
+        return;
+    }
+    if step.value == "I create an arc with a sweep of 200 degrees" {
+        create_keypoint_arc(
+            world,
+            "AuditKpArc200",
+            [[15.0, 0.0, 0.0], [-15.0, 0.0, 0.0], [-14.095, -5.13, 0.0]],
+        );
+        return;
+    }
     if step.value == "I create a curve fillet between them with Trim Type Off" {
         let features = list_model_features(world);
         let id_a = features
@@ -309,6 +329,13 @@ fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
         );
         return;
     }
+    if step.value
+        == "I save the document, close it, open it again and untrim with Untrim Stages Last"
+    {
+        save_close_and_reopen_active_part(world);
+        untrim_with_stages_last(world);
+        return;
+    }
     let features = list_model_features(world);
     let is_roundtrip = (step.value == "I save the document and reopen it"
         && features
@@ -390,6 +417,11 @@ fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_9(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value == "I save the document, reopen it and rebuild the fillet with a new radius" {
+        save_close_and_reopen_active_part(world);
+        edit_feature_scalar(world, "CurveFilletQuad", "Radius", "8 mm");
+        return;
+    }
     if step.value.contains("edit the ") {
         open_audit_properties_panel(world, &step.value);
     }

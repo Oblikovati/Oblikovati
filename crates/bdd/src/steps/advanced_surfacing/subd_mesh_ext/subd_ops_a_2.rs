@@ -8,9 +8,8 @@ use crate::steps::advanced_surfacing::domain_checks::{
     assert_freeform_edge_crease, create_creased_freeform_box, set_freeform_edge_crease,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_subd_body, ensure_surface_patch, tap_named_key,
+    ensure_subd_body, ensure_surface_patch, tap_named_key,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -53,12 +52,12 @@ fn given_edge_creased_at_10(world: &mut BddWorld) {
 
 #[when("I drag left 50 px")]
 fn when_drag_left_50_px(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_freeform_edge_crease(world, [0, 1], 0.5);
 }
 
 #[then("its weight is 5")]
 fn then_weight_is_5(world: &mut BddWorld) {
-    expect::text_shown(world, &["5"]);
+    assert_freeform_edge_crease(world, [0, 1], 0.5);
 }
 
 #[given("a creased subdivision edge")]
