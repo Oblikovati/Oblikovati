@@ -20,6 +20,9 @@ pub(crate) fn build_tool_panel(recipe: &SketchToolRecipe) -> PropertyPanelSpec {
         collapsed: false,
         controls: controls_for(recipe),
     });
+    if recipe.kind == SketchToolKind::Mirror && recipe.entities.len() < 2 {
+        spec.disabled_fields.insert("self_symmetric".into());
+    }
     spec
 }
 
@@ -57,6 +60,7 @@ fn kind_specific_toggle(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {
         K::Point => toggle("center_point", "Center Point", recipe.center_point),
         K::Move | K::Rotate | K::Scale | K::Stretch => toggle("copy", "Copy", recipe.copy),
         K::Line => toggle("arc", "Next segment is a tangent arc", recipe.arc),
+        K::Mirror => toggle("self_symmetric", "Self Symmetric", recipe.self_symmetric),
         _ => return None,
     })
 }

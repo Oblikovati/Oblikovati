@@ -89,7 +89,7 @@ fn apply_modification(
     }
     .apply()?;
     Ok(ToolEdit {
-        sizes: fillet_radius(recipe, &entities),
+        sizes: fillet_radius(recipe, ctx.sketch, &entities),
         entities,
     })
 }

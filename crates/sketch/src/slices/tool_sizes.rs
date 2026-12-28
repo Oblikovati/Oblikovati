@@ -11,7 +11,10 @@ use super::{
     tool_recipe::{SketchToolRecipe, TANGENT_ARC, typed_parts},
     tool_steps::aimed_share,
 };
-use crate::sketch::{PlacedShape, SketchEntityId, SketchPlacementBinding, SketchPlacementRecipe};
+use crate::sketch::{
+    PlacedShape, PlanarConstraint, Sketch2D, SketchEntityId, SketchPlacementBinding,
+    SketchPlacementRecipe,
+};
 use oblikovati_api::{types::*, wire::AddDimensionArgs};
 use oblikovati_foundation::Dimension;
 use std::collections::BTreeMap;
@@ -39,15 +42,26 @@ pub(super) fn typed_sizes(
 /// because no other relation sets the size of the arc.
 pub(super) fn fillet_radius(
     recipe: &SketchToolRecipe,
+    sketch: &Sketch2D,
     made: &[SketchEntityId],
 ) -> Vec<AddDimensionArgs> {
     if recipe.kind != SketchToolKind::Fillet {
         return Vec::new();
     }
     let radius = recipe.text("primary");
-    let arcs = made.iter();
-    arcs.map(|arc| dimension(&DIM_CONSTRAINT_RADIUS, &[*arc], "", radius))
+    made.iter()
+        .filter(|&&arc| !has_equal_radius(sketch, arc))
+        .map(|arc| dimension(&DIM_CONSTRAINT_RADIUS, &[*arc], "", radius))
         .collect()
+}
+
+fn has_equal_radius(sketch: &Sketch2D, arc: SketchEntityId) -> bool {
+    sketch.constraints().iter().any(|c| {
+        matches!(
+            c.relation,
+            PlanarConstraint::EqualRadius { curves: [_, b] } if b == arc
+        )
+    })
 }
 
 /// A field that still has its default value is not a size that the user typed.

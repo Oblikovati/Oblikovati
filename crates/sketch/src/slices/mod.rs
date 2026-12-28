@@ -28,6 +28,8 @@ mod tool_arc;
 mod tool_direction;
 mod tool_eval;
 mod tool_fields;
+#[cfg(test)]
+mod tool_fillet_mirror_tests;
 mod tool_format;
 mod tool_frame;
 mod tool_meta;

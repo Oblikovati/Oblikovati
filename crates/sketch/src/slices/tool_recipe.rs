@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What the user gave to one 2D sketch tool: picks and typed values, before evaluation.
 
-use super::{SketchToolKind, tool_direction::typed_end, tool_fields::fields_for};
+use super::{
+    SketchToolKind,
+    tool_direction::typed_end,
+    tool_fields::{fields_for, remembered_fillet_radius},
+};
 use crate::sketch::{Sketch2D, SketchEntityId};
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Dimension, DomainError};
@@ -59,6 +63,9 @@ pub struct SketchToolRecipe {
     /// The next pick of a line chain ends a tangent arc.
     #[serde(default)]
     pub arc: bool,
+    /// Mirror replaces the selected geometry with a self-symmetric copy across the mirror line.
+    #[serde(default)]
+    pub self_symmetric: bool,
     /// The corners of a line chain that are in the sketch already, as `"#id"`. The next segment
     /// starts at the last one.
     #[serde(default)]
@@ -111,19 +118,18 @@ pub(super) struct ToolEntity {
 impl SketchToolRecipe {
     /// A recipe without picks; each field has its default.
     pub(crate) fn new(kind: SketchToolKind) -> Self {
-        let default =
-            |field: &super::tool_fields::ToolField| (field.id.into(), field.default.into());
         Self {
             kind,
             points: Vec::new(),
             entities: Vec::new(),
-            fields: fields_for(kind).iter().map(default).collect(),
+            fields: default_tool_fields(kind),
             construction: false,
             closed: false,
             circumscribed: false,
             center_point: false,
             copy: false,
             arc: false,
+            self_symmetric: false,
             chain: Vec::new(),
         }
     }
@@ -148,6 +154,7 @@ impl SketchToolRecipe {
             ("center_point", PanelValue::Toggle(on)) => self.center_point = *on,
             ("copy", PanelValue::Toggle(on)) => self.copy = *on,
             ("arc", PanelValue::Toggle(on)) => self.arc = *on,
+            ("self_symmetric", PanelValue::Toggle(on)) => self.self_symmetric = *on,
             (_, PanelValue::Expression(raw) | PanelValue::Text(raw) | PanelValue::Choice(raw)) => {
                 self.fields.insert(id.into(), raw.clone());
             }
@@ -181,6 +188,7 @@ impl SketchToolRecipe {
             ("center_point", self.center_point),
             ("copy", self.copy),
             ("arc", self.arc),
+            ("self_symmetric", self.self_symmetric),
         ] {
             values.insert(id.into(), PanelValue::Toggle(on));
         }
@@ -452,6 +460,19 @@ pub(super) fn typed_parts(raw: &str) -> (&str, [Option<&str>; 2]) {
         Some((pick, length)) => (pick, [Some(length), angle]),
         None => (rest, [None, angle]),
     }
+}
+
+fn default_tool_fields(kind: SketchToolKind) -> BTreeMap<String, String> {
+    let mut fields: BTreeMap<String, String> = fields_for(kind)
+        .iter()
+        .map(|field| (field.id.into(), field.default.into()))
+        .collect();
+    if kind == SketchToolKind::Fillet
+        && let Some(radius) = remembered_fillet_radius()
+    {
+        fields.insert("primary".into(), radius);
+    }
+    fields
 }
 
 fn evaluate(

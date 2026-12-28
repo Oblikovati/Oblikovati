@@ -3,6 +3,7 @@
 
 use super::{
     SketchToolKind,
+    tool_fields::record_fillet_commit,
     tool_recipe::{SketchToolRecipe, ToolEntity, ToolPoint},
 };
 use crate::{
@@ -14,10 +15,11 @@ use crate::{
         },
     },
     sketch::{
-        Sketch2D, SketchArcLineFillet, SketchConstructionPolicy, SketchCornerEdit,
-        SketchCornerSize, SketchCurveFormat, SketchEntityId, SketchError, SketchLineEnd,
-        SketchPointInput, SketchPrimitiveCreation, SketchSelectionTransform, SketchSplineKind,
-        SketchTFillet, SketchTangentArc, SketchTangentCircle, append_primitive, entity_id,
+        PlanarConstraint, Sketch2D, SketchArcLineFillet, SketchConstraintId,
+        SketchConstructionPolicy, SketchCornerEdit, SketchCornerSize, SketchCurveFormat,
+        SketchEntityId, SketchError, SketchLineEnd, SketchPointInput, SketchPrimitiveCreation,
+        SketchSelectionTransform, SketchSplineKind, SketchTFillet, SketchTangentArc,
+        SketchTangentCircle, append_primitive, entity_id,
     },
     tolerances::GEOMETRIC_COINCIDENCE_TOL,
 };
@@ -175,15 +177,31 @@ impl SketchModification<'_> {
     fn fillet(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
         let radius = self.recipe.value("primary", self.sheet)?;
         let (first, second) = (self.entity(0)?, self.entity(1)?);
-        match (
+        let made = match (
             self.sketch.arc(first.id).is_ok(),
             self.sketch.arc(second.id).is_ok(),
         ) {
-            (true, false) => self.arc_line_fillet(first.id, second.id, radius),
-            (false, true) => self.arc_line_fillet(second.id, first.id, radius),
-            (true, true) => Err(self.recipe.refused("two lines, or an arc and a line")),
-            (false, false) => self.line_fillet([first, second], radius),
-        }
+            (true, false) => self.arc_line_fillet(first.id, second.id, radius)?,
+            (false, true) => self.arc_line_fillet(second.id, first.id, radius)?,
+            (true, true) => return Err(self.recipe.refused("two lines, or an arc and a line")),
+            (false, false) => self.line_fillet([first, second], radius)?,
+        };
+        self.link_session_fillet(&made, radius)?;
+        Ok(made)
+    }
+
+    fn link_session_fillet(&mut self, made: &[SketchEntityId], r: f64) -> Result<(), DomainError> {
+        let Some(&arc) = made.first() else {
+            return Ok(());
+        };
+        let Some(prev) = record_fillet_commit(arc, r, |id| self.sketch.arc(id).is_ok()) else {
+            return Ok(());
+        };
+        let cid = SketchConstraintId(self.ids.allocate()?);
+        let rel = PlanarConstraint::EqualRadius {
+            curves: [prev, arc],
+        };
+        self.sketch.add_constraint(cid, rel).map_err(invalid)
     }
 
     fn line_fillet(

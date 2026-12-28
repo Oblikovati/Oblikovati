@@ -4,7 +4,7 @@
 
 use super::{
     SketchToolKind,
-    tool_fields::{ToolPicks, fields_for, picks_for, typed_shape},
+    tool_fields::{ToolPicks, clear_fillet_anchor, fields_for, picks_for, typed_shape},
     tool_meta::meta_for,
     tool_panel::{build_tool_panel, panel_has_control},
     tool_prompts::next_prompt,
@@ -34,6 +34,9 @@ pub(crate) struct SketchInteractiveTool {
 
 impl SketchInteractiveTool {
     pub(crate) fn new(kind: SketchToolKind, mode: ToolLaunchMode) -> Self {
+        if kind != SketchToolKind::Fillet {
+            clear_fillet_anchor();
+        }
         Self {
             mode,
             recipe: SketchToolRecipe::new(kind),
@@ -243,6 +246,7 @@ impl SketchInteractiveTool {
             "center_point" => self.recipe.center_point = on,
             "copy" => self.recipe.copy = on,
             "arc" => self.recipe.arc = on,
+            "self_symmetric" => self.recipe.self_symmetric = on,
             _ => return self.reject(format_args!("expected a switch, got field {id:?}")),
         }
         self.proceed("Option changed")
@@ -392,6 +396,9 @@ impl InteractiveTool for SketchInteractiveTool {
 
     fn on_escape(&mut self) -> ToolStepOutcome {
         self.dim_focused = false;
+        if self.kind() == SketchToolKind::Fillet {
+            clear_fillet_anchor();
+        }
         if let Some(ended) = self.end_chain() {
             return ended;
         }
