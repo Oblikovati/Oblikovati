@@ -243,6 +243,13 @@ impl GuiFrameEngine {
     }
     /// Close a temporary ribbon group panel (for example, a docked group opened via key tips)
     /// when key tips are not active.
+    ///
+    /// # Examples
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// assert!(!engine.close_temporary_ribbon_group());
+    /// ```
     pub fn close_temporary_ribbon_group(&mut self) -> bool {
         if self.ribbon.tips.active()
             || !matches!(

@@ -28,7 +28,6 @@ pub mod catalog_chrome;
 pub mod catalog_search;
 pub(crate) mod command_help;
 pub mod command_window;
-pub mod customize;
 mod detached_drawing;
 pub(crate) mod disabled_reason;
 mod display_options;
@@ -82,13 +81,9 @@ pub(crate) use addin_panels::AddInPanels;
 pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
 pub use asset_panel::{ChosenAssets, asset_panel_sections, read_asset_panel};
 pub use browser_scans::GuiBrowserScan;
-pub use catalog_chrome::{
-    DeclarativeQuickAccess, DeclarativeRibbon, QatEntry, RibbonPanelGroup, RibbonTabGroup,
-    qat_key_tip_for_index,
-};
+pub use catalog_chrome::{QatEntry, qat_key_tip_for_index};
 pub use catalog_search::{CatalogCommandSearch, CatalogSearchMatch};
 pub use command_window::DeclarativeCommandWindow;
-pub use customize::{CustomizeRow, DeclarativeCustomize};
 pub use detached_drawing::{GuiDetachedDrawing, GuiDetachedDrawingFrame, GuiDrawingWindowFrame};
 pub use document_settings_panel::{
     GuiDocumentSettings, document_settings_pages, read_document_settings,

@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-creation` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,8 +13,7 @@ fn gallery_folder_keyboard_metric_gallery_visible(world: &mut BddWorld) {
 
 #[then("the details pane still identifies Standard (mm)")]
 fn gallery_folder_keyboard_captured_standard_details(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::text_shown(world, &["Standard (mm)", "Document type: Part"]);
 }
 
 #[when("the user clicks the highlighted English folder")]
@@ -24,8 +23,7 @@ fn gallery_folder_keyboard_activate_english(world: &mut BddWorld) {
 
 #[then("the details pane still identifies Standard (mm) with millimeter units")]
 fn gallery_folder_keyboard_metric_details_retained(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::text_shown(world, &["Standard (mm)", "mm"]);
 }
 
 #[given("the Part group contains Standard (in) and Sheet Metal (in)")]

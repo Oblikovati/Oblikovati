@@ -356,6 +356,8 @@ pub(crate) fn turned(_: &Ui, pivot: [f32; 2], clockwise_deg: f32, draw: impl FnO
     if count == 0 {
         return;
     }
+    // SAFETY: `first + count == vertices.Size`, so `Data.add(first)` has `count` initialized vertices
+    // uniquely owned by the current frame's draw list.
     let added = unsafe { std::slice::from_raw_parts_mut(vertices.Data.add(first as usize), count) };
     for vertex in added {
         let [x, y] = [vertex.pos.x - pivot[0], vertex.pos.y - pivot[1]];

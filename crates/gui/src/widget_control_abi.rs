@@ -194,6 +194,7 @@ fn trim_nul_terminator(buf: &mut String) {
     // SAFETY: ImGui maintains a NUL terminator inside the string's allocation and writes valid UTF-8 before it.
     let bytes = unsafe { std::slice::from_raw_parts(buf.as_ptr(), cap) };
     if let Some(len) = bytes.iter().position(|byte| *byte == b'\0') {
+        // SAFETY: `len < cap` and every byte before the NUL terminator was written as valid UTF-8 by ImGui.
         unsafe { buf.as_mut_vec().set_len(len) };
     }
 }
@@ -203,8 +204,10 @@ unsafe extern "C" fn multiline_callback<F: FnMut(&mut MultilineCallbackData)>(
 ) -> c_int {
     // SAFETY: ImGui passes our `MultilineUserData<F>` pointer and a live callback record.
     let event = unsafe { (*data).EventFlag as u32 };
+    // SAFETY: `UserData` was set to `ud.cast()` in `input_text_multiline` and outlives this callback.
     let user_data = unsafe { &mut *((*data).UserData.cast::<MultilineUserData<F>>()) };
     if event == sys::ImGuiInputTextFlags_CallbackResize {
+        // SAFETY: `data` is a live resize callback record and `user_data.buffer` is uniquely owned here.
         unsafe { resize_multiline_buffer(data, &mut *user_data.buffer) };
     } else if event == sys::ImGuiInputTextFlags_CallbackAlways {
         let mut view = MultilineCallbackData(data);
@@ -213,10 +216,15 @@ unsafe extern "C" fn multiline_callback<F: FnMut(&mut MultilineCallbackData)>(
     0
 }
 
+/// # Safety
+/// `data` must be a valid, non-null `ImGuiInputTextCallbackData` pointer from Dear ImGui's
+/// `CallbackResize` invocation for `buffer`.
 unsafe fn resize_multiline_buffer(data: *mut sys::ImGuiInputTextCallbackData, buffer: &mut String) {
+    // SAFETY: caller guarantees `data` is a live `ImGuiInputTextCallbackData` record.
     let requested_size = unsafe { (*data).BufSize as usize };
     if requested_size > buffer.capacity() {
         buffer.reserve(requested_size - buffer.len());
+        // SAFETY: `buffer` now owns at least `requested_size` bytes and `data` is exclusively borrowed.
         unsafe {
             (*data).Buf = buffer.as_mut_ptr().cast::<c_char>();
             (*data).BufDirty = true;

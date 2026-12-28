@@ -13,7 +13,7 @@ pub(crate) fn projected_text(
     let size = ui.window_size();
     let source = std::array::from_fn(|axis| position[axis] + size[axis] / 2.);
     let list = ui.get_window_draw_list();
-    // The live Ui backs both handles for the same draw list.
+    // SAFETY: the live `Ui` frame owns the current window draw list returned by Dear ImGui.
     let raw = unsafe { sys::igGetWindowDrawList() };
     transform_label(ui, &list, raw, source, color, text, |[x, y]| {
         std::array::from_fn(|axis| center[axis] + x * right[axis] + y * down[axis])
@@ -29,7 +29,7 @@ pub(crate) fn projected_background_text(
     text: &str,
     project: impl Fn([f32; 2]) -> [f32; 2],
 ) {
-    // Callers pass the current frame's background list, which owns the clipping rectangle.
+    // SAFETY: callers pass the current frame's background draw list owned by Dear ImGui.
     let raw = unsafe { sys::igGetBackgroundDrawList_Nil() };
     transform_label(ui, draw, raw, source, color, text, project);
 }
@@ -51,16 +51,23 @@ fn transform_label(
         color,
         text,
     );
+    // SAFETY: `raw` is the live draw list appended by `add_text`; `first..Size` is initialized.
     unsafe { project_vertices(raw, first, source, project) };
 }
 
+/// # Safety
+/// `raw` must point to a live `ImDrawList` whose `VtxBuffer` is not aliased elsewhere,
+/// and `first` must be a non-negative index `<= (*raw).VtxBuffer.Size`.
 unsafe fn project_vertices(
     raw: *mut sys::ImDrawList,
     first: i32,
     source: [f32; 2],
     project: impl Fn([f32; 2]) -> [f32; 2],
 ) {
-    for index in first..unsafe { (*raw).VtxBuffer.Size } {
+    // SAFETY: caller guarantees `raw` is a live, non-aliased `ImDrawList` with valid `VtxBuffer`.
+    let end = unsafe { (*raw).VtxBuffer.Size };
+    for index in first..end {
+        // SAFETY: `0 <= first <= index < VtxBuffer.Size`, so `Data.add(index)` is in-bounds.
         let vertex = unsafe { &mut *(*raw).VtxBuffer.Data.add(index as usize) };
         let point = project([vertex.pos.x - source[0], vertex.pos.y - source[1]]);
         (vertex.pos.x, vertex.pos.y) = (point[0], point[1]);

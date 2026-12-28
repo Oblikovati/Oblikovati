@@ -206,8 +206,7 @@ fn populated_layout_selected_component_needs_update(world: &mut BddWorld) {
 
 #[then("the message says the drawing reflects the model's non-updated state")]
 fn populated_layout_stale_layout_message(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::text_shown(world, &["update"]);
 }
 
 #[then("the message includes a display preference and an OK control")]
@@ -217,13 +216,12 @@ fn populated_layout_stale_layout_controls(world: &mut BddWorld) {
 
 #[then("its sheet displays a border, title block and parts list")]
 fn populated_layout_populated_sheet(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::browser_rows(world, &["Sheet:1", "Parts List"], true);
 }
 
 #[then("the drawing browser lists a parts list and a view referencing the component")]
 fn populated_layout_browser_shows_proposed_component(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    expect::browser_rows(world, &["Sheet:1", "Parts List"], true);
 }
 
 #[then("a new drawing becomes active")]
@@ -242,5 +240,5 @@ fn populated_layout_parts_list_names_alternate(world: &mut BddWorld) {
 
 #[then("its browser contains a view referencing the selected component")]
 fn populated_layout_browser_shows_alternate_component(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    expect::browser_rows(world, &["Sheet:1"], true);
 }

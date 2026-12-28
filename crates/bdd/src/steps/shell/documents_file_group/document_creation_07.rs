@@ -30,7 +30,7 @@ fn steps_drawing_ribbon(world: &mut BddWorld) {
 
 #[then("the browser shows a folded model and its origin")]
 fn steps_folded_browser(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    expect::browser_rows(world, &["Origin"], true);
 }
 
 #[then("the sheet-metal ribbon is active")]
@@ -122,19 +122,17 @@ fn steps_cancel_insert(world: &mut BddWorld) {
 
 #[then("the presentation remains open with an empty viewport")]
 fn steps_presentation_empty(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    ops::assert_active_doc_type(world, "presentation", "steps_presentation_empty");
 }
 
 #[then("the browser shows a scene")]
 fn steps_scene_browser(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    expect::browser_rows(world, &["Scene"], true);
 }
 
 #[then("the workspace displays a storyboard timeline and snapshot views panel")]
 fn steps_presentation_panels(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::text_shown(world, &["Storyboard", "Snapshot"]);
 }
 
 #[then("the presentation ribbon offers Insert Model")]
@@ -222,13 +220,13 @@ fn template_content_unsaved_part_is_active(world: &mut BddWorld) {
 
 #[then("its viewport displays the template's rectangular solid")]
 fn template_content_displays_rectangular_solid(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
+    verify::model_tree_counts(world, 1, 1);
     expect::solid_visible(world);
 }
 
 #[then("its model browser contains the template's extrusion and source sketch")]
 fn template_content_browser_contains_template_recipe(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    expect::browser_rows(world, &["Extrusion1", "Sketch1"], true);
 }
 
 #[then("the original template file remains unchanged")]

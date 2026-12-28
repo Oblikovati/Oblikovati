@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-creation` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -35,8 +35,7 @@ fn chooser_details_select_inch_drawing(world: &mut BddWorld) {
 
 #[then("the chooser displays the template sheet and available layout previews")]
 fn chooser_details_layout_previews(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::text_shown(world, &["Drawing", "Template details"]);
 }
 
 #[when("I select the populated assembly layout preview")]

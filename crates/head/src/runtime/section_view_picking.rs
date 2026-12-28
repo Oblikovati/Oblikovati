@@ -161,15 +161,11 @@ fn to_section_plane([o, n, _]: &[[f64; 3]; 3]) -> SectionPlane {
 }
 
 fn origin_plane_kind_of_row(row: &str) -> Option<GuiOriginPlaneKind> {
-    let lower = row.to_ascii_lowercase();
-    if lower.contains("yz") {
-        Some(GuiOriginPlaneKind::Yz)
-    } else if lower.contains("xz") {
-        Some(GuiOriginPlaneKind::Xz)
-    } else if lower.contains("xy") {
-        Some(GuiOriginPlaneKind::Xy)
-    } else {
-        None
+    match row.trim().to_ascii_lowercase().as_str() {
+        "yz plane" | "yz" | "origin/plane/yz" | "plane/yz" => Some(GuiOriginPlaneKind::Yz),
+        "xz plane" | "xz" | "origin/plane/xz" | "plane/xz" => Some(GuiOriginPlaneKind::Xz),
+        "xy plane" | "xy" | "origin/plane/xy" | "plane/xy" => Some(GuiOriginPlaneKind::Xy),
+        _ => None,
     }
 }
 

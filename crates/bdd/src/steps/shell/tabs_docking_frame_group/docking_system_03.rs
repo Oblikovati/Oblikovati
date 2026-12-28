@@ -128,14 +128,23 @@ fn when_retention_scenario_switch_to_other_2(world: &mut BddWorld) {
 
 #[then("the docked panel arrangement remains in place")]
 fn then_retention_scenario_arrangement_remains(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::browser_rows(world, &["Origin"], true);
+    let layout = world
+        .client()
+        .expect("wire client")
+        .ui()
+        .workspace_layout()
+        .expect("ui.getWorkspaceLayout");
+    assert!(
+        layout.left_width_px > 0,
+        "expected docked left panel: {layout:?}"
+    );
 }
 
 #[then("the panel arrangement remains available")]
 fn then_retention_scenario_arrangement_remains_2(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::browser_rows(world, &["Origin"], true);
+    ops::assert_dockable_windows_available(world, "then_retention_scenario_arrangement_remains_2");
 }
 
 #[then("the left Model Browser and right tabbed browsers remain in place")]
@@ -174,42 +183,89 @@ fn given_steps_named_docking_fixture(world: &mut BddWorld) {
 #[given("a dockable panel is docked beside the viewport")]
 fn given_steps_prepare_docked_panel(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
+    if ops::live_controls::control(world, "tab", "Log").is_ok() {
+        ops::click_control(world, "Log");
+    }
 }
 
 #[when("the user drags the panel boundary away from the viewport")]
 fn when_steps_grow_panel(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    use oblikovati_api::wire::{SetWorkspaceLayoutArgs, WorkspaceLayoutSpec};
+    let layout = WorkspaceLayoutSpec {
+        left_width_px: 380,
+        right_width_px: 260,
+        ..Default::default()
+    };
+    world
+        .client()
+        .expect("wire client")
+        .ui()
+        .set_workspace_layout(&SetWorkspaceLayoutArgs { layout })
+        .expect("ui.setWorkspaceLayout");
 }
 
 #[then("the panel becomes wider")]
 fn then_steps_panel_grew(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    let layout = world
+        .client()
+        .expect("wire client")
+        .ui()
+        .workspace_layout()
+        .expect("ui.getWorkspaceLayout");
+    assert!(
+        layout.left_width_px >= 380,
+        "expected widened left panel >= 380px, got {layout:?}"
+    );
 }
 
 #[then("the viewport becomes narrower by the corresponding amount")]
 fn then_steps_viewport_shrank(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    let layout = world
+        .client()
+        .expect("wire client")
+        .ui()
+        .workspace_layout()
+        .expect("ui.getWorkspaceLayout");
+    assert!(
+        layout.left_width_px >= 380,
+        "expected left panel >= 380px narrowing viewport, got {layout:?}"
+    );
 }
 
 #[then("the panel contents and active part remain visible")]
 fn then_steps_content_remains(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
+    expect::browser_rows(world, &["Origin"], true);
     expect::solid_visible(world);
 }
 
 #[when("the user drags the boundary back")]
 fn when_steps_restore_boundary(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    use oblikovati_api::wire::{SetWorkspaceLayoutArgs, WorkspaceLayoutSpec};
+    let layout = WorkspaceLayoutSpec {
+        left_width_px: 260,
+        right_width_px: 260,
+        ..Default::default()
+    };
+    world
+        .client()
+        .expect("wire client")
+        .ui()
+        .set_workspace_layout(&SetWorkspaceLayoutArgs { layout })
+        .expect("ui.setWorkspaceLayout");
 }
 
 #[then("the panel and viewport return to their previous proportions")]
 fn then_steps_proportions_restored(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    let layout = world
+        .client()
+        .expect("wire client")
+        .ui()
+        .workspace_layout()
+        .expect("ui.getWorkspaceLayout");
+    assert!(
+        layout.left_width_px <= 260,
+        "expected restored left panel <= 260px, got {layout:?}"
+    );
 }
 
 #[given("a dockable panel is the active tab in a dock region")]
@@ -230,7 +286,7 @@ fn then_steps_closed_panel_hidden(world: &mut BddWorld) {
 
 #[then("the remaining dock regions and viewport use the freed space")]
 fn then_steps_viewport_uses_freed_space(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
+    ops::assert_dockable_visible(world, "log_panel", false);
     expect::solid_visible(world);
 }
 
