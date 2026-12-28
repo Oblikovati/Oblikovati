@@ -151,12 +151,29 @@ fn draw_spline_and_helix(fx: &mut WireFixture) -> (u64, u64) {
 }
 
 fn draw_equation_curve_and_bend(fx: &mut WireFixture, l1_id: u64, l2_id: u64) {
-    let _eq = fx.cmd(
+    let eq = fx.cmd(
         METHOD_SKETCH3_D_ADD_ENTITY,
         json!({
             "sketchIndex": 0, "kind": "equationCurve",
-            "xExpr": "t", "yExpr": "t", "zExpr": "0", "t0": 0.0, "t1": 1.0
+            "xExpr": "20*t", "yExpr": "0", "zExpr": "20*t", "t0": 0.0, "t1": 1.0
         }),
+    );
+    let eq_id = eq["entityId"].as_u64().expect("equationCurve id");
+    let sketch = &fx.sketches.spatial_sketches()[0];
+    let curve = sketch
+        .equation_curves()
+        .iter()
+        .find(|c| c.id.0 == eq_id)
+        .expect("committed equation curve");
+    let end_pt = sketch
+        .points()
+        .iter()
+        .find(|p| p.id == curve.end_point)
+        .expect("equation curve end point");
+    assert!(
+        (end_pt.position[0] - 2.0).abs() < 1e-6 && (end_pt.position[2] - 2.0).abs() < 1e-6,
+        "equation curve end point must match sampled cm units (20 mm = 2.0 cm), got {:?}",
+        end_pt.position
     );
     let _bend = fx.cmd(
         METHOD_SKETCH3_D_ADD_ENTITY,

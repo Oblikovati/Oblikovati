@@ -40,9 +40,30 @@ fn then_prompts_for_first_point_on_face(world: &mut BddWorld) {
 
 #[when("the user clicks a point on the face")]
 #[when("the user clicks additional points on the face")]
-#[when("the user clicks along Curve On Face1 away from a visible point marker")]
 fn when_click_on_face_viewport(world: &mut BddWorld) {
     super::shared_live::click_viewport_offset(world, 0, 0);
+}
+
+#[when("the user clicks along Curve On Face1 away from a visible point marker")]
+fn when_click_along_curve_on_face_body(world: &mut BddWorld) {
+    let sid = active_sketch3d(world);
+    let curve = super::constraint_ops::first_entity_of_kind(
+        world,
+        sid,
+        SKETCH3_D_ENTITY_ON_FACE.0.as_ref(),
+    );
+    let pts = curve.points.as_deref().unwrap_or(&[]);
+    let p0 = pts.first().and_then(Option::as_deref).unwrap_or(&[0.0; 3]);
+    let p1 = pts
+        .get(1)
+        .and_then(Option::as_deref)
+        .unwrap_or(&[1.0, 0.5, 0.0]);
+    let target = [
+        (p0[0] + p1[0]) * 0.5,
+        (p0[1] + p1[1]) * 0.5,
+        (p0[2] + p1[2]) * 0.5,
+    ];
+    super::constraint_ops::aim_and_click_3d_point(world, target);
 }
 
 #[then("the face is highlighted green")]
