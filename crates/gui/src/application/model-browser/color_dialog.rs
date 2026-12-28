@@ -248,6 +248,7 @@ impl ColorDialog {
     fn color_field(&mut self, ui: &Ui) {
         let origin = ui.cursor_screen_pos();
         widget_abi::invisible_button(ui, c"##color-field", [FIELD_WIDTH_PX, FIELD_HEIGHT_PX]);
+        record_color_annotation("Color Field", origin, [FIELD_WIDTH_PX, FIELD_HEIGHT_PX]);
         paint_hs_grid(ui, origin);
         if ui.is_item_active() {
             self.pick_hs_at(ui.io().mouse_pos, origin);
@@ -271,6 +272,7 @@ impl ColorDialog {
     fn brightness_bar(&mut self, ui: &Ui) {
         let origin = ui.cursor_screen_pos();
         widget_abi::invisible_button(ui, c"##color-brightness", [BAR_WIDTH, FIELD_HEIGHT_PX]);
+        record_color_annotation("Brightness", origin, [BAR_WIDTH, FIELD_HEIGHT_PX]);
         paint_brightness_bar(ui, origin, self.hsl[0], self.hsl[1]);
         if ui.is_item_active() {
             let y = ui.io().mouse_pos[1];
@@ -319,6 +321,7 @@ fn paint_brightness_bar(ui: &Ui, origin: [f32; 2], hue: i32, saturation: i32) {
 fn paint_color_preview(ui: &Ui, [r, g, b]: [u8; 3]) {
     let preview = ui.cursor_screen_pos();
     widget_abi::dummy(ui, [FIELD_WIDTH, FIELD_HEIGHT_PX]);
+    record_color_annotation("Color Preview", preview, [FIELD_WIDTH, FIELD_HEIGHT_PX]);
     let mid_y = preview[1] + FIELD_HEIGHT_PX / 2.;
     widget_abi::filled_rect(
         ui,
@@ -327,6 +330,16 @@ fn paint_color_preview(ui: &Ui, [r, g, b]: [u8; 3]) {
         ImColor32::from_rgba(r, g, b, 255),
     );
     widget_abi::literal_text(ui, [preview[0], mid_y], [1., 1., 1., 1.], "Preview");
+}
+
+fn record_color_annotation(name: &str, origin: [f32; 2], size: [f32; 2]) {
+    let bounds = [
+        origin[0],
+        origin[1],
+        origin[0] + size[0],
+        origin[1] + size[1],
+    ];
+    crate::declarative::accessible_values::record_annotation(name, "", bounds, None);
 }
 
 fn text_number_row(ui: &Ui, label: &str, buffer: &mut String, value: &mut i32, limit: i32) -> bool {
