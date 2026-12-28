@@ -347,6 +347,12 @@ pub(super) fn constraints_health_wire(world: &mut BddWorld) -> AssemblyHealthRes
         .unwrap_or_else(|e| panic!("assemblyConstraints.health: {e}"))
 }
 
+pub(super) fn refresh_constraints_wire(world: &mut BddWorld) {
+    let listed = list_constraints_wire(world);
+    world.assembly.relationship_names = listed.into_iter().map(|i| i.name).collect();
+    refresh_assembly_state(world);
+}
+
 pub(super) fn solve_and_refresh_wire(world: &mut BddWorld) -> AssemblyHealthResult {
     record_wire(world, "assemblyConstraints.solve");
     let client = world.client().expect("wire client");
@@ -354,13 +360,11 @@ pub(super) fn solve_and_refresh_wire(world: &mut BddWorld) -> AssemblyHealthResu
         .assembly_constraints()
         .solve(&EmptyObject::default())
         .expect("assemblyConstraints.solve should succeed");
-    let listed = list_constraints_wire(world);
-    world.assembly.relationship_names = listed.into_iter().map(|i| i.name).collect();
-    refresh_assembly_state(world);
+    refresh_constraints_wire(world);
     health
 }
 
-pub(super) fn add_rigid_joint_wire(world: &mut BddWorld) {
+pub(super) fn add_rigid_joint_wire(world: &mut BddWorld, gap: f64) {
     let (a, b) = resolve_occ_pair(world);
     record_wire(world, "assemblyJoints.addRigid");
     world
@@ -370,7 +374,7 @@ pub(super) fn add_rigid_joint_wire(world: &mut BddWorld) {
         .add_rigid(&AddJointArgs {
             a: geom_ref(a, "Center Point"),
             b: geom_ref(b, "Center Point"),
-            gap: 1.0,
+            gap,
             flip: false,
         })
         .expect("assemblyJoints.addRigid should succeed");
@@ -404,7 +408,7 @@ pub(super) fn undo_wire(world: &mut BddWorld) {
         .transactions()
         .undo()
         .expect("transactions.undo should succeed");
-    solve_and_refresh_wire(world);
+    refresh_constraints_wire(world);
 }
 
 pub(super) fn redo_wire(world: &mut BddWorld) {
@@ -415,5 +419,5 @@ pub(super) fn redo_wire(world: &mut BddWorld) {
         .transactions()
         .redo()
         .expect("transactions.redo should succeed");
-    solve_and_refresh_wire(world);
+    refresh_constraints_wire(world);
 }

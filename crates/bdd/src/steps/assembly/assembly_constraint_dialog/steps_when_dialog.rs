@@ -148,9 +148,14 @@ fn when_drive_go_end(world: &mut BddWorld) {
 #[when("the user chooses forward play")]
 #[when("the user plays forward")]
 #[when("plays forward")]
-#[when("plays forward until Position is 40 degrees")]
 fn when_drive_play_forward(world: &mut BddWorld) {
     drive_play_forward(world);
+}
+
+#[when("plays forward until Position is 40 degrees")]
+fn when_drive_play_forward_40(world: &mut BddWorld) {
+    drive_play_forward(world);
+    super::state::assert_accessible_contains(world, "Position: 40");
 }
 
 #[when("the user plays backward")]

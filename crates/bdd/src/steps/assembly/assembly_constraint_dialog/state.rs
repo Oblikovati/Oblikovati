@@ -105,9 +105,15 @@ pub(super) fn assert_widget_enabled(world: &BddWorld, query: &str, expected: boo
         }
         if std::time::Instant::now() >= deadline {
             let node = wait_for_widget(world, query);
+            let tail: Vec<&str> = nodes
+                .iter()
+                .rev()
+                .take(25)
+                .map(|n| n.name.as_str())
+                .collect();
             assert_eq!(
                 node.enabled, expected,
-                "expected widget {query:?} enabled={expected}, got {}",
+                "expected widget {query:?} enabled={expected}, got {} (dialog tail: {tail:?})",
                 node.enabled
             );
             return;
@@ -206,9 +212,14 @@ fn is_context_menu_item(node: &crate::a11y::A11yNode) -> bool {
                 | "Diagnose"
                 | "Recover"
                 | "Delete"
+                | "Model"
                 | "Model Browser menu"
                 | "Find in Model Browser"
                 | "Open dockable windows"
+                | "Navigation Wheel"
+                | "Pan"
+                | "Zoom"
+                | "Orbit"
         )
 }
 

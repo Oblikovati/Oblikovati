@@ -144,13 +144,13 @@ fn given_curved_unique(world: &mut BddWorld) {
 #[given("an assembly has the captured solid-face configuration and existing relationships")]
 fn given_rigid_conflict_state(world: &mut BddWorld) {
     open_rigid_separated(world);
-    super::wire_ops::add_rigid_joint_wire(world);
+    super::wire_ops::add_rigid_joint_wire(world, 5.0);
 }
 
 #[given("a disposable native assembly has the captured conflicting relationship state")]
 fn given_curved_conflict_state(world: &mut BddWorld) {
     open_curved_unique(world);
-    super::wire_ops::add_rigid_joint_wire(world);
+    super::wire_ops::add_rigid_joint_wire(world, 1.0);
 }
 
 #[given("a disposable native assembly has the captured Tangent drive solver state")]
@@ -348,4 +348,15 @@ fn given_create_tangent_5mm(world: &mut BddWorld) {
     open_edit_last(world);
     super::actions::set_value_text(world, "5 mm");
     super::actions::accept_dialog(world);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
+    while std::time::Instant::now() < deadline {
+        if world.find_widget("Assembly Solver Warning").is_ok() {
+            super::actions::conflict_choice(world, "accept");
+            break;
+        }
+        if world.find_widget("Edit Constraint").is_err() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(30));
+    }
 }
