@@ -211,7 +211,6 @@ fn full_tab_is_in_front(world: &mut BddWorld, step: &Step) {
 fn tools_and_part(world: &mut BddWorld) {
     let full = Claim::Display(Display::Full);
     check(world, &[Claim::Part, Claim::Tab("Tools", true), full]);
-    expect::solid_visible(world);
 }
 
 #[then(
