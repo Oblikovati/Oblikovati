@@ -12,6 +12,7 @@ use crate::{
             assert_widget_visible, click_part_widget, execute_part_command,
             right_click_part_widget,
         },
+        solid_pick,
     },
     world::BddWorld,
 };
@@ -42,7 +43,7 @@ fn copy_object_open_delete_cleared_bodies_active(world: &mut BddWorld) {
 
 #[when("the cylindrical solid is selected")]
 fn cylindrical_solid_is_selected(world: &mut BddWorld) {
-    select_refs(world, &["body/1"]);
+    solid_pick::click_body(world, 0);
 }
 
 #[then("the panel shows “1 Body” and OK becomes available for Create Object.")]

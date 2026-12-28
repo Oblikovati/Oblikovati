@@ -57,6 +57,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelVa
     let flip = bend.direction() == BendDirection::Down;
     panel_map([
         ("line", sel_val(vec![line])),
+        ("body", body_values([bend.body()])),
         ("method", choice_value(BendMethod::label(bend.method()))),
         ("radius", expr_val(bend.radius_cm(), "cm")),
         ("angle", expr_val(bend.angle_rad().to_degrees(), "deg")),
