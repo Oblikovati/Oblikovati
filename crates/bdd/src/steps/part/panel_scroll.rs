@@ -15,14 +15,47 @@ pub(super) fn reveal(world: &mut BddWorld, name: &str) {
     if wait_for(LATE_FIELD, || is_shown(world, name)).is_some() {
         return;
     }
-    // The way down first, and then the full way back up.
-    let _found = scroll_to(world, name, -2) || scroll_to(world, name, 2);
+    // The way down first; if the control is already visible at the bottom, keep it there rather
+    // than scrolling all the way back up.
+    if scroll_to(world, name, -2) || is_present(world, name) {
+        return;
+    }
+    let _found = scroll_to(world, name, 2);
+}
+
+fn is_present(world: &BddWorld, name: &str) -> bool {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    nodes
+        .iter()
+        .any(|node| node.name == name && node.role != "label" && node.center().is_some())
 }
 
 fn is_shown(world: &BddWorld, name: &str) -> Option<()> {
     let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let shown =
-        |node: &A11yNode| node.name == name && node.role != "label" && node.center().is_some();
+    let dialog = nodes
+        .iter()
+        .find(|node| node.role == "dialog")
+        .and_then(|n| n.bounds);
+    let is_footer = matches!(name, "OK" | "Apply" | "Cancel");
+    let shown = |node: &A11yNode| {
+        if node.name != name || node.role == "label" {
+            return false;
+        }
+        let Some([cx, cy]) = node.center() else {
+            return false;
+        };
+        if is_footer {
+            return true;
+        }
+        match dialog {
+            Some([left, top, width, height])
+                if height > 120 && (left..left + width).contains(&cx) =>
+            {
+                cy <= top + height - 44
+            }
+            _ => true,
+        }
+    };
     nodes.iter().any(shown).then_some(())
 }
 
@@ -34,10 +67,10 @@ fn scroll_to(world: &mut BddWorld, name: &str, notches: i16) -> bool {
     const LONGEST_PANEL: usize = 20;
     for _ in 0..LONGEST_PANEL {
         let before = panel_content(world);
-        let Some(([left, top, _, height], _)) = before else {
+        let Some(([left, top, width, height], _)) = before else {
             return false;
         };
-        let place = [left + 20, top + height / 2];
+        let place = [left + width / 2, top + height / 2];
         let turned = world.scroll_at(place[0], place[1], notches);
         turned.expect("turn the wheel");
         let has_moved = || (panel_content(world) != before).then_some(());

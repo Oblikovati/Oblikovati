@@ -110,7 +110,8 @@ fn approx_type_options_listed(world: &mut BddWorld) {
 
 #[when("the user chooses Specified tolerance")]
 fn choose_specified_tolerance(world: &mut BddWorld) {
-    panel::press(world, "Mean", "list item");
+    panel::pick_option(world, "Mean");
+    expect::text_absent(world, &["Never too thin"]);
     panel::reveal(world, "Tolerance");
     panel::choose(world, "Tolerance", "Specified");
     panel::reveal(world, "Tolerance %");

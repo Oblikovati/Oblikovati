@@ -272,6 +272,12 @@ fn settled_place(world: &BddWorld, name: &str, role: &str) -> [i16; 2] {
     place.unwrap_or_else(|| panic!("press {name:?}: expected a {role} on the screen"))
 }
 
+/// Click an item inside an already-open dropdown popup without scrolling the panel behind it.
+pub(super) fn pick_option(world: &mut BddWorld, option: &str) {
+    let at = settled_place(world, option, "list item");
+    world.click_at(at).expect("click the option");
+}
+
 /// Choose an option of a choice field: a list that opens, or a row of icons or radio buttons.
 ///
 /// # Example
@@ -280,7 +286,7 @@ pub(super) fn choose(world: &mut BddWorld, field: &str, option: &str) {
     reveal(world, field);
     if is_list(world, field) {
         press(world, field, "list item");
-        press(world, option, "list item");
+        pick_option(world, option);
     } else {
         press(world, option, "radio button");
     }

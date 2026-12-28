@@ -271,7 +271,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPane
 fn hydrate_approx(r: &ThickenOffsetRecipe) -> InitialPanelValues {
     let pct = r
         .approximation_percent
-        .map_or(String::new(), |p| format!("{p}"));
+        .map_or(String::new(), |p| format!("{p:.1} %"));
     panel_map([
         (
             "allow_approximation",
@@ -318,3 +318,6 @@ fn apply_edit(
         ThickenOffsetDefinition::from_recipe(recipe).map_err(|e| wire_err("edit thicken", e))?;
     Ok(PartFeatureDefinition::ThickenOffset(Box::new(updated)))
 }
+
+#[cfg(test)]
+mod tests;
