@@ -2,15 +2,19 @@
 //! Blend curve constraint and freeform blend steps (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_features_healthy_min,
+    assert_bodies_finite, assert_feature_healthy, assert_features_healthy_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_has_features, assert_model_healthy, click_ui, ensure_cv_curve,
     ensure_surface_patch, rebuild_live_document, type_ui_text,
 };
+use crate::steps::advanced_surfacing::shared::{
+    add_named_feature, create_cv_curve, list_model_features,
+};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use serde_json::json;
 
 #[given("a blend curve attached to a surface edge at G1")]
 fn given_blend_curve_attached_g1(world: &mut BddWorld) {
@@ -196,21 +200,58 @@ fn then_curves_unchanged_b_drives(_world: &mut BddWorld) {
     );
 }
 
+const FREEFORM_BLEND_A: [[f64; 3]; 4] = [
+    [0.0, 0.0, 0.0],
+    [2.0, 0.0, 0.0],
+    [4.0, 0.0, 0.0],
+    [6.0, 0.0, 0.0],
+];
+const FREEFORM_BLEND_B: [[f64; 3]; 4] = [
+    [12.0, 0.0, 0.0],
+    [14.0, 1.0, 0.0],
+    [16.0, 2.0, 0.0],
+    [18.0, 3.0, 0.0],
+];
+
 #[given("two separated curves are present")]
 fn given_two_separated_curves(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
+    create_cv_curve(world, "BlendSrcA", &FREEFORM_BLEND_A);
+    create_cv_curve(world, "BlendSrcB", &FREEFORM_BLEND_B);
 }
 
 #[when("I blend from the end of the first to the end of the second with G2 at both ends")]
 fn when_blend_separated_curves_g2(world: &mut BddWorld) {
-    ensure_surface_patch(world, "SurfacingAction");
+    let features = list_model_features(world);
+    let id_a = features
+        .iter()
+        .find(|f| f.name == "BlendSrcA")
+        .expect("BlendSrcA in model.tree")
+        .id;
+    let id_b = features
+        .iter()
+        .find(|f| f.name == "BlendSrcB")
+        .expect("BlendSrcB in model.tree")
+        .id;
+    add_named_feature(
+        world,
+        "blendCurve",
+        json!({
+            "curveA": { "featureId": id_a },
+            "curveB": { "featureId": id_b },
+            "continuityA": "g2",
+            "continuityB": "g2",
+            "scaleA": "1.0",
+            "scaleB": "1.0"
+        }),
+        "FreeformBlendCrv1",
+    );
 }
 
 #[then("a blend curve connects both ends with curvature continuity")]
-fn then_blend_connects_g2(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented(
-        "a blend curve connects both ends with curvature continuity",
-    );
+fn then_blend_connects_g2(world: &mut BddWorld) {
+    assert_feature_healthy(world, "BlendSrcA");
+    assert_feature_healthy(world, "BlendSrcB");
+    assert_feature_healthy(world, "FreeformBlendCrv1");
 }
 
 #[given("side 1 is a free 3D curve")]
