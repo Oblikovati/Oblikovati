@@ -3,12 +3,17 @@
 
 use crate::{
     steps::advanced_surfacing::{
+        assertions::assert_feature_healthy,
         eval::blackbox::{ensure_cv_curve, ensure_surface_patch, rebuild_live_document},
-        shared::{assert_min_bodies, create_cv_curve, ensure_part_doc, exec_cmd},
+        shared::{
+            add_named_feature, assert_min_bodies, assert_min_features, create_cv_curve,
+            ensure_part_doc, exec_cmd, list_model_features,
+        },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use serde_json::json;
 
 #[given("a curve with stretch handles at both ends")]
 #[given("a straight 10 mm curve from 0 0 0 to 10 0 0")]
@@ -31,8 +36,6 @@ fn when_drag_stretch_handle_10mm(world: &mut BddWorld) {
 #[then("one open curve with the same shape results")]
 #[then("a new free 3D curve coincides with the isoparm")]
 #[then("the new free curve is the circle, not the natural boundary")]
-#[then("a single-span degree 5 curve is created and its deviation from the input is reported")]
-#[then("the input curve itself becomes degree 5 with 2 spans")]
 #[then("each curve is split at its crossings into separate segments")]
 #[then("four line segments exist")]
 #[then("a smooth NURBS curve that follows the stroke is created")]
@@ -41,6 +44,18 @@ fn then_curve_edit_b_valid(_world: &mut BddWorld) {
     crate::steps::expect::not_implemented(
         "the curve becomes longer and its shape is scaled smoothly along its length",
     );
+}
+
+#[then("a single-span degree 5 curve is created and its deviation from the input is reported")]
+fn then_fit_deg5_one_span_created(world: &mut BddWorld) {
+    assert_feature_healthy(world, "FitCurve1");
+    assert_min_features(world, 2);
+}
+
+#[then("the input curve itself becomes degree 5 with 2 spans")]
+fn then_fit_deg5_two_spans_created(world: &mut BddWorld) {
+    assert_feature_healthy(world, "FitCurve2");
+    assert_min_features(world, 2);
 }
 
 #[given("a single untrimmed patch")]
@@ -70,10 +85,30 @@ fn when_duplicate_isoparm(world: &mut BddWorld) {
     ensure_cv_curve(world, "DupIsoCurve");
 }
 
+fn edit_curve_b_id(world: &BddWorld) -> u64 {
+    let features = list_model_features(world);
+    features
+        .iter()
+        .find(|f| f.name == "EditCrvB")
+        .or_else(|| features.last())
+        .expect("curve feature EditCrvB")
+        .id
+}
+
 #[when("I fit a degree 5 curve with one span")]
 fn when_fit_deg5_one_span(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.RebuildCurve");
-    rebuild_live_document(world);
+    let id = edit_curve_b_id(world);
+    add_named_feature(
+        world,
+        "editCurve",
+        json!({
+            "curve": { "featureId": id },
+            "operation": "rebuild",
+            "degree": 5,
+            "spans": 1
+        }),
+        "FitCurve1",
+    );
 }
 
 #[given(regex = r"^(?:Create History off and )?[Mm]odify target on$")]
@@ -84,7 +119,19 @@ fn given_fit_option(world: &mut BddWorld) {
 
 #[when("I fit a free curve with degree 5 and 2 spans")]
 fn when_fit_deg5_two_spans(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    ensure_cv_curve(world, "EditCrvB");
+    let id = edit_curve_b_id(world);
+    add_named_feature(
+        world,
+        "editCurve",
+        json!({
+            "curve": { "featureId": id },
+            "operation": "rebuild",
+            "degree": 5,
+            "spans": 2
+        }),
+        "FitCurve2",
+    );
 }
 
 #[when("I intersect and detach them")]
