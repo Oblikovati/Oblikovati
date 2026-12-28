@@ -18,7 +18,10 @@ pub(super) fn note_arcs(world: &mut BddWorld) {
         .iter()
         .filter(|e| e.kind == "arc")
         .count();
-    world.sketch.kv.insert("arcs_before".into(), count.to_string());
+    world
+        .sketch
+        .kv
+        .insert("arcs_before".into(), count.to_string());
 }
 
 pub(super) fn start_center_arc(world: &mut BddWorld) {
@@ -55,7 +58,11 @@ fn planar_xy_active_ready(world: &mut BddWorld) {
 
 #[given("`fixtures/cad/arc-center-point/arc-4-90.opd` is open with Sketch1 active")]
 fn arc_4_90_active(world: &mut BddWorld) {
-    common::open_fixture_on_sketch(world, "fixtures/cad/arc-center-point/arc-4-90.opd", "Sketch1");
+    common::open_fixture_on_sketch(
+        world,
+        "fixtures/cad/arc-center-point/arc-4-90.opd",
+        "Sketch1",
+    );
     round_tool::leave(world);
 }
 
