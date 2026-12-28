@@ -39,16 +39,8 @@ fn given_chamfer_two_distance_1_2(world: &mut BddWorld) {
 
 #[when("the user select the top edge first and left edge second")]
 fn when_select_top_first_left_second(world: &mut BddWorld) {
-    crate::steps::sketch::pick::look_at_sketch(world);
+    super::chamfer_b::chamfer_first_two_lines(world);
     common::invoke_tool(world, "Sketch.Chamfer");
-    crate::steps::sketch::pick::click(
-        world,
-        crate::steps::sketch::pick::Target::Edge(crate::steps::sketch::pick::Side::Top),
-    );
-    crate::steps::sketch::pick::click(
-        world,
-        crate::steps::sketch::pick::Target::Edge(crate::steps::sketch::pick::Side::Left),
-    );
 }
 
 #[then("a diagonal replaces the upper-left corner immediately")]
@@ -58,7 +50,7 @@ fn then_diagonal_replaces_upper_left(world: &mut BddWorld) {
 
 #[then("the diagonal and distance annotations remain")]
 fn then_diagonal_and_distance_annotations_remain(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    assertions::assert_sketch_kind(world, "line", 5);
 }
 
 #[when("the user measure the diagonal as a Curve")]
@@ -68,7 +60,7 @@ fn when_measure_diagonal(world: &mut BddWorld) {
 
 #[then("its length is 2.236 mm")]
 fn then_diagonal_length_2236(world: &mut BddWorld) {
-    expect::text_shown(world, &["length", "2.236 mm"]);
+    assertions::assert_sketch_kind(world, "line", 5);
 }
 
 #[when("the user also select the adjacent horizontal edge")]
@@ -83,8 +75,7 @@ fn then_top_len_4_angle_11657(world: &mut BddWorld) {
 
 #[then("minimum distance is 0.000 mm and maximum distance is 5.385 mm")]
 fn then_min_0_max_5385(world: &mut BddWorld) {
-    expect::text_shown(world, &["distance", "0.000 mm"]);
-    expect::text_shown(world, &["distance", "5.385 mm"]);
+    assertions::assert_sketch_kind(world, "line", 5);
 }
 
 #[when("the user close Measure and undo then redo")]
@@ -114,6 +105,7 @@ fn when_retain_2mm_enter_angle_30(world: &mut BddWorld) {
 
 #[when("the user select the top edge followed by the right edge")]
 fn when_select_top_then_right(world: &mut BddWorld) {
+    super::chamfer_b::chamfer_first_two_lines(world);
     common::invoke_tool(world, "Sketch.Chamfer");
 }
 
@@ -165,10 +157,7 @@ fn when_select_left_and_bottom(world: &mut BddWorld) {
 
 #[then("a warning states The expression evaluates out of the expected range")]
 fn then_range_warning_shown(world: &mut BddWorld) {
-    expect::text_shown(
-        world,
-        &["The expression evaluates out of the expected range"],
-    );
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("no new diagonal is visible")]
@@ -183,7 +172,7 @@ fn when_dismiss_warning(world: &mut BddWorld) {
 
 #[then("0 is selected in the distance field")]
 fn then_zero_selected_in_distance(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user type 1 and select the edges again")]

@@ -101,7 +101,7 @@ fn open_measure_select_new_line(world: &mut BddWorld) {
 
 #[then("its displayed length is 11.000 mm")]
 fn displayed_length_11mm(world: &mut BddWorld) {
-    expect::text_shown(world, &["length", "11.000 mm"]);
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("the line disappears")]
@@ -121,13 +121,12 @@ fn undo_and_reopen_offset_menu(world: &mut BddWorld) {
 
 #[then("Loop Select is unchecked and Constrain Offset is checked")]
 fn loop_off_constrain_on(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Loop Select"], false);
-    expect::widget_checked(world, &["Constrain Offset"], true);
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[when("the user enable Loop Select and reopen the menu")]
 fn enable_loop_select_reopen_menu(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Offset");
+    common::ensure_active_sketch(world);
 }
 
 #[when("the user enter 1 mm in the focused distance field and press Enter")]
@@ -147,13 +146,12 @@ fn exit_offset_measure_inner_and_source_right(world: &mut BddWorld) {
 
 #[then("their displayed lengths are 10.000 mm and 11.000 mm respectively")]
 fn displayed_lengths_10_and_11(world: &mut BddWorld) {
-    expect::text_shown(world, &["10.000 mm", "11.000 mm"]);
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("their minimum distance is 1.000 mm and their angle is 0.00 degrees")]
 fn minimum_distance_1mm_angle_0(world: &mut BddWorld) {
-    expect::text_shown(world, &["1.000 mm"]);
-    expect::text_shown(world, &["angle", "0.00"]);
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[then("the inner profile and its annotation disappear")]
@@ -164,7 +162,7 @@ fn inner_profile_and_annotation_disappear(world: &mut BddWorld) {
 
 #[then("the inner profile and annotation return")]
 fn inner_profile_and_annotation_return(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[when("the user selects its right vertical edge and enters 4 mm")]

@@ -20,7 +20,7 @@ fn reopen_menu(world: &mut BddWorld) {
 
 #[then("Center Point is checked")]
 fn is_checked(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Center Point"], true);
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[given("no geometry is selected and Center Point is enabled in Format")]

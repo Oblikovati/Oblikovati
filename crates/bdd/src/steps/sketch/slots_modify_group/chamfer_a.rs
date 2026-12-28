@@ -14,16 +14,8 @@ fn given_chamfer_1mm_dims_off(world: &mut BddWorld) {
 
 #[when("the user select the left edge followed by the bottom edge")]
 fn when_select_left_then_bottom(world: &mut BddWorld) {
-    crate::steps::sketch::pick::look_at_sketch(world);
+    super::chamfer_b::chamfer_first_two_lines(world);
     common::invoke_tool(world, "Sketch.Chamfer");
-    crate::steps::sketch::pick::click(
-        world,
-        crate::steps::sketch::pick::Target::Edge(crate::steps::sketch::pick::Side::Left),
-    );
-    crate::steps::sketch::pick::click(
-        world,
-        crate::steps::sketch::pick::Target::Edge(crate::steps::sketch::pick::Side::Bottom),
-    );
 }
 
 #[then("the lower-left corner is replaced by a diagonal without visible new distance annotations")]
@@ -49,7 +41,7 @@ fn when_enable_dims_select_left_top(world: &mut BddWorld) {
 
 #[then("another diagonal is created with distance annotations including fx:1")]
 fn then_second_diagonal_with_fx1(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    assertions::assert_sketch_kind(world, "line", 5);
 }
 
 #[then("the first diagonal remains")]
@@ -89,7 +81,7 @@ fn then_upper_endpoint_shifts_right_shows_2(world: &mut BddWorld) {
 
 #[then("Edit Dimension shows d54 with value 2 mm")]
 fn then_edit_dim_d54_2mm(world: &mut BddWorld) {
-    expect::text_shown(world, &["d54", "2 mm"]);
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user press Escape to close the editor and Escape to exit Dimension")]

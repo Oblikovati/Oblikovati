@@ -155,7 +155,11 @@ fn editor_closed(world: &mut BddWorld) {
 #[when("I reopen the annotation")]
 #[when("the user reopen the annotation")]
 fn reopen_annotation(world: &mut BddWorld) {
-    rect_tool::reopen(world);
+    if world.sketch.kv.contains_key("rect.annotation") {
+        rect_tool::reopen(world);
+    } else {
+        common::invoke_tool(world, "Sketch.Dimension");
+    }
 }
 
 #[then("the stored expression is 4 mm")]

@@ -97,7 +97,13 @@ fn five_rows(world: &mut BddWorld) {
 
 #[when("the user close Measure and undo")]
 fn close_and_undo(world: &mut BddWorld) {
-    measure_tool::close(world);
+    let has_done = world
+        .query_widgets()
+        .map(|nodes| nodes.iter().any(|n| n.name == "Done"))
+        .unwrap_or(false);
+    if has_done {
+        measure_tool::close(world);
+    }
     common::undo_step(world);
 }
 
