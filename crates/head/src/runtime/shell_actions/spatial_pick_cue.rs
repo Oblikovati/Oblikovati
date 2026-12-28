@@ -36,14 +36,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let items = self.spatial_items_at(pixel)?;
         let kept = items.iter().position(|(item, _)| self.is_chosen(item));
+        if mode == ClickMode::Keep && kept.is_none() && self.has_selected_spatial_point() {
+            return Ok(true);
+        }
         let active = kept.filter(|_| mode == ClickMode::Keep).unwrap_or(0);
         let Some((item, _)) = items.get(active).cloned() else {
             self.clear_empty_spatial_pick(mode);
             return Ok(false);
         };
+        Ok(self.apply_spatial_pick(pixel, items, active, item, mode))
+    }
+
+    fn apply_spatial_pick(
+        &mut self,
+        pixel: [i32; 2],
+        items: Vec<(SpatialItem, String)>,
+        active: usize,
+        item: SpatialItem,
+        mode: ClickMode,
+    ) -> bool {
         self.choose_spatial_item(item, mode);
         self.store_spatial_pick(pixel, items, active);
-        Ok(true)
+        true
+    }
+
+    fn has_selected_spatial_point(&self) -> bool {
+        self.selected_model_items()
+            .iter()
+            .any(|item| item.starts_with("point:"))
     }
 
     fn clear_empty_spatial_pick(&mut self, mode: ClickMode) {
@@ -117,18 +137,35 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let sketch = self.spatial_sketch_name();
         let point = self.own_spatial_item(SelectorKind::Vertex, "point:", pixel)?;
         let curve = self.own_spatial_item(SelectorKind::SketchEntity, "entity:", pixel)?;
-        let marks = self.spatial_marks_at(pixel, point);
-        let marks = marks.into_iter();
-        let mut items: Vec<_> = marks
+        let mut items: Vec<_> = self
+            .spatial_marks_at(pixel, point)
+            .into_iter()
             .map(|id| (SpatialItem::Mark(id), "Constraint".to_owned()))
             .collect();
         let entity = |prefix: &str, word: &str, id: u64| {
-            let item = SpatialItem::Entity(format!("{prefix}{id}"));
-            (item, format!("{word} ({sketch})"))
+            (
+                SpatialItem::Entity(format!("{prefix}{id}")),
+                format!("{word} ({sketch})"),
+            )
         };
         items.extend(point.map(|id| entity("point:", "Point", id)));
         items.extend(curve.map(|id| entity("entity:", "Curve", id)));
+        self.append_planar_curve_items(pixel, &mut items);
         Ok(items)
+    }
+
+    fn append_planar_curve_items(
+        &mut self,
+        pixel: [i32; 2],
+        items: &mut Vec<(SpatialItem, String)>,
+    ) {
+        let Ok(((ray, _), aperture)) = self.pick_sight(pixel) else {
+            return;
+        };
+        let line = [ray.origin, ray.direction];
+        for (key, name) in self.workspace.pick_visible_planar_curves(line, aperture) {
+            items.push((SpatialItem::Entity(key), format!("Curve ({name})")));
+        }
     }
 
     fn spatial_sketch_name(&self) -> String {

@@ -25,23 +25,50 @@ pub(super) fn draw_pages(
     }
 }
 
+type PanelChrome<'a> = (
+    &'a mut Option<bool>,
+    &'a mut super::preset_row::PresetControls,
+    &'a mut [bool; 2],
+);
+
 pub(super) fn draw_panel_chrome(
     ui: &Ui,
     spec: &PropertyPanelSpec,
-    preview: &mut Option<bool>,
-    presets: &mut super::preset_row::PresetControls,
+    chrome: PanelChrome<'_>,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
+    let (preview, presets, toolbar_options) = chrome;
     if !spec.has_pages {
         draw_properties_tab_strip(ui, &spec.title);
     }
-    let Some(shown) = preview else {
+    if spec.command_id == "Sketch3D.EquationCurve" {
+        draw_mini_toolbar_options(ui, toolbar_options);
+    }
+    if let Some(shown) = preview {
+        super::controls::draw_preview_switch(ui, shown);
+        presets.draw_advanced_menu(ui, events);
+        presets.draw(ui, spec.title.trim_start_matches("Edit "), events);
+    }
+}
+
+fn draw_mini_toolbar_options(ui: &Ui, options: &mut [bool; 2]) {
+    ui.same_line();
+    if ui.small_sign_button("Options##mini-toolbar-options-btn", "Options") {
+        ui.open_popup("##mini-toolbar-options");
+    }
+    let Some(_popup) = ui.popup_menu("##mini-toolbar-options") else {
         return;
     };
-    super::controls::draw_preview_switch(ui, shown);
-    presets.draw_advanced_menu(ui, events);
-    let command = spec.title.trim_start_matches("Edit ").to_owned();
-    presets.draw(ui, &command, events);
+    if ui
+        .menu_row_config("Pin Mini-toolbar Position")
+        .selected(options[0])
+        .build()
+    {
+        options[0] = !options[0];
+    }
+    if ui.menu_row_config("Auto Fade").selected(options[1]).build() {
+        options[1] = !options[1];
+    }
 }
 
 fn draw_properties_tab_strip(ui: &Ui, title: &str) {

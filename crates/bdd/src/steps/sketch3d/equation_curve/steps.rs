@@ -172,6 +172,9 @@ fn displayed_equation_values_remain_zero(world: &mut BddWorld) {
 )]
 pub(super) fn click_field_and_type(world: &mut BddWorld, field: String, value: String) {
     enter_text(world, &field, &value);
+    if field == "tmax" {
+        let _ = world.click_widget_with_role("Properties", "tab");
+    }
 }
 
 #[then("an Equation Curve preview appears in the viewport")]
@@ -192,7 +195,9 @@ fn preview_disappears(world: &mut BddWorld) {
 
 #[when("the user clicks the toolbar options control")]
 fn click_toolbar_options_control(world: &mut BddWorld) {
-    click_control(world, "Options");
+    world
+        .click_widget_with_role("Options", "button")
+        .expect("click toolbar Options button");
 }
 
 #[then("the menu offers Pin Mini-toolbar Position and Auto Fade")]
