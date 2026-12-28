@@ -202,26 +202,38 @@ fn text(
         return Err(recipe.refused("text, got an empty field"));
     }
     let height = format!("{} cm", recipe.value("primary", sheet)?);
+    if !recipe.text("stretch").is_empty() && recipe.value("stretch", sheet)? <= 0.0 {
+        return Err(recipe.refused("Stretch > 0, got a non-positive value"));
+    }
     let parsed = read_marks(content, recipe.text("text_style"), sheet);
     if parsed.content.is_empty() {
-        let expected = format!("characters between the style marks, got {content:?}");
-        return Err(recipe.refused(&expected));
+        return Err(recipe.refused(&format!(
+            "characters between the style marks, got {content:?}"
+        )));
     }
-    Ok((
-        METHOD_SKETCH_ADD_TEXT,
-        text_request_args(anchor, height, parsed),
-    ))
+    let args = text_request_args(anchor, height, recipe, parsed);
+    Ok((METHOD_SKETCH_ADD_TEXT, args))
 }
 
 fn text_request_args(
     anchor: [f64; 2],
     height: String,
+    recipe: &SketchToolRecipe,
     parsed: super::text_markup::MarkedText,
 ) -> serde_json::Value {
-    json!({
+    let mut args = json!({
         "anchor": anchor, "text": parsed.content, "height": height,
         "formattingRuns": parsed.runs, "linkedFields": parsed.linked
-    })
+    });
+    if let Some(obj) = args.as_object_mut() {
+        for (key, field) in [("font", "font"), ("rotation", "start_angle")] {
+            let val = recipe.text(field);
+            if !val.is_empty() {
+                obj.insert(key.into(), json!(val));
+            }
+        }
+    }
+    args
 }
 
 fn equation_curve(
