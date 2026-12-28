@@ -233,6 +233,7 @@ fn explicit_surfacing_command_id(tool: &str) -> Option<&'static str> {
     match tool {
         "New CV Curve" => Some("Surface.CvCurve"),
         "New Edit Point Curve" => Some("Surface.EditPointCurve"),
+        "Lines" => Some("Surface.KeypointCurve"),
         _ => None,
     }
 }

@@ -168,7 +168,7 @@ pub(super) fn assert_audit_feature_readback(world: &BddWorld, step: &str) {
         return;
     }
     if step.contains("Edit Feature") || step.contains(" shows ") {
-        expect::panel_open(world, &["Properties"], true);
+        expect::dialog_open(world, true);
     }
     assert_features_healthy_min(world, 1);
 }

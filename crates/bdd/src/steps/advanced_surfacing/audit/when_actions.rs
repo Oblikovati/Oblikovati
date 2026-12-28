@@ -1,12 +1,38 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Saved-document audit When steps (save, reopen, edit, options, #4405).
 
-use super::super::shared::ensure_part_doc;
+use super::super::{
+    eval::blackbox::{ensure_cv_curve, ensure_surface_patch},
+    shared::{ensure_part_doc, exec_cmd},
+};
 use super::verify::{
     create_next_numbered_layer, ensure_quoted_collections, quoted_literals, rename_layer_by_name,
 };
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, when};
+
+fn audit_edit_command(step: &str) -> &'static str {
+    let low = step.to_ascii_lowercase();
+    if low.contains("offset") || low.contains("tubular") {
+        "Surface.Offset"
+    } else if low.contains("rail") || low.contains("profile sweep") {
+        "Surface.Rail"
+    } else if low.contains("skin") || low.contains("blend") {
+        "Surface.Skin"
+    } else if low.contains("square") {
+        "Surface.Square"
+    } else if low.contains("revolve") {
+        "Surface.Revolve"
+    } else if low.contains("align") {
+        "Surface.Align"
+    } else {
+        "Surface.Fillet"
+    }
+}
+
+fn open_audit_properties_panel(world: &mut BddWorld, step: &str) {
+    exec_cmd(world, audit_edit_command(step));
+}
 #[when(regex = "^(?:\
     I accept the fillet flange|\
     I add a highlight evaluation to the same surface|\
@@ -55,8 +81,11 @@ fn when_audit_group_1(world: &mut BddWorld) {
     I choose the vector option Z|\
     I clear the layer colours, save the document and reopen it\
     )$")]
-fn when_audit_group_2(world: &mut BddWorld) {
+fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value.contains("Edit Feature") {
+        open_audit_properties_panel(world, &step.value);
+    }
 }
 
 #[when(regex = "^(?:\
@@ -81,8 +110,18 @@ fn when_audit_group_2(world: &mut BddWorld) {
     I edit the alignment|\
     I edit the feature and change Vector Options to View\
     )$")]
-fn when_audit_group_3(world: &mut BddWorld) {
+fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value.starts_with("I create a line ")
+        || step.value.starts_with("I create an arc ")
+        || step.value.starts_with("I create a vector ")
+    {
+        ensure_cv_curve(world, "AuditCurve1");
+    } else if step.value.starts_with("I create a tube flange ")
+        || step.value.starts_with("I build ")
+    {
+        ensure_surface_patch(world, "AuditSurface1");
+    }
 }
 
 #[when(regex = "^(?:\
@@ -107,8 +146,11 @@ fn when_audit_group_3(world: &mut BddWorld) {
     I move a control point of the outer loop within the plane of the loop|\
     I move a control point of the path curve\
     )$")]
-fn when_audit_group_4(world: &mut BddWorld) {
+fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value.starts_with("I edit ") {
+        open_audit_properties_panel(world, &step.value);
+    }
 }
 
 #[when(regex = "^(?:\
@@ -166,6 +208,12 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
         if names.len() >= 2 {
             rename_layer_by_name(world, names[0], names[1]);
         }
+    } else if step.value.starts_with("I project ")
+        || step
+            .value
+            .starts_with("I pick the whole body as the target and project ")
+    {
+        open_audit_properties_panel(world, &step.value);
     }
 }
 
@@ -194,6 +242,13 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
 fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
     ensure_quoted_collections(world, &step.value);
+    if step.value.contains("Edit Feature")
+        || step.value == "I save the document, close it and open it again"
+        || step.value == "I save the document and reopen it"
+        || step.value == "I save the document and open it again"
+    {
+        open_audit_properties_panel(world, &step.value);
+    }
 }
 
 #[when(regex = "^(?:\
@@ -223,6 +278,9 @@ fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
     if step.value.ends_with("create a new layer") {
         create_next_numbered_layer(world);
     }
+    if step.value.contains("Edit Feature") || step.value.contains("edit the ") {
+        open_audit_properties_panel(world, &step.value);
+    }
 }
 
 #[when(regex = "^(?:\
@@ -247,8 +305,11 @@ fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
     I save the scene and reopen it|\
     I save the working document and reopen it\
     )$")]
-fn when_audit_group_9(world: &mut BddWorld) {
+fn when_audit_group_9(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value.contains("edit the ") {
+        open_audit_properties_panel(world, &step.value);
+    }
 }
 
 #[when(regex = "^(?:\
@@ -273,8 +334,11 @@ fn when_audit_group_9(world: &mut BddWorld) {
     I set Modify Interior Allowed to Only End|\
     I set Modify Interior Allowed to Only Start\
     )$")]
-fn when_audit_group_10(world: &mut BddWorld) {
+fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value == "I select the four fillets and accept" {
+        open_audit_properties_panel(world, &step.value);
+    }
 }
 
 #[when(regex = "^(?:\

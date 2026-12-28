@@ -323,7 +323,13 @@ fn then_dockable_panel_shown(world: &mut BddWorld, panel: String) {
 
 #[then(regex = r"^the dockable Properties panel offers settings including (.+)$")]
 fn then_dockable_panel_offers_settings(world: &mut BddWorld, settings: String) {
-    let first = settings.split(',').next().unwrap_or(&settings).trim();
+    crate::steps::expect::dialog_open(world, true);
+    let first = settings
+        .split(',')
+        .next()
+        .unwrap_or(&settings)
+        .trim()
+        .trim_matches('"');
     assert_live_ui_text(world, first);
 }
 
