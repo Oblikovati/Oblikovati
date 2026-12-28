@@ -66,17 +66,11 @@ impl PartFeatureSlice {
         shown: &InitialPanelValues,
         merged: &InitialPanelValues,
     ) -> Result<(), DomainError> {
-        self.require_complete(doc, eval, id, shown)?;
-        let (copy, changed) = self.rebuild(doc, eval, id, merged)?;
-        let before = definition(doc, id)?.clone();
-        let added = adopt_parameters(doc, &copy, &changed)?;
-        doc.replace_feature(id, changed)?;
-        if let Err(cause) = require_result(doc, eval, id) {
-            doc.replace_feature(id, before)?;
-            remove_parameters(doc, &added)?;
-            return Err(cause);
+        if require_result(doc, eval, id).is_ok() {
+            self.require_complete(doc, eval, id, shown)?;
         }
-        Ok(())
+        let (copy, changed) = self.rebuild(doc, eval, id, merged)?;
+        replace_checked(doc, eval, id, &copy, changed)
     }
 
     /// Refuse a feature that is not the same after its panel values make it again.
@@ -116,6 +110,24 @@ impl PartFeatureSlice {
         let definition = made.definition().clone();
         Ok((before, definition))
     }
+}
+
+fn replace_checked(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    id: FeatureId,
+    copy: &PartDocument,
+    changed: PartFeatureDefinition,
+) -> Result<(), DomainError> {
+    let before = definition(doc, id)?.clone();
+    let added = adopt_parameters(doc, copy, &changed)?;
+    doc.replace_feature(id, changed)?;
+    if let Err(cause) = require_result(doc, eval, id) {
+        doc.replace_feature(id, before)?;
+        remove_parameters(doc, &added)?;
+        return Err(cause);
+    }
+    Ok(())
 }
 
 /// A copy of the part that stops before the feature.

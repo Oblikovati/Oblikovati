@@ -224,13 +224,35 @@ fn fallback_neutral_anchor(
 ) -> Option<Vec<[f64; 3]>> {
     let c = body.face_bounds_center(ctx.0, ctx.1, key).ok()?;
     let d = plane_signed_dist(c, n_orig, n_pull);
-    let on_neutral = [
+    let anchor = undrafted_planar_anchor(body, ctx, key, c, d, n_pull).unwrap_or([
         c[0] - d * n_pull[0],
         c[1] - d * n_pull[1],
         c[2] - d * n_pull[2],
+    ]);
+    let target = reflect_point(anchor, origin, pn);
+    (dist3(anchor, target) > 1e-4).then(|| vec![target])
+}
+
+/// Recover the point on the un-drafted face at the same height `d` above the neutral plane by
+/// intersecting the drafted face plane with the neutral plane and lifting back by `d * n_pull`.
+fn undrafted_planar_anchor(
+    body: &NamedSolid,
+    ctx: (&DocumentEditHistory, DocumentGuid),
+    key: &[u8],
+    c: [f64; 3],
+    d: f64,
+    n_pull: [f64; 3],
+) -> Option<[f64; 3]> {
+    let nf = body.face_plane(ctx.0, ctx.1, key).ok()?.normal();
+    let dot = crate::vec3::dot(nf, n_pull);
+    let u = [
+        nf[0] - dot * n_pull[0],
+        nf[1] - dot * n_pull[1],
+        nf[2] - dot * n_pull[2],
     ];
-    let target = reflect_point(on_neutral, origin, pn);
-    (dist3(on_neutral, target) > 1e-4).then(|| vec![target])
+    let u2 = crate::vec3::dot(u, u);
+    let scale = (u2 > crate::tolerances::SINGULARITY_TOL).then_some(d * dot / u2)?;
+    Some(std::array::from_fn(|i| c[i] + scale * u[i]))
 }
 
 fn face_vertices(face: &Shape) -> Vec<[f64; 3]> {

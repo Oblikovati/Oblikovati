@@ -5,12 +5,13 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         panel,
-        patterns_work_group::ops::assert_body_valid,
+        patterns_work_group::ops::{assert_body_valid, top_planar_face},
         preview_view,
         shared::{
             assert_panel_closed, assert_widget_checked, click_part_widget, ensure_live_solid_box,
             open_part_panel, select_first_body_face, verify_live_viewport,
         },
+        solid_pick,
     },
     world::BddWorld,
 };
@@ -33,7 +34,10 @@ fn floating_toolbar_displays_five_modes(world: &mut BddWorld) {
 
 #[when("I select the circular face in Move mode")]
 fn select_circular_face_in_move(world: &mut BddWorld) {
-    let _ = select_first_body_face(world);
+    panel::press(world, "Move", "radio button");
+    let top = top_planar_face(world, 0);
+    solid_pick::click_face(world, 0, &top.key);
+    panel::pick_row(world, "Direction / Rotation Axis", "Z Axis");
 }
 
 #[then("the face is highlighted and a manipulator appears")]
@@ -63,8 +67,8 @@ fn size_highlighted_and_manipulator_displayed(world: &mut BddWorld) {
 #[when("I choose Scale, Rotate, and Delete in turn")]
 fn choose_scale_rotate_delete_in_turn(world: &mut BddWorld) {
     for mode in ["Scale", "Rotate", "Delete"] {
-        click_part_widget(world, mode);
-        assert_widget_checked(world, mode);
+        panel::press(world, mode, "radio button");
+        expect::widget_checked(world, &[mode], true);
     }
 }
 
@@ -97,11 +101,13 @@ fn floating_toolbar_closes_model_visible(world: &mut BddWorld) {
 fn direct_edit_in_scale_mode_solid_selected(world: &mut BddWorld) {
     ensure_live_solid_box(world);
     open_part_panel(world, "Modify.DirectEdit", "Direct Edit");
+    panel::press(world, "Scale", "radio button");
+    panel::pick_bodies(world, "Body (Faces for Delete)", &[0]);
 }
 
 #[when("I focus the Uniform factor field and enter 2")]
 fn focus_uniform_factor_and_enter_2(world: &mut BddWorld) {
-    click_part_widget(world, "Direct Edit");
+    panel::enter(world, "Factor (Scale)", "2");
 }
 
 #[then("the solid preview enlarges")]

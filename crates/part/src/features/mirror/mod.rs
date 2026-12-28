@@ -248,7 +248,10 @@ fn mirror_plane_arg(args: Option<&Value>) -> Result<Option<&str>, DomainError> {
     let Some(v) = args else {
         return Ok(None);
     };
-    json_selector_str(v, "mirror_plane")
+    if let Some(plane) = json_selector_str(v, "mirror_plane")? {
+        return Ok(Some(plane));
+    }
+    json_selector_str(v, "workPlaneRef")
 }
 
 fn apply_mirror_offset(recipe: &mut MirrorRecipe, offset: Option<f64>) -> Result<(), DomainError> {
