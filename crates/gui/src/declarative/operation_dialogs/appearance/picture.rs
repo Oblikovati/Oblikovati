@@ -17,6 +17,11 @@ pub(super) fn draw(ui: &Ui, picture: &SurfacePicture, size: [f32; 2]) {
     let origin = ui.cursor_screen_pos();
     crate::widget_abi::dummy(ui, size);
     cells(ui, picture, origin, size);
+    let end = [origin[0] + size[0], origin[1] + size[1]];
+    ui.get_window_draw_list()
+        .add_rect(origin, end, crate::theme::strong_border(ui))
+        .thickness(1.0)
+        .build();
 }
 
 fn cells(ui: &Ui, picture: &SurfacePicture, origin: [f32; 2], size: [f32; 2]) {

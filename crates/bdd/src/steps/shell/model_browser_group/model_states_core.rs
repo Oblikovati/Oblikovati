@@ -69,8 +69,27 @@ fn rename_state(world: &mut BddWorld) {
 }
 
 #[then("the new name appears in the model-state row and branch label")]
-fn renamed_row_and_branch(_world: &mut BddWorld) {
-    expect::not_implemented("the new name appears in the model-state row and branch label");
+fn renamed_row_and_branch(world: &mut BddWorld) {
+    crate::steps::shell::live_controls::eventually("renamed model-state row", || {
+        let nodes = crate::steps::shell::live_controls::nodes(world);
+        let has_branch = nodes
+            .iter()
+            .any(|n| n.role == "tree item" && n.name.starts_with("Model State"));
+        let has_named_state = nodes.iter().any(|n| {
+            n.role == "tree item"
+                && n.checked
+                && !n.name.is_empty()
+                && n.name != "Primary"
+                && !n.name.starts_with("Model State")
+        });
+        if has_branch && has_named_state {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected Model State branch and renamed active state row, got branch={has_branch} named={has_named_state}"
+            ))
+        }
+    });
 }
 
 #[then("the browser root and document tab identify the new state")]

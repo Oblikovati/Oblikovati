@@ -7,8 +7,18 @@ use crate::world::BddWorld;
 use cucumber::{then, when};
 
 #[then("an additional command area opens below the panel over the viewport")]
-fn additional_below(_world: &mut BddWorld) {
-    expect::not_implemented("an additional command area opens below the panel over the viewport");
+fn additional_below(world: &mut BddWorld) {
+    crate::steps::shell::live_controls::eventually("additional command area open", || {
+        let nodes = crate::steps::shell::live_controls::nodes(world);
+        let found = nodes.iter().any(|n| {
+            n.role == "toolbar"
+                && n.name.ends_with(" additional commands")
+                && n.bounds.is_some_and(|[_, y, w, h]| y > 0 && w > 0 && h > 0)
+        });
+        found.then_some(()).ok_or_else(|| {
+            "expected an open '<Panel> additional commands' toolbar below ribbon".to_owned()
+        })
+    });
 }
 
 #[then("the solid bodies and model browser remain visible")]

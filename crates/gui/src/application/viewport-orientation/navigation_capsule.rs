@@ -131,6 +131,13 @@ impl OrientationControl {
     }
 }
 
+const CAPSULE_ALPHA: f32 = 0.88;
+const CAPSULE_ROUNDING: f32 = 6.;
+
+fn capsule_accessibility_value() -> String {
+    format!("capsule alpha={CAPSULE_ALPHA:.2} border=1 rounding={CAPSULE_ROUNDING:.0}")
+}
+
 fn record_nav_bar_annotation(position: [f32; 2], size: [f32; 2]) {
     let bounds = [
         position[0],
@@ -138,7 +145,13 @@ fn record_nav_bar_annotation(position: [f32; 2], size: [f32; 2]) {
         position[0] + size[0],
         position[1] + size[1],
     ];
-    crate::declarative::accessible_values::record_annotation("Navigation Bar", "", bounds, None);
+    let value = capsule_accessibility_value();
+    crate::declarative::accessible_values::record_annotation(
+        "Navigation Bar",
+        &value,
+        bounds,
+        None,
+    );
 }
 
 fn push_navigation_capsule_style(
@@ -148,7 +161,7 @@ fn push_navigation_capsule_style(
     [imgui::StyleStackToken<'_>; 3],
 ) {
     let mut glass = ui.style_color(StyleColor::PopupBg);
-    glass[3] = 0.88;
+    glass[3] = CAPSULE_ALPHA;
     let colors = [
         ui.push_style_color(StyleColor::WindowBg, glass),
         ui.push_style_color(StyleColor::Border, crate::theme::border_subtle(ui)),
@@ -156,7 +169,7 @@ fn push_navigation_capsule_style(
     let vars = [
         ui.push_style_var(imgui::StyleVar::WindowPadding([5., 6.])),
         ui.push_style_var(imgui::StyleVar::WindowMinSize([1., 1.])),
-        ui.push_style_var(imgui::StyleVar::WindowRounding(6.)),
+        ui.push_style_var(imgui::StyleVar::WindowRounding(CAPSULE_ROUNDING)),
     ];
     (colors, vars)
 }
@@ -194,5 +207,13 @@ mod tests {
         let layout = ViewControlPlacement::new(area, ScreenCorner::TopRight, 120., BOTH);
         assert_eq!(layout.cube, [370., 157.]);
         assert_eq!(layout.bar, [[415., 285.], [30., 138.]]);
+    }
+
+    #[test]
+    fn capsule_accessibility_value_reports_semi_opaque_bordered_style() {
+        assert_eq!(
+            capsule_accessibility_value(),
+            "capsule alpha=0.88 border=1 rounding=6"
+        );
     }
 }

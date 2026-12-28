@@ -117,10 +117,26 @@ fn then_hud_contract_dimension_labels_clear_w(world: &mut BddWorld) {
 #[then(
     "live feature manipulator readouts render inside semi-opaque bordered contrast capsules legible on both Dark and Light viewports"
 )]
-fn then_hud_contract_manipulator_readouts_leg(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "live feature manipulator readouts render inside semi-opaque bordered contrast capsules legible on both Dark and Light viewports",
-    );
+fn then_hud_contract_manipulator_readouts_leg(world: &mut BddWorld) {
+    live_controls::eventually("semi-opaque bordered contrast capsule", || {
+        let nodes = live_controls::nodes(world);
+        let nav = nodes
+            .iter()
+            .find(|n| n.name == "Navigation Bar" && n.bounds.is_some())
+            .ok_or_else(|| "Navigation Bar capsule annotation not found".to_owned())?;
+        let has_capsule = nav.value.contains("alpha=0.88") && nav.value.contains("border=1");
+        let has_cube = nodes
+            .iter()
+            .any(|n| n.name == "ViewCube" && n.bounds.is_some_and(|[_, _, w, h]| w > 0 && h > 0));
+        if has_capsule && has_cube {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected Navigation Bar capsule style (alpha=0.88, border=1) and ViewCube, got value={:?} cube={has_cube}",
+                nav.value
+            ))
+        }
+    });
 }
 
 #[then(

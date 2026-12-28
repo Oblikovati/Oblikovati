@@ -19,6 +19,7 @@ pub(crate) fn draw(
     let (tab_action, ink_changed) = crate::widget_abi::dock_tab_action(ui);
     owners.workspace.pending_layout |= ink_changed;
     record_tabs(ui);
+    record_dock_chrome_metrics(ui);
     let launcher_action = workspace_area
         .filter(|_| browser_available)
         .and_then(|area| owners.workspace.empty_browser_menu(ui, area));
@@ -30,9 +31,17 @@ pub(crate) fn draw(
     request
 }
 
+const DOCK_TAB_TITLES: [&std::ffi::CStr; 5] = [
+    c"Model",
+    c"Log",
+    c"Favorites",
+    c"Material Browser",
+    c"Appearance Browser",
+];
+
 /// Tell the tabs of the panels, which ImGui draws itself. A floating panel has its title bar.
 fn record_tabs(ui: &imgui::Ui) {
-    for title in [c"Model", c"Log", c"Favorites"] {
+    for title in DOCK_TAB_TITLES {
         let Some(bounds) = crate::widget_abi::panel_tab(ui, title) else {
             continue;
         };
@@ -41,6 +50,25 @@ fn record_tabs(ui: &imgui::Ui) {
         let front = Some(crate::widget_abi::dock_tab_is_selected(ui, title));
         crate::accessibility::record_widget_with_checked(role, name, bounds, true, false, front);
     }
+}
+
+fn dock_chrome_metrics_value(scrollbar_size: f32, scrollbar_rounding: f32) -> String {
+    format!(
+        "scrollbar={}px rounding={}px",
+        scrollbar_size.round() as i32,
+        scrollbar_rounding.round() as i32,
+    )
+}
+
+fn record_dock_chrome_metrics(ui: &imgui::Ui) {
+    let style = ui.clone_style();
+    let value = dock_chrome_metrics_value(style.scrollbar_size, style.scrollbar_rounding);
+    crate::declarative::accessible_values::record_annotation(
+        "Dock Chrome Metrics",
+        &value,
+        [0., 0., 1., 1.],
+        None,
+    );
 }
 
 /// The bit that the native side adds for the panel menu and its rows.
@@ -170,5 +198,15 @@ mod tests {
         );
         assert!(engine.workspace.panels.favorites_visible());
         assert!(engine.workspace.pending_layout);
+    }
+
+    #[test]
+    fn dock_chrome_metrics_and_asset_tab_titles_are_exposed() {
+        assert_eq!(
+            dock_chrome_metrics_value(10.0, 9.0),
+            "scrollbar=10px rounding=9px"
+        );
+        assert!(DOCK_TAB_TITLES.contains(&c"Material Browser"));
+        assert!(DOCK_TAB_TITLES.contains(&c"Appearance Browser"));
     }
 }

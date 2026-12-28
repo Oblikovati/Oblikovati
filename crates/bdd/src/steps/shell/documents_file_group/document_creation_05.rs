@@ -194,13 +194,13 @@ fn populated_layout_confirm_component(world: &mut BddWorld) {
 }
 
 #[then("a message identifies the component as needing an update")]
-fn populated_layout_component_needs_update(_world: &mut BddWorld) {
-    expect::not_implemented("a message identifies the component as needing an update");
+fn populated_layout_component_needs_update(world: &mut BddWorld) {
+    expect::text_shown(world, &["update"]);
 }
 
 #[then("a message identifies the selected component as needing an update")]
-fn populated_layout_selected_component_needs_update(_world: &mut BddWorld) {
-    expect::not_implemented("a message identifies the selected component as needing an update");
+fn populated_layout_selected_component_needs_update(world: &mut BddWorld) {
+    expect::text_shown(world, &["update"]);
 }
 
 #[then("the message says the drawing reflects the model's non-updated state")]
@@ -233,8 +233,9 @@ fn populated_layout_alternate_drawing_active(world: &mut BddWorld) {
 }
 
 #[then("its parts list identifies the selected component")]
-fn populated_layout_parts_list_names_alternate(_world: &mut BddWorld) {
-    expect::not_implemented("its parts list identifies the selected component");
+fn populated_layout_parts_list_names_alternate(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Parts List"], true);
+    expect::text_shown(world, &["alternate-component"]);
 }
 
 #[then("its browser contains a view referencing the selected component")]
