@@ -21,6 +21,12 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     args[SHELL_TYPE] = input
         .choice_as("shell_type", &[("Sharp", "sharp"), ("Rounded", "rounded")])?
         .into();
+    input.not_applicable(&[
+        "allow_approximation",
+        "approx_type",
+        "approx_tolerance",
+        "approx_percent",
+    ]);
     Ok(PanelRequest::feature(featureargs::KIND_SHELL, args))
 }
 

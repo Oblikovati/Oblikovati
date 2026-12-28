@@ -13,7 +13,6 @@ use cucumber::{given, then, when};
 
 /// The block without a shell (cm3).
 const BLOCK_CM3: f64 = 20.0;
-const NO_APPROXIMATION: &str = "the Shell feature has no approximation (Oblikovati issue 4432)";
 
 /// The volume of the block after a shell to the inner side, open at the top.
 pub(super) fn open_block_cm3(wall_cm: f64) -> f64 {
@@ -121,13 +120,16 @@ fn base_thickness_remains_2mm(world: &mut BddWorld) {
 }
 
 #[given("Shell is open with Allow Approximation enabled in its advanced properties")]
-fn shell_open_with_allow_approximation(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn shell_open_with_allow_approximation(world: &mut BddWorld) {
+    panel::open(world, "Modify.Shell", "Shell");
+    panel::reveal(world, "Allow Approximation");
+    panel::press(world, "Allow Approximation", "check box");
 }
 
 #[when("the user opens Type")]
-fn open_approx_type_dropdown(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn open_approx_type_dropdown(world: &mut BddWorld) {
+    panel::reveal(world, "Type");
+    panel::press(world, "Type", "list item");
 }
 
 #[then("Never too thin, Never too thick, and Mean are offered")]
@@ -136,8 +138,11 @@ fn approx_type_choices_offered(world: &mut BddWorld) {
 }
 
 #[when("the user chooses Never too thin and selects Specified tolerance")]
-fn choose_never_too_thin_and_specified_tolerance(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn choose_never_too_thin_and_specified_tolerance(world: &mut BddWorld) {
+    panel::press(world, "Never too thin", "list item");
+    panel::reveal(world, "Tolerance");
+    panel::choose(world, "Tolerance", "Specified");
+    panel::reveal(world, "Tolerance %");
 }
 
 #[then("a percentage field appears with 10.0 percent displayed")]
@@ -146,8 +151,9 @@ fn percentage_field_displays_10_percent(world: &mut BddWorld) {
 }
 
 #[when("the user clears Allow Approximation")]
-fn clear_allow_approximation(_world: &mut BddWorld) {
-    expect::not_implemented(NO_APPROXIMATION);
+fn clear_allow_approximation(world: &mut BddWorld) {
+    panel::reveal(world, "Allow Approximation");
+    panel::press(world, "Allow Approximation", "check box");
 }
 
 #[then("the approximation type, tolerance, and percentage controls are disabled")]
