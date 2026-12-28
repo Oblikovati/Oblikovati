@@ -3,15 +3,16 @@
 
 use crate::{
     steps::advanced_surfacing::{
-        assertions::assert_bodies_finite,
+        assertions::{assert_bodies_finite, assert_feature_healthy},
         shared::{
-            assert_live_ui_text, click_ui_widget, create_cv_curve, create_nurbs_primitive,
-            exec_cmd, submit_line, submit_line_raw,
+            add_named_feature, assert_live_ui_text, click_ui_widget, create_cv_curve, exec_cmd,
+            submit_line, submit_line_raw,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use serde_json::json;
 
 const JOIN_A: [[f64; 3]; 4] = [
     [0.0, 0.0, 0.0],
@@ -59,19 +60,56 @@ fn then_prompt_matches(world: &mut BddWorld, expected: String) {
     assert_live_ui_text(world, &expected);
 }
 
+fn add_adjacent_patch(world: &mut BddWorld, name: &str, x0: f64, x1: f64) {
+    let xm = (x0 + x1) * 0.5;
+    add_named_feature(
+        world,
+        "networkSurface",
+        json!({
+            "uCurves": [
+                [[x0, 0.0, 0.0], [xm, 0.0, 0.0], [x1, 0.0, 0.0]],
+                [[x0, 5.0, 0.0], [xm, 5.0, 0.0], [x1, 5.0, 0.0]],
+                [[x0, 10.0, 0.0], [xm, 10.0, 0.0], [x1, 10.0, 0.0]]
+            ]
+        }),
+        name,
+    );
+}
+
 #[given("two untrimmed patches sharing an edge")]
 fn given_two_untrimmed_patches_sharing_edge(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AttachP1");
-    create_nurbs_primitive(world, "plane", "AttachP2");
+    add_adjacent_patch(world, "AttachP1", 0.0, 10.0);
+    add_adjacent_patch(world, "AttachP2", 10.0, 20.0);
 }
 
 #[when("I attach the patches")]
 fn when_attach_patches(world: &mut BddWorld) {
-    submit_line(world, "ATTACH AttachP1 AttachP2");
+    let surfaces: Vec<String> = world
+        .client()
+        .expect("wire client")
+        .work_surfaces()
+        .list()
+        .expect("work_surfaces.list")
+        .surfaces
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| s.ref_)
+        .collect();
+    add_named_feature(
+        world,
+        "stitch",
+        json!({
+            "surfaces": surfaces,
+            "tolerance": "0.1 mm",
+            "maintainAsSurface": true
+        }),
+        "AttachStitch1",
+    );
 }
 
 #[then("a single surface replaces the two patches")]
 fn then_single_surface_replaces_two(world: &mut BddWorld) {
+    assert_feature_healthy(world, "AttachStitch1");
     assert_bodies_finite(world, 1);
 }
 
