@@ -194,5 +194,5 @@ fn select_work_point7(world: &mut BddWorld) {
 
 #[then("its browser entry is highlighted")]
 fn work_point7_browser_entry_highlighted(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Work Point7"], true);
+    expect::browser_rows(world, &["Work Point 7"], true);
 }

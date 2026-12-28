@@ -98,6 +98,7 @@ fn click_apply(world: &mut BddWorld) {
 
 #[then("the body is displayed in a changed position")]
 fn body_displayed_in_changed_position(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Move1"], true);
     panel::healthy(world, "Move1");
     assert_moved(world, 1.0);
 }
@@ -209,7 +210,7 @@ fn reverse_direction(world: &mut BddWorld) {
 #[then("the displayed rotation arrow and preview change")]
 fn displayed_arrow_and_preview_change_direction(world: &mut BddWorld) {
     expect::widget_checked(world, &["Reverse Direction"], true);
-    preview_view::shown(world);
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("the user selects Y Axis as the rotate axis")]
