@@ -169,14 +169,26 @@ fn fillet_shared_l_corner(world: &mut BddWorld) {
     if !already_open {
         common::invoke_tool(world, "Sketch.Fillet");
     }
+    let before = common::active_sketch_entities(world)
+        .into_iter()
+        .filter(|e| e.kind == "arc")
+        .count();
     if let Some((m0, m1)) = pair {
         pick::click(world, Target::At(m0));
         pick::click(world, Target::At(m1));
+        let _ = wait_for(CHANGE_TIME, || {
+            let now = common::active_sketch_entities(world)
+                .into_iter()
+                .filter(|e| e.kind == "arc")
+                .count();
+            (now > before).then_some(())
+        });
     }
 }
 
 #[given("the user opens Fillet, enters a 2 mm radius and selects the shared L-corner point")]
 fn given_fillet_2mm_isolated_corner(world: &mut BddWorld) {
+    set_fillet_radius(world, "2");
     fillet_shared_l_corner(world);
 }
 
@@ -381,7 +393,7 @@ fn given_isolated_l_corner(world: &mut BddWorld) {
 
 #[when("the user invoke Fillet with radius 2.000 millimeters")]
 fn when_invoke_fillet_2000(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Fillet");
+    set_fillet_radius(world, "2");
 }
 
 #[when("the user pause over its shared corner")]
@@ -401,7 +413,7 @@ fn when_click_shared_corner_once(world: &mut BddWorld) {
 
 #[then("a rounded corner replaces the square intersection and both legs are trimmed")]
 fn then_rounded_replaces_square(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[then("the Fillet dialog remains open")]
