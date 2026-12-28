@@ -288,18 +288,41 @@ impl GuiFrameEngine {
     }
 
     /// Pin any catalog command ID or label to the live Quick Access Toolbar for the active document kind.
+    ///
+    /// # Examples
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// assert!(engine.pin_quick_access_command("File.Save"));
+    /// ```
     pub fn pin_quick_access_command(&mut self, command_id: impl AsRef<str>) -> bool {
         self.quick_access
             .pin_for_document(self.known_document_type, command_id.as_ref())
     }
 
     /// Remove a pinned command from the live Quick Access Toolbar for the active document kind.
+    ///
+    /// # Examples
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// let _ = engine.unpin_quick_access_command("File.Save");
+    /// ```
     pub fn unpin_quick_access_command(&mut self, command_id: &str) -> bool {
         self.quick_access
             .unpin_for_document(self.known_document_type, command_id)
     }
 
     /// Resolve pinned Quick Access Toolbar commands for the active document kind against `catalog`.
+    ///
+    /// # Examples
+    /// ```no_run
+    /// # use oblikovati_command_core::CommandCatalog;
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let engine = GuiFrameEngine::new().unwrap();
+    /// let catalog = CommandCatalog::with_canonical_defaults();
+    /// let _entries = engine.quick_access_entries(&catalog);
+    /// ```
     pub fn quick_access_entries(&self, catalog: &CommandCatalog) -> Vec<QatEntry> {
         self.quick_access
             .pinned_entries(self.known_document_type, catalog)
@@ -336,6 +359,13 @@ impl GuiFrameEngine {
     }
 
     /// Select a canonical ribbon tab by its visible label (for example `"Tools"` or `"3D Model"`).
+    ///
+    /// # Examples
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// assert!(engine.select_ribbon_tab_by_name("Tools"));
+    /// ```
     pub fn select_ribbon_tab_by_name(&mut self, tab: &str) -> bool {
         let Some(target) = crate::ribbon::RibbonTab::from_label(tab) else {
             return false;

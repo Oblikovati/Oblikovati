@@ -56,11 +56,12 @@ fn fraction_lines<'a>(
         .map(|(o, _)| o)
         .chain([content.len()])
         .collect();
-    let (mut lines, mut from) = (vec![Vec::new()], 0);
+    let (mut lines, mut current, mut from) = (Vec::new(), Vec::new(), 0);
     for range in ranges {
-        from = push_fraction_range(content, &offsets, range, from, &mut lines)?;
+        from = push_fraction_range(content, &offsets, range, from, (&mut lines, &mut current))?;
     }
-    push_literal(&mut lines, &content[from..]);
+    push_literal(&mut lines, &mut current, &content[from..]);
+    lines.push(current);
     Ok(lines)
 }
 
@@ -69,24 +70,24 @@ fn push_fraction_range<'a>(
     offsets: &[usize],
     range: &SketchTextFraction,
     from: usize,
-    lines: &mut Vec<Vec<Run<'a>>>,
+    (lines, current): (&mut Vec<Vec<Run<'a>>>, &mut Vec<Run<'a>>),
 ) -> Result<usize, String> {
     let (first, last) = (offsets[range.start as usize], offsets[range.end as usize]);
-    push_literal(lines, &content[from..first]);
+    push_literal(lines, current, &content[from..first]);
     let (top, bottom) = content[first..last]
         .split_once('/')
         .ok_or_else(|| format!("fraction {range:?}: expected a slash separator"))?;
-    lines.last_mut().unwrap().push(Run::Fraction(top, bottom));
+    current.push(Run::Fraction(top, bottom));
     Ok(last)
 }
 
-fn push_literal<'a>(lines: &mut Vec<Vec<Run<'a>>>, literal: &'a str) {
+fn push_literal<'a>(lines: &mut Vec<Vec<Run<'a>>>, current: &mut Vec<Run<'a>>, literal: &'a str) {
     for (index, part) in literal.split('\n').enumerate() {
         if index != 0 {
-            lines.push(Vec::new());
+            lines.push(std::mem::take(current));
         }
         if !part.is_empty() {
-            lines.last_mut().unwrap().push(Run::Text(part));
+            current.push(Run::Text(part));
         }
     }
 }

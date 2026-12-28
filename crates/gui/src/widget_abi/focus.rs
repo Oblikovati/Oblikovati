@@ -23,6 +23,7 @@ pub(crate) fn with_titlebar_clip_rect(ui: &imgui::Ui, draw: impl FnOnce()) {
         imgui::sys::igPushClipRect(min, max, false);
     }
     draw();
+    // SAFETY: Matches the `igPushClipRect` pushed above within the same ImGui window frame.
     unsafe {
         imgui::sys::igPopClipRect();
     }

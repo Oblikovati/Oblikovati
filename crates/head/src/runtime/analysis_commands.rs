@@ -43,13 +43,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    pub(super) fn is_analysis_panel_open(&self) -> bool {
-        self.shell
-            .property_panel()
-            .active_spec()
-            .is_some_and(|s| s.command_id.starts_with("Analysis."))
-    }
-
     fn open_analysis_panel(&mut self, spec: PropertyPanelSpec) {
         self.frame.in_shape_generator = true;
         self.frame.freeform_preview_drawn = false;

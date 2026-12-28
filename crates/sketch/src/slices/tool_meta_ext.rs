@@ -316,7 +316,7 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
     ToolMeta {
         command_id: "Sketch.EquationCurve",
         label: "Equation Curve",
-        category: "Create",
+        category: "Sketch > Create > Line > Equation Curve",
         primary_word: "EQUATIONCURVE",
         aliases: &["EQC"],
         syntax: "EQUATIONCURVE <x(t)> <y(t)> <t0> <t1>",

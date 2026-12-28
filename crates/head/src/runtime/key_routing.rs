@@ -57,7 +57,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn build_router_context(&self) -> RouterContext {
         let mut ctx = RouterContext {
-            modal_text_focus: self.text_field_has_keys() || self.is_analysis_panel_open(),
+            modal_text_focus: self.text_field_has_keys(),
             popup_open: self.frame.popup_open,
             in_canvas_dimension_focus: false,
             ribbon_keytips_active: self.shell.ribbon_key_tips_shown(),

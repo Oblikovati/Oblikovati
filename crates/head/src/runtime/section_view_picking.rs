@@ -7,6 +7,7 @@ use super::section_view_modals::{
 };
 use oblikovati_api::types::{Point, SectionPlane, Vector};
 use oblikovati_api::wire::{METHOD_VIEW_SET_CLIPPING_PLANES, SetClippingPlanesArgs};
+use oblikovati_foundation::Vec3;
 use oblikovati_gui::{GuiOriginPlaneKind, GuiSectionStage};
 use oblikovati_workspace::DocumentFiles;
 
@@ -35,20 +36,56 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn try_pick_section_plane_row(&mut self, row: &str) -> Option<Result<(), String>> {
-        let kind = origin_plane_kind_of_row(row);
-        if kind.is_none() && !row.to_ascii_lowercase().contains("plane") {
-            return None;
-        }
         let mut session = self.frame.section_view.session.clone()?;
-        let slot = &mut self.frame.section_planes[session.active_plane.min(1)];
-        if let Some(k) = kind {
-            apply_origin_plane_axes(slot, k);
-        }
+        let idx = session.active_plane.min(1);
+        self.apply_picked_row_axes(idx, row)?;
         advance_section_after_pick(&mut session);
-        load_draft_into_session(slot, &mut session);
+        load_draft_into_session(&self.frame.section_planes[idx], &mut session);
         self.frame.section_view.session = Some(session);
         self.sync_section_preview_clipping();
         Some(Ok(()))
+    }
+
+    fn apply_picked_row_axes(&mut self, idx: usize, row: &str) -> Option<()> {
+        if let Some(kind) = origin_plane_kind_of_row(row) {
+            let slot = &mut self.frame.section_planes[idx];
+            slot.origin = [0.0, 0.0, 0.0];
+            apply_origin_plane_axes(slot, kind);
+            return Some(());
+        }
+        let (origin, normal, u_axis) = self.resolve_custom_work_plane_axes(row)?;
+        let slot = &mut self.frame.section_planes[idx];
+        slot.origin = origin;
+        slot.normal = normal;
+        slot.u_axis = u_axis;
+        Some(())
+    }
+
+    fn resolve_custom_work_plane_axes(
+        &mut self,
+        row: &str,
+    ) -> Option<([f64; 3], [f64; 3], [f64; 3])> {
+        let plane_ref = self.resolve_work_plane_ref(row)?;
+        let [origin, x_axis, y_axis] = self.workspace.item_axes(&plane_ref).ok()?;
+        let normal = normalize3(Vec3::cross(x_axis, y_axis))?;
+        let u_axis = normalize3(x_axis)?;
+        Some((origin, normal, u_axis))
+    }
+
+    fn resolve_work_plane_ref(&self, row: &str) -> Option<String> {
+        let trimmed = row.trim();
+        if let Some(id) = parse_prefixed_work_plane_id(trimmed) {
+            return Some(format!("plane/{id}"));
+        }
+        let part = self.workspace.active_document()?.as_part()?;
+        part.document()
+            .features()
+            .features()
+            .iter()
+            .find(|f| {
+                f.definition().kind() == "work-plane" && f.name().eq_ignore_ascii_case(trimmed)
+            })
+            .map(|f| format!("plane/{}", f.id().0))
     }
 
     pub(super) fn sync_section_preview_clipping(&mut self) {
@@ -111,3 +148,20 @@ fn origin_plane_kind_of_row(row: &str) -> Option<GuiOriginPlaneKind> {
         None
     }
 }
+
+fn parse_prefixed_work_plane_id(trimmed: &str) -> Option<u64> {
+    let lower = trimmed.to_ascii_lowercase();
+    ["plane/", "plane:", "workplane/", "workplane:", "feature:"]
+        .iter()
+        .find_map(|prefix| lower.strip_prefix(prefix))
+        .and_then(|raw| raw.parse::<u64>().ok())
+}
+
+fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
+    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    (len > 1e-12 && len.is_finite()).then(|| v.map(|c| c / len))
+}
+
+#[cfg(test)]
+#[path = "section_view_picking_tests.rs"]
+mod tests;
