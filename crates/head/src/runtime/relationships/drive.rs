@@ -462,6 +462,8 @@ fn apply_drive_position(drive: &mut Drive, position: f64, result: Result<SolvedM
             drive.collides = solved.collides;
         }
         Err(reason) => {
+            drive.position = position;
+            drive.change = None;
             drive.queue.clear();
             drive.refusal = reason;
         }
