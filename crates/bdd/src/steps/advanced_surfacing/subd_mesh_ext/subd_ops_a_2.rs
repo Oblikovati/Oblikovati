@@ -4,6 +4,9 @@
 use crate::steps::advanced_surfacing::assertions::{
     assert_bodies_finite, assert_freeform_cage_min_faces,
 };
+use crate::steps::advanced_surfacing::domain_checks::{
+    assert_freeform_edge_crease, create_creased_freeform_box, set_freeform_edge_crease,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_subd_body, ensure_surface_patch, tap_named_key,
 };
@@ -45,7 +48,7 @@ fn then_limit_has_sharp_crease(world: &mut BddWorld) {
 
 #[given(regex = r"^(?:an edge creased at 10|a crease at weight 10)$")]
 fn given_edge_creased_at_10(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    create_creased_freeform_box(world, "CreasedSubD", 1.0);
 }
 
 #[when("I drag left 50 px")]
@@ -76,12 +79,12 @@ fn then_crease_softens(world: &mut BddWorld) {
 
 #[when("I set Sharpness 3")]
 fn when_set_sharpness_3(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_freeform_edge_crease(world, [0, 1], 0.3);
 }
 
 #[then("the crease weight is 3")]
 fn then_crease_weight_is_3(world: &mut BddWorld) {
-    expect::text_shown(world, &["3"]);
+    assert_freeform_edge_crease(world, [0, 1], 0.3);
 }
 
 #[given("a subdivision face")]

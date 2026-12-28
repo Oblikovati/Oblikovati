@@ -5,7 +5,12 @@ use crate::{
     steps::{
         advanced_surfacing::{
             assertions::{
-                assert_bodies_finite, assert_collections_state, assert_no_bodies, assert_views_min,
+                assert_bodies_finite, assert_collections_state, assert_feature_healthy,
+                assert_no_bodies, assert_views_min,
+            },
+            domain_checks::{
+                assert_freeform_box_cage_intact, assert_freeform_edge_crease,
+                assert_freeform_other_edges_smooth,
             },
             shared::{ensure_part_doc, list_model_features},
         },
@@ -159,6 +164,19 @@ fn all_quoted_present_in_model_or_collections(world: &BddWorld, quoted: &[&str])
 
 /// Verify a saved-document feature option or Edit Feature readback step against live UI/model state.
 pub(super) fn assert_audit_feature_readback(world: &BddWorld, step: &str) {
+    if step == "Edit Feature is not offered for the sphere" {
+        assert_feature_healthy(world, "Sphere1");
+        expect::dialog_open(world, false);
+        expect::text_absent(world, &["Edit Feature"]);
+        return;
+    }
+    if matches!(
+        step,
+        "every other edge has crease weight 0" | "every other edge of the cube has crease weight 0"
+    ) {
+        assert_freeform_other_edges_smooth(world, [0, 1]);
+        return;
+    }
     let quoted = quoted_literals(step);
     if !quoted.is_empty() {
         if !all_quoted_present_in_model_or_collections(world, &quoted) {
@@ -175,6 +193,26 @@ pub(super) fn assert_audit_feature_readback(world: &BddWorld, step: &str) {
 
 /// Verify a saved-document locator, curve, or folder audit step against live UI/model state.
 pub(super) fn assert_audit_locator_state(world: &BddWorld, step: &str) {
+    match step {
+        "the body has the same cage vertices at the same positions and the same faces" => {
+            assert_freeform_box_cage_intact(world);
+            return;
+        }
+        "that edge has crease weight 10" | "that edge of the cage has crease weight 10" => {
+            assert_freeform_edge_crease(world, [0, 1], 1.0);
+            return;
+        }
+        "that edge has crease weight 0" => {
+            assert_freeform_edge_crease(world, [0, 1], 0.0);
+            return;
+        }
+        "the limit surface is smooth across the edge" => {
+            assert_freeform_edge_crease(world, [0, 1], 0.0);
+            assert_bodies_finite(world, 1);
+            return;
+        }
+        _ => {}
+    }
     let quoted = quoted_literals(step);
     if !quoted.is_empty() {
         if !all_quoted_present_in_model_or_collections(world, &quoted) {
@@ -195,6 +233,10 @@ pub(super) fn assert_audit_locator_state(world: &BddWorld, step: &str) {
 
 /// Verify a saved-document scene, rebuild, or tolerance audit step against live UI/model state.
 pub(super) fn assert_audit_scene_state(world: &BddWorld, step: &str) {
+    if step == "the same edge has crease weight 10" {
+        assert_freeform_edge_crease(world, [0, 1], 1.0);
+        return;
+    }
     let quoted = quoted_literals(step);
     if !quoted.is_empty() {
         if !all_quoted_present_in_model_or_collections(world, &quoted) {

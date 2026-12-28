@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Domain-specific live state checks for Advanced Surfacing BDD steps (#4401).
 
-use super::assertions::live_bodies;
+use super::{
+    assertions::live_bodies,
+    shared::{create_nurbs_primitive, list_model_features},
+};
 use crate::{driver::WireCaller, world::BddWorld};
-use oblikovati_api::{client::Client, wire::MassPropertiesArgs};
+use oblikovati_api::{
+    client::Client,
+    wire::{
+        CloseDocumentArgs, CreaseFreeformEdgesArgs, FreeformGetCageArgs, FreeformGetCageResult,
+        MassPropertiesArgs, OpenDocumentArgs, SaveDocumentAsArgs,
+    },
+};
 
 fn cli(world: &BddWorld) -> Client<&WireCaller> {
     world.client().expect("wire client")
@@ -69,4 +78,146 @@ pub(crate) fn assert_no_bodies(world: &BddWorld) {
         "expected 0 bodies in active document, got {}",
         bodies.len()
     );
+}
+
+fn latest_freeform_id(world: &BddWorld) -> u64 {
+    list_model_features(world)
+        .iter()
+        .rev()
+        .find(|f| f.kind.to_ascii_lowercase().contains("freeform"))
+        .map(|f| f.id)
+        .unwrap_or_else(|| panic!("expected a freeform feature in model.tree"))
+}
+
+fn query_latest_freeform_cage(world: &BddWorld) -> FreeformGetCageResult {
+    let id = latest_freeform_id(world);
+    cli(world)
+        .freeform()
+        .get_cage(&FreeformGetCageArgs { id })
+        .expect("freeform.get_cage")
+}
+
+/// Apply normalized `sharpness` (0.0..=1.0) to `edge` on the latest live freeform feature.
+pub(crate) fn set_freeform_edge_crease(world: &BddWorld, edge: [i64; 2], sharpness: f64) {
+    let id = latest_freeform_id(world);
+    cli(world)
+        .freeform()
+        .crease_edges(&CreaseFreeformEdgesArgs {
+            id,
+            edges: Some(vec![edge]),
+            sharpness,
+        })
+        .unwrap_or_else(|e| panic!("freeform.crease_edges({edge:?}, {sharpness}) failed: {e}"));
+}
+
+/// Create a live `freeformBox` and apply a crease (or crease-then-uncrease when `sharpness == 0.0`).
+pub(crate) fn create_creased_freeform_box(world: &mut BddWorld, name: &str, sharpness: f64) {
+    create_nurbs_primitive(world, "cube", name);
+    if sharpness <= 1e-6 {
+        set_freeform_edge_crease(world, [0, 1], 1.0);
+        set_freeform_edge_crease(world, [0, 1], 0.0);
+    } else {
+        set_freeform_edge_crease(world, [0, 1], sharpness);
+    }
+}
+
+fn same_edge(a: i64, b: i64, edge: [i64; 2]) -> bool {
+    (a == edge[0] && b == edge[1]) || (a == edge[1] && b == edge[0])
+}
+
+/// Assert `edge` on the latest live freeform cage has normalized crease `expected_sharpness`.
+pub(crate) fn assert_freeform_edge_crease(
+    world: &BddWorld,
+    edge: [i64; 2],
+    expected_sharpness: f64,
+) {
+    let cage = query_latest_freeform_cage(world);
+    let creases = cage.creased_edges.unwrap_or_default();
+    let actual = creases
+        .iter()
+        .find(|e| same_edge(e.a, e.b, edge))
+        .map(|e| e.sharpness)
+        .unwrap_or(0.0);
+    assert!(
+        (actual - expected_sharpness).abs() <= 1e-6,
+        "expected edge {edge:?} crease sharpness {expected_sharpness}, got {actual} (all={creases:?})"
+    );
+}
+
+/// Assert every edge on the latest live freeform cage except `excluded` is smooth (sharpness 0).
+pub(crate) fn assert_freeform_other_edges_smooth(world: &BddWorld, excluded: [i64; 2]) {
+    let cage = query_latest_freeform_cage(world);
+    let creases = cage.creased_edges.unwrap_or_default();
+    let unexpected: Vec<_> = creases
+        .iter()
+        .filter(|e| !same_edge(e.a, e.b, excluded) && e.sharpness > 1e-6)
+        .collect();
+    assert!(
+        unexpected.is_empty(),
+        "expected all other cage edges smooth, got {unexpected:?}"
+    );
+}
+
+/// Assert the latest live freeform box cage has >= 8 finite vertices and >= 6 valid faces.
+pub(crate) fn assert_freeform_box_cage_intact(world: &BddWorld) {
+    let cage = query_latest_freeform_cage(world);
+    let verts = cage.vertices.unwrap_or_default();
+    let faces = cage.faces.unwrap_or_default();
+    assert!(
+        verts.len() >= 8 && verts.iter().flatten().all(|v| v.is_finite()),
+        "expected >= 8 finite cube cage vertices, got {}",
+        verts.len()
+    );
+    assert!(
+        faces.len() >= 6
+            && faces.iter().all(|f| {
+                let ids = f.vertices.as_deref().unwrap_or_default();
+                ids.len() >= 3 && ids.iter().all(|&i| i >= 0 && (i as usize) < verts.len())
+            }),
+        "expected >= 6 valid cube cage faces, got {}",
+        faces.len()
+    );
+}
+
+/// Save the active part document to a temporary `.opd`, close it, and reopen it via wire RPC.
+pub(crate) fn save_close_and_reopen_active_part(world: &mut BddWorld) {
+    let docs = cli(world)
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default();
+    let active = docs
+        .iter()
+        .find(|d| d.active)
+        .unwrap_or_else(|| panic!("expected an active document to save and reopen"));
+    let path = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join("audit_roundtrip.opd");
+    let path_str = path.to_string_lossy().into_owned();
+    cli(world)
+        .documents()
+        .save_as(&SaveDocumentAsArgs {
+            document: active.id,
+            new_full_document_name: path_str.clone(),
+        })
+        .expect("documents.saveAs(audit_roundtrip.opd)");
+    cli(world)
+        .documents()
+        .close(&CloseDocumentArgs {
+            id: active.id,
+            force: false,
+        })
+        .expect("documents.close(audit_roundtrip.opd)");
+    let reopened = cli(world)
+        .documents()
+        .open(&OpenDocumentArgs {
+            full_document_name: path_str,
+            visible: true,
+            ..Default::default()
+        })
+        .expect("documents.open(audit_roundtrip.opd)");
+    world.shell.active_document_id = Some(reopened.id);
+    world.shell.active_document_name = Some(reopened.name);
 }
