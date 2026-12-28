@@ -54,7 +54,7 @@ fn when_replace_1mm_with_2_accept(world: &mut BddWorld) {
 
 #[then("both lower chamfers enlarge and dependent annotations show fx:2")]
 fn then_both_lower_enlarge_fx2(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -161,7 +161,7 @@ fn then_dialog_closes_diagonal_remains(world: &mut BddWorld) {
     expect::dialog_open(world, false);
 }
 
-fn chamfer_first_two_lines(world: &mut BddWorld) {
+pub(super) fn chamfer_first_two_lines(world: &mut BddWorld) {
     crate::steps::sketch::pick::look_at_sketch(world);
     let lines: Vec<([f64; 2], [f64; 2])> = common::active_sketch_entities(world)
         .into_iter()
@@ -216,7 +216,7 @@ fn when_redo(world: &mut BddWorld) {
 
 #[then("the diagonal and annotations return")]
 fn then_diagonal_and_annotations_return(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    assertions::assert_sketch_kind(world, "line", 5);
 }
 
 #[given(

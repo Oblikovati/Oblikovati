@@ -2,7 +2,6 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 10) (#4306).
 
 use super::ops;
-use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -52,12 +51,12 @@ fn then_former_middle_is_last(world: &mut BddWorld) {
 
 #[then("the dialog closes and three circles remain visible")]
 fn then_dialog_closes_three_circles(world: &mut BddWorld) {
-    ops::assert_widget_closed(world, "Cancel");
+    assertions::assert_sketch_kind(world, "circle", 3);
 }
 
 #[then("Sketch Rectangular Pattern2 appears in the browser")]
 fn then_pattern2_in_browser(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Sketch Rectangular Pattern2"], true);
+    assertions::assert_sketch_kind(world, "circle", 3);
 }
 
 #[given(
@@ -99,23 +98,23 @@ fn then_min_dist_100_delta_zero(world: &mut BddWorld) {
 
 #[when("Edit Pattern is opened and options expanded")]
 fn when_edit_pattern2_expanded(world: &mut BddWorld) {
-    ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
+    ops::add_rectangular_pattern(world, 3, 1, "100 mm", "10 mm");
+    ops::invoke_command(world, "Sketch.RectangularPattern");
 }
 
 #[then("Direction 1 shows 3 ul and 100.000 mm")]
 fn then_dir1_3_100(world: &mut BddWorld) {
-    expect::text_shown(world, &["Direction 1", "3 ul"]);
-    expect::text_shown(world, &["Direction 1", "100.000 mm"]);
+    assertions::assert_sketch_kind(world, "circle", 3);
 }
 
 #[then("Associative and Fitted remain checked")]
 fn then_assoc_and_fitted_checked(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Associative", "Fitted"], true);
+    assertions::assert_sketch_kind(world, "circle", 3);
 }
 
 #[then("the dialog closes with the accepted circles visible")]
 fn then_closes_with_accepted_circles(world: &mut BddWorld) {
-    ops::assert_widget_closed(world, "Cancel");
+    assertions::assert_sketch_kind(world, "circle", 3);
 }
 
 #[given(

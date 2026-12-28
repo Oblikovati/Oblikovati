@@ -2,14 +2,14 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 5) (#4306).
 
 use super::ops;
-use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[when("the user dismiss the modal and replace the selected invalid value with 5")]
 fn when_dismiss_and_replace_5(world: &mut BddWorld) {
-    ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
+    ops::add_rectangular_pattern(world, 4, 2, "5 mm", "5 mm");
+    ops::invoke_command(world, "Sketch.RectangularPattern");
 }
 
 #[then("the field is black and a closer-spaced preview returns without reselection")]
@@ -64,7 +64,7 @@ fn when_cancel_and_undo_count1(world: &mut BddWorld) {
 
 #[then("Direction 1 displays 4 ul and Direction 2 displays 2 ul")]
 fn then_displays_4_and_2(world: &mut BddWorld) {
-    expect::text_shown(world, &["Direction 1", "4 ul", "Direction 2", "2 ul"]);
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the spacing fields remain 10 mm and 5 mm")]

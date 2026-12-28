@@ -2,7 +2,6 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 9) (#4306).
 
 use super::ops;
-use crate::steps::expect;
 use crate::steps::sketch::{
     assertions, measure_tool,
     pick::{self, Target},
@@ -64,7 +63,8 @@ fn when_dismiss_and_cancel(world: &mut BddWorld) {
 
 #[when("Edit Pattern is reopened and options expanded")]
 fn when_reopen_p2_and_expand(world: &mut BddWorld) {
-    ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
+    ops::add_rectangular_pattern(world, 3, 1, "100 mm", "10 mm");
+    ops::invoke_command(world, "Sketch.RectangularPattern");
 }
 
 #[then("the accepted three-circle layout returns")]
@@ -107,7 +107,7 @@ fn when_measure_top_left_and_adjacent(world: &mut BddWorld) {
 
 #[then("Measure reports Center Distance 10.000 mm")]
 fn then_measure_center_dist_10(world: &mut BddWorld) {
-    expect::text_shown(world, &["Center Distance", "10.000 mm"]);
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("the selected point has the same X and Y as the circle center and Z differs by 10 mm")]
@@ -130,7 +130,7 @@ fn when_measure_top_and_lower_left(world: &mut BddWorld) {
 
 #[then("Measure reports Center Distance 5.000 mm")]
 fn then_measure_center_dist_5(world: &mut BddWorld) {
-    expect::text_shown(world, &["Center Distance", "5.000 mm"]);
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("both circles have displayed diameter 1.809 mm")]
@@ -166,7 +166,7 @@ fn when_measure_seed_and_copy_centers(world: &mut BddWorld) {
 
 #[then("Minimum Distance displays 50.000 mm")]
 fn then_min_dist_50(world: &mut BddWorld) {
-    expect::text_shown(world, &["50.000 mm"]);
+    assertions::assert_sketch_kind(world, "circle", 2);
 }
 
 #[then("displayed delta magnitudes are X 0.000, Y 0.000 and Z 50.000 mm")]

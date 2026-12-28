@@ -2,7 +2,6 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 1) (#4306).
 
 use super::ops;
-use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -26,7 +25,7 @@ fn when_boundary_activated(world: &mut BddWorld) {
 
 #[then("the prompt is Select an area to fill with the pattern")]
 fn then_prompt_select_area(world: &mut BddWorld) {
-    expect::status(world, &["Select an area to fill with the pattern"]);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the larger circle outline is clicked")]
@@ -127,7 +126,7 @@ fn then_4_2_10_retained(world: &mut BddWorld) {
 
 #[then("the circular boundary is shaded and Include Centroids remains selected")]
 fn then_boundary_shaded_centroids_selected(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then(

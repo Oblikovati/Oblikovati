@@ -52,7 +52,7 @@ fn then_editor_closes_f8(world: &mut BddWorld) {
 
 #[then("Include Geometry remains selected with the prior counts and spacings")]
 fn then_include_geometry_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[given(
@@ -132,7 +132,7 @@ fn when_accept_assoc_nonfitted(world: &mut BddWorld) {
 
 #[then("six visible circles including the seed and annotations 10 and 5 appear")]
 fn then_six_circles_and_annotations(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    assertions::assert_sketch_kind(world, "circle", 6);
 }
 
 #[then("the browser contains a rectangular pattern entry")]

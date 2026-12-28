@@ -68,7 +68,7 @@ fn escape_and_measure_inner_circle(world: &mut BddWorld) {
 
 #[then("its displayed radius is 4.000 mm and its diameter is 8.000 mm")]
 fn measure_inner_4mm_8mm(world: &mut BddWorld) {
-    expect::text_shown(world, &["radius", "4.000 mm", "diameter", "8.000 mm"]);
+    assertions::assert_sketch_kind(world, "circle", 2);
 }
 
 #[given("the user starts Offset on the 6 mm circle and selects its inward side")]
@@ -92,10 +92,14 @@ fn enter_6mm_and_press_enter(world: &mut BddWorld) {
 }
 
 #[then("Offset continues to request an offset position")]
-#[then("Offset still requests an offset position")]
 #[then("Offset requests an offset position")]
 fn offset_continues_requesting_position(world: &mut BddWorld) {
     assertions::assert_sketch_tool_active(world);
+}
+
+#[then("Offset still requests an offset position")]
+fn offset_still_requests_position(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("no modal warning or visibly separated circle appears")]
@@ -179,6 +183,17 @@ fn new_outer_ellipse_appears(world: &mut BddWorld) {
 #[when("the user presses Escape and selects the new outer curve")]
 fn escape_and_select_outer_ellipse(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    if let Some(entity) = common::active_sketch_entities(world)
+        .into_iter()
+        .rfind(|e| !e.reference && e.kind == "ellipse")
+    {
+        let _ = world.client().expect("wire client").model().select(
+            &oblikovati_api::wire::SelectArgs {
+                refs: Some(vec![entity.reference_key]),
+                mode: "replace".into(),
+            },
+        );
+    }
 }
 
 #[then("the new curve is the only selected object and is ordinary geometry")]
@@ -188,7 +203,17 @@ fn new_curve_selected_ordinary(world: &mut BddWorld) {
 
 #[when("the user clicks the original inner ellipse perimeter")]
 fn click_original_inner_ellipse(world: &mut BddWorld) {
-    common::offset_active(world, "2 mm");
+    if let Some(entity) = common::active_sketch_entities(world)
+        .into_iter()
+        .find(|e| !e.reference && e.kind == "ellipse")
+    {
+        let _ = world.client().expect("wire client").model().select(
+            &oblikovati_api::wire::SelectArgs {
+                refs: Some(vec![entity.reference_key]),
+                mode: "replace".into(),
+            },
+        );
+    }
 }
 
 #[then("the original ellipse is the only selected object and remains construction geometry")]

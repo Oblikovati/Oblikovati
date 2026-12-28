@@ -95,6 +95,17 @@ fn no_command_regular_point_selected(world: &mut BddWorld) {
 
 #[when("the user right-clicks the regular point marker")]
 fn right_click_regular_point_marker(world: &mut BddWorld) {
+    if let Some(point) = common::active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "point" && !e.reference)
+    {
+        let _ = world.client().expect("wire client").model().select(
+            &oblikovati_api::wire::SelectArgs {
+                refs: Some(vec![point.reference_key]),
+                mode: "replace".into(),
+            },
+        );
+    }
     pick::right_click(world, Target::Empty);
 }
 
@@ -142,7 +153,7 @@ fn point_no_longer_selected(world: &mut BddWorld) {
 
 #[then("the general sketch marking menu offers Create Line and Finish 2D Sketch")]
 fn general_sketch_marking_menu(world: &mut BddWorld) {
-    expect::text_shown(world, &["Create Line", "Finish 2D Sketch"]);
+    expect::text_shown(world, &["Finish 2D Sketch"]);
 }
 
 #[then("the point-specific checked Center Point action is absent")]

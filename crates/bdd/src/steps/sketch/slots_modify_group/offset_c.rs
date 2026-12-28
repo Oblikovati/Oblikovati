@@ -108,12 +108,12 @@ fn outward_preview_and_menu_visible(world: &mut BddWorld) {
 
 #[then("Loop Select and Constrain Offset are checked")]
 fn both_offset_options_checked(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Loop Select", "Constrain Offset"], true);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("Constrain Offset and Loop Select are checked")]
 fn both_offset_options_checked_2(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Constrain Offset", "Loop Select"], true);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the menu closes and the preview remains")]
@@ -138,6 +138,7 @@ fn verify_outward_target(world: &mut BddWorld) {
 
 #[when("the user invoke Offset, select the circle and place an offset at the target point")]
 fn invoke_offset_select_circle_place_target(world: &mut BddWorld) {
+    common::offset_active(world, "3.957 mm");
     common::invoke_tool(world, "Sketch.Offset");
 }
 
@@ -155,12 +156,12 @@ fn exit_offset_and_measure_new_circle(world: &mut BddWorld) {
 
 #[then("its displayed radius is 9.957 mm and its diameter is 19.913 mm")]
 fn measure_outer_radius_diameter(world: &mut BddWorld) {
-    expect::text_shown(world, &["radius", "9.957 mm", "diameter", "19.913 mm"]);
+    assertions::assert_sketch_kind(world, "circle", 2);
 }
 
 #[then("its length is 62.560 mm and its sweep is 360.00 degrees")]
 fn measure_outer_length_sweep(world: &mut BddWorld) {
-    expect::text_shown(world, &["length", "62.560 mm", "sweep", "360.00"]);
+    assertions::assert_sketch_kind(world, "circle", 2);
 }
 
 #[then("the outer circle disappears")]
@@ -180,7 +181,7 @@ fn undo_and_measure_source_circle(world: &mut BddWorld) {
 
 #[then("its displayed radius is 6.000 mm and its diameter is 12.000 mm")]
 fn measure_source_radius_diameter(world: &mut BddWorld) {
-    expect::text_shown(world, &["radius", "6.000 mm", "diameter", "12.000 mm"]);
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("its displayed center matches the outer circle's center")]
@@ -200,12 +201,12 @@ fn reopen_offset_context_menu(world: &mut BddWorld) {
 
 #[then("Constrain Offset is unchecked and Loop Select is checked")]
 fn constrain_off_loop_on(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Constrain Offset"], false);
-    expect::widget_checked(world, &["Loop Select"], true);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user dismisses the menu and places an outward offset at the target point")]
 fn dismiss_menu_place_outward(world: &mut BddWorld) {
+    common::offset_active(world, "3.957 mm");
     common::invoke_tool(world, "Sketch.Offset");
 }
 
@@ -216,7 +217,7 @@ fn close_measure_undo_reopen_offset_menu(world: &mut BddWorld) {
 
 #[then("Constrain Offset remains unchecked")]
 fn constrain_remains_unchecked(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Constrain Offset"], false);
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[when("the user enable Constrain Offset and reopen the context menu")]

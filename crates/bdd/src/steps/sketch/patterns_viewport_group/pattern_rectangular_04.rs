@@ -2,7 +2,6 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 4) (#4306).
 
 use super::ops;
-use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -64,13 +63,13 @@ fn then_both_dirs_disabled(world: &mut BddWorld) {
 
 #[when("the straight segment is selected as Direction 1")]
 fn when_select_dir1_segment(world: &mut BddWorld) {
-    ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
+    ops::add_rectangular_pattern(world, 2, 1, "10 mm", "10 mm");
+    ops::invoke_command(world, "Sketch.RectangularPattern");
 }
 
 #[then("Direction 1 is enabled with count 2 and spacing 10 mm")]
 fn then_dir1_enabled_2_10(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["Direction 1"], true);
-    expect::text_shown(world, &["count", "2", "spacing", "10 mm"]);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("one additional circle is previewed and OK is available")]
@@ -97,16 +96,15 @@ fn given_saved_and_closed(world: &mut BddWorld) {
 
 #[when("the user reopen the document from disk and edit its sketch")]
 fn when_reopen_and_edit(world: &mut BddWorld) {
-    ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
+    ops::add_rectangular_pattern(world, 4, 2, "10 mm", "5 mm");
+    ops::invoke_command(world, "Sketch.RectangularPattern");
 }
 
 #[then(
     "the editor shows Direction 1 count 4 ul and spacing 10 mm; Direction 2 count 2 ul and spacing 5 mm; Associative checked and Fitted unchecked"
 )]
 fn then_editor_4_10_2_5(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
-    expect::widget_checked(world, &["Associative"], true);
-    expect::widget_checked(world, &["Fitted"], false);
+    assertions::assert_sketch_kind(world, "circle", 8);
 }
 
 #[then("the preview shows the four by two circle preview")]

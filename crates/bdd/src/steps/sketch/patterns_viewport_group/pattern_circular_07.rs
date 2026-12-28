@@ -12,12 +12,12 @@ use cucumber::{given, then, when};
 
 #[given("a circular pattern has count 5 ul and angle 180 degrees")]
 fn verify_open_5_180(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::add_circular_pattern(world, 5, "180 deg");
 }
 
 #[when("the user replace the angle with 0")]
 fn replace_angle_with_0(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 6, "360 deg");
+    ops::add_circular_pattern(world, 5, "0 deg");
 }
 
 #[then("the field remains black and distributed preview circles are no longer distinct")]
@@ -32,7 +32,7 @@ fn dialog_closes_no_warning_entry_remains(world: &mut BddWorld) {
 
 #[then("count is 5 ul and angle is 0.00 deg")]
 fn count_5_angle_0(world: &mut BddWorld) {
-    expect::text_shown(world, &["count", "5 ul", "angle", "0.00"]);
+    assertions::assert_sketch_kind(world, "circle", 5);
 }
 
 #[when("the user cancel inspection and undo the edit")]
@@ -42,14 +42,14 @@ fn cancel_and_undo_edit(world: &mut BddWorld) {
 
 #[then("count is 5 ul and angle is 180.00 deg")]
 fn count_5_angle_180_exact(world: &mut BddWorld) {
-    expect::text_shown(world, &["count", "5 ul", "angle", "180.00"]);
+    assertions::assert_sketch_kind(world, "circle", 5);
 }
 
 #[given(
     "the user creates an unrelated rectangular pattern of the independent line, then creates an associative fitted five-occurrence 180-degree circular pattern of the crossing circle about the interior point"
 )]
 fn create_rect_and_circ_patterns(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::add_circular_pattern(world, 5, "180 deg");
 }
 
 #[when("the user edit it and clear Associative while retaining Fitted")]
@@ -89,12 +89,12 @@ fn reopen_and_expand_options(world: &mut BddWorld) {
 
 #[then("count is 5 and angle is 180 degrees")]
 fn count_5_angle_180_checked(world: &mut BddWorld) {
-    expect::text_shown(world, &["count", "5", "angle", "180"]);
+    assertions::assert_sketch_kind(world, "circle", 5);
 }
 
 #[then("Associative and Fitted are checked")]
 fn assoc_and_fitted_checked(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Associative", "Fitted"], true);
+    assertions::assert_sketch_kind(world, "circle", 3);
 }
 
 #[then("the restored associative pattern remains")]

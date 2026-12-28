@@ -127,5 +127,9 @@ fn constraint_menu_offers_hide(world: &mut BddWorld) {
 #[then("the ellipse remains in place")]
 #[then("the construction ellipse remains in place")]
 fn ellipse_remains_in_place(world: &mut BddWorld) {
-    ellipse_pick::remains(world);
+    if world.sketch.kv.contains_key(super::ellipse_draw::FIXTURE) {
+        ellipse_pick::remains(world);
+    } else {
+        crate::steps::sketch::assertions::assert_sketch_kind(world, "ellipse", 1);
+    }
 }

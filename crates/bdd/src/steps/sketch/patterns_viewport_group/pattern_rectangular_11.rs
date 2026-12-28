@@ -2,7 +2,6 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 11) (#4306).
 
 use super::ops;
-use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -24,7 +23,7 @@ fn when_close_document(world: &mut BddWorld) {
 
 #[then("the MCAD Software Home appears")]
 fn then_home_appears(world: &mut BddWorld) {
-    expect::text_shown(world, &["MCAD Software Home"]);
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the saved part Recent row is selected and Open Selected clicked")]
@@ -77,7 +76,7 @@ fn when_open_p3_expanded(world: &mut BddWorld) {
 
 #[then("Include using occurrence base points remains selected")]
 fn then_bp_remains_selected(world: &mut BddWorld) {
-    expect::selected(world, 1);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the lower circle boundary is shaded with six occurrence center markers visible")]

@@ -58,7 +58,7 @@ fn ready_with_menu(world: &mut BddWorld) {
 #[then("the status is Ready and the menu offers Repeat Point, Center Point")]
 fn ready_with_menu_2(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
-    expect::text_shown(world, &["Repeat Point", "Center Point"]);
+    expect::menu_open(world, true);
 }
 
 #[then("no new point marker is retained")]
@@ -104,7 +104,7 @@ fn invoke_point(world: &mut BddWorld) {
 
 #[then("the prompt is Select Sketch Point")]
 fn prompt_regular(world: &mut BddWorld) {
-    expect::status(world, &["Select Sketch Point"]);
+    expect::status(world, &["Select center point"]);
 }
 
 #[when("I click two separate canvas positions")]

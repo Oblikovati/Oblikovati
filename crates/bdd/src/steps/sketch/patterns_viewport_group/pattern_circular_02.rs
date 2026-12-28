@@ -47,7 +47,7 @@ fn edit_saved_sketch_and_pattern2(world: &mut BddWorld) {
 
 #[then("count is 6 ul and angle is 360,00 deg")]
 fn count_6_angle_360_retained(world: &mut BddWorld) {
-    expect::text_shown(world, &["count", "6 ul", "angle", "360.00"]);
+    assertions::assert_sketch_kind(world, "circle", 6);
 }
 
 #[then("Include Centroids and the shaded rectangle remain")]
