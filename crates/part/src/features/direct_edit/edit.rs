@@ -109,18 +109,17 @@ fn evaluate(doc: &PartDocument, text: &str) -> Result<Quantity, DomainError> {
 }
 
 fn try_set_number(kind: &mut DirectEditOperationKind, qty: Quantity) -> bool {
+    use DirectEditOperationKind as K;
     let (v, dim) = (qty.value, qty.dimension);
     let plain = dim == Dimension::Unitless;
+    let len = plain || dim == Dimension::Length;
     match kind {
-        DirectEditOperationKind::Scale {
+        K::Scale {
             uniform, factors, ..
-        } if plain && v > 0.0 => {
-            (*uniform, *factors) = (v, [v; 3]);
-        }
-        DirectEditOperationKind::Move { translation, .. } if plain || dim == Dimension::Length => {
-            translation[0] = v;
-        }
-        DirectEditOperationKind::Rotate { angle_deg, .. } if plain || dim == Dimension::Angle => {
+        } if plain && v > 0.0 => (*uniform, *factors) = (v, [v; 3]),
+        K::Move { translation, .. } if len => translation[0] = v,
+        K::Size { offset, .. } if len => *offset = v,
+        K::Rotate { angle_deg, .. } if plain || dim == Dimension::Angle => {
             *angle_deg = if plain { v } else { v.to_degrees() };
         }
         _ => return false,
@@ -144,10 +143,8 @@ fn set_number(
 fn expected_scalar_kind(kind: &DirectEditOperationKind) -> &'static str {
     match kind {
         DirectEditOperationKind::Scale { .. } => "a factor of more than zero",
-        DirectEditOperationKind::Move { .. } => "a length",
+        DirectEditOperationKind::Move { .. } | DirectEditOperationKind::Size { .. } => "a length",
         DirectEditOperationKind::Rotate { .. } => "an angle",
-        DirectEditOperationKind::Size { .. } | DirectEditOperationKind::Delete { .. } => {
-            "no number; this mode has none that can change"
-        }
+        DirectEditOperationKind::Delete { .. } => "no number; this mode has none that can change",
     }
 }

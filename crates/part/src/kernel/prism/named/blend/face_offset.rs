@@ -35,6 +35,30 @@ pub(super) fn move_flat_faces(
     offset_faces(solid, tracked, &offsets)
 }
 
+/// Push or pull `faces` of `solid` along each face's outward normal by `offset`.
+pub(super) fn size_faces(
+    solid: &Shape,
+    tracked: &[Shape],
+    faces: &[Shape],
+    offset: f64,
+) -> Result<Moved, String> {
+    if offset == 0.0 {
+        return Ok((solid.clone(), tracked.to_vec()));
+    }
+    let own = collect_shapes(solid, ShapeEnum::Face)?;
+    let offsets = faces
+        .iter()
+        .map(|s| own_face(&own, s).map(|f| (f, offset)))
+        .collect::<Result<Vec<_>, _>>()?;
+    offset_faces(solid, tracked, &offsets)
+}
+
+fn own_face<'a>(own: &'a [Shape], selected: &Shape) -> Result<&'a Shape, String> {
+    own.iter()
+        .find(|face| face.is_same(selected))
+        .ok_or_else(|| "size of faces: expected faces that the solid has now".to_string())
+}
+
 fn face_normal_offset<'a>(
     own: &'a [Shape],
     selected: &Shape,

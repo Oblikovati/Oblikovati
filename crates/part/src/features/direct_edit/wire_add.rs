@@ -25,7 +25,7 @@ type Faces = Vec<Vec<u8>>;
 const VALUES: &[(&str, &[&str])] = &[
     ("translation", &["move"]),
     ("direction", &["move"]),
-    ("distance", &["move"]),
+    ("distance", &["move", "size"]),
     ("axisPoint", &["rotate"]),
     ("axisDir", &["rotate"]),
     ("angle", &["rotate"]),
@@ -70,14 +70,24 @@ fn operation_kind(
 ) -> Result<DirectEditOperationKind, DomainError> {
     match args.operation.trim() {
         "move" => move_by(doc, v, args, faces),
+        "size" => size_by(doc, v, faces),
         "rotate" => rotate(doc, v, args),
         "delete" => Ok(DirectEditOperationKind::Delete { faces }),
         "scale" => scale(args),
         other => Err(wire_err(
             format!("directEdit operation {other:?}"),
-            "move, rotate, delete, or scale; a push of one face (size) is not available",
+            "move, size, rotate, delete, or scale",
         )),
     }
+}
+
+fn size_by(
+    doc: &PartDocument,
+    v: &Value,
+    faces: Faces,
+) -> Result<DirectEditOperationKind, DomainError> {
+    let offset = distance(doc, v)?;
+    Ok(DirectEditOperationKind::Size { faces, offset })
 }
 
 fn target(
@@ -88,15 +98,15 @@ fn target(
 ) -> Result<(Vec<u8>, Faces), DomainError> {
     let faces = decode_wire_refs(args.face_refs.as_deref(), "directEdit faceRefs")?;
     let mode = args.operation.trim();
-    let subject = format!("directEdit {mode} with {} faces", faces.len());
-    match (matches!(mode, "delete" | "move"), faces.is_empty()) {
-        (true, true) if mode == "delete" => Err(wire_err(subject, "at least one face")),
+    let subj = format!("directEdit {mode} with {} faces", faces.len());
+    match (matches!(mode, "delete" | "move" | "size"), faces.is_empty()) {
+        (true, true) if mode != "move" => Err(wire_err(subj, "at least one face")),
         (true, false) => face_selection(&eval.evaluate(doc)?, faces, None, "directEdit")
             .map(|p| (p.body, p.keys)),
         (_, true) => resolve_solid_target_body(doc, eval, v, "directEdit body").map(|b| (b, faces)),
         (false, false) => Err(wire_err(
-            subject,
-            "no faces; the engine changes the whole body, and only move and delete use faces",
+            subj,
+            "no faces; only move, size, and delete use faces",
         )),
     }
 }

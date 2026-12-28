@@ -11,8 +11,7 @@ use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIGTransform, BRepBuild
 const SCALE_EPSILON: f64 = 1e-12;
 const LINEAR_EPSILON: f64 = 1e-12;
 const ANGLE_EPSILON: f64 = 1e-12;
-const FACE_EDIT_EXPECTED: &str =
-    "an edit of the whole body, a move of flat faces, or a delete of faces as the only step";
+const FACE_EDIT_EXPECTED: &str = "an edit of the whole body, a move of flat faces, a size offset of faces, or a delete of faces as the only step";
 
 impl NamedSolid {
     /// Apply ordered Direct Edit operations to a detached current solid (#3918).
@@ -113,7 +112,8 @@ fn selected_shapes(
 ) -> Result<Vec<Shape>, String> {
     let mode = op.mode().label();
     let faces = match op {
-        DirectEditOperationKind::Move { faces, .. } => faces,
+        DirectEditOperationKind::Move { faces, .. }
+        | DirectEditOperationKind::Size { faces, .. } => faces,
         DirectEditOperationKind::Rotate { faces, .. } if !faces.is_empty() => {
             return Err(format!(
                 "direct edit {mode} of {} faces: expected {FACE_EDIT_EXPECTED}",
@@ -155,11 +155,32 @@ fn apply_operation(
         DirectEditOperationKind::Move { translation, .. } => {
             apply_move_op(s, t, faces, translation)
         }
+        DirectEditOperationKind::Size { offset, .. } => apply_size_op(s, t, faces, offset),
         _ => Err(format!(
             "direct edit {}: expected {FACE_EDIT_EXPECTED}",
             op.mode().label()
         )),
     }
+}
+
+fn apply_size_op(
+    shape: &Shape,
+    tracked: &[Shape],
+    faces: &[Shape],
+    offset: f64,
+) -> Result<(Shape, Vec<Shape>), String> {
+    if !offset.is_finite() {
+        return Err(format!(
+            "direct edit size {offset:?}: expected a finite offset"
+        ));
+    }
+    if faces.is_empty() {
+        return Err("direct edit size: expected at least one face".into());
+    }
+    if offset.abs() <= LINEAR_EPSILON {
+        return Ok((shape.clone(), tracked.to_vec()));
+    }
+    super::face_offset::size_faces(shape, tracked, faces, offset)
 }
 
 fn try_apply_scale(
