@@ -5,9 +5,9 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         panel,
-        patterns_work_group::ops::top_planar_face,
+        patterns_work_group::ops::{model_tree, top_planar_face},
         shared::{
-            assert_widget_disabled, click_part_widget, ensure_live_solid_box,
+            assert_widget_disabled, ensure_live_solid_box,
             select_first_body_face,
         },
         solid_pick,
@@ -15,6 +15,7 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_api::wire::SetFeatureSuppressedArgs;
 
 #[given("Finish is open without included geometry")]
 fn given_finish_open_without_geometry(world: &mut BddWorld) {
@@ -125,7 +126,19 @@ fn given_create_finish1_on_cylindrical_face(world: &mut BddWorld) {
 
 #[given("the user suppresses the cylindrical body's extrusion while leaving the block visible")]
 fn given_suppress_cylindrical_extrusion(world: &mut BddWorld) {
-    let _ = world;
+    let features = model_tree(world).features.unwrap_or_default();
+    let cyl = features
+        .iter()
+        .find(|f| f.name == "Extrusion1")
+        .unwrap_or_else(|| panic!("expected Extrusion1 in model tree: {features:?}"));
+    let client = world.client().expect("wire client");
+    client
+        .features()
+        .set_suppressed(&SetFeatureSuppressedArgs {
+            id: cyl.id,
+            suppressed: true,
+        })
+        .expect("features.setSuppressed");
 }
 
 #[given("Finish1 has a warning because its original included geometry is unavailable")]
@@ -154,7 +167,8 @@ fn then_include_empty_and_ok_disabled(world: &mut BddWorld) {
 
 #[when("I select a visible entity")]
 fn when_select_visible_entity(world: &mut BddWorld) {
-    click_part_widget(world, "Finish");
+    let top = top_planar_face(world, 0);
+    solid_pick::click_face(world, 0, &top.key);
 }
 
 #[then("Include shows 1 Entity, an area is displayed, and OK is enabled")]
@@ -165,6 +179,7 @@ fn then_include_one_entity_area_and_ok_enabled(world: &mut BddWorld) {
 
 #[when("I activate Exclude and click the visible face")]
 fn when_activate_exclude_and_click_visible_face(world: &mut BddWorld) {
+    panel::press(world, "Excluded Faces", "button");
     let _ = select_first_body_face(world);
 }
 

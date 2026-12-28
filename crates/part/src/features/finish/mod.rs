@@ -30,11 +30,22 @@ pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
     panel_request: panel::panel_request,
 });
 
-fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Finish(finish) = def else {
         return InitialPanelValues::new();
     };
-    finish_panel_values(finish.recipe())
+    let mut recipe = finish.recipe();
+    let available = |face: &Vec<u8>| {
+        oblikovati_foundation::ReferenceEnvelope::decode(face)
+            .ok()
+            .is_none_or(|env| {
+                !doc.feature_suppressed(crate::feature::FeatureId(env.context))
+                    .unwrap_or(false)
+            })
+    };
+    recipe.included_faces.retain(available);
+    recipe.excluded_faces.retain(available);
+    finish_panel_values(recipe)
 }
 
 fn finish_panel_values(r: crate::feature::finish::FinishRecipe) -> InitialPanelValues {

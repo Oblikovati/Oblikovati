@@ -66,7 +66,9 @@ impl PartFeatureSlice {
         shown: &InitialPanelValues,
         merged: &InitialPanelValues,
     ) -> Result<(), DomainError> {
-        self.require_complete(doc, eval, id, shown)?;
+        if require_result(doc, eval, id).is_ok() {
+            self.require_complete(doc, eval, id, shown)?;
+        }
         let (copy, changed) = self.rebuild(doc, eval, id, merged)?;
         let before = definition(doc, id)?.clone();
         let added = adopt_parameters(doc, &copy, &changed)?;
