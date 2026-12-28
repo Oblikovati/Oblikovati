@@ -206,6 +206,20 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
         if names.len() >= 2 {
             rename_layer_by_name(world, names[0], names[1]);
         }
+    } else if step.value == "I place a sphere primitive by typing the position 0 0 0" {
+        crate::steps::advanced_surfacing::shared::add_named_feature(
+            world,
+            "surfacePrimitive",
+            serde_json::json!({ "shape": "sphere", "radius": "5 cm" }),
+            "Sphere1",
+        );
+    } else if step.value == "I place a cylinder primitive by typing the position 0 0 0" {
+        crate::steps::advanced_surfacing::shared::add_named_feature(
+            world,
+            "surfacePrimitive",
+            serde_json::json!({ "shape": "cylinder", "radius": "5 cm", "height": "10 cm" }),
+            "Cylinder1",
+        );
     } else if step.value.starts_with("I project ")
         || step
             .value

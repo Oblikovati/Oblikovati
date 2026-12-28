@@ -247,6 +247,10 @@ fn explicit_surfacing_command_id(tool: &str) -> Option<&'static str> {
         "Lines" => Some("Surface.KeypointCurve"),
         "Project" => Some("Surface.ProjectCos"),
         "NURBS to Mesh" => Some("Surface.NurbsToMesh"),
+        "Mesh Hole Fill" => Some("Surface.MeshHoleFill"),
+        "Mesh Smooth" => Some("Surface.MeshSmooth"),
+        "Mesh Reduce" => Some("Surface.MeshReduce"),
+        "Mesh Offset" => Some("Surface.MeshOffset"),
         _ => None,
     }
 }

@@ -10,13 +10,12 @@ use crate::{
         shared::{
             add_feature, add_named_feature, assert_feature_present, assert_live_ui_text,
             assert_min_bodies, assert_widget_present, create_cv_curve, ensure_part_doc, exec_cmd,
-            submit_line, submit_line_raw,
+            list_model_features, submit_line, submit_line_raw,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::json::EmptyObject;
 use serde_json::json;
 
 fn line_json(a: [f64; 3], b: [f64; 3]) -> serde_json::Value {
@@ -195,17 +194,16 @@ fn when_revolve_it(world: &mut BddWorld) {
 
 #[then("the build fails per the common failure rule")]
 fn then_revolve_build_fails(world: &mut BddWorld) {
-    let bodies = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list")
-        .bodies
-        .unwrap_or_default();
+    let features = list_model_features(world);
     assert!(
-        bodies.is_empty(),
-        "expected failed revolve to build no body"
+        !features
+            .iter()
+            .any(|f| f.kind.to_ascii_lowercase().contains("revolve")),
+        "expected failed revolve to add no revolve feature, got {:?}",
+        features
+            .iter()
+            .map(|f| (&f.name, &f.kind))
+            .collect::<Vec<_>>()
     );
 }
 
