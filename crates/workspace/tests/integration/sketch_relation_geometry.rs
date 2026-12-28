@@ -300,15 +300,37 @@ fn one_command_line_stretches_two_selected_points() {
 }
 
 #[test]
-fn a_transform_that_the_contract_does_not_have_names_the_way_to_do_it() {
+fn stretch_and_scale_transforms_edit_sketch_geometry_and_reject_unknown_ops() {
     let mut drawing = Drawing::new();
-    let line = drawing.a;
-    for (op, way) in [("scale", "Sketch.Scale"), ("stretch", "\"move\"")] {
-        let body = json!({"sketchIndex": drawing.bench.sketch, "op": op, "entities": [line]});
-        let refused = drawing.bench.call(METHOD_SKETCH_TRANSFORM, body);
-        let refused = refused.unwrap_err();
-        assert!(refused.contains(way), "{refused}");
-    }
+    let (line, end) = (drawing.a, drawing.a_end);
+    let stretch = json!({
+        "sketchIndex": drawing.bench.sketch,
+        "op": "stretch",
+        "entities": [end],
+        "vector": [2.0, 0.5]
+    });
+    drawing.bench.ok(METHOD_SKETCH_TRANSFORM, stretch);
+    assert_eq!(drawing.ends(line), [[1.0, 1.0], [6.0, 2.0]]);
+
+    let scale = json!({
+        "sketchIndex": drawing.bench.sketch,
+        "op": "scale",
+        "entities": [line],
+        "center": [1.0, 1.0],
+        "vector": [2.0, 2.0]
+    });
+    drawing.bench.ok(METHOD_SKETCH_TRANSFORM, scale);
+    assert_eq!(drawing.ends(line), [[1.0, 1.0], [11.0, 3.0]]);
+
+    let body = json!({"sketchIndex": drawing.bench.sketch, "op": "shear", "entities": [line]});
+    let refused = drawing
+        .bench
+        .call(METHOD_SKETCH_TRANSFORM, body)
+        .unwrap_err();
+    assert!(
+        refused.contains("move, rotate, copy, mirror, stretch, or scale"),
+        "{refused}"
+    );
 }
 
 #[test]
