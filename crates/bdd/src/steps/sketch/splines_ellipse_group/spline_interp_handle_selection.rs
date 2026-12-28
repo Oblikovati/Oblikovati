@@ -118,6 +118,10 @@ fn click_target_without_modifier(world: &mut BddWorld, target: String) {
     regex = r"^the user right-clicks the (Parallel glyph|spline handle line|handle line|spline body|Horizontal glyph)$"
 )]
 fn right_click_named_target(world: &mut BddWorld, target: String) {
+    if world.is_sketch3d() {
+        right_click_sketch3d_spline_target(world, &target);
+        return;
+    }
     match target.as_str() {
         "Parallel glyph" => {
             let _ = world.right_click_widget("Parallel constraint");
@@ -129,6 +133,72 @@ fn right_click_named_target(world: &mut BddWorld, target: String) {
         _ => {}
     }
     world.sketch.selected_entities = vec![canonical_handle_target(&target).into()];
+}
+
+fn right_click_sketch3d_spline_target(world: &mut BddWorld, target: &str) {
+    use oblikovati_api::{
+        types::{Point, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE, Vector},
+        wire::SetCameraArgs,
+    };
+    let aim = |world: &mut BddWorld, eye: [f64; 3], at: [f64; 3], tag: &str| {
+        let args = SetCameraArgs {
+            eye: Point {
+                x: eye[0],
+                y: eye[1],
+                z: eye[2],
+            },
+            target: Point {
+                x: at[0],
+                y: at[1],
+                z: at[2],
+            },
+            up: Vector {
+                x: 0.0,
+                y: 1.0,
+                z: 0.0,
+            },
+            fov: 45.0_f64.to_radians(),
+            ..Default::default()
+        };
+        let _ = world
+            .client()
+            .expect("wire client")
+            .view()
+            .set_camera(&args)
+            .expect("view.setCamera");
+        crate::steps::shell::capture_and_verify_vulkan_frame(world, tag);
+    };
+    match target {
+        "spline body" => {
+            let sid = crate::steps::sketch3d::shared_live::active_sketch3d_index(world);
+            let is_cv = crate::steps::sketch3d::shared_live::sketch3d_entities(world, sid)
+                .iter()
+                .any(|e| e.kind == SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref());
+            let pt = if is_cv {
+                [2.25, 0.5, 0.0]
+            } else {
+                // Quadratic Lagrange point at t = 0.25 through [0,0], [2,1.5], [4,0] cm — on the
+                // curve away from the fit points so right-click hits Curve rather than Point.
+                [1.0, 1.125, 0.0]
+            };
+            aim(
+                world,
+                [pt[0], pt[1], pt[2] + 15.0],
+                pt,
+                "spline-body-rclick",
+            );
+        }
+        "handle line" | "spline handle line" => {
+            aim(
+                world,
+                [5.0, 0.0, 0.6],
+                [0.0, 0.0, 0.6],
+                "spline-handle-rclick",
+            );
+        }
+        _ => {}
+    }
+    crate::steps::sketch3d::shared_live::right_click_viewport_offset(world, 0, 0);
 }
 
 fn canonical_handle_target(raw: &str) -> &'static str {

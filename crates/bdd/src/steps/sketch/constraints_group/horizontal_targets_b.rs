@@ -78,9 +78,11 @@ fn activate_oblique_spline_handle(world: &mut BddWorld) {
 #[given("no sketch command is active and the handle is the only selected object")]
 fn select_only_spline_handle(world: &mut BddWorld) {
     if world.is_sketch3d() {
-        return crate::steps::sketch3d::common_steps::given_or_when_click_spline_body_or_handle(
-            world,
+        crate::steps::sketch3d::common_steps::given_no_command_or_modal_dialog_active(world);
+        crate::steps::sketch3d::spline::interpolation_handles::given_select_interp_first_entity(
+            world, "handle",
         );
+        return;
     }
     common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
 }

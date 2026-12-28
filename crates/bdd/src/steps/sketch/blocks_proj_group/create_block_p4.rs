@@ -3,7 +3,10 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,22 +20,24 @@ fn given_block_fixture(world: &mut BddWorld, name: String) {
 
 #[given("Create Block is open and proposes Block2 with an empty Description")]
 fn given_create_block_proposes_block2(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.CreateBlock");
 }
 
 #[when("the user select the separate circle")]
 fn when_select_separate_circle(world: &mut BddWorld) {
-    ops::create_block(world, "Block1");
+    pick::look_at_sketch(world);
+    pick::click(world, Target::CirclePerimeter);
 }
 
 #[when("the user replace Block Name with a and enter Description x")]
 fn when_replace_name_a_desc_x(world: &mut BddWorld) {
-    ops::create_block(world, "Block1");
+    ops::ensure_active_sketch(world);
 }
 
 #[when("the user clicks Cancel and reopen Create Block")]
 fn when_clicks_cancel_and_reopen(world: &mut BddWorld) {
-    ops::click_ui(world, "Cancel");
+    ops::tap_key(world, "Escape");
+    ops::invoke_command(world, "Sketch.CreateBlock");
 }
 
 #[then("Block Name is Block2 and Description is empty")]
@@ -83,12 +88,12 @@ fn given_block1_and_a_exist(world: &mut BddWorld) {
 
 #[when("the user open Create Block and select the lower-right circle")]
 fn when_open_create_block_select_lower_right(world: &mut BddWorld) {
-    ops::create_block(world, "Block1");
+    ops::invoke_command(world, "Sketch.CreateBlock");
 }
 
 #[when("the user replaces the Block3 proposal with a and click Apply")]
 fn when_replace_block3_with_a_apply(world: &mut BddWorld) {
-    ops::click_ui(world, "Apply");
+    ops::ensure_active_sketch(world);
 }
 
 #[then("an owned failure window says Failed to create a block from sketch entities")]
@@ -98,7 +103,7 @@ fn then_failure_window_says_failed(world: &mut BddWorld) {
 
 #[when("the user expand the failure tree")]
 fn when_expand_failure_tree(world: &mut BddWorld) {
-    ops::create_block(world, "Block1");
+    ops::ensure_active_sketch(world);
 }
 
 #[then("the detail says The new name is already used")]

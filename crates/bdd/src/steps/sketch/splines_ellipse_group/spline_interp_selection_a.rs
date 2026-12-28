@@ -121,6 +121,21 @@ fn context_omits_cv_and_tension(world: &mut BddWorld) {
 #[then("the spline and rectangle remain in place")]
 #[then("the handle and spline remain in place")]
 fn spline_remains_in_place(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        let sid = crate::steps::sketch3d::shared_live::active_sketch3d_index(world);
+        let count = crate::steps::sketch3d::shared_live::sketch3d_entities(world, sid)
+            .iter()
+            .filter(|e| {
+                e.kind == oblikovati_api::types::SKETCH3_D_ENTITY_SPLINE.0.as_ref()
+                    || e.kind
+                        == oblikovati_api::types::SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE
+                            .0
+                            .as_ref()
+            })
+            .count();
+        assert!(count >= 1, "expected at least 1 3D spline, got {count}");
+        return;
+    }
     assertions::assert_sketch_kind(world, "spline", 1);
 }
 

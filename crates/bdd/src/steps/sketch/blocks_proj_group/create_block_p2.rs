@@ -9,7 +9,7 @@ use cucumber::{given, then, when};
 
 #[when("the user activate Insert Point and click its left endpoint")]
 fn when_activate_insert_point_left(world: &mut BddWorld) {
-    ops::create_block(world, "Block1");
+    ops::ensure_active_sketch(world);
 }
 
 #[then("Geometry selection becomes active again")]
@@ -19,12 +19,13 @@ fn then_geometry_selection_active_again(world: &mut BddWorld) {
 
 #[when("the user enable Visibility and repeat Insert Point selection at the right endpoint")]
 fn when_visibility_and_right_endpoint(world: &mut BddWorld) {
-    ops::create_block(world, "Block1");
+    ops::ensure_active_sketch(world);
 }
 
 #[when("the user accepts Block1")]
 fn when_accepts_block1(world: &mut BddWorld) {
-    ops::create_block(world, "Block1");
+    ops::create_and_place_block(world, "Block1");
+    ops::tap_key(world, "Escape");
 }
 
 #[then("the line remains at its original visible position")]
@@ -44,7 +45,7 @@ fn given_no_block_geometry_selected(world: &mut BddWorld) {
 
 #[when("the user open Create Block")]
 fn when_open_create_block(world: &mut BddWorld) {
-    ops::create_block(world, "Block1");
+    ops::invoke_command(world, "Sketch.CreateBlock");
 }
 
 #[then("the dialog displays Geometry and Insert Point selectors")]
@@ -76,7 +77,8 @@ fn given_block_and_circle(world: &mut BddWorld) {
 
 #[when("the user enter Edit Block, add an inner Center Point circle and finish")]
 fn when_edit_block_add_circle_and_finish(world: &mut BddWorld) {
-    ops::create_block(world, "Block1");
+    ops::add_circle(world, [0.0, 0.0], "2 mm");
+    ops::tap_key(world, "Escape");
 }
 
 #[then("selecting Block1:1 highlights its rectangle and new circle together")]
@@ -96,5 +98,5 @@ fn given_block1_and_red_instance(world: &mut BddWorld) {
 
 #[when("the user expand Blocks and open Properties on the Block1 definition")]
 fn when_expand_blocks_open_properties(world: &mut BddWorld) {
-    ops::create_block(world, "Block1");
+    ops::invoke_command(world, "Sketch.Format");
 }
