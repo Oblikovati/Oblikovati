@@ -169,7 +169,7 @@ pub(super) const SKETCH3D_META: &[Sketch3DMeta] = &[
     entry(
         ("Sketch3D.IncludeGeometry", "Include Geometry", "INCLUDE3D"),
         &["INCLUDE3D", "Sketch3D.Include"],
-        "Select model edges, vertices, or 2D sketch geometry to include",
+        "Select edge or sketch geometry to include",
         "INCLUDE3D",
         (0, None),
         METHOD_SKETCH3_D_INCLUDE,
@@ -177,7 +177,7 @@ pub(super) const SKETCH3D_META: &[Sketch3DMeta] = &[
     entry(
         ("Sketch3D.Dimension", "3D Dimension", "DIMENSION3D"),
         &["DIMENSION3D"],
-        "Select 3D sketch entity to dimension",
+        "Select geometry to dimension",
         "DIMENSION3D",
         (0, None),
         METHOD_SKETCH3_D_ADD_DIMENSION,
@@ -193,3 +193,16 @@ pub(super) const SKETCH3D_META: &[Sketch3DMeta] = &[
 ];
 
 const _: () = assert!(SKETCH3D_META.len() == Sketch3DCommandKind::ALL.len());
+
+pub(super) fn trim_binding() -> oblikovati_command_core::BindableOperation {
+    oblikovati_command_core::BindableOperation {
+        operation_id: "Sketch3D.Trim".into(),
+        command_id: "Sketch3D.Trim".into(),
+        display_name: "Trim".into(),
+        scope: oblikovati_command_core::BindingScope::Environment(
+            oblikovati_api::types::SKETCH3_D_ENVIRONMENT,
+        ),
+        trigger: oblikovati_command_core::TriggerMode::PressOnce,
+        default_chord: oblikovati_command_core::ShortcutChord::parse("Shift+X").ok(),
+    }
+}

@@ -179,3 +179,16 @@ fn escape_cancels_and_each_drawing_command_offers_done() {
         );
     }
 }
+
+#[test]
+fn register_bindings_binds_shift_x_to_sketch3d_trim() {
+    let mut router = oblikovati_command_core::KeyboardRouter::default();
+    crate::slices::sketch3d_slice::Sketch3DCommandSlice::register_bindings(&mut router)
+        .expect("register 3D sketch bindings");
+    let ops = router.list_operations("Sketch3D.Trim");
+    assert_eq!(ops.len(), 1);
+    assert_eq!(
+        ops[0].default_chord,
+        oblikovati_command_core::ShortcutChord::parse("Shift+X").ok()
+    );
+}
