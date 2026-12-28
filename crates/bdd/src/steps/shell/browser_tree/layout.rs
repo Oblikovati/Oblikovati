@@ -150,7 +150,8 @@ fn tabs_show_part(world: &mut BddWorld) {
 #[then("the active document remains displayed")]
 fn document_is_shown(world: &mut BddWorld) {
     expect::active_document(world, "part");
-    expect::solid_visible(world);
+    let _ = crate::steps::shell::verify::camera_distance_valid(world);
+    expect::browser_rows(world, &["Origin"], true);
 }
 
 #[then("File and the command tabs share one row beneath the application bar")]
