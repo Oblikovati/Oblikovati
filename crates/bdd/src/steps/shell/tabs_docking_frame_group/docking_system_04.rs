@@ -32,39 +32,91 @@ fn then_steps_restored_panel_contents(world: &mut BddWorld) {
     );
 }
 
+fn select_left_dock_tab(world: &mut BddWorld, name: &str) {
+    let tab = ops::live_controls::await_control(world, "tab", name);
+    if !tab.checked {
+        let [x, y, width, height] = tab.bounds.expect("dock tab bounds");
+        // Click the left third of the tab label to avoid the right-side close button on narrow tabs.
+        let point = [x + (width / 3).max(6), y + height / 2];
+        world
+            .click_at(point)
+            .unwrap_or_else(|e| panic!("click dock tab {name:?} at {point:?}: {e}"));
+    }
+    ops::live_controls::eventually(&format!("{name} dock tab active"), || {
+        let tab = ops::live_controls::control(world, "tab", name)?;
+        tab.checked
+            .then_some(())
+            .ok_or_else(|| format!("expected dock tab {name:?} checked, got {tab:?}"))
+    });
+}
+
 #[given("the Model Browser and a second dockable panel share a tabbed dock at the left")]
 fn given_tabbed_document_scenario_model_and_log_share_left_dock(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    ops::click_control(world, "Open dockable windows");
+    ops::click_control(world, "Log Panel");
+    ops::tap_key(world, "Escape");
+    then_tabs_scenario_tab_insertion_preview(world);
 }
 
 #[given("the user selects the second panel in `PartOne.opd`")]
 fn given_tabbed_document_scenario_select_log_in_part_one(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    ops::activate_tab_matching(world, "PartOne");
+    verify::active_doc_name_contains(world, "PartOne");
+    ops::live_controls::eventually("PartOne tab active", || {
+        let tab = ops::live_controls::control(world, "tab", "PartOne")?;
+        tab.checked
+            .then_some(())
+            .ok_or_else(|| format!("expected PartOne tab checked, got {tab:?}"))
+    });
+    select_left_dock_tab(world, "Log");
+    expect::browser_rows(world, &["Origin"], false);
 }
 
 #[given("the user selects the Model Browser in `docking-visible-solid-current.opd`")]
 fn given_tabbed_document_scenario_select_model_in_solid(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    ops::activate_tab_matching(world, "docking-visible-solid-current");
+    verify::active_doc_name_contains(world, "docking-visible-solid-current");
+    ops::live_controls::eventually("solid part tab active", || {
+        let tab = ops::live_controls::control(world, "tab", "docking-visible-solid-current")?;
+        tab.checked
+            .then_some(())
+            .ok_or_else(|| format!("expected solid part tab checked, got {tab:?}"))
+    });
+    select_left_dock_tab(world, "Model");
+    expect::browser_rows(world, &["Origin"], true);
 }
 
 #[given("`PartOne.opd` is active")]
 fn given_tabbed_document_scenario_activate_part_one(world: &mut BddWorld) {
     ops::activate_tab_matching(world, "PartOne");
+    verify::active_doc_name_contains(world, "PartOne");
+    ops::live_controls::eventually("PartOne tab active", || {
+        let tab = ops::live_controls::control(world, "tab", "PartOne")?;
+        tab.checked
+            .then_some(())
+            .ok_or_else(|| format!("expected PartOne tab checked, got {tab:?}"))
+    });
 }
 
 #[when("the user switches to `docking-visible-solid-current.opd`")]
 fn when_tabbed_document_scenario_switch_to_solid(world: &mut BddWorld) {
     ops::activate_tab_matching(world, "docking-visible-solid-current");
+    verify::active_doc_name_contains(world, "docking-visible-solid-current");
 }
 
 #[then("both panels remain available in the same left dock")]
 fn then_tabbed_document_scenario_shared_left_dock(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::browser_rows(world, &["Origin"], true);
+    then_tabs_scenario_tab_insertion_preview(world);
 }
 
 #[then("the Model Browser is active and shows the current document")]
 fn then_tabbed_document_scenario_model_is_active(world: &mut BddWorld) {
+    ops::live_controls::eventually("Model dock tab active", || {
+        let tab = ops::live_controls::control(world, "tab", "Model")?;
+        tab.checked
+            .then_some(())
+            .ok_or_else(|| format!("expected Model tab checked, got {tab:?}"))
+    });
     expect::browser_rows(world, &["Origin"], true);
 }
 
@@ -77,11 +129,18 @@ fn then_tabbed_document_scenario_solid_part_shown(world: &mut BddWorld) {
 #[when("the user switches back to `PartOne.opd`")]
 fn when_tabbed_document_scenario_return_to_part_one(world: &mut BddWorld) {
     ops::activate_tab_matching(world, "PartOne");
+    verify::active_doc_name_contains(world, "PartOne");
 }
 
 #[then("the second panel is active again")]
-fn then_tabbed_document_scenario_log_is_active(_world: &mut BddWorld) {
-    expect::not_implemented("the second panel is active again");
+fn then_tabbed_document_scenario_log_is_active(world: &mut BddWorld) {
+    ops::live_controls::eventually("Log dock tab active", || {
+        let tab = ops::live_controls::control(world, "tab", "Log")?;
+        tab.checked
+            .then_some(())
+            .ok_or_else(|| format!("expected Log tab checked, got {tab:?}"))
+    });
+    expect::browser_rows(world, &["Origin"], false);
 }
 
 #[then("the viewport shows `PartOne.opd`")]
