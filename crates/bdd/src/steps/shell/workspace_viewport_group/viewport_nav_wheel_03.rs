@@ -6,7 +6,9 @@ use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-use super::viewport_nav_wheel_01::{await_wheel_overlay, choose_wheel_menu_item, ensure_wheel_open};
+use super::viewport_nav_wheel_01::{
+    await_wheel_overlay, choose_wheel_menu_item, ensure_wheel_open,
+};
 
 #[when("I open the big wheel size list")]
 #[when("the user opens the big wheel size list")]

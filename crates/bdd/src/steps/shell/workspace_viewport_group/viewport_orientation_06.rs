@@ -6,19 +6,75 @@ use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
+fn live_window_rect(world: &BddWorld) -> [i16; 4] {
+    world
+        .window_bounds()
+        .or_else(|_| {
+            world
+                .shell
+                .os_window
+                .as_ref()
+                .map(|w| w.bounds)
+                .ok_or_else(|| "no window bounds".to_owned())
+        })
+        .expect("live window bounds")
+}
+
 #[then("the navigation bar appears on the left side of the viewport")]
-fn then_steps_bar_left(_world: &mut BddWorld) {
-    expect::not_implemented("the navigation bar appears on the left side of the viewport");
+fn then_steps_bar_left(world: &mut BddWorld) {
+    let [wx, _, ww, _] = live_window_rect(world);
+    let mid_x = wx + ww / 2;
+    live_controls::eventually("Navigation Bar on left", || {
+        let nav = live_controls::control(world, "button", "Navigation Wheel")?;
+        let [nx, _, nw, _] = nav
+            .bounds
+            .ok_or_else(|| "Navigation Wheel missing bounds".to_owned())?;
+        if nx + nw / 2 < mid_x {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected Navigation Bar x ({}) < window mid ({mid_x})",
+                nx + nw / 2
+            ))
+        }
+    });
 }
 
 #[then("the part remains in its existing view")]
-fn then_steps_existing_view(_world: &mut BddWorld) {
-    expect::not_implemented("the part remains in its existing view");
+fn then_steps_existing_view(world: &mut BddWorld) {
+    expect::active_document(world, "part");
+    if !world.shell.cameras_before_navigation.is_empty() {
+        verify::camera_orientation_restored(world);
+    }
+    expect::solid_visible(world);
 }
 
 #[then("the orientation control and navigation bar return to the right side")]
-fn then_steps_returned_right(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation control and navigation bar return to the right side");
+fn then_steps_returned_right(world: &mut BddWorld) {
+    let [wx, _, ww, _] = live_window_rect(world);
+    let mid_x = wx + ww / 2;
+    live_controls::eventually("ViewCube and Navigation Bar on right", || {
+        let cube = live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "ViewCube")
+            .ok_or_else(|| "ViewCube not found".to_owned())?;
+        let nav = live_controls::control(world, "button", "Navigation Wheel")?;
+        let [cx, _, cw, _] = cube
+            .bounds
+            .ok_or_else(|| "ViewCube missing bounds".to_owned())?;
+        let [nx, _, nw, _] = nav
+            .bounds
+            .ok_or_else(|| "Navigation Wheel missing bounds".to_owned())?;
+        if cx + cw / 2 > mid_x && nx + nw / 2 > mid_x {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected ViewCube ({}) and NavBar ({}) > mid_x ({mid_x})",
+                cx + cw / 2,
+                nx + nw / 2
+            ))
+        }
+    });
 }
 
 #[given("the orientation control is visible with its size set to Automatic")]
@@ -47,13 +103,41 @@ fn when_steps_choose_large(world: &mut BddWorld) {
 }
 
 #[then("the orientation control is visibly larger in the viewport")]
-fn then_steps_is_larger(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation control is visibly larger in the viewport");
+fn then_steps_is_larger(world: &mut BddWorld) {
+    live_controls::eventually("ViewCube Large size", || {
+        let cube = live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "ViewCube")
+            .ok_or_else(|| "ViewCube not found".to_owned())?;
+        let [_, _, w, h] = cube
+            .bounds
+            .ok_or_else(|| "ViewCube missing bounds".to_owned())?;
+        if w >= 150 && h >= 150 {
+            Ok(())
+        } else {
+            Err(format!("expected Large ViewCube >= 150px, got {w}x{h}"))
+        }
+    });
 }
 
 #[then("the orientation control returns to its earlier size in this viewport")]
-fn then_steps_earlier_size(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation control returns to its earlier size in this viewport");
+fn then_steps_earlier_size(world: &mut BddWorld) {
+    live_controls::eventually("ViewCube Automatic size restored", || {
+        let cube = live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "ViewCube")
+            .ok_or_else(|| "ViewCube not found".to_owned())?;
+        let [_, _, w, h] = cube
+            .bounds
+            .ok_or_else(|| "ViewCube missing bounds".to_owned())?;
+        if (105..=140).contains(&w) && (105..=140).contains(&h) {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected Automatic ViewCube in 105..=140px, got {w}x{h}"
+            ))
+        }
+    });
 }
 
 #[when("I reopen the options")]
@@ -116,28 +200,95 @@ fn then_wireframe_block_and_browser(world: &mut BddWorld) {
 }
 
 #[then("an axis triad appears at the lower-left of the viewport")]
-fn then_wireframe_triad_lower_left(_world: &mut BddWorld) {
-    expect::not_implemented("an axis triad appears at the lower-left of the viewport");
+fn then_wireframe_triad_lower_left(world: &mut BddWorld) {
+    let [wx, wy, ww, wh] = live_window_rect(world);
+    let mid_x = wx + ww / 2;
+    let mid_y = wy + wh / 2;
+    live_controls::eventually("Axis Triad at lower-left", || {
+        let triad = live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "Axis Triad")
+            .ok_or_else(|| "Axis Triad annotation not found".to_owned())?;
+        let [tx, ty, tw, th] = triad
+            .bounds
+            .ok_or_else(|| "Axis Triad missing bounds".to_owned())?;
+        if tx + tw / 2 < mid_x && ty + th / 2 > mid_y {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected Axis Triad in lower-left (< {mid_x}, > {mid_y}), got ({tx}, {ty}, {tw}, {th})"
+            ))
+        }
+    });
 }
 
 #[then("the X axis points right and is red")]
 fn then_wireframe_red_x(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    live_controls::eventually("Axis Triad X=red", || {
+        let triad = live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "Axis Triad")
+            .ok_or_else(|| "Axis Triad annotation not found".to_owned())?;
+        if triad.value.contains("X=red") {
+            Ok(())
+        } else {
+            Err(format!("expected Axis Triad X=red, got {:?}", triad.value))
+        }
+    });
 }
 
 #[then("the Y axis points up and is green")]
 fn then_wireframe_green_y(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    live_controls::eventually("Axis Triad Y=green", || {
+        let triad = live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "Axis Triad")
+            .ok_or_else(|| "Axis Triad annotation not found".to_owned())?;
+        if triad.value.contains("Y=green") {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected Axis Triad Y=green, got {:?}",
+                triad.value
+            ))
+        }
+    });
 }
 
 #[then("the Z axis is indicated in blue at the triad origin")]
-fn then_wireframe_blue_z(_world: &mut BddWorld) {
-    expect::not_implemented("the Z axis is indicated in blue at the triad origin");
+fn then_wireframe_blue_z(world: &mut BddWorld) {
+    live_controls::eventually("Axis Triad Z blue", || {
+        let z = live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "Axis Triad Z")
+            .ok_or_else(|| "Axis Triad Z annotation not found".to_owned())?;
+        if z.value == "blue" && z.bounds.is_some() {
+            Ok(())
+        } else {
+            Err(format!("unexpected Axis Triad Z node: {z:?}"))
+        }
+    });
 }
 
 #[then("the orientation control remains at the upper-right of the viewport")]
-fn then_wireframe_control_upper_right(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation control remains at the upper-right of the viewport");
+fn then_wireframe_control_upper_right(world: &mut BddWorld) {
+    let [wx, wy, ww, wh] = live_window_rect(world);
+    let mid_x = wx + ww / 2;
+    let mid_y = wy + wh / 2;
+    live_controls::eventually("ViewCube at upper-right", || {
+        let cube = live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "ViewCube")
+            .ok_or_else(|| "ViewCube not found".to_owned())?;
+        let [cx, cy, cw, ch] = cube
+            .bounds
+            .ok_or_else(|| "ViewCube missing bounds".to_owned())?;
+        if cx + cw / 2 > mid_x && cy + ch / 2 < mid_y {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected ViewCube in upper-right (> {mid_x}, < {mid_y}), got ({cx}, {cy}, {cw}, {ch})"
+            ))
+        }
+    });
 }

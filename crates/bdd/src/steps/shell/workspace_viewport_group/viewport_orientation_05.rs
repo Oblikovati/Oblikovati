@@ -7,15 +7,14 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the block is displayed obliquely with its top, front and right faces visible")]
-fn then_navigation_block_oblique(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the block is displayed obliquely with its top, front and right faces visible",
-    );
+fn then_navigation_block_oblique(world: &mut BddWorld) {
+    super::camera_verify::camera_is_oblique(world);
+    expect::solid_visible(world);
 }
 
 #[then("the orientation control shows the Top, Front and Right faces")]
-fn then_navigation_three_faces(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation control shows the Top, Front and Right faces");
+fn then_navigation_three_faces(world: &mut BddWorld) {
+    expect::text_shown(world, &["TOP", "FRONT", "RIGHT"]);
 }
 
 #[given("the orientation control options are open")]
@@ -172,16 +171,23 @@ fn then_steps_placement_controls(world: &mut BddWorld) {
 }
 
 #[then("it displays view transition and orientation settings")]
-fn then_steps_behavior_controls(_world: &mut BddWorld) {
-    expect::not_implemented("it displays view transition and orientation settings");
+fn then_steps_behavior_controls(world: &mut BddWorld) {
+    expect::text_shown(
+        world,
+        &[
+            "Snap to closest view",
+            "Fit to view on change",
+            "Use animated transitions",
+            "Keep model upright",
+        ],
+    );
 }
 
 #[then("the compass option is unchecked and the north angle field is unavailable")]
 #[then("the compass option is unchecked")]
-fn then_steps_compass_unchecked(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the compass option is unchecked and the north angle field is unavailable",
-    );
+fn then_steps_compass_unchecked(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Show the compass"], false);
+    expect::widget_enabled(world, &["Angle of North"], false);
 }
 
 #[then("the north angle field is unavailable")]
@@ -212,6 +218,7 @@ fn when_steps_cancel_reopen(world: &mut BddWorld) {
 #[given("the orientation control and navigation bar are at the upper right of the viewport")]
 fn given_steps_at_upper_right(world: &mut BddWorld) {
     ensure_live_part(world);
+    verify::record_camera_before(world);
     assert_camera_valid(world);
 }
 
@@ -237,6 +244,34 @@ fn when_steps_choose_top_left(world: &mut BddWorld) {
 }
 
 #[then("the orientation control appears at the upper left of the viewport")]
-fn then_steps_at_upper_left(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation control appears at the upper left of the viewport");
+fn then_steps_at_upper_left(world: &mut BddWorld) {
+    let [wx, wy, ww, wh] = world
+        .window_bounds()
+        .or_else(|_| {
+            world
+                .shell
+                .os_window
+                .as_ref()
+                .map(|w| w.bounds)
+                .ok_or_else(|| "no window bounds".to_owned())
+        })
+        .expect("live window bounds");
+    let mid_x = wx + ww / 2;
+    let mid_y = wy + wh / 2;
+    live_controls::eventually("ViewCube at upper left", || {
+        let cube = live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "ViewCube")
+            .ok_or_else(|| "ViewCube not found".to_owned())?;
+        let [cx, cy, cw, ch] = cube
+            .bounds
+            .ok_or_else(|| "ViewCube missing bounds".to_owned())?;
+        if cx + cw / 2 < mid_x && cy + ch / 2 < mid_y {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected ViewCube in upper-left (< {mid_x}, < {mid_y}), got ({cx}, {cy}, {cw}, {ch})"
+            ))
+        }
+    });
 }

@@ -18,10 +18,9 @@ fn then_animation_camera_intermediates(world: &mut BddWorld) {
 }
 
 #[then("the model view and orientation control update consistently during the transition")]
-fn then_animation_control_tracks_camera(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the model view and orientation control update consistently during the transition",
-    );
+fn then_animation_control_tracks_camera(world: &mut BddWorld) {
+    expect::standard_view(world, "top");
+    expect::text_shown(world, &["ViewCube", "TOP"]);
 }
 
 #[then("the camera settles with the block shown from the Top")]
@@ -30,8 +29,10 @@ fn then_animation_animation_settles(world: &mut BddWorld) {
 }
 
 #[then("the active document and model geometry remain unchanged")]
-fn then_animation_original_solid_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("the active document and model geometry remain unchanged");
+fn then_animation_original_solid_unchanged(world: &mut BddWorld) {
+    expect::active_document(world, "part");
+    verify::model_tree_counts(world, 0, 1);
+    expect::solid_visible(world);
 }
 
 #[given("the orientation control has 50 percent inactive opacity")]
@@ -118,10 +119,13 @@ fn when_appearance_choose_perspective(world: &mut BddWorld) {
 }
 
 #[then("the block remains visible in an oblique view with a changed projection")]
-fn then_appearance_projection_changed(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the block remains visible in an oblique view with a changed projection",
+fn then_appearance_projection_changed(world: &mut BddWorld) {
+    super::camera_verify::camera_projection_not(
+        world,
+        oblikovati_api::types::ORTHOGRAPHIC_PROJECTION,
     );
+    super::camera_verify::camera_is_oblique(world);
+    expect::solid_visible(world);
 }
 
 #[then("Perspective is marked as the current projection")]
@@ -197,10 +201,18 @@ fn when_appearance_toggle_compass(world: &mut BddWorld) {
 #[then(
     "a compass with north, east, south and west indicators appears around the orientation control"
 )]
-fn then_appearance_compass_shown(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a compass with north, east, south and west indicators appears around the orientation control",
-    );
+fn then_appearance_compass_shown(world: &mut BddWorld) {
+    live_controls::eventually("ViewCube Compass visible", || {
+        let compass = live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "ViewCube Compass")
+            .ok_or_else(|| "ViewCube Compass annotation not found".to_owned())?;
+        if compass.value.contains("N,E,S,W") && compass.bounds.is_some() {
+            Ok(())
+        } else {
+            Err(format!("unexpected compass node: {compass:?}"))
+        }
+    });
 }
 
 #[then("the part remains in the Top view")]
@@ -215,18 +227,21 @@ fn when_appearance_reopen_options(world: &mut BddWorld) {
 }
 
 #[then("the compass option is checked and its north angle field is available")]
-fn then_appearance_compass_checked(_world: &mut BddWorld) {
-    expect::not_implemented("the compass option is checked and its north angle field is available");
+fn then_appearance_compass_checked(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Show the compass"], true);
+    expect::widget_enabled(world, &["Angle of North"], true);
 }
 
 #[then("the compass disappears")]
-fn then_appearance_compass_gone(_world: &mut BddWorld) {
-    expect::not_implemented("the compass disappears");
+fn then_appearance_compass_gone(world: &mut BddWorld) {
+    expect::text_absent(world, &["ViewCube Compass"]);
 }
 
 #[then("the orientation control and the same part remain visible")]
-fn then_appearance_control_and_part(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation control and the same part remain visible");
+fn then_appearance_control_and_part(world: &mut BddWorld) {
+    expect::text_shown(world, &["ViewCube"]);
+    expect::active_document(world, "part");
+    verify::model_tree_counts(world, 0, 1);
 }
 
 #[given("a rectangular block is active in the MCAD Software in Top view")]
@@ -247,4 +262,11 @@ fn given_behaviour_compass_at_zero(world: &mut BddWorld) {
 fn when_behaviour_enable_with_ninety(world: &mut BddWorld) {
     open_orientation_options(world);
     live_controls::click(world, "check box", "Show the compass");
+    expect::widget_enabled(world, &["Angle of North"], true);
+    click_control(world, "Angle of North");
+    world
+        .key_combo(&[crate::KEYSYM_CONTROL_L], 'a' as u32)
+        .expect("select Angle of North");
+    world.type_text("90").expect("type 90 into Angle of North");
+    tap_live_key(world, "Return");
 }

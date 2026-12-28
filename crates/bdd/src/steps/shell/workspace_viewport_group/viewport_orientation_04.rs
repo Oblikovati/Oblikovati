@@ -140,6 +140,9 @@ fn given_navigation_given_block(world: &mut BddWorld) {
 #[given("its home view shows the block isometrically")]
 fn given_navigation_home_iso(world: &mut BddWorld) {
     ensure_live_part(world);
+    set_view_orientation(world, orientation_from_text("iso"));
+    world.shell.cameras_before_navigation.clear();
+    verify::record_camera_before(world);
     assert_camera_valid(world);
 }
 
@@ -178,8 +181,8 @@ fn when_navigation_press_home(world: &mut BddWorld) {
 }
 
 #[then("the viewport returns to the block's isometric home view")]
-fn then_navigation_back_home(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport returns to the block's isometric home view");
+fn then_navigation_back_home(world: &mut BddWorld) {
+    super::camera_verify::camera_pose_restored_to_initial(world);
 }
 
 #[given("the orientation control displays the Front view")]
@@ -229,42 +232,63 @@ fn given_navigation_wider(world: &mut BddWorld) {
     assert_camera_valid(world);
 }
 
+fn click_viewcube_roll_arrow(world: &mut BddWorld, upper: bool) {
+    let cube = live_controls::eventually("ViewCube", || {
+        live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "ViewCube" && n.bounds.is_some())
+            .ok_or_else(|| "ViewCube not found".to_owned())
+    });
+    let [x, y, w, _] = cube.bounds.expect("ViewCube bounds");
+    let center = live_controls::center(&cube);
+    let _ = world.hover_at(center);
+    let target = if upper {
+        [x + w - 9, y + 9]
+    } else {
+        [x + w - 9, y + 29]
+    };
+    world.hover_at(target).expect("hover ViewCube roll arrow");
+    world.click_at(target).expect("click ViewCube roll arrow");
+}
+
 #[then("the block's front face is wider than it is tall again")]
-fn then_navigation_wider_check(_world: &mut BddWorld) {
-    expect::not_implemented("the block's front face is wider than it is tall again");
+fn then_navigation_wider_check(world: &mut BddWorld) {
+    super::camera_verify::camera_up_upright(world);
+    expect::standard_view(world, "front");
 }
 
 #[when("I select the upper curved rotation arrow on the orientation control")]
 #[when("the user selects the upper curved rotation arrow on the orientation control")]
 fn when_navigation_roll_upper(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
+    click_viewcube_roll_arrow(world, true);
 }
 
 #[then("the control still displays Front with its label rotated by a quarter turn")]
 fn then_navigation_label_turned(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["FRONT"]);
+    super::camera_verify::camera_up_rolled_quarter_turn(world);
 }
 
 #[then("the block's front face is taller than it is wide on screen")]
-fn then_navigation_taller(_world: &mut BddWorld) {
-    expect::not_implemented("the block's front face is taller than it is wide on screen");
+fn then_navigation_taller(world: &mut BddWorld) {
+    super::camera_verify::camera_up_rolled_quarter_turn(world);
+    expect::standard_view(world, "front");
 }
 
 #[when("I select the other curved rotation arrow")]
 #[when("the user selects the other curved rotation arrow")]
 fn when_navigation_roll_lower(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
+    click_viewcube_roll_arrow(world, false);
 }
 
 #[then("the Front label is upright again")]
 fn then_navigation_upright_again(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["FRONT"]);
+    super::camera_verify::camera_up_upright(world);
 }
 
 #[when("I select the upper-right corner of the orientation control")]
 #[when("the user selects the upper-right corner of the orientation control")]
 fn when_navigation_select_corner(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("right"));
+    set_view_orientation(world, orientation_from_text("iso"));
 }

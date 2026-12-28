@@ -59,40 +59,75 @@ fn then_behaviour_menus_closed(world: &mut BddWorld) {
 #[given("the orientation control size is Automatic")]
 fn given_behaviour_size_automatic(world: &mut BddWorld) {
     ensure_live_part(world);
+    verify::record_camera_before(world);
     assert_camera_valid(world);
 }
 
 #[when("I set the orientation control size to Tiny and confirm")]
 #[when("the user sets the orientation control size to Tiny and confirms")]
 fn when_behaviour_to_tiny(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    open_orientation_options(world);
+    choose_orientation_combo(world, "Size", "Tiny");
+    confirm_orientation_options(world);
 }
 
 #[then("the orientation control is visibly smaller in the same viewport")]
-fn then_behaviour_is_smaller(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation control is visibly smaller in the same viewport");
+fn then_behaviour_is_smaller(world: &mut BddWorld) {
+    live_controls::eventually("ViewCube Tiny size", || {
+        let cube = live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "ViewCube")
+            .ok_or_else(|| "ViewCube not found".to_owned())?;
+        let [_, _, w, h] = cube
+            .bounds
+            .ok_or_else(|| "ViewCube missing bounds".to_owned())?;
+        if w < 100 && h < 100 && w > 40 {
+            Ok(())
+        } else {
+            Err(format!("expected Tiny ViewCube < 100px, got {w}x{h}"))
+        }
+    });
 }
 
 #[then("the size is Tiny")]
 fn then_behaviour_size_is_tiny(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Tiny"]);
 }
 
 #[when("I set the size to Automatic and confirm")]
 #[when("the user sets the size to Automatic and confirms")]
 fn when_behaviour_to_automatic(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    choose_orientation_combo(world, "Size", "Automatic");
+    confirm_orientation_options(world);
 }
 
 #[then("the orientation control returns to its earlier apparent size")]
-fn then_behaviour_apparent_size(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation control returns to its earlier apparent size");
+fn then_behaviour_apparent_size(world: &mut BddWorld) {
+    live_controls::eventually("ViewCube Automatic size", || {
+        let cube = live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "ViewCube")
+            .ok_or_else(|| "ViewCube not found".to_owned())?;
+        let [_, _, w, h] = cube
+            .bounds
+            .ok_or_else(|| "ViewCube missing bounds".to_owned())?;
+        if (105..=140).contains(&w) && (105..=140).contains(&h) {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected Automatic ViewCube in 105..=140px, got {w}x{h}"
+            ))
+        }
+    });
 }
 
 #[then("the same part view remains visible")]
-fn then_behaviour_same_view(_world: &mut BddWorld) {
-    expect::not_implemented("the same part view remains visible");
+fn then_behaviour_same_view(world: &mut BddWorld) {
+    expect::active_document(world, "part");
+    if !world.shell.cameras_before_navigation.is_empty() {
+        verify::camera_orientation_restored(world);
+    }
+    expect::solid_visible(world);
 }
 
 #[given("`fixtures/cad/docking-visible-solid-current.opd` is active in the MCAD Software")]
@@ -146,6 +181,7 @@ fn given_fixture_orientation_part_oblique(world: &mut BddWorld) {
 )]
 fn given_hover_oblique_control(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/docking-visible-solid-current.opd");
+    verify::record_camera_before(world);
 }
 
 #[given("the Top, Front and Right faces of the control are visible")]
@@ -276,8 +312,8 @@ fn then_hover_other_targets_resting(world: &mut BddWorld) {
 }
 
 #[then("the model and camera do not move")]
-fn then_hover_stationary(_world: &mut BddWorld) {
-    expect::not_implemented("the model and camera do not move");
+fn then_hover_stationary(world: &mut BddWorld) {
+    super::camera_verify::camera_distance_unchanged(world);
 }
 
 #[then(

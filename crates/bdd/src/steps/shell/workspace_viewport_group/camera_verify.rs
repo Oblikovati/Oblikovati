@@ -73,6 +73,29 @@ pub(crate) fn camera_zoomed_out(world: &BddWorld) {
     });
 }
 
+/// Assert the camera eye-to-target distance stayed unchanged (ignoring orientation change).
+pub(crate) fn camera_distance_only_unchanged(world: &BddWorld) {
+    let before = world
+        .shell
+        .cameras_before_navigation
+        .last()
+        .expect("camera before orientation change must be recorded")
+        .clone();
+    let before_dist = camera_distance(&before);
+    let now = world
+        .client()
+        .expect("wire client")
+        .view()
+        .camera()
+        .expect("view.getCamera");
+    let now_dist = camera_distance(&now);
+    let tol = before_dist * 0.05 + 1e-3;
+    assert!(
+        (now_dist - before_dist).abs() <= tol,
+        "view.getCamera: expected unchanged distance ~{before_dist}, got {now_dist}"
+    );
+}
+
 /// Assert the camera eye-to-target distance and viewing direction stayed unchanged since the last record.
 pub(crate) fn camera_distance_unchanged(world: &BddWorld) {
     let before = world
@@ -175,6 +198,89 @@ pub(crate) fn camera_pose_restored_to_initial(world: &BddWorld) {
         } else {
             Err(format!(
                 "view.getCamera: expected camera pose restored to initial=({dir_a:?}, {up_a:?}), got ({dir_b:?}, {up_b:?})"
+            ))
+        }
+    });
+}
+
+/// Assert the camera viewing direction is oblique (all three world axes significantly visible).
+pub(crate) fn camera_is_oblique(world: &BddWorld) {
+    live_controls::eventually("view.getCamera oblique", || {
+        let now = world
+            .client()
+            .map_err(|e| format!("{e:?}"))?
+            .view()
+            .camera()
+            .map_err(|e| format!("view.getCamera: {e:?}"))?;
+        let d = camera_unit_dir(&now);
+        if d[0].abs() > 0.2 && d[1].abs() > 0.2 && d[2].abs() > 0.2 {
+            Ok(())
+        } else {
+            Err(format!(
+                "view.getCamera: expected oblique direction, got {d:?}"
+            ))
+        }
+    });
+}
+
+/// Assert the camera screen-up vector is rotated ~90 degrees from world +Y.
+pub(crate) fn camera_up_rolled_quarter_turn(world: &BddWorld) {
+    live_controls::eventually("view.getCamera rolled 90 deg", || {
+        let now = world
+            .client()
+            .map_err(|e| format!("{e:?}"))?
+            .view()
+            .camera()
+            .map_err(|e| format!("view.getCamera: {e:?}"))?;
+        let up = camera_unit_up(&now);
+        if up[1].abs() < 0.2 && (up[0].abs() > 0.8 || up[2].abs() > 0.8) {
+            Ok(())
+        } else {
+            Err(format!(
+                "view.getCamera: expected rolled screen-up (~90 deg), got {up:?}"
+            ))
+        }
+    });
+}
+
+/// Assert the camera screen-up vector is upright (aligned with world +Y).
+pub(crate) fn camera_up_upright(world: &BddWorld) {
+    live_controls::eventually("view.getCamera upright", || {
+        let now = world
+            .client()
+            .map_err(|e| format!("{e:?}"))?
+            .view()
+            .camera()
+            .map_err(|e| format!("view.getCamera: {e:?}"))?;
+        let up = camera_unit_up(&now);
+        if up[1] > 0.8 {
+            Ok(())
+        } else {
+            Err(format!(
+                "view.getCamera: expected upright screen-up (+Y), got {up:?}"
+            ))
+        }
+    });
+}
+
+/// Assert the camera projection differs from `forbidden`.
+pub(crate) fn camera_projection_not(
+    world: &BddWorld,
+    forbidden: oblikovati_api::types::ProjectionTypeEnum,
+) {
+    live_controls::eventually("view.getCamera projection changed", || {
+        let now = world
+            .client()
+            .map_err(|e| format!("{e:?}"))?
+            .view()
+            .camera()
+            .map_err(|e| format!("view.getCamera: {e:?}"))?;
+        if now.projection != forbidden {
+            Ok(())
+        } else {
+            Err(format!(
+                "view.getCamera: expected projection != {forbidden:?}, got {:?}",
+                now.projection
             ))
         }
     });

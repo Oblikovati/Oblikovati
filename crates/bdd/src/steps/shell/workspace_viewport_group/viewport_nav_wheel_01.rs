@@ -344,7 +344,9 @@ fn then_preferences_offers_repeat(world: &mut BddWorld) {
 fn when_preferences_choose_repeat(world: &mut BddWorld) {
     live_controls::click_menu_row(world, "Repeat Navigation Wheel");
     let pt = wheel_viewport_point(world);
-    world.hover_at(pt).expect("hover viewport for repeated wheel");
+    world
+        .hover_at(pt)
+        .expect("hover viewport for repeated wheel");
     world.click_at(pt).expect("place repeated navigation wheel");
 }
 
