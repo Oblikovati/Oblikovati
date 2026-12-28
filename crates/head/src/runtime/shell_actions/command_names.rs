@@ -209,7 +209,6 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Manage.ContentCenter",
     "Manage.ExtractIFeature",
     "Manage.InsertIFeature",
-    "Part.FinishAnalysis",
     "Presentation.InsertModel",
     "Repair.FindErrors",
     "Repair.Finish",

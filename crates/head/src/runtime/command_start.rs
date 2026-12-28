@@ -83,6 +83,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn note_contextual_environment(&mut self, command_id: &str) {
         if command_id.starts_with("Freeform.") && command_id != "Freeform.Finish" {
             self.frame.in_freeform = true;
+        } else if matches!(command_id, "Part.ShapeGenerator" | "Manage.ShapeGenerator")
+            || command_id.starts_with("Analysis.")
+        {
+            self.frame.in_shape_generator = true;
         }
     }
 

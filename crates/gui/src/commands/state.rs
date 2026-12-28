@@ -84,6 +84,8 @@ pub struct GuiCommandState {
     pub authoring: GuiAuthoringContext,
     /// Live Freeform display toggle states shown on the contextual Freeform ribbon.
     pub freeform_display: GuiFreeformDisplay,
+    /// Whether the Shape Generator triangular mesh overlay is toggled on.
+    pub shape_generator_mesh_view: bool,
     pub undo_label: Option<String>,
     pub redo_label: Option<String>,
     /// Every step that can be undone, oldest first.

@@ -113,7 +113,11 @@ impl RibbonPanel {
     pub(crate) const fn stays_expanded(self) -> bool {
         matches!(
             self,
-            Self::Exit | Self::Sketch3DExit | Self::FreeformExit | Self::InPlaceReturn
+            Self::Exit
+                | Self::Sketch3DExit
+                | Self::FreeformExit
+                | Self::AnalysisExit
+                | Self::InPlaceReturn
         )
     }
 

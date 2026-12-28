@@ -96,7 +96,8 @@ fn simple_freeform_spec(command_id: &str) -> Option<PropertyPanelSpec> {
         "Freeform.ConvertToNurbs" => ("Convert to NURBS", "Bodies", SelectorKind::Body),
         _ => return None,
     };
-    Some(single_section_spec(command_id, title, vec![selector("target", sel, kind)]))
+    let ctrl = vec![selector("target", sel, kind)];
+    Some(single_section_spec(command_id, title, ctrl))
 }
 
 fn single_section_spec(
@@ -232,7 +233,11 @@ fn merge_edges_spec() -> PropertyPanelSpec {
 }
 
 fn weld_vertices_spec() -> PropertyPanelSpec {
-    let modes = ["Vertex to Vertex", "Vertex to Midpoint", "Weld to Tolerance"];
+    let modes = [
+        "Vertex to Vertex",
+        "Vertex to Midpoint",
+        "Weld to Tolerance",
+    ];
     single_section_spec(
         "Freeform.WeldVertices",
         "Weld Vertices",
@@ -244,19 +249,17 @@ fn weld_vertices_spec() -> PropertyPanelSpec {
 }
 
 fn match_edge_spec() -> PropertyPanelSpec {
-    let mut spec = PropertyPanelSpec::new("Freeform.MatchEdge", "Match Edge");
-    spec.sections.push(PanelSection {
-        id: "match_edge".into(),
-        title: "Match Edge".into(),
-        collapsed: false,
-        controls: vec![
+    let cont = ["Position", "Tangent", "Curvature"];
+    single_section_spec(
+        "Freeform.MatchEdge",
+        "Match Edge",
+        vec![
             selector("freeform_edge", "Freeform Edge", SelectorKind::Edge),
             selector("target", "Target", SelectorKind::Edge),
             toggle("target_chain", "Target Chain", false),
-            choice("continuity", "Continuity", &["Position", "Tangent", "Curvature"]),
+            choice("continuity", "Continuity", &cont),
         ],
-    });
-    spec
+    )
 }
 
 fn choice(id: &str, label: &str, options: &[&str]) -> PanelControlSpec {

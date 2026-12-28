@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Part, surface, and 3D-sketch ribbon panel dispatch helpers.
-use super::{NOT_PORTED, PanelDraw, freeform, muted, repair_panels, sketch3d};
+use super::{NOT_PORTED, PanelDraw, analysis, freeform, muted, repair_panels, sketch3d};
 use crate::GuiShellAction;
 use crate::ribbon_panels::{RibbonPanel, RibbonPanelOwners};
 
@@ -48,7 +48,7 @@ fn draw_freeform_and_surface(d: &mut PanelDraw<'_, '_>, panel: RibbonPanel) -> b
         RibbonPanel::PartSurface => repair_panels::part_surface(ui, o, s, ic, a),
         RibbonPanel::RepairTools => repair_panels::repair_tools(ui, o, s, ic, a),
         RibbonPanel::RepairModify => repair_panels::repair_modify(ui, o, s, ic, a),
-        other => return draw_sketch3d(d, other),
+        other => return analysis::draw_analysis_panel(d, other) || draw_sketch3d(d, other),
     }
     true
 }

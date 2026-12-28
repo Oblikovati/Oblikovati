@@ -36,10 +36,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn apply_contextual_authoring(&self, commands: &mut GuiCommandState, sketch_active: bool) {
         commands.freeform_display = self.frame.freeform_display;
-        if !sketch_active
-            && commands.document_type == Some(DOCUMENT_PART)
-            && self.frame.in_freeform
-        {
+        commands.shape_generator_mesh_view = self.frame.shape_generator_mesh_view;
+        if sketch_active || commands.document_type != Some(DOCUMENT_PART) {
+            return;
+        }
+        if self.frame.in_shape_generator {
+            commands.authoring = oblikovati_gui::GuiAuthoringContext::ShapeGenerator;
+        } else if self.frame.in_freeform {
             commands.authoring = oblikovati_gui::GuiAuthoringContext::Freeform;
         }
     }

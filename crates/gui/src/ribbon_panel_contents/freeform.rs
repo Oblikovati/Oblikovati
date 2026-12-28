@@ -92,22 +92,31 @@ pub(super) fn freeform_modify_controls(
         ],
         actions,
     );
-    draw_freeform_toggles((ui, origin, state, icons), 2, actions);
+    draw_freeform_toggles(ui, origin, state, icons, actions);
+}
+
+fn freeform_toggles(state: &GuiCommandState) -> [(&'static str, &'static str, bool); 3] {
+    let d = state.freeform_display;
+    [
+        ("Select Through", "Freeform.SelectThrough", d.select_through),
+        ("Toggle Smooth", "Freeform.ToggleSmooth", d.smooth),
+        (
+            "Toggle Translucent",
+            "Freeform.ToggleTranslucent",
+            d.translucent,
+        ),
+    ]
 }
 
 fn draw_freeform_toggles(
-    (ui, origin, state, icons): (&Ui, [f32; 2], &GuiCommandState, &crate::icons::GuiRibbonIcons),
-    start_idx: usize,
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let d = state.freeform_display;
-    let toggles = [
-        ("Select Through", "Freeform.SelectThrough", d.select_through),
-        ("Toggle Smooth", "Freeform.ToggleSmooth", d.smooth),
-        ("Toggle Translucent", "Freeform.ToggleTranslucent", d.translucent),
-    ];
-    for (offset, (label, cmd, checked)) in toggles.into_iter().enumerate() {
-        let (pos, size) = freeform_cell(icons, start_idx + offset);
+    for (offset, (label, cmd, checked)) in freeform_toggles(state).into_iter().enumerate() {
+        let (pos, size) = freeform_cell(icons, 2 + offset);
         icons.cursor(ui, origin, pos);
         let act = GuiShellAction::Command(cmd);
         icons.command_toggle_button(ui, (label, act), (state, size, checked), actions);

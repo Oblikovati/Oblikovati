@@ -5,6 +5,8 @@ use crate::ribbon_panels::{RibbonPanel, RibbonPanelOwners};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use muted::muted_icon_commands;
+#[path = "ribbon_panel_contents/analysis.rs"]
+mod analysis;
 #[path = "ribbon_panel_contents/appearance_other.rs"]
 mod appearance_other;
 pub(crate) use appearance_other::{PanelEnv, cell_command_button};
