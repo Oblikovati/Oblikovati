@@ -28,8 +28,7 @@ fn when_edges_scenario_dock_right(world: &mut BddWorld) {
 
 #[then("the panel is attached along the right edge")]
 fn then_edges_scenario_right_edge(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    crate::steps::shell::browser_tree::docking::is_right(world);
 }
 
 #[when("the user docks the panel to the top workspace edge")]
@@ -70,36 +69,32 @@ fn then_edges_scenario_viewport_above(world: &mut BddWorld) {
 
 #[when("the user drags its title bar away from the dock targets")]
 fn when_float_scenario_float_docked_panel(world: &mut BddWorld) {
-    ops::click_control(world, "Dock");
+    crate::steps::shell::browser_tree::docking::float(world);
 }
 
 #[then("the panel floats above the workspace")]
 fn then_float_scenario_panel_is_floating(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    crate::steps::shell::browser_tree::docking::is_floating(world);
 }
 
 #[then("the viewport expands into the space released by the panel")]
 fn then_float_scenario_viewport_expands(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    crate::steps::shell::browser_tree::docking::view_is_wide(world);
 }
 
 #[when("the user drags the floating panel to a workspace dock target")]
 fn when_float_scenario_redock_floating_panel(world: &mut BddWorld) {
-    ops::click_control(world, "Dock");
+    crate::steps::shell::browser_tree::docking::dock_left(world);
 }
 
 #[then("the panel docks at that target")]
 fn then_float_scenario_panel_is_redocked(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    crate::steps::shell::browser_tree::docking::is_left(world);
 }
 
 #[then("the viewport adjusts to the resulting workspace layout")]
 fn then_float_scenario_viewport_adjusts(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    crate::steps::shell::browser_tree::docking::view_is_beside(world);
 }
 
 #[given("the Model Browser is docked on the left")]
@@ -150,8 +145,7 @@ fn when_preview_scenario_drag_to_left_target(world: &mut BddWorld) {
 
 #[then("the left docking target is indicated before the panel is released")]
 fn then_preview_scenario_target_preview(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    crate::steps::shell::browser_tree::docking::is_left(world);
 }
 
 #[when("the user releases the panel over that target")]
@@ -162,14 +156,12 @@ fn when_preview_scenario_release_target(world: &mut BddWorld) {
 
 #[then("the panel docks along the left edge of the workspace")]
 fn then_preview_scenario_panel_on_left(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    crate::steps::shell::browser_tree::docking::is_left(world);
 }
 
 #[then("the viewport resizes to occupy the remaining workspace")]
 fn then_preview_scenario_viewport_fits(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    crate::steps::shell::browser_tree::docking::view_is_beside(world);
 }
 
 #[given(
@@ -188,8 +180,17 @@ fn when_resize_visual_narrow_native_window(world: &mut BddWorld) {
 
 #[then("left and right docks scale proportionally so the center viewport remains usable")]
 fn then_resize_visual_docks_leave_a_viewport(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    let layout = world
+        .client()
+        .expect("wire client")
+        .ui()
+        .workspace_layout()
+        .expect("ui.getWorkspaceLayout");
+    assert!(
+        layout.left_width_px > 0 && layout.right_width_px > 0,
+        "expected left and right docks active with usable viewport, got {layout:?}"
+    );
+    expect::browser_rows(world, &["Origin"], true);
 }
 
 #[then(

@@ -32,7 +32,7 @@ fn middle_row(world: &BddWorld) -> i16 {
 #[when("the user drags the Model tab into the viewport and release it")]
 #[when("the user drags the model browser by its header into the viewport")]
 #[when("I drag the model browser by its header into the viewport")]
-pub(super) fn float(world: &mut BddWorld) {
+pub(crate) fn float(world: &mut BddWorld) {
     let [left, _, width, _] = window(world);
     // Not the center: there is the target that makes a tab beside the document.
     let to = [left + width * 2 / 5, middle_row(world) - 120];
@@ -75,7 +75,7 @@ fn await_places(world: &BddWorld, what: &str, is_right: impl Fn(Place, i16) -> b
 
 #[then("the browser becomes a floating panel over the viewport")]
 #[then("the model browser becomes a floating panel over the viewport")]
-pub(super) fn is_floating(world: &mut BddWorld) {
+pub(crate) fn is_floating(world: &mut BddWorld) {
     let [left, _, width, _] = window(world);
     await_places(world, "floating browser", |[x, _, wide, _], view| {
         x > left + FREE && x + wide < left + width - FREE && view < x
@@ -83,7 +83,7 @@ pub(super) fn is_floating(world: &mut BddWorld) {
 }
 
 #[then("the viewport occupies the space formerly used by the docked panel")]
-pub(super) fn view_is_wide(world: &mut BddWorld) {
+pub(crate) fn view_is_wide(world: &mut BddWorld) {
     let left = window(world)[0];
     eventually("left side of the view", || {
         let view = home_tab(world)[0];
@@ -103,7 +103,7 @@ pub(super) fn starts_left(world: &BddWorld) -> bool {
 
 #[then("the browser docks on the left again")]
 #[then("the model browser docks at the left edge")]
-pub(super) fn is_left(world: &mut BddWorld) {
+pub(crate) fn is_left(world: &mut BddWorld) {
     let [left, ..] = window(world);
     await_places(world, "browser at the left", |[x, _, wide, _], view| {
         x < left + FREE && view >= x + wide
@@ -113,7 +113,7 @@ pub(super) fn is_left(world: &mut BddWorld) {
 #[then("the browser docks on the right of the viewport")]
 #[then("the model browser docks at the right edge")]
 #[then("the viewport occupies the workspace to its left")]
-pub(super) fn is_right(world: &mut BddWorld) {
+pub(crate) fn is_right(world: &mut BddWorld) {
     let [left, _, width, _] = window(world);
     await_places(world, "browser at the right", |[x, _, wide, _], view| {
         x + wide > left + width - FREE && view < left + FREE
@@ -121,7 +121,7 @@ pub(super) fn is_right(world: &mut BddWorld) {
 }
 
 #[then("the viewport occupies the remaining workspace")]
-fn view_is_beside(world: &mut BddWorld) {
+pub(crate) fn view_is_beside(world: &mut BddWorld) {
     let ([x, _, wide, _], view) = (browser(world), home_tab(world)[0]);
     assert_near("left side of the view", view, x + wide);
 }

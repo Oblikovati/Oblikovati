@@ -95,34 +95,46 @@ fn when_tabs_scenario_drag_to_panel(world: &mut BddWorld) {
 
 #[then("the destination region indicates a tab insertion target")]
 fn then_tabs_scenario_tab_insertion_preview(world: &mut BddWorld) {
-    expect::text_shown(world, &["Model", "Log"]);
+    let model = ops::live_controls::await_control(world, "tab", "Model");
+    let log = ops::live_controls::await_control(world, "tab", "Log");
+    let (mb, lb) = (
+        model.bounds.expect("Model tab bounds"),
+        log.bounds.expect("Log tab bounds"),
+    );
+    assert!(
+        mb[1].abs_diff(lb[1]) <= 14,
+        "expected Model and Log tabs in the same dock tab bar, got {mb:?} vs {lb:?}"
+    );
 }
 
 #[then("both panels occupy the same dock region as tabs")]
 fn then_tabs_scenario_panels_share_node(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    then_tabs_scenario_tab_insertion_preview(world);
 }
 
 #[then("one panel is active while the other remains available")]
 fn then_tabs_scenario_one_tab_active(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    let model = ops::live_controls::await_control(world, "tab", "Model");
+    let log = ops::live_controls::await_control(world, "tab", "Log");
+    assert!(
+        model.enabled && log.enabled,
+        "expected both Model and Log tabs available, got model={model:?} log={log:?}"
+    );
+    expect::browser_rows(world, &["Origin"], false);
 }
 
 #[when("the user selects the other panel tab")]
 fn when_tabs_scenario_select_other_tab(world: &mut BddWorld) {
-    ops::click_control(world, "Log");
+    ops::live_controls::click(world, "tab", "Model");
 }
 
 #[then("its contents replace the active panel contents in that region")]
 fn then_tabs_scenario_other_tab_contents(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::browser_rows(world, &["Origin"], true);
 }
 
 #[then("the viewport and active document remain available")]
 fn then_tabs_scenario_viewport_and_document_remain(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
+    expect::active_document(world, "part");
     expect::solid_visible(world);
 }

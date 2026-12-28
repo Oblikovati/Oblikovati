@@ -92,7 +92,7 @@ fn gallery_views_original_active(world: &mut BddWorld) {
 
 #[then("its viewport and browser are displayed")]
 fn gallery_views_viewport_and_browser_shown(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    expect::browser_rows(world, &["Origin"], true);
 }
 
 #[then("no new document tab is created")]

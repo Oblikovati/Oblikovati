@@ -2,7 +2,7 @@
 //! Docking system black-box Cucumber steps (part 1 of 4) (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -35,12 +35,13 @@ fn then_browser_scenarios_model_browser_left(world: &mut BddWorld) {
 
 #[then("the viewport occupies the space between both browser panels")]
 fn then_browser_scenarios_viewport_between_browsers(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    expect::browser_rows(world, &["Origin"], true);
+    ops::assert_dockable_visible(world, "appearance_browser", true);
 }
 
 #[then("the viewport remains visible to the left of the dock region")]
 fn then_browser_scenarios_viewport_between_browsers_2(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
+    ops::assert_dockable_visible(world, "appearance_browser", true);
     expect::solid_visible(world);
 }
 
@@ -69,24 +70,52 @@ fn when_browser_scenarios_widen_appearance(world: &mut BddWorld) {
 #[then("Appearance Browser becomes wider")]
 fn then_browser_scenarios_appearance_wider(world: &mut BddWorld) {
     ops::assert_dockable_visible(world, "appearance_browser", true);
+    let layout = world
+        .client()
+        .expect("wire client")
+        .ui()
+        .workspace_layout()
+        .expect("ui.getWorkspaceLayout");
+    assert!(
+        layout.right_width_px >= 360,
+        "expected widened right dock >= 360px, got {layout:?}"
+    );
 }
 
 #[then("the view orientation control remains visible in the viewport")]
 fn then_browser_scenarios_orientation_visible(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
+    expect::active_document(world, "part");
     expect::solid_visible(world);
 }
 
 #[when("the user restores the boundary to its earlier position")]
 fn when_browser_scenarios_restore_appearance_boundary(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    use oblikovati_api::wire::{SetWorkspaceLayoutArgs, WorkspaceLayoutSpec};
+    let layout = WorkspaceLayoutSpec {
+        left_width_px: 260,
+        right_width_px: 280,
+        ..Default::default()
+    };
+    world
+        .client()
+        .expect("wire client")
+        .ui()
+        .set_workspace_layout(&SetWorkspaceLayoutArgs { layout })
+        .expect("ui.setWorkspaceLayout");
 }
 
 #[then("the docked panel and viewport return to their earlier proportions")]
 fn then_browser_scenarios_appearance_proportions_restored(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    let layout = world
+        .client()
+        .expect("wire client")
+        .ui()
+        .workspace_layout()
+        .expect("ui.getWorkspaceLayout");
+    assert!(
+        layout.right_width_px <= 280,
+        "expected restored right dock <= 280px, got {layout:?}"
+    );
 }
 
 #[given("Material Browser is floating over the workspace")]
@@ -102,7 +131,8 @@ fn when_browser_scenarios_join_browser_tabs(world: &mut BddWorld) {
 
 #[then("both browsers occupy one right-side dock region as tabs")]
 fn then_browser_scenarios_browsers_share_dock(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    ops::assert_dockable_visible(world, "appearance_browser", true);
+    ops::assert_dockable_visible(world, "material_browser", true);
 }
 
 #[then("Appearance Browser returns as a tab in the right dock region")]
@@ -112,7 +142,8 @@ fn then_browser_scenarios_browsers_share_dock_2(world: &mut BddWorld) {
 
 #[then("one browser is active while the other remains available")]
 fn then_browser_scenarios_one_browser_active(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    ops::assert_dockable_visible(world, "appearance_browser", true);
+    ops::assert_dockable_visible(world, "material_browser", true);
 }
 
 #[when("the user selects the Appearance Browser tab")]
@@ -163,7 +194,8 @@ fn when_browser_scenarios_restore_appearance(world: &mut BddWorld) {
 
 #[then("a single tab bar contains both browser tabs")]
 fn then_browser_scenarios_browser_tabs_share_one_bar(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    ops::assert_dockable_visible(world, "appearance_browser", true);
+    ops::assert_dockable_visible(world, "material_browser", true);
 }
 
 #[then("the panel presents appearance choices without a second browser tab bar")]
@@ -227,6 +259,14 @@ fn when_dock_menu_steps_choose_log(world: &mut BddWorld) {
 
 #[then("Log is available beside Model in the same dock tab bar")]
 fn then_dock_menu_steps_log_beside_model(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    let model = ops::live_controls::await_control(world, "tab", "Model");
+    let log = ops::live_controls::await_control(world, "tab", "Log");
+    let (mb, lb) = (
+        model.bounds.expect("Model tab bounds"),
+        log.bounds.expect("Log tab bounds"),
+    );
+    assert!(
+        mb[1].abs_diff(lb[1]) <= 14,
+        "expected Model and Log tabs on the same bar, got {mb:?} vs {lb:?}"
+    );
 }
