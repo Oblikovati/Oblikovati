@@ -202,17 +202,25 @@ fn text(
         return Err(recipe.refused("text, got an empty field"));
     }
     let height = format!("{} cm", recipe.value("primary", sheet)?);
+    validate_text_stretch(recipe, sheet)?;
+    let parsed = read_marks(content, recipe.text("text_style"), sheet);
+    if parsed.content.is_empty() {
+        return Err(recipe.refused(&format!("characters between marks, got {content:?}")));
+    }
+    Ok((
+        METHOD_SKETCH_ADD_TEXT,
+        text_request_args(anchor, height, recipe, parsed),
+    ))
+}
+
+fn validate_text_stretch(
+    recipe: &SketchToolRecipe,
+    sheet: &ParameterSheet,
+) -> Result<(), DomainError> {
     if !recipe.text("stretch").is_empty() && recipe.value("stretch", sheet)? <= 0.0 {
         return Err(recipe.refused("Stretch > 0, got a non-positive value"));
     }
-    let parsed = read_marks(content, recipe.text("text_style"), sheet);
-    if parsed.content.is_empty() {
-        return Err(recipe.refused(&format!(
-            "characters between the style marks, got {content:?}"
-        )));
-    }
-    let args = text_request_args(anchor, height, recipe, parsed);
-    Ok((METHOD_SKETCH_ADD_TEXT, args))
+    Ok(())
 }
 
 fn text_request_args(
