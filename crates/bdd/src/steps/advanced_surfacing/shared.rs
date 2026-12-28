@@ -125,8 +125,7 @@ pub(crate) fn submit_line_raw(world: &mut BddWorld, line: &str) -> CommandLineRe
 }
 
 /// Primitive kinds the live host implements, as `(accepted aliases, wire kind)`.
-const SUPPORTED_PRIMITIVES: &str =
-    "cube|box -> freeformBox, sphere|ball|quadball -> freeformQuadBall, plane -> freeformPlane";
+const SUPPORTED_PRIMITIVES: &str = "cube|box -> freeformBox, sphere|ball|quadball -> freeformQuadBall, plane -> freeformPlane, cylinder|cone|torus -> surfacePrimitive";
 
 /// Map a scenario primitive `kind` to its `features.add` kind and payload, panicking on kinds the
 /// host does not implement instead of silently substituting another primitive.
@@ -140,6 +139,18 @@ fn primitive_wire_args(kind: &str) -> (&'static str, Value) {
         "plane" => (
             "freeformPlane",
             json!({ "sizeX": "10 cm", "sizeY": "10 cm" }),
+        ),
+        "cylinder" => (
+            "surfacePrimitive",
+            json!({ "shape": "cylinder", "radius": "5 cm", "height": "10 cm" }),
+        ),
+        "cone" => (
+            "surfacePrimitive",
+            json!({ "shape": "cone", "radius": "5 cm", "secondRadius": "0 cm", "height": "10 cm" }),
+        ),
+        "torus" => (
+            "surfacePrimitive",
+            json!({ "shape": "torus", "radius": "5 cm", "secondRadius": "2 cm" }),
         ),
         _ => panic!(
             "unsupported surfacing primitive kind {kind:?}: expected one of {SUPPORTED_PRIMITIVES}"
@@ -234,6 +245,8 @@ fn explicit_surfacing_command_id(tool: &str) -> Option<&'static str> {
         "New CV Curve" => Some("Surface.CvCurve"),
         "New Edit Point Curve" => Some("Surface.EditPointCurve"),
         "Lines" => Some("Surface.KeypointCurve"),
+        "Project" => Some("Surface.ProjectCos"),
+        "NURBS to Mesh" => Some("Surface.NurbsToMesh"),
         _ => None,
     }
 }
