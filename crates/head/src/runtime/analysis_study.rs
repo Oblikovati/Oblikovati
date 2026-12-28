@@ -1,9 +1,89 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Study projection, readiness evaluation, and persisted `ShapeGeneratorStudy` bridge (#4432).
 
-use oblikovati_foundation::DatumFeatureId;
+use oblikovati_foundation::{DatumFeatureId, DomainError};
 use oblikovati_gui::GuiBrowserFeature;
 use serde_json::{Value, json};
+
+macro_rules! patch_typed_study_item {
+    ($study:expr, $target_id:expr, $face_ref:expr, $mag:expr) => {{
+        let study = $study;
+        let target_id = $target_id;
+        let face_ref = $face_ref;
+        let mag = $mag;
+        if let Some(c) = study.constraints.iter_mut().find(|c| c.id == target_id) {
+            c.kind = $crate::runtime::analysis_study::patch_typed_kind(&c.kind, face_ref, mag)?;
+            Ok::<Option<String>, oblikovati_foundation::DomainError>(Some(c.name.clone()))
+        } else if let Some(l) = study.loads.iter_mut().find(|l| l.id == target_id) {
+            l.kind = $crate::runtime::analysis_study::patch_typed_kind(&l.kind, face_ref, mag)?;
+            Ok(Some(l.name.clone()))
+        } else if let Some(r) = study
+            .preserve_regions
+            .iter_mut()
+            .find(|r| r.id == target_id)
+        {
+            if !face_ref.is_empty() {
+                r.face_ref = face_ref.to_owned();
+            }
+            Ok(Some(r.name.clone()))
+        } else {
+            Ok(study
+                .symmetry_planes
+                .iter()
+                .find(|s| s.id == target_id)
+                .map(|s| s.name.clone()))
+        }
+    }};
+}
+
+macro_rules! push_typed_study_item {
+    ($study:expr, $kind:expr, $face_ref:expr, $mag:expr, $custom:expr) => {{
+        let study = $study;
+        let kind = $kind;
+        let face_ref = $face_ref;
+        let mag = $mag;
+        let id = study.allocate_id();
+        let name = $crate::runtime::analysis_study::choose_item_name($custom, kind, || {
+            study.next_numbered_name(kind.label_prefix())
+        });
+        match kind {
+            k if k.is_constraint() => {
+                let e =
+                    $crate::runtime::analysis_specs::build_constraint_entry(id, &name, k, face_ref);
+                study
+                    .constraints
+                    .push($crate::runtime::analysis_study::decode_typed_item(e)?);
+            }
+            k if k.is_load() => {
+                let e =
+                    $crate::runtime::analysis_specs::build_load_entry(id, &name, k, face_ref, mag);
+                study
+                    .loads
+                    .push($crate::runtime::analysis_study::decode_typed_item(e)?);
+            }
+            $crate::runtime::analysis_study::AnalysisItemKind::PreserveRegion => {
+                let e = $crate::runtime::analysis_specs::region_json(id, &name, face_ref);
+                study
+                    .preserve_regions
+                    .push($crate::runtime::analysis_study::decode_typed_item(e)?);
+            }
+            $crate::runtime::analysis_study::AnalysisItemKind::SymmetryPlane => {
+                let e = $crate::runtime::analysis_specs::sym_plane_json(id, &name);
+                study
+                    .symmetry_planes
+                    .push($crate::runtime::analysis_study::decode_typed_item(e)?);
+            }
+            _ => {
+                return Err($crate::runtime::analysis_study::study_err(
+                    "unsupported Shape Generator item kind",
+                ));
+            }
+        }
+        Ok::<String, oblikovati_foundation::DomainError>(name)
+    }};
+}
+
+pub(super) use {patch_typed_study_item, push_typed_study_item};
 
 /// Synthetic browser ID base for Shape Generator study nodes (high range away from part features).
 pub(super) const ANALYSIS_BROWSER_ID_BASE: u64 = 0x7FFF_0000_0000_0000;
@@ -257,118 +337,60 @@ impl AnalysisStudyState {
     }
 }
 
-pub(super) struct StudyItemDraft<'a> {
-    pub(super) editing_id: Option<u64>,
-    pub(super) kind: AnalysisItemKind,
-    pub(super) refs: &'a [String],
-    pub(super) magnitude: &'a str,
-    pub(super) custom_name: Option<&'a str>,
-}
-
-pub(super) fn upsert_study_item_json(study: &mut Value, draft: StudyItemDraft<'_>) -> String {
-    let face_ref = draft.refs.first().cloned().unwrap_or_default();
-    let mag = parse_leading_number(draft.magnitude);
-    if let Some(bid) = draft.editing_id {
-        let id = bid.saturating_sub(ANALYSIS_BROWSER_ID_BASE);
-        if let Some(name) = update_existing_entry(study, id, &face_ref, mag) {
-            return name;
-        }
-    }
-    let id = allocate_study_id(study);
-    let name = choose_item_name(study, draft.kind, draft.custom_name);
-    push_study_entry(study, id, &name, draft.kind, &face_ref, mag);
-    name
-}
-
-fn allocate_study_id(study: &mut Value) -> u64 {
-    let next = study
-        .get("nextId")
-        .and_then(Value::as_u64)
-        .unwrap_or(1)
-        .max(1);
-    study["nextId"] = json!(next.saturating_add(1));
-    next
-}
-
-fn choose_item_name(study: &Value, kind: AnalysisItemKind, custom: Option<&str>) -> String {
+pub(super) fn choose_item_name(
+    custom: Option<&str>,
+    kind: AnalysisItemKind,
+    next_name: impl FnOnce() -> String,
+) -> String {
     if let Some(name) = custom.map(str::trim).filter(|s| !s.is_empty()) {
         return name.to_owned();
     }
     if kind == AnalysisItemKind::Gravity {
         return "Gravity".into();
     }
-    let prefix = kind.label_prefix();
-    let count = ["constraints", "loads", "preserveRegions", "symmetryPlanes"]
-        .iter()
-        .flat_map(|key| json_array(study, key))
-        .filter(|e| {
-            e.get("name")
-                .and_then(Value::as_str)
-                .is_some_and(|n| n.starts_with(prefix))
-        })
-        .count();
-    format!("{prefix}:{}", count + 1)
+    next_name()
 }
 
-fn update_existing_entry(study: &mut Value, id: u64, face_ref: &str, mag: f64) -> Option<String> {
-    for section in ["constraints", "loads", "preserveRegions", "symmetryPlanes"] {
-        let Some(arr) = study.get_mut(section).and_then(Value::as_array_mut) else {
-            continue;
-        };
-        if let Some(entry) = arr.iter_mut().find(|e| e.get("id") == Some(&json!(id))) {
-            patch_entry(entry, face_ref, mag);
-            return entry.get("name").and_then(Value::as_str).map(str::to_owned);
-        }
-    }
-    None
+pub(super) fn decode_typed_item<T: serde::de::DeserializeOwned>(
+    val: Value,
+) -> Result<T, DomainError> {
+    serde_json::from_value(val).map_err(study_err)
 }
 
-fn patch_entry(entry: &mut Value, face_ref: &str, mag: f64) {
-    if !face_ref.is_empty() {
-        patch_entry_ref(entry, face_ref);
+pub(super) fn patch_typed_kind<T: serde::Serialize + serde::de::DeserializeOwned>(
+    kind: &T,
+    face_ref: &str,
+    mag: f64,
+) -> Result<T, DomainError> {
+    let mut val = serde_json::to_value(kind).map_err(study_err)?;
+    patch_kind_value(&mut val, face_ref, mag);
+    serde_json::from_value(val).map_err(study_err)
+}
+
+pub(super) fn study_err(cause: impl std::fmt::Display) -> DomainError {
+    DomainError::Validation {
+        subject: "shape_generator".into(),
+        expected: cause.to_string(),
     }
-    let fields = [
+}
+
+fn patch_kind_value(kind: &mut Value, face_ref: &str, mag: f64) {
+    let Some(map) = kind.as_object_mut() else {
+        return;
+    };
+    if !face_ref.is_empty() && map.contains_key("face_ref") {
+        map.insert("face_ref".into(), json!(face_ref));
+    }
+    for field in [
         "magnitude_n",
         "magnitude_mpa",
         "magnitude_mm_s2",
         "magnitude_n_mm",
-    ];
-    if let Some(kind) = entry.get_mut("kind").and_then(Value::as_object_mut) {
-        for field in fields {
-            if kind.contains_key(field) {
-                kind.insert(field.into(), json!(mag));
-            }
+    ] {
+        if map.contains_key(field) {
+            map.insert(field.into(), json!(mag));
         }
     }
-}
-
-fn patch_entry_ref(entry: &mut Value, face_ref: &str) {
-    if let Some(kind) = entry.get_mut("kind").and_then(Value::as_object_mut)
-        && kind.contains_key("face_ref")
-    {
-        kind.insert("face_ref".into(), json!(face_ref));
-    } else if entry.get("faceRef").is_some() {
-        entry["faceRef"] = json!(face_ref);
-    }
-}
-
-fn push_study_entry(
-    study: &mut Value,
-    id: u64,
-    name: &str,
-    kind: AnalysisItemKind,
-    face_ref: &str,
-    mag: f64,
-) {
-    let Some((section, entry)) =
-        super::analysis_specs::build_study_entry(id, name, kind, face_ref, mag)
-    else {
-        return;
-    };
-    if !study[section].is_array() {
-        study[section] = json!([]);
-    }
-    study[section].as_array_mut().unwrap().push(entry);
 }
 
 fn project_constraints(study: &Value, out: &mut Vec<AnalysisItem>) {

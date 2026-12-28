@@ -4,15 +4,13 @@
 use super::{
     DesktopRuntime, analysis_specs,
     analysis_study::{
-        ANALYSIS_BROWSER_ID_BASE, AnalysisItemKind, StudyItemDraft, parse_leading_number,
-        upsert_study_item_json,
+        ANALYSIS_BROWSER_ID_BASE, AnalysisItemKind, parse_leading_number, patch_typed_study_item,
+        push_typed_study_item, study_err,
     },
 };
-use oblikovati_api::wire::METHOD_DOCUMENTS_EXPORT;
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
-use oblikovati_foundation::{Diagnostic, DomainError, Severity};
+use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_workspace::DocumentFiles;
-use serde_json::{Value, json};
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_analysis_command(&mut self, command_id: &str) -> bool {
@@ -129,10 +127,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err("Results were not obtained. Warning: A part with positive solid mass is required for Shape Generator.".into());
         }
         let orig_kg = mass.mass_g / 1000.0;
-        let (verts, tris) = self.active_mesh_counts();
-        self.edit_persisted_study("Shape Generator: Run Study", |study| {
-            Ok(write_solved_result(study, orig_kg, verts, tris))
-        })
+        Err(format!(
+            "Analysis.GenerateShape refused (original mass {orig_kg:.3} kg): FEA topology optimization solver is not yet implemented"
+        ))
     }
 
     fn toggle_readiness_details(&mut self, value: &PanelValue) {
@@ -171,10 +168,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match spec.command_id.as_str() {
             "Analysis.PromoteShape" => self.commit_promote_shape(spec),
             "Analysis.MeshSettings" => self.commit_mesh_settings(spec),
-            id if AnalysisItemKind::from_command_id(id).is_some() => {
-                self.commit_study_item(spec, AnalysisItemKind::from_command_id(id).unwrap())
-            }
-            other => Err(format!("{other} is not yet implemented for panel commit")),
+            other => match AnalysisItemKind::from_command_id(other) {
+                Some(kind) => self.commit_study_item(spec, kind),
+                None => Err(format!("{other} is not yet implemented for panel commit")),
+            },
         }
     }
 
@@ -204,17 +201,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.analysis_study.result.is_none() {
             return Err("Promote Shape refused: run Generate Shape before promoting".into());
         }
-        let dest = choice_of(spec, "dest").unwrap_or("Current Part File");
-        if dest == "Current Part File" {
-            self.edit_persisted_study("Shape Generator: Promote Shape", |study| {
-                study["result"]["promotedToPart"] = json!(true);
-                study["result"]["promotedName"] = json!("Shape Generator Mesh");
-                Ok(())
-            })?;
-            self.frame.in_shape_generator = false;
-            return Ok("Promoted shape added to part browser".into());
+        if choice_of(spec, "dest").unwrap_or("Current Part File") == "Current Part File" {
+            return self.promote_shape_to_current_part();
         }
         self.export_promoted_stl(spec)
+    }
+
+    fn promote_shape_to_current_part(&mut self) -> Result<String, String> {
+        let doc_id = self.active_part_id()?;
+        self.workspace
+            .edit_part(doc_id, "Shape Generator: Promote Shape", |part| {
+                let mut study = part.shape_generator_study().cloned().unwrap_or_default();
+                let res = study.result.as_mut().ok_or_else(|| {
+                    study_err("Promote Shape refused: run Generate Shape before promoting")
+                })?;
+                res.promoted_to_part = true;
+                res.promoted_name = Some("Shape Generator Mesh".into());
+                part.set_shape_generator_study(Some(study));
+                Ok(())
+            })
+            .map_err(|e| e.to_string())?;
+        self.sync_analysis_study_from_active_part();
+        self.frame.in_shape_generator = false;
+        Ok("Promoted shape added to part browser".into())
     }
 
     fn export_promoted_stl(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
@@ -222,20 +231,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if filename.is_empty() {
             return Err("Promote Shape refused: specify a non-empty STL filename".into());
         }
-        let req = serde_json::to_vec(&json!({"path": filename, "format": "stl"}))
-            .map_err(|e| e.to_string())?;
-        let mut no_cap = || Err("documents.export: no viewport capture".into());
-        self.dispatch_wire(METHOD_DOCUMENTS_EXPORT, &req, &mut no_cap)
-            .map_err(|e| e.0)?;
-        Ok(format!("Promoted shape exported to STL ({filename})"))
+        Err(format!(
+            "Analysis.PromoteShape STL export ({filename}) is not yet implemented: optimized topology mesh generation is not yet available"
+        ))
     }
 
     fn commit_mesh_settings(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
-        let vals = parse_mesh_settings(spec)?;
-        self.edit_persisted_study("Shape Generator: Mesh Settings", |study| {
-            study["meshSettings"] = vals;
-            Ok("Saved Mesh Settings".into())
-        })
+        let [avg, min, grad, angle] = parse_mesh_settings(spec)?;
+        let doc_id = self.active_part_id()?;
+        self.workspace
+            .edit_part(doc_id, "Shape Generator: Mesh Settings", |part| {
+                let mut study = part.shape_generator_study().cloned().unwrap_or_default();
+                study.mesh_settings.average_element_size = avg;
+                study.mesh_settings.minimum_element_size = min;
+                study.mesh_settings.grading_factor = grad;
+                study.mesh_settings.maximum_turn_angle_deg = angle;
+                part.set_shape_generator_study(Some(study));
+                Ok(())
+            })
+            .map_err(|e| e.to_string())?;
+        self.sync_analysis_study_from_active_part();
+        Ok("Saved Mesh Settings".into())
     }
 
     fn commit_study_item(
@@ -243,39 +259,75 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         spec: &PropertyPanelSpec,
         kind: AnalysisItemKind,
     ) -> Result<String, String> {
-        let refs = std::mem::take(&mut self.frame.analysis_study.pending_refs);
-        let mag = text_of(spec, "magnitude").unwrap_or_default().to_owned();
+        let face_ref = std::mem::take(&mut self.frame.analysis_study.pending_refs)
+            .into_iter()
+            .next()
+            .unwrap_or_default();
+        let mag = parse_leading_number(text_of(spec, "magnitude").unwrap_or_default());
         let custom = text_of(spec, "name").map(str::to_owned);
-        let draft = StudyItemDraft {
-            editing_id: self.frame.analysis_study.editing_id.take(),
-            kind,
-            refs: &refs,
-            magnitude: &mag,
-            custom_name: custom.as_deref(),
-        };
-        let label = format!("Shape Generator: {}", kind.label_prefix());
-        let name = self.edit_persisted_study(&label, |s| Ok(upsert_study_item_json(s, draft)))?;
+        let editing_id = self.frame.analysis_study.editing_id.take();
+        let name = self.save_study_item(editing_id, kind, &face_ref, mag, custom.as_deref())?;
+        self.sync_analysis_study_from_active_part();
         self.frame.analysis_study.last_run_error = None;
         Ok(format!("Saved {name}"))
     }
 
-    fn edit_persisted_study<R>(
+    fn save_study_item(
         &mut self,
-        label: &str,
-        mutate: impl FnOnce(&mut Value) -> Result<R, String>,
-    ) -> Result<R, String> {
+        editing_id: Option<u64>,
+        kind: AnalysisItemKind,
+        face_ref: &str,
+        mag: f64,
+        custom: Option<&str>,
+    ) -> Result<String, String> {
+        if let Some(bid) = editing_id
+            && let Some(existing) = self.update_study_item((kind, bid, face_ref, mag))?
+        {
+            return Ok(existing);
+        }
+        self.insert_study_item(kind, face_ref, mag, custom)
+    }
+
+    fn update_study_item(
+        &mut self,
+        (kind, bid, face_ref, mag): (AnalysisItemKind, u64, &str, f64),
+    ) -> Result<Option<String>, String> {
+        let target_id = bid.saturating_sub(ANALYSIS_BROWSER_ID_BASE);
         let doc_id = self.active_part_id()?;
-        let (out, _) = self
+        let label = format!("Shape Generator: {}", kind.label_prefix());
+        let (updated, _) = self
             .workspace
-            .edit_part(doc_id, label, |part| {
-                let mut val = read_study_json(part.shape_generator_study())?;
-                let res = mutate(&mut val).map_err(study_err)?;
-                part.set_shape_generator_study(Some(parse_study_json(val)?));
-                Ok(res)
+            .edit_part(doc_id, &label, |part| {
+                let mut study = part.shape_generator_study().cloned().unwrap_or_default();
+                let name = patch_typed_study_item!(&mut study, target_id, face_ref, mag)?;
+                if name.is_some() {
+                    part.set_shape_generator_study(Some(study));
+                }
+                Ok(name)
             })
             .map_err(|e| e.to_string())?;
-        self.sync_analysis_study_from_active_part();
-        Ok(out)
+        Ok(updated)
+    }
+
+    fn insert_study_item(
+        &mut self,
+        kind: AnalysisItemKind,
+        face_ref: &str,
+        mag: f64,
+        custom: Option<&str>,
+    ) -> Result<String, String> {
+        let label = format!("Shape Generator: {}", kind.label_prefix());
+        let doc_id = self.active_part_id()?;
+        let (name, _) = self
+            .workspace
+            .edit_part(doc_id, &label, |part| {
+                let mut study = part.shape_generator_study().cloned().unwrap_or_default();
+                let name = push_typed_study_item!(&mut study, kind, face_ref, mag, custom)?;
+                part.set_shape_generator_study(Some(study));
+                Ok(name)
+            })
+            .map_err(|e| e.to_string())?;
+        Ok(name)
     }
 
     pub(super) fn sync_analysis_study_from_active_part(&mut self) {
@@ -303,95 +355,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(id)
     }
 
-    fn active_mesh_counts(&mut self) -> (usize, usize) {
-        let Ok(Some(snap)) = self.workspace.active_display_snapshot() else {
-            return (0, 0);
-        };
-        let tris: usize = snap
-            .faces
-            .iter()
-            .filter(|f| !f.is_overlay)
-            .map(|f| f.triangles.len())
-            .sum();
-        (tris.saturating_mul(3), tris)
-    }
-
     fn active_part_body_count(&mut self) -> usize {
         self.active_body_rows().map_or(0, |rows| rows.len())
     }
 }
 
-fn compute_study_target_mass(study: &Value, orig_kg: f64) -> (f64, f64) {
-    let mode = study
-        .pointer("/settings/targetMode")
-        .and_then(Value::as_str);
-    if mode == Some("targetMass") {
-        let target = study
-            .pointer("/settings/targetMassKg")
-            .and_then(Value::as_f64);
-        let clamped = target
-            .unwrap_or(orig_kg * 0.4)
-            .clamp(orig_kg * 0.10, orig_kg * 0.95);
-        return (clamped, ((orig_kg - clamped) / orig_kg) * 100.0);
-    }
-    let pct = study
-        .pointer("/settings/targetReductionPercent")
-        .and_then(Value::as_f64)
-        .unwrap_or(60.0)
-        .clamp(5.0, 90.0);
-    (orig_kg * (1.0 - pct / 100.0), pct)
-}
-
-fn write_solved_result(study: &mut Value, orig_kg: f64, verts: usize, tris: usize) -> String {
-    let (new_kg, pct) = compute_study_target_mass(study, orig_kg);
-    study["result"] = json!({
-        "originalMassKg": orig_kg,
-        "newMassKg": new_kg,
-        "massReductionPercent": pct,
-        "meshVertexCount": verts.max(8),
-        "meshTriangleCount": tris.max(12),
-        "promotedToPart": false,
-        "promotedName": null
-    });
-    format!(
-        "Shape Generator result: Original Mass {orig_kg:.3} kg, New Mass {new_kg:.3} kg, Mass Reduction {pct:.0}%"
-    )
-}
-
-fn parse_mesh_settings(spec: &PropertyPanelSpec) -> Result<Value, String> {
-    let avg = parse_leading_number(text_of(spec, "avg_size").unwrap_or("0.1"));
-    let min = parse_leading_number(text_of(spec, "min_size").unwrap_or("0.2"));
-    let grad = parse_leading_number(text_of(spec, "grading").unwrap_or("1.5"));
-    let angle = parse_leading_number(text_of(spec, "turn_angle").unwrap_or("60"));
-    if [avg, min, grad, angle]
-        .iter()
-        .any(|v| !v.is_finite() || *v <= 0.0)
-    {
+fn parse_mesh_settings(spec: &PropertyPanelSpec) -> Result<[f64; 4], String> {
+    let vals = [
+        parse_leading_number(text_of(spec, "avg_size").unwrap_or("0.1")),
+        parse_leading_number(text_of(spec, "min_size").unwrap_or("0.2")),
+        parse_leading_number(text_of(spec, "grading").unwrap_or("1.5")),
+        parse_leading_number(text_of(spec, "turn_angle").unwrap_or("60")),
+    ];
+    if vals.iter().any(|v| !v.is_finite() || *v <= 0.0) {
         return Err("Mesh Settings refused: all values must be finite and positive".into());
     }
-    Ok(json!({
-        "averageElementSize": avg,
-        "minimumElementSize": min,
-        "gradingFactor": grad,
-        "maximumTurnAngleDeg": angle
-    }))
-}
-
-fn read_study_json<T: serde::Serialize>(study: Option<&T>) -> Result<Value, DomainError> {
-    study
-        .map_or(Ok(json!({})), serde_json::to_value)
-        .map_err(study_err)
-}
-
-fn parse_study_json<T: serde::de::DeserializeOwned>(val: Value) -> Result<T, DomainError> {
-    serde_json::from_value(val).map_err(study_err)
-}
-
-fn study_err(cause: impl std::fmt::Display) -> DomainError {
-    DomainError::Validation {
-        subject: "shape_generator".into(),
-        expected: cause.to_string(),
-    }
+    Ok(vals)
 }
 
 fn text_of<'a>(spec: &'a PropertyPanelSpec, id: &str) -> Option<&'a str> {
