@@ -1,49 +1,61 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Part Modify Split face-split workflows (`solid-model/split`, #4305).
 
-use crate::steps::{expect, part::panel};
-use crate::{
-    steps::part::shared::{
-        accept_part_panel, assert_panel_closed, assert_widget_disabled, click_part_widget,
-        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel, select_first_body_face,
-    },
-    world::BddWorld,
+use crate::steps::{
+    expect,
+    part::{panel, shared::ensure_live_solid_box, solid_pick},
 };
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
+
+const TOOL: &str = "Cutting Plane / Sketch Curve";
+const TARGET: &str = "Body / Faces";
+const CROSSING_LINE: [f64; 3] = [2.0, -0.25, 2.0];
+
+pub(super) fn create_split1_faces_mode(world: &mut BddWorld) {
+    open_split_all_faces_and_select_line(world);
+    panel::accept(world, "Split");
+    panel::healthy(world, "Split1");
+}
 
 #[given("its open sketch line is visible across the solid")]
 fn open_sketch_line_visible(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Modify.Split", "Split");
+    expect::solid_count(world, 1);
 }
 
 #[when("the user opens Split and enables All Faces")]
 fn open_split_and_enable_all_faces(world: &mut BddWorld) {
-    open_part_panel(world, "Modify.Split", "Split");
+    panel::open(world, "Modify.Split", "Split");
+    panel::press(world, "SplitFace", "radio button");
+    expect::radio_chosen(world, "SplitFace");
+    panel::pick_bodies(world, TARGET, &[0]);
 }
 
 #[when("the user selects the line as the tool")]
 #[when("the user selects the visible sketch line")]
 fn select_visible_sketch_line_tool(world: &mut BddWorld) {
-    click_part_widget(world, "Split");
+    panel::press(world, TOOL, "button");
+    solid_pick::click_space(world, CROSSING_LINE);
+    expect::field_value(world, TOOL, "1/1");
 }
 
 #[then("the tool selector displays 1 Curve and the faces selector displays 14 Faces")]
 fn verify_1_curve_and_14_faces(world: &mut BddWorld) {
-    expect::text_shown(world, &["1 Curve", "14 Faces"]);
+    expect::field_value(world, TOOL, "1/1");
+    expect::field_value(world, TARGET, "1 (min 1)");
 }
 
 #[given(
     "the user opens Split, enables All Faces and selects the visible open sketch line as the tool"
 )]
 fn open_split_all_faces_and_select_line(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Modify.Split", "Split");
+    open_split_and_enable_all_faces(world);
+    select_visible_sketch_line_tool(world);
 }
 
 #[when("the user accepts Split")]
 fn accept_split(world: &mut BddWorld) {
-    accept_part_panel(world);
+    panel::accept(world, "Split");
 }
 
 #[then("Split1 appears in the model browser and new edges are visible on the model")]
@@ -62,40 +74,43 @@ fn reopen_split1(world: &mut BddWorld) {
 
 #[then("its properties reopen with the curve and 14 faces selected")]
 fn verify_reopened_curve_and_14_faces(world: &mut BddWorld) {
-    expect::panel_open(world, &["Split"], true);
-    expect::text_shown(world, &["14"]);
+    expect::panel_open(world, &["Split", "Edit Split"], true);
+    expect::field_value(world, TOOL, "1/1");
+    expect::field_value(world, TARGET, "1 (min 1)");
 }
 
 #[given("the user creates Split1 using the open sketch line with All Faces enabled")]
 fn create_split1_all_faces_step(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Modify.Split", "Split");
+    create_split1_faces_mode(world);
 }
 
 #[when("the user disables All Faces")]
 fn disable_all_faces_step(world: &mut BddWorld) {
-    click_part_widget(world, "All Faces");
+    panel::clear(world, TARGET);
 }
 
 #[then("the face selection is cleared and OK is unavailable")]
 fn faces_cleared_and_ok_unavailable(world: &mut BddWorld) {
-    assert_widget_disabled(world, "OK");
+    expect::field_value(world, TARGET, "0 (min 1)");
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("the user selects one planar face")]
 fn select_one_planar_face(world: &mut BddWorld) {
-    let _ = select_first_body_face(world);
+    panel::pick_bodies(world, TARGET, &[0]);
 }
 
 #[then("the selector displays 1 Face and OK becomes enabled")]
 fn verify_1_face_and_ok_enabled(world: &mut BddWorld) {
-    expect::text_shown(world, &["1 Face"]);
+    expect::field_value(world, TARGET, "1 (min 1)");
     expect::widget_enabled(world, &["OK"], true);
 }
 
 #[then("the property panel closes and Split1 remains in the browser")]
 fn panel_closes_and_split1_remains(world: &mut BddWorld) {
-    assert_panel_closed(world, "Split");
+    expect::panel_open(world, &["Split", "Edit Split"], false);
+    expect::browser_rows(world, &["Split1"], true);
+    panel::healthy(world, "Split1");
 }
 
 #[given("the Split panel is in Faces mode")]

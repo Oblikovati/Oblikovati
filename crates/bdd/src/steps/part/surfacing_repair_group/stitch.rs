@@ -4,18 +4,27 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::{
-            PlanarFace, assert_body_count_at_least, assert_feature_exists, dot, planar_faces,
-            select_refs, set_body_visible, thicken_face, work_surface_count,
+            PlanarFace, assert_body_count_at_least, assert_feature_exists, dot, model_tree,
+            planar_faces, set_body_visible, thicken_face, work_surface_count,
         },
-        shared::{
-            assert_text_visible, assert_widget_visible, click_part_widget,
-            double_click_part_widget, execute_part_command, type_part_text,
-        },
+        shared::{assert_text_visible, click_part_widget},
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+
+const TITLE: &str = "Stitch Surface";
+
+fn latest_stitch_name(world: &BddWorld) -> String {
+    let rows = model_tree(world).features.unwrap_or_default();
+    rows.into_iter()
+        .rev()
+        .find(|row| row.name.contains("Stitch Surface"))
+        .map(|row| row.name)
+        .expect("expected a Stitch Surface feature in model browser")
+}
 
 #[given(
     "the user creates separate zero-offset surface bodies from two adjacent planar faces of the block"
@@ -37,34 +46,35 @@ fn hide_original_solid(world: &mut BddWorld) {
 
 #[given("Stitch is open without selected surfaces")]
 fn stitch_open_without_selected_surfaces(world: &mut BddWorld) {
-    execute_part_command(world, "Surface.Stitch");
-    assert_widget_visible(world, "Stitch");
+    panel::open(world, "Surface.Stitch", TITLE);
+    expect::field_value(world, "Surfaces", "0 (min 2)");
 }
 
 #[when("the user selects one surface")]
 fn select_one_surface(world: &mut BddWorld) {
-    select_refs(world, &["surface/0"]);
+    panel::pick_row(world, "Surfaces", "Srf1");
 }
 
 #[then("the count is one and Apply remains disabled")]
 fn count_is_one_and_apply_disabled(world: &mut BddWorld) {
-    assert_text_visible(world, "1");
+    expect::field_value(world, "Surfaces", "1 (min 2)");
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[when("the user selects Srf1 as a second surface")]
 fn select_srf1_as_second_surface(world: &mut BddWorld) {
-    select_refs(world, &["surface/1"]);
+    panel::press(world, "Srf2", "tree item");
 }
 
 #[then("the count is two and Apply becomes available")]
 fn count_is_two_and_apply_available(world: &mut BddWorld) {
-    assert_text_visible(world, "2");
-    assert_widget_visible(world, "Apply");
+    expect::field_value(world, "Surfaces", "2 (min 2)");
+    expect::widget_enabled(world, &["Apply"], true);
 }
 
 #[given("the user opens Stitch and its Analyze tab")]
 fn open_stitch_and_analyze_tab(world: &mut BddWorld) {
-    execute_part_command(world, "Surface.Stitch");
+    panel::open(world, "Surface.Stitch", TITLE);
     click_part_widget(world, "Analyze");
 }
 
@@ -95,25 +105,27 @@ fn hide_rounded_body(world: &mut BddWorld) {
     "the user opens Stitch and selects the two coaxial surfaces centered at X = -100 mm, spanning Z = 0 to 10 mm and Z = 10 to 20 mm"
 )]
 fn open_stitch_and_select_coaxial_surfaces(world: &mut BddWorld) {
-    execute_part_command(world, "Surface.Stitch");
-    select_refs(world, &["surface/0", "surface/1"]);
+    panel::open(world, "Surface.Stitch", TITLE);
+    panel::pick_row(world, "Surfaces", "Srf1");
+    panel::press(world, "Srf2", "tree item");
+    expect::field_value(world, "Surfaces", "2 (min 2)");
 }
 
 #[given("Maintain as surface is checked")]
 fn maintain_as_surface_checked(world: &mut BddWorld) {
-    click_part_widget(world, "Maintain as surface");
+    expect::widget_checked(world, &["Maintain as Surface"], true);
 }
 
 #[then("Stitch Surface1 and Srf4 appear and the surface body count increases from three to four")]
 fn stitch_surface1_and_srf4_appear(world: &mut BddWorld) {
-    assert_feature_exists(world, "Stitch Surface1");
+    assert_feature_exists(world, "Stitch Surface");
     assert!(work_surface_count(world) >= 4, "expected 4 surfaces");
 }
 
 #[then("remaining free edges are listed")]
 #[then("the remaining free-edge list is populated.")]
 fn remaining_free_edges_are_listed(world: &mut BddWorld) {
-    expect::panel_open(world, &["Stitch"], true);
+    expect::panel_open(world, &[TITLE], true);
     expect::text_shown(world, &["Free"]);
 }
 
@@ -123,36 +135,43 @@ fn remaining_free_edges_are_listed(world: &mut BddWorld) {
 fn open_stitch_select_both_maintain_and_apply(world: &mut BddWorld) {
     open_stitch_and_select_coaxial_surfaces(world);
     maintain_as_surface_checked(world);
-    click_part_widget(world, "Apply");
+    panel::press(world, "Apply", "button");
+    expect::widget_enabled(world, &["Done"], true);
 }
 
 #[given("the Stitch dialog remains open")]
 fn stitch_dialog_remains_open(world: &mut BddWorld) {
-    assert_widget_visible(world, "Stitch");
+    expect::panel_open(world, &[TITLE], true);
 }
 
 #[given("the user creates Stitch Surface1 from both surfaces with Maintain as surface checked")]
 fn create_stitch_surface1_from_both(world: &mut BddWorld) {
-    open_stitch_select_both_maintain_and_apply(world);
-    click_part_widget(world, "Done");
+    open_stitch_and_select_coaxial_surfaces(world);
+    maintain_as_surface_checked(world);
+    panel::accept(world, TITLE);
+    let name = latest_stitch_name(world);
+    panel::healthy(world, &name);
 }
 
 #[when("the user reopens it, enters 0.5 mm for Maximum Tolerance, and clicks Apply")]
 fn reopen_stitch_set_05mm_and_apply(world: &mut BddWorld) {
-    double_click_part_widget(world, "Stitch Surface1");
-    click_part_widget(world, "Maximum Tolerance");
-    type_part_text(world, "0.5 mm");
-    click_part_widget(world, "Apply");
+    let name = latest_stitch_name(world);
+    panel::reopen(world, &name, TITLE);
+    panel::enter(world, "Tolerance", "0.5 mm");
+    panel::press(world, "Apply", "button");
+    expect::widget_enabled(world, &["Done"], true);
 }
 
 #[when("the user clicks Done and reopens Stitch Surface1")]
 fn click_done_and_reopen_stitch_surface1(world: &mut BddWorld) {
-    click_part_widget(world, "Done");
-    double_click_part_widget(world, "Stitch Surface1");
+    panel::press(world, "Done", "button");
+    expect::panel_open(world, &[TITLE], false);
+    let name = latest_stitch_name(world);
+    panel::reopen(world, &name, TITLE);
 }
 
 #[then("the dialog displays 0.500 mm and 2 Selected.")]
 fn dialog_displays_0500_mm_and_2_selected(world: &mut BddWorld) {
-    assert_text_visible(world, "0.500");
-    assert_text_visible(world, "2 Selected");
+    expect::field_value(world, "Tolerance", "0.5 mm");
+    expect::field_value(world, "Surfaces", "2 (min 2)");
 }

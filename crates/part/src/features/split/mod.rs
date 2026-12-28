@@ -24,7 +24,7 @@ const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {
         id: "tool",
         label: "Cutting Plane / Sketch Curve",
-        kind: SelectorKind::WorkPlane,
+        kind: SelectorKind::AnyEntity,
         min_count: 1,
         max_count: Some(1),
     },

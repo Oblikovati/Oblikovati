@@ -9,6 +9,7 @@ use crate::{
             assert_panel_closed, click_part_widget, double_click_part_widget,
             ensure_live_solid_box, open_part_fixture, open_part_panel,
         },
+        solid_pick,
     },
     world::BddWorld,
 };
@@ -28,8 +29,8 @@ fn open_bend_part(world: &mut BddWorld) {
 
 #[given("Bend Part is open with the Solid selector active")]
 fn open_bend_part_solid_active(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Modify.BendPart", "Bend Part");
+    panel::open(world, "Modify.BendPart", "Bend Part");
+    panel::press(world, "Solid", "button");
 }
 
 #[given("the user opens Bend Part and expands Advanced Properties")]
@@ -51,7 +52,7 @@ fn ok_disabled_in_bend_part(world: &mut BddWorld) {
 
 #[then("the panel displays “1 Solid”")]
 fn panel_displays_one_solid(world: &mut BddWorld) {
-    expect::text_shown(world, &["1 Solid"]);
+    expect::field_value(world, "Solid", "1/1");
 }
 
 #[when("Radius and Arc Length is selected")]
@@ -94,23 +95,32 @@ fn crossing_sketch_line_is_selectable(world: &mut BddWorld) {
 
 #[when("Bend Part is opened and that line is selected")]
 fn open_bend_part_and_select_line(world: &mut BddWorld) {
-    click_part_widget(world, "Bend Part");
+    panel::open(world, "Modify.BendPart", "Bend Part");
+    panel::press(world, "Bend Line", "button");
+    solid_pick::click_space(world, [2.0, -0.25, 2.0]);
+    expect::field_value(world, "Bend Line", "1/1");
+    panel::pick_bodies(world, "Solid", &[0]);
 }
 
 #[then("the panel displays “1 Line” and “1 Solid” and enables OK")]
 fn panel_displays_line_and_solid_and_enables_ok(world: &mut BddWorld) {
-    expect::text_shown(world, &["1 Line", "1 Solid"]);
+    expect::field_value(world, "Bend Line", "1/1");
+    expect::field_value(world, "Solid", "1/1");
     expect::widget_enabled(world, &["OK"], true);
 }
 
 #[when("OK is clicked with the 10 mm radius and 90 deg angle")]
 fn commit_bend_part_default_radius_angle(world: &mut BddWorld) {
-    click_part_widget(world, "OK");
+    expect::field_value(world, "Bend Radius", "10 mm");
+    expect::field_value(world, "Bend Angle", "90 deg");
+    panel::accept(world, "Bend Part");
 }
 
 #[then("the panel closes and Bend Part1 appears in the model browser with changed geometry.")]
 fn bend_part_committed_with_changed_geometry(world: &mut BddWorld) {
-    assert_panel_closed(world, "Bend Part");
+    expect::panel_open(world, &["Bend Part"], false);
+    expect::browser_rows(world, &["BendPart1"], true);
+    panel::healthy(world, "BendPart1");
 }
 
 #[given(

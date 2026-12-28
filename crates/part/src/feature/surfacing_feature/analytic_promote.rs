@@ -16,15 +16,19 @@ use super::inputs_face_key::{resolve_body_face_index, resolve_prism_face_index};
 use super::inputs_resolve::resolve_surface_body_ref_before;
 use super::sketch_curves::extract_sketch2d_entity_curve;
 use crate::feature::{
-    AuthoredFeature, FeatureId, boundary_patch::BoundaryPatchDefinition,
-    non_parametric_base::BrepBodyModel, ruled_surface::RuledSurfaceDefinition,
-    sketch_prism::SketchPrismDefinition, stitch::StitchDefinition,
+    AuthoredFeature, FeatureId,
+    boundary_patch::BoundaryPatchDefinition,
+    non_parametric_base::BrepBodyModel,
+    ruled_surface::RuledSurfaceDefinition,
+    sketch_prism::SketchPrismDefinition,
+    stitch::StitchDefinition,
+    thicken_offset::{ThickenDirection, ThickenOffsetDefinition},
     work_geometry::WorkGeometryDefinition,
 };
 use crate::history::DocumentSnapshot;
 use crate::surfacing::{
     NurbsCurve3D,
-    advanced_ops::set_planar,
+    advanced_ops::{offset_surface, set_planar},
     primary_surfaces::{NurbsSurfacePatch, skin_surface, square_coons_patch},
 };
 use crate::vec3;
@@ -95,6 +99,7 @@ fn promote_other_analytic_face(
         Def::BoundaryPatch(d) => promote_boundary_patch_face(snap, d, n),
         Def::RuledSurface(d) => promote_ruled_surface_face(snap, d, before, n).map(|p| (p, None)),
         Def::Stitch(d) => promote_stitch_face(snap, d, fi, before, n),
+        Def::ThickenOffset(d) => promote_thicken_offset_face(snap, d, fi, before, n),
         _ => Err(format!("referenced feature {n:?} has no promotable face")),
     }
 }
@@ -232,4 +237,40 @@ fn stitch_local_face(
     }
     let local_ref = surface_body_ref_by_id(src_id, local_idx);
     resolve_surface_body_ref_before(snapshot, &local_ref, before_feature)
+}
+
+fn promote_thicken_offset_face(
+    snapshot: &DocumentSnapshot,
+    def: &ThickenOffsetDefinition,
+    face_index: usize,
+    before_feature: Option<FeatureId>,
+    name: &str,
+) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
+    let key = def.faces().get(face_index).or_else(|| def.faces().first());
+    let key = key.ok_or_else(|| format!("thickenOffset {name:?}: no source faces"))?;
+    let src_ref = thicken_source_ref(def.body_source(), key);
+    let (base, _) = resolve_surface_body_ref_before(snapshot, &src_ref, before_feature)?;
+    let dist = thicken_signed_distance(def);
+    let patch = if dist == 0.0 {
+        base
+    } else {
+        offset_surface(&base, dist)?
+    };
+    Ok((patch, None))
+}
+
+fn thicken_source_ref(body_source: FeatureId, key: &[u8]) -> SurfacingGeometryRef {
+    SurfacingGeometryRef::SurfaceBody {
+        feature: String::new(),
+        feature_id: Some(body_source),
+        face_index: 0,
+        reference_key: Some(crate::kernel::body_queries::hex_key(key)),
+    }
+}
+
+fn thicken_signed_distance(def: &ThickenOffsetDefinition) -> f64 {
+    match def.direction() {
+        ThickenDirection::Negative => -def.distance(),
+        ThickenDirection::Positive | ThickenDirection::Symmetric => def.distance(),
+    }
 }
