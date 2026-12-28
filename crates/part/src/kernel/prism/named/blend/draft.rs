@@ -134,16 +134,17 @@ fn try_draft_fallback(
     &(pull_dir, ref neutral_plane, angle_rad): &DraftFrame,
     err: String,
 ) -> Result<BlendCandidate, String> {
-    let fallback = super::draft_fallback::try_topology_changing_draft(
+    if request.angle_mode != DraftAngleMode::Absolute {
+        return Err(err);
+    }
+    super::draft_fallback::try_topology_changing_draft(
         input,
         (history, document, request.feature),
         (body, sources, request.faces),
         (pull_dir, neutral_plane, angle_rad),
-    );
-    match fallback {
-        Some(Ok(candidate)) => Ok(candidate),
-        _ => Err(err),
-    }
+    )
+    .and_then(Result::ok)
+    .ok_or(err)
 }
 
 fn draft_tolerance(
@@ -185,10 +186,47 @@ fn add_draft_face(
     let label = format_face_key_label(key, sources);
     let shape = named_face_source(sources, key, "draft face")?;
     let face = topods::face(shape).map_err(|c| format!("draft {label}: expected a face: {c}"))?;
+    let effective = effective_face_angle_rad(body, shape, &label, (pull_dir, angle_rad), req)?;
     maker
-        .add(&face, pull_dir, angle_rad, plane, req.tangent_propagation)
+        .add(&face, pull_dir, effective, plane, req.tangent_propagation)
         .map_err(|c| draft_add_err(&label, req.angle_deg, &c.to_string()))?;
     check_draft_add_done(maker, body, sources, &label)
+}
+
+fn effective_face_angle_rad(
+    body: &Shape,
+    shape: &Shape,
+    label: &str,
+    (pull_dir, angle_rad): (Direction3, f64),
+    req: &DraftRequest<'_>,
+) -> Result<f64, String> {
+    match req.angle_mode {
+        DraftAngleMode::Absolute => Ok(angle_rad),
+        DraftAngleMode::Relative => {
+            relative_face_angle_rad(body, shape, label, pull_dir, angle_rad)
+        }
+    }
+}
+
+fn relative_face_angle_rad(
+    body: &Shape,
+    shape: &Shape,
+    label: &str,
+    pull_dir: Direction3,
+    angle_rad: f64,
+) -> Result<f64, String> {
+    let frame = super::super::face_topology::planar_shape_frame(body, shape).map_err(|_| {
+        format!(
+            "draft {label}: Relative angle mode requires a planar face; errors during the part update"
+        )
+    })?;
+    let n = frame.normal();
+    let sin_cur = (n[0] * pull_dir.x() + n[1] * pull_dir.y() + n[2] * pull_dir.z())
+        .abs()
+        .clamp(0.0, 1.0);
+    let total_rad = sin_cur.asin() + angle_rad;
+    validate_angle_deg(total_rad.to_degrees())?;
+    Ok(total_rad)
 }
 
 fn draft_add_err(label: &str, angle_deg: f64, cause: &str) -> String {
@@ -367,7 +405,6 @@ fn validate_draft_pull(
     sources: &[(Vec<u8>, Shape)],
     request: &DraftRequest<'_>,
 ) -> Result<(), String> {
-    let _ = request.angle_mode;
     if !request.pull_direction.is_empty() {
         let _ = named_face_source(sources, request.pull_direction, "pull direction")?;
     } else if request.parting_plane.is_none() {

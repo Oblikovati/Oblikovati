@@ -25,11 +25,18 @@ use martensite_tkbrep::topods::Shape;
 use martensite_tkmath::gp::{Axis2, Direction3, Point3, Transform3};
 use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform};
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 
 const SCALE_EPSILON: f64 = 1e-12;
 
-/// The solids of a source, and the resolution of the first one.
-type SourceShapes = (Vec<Shape>, Option<PrismResolution>);
+/// One derived solid paired with its optional persistent source body key (`MaintainSolids`).
+type DerivedShape = (Option<Vec<u8>>, Shape);
+
+/// The solids of a source and the resolution of the first one.
+type SourceShapes = (Vec<DerivedShape>, Option<PrismResolution>);
+
+/// Exported source solids with their persistent body keys and optional resolution.
+type ExportedSolids<'a> = (Vec<(Vec<u8>, &'a Shape)>, Option<PrismResolution>);
 
 impl CertifiedNamedSolidEvaluator<'_> {
     pub(crate) fn evaluate_named_derived_part(
@@ -53,19 +60,18 @@ impl CertifiedNamedSolidEvaluator<'_> {
     fn build_derived_bodies(
         &mut self,
         feature: FeatureId,
-        shapes: Vec<Shape>,
+        shapes: Vec<DerivedShape>,
         res: Option<PrismResolution>,
         input: &ResolvedDerivedPart,
     ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         let inv_res = EvaluationFailureKind::InvalidResult;
         let mut bodies = Vec::with_capacity(shapes.len());
-        for (index, shape) in shapes.iter().enumerate() {
+        let mut used = BTreeSet::new();
+        for (source_key, shape) in &shapes {
             let moved = transform_derived_shape(shape, input)
                 .map_err(|c| derive_err(feature, inv_res, format!("derive transform: {c}")))?;
-            let output = u32::try_from(index).map_err(|_| {
-                derive_err(feature, inv_res, "derive body count exceeds u32".into())
-            })?;
-            bodies.push(self.build_derived_topology(feature, output, moved, res)?);
+            let ordinal = stable_body_ordinal(source_key.as_deref(), &mut used);
+            bodies.push(self.build_derived_topology(feature, ordinal, moved, res)?);
         }
         Ok(bodies)
     }
@@ -73,14 +79,14 @@ impl CertifiedNamedSolidEvaluator<'_> {
     fn build_derived_topology(
         &mut self,
         feature: FeatureId,
-        output: u32,
+        ordinal: u64,
         shape: Shape,
         res: Option<PrismResolution>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         let inv_ref = EvaluationFailureKind::InvalidReference;
-        let topo = BlendNamedTopology::from_import(
+        let topo = BlendNamedTopology::from_derived_with_ordinal(
             self.history,
-            (self.document, feature, output),
+            (self.document, feature, ordinal),
             shape,
             res,
         )
@@ -130,43 +136,65 @@ impl CertifiedNamedSolidEvaluator<'_> {
     }
 }
 
+fn stable_body_ordinal(source_key: Option<&[u8]>, used: &mut BTreeSet<u64>) -> u64 {
+    let mut ordinal = match source_key {
+        None => 1,
+        Some(bytes) => fnv1a_64(bytes).max(2),
+    };
+    while !used.insert(ordinal) {
+        ordinal = ordinal.wrapping_add(1).max(2);
+    }
+    ordinal
+}
+
+fn fnv1a_64(bytes: &[u8]) -> u64 {
+    const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+    const PRIME: u64 = 0x0000_0100_0000_01b3;
+    bytes
+        .iter()
+        .fold(OFFSET, |h, &b| (h ^ u64::from(b)).wrapping_mul(PRIME))
+}
+
 fn collect_by_style(
-    shapes: &[&Shape],
+    solids: &[(Vec<u8>, &Shape)],
     style: crate::feature::derived_part::DeriveStyle,
     name: &str,
-) -> Result<Vec<Shape>, String> {
-    if shapes.is_empty() {
+) -> Result<Vec<DerivedShape>, String> {
+    if solids.is_empty() {
         return Err(format!(
             "derive source {name:?} has 0 exported solid bodies: expected at least one"
         ));
     }
-    match style {
-        crate::feature::derived_part::DeriveStyle::MaintainSolids => {
-            Ok(shapes.iter().map(|s| (*s).clone()).collect())
-        }
-        _ => Ok(vec![join_solids(shapes, name)?]),
+    if style == crate::feature::derived_part::DeriveStyle::MaintainSolids {
+        return Ok(solids
+            .iter()
+            .map(|(k, s)| (Some(k.clone()), (*s).clone()))
+            .collect());
     }
+    let shapes: Vec<&Shape> = solids.iter().map(|(_, s)| *s).collect();
+    Ok(vec![(None, join_solids(&shapes, name)?)])
 }
 
-/// The solids that the source gives to other parts, and the resolution of the first one.
+/// The solids that the source gives to other parts (with persistent body keys),
+/// and the resolution of the first one.
 fn exported_solids<'a>(
     source: &DerivedSource,
     bodies: impl Iterator<Item = &'a NamedSolid>,
     history: &'a DocumentEditHistory,
-) -> Result<(Vec<&'a Shape>, Option<PrismResolution>), String> {
+) -> Result<ExportedSolids<'a>, String> {
     let scope = history.evaluation_scope();
-    let (mut shapes, mut resolution) = (Vec::new(), None);
+    let (mut solids, mut resolution) = (Vec::new(), None);
     for body in bodies.filter(|body| !body.is_surface()) {
         let key = body.body_reference_key(&scope, source.document)?;
         if source.withheld.contains(&hex_key(key)) {
             continue;
         }
-        if shapes.is_empty() {
+        if solids.is_empty() {
             resolution = resolution_of(body);
         }
-        shapes.push(body.native_shape(history, source.document)?);
+        solids.push((key.to_vec(), body.native_shape(history, source.document)?));
     }
-    Ok((shapes, resolution))
+    Ok((solids, resolution))
 }
 
 fn resolution_of(body: &NamedSolid) -> Option<PrismResolution> {

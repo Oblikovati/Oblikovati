@@ -241,9 +241,9 @@ fn sample_polyline_boundary(cvs: &[[f64; 3]]) -> Vec<[f64; 3]> {
     for &p in cvs {
         push_distinct_point(&mut pts, p);
     }
-    if pts.len() >= 2
-        && vec3::norm(vec3::sub(*pts.last().unwrap(), pts[0]))
-            <= crate::tolerances::SOLVER_RELATIVE_TOL
+    if let (Some(&first), Some(&last)) = (pts.first(), pts.last())
+        && pts.len() >= 2
+        && vec3::norm(vec3::sub(last, first)) <= crate::tolerances::SOLVER_RELATIVE_TOL
     {
         pts.pop();
     }

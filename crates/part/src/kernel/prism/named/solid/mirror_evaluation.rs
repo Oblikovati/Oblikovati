@@ -203,36 +203,16 @@ impl CertifiedNamedSolidEvaluator<'_> {
         use ResolvedMirrorFeatureKind as K;
         let (p, m) = (input.plane, input.compute_method);
         match input.target {
-            K::Emboss { source, emboss } => {
-                self.evaluate_mirror_emboss(f, b, source, emboss, (p, m))
-            }
-            K::Surfacing { source } => self.evaluate_mirror_surfacing(f, b, source, p),
-            other => self.evaluate_mirror_dressup(f, b, other, (p, m)),
+            K::Emboss { source, emboss } => self.mirror_emboss(f, b, source, emboss, (p, m)),
+            K::Surfacing { source } => self.mirror_surfacing(f, b, source, p),
+            K::Chamfer { source, chamfer } => self.mirror_chamfer(f, b, source, &chamfer, p, m),
+            K::Fillet { source, fillet } => self.mirror_fillet(f, b, source, &fillet, p, m),
+            K::Draft { source, draft } => self.mirror_draft(f, b, source, &draft, p, m),
+            K::Hole { face, hole } => self.mirror_hole(f, b, face, &hole, p, m),
         }
     }
 
-    fn evaluate_mirror_dressup(
-        &mut self,
-        f: FeatureId,
-        b: &NamedSolid,
-        target: ResolvedMirrorFeatureKind<'_>,
-        (p, m): (ResolvedMirrorPlane, MirrorComputeMethod),
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        use ResolvedMirrorFeatureKind as K;
-        match target {
-            K::Chamfer { source, chamfer } => {
-                self.evaluate_mirror_chamfer(f, b, source, &chamfer, p, m)
-            }
-            K::Fillet { source, fillet } => {
-                self.evaluate_mirror_fillet(f, b, source, &fillet, p, m)
-            }
-            K::Draft { source, draft } => self.evaluate_mirror_draft(f, b, source, &draft, p, m),
-            K::Hole { face, hole } => self.evaluate_mirror_hole(f, b, face, &hole, p, m),
-            _ => unreachable!(),
-        }
-    }
-
-    fn evaluate_mirror_surfacing(
+    fn mirror_surfacing(
         &mut self,
         feature: FeatureId,
         body: &NamedSolid,
@@ -243,7 +223,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         self.mirror_new_surface(feature, body, source.0, transform)
     }
 
-    fn evaluate_mirror_emboss(
+    fn mirror_emboss(
         &mut self,
         feature: FeatureId,
         body: &NamedSolid,
@@ -281,7 +261,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .map_err(fail)
     }
 
-    fn evaluate_mirror_chamfer(
+    fn mirror_chamfer(
         &mut self,
         feature: FeatureId,
         body: &NamedSolid,
@@ -297,7 +277,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         self.mirror_empty_blend_fallback(feature, body, compute_method)
     }
 
-    fn evaluate_mirror_fillet(
+    fn mirror_fillet(
         &mut self,
         feature: FeatureId,
         body: &NamedSolid,
@@ -337,7 +317,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         self.preserve_body_identity(feature, body)
     }
 
-    fn evaluate_mirror_draft(
+    fn mirror_draft(
         &mut self,
         feature: FeatureId,
         body: &NamedSolid,
@@ -358,7 +338,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         self.preserve_body_identity(feature, body)
     }
 
-    fn evaluate_mirror_hole(
+    fn mirror_hole(
         &mut self,
         feature: FeatureId,
         body: &NamedSolid,

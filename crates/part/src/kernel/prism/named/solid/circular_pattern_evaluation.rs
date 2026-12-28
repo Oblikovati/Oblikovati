@@ -6,11 +6,13 @@ use super::*;
 use crate::{
     feature::{
         FeatureId,
+        chamfer_options::ResolvedChamfer,
         circular_pattern::{
             CircularPatternOrientation, ResolvedCircularPatternFeature,
-            ResolvedCircularPatternFeatureKind,
+            ResolvedCircularPatternFeatureKind as K,
         },
         extrusion_pattern::ExtrusionPatternOccurrence,
+        fillet_options::ResolvedFillet,
         sketch_emboss::ResolvedSketchEmboss,
     },
     identity::SemanticReferenceName,
@@ -19,7 +21,9 @@ use crate::{
 const OCCURRENCE_FAILURE: &str =
     "Edit circular pattern failed: one or more feature occurrences failed to execute.";
 
-type CircularEmbossCtx = (FeatureId, CircularPatternOrientation, Option<[f64; 3]>);
+type CircTarget<'a> = (FeatureId, &'a NamedSolid, &'a [ExtrusionPatternOccurrence]);
+type CircCtx = (CircularPatternOrientation, Option<[f64; 3]>);
+type CircResult = Result<NamedSolid, PartFeatureFailure<EvaluationFailure>>;
 
 impl CertifiedNamedSolidEvaluator<'_> {
     pub(super) fn evaluate_named_circular_pattern_feature(
@@ -27,79 +31,66 @@ impl CertifiedNamedSolidEvaluator<'_> {
         f: FeatureId,
         body: &NamedSolid,
         input: ResolvedCircularPatternFeature<'_>,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> CircResult {
         if input.occurrences.is_empty() {
             return self.preserve_body_identity(f, body);
         }
         let occ = &input.occurrences;
         let ctx = (input.orientation, input.base_point);
-        self.dispatch_circular_target(f, body, input.target, ctx, occ)
+        self.dispatch_circular_target((f, body, occ), input.target, ctx)
     }
 
     fn dispatch_circular_target(
         &mut self,
-        f: FeatureId,
-        body: &NamedSolid,
-        target: ResolvedCircularPatternFeatureKind<'_>,
-        (orient, base): (CircularPatternOrientation, Option<[f64; 3]>),
-        occ: &[ExtrusionPatternOccurrence],
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        use ResolvedCircularPatternFeatureKind as K;
+        (f, b, occ): CircTarget<'_>,
+        target: K<'_>,
+        ctx: CircCtx,
+    ) -> CircResult {
         match target {
-            K::Emboss { source, emboss } => {
-                self.evaluate_circular_emboss(f, body, emboss, (source, orient, base), occ)
-            }
-            K::Fillet { .. } => self.dispatch_circular_fillet(f, body, target, occ),
-            K::Chamfer { .. } => self.dispatch_circular_chamfer(f, body, target, occ),
+            K::Emboss { source, emboss } => self.circ_emboss(f, b, emboss, (source, ctx), occ),
+            K::Fillet {
+                source,
+                fillet,
+                edges,
+            } => self.circ_fillet(f, b, (source, fillet, edges), occ),
+            K::Chamfer {
+                source,
+                chamfer,
+                edges,
+            } => self.circ_chamfer(f, b, (source, chamfer, edges), occ),
         }
     }
 
-    fn dispatch_circular_fillet(
+    fn circ_fillet(
         &mut self,
         f: FeatureId,
         body: &NamedSolid,
-        target: ResolvedCircularPatternFeatureKind<'_>,
+        (source, fillet, edges): (FeatureId, ResolvedFillet, usize),
         occ: &[ExtrusionPatternOccurrence],
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let ResolvedCircularPatternFeatureKind::Fillet {
-            source,
-            fillet,
-            edges,
-        } = target
-        else {
-            unreachable!()
-        };
-        let s = blend_src(source, fillet.radius, edges);
-        self.evaluate_fillet_pattern(f, body, s, fillet, occ)
+        let src = blend_src(source, fillet.radius, edges);
+        self.evaluate_fillet_pattern(f, body, src, fillet, occ)
     }
 
-    fn dispatch_circular_chamfer(
+    fn circ_chamfer(
         &mut self,
         f: FeatureId,
         body: &NamedSolid,
-        target: ResolvedCircularPatternFeatureKind<'_>,
+        (source, chamfer, edges): (FeatureId, ResolvedChamfer, usize),
         occ: &[ExtrusionPatternOccurrence],
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let ResolvedCircularPatternFeatureKind::Chamfer {
-            source,
-            chamfer,
-            edges,
-        } = target
-        else {
-            unreachable!()
-        };
-        let s = blend_src(source, chamfer.distance, edges);
-        self.evaluate_chamfer_pattern(f, body, s, chamfer, occ)
+        let src = blend_src(source, chamfer.distance, edges);
+        self.evaluate_chamfer_pattern(f, body, src, chamfer, occ)
     }
 
-    fn evaluate_circular_emboss(
+    fn circ_emboss(
         &mut self,
         f: FeatureId,
         body: &NamedSolid,
         emboss: ResolvedSketchEmboss<'_>,
-        (src, orient, base): CircularEmbossCtx,
+        (src, (orient, base)): (FeatureId, CircCtx),
         occ: &[ExtrusionPatternOccurrence],
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> CircResult {
         let anchor = base.unwrap_or(emboss.sketch.plane.recipe().origin);
         let (par, seed, op) =
             self.evaluate_emboss_seed(f, body, src, emboss, OCCURRENCE_FAILURE)?;

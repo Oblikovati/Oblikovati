@@ -52,7 +52,7 @@ pub(super) const FIELDS: &[FieldBlueprint] = &[
 /// The field that a number on the command line changes in this mode.
 pub(crate) fn primary_quantity(mode: Option<&str>) -> Option<&'static str> {
     match mode {
-        Some("Move") => Some("distance"),
+        Some("Move" | "Size") => Some("distance"),
         Some("Rotate") => Some("angle"),
         Some("Delete") => None,
         _ => Some("scale"),
@@ -100,6 +100,7 @@ fn fill_mode_args(
             args["direction"] = json!(input.axis("axis")?.direction);
             args["distance"] = json!(input.expression("distance")?);
         }
+        "size" => args["distance"] = json!(input.expression("distance")?),
         "rotate" => fill_rotate_args(input, args)?,
         "scale" => args["scale"] = json!(input.number("scale")?),
         _ => {}

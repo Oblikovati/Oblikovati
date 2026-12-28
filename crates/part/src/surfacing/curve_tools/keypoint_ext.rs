@@ -63,8 +63,13 @@ fn endpoint_gaps(a: &NurbsCurve3D, b: &NurbsCurve3D) -> [f64; 4] {
 
 fn merge_join_poles(a: &NurbsCurve3D, b: &NurbsCurve3D) -> Result<Vec<[f64; 3]>, String> {
     let mut poles = a.control_points.clone();
-    let last = *poles.last().ok_or_else(|| "empty curve_a".to_string())?;
-    *poles.last_mut().unwrap() = vec3::lerp(last, b.control_points[0], 0.5);
+    let Some(last) = poles.last_mut() else {
+        return Err("empty curve_a".to_string());
+    };
+    let Some(&first_b) = b.control_points.first() else {
+        return Err("empty curve_b".to_string());
+    };
+    *last = vec3::lerp(*last, first_b, 0.5);
     poles.extend_from_slice(&b.control_points[1..]);
     Ok(poles)
 }

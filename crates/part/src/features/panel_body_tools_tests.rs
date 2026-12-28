@@ -80,9 +80,24 @@ fn direct_edit_refuses_inputs_that_it_cannot_use() {
     let side = part.face([2.0, 0.5, 1.0], [1.0, 0.0, 0.0]);
     let on_body = |mode| [("target", selected([BOX])), ("mode", chosen(mode))];
     part.assert_panel_refused(Kind::DirectEdit, &on_body("Delete"), "face");
+    part.assert_panel_refused(Kind::DirectEdit, &on_body("Size"), "face");
     part.assert_panel_refused(Kind::DirectEdit, &on_body("Move"), "axis");
     part.assert_panel_refused(Kind::DirectEdit, &[("target", selected([&side]))], "faces");
     part.assert_panel_refused(Kind::DirectEdit, &[], "target");
+}
+
+#[test]
+fn direct_edit_size_offsets_selected_face() {
+    let mut part = box_part();
+    let side = part.face([2.0, 0.5, 1.0], [1.0, 0.0, 0.0]);
+    let grow = [
+        ("target", selected([&side])),
+        ("mode", chosen("Size")),
+        ("distance", typed("5 mm")),
+    ];
+    part.panel(Kind::DirectEdit, &grow);
+    part.assert_volume(3.0);
+    part.face([2.5, 0.5, 1.0], [1.0, 0.0, 0.0]);
 }
 
 #[test]

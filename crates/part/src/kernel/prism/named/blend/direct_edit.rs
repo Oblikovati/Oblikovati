@@ -11,8 +11,7 @@ use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIGTransform, BRepBuild
 const SCALE_EPSILON: f64 = 1e-12;
 const LINEAR_EPSILON: f64 = 1e-12;
 const ANGLE_EPSILON: f64 = 1e-12;
-const FACE_EDIT_EXPECTED: &str =
-    "an edit of the whole body, a move of flat faces, or a delete of faces as the only step";
+const FACE_EDIT_EXPECTED: &str = "an edit of the whole body, a move of flat faces, a size offset of faces, or a delete of faces as the only step";
 
 impl NamedSolid {
     /// Apply ordered Direct Edit operations to a detached current solid (#3918).
@@ -113,7 +112,8 @@ fn selected_shapes(
 ) -> Result<Vec<Shape>, String> {
     let mode = op.mode().label();
     let faces = match op {
-        DirectEditOperationKind::Move { faces, .. } => faces,
+        DirectEditOperationKind::Move { faces, .. }
+        | DirectEditOperationKind::Size { faces, .. } => faces,
         DirectEditOperationKind::Rotate { faces, .. } if !faces.is_empty() => {
             return Err(format!(
                 "direct edit {mode} of {} faces: expected {FACE_EDIT_EXPECTED}",
@@ -144,44 +144,50 @@ fn resolve_selected_faces(
 }
 
 fn apply_operation(
-    shape: &Shape,
-    tracked: &[Shape],
+    s: &Shape,
+    t: &[Shape],
     (op, faces): (&DirectEditOperationKind, &[Shape]),
 ) -> Result<(Shape, Vec<Shape>), String> {
-    use DirectEditOperationKind as Op;
-    match op {
-        Op::Scale { .. } => apply_scale_variant(shape, tracked, op),
-        Op::Move { translation, .. } => apply_move_op(shape, tracked, faces, *translation),
-        Op::Rotate { .. } => apply_rotate_variant(shape, tracked, op),
-        Op::Size { .. } | Op::Delete { .. } => Err(format!(
+    if let Some(res) = try_apply_scale(s, t, op).or_else(|| try_apply_rotate(s, t, op)) {
+        return res;
+    }
+    match *op {
+        DirectEditOperationKind::Move { translation, .. } => {
+            apply_move_op(s, t, faces, translation)
+        }
+        DirectEditOperationKind::Size { offset, .. } => apply_size_op(s, t, faces, offset),
+        _ => Err(format!(
             "direct edit {}: expected {FACE_EDIT_EXPECTED}",
             op.mode().label()
         )),
     }
 }
 
-fn apply_rotate_variant(
+fn apply_size_op(
     shape: &Shape,
     tracked: &[Shape],
-    op: &DirectEditOperationKind,
+    faces: &[Shape],
+    offset: f64,
 ) -> Result<(Shape, Vec<Shape>), String> {
-    let DirectEditOperationKind::Rotate {
-        origin,
-        axis,
-        angle_deg,
-        ..
-    } = *op
-    else {
-        unreachable!()
-    };
-    apply_rotate_op(shape, tracked, origin, axis, angle_deg)
+    if !offset.is_finite() {
+        return Err(format!(
+            "direct edit size {offset:?}: expected a finite offset"
+        ));
+    }
+    if faces.is_empty() {
+        return Err("direct edit size: expected at least one face".into());
+    }
+    if offset.abs() <= LINEAR_EPSILON {
+        return Ok((shape.clone(), tracked.to_vec()));
+    }
+    super::face_offset::size_faces(shape, tracked, faces, offset)
 }
 
-fn apply_scale_variant(
-    shape: &Shape,
-    tracked: &[Shape],
+fn try_apply_scale(
+    s: &Shape,
+    t: &[Shape],
     op: &DirectEditOperationKind,
-) -> Result<(Shape, Vec<Shape>), String> {
+) -> Option<Result<(Shape, Vec<Shape>), String>> {
     let DirectEditOperationKind::Scale {
         mode,
         uniform,
@@ -189,12 +195,29 @@ fn apply_scale_variant(
         base,
     } = *op
     else {
-        unreachable!()
+        return None;
     };
-    apply_scale_op(shape, tracked, mode, uniform, factors, base)
+    Some(scale_op(s, t, mode, uniform, factors, base))
 }
 
-fn apply_scale_op(
+fn try_apply_rotate(
+    s: &Shape,
+    t: &[Shape],
+    op: &DirectEditOperationKind,
+) -> Option<Result<(Shape, Vec<Shape>), String>> {
+    let DirectEditOperationKind::Rotate {
+        origin,
+        axis,
+        angle_deg,
+        ..
+    } = *op
+    else {
+        return None;
+    };
+    Some(rotate_op(s, t, origin, axis, angle_deg))
+}
+
+fn scale_op(
     shape: &Shape,
     tracked: &[Shape],
     mode: DirectEditScaleMode,
@@ -229,7 +252,7 @@ fn apply_move_op(
     apply_rigid_transform(shape, tracked, trsf, false)
 }
 
-fn apply_rotate_op(
+fn rotate_op(
     shape: &Shape,
     tracked: &[Shape],
     origin: [f64; 3],

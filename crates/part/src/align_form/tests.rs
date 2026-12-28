@@ -99,3 +99,88 @@ fn align_form_refuses_part_without_freeform_body() {
         .unwrap_err();
     assert!(err.to_string().contains("freeform"), "{err}");
 }
+
+#[test]
+fn align_form_resolves_custom_work_plane_and_work_point_anchor() {
+    use crate::{
+        feature::{
+            work_geometry::DatumLength,
+            work_point::{WorkPointConstruction, WorkPointDefinition},
+        },
+        sketch::SketchPlane,
+    };
+
+    let mut doc = part_with_freeform_box();
+    let plane = SketchPlane::from_directions(
+        [0.0, 0.0, 5.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        Default::default(),
+    )
+    .unwrap();
+    let wp_id = doc
+        .append_feature("OffsetZ5", PartFeatureDefinition::work_plane_fixed(plane))
+        .unwrap();
+    let pt = WorkPointDefinition::new(WorkPointConstruction::Grounded([
+        DatumLength::Constant(1.0),
+        DatumLength::Constant(2.0),
+        DatumLength::Constant(1.5),
+    ]))
+    .unwrap();
+    let pt_id = doc
+        .append_feature("AnchorPt", PartFeatureDefinition::WorkPoint(Box::new(pt)))
+        .unwrap();
+
+    let eval = PartEvaluationService::new().evaluate(&mut doc).unwrap();
+    let mut tool = doc.editor(COMMAND, &eval).unwrap();
+    tool.on_panel_edit("mode", PanelValue::Choice("Vertex".into()));
+    tool.on_panel_edit(
+        "geometry",
+        PanelValue::Selection(vec![format!("point/{}", pt_id.0)]),
+    );
+    tool.on_panel_edit(
+        "target_plane",
+        PanelValue::Selection(vec![format!("plane/{}", wp_id.0)]),
+    );
+    doc.adopt_editor(COMMAND, &tool.commit_values()).unwrap();
+
+    let feature_id = doc.features().features()[0].id().0;
+    let edits = doc.freeform_cage(feature_id).expect("cage edits persisted");
+    let dz = edits.vertex_offsets[&0][2];
+    assert!(
+        (dz - 3.5).abs() < 1e-6,
+        "expected anchor z=1.5 shifted onto work plane z=5.0 (dz=3.5), got {dz}"
+    );
+}
+
+#[test]
+fn align_form_resolves_face_pick_and_refuses_unresolvable_pick() {
+    let mut doc = part_with_freeform_box();
+    let eval = PartEvaluationService::new().evaluate(&mut doc).unwrap();
+    let mut tool = doc.editor(COMMAND, &eval).unwrap();
+    tool.on_panel_edit("mode", PanelValue::Choice("Vertex".into()));
+    tool.on_panel_edit(
+        "geometry",
+        PanelValue::Selection(vec!["freeform/0/face/0".into()]),
+    );
+    tool.on_panel_edit(
+        "target_plane",
+        PanelValue::Selection(vec!["origin/plane/yz".into()]),
+    );
+    doc.adopt_editor(COMMAND, &tool.commit_values()).unwrap();
+
+    let mut bad_tool = doc.editor(COMMAND, &eval).unwrap();
+    bad_tool.on_panel_edit("mode", PanelValue::Choice("Vertex".into()));
+    bad_tool.on_panel_edit(
+        "geometry",
+        PanelValue::Selection(vec!["viewport/unknown-entity".into()]),
+    );
+    bad_tool.on_panel_edit(
+        "target_plane",
+        PanelValue::Selection(vec!["origin/plane/yz".into()]),
+    );
+    let err = doc
+        .adopt_editor(COMMAND, &bad_tool.commit_values())
+        .unwrap_err();
+    assert!(err.to_string().contains("geometry"), "{err}");
+}
