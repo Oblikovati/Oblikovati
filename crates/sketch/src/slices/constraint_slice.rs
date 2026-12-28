@@ -85,7 +85,11 @@ impl CommandSlice for SketchConstraintSlice {
         let mut desc = CommandDescriptor::builtin(meta.command_id, meta.label);
         desc.ribbon = PART_RIBBON;
         desc.tab = "Sketch".into();
-        desc.category = "Constrain".into();
+        desc.category = if self.kind == SketchConstraintKind::Perpendicular {
+            "Sketch > Constrain > Perpendicular".into()
+        } else {
+            "Constrain".into()
+        };
         desc.alias = meta.aliases.first().copied().unwrap_or_default().into();
         desc.button_style = LARGE_ICON_BUTTON;
         desc.availability = CommandAvailability::RequiresEnvironment(SKETCH_ENVIRONMENT);
