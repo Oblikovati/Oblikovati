@@ -93,8 +93,8 @@ const SKETCH3D_PANEL_META: &[(Sketch3DPanelKind, &str, &str, &str)] = &[
     (
         Sketch3DPanelKind::IntersectionCurve,
         "Sketch3D.IntersectionCurve",
-        "Intersection Curve",
-        "Select two faces, surfaces, or planes to intersect",
+        "3D Intersection Curve",
+        "Select face, surface, or plane for 3D intersection curve.",
     ),
     (
         Sketch3DPanelKind::ProjectToSurface,
@@ -230,16 +230,39 @@ impl Sketch3DPanelKind {
         };
         let mut spec = PropertyPanelSpec::new(self.command_id(), title);
         spec.sections.push(panel_section_for(self));
+        if self == Self::SilhouetteCurve {
+            spec.sections.push(silhouette_exclusion_section());
+        }
+        if self == Self::ProjectToSurface {
+            spec.disabled_fields.insert("direction".into());
+        }
         spec
     }
 }
 
 fn panel_section_for(kind: Sketch3DPanelKind) -> PanelSection {
+    let title = match kind {
+        Sketch3DPanelKind::IntersectionCurve => "Define Intersecting Geometry",
+        _ => "Input Geometry",
+    };
     PanelSection {
         id: "sketch3d_inputs".into(),
-        title: "Input Geometry".into(),
+        title: title.into(),
         collapsed: false,
         controls: panel_controls_for(kind),
+    }
+}
+
+fn silhouette_exclusion_section() -> PanelSection {
+    PanelSection {
+        id: "silhouette_exclusion".into(),
+        title: "Exclusion".into(),
+        collapsed: false,
+        controls: vec![
+            selector("excludeFaces", "Faces", SelectorKind::Face, 0, None),
+            toggle("excludeStraightFaces", "Exclude straight faces", false),
+            toggle("excludeInternalFaces", "Exclude internal faces", false),
+        ],
     }
 }
 
@@ -355,20 +378,8 @@ fn include_geometry_controls() -> Vec<PanelControlSpec> {
 
 fn intersection_controls() -> Vec<PanelControlSpec> {
     vec![
-        selector(
-            "firstSet",
-            "First Surface / Face",
-            SelectorKind::Face,
-            1,
-            None,
-        ),
-        selector(
-            "secondSet",
-            "Second Surface / Plane",
-            SelectorKind::Face,
-            1,
-            None,
-        ),
+        selector("firstSet", "1", SelectorKind::Face, 1, None),
+        selector("secondSet", "2", SelectorKind::Face, 1, None),
     ]
 }
 

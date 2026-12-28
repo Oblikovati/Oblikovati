@@ -4,7 +4,7 @@
 use super::*;
 use crate::spatial_sketch::{
     SpatialSketchDimension, SpatialSketchDimensionKind, SpatialSketchRecipe,
-    connected_lines_shared_vertex, resize_arc_to_radius, resize_segment_to_length,
+    connected_lines_shared_vertex_in, resize_arc_to_radius, resize_segment_to_length,
     rotate_connected_endpoint_to_angle,
 };
 use oblikovati_api::types::*;
@@ -94,15 +94,36 @@ fn build_dimension(
     request: &AddSketch3DDimensionArgs,
 ) -> Result<(SpatialSketchDimension, f64), Error> {
     let refs = request.entities.as_deref().unwrap_or(&[]);
-    let (k, expr) = (request.kind.as_str(), request.expression.as_str());
-    if k == DIM3_D_LINE_LENGTH.0.as_ref() {
-        build_length_dim(params, recipe, id, name, refs, expr)
-    } else if k == DIM3_D_RADIUS.0.as_ref() {
+    let (expr, driven) = unwrap_driven_expr(&request.expression);
+    let (mut dim, wire_val) =
+        dispatch_dimension(params, recipe, (id, name, &request.kind), (refs, expr))?;
+    dim.driven = driven;
+    Ok((dim, wire_val))
+}
+
+fn unwrap_driven_expr(raw: &str) -> (&str, bool) {
+    let trimmed = raw.trim();
+    trimmed
+        .strip_prefix('(')
+        .and_then(|s| s.strip_suffix(')'))
+        .map_or((trimmed, false), |inner| (inner.trim(), true))
+}
+
+fn dispatch_dimension(
+    params: &ParameterSheet,
+    recipe: &mut SpatialSketchRecipe,
+    (id, name, kind): (SketchEntityId, String, &str),
+    (refs, expr): (&[u64], &str),
+) -> Result<(SpatialSketchDimension, f64), Error> {
+    let is_arc = refs.len() == 1 && recipe.arcs.iter().any(|a| a.id == SketchEntityId(refs[0]));
+    if kind == DIM3_D_RADIUS.0.as_ref() || (kind == DIM3_D_LINE_LENGTH.0.as_ref() && is_arc) {
         build_radius_dim(params, recipe, id, name, refs, expr)
-    } else if k == DIM3_D_TWO_LINE_ANGLE.0.as_ref() {
+    } else if kind == DIM3_D_LINE_LENGTH.0.as_ref() {
+        build_length_dim(params, recipe, id, name, refs, expr)
+    } else if kind == DIM3_D_TWO_LINE_ANGLE.0.as_ref() {
         build_angle_dim(params, recipe, id, name, refs, expr)
     } else {
-        Err(unsupported_dim_kind(k))
+        Err(unsupported_dim_kind(kind))
     }
 }
 
@@ -364,7 +385,7 @@ fn apply_two_line_angle(
     angle_deg: f64,
 ) -> Result<[f64; 3], Error> {
     let (l1, l2) = (find_line(recipe, l1_id)?, find_line(recipe, l2_id)?);
-    let (shared, other1, other2) = shared_line_vertex(l1, l2, l1_id, l2_id)?;
+    let (shared, other1, other2) = shared_line_vertex(recipe, l1, l2, l1_id, l2_id)?;
     let (vertex, p1, p2) = (
         point_pos(recipe, shared)?,
         point_pos(recipe, other1)?,
@@ -376,12 +397,13 @@ fn apply_two_line_angle(
 }
 
 fn shared_line_vertex(
+    recipe: &SpatialSketchRecipe,
     l1: crate::spatial_sketch::SpatialSketchLine,
     l2: crate::spatial_sketch::SpatialSketchLine,
     l1_id: SketchEntityId,
     l2_id: SketchEntityId,
 ) -> Result<(SketchEntityId, SketchEntityId, SketchEntityId), Error> {
-    connected_lines_shared_vertex(l1, l2).ok_or_else(|| {
+    connected_lines_shared_vertex_in(recipe, l1, l2).ok_or_else(|| {
         Error(format!(
             "sketch3d: twoLineAngle lines [{}, {}] do not share a vertex (expected two connected lines)",
             l1_id.0, l2_id.0

@@ -262,6 +262,7 @@ fn draw_lifecycle_buttons(
     (can_ok, can_apply): (bool, bool),
     events: &mut Vec<PropertyPanelEvent>,
 ) {
+    draw_panel_help_button(ui, spec);
     let ok = format!("{}##panel-ok", spec.actions.ok_label);
     let cancel = format!("{}##panel-cancel", spec.actions.cancel_label);
     draw_action_button(ui, &ok, can_ok, PropertyPanelEvent::Ok, events);
@@ -271,6 +272,44 @@ fn draw_lifecycle_buttons(
     ui.same_line();
     let cancel_ev = PropertyPanelEvent::Cancel;
     draw_action_button(ui, &cancel, spec.actions.can_cancel, cancel_ev, events);
+    draw_driven_close_button(ui, spec, can_ok, events);
+}
+
+fn draw_panel_help_button(ui: &Ui, spec: &PropertyPanelSpec) {
+    if matches!(
+        spec.command_id.as_str(),
+        "Sketch3D.ProjectToSurface" | "Sketch3D.IntersectionCurve" | "Sketch3D.SilhouetteCurve"
+    ) {
+        let _ = ui.push_button("Help##panel-help");
+        ui.same_line();
+    }
+}
+
+fn draw_driven_close_button(
+    ui: &Ui,
+    spec: &PropertyPanelSpec,
+    can_ok: bool,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    if is_driven_spatial_dimension(spec) {
+        ui.same_line();
+        draw_action_button(
+            ui,
+            "Close Editor##panel-x-driven",
+            can_ok,
+            PropertyPanelEvent::Ok,
+            events,
+        );
+    }
+}
+
+fn is_driven_spatial_dimension(spec: &PropertyPanelSpec) -> bool {
+    spec.command_id == "Sketch3D.Dimension"
+        && spec
+            .sections
+            .iter()
+            .flat_map(|s| &s.controls)
+            .any(|c| matches!(c, PanelControlSpec::Toggle { id, checked: true, .. } if id == "driven"))
 }
 
 fn draw_action_button(

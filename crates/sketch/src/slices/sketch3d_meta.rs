@@ -175,7 +175,7 @@ pub(super) const SKETCH3D_META: &[Sketch3DMeta] = &[
         METHOD_SKETCH3_D_INCLUDE,
     ),
     entry(
-        ("Sketch3D.Dimension", "3D Dimension", "DIMENSION3D"),
+        ("Sketch3D.Dimension", "Dimension", "DIMENSION3D"),
         &["DIMENSION3D"],
         "Select geometry to dimension",
         "DIMENSION3D",

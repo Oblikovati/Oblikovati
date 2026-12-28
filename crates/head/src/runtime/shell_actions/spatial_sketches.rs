@@ -25,6 +25,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch3D.Finish" => self.finish_spatial_sketch()?,
             "Sketch3D.Construction" => self.toggle_spatial_construction()?,
             "Sketch3D.PolygonVisibility" => self.toggle_spatial_polygon_visibility()?,
+            "Sketch3D.DrivenDimension" => self.toggle_spatial_driven_dimension()?,
+            "Sketch3D.Dimension" if self.is_spatial_driven_dimension() => {
+                self.open_driven_spatial_dimension();
+            }
             _ => return Ok(false),
         }
         Ok(true)
@@ -107,6 +111,45 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.status_message = "Ready".into();
         Ok(())
+    }
+
+    fn toggle_spatial_driven_dimension(&mut self) -> Result<(), String> {
+        let next = !self.is_spatial_driven_dimension();
+        let args = SetCommandStateArgs {
+            id: "Sketch3D.DrivenDimension".into(),
+            active: next,
+            ..Default::default()
+        };
+        self.run_request(&WireRequest::new(METHOD_COMMANDS_SET_STATE, &args)?)?;
+        self.status_message = if next {
+            "Driven Dimension enabled".into()
+        } else {
+            "Driven Dimension disabled".into()
+        };
+        Ok(())
+    }
+
+    fn is_spatial_driven_dimension(&self) -> bool {
+        self.workspace
+            .catalog()
+            .get("Sketch3D.DrivenDimension")
+            .is_some_and(|d| d.active)
+    }
+
+    fn open_driven_spatial_dimension(&mut self) {
+        use oblikovati_command_core::{PanelControlSpec, ToolLaunchMode};
+        use oblikovati_gui::Sketch3DPanelKind;
+        self.open_sketch3d_panel(Sketch3DPanelKind::Dimension, ToolLaunchMode::Create);
+        if let Some(mut spec) = self.shell.property_panel().active_spec().cloned() {
+            for control in spec.sections.iter_mut().flat_map(|s| &mut s.controls) {
+                if let PanelControlSpec::Toggle { id, checked, .. } = control
+                    && id == "driven"
+                {
+                    *checked = true;
+                }
+            }
+            self.shell.property_panel_mut().update_spec(spec);
+        }
     }
 
     /// The 3D sketch that is open in the active part.

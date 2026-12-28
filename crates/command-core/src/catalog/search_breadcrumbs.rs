@@ -39,6 +39,22 @@ const EXTRA_SEARCH_ENTRIES: &[SearchEntry] = &[
         keywords: &["perpendicular", "route"],
     },
     SearchEntry {
+        id: "Route.Dimension",
+        display_name: "Dimension",
+        tab: "Route",
+        category: "Constrain",
+        environment: None,
+        keywords: &["dimension", "route"],
+    },
+    SearchEntry {
+        id: "Sketch3D.DrivenDimension",
+        display_name: "Driven Dimension",
+        tab: "3D Sketch",
+        category: "Format",
+        environment: Some(SKETCH3_D_ENVIRONMENT),
+        keywords: &["driven", "dimension"],
+    },
+    SearchEntry {
         id: "WorkAxis.OnLineOrEdge",
         display_name: "On Line or Edge",
         tab: "3D Model",

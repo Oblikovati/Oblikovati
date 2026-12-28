@@ -132,6 +132,29 @@ pub fn connected_lines_shared_vertex(
     }
 }
 
+/// Find the shared vertex between two connected spatial lines, matching either by shared
+/// point identity or by coincident 3D endpoint coordinates within tolerance.
+pub fn connected_lines_shared_vertex_in(
+    recipe: &super::SpatialSketchRecipe,
+    first: SpatialSketchLine,
+    second: SpatialSketchLine,
+) -> Option<(SketchEntityId, SketchEntityId, SketchEntityId)> {
+    if let Some(found) = connected_lines_shared_vertex(first, second) {
+        return Some(found);
+    }
+    let tol = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
+    for (i, &a_id) in first.endpoints.iter().enumerate() {
+        let a_pos = super::solve::get_pt(recipe, a_id)?;
+        for (j, &b_id) in second.endpoints.iter().enumerate() {
+            let b_pos = super::solve::get_pt(recipe, b_id)?;
+            if crate::vec3::dist(a_pos, b_pos) <= tol {
+                return Some((a_id, first.endpoints[1 - i], second.endpoints[1 - j]));
+            }
+        }
+    }
+    None
+}
+
 /// Rotate `p2` around `vertex` in the plane of `(p1 - vertex, p2 - vertex)` so that
 /// the included angle between `p1 - vertex` and `new_p2 - vertex` equals `target_deg`,
 /// preserving `|p2 - vertex|`.
@@ -312,7 +335,7 @@ fn angle_vertex_positions(
 ) -> Option<(SketchEntityId, [[f64; 3]; 3])> {
     let l1 = *recipe.lines.iter().find(|l| l.id == l1_id)?;
     let l2 = *recipe.lines.iter().find(|l| l.id == l2_id)?;
-    let (shared, other1, other2) = connected_lines_shared_vertex(l1, l2)?;
+    let (shared, other1, other2) = connected_lines_shared_vertex_in(recipe, l1, l2)?;
     Some((
         other2,
         [

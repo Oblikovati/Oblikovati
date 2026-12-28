@@ -16,8 +16,10 @@ pub use constraints::{
 };
 #[path = "spatial_sketch_dimension.rs"]
 mod dimension;
+#[cfg(test)]
+pub use dimension::connected_lines_shared_vertex;
 pub use dimension::{
-    SpatialSketchDimension, SpatialSketchDimensionKind, connected_lines_shared_vertex,
+    SpatialSketchDimension, SpatialSketchDimensionKind, connected_lines_shared_vertex_in,
     rotate_connected_endpoint_to_angle,
 };
 #[path = "spatial_sketch_accessors.rs"]
