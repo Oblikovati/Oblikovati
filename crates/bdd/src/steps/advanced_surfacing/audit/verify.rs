@@ -83,10 +83,7 @@ pub(super) fn rename_layer_by_name(world: &mut BddWorld, old_name: &str, new_nam
         .expect("collections.list")
         .collections
         .unwrap_or_default();
-    if let Some(found) = list
-        .iter()
-        .find(|c| c.name.eq_ignore_ascii_case(old_name))
-    {
+    if let Some(found) = list.iter().find(|c| c.name.eq_ignore_ascii_case(old_name)) {
         world
             .client()
             .expect("wire client")

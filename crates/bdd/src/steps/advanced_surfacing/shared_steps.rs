@@ -13,9 +13,7 @@ use crate::{
 use cucumber::{gherkin::Step, given, then, when};
 use oblikovati_api::{
     types::{Point, SHADED_WITH_EDGES_RENDERING, Vector},
-    wire::{
-        CollectionsCreateArgs, FeatureRefArgs, SelectArgs, SetCameraArgs, SetDisplayModeArgs,
-    },
+    wire::{CollectionsCreateArgs, FeatureRefArgs, SelectArgs, SetCameraArgs, SetDisplayModeArgs},
 };
 use serde_json::json;
 
