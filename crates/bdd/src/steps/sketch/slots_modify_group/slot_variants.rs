@@ -260,9 +260,10 @@ pub(super) fn arc_slot_is_wide(world: &BddWorld, width_mm: f64) {
 
 pub(super) fn measure_arc_slot_caps(world: &mut BddWorld, count: usize) {
     slot_tool::leave(world);
-    pick::look_at_sketch(world);
+    let [c0, c1, _, outer] = arc_slot_parts(world);
+    let center = entity_points_cm(&outer)[0];
+    pick::look_at_area(world, center, (outer.radius * 2.5).max(0.5));
     measure_tool::open(world);
-    let [c0, c1, ..] = arc_slot_parts(world);
     measure_pick_arc(world, &c0, 0.25, 1);
     if count >= 2 {
         measure_pick_arc(world, &c1, 0.25, 2);
@@ -271,9 +272,10 @@ pub(super) fn measure_arc_slot_caps(world: &mut BddWorld, count: usize) {
 
 pub(super) fn measure_arc_slot_sides(world: &mut BddWorld) {
     slot_tool::leave(world);
-    pick::look_at_sketch(world);
-    measure_tool::open(world);
     let [_, _, inner, outer] = arc_slot_parts(world);
+    let center = entity_points_cm(&outer)[0];
+    pick::look_at_area(world, center, (outer.radius * 2.5).max(0.5));
+    measure_tool::open(world);
     measure_pick_arc(world, &outer, 0.4, 1);
     measure_pick_arc(world, &inner, 0.4, 2);
 }
@@ -319,4 +321,55 @@ pub(super) fn start_three_point_arc_slot_to_width_r4(world: &mut BddWorld) {
     expect::status(world, &["Select point on center arc"]);
     pick::click(world, Target::At([-0.664_575, 0.0]));
     slot_tool::asks_for_width(world);
+}
+
+pub(super) fn start_center_point_arc_slot(world: &mut BddWorld) {
+    note_arcs(world);
+    start_variant(
+        world,
+        "Center Point Arc Slot",
+        "Select center of center arc",
+    );
+}
+
+pub(super) fn click_cpa_center(world: &mut BddWorld, center_cm: Place) {
+    pick::look_at_area(world, center_cm, 3.0);
+    pick::click(world, Target::At(center_cm));
+    expect::status(world, &["Select start point of center arc"]);
+}
+
+pub(super) fn click_cpa_start(world: &mut BddWorld, start_cm: Place) {
+    pick::click(world, Target::At(start_cm));
+    expect::status(world, &["Select end point of center arc"]);
+}
+
+pub(super) fn click_cpa_end(world: &mut BddWorld, end_cm: Place) {
+    pick::click(world, Target::At(end_cm));
+    slot_tool::asks_for_width(world);
+}
+
+pub(super) fn draw_center_point_arc_slot_at(
+    world: &mut BddWorld,
+    center_cm: Place,
+    start_cm: Place,
+    end_cm: Place,
+    width: &str,
+) {
+    start_center_point_arc_slot(world);
+    click_cpa_center(world, center_cm);
+    click_cpa_start(world, start_cm);
+    click_cpa_end(world, end_cm);
+    rect_tool::keys(world, &[width, "Return"]);
+    expect::status(world, &["Select center of center arc"]);
+}
+
+pub(super) fn draw_center_point_arc_slot_r4_90(world: &mut BddWorld, width: &str) {
+    // Center (5.079, 9.113) mm, radius 4 mm, start 0 deg, sweep 90 deg.
+    draw_center_point_arc_slot_at(
+        world,
+        [0.5079, 0.9113],
+        [0.9079, 0.9113],
+        [0.5079, 1.3113],
+        width,
+    );
 }
