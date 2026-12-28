@@ -5,7 +5,7 @@
 use super::{
     body_name, chamfer, decal, emboss, extrude, field::NEW_SOLID, hole, list_field::has_steps,
     mirror, pattern_fields::BY_POINT, revolve, source_files::derive_panel,
-    spec::InitialPanelValues, sweep,
+    spec::InitialPanelValues, sweep, thicken_offset,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
 use oblikovati_parameters::ParameterSheet;
@@ -70,6 +70,19 @@ fn modify_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         "Modify.MoveBodies" => move_shows(field, shown),
         "Modify.Sculpt" => field != "solid" || shown.choice("operation", "Fill") != NEW_SOLID,
         "Modify.Thread" => !matches!(field, "length" | "offset") || shown.is_off("full_length"),
+        thicken_offset::COMMAND => thicken_shows(field, shown),
+        _ => true,
+    }
+}
+
+fn thicken_shows(field: &str, shown: Shown<'_>) -> bool {
+    match field {
+        thicken_offset::OUTPUT => !shown.is_on("automatic_blending"),
+        "approx_type" | "approx_tolerance" => shown.is_on("allow_approximation"),
+        "approx_percent" => {
+            shown.is_on("allow_approximation")
+                && shown.choice("approx_tolerance", "Optimized") == "Specified"
+        }
         _ => true,
     }
 }
@@ -204,8 +217,23 @@ pub(crate) fn refusal(
         "Modify.CopyObject" => copy_object_refusal(field, values),
         "Surface.Extend" => extend_refusal(field, values),
         "Surface.RuledSurface" => ruled_refusal(field, values),
+        thicken_offset::COMMAND => thicken_refusal(field, values),
         _ => None,
     }
+}
+
+fn thicken_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
+    if field != "approx_percent" || !thicken_shows("approx_percent", Shown(values)) {
+        return None;
+    }
+    let raw = match values.get("approx_percent") {
+        Some(PanelValue::Expression(s)) => s.trim(),
+        _ => "",
+    };
+    let ok = raw
+        .parse::<f64>()
+        .is_ok_and(|p| p.is_finite() && p > 0.0 && p <= 100.0);
+    (!ok).then(|| "enter a percentage in (0, 100]".into())
 }
 
 fn copy_object_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
@@ -238,8 +266,15 @@ pub(crate) fn computed_size(
             chamfer::driven_note(values, parameters).map(|text| ("partial_driven", text))
         }
         hole::COMMAND | "Modify.Slot" => hole::bore_note(values, parameters),
+        thicken_offset::COMMAND => thicken_surface_note(values),
         _ => None,
     }
+}
+
+fn thicken_surface_note(values: &InitialPanelValues) -> Option<(&'static str, String)> {
+    let is_surface =
+        Shown(values).choice(thicken_offset::OUTPUT, "Join") == thicken_offset::SURFACE;
+    is_surface.then(|| (thicken_offset::OUTPUT, "OffsetSrf".into()))
 }
 
 /// A choice field without the option that the other values do not permit.
@@ -252,7 +287,23 @@ pub(crate) fn without_unavailable(
     if command == extrude::COMMAND && values.get("extent") == Some(&through_all) {
         strip_through_all_join(&mut control);
     }
+    if command == thicken_offset::COMMAND && Shown(values).is_on("automatic_blending") {
+        strip_option(&mut control, "direction", "Symmetric");
+    }
     control
+}
+
+fn strip_option(control: &mut PanelControlSpec, field: &str, hidden: &str) {
+    if let PanelControlSpec::EnumChoice {
+        id,
+        options,
+        selected,
+        ..
+    } = control
+        && id == field
+    {
+        options.retain(|option| option != hidden || option == selected);
+    }
 }
 
 fn surfacing_or_decal_shows(

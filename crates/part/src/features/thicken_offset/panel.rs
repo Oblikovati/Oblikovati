@@ -21,14 +21,44 @@ const OUTPUTS: &[(&str, &str)] = &[
     ("Surface", "surface"),
 ];
 
+const APPROX_TYPES: &[(&str, &str)] = &[
+    ("Mean", "mean"),
+    ("Never too thin", "neverTooThin"),
+    ("Never too thick", "neverTooThick"),
+];
+const APPROX_TOLERANCES: &[(&str, &str)] =
+    &[("Optimized", "optimized"), ("Specified", "specified")];
+
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let args = json!({
-        "operation": input.choice_as("output", OUTPUTS)?,
+    let mut args = json!({
+        "operation": input.choice_as(super::OUTPUT, OUTPUTS)?,
         "automaticFaceChain": input.toggle("automatic_face_chain")?,
         "automaticBlending": input.toggle("automatic_blending")?,
         "faceRefs": input.faces("faces")?,
         "thickness": input.expression("distance")?,
         "direction": input.choice_as("direction", DIRECTIONS)?,
     });
+    fill_approx_args(input, &mut args)?;
     Ok(PanelRequest::feature(featureargs::KIND_THICKEN, args))
+}
+
+fn fill_approx_args(
+    input: &mut PanelInput<'_>,
+    args: &mut serde_json::Value,
+) -> Result<(), DomainError> {
+    let allow = input.toggle("allow_approximation")?;
+    args["allowApproximation"] = json!(allow);
+    if !allow {
+        input.not_applicable(&["approx_type", "approx_tolerance", "approx_percent"]);
+        return Ok(());
+    }
+    args["approximationType"] = json!(input.choice_as("approx_type", APPROX_TYPES)?);
+    let tol = input.choice_as("approx_tolerance", APPROX_TOLERANCES)?;
+    args["approximationTolerance"] = json!(tol);
+    if tol == "specified" {
+        args["approximationPercent"] = json!(input.number("approx_percent")?);
+    } else {
+        input.not_applicable(&["approx_percent"]);
+    }
+    Ok(())
 }

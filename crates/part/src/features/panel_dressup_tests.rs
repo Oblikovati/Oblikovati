@@ -428,14 +428,14 @@ fn the_thicken_panel_makes_each_kind_of_output() {
             ("faces", selected([&side])),
             ("distance", typed("5 mm")),
             ("direction", chosen(direction)),
-            ("output", chosen(output)),
+            ("boolean", chosen(output)),
         ];
         part.panel(Kind::ThickenOffset, &values);
         assert_eq!(part.body_count(), bodies, "{output}");
         part.assert_volume(volume);
         let id = part.doc.features().features().last().unwrap().id();
         let (_, shown) = super::panel_edit::shown_values(&part.doc, id).unwrap();
-        assert_eq!(shown["output"], chosen(output));
+        assert_eq!(shown["boolean"], chosen(output));
     }
 }
 
@@ -446,7 +446,7 @@ fn only_a_surface_offset_can_have_a_distance_of_zero() {
         let slice = super::PartFeatureSlice::new(Kind::ThickenOffset);
         let tool = slice.start_tool(ToolLaunchMode::Create).into_option();
         let mut tool = tool.unwrap();
-        let _ = tool.on_panel_edit("output", chosen(output));
+        let _ = tool.on_panel_edit("boolean", chosen(output));
         tool.on_panel_edit("distance", typed(distance))
     };
     let refused = |outcome| matches!(outcome, ToolStepOutcome::Rejected { .. });
@@ -473,7 +473,7 @@ fn the_positive_direction_of_each_face_is_away_from_the_solid() {
         let values = [
             ("faces", selected([&side])),
             ("distance", typed("5 mm")),
-            ("output", chosen("Join")),
+            ("boolean", chosen("Join")),
         ];
         part.panel(Kind::ThickenOffset, &values);
         part.assert_volume(2.0 + 0.5 * area);

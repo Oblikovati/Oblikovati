@@ -15,15 +15,27 @@ use oblikovati_foundation::DomainError;
 /// The body name is not an input of the feature: the part keeps it with the key of the body.
 pub(crate) const FIELD: &str = "body_name";
 
+fn is_surface_output(command: &str, values: &InitialPanelValues) -> bool {
+    values.get("surface") == Some(&PanelValue::Toggle(true))
+        || (command == super::thicken_offset::COMMAND
+            && values.get(super::thicken_offset::OUTPUT)
+                == Some(&PanelValue::Choice(super::thicken_offset::SURFACE.into())))
+}
+
 /// True when the values of a panel ask for a body that no other body takes in.
 pub(crate) fn makes_body(command: &str, values: &InitialPanelValues) -> bool {
-    let is_surface = values.get("surface") == Some(&PanelValue::Toggle(true));
-    is_surface
-        || match values.get("boolean") {
-            Some(PanelValue::Choice(operation)) => operation == NEW_SOLID,
-            // The Extrude panel starts with "Join"; the other panels start with a new body.
-            _ => command != super::extrude::COMMAND,
-        }
+    if is_surface_output(command, values) {
+        return true;
+    }
+    if command == super::thicken_offset::COMMAND {
+        return values.get(super::thicken_offset::OUTPUT)
+            == Some(&PanelValue::Choice(NEW_SOLID.into()));
+    }
+    match values.get("boolean") {
+        Some(PanelValue::Choice(operation)) => operation == NEW_SOLID,
+        // The Extrude panel starts with "Join"; the other panels start with a new body.
+        _ => command != super::extrude::COMMAND,
+    }
 }
 
 /// The name of a body that the user did not name. A surface is not a solid (#4377), and thus the
@@ -79,7 +91,8 @@ impl PartFeatureSlice {
         }
         let shown = shown_name_text(values);
         let own = target.and_then(|id| own_body_name(doc, part, command, id));
-        let name = resolve_shown_name(part, values, own, shown)?;
+        let is_surface = is_surface_output(command, values);
+        let name = resolve_shown_name(part, is_surface, own, shown)?;
         (name != shown).then_some(name)
     }
 }
@@ -93,7 +106,7 @@ fn shown_name_text(values: &InitialPanelValues) -> &str {
 
 fn resolve_shown_name(
     part: &EvaluatedPart,
-    values: &InitialPanelValues,
+    is_surface: bool,
     own: Option<String>,
     shown: &str,
 ) -> Option<String> {
@@ -102,7 +115,6 @@ fn resolve_shown_name(
         _ if !shown.is_empty() && !is_numbered(shown) => None,
         Some(own) => Some(own),
         None => {
-            let is_surface = values.get("surface") == Some(&PanelValue::Toggle(true));
             let next = part.evaluation().ordered_bodies().count() as i64;
             Some(numbered(part, next, !is_surface))
         }
