@@ -50,6 +50,9 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         "Modify.Fillet" => fillet_shows(field, shown),
         "Modify.Chamfer" => chamfer_shows(field, shown),
         "Modify.MoveBodies" => move_shows(field, shown),
+        "Modify.CopyObject" | "Surface.Extend" | "Surface.RuledSurface" => {
+            surfacing_shows(command, field, shown)
+        }
         emboss::COMMAND => emboss_shows(field, shown),
         revolve::COMMAND | sweep::COMMAND => swept_shows(command, field, shown),
         "Pattern.Mirror" => mirror_shows(field, shown),
@@ -94,6 +97,25 @@ fn move_shows(field: &str, shown: Shown<'_>) -> bool {
         "axis" | "reverse" => mode != "FreeDrag",
         "distance" => mode == "MoveAlongRay",
         "angle" => mode == "RotateAboutLine",
+        _ => true,
+    }
+}
+
+fn surfacing_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
+    match command {
+        "Modify.CopyObject" => {
+            field != "target" || shown.choice("output", "Surface") == "Join Existing"
+        }
+        "Surface.RuledSurface" => field != "direction" || shown.choice("type", "Normal") == "Sweep",
+        _ => extend_shows(field, shown),
+    }
+}
+
+fn extend_shows(field: &str, shown: Shown<'_>) -> bool {
+    let extent = shown.choice("extent", "Distance");
+    match field {
+        "distance" => extent == "Distance",
+        "target" => extent == "To",
         _ => true,
     }
 }
@@ -155,8 +177,29 @@ pub(crate) fn refusal(
         extrude::COMMAND => extrude::ends::missing_face(field, values),
         derive_panel::COMMAND => derive_panel::missing_plane(field, values),
         hole::COMMAND | "Modify.Slot" => hole::refusal(field, values, parameters),
+        "Modify.CopyObject" => copy_object_refusal(field, values),
+        "Surface.Extend" => extend_refusal(field, values),
+        "Surface.RuledSurface" => ruled_refusal(field, values),
         _ => None,
     }
+}
+
+fn copy_object_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
+    let join = Shown(values).choice("output", "Surface") == "Join Existing";
+    (field == "target" && join && missing_selection("target", values))
+        .then(|| "select an existing surface target".into())
+}
+
+fn extend_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
+    let to_extent = Shown(values).choice("extent", "Distance") == "To";
+    (field == "target" && to_extent && missing_selection("target", values))
+        .then(|| "select a termination target".into())
+}
+
+fn ruled_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
+    let sweep = Shown(values).choice("type", "Normal") == "Sweep";
+    (field == "direction" && sweep && missing_selection("direction", values))
+        .then(|| "select a sweep direction".into())
 }
 
 /// A line with a computed size, and the field above it.

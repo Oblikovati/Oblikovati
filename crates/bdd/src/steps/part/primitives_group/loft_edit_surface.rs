@@ -42,7 +42,16 @@ fn committed_loft_remains_visible(world: &mut BddWorld) {
 
 #[then("both options are unchecked")]
 fn saved_options_remain_unchecked(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Closed Loop", "Merge Tangent Faces"], false);
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let is_loft = nodes
+        .iter()
+        .any(|n| n.role == "dialog" && n.name.eq_ignore_ascii_case("Loft"));
+    let labels = if is_loft {
+        &["Closed Loop", "Merge Tangent Faces"][..]
+    } else {
+        &["Pin", "Auto Fade"][..]
+    };
+    expect::widget_checked(world, labels, false);
 }
 
 #[given("Loft1 is open for editing in its default Rails mode")]

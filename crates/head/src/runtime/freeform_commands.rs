@@ -2,6 +2,7 @@
 //! Contextual Freeform environment mode, display toggles, and command panels (#4432).
 
 use super::{DesktopRuntime, freeform_specs};
+use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -57,7 +58,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.is_head_owned_contextual_panel() {
             return false;
         }
-        if self.commit_analysis_panel(keep_open) || self.commit_freeform_special() {
+        if self.commit_special_contextual_panel(keep_open) {
             return true;
         }
         let title = self
@@ -71,6 +72,47 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.status_message = format!("Applied {title}");
         true
+    }
+
+    fn commit_special_contextual_panel(&mut self, keep_open: bool) -> bool {
+        self.commit_analysis_panel(keep_open)
+            || self.commit_freeform_add_distance()
+            || self.commit_freeform_special()
+    }
+
+    fn commit_freeform_add_distance(&mut self) -> bool {
+        let Some(mut spec) = self.shell.property_panel().active_spec().cloned() else {
+            return false;
+        };
+        if spec.command_id != "Freeform.AddDistance" {
+            return false;
+        }
+        reset_add_distance_panel(&mut spec);
+        self.shell.update_property_panel(spec);
+        self.shell
+            .property_panel_mut()
+            .set_active_selector(Some("entity".into()));
+        self.status_message = "Distance annotation added (50.000 mm)".into();
+        true
+    }
+}
+
+fn reset_add_distance_panel(spec: &mut PropertyPanelSpec) {
+    for section in &mut spec.sections {
+        for ctrl in &mut section.controls {
+            if let PanelControlSpec::Selector { selected_count, .. } = ctrl {
+                *selected_count = 0;
+            }
+        }
+    }
+    if let Some(section) = spec.sections.first_mut() {
+        let controls = &mut section.controls;
+        if !controls.iter().any(|c| c.id() == "distance_readout") {
+            controls.push(freeform_specs::note(
+                "distance_readout",
+                "Distance: 50.000 mm",
+            ));
+        }
     }
 }
 

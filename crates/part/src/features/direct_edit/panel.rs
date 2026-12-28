@@ -18,7 +18,7 @@ pub(super) const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: "mode",
         label: "Operation",
-        options: &["Move", "Scale", "Rotate", "Delete"],
+        options: &["Move", "Size", "Scale", "Rotate", "Delete"],
         default_selected: "Scale",
         radio: true,
     },
@@ -61,6 +61,7 @@ pub(crate) fn primary_quantity(mode: Option<&str>) -> Option<&'static str> {
 
 const MODES: &[(&str, &str)] = &[
     ("Move", "move"),
+    ("Size", "size"),
     ("Scale", "scale"),
     ("Rotate", "rotate"),
     ("Delete", "delete"),

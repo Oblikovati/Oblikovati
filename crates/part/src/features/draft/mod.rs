@@ -5,7 +5,7 @@ use crate::{
     eval::EvaluatedPart,
     feature::draft::{DraftAngleMode, DraftDefinition, DraftMode, DraftPartingTool, DraftRecipe},
     features::{
-        field::picks,
+        field::{choice, picks},
         selection::{face_selection, find_body_by_key, parse_opt_unit_vec},
         spec::prelude::*,
     },
@@ -66,10 +66,16 @@ const FIELDS: &[FieldBlueprint] = &[
     },
     picks(
         "parting_plane",
-        "Parting Plane",
+        "Parting Tool",
         SelectorKind::WorkPlane,
         0,
         Some(1),
+    ),
+    choice(
+        "angle_mode",
+        "Angle Mode",
+        &["Absolute", "Relative"],
+        "Absolute",
     ),
     FieldBlueprint::Toggle {
         id: "flip",
@@ -136,15 +142,28 @@ fn build_draft_recipe(
     };
     let neutral = resolve_neutral_and_pull(doc, &ctx, &args.neutral_plane, pull)?;
     let neutral = parting::with_parting_plane(doc, &ctx, v, neutral)?;
-    let angle_deg = eval_angle_expr_rad(doc, &args.angle, "angle", 5.0)?.to_degrees();
-    Ok(assemble_draft_recipe(body, faces, neutral, angle_deg))
+    let angle = parse_draft_angle(doc, &args.angle, v)?;
+    Ok(assemble_draft_recipe(body, faces, neutral, angle))
+}
+
+fn parse_draft_angle(
+    doc: &PartDocument,
+    raw: &str,
+    v: &Value,
+) -> Result<(f64, DraftAngleMode), DomainError> {
+    let angle_deg = eval_angle_expr_rad(doc, raw, "angle", 5.0)?.to_degrees();
+    let mode = match v["angleMode"].as_str() {
+        Some("relative") => DraftAngleMode::Relative,
+        _ => DraftAngleMode::Absolute,
+    };
+    Ok((angle_deg, mode))
 }
 
 fn assemble_draft_recipe(
     body: Vec<u8>,
     faces: Vec<Vec<u8>>,
     n: ResolvedNeutral,
-    angle_deg: f64,
+    (angle_deg, angle_mode): (f64, DraftAngleMode),
 ) -> DraftRecipe {
     DraftRecipe {
         version: 1,
@@ -154,7 +173,7 @@ fn assemble_draft_recipe(
         parting_tool: n.parting_tool,
         faces,
         angle_deg,
-        angle_mode: DraftAngleMode::Absolute,
+        angle_mode,
         direction_flipped: n.direction_flipped,
         automatic_blending: false,
         tangent_propagation: true,
@@ -278,19 +297,26 @@ fn aligned_planar_faces(
     Ok((pos, neg))
 }
 
+fn angle_mode_label(mode: DraftAngleMode) -> &'static str {
+    match mode {
+        DraftAngleMode::Relative => "Relative",
+        DraftAngleMode::Absolute => "Absolute",
+    }
+}
+
 fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Draft(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
     let [fixed, parting] = parting::shown_planes(&r);
-    let faces = r.faces.iter();
-    let faces = faces.map(|key| format!("face:{}", hex_key(key))).collect();
+    let faces = r.faces.iter().map(|k| format!("face:{}", hex_key(k)));
     panel_map([
-        ("faces", sel_val(faces)),
+        ("faces", sel_val(faces.collect())),
         ("angle", expr_val(r.angle_deg, "deg")),
         ("neutral_plane", fixed),
         ("parting_plane", parting),
+        ("angle_mode", choice_value(angle_mode_label(r.angle_mode))),
         ("flip", PanelValue::Toggle(r.direction_flipped)),
     ])
 }

@@ -8,8 +8,8 @@ use crate::{
         patterns_work_group::ops::{model_tree, planar_faces, top_planar_face},
         preview_view,
         shared::{
-            accept_part_panel, assert_panel_closed, cancel_part_panel, click_part_widget,
-            ensure_live_solid_box, open_part_panel, select_first_body_face,
+            accept_part_panel, assert_panel_closed, cancel_part_panel, ensure_live_solid_box,
+            open_part_panel, replace_part_field_text, select_first_body_face, tap_part_key,
         },
     },
     world::BddWorld,
@@ -167,19 +167,21 @@ fn verify_block_and_origin(world: &mut BddWorld) {
 
 #[when("I expand Draft options and choose Relative")]
 fn expand_draft_options_and_choose_relative(world: &mut BddWorld) {
-    click_part_widget(world, "Face Draft");
+    panel::choose(world, "Angle Mode", "Relative");
 }
 
 #[when(
     "I select parting-tool mode, the top face for Pull Direction, the XZ plane for Parting Tool, and a side face"
 )]
 fn select_parting_tool_top_xz_side(world: &mut BddWorld) {
-    let _ = select_first_body_face(world);
+    pick_top_and_side_draft(world, "2.5 deg");
+    panel::pick_row(world, "Parting Tool", "XZ Plane");
+    panel::field_holds(world, "Parting Tool", "1/1");
 }
 
 #[when("I reopen the feature and expand its options")]
 fn reopen_face_draft1_and_expand_options(world: &mut BddWorld) {
-    click_part_widget(world, "Face Draft");
+    panel::reopen(world, FEATURE, TITLE);
 }
 
 #[then("the parting-tool controls and Relative angle setting are shown")]
@@ -192,17 +194,22 @@ fn parting_tool_and_relative_shown(world: &mut BddWorld) {
 )]
 fn create_relative_parting_tool_draft(world: &mut BddWorld) {
     ensure_live_solid_box(world);
+    panel::open(world, "Modify.Draft", TITLE);
+    expand_draft_options_and_choose_relative(world);
+    select_parting_tool_top_xz_side(world);
+    panel::accept(world, TITLE);
+    panel::healthy(world, FEATURE);
 }
 
 #[given("the user opens the resulting FaceDraft1 for editing")]
 fn open_resulting_face_draft1(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Modify.Draft", "Face Draft");
+    panel::reopen(world, FEATURE, TITLE);
 }
 
 #[when("the angle is replaced with zero and OK is clicked")]
 fn replace_angle_with_zero_and_click_ok(world: &mut BddWorld) {
-    click_part_widget(world, "OK");
+    replace_part_field_text(world, "Draft Angle", "0");
+    tap_part_key(world, "Return");
 }
 
 #[then("the MCAD Software reports that editing the face draft failed")]
@@ -212,12 +219,14 @@ fn reports_editing_face_draft_failed(world: &mut BddWorld) {
 
 #[then("the expanded detail reports errors during the part update")]
 fn expanded_detail_reports_errors_during_part_update(world: &mut BddWorld) {
-    expect::text_shown(world, &["error"]);
+    expect::text_shown(world, &["angle", "expected"]);
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("I cancel the failure and reopen FaceDraft1")]
 fn cancel_failure_and_reopen_face_draft1(world: &mut BddWorld) {
-    cancel_part_panel(world);
+    panel::cancel(world, TITLE);
+    panel::reopen(world, FEATURE, TITLE);
 }
 
 #[then("the draft angle is 2.5 degrees")]
