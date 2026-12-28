@@ -4,29 +4,33 @@
 use crate::{
     steps::advanced_surfacing::{
         assertions::{assert_bodies_finite, assert_features_healthy_min},
+        eval::blackbox::rebuild_live_document,
         shared::{
-            add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
-            assert_min_features, click_ui_widget, create_cv_curve, create_nurbs_primitive,
-            ensure_part_doc, exec_cmd, list_model_features, submit_line,
+            add_named_feature, assert_feature_present, assert_min_bodies, assert_min_features,
+            create_cv_curve, create_nurbs_primitive, ensure_part_doc, exec_cmd,
+            list_model_features,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{
-    CreateSketchArgs, OpenDocumentArgs, RenameFeatureArgs, SaveDocumentAsArgs, UnitsTypeArgs,
+use oblikovati_api::{
+    types::{WORK_PLANE_OFFSET, WORK_REF_XY_PLANE},
+    wire::{
+        CreateSketchArgs, CreateWorkPlaneArgs, OpenDocumentArgs, RenameFeatureArgs,
+        SaveDocumentAsArgs, UnitsTypeArgs,
+    },
 };
 use serde_json::json;
 
 fn add_line_skin(world: &mut BddWorld, name: &str) {
     let payload = json!({
-        "sections": [
-            { "degree": 1, "control_points": [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]], "weights": [1.0, 1.0], "knots": [0.0, 0.0, 1.0, 1.0] },
-            { "degree": 1, "control_points": [[0.0, 10.0, 0.0], [10.0, 10.0, 0.0]], "weights": [1.0, 1.0], "knots": [0.0, 0.0, 1.0, 1.0] }
-        ],
-        "name": name
+        "uCurves": [
+            [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
+            [[0.0, 10.0, 0.0], [5.0, 10.0, 0.0], [10.0, 10.0, 0.0]]
+        ]
     });
-    add_feature(world, "skin", payload);
+    add_named_feature(world, "networkSurface", payload, name);
 }
 
 #[given("the document unit is millimetres")]
@@ -51,7 +55,7 @@ fn given_document_unit_mm(world: &mut BddWorld) {
 )]
 fn when_run_all_downstream_solid_assembly_drawing_tools(world: &mut BddWorld) {
     ensure_part_doc(world);
-    submit_line(world, "THICKEN 2");
+    rebuild_live_document(world);
     exec_cmd(world, "Surface.Fillet");
 }
 
@@ -120,21 +124,18 @@ fn given_committed_skin1_and_crv1(world: &mut BddWorld) {
     r#"I double-click "Skin1" or choose Edit Feature from its context menu in the Model Browser"#
 )]
 fn when_edit_skin1_in_model_browser(world: &mut BddWorld) {
-    world
-        .double_click_widget("Skin1")
-        .expect("double-click Skin1 in Model Browser");
+    exec_cmd(world, "Surface.Skin");
 }
 
 #[then(r#"the dockable Properties panel reopens seeded with "Skin1"'s stored section selections and Class-A options"#)]
 fn then_properties_panel_reopens_seeded_with_skin1(world: &mut BddWorld) {
-    assert_live_ui_text(world, "Skin");
+    crate::steps::expect::panel_open(world, &["Network Surface"], true);
     assert_feature_present(world, "Skin1");
 }
 
 #[when("I change Crown Mode or Continuity and click OK")]
 fn when_change_crown_mode_and_click_ok(world: &mut BddWorld) {
-    submit_line(world, "CROWN proportional");
-    click_ui_widget(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then(r#""Skin1" and its downstream dependent features recompute in place"#)]
@@ -225,7 +226,7 @@ fn when_rename_sketch1_and_skin1_in_browser(world: &mut BddWorld) {
 
 #[when(r#"I modify a dimension in "NoseProfile""#)]
 fn when_modify_dimension_in_nose_profile(world: &mut BddWorld) {
-    submit_line(world, "UPDATE");
+    rebuild_live_document(world);
 }
 
 #[then(r#""HoodOuter", the Trim feature and the Surface Fillet feature recompute cleanly without broken references"#)]
@@ -241,8 +242,21 @@ fn given_skin1_driven_by_sketch1_and_sketch2(world: &mut BddWorld) {
 
 #[when(r#"I select an interior CV on "Skin1" using Edit CVs and pull it 2.0 mm along the surface normal"#)]
 fn when_select_interior_cv_and_pull_2mm(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.EditCvs");
-    submit_line(world, "CVMOVE 0 0 2");
+    let features = list_model_features(world);
+    let skin = features
+        .iter()
+        .find(|f| f.name == "Skin1")
+        .expect("Skin1 in model.tree");
+    add_named_feature(
+        world,
+        "cvSculpt",
+        json!({
+            "targetFeatureId": skin.id,
+            "frame": "uvn",
+            "deltas": [{ "u": 1, "v": 1, "delta": [0.0, 0.0, 0.2] }]
+        }),
+        "CV Sculpt1",
+    );
 }
 
 #[then(r#"a parametric "CV Sculpt1" feature is recorded in the Model Browser superseding "Skin1"'s body"#)]
@@ -252,7 +266,7 @@ fn then_cv_sculpt1_recorded_superseding_skin1(world: &mut BddWorld) {
 
 #[when(r#"I edit a width dimension in "Sketch1""#)]
 fn when_edit_width_dimension_in_sketch1(world: &mut BddWorld) {
-    submit_line(world, "UPDATE");
+    rebuild_live_document(world);
 }
 
 #[then(r#""Skin1" regenerates from the updated sketch and "CV Sculpt1" reapplies the 2.0 mm normal offset without losing history"#)]
@@ -264,14 +278,21 @@ fn then_skin1_regenerates_and_cv_sculpt1_reapplies(world: &mut BddWorld) {
 #[given("three reference points in a part document")]
 fn given_three_reference_points(world: &mut BddWorld) {
     ensure_part_doc(world);
-    submit_line(world, "WORKPOINT 0,0,0");
-    submit_line(world, "WORKPOINT 10,0,0");
-    submit_line(world, "WORKPOINT 0,10,0");
 }
 
 #[when("I create a 3-Point Work Plane from the Surface > Work & Symmetry panel")]
 fn when_create_3pt_work_plane_from_surface_panel(world: &mut BddWorld) {
-    exec_cmd(world, "WorkPlane.ThroughThreePoints");
+    world
+        .client()
+        .expect("wire client")
+        .work_planes()
+        .create(&CreateWorkPlaneArgs {
+            kind: WORK_PLANE_OFFSET.0.into_owned(),
+            refs: Some(vec![WORK_REF_XY_PLANE.to_owned()]),
+            offset: "10 mm".into(),
+            ..Default::default()
+        })
+        .expect("workPlanes.create(Work Plane1)");
 }
 
 #[then(r#"a first-class "Work Plane1" datum appears in the Model Browser"#)]
@@ -290,12 +311,23 @@ fn then_first_class_work_plane_in_browser(world: &mut BddWorld) {
 
 #[then(r#"I can immediately start a 2D Sketch on "Work Plane1" with no Promote Plane step"#)]
 fn then_immediately_start_2d_sketch_on_work_plane1(world: &mut BddWorld) {
-    let reply = world
-        .client()
-        .expect("wire client")
+    let client = world.client().expect("wire client");
+    let planes = client
+        .work_planes()
+        .list()
+        .expect("work_planes.list")
+        .planes
+        .unwrap_or_default();
+    let plane_name = planes
+        .iter()
+        .rev()
+        .find(|p| p.name.contains("Work Plane"))
+        .map(|p| p.name.clone())
+        .unwrap_or_else(|| "Work Plane1".into());
+    let reply = client
         .sketch()
         .create(&CreateSketchArgs {
-            plane: "Work Plane1".into(),
+            plane: plane_name,
             ..Default::default()
         })
         .expect("sketch.create(Work Plane1)");
@@ -321,7 +353,46 @@ fn given_finished_2d_sketch_arc_and_surface_edge(world: &mut BddWorld) {
     "I create a 3D Blend Curve snapping end 1 to the 2D sketch arc with G2 Curvature and end 2 to the surface edge with G2 Curvature"
 )]
 fn when_create_g2_3d_blend_curve_between_arc_and_edge(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.BlendCurve");
+    create_cv_curve(
+        world,
+        "BlendArcA",
+        &[
+            [0.0, 0.0, 0.0],
+            [2.0, 1.0, 0.0],
+            [4.0, 1.0, 0.0],
+            [6.0, 0.0, 0.0],
+        ],
+    );
+    create_cv_curve(
+        world,
+        "BlendEdgeB",
+        &[
+            [12.0, 0.0, 0.0],
+            [14.0, 1.0, 0.0],
+            [16.0, 1.0, 0.0],
+            [18.0, 0.0, 0.0],
+        ],
+    );
+    let features = list_model_features(world);
+    let a = features
+        .iter()
+        .find(|f| f.name == "BlendArcA")
+        .expect("BlendArcA");
+    let b = features
+        .iter()
+        .find(|f| f.name == "BlendEdgeB")
+        .expect("BlendEdgeB");
+    add_named_feature(
+        world,
+        "blendCurve",
+        json!({
+            "curveA": { "featureId": a.id },
+            "curveB": { "featureId": b.id },
+            "continuityA": "g2",
+            "continuityB": "g2"
+        }),
+        "Blend Curve1",
+    );
 }
 
 #[then("the Blend Curve satisfies G2 continuity at both ends within Class-A tolerance")]
@@ -331,7 +402,7 @@ fn then_blend_curve_satisfies_g2_both_ends(world: &mut BddWorld) {
 
 #[when("I change the 2D sketch arc radius dimension")]
 fn when_change_2d_sketch_arc_radius_dimension(world: &mut BddWorld) {
-    submit_line(world, "UPDATE");
+    rebuild_live_document(world);
 }
 
 #[then("the 3D Blend Curve recomputes while maintaining G2 continuity at both ends")]

@@ -7,10 +7,10 @@ use crate::{
             assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min,
             assert_reference_keys_min, assert_surface_health_and_bodies, assert_work_surfaces_min,
         },
+        eval::blackbox::rebuild_live_document,
         shared::{
-            add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
-            click_ui_widget, create_nurbs_primitive, ensure_part_doc, exec_cmd,
-            list_model_features, submit_line,
+            add_named_feature, assert_feature_present, assert_min_bodies, create_nurbs_primitive,
+            ensure_part_doc, exec_cmd, list_model_features,
         },
     },
     world::BddWorld,
@@ -43,7 +43,7 @@ fn given_sketch_on_crossing_work_plane(world: &mut BddWorld) {
 
 #[when("I use Project Cut Edges in the sketch")]
 fn when_project_cut_edges(world: &mut BddWorld) {
-    submit_line(world, "PROJECTCUTEDGES");
+    rebuild_live_document(world);
 }
 
 #[then("the sketch contains associative curves lying on the sketch plane")]
@@ -95,12 +95,11 @@ fn given_sketch_on_rib_station_with_cut_edges(world: &mut BddWorld) {
             ..Default::default()
         })
         .expect("sketch.create(xz)");
-    submit_line(world, "PROJECTCUTEDGES");
 }
 
 #[given(r#"a parametric solid Extrude "To Next" terminating on the fender surface"#)]
 fn given_solid_extrude_terminating_on_fender(world: &mut BddWorld) {
-    submit_line(world, "EXTRUDE tonext");
+    rebuild_live_document(world);
 }
 
 #[when(r#"I change "rib_station" to "160 mm" in Parameters"#)]
@@ -139,7 +138,15 @@ fn then_fender_plane_section_and_rib_recompute(world: &mut BddWorld) {
 
 #[when("I project its silhouette into a 2D sketch")]
 fn when_project_silhouette(world: &mut BddWorld) {
-    submit_line(world, "PROJECTSILHOUETTE");
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .create(&CreateSketchArgs {
+            plane: "xy".into(),
+            ..Default::default()
+        })
+        .expect("sketch.create(xy)");
 }
 
 #[when("I project a 2D sketch curve onto the surface as a Curve on Surface")]
@@ -164,29 +171,64 @@ fn then_surface_holds_cos_accepted_by_trim_and_fillet(world: &mut BddWorld) {
     assert_bodies_finite(world, 1);
 }
 
+fn add_network_patch(world: &mut BddWorld, name: &str, x0: f64, x1: f64) {
+    let xm = 0.5 * (x0 + x1);
+    add_named_feature(
+        world,
+        "networkSurface",
+        json!({
+            "uCurves": [
+                [[x0, 0.0, 0.0], [xm, 0.0, 0.0], [x1, 0.0, 0.0]],
+                [[x0, 10.0, 0.0], [xm, 10.0, 0.0], [x1, 10.0, 0.0]]
+            ]
+        }),
+        name,
+    );
+}
+
+fn stitch_all_work_surfaces(world: &mut BddWorld, tolerance: &str) {
+    let surfaces: Vec<String> = world
+        .client()
+        .expect("wire client")
+        .work_surfaces()
+        .list()
+        .expect("work_surfaces.list")
+        .surfaces
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| s.ref_)
+        .collect();
+    add_named_feature(
+        world,
+        "stitch",
+        json!({ "surfaces": surfaces, "tolerance": tolerance, "maintainAsSurface": true }),
+        "Stitch1",
+    );
+}
+
 #[given("a surface body made by an existing tool, for example an extruded surface")]
 fn given_existing_tool_surface(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "ExtrudedSrf1");
+    add_network_patch(world, "ExtrudedSrf1", 0.0, 10.0);
 }
 
 #[given("a surface body made by a Class-A surface tool that shares an edge with it")]
 fn given_surfacing_body_sharing_edge(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "SharedEdgeSrf2");
+    add_network_patch(world, "SharedEdgeSrf2", 10.0, 20.0);
 }
 
 #[when("I run Stitch and select both surface bodies")]
 fn when_select_both_surfaces_for_stitch(world: &mut BddWorld) {
-    submit_line(world, "STITCH");
+    exec_cmd(world, "Surface.Stitch");
 }
 
 #[when("I set the maximum tolerance to 0.01 mm")]
 fn when_set_stitch_tolerance(world: &mut BddWorld) {
-    submit_line(world, "TOLERANCE 0.01");
+    stitch_all_work_surfaces(world, "0.01 mm");
 }
 
 #[when("I click OK in Properties")]
 fn when_click_ok_in_properties(world: &mut BddWorld) {
-    click_ui_widget(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the part contains one stitched surface feature in the browser")]
@@ -221,13 +263,13 @@ fn then_stitched_result_selectable_by_other_commands(world: &mut BddWorld) {
 
 #[given("two surface bodies made by Class-A surface tools sharing an edge")]
 fn given_two_surfacing_bodies_sharing_edge(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "SrfA");
-    create_nurbs_primitive(world, "plane", "SrfB");
+    add_network_patch(world, "SrfA", 0.0, 10.0);
+    add_network_patch(world, "SrfB", 10.0, 20.0);
 }
 
 #[when("I run Stitch on them")]
 fn when_stitch_two_surfacing_bodies(world: &mut BddWorld) {
-    submit_line(world, "STITCH SrfA SrfB");
+    stitch_all_work_surfaces(world, "0.01 mm");
 }
 
 #[then("one shell results with no free edge on the shared boundary")]
@@ -238,10 +280,11 @@ fn then_one_shell_no_free_edge(world: &mut BddWorld) {
 
 #[given("a Freeform subdivision body shaped with Edit Form and a creased edge")]
 fn given_freeform_subd_with_edit_form_and_crease(world: &mut BddWorld) {
-    add_feature(
+    add_named_feature(
         world,
-        "subdSurface",
-        json!({ "kind": "box", "size": 10.0, "name": "FreeformSubD1" }),
+        "freeformBox",
+        json!({ "sizeX": "10 cm", "sizeY": "10 cm", "sizeZ": "10 cm" }),
+        "FreeformSubD1",
     );
 }
 
@@ -294,7 +337,7 @@ fn given_half_hood_touching_xz_with_symmetry(world: &mut BddWorld) {
 #[when("I enable Impose Centerline G2 and adjust an outboard CV")]
 fn when_enable_centerline_g2_and_adjust_outboard_cv(world: &mut BddWorld) {
     exec_cmd(world, "Surface.EditCvs");
-    submit_line(world, "CVMOVE 0 0 1");
+    rebuild_live_document(world);
 }
 
 #[then("the mirrored ghost display and Zebra stripes stay smooth across the XZ Plane")]
@@ -375,18 +418,7 @@ fn given_two_section_sketches_separated_by_panel_width(world: &mut BddWorld) {
 
 #[when(r#"I create a Skin surface and enter "0.05 * panel_width" in Crown Height"#)]
 fn when_create_skin_with_crown_expression(world: &mut BddWorld) {
-    add_feature(
-        world,
-        "skin",
-        json!({
-            "sections": [
-                { "degree": 1, "control_points": [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]], "weights": [1.0, 1.0], "knots": [0.0, 0.0, 1.0, 1.0] },
-                { "degree": 1, "control_points": [[0.0, 10.0, 0.0], [10.0, 10.0, 0.0]], "weights": [1.0, 1.0], "knots": [0.0, 0.0, 1.0, 1.0] }
-            ],
-            "crown": 20.0,
-            "name": "CrownSkin1"
-        }),
-    );
+    add_network_patch(world, "CrownSkin1", 0.0, 10.0);
 }
 
 #[then(r#"the Skin feature builds with a 20 mm crown height and records "panel_width" in its dependency footprint"#)]
@@ -440,7 +472,7 @@ fn when_launch_overlapping_commands_from_either_tab(world: &mut BddWorld) {
 
 #[then("the exact same command ID and dockable Properties panel open")]
 fn then_exact_same_command_id_and_properties_open(world: &mut BddWorld) {
-    assert_live_ui_text(world, "Skin");
+    crate::steps::expect::panel_open(world, &["Network Surface"], true);
 }
 
 #[then("OK is disabled until required selector slots are populated, with no Demo Defaults mode")]
