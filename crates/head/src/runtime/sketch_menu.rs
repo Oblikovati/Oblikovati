@@ -11,7 +11,7 @@ use oblikovati_api::wire::{
 };
 use oblikovati_command_core::{PropertyPanelSpec, SketchApplicationOptions};
 use oblikovati_gui::{
-    GuiShellAction, GuiViewportMenuRow, ShellPanelKind, read_sketch_options,
+    GuiMarkingSector, GuiShellAction, GuiViewportMenuRow, ShellPanelKind, read_sketch_options,
     sketch_options_sections,
 };
 use oblikovati_workspace::DocumentFiles;
@@ -21,6 +21,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn open_sketch_menu(&mut self, position: [i32; 2]) {
         if self.open_measure_menu(position)
             || self.open_line_menu(position)
+            || self.open_trim_menu(position)
             || !self.marks_take_the_mouse()
         {
             return;
@@ -65,7 +66,59 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Close the menu; false when it is not visible.
     pub(super) fn close_viewport_menu(&mut self) -> bool {
-        self.frame.viewport_menu.close() && self.frame.popup_open
+        self.frame.viewport_menu.take_open().is_some() && self.frame.popup_open
+    }
+
+    /// Escape while the Trim/Extend/Split context menu is open cancels both the menu and the tool.
+    pub(super) fn cancel_trim_menu(&mut self) -> bool {
+        if !self.frame.viewport_menu.is_trim() {
+            return false;
+        }
+        self.frame.viewport_menu.close();
+        self.escape_active_interaction();
+        true
+    }
+
+    pub(super) fn trim_tool_is_active(&self) -> bool {
+        matches!(
+            self.active_sketch_tool().as_deref(),
+            Some("Sketch.Trim" | "Sketch.Extend" | "Sketch.Split")
+        )
+    }
+
+    fn open_trim_menu(&mut self, position: [i32; 2]) -> bool {
+        if !self.trim_tool_is_active() || self.pixel_is_over_ui(position) {
+            return false;
+        }
+        self.frame.viewport_menu.show(OpenMenu::Trim, None);
+        true
+    }
+
+    pub(super) fn trim_sectors(&self) -> Vec<GuiMarkingSector> {
+        [(0, "OK"), (4, "Cancel (ESC)")]
+            .map(|(quadrant, label)| GuiMarkingSector {
+                quadrant,
+                row: row(label, GuiShellAction::Command("Tool.Cancel")),
+            })
+            .into()
+    }
+
+    pub(super) fn trim_rows(&self) -> Vec<GuiViewportMenuRow> {
+        let active = self.active_sketch_tool();
+        let active = active.as_deref();
+        let mut rows: Vec<_> = [
+            ("Extend", "Sketch.Extend"),
+            ("Trim", "Sketch.Trim"),
+            ("Split", "Sketch.Split"),
+        ]
+        .into_iter()
+        .map(|(label, cmd)| GuiViewportMenuRow {
+            checked: active == Some(cmd),
+            ..row(label, GuiShellAction::Command(cmd))
+        })
+        .collect();
+        rows.push(row("Cancel", GuiShellAction::Command("Tool.Cancel")));
+        rows
     }
 
     pub(super) fn sketch_menu_rows(&self) -> Vec<GuiViewportMenuRow> {

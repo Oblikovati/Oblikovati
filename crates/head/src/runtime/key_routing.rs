@@ -18,7 +18,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         modifiers: ViewportModifiers,
         pressed: bool,
     ) -> bool {
-        if pressed && self.try_confirm_panel(key) || !pressed && self.release_view_key(key) {
+        if self.intercept_physical_key(key, pressed) {
             return true;
         }
         let ctx = self.build_router_context();
@@ -30,6 +30,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.hold_view_command(key);
         }
         handled
+    }
+
+    fn intercept_physical_key(&mut self, key: ViewportPhysicalKey, pressed: bool) -> bool {
+        (pressed && self.try_confirm_panel(key))
+            || (!pressed && self.release_view_key(key))
+            || (pressed && key == ViewportPhysicalKey::Escape && self.cancel_trim_menu())
     }
 
     /// Enter is OK for the open tool panel. A sketch tool has its own Enter for a typed size, and
