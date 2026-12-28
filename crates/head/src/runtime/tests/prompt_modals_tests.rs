@@ -286,3 +286,31 @@ fn a_section_cut_without_a_cap_tells_the_user_one_time() {
     rt.clip_display_scene(scene);
     assert_eq!(rt.status_message(), "Ready");
 }
+
+#[test]
+fn smooth_constraint_failure_opens_failed_to_create_modal() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = seed_constrained_line_sketch(&mut rt);
+    set_freq(
+        &mut rt,
+        DK::DuplicateSketchConstraint,
+        DF::SuppressForSession,
+    );
+    rt.maybe_open_constraint_dialog_for_error(
+        "sketch constraint \"smooth\" of [1, 2]: expected a new constraint; this one already exists",
+    );
+    assert_eq!(
+        rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
+        Some(GuiConstraintDialogKind::FailedToCreate)
+    );
+    rt.handle_shell_action(&GuiShellAction::DismissConstraintDialog);
+    assert!(rt.build_frame_commands().constraint_dialog.is_none());
+    rt.maybe_open_constraint_dialog_for_error(
+        "smooth curves [1, 2]: expected two distinct adjacent curves including an open spline",
+    );
+    assert_eq!(
+        rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
+        Some(GuiConstraintDialogKind::FailedToCreate)
+    );
+}

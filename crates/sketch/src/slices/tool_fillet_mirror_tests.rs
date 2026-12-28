@@ -162,3 +162,96 @@ fn mirror_panel_exposes_self_symmetric_toggle_enabled_after_mirror_line_pick() {
         Some(&PanelValue::Toggle(true))
     );
 }
+
+#[test]
+fn mirror_self_symmetric_requires_source_spline_and_distinct_mirror_line() {
+    let mut sketch = Sketch2D::default();
+    let p0 = SketchEntityId(1);
+    let p1 = SketchEntityId(2);
+    let p2 = SketchEntityId(3);
+    let p3 = SketchEntityId(4);
+    let p4 = SketchEntityId(5);
+    let p5 = SketchEntityId(6);
+    for (id, pos) in [
+        (p0, [0.0, 0.0]),
+        (p1, [1.0, 1.0]),
+        (p2, [2.0, 0.0]),
+        (p3, [1.0, -2.0]),
+        (p4, [1.0, 2.0]),
+        (p5, [4.0, 0.0]),
+    ] {
+        sketch.add_defining_point(id, pos).unwrap();
+    }
+    let mirror_line = SketchEntityId(10);
+    let other_line = SketchEntityId(11);
+    let circle = SketchEntityId(12);
+    let spline = SketchEntityId(13);
+    sketch.add_line(mirror_line, [p3, p4]).unwrap();
+    sketch.add_line(other_line, [p0, p2]).unwrap();
+    sketch.add_circle(circle, p5, 1.0).unwrap();
+    let spline_obj = crate::sketch::SketchSpline2D::new(
+        spline,
+        vec![p0, p1, p2],
+        false,
+        crate::sketch::SketchSplineKind::Fit {
+            method: oblikovati_api::types::SPLINE_FIT_CHORD,
+        },
+    )
+    .unwrap();
+    sketch.add_spline(spline_obj).unwrap();
+
+    // Same line as source and mirror line -> disabled.
+    assert!(!SketchToolSlice::mirror_allows_self_symmetric(
+        &sketch,
+        &[mirror_line, mirror_line]
+    ));
+    // Straight lines only -> disabled.
+    assert!(!SketchToolSlice::mirror_allows_self_symmetric(
+        &sketch,
+        &[other_line, mirror_line]
+    ));
+    // Circle source -> disabled.
+    assert!(!SketchToolSlice::mirror_allows_self_symmetric(
+        &sketch,
+        &[circle, mirror_line]
+    ));
+    // Spline alone without mirror line -> disabled.
+    assert!(!SketchToolSlice::mirror_allows_self_symmetric(
+        &sketch,
+        &[spline]
+    ));
+    // Spline + circle (non-line mirror axis) -> disabled.
+    assert!(!SketchToolSlice::mirror_allows_self_symmetric(
+        &sketch,
+        &[spline, circle]
+    ));
+    // Spline + distinct mirror line -> enabled!
+    assert!(SketchToolSlice::mirror_allows_self_symmetric(
+        &sketch,
+        &[spline, mirror_line]
+    ));
+    // Spline fit point + distinct mirror line -> also enabled!
+    assert!(SketchToolSlice::mirror_allows_self_symmetric(
+        &sketch,
+        &[p1, mirror_line]
+    ));
+
+    // Recipe-level check also disables duplicate mirror line == source.
+    let slice = SketchToolSlice::new(SketchToolKind::Mirror);
+    let mut tool = slice
+        .start_tool(ToolLaunchMode::Create)
+        .into_option()
+        .unwrap();
+    let _ = tool.on_viewport_pick(ToolPick::Entity {
+        id: "10".into(),
+        role: "curve".into(),
+    });
+    let _ = tool.on_viewport_pick(ToolPick::Entity {
+        id: "10".into(),
+        role: "curve".into(),
+    });
+    assert!(
+        tool.panel_spec().disabled_fields.contains("self_symmetric"),
+        "Self Symmetric must stay disabled when mirror line equals source"
+    );
+}

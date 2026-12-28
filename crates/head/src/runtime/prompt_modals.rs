@@ -323,6 +323,9 @@ fn noticed_dimension(refusal: &str) -> GuiNoticedDimension {
 
 pub(super) fn constraint_dialog_kind_for_error(message: &str) -> Option<GuiConstraintDialogKind> {
     let lower = message.to_ascii_lowercase();
+    if is_smooth_constraint_failure(&lower) {
+        return Some(GuiConstraintDialogKind::FailedToCreate);
+    }
     if lower.contains("already exists")
         || (lower.contains("duplicate") && lower.contains("constraint"))
     {
@@ -335,4 +338,11 @@ pub(super) fn constraint_dialog_kind_for_error(message: &str) -> Option<GuiConst
         return Some(GuiConstraintDialogKind::OverConstrained);
     }
     None
+}
+
+fn is_smooth_constraint_failure(lower: &str) -> bool {
+    lower.contains("sketch constraint \"smooth\"")
+        || lower.contains("smooth curves ")
+        || lower.contains("smooth spline ")
+        || lower.contains("failed to create constraint")
 }

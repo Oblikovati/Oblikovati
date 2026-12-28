@@ -146,3 +146,49 @@ fn a_drag_from_the_last_corner_keeps_the_chain() {
         assert_eq!(line_count(&mut rt), 1);
     }
 }
+
+#[test]
+fn trim_context_menu_offers_extend_trim_split_with_trim_checked_and_escape_cancels() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Trim").expect("trim tool");
+    let free = pixel(&rt, [-3.0, -3.0]);
+    right_click(&mut rt, free);
+    let menu = rt.viewport_menu().expect("active Trim context menu");
+    let labels: Vec<(&str, bool)> = menu
+        .rows
+        .iter()
+        .map(|r| (r.label.as_str(), r.checked))
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            ("Extend", false),
+            ("Trim", true),
+            ("Split", false),
+            ("Cancel", false),
+        ]
+    );
+    press(&mut rt, &[Key::Escape]);
+    assert!(rt.viewport_menu().is_none());
+    assert_eq!(active_tool(&rt), None);
+    assert_eq!(rt.status_message(), "Ready");
+}
+
+#[test]
+fn stretch_select_all_updates_status_to_click_to_continue() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = chain(&[[0.0, 0.0], [3.0, 0.0]]);
+    choose(&mut rt, "OK");
+    let line_id = entities(&mut rt, "line")[0]["id"]
+        .as_u64()
+        .expect("line id");
+    let identity = rt.workspace().sketch_at_wire_index(0).expect("sketch");
+    rt.start_command("Sketch.Stretch").expect("stretch tool");
+    super::call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_MODEL_SELECT,
+        serde_json::json!({"refs": [format!("sketch:{identity}/entity/{line_id}")]}),
+    );
+    assert_eq!(rt.status_message(), "Click to continue");
+}

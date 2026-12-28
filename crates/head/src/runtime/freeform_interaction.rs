@@ -22,7 +22,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } else if method == METHOD_MODEL_SELECT
             && let Ok(sel) = serde_json::from_slice::<SelectionResult>(reply)
         {
-            self.record_or_apply_freeform_refs(sel.refs.unwrap_or_default());
+            let refs = sel.refs.unwrap_or_default();
+            if !refs.is_empty() && self.active_sketch_tool().as_deref() == Some("Sketch.Stretch") {
+                self.status_message = "Click to continue".into();
+            }
+            self.record_or_apply_freeform_refs(refs);
         }
     }
 

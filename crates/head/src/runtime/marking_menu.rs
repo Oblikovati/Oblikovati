@@ -27,6 +27,8 @@ pub(super) enum OpenMenu {
     Priority,
     /// The controls of the active Line command.
     Line,
+    /// The controls of the active Trim, Extend, or Split command.
+    Trim,
     Assembly,
     /// The controls of the component that follows the cursor.
     Placement,
@@ -62,6 +64,16 @@ impl ViewportMenuState {
     /// Close the menu; false when it was closed.
     pub(super) fn close(&mut self) -> bool {
         self.open.take().is_some()
+    }
+
+    /// Close the menu and return the variant that was open, if any.
+    pub(super) fn take_open(&mut self) -> Option<OpenMenu> {
+        self.open.take()
+    }
+
+    /// True when the active Trim/Extend/Split context menu is open.
+    pub(super) fn is_trim(&self) -> bool {
+        self.open == Some(OpenMenu::Trim)
     }
 }
 
@@ -99,12 +111,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             OpenMenu::Line if self.line_is_active() => {
                 return Some(self.menu_of(self.line_sectors(), self.line_rows()));
             }
+            OpenMenu::Trim if self.trim_tool_is_active() => {
+                return Some(self.menu_of(self.trim_sectors(), self.trim_rows()));
+            }
             OpenMenu::Assembly => return self.assembly_menu(),
             OpenMenu::Placement if self.places_component() => {
                 return Some(self.menu_of(self.placement_sectors(), self.placement_rows()));
             }
             OpenMenu::Sheet => return self.sheet_menu(),
-            OpenMenu::Priority | OpenMenu::Line | OpenMenu::Placement => Vec::new(),
+            _ => Vec::new(),
         };
         (!rows.is_empty()).then(|| self.menu_of(Vec::new(), rows))
     }
