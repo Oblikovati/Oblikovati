@@ -129,10 +129,11 @@ fn top_material(world: &mut BddWorld) {
 }
 
 #[then("the top appearance selector and rendered solid reflect the assignment")]
-fn top_appearance_and_solid(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the top appearance selector and rendered solid reflect the assignment",
-    );
+fn top_appearance_and_solid(world: &mut BddWorld) {
+    expect::text_shown(world, &["Aluminum"]);
+    expect::widget_enabled(world, &["Appearance Browser", "Materials"], true);
+    capture_viewport_frame(world, "material-browser-assigned");
+    assert_body_props_valid(world);
 }
 
 #[then("the browser remains open")]

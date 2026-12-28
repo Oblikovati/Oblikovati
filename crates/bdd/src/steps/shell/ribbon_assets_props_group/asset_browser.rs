@@ -40,10 +40,24 @@ fn document_assets(world: &mut BddWorld) {
 
 #[then("its lower region contains a library selector, category tree and asset view")]
 #[then("the lower region returns to library browsing")]
-fn library_assets(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "its lower region contains a library selector, category tree and asset view",
-    );
+fn library_assets(world: &mut BddWorld) {
+    expect::text_shown(world, &["Library Appearances", "Categories"]);
+    expect::widget_enabled(world, &["Library"], true);
+    crate::steps::shell::live_controls::eventually("library asset rows visible", || {
+        let nodes = crate::steps::shell::live_controls::nodes(world);
+        let lib_y = nodes
+            .iter()
+            .find(|n| n.name == "Library Appearances")
+            .and_then(|n| n.bounds)
+            .map(|b| b[1])
+            .ok_or_else(|| "Library Appearances heading not found".to_owned())?;
+        let has_asset = nodes.iter().any(|n| {
+            n.role == "list item" && !n.name.is_empty() && n.bounds.is_some_and(|b| b[1] > lib_y)
+        });
+        has_asset
+            .then_some(())
+            .ok_or_else(|| "expected at least one library asset row below heading".to_owned())
+    });
 }
 
 #[then("each region has a display-options control")]
