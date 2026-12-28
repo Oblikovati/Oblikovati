@@ -116,7 +116,7 @@ pub type GuiMaterialChoice = crate::GuiAssetChoice;
 /// A generation-scoped route through assembly owners and occurrence ordinals.
 pub type GuiOccurrencePath = Vec<(u64, u64, usize)>;
 /// A placed assembly component and the occurrences under its referenced assembly.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GuiBrowserOccurrence {
     pub path: GuiOccurrencePath,
     pub name: String,
@@ -135,6 +135,8 @@ pub struct GuiBrowserOccurrence {
     pub deferred: bool,
     /// Why the picture of the component is not complete, for example a missing file.
     pub error: Option<String>,
+    /// User Coordinate Systems authored in this component's part document (#4433).
+    pub ucs: Vec<(FeatureId, String)>,
     pub relationships: Vec<GuiBrowserRelationship>,
     pub children: Vec<GuiBrowserOccurrence>,
 }

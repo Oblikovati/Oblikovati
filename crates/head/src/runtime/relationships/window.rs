@@ -73,6 +73,14 @@ impl RelationshipWindow {
         draft.is_some_and(|draft| draft.joint.replaces_origin)
     }
 
+    fn asks_conflict_warning(&self) -> bool {
+        self.has_conflict
+            && !self
+                .draft
+                .as_ref()
+                .is_some_and(|d| d.kind == GuiConstraintKind::ConstraintSet)
+    }
+
     fn shown(&self) -> GuiRelationshipWindow {
         let warning = GuiRelationshipConflict {
             count: self.changes.len(),
@@ -394,7 +402,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err(format!("{}: {}", window.label(), window.refusal));
         }
         window.keeps_open = keeps_open;
-        if window.has_conflict {
+        if window.asks_conflict_warning() {
             window.asks = true;
             return Ok(());
         }

@@ -249,11 +249,17 @@ pub(super) fn click_assembly_ucs(world: &mut BddWorld) {
 }
 
 fn find_ucs_after_occurrence(world: &BddWorld, occ_name: &str) -> Option<[i16; 4]> {
+    let other_occs: Vec<String> = list_occurrences(world)
+        .into_iter()
+        .map(|o| o.name)
+        .filter(|name| !name.eq_ignore_ascii_case(occ_name))
+        .collect();
     let nodes = world.query_widgets().expect("query live AccessKit widgets");
     nodes
         .iter()
         .skip_while(|n| !n.name.eq_ignore_ascii_case(occ_name))
         .skip(1)
+        .take_while(|n| !other_occs.iter().any(|o| n.name.eq_ignore_ascii_case(o)))
         .find(|n| n.name.eq_ignore_ascii_case("UCS1"))
         .and_then(|n| n.bounds)
 }
@@ -292,8 +298,13 @@ fn expand_occurrence_row_if_needed(world: &mut BddWorld, occ_name: &str) {
     if find_ucs_after_occurrence(world, occ_name).is_some() {
         return;
     }
-    let occ = wait_for_widget(world, occ_name);
-    let b = occ.bounds.expect("occurrence bounds");
+    let mut occ = wait_for_widget(world, occ_name);
+    let mut b = occ.bounds.expect("occurrence bounds");
+    if ucs_row_near_window_bottom(world, b) {
+        collapse_relationships_branch(world);
+        occ = wait_for_widget(world, occ_name);
+        b = occ.bounds.expect("occurrence bounds");
+    }
     let arrow = [b[0].saturating_add(8), b[1].saturating_add(b[3] / 2)];
     world.click_at(arrow).expect("expand occurrence row");
     std::thread::sleep(std::time::Duration::from_millis(100));

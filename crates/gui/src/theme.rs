@@ -106,8 +106,9 @@ fn configure_chrome_spacing(style: &mut imgui::Style) {
     style.cell_padding = [8., 5.];
     style.indent_spacing = 16.;
     style.scrollbar_size = 10.;
-    // Only the tab in front has the close mark (#4404).
-    style.tab_min_width_for_close_button = f32::MAX;
+    // Hide the close mark on narrow inactive dock tabs (e.g. "Log", #4404) while still showing
+    // it on hovered inactive document tabs (#4429).
+    style.tab_min_width_for_close_button = 80.;
 }
 
 fn configure_chrome_rounding_and_borders(style: &mut imgui::Style) {

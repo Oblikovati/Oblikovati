@@ -213,6 +213,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let structures = self.workspace.component_structures();
         let documents = self.workspace.component_documents();
         browser_rows::show_facts(&mut browser.occurrences, structures, documents);
+        self.populate_occurrence_ucs(&mut browser.occurrences);
         self.show_component_problems(&mut browser.occurrences);
         browser.assembly_relationships = relationships.into_iter().map(|(row, _)| row).collect();
         browser.features = self.read_work_features(issues);

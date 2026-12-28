@@ -5,8 +5,6 @@ use crate::ribbon_panels::{RibbonPanel, RibbonPanelOwners};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use muted::muted_icon_commands;
-#[path = "ribbon_panel_contents/analysis.rs"]
-mod analysis;
 #[path = "ribbon_panel_contents/appearance_other.rs"]
 mod appearance_other;
 pub(crate) use appearance_other::{PanelEnv, cell_command_button};
@@ -19,8 +17,6 @@ pub(super) use appearance_tools::highlight_new;
 mod appearance_view;
 #[path = "ribbon_panel_contents/factory_scope.rs"]
 mod factory_scope;
-#[path = "ribbon_panel_contents/freeform.rs"]
-mod freeform;
 #[path = "ribbon_panel_contents/muted.rs"]
 mod muted;
 pub(crate) use muted::{

@@ -65,6 +65,11 @@ pub enum GuiBrowserChoice {
         path: crate::GuiOccurrencePath,
         item: oblikovati_command_core::OriginItem,
     },
+    /// Choose a User Coordinate System owned by a placed component (#4433).
+    OccurrenceUcs {
+        path: crate::GuiOccurrencePath,
+        id: oblikovati_foundation::DatumFeatureId,
+    },
     /// A command on a constraint or a joint of the assembly.
     Relationship {
         id: crate::GuiRelationshipId,

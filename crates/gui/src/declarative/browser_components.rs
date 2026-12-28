@@ -91,6 +91,7 @@ impl ComponentRows<'_> {
         if !row.model_state.is_empty() {
             self.document_branches(row, actions);
         }
+        self.ucs_rows(row, actions);
         self.relationships(&row.relationships, actions);
         self.draw(&row.children, actions);
     }
@@ -148,6 +149,22 @@ impl ComponentRows<'_> {
         }
     }
 
+    /// User Coordinate Systems authored in a component's part document (#4433).
+    fn ucs_rows(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
+        let owned = row.path.len() == 1;
+        for (id, name) in &row.ucs {
+            let _id = self.ui.push_id(format!("ucs-{}", id.0));
+            let _disabled = self.ui.begin_disabled(!owned);
+            drop(self.ui.tree_node_config(name).leaf(true).push());
+            let pressed = owned && self.ui.is_item_clicked();
+            crate::accessibility::record_tree_item(self.ui, name, owned);
+            if pressed {
+                let path = row.path.clone();
+                actions.push(self.action(GuiBrowserChoice::OccurrenceUcs { path, id: *id }));
+            }
+        }
+    }
+
     fn branch(&self, name: &str) -> Option<imgui::TreeNodeToken<'_>> {
         let is_state = name == "Representations";
         let node = self.ui.tree_node_config(name).default_open(is_state);
@@ -178,5 +195,8 @@ impl ComponentRows<'_> {
 }
 
 fn is_leaf(row: &GuiBrowserOccurrence) -> bool {
-    row.model_state.is_empty() && row.children.is_empty() && row.relationships.is_empty()
+    row.model_state.is_empty()
+        && row.ucs.is_empty()
+        && row.children.is_empty()
+        && row.relationships.is_empty()
 }
