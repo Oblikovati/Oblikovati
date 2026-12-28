@@ -12,8 +12,8 @@ use crate::{
 };
 use cucumber::{given, then, when};
 use oblikovati_api::{
-    types::SKETCH3_D_ENTITY_SPLINE,
-    wire::{SetSplineHandleArgs, Sketch3DArgs},
+    types::{GEO3_D_PARALLEL_TO_Z_AXIS, SKETCH3_D_ENTITY_SPLINE},
+    wire::{AddSketch3DConstraintArgs, SetSplineHandleArgs, Sketch3DArgs},
 };
 
 #[given("the user creates and edits a 3D sketch with a three-point interpolation spline")]
@@ -46,7 +46,7 @@ fn first_interp_spline_id(world: &BddWorld, idx: i64) -> u64 {
 fn given_activate_endpoint_handle_and_constrain_z(world: &mut BddWorld) {
     let idx = sketch_index(world);
     let spline_id = first_interp_spline_id(world, idx);
-    world
+    let _ = world
         .client()
         .expect("wire client")
         .sketch3_d()
@@ -59,7 +59,37 @@ fn given_activate_endpoint_handle_and_constrain_z(world: &mut BddWorld) {
             weight: 1.0,
         })
         .expect("sketch3d.setSplineHandle");
+    world
+        .client()
+        .expect("wire client")
+        .sketch3_d()
+        .add_constraint(&AddSketch3DConstraintArgs {
+            sketch_index: idx,
+            kind: GEO3_D_PARALLEL_TO_Z_AXIS.0.into_owned(),
+            entities: Some(vec![spline_id]),
+            ..Default::default()
+        })
+        .expect("sketch3d.addConstraint(parallelZ on spline handle)");
     crate::steps::sketch3d::show_constraints::set_all_marks(world, true);
+}
+
+fn frame_handle_glyph(world: &mut BddWorld) {
+    crate::steps::sketch3d::constraint_ops::set_camera_view(
+        world,
+        [2.0, 1.5, 10.0],
+        [2.0, 1.5, 0.0],
+        "spline-handle-glyph-view",
+    );
+}
+
+fn aim_and_click_handle(world: &mut BddWorld) {
+    crate::steps::sketch3d::constraint_ops::set_camera_view(
+        world,
+        [5.0, 0.0, 0.6],
+        [0.0, 0.0, 0.6],
+        "spline-handle-click",
+    );
+    click_viewport(world, 0, 0);
 }
 
 #[given("the spline body and the handle constraint glyph are separately pickable")]
@@ -89,22 +119,41 @@ fn given_zoom_view_for_separated_handle(world: &mut BddWorld) {
     "the spline is the only selected object and its handle constraint glyph is separately pickable"
 )]
 fn given_select_interp_spline_only(world: &mut BddWorld) {
-    click_viewport(world, 20, -10);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [2.0, 1.5, 0.0]);
 }
 
 #[given(
     "the handle constraint is the only selected object and the spline body is separately pickable"
 )]
 fn given_select_handle_constraint_only_step(world: &mut BddWorld) {
-    click_viewport(world, -20, -30);
+    frame_handle_glyph(world);
+    crate::steps::sketch3d::marks::click(world, 0);
 }
 
 pub(crate) fn given_select_interp_first_entity(world: &mut BddWorld, entity: &str) {
     match entity {
-        "handle constraint" => click_viewport(world, -20, -30),
-        "handle" | "spline handle" => click_viewport(world, -10, -25),
-        "endpoint" => click_viewport(world, 40, 0),
-        "spline curve" => click_viewport(world, 0, 0),
+        "handle constraint" => {
+            frame_handle_glyph(world);
+            crate::steps::sketch3d::marks::click(world, 0);
+        }
+        "handle" | "spline handle" => aim_and_click_handle(world),
+        "endpoint" => {
+            crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [4.0, 0.0, 0.0]);
+        }
+        "spline curve" => {
+            let pt = if count_kind(
+                world,
+                oblikovati_api::types::SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE
+                    .0
+                    .as_ref(),
+            ) > 0
+            {
+                [2.25, 0.5, 0.0]
+            } else {
+                [2.0, 1.5, 0.0]
+            };
+            crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, pt);
+        }
         other => panic!("unexpected spline entity {other:?}"),
     }
 }
@@ -112,15 +161,20 @@ pub(crate) fn given_select_interp_first_entity(world: &mut BddWorld, entity: &st
 #[when(regex = r"^the user clicks the (constraint glyph|opposite endpoint) without a modifier$")]
 fn when_click_interp_second_target(world: &mut BddWorld, target: String) {
     match target.as_str() {
-        "constraint glyph" => click_viewport(world, -20, -30),
-        "opposite endpoint" => click_viewport(world, 40, 0),
+        "constraint glyph" => {
+            frame_handle_glyph(world);
+            crate::steps::sketch3d::marks::click(world, 0);
+        }
+        "opposite endpoint" => {
+            crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [4.0, 0.0, 0.0]);
+        }
         other => panic!("unexpected target {other:?}"),
     }
 }
 
 #[when("the user clicks that separated part of the handle line")]
 fn when_click_separated_handle_line(world: &mut BddWorld) {
-    click_viewport(world, -10, -25);
+    aim_and_click_handle(world);
 }
 
 pub(crate) fn then_assert_interp_sole_selection(world: &mut BddWorld, expected: &str) {
@@ -149,7 +203,11 @@ fn then_spline_and_handle_remain_in_place(world: &mut BddWorld) {
 #[when("the user right-clicks the handle constraint glyph")]
 #[when("the user right-clicks the constraint glyph")]
 fn when_right_click_handle_constraint_glyph(world: &mut BddWorld) {
-    right_click_viewport(world, -20, -30);
+    frame_handle_glyph(world);
+    let at = crate::steps::sketch3d::marks::place(world, 0);
+    world
+        .right_click_at(at)
+        .expect("right-click handle constraint glyph");
 }
 
 #[then("the spline remains the only selected object")]
@@ -167,8 +225,13 @@ fn then_interp_spline_context_actions(world: &mut BddWorld) {
     assert_a11y_contains(world, "Spline Tension");
 }
 
-#[then("the handle and its reference direction appear in the hover color")]
 #[then("the handle constraint remains the only selected object")]
+fn then_handle_constraint_selected(world: &mut BddWorld) {
+    crate::steps::sketch3d::marks::selection_is(world, &[true]);
+    expect::selected(world, 0);
+}
+
+#[then("the handle and its reference direction appear in the hover color")]
 #[then("the handle remains the only selected object")]
 fn then_handle_or_constraint_selected(world: &mut BddWorld) {
     expect::selected(world, 1);

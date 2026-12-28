@@ -4,9 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
-        add_line_mm, add_spline_mm, assert_a11y_contains, click_viewport, count_kind,
-        ensure_active_sketch3d, open_fixture_and_enter_sketch3d, record_entity_baseline,
-        right_click_viewport, tap_key_checked, verify_frame,
+        add_line_mm, add_spline_mm, assert_a11y_contains, count_kind, ensure_active_sketch3d,
+        open_fixture_and_enter_sketch3d, record_entity_baseline, tap_key_checked, verify_frame,
     },
     world::BddWorld,
 };
@@ -70,7 +69,7 @@ fn given_line_glyphs_initial_visibility(world: &mut BddWorld, vis: String) {
 
 #[given("the user selects the spline curve")]
 fn given_select_spline_curve(world: &mut BddWorld) {
-    click_viewport(world, 20, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [2.25, 0.5, 0.0]);
 }
 
 #[given(
@@ -92,15 +91,31 @@ fn given_polygon_vertex_independently_pickable(world: &mut BddWorld) {
 #[given("the interior control vertex is the only selected object")]
 #[given("an interior control vertex is the only selected object")]
 fn given_select_interior_vertex_only(world: &mut BddWorld) {
-    click_viewport(world, 15, -25);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [1.5, 2.0, 0.0]);
+}
+
+fn frame_axis_glyph(world: &mut BddWorld) {
+    crate::steps::sketch3d::constraint_ops::set_camera_view(
+        world,
+        [-3.0, -2.0, 10.0],
+        [-3.0, -2.0, 0.0],
+        "spline-axis-glyph-view",
+    );
 }
 
 #[given(regex = r"^the (axis relation|spline|control vertex) is the only selected object$")]
 fn given_select_first_entity(world: &mut BddWorld, entity: String) {
     match entity.as_str() {
-        "axis relation" => click_viewport(world, -30, -25),
-        "spline" => click_viewport(world, 20, 0),
-        "control vertex" => click_viewport(world, 15, -25),
+        "axis relation" => {
+            frame_axis_glyph(world);
+            crate::steps::sketch3d::marks::click(world, 0);
+        }
+        "spline" => {
+            crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [2.25, 0.5, 0.0]);
+        }
+        "control vertex" => {
+            crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [1.5, 2.0, 0.0]);
+        }
         other => panic!("unexpected spline relation entity {other:?}"),
     }
 }
@@ -108,13 +123,18 @@ fn given_select_first_entity(world: &mut BddWorld, entity: String) {
 #[when(regex = r"^the user clicks the (axis-relation glyph|axis relation) without a modifier$")]
 fn when_click_second_entity_no_modifier(world: &mut BddWorld, target: String) {
     assert!(target.starts_with("axis"), "unexpected target {target:?}");
-    click_viewport(world, -30, -25);
+    frame_axis_glyph(world);
+    crate::steps::sketch3d::marks::click(world, 0);
 }
 
 #[then(regex = r"^the (spline|axis relation|control vertex) is the only selected object$")]
 fn then_assert_sole_selected_entity(world: &mut BddWorld, expected: String) {
-    assert!(!expected.is_empty());
-    expect::selected(world, 1);
+    if expected == "axis relation" {
+        crate::steps::sketch3d::marks::selection_is(world, &[true]);
+        expect::selected(world, 0);
+    } else {
+        expect::selected(world, 1);
+    }
 }
 
 #[then("the spline returns to its unselected color")]
@@ -149,16 +169,25 @@ fn then_spline_and_line_remain(world: &mut BddWorld) {
 #[when("the user right-clicks the separate axis-relation glyph")]
 #[when("the user right-clicks the separate axis relation")]
 fn when_right_click_separate_axis_relation(world: &mut BddWorld) {
-    right_click_viewport(world, -30, -25);
+    frame_axis_glyph(world);
+    let at = crate::steps::sketch3d::marks::place(world, 0);
+    world
+        .right_click_at(at)
+        .expect("right-click axis relation glyph");
+}
+
+#[then("its line and long reference line stay blue")]
+#[then("its line and reference line retain their selection highlight")]
+#[then("the spline appears in the hover color under the pointer")]
+#[then("the spline body appears in the hover color")]
+fn then_relation_stays_selected_under_hover(world: &mut BddWorld) {
+    crate::steps::sketch3d::marks::selection_is(world, &[true]);
+    expect::selected(world, 0);
 }
 
 #[then("the spline remains the only selected object and stays blue")]
 #[then("the relation's line and long reference line appear in the hover color")]
 #[then("the relation's line and reference line appear in the hover color")]
-#[then("its line and long reference line stay blue")]
-#[then("its line and reference line retain their selection highlight")]
-#[then("the spline appears in the hover color under the pointer")]
-#[then("the spline body appears in the hover color")]
 #[then("the control vertex remains the only selected object")]
 fn then_spline_or_relation_selected(world: &mut BddWorld) {
     expect::selected(world, 1);
@@ -172,12 +201,13 @@ fn then_spline_context_insert_and_poly_checked(world: &mut BddWorld) {
 
 #[when("the user right-clicks the spline body away from its vertices")]
 fn when_right_click_spline_body(world: &mut BddWorld) {
-    right_click_viewport(world, 20, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_right_click_3d_point(world, [2.25, 0.5, 0.0]);
 }
 
 #[then("the axis relation remains the only selected object")]
 fn then_axis_relation_remains_sole_selected(world: &mut BddWorld) {
-    expect::selected(world, 1);
+    crate::steps::sketch3d::marks::selection_is(world, &[true]);
+    expect::selected(world, 0);
 }
 
 #[then("the constraint context list offers Hide and Hide All Constraints")]
@@ -189,5 +219,5 @@ fn then_constraint_context_offers_hide(world: &mut BddWorld) {
 
 #[when("the user right-clicks the interior control vertex")]
 fn when_right_click_interior_control_vertex(world: &mut BddWorld) {
-    right_click_viewport(world, 15, -25);
+    crate::steps::sketch3d::constraint_ops::aim_and_right_click_3d_point(world, [1.5, 2.0, 0.0]);
 }

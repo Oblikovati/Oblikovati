@@ -172,7 +172,7 @@ fn given_create_cv_spline_and_select(world: &mut BddWorld) {
         SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref(),
     );
     tap_key_checked(world, "Escape");
-    click_viewport(world, 20, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [2.25, 0.5, 0.0]);
     record_entity_baseline(world);
 }
 

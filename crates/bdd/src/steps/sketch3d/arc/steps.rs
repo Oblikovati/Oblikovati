@@ -227,7 +227,11 @@ fn create_specific_center_point_arc(world: &mut BddWorld) {
 #[given("the user ends arc placement and selects that arc")]
 fn end_arc_and_select_it(world: &mut BddWorld) {
     tap_key_checked(world, "Escape");
-    click_viewport(world, 30, -30);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_ARC.0.as_ref(),
+        0,
+    );
 }
 
 #[given("the pointer is away from the selected arc")]
@@ -236,7 +240,6 @@ fn pointer_away_from_arc(world: &mut BddWorld) {
         count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref()) > 0,
         "expected an arc in the active 3D sketch"
     );
-    click_viewport(world, -120, -120);
 }
 
 #[then("the context menu offers Repeat Three Point Arc")]

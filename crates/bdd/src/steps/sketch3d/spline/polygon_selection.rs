@@ -5,8 +5,8 @@ use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
         a11y_text, add_spline_mm, assert_a11y_absent, assert_a11y_contains, click_control,
-        click_viewport, count_kind, ensure_active_sketch3d, record_entity_baseline,
-        right_click_viewport, tap_key_checked, verify_frame,
+        count_kind, ensure_active_sketch3d, record_entity_baseline, right_click_viewport,
+        tap_key_checked, verify_frame,
     },
     world::BddWorld,
 };
@@ -102,7 +102,7 @@ fn then_chosen_vertex_in_selection_color(world: &mut BddWorld) {
 
 #[then("the spline curve remains in its unselected color")]
 fn then_spline_curve_remains_unselected(world: &mut BddWorld) {
-    expect::selected(world, 1);
+    assert_a11y_absent(world, "Convert to Interpolation");
     assert!(count_kind(world, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref()) >= 1);
 }
 
@@ -128,7 +128,7 @@ fn then_context_omits_curve_actions(world: &mut BddWorld) {
     "the user selects the interior control vertex and chooses Polygon Visibility from its context menu"
 )]
 fn when_select_interior_vertex_and_toggle_polygon_visibility(world: &mut BddWorld) {
-    click_viewport(world, 15, -25);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [1.5, 2.0, 0.0]);
     right_click_viewport(world, -140, -140);
     click_control(world, "Polygon Visibility");
 }
@@ -153,7 +153,7 @@ fn then_spline_curve_and_endpoints_visible(world: &mut BddWorld) {
 
 #[when("the user clicks the former interior vertex location")]
 fn when_click_former_interior_vertex_location(world: &mut BddWorld) {
-    click_viewport(world, 15, -25);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [1.5, 2.0, 0.0]);
 }
 
 #[then("the empty-space marking menu appears with Line and Finish 3D Sketch")]
@@ -173,7 +173,7 @@ fn then_no_vertex_or_spline_selected(world: &mut BddWorld) {
 #[when("the user dismisses the menu and selects the spline curve")]
 fn when_dismiss_menu_and_click_spline_curve(world: &mut BddWorld) {
     tap_key_checked(world, "Escape");
-    click_viewport(world, 20, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [2.25, 0.5, 0.0]);
 }
 
 #[then("the spline curve remains selected in blue")]
@@ -208,7 +208,7 @@ fn then_dotted_polygon_reappears(world: &mut BddWorld) {
 
 #[when("the user clicks the same interior vertex and right-clicks empty viewport space")]
 fn when_click_same_interior_vertex_and_right_click(world: &mut BddWorld) {
-    click_viewport(world, 15, -25);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [1.5, 2.0, 0.0]);
     right_click_viewport(world, -140, -140);
 }
 
@@ -222,6 +222,9 @@ fn then_interior_vertex_selected_spline_unselected(world: &mut BddWorld) {
 #[when("the user clicks the same endpoint and reopens the selection chooser")]
 #[when("the user clicks the same endpoint and opens the selection chooser")]
 fn when_click_endpoint_and_open_chooser(world: &mut BddWorld) {
+    if world.find_widget("Clear Points").is_ok() {
+        tap_key_checked(world, "Escape");
+    }
     crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [0.0, 0.0, 0.0]);
     click_control(world, "Show candidates");
 }
@@ -240,9 +243,12 @@ fn then_chooser_lists_point_and_two_curves(world: &mut BddWorld) {
 #[then("the chooser lists a Point and one Curve candidate for the active sketch")]
 fn then_chooser_lists_point_and_one_curve(world: &mut BddWorld) {
     let text = a11y_text(world);
-    assert!(text.contains("Point"), "missing Point candidate:\n{text}");
+    assert!(
+        text.contains("Point (3D Sketch"),
+        "missing Point candidate:\n{text}"
+    );
     assert_eq!(
-        text.matches("Curve").count(),
+        text.matches("Curve (3D Sketch").count(),
         1,
         "expected exactly 1 Curve candidate:\n{text}"
     );
@@ -271,14 +277,14 @@ fn then_chooser_closed_spline_selected(world: &mut BddWorld) {
 
 #[when("the user chooses the second Curve candidate")]
 fn when_choose_second_curve_candidate(world: &mut BddWorld) {
-    click_control(world, "Curve");
+    click_control(world, "3. Curve (3D Sketch1)");
 }
 
 #[when(
     "the user chooses the second Curve candidate and turns off Polygon Visibility from its context menu"
 )]
 fn when_choose_second_curve_and_hide_polygon(world: &mut BddWorld) {
-    click_control(world, "Curve");
+    click_control(world, "3. Curve (3D Sketch1)");
     right_click_viewport(world, -140, -140);
     click_control(world, "Polygon Visibility");
 }
@@ -293,7 +299,7 @@ fn then_context_offers_insert_vertex_and_checked_poly(world: &mut BddWorld) {
     "the user clicks that polygon segment away from its vertices and right-clicks empty viewport space"
 )]
 fn when_click_polygon_segment_and_right_click(world: &mut BddWorld) {
-    click_viewport(world, 8, -12);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [0.75, 1.0, 0.0]);
     right_click_viewport(world, -140, -140);
 }
 
@@ -334,23 +340,23 @@ fn then_context_list_offers_curve_actions_checked(world: &mut BddWorld) {
 
 #[when("the user right-clicks the spline curve away from its control vertices")]
 fn when_right_click_spline_curve_away_from_vertices(world: &mut BddWorld) {
-    right_click_viewport(world, 20, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_right_click_3d_point(world, [2.25, 0.5, 0.0]);
 }
 
 #[when("the user right-clicks an interior control vertex away from the curve")]
 fn when_right_click_interior_vertex_away_from_curve(world: &mut BddWorld) {
-    right_click_viewport(world, 15, -25);
+    crate::steps::sketch3d::constraint_ops::aim_and_right_click_3d_point(world, [1.5, 2.0, 0.0]);
 }
 
 #[when("the user selects that segment and chooses Polygon Visibility from its context menu")]
 fn when_select_segment_and_toggle_polygon_visibility(world: &mut BddWorld) {
-    click_viewport(world, 8, -12);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [0.75, 1.0, 0.0]);
     right_click_viewport(world, -140, -140);
     click_control(world, "Polygon Visibility");
 }
 
 #[when("the user clicks the former segment location and right-clicks empty viewport space")]
 fn when_click_former_segment_and_right_click(world: &mut BddWorld) {
-    click_viewport(world, 8, -12);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [0.75, 1.0, 0.0]);
     right_click_viewport(world, -140, -140);
 }
