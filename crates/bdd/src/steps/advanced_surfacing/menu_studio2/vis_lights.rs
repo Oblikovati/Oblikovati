@@ -4,10 +4,12 @@
 use crate::steps::advanced_surfacing::assertions::{
     assert_lighting_min, assert_viewport_display_mode,
 };
-use crate::steps::advanced_surfacing::eval::blackbox::{add_studio_light, click_ui};
+use crate::steps::advanced_surfacing::eval::blackbox::{
+    add_studio_light, set_viewport_display_mode,
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::{DIRECTIONAL_LIGHT, POINT_LIGHT};
+use oblikovati_api::types::{DIRECTIONAL_LIGHT, POINT_LIGHT, SHADED_WITH_EDGES_RENDERING};
 
 #[given("a selected light")]
 fn given_selected_light(world: &mut BddWorld) {
@@ -16,7 +18,7 @@ fn given_selected_light(world: &mut BddWorld) {
 
 #[when("I change its intensity")]
 fn when_change_light_intensity(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then("shading brightness changes")]

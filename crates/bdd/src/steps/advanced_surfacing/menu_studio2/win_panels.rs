@@ -3,11 +3,12 @@
 
 use crate::steps::advanced_surfacing::assertions::{assert_open_documents_min, assert_views_min};
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_part_doc, ensure_surface_patch,
+    ensure_part_doc, ensure_surface_patch, rebuild_live_document, set_viewport_orientation,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
 
 #[given("three deviation locators")]
 fn given_three_deviation_locators(world: &mut BddWorld) {
@@ -16,7 +17,7 @@ fn given_three_deviation_locators(world: &mut BddWorld) {
 
 #[when("I open the deviation table")]
 fn when_open_deviation_table(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("their measured deviations are listed")]
@@ -32,7 +33,7 @@ fn given_deviation_locator_range(world: &mut BddWorld) {
 
 #[when(regex = r"^I set Max Display Threshold to ([0-9.]+)$")]
 fn when_set_max_display_threshold(world: &mut BddWorld, threshold: f64) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
     assert!(threshold.is_finite(), "expected finite numeric parameter");
 }
 
@@ -54,7 +55,7 @@ fn given_lister_disconnected_monitor(world: &mut BddWorld) {
 
 #[when(regex = r"^I gather (?:floating )?windows$")]
 fn when_gather_windows(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then(regex = r"^the (?:editor|lister) appears on the (?:current|main window's) screen$")]
@@ -70,7 +71,7 @@ fn given_two_surfaces_diff_u_degree(world: &mut BddWorld) {
 
 #[when(regex = r"^I open the [Ii]nformation [Ww]indow$")]
 fn when_open_info_window(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("its name, degree and span counts are shown")]
@@ -92,7 +93,7 @@ fn given_layer_bar_shown(world: &mut BddWorld) {
 
 #[when("I toggle it")]
 fn when_toggle_layer_bar(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("the Collections / Layers branch is hidden")]
@@ -107,7 +108,7 @@ fn given_50_layers(world: &mut BddWorld) {
 
 #[when("the Collections / Layers branch is shown")]
 fn when_layer_bar_is_shown(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("scroll arrows appear at its ends")]
@@ -123,7 +124,7 @@ fn given_one_saved_markup(world: &mut BddWorld) {
 
 #[when("I open the markup lister")]
 fn when_open_markup_lister(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("the markup is listed and can be exported")]
@@ -139,7 +140,7 @@ fn given_three_markups_last_active(world: &mut BddWorld) {
 
 #[when("I choose Next Markup")]
 fn when_choose_next_markup(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("the first markup becomes active")]

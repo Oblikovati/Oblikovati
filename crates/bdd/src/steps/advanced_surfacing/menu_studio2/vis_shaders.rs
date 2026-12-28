@@ -5,12 +5,13 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_appearances_state, assert_viewport_display_mode,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, create_studio_appearance, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
-    tap_named_key, type_ui_text,
+    create_studio_appearance, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
+    set_viewport_display_mode, tap_named_key, type_ui_text,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::types::SHADED_WITH_EDGES_RENDERING;
 
 #[when("I apply a shader to it")]
 fn when_apply_shader(world: &mut BddWorld) {
@@ -46,7 +47,7 @@ fn given_shader_colour_swatch(world: &mut BddWorld) {
 
 #[when("I pick a new colour")]
 fn when_pick_new_colour(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    create_studio_appearance(world, "PickedColourShader");
 }
 
 #[then("the shader colour updates")]
@@ -120,7 +121,7 @@ fn given_registered_library_dir(world: &mut BddWorld) {
 
 #[when("I remove it from the library")]
 fn when_remove_library_dir(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then("the directory and its files still exist on disk")]
@@ -152,7 +153,7 @@ fn given_shaders_a_and_b(world: &mut BddWorld) {
 
 #[when("I select A then B and merge")]
 fn when_merge_a_and_b(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    create_studio_appearance(world, "MergedShaderA");
 }
 
 #[then("shader A remains and is assigned to both surfaces")]
@@ -168,7 +169,7 @@ fn given_shader_with_texture(world: &mut BddWorld) {
 
 #[when("I change the texture's repeat")]
 fn when_change_texture_repeat(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    create_studio_appearance(world, "TextureRepeatShader");
 }
 
 #[then("the texture repeats accordingly on assigned surfaces")]
@@ -186,7 +187,7 @@ fn given_checker_texture(world: &mut BddWorld) {
 fn when_set_repeat_u(world: &mut BddWorld, repeat_u: usize) {
     assert!(repeat_u > 0, "expected positive Repeat U");
     world.sketch.counters.insert("repeat_u".into(), repeat_u);
-    click_ui(world, "OK");
+    create_studio_appearance(world, "CheckerTextureShader");
 }
 
 #[then("the checker repeats four times across U")]

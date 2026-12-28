@@ -2,7 +2,7 @@
 //! Saved-document audit Given steps (part 2: scene, locators, layers, rigs, #4405).
 
 use super::super::shared::create_nurbs_primitive;
-use super::verify::ensure_quoted_layers_if_mentioned;
+use super::verify::{ensure_quoted_collections, ensure_quoted_layers_if_mentioned};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given};
 #[given(regex = "^(?:\
@@ -84,8 +84,9 @@ fn given_audit_group_21(world: &mut BddWorld) {
     a script that offsets a sent curve was run on one curve with Create History on|\
     a second surface is added as a free modifier\
     )$")]
-fn given_audit_group_22(world: &mut BddWorld) {
+fn given_audit_group_22(world: &mut BddWorld, step: &Step) {
     create_nurbs_primitive(world, "plane", "AuditSrf22");
+    ensure_quoted_collections(world, &step.value);
 }
 
 #[given(regex = "^(?:\
@@ -110,8 +111,9 @@ fn given_audit_group_22(world: &mut BddWorld) {
     a subdivision cube primitive with one cage edge creased at 10|\
     a subdivision cube with one cage edge creased at 10 and all other edges smooth\
     )$")]
-fn given_audit_group_23(world: &mut BddWorld) {
+fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     create_nurbs_primitive(world, "plane", "AuditSrf23");
+    ensure_quoted_collections(world, &step.value);
 }
 
 #[given(regex = "^(?:\
@@ -188,8 +190,9 @@ fn given_audit_group_25(world: &mut BddWorld) {
     an accepted freeform curve blend whose side 1 is attached at the middle of a curve|\
     an accepted freeform curve blend with Side 1 Continuity G2 Curvature, Side 2 Alignment Perpendicular, Flip 2 applied, Planar on and Lock Shape Controls off\
     )$")]
-fn given_audit_group_26(world: &mut BddWorld) {
+fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
     create_nurbs_primitive(world, "plane", "AuditSrf26");
+    ensure_quoted_collections(world, &step.value);
 }
 
 #[given(regex = "^(?:\
@@ -214,8 +217,9 @@ fn given_audit_group_26(world: &mut BddWorld) {
     an instance of a surface that I have expanded|\
     an instance of a surface translated by \"10 0 0\"\
     )$")]
-fn given_audit_group_27(world: &mut BddWorld) {
+fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
     create_nurbs_primitive(world, "plane", "AuditSrf27");
+    ensure_quoted_collections(world, &step.value);
 }
 
 #[given(regex = "^(?:\
@@ -269,7 +273,7 @@ fn given_audit_group_28(world: &mut BddWorld, step: &Step) {
     )$")]
 fn given_audit_group_29(world: &mut BddWorld, step: &Step) {
     create_nurbs_primitive(world, "plane", "AuditSrf29");
-    ensure_quoted_layers_if_mentioned(world, &step.value);
+    ensure_quoted_collections(world, &step.value);
 }
 
 #[given(regex = "^(?:\
@@ -294,8 +298,9 @@ fn given_audit_group_29(world: &mut BddWorld, step: &Step) {
     two meshes that cross each other|\
     two subdivision bodies, one with a hidden cage and one with a visible cage\
     )$")]
-fn given_audit_group_30(world: &mut BddWorld) {
+fn given_audit_group_30(world: &mut BddWorld, step: &Step) {
     create_nurbs_primitive(world, "plane", "AuditSrf30");
+    ensure_quoted_collections(world, &step.value);
 }
 
 #[given(regex = "^(?:\

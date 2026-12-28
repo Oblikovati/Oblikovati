@@ -2,7 +2,9 @@
 //! Saved-document audit When steps (save, reopen, edit, options, #4405).
 
 use super::super::shared::ensure_part_doc;
-use super::verify::{create_next_numbered_layer, quoted_literals, rename_layer_by_name};
+use super::verify::{
+    create_next_numbered_layer, ensure_quoted_collections, quoted_literals, rename_layer_by_name,
+};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, when};
 #[when(regex = "^(?:\
@@ -189,8 +191,9 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
     I save the document, reopen it and choose Edit Feature on the fillet|\
     I save the document, reopen it and choose Edit Feature on the fillet flange\
     )$")]
-fn when_audit_group_7(world: &mut BddWorld) {
+fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    ensure_quoted_collections(world, &step.value);
 }
 
 #[when(regex = "^(?:\

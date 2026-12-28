@@ -7,7 +7,7 @@ use crate::steps::advanced_surfacing::assertions::{
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_live_symmetry, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
-    ensure_surface_patch, set_live_symmetry, set_viewport_orientation,
+    ensure_surface_patch, rebuild_live_document, set_live_symmetry, set_viewport_orientation,
 };
 use crate::steps::advanced_surfacing::shared::create_nurbs_primitive;
 use crate::steps::expect;
@@ -38,7 +38,7 @@ fn given_open_chain_lock_ends(world: &mut BddWorld) {
 
 #[when("I planarize")]
 fn when_planarize_chain(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the two end CVs have not moved")]
@@ -105,7 +105,7 @@ fn given_reference_mesh_for_retopo(world: &mut BddWorld) {
 
 #[when("I draw new cage faces over it with Retopo")]
 fn when_draw_retopo_faces(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "RetopoSubD");
 }
 
 #[then("the new faces snap to the reference surface and form a clean subdivision body")]
@@ -116,7 +116,7 @@ fn then_retopo_snaps_to_reference(world: &mut BddWorld) {
 
 #[when("I click four points on it")]
 fn when_click_four_points_retopo(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "RetopoQuad");
 }
 
 #[then("one quad face lying on the mesh is created")]
@@ -185,7 +185,7 @@ fn given_profile_and_rail(world: &mut BddWorld) {
 
 #[when("I sweep the profile along the rail")]
 fn when_sweep_profile_along_rail(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "SweptSubD");
 }
 
 #[then("a subdivision body following the rail with the profile's cross-section is created")]
@@ -201,7 +201,7 @@ fn given_closed_rail(world: &mut BddWorld) {
 
 #[when("I sweep a profile along it")]
 fn when_sweep_closed_rail(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "SweptClosedSubD");
 }
 
 #[given("a half subdivision body with layer symmetry on")]

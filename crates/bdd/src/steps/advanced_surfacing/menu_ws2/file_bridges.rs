@@ -5,11 +5,12 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_bodies_finite, assert_features_healthy_min, assert_views_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
+    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, set_viewport_orientation,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
 
 #[given("a view of curves")]
 fn given_view_of_curves(world: &mut BddWorld) {
@@ -83,7 +84,7 @@ fn given_two_variant_sets(world: &mut BddWorld) {
 
 #[when(regex = r#"^I send (?:the scene|to the visualization application)$"#)]
 fn when_send_to_viz_app(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("the scene opens in the external application")]

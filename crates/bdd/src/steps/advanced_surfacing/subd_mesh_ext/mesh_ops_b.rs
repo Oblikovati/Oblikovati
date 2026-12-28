@@ -5,12 +5,13 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_surface_health_and_bodies, assert_viewport_display_mode,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
-    set_normal_debug,
+    ensure_cv_curve, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
+    rebuild_live_document, set_normal_debug, set_viewport_orientation,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
 
 #[given("three mesh pieces")]
 fn given_three_mesh_pieces(world: &mut BddWorld) {
@@ -19,7 +20,7 @@ fn given_three_mesh_pieces(world: &mut BddWorld) {
 
 #[when("I merge them")]
 fn when_merge_meshes(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "MergedMesh");
 }
 
 #[then("one mesh object contains all three pieces")]
@@ -116,7 +117,7 @@ fn given_curve_above_mesh(world: &mut BddWorld) {
 
 #[when("I project it along the view direction")]
 fn when_project_along_view(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_cv_curve(world, "ProjectedMeshCurve");
 }
 
 #[then("a curve lying on the mesh is created")]
@@ -132,7 +133,7 @@ fn given_projected_curve_with_history(world: &mut BddWorld) {
 
 #[when("I rotate the view")]
 fn when_rotate_view(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("the projected curve is unchanged")]
@@ -182,7 +183,7 @@ fn given_non_manifold_vertex_three_shells(world: &mut BddWorld) {
 
 #[when("I check and repair")]
 fn when_check_and_repair(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("defects not fixed remain listed with their count")]
@@ -203,7 +204,7 @@ fn given_seam_gap_1mm_tol_0_5(world: &mut BddWorld) {
 
 #[when(regex = r"^I stitch(?: them)?$")]
 fn when_stitch_meshes(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "StitchedMesh");
 }
 
 #[then("the gap is closed and the components share vertices")]

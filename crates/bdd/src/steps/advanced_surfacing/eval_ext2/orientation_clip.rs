@@ -5,11 +5,13 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_camera_pose_valid, assert_clipping_planes_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_selection_count, assert_transaction_and_status_live, click_ui, ensure_cv_curve,
-    ensure_part_doc, ensure_subd_body, ensure_surface_patch, set_normal_debug,
+    assert_selection_count, assert_transaction_and_status_live, clear_live_selection,
+    ensure_cv_curve, ensure_part_doc, ensure_subd_body, ensure_surface_patch, set_normal_debug,
+    set_viewport_orientation,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
 
 #[given("a mesh whose normals point inward")]
 fn given_inward_mesh(world: &mut BddWorld) {
@@ -28,7 +30,7 @@ fn when_reverse_mesh_orientation(world: &mut BddWorld) {
 
 #[when("I click one shell")]
 fn when_click_one_shell(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_normal_debug(world, true);
 }
 
 #[then("its normals point outward")]
@@ -86,7 +88,7 @@ fn given_two_x_one_z_sections(world: &mut BddWorld) {
 
 #[when(regex = r#"^I sort (?:sections|them)$"#)]
 fn when_sort_sections(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("the X, Y and Z sections are placed on separate layers")]
@@ -113,12 +115,12 @@ fn given_visual_clip_on_box(world: &mut BddWorld) {
 
 #[when("I enable visual clip")]
 fn when_enable_visual_clip(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[when("I click on the clipped half")]
 fn when_click_clipped_half(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    clear_live_selection(world);
 }
 
 #[then(

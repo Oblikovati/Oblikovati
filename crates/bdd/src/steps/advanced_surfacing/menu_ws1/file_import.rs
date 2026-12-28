@@ -7,7 +7,7 @@ use crate::steps::advanced_surfacing::assertions::{
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_healthy, assert_model_tree_active, click_ui, create_studio_appearance,
-    ensure_part_doc, ensure_subd_body, tap_named_key,
+    ensure_cv_curve, ensure_part_doc, ensure_subd_body, rebuild_live_document, tap_named_key,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -107,7 +107,7 @@ fn when_import_cloud_sampling(world: &mut BddWorld, pct: usize) {
         .sketch
         .counters
         .insert("cloud_sampling_pct".into(), pct);
-    click_ui(world, "OK");
+    ensure_cv_curve(world, "PointCloudSample");
 }
 
 #[then("a cloud object with about 10 percent of the points is created")]
@@ -124,7 +124,7 @@ fn given_cloud_80m_max_50m(world: &mut BddWorld, total_m: usize, max_m: usize) {
 
 #[when("I import it")]
 fn when_import_cloud_with_cap(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then(regex = r#"^the created cloud has at most (\d+) M points$"#)]

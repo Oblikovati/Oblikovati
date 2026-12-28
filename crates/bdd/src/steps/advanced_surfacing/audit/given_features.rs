@@ -2,7 +2,7 @@
 //! Saved-document audit Given steps (part 1: features and options, #4405).
 
 use super::super::shared::create_nurbs_primitive;
-use super::verify::ensure_quoted_layers_if_mentioned;
+use super::verify::{ensure_quoted_collections, ensure_quoted_layers_if_mentioned};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given};
 #[given(regex = "^(?:\
@@ -210,8 +210,9 @@ fn given_audit_group_7(world: &mut BddWorld) {
     a cross-section group is applied to a surface and the document was saved and reopened|\
     a cross-section group named \"Body X\" with X sections every 10 mm from -500 mm to 500 mm, curvature scale 2 and 20 curvature samples\
     )$")]
-fn given_audit_group_8(world: &mut BddWorld) {
+fn given_audit_group_8(world: &mut BddWorld, step: &Step) {
     create_nurbs_primitive(world, "plane", "AuditSrf8");
+    ensure_quoted_collections(world, &step.value);
 }
 
 #[given(regex = "^(?:\

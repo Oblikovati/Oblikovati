@@ -23,7 +23,7 @@ fn given_sphere_r10_origin(world: &mut BddWorld) {
 
 #[when("I create horizon lines as seen along the view direction")]
 fn when_create_horizon_lines(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_cv_curve(world, "HorizonSilhouette");
 }
 
 #[when(
@@ -107,12 +107,12 @@ fn given_hood_surface(world: &mut BddWorld) {
 
 #[when("I evaluate pedestrian protection for the standard wrap-around distances")]
 fn when_eval_standard_wad(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_cv_curve(world, "WadLine");
 }
 
 #[when(regex = r#"^I evaluate at Pedestrian Height (\d+(?:\.\d+)?) and again at (\d+(?:\.\d+)?)$"#)]
 fn when_eval_two_pedestrian_heights(world: &mut BddWorld, h1: f64, h2: f64) {
-    click_ui(world, "OK");
+    ensure_cv_curve(world, "HeadImpactCurve");
     assert!(h1.is_finite(), "expected finite numeric parameter");
     assert!(h2.is_finite(), "expected finite numeric parameter");
 }

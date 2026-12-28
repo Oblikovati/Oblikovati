@@ -3,10 +3,12 @@
 
 use crate::steps::advanced_surfacing::assertions::{assert_open_documents_min, assert_views_min};
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_part_doc, ensure_surface_patch, tap_named_key,
+    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
+    set_viewport_orientation, tap_named_key,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
 
 #[given("two canvases")]
 fn given_two_canvases(world: &mut BddWorld) {
@@ -20,7 +22,7 @@ fn given_linked_canvas_modified(world: &mut BddWorld) {
 
 #[when(regex = r"^I open the [Cc]anvas [Ll]ister$")]
 fn when_open_canvas_lister(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("both canvases are listed with visibility controls")]
@@ -42,7 +44,7 @@ fn given_four_layers(world: &mut BddWorld) {
 
 #[when("I create a category holding two of them and hide it")]
 fn when_create_category_and_hide(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("both layers are hidden")]
@@ -87,7 +89,7 @@ fn given_global_tessellation_on(world: &mut BddWorld, tol: f64) {
 
 #[when(regex = r"^a surface has its own tolerance of ([0-9.]+)$")]
 fn when_surface_own_tolerance(world: &mut BddWorld, surf_tol: f64) {
-    click_ui(world, "OK");
+    ensure_surface_patch(world, "TolerancedPatch");
     assert!(surf_tol.is_finite(), "expected finite numeric parameter");
 }
 
@@ -104,7 +106,7 @@ fn given_two_cplanes(world: &mut BddWorld) {
 
 #[when("I activate the second plane in the editor")]
 fn when_activate_second_cplane(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("it becomes the active modeling plane")]
@@ -131,7 +133,7 @@ fn given_shaded_body(world: &mut BddWorld) {
 
 #[when("I create cross sections every 50 mm along X")]
 fn when_create_cross_sections_x(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_surface_patch(world, "CrossSectionBody");
 }
 
 #[then("section lines are drawn on the body")]
@@ -147,7 +149,7 @@ fn given_visual_cross_sections(world: &mut BddWorld) {
 
 #[when("I promote them")]
 fn when_promote_cross_sections(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_cv_curve(world, "PromotedSection");
 }
 
 #[then("one NURBS curve per section is created within tolerance")]

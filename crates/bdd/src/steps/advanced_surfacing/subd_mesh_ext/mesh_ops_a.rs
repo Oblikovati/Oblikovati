@@ -5,7 +5,7 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_surface_health_and_bodies, assert_viewport_display_mode,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
+    ensure_cv_curve, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
     rebuild_live_document, set_viewport_orientation,
 };
 use crate::steps::advanced_surfacing::shared::assert_live_ui_text;
@@ -121,7 +121,7 @@ fn given_open_mesh_one_border(world: &mut BddWorld) {
 
 #[when(regex = r"^I extract its boundar(?:y|ies)$")]
 fn when_extract_mesh_boundaries(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_cv_curve(world, "MeshBoundaryCurve");
 }
 
 #[then("a closed degree 1 curve follows the mesh border")]
@@ -175,7 +175,7 @@ fn given_mesh_open_border(world: &mut BddWorld) {
 
 #[when("I create a collar along the border")]
 fn when_create_collar(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_surface_patch(world, "CollarPatch");
 }
 
 #[then("a NURBS strip surface fitted to the mesh along the border is created")]
@@ -191,7 +191,7 @@ fn given_border_5mm_from_border(world: &mut BddWorld) {
 
 #[when("I build a collar with Width 10")]
 fn when_build_collar_width_10(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_surface_patch(world, "ClampedCollarPatch");
 }
 
 #[then("the collar width is clamped and a warning is shown")]

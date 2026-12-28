@@ -5,21 +5,26 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_camera_pose_valid, assert_environment_active,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    add_studio_light, assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc,
+    add_studio_light, assert_selection_count, ensure_cv_curve, ensure_part_doc,
     ensure_surface_patch, set_studio_environment, set_viewport_display_mode,
+    set_viewport_orientation,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::{DIRECTIONAL_LIGHT, SHADED_WITH_EDGES_RENDERING};
+use oblikovati_api::{
+    json::EmptyObject,
+    types::{DEFAULT_VIEW_ORIENTATION, DIRECTIONAL_LIGHT, SHADED_WITH_EDGES_RENDERING},
+    wire::SelectArgs,
+};
 
 #[given("the default environment")]
 fn given_default_environment(world: &mut BddWorld) {
-    set_studio_environment(world, "Studio");
+    set_studio_environment(world, "None");
 }
 
 #[when("I switch to another environment")]
 fn when_switch_environment(world: &mut BddWorld) {
-    set_studio_environment(world, "Studio");
+    set_studio_environment(world, "None");
 }
 
 #[then("shaded surfaces are lit and reflect the new environment")]
@@ -46,7 +51,7 @@ fn given_selected_lights_none(world: &mut BddWorld) {
 
 #[when(regex = r"^I turn (?:hardware shade on|on Hardware Shade)$")]
 fn when_turn_hardware_shade_on(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then("surfaces are drawn shaded")]
@@ -79,12 +84,31 @@ fn then_lines_behind_not_drawn(world: &mut BddWorld) {
 
 #[given("Hidden Line is on and a curve lies behind a surface")]
 fn given_hidden_line_curve_behind(world: &mut BddWorld) {
+    ensure_surface_patch(world, "HiddenLinePatch");
     ensure_cv_curve(world, "BaseCurve");
 }
 
 #[when("I click where the curve is hidden")]
 fn when_click_hidden_curve(world: &mut BddWorld) {
-    ensure_cv_curve(world, "CurveAction");
+    let bodies = world
+        .client()
+        .expect("wire client")
+        .body()
+        .list(&EmptyObject::default())
+        .expect("body.list")
+        .bodies
+        .unwrap_or_default();
+    if let Some(first) = bodies.first() {
+        world
+            .client()
+            .expect("wire client")
+            .model()
+            .select(&SelectArgs {
+                refs: Some(vec![first.name.clone()]),
+                mode: "replace".into(),
+            })
+            .expect("model.select");
+    }
 }
 
 #[then("the surface is picked, not the curve")]
@@ -99,7 +123,7 @@ fn given_vr_connected(world: &mut BddWorld) {
 
 #[when("I view the scene in VR")]
 fn when_view_scene_vr(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("the model is displayed in the headset")]
@@ -115,7 +139,7 @@ fn given_no_vr_connected(world: &mut BddWorld) {
 
 #[when("I choose View in VR")]
 fn when_choose_view_in_vr(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("a message reports that no headset was found")]

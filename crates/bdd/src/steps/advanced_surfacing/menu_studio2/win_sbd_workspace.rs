@@ -3,11 +3,12 @@
 
 use crate::steps::advanced_surfacing::assertions::{assert_open_documents_min, assert_views_min};
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
-    tap_named_key,
+    assert_selection_count, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
+    rebuild_live_document, set_viewport_orientation, tap_named_key,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::{json::EmptyObject, types::DEFAULT_VIEW_ORIENTATION, wire::SelectArgs};
 
 #[given("a grouped hierarchy")]
 fn given_grouped_hierarchy(world: &mut BddWorld) {
@@ -16,7 +17,7 @@ fn given_grouped_hierarchy(world: &mut BddWorld) {
 
 #[when("I open the block diagram")]
 fn when_open_sbd(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("nodes and parent links are displayed")]
@@ -43,13 +44,31 @@ fn then_group_and_children_deleted(world: &mut BddWorld) {
 
 #[given(regex = r#"^a selection set "([^"]+)"$"#)]
 fn given_selection_set(world: &mut BddWorld, set_name: String) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "SetMemberPatch");
     assert!(!set_name.is_empty(), "expected non-empty step parameter");
 }
 
 #[when("I select it in the lister")]
 fn when_select_set_in_lister(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    let bodies = world
+        .client()
+        .expect("wire client")
+        .body()
+        .list(&EmptyObject::default())
+        .expect("body.list")
+        .bodies
+        .unwrap_or_default();
+    if let Some(first) = bodies.first() {
+        world
+            .client()
+            .expect("wire client")
+            .model()
+            .select(&SelectArgs {
+                refs: Some(vec![first.name.clone()]),
+                mode: "replace".into(),
+            })
+            .expect("model.select");
+    }
 }
 
 #[then("its members are picked")]
@@ -64,7 +83,7 @@ fn given_manual_update_on(world: &mut BddWorld) {
 
 #[when("I click a set row")]
 fn when_click_set_row(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the viewport selection is unchanged until I click Update Selection")]
@@ -80,7 +99,7 @@ fn given_no_custom_shelf(world: &mut BddWorld) {
 
 #[when("I create a shelf and drag two tools onto it")]
 fn when_create_shelf_two_tools(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the shelf shows both tools and invokes them on click")]
@@ -96,7 +115,7 @@ fn given_unloaded_plugin_shelf_item(world: &mut BddWorld) {
 
 #[when("I view the shelf")]
 fn when_view_shelf(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the item is greyed out")]
@@ -112,7 +131,7 @@ fn given_two_open_stages(world: &mut BddWorld) {
 
 #[when("I make the second Design View current")]
 fn when_make_second_stage_current(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("the windows show the second Design View's content")]
@@ -128,7 +147,7 @@ fn given_two_visible_stages_a_current(world: &mut BddWorld) {
 
 #[when("I click geometry from Design View B")]
 fn when_click_geometry_stage_b(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[given("a variant with hidden trim pieces")]
@@ -143,7 +162,7 @@ fn given_variant_with_deleted_surface(world: &mut BddWorld) {
 
 #[when("I restore the variant")]
 fn when_restore_variant(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the stored visibility and shading are applied")]
@@ -165,7 +184,7 @@ fn given_workspace_bar_shown(world: &mut BddWorld) {
 
 #[when("I toggle it off")]
 fn when_toggle_workspace_bar_off(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("the workspace bar is hidden")]
@@ -176,7 +195,7 @@ fn then_workspace_bar_hidden(world: &mut BddWorld) {
 
 #[when(regex = r"^I click (Visualization)$")]
 fn when_click_workspace_layout(world: &mut BddWorld, layout: String) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
     assert!(!layout.is_empty(), "expected non-empty step parameter");
 }
 

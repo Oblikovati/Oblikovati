@@ -10,6 +10,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::wire::CreateDocumentArgs;
 
 #[given("a saved stage set of two scene files")]
 fn given_saved_stage_set_two(world: &mut BddWorld) {
@@ -31,14 +32,28 @@ fn given_scene_unsaved_changes(world: &mut BddWorld) {
     ensure_part_doc(world);
 }
 
+fn open_second_stage_doc(world: &mut BddWorld) {
+    ensure_part_doc(world);
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .create(&CreateDocumentArgs {
+            type_: "part".into(),
+            name: "StageSetDoc2".into(),
+            sub_type: String::new(),
+        })
+        .expect("documents.create(StageSetDoc2)");
+}
+
 #[when("I open the stage set")]
 fn when_open_stage_set(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    open_second_stage_doc(world);
 }
 
 #[when("I open it")]
 fn when_open_it(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    open_second_stage_doc(world);
 }
 
 #[then("two stages open, one per file")]

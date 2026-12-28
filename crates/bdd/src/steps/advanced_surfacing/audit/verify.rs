@@ -34,9 +34,10 @@ pub(super) fn quoted_literals(step: &str) -> Vec<&str> {
     out
 }
 
-/// Ensure each quoted layer name mentioned in a layer-related audit step exists in `collections`.
-pub(super) fn ensure_quoted_layers_if_mentioned(world: &mut BddWorld, step: &str) {
-    if !step.to_ascii_lowercase().contains("layer") {
+/// Ensure each quoted name in `step` exists in `collections`.
+pub(super) fn ensure_quoted_collections(world: &mut BddWorld, step: &str) {
+    let names = quoted_literals(step);
+    if names.is_empty() {
         return;
     }
     ensure_part_doc(world);
@@ -51,25 +52,37 @@ pub(super) fn ensure_quoted_layers_if_mentioned(world: &mut BddWorld, step: &str
         .into_iter()
         .map(|c| c.name.to_ascii_lowercase())
         .collect();
-    for name in quoted_literals(step) {
+    for name in names {
         let low = name.to_ascii_lowercase();
         if seen.contains(&low) {
             continue;
         }
         seen.push(low);
-        world
-            .client()
-            .expect("wire client")
-            .collections()
-            .create(&CollectionsCreateArgs {
-                name: name.to_owned(),
-                visible: Some(Box::new(true)),
-                color: None,
-                reference_lock: false,
-                body_keys: None,
-            })
-            .expect("collections.create(audit layer)");
+        create_visible_collection(world, name);
     }
+}
+
+fn create_visible_collection(world: &mut BddWorld, name: &str) {
+    world
+        .client()
+        .expect("wire client")
+        .collections()
+        .create(&CollectionsCreateArgs {
+            name: name.to_owned(),
+            visible: Some(Box::new(true)),
+            color: None,
+            reference_lock: false,
+            body_keys: None,
+        })
+        .expect("collections.create(audit)");
+}
+
+/// Ensure each quoted layer name mentioned in a layer-related audit step exists in `collections`.
+pub(super) fn ensure_quoted_layers_if_mentioned(world: &mut BddWorld, step: &str) {
+    if !step.to_ascii_lowercase().contains("layer") {
+        return;
+    }
+    ensure_quoted_collections(world, step);
 }
 
 /// Rename a live collection by name when an audit step renames a layer.

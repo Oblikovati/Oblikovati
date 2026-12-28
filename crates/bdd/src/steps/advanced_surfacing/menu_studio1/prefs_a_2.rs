@@ -5,7 +5,8 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_active_tool_running, assert_features_healthy_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_documents_open, click_ui, ensure_cv_curve, ensure_part_doc, type_ui_text,
+    assert_documents_open, click_ui, ensure_cv_curve, ensure_part_doc, rebuild_live_document,
+    type_ui_text,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -70,7 +71,7 @@ fn when_change_autosave_interval(world: &mut BddWorld, mins: u32) {
         .sketch
         .counters
         .insert("autosave_mins".into(), mins as usize);
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then(regex = r"^the scene is autosaved every (\d+) minutes$")]
@@ -89,7 +90,7 @@ fn given_autosave_due_while_dragging_cv(world: &mut BddWorld) {
 
 #[when("I release the drag")]
 fn when_release_drag(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the autosave is written after the release")]

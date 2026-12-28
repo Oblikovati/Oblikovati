@@ -190,7 +190,15 @@ fn when_select_p1_p2(world: &mut BddWorld) {
 
 #[when("I show it")]
 fn when_show_it(world: &mut BddWorld) {
-    submit_line(world, "SHOW");
+    ensure_part_doc(world);
+    world
+        .client()
+        .expect("wire client")
+        .view()
+        .set_display_mode(&SetDisplayModeArgs {
+            mode: SHADED_WITH_EDGES_RENDERING,
+        })
+        .expect("view.setDisplayMode");
 }
 
 #[when("I tumble the camera")]
