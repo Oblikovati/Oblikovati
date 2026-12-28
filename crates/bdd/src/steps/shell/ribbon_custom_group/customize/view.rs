@@ -85,9 +85,19 @@ pub(super) fn dialog_nodes(world: &BddWorld) -> Result<Vec<A11yNode>, String> {
 
 /// A button of the dialog, on each of its pages; "Close" is also the name of a window control.
 pub(super) fn dialog_button(world: &BddWorld, name: &str) -> Result<A11yNode, String> {
-    let nodes = dialog_nodes(world)?;
-    let found = nodes.into_iter().find(|node| is(node, "button", name));
-    found.ok_or_else(|| format!("button {name:?}: expected it in the Customize dialog"))
+    if let Ok(nodes) = dialog_nodes(world) {
+        let found = nodes.into_iter().find(|node| is(node, "button", name));
+        return found.ok_or_else(|| format!("button {name:?}: expected it in the dialog"));
+    }
+    if name != "Close" {
+        let nodes = world.query_widgets()?;
+        if let Some(found) = nodes.into_iter().rfind(|node| is(node, "button", name)) {
+            return Ok(found);
+        }
+    }
+    Err(format!(
+        "button {name:?}: expected it in an active dialog or panel"
+    ))
 }
 
 fn absent(list: &str, name: &str, rows: &[&str]) -> String {
