@@ -183,8 +183,9 @@ fn select_arc_body_then_center(world: &mut BddWorld) {
 #[given("the arc center is the only selected object")]
 #[then("the arc center remains the only selected object")]
 fn arc_center_only_selected(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Point");
-    assert_a11y_absent(world, "Curve");
+    expect::selected(world, 1);
+    assert_a11y_contains(world, "Point (3D Sketch");
+    assert_a11y_absent(world, "Curve (3D Sketch");
 }
 
 #[when("the user right-clicks the arc body away from its endpoints")]
