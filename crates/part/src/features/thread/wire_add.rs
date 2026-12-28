@@ -117,7 +117,7 @@ fn round_surface(part: &EvaluatedPart, face: &[u8]) -> Result<bool, DomainError>
 }
 
 /// An offset beyond the face length is valid and hides the cosmetic display; negative offsets are not.
-fn require_nonnegative_offset(
+pub(super) fn require_nonnegative_offset(
     doc: &PartDocument,
     offset: Option<DatumLength>,
 ) -> Result<(), DomainError> {
@@ -160,19 +160,4 @@ fn thread_class(given: &str, thread: &NamedThread, internal: bool) -> Result<Str
         let expected = format!("one of {names:?} for an {side} {} thread", thread.standard);
         wire_err(format!("thread class {given:?}"), expected)
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::require_nonnegative_offset;
-    use crate::{doc::PartDocument, feature::work_geometry::DatumLength};
-
-    #[test]
-    fn offset_beyond_face_length_is_accepted_and_negative_is_rejected() {
-        let doc = PartDocument::new("ThreadOffset");
-        assert!(require_nonnegative_offset(&doc, None).is_ok());
-        assert!(require_nonnegative_offset(&doc, Some(DatumLength::Constant(0.0))).is_ok());
-        assert!(require_nonnegative_offset(&doc, Some(DatumLength::Constant(9.9))).is_ok());
-        assert!(require_nonnegative_offset(&doc, Some(DatumLength::Constant(-0.1))).is_err());
-    }
 }

@@ -133,18 +133,31 @@ fn set_vertex_setbacks(
     let touching: Vec<i32> = (1..=maker.nb_contours())
         .filter(|&ic| contour_touches(maker, ic, vertex))
         .collect();
-    if !minimal {
-        for (applied, ic) in touching.iter().copied().enumerate() {
-            let dist = distances.get(applied).or_else(|| distances.first());
-            let dist = *dist.ok_or("fillet corner setback: expected a setback distance")?;
-            maker
-                .set_setback(ic, vertex, dist)
-                .map_err(|e| e.to_string())?;
-        }
+    if touching.is_empty() {
+        return Err("fillet corner setback: expected a vertex ending a filleted edge".into());
     }
-    (!touching.is_empty())
-        .then_some(())
-        .ok_or_else(|| "fillet corner setback: expected a vertex ending a filleted edge".into())
+    if !minimal {
+        apply_explicit_setbacks(maker, vertex, &touching, distances)?;
+    }
+    Ok(())
+}
+
+fn apply_explicit_setbacks(
+    maker: &mut BRepFilletAPIMakeFillet,
+    vertex: &martensite_tkbrep::topods::Vertex,
+    touching: &[i32],
+    distances: &[f64],
+) -> Result<(), String> {
+    for (applied, &ic) in touching.iter().enumerate() {
+        let dist = *distances
+            .get(applied)
+            .or_else(|| distances.first())
+            .ok_or("fillet corner setback: expected a setback distance")?;
+        maker
+            .set_setback(ic, vertex, dist)
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 fn contour_touches(
