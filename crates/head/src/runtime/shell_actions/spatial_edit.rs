@@ -113,7 +113,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if changed {
             self.frame.spatial_pick = None;
             self.sync_display_from_workspace()?;
-        } else if kind == SpatialEditKind::Extend {
+        }
+        if kind == SpatialEditKind::Extend {
             self.click_model_item(format!("entity:{line_id}"), ClickMode::Replace);
             self.note_relation_pick(position, (line_id, false));
         }

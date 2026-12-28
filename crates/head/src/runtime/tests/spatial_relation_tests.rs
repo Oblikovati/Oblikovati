@@ -253,7 +253,10 @@ fn trim_and_extend_edit_3d_lines_in_one_undo_step_and_end_on_escape() {
     start(&mut rt, "Sketch3D.Extend");
     assert_eq!(rt.status_message(), "Select curve to extend");
     click_at(&mut rt, [3.4, 0.5]);
+    let cue = rt.spatial_pick_cue().expect("curve cue after extend");
+    assert_eq!(cue.candidates, ["1. Curve (3D Sketch1)"]);
     assert!(rt.end_spatial_edit());
+    assert!(rt.spatial_pick_cue().is_none());
     let ents = call_wire(
         &mut rt,
         METHOD_SKETCH3_D_ENTITIES,
