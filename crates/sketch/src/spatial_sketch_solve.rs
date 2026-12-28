@@ -241,9 +241,10 @@ fn resolve_coincident_target(
 
 fn solve_axis_pass(recipe: &mut SpatialSketchRecipe, fixed: &BTreeSet<SketchEntityId>) -> f64 {
     let mut max_err = 0.0_f64;
-    let items = recipe.axis_constraints.clone();
-    for c in items {
+    for c in recipe.axis_constraints.clone() {
         let Some((ep, a, b)) = line_pts(recipe, c.line) else {
+            let h = &mut recipe.spline_handles;
+            max_err = max_err.max(super::spline::align_handles_to_axis(h, c.line, c.axis));
             continue;
         };
         let Ok((na, nb)) = align_segment_parallel_to_axis(a, b, c.axis) else {
