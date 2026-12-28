@@ -151,5 +151,15 @@ fn settled_state_observed(world: &mut BddWorld) {
 #[then("no selected highlight appears")]
 #[then("no selection highlight appears")]
 fn no_selection_highlight(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    let selected = world
+        .client()
+        .expect("wire client")
+        .model()
+        .selection()
+        .expect("model.selection")
+        .count;
+    assert_eq!(
+        selected, 0,
+        "expected no selected highlight, got {selected}"
+    );
 }

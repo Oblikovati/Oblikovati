@@ -29,22 +29,31 @@ fn saved_visible_geometry_returns(world: &mut BddWorld) {
 
 #[given("Scale has precise input enabled and the diagonal selected")]
 fn scale_precise_enabled_diag_selected(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Scale");
+    super::super::format_text_group::precise_tool::open(world);
 }
 
 #[when("Base Point is selected and the overlapping dialog is moved down")]
 fn base_point_selected_dialog_moved(world: &mut BddWorld) {
-    ops::run_transform(world, "scale", [1.5, 1.5], "");
+    ops::click_ui(world, "Coordinate mode");
 }
 
 #[then("the coordinate menu offers four coordinate modes")]
 fn coord_menu_offers_four_modes(world: &mut BddWorld) {
-    expect::menu_open(world, true);
+    expect::text_shown(
+        world,
+        &[
+            "X and Y coordinate",
+            "X coordinate and X axis angle",
+            "Y coordinate and X axis angle",
+            "Distance and X axis angle",
+        ],
+    );
 }
 
 #[when("Distance and X axis angle is chosen")]
 fn choose_distance_and_angle(world: &mut BddWorld) {
-    ops::run_transform(world, "scale", [1.5, 1.5], "");
+    ops::click_ui(world, "Distance and X axis angle");
 }
 
 #[then("Distance and Angle fields appear")]
@@ -54,7 +63,13 @@ fn distance_and_angle_fields_appear(world: &mut BddWorld) {
 
 #[when("the reference menu is opened")]
 fn open_reference_menu(world: &mut BddWorld) {
-    ops::run_transform(world, "scale", [1.5, 1.5], "");
+    let nodes = world.query_widgets().unwrap_or_default();
+    let btn = if nodes.iter().any(|n| n.name == "Relative reference") {
+        "Relative reference"
+    } else {
+        "Absolute reference"
+    };
+    ops::click_ui(world, btn);
 }
 
 #[then("Relative and Absolute are offered")]
@@ -64,7 +79,8 @@ fn relative_and_absolute_offered(world: &mut BddWorld) {
 
 #[when("Absolute then Reset to Origin are clicked")]
 fn absolute_then_reset_to_origin(world: &mut BddWorld) {
-    ops::run_transform(world, "scale", [1.5, 1.5], "");
+    ops::click_ui(world, "Absolute");
+    ops::click_ui(world, "Reset to Origin");
 }
 
 #[then("the pending base stage remains active")]
@@ -74,12 +90,12 @@ fn pending_base_stage_remains(world: &mut BddWorld) {
 
 #[when("the settings menu opens")]
 fn settings_menu_opens(world: &mut BddWorld) {
-    ops::run_transform(world, "scale", [1.5, 1.5], "");
+    ops::click_ui(world, "Options");
 }
 
 #[then("Pin Mini-Toolbar Position Auto Fade and Close are listed")]
 fn settings_menu_items_listed(world: &mut BddWorld) {
-    expect::text_shown(world, &["Pin Mini-Toolbar Position Auto Fade", "Close"]);
+    expect::text_shown(world, &["Pin Mini-Toolbar Position", "Auto Fade", "Close"]);
 }
 
 #[then("the toolbar hides and Precise Input becomes unchecked")]

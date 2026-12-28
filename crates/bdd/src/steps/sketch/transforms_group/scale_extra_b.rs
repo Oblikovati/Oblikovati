@@ -76,7 +76,9 @@ fn select_feature_dim_click_hidden_sketch1(world: &mut BddWorld) {
 
 #[then("the factor stays blank and no new dimension set is displayed")]
 fn factor_stays_blank_no_dims(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    let sid = ops::active_sketch_index(world);
+    let dims = assertions::sketch_dimensions(world, sid).len();
+    assert_eq!(dims, 0, "expected no new dimension set, got {dims}");
 }
 
 #[then("Scale closes while the feature-first instruction persists")]

@@ -126,19 +126,31 @@ fn neither_toolbar_pref_checked(world: &mut BddWorld) {
 
 #[when("Pin Mini-Toolbar Position is clicked and settings reopened")]
 fn pin_clicked_settings_reopened(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    ops::ensure_precise_input_open(world);
+    ops::click_ui(world, "Options");
+    ops::click_ui(world, "Pin Mini-Toolbar Position");
+    ops::click_ui(world, "Options");
 }
 
 #[when("Auto Fade has been restored off and Pin is clicked again")]
 fn fade_off_pin_again(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    ops::ensure_precise_input_open(world);
+    let nodes = world.query_widgets().unwrap_or_default();
+    if !nodes.iter().any(|n| n.name == "Pin Mini-Toolbar Position") {
+        ops::click_ui(world, "Options");
+    }
+    ops::click_ui(world, "Pin Mini-Toolbar Position");
 }
 
 #[when("settings is reopened")]
 #[when("settings is opened")]
 #[when("settings are opened")]
 fn open_settings_step(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    ops::ensure_precise_input_open(world);
+    let nodes = world.query_widgets().unwrap_or_default();
+    if !nodes.iter().any(|n| n.name == "Pin Mini-Toolbar Position") {
+        ops::click_ui(world, "Options");
+    }
 }
 
 #[then("both preferences are unchecked")]
@@ -148,12 +160,16 @@ fn both_prefs_unchecked(world: &mut BddWorld) {
 
 #[then("Pin and Auto Fade are unchecked")]
 fn both_prefs_unchecked_2(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Pin", "Auto Fade"], false);
+    expect::widget_checked(world, &["Pin Mini-Toolbar Position", "Auto Fade"], false);
 }
 
 #[given("the user opens toolbar settings and enables Pin Mini-Toolbar Position")]
 fn open_settings_enable_pin(world: &mut BddWorld) {
     ops::invoke_command(world, "Sketch.Stretch");
+    ops::ensure_precise_input_open(world);
+    ops::click_ui(world, "Options");
+    ops::click_ui(world, "Pin Mini-Toolbar Position");
+    ops::click_ui(world, "Options");
 }
 
 #[given("the toolbar settings menu is open with Pin checked")]

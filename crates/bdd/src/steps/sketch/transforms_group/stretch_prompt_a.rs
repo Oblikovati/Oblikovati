@@ -155,5 +155,5 @@ fn endpoint_without_dim_question(world: &mut BddWorld) {
 
 #[then("the unaccepted preview is canceled")]
 fn unaccepted_preview_canceled(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    crate::steps::expect::status(world, &["Ready"]);
 }

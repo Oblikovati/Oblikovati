@@ -134,23 +134,30 @@ pub(super) fn plan_and_commit_move(world: &mut BddWorld, vector: [f64; 2], appro
     }
 }
 
-pub(super) fn pick_ellipse_for_move_precise(world: &mut BddWorld) {
-    invoke_command(world, "Sketch.Move");
+pub(super) fn pick_ellipse_perimeter(world: &mut BddWorld) {
     super::super::pick::look_at_sketch(world);
     let target = active_sketch_entities(world)
         .into_iter()
         .find(|e| e.kind == "ellipse")
         .and_then(|e| {
             let pts = entity_points_cm(&e);
-            if pts.len() >= 2 {
-                Some(pts[1])
-            } else {
-                pts.into_iter().next()
-            }
+            pts.get(1).copied().or_else(|| pts.into_iter().next())
         });
     if let Some(pt) = target {
         super::super::pick::click(world, Target::At(pt));
     }
+}
+
+pub(super) fn ensure_precise_input_open(world: &mut BddWorld) {
+    let nodes = world.query_widgets().unwrap_or_default();
+    if !nodes.iter().any(|n| n.name == "Options") {
+        super::super::format_text_group::precise_tool::open(world);
+    }
+}
+
+pub(super) fn pick_ellipse_for_move_precise(world: &mut BddWorld) {
+    invoke_command(world, "Sketch.Move");
+    pick_ellipse_perimeter(world);
     super::super::format_text_group::precise_tool::open(world);
 }
 

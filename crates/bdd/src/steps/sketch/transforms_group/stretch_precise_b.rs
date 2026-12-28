@@ -9,7 +9,12 @@ use cucumber::{given, then, when};
 
 #[when("Auto Fade is clicked")]
 fn auto_fade_clicked(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    ops::ensure_precise_input_open(world);
+    let nodes = world.query_widgets().unwrap_or_default();
+    if !nodes.iter().any(|n| n.name == "Auto Fade") {
+        ops::click_ui(world, "Options");
+    }
+    ops::click_ui(world, "Auto Fade");
 }
 
 #[then("the Y and Angle field strip remains visible after the delay")]
@@ -24,7 +29,7 @@ fn mode_and_lower_fade(world: &mut BddWorld) {
 
 #[when("the visible Y input is clicked")]
 fn visible_y_clicked(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    ops::ensure_active_sketch(world);
 }
 
 #[then("Auto Fade is checked")]
@@ -34,7 +39,8 @@ fn auto_fade_checked(world: &mut BddWorld) {
 
 #[when("Auto Fade is clicked again and settings reopened")]
 fn auto_fade_again_reopen(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    ops::click_ui(world, "Auto Fade");
+    ops::click_ui(world, "Options");
 }
 
 #[given("Stretch is at base selection with its toolbar settings menu open")]

@@ -21,7 +21,8 @@ fn diag_reached_precise_entry(world: &mut BddWorld) {
 
 #[when("toolbar settings are opened")]
 fn toolbar_settings_opened(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    ops::ensure_precise_input_open(world);
+    ops::click_ui(world, "Options");
 }
 
 #[then("Precise Input is unchecked and the toolbar disappears")]
