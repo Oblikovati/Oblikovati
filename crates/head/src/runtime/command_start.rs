@@ -62,9 +62,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.start_command("Part.Extrude");
     /// ```
     pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
+        let raw_id = command_id;
         let command_id = shell_actions::command_names::panel_name(command_id);
         self.refuse_deferred_command(command_id)?;
         if self.try_dispatch_known_command(command_id)? {
+            self.note_contextual_environment(raw_id);
             return Ok(());
         }
         if !self.workspace.repl().has_tool(command_id) {
@@ -76,6 +78,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err(format!("unknown command {word:?}"));
         }
         self.execute_command_line_fallback(command_id)
+    }
+
+    fn note_contextual_environment(&mut self, command_id: &str) {
+        if command_id.starts_with("Freeform.") && command_id != "Freeform.Finish" {
+            self.frame.in_freeform = true;
+        } else if matches!(command_id, "Part.ShapeGenerator" | "Manage.ShapeGenerator")
+            || command_id.starts_with("Analysis.")
+        {
+            self.frame.in_shape_generator = true;
+        }
     }
 
     fn try_dispatch_known_command(&mut self, command_id: &str) -> Result<bool, String> {

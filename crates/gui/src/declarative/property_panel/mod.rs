@@ -452,32 +452,10 @@ impl GenericPropertyPanel {
             return;
         };
         self.bounds = Some(crate::widget_abi::window_bounds(ui));
-        draw_preview_header(
-            ui,
-            &spec.title,
-            &mut self.preview,
-            &mut self.presets,
-            events,
-        );
+        pages::draw_panel_chrome(ui, spec, &mut self.preview, &mut self.presets, events);
         let sel = &mut self.active_selector;
         PropertyPanelRenderer::draw_spec(ui, spec, sel, custom_drawer, events);
     }
-}
-
-fn draw_preview_header(
-    ui: &Ui,
-    title: &str,
-    preview: &mut Option<bool>,
-    presets: &mut preset_row::PresetControls,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    let Some(shown) = preview else {
-        return;
-    };
-    controls::draw_preview_switch(ui, shown);
-    presets.draw_advanced_menu(ui, events);
-    let command = title.trim_start_matches("Edit ").to_owned();
-    presets.draw(ui, &command, events);
 }
 
 fn first_selector_id(spec: &PropertyPanelSpec) -> Option<String> {

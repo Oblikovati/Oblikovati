@@ -417,3 +417,36 @@ fn a_selection_that_is_not_made_yet_is_a_hint() {
     let fault = Diagnostic::new(Severity::Error, "P002", "bad value");
     assert!(diagnostic_color(&fault).is_some());
 }
+
+#[test]
+fn non_paged_property_panel_draws_properties_tab_and_title() {
+    let mut panel = GenericPropertyPanel::default();
+    panel.open(PropertyPanelSpec::new("Create.Extrude", "Extrude"));
+    let mut ctx = crate::test_context::create();
+    ctx.set_ini_filename(None);
+    ctx.io_mut().display_size = [1024., 768.];
+    ctx.fonts().build_rgba32_texture();
+    {
+        let ui = ctx.frame();
+        panel.draw(ui, None, &mut Vec::new());
+    }
+    let _ = ctx.render();
+    let capture = crate::accessibility::begin_frame_capture();
+    {
+        let ui = ctx.frame();
+        panel.draw(ui, None, &mut Vec::new());
+    }
+    let widgets = crate::accessibility::finish_frame_capture(capture, [1.0, 1.0]);
+    assert!(
+        widgets
+            .iter()
+            .any(|w| w.role == crate::GuiAccessibleRole::Tab && w.label == "Properties"),
+        "expected Properties tab in {widgets:?}"
+    );
+    assert!(
+        widgets
+            .iter()
+            .any(|w| w.role == crate::GuiAccessibleRole::StaticText && w.label == "Extrude"),
+        "expected command title below Properties tab in {widgets:?}"
+    );
+}

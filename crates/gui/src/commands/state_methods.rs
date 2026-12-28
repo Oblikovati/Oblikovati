@@ -25,12 +25,30 @@ pub enum GuiWindowChrome {
     Browser,
 }
 
+/// Live Freeform ribbon display toggles projected onto [`GuiCommandState`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GuiFreeformDisplay {
+    pub smooth: bool,
+    pub translucent: bool,
+    pub select_through: bool,
+}
+
+impl Default for GuiFreeformDisplay {
+    fn default() -> Self {
+        Self {
+            smooth: true,
+            translucent: false,
+            select_through: true,
+        }
+    }
+}
+
 impl GuiCommandState {
     /// Whether the active Freeform editing display is smooth (true) or faceted (false).
     ///
     /// Example: `assert!(GuiCommandState::default().freeform_smooth_display());`
     pub fn freeform_smooth_display(&self) -> bool {
-        true
+        self.freeform_display.smooth
     }
 
     /// Find an unambiguous sketch for starting a placement from the Part workspace.

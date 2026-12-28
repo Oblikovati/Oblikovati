@@ -2,7 +2,7 @@
 //! Snapshot of command availability and validation.
 use super::*;
 use crate::declarative::view_models::drawing::GuiDrawingDocument;
-pub use methods::{GuiAuthoringContext, GuiWindowChrome};
+pub use methods::{GuiAuthoringContext, GuiFreeformDisplay, GuiWindowChrome};
 /// Command availability derived from the active document owner.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiCommandState {
@@ -82,6 +82,10 @@ pub struct GuiCommandState {
     /// Typed document metadata for the iProperties editor.
     pub document_properties: Vec<oblikovati_api::wire::PropertyInfo>,
     pub authoring: GuiAuthoringContext,
+    /// Live Freeform display toggle states shown on the contextual Freeform ribbon.
+    pub freeform_display: GuiFreeformDisplay,
+    /// Whether the Shape Generator triangular mesh overlay is toggled on.
+    pub shape_generator_mesh_view: bool,
     pub undo_label: Option<String>,
     pub redo_label: Option<String>,
     /// Every step that can be undone, oldest first.

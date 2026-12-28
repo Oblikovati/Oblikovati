@@ -68,7 +68,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_start_spatial_relation(command_id)?
             || self.try_start_spatial_edit(command_id)?
             || self.try_spatial_marks_command(command_id)?
-            || self.try_selection_command(command_id)?)
+            || self.try_selection_command(command_id)?
+            || self.try_freeform_command(command_id)
+            || self.try_analysis_command(command_id))
     }
 
     fn try_assembly_builtin(&mut self, command_id: &str) -> Result<bool, String> {

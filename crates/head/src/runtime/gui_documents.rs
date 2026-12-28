@@ -30,7 +30,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_frame_dialogs_and_menus(&mut commands);
         self.apply_frame_document_and_sketch(&mut commands);
         self.apply_frame_assembly_and_tools(&mut commands);
+        self.apply_contextual_authoring(&mut commands, sketch_active);
         commands
+    }
+
+    fn apply_contextual_authoring(&self, commands: &mut GuiCommandState, sketch_active: bool) {
+        commands.freeform_display = self.frame.freeform_display;
+        commands.shape_generator_mesh_view = self.frame.shape_generator_mesh_view;
+        if sketch_active || commands.document_type != Some(DOCUMENT_PART) {
+            return;
+        }
+        if self.frame.in_shape_generator {
+            commands.authoring = oblikovati_gui::GuiAuthoringContext::ShapeGenerator;
+        } else if self.frame.in_freeform {
+            commands.authoring = oblikovati_gui::GuiAuthoringContext::Freeform;
+        }
     }
 
     fn apply_frame_chrome_and_settings(&self, commands: &mut GuiCommandState) {
