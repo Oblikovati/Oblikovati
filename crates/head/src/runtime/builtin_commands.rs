@@ -35,7 +35,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "File.New" => self.open_new_document_modal(),
             // `Tool.Cancel` is the ID that `KeyboardRouter` binds to Escape.
             "Cancel" | "Command.Cancel" | "Tool.Cancel" => {
-                if !self.is_in_equation_field() {
+                if !self.is_in_equation_field() && !self.keeps_panel_open_on_escape() {
                     self.escape_active_interaction();
                 }
             }

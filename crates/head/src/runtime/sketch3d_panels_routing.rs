@@ -303,12 +303,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn on_sketch3d_commit_err(&mut self, kind: Sketch3DPanelKind, err: &str) {
-        let doc_name = self
-            .workspace
-            .active_document()
-            .map(|doc| doc.display_name().trim())
-            .filter(|name| !name.is_empty())
-            .unwrap_or("Part");
+        if self.try_show_coincident_line_notice(kind, err) {
+            return;
+        }
+        let doc_name = self.active_doc_display_name();
         let formatted = format_sketch3d_commit_error(kind, doc_name, err);
         self.attach_sketch3d_error_edit_button(kind);
         self.on_panel_commit_err(formatted);

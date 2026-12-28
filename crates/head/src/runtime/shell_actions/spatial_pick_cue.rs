@@ -8,6 +8,9 @@ use oblikovati_foundation::DocumentId;
 use oblikovati_gui::{GuiPickCueChoice, GuiSketchPickCue, Sketch3DPanelKind};
 use oblikovati_workspace::DocumentFiles;
 
+#[path = "spatial_pick_panel_cues.rs"]
+mod panel_cues;
+
 #[derive(Clone, Debug, PartialEq)]
 enum SpatialItem {
     Mark(u64),
@@ -348,10 +351,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match item {
             SpatialItem::Mark(id) => self.choose_spatial_mark(id),
             SpatialItem::Entity(item) => {
-                let is_dim = item.starts_with("occurrence:dim:");
+                let is_reposition = item.starts_with("occurrence:dim:")
+                    || (mode == ClickMode::Replace && self.is_spatial_line_item(&item));
                 self.drop_spatial_mark();
                 self.click_model_item(item, mode);
-                if is_dim {
+                if is_reposition {
                     self.status_message = "Release to accept position, press ESC to cancel".into();
                 }
             }
@@ -417,7 +421,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ));
         };
         (pick.active, pick.list_open) = (index, false);
-        if self.relation_items().is_none() {
+        if matches!(item, SpatialItem::PanelPick(Sketch3DPanelKind::Line)) {
+            self.frame.spatial_pick = None;
+        } else if self.relation_items().is_none() {
             self.choose_spatial_item(item, ClickMode::Replace);
         }
         Ok(())

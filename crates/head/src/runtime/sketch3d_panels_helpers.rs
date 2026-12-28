@@ -55,16 +55,15 @@ pub(super) fn basic_entity_payload(
     }
     ensure_min_points(kind, pts.len(), required_points(kind, delta))?;
     let radius = super::sketch3d_panels::dynamic::circle_radius_if_needed(kind, spec)?;
-    let out_pts = adjust_basic_entity_points(kind, pts.iter().map(|(at, _)| *at).collect(), delta);
-    Ok((basic_entity_wire_kind(kind), out_pts, radius))
+    let raw = adjust_basic_entity_points(kind, pts.iter().map(|(at, _)| *at).collect(), delta);
+    let out = super::sketch3d_line_helpers::validate_basic_entity_points(kind, raw)?;
+    Ok((basic_entity_wire_kind(kind), out, radius))
 }
 
 fn ensure_min_points(kind: Sketch3DPanelKind, got: usize, needed: usize) -> Result<(), String> {
     if got < needed {
-        return Err(format!(
-            "{}: got {got} points (expected >= {needed})",
-            kind.title()
-        ));
+        let title = kind.title();
+        return Err(format!("{title}: got {got} points (expected >= {needed})"));
     }
     Ok(())
 }

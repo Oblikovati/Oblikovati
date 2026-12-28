@@ -82,6 +82,7 @@ mod shell_panels_failure_tests;
 mod shell_panels_tests;
 mod shell_properties;
 mod sketch3d_equation_tests;
+mod sketch3d_line_arc_tests;
 mod sketch3d_panels_tests;
 mod sketch3d_picks_tests;
 mod sketch3d_selector_tests;

@@ -135,7 +135,6 @@ fn lock_glyph_is_visible(world: &mut BddWorld) {
 #[then("the segment returns to white")]
 #[given("the active 3D sketch contains a fixed straight segment")]
 #[given("the active 3D sketch contains a straight segment with a Fix relation")]
-#[then("the segment remains at its original position")]
 fn segment_is_fixed_and_visible(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     assert!(has_fix_on_kind(
@@ -144,6 +143,12 @@ fn segment_is_fixed_and_visible(world: &mut BddWorld) {
         SKETCH3_D_ENTITY_LINE.0.as_ref()
     ));
     capture_and_verify_vulkan_frame(world, "fix-segment-fixed");
+}
+
+#[then("the segment remains at its original position")]
+fn segment_remains_at_original_position(world: &mut BddWorld) {
+    super::assertions::assert_sketch3d_kind(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 1);
+    capture_and_verify_vulkan_frame(world, "segment-original-position");
 }
 
 #[then("the Fix command remains active for another selection")]

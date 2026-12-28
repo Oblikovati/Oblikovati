@@ -109,11 +109,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         }
         if kind == Sketch3DPanelKind::Circle {
-            // The second point of the command line is a direction, but a second click is a new center.
             self.apply_sketch3d_field_edit(&field.id, PanelValue::Selection(Vec::new()));
         }
         self.handle_sketch3d_viewport_pick(&item, at);
+        self.maybe_note_line_overlap_cue(kind, position, at);
         Ok(())
+    }
+
+    fn maybe_note_line_overlap_cue(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        position: [i32; 2],
+        at: [f64; 3],
+    ) {
+        if kind == Sketch3DPanelKind::Line
+            && self.sketch3d_panels.selector_picks("points").len() == 1
+        {
+            self.note_overlapping_line_point_candidates(position, at);
+        }
     }
 
     fn deselect_sketch3d_pick(&mut self, field_id: &str, item: &str) -> bool {
@@ -145,9 +158,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(item);
         }
         if field.id == "points" {
-            return self.free_sketch3d_point(position);
+            return self.snap_or_free_sketch3d_point(kind, position);
         }
         Err(missing_spatial_item(&field.label, wanted))
+    }
+
+    fn snap_or_free_sketch3d_point(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        position: [i32; 2],
+    ) -> Result<SpatialPick, String> {
+        if kind == Sketch3DPanelKind::Line
+            && self.spatial_snap_object()
+            && let Some(curve) = self.pick_spatial_at(SelectorKind::SketchEntity, position)?
+        {
+            return Ok(curve);
+        }
+        self.free_sketch3d_point(position)
     }
 
     fn pick_spatial_at(
