@@ -25,11 +25,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             window.keeps_open = false;
         }
         self.store_relationships()?;
+        self.open_conflict_analysis();
+        Ok(())
+    }
+
+    pub(super) fn open_conflict_analysis(&mut self) {
         self.frame.analysis = Some(ConflictAnalysis {
             assembly: self.workspace.active_document_id(),
             choices: GuiAnalysisChoices::default(),
         });
-        Ok(())
     }
 
     pub(in crate::runtime) fn analysis_action(&mut self, action: GuiAnalysisAction) {

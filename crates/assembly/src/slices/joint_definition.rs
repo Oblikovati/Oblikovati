@@ -15,6 +15,49 @@ use crate::{
 use oblikovati_api::wire::{AssemblyConstraintInfo, JointInfo};
 use oblikovati_foundation::DomainError;
 
+pub(super) fn show(
+    doc: &mut AssemblyDocument,
+    key: RelationshipKey,
+    shown: bool,
+) -> Result<RelationshipKey, DomainError> {
+    require_relationship(doc, key)?;
+    doc.mutate_wire_state(|state| match key {
+        RelationshipKey::Constraint(id) => {
+            state.constraint_extras.entry(id).or_default().shown = shown;
+        }
+        RelationshipKey::Joint(id) => state.joint_extras.entry(id).or_default().shown = shown,
+    });
+    Ok(key)
+}
+
+pub(super) fn lock_rotation(
+    doc: &mut AssemblyDocument,
+    key: RelationshipKey,
+    locked: bool,
+) -> Result<RelationshipKey, DomainError> {
+    require_relationship(doc, key)?;
+    let RelationshipKey::Constraint(id) = key else {
+        return Err(crate::slices::wire::wire_err(
+            "relationship",
+            "an Insert constraint for Lock Rotation",
+        ));
+    };
+    doc.mutate_wire_state(|state| {
+        state.constraint_extras.entry(id).or_default().lock_rotation = locked;
+    });
+    Ok(key)
+}
+
+fn require_relationship(doc: &AssemblyDocument, key: RelationshipKey) -> Result<(), DomainError> {
+    if doc.relationship_records().iter().any(|r| r.key() == key) {
+        return Ok(());
+    }
+    Err(crate::slices::wire::wire_err(
+        "relationship",
+        format!("a relationship of this assembly, got {key:?}"),
+    ))
+}
+
 pub(super) fn constraint_record(
     info: &AssemblyConstraintInfo,
     extras: Option<&ConstraintExtras>,
@@ -23,6 +66,7 @@ pub(super) fn constraint_record(
         info: Box::new(info.clone()),
         third: extras.and_then(|it| it.third.clone()),
         shown: extras.is_some_and(|it| it.shown),
+        lock_rotation: extras.is_some_and(|it| it.lock_rotation),
     }
 }
 
@@ -61,10 +105,16 @@ fn replace_constraint_entry(state: &mut AssemblyWireState, id: u64, new: u64, na
         made.name.clone_from(&old.name);
     }
     *old = made;
-    if let Some(own) = state.constraint_extras.get(&id) {
-        (extras.sequence, extras.shown) = (own.sequence, own.shown);
-    }
+    keep_constraint_extras(state.constraint_extras.get(&id), &mut extras);
     state.constraint_extras.insert(id, extras);
+}
+
+fn keep_constraint_extras(own: Option<&ConstraintExtras>, extras: &mut ConstraintExtras) {
+    if let Some(own) = own {
+        extras.sequence = own.sequence;
+        extras.shown = own.shown;
+        extras.lock_rotation = own.lock_rotation;
+    }
 }
 
 /// Store the origin points and the alignment of a new joint. Geometry that is not on the component

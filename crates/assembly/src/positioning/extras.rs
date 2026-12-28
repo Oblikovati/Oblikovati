@@ -23,6 +23,8 @@ pub(crate) struct ConstraintExtras {
     pub(crate) params: Vec<f64>,
     /// The view shows the glyph of the relationship.
     pub(crate) shown: bool,
+    /// An Insert constraint holds rotation around its axis fixed.
+    pub(crate) lock_rotation: bool,
 }
 
 /// The inputs of a joint after its two sides.

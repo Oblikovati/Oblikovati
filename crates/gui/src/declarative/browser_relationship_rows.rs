@@ -110,24 +110,39 @@ fn switch(
 
 /// The rows that a constraint and a joint have.
 fn change_entries(row: &GuiBrowserRelationship, can_change: bool) -> Vec<MenuEntry> {
-    use GuiRelationshipChoice::{Drive, Edit, Modify, OtherHalf, Repeat, Show, Suppress};
-    let (sup, shown, other) = (row.suppressed, row.shown, row.other_half);
+    use GuiRelationshipChoice::{Diagnose, Drive, Edit, Modify, Show, Suppress};
+    let (sup, shown) = (row.suppressed, row.shown);
     let mut entries = vec![entry("Edit", can_change, Edit)];
+    if !row.healthy {
+        entries.push(entry("Diagnose", can_change, Diagnose));
+    }
     if row.drives || row.guards.is_none() {
-        entries.push(entry("Drive", can_change && !sup && row.drives, Drive));
+        let drive_ok = can_change && row.drives && (row.guards.is_none() || !sup);
+        entries.push(entry("Drive", drive_ok, Drive));
     }
     entries.extend([
         entry("Modify", can_change && row.moves, Modify),
         switch("Suppress", sup, can_change, Suppress(!sup)),
         switch("Visibility", shown, can_change, Show(!shown)),
-        entry(
-            "Other Half",
-            other.is_some(),
-            OtherHalf(other.unwrap_or_default()),
-        ),
-        entry(repeat_label(row), can_change, Repeat),
     ]);
+    append_tail_entries(row, can_change, &mut entries);
     entries
+}
+
+fn append_tail_entries(
+    row: &GuiBrowserRelationship,
+    can_change: bool,
+    entries: &mut Vec<MenuEntry>,
+) {
+    use GuiRelationshipChoice::{LockRotation, OtherHalf, Repeat};
+    if let Some(locked) = row.lock_rotation {
+        let act = LockRotation(!locked);
+        entries.push(switch("Lock Rotation", locked, can_change, act));
+    }
+    let other = row.other_half;
+    let half = OtherHalf(other.unwrap_or_default());
+    entries.push(entry("Other Half", other.is_some(), half));
+    entries.push(entry(repeat_label(row), can_change, Repeat));
 }
 
 fn repeat_label(row: &GuiBrowserRelationship) -> &'static str {
