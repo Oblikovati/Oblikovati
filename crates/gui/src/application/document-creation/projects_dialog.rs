@@ -110,6 +110,7 @@ impl ProjectsDialog {
     }
 
     fn draw_project_list(&mut self, ui: &Ui, state: &GuiCommandState) {
+        draw_active_project_banner(ui, state);
         draw_project_columns(ui);
         if state.projects.is_empty() {
             ui.plain_text("* Default");
@@ -128,7 +129,13 @@ impl ProjectsDialog {
         if keep_open_selectable(ui, &label, self.selected_index == idx) {
             self.selected_index = idx;
         }
-        record_item(ui, crate::GuiAccessibleRole::ListItem, &proj.name);
+        crate::accessibility::record_last_item_checked(
+            ui,
+            crate::GuiAccessibleRole::ListItem,
+            &proj.name,
+            true,
+            Some(proj.active),
+        );
         ui.same_line_with_pos(220.);
         ui.plain_text(&proj.location);
     }
@@ -224,6 +231,15 @@ fn draw_wizard_page(ui: &Ui, wizard: &mut ProjectWizardState) {
         WizardPage::ProjectFile => draw_wizard_file_page(ui, wizard),
         WizardPage::SelectLibraries => draw_wizard_libraries_page(ui),
     }
+}
+
+fn draw_active_project_banner(ui: &Ui, state: &GuiCommandState) {
+    let Some(active) = state.projects.iter().find(|p| p.active) else {
+        return;
+    };
+    let banner = format!("Active Project: {}", active.name);
+    ui.plain_text(&banner);
+    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, &banner, true);
 }
 
 fn draw_project_columns(ui: &Ui) {

@@ -230,6 +230,23 @@ fn template_content_browser_contains_template_recipe(world: &mut BddWorld) {
 }
 
 #[then("the original template file remains unchanged")]
-fn template_content_source_template_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("the original template file remains unchanged");
+fn template_content_source_template_unchanged(world: &mut BddWorld) {
+    let rel = "fixtures/cad/document-creation-template-content/Metric/Geometry Template.opd";
+    let path = world.pinned_fixture(rel).expect("pinned geometry template");
+    let meta = std::fs::metadata(&path)
+        .unwrap_or_else(|e| panic!("expected template file {path:?} to remain on disk: {e}"));
+    assert!(
+        meta.len() > 0,
+        "expected non-empty original template file at {path:?}"
+    );
+    let docs = ops::list_documents(world);
+    let active = docs
+        .iter()
+        .find(|d| d.active)
+        .or_else(|| docs.first())
+        .expect("expected active part document");
+    assert!(
+        !active.name.contains("Geometry Template") && !active.name.ends_with(".opd"),
+        "expected active document to be a new unsaved copy, not the template file itself: {active:?}"
+    );
 }
