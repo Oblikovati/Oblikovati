@@ -332,5 +332,9 @@ fn show_constraints_emits_constraint_pick_cue_for_constrained_line() {
     let cue = rt.spatial_pick_cue().expect("constraint cue");
     assert_eq!(cue.candidates, ["1. Constraint"]);
     assert!(rt.end_spatial_marks());
+    assert_eq!(rt.status_message(), "Ready");
+    let cue = rt.spatial_pick_cue().expect("cue stays after first escape");
+    assert_eq!(cue.candidates, ["1. Constraint"]);
+    assert!(rt.end_spatial_marks());
     assert!(rt.spatial_pick_cue().is_none());
 }

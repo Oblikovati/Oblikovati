@@ -141,7 +141,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn is_chosen(&self, item: &SpatialItem) -> bool {
         match item {
-            SpatialItem::Mark(id) => self.is_spatial_mark_focused(*id),
+            SpatialItem::Mark(id) => {
+                self.is_spatial_mark_focused(*id) || self.is_spatial_mark_visible(*id)
+            }
             SpatialItem::Entity(item) => match self.relation_items() {
                 Some(items) => items.contains(item),
                 None => self.selected_model_items().contains(item),
@@ -230,5 +232,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             pick.list_open = false;
         }
         open
+    }
+
+    /// Drop an active constraint pick cue; false when none is shown.
+    pub(in crate::runtime) fn clear_spatial_mark_cue(&mut self) -> bool {
+        let is_mark = self
+            .shown_spatial_pick()
+            .is_some_and(|pick| matches!(pick.items[pick.active].0, SpatialItem::Mark(_)));
+        if is_mark {
+            self.frame.spatial_pick = None;
+        }
+        is_mark
     }
 }
