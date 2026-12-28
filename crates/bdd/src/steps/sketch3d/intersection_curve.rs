@@ -68,6 +68,7 @@ fn when_open_and_select_front_face(world: &mut BddWorld) {
 
 #[when("the user selects XY Plane for selector 2")]
 fn when_select_xy_plane_for_selector2(world: &mut BddWorld) {
+    let _ = world.click_widget_with_role("2", "button");
     world.click_widget("XY Plane").expect("select XY Plane");
 }
 

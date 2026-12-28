@@ -84,12 +84,28 @@ fn then_exclusion_checkboxes_checked(world: &mut BddWorld) {
 
 #[when("the user clicks Z Axis in the model browser as the direction")]
 fn when_click_z_axis_in_browser(world: &mut BddWorld) {
+    ensure_silhouette_body_selected(world);
+    let _ = world.click_widget_with_role("Direction", "button");
     world.click_widget("Z Axis").expect("click Z Axis");
 }
 
 #[when("the user clicks X Axis in the model browser")]
 fn when_click_x_axis_in_browser(world: &mut BddWorld) {
+    ensure_silhouette_body_selected(world);
+    let _ = world.click_widget_with_role("Direction", "button");
     world.click_widget("X Axis").expect("click X Axis");
+}
+
+fn ensure_silhouette_body_selected(world: &mut BddWorld) {
+    let needs_body = world.query_widgets().is_ok_and(|nodes| {
+        nodes
+            .iter()
+            .any(|n| n.name.contains("Body / Faces") && n.name.contains("0"))
+    });
+    if needs_body {
+        let _ = world.click_widget_with_role("Body / Faces", "button");
+        super::shared_live::click_viewport_offset(world, 0, 0);
+    }
 }
 
 #[then("the body remains highlighted cyan")]
@@ -201,7 +217,19 @@ fn then_status_prompt_select_faces_to_exclude(world: &mut BddWorld) {
 #[given("the Create Silhouette Curve dialog has Solid1 and X Axis selected")]
 fn given_open_silhouette_select_solid1_and_x_axis(world: &mut BddWorld) {
     open_silhouette_dialog(world);
+    given_solid1_is_selected(world);
     when_click_x_axis_in_browser(world);
+}
+
+#[then("the definition dialog closes")]
+fn then_definition_dialog_closes(world: &mut BddWorld) {
+    expect::panel_open(world, &["Silhouette Curve"], false);
+}
+
+#[then("the solid returns to its neutral appearance")]
+fn then_solid_returns_to_neutral_appearance(world: &mut BddWorld) {
+    expect::panel_open(world, &["Silhouette Curve"], false);
+    expect::solid_visible(world);
 }
 
 #[then("an update error reports \"Part1: Errors occurred during update\"")]

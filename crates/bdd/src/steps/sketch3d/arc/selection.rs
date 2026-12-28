@@ -142,6 +142,12 @@ fn arc_remains_selected_blue(world: &mut BddWorld) {
     assert_a11y_contains(world, "Curve");
 }
 
+#[then("the arc remains selected in blue and the curve context controls are shown")]
+fn arc_remains_selected_and_curve_controls_shown(world: &mut BddWorld) {
+    arc_remains_selected_blue(world);
+    assert_a11y_contains(world, "Construction");
+}
+
 #[then("the point-specific 3D Transform action is absent")]
 fn point_3d_transform_absent(world: &mut BddWorld) {
     assert_a11y_absent(world, "3D Transform");
