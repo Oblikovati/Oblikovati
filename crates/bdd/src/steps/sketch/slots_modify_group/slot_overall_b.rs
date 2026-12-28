@@ -7,7 +7,7 @@ use super::{
         measure_tool,
         primitives_group::rect_tool,
     },
-    common, slot_tool,
+    common, slot_tool, slot_variants,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -22,8 +22,8 @@ fn min_distance_6(world: &mut BddWorld) {
     "the user starts Overall Slot, selects a start point and enters length 10 mm and angle 0 degrees"
 )]
 fn start_overall_10_0(world: &mut BddWorld) {
-    slot_tool::start_variant(world, "Overall Slot", "Select start point");
-    slot_tool::click_first(world, "Select end point");
+    slot_variants::start_variant(world, "Overall Slot", "Select start point");
+    slot_variants::click_first(world, "Select end point");
     rect_tool::keys(world, &["10", "Tab", "0", "Return"]);
     slot_tool::asks_for_width(world);
 }
@@ -76,7 +76,7 @@ fn cancel_failure_dialog_start_active(world: &mut BddWorld) {
 
 #[when("the user selects a new start point")]
 fn select_new_start_point(world: &mut BddWorld) {
-    slot_tool::click_first(world, "Select end point");
+    slot_variants::click_first(world, "Select end point");
 }
 
 #[when("the user enters length 10 and angle 0 using separate key presses")]
@@ -107,7 +107,7 @@ fn slot_remains_and_ready(world: &mut BddWorld) {
 
 #[when("the user selects Overall Slot and supply two endpoints and a width point")]
 fn select_and_place_pointer_overall_slot(world: &mut BddWorld) {
-    slot_tool::draw_overall(world);
+    slot_variants::draw_overall(world);
 }
 
 #[then("a rounded slot outline and construction centerline appear with constraint glyphs")]
@@ -120,8 +120,8 @@ fn verify_overall_slot_and_glyphs(world: &mut BddWorld) {
     "the user starts Overall Slot, selects a start point and enters length 6 mm and direction 90 degrees"
 )]
 fn start_overall_6_90(world: &mut BddWorld) {
-    slot_tool::start_variant(world, "Overall Slot", "Select start point");
-    slot_tool::click_first(world, "Select end point");
+    slot_variants::start_variant(world, "Overall Slot", "Select start point");
+    slot_variants::click_first(world, "Select end point");
     rect_tool::keys(world, &["6", "Tab", "90", "Return"]);
     slot_tool::asks_for_width(world);
 }
@@ -146,8 +146,8 @@ fn given_sketch_is_ready(world: &mut BddWorld) {
 
 #[when("the user starts Overall Slot and select a start point")]
 fn when_start_overall_and_select_start(world: &mut BddWorld) {
-    slot_tool::start_variant(world, "Overall Slot", "Select start point");
-    slot_tool::click_first(world, "Select end point");
+    slot_variants::start_variant(world, "Overall Slot", "Select start point");
+    slot_variants::click_first(world, "Select end point");
 }
 
 #[then("the prompt changes to Select end point with length and angle fields")]
@@ -171,7 +171,7 @@ fn given_start_overall_and_select_start(world: &mut BddWorld) {
 #[when("the user selects a distinct end point")]
 #[when("the user chooses a distinct end point")]
 fn select_distinct_end_point(world: &mut BddWorld) {
-    slot_tool::click_second(world, "Select point on slot");
+    slot_variants::click_second(world, "Select point on slot");
 }
 
 #[when("the user clicks the same requested screen position as the end point")]
@@ -182,7 +182,7 @@ fn click_same_start_as_end(world: &mut BddWorld) {
 #[then("Select end point remains with zero length and no error dialog")]
 fn end_point_remains_zero_length(world: &mut BddWorld) {
     expect::status(world, &["Select end point"]);
-    slot_tool::no_warning_and_nothing_new_for(world, "Overall Slot");
+    slot_variants::no_warning_and_nothing_new_for(world, "Overall Slot");
 }
 
 #[when("the user presses 4 and Enter in the point-on-slot field separately")]
@@ -201,10 +201,10 @@ fn slot_committed_with_annotation_4(world: &mut BddWorld) {
     "the user starts Overall Slot, selects a start point, repeats the same point as its end, then selects a distinct end and enters width 4 mm in this session"
 )]
 fn create_oblique_after_repeated_start(world: &mut BddWorld) {
-    slot_tool::start_variant(world, "Overall Slot", "Select start point");
-    slot_tool::click_first(world, "Select end point");
+    slot_variants::start_variant(world, "Overall Slot", "Select start point");
+    slot_variants::click_first(world, "Select end point");
     slot_tool::click_beside_start(world);
-    slot_tool::click_second(world, "Select point on slot");
+    slot_variants::click_second(world, "Select point on slot");
     rect_tool::keys(world, &["4", "Return"]);
     expect::status(world, &["Select start point"]);
 }
@@ -239,7 +239,7 @@ fn zero_width_expression_red_active(world: &mut BddWorld) {
 
 #[then("no completed slot or failure dialog appears")]
 fn no_slot_or_failure_dialog(world: &mut BddWorld) {
-    slot_tool::no_warning_and_nothing_new_for(world, "Overall Slot");
+    slot_variants::no_warning_and_nothing_new_for(world, "Overall Slot");
 }
 
 #[when("the user presses Ctrl+A, enter 3 and press Return")]

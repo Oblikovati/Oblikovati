@@ -38,7 +38,7 @@ fn arcs(world: &BddWorld) -> Vec<SketchEntityInfo> {
 }
 
 /// The center of each cap of the newest slot, with its radius.
-fn caps(world: &BddWorld) -> [(Place, f64); CAPS] {
+pub(super) fn caps(world: &BddWorld) -> [(Place, f64); CAPS] {
     let arcs = arcs(world);
     let newest = &arcs[arcs.len().saturating_sub(CAPS)..];
     let cap = |arc: &SketchEntityInfo| {
@@ -73,15 +73,7 @@ pub(super) fn start(world: &mut BddWorld) {
     asks_for_start(world);
 }
 
-/// Start one of the Slot flyout variants (`Overall Slot`, `Center Point Slot`,
-/// `Three Point Arc Slot`, `Center Point Arc Slot`) from the ribbon and wait for `prompt`.
-pub(super) fn start_variant(world: &mut BddWorld, menu_label: &str, prompt: &str) {
-    prepare_area(world);
-    rect_tool::choose_beside(world, "Slot", menu_label);
-    expect::status(world, &[prompt]);
-}
-
-fn prepare_area(world: &mut BddWorld) {
+pub(super) fn prepare_area(world: &mut BddWorld) {
     // Each new sketch has a point at its origin.
     let is_empty = active_sketch_entities(world).len() <= 1;
     let area = if is_empty { [0.0; 2] } else { FREE_AREA };
@@ -92,49 +84,7 @@ fn prepare_area(world: &mut BddWorld) {
     note_needed(world);
 }
 
-pub(super) fn click_first(world: &mut BddWorld, next_prompt: &str) {
-    let at = in_area(world, START);
-    pick::click(world, at);
-    expect::status(world, &[next_prompt]);
-}
-
-pub(super) fn click_second(world: &mut BddWorld, next_prompt: &str) {
-    let at = in_area(world, END);
-    pick::click(world, at);
-    expect::status(world, &[next_prompt]);
-}
-
-pub(super) fn draw_overall(world: &mut BddWorld) {
-    start_variant(world, "Overall Slot", "Select start point");
-    click_first(world, "Select end point");
-    click_second(world, "Select point on slot");
-    click_side(world);
-    expect::status(world, &["Select start point"]);
-}
-
-pub(super) fn draw_overall_with_width(world: &mut BddWorld, width: &str) {
-    start_variant(world, "Overall Slot", "Select start point");
-    click_first(world, "Select end point");
-    click_second(world, "Select point on slot");
-    rect_tool::keys(world, &[width, "Return"]);
-    expect::status(world, &["Select start point"]);
-}
-
-pub(super) fn draw_overall_typed(world: &mut BddWorld, length: &str, angle: &str, width: &str) {
-    start_variant(world, "Overall Slot", "Select start point");
-    click_first(world, "Select end point");
-    rect_tool::keys(world, &[length, "Tab", angle, "Return"]);
-    asks_for_width(world);
-    rect_tool::keys(world, &[width, "Return"]);
-    expect::status(world, &["Select start point"]);
-}
-
-pub(super) fn no_warning_and_nothing_new_for(world: &BddWorld, panel: &str) {
-    expect::no_dialog_except(world, &[panel]);
-    nothing_new(world);
-}
-
-fn in_area(world: &BddWorld, place: Place) -> Target {
+pub(super) fn in_area(world: &BddWorld, place: Place) -> Target {
     let area = world.sketch.kv.get(AREA);
     let area = area.expect("a slot command: expected an earlier step that starts it");
     let area: Place = serde_json::from_str(area).expect("a place as JSON");
@@ -267,7 +217,7 @@ pub(super) fn is_drawn(world: &BddWorld) {
     );
 }
 
-fn gap_mm(a: Place, b: Place) -> f64 {
+pub(super) fn gap_mm(a: Place, b: Place) -> f64 {
     rect_shape::length_mm([a, b])
 }
 

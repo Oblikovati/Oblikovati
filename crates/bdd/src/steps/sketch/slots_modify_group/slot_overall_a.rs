@@ -7,7 +7,7 @@ use super::{
         measure_tool,
         primitives_group::{rect_measure, rect_tool},
     },
-    common, slot_tool,
+    common, slot_tool, slot_variants,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -17,7 +17,7 @@ use cucumber::{given, then, when};
     "the user creates an Overall Slot with length 6 mm, direction 90 degrees and width 3 mm and exits the command"
 )]
 fn create_overall_6_90_3_and_exit(world: &mut BddWorld) {
-    slot_tool::draw_overall_typed(world, "6", "90", "3");
+    slot_variants::draw_overall_typed(world, "6", "90", "3");
     slot_tool::leave(world);
 }
 
@@ -107,7 +107,8 @@ fn measure_panel_disappears(world: &mut BddWorld) {
 
 #[given("the user edits the width dimension from 3 mm to 4 mm and accepts it in this session")]
 fn edit_width_3_to_4_in_session(world: &mut BddWorld) {
-    rect_tool::change(world, "3", "4");
+    slot_variants::open_last_dimension(world, "3");
+    rect_tool::accept(world, "4");
     slot_tool::is_wide(world, 4.0);
 }
 
@@ -221,7 +222,7 @@ fn open_writable_slot_overall_fixture(world: &mut BddWorld, fixture: String, rig
 
 #[given("the user creates an Overall Slot with width 4 mm and exits the command in this session")]
 fn create_overall_width_4_and_exit(world: &mut BddWorld) {
-    slot_tool::draw_overall_with_width(world, "4");
+    slot_variants::draw_overall_with_width(world, "4");
     slot_tool::leave(world);
 }
 
@@ -244,7 +245,7 @@ fn verify_cap_length_6283_angle_180(world: &mut BddWorld) {
     "the user creates an Overall Slot with length 10 mm, angle 0 degrees and width 4 mm and exits the command"
 )]
 fn create_overall_10_0_4_and_exit(world: &mut BddWorld) {
-    slot_tool::draw_overall_typed(world, "10", "0", "4");
+    slot_variants::draw_overall_typed(world, "10", "0", "4");
     slot_tool::leave(world);
     round_tool::leave(world);
 }
