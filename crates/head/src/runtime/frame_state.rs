@@ -33,6 +33,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) text_press: Option<u64>,
     /// The user does not want the editor for each new dimension.
     pub(super) places_dimension_only: bool,
+    /// Dynamic dimension input fields are enabled while sketching in 3D.
+    pub(super) spatial_dynamic_dimension: bool,
     pub(super) popup_open: bool,
     /// A chosen row of the browser follows the arrow keys.
     pub(super) browser_has_arrows: bool,
@@ -202,6 +204,7 @@ impl RuntimeFrameState {
             camera_dirty: true,
             window_title: "Oblikovati".into(),
             auto_update_check,
+            spatial_dynamic_dimension: true,
             ..Self::default()
         }
     }

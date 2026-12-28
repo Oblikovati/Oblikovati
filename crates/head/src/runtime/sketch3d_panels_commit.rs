@@ -11,14 +11,11 @@ use super::{
         picked_entity_ids,
     },
 };
-use oblikovati_api::{
-    types::{DIM3_D_LINE_LENGTH, DIM3_D_TWO_LINE_ANGLE},
-    wire::{
-        AddSketch3DConstraintArgs, AddSketch3DDimensionArgs, AddSketch3DEntityArgs,
-        IncludeSketch3DArgs, METHOD_SKETCH3_D_ADD_CONSTRAINT, METHOD_SKETCH3_D_ADD_DIMENSION,
-        METHOD_SKETCH3_D_ADD_ENTITY, METHOD_SKETCH3_D_ADD_SURFACE_CURVE, METHOD_SKETCH3_D_INCLUDE,
-        METHOD_SKETCH3_D_TRANSFORM, Transform3DArgs,
-    },
+use oblikovati_api::wire::{
+    AddSketch3DConstraintArgs, AddSketch3DDimensionArgs, AddSketch3DEntityArgs,
+    IncludeSketch3DArgs, METHOD_SKETCH3_D_ADD_CONSTRAINT, METHOD_SKETCH3_D_ADD_DIMENSION,
+    METHOD_SKETCH3_D_ADD_ENTITY, METHOD_SKETCH3_D_ADD_SURFACE_CURVE, METHOD_SKETCH3_D_INCLUDE,
+    METHOD_SKETCH3_D_TRANSFORM, Transform3DArgs,
 };
 use oblikovati_command_core::{
     PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind, ToolLaunchMode, ToolPick,
@@ -240,12 +237,11 @@ fn build_dimension_batch(
     picks: &Sketch3DPicks<'_>,
 ) -> Result<WireBatch, String> {
     let ids = picked_entity_ids(picks.for_selector("entities"), "General Dimension", 1)?;
-    let kind = &[DIM3_D_LINE_LENGTH, DIM3_D_TWO_LINE_ANGLE][usize::from(ids.len() >= 2)];
     let args = AddSketch3DDimensionArgs {
         sketch_index: sid,
-        kind: kind.0.as_ref().into(),
+        kind: super::sketch3d_panels::routing::dimension_wire_kind(spec).into(),
         entities: Some(ids),
-        expression: spec_qty_expr(spec, "expression", "25 mm"),
+        expression: super::sketch3d_panels::routing::dimension_wire_expression(spec),
         ..Default::default()
     };
     Ok(vec![encode_wire_cmd(

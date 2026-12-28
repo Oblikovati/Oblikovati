@@ -3,7 +3,7 @@
 
 use crate::world::BddWorld;
 use cucumber::{then, when};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const SEARCH_TIME: Duration = Duration::from_secs(3);
 
@@ -55,13 +55,12 @@ pub(super) fn type_query(world: &mut BddWorld, query: &str) {
         .unwrap_or_else(|cause| panic!("Command Search query {query:?}: {cause}"));
     let wanted = query.to_lowercase();
     let fits = |row: &String| row.to_lowercase().contains(&wanted);
-    let deadline = Instant::now() + SEARCH_TIME;
-    let mut rows = shown_rows(world);
     // The window filters its rows while the user types, thus it can show other rows at first.
-    while Instant::now() < deadline && (rows.is_empty() || !rows.iter().all(fits)) {
-        std::thread::sleep(Duration::from_millis(50));
-        rows = shown_rows(world);
-    }
+    let rows = crate::wait::wait_for(SEARCH_TIME, || {
+        let rows = shown_rows(world);
+        (!rows.is_empty() && rows.iter().all(fits)).then_some(rows)
+    })
+    .unwrap_or_else(|| shown_rows(world));
     world.shell.last_search_hits = rows;
 }
 

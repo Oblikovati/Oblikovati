@@ -11,7 +11,6 @@ mod layout_norm;
 mod pages;
 mod parameter_menu;
 mod preset_row;
-mod spatial_dimension;
 mod table;
 mod triggers;
 mod values;
@@ -91,11 +90,10 @@ impl PropertyPanelRenderer {
         custom_drawer: Option<CustomViewDrawer<'_>>,
         events: &mut Vec<PropertyPanelEvent>,
     ) {
-        let (dim_banner, diagnostics) = spatial_dimension::validate_and_sync_spec(spec);
+        let diagnostics = spec.validate();
         let (faults, hints) = diagnostics::faults_and_hints(&diagnostics);
-        let footer = spatial_dimension::footer_height(ui, &faults);
+        let footer = diagnostics::footer_height(ui, &faults);
         crate::widget_abi::scrolling_fields(ui, c"##panel-fields", footer, || {
-            spatial_dimension::draw_dim_banner(ui, dim_banner);
             pages::draw_sections(ui, spec, active_selector, custom_drawer, events);
             diagnostics::draw_diagnostics(ui, &hints);
         });

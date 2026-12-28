@@ -5,7 +5,7 @@
 #[path = "sketch3d_panels_dynamic.rs"]
 pub(super) mod dynamic;
 #[path = "sketch3d_panels_routing.rs"]
-mod routing;
+pub(super) mod routing;
 
 use super::{
     DesktopRuntime,
@@ -110,6 +110,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.sync_project_to_surface_direction_enabled(kind, field, text);
         self.sync_helical_curve_fields(kind, field, text);
+        if kind == Sketch3DPanelKind::Dimension && matches!(field, "entities" | "driven") {
+            self.sync_spatial_dimension_panel(field == "entities");
+        }
         self.maybe_lock_dynamic_field(kind, field, text);
         self.status_message = match kind {
             Sketch3DPanelKind::EquationCurve | Sketch3DPanelKind::Dimension => kind.prompt().into(),
@@ -199,6 +202,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         panel.clear_diagnostics();
         if let Some(id) = target {
             advance_sketch3d_selector_pick(panel, id, selected);
+        }
+        if kind == Sketch3DPanelKind::Dimension {
+            self.sync_spatial_dimension_panel(true);
         }
         self.maybe_attach_line_dynamic_fields(kind, n);
         self.status_message = self.sketch3d_panel_status_after_pick(kind, n);
@@ -333,6 +339,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         panel.set_active_selector(slots.first().map(|s| s.id.clone()));
         self.frame.sketch3d_selector_explicit = false;
+        self.sync_spatial_dimension_panel(false);
     }
 
     /// Cancel the active declarative 3D Sketch panel and close the `Properties` dock.

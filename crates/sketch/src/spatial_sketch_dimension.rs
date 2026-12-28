@@ -134,6 +134,12 @@ pub fn connected_lines_shared_vertex(
 
 /// Find the shared vertex between two connected spatial lines, matching either by shared
 /// point identity or by coincident 3D endpoint coordinates within tolerance.
+///
+/// # Examples
+/// ```ignore
+/// let shared = connected_lines_shared_vertex_in(&recipe, first_line, second_line);
+/// assert!(shared.is_some());
+/// ```
 pub fn connected_lines_shared_vertex_in(
     recipe: &super::SpatialSketchRecipe,
     first: SpatialSketchLine,
