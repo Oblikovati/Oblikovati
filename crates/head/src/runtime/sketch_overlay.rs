@@ -65,6 +65,61 @@ impl SketchOverlayState {
         }
         ids
     }
+
+    /// Nearest sampled point of any allowed planar sketch within `aperture` of `line`.
+    pub(super) fn nearest_planar_point_on_ray(
+        &self,
+        line: [[f64; 3]; 2],
+        aperture: [f64; 2],
+        allowed: &[u64],
+    ) -> Option<(u64, u64, [f64; 3])> {
+        let palette = SketchOverlayPalette::default();
+        let batch = self
+            .sampler
+            .as_ref()?
+            .sample(BOUNDS_DEFLECTION, &palette)
+            .ok()?;
+        let hits = batch.items.into_iter().filter_map(|it| {
+            nearest_item_point(it.entity_key, &it.primitive, line, aperture, allowed)
+        });
+        hits.min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, sid, eid, pt)| (sid, eid, pt))
+    }
+}
+
+fn nearest_item_point(
+    entity_key: Option<(u64, u64)>,
+    primitive: &SketchRenderPrimitive,
+    line: [[f64; 3]; 2],
+    aperture: [f64; 2],
+    allowed: &[u64],
+) -> Option<(f64, u64, u64, [f64; 3])> {
+    let (sid, eid) = entity_key?;
+    if !allowed.contains(&sid) {
+        return None;
+    }
+    primitive
+        .model_points()
+        .into_iter()
+        .filter_map(|pt| Some((ray_point_distance(line, aperture, pt)?, sid, eid, pt)))
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+}
+
+fn ray_point_distance(line: [[f64; 3]; 2], aperture: [f64; 2], pt: [f64; 3]) -> Option<f64> {
+    let [origin, dir] = line;
+    let rel = [pt[0] - origin[0], pt[1] - origin[1], pt[2] - origin[2]];
+    let t = rel[0] * dir[0] + rel[1] * dir[1] + rel[2] * dir[2];
+    if t < 0.0 {
+        return None;
+    }
+    let perp = [
+        rel[0] - t * dir[0],
+        rel[1] - t * dir[1],
+        rel[2] - t * dir[2],
+    ];
+    let dist = (perp[0] * perp[0] + perp[1] * perp[1] + perp[2] * perp[2]).sqrt();
+    let radius = aperture[0] + t * aperture[1];
+    (dist <= radius).then_some(dist)
 }
 
 fn primitive_near(primitive: &SketchRenderPrimitive, at: [f64; 3], tol_sq: f64) -> bool {

@@ -35,17 +35,47 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match input {
             ViewportInput::Motion { position, .. } => self.drag_sketch3d_triad(*position),
             ViewportInput::Button {
-                button: ViewportButton::Left,
-                pressed: true,
+                button,
+                pressed,
                 position,
                 modifiers,
-            } => self.press_sketch3d(kind, *position, *modifiers),
-            ViewportInput::Button {
-                button: ViewportButton::Left,
-                ..
-            } => self.end_sketch3d_triad_drag().is_some(),
+            } => self.route_sketch3d_button(kind, *button, *pressed, *position, *modifiers),
             _ => false,
         }
+    }
+
+    fn route_sketch3d_button(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        button: ViewportButton,
+        pressed: bool,
+        position: [i32; 2],
+        modifiers: ViewportModifiers,
+    ) -> bool {
+        match (button, pressed) {
+            (ViewportButton::Left, true) => self.press_sketch3d(kind, position, modifiers),
+            (ViewportButton::Left, false) => self.end_sketch3d_triad_drag().is_some(),
+            (ViewportButton::Right, true) => self.right_press_sketch3d(kind, position),
+            _ => false,
+        }
+    }
+
+    fn right_press_sketch3d(&mut self, kind: Sketch3DPanelKind, position: [i32; 2]) -> bool {
+        if !matches!(
+            kind,
+            Sketch3DPanelKind::Spline | Sketch3DPanelKind::ControlPointSpline
+        ) {
+            return false;
+        }
+        if self.frame.popup_open || point_hits_any_widget(&self.frame.accessible_widgets, position)
+        {
+            return false;
+        }
+        if self.sketch3d_panels.selector_picks("points").len() >= 2 {
+            self.commit_sketch3d_panel(false);
+            return true;
+        }
+        false
     }
 
     fn drag_sketch3d_triad(&mut self, position: [i32; 2]) -> bool {
@@ -168,13 +198,62 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         kind: Sketch3DPanelKind,
         position: [i32; 2],
     ) -> Result<SpatialPick, String> {
-        if kind == Sketch3DPanelKind::Line
-            && self.spatial_snap_object()
-            && let Some(curve) = self.pick_spatial_at(SelectorKind::SketchEntity, position)?
+        if self.spatial_snap_object()
+            && let Some(snapped) = self.snap_sketch3d_point(kind, position)?
         {
-            return Ok(curve);
+            return Ok(snapped);
         }
         self.free_sketch3d_point(position)
+    }
+
+    fn snap_sketch3d_point(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        position: [i32; 2],
+    ) -> Result<Option<SpatialPick>, String> {
+        if matches!(
+            kind,
+            Sketch3DPanelKind::Line
+                | Sketch3DPanelKind::Spline
+                | Sketch3DPanelKind::ControlPointSpline
+        ) && let Some(planar) = self.snap_planar_point_at(position)?
+        {
+            return Ok(Some(planar));
+        }
+        if kind == Sketch3DPanelKind::Line {
+            return self.pick_spatial_at(SelectorKind::SketchEntity, position);
+        }
+        Ok(None)
+    }
+
+    fn snap_planar_point_at(&mut self, position: [i32; 2]) -> Result<Option<SpatialPick>, String> {
+        let ((ray, _), aperture) = self.pick_sight(position)?;
+        let visible_ids = self.visible_planar_sketch_ids();
+        if visible_ids.is_empty() {
+            return Ok(None);
+        }
+        let line = [ray.origin, ray.direction];
+        Ok(self
+            .frame
+            .sketches
+            .nearest_planar_point_on_ray(line, aperture, &visible_ids)
+            .map(|(sid, eid, at)| (format!("planar_point:{sid}:{eid}"), at)))
+    }
+
+    fn visible_planar_sketch_ids(&self) -> Vec<u64> {
+        self.workspace
+            .active_document()
+            .and_then(|d| d.as_part())
+            .map(|p| {
+                p.document()
+                    .sketches()
+                    .sketches()
+                    .iter()
+                    .filter(|s| s.visible())
+                    .map(|s| s.id().0)
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     fn pick_spatial_at(

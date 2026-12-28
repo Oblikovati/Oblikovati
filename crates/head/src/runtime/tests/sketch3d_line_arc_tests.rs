@@ -97,3 +97,68 @@ fn line_dynamic_length_and_chained_segments_commit() {
     let _ = rt.handle_sketch3d_viewport_pick("2,2,0", [2.0, 2.0, 0.0]);
     assert_eq!(count(&rt), 3, "chained 3-point clicks should add 2 lines");
 }
+
+#[test]
+fn spline_right_click_commits_when_two_or_more_points_picked() {
+    use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
+
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("SplineRightClickPart");
+    rt.start_command("Sketch3D.Spline").expect("open 3D Spline");
+    let _ = rt.handle_sketch3d_viewport_pick("0,0,0", [0.0, 0.0, 0.0]);
+    let rclick = ViewportEvent::Input(ViewportInput::Button {
+        button: ViewportButton::Right,
+        pressed: true,
+        position: [300, 300],
+        modifiers: ViewportModifiers::default(),
+    });
+    assert!(
+        !rt.try_route_sketch3d_pointer_event(&rclick),
+        "right-click with only 1 point must not commit"
+    );
+    let _ = rt.handle_sketch3d_viewport_pick("1,1,0", [1.0, 1.0, 0.0]);
+    let _ = rt.handle_sketch3d_viewport_pick("2,0,0", [2.0, 0.0, 0.0]);
+    assert!(rt.try_route_sketch3d_pointer_event(&rclick));
+    assert_eq!(rt.active_sketch3d_panel(), None);
+    let splines = rt
+        .workspace()
+        .active_document()
+        .unwrap()
+        .as_part()
+        .unwrap()
+        .document()
+        .sketches()
+        .spatial_sketches()[0]
+        .splines()
+        .len();
+    assert_eq!(splines, 1, "right-click with 3 points should commit spline");
+}
+
+#[test]
+fn spline_snapped_planar_points_infer_external_coincident_constraints() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("SplinePlanarCoincidentPart");
+    rt.start_command("Sketch3D.Spline").expect("open 3D Spline");
+    let _ = rt.handle_sketch3d_viewport_pick("planar_point:1:10", [-1.0, 0.0, 0.0]);
+    let _ = rt.handle_sketch3d_viewport_pick("planar_point:2:20", [-0.8, 0.0, 1.5]);
+    let _ = rt.handle_sketch3d_viewport_pick("planar_point:3:30", [-0.6, 0.0, 3.0]);
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
+    let constraints = rt
+        .workspace()
+        .active_document()
+        .unwrap()
+        .as_part()
+        .unwrap()
+        .document()
+        .sketches()
+        .spatial_sketches()[0]
+        .constraints()
+        .to_vec();
+    assert_eq!(constraints.len(), 3);
+    assert_eq!(constraints[0].curve.0, 10);
+    assert_eq!(constraints[0].external_sketch.map(|s| s.0), Some(1));
+    assert_eq!(constraints[1].curve.0, 20);
+    assert_eq!(constraints[1].external_sketch.map(|s| s.0), Some(2));
+    assert_eq!(constraints[2].curve.0, 30);
+    assert_eq!(constraints[2].external_sketch.map(|s| s.0), Some(3));
+}

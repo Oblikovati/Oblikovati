@@ -36,7 +36,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         picks: &Sketch3DPicks<'_>,
         replies: &[Vec<u8>],
     ) {
-        if kind != Sketch3DPanelKind::Line || !self.spatial_infer_constraints() {
+        if !infers_coincident(kind) || !self.spatial_infer_constraints() {
             return;
         }
         let pairs = inferred_coincident_pairs(picks, replies);
@@ -77,7 +77,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-fn inferred_coincident_pairs(picks: &Sketch3DPicks<'_>, replies: &[Vec<u8>]) -> Vec<(u64, u64)> {
+fn infers_coincident(kind: Sketch3DPanelKind) -> bool {
+    matches!(
+        kind,
+        Sketch3DPanelKind::Line | Sketch3DPanelKind::Spline | Sketch3DPanelKind::ControlPointSpline
+    )
+}
+
+fn inferred_coincident_pairs(
+    picks: &Sketch3DPicks<'_>,
+    replies: &[Vec<u8>],
+) -> Vec<(u64, u64, String)> {
     let Some(added) = replies
         .first()
         .and_then(|raw| serde_json::from_slice::<AddSketch3DEntityResult>(raw).ok())
@@ -89,24 +99,33 @@ fn inferred_coincident_pairs(picks: &Sketch3DPicks<'_>, replies: &[Vec<u8>]) -> 
         .for_selector("points")
         .iter()
         .zip(endpoints.iter())
-        .filter_map(|((_, item), &pt_id)| {
-            Some((pt_id, item.strip_prefix("entity:")?.parse::<u64>().ok()?))
-        })
+        .filter_map(|((_, item), &pt_id)| parse_coincident_pick(item, pt_id))
         .collect()
+}
+
+fn parse_coincident_pick(item: &str, pt_id: u64) -> Option<(u64, u64, String)> {
+    if let Some(rest) = item.strip_prefix("planar_point:") {
+        let (sid, pid) = rest.split_once(':')?;
+        let target_id = pid.parse::<u64>().ok()?;
+        let _ = sid.parse::<u64>().ok()?;
+        return Some((pt_id, target_id, format!("planar_sketch:{sid}")));
+    }
+    let curve_id = item.strip_prefix("entity:")?.parse::<u64>().ok()?;
+    Some((pt_id, curve_id, String::new()))
 }
 
 fn encode_coincident_batch(
     sid: i64,
-    pairs: &[(u64, u64)],
+    pairs: &[(u64, u64, String)],
 ) -> Result<Vec<(String, Vec<u8>)>, WorkspaceError> {
     pairs
         .iter()
-        .map(|&(pt_id, curve_id)| {
+        .map(|(pt_id, target_id, face_ref)| {
             let args = AddSketch3DConstraintArgs {
                 sketch_index: sid,
                 kind: "coincident".into(),
-                entities: Some(vec![pt_id, curve_id]),
-                ..Default::default()
+                entities: Some(vec![*pt_id, *target_id]),
+                face_ref: face_ref.clone(),
             };
             encode_wire_cmd(METHOD_SKETCH3_D_ADD_CONSTRAINT, &args).map_err(WorkspaceError::Invalid)
         })
