@@ -14,6 +14,17 @@ impl Sketch2D {
     pub fn has_owned_relations(&self) -> bool {
         !self.owned_relations.is_empty()
     }
+    /// Return every constraint relation owned by `owner` in insertion order.
+    pub(crate) fn relations_owned_by(
+        &self,
+        owner: SketchEntityId,
+    ) -> Vec<&super::PlanarConstraint> {
+        self.constraints
+            .iter()
+            .filter(|row| self.owned_relations.get(&row.id) == Some(&owner))
+            .map(|row| &row.relation)
+            .collect()
+    }
     /// List the stable owners of entity-owned structural relations.
     /// Example: `sketch.corner_owners()` before checking each connected component.
     pub fn corner_owners(&self) -> Vec<SketchEntityId> {

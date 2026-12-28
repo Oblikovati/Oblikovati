@@ -79,8 +79,31 @@ fn choose_general_dimension(world: &mut BddWorld) {
     expect::status(world, &["Select model or sketch geometry"]);
 }
 
+fn is_editing_sketch(world: &BddWorld) -> bool {
+    world
+        .client()
+        .ok()
+        .and_then(|c| c.sketch().list().ok())
+        .and_then(|r| r.sketches)
+        .is_some_and(|list| list.iter().any(|s| s.editing))
+}
+
 #[given("General Dimension is active")]
 fn given_general_dimension_active(world: &mut BddWorld) {
+    if is_editing_sketch(world) {
+        let already_active = world
+            .client()
+            .ok()
+            .and_then(|c| c.status().text().ok())
+            .is_some_and(|r| r.text.contains("Select an entity"));
+        if !already_active {
+            world
+                .key_combo(&[crate::KEYSYM_SHIFT_L], u32::from(b'd'))
+                .expect("press Shift+D");
+        }
+        expect::status(world, &["Select an entity"]);
+        return;
+    }
     expect::status(world, &["Select"]);
 }
 

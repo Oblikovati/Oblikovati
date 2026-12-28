@@ -8,11 +8,12 @@ use super::{
     dimension_measure::{chosen_measure, placed_orientation, placed_radius},
     dimension_operands::{dimensional_creation, line_pair},
     relation_operands::{Operand, Shape, geometric_creation, operands},
+    relation_preserve::keep_sizes,
 };
 use crate::sketch::{
-    LineRelation, MeasuredDimensionOperands, PlanarConstraint, Sketch2D, SketchConstraintId,
-    SketchDimensionalConstraintCreation as Dimensional, SketchError,
-    SketchGeometricConstraintCreation as Creation, SketchPoint2D, require_position,
+    MeasuredDimensionOperands, Sketch2D, SketchConstraintId,
+    SketchDimensionalConstraintCreation as Dimensional, SketchError, SketchPoint2D,
+    require_position,
 };
 use oblikovati_api::{
     types::*,
@@ -24,7 +25,6 @@ use oblikovati_api::{
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Dimension, DomainError, Quantity};
 use oblikovati_parameters::ParameterSheet;
-use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
 use std::collections::BTreeMap;
 
 fn invalid(cause: SketchError) -> DomainError {
@@ -214,63 +214,6 @@ fn text_position(request: &AddDimensionArgs) -> Result<Option<[f64; 2]>, DomainE
     };
     require_position(at).map_err(invalid)?;
     Ok(Some(at))
-}
-
-/// Solve with the current sizes as a preference; `None` when the relation has no preference.
-fn keep_sizes(
-    sketch: &Sketch2D,
-    creation: &Creation,
-    parameters: &ParameterSheet,
-    anchors: &[SketchPoint2D],
-) -> Result<Option<Sketch2D>, SketchError> {
-    let opts = SolveOptions::default();
-    match creation {
-        Creation::CircularTangent { curves } => {
-            sketch.solve_preserving_circle_radii(parameters, anchors, *curves, opts)
-        }
-        Creation::Relation(rel) => keep_relation_sizes(sketch, rel, parameters, anchors, opts),
-        _ => Ok(None),
-    }
-}
-
-fn keep_relation_sizes(
-    sketch: &Sketch2D,
-    relation: &PlanarConstraint,
-    parameters: &ParameterSheet,
-    anchors: &[SketchPoint2D],
-    opts: SolveOptions,
-) -> Result<Option<Sketch2D>, SketchError> {
-    use PlanarConstraint as C;
-    match relation {
-        C::EqualRadius { curves } => {
-            sketch.solve_preserving_equal_radius(parameters, anchors, *curves, opts)
-        }
-        C::Smooth { curves } => sketch.solve_preserving_smooth(parameters, anchors, *curves, opts),
-        C::Lines {
-            lines: [_, moved],
-            relation: LineRelation::Collinear,
-        } => keep_line_place(sketch, *moved, parameters, anchors),
-        _ => Ok(None),
-    }
-}
-
-/// A collinear line slides as little as possible.
-fn keep_line_place(
-    sketch: &Sketch2D,
-    line: crate::sketch::SketchEntityId,
-    parameters: &ParameterSheet,
-    anchors: &[SketchPoint2D],
-) -> Result<Option<Sketch2D>, SketchError> {
-    let [first, last] = sketch.line(line)?.endpoints;
-    let ends = [*sketch.point(first)?, *sketch.point(last)?];
-    let opts = SolveOptions::default();
-    let Ok((outcome, _)) =
-        sketch.solve_with_point_preferences(parameters, anchors, &ends, opts, || false)
-    else {
-        return Ok(None);
-    };
-    let converged = outcome.numerical().termination == SolveTermination::Converged;
-    Ok(converged.then(|| outcome.into_candidate()))
 }
 
 pub(super) fn selected_ids(values: &BTreeMap<String, PanelValue>) -> Result<Vec<u64>, DomainError> {

@@ -162,10 +162,14 @@ fn repeats_curve(before: &SketchToolRecipe, after: &SketchToolRecipe) -> bool {
     needs_different && is_new && taken.iter().any(|pick| curve(pick) == newest)
 }
 
-/// True when no circle goes through the picks of a tool with three points on its curve.
+/// True when no circle goes through the picks of a tool with three points on its curve, or when
+/// a center-point arc has a zero radius.
 fn has_no_circle(recipe: &SketchToolRecipe, sketch: &Sketch2D, sheet: &ParameterSheet) -> bool {
     use SketchToolKind as K;
-    if !matches!(recipe.kind, K::ThreePointArc | K::ThreePointCircle) {
+    if !matches!(
+        recipe.kind,
+        K::ThreePointArc | K::ThreePointCircle | K::CenterPointArc
+    ) {
         return false;
     }
     let Ok(points) = recipe.resolve_points(sketch, sheet) else {

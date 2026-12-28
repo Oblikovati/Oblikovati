@@ -18,6 +18,7 @@ mod relation_edit;
 #[cfg(test)]
 mod relation_edit_tests;
 mod relation_operands;
+mod relation_preserve;
 mod sketch3d_meta;
 mod sketch3d_slice;
 #[cfg(test)]
@@ -25,6 +26,8 @@ mod sketch3d_tool_tests;
 mod sketch3d_wire;
 mod text_markup;
 mod tool_arc;
+#[cfg(test)]
+mod tool_chamfer_arc_tests;
 mod tool_direction;
 mod tool_eval;
 mod tool_fields;

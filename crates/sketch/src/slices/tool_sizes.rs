@@ -38,21 +38,105 @@ pub(super) fn typed_sizes(
     sizes.collect()
 }
 
-/// The radius of a new fillet arc. The arc needs it also when the user keeps the default value,
-/// because no other relation sets the size of the arc.
-pub(super) fn fillet_radius(
+/// Driving dimensions generated automatically on modification commits (Fillet radius, Chamfer
+/// distances / angle).
+pub(super) fn modification_dimensions(
     recipe: &SketchToolRecipe,
     sketch: &Sketch2D,
     made: &[SketchEntityId],
 ) -> Vec<AddDimensionArgs> {
-    if recipe.kind != SketchToolKind::Fillet {
-        return Vec::new();
+    match recipe.kind {
+        SketchToolKind::Fillet => fillet_radius(recipe, sketch, made),
+        SketchToolKind::Chamfer => chamfer_dimensions(recipe, sketch, made),
+        _ => Vec::new(),
     }
+}
+
+/// The radius of a new fillet arc. The arc needs it also when the user keeps the default value,
+/// because no other relation sets the size of the arc.
+fn fillet_radius(
+    recipe: &SketchToolRecipe,
+    sketch: &Sketch2D,
+    made: &[SketchEntityId],
+) -> Vec<AddDimensionArgs> {
     let radius = recipe.text("primary");
     made.iter()
         .filter(|&&arc| !has_equal_radius(sketch, arc))
         .map(|arc| dimension(&DIM_CONSTRAINT_RADIUS, &[*arc], "", radius))
         .collect()
+}
+
+/// Distance and angle dimensions for a committed chamfer bevel line.
+fn chamfer_dimensions(
+    recipe: &SketchToolRecipe,
+    sketch: &Sketch2D,
+    made: &[SketchEntityId],
+) -> Vec<AddDimensionArgs> {
+    let Some(&bevel) = made.first() else {
+        return Vec::new();
+    };
+    let Ok(line) = sketch.line(bevel) else {
+        return Vec::new();
+    };
+    let [p0, p1] = line.endpoints;
+    let corners = chamfer_corner_pairs(sketch, bevel, [p0, p1]);
+    build_chamfer_dims(recipe, bevel, [p0, p1], corners)
+}
+
+fn build_chamfer_dims(
+    recipe: &SketchToolRecipe,
+    bevel: SketchEntityId,
+    [p0, p1]: [SketchEntityId; 2],
+    corners: [Option<(SketchEntityId, SketchEntityId)>; 2],
+) -> Vec<AddDimensionArgs> {
+    let primary = recipe.text("primary");
+    let mut dims = Vec::new();
+    if let Some((c0, line0)) = corners[0] {
+        dims.push(chamfer_dist(c0, p0, primary));
+        let angle = recipe.text("angle");
+        if !angle.is_empty() {
+            dims.push(dimension(&DIM_CONSTRAINT_ANGLE, &[line0, bevel], "", angle));
+            return dims;
+        }
+    }
+    dims.extend(second_chamfer_dim(recipe, p1, corners[1], primary));
+    dims
+}
+
+fn second_chamfer_dim(
+    recipe: &SketchToolRecipe,
+    p1: SketchEntityId,
+    corner: Option<(SketchEntityId, SketchEntityId)>,
+    primary: &str,
+) -> Option<AddDimensionArgs> {
+    let (c1, _) = corner?;
+    let second = recipe.text("secondary");
+    let expr = if second.is_empty() { primary } else { second };
+    Some(chamfer_dist(c1, p1, expr))
+}
+
+fn chamfer_dist(a: SketchEntityId, b: SketchEntityId, expr: &str) -> AddDimensionArgs {
+    dimension(&DIM_CONSTRAINT_DISTANCE, &[a, b], "aligned", expr)
+}
+
+fn chamfer_corner_pairs(
+    sketch: &Sketch2D,
+    bevel: SketchEntityId,
+    [p0, p1]: [SketchEntityId; 2],
+) -> [Option<(SketchEntityId, SketchEntityId)>; 2] {
+    let mut pairs = [None; 2];
+    for rel in sketch.relations_owned_by(bevel) {
+        if let PlanarConstraint::PointOnLine { point, line } = *rel
+            && let Ok(host) = sketch.line(line)
+        {
+            if pairs[0].is_none() && host.endpoints.contains(&p0) {
+                pairs[0] = Some((point, line));
+            } else if pairs[1].is_none() && host.endpoints.contains(&p1) {
+                pairs[1] = Some((point, line));
+            }
+        }
+    }
+    pairs
 }
 
 fn has_equal_radius(sketch: &Sketch2D, arc: SketchEntityId) -> bool {
