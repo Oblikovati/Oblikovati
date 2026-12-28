@@ -121,17 +121,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = format!("Constraint marks are {state}");
     }
 
-    /// Escape ends Show Constraints, and then drops the selected mark; false when there is none.
+    /// Escape ends Show Constraints (keeping the constraint cue), and a second Escape drops the
+    /// selected mark or cue; false when none is active.
     pub(in crate::runtime) fn end_spatial_marks(&mut self) -> bool {
         let marks = &mut self.frame.spatial_marks;
         let (chose, open) = (marks.choosing, marks.dialog_open);
         marks.end_choice();
         marks.dialog_open = false;
-        if !chose && !open && marks.selected.take().is_none() {
-            return false;
+        if chose || open {
+            self.status_message = "Ready".into();
+            return true;
         }
-        self.status_message = "Ready".into();
-        true
+        if marks.selected.take().is_some() || self.clear_spatial_mark_cue() {
+            self.status_message = "Ready".into();
+            return true;
+        }
+        false
     }
 
     /// Show the marks of the item at `position`; false when Show Constraints does not run.
@@ -234,6 +239,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(in crate::runtime) fn is_spatial_mark_focused(&self, constraint: u64) -> bool {
         self.frame.spatial_marks.has_focus(constraint)
+    }
+
+    pub(in crate::runtime) fn is_spatial_mark_visible(&self, constraint: u64) -> bool {
+        let marks = &self.frame.spatial_marks;
+        marks.shown.contains(&constraint) || (marks.all && !marks.hidden.contains(&constraint))
     }
 
     /// Run a row of the menu or the dialog in a 3D sketch; false for each other action.

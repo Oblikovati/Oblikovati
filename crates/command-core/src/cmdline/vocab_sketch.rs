@@ -487,6 +487,7 @@ pub(super) const SKETCH_3D_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Sketch3D.ConstraintVisibility", "CONSTRAINTVISIBILITY3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Filter which 3D sketch constraint types are displayed.", "CONSTRAINTVISIBILITY3D"),
     CommandSpec::new("Sketch3D.Tangent", "TANGENT3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Apply a 3D tangent condition.", "TANGENT3D (curve) (curve)"),
     CommandSpec::new("Sketch3D.Smooth", "SMOOTH3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Apply a 3D smooth condition.", "SMOOTH3D (spline) (curve)"),
+    CommandSpec::new("Sketch3D.Construction", "CONSTRUCTION3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Toggle construction format on selected 3D sketch geometry.", "CONSTRUCTION3D"),
     CommandSpec::new("Sketch3D.Start", "START3DSKETCH", &[], CommandCategory::Sketch3D, CommandContext::Part, "Start a new 3D sketch in the active part.", "START3DSKETCH"),
     CommandSpec::new("Sketch3D.Edit", "EDIT3DSKETCH", &[], CommandCategory::Sketch3D, CommandContext::Part, "Edit the selected 3D sketch.", "EDIT3DSKETCH"),
     CommandSpec::new("Sketch3D.Finish", "FINISH3D", &[], CommandCategory::Sketch3D, CommandContext::Sketch3D, "Finish the active 3D sketch.", "FINISH3D"),

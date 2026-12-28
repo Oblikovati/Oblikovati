@@ -46,7 +46,7 @@ const CONSTRAINT_META: [ConstraintMeta; 13] = [
     },
     ConstraintMeta {
         command_id: "Sketch.Equal",
-        label: "Equal Constraint",
+        label: "Equal",
         primary_word: "GCEQUAL",
         aliases: &["EQ"],
         default_chord: None,

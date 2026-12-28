@@ -92,7 +92,7 @@ impl SpatialSketch {
                 next.points.retain(|pt| pt.id != old_pt);
             }
         }
-        next.rebuild_core_validated()
+        next.rebuild_validated()
     }
 
     fn is_point_referenced(&self, pt_id: SketchEntityId, lines: &[SpatialSketchLine]) -> bool {

@@ -253,7 +253,10 @@ fn trim_and_extend_edit_3d_lines_in_one_undo_step_and_end_on_escape() {
     start(&mut rt, "Sketch3D.Extend");
     assert_eq!(rt.status_message(), "Select curve to extend");
     click_at(&mut rt, [3.4, 0.5]);
+    let cue = rt.spatial_pick_cue().expect("curve cue after extend");
+    assert_eq!(cue.candidates, ["1. Curve (3D Sketch1)"]);
     assert!(rt.end_spatial_edit());
+    assert!(rt.spatial_pick_cue().is_none());
     let ents = call_wire(
         &mut rt,
         METHOD_SKETCH3_D_ENTITIES,
@@ -329,5 +332,36 @@ fn show_constraints_emits_constraint_pick_cue_for_constrained_line() {
     let cue = rt.spatial_pick_cue().expect("constraint cue");
     assert_eq!(cue.candidates, ["1. Constraint"]);
     assert!(rt.end_spatial_marks());
+    assert_eq!(rt.status_message(), "Ready");
+    let cue = rt.spatial_pick_cue().expect("cue stays after first escape");
+    assert_eq!(cue.candidates, ["1. Constraint"]);
+    assert!(rt.end_spatial_marks());
     assert!(rt.spatial_pick_cue().is_none());
+}
+
+#[test]
+fn construction_toggles_selected_3d_line_and_shows_checked_in_menu() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    click_at(&mut rt, [3.0, 1.0]);
+    assert_eq!(rt.selected_model_items().len(), 1);
+    rt.start_command("Sketch3D.Construction").expect("toggle");
+    let ents = call_wire(
+        &mut rt,
+        METHOD_SKETCH3_D_ENTITIES,
+        json!({"sketchIndex": 0}),
+    );
+    let line = ents["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["kind"] == "line")
+        .expect("line");
+    assert_eq!(line["construction"], json!(true), "{line:?}");
+    let rows = rt.spatial_mark_rows();
+    let cons = rows
+        .iter()
+        .find(|r| r.label == "Construction")
+        .expect("Construction row");
+    assert!(cons.checked);
 }

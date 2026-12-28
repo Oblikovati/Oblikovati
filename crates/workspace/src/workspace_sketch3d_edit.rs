@@ -47,6 +47,70 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
+    /// Toggle construction format on `entity_ids` in the open 3D sketch as one undo step.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.toggle_spatial_construction(&[1]).is_err());
+    /// ```
+    pub fn toggle_spatial_construction(
+        &mut self,
+        entity_ids: &[u64],
+    ) -> Result<bool, WorkspaceError> {
+        let ids: Vec<SketchEntityId> = entity_ids.iter().copied().map(SketchEntityId).collect();
+        self.run_spatial_line_edit("Construction 3D Sketch", 0, &|sketch, _| {
+            Ok(sketch.toggle_construction(&ids))
+        })
+    }
+
+    /// Toggle control-polygon visibility for the CV spline matching `entity_id` as one undo step.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.toggle_spatial_polygon_visibility(1).is_err());
+    /// ```
+    pub fn toggle_spatial_polygon_visibility(
+        &mut self,
+        entity_id: u64,
+    ) -> Result<bool, WorkspaceError> {
+        let id = SketchEntityId(entity_id);
+        self.run_spatial_line_edit("Polygon Visibility", entity_id, &|sketch, _| {
+            Ok(sketch.toggle_spline_polygon_visibility(id))
+        })
+    }
+
+    /// Inspect context-menu capabilities for `entity_id` in the open 3D sketch:
+    /// `(is_equation_curve, is_cv_spline, polygon_visible, construction, has_curvature)`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(!ws.spatial_entity_menu_flags(1, false).0);
+    /// ```
+    pub fn spatial_entity_menu_flags(
+        &self,
+        entity_id: u64,
+        is_point: bool,
+    ) -> (bool, bool, Option<bool>, Option<bool>, bool) {
+        let sketch = self
+            .require_open_spatial_sketch("Menu")
+            .ok()
+            .and_then(|(doc, sk)| self.state.sketches_of(doc)?.spatial(sk));
+        let Some(sketch) = sketch else {
+            return (false, false, None, None, false);
+        };
+        let id = SketchEntityId(entity_id);
+        match is_point {
+            true => point_menu_flags(sketch, id),
+            false => curve_menu_flags(sketch, id),
+        }
+    }
+
     fn run_spatial_line_edit(
         &mut self,
         label: &str,
@@ -148,4 +212,32 @@ fn alloc_id(ids: &mut RecipeIdAllocator) -> Result<SketchEntityId, String> {
     ids.allocate()
         .map(SketchEntityId)
         .map_err(|cause| cause.to_string())
+}
+
+fn point_menu_flags(
+    sketch: &Sketch3D,
+    id: SketchEntityId,
+) -> (bool, bool, Option<bool>, Option<bool>, bool) {
+    let poly = sketch
+        .splines()
+        .iter()
+        .find(|s| s.control_vertices.contains(&id))
+        .map(|s| s.polygon_visible);
+    (false, false, poly, None, false)
+}
+
+fn curve_menu_flags(
+    sketch: &Sketch3D,
+    id: SketchEntityId,
+) -> (bool, bool, Option<bool>, Option<bool>, bool) {
+    let spline = sketch.splines().iter().find(|s| s.id == id);
+    let is_eq = sketch.equation_curves().iter().any(|c| c.id == id);
+    let has_curv = is_eq || spline.is_some() || sketch.arcs().iter().any(|a| a.id == id);
+    (
+        is_eq,
+        spline.is_some(),
+        spline.map(|s| s.polygon_visible),
+        sketch.is_entity_construction(id),
+        has_curv,
+    )
 }

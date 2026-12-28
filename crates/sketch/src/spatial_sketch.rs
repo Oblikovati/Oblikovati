@@ -26,6 +26,8 @@ mod accessors;
 mod edit_helpers;
 #[path = "spatial_sketch_equal.rs"]
 mod equal;
+#[path = "spatial_sketch_format.rs"]
+mod format;
 pub use equal::{SpatialSketchEqualConstraint, resize_arc_to_radius, resize_segment_to_length};
 #[path = "spatial_sketch_curve_on_face.rs"]
 mod curve_on_face;

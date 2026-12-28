@@ -135,13 +135,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let open = self.edited_spatial_sketch();
         let browser = self.frame.projection.browser();
         let mut rows = browser.iter().flat_map(|browser| &browser.sketches);
-        let row = rows.find(|row| Some(row.id) == open);
-        row.map_or_else(|| "3D Sketch".into(), |row| row.name.clone())
+        if let Some(row) = rows.find(|row| Some(row.id) == open) {
+            return row.name.clone();
+        }
+        let sketches = self.spatial_sketches();
+        let pos = open.and_then(|id| sketches.iter().position(|(known, _)| *known == id));
+        pos.map_or_else(|| "3D Sketch".into(), |i| format!("3D Sketch{}", i + 1))
     }
 
     fn is_chosen(&self, item: &SpatialItem) -> bool {
         match item {
-            SpatialItem::Mark(id) => self.is_spatial_mark_focused(*id),
+            SpatialItem::Mark(id) => {
+                self.is_spatial_mark_focused(*id) || self.is_spatial_mark_visible(*id)
+            }
             SpatialItem::Entity(item) => match self.relation_items() {
                 Some(items) => items.contains(item),
                 None => self.selected_model_items().contains(item),
@@ -230,5 +236,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             pick.list_open = false;
         }
         open
+    }
+
+    /// Drop an active constraint pick cue; false when none is shown.
+    pub(in crate::runtime) fn clear_spatial_mark_cue(&mut self) -> bool {
+        let is_mark = self
+            .shown_spatial_pick()
+            .is_some_and(|pick| matches!(pick.items[pick.active].0, SpatialItem::Mark(_)));
+        if is_mark {
+            self.frame.spatial_pick = None;
+        }
+        is_mark
     }
 }

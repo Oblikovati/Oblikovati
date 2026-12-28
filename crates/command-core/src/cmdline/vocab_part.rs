@@ -32,7 +32,7 @@ pub(super) const PART_AND_SURFACE_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Modify.Split", "SLICE", &["SPLITBODY"], CommandCategory::PartModify, CommandContext::Part, "Split a body with a plane or surface.", "SLICE (body) (plane)"),
     CommandSpec::new("Modify.DirectEdit", "DIRECTEDIT", &["PRESSPULL"], CommandCategory::PartModify, CommandContext::Part, "Directly push/pull or edit solid geometry.", "PRESSPULL (face) 5"),
     CommandSpec::new("Modify.MoveBodies", "MOVEBODY", &["3DMOVE"], CommandCategory::PartModify, CommandContext::Part, "Move solid bodies by a vector.", "3DMOVE (body) 0,0,0 0,0,10"),
-    CommandSpec::new("Modify.Mirror", "MIRRORBODY", &[], CommandCategory::PartModify, CommandContext::Part, "Mirror a solid body about a plane.", "MIRRORBODY (body) (plane)"),
+    CommandSpec::new("Modify.Mirror", "MIRRORBODY", &["EQUAL"], CommandCategory::PartModify, CommandContext::Part, "Mirror a solid body about a plane.", "MIRRORBODY (body) (plane)"),
     CommandSpec::new("Modify.RectangularPattern", "RECTPATTERN", &[], CommandCategory::PartModify, CommandContext::Part, "Pattern features/bodies in rows and columns.", "RECTPATTERN (feature) 3 2"),
     CommandSpec::new("Modify.CircularPattern", "CIRCLEPATTERN", &[], CommandCategory::PartModify, CommandContext::Part, "Pattern features/bodies around an axis.", "CIRCLEPATTERN (feature) (axis) 6"),
     CommandSpec::new("Modify.SketchDrivenPattern", "SKETCHPATTERN", &[], CommandCategory::PartModify, CommandContext::Part, "Pattern features at sketch points.", "SKETCHPATTERN (feature) (sketch)"),

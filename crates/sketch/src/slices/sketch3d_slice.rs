@@ -70,6 +70,14 @@ impl Sketch3DCommandKind {
                 | Self::ControlPointSpline
         )
     }
+
+    pub(super) fn panel_category(self) -> &'static str {
+        match self {
+            Self::Dimension | Self::SmoothG2 => "Constrain",
+            Self::Transform => "Modify",
+            _ => "Draw",
+        }
+    }
 }
 
 /// Vertical [`CommandSlice`] wrapper for one [`Sketch3DCommandKind`].
@@ -118,7 +126,7 @@ impl CommandSlice for Sketch3DCommandSlice {
         let mut desc = CommandDescriptor::builtin(meta.id, meta.label);
         desc.ribbon = PART_RIBBON;
         desc.tab = "3D Sketch".into();
-        desc.category = "3D Sketch".into();
+        desc.category = self.kind.panel_category().into();
         desc.alias = meta.alias.into();
         desc.button_style = LARGE_ICON_BUTTON;
         desc.availability = CommandAvailability::RequiresPartDocument;

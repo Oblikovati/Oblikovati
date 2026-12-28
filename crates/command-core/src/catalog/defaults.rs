@@ -140,9 +140,13 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Sketch3D.Start", "Start 3D Sketch"),
     ("Sketch3D.Edit", "Edit 3D Sketch"),
     ("Sketch3D.EquationCurve", "Equation Curve"),
+    ("View.ConstructionSurfaces", "Construction Surfaces"),
 ];
 
 fn ribbon_tab_for(spec: &CommandSpec) -> &'static str {
+    if spec.action_id == "View.ConstructionSurfaces" {
+        return "View";
+    }
     match spec.context {
         CommandContext::Sketch3D => "3D Sketch",
         CommandContext::Sketch2D => "Sketch",
@@ -155,6 +159,9 @@ fn ribbon_tab_for(spec: &CommandSpec) -> &'static str {
 }
 
 fn ribbon_panel_for(spec: &CommandSpec) -> &'static str {
+    if spec.action_id == "View.ConstructionSurfaces" {
+        return "View > Visibility > Object Visibility > Construction Surfaces";
+    }
     match spec.context {
         CommandContext::Sketch3D => sketch3d_panel(spec.action_id),
         CommandContext::Sketch2D => sketch2d_panel(spec.action_id),
@@ -220,6 +227,7 @@ const SKETCH2D_MODIFY_IDS: &[&str] = &[
 
 fn sketch3d_panel(action_id: &str) -> &'static str {
     match action_id {
+        "Sketch3D.Construction" => "Format",
         "Sketch3D.Trim" | "Sketch3D.Extend" => "Modify",
         "Sketch3D.Finish" => "Exit",
         id if SKETCH3D_CONSTRAIN_IDS.contains(&id) => "Constrain",
