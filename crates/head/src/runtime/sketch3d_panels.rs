@@ -2,16 +2,19 @@
 //! Declarative 3D Sketch tool panel lifecycle, viewport pick routing, triad drag, and OK/Apply
 //! commit execution on [`DesktopRuntime`] (#4303).
 
+#[path = "sketch3d_panels_routing.rs"]
+mod routing;
+
 use super::{
     DesktopRuntime,
     assembly_panels_helpers::panel_value_string,
     sketch3d_panels_commit::{SelectorSlot, selector_slots},
     sketch3d_panels_helpers::Sketch3DPicks,
 };
-use oblikovati_command_core::{PanelValue, PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use oblikovati_gui::{
-    EQUATION_SYSTEM, GenericPropertyPanel, Sketch3DPanelKind, Sketch3DTriadAxis, Sketch3DTriadDrag,
-    Sketch3DViewportAction, equation_in_system,
+    GenericPropertyPanel, Sketch3DPanelKind, Sketch3DTriadAxis, Sketch3DTriadDrag,
+    Sketch3DViewportAction,
 };
 use oblikovati_workspace::DocumentFiles;
 
@@ -34,28 +37,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sketch3d_panels.activate(kind);
         self.frame.sketch3d_selector_explicit = false;
         self.status_message = kind.prompt().to_owned();
-    }
-
-    /// The equation curve opens with the coordinate system of its last use.
-    fn sketch3d_spec(&self, kind: Sketch3DPanelKind, mode: ToolLaunchMode) -> PropertyPanelSpec {
-        let spec = kind.panel_spec(mode);
-        let system = self.frame.equation_system.as_deref();
-        match system.filter(|_| kind == Sketch3DPanelKind::EquationCurve) {
-            Some(system) => equation_in_system(spec, system),
-            None => spec,
-        }
-    }
-
-    /// Name the equations after the new coordinate system, and keep it for the next curve.
-    fn follow_equation_system(&mut self, field_id: &str, system: &str) {
-        if field_id != EQUATION_SYSTEM {
-            return;
-        }
-        self.frame.equation_system = Some(system.to_owned());
-        let panel = self.shell.property_panel_mut();
-        if let Some(spec) = panel.active_spec().cloned() {
-            panel.update_spec(equation_in_system(spec, system));
-        }
+        self.seed_silhouette_body(kind);
     }
 
     pub(super) fn open_sketch3d_panel_from_command(&mut self, kind: Sketch3DPanelKind) {
@@ -82,12 +64,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sketch3d_panels.activate(kind);
         self.frame.sketch3d_selector_explicit = false;
         self.status_message = kind.prompt().to_owned();
+        self.seed_silhouette_body(kind);
     }
 
     pub(super) fn apply_sketch3d_field_edit(&mut self, field_id: &str, value: PanelValue) -> bool {
         let Some(kind) = self.sketch3d_panels.active_panel() else {
             return false;
         };
+        if self.dismiss_sketch3d_error_edit(field_id) {
+            return true;
+        }
         let panel = self.shell.property_panel_mut();
         if panel.edit_field(field_id, value.clone()).is_none() {
             return true;
@@ -119,6 +105,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if kind == Sketch3DPanelKind::EquationCurve {
             self.follow_equation_system(field, text);
         }
+        self.sync_project_to_surface_direction_enabled(kind, field, text);
         self.status_message = match kind {
             Sketch3DPanelKind::EquationCurve | Sketch3DPanelKind::Dimension => kind.prompt().into(),
             _ => format!("{}: updated {field}", kind.title()),
@@ -213,10 +200,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(id) = target {
             advance_sketch3d_selector_pick(panel, id, selected);
         }
-        self.status_message = match kind {
-            Sketch3DPanelKind::Dimension => kind.prompt().into(),
-            _ => format!("{}: {n} selected", kind.title()),
-        };
+        self.status_message = self.sketch3d_panel_status_after_pick(kind, n);
     }
 
     fn selected_sketch3d_names(&self, target_id: Option<&str>) -> Vec<String> {
@@ -313,7 +297,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let msg = match self.commit_sketch3d_panel_via_wire(kind, &bundled, triad_delta) {
             Ok(msg) => msg,
             Err(err) => {
-                self.on_panel_commit_err(err);
+                self.on_sketch3d_commit_err(kind, &err);
                 return None;
             }
         };
@@ -334,10 +318,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = err;
             return;
         }
-        self.status_message = match keep_open && kind == Sketch3DPanelKind::Dimension {
-            true => kind.prompt().into(),
-            false => msg,
-        };
+        self.status_message = routing::sketch3d_commit_status(kind, msg, keep_open);
     }
 
     fn reset_sketch3d_panel_selectors(&mut self) {

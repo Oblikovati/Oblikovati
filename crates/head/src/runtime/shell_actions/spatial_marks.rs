@@ -248,10 +248,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Run a row of the menu or the dialog in a 3D sketch; false for each other action.
     pub(in crate::runtime) fn try_spatial_mark_action(&mut self, action: &GuiShellAction) -> bool {
+        if let GuiShellAction::BrowserChoice { choice, .. } = action
+            && self.try_route_sketch3d_browser_choice(choice)
+        {
+            return true;
+        }
         if self.open_spatial_sketch().is_none() {
             return false;
         }
         self.follow_spatial_marks();
+        self.apply_spatial_mark_action(action)
+    }
+
+    fn apply_spatial_mark_action(&mut self, action: &GuiShellAction) -> bool {
         match action {
             GuiShellAction::SetSketchConstraintMarks(all) => self.show_spatial_marks(*all),
             GuiShellAction::HideSketchConstraint(id) => self.hide_spatial_mark(*id),

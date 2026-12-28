@@ -172,12 +172,11 @@ fn parse_helix_revolutions(spec: &PropertyPanelSpec) -> Result<f64, String> {
 }
 
 fn positive_value(field: &str, value: f64) -> Result<f64, String> {
-    if value.is_finite() && value > 0.0 {
-        return Ok(value);
-    }
-    Err(format!(
-        "Helical Curve {field}: invalid value {value} (expected finite > 0)"
-    ))
+    (value.is_finite() && value > 0.0)
+        .then_some(value)
+        .ok_or_else(|| {
+            format!("Helical Curve {field}: invalid value {value} (expected finite > 0)")
+        })
 }
 
 fn parse_equation_param(spec: &PropertyPanelSpec, field: &str) -> Result<f64, String> {
@@ -260,7 +259,7 @@ pub(super) fn build_surface_curve_requests(
 ) -> Result<Vec<AddSketch3DSurfaceCurveArgs>, String> {
     match kind {
         Sketch3DPanelKind::IntersectionCurve => build_intersection_requests(sid, picks),
-        Sketch3DPanelKind::SilhouetteCurve => Ok(vec![build_silhouette_args(sid, picks)?]),
+        Sketch3DPanelKind::SilhouetteCurve => Ok(vec![build_silhouette_args(sid, spec, picks)?]),
         Sketch3DPanelKind::ProjectToSurface => build_project_surface_requests(sid, spec, picks),
         _ => Ok(vec![build_on_face_args(sid, picks)?]),
     }
@@ -293,8 +292,12 @@ fn intersection_pair_args(sid: i64, first: &str, second: &str) -> AddSketch3DSur
 
 fn build_silhouette_args(
     sid: i64,
+    spec: &PropertyPanelSpec,
     picks: &Sketch3DPicks<'_>,
 ) -> Result<AddSketch3DSurfaceCurveArgs, String> {
+    if spec_toggle(spec, "excludeStraightFaces", false) {
+        return Err("excluding straight faces leaves no silhouette geometry".into());
+    }
     let faces = required_selector_refs(picks, "faces", "Silhouette Curve")?;
     let (view_dir, work_refs) = direction_from_picks(picks, "Silhouette Curve")?;
     Ok(AddSketch3DSurfaceCurveArgs {
@@ -340,14 +343,11 @@ fn parse_vec3_csv(raw: &str) -> Option<[f64; 3]> {
 }
 
 fn is_point_only_ref(raw: &str) -> bool {
-    let lower = raw.to_ascii_lowercase();
-    lower.starts_with("vertex:")
-        || lower.starts_with("vertex/")
-        || lower.starts_with("pt:")
-        || lower.starts_with("point:")
-        || lower.starts_with("point/")
-        || lower.starts_with("origin/point/")
-        || lower == "center point"
+    let s = raw.trim().to_ascii_lowercase();
+    let is_pt = s
+        .split_once([':', '/'])
+        .is_some_and(|(p, _)| matches!(p, "vertex" | "pt" | "point"));
+    is_pt || s == "center point" || s.starts_with("origin/point/")
 }
 
 fn named_direction_vec(raw: &str) -> Option<[f64; 3]> {
