@@ -112,6 +112,7 @@ fn verify_applied_oblique_open(world: &mut BddWorld) {
 #[when("the user replace Size with zero and press Tab")]
 fn replace_size_with_zero_and_tab(world: &mut BddWorld) {
     ops::tap_key(world, "Tab");
+    ops::select_first_sketch_entity(world);
 }
 
 #[then("a modal message requests a size greater than .01 mm")]
@@ -213,6 +214,7 @@ fn verify_arial_in_editor_before_canvas(world: &mut BddWorld) {
 #[when("the user click Update and OK")]
 fn click_update_and_ok(world: &mut BddWorld) {
     ops::add_text(world, "Label", "5 mm");
+    ops::close_text_panel(world);
 }
 
 #[then("the changed on-path glyphs remain and the dialog closes")]
