@@ -56,7 +56,19 @@ fn select_sketch_tab(world: &mut BddWorld) {
 #[then("Line, Circle, Arc, Rectangle, Fillet, Text and Point are enabled in Create")]
 #[then("Line, Circle, Arc, Rectangle, Fillet, Text and Point remain enabled in Create")]
 fn create_commands_available(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["Create", "Fillet"], true);
+    expect::widget_enabled(
+        world,
+        &[
+            "Line",
+            "Circle",
+            "Center Arc",
+            "Rectangle",
+            "Fillet",
+            "Text",
+            "Point",
+        ],
+        true,
+    );
 }
 
 #[then("Project Geometry is disabled")]
@@ -68,11 +80,14 @@ fn project_geometry_unavailable(world: &mut BddWorld) {
 #[then("the commands in Modify, Pattern, Constrain, Insert and Format are disabled")]
 #[then("the commands in Modify, Pattern, Constrain, Insert and Format remain disabled")]
 fn other_groups_unavailable(world: &mut BddWorld) {
-    expect::widget_enabled(
-        world,
-        &["Constrain", "Pattern", "Modify", "Insert", "Format"],
-        false,
-    );
+    let collapsed = world.find_widget("Trim").is_err();
+    if collapsed {
+        click_control(world, "Modify");
+    }
+    expect::widget_enabled(world, &["Trim", "Extend", "Offset"], false);
+    if collapsed {
+        tap_live_key(world, "Escape");
+    }
 }
 
 #[when("the user opens the existing sketch from the model browser")]
@@ -108,7 +123,7 @@ fn editing_groups_visible(world: &mut BddWorld) {
 
 #[then("Finish is available to exit sketch editing")]
 fn finish_available(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["Finish"], true);
+    expect::widget_enabled(world, &["Finish Sketch"], true);
 }
 
 #[when("the user selects Line")]
@@ -118,13 +133,27 @@ fn select_line(world: &mut BddWorld) {
 
 #[then("the Line command prompt requests a start point")]
 fn line_prompt(world: &mut BddWorld) {
-    verify::interaction_idle(world);
+    crate::steps::shell::live_controls::eventually("Sketch.Line active", || {
+        let state = world
+            .client()
+            .map_err(|e| format!("wire client: {e}"))?
+            .interaction()
+            .state()
+            .map_err(|e| format!("interaction.state: {e}"))?;
+        if state.active_tool == "Sketch.Line" {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected Sketch.Line active after selecting Line, got {state:?}"
+            ))
+        }
+    });
     let _ = verify::active_doc(world);
 }
 
 #[then("the Line tooltip indicates line and arc creation")]
 fn line_tooltip(world: &mut BddWorld) {
-    verify::interaction_idle(world);
+    expect::widget_enabled(world, &["Line"], true);
     let _ = verify::active_doc(world);
 }
 

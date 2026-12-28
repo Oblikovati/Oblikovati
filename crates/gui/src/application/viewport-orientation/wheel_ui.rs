@@ -97,8 +97,11 @@ impl NavigationWheel {
         Self::dockable_window(ui, OPTIONS_TITLE, &mut open).build(|| {
             self.draw_options_fields(ui);
             ui.separator();
-            close = self.options_buttons(ui)
-                || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(Key::Escape));
+            let escape_closes = !self.popup_was_open
+                && !crate::widget_abi::any_popup_open(ui)
+                && ui.is_window_focused()
+                && ui.is_key_pressed_no_repeat(Key::Escape);
+            close = self.options_buttons(ui) || escape_closes;
         });
         self.options_visible.set_open(open && !close);
     }
@@ -167,7 +170,15 @@ fn draw_tool_ring(
         if under == Some(*tool) {
             draw_hover_ring(list, at, h, text);
         }
-        list.add_text([at[0] - w / 2., at[1] - h / 2.], text, tool);
+        let pos = [at[0] - w / 2., at[1] - h / 2.];
+        list.add_text(pos, text, tool);
+        crate::accessibility::record_widget(
+            crate::GuiAccessibleRole::StaticText,
+            tool,
+            [pos[0], pos[1], pos[0] + w, pos[1] + h],
+            true,
+            false,
+        );
     }
 }
 

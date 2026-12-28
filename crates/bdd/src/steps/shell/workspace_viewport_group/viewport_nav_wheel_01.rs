@@ -32,6 +32,7 @@ pub(super) fn ensure_wheel_open(world: &mut BddWorld) {
         click_control(world, "Navigation Wheel");
         let pt = wheel_viewport_point(world);
         world.hover_at(pt).expect("hover viewport for wheel");
+        world.click_at(pt).expect("place navigation wheel in viewport");
         let _ = crate::steps::shell::live_controls::await_control(world, "button", "Wheel menu");
     }
 }
@@ -165,7 +166,6 @@ fn when_opacity_choose_ninety(world: &mut BddWorld) {
     choose_wheel_menu_item(world, "Options");
     click_control(world, "Wheel Opacity");
     crate::steps::shell::live_controls::click_menu_row(world, "90%");
-    click_control(world, "OK");
 }
 
 #[then("the options dialog closes and the wheel remains visible")]

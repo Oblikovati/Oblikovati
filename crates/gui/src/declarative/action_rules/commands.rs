@@ -19,7 +19,22 @@ pub(super) fn offers(action: &Action, state: &GuiCommandState) -> Option<bool> {
 }
 
 fn command(id: &str, state: &GuiCommandState) -> bool {
-    if id == "Sketch.CreateBlock" {
+    if matches!(
+        id,
+        "Sketch.CreateBlock"
+            | "Sketch.ProjectGeometry"
+            | "Sketch.Move"
+            | "Sketch.Copy"
+            | "Sketch.Rotate"
+            | "Sketch.Scale"
+            | "Sketch.Stretch"
+            | "Sketch.Trim"
+            | "Sketch.Extend"
+            | "Sketch.Split"
+            | "Sketch.Offset"
+            | "Sketch.AutoDimension"
+            | "Sketch.ShowConstraints"
+    ) {
         return state.active_sketch.is_some() && !state.transaction_open;
     }
     if id == "View.SliceGraphics" {
