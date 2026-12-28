@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Part, surface, and 3D-sketch ribbon panel dispatch helpers.
-use super::{NOT_PORTED, PanelDraw, analysis, freeform, muted, repair_panels, sketch3d};
+use super::{NOT_PORTED, PanelDraw, muted, repair_panels, sketch3d};
 use crate::GuiShellAction;
 use crate::ribbon_panels::{RibbonPanel, RibbonPanelOwners};
 
@@ -36,19 +36,20 @@ pub(super) fn draw_part_and_surface(d: &mut PanelDraw<'_, '_>, panel: RibbonPane
 
 fn draw_freeform_and_surface(d: &mut PanelDraw<'_, '_>, panel: RibbonPanel) -> bool {
     let (ui, o, s, ic, a) = (d.ui, d.origin, d.state, d.owners.icons, &mut *d.actions);
+    if crate::declarative::ribbon::freeform::draw_freeform_panel(ui, o, s, ic, a, panel)
+        || crate::declarative::ribbon::analysis::draw_analysis_panel(ui, o, s, ic, a, panel)
+    {
+        return true;
+    }
     match panel {
         RibbonPanel::PartFreeform => muted::part_freeform_controls(ui, o, s, ic, a),
-        RibbonPanel::FreeformCreate => freeform::freeform_create_controls(ui, o, s, ic, a),
-        RibbonPanel::FreeformEdit => freeform::freeform_edit_controls(ui, o, s, ic, a),
-        RibbonPanel::FreeformModify => freeform::freeform_modify_controls(ui, o, s, ic, a),
-        RibbonPanel::FreeformTools => freeform::freeform_tools_controls(ui, o, s, ic, a),
         RibbonPanel::AdvancedSurfacing(p) => {
             crate::ribbon_advanced_surfacing::draw_panel_content(ui, p, o, s, ic, a)
         }
         RibbonPanel::PartSurface => repair_panels::part_surface(ui, o, s, ic, a),
         RibbonPanel::RepairTools => repair_panels::repair_tools(ui, o, s, ic, a),
         RibbonPanel::RepairModify => repair_panels::repair_modify(ui, o, s, ic, a),
-        other => return analysis::draw_analysis_panel(d, other) || draw_sketch3d(d, other),
+        other => return draw_sketch3d(d, other),
     }
     true
 }

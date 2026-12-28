@@ -4,8 +4,10 @@
 
 pub(crate) mod additional_columns;
 pub(crate) mod additional_placement;
+pub(crate) mod analysis;
 pub(crate) mod assembly_features;
 pub(crate) mod free_move_button;
+pub(crate) mod freeform;
 pub(crate) mod move_body;
 pub(crate) mod panel_caption;
 pub(crate) mod part_modify;

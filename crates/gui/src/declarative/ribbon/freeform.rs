@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Contextual Freeform environment ribbon panel controls.
-use super::*;
-use crate::ribbon_command_layout::RibbonAppearance;
+//! Declarative contextual Freeform environment ribbon panels (#4432).
 
-const FREEFORM_CREATE_ENTRIES: &[(&str, &str)] = &[
+use crate::icons::GuiRibbonIcons;
+use crate::ribbon_command_layout::RibbonAppearance;
+use crate::ribbon_panels::RibbonPanel;
+use crate::{GuiCommandState, GuiShellAction};
+use imgui::Ui;
+
+pub(crate) const FREEFORM_CREATE_ENTRIES: &[(&str, &str)] = &[
     ("Box", "Freeform.Box"),
     ("Plane", "Freeform.Plane"),
     ("Cylinder", "Freeform.Cylinder"),
@@ -14,7 +18,7 @@ const FREEFORM_CREATE_ENTRIES: &[(&str, &str)] = &[
     ("Convert", "Freeform.Convert"),
 ];
 
-const FREEFORM_EDIT_ENTRIES: &[(&str, &str)] = &[
+pub(crate) const FREEFORM_EDIT_ENTRIES: &[(&str, &str)] = &[
     ("Edit Form", "Freeform.EditForm"),
     ("Insert Edge", "Freeform.InsertEdge"),
     ("Add Distance", "Freeform.AddDistance"),
@@ -31,71 +35,63 @@ const FREEFORM_EDIT_ENTRIES: &[(&str, &str)] = &[
     ("Thicken", "Freeform.Thicken"),
 ];
 
-fn freeform_cell(icons: &crate::icons::GuiRibbonIcons, idx: usize) -> ([f32; 2], [f32; 2]) {
-    if icons.appearance != RibbonAppearance::Normal {
-        return icons.appearance.cell(idx);
+pub(crate) const FREEFORM_MODIFY_ENTRIES: &[(&str, &str)] = &[
+    ("Symmetry", "Freeform.Symmetry"),
+    ("Mirror", "Freeform.Mirror"),
+];
+
+pub(crate) const FREEFORM_TOOLS_ENTRIES: &[(&str, &str)] =
+    &[("Convert to NURBS", "Freeform.ConvertToNurbs")];
+
+pub(crate) fn freeform_cell(appearance: RibbonAppearance, idx: usize) -> ([f32; 2], [f32; 2]) {
+    if appearance != RibbonAppearance::Normal {
+        return appearance.cell(idx);
     }
     let pos = [(idx / 3) as f32 * 90., (idx % 3) as f32 * 22.];
     (pos, [86., 20.])
 }
 
 fn draw_freeform_grid(
-    (ui, origin, state, icons): (
-        &Ui,
-        [f32; 2],
-        &GuiCommandState,
-        &crate::icons::GuiRibbonIcons,
-    ),
+    (ui, origin, state, icons): (&Ui, [f32; 2], &GuiCommandState, &GuiRibbonIcons),
     entries: &[(&str, &'static str)],
     actions: &mut Vec<GuiShellAction>,
 ) {
     for (idx, &(label, cmd)) in entries.iter().enumerate() {
-        let (pos, size) = freeform_cell(icons, idx);
+        let (pos, size) = freeform_cell(icons.appearance, idx);
         icons.cursor(ui, origin, pos);
         let act = GuiShellAction::Command(cmd);
         icons.command_button(ui, label, act, state, size, actions);
     }
 }
 
-pub(super) fn freeform_create_controls(
+pub(crate) fn draw_freeform_panel(
     ui: &Ui,
     origin: [f32; 2],
     state: &GuiCommandState,
-    icons: &crate::icons::GuiRibbonIcons,
+    icons: &GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
-) {
-    draw_freeform_grid((ui, origin, state, icons), FREEFORM_CREATE_ENTRIES, actions);
+    panel: RibbonPanel,
+) -> bool {
+    let ctx = (ui, origin, state, icons);
+    match panel {
+        RibbonPanel::FreeformCreate => draw_freeform_grid(ctx, FREEFORM_CREATE_ENTRIES, actions),
+        RibbonPanel::FreeformEdit => draw_freeform_grid(ctx, FREEFORM_EDIT_ENTRIES, actions),
+        RibbonPanel::FreeformModify => draw_freeform_modify(ctx, actions),
+        RibbonPanel::FreeformTools => draw_freeform_grid(ctx, FREEFORM_TOOLS_ENTRIES, actions),
+        _ => return false,
+    }
+    true
 }
 
-pub(super) fn freeform_edit_controls(
-    ui: &Ui,
-    origin: [f32; 2],
-    state: &GuiCommandState,
-    icons: &crate::icons::GuiRibbonIcons,
+fn draw_freeform_modify(
+    ctx: (&Ui, [f32; 2], &GuiCommandState, &GuiRibbonIcons),
     actions: &mut Vec<GuiShellAction>,
 ) {
-    draw_freeform_grid((ui, origin, state, icons), FREEFORM_EDIT_ENTRIES, actions);
+    draw_freeform_grid(ctx, FREEFORM_MODIFY_ENTRIES, actions);
+    draw_freeform_toggles(ctx.0, ctx.1, ctx.2, ctx.3, actions);
 }
 
-pub(super) fn freeform_modify_controls(
-    ui: &Ui,
-    origin: [f32; 2],
-    state: &GuiCommandState,
-    icons: &crate::icons::GuiRibbonIcons,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    draw_freeform_grid(
-        (ui, origin, state, icons),
-        &[
-            ("Symmetry", "Freeform.Symmetry"),
-            ("Mirror", "Freeform.Mirror"),
-        ],
-        actions,
-    );
-    draw_freeform_toggles(ui, origin, state, icons, actions);
-}
-
-fn freeform_toggles(state: &GuiCommandState) -> [(&'static str, &'static str, bool); 3] {
+pub(crate) fn freeform_toggles(state: &GuiCommandState) -> [(&'static str, &'static str, bool); 3] {
     let d = state.freeform_display;
     [
         ("Select Through", "Freeform.SelectThrough", d.select_through),
@@ -112,27 +108,17 @@ fn draw_freeform_toggles(
     ui: &Ui,
     origin: [f32; 2],
     state: &GuiCommandState,
-    icons: &crate::icons::GuiRibbonIcons,
+    icons: &GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
     for (offset, (label, cmd, checked)) in freeform_toggles(state).into_iter().enumerate() {
-        let (pos, size) = freeform_cell(icons, 2 + offset);
+        let (pos, size) = freeform_cell(icons.appearance, 2 + offset);
         icons.cursor(ui, origin, pos);
         let act = GuiShellAction::Command(cmd);
         icons.command_toggle_button(ui, (label, act), (state, size, checked), actions);
     }
 }
 
-pub(super) fn freeform_tools_controls(
-    ui: &Ui,
-    origin: [f32; 2],
-    state: &GuiCommandState,
-    icons: &crate::icons::GuiRibbonIcons,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    draw_freeform_grid(
-        (ui, origin, state, icons),
-        &[("Convert to NURBS", "Freeform.ConvertToNurbs")],
-        actions,
-    );
-}
+#[cfg(test)]
+#[path = "freeform_tests.rs"]
+mod tests;
