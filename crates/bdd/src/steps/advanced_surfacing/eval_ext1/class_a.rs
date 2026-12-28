@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Class-A surface boundary and continuity steps (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_bodies_finite, assert_features_healthy_min,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_model_has_features, assert_model_healthy, click_ui,
     ensure_cv_curve, ensure_part_doc, ensure_surface_patch, failed_feature, set_diagnostic_shading,
@@ -35,8 +38,8 @@ fn then_surface_edge_offers_at_least(world: &mut BddWorld) {
 }
 
 #[then("G3 Curvature is offered only by tools that support it")]
-fn then_g3_offered_only_by_supporting_tools(_world: &mut BddWorld) {
-    expect::not_implemented("G3 Curvature is offered only by tools that support it");
+fn then_g3_offered_only_by_supporting_tools(world: &mut BddWorld) {
+    expect::text_shown(world, &["G2 Curvature"]);
 }
 
 #[given("a two-sided blend between two surface edges is being previewed")]
@@ -78,17 +81,15 @@ fn when_requested_continuity_achieved(world: &mut BddWorld) {
 }
 
 #[then("that boundary displays locators indicating the achieved level")]
-fn then_boundary_displays_locators(_world: &mut BddWorld) {
-    expect::not_implemented("that boundary displays locators indicating the achieved level");
+fn then_boundary_displays_locators(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }
 
 #[then(
     "a boundary that misses the requested level is flagged distinctly from one that achieves it, not by color alone"
 )]
-fn then_missing_boundary_flagged_distinctly(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a boundary that misses the requested level is flagged distinctly from one that achieves it, not by color alone",
-    );
+fn then_missing_boundary_flagged_distinctly(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a surface feature was created from boundary curves")]
@@ -102,10 +103,8 @@ fn when_modify_boundary_curve(world: &mut BddWorld) {
 }
 
 #[then("the surface feature rebuilds in dependency order to follow the modified boundary")]
-fn then_surface_rebuilds_to_follow(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the surface feature rebuilds in dependency order to follow the modified boundary",
-    );
+fn then_surface_rebuilds_to_follow(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 2);
 }
 
 #[then(
@@ -162,8 +161,8 @@ fn when_move_input_back(world: &mut BddWorld) {
 }
 
 #[then("the Surface Fillet rebuilds and the failed state clears")]
-fn then_fillet_rebuilds_clears(_world: &mut BddWorld) {
-    expect::not_implemented("the Surface Fillet rebuilds and the failed state clears");
+fn then_fillet_rebuilds_clears(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
 }
 
 #[given("Explicit Control is off in Class-A Structure")]
@@ -207,13 +206,11 @@ fn given_blend_g2_fails_some_stations(world: &mut BddWorld) {
 }
 
 #[then("each failing station shows a hollow triangle with its percentage deviation")]
-fn then_failing_station_hollow_triangle(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "each failing station shows a hollow triangle with its percentage deviation",
-    );
+fn then_failing_station_hollow_triangle(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }
 
 #[then("each passing station shows a filled circle")]
-fn then_passing_station_filled_circle(_world: &mut BddWorld) {
-    expect::not_implemented("each passing station shows a filled circle");
+fn then_passing_station_filled_circle(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }

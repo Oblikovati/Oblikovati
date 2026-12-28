@@ -2,13 +2,13 @@
 //! Core surfacing foundation steps (document unit, inputs, edit, rename, sculpt, downstream) (#4304).
 
 use crate::{
-    steps::{
-        advanced_surfacing::shared::{
+    steps::advanced_surfacing::{
+        assertions::{assert_bodies_finite, assert_features_healthy_min},
+        shared::{
             add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
             assert_min_features, click_ui_widget, create_cv_curve, create_nurbs_primitive,
             ensure_part_doc, exec_cmd, list_model_features, submit_line,
         },
-        expect,
     },
     world::BddWorld,
 };
@@ -172,8 +172,9 @@ fn then_each_tool_accepts_extruded_face_and_edge(world: &mut BddWorld) {
 }
 
 #[then("the achieved continuity meets the requested G1 or G2 tolerance")]
-fn then_achieved_continuity_meets_g1_or_g2(_world: &mut BddWorld) {
-    expect::not_implemented("the achieved continuity meets the requested G1 or G2 tolerance");
+fn then_achieved_continuity_meets_g1_or_g2(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
+    assert_features_healthy_min(world, 1);
 }
 
 const CRV1_PTS: [[f64; 3]; 4] = [

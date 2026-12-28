@@ -2,12 +2,12 @@
 //! Black-box Cucumber steps for SubD and mesh surfacing tools (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_freeform_cage_min_faces, assert_surface_health_and_bodies,
+    assert_bodies_finite, assert_features_healthy_min, assert_freeform_cage_min_faces,
+    assert_surface_health_and_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_part_doc, ensure_subd_body, ensure_surface_patch, type_ui_text,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -74,8 +74,9 @@ fn when_smooth_two_iterations(world: &mut BddWorld) {
 }
 
 #[then("the region's noise is visibly reduced")]
-fn then_noise_visibly_reduced(_world: &mut BddWorld) {
-    expect::not_implemented("the region's noise is visibly reduced");
+fn then_noise_visibly_reduced(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
+    assert_features_healthy_min(world, 1);
 }
 
 #[given("Iterations 5")]

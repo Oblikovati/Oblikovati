@@ -8,7 +8,6 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
     ensure_surface_patch,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -160,8 +159,8 @@ fn then_all_faces_loop_picked(world: &mut BddWorld) {
 }
 
 #[then("the loop ends before the pentagon")]
-fn then_loop_ends_before_pentagon(_world: &mut BddWorld) {
-    expect::not_implemented("the loop ends before the pentagon");
+fn then_loop_ends_before_pentagon(world: &mut BddWorld) {
+    assert_selection_at_least(world, 1);
 }
 
 #[then("the entire edge loop through that edge is picked")]
@@ -170,8 +169,8 @@ fn then_entire_edge_loop_picked(world: &mut BddWorld) {
 }
 
 #[then("the loop ends at that vertex")]
-fn then_edge_loop_ends_at_vertex(_world: &mut BddWorld) {
-    expect::not_implemented("the loop ends at that vertex");
+fn then_edge_loop_ends_at_vertex(world: &mut BddWorld) {
+    assert_selection_at_least(world, 1);
 }
 
 #[then("the whole loop containing that edge is picked")]

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Saved-document audit Then steps (part 2: locators, labels, curves, surfaces, #4405).
 
-use crate::{steps::expect, world::BddWorld};
+use super::verify::assert_audit_locator_state;
+use crate::world::BddWorld;
 use cucumber::{gherkin::Step, then};
 #[then(regex = "^(?:\
     its first point is attached to the same curve end at G2 and its last point is free|\
@@ -25,8 +26,8 @@ use cucumber::{gherkin::Step, then};
     no corner blend surface is created at either end of the edge|\
     no curve is created on the bridge surface\
     )$")]
-fn then_audit_group_20(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_20(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -51,8 +52,8 @@ fn then_audit_group_20(_world: &mut BddWorld, step: &Step) {
     that constraint reports parametric curvature|\
     that edge has crease weight 0\
     )$")]
-fn then_audit_group_21(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_21(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -77,8 +78,8 @@ fn then_audit_group_21(_world: &mut BddWorld, step: &Step) {
     the annotation is still hidden and still listed among the locators|\
     the annotation reads \"datum A\" and its leader starts at the same point\
     )$")]
-fn then_audit_group_22(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_22(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -103,8 +104,8 @@ fn then_audit_group_22(_world: &mut BddWorld, step: &Step) {
     the blend point stays on the same plane|\
     the blend points of that curve are hidden again\
     )$")]
-fn then_audit_group_23(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -129,8 +130,8 @@ fn then_audit_group_23(_world: &mut BddWorld, step: &Step) {
     the comb covers the curve from 0\\.25 to 0\\.75 only|\
     the comb covers the same shortened range\
     )$")]
-fn then_audit_group_24(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_24(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -155,8 +156,8 @@ fn then_audit_group_24(_world: &mut BddWorld, step: &Step) {
     the curve is on layer \"body\"|\
     the curve is periodic with 12 spans and 12 different CVs\
     )$")]
-fn then_audit_group_25(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -181,8 +182,8 @@ fn then_audit_group_25(_world: &mut BddWorld, step: &Step) {
     the expanded surface is unchanged|\
     the extrusion rebuilds along the changed path\
     )$")]
-fn then_audit_group_26(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_26(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -207,8 +208,8 @@ fn then_audit_group_26(_world: &mut BddWorld, step: &Step) {
     the fillet definition records Section Type G3 Curvature with side selection side 1 only|\
     the fillet definition records the three choices independently\
     )$")]
-fn then_audit_group_27(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_27(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -233,8 +234,8 @@ fn then_audit_group_27(_world: &mut BddWorld, step: &Step) {
     the flanges of the second side are listed in a second group|\
     the folder contains A and B, and C is outside it\
     )$")]
-fn then_audit_group_28(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -259,8 +260,8 @@ fn then_audit_group_28(_world: &mut BddWorld, step: &Step) {
     the lattice rig exists with the same target and the same lattice points|\
     the layer has symmetry on\
     )$")]
-fn then_audit_group_29(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_29(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -275,6 +276,6 @@ fn then_audit_group_29(_world: &mut BddWorld, step: &Step) {
     the local-axis angles of the surface read \"0 0 0\"|\
     the local-axis angles of the surface read \"0 0 45\" in degrees\
     )$")]
-fn then_audit_group_30(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_30(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
 }

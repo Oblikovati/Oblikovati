@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Saved-document audit Then steps (part 1: feature options and Edit Feature readback, #4405).
 
-use crate::{steps::expect, world::BddWorld};
+use super::verify::assert_audit_feature_readback;
+use crate::world::BddWorld;
 use cucumber::{gherkin::Step, then};
 #[then(regex = "^(?:\
     \"L1\" is the current layer|\
@@ -25,8 +26,8 @@ use cucumber::{gherkin::Step, then};
     Crown Value shows 0\\.5|\
     Curve Segments is on\
     )$")]
-fn then_audit_group_1(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_1(world: &mut BddWorld, step: &Step) {
+    assert_audit_feature_readback(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -51,8 +52,8 @@ fn then_audit_group_1(_world: &mut BddWorld, step: &Step) {
     Edit Feature shows the same distance, Offset Measure, Both Sides, Cut Curve Loops and Blend values|\
     Edit Feature shows the same two input curves in the same order\
     )$")]
-fn then_audit_group_2(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_2(world: &mut BddWorld, step: &Step) {
+    assert_audit_feature_readback(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -77,8 +78,8 @@ fn then_audit_group_2(_world: &mut BddWorld, step: &Step) {
     Keep Continuity is on at G2|\
     Length shows 20 mm, Normal Distance shows 5 mm, Continuity shows G2 Curvature and Form Factor shows 5\
     )$")]
-fn then_audit_group_3(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_3(world: &mut BddWorld, step: &Step) {
+    assert_audit_feature_readback(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -103,8 +104,8 @@ fn then_audit_group_3(_world: &mut BddWorld, step: &Step) {
     Periodic is on|\
     Plane shows XZ and Mode shows Linear\
     )$")]
-fn then_audit_group_4(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_4(world: &mut BddWorld, step: &Step) {
+    assert_audit_feature_readback(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -129,8 +130,8 @@ fn then_audit_group_4(_world: &mut BddWorld, step: &Step) {
     Scale in U is 2 and Slide in V is 0\\.25|\
     Scale is selected\
     )$")]
-fn then_audit_group_5(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_5(world: &mut BddWorld, step: &Step) {
+    assert_audit_feature_readback(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -155,8 +156,8 @@ fn then_audit_group_5(_world: &mut BddWorld, step: &Step) {
     Target Face Number is 50 and Reduce to % is 50|\
     Transform Control shows \"Non-proportional scale\"\
     )$")]
-fn then_audit_group_6(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_6(world: &mut BddWorld, step: &Step) {
+    assert_audit_feature_readback(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -181,8 +182,8 @@ fn then_audit_group_6(_world: &mut BddWorld, step: &Step) {
     X sections are drawn every 10 mm and Y sections every 20 mm|\
     X sections are drawn only between -500 mm and 500 mm\
     )$")]
-fn then_audit_group_7(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_7(world: &mut BddWorld, step: &Step) {
+    assert_audit_feature_readback(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -207,8 +208,8 @@ fn then_audit_group_7(_world: &mut BddWorld, step: &Step) {
     boundaries 2, 3 and 4 show G0 Position with Rebuild off|\
     boundary 1 shows G1 Tangent with Rebuild on\
     )$")]
-fn then_audit_group_8(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_8(world: &mut BddWorld, step: &Step) {
+    assert_audit_feature_readback(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -233,8 +234,8 @@ fn then_audit_group_8(_world: &mut BddWorld, step: &Step) {
     each value is marked at the same place on the curve and on the surface as before|\
     edge 2 shows G0 Position and edges 1, 3 and 4 show G1 Tangent\
     )$")]
-fn then_audit_group_9(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_9(world: &mut BddWorld, step: &Step) {
+    assert_audit_feature_readback(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -259,8 +260,8 @@ fn then_audit_group_9(_world: &mut BddWorld, step: &Step) {
     it is still periodic after I save the document, close it and open it again|\
     it lists a distance locator between the two points\
     )$")]
-fn then_audit_group_10(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_10(world: &mut BddWorld, step: &Step) {
+    assert_audit_feature_readback(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -275,6 +276,6 @@ fn then_audit_group_10(_world: &mut BddWorld, step: &Step) {
     its control point positions and knot values are unchanged|\
     its end lies on the surface and its end tangent lies in the surface's tangent plane\
     )$")]
-fn then_audit_group_11(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_11(world: &mut BddWorld, step: &Step) {
+    assert_audit_feature_readback(world, &step.value);
 }

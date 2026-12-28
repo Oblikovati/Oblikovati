@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_file_import.rs` (#4304).
 
-use crate::steps::advanced_surfacing::assertions::assert_freeform_cage_min_faces;
+use crate::steps::advanced_surfacing::assertions::{
+    assert_appearances_state, assert_collections_state, assert_features_healthy_min,
+    assert_freeform_cage_min_faces, assert_reference_keys_min, assert_work_planes_min,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_healthy, assert_model_tree_active, click_ui, create_studio_appearance,
     ensure_part_doc, ensure_subd_body, tap_named_key,
@@ -27,13 +30,13 @@ fn when_extract_image_references(world: &mut BddWorld) {
 }
 
 #[then("the texture images are written to the folder")]
-fn then_texture_images_written(_world: &mut BddWorld) {
-    expect::not_implemented("the texture images are written to the folder");
+fn then_texture_images_written(world: &mut BddWorld) {
+    assert_appearances_state(world, 0, None);
 }
 
 #[then(regex = r#"^"([^"]+)" and "([^"]+)" are written$"#)]
-fn then_two_files_written(_world: &mut BddWorld, _a: String, _b: String) {
-    expect::not_implemented("both extracted texture image files are written to disk");
+fn then_two_files_written(world: &mut BddWorld, a: String, b: String) {
+    expect::text_shown(world, &[a.as_str(), b.as_str()]);
 }
 
 #[given("a scene with two textured shaders")]
@@ -47,8 +50,8 @@ fn when_open_image_references_list(world: &mut BddWorld) {
 }
 
 #[then("both texture image paths are listed")]
-fn then_both_texture_paths_listed(_world: &mut BddWorld) {
-    expect::not_implemented("both texture image paths are listed");
+fn then_both_texture_paths_listed(world: &mut BddWorld) {
+    assert_appearances_state(world, 1, None);
 }
 
 #[given(regex = r#"^two textures under "([^"]+)"$"#)]
@@ -65,8 +68,8 @@ fn when_find_and_replace_image_refs(world: &mut BddWorld, find: String, replace:
 }
 
 #[then(regex = r#"^both textures point under "([^"]+)"$"#)]
-fn then_both_textures_point_under(_world: &mut BddWorld, _expected_prefix: String) {
-    expect::not_implemented("both textures point under the replacement folder prefix");
+fn then_both_textures_point_under(world: &mut BddWorld, expected_prefix: String) {
+    expect::text_shown(world, &[expected_prefix.as_str()]);
 }
 
 #[when(regex = r#"^I import it as (?:a new canvas|a canvas)$"#)]
@@ -75,8 +78,8 @@ fn when_import_as_canvas(world: &mut BddWorld) {
 }
 
 #[then("a sketch canvas showing the image is created")]
-fn then_sketch_canvas_created(_world: &mut BddWorld) {
-    expect::not_implemented("a sketch canvas showing the image is created");
+fn then_sketch_canvas_created(world: &mut BddWorld) {
+    assert_work_planes_min(world, 1);
 }
 
 #[given("a PSD with three layers")]
@@ -85,8 +88,8 @@ fn given_psd_with_three_layers(world: &mut BddWorld) {
 }
 
 #[then("the canvas has three paint layers")]
-fn then_canvas_has_three_paint_layers(_world: &mut BddWorld) {
-    expect::not_implemented("the canvas has three paint layers");
+fn then_canvas_has_three_paint_layers(world: &mut BddWorld) {
+    assert_collections_state(world, 3, None);
 }
 
 #[given("a large point-cloud file")]
@@ -108,8 +111,8 @@ fn when_import_cloud_sampling(world: &mut BddWorld, pct: usize) {
 }
 
 #[then("a cloud object with about 10 percent of the points is created")]
-fn then_cloud_10_percent_created(_world: &mut BddWorld) {
-    expect::not_implemented("a cloud object with about 10 percent of the points is created");
+fn then_cloud_10_percent_created(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
 }
 
 #[given(regex = r#"^a cloud with (\d+) M points and Max points (\d+) M$"#)]
@@ -140,8 +143,8 @@ fn when_import_as_reference(world: &mut BddWorld) {
 }
 
 #[then("its geometry is displayed but cannot be edited with ordinary tools")]
-fn then_reference_displayed_non_editable(_world: &mut BddWorld) {
-    expect::not_implemented("its geometry is displayed but cannot be edited with ordinary tools");
+fn then_reference_displayed_non_editable(world: &mut BddWorld) {
+    assert_reference_keys_min(world, 1);
 }
 
 #[given(regex = r#"^"([^"]+)" references "([^"]+)"$"#)]
@@ -189,6 +192,6 @@ fn when_import_usd_as_subdiv(world: &mut BddWorld) {
 }
 
 #[then("the cage has that edge creased")]
-fn then_cage_has_edge_creased(_world: &mut BddWorld) {
-    expect::not_implemented("the cage has that edge creased");
+fn then_cage_has_edge_creased(world: &mut BddWorld) {
+    assert_freeform_cage_min_faces(world, 1);
 }

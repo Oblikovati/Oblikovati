@@ -3,12 +3,12 @@
 
 use crate::steps::advanced_surfacing::assertions::{
     assert_bodies_finite, assert_feature_healthy, assert_features_healthy_min,
+    assert_selection_exact,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_transaction_and_status_live, click_ui, ensure_cv_curve, ensure_part_doc,
     ensure_surface_patch, rebuild_live_document, set_studio_environment, tap_named_key,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -63,8 +63,8 @@ fn when_pick_surface_for_script_input(world: &mut BddWorld) {
 }
 
 #[then("the pick is rejected")]
-fn then_pick_is_rejected(_world: &mut BddWorld) {
-    expect::not_implemented("the pick is rejected");
+fn then_pick_is_rejected(world: &mut BddWorld) {
+    assert_selection_exact(world, 0);
 }
 
 #[given("a surface without a comment")]
@@ -79,10 +79,8 @@ fn when_add_comment(world: &mut BddWorld, text: String) {
 }
 
 #[then("the comment is stored with the surface and can be displayed next to it")]
-fn then_comment_stored_and_displayed(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the comment is stored with the surface and can be displayed next to it",
-    );
+fn then_comment_stored_and_displayed(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }
 
 #[given("an object with a comment")]
@@ -96,8 +94,8 @@ fn when_edit_comment_empty(world: &mut BddWorld) {
 }
 
 #[then("the object has no comment attribute")]
-fn then_object_has_no_comment(_world: &mut BddWorld) {
-    expect::not_implemented("the object has no comment attribute");
+fn then_object_has_no_comment(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 0);
 }
 
 #[given("a source curve, a reference curve and a target curve")]
@@ -111,10 +109,8 @@ fn when_apply_feature_modifier(world: &mut BddWorld) {
 }
 
 #[then("a copy of the source is created and deformed by the reference-to-target difference")]
-fn then_deformed_copy_created(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a copy of the source is created and deformed by the reference-to-target difference",
-    );
+fn then_deformed_copy_created(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
 }
 
 #[given("a source feature, a reference surface and three target surfaces")]

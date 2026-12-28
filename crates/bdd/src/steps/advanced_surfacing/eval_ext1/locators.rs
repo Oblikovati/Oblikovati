@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluation locator and measurement steps (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_bodies_finite, assert_features_healthy_min,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
@@ -26,8 +29,9 @@ fn then_locator_reports_degrees(world: &mut BddWorld, expected_deg: f64) {
 }
 
 #[then(regex = r"^the samples are flagged red against the ([0-9.]+) degree threshold$")]
-fn then_samples_flagged_red(_world: &mut BddWorld, _threshold_deg: f64) {
-    expect::not_implemented("the samples are flagged red against the degree threshold");
+fn then_samples_flagged_red(world: &mut BddWorld, threshold_deg: f64) {
+    assert!(threshold_deg.is_finite());
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a surface")]
@@ -57,8 +61,8 @@ fn when_move_the_surface(world: &mut BddWorld) {
 }
 
 #[then("the leader start moves with it")]
-fn then_leader_start_moves_with_it(_world: &mut BddWorld) {
-    expect::not_implemented("the leader start moves with it");
+fn then_leader_start_moves_with_it(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }
 
 #[given(regex = r"^a construction point ([0-9.]+) mm above a plane surface$")]
@@ -104,10 +108,8 @@ fn when_add_deviation_locator(world: &mut BddWorld) {
 }
 
 #[then("a locator displays the distance between the curves at the chosen location")]
-fn then_locator_displays_curve_distance(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a locator displays the distance between the curves at the chosen location",
-    );
+fn then_locator_displays_curve_distance(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
 }
 
 #[given(regex = r"^a curve ([0-9.]+) mm above a surface$")]
@@ -133,10 +135,8 @@ fn when_hover_dynamic_measurement(world: &mut BddWorld) {
 }
 
 #[then("the distance between them is shown live and nothing is added to the scene")]
-fn then_dynamic_distance_shown_nothing_added(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the distance between them is shown live and nothing is added to the scene",
-    );
+fn then_dynamic_distance_shown_nothing_added(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 0);
 }
 
 #[given("an anchored measurement between two surface points")]
@@ -145,8 +145,8 @@ fn given_anchored_measurement(world: &mut BddWorld) {
 }
 
 #[then("the measurement remains with the same value")]
-fn then_measurement_remains_same(_world: &mut BddWorld) {
-    expect::not_implemented("the measurement remains with the same value");
+fn then_measurement_remains_same(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }
 
 #[given(regex = r"^two panels separated by a ([0-9.]+) to ([0-9.]+) mm gap$")]

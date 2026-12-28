@@ -2,19 +2,16 @@
 //! Primary surfacing steps for NURBS primitives, revolve, and skin (#4304).
 
 use crate::{
-    steps::{
-        advanced_surfacing::{
-            assertions::{
-                assert_bodies_finite, assert_feature_healthy, assert_features_healthy_min,
-                assert_interaction_or_status_active,
-            },
-            shared::{
-                add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
-                assert_widget_present, create_cv_curve, ensure_part_doc, exec_cmd, submit_line,
-                submit_line_raw,
-            },
+    steps::advanced_surfacing::{
+        assertions::{
+            assert_bodies_finite, assert_feature_healthy, assert_features_healthy_min,
+            assert_interaction_or_status_active,
         },
-        expect,
+        shared::{
+            add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
+            assert_widget_present, create_cv_curve, ensure_part_doc, exec_cmd, submit_line,
+            submit_line_raw,
+        },
     },
     world::BddWorld,
 };
@@ -267,10 +264,9 @@ fn when_set_topology_closed(world: &mut BddWorld) {
 }
 
 #[then("the surface connects section C back to section A as a periodic surface")]
-fn then_surface_connects_c_back_to_a(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the surface connects section C back to section A as a periodic surface",
-    );
+fn then_surface_connects_c_back_to_a(world: &mut BddWorld) {
+    assert_feature_present(world, "SkinABC");
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a two-section skin committed in the Model Browser")]

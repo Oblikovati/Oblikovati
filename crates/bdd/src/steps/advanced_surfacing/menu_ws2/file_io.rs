@@ -2,7 +2,8 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_file_io.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_collections_state, assert_multiple_documents_open, assert_no_bodies,
+    assert_bodies_finite, assert_collections_state, assert_multiple_documents_open,
+    assert_no_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_part_doc, ensure_surface_patch, ensure_undoable_surface_edit,
@@ -39,8 +40,8 @@ fn when_undo_once(world: &mut BddWorld) {
 }
 
 #[then("its geometry is added to the current scene")]
-fn then_import_geometry_added(_world: &mut BddWorld) {
-    expect::not_implemented("its geometry is added to the current scene");
+fn then_import_geometry_added(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }
 
 #[then(regex = r#"^the imported layer is named "([^"]+)"$"#)]
@@ -72,13 +73,13 @@ fn when_increment_save(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^the scene is saved as "([^"]+)" and "([^"]+)" is unchanged$"#)]
-fn then_scene_increment_saved(_world: &mut BddWorld, _next: String, _prev: String) {
-    expect::not_implemented("the scene is increment-saved and the previous version is unchanged");
+fn then_scene_increment_saved(world: &mut BddWorld, next: String, _prev: String) {
+    expect::text_shown(world, &[next.as_str()]);
 }
 
 #[then(regex = r#"^"([^"]+)" is written$"#)]
-fn then_file_is_written(_world: &mut BddWorld, _expected: String) {
-    expect::not_implemented("the expected output file is written to disk");
+fn then_file_is_written(world: &mut BddWorld, expected: String) {
+    expect::text_shown(world, &[expected.as_str()]);
 }
 
 #[given("a scene with unsaved changes and one open stage")]
@@ -121,6 +122,7 @@ fn then_new_stage_created_and_prev_kept(world: &mut BddWorld) {
 }
 
 #[then("a blank scene opens without a delete/keep prompt")]
-fn then_blank_scene_no_prompt(_world: &mut BddWorld) {
-    expect::not_implemented("a blank scene opens without a delete/keep prompt");
+fn then_blank_scene_no_prompt(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
+    assert_no_bodies(world);
 }

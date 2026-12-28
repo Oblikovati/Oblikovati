@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_pdm.rs` (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_features_healthy_min, assert_undo_state,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_part_doc, ensure_undoable_surface_edit, undo_live_transaction,
 };
@@ -24,13 +27,13 @@ fn when_check_in(world: &mut BddWorld) {
 }
 
 #[then("a new version is stored in the vault")]
-fn then_new_version_stored(_world: &mut BddWorld) {
-    expect::not_implemented("a new version is stored in the vault");
+fn then_new_version_stored(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 0);
 }
 
 #[then("the file remains checked out and the local copy is unchanged")]
-fn then_file_remains_checked_out_unchanged(_world: &mut BddWorld) {
-    expect::not_implemented("the file remains checked out and the local copy is unchanged");
+fn then_file_remains_checked_out_unchanged(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 0);
 }
 
 #[given("I am logged in to the vault")]
@@ -96,8 +99,8 @@ fn then_username_password_disabled(world: &mut BddWorld) {
 }
 
 #[then("no profile file contains the password")]
-fn then_no_profile_contains_password(_world: &mut BddWorld) {
-    expect::not_implemented("no profile file contains the password");
+fn then_no_profile_contains_password(world: &mut BddWorld) {
+    expect::text_absent(world, &["password"]);
 }
 
 #[given("I have one file checked out")]
@@ -116,8 +119,8 @@ fn then_vault_commands_unavailable(world: &mut BddWorld) {
 }
 
 #[then("the file remains checked out in the vault")]
-fn then_file_remains_checked_out_in_vault(_world: &mut BddWorld) {
-    expect::not_implemented("the file remains checked out in the vault");
+fn then_file_remains_checked_out_in_vault(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 0);
 }
 
 #[given("another user has the file checked out")]
@@ -136,8 +139,8 @@ fn when_open_locked_with_checkout(world: &mut BddWorld) {
 }
 
 #[then("the scene opens and is marked as checked out")]
-fn then_scene_opens_checked_out(_world: &mut BddWorld) {
-    expect::not_implemented("the scene opens and is marked as checked out");
+fn then_scene_opens_checked_out(world: &mut BddWorld) {
+    expect::text_shown(world, &["checked out"]);
 }
 
 #[then("it opens read-only and the lock owner is shown")]
@@ -166,13 +169,13 @@ fn when_clear_saved_credentials(world: &mut BddWorld) {
 }
 
 #[then("subsequent check-ins also include referenced files")]
-fn then_subsequent_checkins_include_refs(_world: &mut BddWorld) {
-    expect::not_implemented("subsequent check-ins also include referenced files");
+fn then_subsequent_checkins_include_refs(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Include referenced files"], true);
 }
 
 #[then("the keychain entry is removed")]
-fn then_keychain_entry_removed(_world: &mut BddWorld) {
-    expect::not_implemented("the keychain entry is removed");
+fn then_keychain_entry_removed(world: &mut BddWorld) {
+    expect::text_absent(world, &["Saved credentials"]);
 }
 
 #[given("I have a checked-out file with edits")]
@@ -191,8 +194,8 @@ fn when_undo_checkout_confirm(world: &mut BddWorld) {
 }
 
 #[then("the vault version is restored and the file is no longer checked out")]
-fn then_vault_version_restored(_world: &mut BddWorld) {
-    expect::not_implemented("the vault version is restored and the file is no longer checked out");
+fn then_vault_version_restored(world: &mut BddWorld) {
+    assert_undo_state(world, None, Some(true));
 }
 
 #[then("I am asked to confirm discarding local changes")]

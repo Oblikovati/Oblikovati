@@ -1,4 +1,3 @@
-Given Dark Gray Color is active
 Given Extrusion1 is being edited
 Given Fillet1 is on a long top edge with radius driven by the extrusion distance minus 18 mm
 Given Loft1 is expanded in the Model browser
@@ -9,7 +8,6 @@ Given Work Plane1 at Z=10 mm is available as the parallel To reference
 Given `fixtures/cad/import/stage-single-solid-native.py` stages a disposable native part and its source in a new directory
 Given a copy of `fixtures/cad/extrusion/extrusion-base-circle.opd` is open with the circular profile selected in a 10 mm Extrude preview
 Given a disposable copy of `fixtures/cad/loft/three-section-constrained.opd` is open with its three closed 2D sections visible
-Given a disposable copy of the native fixture "fixtures/cad/advanced-surfacing/two-patch-g0-gap.opd" is open with CVs and hulls shown
 Given a fresh copy of `fixtures/cad/extrusion/curved-planar-target-candidate.opd` is open
 Given a fresh copy of `fixtures/cad/extrusion/curved-termination-candidate.opd` is open
 Given a fresh copy of `fixtures/cad/extrusion/extrusion-base-circle.opd` is open in a new solid extrusion from its circular sketch
@@ -112,7 +110,6 @@ Then the Sections list contains one "3D Sketch1" entry
 Then the Sections list contains one entry named "3D Sketch1" followed by "Click to add"
 Then the Sections list contains three separate sketch entries
 Then the Sections list contains two separate "3D Sketch1" entries and "Click to add"
-Then the arc remains selected in blue and the curve context controls are shown
 Then the arrows disappear while the rectangle and projected contours remain visible
 Then the block is cut and the cylindrical body is unchanged
 Then the browser retains Loft1 and Solid Bodies(1)
@@ -120,7 +117,6 @@ Then the command has no valid terminator in the new direction and OK is disabled
 Then the complete chain is highlighted in the viewport
 Then the complete profile terminates on the plane of that face
 Then the cut preview terminates at that reference
-Then the definition dialog closes
 Then the expanded loft still has a child entry for that sketch
 Then the expanded update details list Fillet1 and Sketch3 problems
 Then the extrusion Properties panel offers solid output and distance controls
@@ -148,7 +144,6 @@ Then the preview uses the region closed by the profile and intersected part edge
 Then the separate 3D sketch entry disappears and its loft child remains
 Then the solid loft recomputes with a visibly narrower middle section
 Then the solid preview remains visible and OK is enabled
-Then the solid returns to its neutral appearance
 Then the surface disappears then returns
 Then the surface output control is unavailable
 Then the surrounding body and circular Cut opening return
@@ -163,66 +158,10 @@ When Asymmetric is selected with distances 8 mm and 4 mm and OK is clicked
 When Cancel is clicked in the error dialog
 When Coil is opened and the base face coincident with the XY origin plane is selected
 When Guide orientation is selected
-When I start Accelerated Surface
-When I start Add Points
-When I start Angular Deviation
-When I start Animation Sweep
-When I start Arc
-When I start Azimuth/Elevation
-When I start Break & Join
-When I start Calibrate 1:1 from the ribbon
 When I start Check Model
-When I start Circle
-When I start Circular Arc
-When I start Close
-When I start Closest Point
-When I start Cloud to Mesh
-When I start Combine Curves
-When I start Combine Surfaces
-When I start Conform Rig
-When I start Constraint Continuity from the ribbon
-When I start Constraint Curvature Type from the ribbon
-When I start Constraint Direction Type from the ribbon
-When I start Constraint Interpolation from the ribbon
-When I start Contact Analysis
-When I start Contour
-When I start Convert to NURBS
-When I start Crease Subdiv Edge
-When I start Displacement Map to Mesh
-When I start Dynamo Player
-When I start Dynamo from the ribbon
-When I start Ellipse
-When I start Feature Modifier
-When I start Gap Check from the ribbon
-When I start Geometry Mapping
-When I start Grid Preset
 When I start Horizon
-When I start Line Tangent from the ribbon
-When I start Line-arc from the ribbon
-When I start Lines
-When I start Look At
 When I start Markup
-When I start Mass Properties
-When I start Min/Max Curvature
-When I start Modify Subdiv Crease from the ribbon
-When I start NURBS to Bézier from the ribbon
-When I start NURBS to Mesh
 When I start New Sketch Curve
-When I start Pedestrian Protection
-When I start Place Tool
-When I start Profile Sweep
-When I start Rotational Scale
-When I start Set Local Axes
-When I start Set Pivot
-When I start Soft Proportional Modification
-When I start Symmetric Modeling from the ribbon
-When I start Transformer Rig
-When I start Visual Clip from the ribbon
-When I start Yaw/Pitch
-When I start Zoom
-When I start any Class-A surface or curve tool that requires input picks
-When I start the Pencil tool
-When I start the turntable
 When Sweep is invoked with Cut and accepted
 When Sweep1 is edited to Intersect and accepted
 When a circle with center (-20, -12.5) mm and radius 2.5 mm is drawn on that face and the sketch is finished
@@ -238,7 +177,6 @@ When the user activates the Rails selector and selects each spline
 When the user cancels Loft
 When the user cancels the loft edit
 When the user chooses Cut and selects the component's opposite face at Z=8 mm as To
-When the user chooses Offset from Plane based on XZ Plane
 When the user chooses Unshare
 When the user clears Alternate Solution
 When the user clears Match Shape
@@ -274,7 +212,6 @@ When the user selects the curve and specifies a valid distance
 When the user selects the cylinder face as To and enables Alternate Solution
 When the user selects the face as To and enables face extension
 When the user selects the open profile for solid extrusion
-When the user sets its offset to 50 mm and accepts
 When the user starts Box and defines the rectangular footprint on an origin plane
 When the user starts Cylinder and defines the circular footprint on an origin plane
 When the user starts Extrude and enables Surface output from the breadcrumb row

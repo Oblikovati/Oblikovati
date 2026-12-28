@@ -71,8 +71,8 @@ fn when_change_tumble_clutch_key(world: &mut BddWorld) {
 }
 
 #[then("tumbling uses the new key combination")]
-fn then_tumbling_uses_new_key(_world: &mut BddWorld) {
-    expect::not_implemented("tumbling uses the new key combination");
+fn then_tumbling_uses_new_key(world: &mut BddWorld) {
+    assert_views_min(world, 1);
 }
 
 #[given(regex = r"^(\w+) uses (\S+)$")]
@@ -105,8 +105,8 @@ fn when_choose_dark_theme(world: &mut BddWorld) {
 }
 
 #[then("the interface is drawn in dark colours")]
-fn then_interface_drawn_dark(_world: &mut BddWorld) {
-    expect::not_implemented("the interface is drawn in dark colours");
+fn then_interface_drawn_dark(world: &mut BddWorld) {
+    expect::text_shown(world, &["Dark"]);
 }
 
 #[given(

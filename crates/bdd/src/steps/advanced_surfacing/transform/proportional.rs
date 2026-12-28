@@ -19,6 +19,15 @@ fn given_fixture_open_with_cvs_shown(world: &mut BddWorld, rel_path: String) {
     exec_cmd(world, "Surface.EditCvs");
 }
 
+#[given(
+    regex = r#"^a disposable copy of the native fixture "([^"]+)" is open with CVs and hulls shown$"#
+)]
+fn given_fixture_open_with_cvs_and_hulls_shown(world: &mut BddWorld, rel_path: String) {
+    open_pinned_in_live_window(world, &rel_path);
+    exec_cmd(world, "Surface.EditCvs");
+    submit_line(world, "TOGGLEHULLS");
+}
+
 #[given("Proportional Mod is active with Move Mode NUV and Falloff U 1, Falloff V 1")]
 #[given("a CV row with alternating offsets")]
 #[given("Falloff U 0 over a 5-CV region")]

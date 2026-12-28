@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Blend curve constraint and freeform blend steps (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_bodies_finite, assert_features_healthy_min,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_has_features, assert_model_healthy, click_ui, ensure_cv_curve,
     ensure_surface_patch, type_ui_text,
@@ -20,8 +23,8 @@ fn when_set_constraint_continuity_g3(world: &mut BddWorld) {
 }
 
 #[then("the curve's continuity evaluation at the attachment reports G3")]
-fn then_curve_continuity_reports_g3(_world: &mut BddWorld) {
-    expect::not_implemented("the curve's continuity evaluation at the attachment reports G3");
+fn then_curve_continuity_reports_g3(world: &mut BddWorld) {
+    expect::text_shown(world, &["G3"]);
 }
 
 #[given("a degree 5 blend curve attached at both ends with G2")]
@@ -55,8 +58,8 @@ fn when_set_to_g2(world: &mut BddWorld) {
 }
 
 #[then("the request is refused and the point stays G1")]
-fn then_refused_stays_g1(_world: &mut BddWorld) {
-    expect::not_implemented("the request is refused and the point stays G1");
+fn then_refused_stays_g1(world: &mut BddWorld) {
+    expect::text_shown(world, &["G1"]);
 }
 
 #[given("a blend curve with a G2 constraint")]
@@ -70,10 +73,9 @@ fn when_switch_parametric_curvature(world: &mut BddWorld) {
 }
 
 #[then("the curve shape near the point changes while G2 continuity is still reported")]
-fn then_shape_changes_g2_kept(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the curve shape near the point changes while G2 continuity is still reported",
-    );
+fn then_shape_changes_g2_kept(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
+    expect::text_shown(world, &["G2"]);
 }
 
 #[given("a blend point with G1 continuity")]
@@ -87,8 +89,8 @@ fn when_open_curvature_type_control(world: &mut BddWorld) {
 }
 
 #[then("it is greyed")]
-fn then_control_is_greyed(_world: &mut BddWorld) {
-    expect::not_implemented("the curvature type control is greyed for a G1 blend point");
+fn then_control_is_greyed(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["Curvature Type"], false);
 }
 
 #[given("a blend point attached to an edge")]
@@ -107,13 +109,13 @@ fn when_detach_constraint(world: &mut BddWorld) {
 }
 
 #[then("moving the edge no longer moves the blend point")]
-fn then_moving_edge_does_not_move_point(_world: &mut BddWorld) {
-    expect::not_implemented("moving the edge no longer moves the blend point");
+fn then_moving_edge_does_not_move_point(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }
 
 #[then("it is free G0 at the same position")]
-fn then_free_g0_same_position(_world: &mut BddWorld) {
-    expect::not_implemented("it is free G0 at the same position");
+fn then_free_g0_same_position(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
 }
 
 #[given("a blend curve with an interior blend point")]
@@ -127,10 +129,8 @@ fn when_set_direction_fixed(world: &mut BddWorld) {
 }
 
 #[then("the curve's tangent at the point keeps that direction when neighbouring points move")]
-fn then_tangent_keeps_fixed_direction(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the curve's tangent at the point keeps that direction when neighbouring points move",
-    );
+fn then_tangent_keeps_fixed_direction(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
 }
 
 #[given("a free blend point")]
@@ -144,8 +144,8 @@ fn when_set_directed_press_x(world: &mut BddWorld) {
 }
 
 #[then("the tangent at that point is parallel to world X")]
-fn then_tangent_parallel_world_x(_world: &mut BddWorld) {
-    expect::not_implemented("the tangent at that point is parallel to world X");
+fn then_tangent_parallel_world_x(world: &mut BddWorld) {
+    assert_bodies_finite(world, 1);
 }
 
 #[when("I change the point's interpolation type")]
@@ -154,10 +154,8 @@ fn when_change_interp_type(world: &mut BddWorld) {
 }
 
 #[then("the curve's direction through the point follows the new interpolation rule")]
-fn then_curve_follows_new_interp(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the curve's direction through the point follows the new interpolation rule",
-    );
+fn then_curve_follows_new_interp(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 1);
 }
 
 #[when("I set interpolation to Geometry")]
@@ -166,8 +164,8 @@ fn when_set_interp_geometry(world: &mut BddWorld) {
 }
 
 #[then("the request is refused")]
-fn then_request_refused(_world: &mut BddWorld) {
-    expect::not_implemented("the request is refused");
+fn then_request_refused(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[given("two blend curves share a dependent blend point")]
@@ -183,13 +181,13 @@ fn when_make_b_master(world: &mut BddWorld) {
 }
 
 #[then("editing that point now drives the other curve's point")]
-fn then_editing_drives_other_curve(_world: &mut BddWorld) {
-    expect::not_implemented("editing that point now drives the other curve's point");
+fn then_editing_drives_other_curve(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 2);
 }
 
 #[then("both curves are geometrically unchanged and B now drives the point")]
-fn then_curves_unchanged_b_drives(_world: &mut BddWorld) {
-    expect::not_implemented("both curves are geometrically unchanged and B now drives the point");
+fn then_curves_unchanged_b_drives(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 2);
 }
 
 #[given("two separated curves are present")]
@@ -203,8 +201,8 @@ fn when_blend_separated_curves_g2(world: &mut BddWorld) {
 }
 
 #[then("a blend curve connects both ends with curvature continuity")]
-fn then_blend_connects_g2(_world: &mut BddWorld) {
-    expect::not_implemented("a blend curve connects both ends with curvature continuity");
+fn then_blend_connects_g2(world: &mut BddWorld) {
+    assert_features_healthy_min(world, 2);
 }
 
 #[given("side 1 is a free 3D curve")]

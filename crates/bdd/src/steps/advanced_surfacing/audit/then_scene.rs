@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Saved-document audit Then steps (part 3: layers, variants, references, rigs, #4405).
 
-use crate::{steps::expect, world::BddWorld};
+use super::verify::assert_audit_scene_state;
+use crate::world::BddWorld;
 use cucumber::{gherkin::Step, then};
 #[then(regex = "^(?:\
     the local-axis angles of the surface read \"10 20 30\"|\
@@ -25,8 +26,8 @@ use cucumber::{gherkin::Step, then};
     the locator shows no mean value and no comb|\
     the locator shows the mean value and no comb\
     )$")]
-fn then_audit_group_40(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_40(world: &mut BddWorld, step: &Step) {
+    assert_audit_scene_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -51,8 +52,8 @@ fn then_audit_group_40(_world: &mut BddWorld, step: &Step) {
     the new set contains the same two surfaces and no new surface exists|\
     the new surface carries its own copies of the three curves-on-surface\
     )$")]
-fn then_audit_group_41(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_41(world: &mut BddWorld, step: &Step) {
+    assert_audit_scene_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -77,8 +78,8 @@ fn then_audit_group_41(_world: &mut BddWorld, step: &Step) {
     the planar surface rebuilds with the changed outline|\
     the plane has origin 1 2 3 and the same X, Y and Z axes\
     )$")]
-fn then_audit_group_42(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_42(world: &mut BddWorld, step: &Step) {
+    assert_audit_scene_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -103,8 +104,8 @@ fn then_audit_group_42(_world: &mut BddWorld, step: &Step) {
     the radius stations show 1\\.5 mm at the start, 3 mm at the middle and 1\\.5 mm at the end|\
     the radius stations show 2 mm at the start, 4 mm at the middle and 2 mm at the end\
     )$")]
-fn then_audit_group_43(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_43(world: &mut BddWorld, step: &Step) {
+    assert_audit_scene_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -129,8 +130,8 @@ fn then_audit_group_43(_world: &mut BddWorld, step: &Step) {
     the result still runs from the start of the original to the new crossing|\
     the retopo feature lists no projection target\
     )$")]
-fn then_audit_group_44(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_44(world: &mut BddWorld, step: &Step) {
+    assert_audit_scene_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -155,8 +156,8 @@ fn then_audit_group_44(_world: &mut BddWorld, step: &Step) {
     the second curve is normal|\
     the second curve is unchanged\
     )$")]
-fn then_audit_group_45(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_45(world: &mut BddWorld, step: &Step) {
+    assert_audit_scene_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -181,8 +182,8 @@ fn then_audit_group_45(_world: &mut BddWorld, step: &Step) {
     the slider shows 35 with a range from 0 to 100 and a step of 5|\
     the source and the three duplicates have four different object identifiers\
     )$")]
-fn then_audit_group_46(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_46(world: &mut BddWorld, step: &Step) {
+    assert_audit_scene_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -207,8 +208,8 @@ fn then_audit_group_46(_world: &mut BddWorld, step: &Step) {
     the surface of the first curve grows on its original side|\
     the surface of the second curve grows on the reversed side\
     )$")]
-fn then_audit_group_47(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_47(world: &mut BddWorld, step: &Step) {
+    assert_audit_scene_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -233,8 +234,8 @@ fn then_audit_group_47(_world: &mut BddWorld, step: &Step) {
     the three options have the same states as before the save|\
     the three stations show the same positions and values as before the save\
     )$")]
-fn then_audit_group_48(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_48(world: &mut BddWorld, step: &Step) {
+    assert_audit_scene_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
@@ -259,6 +260,6 @@ fn then_audit_group_48(_world: &mut BddWorld, step: &Step) {
     two trimmed surfaces exist|\
     with Blend Type Linear the two influence factor fields are not available\
     )$")]
-fn then_audit_group_49(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn then_audit_group_49(world: &mut BddWorld, step: &Step) {
+    assert_audit_scene_state(world, &step.value);
 }
