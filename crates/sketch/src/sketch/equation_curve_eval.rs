@@ -26,6 +26,22 @@ struct EquationFieldSpec {
 }
 
 /// Validate expressions, units, bounds, and sample a 2D equation curve in working units.
+///
+/// # Examples
+/// ```ignore
+/// let input = SketchEquationCurveInput {
+///     representation: SketchEquationRepresentation::Explicit,
+///     coordinate_system: SketchEquationCoordinateSystem::Cartesian,
+///     expr_a: "x".into(),
+///     expr_b: None,
+///     min_expr: "0".into(),
+///     max_expr: "10".into(),
+///     offset: [0.0, 0.0],
+///     rotation_deg: 0.0,
+/// };
+/// let eval = evaluate_sketch_equation_curve(&input, &ParameterCollection::new(Default::default()));
+/// assert!(eval.can_accept && !eval.samples.is_empty());
+/// ```
 pub fn evaluate_sketch_equation_curve(
     input: &SketchEquationCurveInput,
     parameters: &ParameterCollection<u64>,

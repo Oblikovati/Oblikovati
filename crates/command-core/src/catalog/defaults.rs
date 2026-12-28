@@ -23,6 +23,13 @@ const SINGLE_LETTER_ALIASES: &[(&str, &str)] = &[
 
 impl CommandCatalog {
     /// Construct a catalog seeded directly from [`crate::CommandVocabulary`].
+    ///
+    /// # Examples
+    /// ```
+    /// use oblikovati_command_core::CommandCatalog;
+    /// let catalog = CommandCatalog::with_canonical_defaults();
+    /// assert!(catalog.get("View.ZoomAll").is_some());
+    /// ```
     pub fn with_canonical_defaults() -> Self {
         let mut catalog = Self::new();
         catalog.seed_missing_defaults();
