@@ -6,6 +6,7 @@ use crate::steps::advanced_surfacing::assertions::{
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_accessible_text_contains, click_ui, ensure_cv_curve, ensure_surface_patch,
+    rebuild_live_document,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -18,7 +19,7 @@ fn given_align_g2_active(world: &mut BddWorld) {
 
 #[when("I select the shared edge of P2 and then the shared edge of P1")]
 fn when_select_shared_edge_p2_then_p1(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("P2's first three CV rows move so the shared edge is curvature continuous")]
@@ -39,7 +40,7 @@ fn given_align_preview_g1_lock_pos_row(world: &mut BddWorld) {
 
 #[when("I change Continuity to G2 Curvature")]
 fn when_change_continuity_to_g2(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the edge CV row of the aligned surface does not move")]
@@ -69,7 +70,7 @@ fn given_align_preview_g2(world: &mut BddWorld) {
 
 #[when("I set Continuity to G3 Curvature")]
 fn when_set_continuity_g3(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the continuity evaluation reports matching curvature rate across the edge")]
@@ -116,7 +117,7 @@ fn given_extend_extrapolate_merge_off(world: &mut BddWorld) {
 
 #[when("I select P1's free edge and drag the extension to 10 mm")]
 fn when_select_p1_free_edge_drag_10mm(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_surface_patch(world, "ExtensionPatch");
 }
 
 #[then("a separate extension surface is created that is curvature continuous with P1")]

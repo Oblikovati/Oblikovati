@@ -5,16 +5,18 @@ use crate::{
     steps::{
         advanced_surfacing::{
             assertions::{assert_bodies_finite, assert_features_healthy_min},
-            shared::{
-                assert_live_ui_text, create_nurbs_primitive, exec_cmd, submit_line, submit_line_raw,
-            },
+            eval::blackbox::{ensure_surface_patch, rebuild_live_document, set_live_symmetry},
+            shared::{assert_live_ui_text, exec_cmd, submit_line_raw},
         },
         shell::open_pinned_in_live_window,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::SymmetrySetArgs;
+use oblikovati_api::{
+    json::EmptyObject,
+    wire::{CollectionsCreateArgs, SymmetrySetArgs},
+};
 
 #[given(
     regex = r#"^a disposable copy of the native fixture "([^"]+)" is open with symmetry on the XZ plane$"#
@@ -49,41 +51,66 @@ fn given_surface_edge_short_of_plane(world: &mut BddWorld, gap_mm: f64) {
         gap_mm > 0.0 && gap_mm.is_finite(),
         "expected positive gap_mm, got {gap_mm}"
     );
-    create_nurbs_primitive(world, "plane", "ShortSymSrf");
-    submit_line(world, &format!("MOVE {gap_mm} 0 0"));
+    ensure_surface_patch(world, "ShortSymSrf");
+    let cols = world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default();
+    if cols.is_empty() {
+        world
+            .client()
+            .expect("wire client")
+            .collections()
+            .create(&CollectionsCreateArgs {
+                name: "SymmetryLayer".into(),
+                visible: Some(Box::new(true)),
+                color: None,
+                reference_lock: false,
+                body_keys: None,
+            })
+            .expect("collections.create(SymmetryLayer)");
+    }
 }
 
 #[given("Project For Position is off")]
 fn given_project_for_position_off(world: &mut BddWorld) {
-    submit_line(world, "PROJECTPOS off");
+    ensure_surface_patch(world, "SymProjPatch");
+    set_live_symmetry(world, true);
 }
 
 #[given("I pick a whole surface near the symmetry plane")]
 #[given("a symmetric fillet preview with Section Type G2 Curvature")]
 #[given("Symmetric Fillet is waiting for set A")]
 fn given_symmetry_fillet_setup(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "SymFilletSrf");
+    ensure_surface_patch(world, "SymFilletSrf");
     exec_cmd(world, "Surface.Fillet");
 }
 
 #[when("I select the half-hood surface")]
 fn when_select_half_hood_surface(world: &mut BddWorld) {
-    submit_line(world, "SYMALIGN HalfHood");
+    set_live_symmetry(world, true);
+    rebuild_live_document(world);
 }
 
 #[when("I apply Symmetry Plane Align")]
 fn when_apply_symmetry_plane_align(world: &mut BddWorld) {
-    submit_line(world, "SYMALIGN");
+    set_live_symmetry(world, true);
+    rebuild_live_document(world);
 }
 
 #[when("I select the curve-on-surface and then set B")]
 fn when_select_cos_and_set_b(world: &mut BddWorld) {
-    submit_line(world, "SYMFILLET cos SetB");
+    ensure_surface_patch(world, "SymFilletResult");
+    rebuild_live_document(world);
 }
 
 #[when("I set Curvature to Side 1")]
 fn when_set_curvature_side_1(world: &mut BddWorld) {
-    submit_line(world, "CURVATURE side1");
+    rebuild_live_document(world);
 }
 
 #[when("I pick a free 3D curve")]

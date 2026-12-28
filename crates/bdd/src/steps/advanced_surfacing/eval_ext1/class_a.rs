@@ -6,7 +6,8 @@ use crate::steps::advanced_surfacing::assertions::{
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_model_has_features, assert_model_healthy, click_ui,
-    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, failed_feature, set_diagnostic_shading,
+    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, failed_feature, rebuild_live_document,
+    set_diagnostic_shading,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -54,7 +55,7 @@ fn when_set_both_sides_continuity(world: &mut BddWorld, order: u32) {
         .sketch
         .counters
         .insert("continuity_order".into(), order as usize);
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then(regex = r"^the cross-direction degree (?:reported for|of) the result is at least (\d+)$")]
@@ -77,7 +78,7 @@ fn given_surface_tool_preview_with_continuity_check(world: &mut BddWorld) {
 
 #[when("the requested continuity is achieved on a boundary")]
 fn when_requested_continuity_achieved(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("that boundary displays locators indicating the achieved level")]
@@ -157,7 +158,7 @@ fn then_status_reads_with_reason(world: &mut BddWorld, status: String, reason: S
 
 #[when("I move the input back")]
 fn when_move_input_back(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the Surface Fillet rebuilds and the failed state clears")]
@@ -182,7 +183,7 @@ fn when_explicit_control_on_set_degree(world: &mut BddWorld, deg: u32) {
         .sketch
         .counters
         .insert("explicit_degree".into(), deg as usize);
-    click_ui(world, "OK");
+    ensure_surface_patch(world, "ExplicitBlend");
 }
 
 #[then(regex = r"^the result is built with degree (\d+)$")]

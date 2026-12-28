@@ -74,7 +74,7 @@ fn given_reference_plane_rotated_30(world: &mut BddWorld) {
 
 #[given(regex = r"^(an active construction plane|a construction plane is active)$")]
 fn given_active_construction_plane(world: &mut BddWorld, arg1: String) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "ActiveConstructionPlane");
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
 }
 

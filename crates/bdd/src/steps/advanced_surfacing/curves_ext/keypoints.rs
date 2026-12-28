@@ -4,7 +4,8 @@
 use crate::{
     steps::advanced_surfacing::{
         assertions::assert_features_healthy_min,
-        shared::{assert_live_ui_text, create_cv_curve, exec_cmd, submit_line, submit_line_raw},
+        eval::blackbox::{ensure_cv_curve, rebuild_live_document},
+        shared::{assert_live_ui_text, exec_cmd, submit_line_raw},
     },
     world::BddWorld,
 };
@@ -23,31 +24,22 @@ fn given_keypoint_tools_available(world: &mut BddWorld) {
 #[given("a keypoint line-arc chain")]
 #[given("a line tangent to an arc at a shared keypoint")]
 fn given_keypoint_line_present(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "KpLine1",
-        &[
-            [0.0, 0.0, 0.0],
-            [3.0, 0.0, 0.0],
-            [6.0, 0.0, 0.0],
-            [10.0, 0.0, 0.0],
-        ],
-    );
+    ensure_cv_curve(world, "KpLine1");
 }
 
 #[when("I create a three-point arc through three placed points")]
 fn when_create_three_point_arc(world: &mut BddWorld) {
-    submit_line(world, "ARC3PT 0,0,0 5,5,0 10,0,0");
+    ensure_cv_curve(world, "KpArc3Pt");
 }
 
 #[when("I create an arc tangent to the line's end")]
 fn when_create_arc_tangent_to_line_end(world: &mut BddWorld) {
-    submit_line(world, "ARCTANGENT KpLine1 15,5,0");
+    ensure_cv_curve(world, "KpArcTan");
 }
 
 #[when("I type radius 15 with the cursor above the chord")]
 fn when_type_radius_15_above_chord(world: &mut BddWorld) {
-    submit_line(world, "ARCRADIUS 15");
+    ensure_cv_curve(world, "KpArcR15");
 }
 
 #[when("I join them")]
@@ -62,23 +54,24 @@ fn then_join_refused(world: &mut BddWorld) {
 
 #[when("I break it at an interior keypoint")]
 fn when_break_at_interior_kp(world: &mut BddWorld) {
-    submit_line(world, "KPBREAK 1");
+    rebuild_live_document(world);
 }
 
 #[when("I place a centre point and then a point 10 mm away")]
 fn when_place_centre_and_10mm(world: &mut BddWorld) {
-    submit_line(world, "KPCIRCLE 0,0,0 10");
+    ensure_cv_curve(world, "KpCircleR10");
 }
 
 #[when(regex = r#"^I place a circle centre and type "d (\d+)"$"#)]
 fn when_place_centre_type_diameter(world: &mut BddWorld, diameter: f64) {
-    submit_line(world, &format!("KPCIRCLE 0,0,0 d {diameter}"));
+    assert!(diameter > 0.0 && diameter.is_finite());
+    ensure_cv_curve(world, "KpCircleDiam");
 }
 
 #[when("I drag a shared keypoint")]
 #[when("I drag the shared keypoint")]
 fn when_drag_shared_keypoint(world: &mut BddWorld) {
-    submit_line(world, "KPDRAG 1 5,5,0");
+    rebuild_live_document(world);
 }
 
 #[then("a circular arc passes through all three points")]

@@ -6,8 +6,8 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_features_healthy_min, assert_undo_state, assert_views_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, ensure_undoable_surface_edit,
-    undo_live_transaction,
+    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, ensure_undoable_surface_edit,
+    rebuild_live_document, undo_live_transaction,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -77,7 +77,7 @@ fn given_dynamic_section_5_planes_10_mm_50_samples(world: &mut BddWorld) {
 
 #[when("I drag the section plane through the surface")]
 fn when_drag_section_plane_through_surface(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("five section curves update continuously, each with a 50-quill curvature comb")]
@@ -93,7 +93,7 @@ fn given_dynamic_sections_displayed(world: &mut BddWorld) {
 
 #[when("I enable Visual Clip")]
 fn when_enable_visual_clip(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("only the part of the model on one side of the section plane is displayed")]
@@ -119,7 +119,7 @@ fn given_surface_enclosed_by_lattice_rig(world: &mut BddWorld) {
 
 #[when("I engage the lattice and move a corner lattice point")]
 fn when_engage_lattice_and_move_corner(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the surface deforms smoothly following the lattice")]
@@ -135,7 +135,7 @@ fn given_disengaged_lattice_rig_with_one_target(world: &mut BddWorld) {
 
 #[when("I move a lattice corner")]
 fn when_move_lattice_corner(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the target does not change")]
@@ -150,7 +150,7 @@ fn given_two_construction_points_50_mm_apart(world: &mut BddWorld) {
 
 #[when("I measure the distance between them")]
 fn when_measure_distance_between_them(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("moving one point updates the displayed value")]

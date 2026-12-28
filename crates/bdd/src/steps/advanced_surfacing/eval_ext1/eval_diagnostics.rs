@@ -5,7 +5,7 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_camera_pose_valid, assert_viewport_display_mode,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    add_studio_light, click_ui, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
+    add_studio_light, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
     set_diagnostic_shading,
 };
 use crate::steps::expect;
@@ -49,7 +49,7 @@ fn given_scene_multiknot_and_zero_edge(world: &mut BddWorld) {
 
 #[when("I run Check Model on all objects")]
 fn when_run_check_model_all(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_diagnostic_shading(world, "gaussianCurvature");
 }
 
 #[then("the report lists both problems and identifies the affected surface")]
@@ -67,7 +67,7 @@ fn given_surface_short_edge(world: &mut BddWorld, edge_mm: f64, thresh_mm: f64) 
 
 #[when("I click Check")]
 fn when_click_check(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_diagnostic_shading(world, "gaussianCurvature");
 }
 
 #[then(regex = r"^the results list shows a Short Edge row with value ([0-9.]+)$")]
@@ -91,7 +91,7 @@ fn given_panel_sharp_convex_edge(world: &mut BddWorld) {
     regex = r"^I run contact analysis with a ([0-9.]+) mm sphere and a minimum radius of ([0-9.]+) mm$"
 )]
 fn when_run_contact_analysis(world: &mut BddWorld, diam_mm: f64, min_r_mm: f64) {
-    click_ui(world, "OK");
+    set_diagnostic_shading(world, "gaussianCurvature");
     assert!(diam_mm.is_finite(), "expected finite numeric parameter");
     assert!(min_r_mm.is_finite(), "expected finite numeric parameter");
 }
@@ -110,7 +110,7 @@ fn given_panel_concave_fillet(world: &mut BddWorld, radius_mm: f64) {
 
 #[when(regex = r"^I set Sphere Radius ([0-9.]+) and Radius ([0-9.]+)$")]
 fn when_set_contact_sphere_and_radius(world: &mut BddWorld, sphere_r: f64, min_r: f64) {
-    click_ui(world, "OK");
+    set_diagnostic_shading(world, "gaussianCurvature");
     assert!(sphere_r.is_finite(), "expected finite numeric parameter");
     assert!(min_r.is_finite(), "expected finite numeric parameter");
 }

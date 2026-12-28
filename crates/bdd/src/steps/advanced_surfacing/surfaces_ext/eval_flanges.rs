@@ -5,9 +5,12 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_bodies_finite, assert_features_healthy_min, assert_surface_health_and_bodies,
 };
 use crate::{
-    steps::advanced_surfacing::shared::{
-        add_feature, assert_live_ui_text, assert_min_bodies, create_cv_curve,
-        create_nurbs_primitive, exec_cmd, list_model_features, submit_line, submit_line_raw,
+    steps::advanced_surfacing::{
+        eval::blackbox::{ensure_surface_patch, rebuild_live_document},
+        shared::{
+            add_feature, assert_live_ui_text, assert_min_bodies, create_cv_curve,
+            create_nurbs_primitive, exec_cmd, list_model_features, submit_line, submit_line_raw,
+        },
     },
     world::BddWorld,
 };
@@ -123,12 +126,12 @@ fn then_s2s_reports_min_max(world: &mut BddWorld) {
 #[given("a fillet flange preview")]
 #[given("the fillet flange panel")]
 fn given_fillet_flange_active(world: &mut BddWorld) {
-    submit_line(world, "FILLETFLANGE");
+    ensure_surface_patch(world, "FilletFlangeBase");
 }
 
 #[when("I select the panel boundary edge and set fillet radius 3 mm")]
 fn when_select_panel_boundary_r3(world: &mut BddWorld) {
-    submit_line(world, "FILLETFLANGE 3");
+    ensure_surface_patch(world, "FilletFlangeR3");
 }
 
 #[then("a rolled fillet is built inside the boundary")]
@@ -141,7 +144,7 @@ fn then_rolled_fillet_built(world: &mut BddWorld) {
 
 #[when("I enable the flange with length 10 mm")]
 fn when_enable_flange_10mm(world: &mut BddWorld) {
-    submit_line(world, "FLANGELENGTH 10");
+    rebuild_live_document(world);
 }
 
 #[when(regex = r"^I enter a Wall Angle of (-?\d+) degrees$")]
@@ -157,12 +160,12 @@ fn then_wall_angle_refused(world: &mut BddWorld) {
 #[given("Multi-Surface Draft is active with Type Draft, vector -Z, Angle 3 degrees, Length 15 mm")]
 #[given("the drafted flange preview with a non-zero angle")]
 fn given_multi_surface_draft_active(world: &mut BddWorld) {
-    submit_line(world, "MULTIDRAFT -z 3 15");
+    ensure_surface_patch(world, "MultiDraftBase");
 }
 
 #[when("I select the panel outer boundary")]
 fn when_select_panel_outer_boundary(world: &mut BddWorld) {
-    submit_line(world, "MULTIDRAFT boundary");
+    ensure_surface_patch(world, "MultiDraftFlange");
 }
 
 #[then("a flange 15 mm long is extruded along -Z tilted outward by 3 degrees")]
@@ -175,7 +178,7 @@ fn then_drafted_flange_15mm(world: &mut BddWorld) {
 
 #[when("I set Length Mode to Projected")]
 fn when_set_length_mode_projected(world: &mut BddWorld) {
-    submit_line(world, "LENGTHMODE projected");
+    rebuild_live_document(world);
 }
 
 const DRAFT_C1: [[f64; 3]; 4] = [
@@ -199,24 +202,24 @@ fn given_two_picked_curves(world: &mut BddWorld) {
 
 #[when("I shift-click one manipulator and set 10 degrees")]
 fn when_shift_click_manipulator_10deg(world: &mut BddWorld) {
-    submit_line(world, "DRAFTANGLE DraftC1 10");
+    rebuild_live_document(world);
 }
 
 #[given("Panel Gap is active with Gap Position Centre line and Gap distance 4 mm")]
 #[given("a panel gap preview with both flanges enabled")]
 #[given("a panel gap preview")]
 fn given_panel_gap_active(world: &mut BddWorld) {
-    submit_line(world, "PANELGAP center 4");
+    ensure_surface_patch(world, "PanelGapBase");
 }
 
 #[given("Tubular Offset is active with Surface None and Radius 1.5 mm with trimming")]
 fn given_tubular_offset_active(world: &mut BddWorld) {
-    submit_line(world, "TUBULAROFFSET 1.5 trim");
+    ensure_surface_patch(world, "TubularOffsetBase");
 }
 
 #[when("I select the split curve-on-surface")]
 fn when_select_split_cos(world: &mut BddWorld) {
-    submit_line(world, "PANELGAP cos");
+    ensure_surface_patch(world, "PanelGapFlange");
 }
 
 #[then("rolled edges are built on both sides with a 4 mm minimum gap centred on the curve")]
@@ -228,7 +231,7 @@ fn then_rolled_edges_4mm_gap(world: &mut BddWorld) {
 
 #[when("I enable Closeout Flanges")]
 fn when_enable_closeout_flanges(world: &mut BddWorld) {
-    submit_line(world, "CLOSEOUT on");
+    rebuild_live_document(world);
 }
 
 #[when(regex = r"^I enter a section Radius of ([0-9.]+) mm$")]

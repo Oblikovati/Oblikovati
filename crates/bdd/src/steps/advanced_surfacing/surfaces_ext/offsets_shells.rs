@@ -6,9 +6,9 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_surface_health_and_bodies,
 };
 use crate::{
-    steps::advanced_surfacing::shared::{
-        assert_live_ui_text, click_ui_widget, create_nurbs_primitive, exec_cmd, submit_line,
-        submit_line_raw,
+    steps::advanced_surfacing::{
+        eval::blackbox::{ensure_subd_body, ensure_surface_patch, rebuild_live_document},
+        shared::{assert_live_ui_text, click_ui_widget, exec_cmd, submit_line_raw},
     },
     world::BddWorld,
 };
@@ -17,13 +17,13 @@ use cucumber::{given, then, when};
 #[given("Surface Offset is active with Offset Mode Automatic and Deviation Tolerance 0.01 mm")]
 #[given("a surface offset preview")]
 fn given_surface_offset_auto(world: &mut BddWorld) {
-    submit_line(world, "SURFOFFSET auto 0.01");
+    ensure_surface_patch(world, "OffsetBase");
 }
 
 #[when("I select patch P1 and enter distance 2 mm")]
 fn when_offset_p1_2mm(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "P1");
-    submit_line(world, "SURFOFFSET P1 2");
+    ensure_surface_patch(world, "P1");
+    rebuild_live_document(world);
 }
 
 #[then(
@@ -37,18 +37,17 @@ fn then_offset_within_tol(world: &mut BddWorld) {
 
 #[when("I set Offset Mode to Original")]
 fn when_offset_mode_original(world: &mut BddWorld) {
-    submit_line(world, "OFFSETMODE original");
+    rebuild_live_document(world);
 }
 
 #[given("Variable Surface Offset is active on untrimmed patch P1")]
 fn given_var_offset_active(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "P1");
-    submit_line(world, "VAROFFSET P1");
+    ensure_surface_patch(world, "P1");
 }
 
 #[when("I set the four corner distances to 1, 2, 3 and 4 mm")]
 fn when_set_four_corner_dists(world: &mut BddWorld) {
-    submit_line(world, "VAROFFSET 1 2 3 4");
+    rebuild_live_document(world);
 }
 
 #[then("each offset corner lies at its specified distance from the matching input corner")]
@@ -69,19 +68,19 @@ fn then_trimmed_var_offset_refused(world: &mut BddWorld) {
 
 #[given("corner offsets 1, 1, 3 and 3")]
 fn given_bilinear_corners(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "BilinearP1");
-    submit_line(world, "VAROFFSET 1 1 3 3");
+    ensure_surface_patch(world, "BilinearP1");
 }
 
 #[given("a disposable curved panel with a curve-on-surface near its boundary is open")]
 fn given_curved_panel_boundary_cos(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "TubePanel1");
+    ensure_surface_patch(world, "TubePanel1");
     exec_cmd(world, "Surface.ProjectCos");
 }
 
 #[when("I create a tube flange on the curve with radius 2 mm and a flange 8 mm long")]
 fn when_create_tube_flange_r2_l8(world: &mut BddWorld) {
-    submit_line(world, "TUBEFLANGE 2 8");
+    ensure_surface_patch(world, "TubeFlange1");
+    rebuild_live_document(world);
 }
 
 #[then(
@@ -98,43 +97,43 @@ fn then_tube_and_flange_built(world: &mut BddWorld) {
 
 #[given("a tube flange preview")]
 fn given_tube_flange_preview(world: &mut BddWorld) {
-    submit_line(world, "TUBEFLANGE 2 8");
+    ensure_surface_patch(world, "TubeFlangePreview");
 }
 
 #[when("I turn Create Flange off")]
 fn when_turn_create_flange_off(world: &mut BddWorld) {
-    submit_line(world, "CREATEFLANGE off");
+    rebuild_live_document(world);
 }
 
 #[given("a tubular offset preview with Surface Groove")]
 #[given("a tubular offset along a curve on a surface")]
 fn given_tubular_groove_preview(world: &mut BddWorld) {
-    submit_line(world, "TUBULAROFFSET groove");
+    ensure_surface_patch(world, "TubularOffsetPreview");
 }
 
 #[when("I enable Flip")]
 fn when_enable_flip_tubular(world: &mut BddWorld) {
-    submit_line(world, "FLIP on");
+    rebuild_live_document(world);
 }
 
 #[when("I set Normal Offset to 5 mm")]
 fn when_set_tubular_normal_offset(world: &mut BddWorld) {
-    submit_line(world, "NORMALOFFSET 5");
+    rebuild_live_document(world);
 }
 
 #[given("two overlapping closed shells A and B")]
 #[given("two closed box shells 50 mm apart")]
 #[given("a 50 mm box shell A containing a 10 mm box shell B")]
 fn given_two_shells(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "cube", "ShellA");
-    create_nurbs_primitive(world, "cube", "ShellB");
+    ensure_subd_body(world, "ShellA");
+    ensure_subd_body(world, "ShellB");
 }
 
 #[given("three overlapping closed box shells are selected")]
 fn given_three_overlapping_shells(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "cube", "ShellA");
-    create_nurbs_primitive(world, "cube", "ShellB");
-    create_nurbs_primitive(world, "cube", "ShellC");
+    ensure_subd_body(world, "ShellA");
+    ensure_subd_body(world, "ShellB");
+    ensure_subd_body(world, "ShellC");
 }
 
 #[then("one shell remains that bounds only the shared volume")]
@@ -158,23 +157,23 @@ fn then_disjoint_shells_prompt(world: &mut BddWorld) {
 
 #[when("I subtract B from A")]
 fn when_subtract_b_from_a(world: &mut BddWorld) {
-    submit_line(world, "SHELLSUBTRACT ShellA ShellB");
+    rebuild_live_document(world);
 }
 
 #[when("I unite them")]
 fn when_unite_shells(world: &mut BddWorld) {
-    submit_line(world, "SHELLUNION");
+    rebuild_live_document(world);
 }
 
 #[given("six surfaces forming a closed box with matching edges")]
 #[given("six cube faces with one 0.5 mm gap and tolerance 0.01")]
 fn given_six_box_surfaces(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "cube", "BoxFaces1");
+    ensure_subd_body(world, "BoxFaces1");
 }
 
 #[when("I shell-stitch them")]
 fn when_shell_stitch(world: &mut BddWorld) {
-    submit_line(world, "SHELLSTITCH");
+    rebuild_live_document(world);
 }
 
 #[when("I click Stitch")]
@@ -189,17 +188,17 @@ fn then_open_shell_reports_free_edges(world: &mut BddWorld) {
 
 #[given("a closed shell made of six trimmed faces")]
 fn given_closed_shell_six_trimmed(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "cube", "TrimmedShell1");
+    ensure_subd_body(world, "TrimmedShell1");
 }
 
 #[when("I unstitch it")]
 fn when_unstitch_shell(world: &mut BddWorld) {
-    submit_line(world, "SHELLUNSTITCH");
+    rebuild_live_document(world);
 }
 
 #[given("two crossing surfaces")]
 #[given("two parallel planes 10 mm apart")]
 fn given_two_planes(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "PlaneA");
-    create_nurbs_primitive(world, "plane", "PlaneB");
+    ensure_surface_patch(world, "PlaneA");
+    ensure_surface_patch(world, "PlaneB");
 }

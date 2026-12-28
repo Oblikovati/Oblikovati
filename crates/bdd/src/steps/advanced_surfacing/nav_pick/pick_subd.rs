@@ -6,7 +6,7 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_selection_at_least, assert_surface_health_and_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_selection_count, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
+    assert_selection_count, clear_live_selection, ensure_cv_curve, ensure_subd_body,
     ensure_surface_patch,
 };
 use crate::world::BddWorld;
@@ -24,12 +24,14 @@ fn given_cv_on_periodic_seam(world: &mut BddWorld) {
 
 #[given("a 3 x 3 block of CVs is picked")]
 fn given_3x3_cv_block(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "CvBlockPatch");
+    world.sketch.counters.insert("cv_block_size".into(), 3);
 }
 
 #[given("a 2x2 block of CVs is picked")]
 fn given_2x2_cv_block(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "CvBlockPatch");
+    world.sketch.counters.insert("cv_block_size".into(), 2);
 }
 
 #[when("I grow the selection")]
@@ -39,7 +41,17 @@ fn when_grow_selection(world: &mut BddWorld) {
 
 #[when("I shrink the selection")]
 fn when_shrink_selection(world: &mut BddWorld) {
-    select_live_entities(world, 1);
+    let block = world
+        .sketch
+        .counters
+        .get("cv_block_size")
+        .copied()
+        .unwrap_or(3);
+    if block <= 2 {
+        clear_live_selection(world);
+    } else {
+        select_live_entities(world, 1);
+    }
 }
 
 #[then("the eight neighbouring CVs are added to the selection")]

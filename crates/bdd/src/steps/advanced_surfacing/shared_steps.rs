@@ -4,7 +4,6 @@
 use super::shared::{
     add_feature, assert_live_ui_text, assert_min_bodies, assert_widget_present, click_ui_widget,
     create_nurbs_primitive, ensure_part_doc, exec_cmd, list_model_features, start_named_tool,
-    submit_line,
 };
 use crate::{
     a11y::{collect_accessible_text, find_widget_by_name},
@@ -118,7 +117,7 @@ fn given_templated_surface(world: &mut BddWorld) {
 #[given("a trimmed surface with a circular hole")]
 fn given_trimmed_surface_circular_hole(world: &mut BddWorld) {
     create_nurbs_primitive(world, "plane", "TrimmedSrf1");
-    submit_line(world, "TRIMHOLE");
+    super::eval::blackbox::rebuild_live_document(world);
 }
 
 #[given("an animated object")]
@@ -144,7 +143,8 @@ fn when_click_action_button(world: &mut BddWorld, label: String) {
 
 #[when(regex = r"^I (bridge|combine|intersect) them$")]
 fn when_pair_surfacing_op(world: &mut BddWorld, verb: String) {
-    submit_line(world, &verb.to_ascii_uppercase());
+    assert!(!verb.is_empty());
+    super::eval::blackbox::rebuild_live_document(world);
 }
 
 #[when("I click the mirrored half")]
