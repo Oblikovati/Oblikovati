@@ -43,6 +43,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn item_relation_rows(&self) -> Vec<GuiViewportMenuRow> {
         let show = GuiShellAction::Command("Sketch3D.ShowConstraints");
         let mut rows = vec![row("Show Constraints", show)];
+        if let Some(item) = self.clicked_spatial_entity() {
+            self.push_relation_removal_rows(&mut rows, item);
+        }
         if !self.selected_model_items().is_empty() {
             rows.push(row(
                 "Edit 3D Sketch",
@@ -54,9 +57,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             rows.push(row("Select Other...", cue));
         }
         rows.extend(self.center_point_rows());
-        if let Some(item) = self.clicked_spatial_entity() {
-            self.push_relation_removal_rows(&mut rows, item);
-        }
         rows.extend(self.selected_spatial_entity_rows());
         rows
     }
