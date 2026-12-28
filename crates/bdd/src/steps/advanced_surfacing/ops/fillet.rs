@@ -19,7 +19,7 @@ use oblikovati_api::{
 };
 use serde_json::json;
 
-fn create_perpendicular_fillet_sets(world: &mut BddWorld) -> (String, String) {
+pub(crate) fn create_perpendicular_fillet_sets(world: &mut BddWorld) -> (String, String) {
     let existing = list_model_features(world);
     let has_sets =
         existing.iter().any(|f| f.name == "SetA") && existing.iter().any(|f| f.name == "SetB");
@@ -75,7 +75,7 @@ fn create_perpendicular_fillet_sets(world: &mut BddWorld) -> (String, String) {
     (face_keys[len - 2].clone(), face_keys[len - 1].clone())
 }
 
-fn add_live_surface_fillet(
+pub(crate) fn add_live_surface_fillet(
     world: &mut BddWorld,
     radius: &str,
     section_mode: &str,

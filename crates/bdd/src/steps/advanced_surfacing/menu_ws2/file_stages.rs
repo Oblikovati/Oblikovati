@@ -8,7 +8,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::wire::CreateDocumentArgs;
+use oblikovati_api::wire::{CreateDocumentArgs, SaveDocumentArgs, SaveDocumentAsArgs};
 
 #[given("a saved stage set of two scene files")]
 fn given_saved_stage_set_two(world: &mut BddWorld) {
@@ -76,9 +76,42 @@ fn then_asked_to_save_before_open(world: &mut BddWorld) {
     expect::text_shown(world, &["Save"]);
 }
 
+fn save_active_part_as(world: &mut BddWorld, filename: &str) {
+    ensure_part_doc(world);
+    let path = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join(filename);
+    let client = world.client().expect("wire client");
+    let docs = client
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default();
+    let active = docs
+        .iter()
+        .find(|d| d.active)
+        .unwrap_or_else(|| panic!("expected an active document to save as {filename}"));
+    let saved = client
+        .documents()
+        .save_as(&SaveDocumentAsArgs {
+            document: active.id,
+            new_full_document_name: path.to_string_lossy().into_owned(),
+        })
+        .unwrap_or_else(|e| panic!("documents.saveAs({filename}) failed: {e}"));
+    assert!(
+        saved.full_document_name.ends_with(filename),
+        "documents.saveAs({filename}) returned unexpected path {:?}",
+        saved.full_document_name
+    );
+    world.shell.active_document_id = Some(active.id);
+    world.shell.active_document_name = Some(filename.to_owned());
+}
+
 #[given("a saved scene")]
 fn given_saved_scene(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    save_active_part_as(world, "saved_scene_initial.opd");
 }
 
 #[given(regex = r#"^"([^"]+)" exists$"#)]
@@ -110,7 +143,7 @@ fn given_modified_saved_scene(world: &mut BddWorld, path: String) {
 
 #[when("I save it as a new name")]
 fn when_save_as_new_name(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    save_active_part_as(world, "saved_scene_renamed.opd");
 }
 
 #[when(regex = r#"^I save as "([^"]+)"$"#)]
@@ -141,9 +174,47 @@ fn when_choose_save(world: &mut BddWorld) {
 }
 
 #[then("a new file with the new name is written and becomes the current file")]
-fn then_new_file_written_and_current(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented(
-        "a new file with the new name is written and becomes the current file",
+fn then_new_file_written_and_current(world: &mut BddWorld) {
+    let expected_path = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join("saved_scene_renamed.opd");
+    let meta = std::fs::metadata(&expected_path)
+        .unwrap_or_else(|e| panic!("expected saved file {expected_path:?} to exist on disk: {e}"));
+    assert!(
+        meta.len() > 0,
+        "expected saved file {expected_path:?} to be non-empty"
+    );
+    let docs = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default();
+    let active = docs
+        .iter()
+        .find(|d| d.active)
+        .expect("expected an active document after Save As");
+    assert!(
+        !active.dirty,
+        "expected active document to be clean immediately after Save As, got dirty=true"
+    );
+    let saved = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .save(&SaveDocumentArgs {
+            document: active.id,
+        })
+        .expect("documents.save after Save As");
+    assert!(
+        saved
+            .full_document_name
+            .ends_with("saved_scene_renamed.opd"),
+        "expected active document current file path to end with saved_scene_renamed.opd, got {:?}",
+        saved.full_document_name
     );
 }
 

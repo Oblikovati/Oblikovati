@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Saved-document audit Given steps (part 2: scene, locators, layers, rigs, #4405).
 
-use super::super::domain_checks::create_creased_freeform_box;
+use super::super::domain_checks::{
+    create_creased_freeform_box, create_keypoint_arc, create_keypoint_circle,
+};
 use super::super::eval::blackbox::ensure_surface_patch;
+use super::super::ops::fillet::{add_live_surface_fillet, create_perpendicular_fillet_sets};
 use super::super::shared::create_nurbs_primitive;
 use super::verify::{ensure_quoted_collections, ensure_quoted_layers_if_mentioned};
 use crate::world::BddWorld;
@@ -30,6 +33,25 @@ use cucumber::{gherkin::Step, given};
     a new blend curve with two blend points\
     )$")]
 fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
+    if step.value == "a keypoint circle of radius 10 mm" {
+        create_keypoint_circle(world, "AuditKpCircle10", "10 mm");
+        return;
+    }
+    if step.value == "a keypoint arc of radius 15 mm with a sweep of 200 degrees" {
+        let r = 15.0_f64;
+        let mid_rad = 100.0_f64.to_radians();
+        let end_rad = 200.0_f64.to_radians();
+        create_keypoint_arc(
+            world,
+            "AuditKpArc15",
+            [
+                [r, 0.0, 0.0],
+                [r * mid_rad.cos(), r * mid_rad.sin(), 0.0],
+                [r * end_rad.cos(), r * end_rad.sin(), 0.0],
+            ],
+        );
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf20");
     if step.value.contains("whose children are") {
         for name in super::verify::quoted_literals(&step.value) {
@@ -232,6 +254,18 @@ fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
     an instance of a surface translated by \"10 0 0\"\
     )$")]
 fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
+    if step.value == "an accepted round with Trim Type Automatic on two surfaces" {
+        add_live_surface_fillet(
+            world,
+            "2 mm",
+            "circular",
+            "g1",
+            "0.5",
+            "auto",
+            "RoundFilletAuto",
+        );
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf27");
     ensure_quoted_collections(world, &step.value);
 }
@@ -327,6 +361,10 @@ fn given_audit_group_30(world: &mut BddWorld, step: &Step) {
     two walls and a floor surface that meets both walls|\
     whose boundaries 2, 3 and 4 are G0 Position with Rebuild off\
     )$")]
-fn given_audit_group_31(world: &mut BddWorld) {
+fn given_audit_group_31(world: &mut BddWorld, step: &Step) {
+    if step.value == "two surfaces that meet along one sharp edge" {
+        let _ = create_perpendicular_fillet_sets(world);
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf31");
 }

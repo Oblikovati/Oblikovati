@@ -2,17 +2,19 @@
 //! Domain-specific live state checks for Advanced Surfacing BDD steps (#4401).
 
 use super::{
-    assertions::live_bodies,
-    shared::{create_nurbs_primitive, list_model_features},
+    assertions::{assert_feature_healthy, live_bodies},
+    shared::{add_named_feature, create_nurbs_primitive, list_model_features},
 };
 use crate::{driver::WireCaller, world::BddWorld};
 use oblikovati_api::{
     client::Client,
     wire::{
-        CloseDocumentArgs, CreaseFreeformEdgesArgs, FreeformGetCageArgs, FreeformGetCageResult,
-        MassPropertiesArgs, OpenDocumentArgs, SaveDocumentAsArgs,
+        CloseDocumentArgs, CreaseFreeformEdgesArgs, FeatureDetail, FeatureRefArgs,
+        FreeformGetCageArgs, FreeformGetCageResult, MassPropertiesArgs, OpenDocumentArgs,
+        SaveDocumentAsArgs,
     },
 };
+use serde_json::json;
 
 fn cli(world: &BddWorld) -> Client<&WireCaller> {
     world.client().expect("wire client")
@@ -220,4 +222,89 @@ pub(crate) fn save_close_and_reopen_active_part(world: &mut BddWorld) {
         .expect("documents.open(audit_roundtrip.opd)");
     world.shell.active_document_id = Some(reopened.id);
     world.shell.active_document_name = Some(reopened.name);
+}
+
+/// Create a live `keypointCurve` line feature renamed to `name`.
+pub(crate) fn create_keypoint_line(
+    world: &mut BddWorld,
+    name: &str,
+    start: [f64; 3],
+    end: [f64; 3],
+) {
+    add_named_feature(
+        world,
+        "keypointCurve",
+        json!({ "shape": "line", "points": [start, end] }),
+        name,
+    );
+}
+
+/// Create a live `keypointCurve` 3-point arc feature renamed to `name`.
+pub(crate) fn create_keypoint_arc(world: &mut BddWorld, name: &str, points: [[f64; 3]; 3]) {
+    add_named_feature(
+        world,
+        "keypointCurve",
+        json!({ "shape": "arc", "points": points }),
+        name,
+    );
+}
+
+/// Create a live `keypointCurve` circle feature on XY renamed to `name`.
+pub(crate) fn create_keypoint_circle(world: &mut BddWorld, name: &str, radius_expr: &str) {
+    add_named_feature(
+        world,
+        "keypointCurve",
+        json!({
+            "shape": "circle",
+            "points": [[0.0, 0.0, 0.0]],
+            "radius": radius_expr,
+            "axis": [0.0, 0.0, 1.0]
+        }),
+        name,
+    );
+}
+
+/// Query `features.get` for a named feature in `model.tree`.
+pub(crate) fn live_feature_detail(world: &BddWorld, name: &str) -> FeatureDetail {
+    let features = list_model_features(world);
+    let row = features
+        .iter()
+        .find(|f| f.name == name)
+        .unwrap_or_else(|| panic!("expected feature {name:?} in model.tree, got {features:?}"));
+    cli(world)
+        .features()
+        .get(&FeatureRefArgs { id: row.id })
+        .unwrap_or_else(|e| panic!("features.get({name:?}) failed: {e}"))
+        .feature
+}
+
+/// Assert a named `keypointCurve` feature exists and is healthy in live `model.tree`.
+pub(crate) fn assert_keypoint_curve_healthy(world: &BddWorld, name: &str) {
+    assert_feature_healthy(world, name);
+    let detail = live_feature_detail(world, name);
+    let kind = detail.feature_info.kind.to_ascii_lowercase();
+    assert!(
+        kind.contains("keypoint") || kind.contains("surfacing"),
+        "expected keypoint curve feature kind for {name:?}, got {:?}",
+        detail.feature_info.kind
+    );
+}
+
+/// Assert a named `keypointCurve` circle is healthy and reports `expected_cm` radius in `features.get`.
+pub(crate) fn assert_keypoint_circle_radius_cm(world: &BddWorld, name: &str, expected_cm: f64) {
+    assert_keypoint_curve_healthy(world, name);
+    let detail = live_feature_detail(world, name);
+    let scalars = detail.scalars.unwrap_or_default();
+    let radius = scalars
+        .iter()
+        .find(|s| s.label.eq_ignore_ascii_case("Radius"))
+        .unwrap_or_else(|| {
+            panic!("expected Radius scalar on keypoint circle {name:?}, got {scalars:?}")
+        });
+    assert!(
+        (radius.value - expected_cm).abs() <= 1e-4,
+        "expected keypoint circle {name:?} radius {expected_cm} cm, got {} {}",
+        radius.value,
+        radius.unit
+    );
 }
