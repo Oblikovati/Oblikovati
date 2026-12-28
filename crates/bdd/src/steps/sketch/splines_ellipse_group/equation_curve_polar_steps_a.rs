@@ -47,7 +47,7 @@ fn verify_curve3_redone(world: &mut BddWorld) {
 #[given("the user opens Equation Curve")]
 #[given("the user opens a fresh Equation Curve panel")]
 fn open_fresh_equation_curve(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::invoke_tool(world, "Sketch.EquationCurve");
 }
 
 #[given("Equation Curve is newly opened in the recorded enlarged Sketch1")]
@@ -137,5 +137,5 @@ fn verify_quarter_turn_retained(world: &mut BddWorld) {
     "the user opens Equation Curve, chooses Parametric and Polar, and enters radius 1 with t bounds 0 to 1"
 )]
 fn open_param_polar_r1(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::invoke_tool(world, "Sketch.EquationCurve");
 }

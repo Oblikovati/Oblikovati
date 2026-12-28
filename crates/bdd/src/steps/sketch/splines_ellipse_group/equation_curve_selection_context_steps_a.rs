@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Equation curve steps (selection_context_steps part a, #4306).
 
+use super::super::{dimensions_group::annotation, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -88,7 +89,12 @@ fn given_sole_selected(world: &mut BddWorld, name: String) {
 
 #[when(regex = r"^the user right-clicks the (equation curve|Parallel relation|linear dimension)$")]
 fn when_right_click_named(world: &mut BddWorld, name: String) {
-    common::solve_active(world);
+    if name == "linear dimension" {
+        pick::look_at_sketch(world);
+        annotation::right_click(world, "10");
+    } else {
+        common::solve_active(world);
+    }
     world.sketch.selected_entities = vec![name];
 }
 

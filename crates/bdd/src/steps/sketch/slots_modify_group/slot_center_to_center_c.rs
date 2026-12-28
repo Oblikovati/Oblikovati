@@ -10,9 +10,9 @@ use super::{
     common, slot_tool,
 };
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{assertions, shared_asserts::active_sketch_entities};
 use crate::world::BddWorld;
-use cucumber::{gherkin::Step, given, then, when};
+use cucumber::{given, then, when};
 
 #[then("the numeric entry clears while the width stage remains active")]
 fn numeric_entry_clears_while_width_stage_remains(world: &mut BddWorld) {
@@ -178,11 +178,26 @@ fn an_arch_shaped_spline_and_two_reconstructed_2(world: &mut BddWorld) {
 }
 
 #[given("the arch is the retained result of Mirror with Self Symmetric enabled")]
+fn arch_is_retained_result_of_mirror_with(world: &mut BddWorld) {
+    let has_spline = active_sketch_entities(world)
+        .iter()
+        .any(|e| e.kind.to_ascii_lowercase().contains("spline"));
+    assert!(
+        has_spline,
+        "expected an arch-shaped spline in the active sketch"
+    );
+}
+
 #[given(
     "the user starts Center to Center Slot, clicks the first center at (1500, 900), enters length 10, angle 0 and width 4, and accepts the trial"
 )]
-fn arch_is_retained_result_of_mirror_with(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn starts_slot_enters_10_0_4_accepts(world: &mut BddWorld) {
+    slot_tool::start(world);
+    slot_tool::click_start(world);
+    rect_tool::keys(world, &["10", "Tab", "0", "Return"]);
+    slot_tool::asks_for_width(world);
+    rect_tool::keys(world, &["4", "Return"]);
+    slot_tool::asks_for_start(world);
 }
 
 #[given("the user exits the command with Escape")]
@@ -191,8 +206,9 @@ fn exits_command_with_escape(world: &mut BddWorld) {
 }
 
 #[when("the user starts Center to Center Slot and clicks the first center at (1500, 900)")]
-fn starts_center_to_center_slot_and_clicks(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn starts_center_to_center_slot_and_clicks(world: &mut BddWorld) {
+    slot_tool::start(world);
+    slot_tool::click_start(world);
 }
 
 #[then("lower geometry appears with a changed outline of the earlier spline")]

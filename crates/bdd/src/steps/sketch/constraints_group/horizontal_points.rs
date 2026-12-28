@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `horizontal` (horizontal_points) Cucumber steps (#4306).
 
-use super::super::{measure_tool, pick};
+use super::super::{dimensions_group::round_tool, measure_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::wait::wait_for;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use std::time::Duration;
 
 #[given(
     "a copy of `fixtures/cad/horizontal/measured-points.opd` is open with Sketch1 being edited in RIGHT view"
@@ -39,23 +41,47 @@ fn ready_without_point_pair(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
 }
 
+fn horizontal_constraint_count(world: &BddWorld) -> usize {
+    let idx = common::active_sketch_index(world);
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .constraints(&oblikovati_api::wire::SketchArgs { sketch_index: idx })
+        .expect("sketch.constraints")
+        .constraints
+        .unwrap_or_default()
+        .iter()
+        .filter(|c| c.kind.to_ascii_lowercase().contains("horizontal"))
+        .count()
+}
+
 #[given("the user applies Horizontal to P then Q in this session")]
 fn given_apply_horizontal_p_q(world: &mut BddWorld) {
+    pick::look_at_sketch(world);
+    let before = horizontal_constraint_count(world);
     let pts = common::free_point_pair(world);
     common::invoke_tool(world, "Sketch.Horizontal");
     pick::click(world, pts[0]);
     pick::click(world, pts[1]);
-    common::tap_key_step(world, "Escape");
+    let _ = wait_for(Duration::from_secs(2), || {
+        (horizontal_constraint_count(world) > before).then_some(())
+    });
+    round_tool::leave(world);
 }
 
 #[given("the Horizontal constraint on P and Q is committed")]
 fn verify_horizontal_p_q_committed(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    assertions::assert_sketch_constraint_kind(world, "horizontal", 1);
 }
 
 #[when("the user undo and measure P and Q")]
 fn undo_and_measure_p_q(world: &mut BddWorld) {
+    let before = horizontal_constraint_count(world);
     common::undo_step(world);
+    let _ = wait_for(Duration::from_secs(2), || {
+        (horizontal_constraint_count(world) < before).then_some(())
+    });
     let pts = common::free_point_pair(world);
     measure_tool::select(world, &pts);
 }
@@ -68,7 +94,11 @@ fn distance_baseline_mm(world: &mut BddWorld) {
 #[when("the user close Measure and redo the constraint and measure again")]
 fn close_redo_measure(world: &mut BddWorld) {
     measure_tool::close(world);
+    let before = horizontal_constraint_count(world);
     common::redo_step(world);
+    let _ = wait_for(Duration::from_secs(2), || {
+        (horizontal_constraint_count(world) > before).then_some(())
+    });
     let pts = common::free_point_pair(world);
     measure_tool::select(world, &pts);
 }

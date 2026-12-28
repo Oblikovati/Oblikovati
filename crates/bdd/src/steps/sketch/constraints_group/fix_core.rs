@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `fix` (fix_core) Cucumber steps (#4306).
 
+use super::super::pick;
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -55,8 +56,9 @@ fn applied_fix_constraint_remains(world: &mut BddWorld) {
 
 #[when("Fix selects the line interior")]
 fn fix_selects_line_interior(world: &mut BddWorld) {
-    common::apply_constraint(world, "ground", 1);
+    pick::look_at_sketch(world);
     common::invoke_tool(world, "Sketch.Fix");
+    pick::click(world, pick::Target::Line);
 }
 
 #[then("a Tip dialog reports Sketch constraint already exists")]
@@ -71,6 +73,7 @@ fn ok_and_help_visible(world: &mut BddWorld) {
 
 #[when("OK and Escape are pressed")]
 fn ok_and_escape_pressed(world: &mut BddWorld) {
+    common::click_ui(world, "OK");
     common::tap_key_step(world, "Escape");
 }
 

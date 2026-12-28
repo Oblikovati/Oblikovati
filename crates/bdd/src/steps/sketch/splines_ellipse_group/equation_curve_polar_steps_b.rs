@@ -54,7 +54,7 @@ fn verify_escape_closed_panel(world: &mut BddWorld) {
 
 #[given("the user opens Equation Curve and chooses Parametric and Polar with t bounds 0 to 1")]
 fn open_param_polar_0_1(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::invoke_tool(world, "Sketch.EquationCurve");
 }
 
 #[given("a fresh Parametric Polar panel has t bounds 0 to 1")]
@@ -103,7 +103,7 @@ fn verify_ready_applied_retained(world: &mut BddWorld) {
     "the user opens Equation Curve, selects Parametric and Polar, and selects the radius equation"
 )]
 fn open_param_polar_select_radius(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::invoke_tool(world, "Sketch.EquationCurve");
 }
 
 #[given("a fresh Parametric Polar invocation has both expressions reset to zero")]

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `horizontal` (horizontal_targets_b) Cucumber steps (#4306).
 
+use super::super::{dimensions_group::round_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -101,12 +102,14 @@ fn horizontal_glyph_at_handle(world: &mut BddWorld) {
 
 #[when("the user exits the command and shows geometric constraints")]
 fn exit_and_show_constraints(world: &mut BddWorld) {
-    common::apply_constraint(world, "horizontal", 1);
+    round_tool::leave(world);
+    common::tap_key_step(world, "F8");
 }
 
 #[when("the user selects the new glyph")]
 fn select_new_horizontal_glyph(world: &mut BddWorld) {
-    common::apply_constraint(world, "horizontal", 1);
+    pick::look_at_sketch(world);
+    pick::click_glyph(world, "Horizontal constraint", None);
 }
 
 #[then("the Horizontal constraint is the only selected object")]
