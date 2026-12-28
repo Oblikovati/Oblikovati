@@ -87,7 +87,7 @@ fn undo_then_redo_directly(world: &mut BddWorld) {
 
 #[when("the user reopen Edit Pattern")]
 fn reopen_edit_pattern(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 6, "360 deg");
+    ops::invoke_command(world, "Sketch.RectangularPattern");
 }
 
 #[then("the count is 5 ul and the angle remains 180 degrees")]

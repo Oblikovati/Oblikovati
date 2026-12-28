@@ -160,11 +160,12 @@ fn given_edit_to_80_and_measure_circles(world: &mut BddWorld) {
 )]
 fn given_measure_ref_and_endpoints(world: &mut BddWorld) {
     common::ensure_active_sketch(world);
+    measure_tool::open(world);
 }
 
 #[when("the user close Measure and undo once")]
 fn when_close_measure_and_undo_once(world: &mut BddWorld) {
-    common::undo_step(world);
+    measure_tool::close(world);
 }
 
 #[then("the 80 annotation remains in the settled frame")]

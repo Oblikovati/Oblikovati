@@ -8,8 +8,7 @@ use cucumber::{given, then, when};
 
 #[given("the ellipse is selected in precise Base Point mode")]
 fn select_precise_ellipse(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Move");
-    super::super::format_text_group::precise_tool::open(world);
+    ops::pick_ellipse_for_move_precise(world);
 }
 
 #[given("the triad remains at its prior visible position")]

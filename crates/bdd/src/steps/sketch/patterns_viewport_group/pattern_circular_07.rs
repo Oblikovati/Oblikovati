@@ -3,7 +3,10 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions, measure_tool,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -122,12 +125,23 @@ fn verify_retained_5_180_assoc_fitted(world: &mut BddWorld) {
 
 #[when("the user select its browser entry and open Measure")]
 fn select_browser_entry_and_open_measure(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 6, "360 deg");
+    ops::ensure_active_sketch(world);
+    measure_tool::open(world);
 }
 
 #[when("the user measure each of the five highlighted circle curves separately")]
 fn measure_each_of_five_circles(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 6, "360 deg");
+    pick::look_at_sketch(world);
+    let circle_rim = ops::active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "circle")
+        .and_then(|c| {
+            let center = ops::entity_points_cm(&c).into_iter().next()?;
+            Some([center[0] + c.radius, center[1]])
+        });
+    if let Some(pt) = circle_rim {
+        measure_tool::select(world, &[Target::At(pt)]);
+    }
 }
 
 #[then("each reports diameter 4.000 mm and radius 2.000 mm")]

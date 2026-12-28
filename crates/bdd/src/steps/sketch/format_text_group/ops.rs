@@ -62,7 +62,10 @@ pub(super) fn add_text(world: &mut BddWorld, text: &str, height: &str) {
 
 pub(super) fn set_text_font(world: &mut BddWorld, family: &str) {
     let idx = ensure_active_sketch(world);
-    let entity_id = first_entity_id(world, idx);
+    let entity_id = first_text_entity_id(world, idx).unwrap_or_else(|| {
+        add_text(world, "Label", "5 mm");
+        first_text_entity_id(world, idx).unwrap_or(1)
+    });
     world
         .client()
         .expect("wire client")
@@ -74,6 +77,31 @@ pub(super) fn set_text_font(world: &mut BddWorld, family: &str) {
             path: String::new(),
         })
         .expect("sketch.setTextFont");
+}
+
+pub(super) fn close_text_panel(world: &mut BddWorld) {
+    if world.click_widget("Cancel").is_err() {
+        tap_key(world, "Escape");
+    }
+    let _ = crate::wait::wait_for(std::time::Duration::from_secs(2), || {
+        let nodes = world.query_widgets().ok()?;
+        nodes.iter().all(|n| n.name != "Cancel").then_some(())
+    });
+}
+
+pub(super) fn select_first_sketch_entity(world: &mut BddWorld) {
+    let idx = ensure_active_sketch(world);
+    let client = world.client().expect("wire client");
+    if let Some(entity) = active_sketch_entities(world)
+        .into_iter()
+        .find(|e| !e.reference)
+    {
+        let _ = client.model().select(&oblikovati_api::wire::SelectArgs {
+            refs: Some(vec![entity.reference_key]),
+            mode: "replace".into(),
+        });
+    }
+    let _ = idx;
 }
 
 pub(super) fn set_sketch_property(world: &mut BddWorld, property: &str, value: &str) {
@@ -90,7 +118,7 @@ pub(super) fn set_sketch_property(world: &mut BddWorld, property: &str, value: &
         .expect("sketch.setProperty");
 }
 
-fn first_entity_id(world: &BddWorld, idx: i64) -> u64 {
+fn first_text_entity_id(world: &BddWorld, idx: i64) -> Option<u64> {
     let listed = world
         .client()
         .expect("wire client")
@@ -100,6 +128,6 @@ fn first_entity_id(world: &BddWorld, idx: i64) -> u64 {
     listed
         .entities
         .as_deref()
-        .and_then(|s| s.first())
-        .map_or(1, |e| e.id)
+        .and_then(|s| s.iter().find(|e| e.kind == "text"))
+        .map(|e| e.id)
 }

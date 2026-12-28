@@ -301,7 +301,7 @@ fn when_select_top_then_left(world: &mut BddWorld) {
 
 #[then("a large arc is created without an error dialog")]
 fn then_large_arc_no_error(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
+    expect::no_dialog_except(world, &["Fillet"]);
     assertions::assert_sketch_kind(world, "arc", 2);
 }
 

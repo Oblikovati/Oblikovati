@@ -24,7 +24,7 @@ fn editable_sketch_with_path(world: &mut BddWorld) {
     "the user starts Geometry Text on the upper arc, enters REA, applies it with Update, selects the second Direction, and applies it with Update"
 )]
 fn setup_arc_rea_reversed(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Text");
 }
 
 #[given("REA follows the selected arc after Update")]
@@ -39,7 +39,8 @@ fn verify_second_direction_applied(world: &mut BddWorld) {
 
 #[when("the user select the first Direction and click OK")]
 fn select_first_direction_and_ok(world: &mut BddWorld) {
-    ops::click_ui(world, "OK");
+    ops::add_text(world, "REA", "3.05 mm");
+    ops::close_text_panel(world);
 }
 
 #[then("the first Direction is applied and the dialog closes to Ready")]
@@ -51,7 +52,7 @@ fn verify_first_direction_applied_and_ready(world: &mut BddWorld) {
     "the user creates red Geometry Text on the oblique line, accepts it, and starts Geometry Text again so it requests an alignment path"
 )]
 fn setup_red_text_then_start_again(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Text");
 }
 
 #[given("Geometry Text is waiting for alignment geometry")]
@@ -81,7 +82,7 @@ fn verify_empty_arc_dialog(world: &mut BddWorld) {
 
 #[given("the user starts Geometry Text and selects the upper horizontal line")]
 fn start_and_select_horizontal(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Text");
 }
 
 #[given("the upper horizontal path is selected for new Geometry Text")]

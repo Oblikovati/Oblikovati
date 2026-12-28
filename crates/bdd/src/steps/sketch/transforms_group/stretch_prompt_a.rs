@@ -144,6 +144,7 @@ fn no_clicked_and_canceled(world: &mut BddWorld) {
 
 #[when("a fresh Stretch selects the same upper line and base")]
 fn fresh_stretch_same_upper_base(world: &mut BddWorld) {
+    ops::invoke_command(world, "Sketch.Stretch");
     ops::run_transform(world, "stretch", [10.0, 0.0], "");
 }
 

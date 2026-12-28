@@ -9,8 +9,7 @@ use cucumber::{given, then, when};
 
 #[given("the mini-toolbar is visible with Pin checked and Auto Fade unchecked")]
 fn pinned_toolbar(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Move");
-    super::super::format_text_group::precise_tool::open(world);
+    ops::pick_ellipse_for_move_precise(world);
 }
 
 #[when("Auto Fade is enabled and the pointer remains away")]

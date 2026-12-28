@@ -64,7 +64,8 @@ fn then_closes_and_differs_from_preview(world: &mut BddWorld) {
 
 #[when("Edit Pattern is reopened")]
 fn when_reopen_latest_pattern(world: &mut BddWorld) {
-    ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
+    ops::select_first_entity(world);
+    ops::invoke_command(world, "Sketch.RectangularPattern");
 }
 
 #[then("count 2,5 ul and distance 100.000 mm remain shown")]

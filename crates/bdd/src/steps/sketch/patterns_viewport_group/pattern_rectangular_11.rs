@@ -71,7 +71,8 @@ fn then_closes_three_large_circles(world: &mut BddWorld) {
 
 #[when("Pattern3 Edit Pattern is opened and options expanded")]
 fn when_open_p3_expanded(world: &mut BddWorld) {
-    ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
+    ops::select_first_entity(world);
+    ops::invoke_command(world, "Sketch.RectangularPattern");
 }
 
 #[then("Include using occurrence base points remains selected")]

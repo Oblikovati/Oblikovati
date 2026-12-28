@@ -3,7 +3,10 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions, measure_tool,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,7 +17,17 @@ fn record_baseline_circle_center(world: &mut BddWorld) {
 
 #[when("the user repeat center-based Scale with factor 2 and click Apply")]
 fn repeat_center_scale_factor_2_apply(world: &mut BddWorld) {
-    ops::click_ui(world, "Apply");
+    if let Some(circle) = ops::active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "circle")
+    {
+        let center = ops::entity_points_cm(&circle)
+            .into_iter()
+            .next()
+            .unwrap_or([0.0, 0.0]);
+        ops::scale_single_entity(world, circle.reference_key, 2.0, center);
+    }
+    ops::invoke_command(world, "Sketch.Scale");
 }
 
 #[then("the factor field clears and Scale remains open")]
@@ -29,7 +42,17 @@ fn enlarged_circle_remains(world: &mut BddWorld) {
 
 #[when("the user measure it as a Curve")]
 fn measure_circle_as_curve(world: &mut BddWorld) {
-    ops::run_transform(world, "scale", [1.5, 1.5], "");
+    pick::look_at_sketch(world);
+    let target = ops::active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "circle")
+        .and_then(|c| {
+            let center = ops::entity_points_cm(&c).into_iter().next()?;
+            Some([center[0] + c.radius, center[1]])
+        });
+    if let Some(pt) = target {
+        measure_tool::select(world, &[Target::At(pt)]);
+    }
 }
 
 #[then("its diameter is 16.749 mm and radius is 8.375 mm")]

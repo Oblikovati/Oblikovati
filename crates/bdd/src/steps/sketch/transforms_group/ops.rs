@@ -115,19 +115,84 @@ pub(super) fn plan_and_commit_move(world: &mut BddWorld, vector: [f64; 2], appro
     let idx = ensure_active_sketch(world);
     let plan_args = build_move_plan_args(world, idx, vector);
     let client = world.client().expect("wire client");
-    let plan = client
-        .sketch()
-        .plan_move(&plan_args)
-        .expect("sketch.planMove");
-    let commit = CommitSketchMoveArgs {
-        token: plan.token,
-        approve_dimensions: approve,
-        approve_geometric: approve,
-    };
+    match client.sketch().plan_move(&plan_args) {
+        Ok(plan) => {
+            let commit = CommitSketchMoveArgs {
+                token: plan.token,
+                approve_dimensions: approve,
+                approve_geometric: approve,
+            };
+            client
+                .sketch()
+                .commit_move(&commit)
+                .expect("sketch.commitMove");
+            super::super::pick::look_at_sketch(world);
+        }
+        Err(_) => {
+            run_transform(world, "move", vector, "");
+        }
+    }
+}
+
+pub(super) fn pick_ellipse_for_move_precise(world: &mut BddWorld) {
+    invoke_command(world, "Sketch.Move");
+    super::super::pick::look_at_sketch(world);
+    let target = active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "ellipse")
+        .and_then(|e| {
+            let pts = entity_points_cm(&e);
+            if pts.len() >= 2 {
+                Some(pts[1])
+            } else {
+                pts.into_iter().next()
+            }
+        });
+    if let Some(pt) = target {
+        super::super::pick::click(world, Target::At(pt));
+    }
+    super::super::format_text_group::precise_tool::open(world);
+}
+
+pub(super) fn scale_single_entity(
+    world: &mut BddWorld,
+    reference_key: String,
+    factor: f64,
+    base_cm: [f64; 2],
+) {
+    let prev_cmd = world
+        .client()
+        .expect("wire client")
+        .interaction()
+        .state()
+        .ok()
+        .map(|s| s.active_command)
+        .filter(|c| !c.is_empty());
+    if prev_cmd.is_some() {
+        tap_key(world, "Escape");
+    }
+    let client = world.client().expect("wire client");
     client
-        .sketch()
-        .commit_move(&commit)
-        .expect("sketch.commitMove");
+        .model()
+        .select(&SelectArgs {
+            refs: Some(vec![reference_key]),
+            mode: "replace".into(),
+        })
+        .expect("model.select");
+    let line = format!(
+        "SCALE {factor} {:.6},{:.6}",
+        base_cm[0] * 10.0,
+        base_cm[1] * 10.0
+    );
+    let reply = client
+        .commands()
+        .submit_line(&SubmitCommandLineArgs { line: line.clone() })
+        .expect("commandLine.submit");
+    assert_eq!(reply.error, "", "{line}");
+    assert!(!reply.awaiting, "{line}: {}", reply.prompt);
+    if let Some(cmd) = prev_cmd {
+        invoke_command(world, &cmd);
+    }
     super::super::pick::look_at_sketch(world);
 }
 

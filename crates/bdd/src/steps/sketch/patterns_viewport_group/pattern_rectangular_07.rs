@@ -97,6 +97,8 @@ fn when_choose_opposite_endpoint(world: &mut BddWorld) {
 #[when("the edit is accepted and reopened")]
 fn when_edit_accepted_and_reopened(world: &mut BddWorld) {
     ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
+    ops::select_first_entity(world);
+    ops::invoke_command(world, "Sketch.RectangularPattern");
 }
 
 #[then("occurrence-base-point inclusion remains selected")]

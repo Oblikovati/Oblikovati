@@ -117,7 +117,7 @@ fn verify_4_180_committed(world: &mut BddWorld) {
 
 #[when("the user choose Edit Pattern from its browser context menu")]
 fn choose_edit_pattern(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 6, "360 deg");
+    ops::invoke_command(world, "Sketch.CircularPattern");
 }
 
 #[then("its retained count and angle are displayed")]

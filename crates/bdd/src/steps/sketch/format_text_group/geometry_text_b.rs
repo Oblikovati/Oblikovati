@@ -26,7 +26,7 @@ fn verify_x_returned_same_position(world: &mut BddWorld) {
     "the user creates Geometry Text x on the oblique line, applies it with Update and closes the dialog"
 )]
 fn setup_x_on_oblique(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::add_text(world, "x", "3.05 mm");
 }
 
 #[given("a sketch with x already applied to a separate oblique line")]
@@ -36,7 +36,7 @@ fn verify_x_on_oblique(world: &mut BddWorld) {
 
 #[when("the user invoke Geometry Text and select the fixture horizontal line")]
 fn invoke_and_select_horizontal(world: &mut BddWorld) {
-    ops::add_text(world, "Label", "5 mm");
+    ops::invoke_command(world, "Sketch.Text");
 }
 
 #[then("Geometry-Text opens with an empty editor")]

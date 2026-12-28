@@ -45,7 +45,7 @@ fn replace_factor_2_and_apply(world: &mut BddWorld) {
 
 #[given("Scale uses Prompt constraint policies with the dimension-governed line selected")]
 fn scale_prompt_oblique_selected(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Scale");
 }
 
 #[when(

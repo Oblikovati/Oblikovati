@@ -11,7 +11,8 @@ use cucumber::{given, then, when};
     "the user creates purple fitted ab text on the horizontal line, then applies Bold, Italic, Underline, 6.10 mm size and red color with Update while leaving the editor open"
 )]
 fn setup_purple_then_red_update(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::add_text(world, "ab", "6.10 mm");
+    ops::invoke_command(world, "Sketch.Text");
 }
 
 #[given("the combined red formatting was applied with Update")]

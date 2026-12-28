@@ -45,8 +45,7 @@ fn distance_angle_units(world: &mut BddWorld) {
 
 #[given("the selected ellipse is in precise Base Point mode")]
 fn reference_base_point(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Move");
-    super::super::format_text_group::precise_tool::open(world);
+    ops::pick_ellipse_for_move_precise(world);
 }
 
 #[when("the user open the left toolbar dropdown")]

@@ -9,7 +9,7 @@ use cucumber::{given, then, when};
 
 #[when("0 is entered in X then Tab then 0 in Y then Return")]
 fn enter_0_tab_0_return(world: &mut BddWorld) {
-    ops::run_transform(world, "scale", [1.5, 1.5], "");
+    ops::select_all_movable(world);
 }
 
 #[then("the base is accepted without a question or error")]

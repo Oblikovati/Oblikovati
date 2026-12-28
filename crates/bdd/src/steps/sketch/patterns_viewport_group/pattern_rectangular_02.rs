@@ -41,7 +41,8 @@ fn when_point_target_attempts_fail(world: &mut BddWorld) {
 
 #[when("F8 is pressed")]
 fn when_f8_pressed(world: &mut BddWorld) {
-    ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
+    ops::close_pattern_panel(world);
+    ops::tap_key(world, "F8");
 }
 
 #[then("the pattern editor closes and constraint glyphs are shown with Ready status")]

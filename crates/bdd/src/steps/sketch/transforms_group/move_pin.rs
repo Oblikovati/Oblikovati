@@ -8,8 +8,7 @@ use cucumber::{given, then, when};
 
 #[given("the precise-input mini-toolbar is visible at Move Base Point stage")]
 fn precise_move(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Move");
-    super::super::format_text_group::precise_tool::open(world);
+    ops::pick_ellipse_for_move_precise(world);
 }
 
 #[given("Pin Mini-Toolbar Position is unchecked")]

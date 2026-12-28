@@ -116,6 +116,8 @@ fn given_assert_centroids_preview(world: &mut BddWorld) {
 #[when("OK is clicked and Edit Pattern reopened")]
 fn when_ok_and_reopen_pattern(world: &mut BddWorld) {
     ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
+    ops::select_first_entity(world);
+    ops::invoke_command(world, "Sketch.RectangularPattern");
 }
 
 #[then("counts 4 ul and 2 ul and both spacings 10.000 mm are retained")]

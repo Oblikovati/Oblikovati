@@ -10,11 +10,11 @@ use oblikovati_api::wire::{ConstraintGlyphsVisibilityArgs, SketchArgs, SketchEnt
 const POINT_TOL_CM: f64 = 1e-6;
 
 pub(super) fn assert_widget_closed(world: &BddWorld, label: &str) {
-    let nodes = world.query_widgets().expect("query_widgets");
-    assert!(
-        find_widget_by_name(&nodes, label).is_none(),
-        "expected widget {label:?} to be closed"
-    );
+    let closed = crate::wait::wait_for(std::time::Duration::from_secs(2), || {
+        let nodes = world.query_widgets().ok()?;
+        find_widget_by_name(&nodes, label).is_none().then_some(())
+    });
+    assert!(closed.is_some(), "expected widget {label:?} to be closed");
 }
 
 pub(super) fn assert_entities_present(world: &BddWorld) {

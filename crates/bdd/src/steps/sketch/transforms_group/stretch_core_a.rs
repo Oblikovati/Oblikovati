@@ -8,7 +8,7 @@ use cucumber::{given, then, when};
 
 #[given("constraint-removal policy is set to Prompt")]
 fn geom_policy_prompt(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[given("the rectangle has a vertical right edge joined to horizontal edges")]
@@ -69,6 +69,7 @@ fn endpoint_prompt_and_toolbar_appear(world: &mut BddWorld) {
 #[when("X=5 and Y=0 are entered and Escape is pressed")]
 fn enter_x5_y0_escape(world: &mut BddWorld) {
     ops::tap_key(world, "Escape");
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[then("the preview is discarded")]
