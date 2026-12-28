@@ -152,8 +152,8 @@ fn then_retention_scenario_tabbed_arrangement_remains_2(world: &mut BddWorld) {
 
 #[then("the active document changes in the viewport")]
 fn then_retention_scenario_other_document_active(world: &mut BddWorld) {
+    expect::active_document(world, "part");
     let _ = verify::camera_distance_valid(world);
-    let _ = verify::active_doc(world);
 }
 
 #[when("the user returns to the first document")]

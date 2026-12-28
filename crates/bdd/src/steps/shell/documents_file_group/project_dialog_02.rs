@@ -111,6 +111,7 @@ fn steps_tree_shows_other(world: &mut BddWorld) {
 #[then("the active project remains marked in the project list")]
 #[then("the original project remains marked active")]
 fn steps_mark_remains(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
     ops::assert_ui_contains_any(
         world,
         &["ActiveProject", "WizardProject"],

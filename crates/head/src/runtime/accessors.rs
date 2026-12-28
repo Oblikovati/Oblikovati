@@ -393,24 +393,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .iter()
             .cloned()
             .partition(|path| is_project_path(path));
-        // Each project is read, thus a bad file is reported; the first one stays active.
-        let mut loaded = Vec::with_capacity(projects.len());
-        for project in projects.into_iter().rev() {
-            self.workspace
-                .load_project_file(&project)
-                .map_err(|e| format!("{}: {e}", project.display()))?;
-            if let Some(mut gui_proj) = super::template_catalog::shown_project(self.workspace.project()) {
-                gui_proj.active = false;
-                loaded.push(gui_proj);
-            }
-        }
-        loaded.reverse();
-        if let Some(first) = loaded.first_mut() {
-            first.active = true;
-        }
-        if !loaded.is_empty() {
-            self.frame.known_projects = loaded;
-        }
+        self.load_startup_projects(projects)?;
         self.persist_active_project();
         for doc_path in documents {
             self.workspace
@@ -418,6 +401,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .map_err(|e| format!("{}: {e}", doc_path.display()))?;
         }
         self.sync_display_from_workspace()?;
+        Ok(())
+    }
+
+    fn load_startup_projects(&mut self, projects: Vec<PathBuf>) -> Result<(), String> {
+        let mut loaded = Vec::with_capacity(projects.len());
+        for project in projects.into_iter().rev() {
+            self.workspace
+                .load_project_file(&project)
+                .map_err(|e| format!("{}: {e}", project.display()))?;
+            if let Some(mut p) = super::template_catalog::shown_project(self.workspace.project()) {
+                p.active = false;
+                loaded.push(p);
+            }
+        }
+        loaded.reverse();
+        if let Some(first) = loaded.first_mut() {
+            first.active = true;
+            self.frame.known_projects = loaded;
+        }
         Ok(())
     }
 

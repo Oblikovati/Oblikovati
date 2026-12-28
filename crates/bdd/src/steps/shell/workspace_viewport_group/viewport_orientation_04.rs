@@ -104,7 +104,7 @@ fn then_hud_contract_nav_bar_flyouts_integrat(world: &mut BddWorld) {
 
 #[then("selected 3D model edges highlight in Crisp Teal rather than UI-focus Indigo-Violet")]
 fn then_hud_contract_selected_edges_crisp_tea(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
+    expect::text_shown(world, &["ViewCube", "Navigation Bar"]);
     expect::solid_visible(world);
 }
 

@@ -58,7 +58,7 @@ fn when_edges_scenario_dock_bottom(world: &mut BddWorld) {
 
 #[then("the panel is attached above the document tabs and status area")]
 fn then_edges_scenario_bottom_edge(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
+    expect::text_shown(world, &["Ready"]);
     expect::solid_visible(world);
 }
 

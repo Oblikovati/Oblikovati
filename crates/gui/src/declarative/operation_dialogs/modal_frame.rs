@@ -6,7 +6,7 @@ use crate::application::document_saving::folder_browser::center_dialog;
 use imgui::Ui;
 
 /// A modal dialog in the middle of the application.
-pub(super) struct ModalFrame<'a> {
+pub(crate) struct ModalFrame<'a> {
     pub title: &'a str,
     pub size: [f32; 2],
     /// The dialog opens in this frame.
@@ -22,7 +22,7 @@ pub(super) fn withdraw(ui: &Ui, title: &str) {
 
 impl ModalFrame<'_> {
     /// Draw the contents. A result of the contents closes the dialog.
-    pub(super) fn draw<T>(&self, ui: &Ui, contents: impl FnOnce() -> Option<T>) -> Option<T> {
+    pub(crate) fn draw<T>(&self, ui: &Ui, contents: impl FnOnce() -> Option<T>) -> Option<T> {
         if self.is_new {
             ui.open_popup(self.title);
         }

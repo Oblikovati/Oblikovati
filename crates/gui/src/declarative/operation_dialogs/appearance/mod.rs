@@ -62,7 +62,8 @@ impl AppearanceUi {
             return;
         };
         let mut asked = Vec::new();
-        self.draw_windows(ui, windows, state.orientation_selection_available, &mut asked);
+        let has_sel = state.orientation_selection_available;
+        self.draw_windows(ui, windows, has_sel, &mut asked);
         let wants = windows.editor.as_ref().is_some_and(|it| it.wants_picture);
         self.chooser.draw(ui, wants, &mut asked);
         self.question.draw(ui, &windows.question, &mut asked);

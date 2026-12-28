@@ -16,7 +16,7 @@ mod export_options;
 pub mod format_text;
 pub(crate) mod inference_scope;
 mod marking_flick;
-mod modal_frame;
+pub(crate) mod modal_frame;
 pub mod motion_windows;
 pub mod pattern_window;
 pub mod place_component;

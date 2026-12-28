@@ -57,22 +57,7 @@ impl SheetNoticeUi {
     }
 
     fn draw_cog_update_controls(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
-        let shown = self.cog_frequency.label();
-        if let Some(_list) = ui
-            .drop_list("##cog-prompt-frequency", shown)
-            .name(shown)
-            .open()
-        {
-            for freq in oblikovati_command_core::PromptFrequency::ALL {
-                if ui
-                    .choice_row_config(freq.label())
-                    .selected(freq == self.cog_frequency)
-                    .build()
-                {
-                    self.cog_frequency = freq;
-                }
-            }
-        }
+        self.draw_cog_frequency_combo(ui);
         if button(ui, "OK", [0.; 2]) {
             actions.push(GuiShellAction::CloseSheetNotice);
             actions.push(GuiShellAction::Command("View.CenterOfGravity.Confirm"));
@@ -80,6 +65,26 @@ impl SheetNoticeUi {
         ui.same_line();
         if button(ui, "Cancel", [0.; 2]) || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
             actions.push(GuiShellAction::CloseSheetNotice);
+        }
+    }
+
+    fn draw_cog_frequency_combo(&mut self, ui: &Ui) {
+        let shown = self.cog_frequency.label();
+        let Some(_list) = ui
+            .drop_list("##cog-prompt-frequency", shown)
+            .name(shown)
+            .open()
+        else {
+            return;
+        };
+        for freq in oblikovati_command_core::PromptFrequency::ALL {
+            if ui
+                .choice_row_config(freq.label())
+                .selected(freq == self.cog_frequency)
+                .build()
+            {
+                self.cog_frequency = freq;
+            }
         }
     }
 }
