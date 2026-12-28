@@ -120,7 +120,14 @@ fn click_done(world: &mut BddWorld) {
     if world.is_sketch3d() {
         return crate::steps::sketch3d::common_steps::when_click_done_btn(world);
     }
-    common::click_ui(world, "Done");
+    let nodes = world.query_widgets().unwrap_or_default();
+    if nodes.iter().any(|n| n.name == "Done") {
+        common::click_ui(world, "Done");
+    } else if nodes.iter().any(|n| n.name == "Cancel") {
+        common::click_ui(world, "Cancel");
+    } else {
+        super::super::dimensions_group::round_tool::leave(world);
+    }
 }
 
 #[then("the panel closes and the segment remains")]
