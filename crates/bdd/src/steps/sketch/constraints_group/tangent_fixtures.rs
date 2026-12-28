@@ -23,8 +23,14 @@ fn verify_midpoint_line_and_circle(world: &mut BddWorld) {
 
 #[when("the user invokes Tangent and select the line then circle")]
 fn tangent_select_line_then_circle(world: &mut BddWorld) {
-    common::apply_constraint(world, "ground", 1);
+    super::super::pick::look_at_sketch(world);
     common::invoke_tool(world, "Sketch.Tangent");
+    super::super::pick::click(
+        world,
+        super::super::dimensions_group::line_tool::curve(world, 0),
+    );
+    super::super::pick::click(world, super::super::pick::Target::CirclePerimeter);
+    common::set_all_glyphs(world, true);
 }
 
 #[then("the line moves and a Tangent glyph appears")]

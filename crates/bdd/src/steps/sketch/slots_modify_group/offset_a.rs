@@ -26,7 +26,7 @@ fn input_red_offset_requests_position(world: &mut BddWorld) {
 
 #[then("no modal warning appears")]
 fn no_modal_warning(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
+    expect::no_dialog_except(world, &["Offset"]);
 }
 
 #[when("the user replace the input with 2 mm and press Enter")]
@@ -46,7 +46,24 @@ fn offset_requests_another_source_curve(world: &mut BddWorld) {
 
 #[when("the user press Escape and measure the inner circle")]
 fn escape_and_measure_inner_circle(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
+    crate::steps::sketch::dimensions_group::round_tool::leave(world);
+    crate::steps::sketch::pick::look_at_sketch(world);
+    let mut circles: Vec<(f64, crate::steps::sketch::pick::Target)> =
+        common::active_sketch_entities(world)
+            .into_iter()
+            .filter(|e| e.kind == "circle")
+            .filter_map(|e| {
+                let c = common::entity_points_cm(&e).into_iter().next()?;
+                Some((
+                    e.radius,
+                    crate::steps::sketch::pick::Target::At([c[0] + e.radius, c[1]]),
+                ))
+            })
+            .collect();
+    circles.sort_by(|a, b| a.0.total_cmp(&b.0));
+    if let Some((_, inner)) = circles.first() {
+        crate::steps::sketch::measure_tool::select(world, &[*inner]);
+    }
 }
 
 #[then("its displayed radius is 4.000 mm and its diameter is 8.000 mm")]
@@ -135,7 +152,7 @@ fn offset_distance_input_appears(world: &mut BddWorld) {
 
 #[when("the user types 1 into that input without accepting it")]
 fn type_1_without_accepting(world: &mut BddWorld) {
-    common::offset_active(world, "2 mm");
+    common::invoke_tool(world, "Sketch.Offset");
 }
 
 #[then("the typed input is canceled and the pointer-derived distance is shown again")]

@@ -164,7 +164,15 @@ fn horizontal_select_reopened_upper(world: &mut BddWorld) {
 #[when("Cancel and Escape are used")]
 #[when("Cancel then Escape are used")]
 fn cancel_and_escape(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
+    let has_cancel = world
+        .query_widgets()
+        .unwrap_or_default()
+        .iter()
+        .any(|n| n.name == "Cancel");
+    if has_cancel {
+        common::click_ui(world, "Cancel");
+    }
+    super::super::dimensions_group::round_tool::leave(world);
 }
 
 #[then("both lines remain in place")]
