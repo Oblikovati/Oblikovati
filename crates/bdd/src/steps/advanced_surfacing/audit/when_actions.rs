@@ -4,11 +4,13 @@
 use super::super::{
     domain_checks::save_close_and_reopen_active_part,
     eval::blackbox::{ensure_cv_curve, ensure_surface_patch},
+    ops::fillet::add_live_surface_fillet,
     shared::{ensure_part_doc, exec_cmd, list_model_features},
 };
 use super::verify::{create_next_numbered_layer, quoted_literals, rename_layer_by_name};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, when};
+use oblikovati_api::wire::FeatureRefArgs;
 
 fn audit_edit_command(step: &str) -> &'static str {
     let low = step.to_ascii_lowercase();
@@ -111,6 +113,21 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value == "I delete the round feature" {
+        let features = list_model_features(world);
+        let round = features
+            .iter()
+            .rev()
+            .find(|f| f.name == "RoundFilletAuto" || f.kind.eq_ignore_ascii_case("surfaceFillet"))
+            .unwrap_or_else(|| panic!("expected a round/fillet feature in model.tree to delete"));
+        world
+            .client()
+            .expect("wire client")
+            .features()
+            .delete(&FeatureRefArgs { id: round.id })
+            .expect("features.delete(round)");
+        return;
+    }
     if step.value.starts_with("I create a line ")
         || step.value.starts_with("I create an arc ")
         || step.value.starts_with("I create a vector ")
@@ -254,11 +271,28 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
-    if step.value == "I save the document and reopen it"
-        && list_model_features(world)
+    if step.value == "I round that edge with radius 1 mm and build" {
+        add_live_surface_fillet(
+            world,
+            "1 mm",
+            "circular",
+            "g1",
+            "0.5",
+            "auto",
+            "RoundFillet1",
+        );
+        return;
+    }
+    let features = list_model_features(world);
+    let is_roundtrip = (step.value == "I save the document and reopen it"
+        && features
             .iter()
-            .any(|f| f.kind.to_ascii_lowercase().contains("freeform"))
-    {
+            .any(|f| f.kind.to_ascii_lowercase().contains("freeform")))
+        || (step.value == "I save the document, close it and open it again"
+            && features
+                .iter()
+                .any(|f| matches!(f.name.as_str(), "AuditKpCircle10" | "AuditKpArc15")));
+    if is_roundtrip {
         save_close_and_reopen_active_part(world);
         return;
     }

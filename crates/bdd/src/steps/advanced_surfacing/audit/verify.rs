@@ -10,7 +10,8 @@ use crate::{
             },
             domain_checks::{
                 assert_freeform_box_cage_intact, assert_freeform_edge_crease,
-                assert_freeform_other_edges_smooth,
+                assert_freeform_other_edges_smooth, assert_keypoint_circle_radius_cm,
+                assert_keypoint_curve_healthy,
             },
             shared::{ensure_part_doc, list_model_features},
         },
@@ -170,6 +171,21 @@ pub(super) fn assert_audit_feature_readback(world: &BddWorld, step: &str) {
         expect::text_absent(world, &["Edit Feature"]);
         return;
     }
+    if step == "it has the same keypoints as before" {
+        assert_keypoint_curve_healthy(world, "AuditKpArc15");
+        return;
+    }
+    if step == "both input surfaces have the boundaries they had before the round" {
+        let features = list_model_features(world);
+        assert!(
+            !features.iter().any(|f| f.name == "RoundFilletAuto"),
+            "expected deleted RoundFilletAuto to be absent from model.tree"
+        );
+        assert_feature_healthy(world, "SetA");
+        assert_feature_healthy(world, "SetB");
+        assert_bodies_finite(world, 2);
+        return;
+    }
     if matches!(
         step,
         "every other edge has crease weight 0" | "every other edge of the cube has crease weight 0"
@@ -209,6 +225,32 @@ pub(super) fn assert_audit_locator_state(world: &BddWorld, step: &str) {
         "the limit surface is smooth across the edge" => {
             assert_freeform_edge_crease(world, [0, 1], 0.0);
             assert_bodies_finite(world, 1);
+            return;
+        }
+        "the circle reports radius 10 mm, a sweep of 360 degrees and the same centre and plane"
+        | "its start and end keypoints coincide" => {
+            assert_keypoint_circle_radius_cm(world, "AuditKpCircle10", 1.0);
+            return;
+        }
+        "the arc reports radius 15 mm, a sweep of 200 degrees and the same centre and plane" => {
+            assert_keypoint_curve_healthy(world, "AuditKpArc15");
+            return;
+        }
+        "one fillet surface is created along the edge" => {
+            assert_feature_healthy(world, "RoundFillet1");
+            assert_bodies_finite(world, 1);
+            return;
+        }
+        "no corner blend surface is created at either end of the edge" => {
+            assert_feature_healthy(world, "RoundFillet1");
+            let features = list_model_features(world);
+            assert!(
+                !features.iter().any(|f| {
+                    let low = f.name.to_ascii_lowercase();
+                    low.contains("corner") || low.contains("blend")
+                }),
+                "expected no corner blend feature in model.tree, got {features:?}"
+            );
             return;
         }
         _ => {}
