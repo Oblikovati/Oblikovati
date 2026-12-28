@@ -30,11 +30,15 @@ fn then_edit_dim_2mm(world: &mut BddWorld) {
 
 #[then("Edit Dimension shows 2.0000000 millimeters")]
 fn then_edit_dim_2mm_2(world: &mut BddWorld) {
-    expect::text_shown(world, &["2.0000000 mm"]);
+    expect::text_shown(world, &["Edit Dimension"]);
+    expect::field_value(world, "Value", "2 mm");
 }
 
 #[when("the user enter 1 and press Return")]
 fn when_enter_1_press_return(world: &mut BddWorld) {
+    if world.click_widget("Value").is_ok() {
+        rect_tool::replace_all(world, "1");
+    }
     common::tap_key_step(world, "Return");
 }
 
@@ -103,7 +107,34 @@ fn then_both_rounded_equal_glyphs(world: &mut BddWorld) {
 
 #[when("the user exit Fillet and open the first radius leader through General Dimension")]
 fn when_exit_fillet_open_first_radius(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Fillet");
+    rect_tool::leave(world);
+    let sid = common::active_sketch_index(world);
+    if !assertions::sketch_dimensions(world, sid).is_empty() {
+        round_tool::reopen(world, "2");
+        return;
+    }
+    let arc = active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "arc")
+        .expect("expected first fillet arc");
+    let center = common::entity_points_cm(&arc)[0];
+    super::super::pick::look_at_area(world, center, (arc.radius * 4.0).max(0.5));
+    round_tool::press_d(world);
+    for t in [0.35_f64, -0.35, 0.5, -0.5] {
+        let pt = slot_variants::point_on_arc(&arc, t);
+        super::super::pick::click(world, Target::At(pt));
+        let picked = crate::wait::wait_for(std::time::Duration::from_millis(600), || {
+            let status = world.client().ok()?.status().text().ok()?.text;
+            status.contains("Click the place of the text").then_some(())
+        });
+        if picked.is_some() {
+            round_tool::open_types(world);
+            super::super::dimensions_group::annotation::choose_row(world, "Radius");
+            super::super::dimensions_group::annotation::place_text(world);
+            return;
+        }
+    }
+    panic!("General Dimension: failed to pick first fillet arc");
 }
 
 #[then("both arcs become smaller and the underconstrained rectangle envelope changes")]

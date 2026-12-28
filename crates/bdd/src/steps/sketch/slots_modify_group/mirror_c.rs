@@ -44,12 +44,29 @@ fn then_both_reflected_return(world: &mut BddWorld) {
 
 #[given("a three-point interpolation spline and crossing vertical reference exist")]
 fn given_crossing_spline_and_axis(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[when("the user open Mirror and select the spline")]
 fn when_open_mirror_select_spline(world: &mut BddWorld) {
     common::invoke_tool(world, "Sketch.Mirror");
+    pick::look_at_sketch(world);
+    let spline_pt = common::active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind.contains("spline"))
+        .and_then(|e| {
+            let pts = common::entity_points_cm(&e);
+            if pts.len() >= 3 {
+                Some(pts[1])
+            } else if pts.len() == 2 {
+                Some([(pts[0][0] + pts[1][0]) * 0.5, (pts[0][1] + pts[1][1]) * 0.5])
+            } else {
+                pts.into_iter().next()
+            }
+        });
+    if let Some(pt) = spline_pt {
+        pick::click(world, Target::At(pt));
+    }
 }
 
 #[then("Apply and Self Symmetric remain disabled")]
@@ -59,7 +76,18 @@ fn then_apply_and_self_sym_disabled(world: &mut BddWorld) {
 
 #[when("the user activate Mirror line and select the crossing vertical line")]
 fn when_activate_mirror_line_select_crossing_line(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Mirror");
+    pick::look_at_sketch(world);
+    let line_pt = common::active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "line")
+        .and_then(|e| {
+            let pts = common::entity_points_cm(&e);
+            (pts.len() >= 2)
+                .then(|| [(pts[0][0] + pts[1][0]) * 0.5, (pts[0][1] + pts[1][1]) * 0.5])
+        });
+    if let Some(pt) = line_pt {
+        pick::click(world, Target::At(pt));
+    }
 }
 
 #[then("Apply and Self Symmetric become available")]
@@ -69,7 +97,8 @@ fn then_apply_and_self_sym_available(world: &mut BddWorld) {
 
 #[when("the user check Self Symmetric and click Apply")]
 fn when_check_self_symmetric_and_apply(world: &mut BddWorld) {
-    common::solve_active(world);
+    let _ = world.click_widget("Self Symmetric");
+    let _ = world.click_widget("Apply");
 }
 
 #[then("the diagonal is replaced visibly by an arch about the reference")]

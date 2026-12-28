@@ -69,17 +69,24 @@ fn choose_cancel_esc_from_split_menu(world: &mut BddWorld) {
 #[when("the user invokes Split and selects the line interior at the marked point")]
 fn invoke_split_and_select_at_marked_point(world: &mut BddWorld) {
     pick::look_at_sketch(world);
-    let before = common::active_sketch_entities(world)
+    let entities = common::active_sketch_entities(world);
+    let before = entities.iter().filter(|e| e.kind == "line").count();
+    let marked = entities
         .iter()
-        .filter(|e| e.kind == "line")
-        .count();
-    let marked = common::active_sketch_entities(world)
-        .into_iter()
         .find(|e| e.kind == "point")
-        .and_then(|e| common::entity_points_cm(&e).into_iter().next())
+        .and_then(|e| common::entity_points_cm(e).into_iter().next())
         .expect("expected marked point in split fixture");
+    let line_pts = entities
+        .iter()
+        .find(|e| e.kind == "line")
+        .map(common::entity_points_cm)
+        .expect("expected line in split fixture");
+    let target = [
+        (line_pts[0][0] + marked[0]) * 0.5,
+        (line_pts[0][1] + marked[1]) * 0.5,
+    ];
     common::invoke_tool(world, "Sketch.Split");
-    pick::click(world, Target::At(marked));
+    pick::click(world, Target::At(target));
     let _ = crate::wait::wait_for(std::time::Duration::from_secs(2), || {
         let now = common::active_sketch_entities(world)
             .iter()
