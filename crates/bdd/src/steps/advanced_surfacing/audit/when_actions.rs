@@ -2,8 +2,9 @@
 //! Saved-document audit When steps (save, reopen, edit, options, #4405).
 
 use super::super::shared::ensure_part_doc;
+use super::verify::{create_next_numbered_layer, quoted_literals, rename_layer_by_name};
 use crate::world::BddWorld;
-use cucumber::when;
+use cucumber::{gherkin::Step, when};
 #[when(regex = "^(?:\
     I accept the fillet flange|\
     I add a highlight evaluation to the same surface|\
@@ -156,8 +157,14 @@ fn when_audit_group_5(world: &mut BddWorld) {
     I reform a subdivision body to it with Create History on|\
     I rename layer \"L1\" to \"body\", save the document and reopen it\
     )$")]
-fn when_audit_group_6(world: &mut BddWorld) {
+fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value.starts_with("I rename layer ") {
+        let names = quoted_literals(&step.value);
+        if names.len() >= 2 {
+            rename_layer_by_name(world, names[0], names[1]);
+        }
+    }
 }
 
 #[when(regex = "^(?:\
@@ -208,8 +215,11 @@ fn when_audit_group_7(world: &mut BddWorld) {
     I save the document, reopen it and edit the feature|\
     I save the document, reopen it and edit the fit feature\
     )$")]
-fn when_audit_group_8(world: &mut BddWorld) {
+fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value.ends_with("create a new layer") {
+        create_next_numbered_layer(world);
+    }
 }
 
 #[when(regex = "^(?:\

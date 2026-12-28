@@ -2,8 +2,9 @@
 //! Saved-document audit Given steps (part 1: features and options, #4405).
 
 use super::super::shared::create_nurbs_primitive;
+use super::verify::ensure_quoted_layers_if_mentioned;
 use crate::world::BddWorld;
-use cucumber::given;
+use cucumber::{gherkin::Step, given};
 #[given(regex = "^(?:\
     Align is active with Continuity G0|\
     Apply Trim-Shrink to Output is off|\
@@ -26,8 +27,9 @@ use cucumber::given;
     Mesh Output is on|\
     Multi-Edge Blend is active with Single surface off\
     )$")]
-fn given_audit_group_1(world: &mut BddWorld) {
+fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
     create_nurbs_primitive(world, "plane", "AuditSrf1");
+    ensure_quoted_layers_if_mentioned(world, &step.value);
 }
 
 #[given(regex = "^(?:\
@@ -234,8 +236,9 @@ fn given_audit_group_8(world: &mut BddWorld) {
     a curve projected normal to a mesh, with history|\
     a curve projected onto a mesh along a direction vector, with history\
     )$")]
-fn given_audit_group_9(world: &mut BddWorld) {
+fn given_audit_group_9(world: &mut BddWorld, step: &Step) {
     create_nurbs_primitive(world, "plane", "AuditSrf9");
+    ensure_quoted_layers_if_mentioned(world, &step.value);
 }
 
 #[given(regex = "^(?:\

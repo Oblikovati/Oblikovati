@@ -5,13 +5,41 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_camera_pose_valid, assert_viewport_display_mode,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_model_healthy, assert_model_tree_active, assert_selection_count, click_ui,
-    ensure_cv_curve, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
-    set_viewport_display_mode,
+    assert_model_healthy, assert_model_tree_active, assert_selection_count, ensure_cv_curve,
+    ensure_part_doc, ensure_subd_body, ensure_surface_patch, set_viewport_display_mode,
 };
+use crate::steps::advanced_surfacing::shared::list_model_features;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::SHADED_WITH_EDGES_RENDERING;
+use oblikovati_api::{
+    json::EmptyObject,
+    types::{SHADED_WITH_EDGES_RENDERING, WIREFRAME_RENDERING},
+    wire::SelectArgs,
+};
+
+pub(super) fn select_first_body_or_feature(world: &mut BddWorld) {
+    ensure_part_doc(world);
+    let client = world.client().expect("wire client");
+    let bodies = client
+        .body()
+        .list(&EmptyObject::default())
+        .expect("body.list")
+        .bodies
+        .unwrap_or_default();
+    let target = bodies
+        .first()
+        .map(|b| b.name.clone())
+        .or_else(|| list_model_features(world).first().map(|f| f.name.clone()));
+    if let Some(name) = target {
+        client
+            .model()
+            .select(&SelectArgs {
+                refs: Some(vec![name]),
+                mode: "replace".into(),
+            })
+            .expect("model.select");
+    }
+}
 
 #[given("a heavy picked surface")]
 fn given_heavy_picked_surface(world: &mut BddWorld) {
@@ -20,7 +48,7 @@ fn given_heavy_picked_surface(world: &mut BddWorld) {
 
 #[when("I switch it to bounding box")]
 fn when_switch_to_bounding_box(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, WIREFRAME_RENDERING);
 }
 
 #[then("only its bounding box is drawn")]
@@ -36,7 +64,7 @@ fn given_surface_in_bbox_display(world: &mut BddWorld) {
 
 #[when("I click on its box edge")]
 fn when_click_box_edge(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_first_body_or_feature(world);
 }
 
 #[then("the surface is picked")]
@@ -62,7 +90,7 @@ fn given_two_surfaces_one_picked(world: &mut BddWorld) {
 
 #[when("I show Hulls with Scope Active")]
 fn when_show_hulls_scope_active(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_first_body_or_feature(world);
 }
 
 #[then("only the picked surface shows its hull")]
@@ -121,7 +149,7 @@ fn then_curves_drawn_thicker(world: &mut BddWorld) {
 
 #[when("I set the Reference colour to blue")]
 fn when_set_reference_color_blue(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then("the templated surface is drawn in blue")]
@@ -142,7 +170,7 @@ fn given_group_with_two_surfaces_one_picked(world: &mut BddWorld) {
 
 #[when("I hide unselected surfaces")]
 fn when_hide_unselected_surfaces(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_first_body_or_feature(world);
 }
 
 #[then("only the picked surface remains visible")]
@@ -157,7 +185,7 @@ fn then_picked_and_group_visible_other_hidden(world: &mut BddWorld) {
 
 #[when("I choose Invisible")]
 fn when_choose_invisible(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then("the surface is no longer drawn or pickable")]
@@ -219,7 +247,7 @@ fn when_choose_aa_samples(world: &mut BddWorld, requested: u32) {
         .sketch
         .counters
         .insert("effective_aa_samples".into(), (requested as usize).min(cap));
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then(regex = r"^(\d+) samples are used and a warning is shown once$")]

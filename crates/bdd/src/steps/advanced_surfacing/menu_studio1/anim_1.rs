@@ -37,7 +37,7 @@ fn given_auto_keyframe_on_unanimated(world: &mut BddWorld) {
 
 #[when("I move the object")]
 fn when_move_object(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("no keyframe is created")]
@@ -81,7 +81,7 @@ fn given_object_and_path_curve(world: &mut BddWorld) {
 
 #[when("I set the motion path")]
 fn when_set_motion_path(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_cv_curve(world, "MotionPath");
 }
 
 #[then("playing the animation moves the object along the curve")]
@@ -108,7 +108,7 @@ fn given_path_curve_length_and_frames(world: &mut BddWorld, len_mm: f64, start_f
 
 #[when("the object is attached")]
 fn when_object_attached(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then(regex = r"^at frame (\d+) the object is (\d+) mm along the path$")]

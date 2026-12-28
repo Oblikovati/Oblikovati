@@ -21,7 +21,8 @@ fn given_symmetry_suspended(world: &mut BddWorld) {
 
 #[given(regex = r#"^layer "([^"]+)" with symmetry on$"#)]
 fn given_named_layer_sym_on(world: &mut BddWorld, name: String) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "SymPatch");
+    set_live_symmetry(world, true);
     assert!(!name.is_empty(), "expected non-empty step parameter");
 }
 
@@ -60,7 +61,7 @@ fn when_set_sym_plane_xz(world: &mut BddWorld) {
 
 #[when("I convert the mirrored half into real geometry")]
 fn when_convert_mirrored_to_real(world: &mut BddWorld) {
-    set_live_symmetry(world, true);
+    set_live_symmetry(world, false);
 }
 
 #[when("I turn on layer symmetry")]

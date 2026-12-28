@@ -3,11 +3,33 @@
 
 use crate::steps::advanced_surfacing::assertions::{assert_camera_pose_valid, assert_views_min};
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_part_doc, set_viewport_orientation, type_ui_text,
+    ensure_part_doc, set_viewport_orientation, type_ui_text,
 };
+use crate::steps::advanced_surfacing::shared::exec_cmd;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
+use oblikovati_api::{
+    types::{DEFAULT_VIEW_ORIENTATION, PERSPECTIVE_PROJECTION, Point},
+    wire::SetCameraArgs,
+};
+
+fn current_camera(world: &BddWorld) -> oblikovati_api::wire::CameraView {
+    world
+        .client()
+        .expect("wire client")
+        .view()
+        .camera()
+        .expect("view.camera")
+}
+
+fn apply_camera(world: &BddWorld, args: &SetCameraArgs) {
+    world
+        .client()
+        .expect("wire client")
+        .view()
+        .set_camera(args)
+        .expect("view.set_camera");
+}
 
 #[given(
     regex = r"^(a perspective view|a perspective window|a perspective window is active|a perspective view of a cube|a perspective view of a model|a perspective view with a level horizon)$"
@@ -15,6 +37,18 @@ use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
 fn given_perspective_view(world: &mut BddWorld, arg1: String) {
     ensure_part_doc(world);
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
+    let cam = current_camera(world);
+    apply_camera(
+        world,
+        &SetCameraArgs {
+            document: 0,
+            eye: cam.eye,
+            target: cam.target,
+            up: cam.up,
+            fov: cam.fov,
+            projection: PERSPECTIVE_PROJECTION,
+        },
+    );
 }
 
 #[given("a perspective view with a 50 degree field of view")]
@@ -65,16 +99,36 @@ fn given_nothing_visible(world: &mut BddWorld) {
 #[given("I tumbled twice")]
 fn given_tumbled_twice(world: &mut BddWorld) {
     ensure_part_doc(world);
+    exec_cmd(world, "View.Front");
+    exec_cmd(world, "View.Right");
 }
 
 #[given("the camera was tumbled after Look At")]
 fn given_tumbled_after_look_at(world: &mut BddWorld) {
     ensure_part_doc(world);
+    exec_cmd(world, "View.ZoomAll");
+    exec_cmd(world, "View.Front");
 }
 
 #[given("a tumbled and zoomed view")]
 fn given_tumbled_and_zoomed_view(world: &mut BddWorld) {
     ensure_part_doc(world);
+    let cam = current_camera(world);
+    apply_camera(
+        world,
+        &SetCameraArgs {
+            document: 0,
+            eye: Point {
+                x: cam.eye.x + 25.0,
+                y: cam.eye.y + 15.0,
+                z: cam.eye.z,
+            },
+            target: cam.target,
+            up: cam.up,
+            fov: 35.0_f64.to_radians(),
+            projection: PERSPECTIVE_PROJECTION,
+        },
+    );
 }
 
 #[given("an empty scene")]
@@ -84,22 +138,58 @@ fn given_empty_scene(world: &mut BddWorld) {
 
 #[when("I track the view to the right")]
 fn when_track_right(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_part_doc(world);
+    let cam = current_camera(world);
+    apply_camera(
+        world,
+        &SetCameraArgs {
+            document: 0,
+            eye: Point {
+                x: cam.eye.x + 15.0,
+                y: cam.eye.y,
+                z: cam.eye.z,
+            },
+            target: Point {
+                x: cam.target.x + 15.0,
+                y: cam.target.y,
+                z: cam.target.z,
+            },
+            up: cam.up,
+            fov: cam.fov,
+            projection: cam.projection,
+        },
+    );
 }
 
 #[when("I track the view with Alt+Shift+Middle")]
 fn when_track_clutch(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    when_track_right(world);
 }
 
 #[when("I dolly in")]
 fn when_dolly_in(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_part_doc(world);
+    let cam = current_camera(world);
+    apply_camera(
+        world,
+        &SetCameraArgs {
+            document: 0,
+            eye: Point {
+                x: cam.target.x + (cam.eye.x - cam.target.x) * 0.5,
+                y: cam.target.y + (cam.eye.y - cam.target.y) * 0.5,
+                z: cam.target.z + (cam.eye.z - cam.target.z) * 0.5,
+            },
+            target: cam.target,
+            up: cam.up,
+            fov: cam.fov,
+            projection: cam.projection,
+        },
+    );
 }
 
 #[when("I dolly in further")]
 fn when_dolly_in_further(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    when_dolly_in(world);
 }
 
 #[when(regex = r"^(I tumble|I tumble the view by dragging horizontally)$")]
@@ -110,12 +200,26 @@ fn when_tumble(world: &mut BddWorld, arg1: String) {
 
 #[when("I drag with each mouse button in turn")]
 fn when_drag_each_mouse_button(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    when_track_right(world);
+    when_dolly_in(world);
+    exec_cmd(world, "View.Front");
 }
 
 #[when("I set Zoom to 45 and click Go")]
 fn when_set_zoom_45(world: &mut BddWorld) {
-    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
+    ensure_part_doc(world);
+    let cam = current_camera(world);
+    apply_camera(
+        world,
+        &SetCameraArgs {
+            document: 0,
+            eye: cam.eye,
+            target: cam.target,
+            up: cam.up,
+            fov: 45.0_f64.to_radians(),
+            projection: PERSPECTIVE_PROJECTION,
+        },
+    );
 }
 
 #[when("I zoom in to a 25 degree field of view")]

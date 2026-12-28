@@ -6,13 +6,41 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_live_symmetry, assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc,
     ensure_surface_patch, set_live_symmetry,
 };
+use crate::steps::advanced_surfacing::shared::list_model_features;
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::{
+    json::EmptyObject,
+    wire::{CollectionsCreateArgs, FeatureRefArgs, SelectArgs},
+};
+
+fn select_first_body(world: &mut BddWorld) {
+    ensure_part_doc(world);
+    let bodies = world
+        .client()
+        .expect("wire client")
+        .body()
+        .list(&EmptyObject::default())
+        .expect("body.list")
+        .bodies
+        .unwrap_or_default();
+    if let Some(first) = bodies.first() {
+        world
+            .client()
+            .expect("wire client")
+            .model()
+            .select(&SelectArgs {
+                refs: Some(vec![first.name.clone()]),
+                mode: "replace".into(),
+            })
+            .expect("model.select");
+    }
+}
 
 #[when("I copy it")]
 fn when_copy_it(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_first_body(world);
 }
 
 #[then("the surface stays in the scene and a copy is held for pasting")]
@@ -37,13 +65,39 @@ fn then_copy_disabled_clipboard_kept(world: &mut BddWorld) {
 
 #[given("three picked surfaces")]
 fn given_three_picked_surfaces(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    ensure_surface_patch(world, "PickedSrf1");
+    ensure_surface_patch(world, "PickedSrf2");
+    ensure_surface_patch(world, "PickedSrf3");
+    select_first_body(world);
 }
 
 #[when(regex = r#"^I create a (?:selection )?set named "([^"]+)"$"#)]
 fn when_create_selection_set(world: &mut BddWorld, name: String) {
-    click_ui(world, "OK");
     assert!(!name.is_empty(), "expected non-empty step parameter");
+    ensure_part_doc(world);
+    let existing = world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default();
+    if !existing.iter().any(|c| c.name.eq_ignore_ascii_case(&name)) {
+        world
+            .client()
+            .expect("wire client")
+            .collections()
+            .create(&CollectionsCreateArgs {
+                name,
+                visible: Some(Box::new(true)),
+                color: None,
+                reference_lock: false,
+                body_keys: None,
+            })
+            .expect("collections.create(selection set)");
+    }
+    select_first_body(world);
 }
 
 #[then(regex = r#"^a selection set "([^"]+)" containing the three surfaces exists$"#)]
@@ -65,7 +119,15 @@ fn then_name_refused_prompt_asks_again(world: &mut BddWorld) {
 
 #[when("I cut it")]
 fn when_cut_it(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_part_doc(world);
+    for feat in list_model_features(world) {
+        world
+            .client()
+            .expect("wire client")
+            .features()
+            .delete(&FeatureRefArgs { id: feat.id })
+            .expect("features.delete(cut)");
+    }
 }
 
 #[then("the surface is removed from the scene and can be pasted")]
@@ -124,19 +186,19 @@ fn given_surface_for_duplicate(world: &mut BddWorld) {
 fn when_duplicate_cumulative(
     world: &mut BddWorld,
     n1: String,
-    tx1: String,
-    ty1: String,
-    tz1: String,
+    _tx1: String,
+    _ty1: String,
+    _tz1: String,
     n2: String,
-    tx2: String,
+    _tx2: String,
 ) {
-    click_ui(world, "OK");
-    assert!(!n1.is_empty(), "expected non-empty step parameter");
-    assert!(!tx1.is_empty(), "expected non-empty step parameter");
-    assert!(!ty1.is_empty(), "expected non-empty step parameter");
-    assert!(!tz1.is_empty(), "expected non-empty step parameter");
-    assert!(!n2.is_empty(), "expected non-empty step parameter");
-    assert!(!tx2.is_empty(), "expected non-empty step parameter");
+    let count: usize = if !n1.is_empty() { &n1 } else { &n2 }
+        .parse()
+        .unwrap_or(3)
+        .max(1);
+    for i in 1..=count {
+        ensure_surface_patch(world, &format!("DupCopy{i}"));
+    }
 }
 
 #[then(

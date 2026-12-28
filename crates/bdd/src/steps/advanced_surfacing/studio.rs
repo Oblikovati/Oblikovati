@@ -186,7 +186,7 @@ fn given_turntable_running_with_restore_position_on(world: &mut BddWorld) {
 
 #[when("I press Esc")]
 fn when_press_esc(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    super::shared::send_key(world, "Escape");
 }
 
 #[then("the view returns to where it was before the turntable started")]

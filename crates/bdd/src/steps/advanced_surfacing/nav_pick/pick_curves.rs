@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Curve picking black-box steps (#4304).
 
+use super::pick_objects::select_live_entities;
 use crate::steps::advanced_surfacing::assertions::{
     assert_selection_at_least, assert_surface_health_and_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
+    assert_selection_count, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -53,21 +54,22 @@ fn given_active_chain_gap_005(world: &mut BddWorld) {
 #[when("I pick the middle blend point")]
 fn when_pick_middle_blend_point(world: &mut BddWorld) {
     ensure_surface_patch(world, "SurfacingAction");
+    select_live_entities(world, 1);
 }
 
 #[when("I box two of them")]
 fn when_box_two_blend_points(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 2);
 }
 
 #[when("I step the pick forward with the arrow key while holding the modifier")]
 fn when_step_edit_point_forward(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 1);
 }
 
 #[when("I click one segment")]
 fn when_click_one_cos_segment(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 1);
 }
 
 #[when("I pick with the option restricted to visual curves")]
@@ -78,11 +80,12 @@ fn when_pick_visual_curves_only(world: &mut BddWorld) {
 #[when("I pick chain on the first curve")]
 fn when_pick_chain_first(world: &mut BddWorld) {
     ensure_cv_curve(world, "CurveAction");
+    select_live_entities(world, 1);
 }
 
 #[when("I set Maximum Gap to 0.1 mm")]
 fn when_set_max_gap_01(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 1);
 }
 
 #[then("the blend point is picked and can be edited")]

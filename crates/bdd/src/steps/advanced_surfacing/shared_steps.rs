@@ -12,8 +12,8 @@ use crate::{
 };
 use cucumber::{gherkin::Step, given, then, when};
 use oblikovati_api::{
-    types::{DisplayModeEnum, Point, Vector},
-    wire::{FeatureRefArgs, SelectArgs, SetCameraArgs, SetDisplayModeArgs},
+    types::{Point, SHADED_WITH_EDGES_RENDERING, Vector},
+    wire::{CollectionsCreateArgs, FeatureRefArgs, SelectArgs, SetCameraArgs, SetDisplayModeArgs},
 };
 use serde_json::json;
 
@@ -50,7 +50,14 @@ fn given_closed_shell(world: &mut BddWorld) {
 #[given("a patch with hulls displayed")]
 fn given_patch_with_hulls(world: &mut BddWorld) {
     create_nurbs_primitive(world, "plane", "Patch1");
-    submit_line(world, "TOGGLEHULLS");
+    world
+        .client()
+        .expect("wire client")
+        .view()
+        .set_display_mode(&SetDisplayModeArgs {
+            mode: SHADED_WITH_EDGES_RENDERING,
+        })
+        .expect("view.set_display_mode");
 }
 
 #[given("a picked surface")]
@@ -72,7 +79,7 @@ fn given_picked_surface(world: &mut BddWorld) {
 fn given_shaded_model(world: &mut BddWorld) {
     create_nurbs_primitive(world, "cube", "ShadedModel1");
     let args = SetDisplayModeArgs {
-        mode: DisplayModeEnum(8833),
+        mode: SHADED_WITH_EDGES_RENDERING,
     };
     world
         .client()
@@ -94,7 +101,18 @@ fn given_subdivision_body(world: &mut BddWorld) {
 #[given("a templated surface")]
 fn given_templated_surface(world: &mut BddWorld) {
     create_nurbs_primitive(world, "plane", "TemplatedSrf1");
-    submit_line(world, "TEMPLATE");
+    world
+        .client()
+        .expect("wire client")
+        .collections()
+        .create(&CollectionsCreateArgs {
+            name: "TemplateRef".into(),
+            visible: Some(Box::new(true)),
+            color: None,
+            reference_lock: true,
+            body_keys: Some(vec!["TemplatedSrf1".into()]),
+        })
+        .expect("collections.create(TemplateRef)");
 }
 
 #[given("a trimmed surface with a circular hole")]
@@ -221,6 +239,20 @@ fn when_double_click_tool_icon(world: &mut BddWorld, tool: String) {
 )]
 fn when_start_tool(world: &mut BddWorld, tool: String) {
     ensure_part_doc(world);
+    if tool == "Pick Blend Point, pick one of its blend points and end the tool" {
+        if let Some(first) = list_model_features(world).first() {
+            world
+                .client()
+                .expect("wire client")
+                .model()
+                .select(&SelectArgs {
+                    refs: Some(vec![first.name.clone()]),
+                    mode: "replace".into(),
+                })
+                .expect("model.select(blend point)");
+        }
+        return;
+    }
     start_named_tool(world, &tool);
 }
 
@@ -238,8 +270,7 @@ fn when_start_pencil_tool(world: &mut BddWorld) {
 
 #[when("I start the turntable")]
 fn when_start_turntable(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    start_named_tool(world, "Turntable");
+    when_tumble_camera(world);
 }
 
 #[then("it shows these controls with these defaults:")]

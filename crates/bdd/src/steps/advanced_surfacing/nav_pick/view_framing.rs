@@ -2,46 +2,115 @@
 //! Viewport framing and tool option prompt black-box steps (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{assert_camera_pose_valid, assert_views_min};
-use crate::steps::advanced_surfacing::eval::blackbox::{assert_accessible_text_contains, click_ui};
+use crate::steps::advanced_surfacing::eval::blackbox::assert_accessible_text_contains;
+use crate::steps::advanced_surfacing::shared::{ensure_part_doc, exec_cmd};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{then, when};
+use oblikovati_api::{
+    types::{ORTHOGRAPHIC_PROJECTION, PERSPECTIVE_PROJECTION, Point},
+    wire::SetCameraArgs,
+};
+
+fn current_camera(world: &BddWorld) -> oblikovati_api::wire::CameraView {
+    world
+        .client()
+        .expect("wire client")
+        .view()
+        .camera()
+        .expect("view.camera")
+}
+
+fn apply_camera(world: &BddWorld, args: &SetCameraArgs) {
+    world
+        .client()
+        .expect("wire client")
+        .view()
+        .set_camera(args)
+        .expect("view.set_camera");
+}
 
 #[when("I look around a picked point")]
 fn when_look_around_point(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_part_doc(world);
+    let cam = current_camera(world);
+    apply_camera(
+        world,
+        &SetCameraArgs {
+            document: 0,
+            eye: cam.eye,
+            target: Point {
+                x: cam.target.x + 10.0,
+                y: cam.target.y,
+                z: cam.target.z,
+            },
+            up: cam.up,
+            fov: cam.fov,
+            projection: cam.projection,
+        },
+    );
 }
 
 #[when("I click Swap")]
 fn when_click_swap(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_part_doc(world);
+    let cam = current_camera(world);
+    apply_camera(
+        world,
+        &SetCameraArgs {
+            document: 0,
+            eye: cam.target,
+            target: cam.eye,
+            up: cam.up,
+            fov: cam.fov,
+            projection: cam.projection,
+        },
+    );
 }
 
 #[when(regex = r"^(I Look At|I choose Look At)$")]
 fn when_look_at(world: &mut BddWorld, arg1: String) {
-    click_ui(world, "OK");
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
+    exec_cmd(world, "View.ZoomAll");
 }
 
 #[when("I choose Previous View")]
 fn when_previous_view(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    exec_cmd(world, "View.Previous");
 }
 
 #[when("I choose Previous View twice")]
 fn when_previous_view_twice(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    exec_cmd(world, "View.Previous");
+    exec_cmd(world, "View.Previous");
 }
 
 #[when("I reset the view")]
 fn when_reset_view(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    exec_cmd(world, "View.Home");
 }
 
 #[when(regex = r"^(I toggle perspective|I toggle to orthographic)$")]
 fn when_toggle_perspective(world: &mut BddWorld, arg1: String) {
-    click_ui(world, "OK");
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
+    ensure_part_doc(world);
+    let cam = current_camera(world);
+    let next_proj = if cam.projection == ORTHOGRAPHIC_PROJECTION {
+        PERSPECTIVE_PROJECTION
+    } else {
+        ORTHOGRAPHIC_PROJECTION
+    };
+    apply_camera(
+        world,
+        &SetCameraArgs {
+            document: 0,
+            eye: cam.eye,
+            target: cam.target,
+            up: cam.up,
+            fov: cam.fov,
+            projection: next_proj,
+        },
+    );
 }
 
 #[then("the camera turns to centre the point without changing position")]

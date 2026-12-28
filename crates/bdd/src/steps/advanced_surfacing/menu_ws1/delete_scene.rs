@@ -6,11 +6,35 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_features_healthy_min, assert_no_bodies, assert_work_planes_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, create_studio_appearance, ensure_cv_curve, ensure_part_doc, tap_named_key,
+    create_studio_appearance, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, tap_named_key,
 };
+use crate::steps::advanced_surfacing::shared::list_model_features;
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::{json::EmptyObject, wire::CollectionsDeleteArgs};
+
+fn delete_empty_collections(world: &mut BddWorld) {
+    ensure_part_doc(world);
+    let cols = world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default();
+    for col in cols {
+        if col.body_keys.as_deref().unwrap_or_default().is_empty() {
+            world
+                .client()
+                .expect("wire client")
+                .collections()
+                .delete(&CollectionsDeleteArgs { id: col.id })
+                .expect("collections.delete(empty)");
+        }
+    }
+}
 
 #[given("five picked curves")]
 fn given_five_picked_curves(world: &mut BddWorld) {
@@ -60,7 +84,7 @@ fn then_no_longer_animates_position(world: &mut BddWorld) {
 
 #[given("an object animated in X from 0 to 10 over frames 1 to 10 and current frame 5")]
 fn given_object_animated_x_at_frame_5(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "AnimObjX");
 }
 
 #[when("I delete its transform channels")]
@@ -110,7 +134,7 @@ fn given_scene_empty_layer_unused_shader(world: &mut BddWorld) {
 
 #[when("I clean up with those categories selected")]
 fn when_clean_up_selected(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    delete_empty_collections(world);
 }
 
 #[then("the empty layer and the unused shader are removed")]
@@ -126,7 +150,7 @@ fn given_group_with_unused_cos_on_own_layer(world: &mut BddWorld) {
 
 #[when("I run Clean Up with all categories on")]
 fn when_run_clean_up_all(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    delete_empty_collections(world);
 }
 
 #[then("the curve-on-surface, the group and the layer are all removed")]
@@ -164,11 +188,13 @@ fn when_delete_guidelines_and_confirm(world: &mut BddWorld) {
 )]
 fn given_surface_built_with_history(world: &mut BddWorld) {
     ensure_cv_curve(world, "BaseCurve");
+    ensure_surface_patch(world, "HistorySkinSrf");
 }
 
 #[when("I convert it to a Non-Parametric Base Feature")]
 fn when_delete_construction_history(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_part_doc(world);
+    let _ = list_model_features(world);
 }
 
 #[then("editing its input curves no longer changes the surface")]

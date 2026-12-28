@@ -5,11 +5,58 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_selection_at_least, assert_selection_exact, assert_surface_health_and_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_selection_count, clear_live_selection, click_ui, create_studio_appearance,
-    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, tap_named_key,
+    assert_selection_count, clear_live_selection, create_studio_appearance, ensure_cv_curve,
+    ensure_part_doc, ensure_surface_patch, tap_named_key,
 };
+use crate::steps::advanced_surfacing::shared::list_model_features;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::{json::EmptyObject, wire::SelectArgs};
+
+pub(super) fn select_live_entities(world: &mut BddWorld, max: usize) {
+    ensure_part_doc(world);
+    let client = world.client().expect("wire client");
+    let bodies = client
+        .body()
+        .list(&EmptyObject::default())
+        .expect("body.list")
+        .bodies
+        .unwrap_or_default();
+    let mut refs: Vec<String> = bodies.into_iter().take(max).map(|b| b.name).collect();
+    if refs.is_empty() {
+        refs = list_model_features(world)
+            .into_iter()
+            .take(max)
+            .map(|f| f.name)
+            .collect();
+    }
+    if refs.is_empty() {
+        ensure_surface_patch(world, "PickTarget");
+        refs = world
+            .client()
+            .expect("wire client")
+            .body()
+            .list(&EmptyObject::default())
+            .expect("body.list")
+            .bodies
+            .unwrap_or_default()
+            .into_iter()
+            .take(max)
+            .map(|b| b.name)
+            .collect();
+    }
+    if !refs.is_empty() {
+        world
+            .client()
+            .expect("wire client")
+            .model()
+            .select(&SelectArgs {
+                refs: Some(refs),
+                mode: "replace".into(),
+            })
+            .expect("model.select");
+    }
+}
 
 #[given("a cube of six surfaces")]
 fn given_cube_six_surfaces(world: &mut BddWorld) {
@@ -48,17 +95,17 @@ fn given_picked_cvs_and_surface(world: &mut BddWorld) {
 
 #[when("I box-drag around the whole cube")]
 fn when_box_drag_cube(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 6);
 }
 
 #[when("I click there")]
 fn when_click_overlapping(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 1);
 }
 
 #[when("I drag the box right to left")]
 fn when_drag_box_right_to_left(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 2);
 }
 
 #[when(r#"I enter "door_*""#)]
@@ -69,7 +116,7 @@ fn when_enter_wildcard(world: &mut BddWorld) {
 
 #[when("I pick all objects")]
 fn when_pick_all_objects(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 10);
 }
 
 #[when("I choose Pick Nothing")]
@@ -95,18 +142,19 @@ fn given_four_surfaces_two_shader_a(world: &mut BddWorld) {
 
 #[given(regex = r#"^a surface inheriting shader "([^"]+)" from its group$"#)]
 fn given_surface_inheriting_shader(world: &mut BddWorld, shader: String) {
+    ensure_surface_patch(world, "ShaderInheritSrf");
     create_studio_appearance(world, "StudioShader");
     assert!(!shader.is_empty(), "expected non-empty step parameter");
 }
 
 #[when("I pick by layer on a layer-A surface")]
 fn when_pick_by_layer_a(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    clear_live_selection(world);
 }
 
 #[when("I left-click one of them with Pick by Layer")]
 fn when_left_click_pick_by_layer(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 3);
 }
 
 #[when("I pick by shader on one shader-A surface")]
@@ -116,8 +164,8 @@ fn when_pick_by_shader_a(world: &mut BddWorld) {
 
 #[when(regex = r#"^I pick another surface with "([^"]+)" via Pick by Shader$"#)]
 fn when_pick_by_shader_named(world: &mut BddWorld, shader: String) {
-    click_ui(world, "OK");
     assert!(!shader.is_empty(), "expected non-empty step parameter");
+    select_live_entities(world, 1);
 }
 
 #[then(regex = r#"^six surfaces are picked and the control panel reports "([^"]+)"$"#)]

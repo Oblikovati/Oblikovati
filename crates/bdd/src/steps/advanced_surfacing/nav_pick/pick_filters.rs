@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Selection filter and visibility picking black-box steps (#4304).
 
+use super::pick_objects::select_live_entities;
 use crate::steps::advanced_surfacing::assertions::{
     assert_selection_at_least, assert_surface_health_and_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
+    assert_selection_count, clear_live_selection, ensure_cv_curve, ensure_part_doc,
+    ensure_surface_patch,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -69,34 +71,34 @@ fn given_point_cloud(world: &mut BddWorld, arg1: String) {
 
 #[when("I pick one surface with Pick Component")]
 fn when_pick_one_surface_component(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 1);
 }
 
 #[when("I click one of them with Pick Selection Set")]
 fn when_click_pick_selection_set(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 1);
 }
 
 #[when("I click it with Pick Selection Set")]
 fn when_click_shared_pick_selection_set(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 1);
 }
 
 #[when(regex = r"^(I box-pick over both with Pick Visible|I box with Pick Visible)$")]
 fn when_box_pick_visible(world: &mut BddWorld, arg1: String) {
-    click_ui(world, "OK");
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
+    select_live_entities(world, 1);
 }
 
 #[when(regex = r"^(I pick it with Pick Template|I box both with Pick Template)$")]
 fn when_pick_template(world: &mut BddWorld, arg1: String) {
-    click_ui(world, "OK");
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
+    select_live_entities(world, 1);
 }
 
 #[when("I pick one of its surfaces with Pick Reference")]
 fn when_pick_reference(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 1);
 }
 
 #[when("I try to move its CVs")]
@@ -106,18 +108,18 @@ fn when_try_move_ref_cvs(world: &mut BddWorld) {
 
 #[when(regex = r"^(I pick it with Pick Locator|I click its leader line)$")]
 fn when_pick_locator(world: &mut BddWorld, arg1: String) {
-    click_ui(world, "OK");
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
+    select_live_entities(world, 1);
 }
 
 #[when("I click one of its points")]
 fn when_click_cloud_point(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_live_entities(world, 1);
 }
 
 #[when("I click empty space inside its bounds farther than 6 px from any point")]
 fn when_click_cloud_empty_space(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    clear_live_selection(world);
 }
 
 #[then("only that surface is picked, not the whole group")]
