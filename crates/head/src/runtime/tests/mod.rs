@@ -293,6 +293,38 @@ fn desktop_runtime_routes_keyboard_commands_display_host_wire_and_accesskit() {
     assert_eq!(crop_win_res["height"], 4);
     rt.frame.navigation.document_area = None;
 
+    // When ui.setWorkspaceLayout was not called, ui.getWorkspaceLayout derives live dock widths
+    // from document_area and window extent, while preserving explicit overrides (#4429).
+    rt.sync_window_extent([1440, 900]);
+    rt.frame.navigation.document_area = Some([280, 120, 1120, 860]);
+    let derived = call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_UI_GET_WORKSPACE_LAYOUT,
+        json!({}),
+    );
+    assert_eq!(derived["leftWidthPx"], 280);
+    assert_eq!(derived["rightWidthPx"], 320);
+    call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_UI_SET_WORKSPACE_LAYOUT,
+        serde_json::to_value(oblikovati_api::wire::SetWorkspaceLayoutArgs {
+            layout: oblikovati_api::wire::WorkspaceLayoutSpec {
+                left_width_px: 380,
+                right_width_px: 260,
+                ..Default::default()
+            },
+        })
+        .unwrap(),
+    );
+    let explicit = call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_UI_GET_WORKSPACE_LAYOUT,
+        json!({}),
+    );
+    assert_eq!(explicit["leftWidthPx"], 380);
+    assert_eq!(explicit["rightWidthPx"], 260);
+    rt.frame.navigation.document_area = None;
+
     call_wire(
         &mut rt,
         METHOD_VIEWPORT_CLICK,

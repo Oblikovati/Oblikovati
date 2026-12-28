@@ -81,12 +81,14 @@ fn given_polygon_segment_separated(world: &mut BddWorld) {
 fn given_spline_curve_selected_no_menu(world: &mut BddWorld) {
     tap_key_checked(world, "Escape");
     crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [2.25, 0.5, 0.0]);
+    expect::selected(world, 1);
 }
 
 #[given("an interior control vertex is selected and no context menu is open")]
 fn given_interior_vertex_selected_no_menu(world: &mut BddWorld) {
     tap_key_checked(world, "Escape");
     crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [1.5, 2.0, 0.0]);
+    expect::selected(world, 1);
 }
 
 #[when("the user clicks an interior control vertex away from the spline curve")]
@@ -242,11 +244,9 @@ fn then_chooser_lists_point_and_two_curves(world: &mut BddWorld) {
 
 #[then("the chooser lists a Point and one Curve candidate for the active sketch")]
 fn then_chooser_lists_point_and_one_curve(world: &mut BddWorld) {
+    assert_a11y_contains(world, "Point (3D Sketch");
+    assert_a11y_contains(world, "Curve (3D Sketch");
     let text = a11y_text(world);
-    assert!(
-        text.contains("Point (3D Sketch"),
-        "missing Point candidate:\n{text}"
-    );
     assert_eq!(
         text.matches("Curve (3D Sketch").count(),
         1,

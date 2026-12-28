@@ -398,6 +398,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return reply;
         }
         let reply = self.call_wire_backend(method, request, capture)?;
+        let reply = self.enrich_workspace_layout_reply(method, reply)?;
         self.finish_wire_call(method, &reply, &before);
         Ok(reply)
     }

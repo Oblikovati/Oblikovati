@@ -145,7 +145,7 @@ fn add_constraint_to_recipe(
     if request.kind == GEO3_D_ON_FACE.0.as_ref() {
         return push_on_face(recipe, cid, refs, &request.face_ref, host);
     }
-    if add_basic_constraint(recipe, cid, &request.kind, refs)? {
+    if add_basic_constraint(recipe, cid, &request.kind, refs, &request.face_ref)? {
         return Ok(());
     }
     add_pair_constraint(recipe, cid, &request.kind, refs)
@@ -206,10 +206,11 @@ fn add_basic_constraint(
     id: SketchEntityId,
     kind: &str,
     refs: &[u64],
+    face_ref: &str,
 ) -> Result<bool, Error> {
     match kind {
         k if k == GEO3_D_COINCIDENT.0.as_ref() => {
-            push_coincident(recipe, id, require_two(kind, refs)?)
+            push_coincident(recipe, id, require_two(kind, refs)?, face_ref)?
         }
         k if k == GEO3_D_GROUND.0.as_ref() => push_fix(recipe, id, require_one(kind, refs)?),
         k if k == GEO3_D_COLLINEAR.0.as_ref() => {
@@ -221,14 +222,33 @@ fn add_basic_constraint(
     Ok(true)
 }
 
-fn push_coincident(recipe: &mut SpatialSketchRecipe, id: SketchEntityId, [a, b]: [u64; 2]) {
+fn push_coincident(
+    recipe: &mut SpatialSketchRecipe,
+    id: SketchEntityId,
+    [a, b]: [u64; 2],
+    face_ref: &str,
+) -> Result<(), Error> {
+    let external_sketch = parse_external_sketch_ref(face_ref)?;
     recipe.constraints.push(SpatialSketchCoincident {
         id,
         point: SketchEntityId(a),
         curve: SketchEntityId(b),
         hidden: false,
-        external_sketch: None,
+        external_sketch,
     });
+    Ok(())
+}
+
+fn parse_external_sketch_ref(face_ref: &str) -> Result<Option<DocumentSketchId>, Error> {
+    let Some(raw) = face_ref.strip_prefix("planar_sketch:") else {
+        return Ok(None);
+    };
+    let id = raw.parse::<u64>().map_err(|_| {
+        Error(format!(
+            "sketch3d.addConstraint: invalid planar sketch reference {face_ref:?}"
+        ))
+    })?;
+    Ok(Some(DocumentSketchId(id)))
 }
 
 fn push_fix(recipe: &mut SpatialSketchRecipe, id: SketchEntityId, entity: u64) {

@@ -296,7 +296,16 @@ fn select_primary_curve_only(world: &mut BddWorld) {
 #[when("the user clicks the interior control vertex without a modifier")]
 #[given("the interior vertex is selected")]
 fn click_interior_control_vertex(world: &mut BddWorld) {
-    super::constraint_ops::aim_and_click_3d_point(world, [2.0, 2.0, 1.0]);
+    let sid = active_sketch3d_index(world);
+    let target = sketch3d_entities(world, sid)
+        .into_iter()
+        .find(|e| e.kind == SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref())
+        .and_then(|e| e.points?.get(1)?.clone())
+        .filter(|p| p.len() == 3)
+        .map(|p| [p[0], p[1], p[2]])
+        .unwrap_or([2.0, 2.0, 1.0]);
+    super::constraint_ops::aim_and_click_3d_point(world, target);
+    crate::steps::expect::selected(world, 1);
 }
 
 #[then("the context list offers Convert to Interpolation and Insert Vertex")]

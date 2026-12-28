@@ -70,6 +70,7 @@ fn given_line_glyphs_initial_visibility(world: &mut BddWorld, vis: String) {
 #[given("the user selects the spline curve")]
 fn given_select_spline_curve(world: &mut BddWorld) {
     crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [2.25, 0.5, 0.0]);
+    expect::selected(world, 1);
 }
 
 #[given(
@@ -91,6 +92,7 @@ fn given_polygon_vertex_independently_pickable(world: &mut BddWorld) {
 #[given("an interior control vertex is the only selected object")]
 fn given_select_interior_vertex_only(world: &mut BddWorld) {
     crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [1.5, 2.0, 0.0]);
+    expect::selected(world, 1);
 }
 
 fn frame_axis_glyph(world: &mut BddWorld) {
@@ -108,12 +110,27 @@ fn given_select_first_entity(world: &mut BddWorld, entity: String) {
         "axis relation" => {
             frame_axis_glyph(world);
             crate::steps::sketch3d::marks::click(world, 0);
+            crate::steps::sketch3d::marks::selection_is(world, &[true]);
         }
         "spline" => {
-            crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [2.25, 0.5, 0.0]);
+            if count_kind(world, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref()) > 0 {
+                crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(
+                    world,
+                    [2.25, 0.5, 0.0],
+                );
+            } else {
+                crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(
+                    world,
+                    [2.0, 1.5, 0.0],
+                );
+                crate::steps::sketch3d::arc::live::click_control(world, "Show candidates");
+                crate::steps::sketch3d::arc::live::click_control(world, "Curve (");
+            }
+            expect::selected(world, 1);
         }
         "control vertex" => {
             crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [1.5, 2.0, 0.0]);
+            expect::selected(world, 1);
         }
         other => panic!("unexpected spline relation entity {other:?}"),
     }
