@@ -79,15 +79,17 @@ pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
     panel_request,
 });
 
+const INFO_FIELDS: &[&str] = &[
+    "include_bodies",
+    "include_sketches",
+    "include_work",
+    "include_parameters",
+    "model_state",
+    "design_view",
+];
+
 fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    input.not_applicable(&[
-        "include_bodies",
-        "include_sketches",
-        "include_work",
-        "include_parameters",
-        "model_state",
-        "design_view",
-    ]);
+    input.not_applicable(INFO_FIELDS);
     let mut args = json!({
         "sourcePath": input.text(SOURCE)?,
         "style": input.choice("style")?,

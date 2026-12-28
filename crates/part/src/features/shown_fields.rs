@@ -54,9 +54,6 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         derive_panel::COMMAND => derive_panel::is_shown(field, values),
         "Modify.Fillet" => fillet_shows(field, shown),
         "Modify.Chamfer" => chamfer_shows(field, shown),
-        "Modify.MoveBodies" => move_shows(field, shown),
-        "Modify.Sculpt" => field != "solid" || shown.choice("operation", "Fill") != NEW_SOLID,
-        "Modify.Thread" => !matches!(field, "length" | "offset") || shown.is_off("full_length"),
         "Modify.CopyObject" | "Surface.Extend" | "Surface.RuledSurface" | decal::COMMAND => {
             surfacing_or_decal_shows(command, field, shown, values)
         }
@@ -64,6 +61,15 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         revolve::COMMAND | sweep::COMMAND => swept_shows(command, field, shown),
         "Pattern.Mirror" => mirror_shows(field, shown),
         "Pattern.Circular" | "Pattern.Rectangular" => pattern_shows(field, shown),
+        _ => modify_shows(command, field, shown),
+    }
+}
+
+fn modify_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
+    match command {
+        "Modify.MoveBodies" => move_shows(field, shown),
+        "Modify.Sculpt" => field != "solid" || shown.choice("operation", "Fill") != NEW_SOLID,
+        "Modify.Thread" => !matches!(field, "length" | "offset") || shown.is_off("full_length"),
         _ => true,
     }
 }

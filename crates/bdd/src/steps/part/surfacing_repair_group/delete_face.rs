@@ -117,9 +117,7 @@ fn user_clicks_edit(world: &mut BddWorld) {
     let has_delete_face = nodes
         .iter()
         .any(|n| n.role == "dialog" && (n.name == TITLE || n.name == format!("Edit {TITLE}")));
-    let has_edit_btn = nodes
-        .iter()
-        .any(|n| n.role == "button" && n.name == "Edit");
+    let has_edit_btn = nodes.iter().any(|n| n.role == "button" && n.name == "Edit");
     if has_delete_face && !has_edit_btn {
         panel::press(world, "Faces", "button");
     } else {

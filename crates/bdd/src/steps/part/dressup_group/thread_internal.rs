@@ -59,12 +59,18 @@ fn is_thin_plate(world: &BddWorld) -> bool {
     let client = world.client().expect("wire client");
     let bounds = client
         .body()
-        .range_box(&BodyRangeBoxArgs { body_index: 0, ..Default::default() })
+        .range_box(&BodyRangeBoxArgs {
+            body_index: 0,
+            ..Default::default()
+        })
         .expect("body.rangeBox");
     let (Some(min), Some(max)) = (bounds.min, bounds.max) else {
         return false;
     };
-    (0..3).map(|i| max[i] - min[i]).fold(f64::INFINITY, f64::min) < 0.5
+    (0..3)
+        .map(|i| max[i] - min[i])
+        .fold(f64::INFINITY, f64::min)
+        < 0.5
 }
 
 fn aim_camera_at_bore(world: &BddWorld, face_key: &str) {
@@ -80,11 +86,33 @@ fn aim_camera_at_bore(world: &BddWorld, face_key: &str) {
     let o = geom.surface.origin.unwrap_or_else(|| vec![0.0, 0.0, 0.0]);
     let a = geom.surface.axis.unwrap_or_else(|| vec![0.0, 0.0, 1.0]);
     let r = geom.surface.radius.max(0.2);
-    let u = if a[2].abs() < 0.9 { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] };
-    let eye = Point { x: o[0] + (a[0] + u[0]) * r * 3.0, y: o[1] + (a[1] + u[1]) * r * 3.0, z: o[2] + (a[2] + u[2]) * r * 3.0 };
-    let target = Point { x: o[0], y: o[1], z: o[2] };
-    let up = Vector { x: a[0], y: a[1], z: a[2] };
-    let cam = SetCameraArgs { eye, target, up, fov: 0.78, ..Default::default() };
+    let u = if a[2].abs() < 0.9 {
+        [0.0, 0.0, 1.0]
+    } else {
+        [1.0, 0.0, 0.0]
+    };
+    let eye = Point {
+        x: o[0] + (a[0] + u[0]) * r * 3.0,
+        y: o[1] + (a[1] + u[1]) * r * 3.0,
+        z: o[2] + (a[2] + u[2]) * r * 3.0,
+    };
+    let target = Point {
+        x: o[0],
+        y: o[1],
+        z: o[2],
+    };
+    let up = Vector {
+        x: a[0],
+        y: a[1],
+        z: a[2],
+    };
+    let cam = SetCameraArgs {
+        eye,
+        target,
+        up,
+        fov: 0.78,
+        ..Default::default()
+    };
     client.view().set_camera(&cam).expect("view.setCamera");
 }
 
