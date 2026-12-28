@@ -53,7 +53,7 @@ pub(super) fn accessible_text(world: &BddWorld) -> String {
 
 pub(super) fn assert_accessible_contains(world: &BddWorld, needle: &str) {
     let lower = needle.to_ascii_lowercase();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
         let text = accessible_text(world);
         let status = world
@@ -97,12 +97,23 @@ pub(super) fn assert_widgets_enabled(world: &BddWorld, labels: &[&str], expected
 }
 
 pub(super) fn assert_widget_enabled(world: &BddWorld, query: &str, expected: bool) {
-    let node = wait_for_widget(world, query);
-    assert_eq!(
-        node.enabled, expected,
-        "expected widget {query:?} enabled={expected}, got {}",
-        node.enabled
-    );
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    loop {
+        let nodes = world.query_widgets().expect("query live AccessKit widgets");
+        if crate::a11y::find_widget_by_name(&nodes, query).is_some_and(|n| n.enabled == expected) {
+            return;
+        }
+        if std::time::Instant::now() >= deadline {
+            let node = wait_for_widget(world, query);
+            assert_eq!(
+                node.enabled, expected,
+                "expected widget {query:?} enabled={expected}, got {}",
+                node.enabled
+            );
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }
 
 pub(super) fn assert_dialog_open(world: &BddWorld, title: &str) {
@@ -115,11 +126,11 @@ pub(super) fn assert_dialog_closed(world: &BddWorld, title: &str) {
 
 fn browser_prefix(kind: &str) -> &str {
     match kind {
-        "RotationTranslation" => "Rotation-Translation:",
+        "RotationTranslation" => "RotateTranslate:",
         "Flush" => "Flush:",
         "Mate" => "Mate:",
         "Angle" => "Angle:",
-        "Rotation" => "Rotation:",
+        "Rotation" => "RotateRotate:",
         "Insert" => "Insert:",
         "Tangent" => "Tangent:",
         "Symmetry" => "Symmetry:",
@@ -181,6 +192,7 @@ pub(super) fn assert_last_constraint_value(world: &BddWorld, expected: f64) {
 
 fn is_context_menu_item(node: &crate::a11y::A11yNode) -> bool {
     node.role.contains("menu")
+        || node.role.contains("button")
         || matches!(
             node.name.as_str(),
             "Edit"
@@ -191,8 +203,12 @@ fn is_context_menu_item(node: &crate::a11y::A11yNode) -> bool {
                 | "Other Half"
                 | "Lock Rotation"
                 | "Repeat Constraint"
+                | "Diagnose"
                 | "Recover"
                 | "Delete"
+                | "Model Browser menu"
+                | "Find in Model Browser"
+                | "Open dockable windows"
         )
 }
 

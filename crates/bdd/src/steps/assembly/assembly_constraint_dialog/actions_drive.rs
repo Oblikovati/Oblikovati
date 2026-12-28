@@ -146,6 +146,15 @@ pub(super) fn drive_go_end(world: &mut BddWorld) {
 }
 
 pub(super) fn drive_accept(world: &mut BddWorld) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while std::time::Instant::now() < deadline {
+        if let Ok(nodes) = world.query_widgets()
+            && crate::a11y::find_widget_by_name(&nodes, "OK").is_some_and(|n| n.enabled)
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(30));
+    }
     click_widget_live(world, "OK");
     world.assembly.active_dialog = None;
     solve_and_refresh_wire(world);

@@ -83,6 +83,21 @@ pub(in crate::steps::assembly) fn type_into_widget(world: &mut BddWorld, widget:
     world
         .type_text(text)
         .unwrap_or_else(|e| panic!("type {text:?} into {widget:?}: {e}"));
+    let trimmed = text.trim();
+    if !trimmed.is_empty() {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while std::time::Instant::now() < deadline {
+            if let Ok(nodes) = world.query_widgets()
+                && nodes.iter().any(|n| {
+                    n.name.eq_ignore_ascii_case(widget)
+                        && (n.value.contains(trimmed) || n.name.contains(trimmed))
+                })
+            {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+    }
 }
 
 pub(super) use super::viewport_pick::{TargetGeom, pick_occurrence_geometry};

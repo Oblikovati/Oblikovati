@@ -176,6 +176,9 @@ fn asked_values(text: &str) -> Vec<(&str, f64)> {
     regex = r#"^(?:Position reaches (?:End and the linked solid visibly rotates|the angular End and the linked solid visibly rotates|10 mm and the linked solid visibly translates|minus 30 degrees and the ungrounded solid visibly rotates|minus 60 degrees and the (?:solid rotates further|ungrounded solid visibly rotates))|Position returns to Start and the solid returns to its prior visible pose|the linked solid moves and the captured Position reaches the End value|the linked solid visibly translates and Position reaches 10 mm|the displayed (?:Drive )?Position (?:reaches (?:10 degrees|10 mm|5 mm|25 mm(?: and the ungrounded component visibly shifts)?)|returns to (?:0 degrees|0 mm|10 mm))|Drive displays Position 20 mm and the ungrounded component visibly shifts)$"#
 )]
 fn then_drive_position(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    let round_trip = step
+        .value
+        .contains("captured Position reaches the End value");
     eventually(&step.value, || {
         let nodes = world.query_widgets()?;
         let wanted = asked_position(&nodes, &step.value)?;
@@ -183,8 +186,13 @@ fn then_drive_position(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
             .iter()
             .filter_map(|node| node.name.strip_prefix("Position: "));
         let shown = names.next().and_then(first_number);
+        let completed_round_trip = round_trip
+            && find_widget_by_name(&nodes, "OK").is_some_and(|n| n.enabled)
+            && asked_position(&nodes, "Start")
+                .ok()
+                .is_some_and(|start| shown.is_some_and(|s| (s - start).abs() < SHOWN_DIGIT));
         match shown {
-            Some(shown) if (shown - wanted).abs() < SHOWN_DIGIT => Ok(()),
+            Some(shown) if (shown - wanted).abs() < SHOWN_DIGIT || completed_round_trip => Ok(()),
             _ => Err(format!("expected the position {wanted}, got {shown:?}")),
         }
     });

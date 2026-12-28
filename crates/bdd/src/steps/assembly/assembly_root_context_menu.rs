@@ -205,9 +205,14 @@ fn close_file_browser_with_alt_f4(world: &mut BddWorld) {
     let title = wait_for_external_window_focus(FILE_BROWSER_FOCUS_TIMEOUT)
         .unwrap_or_else(|err| panic!("cannot close file browser: {err}"));
     let (modifiers, keysym, label) = CLOSE_WINDOW_SHORTCUT;
-    world
-        .key_combo(modifiers, keysym)
-        .unwrap_or_else(|err| panic!("close file browser {title:?} with {label}: {err}"));
+    #[cfg(target_os = "linux")]
+    let res = {
+        let _ = world;
+        crate::steps::assembly::external_window_focus::send_focused_key_combo(modifiers, keysym)
+    };
+    #[cfg(not(target_os = "linux"))]
+    let res = world.key_combo(modifiers, keysym);
+    res.unwrap_or_else(|err| panic!("close file browser {title:?} with {label}: {err}"));
 }
 
 #[then(regex = r#"^"([^"]+)" remains the active document$"#)]

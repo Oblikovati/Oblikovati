@@ -9,9 +9,6 @@ use crate::{
 };
 use imgui::{MouseButton, StyleColor};
 
-/// Commands that this version does not have; they stay visible and disabled.
-const LATER_ROWS: [&str; 1] = ["Recover"];
-
 impl ComponentRows<'_> {
     /// Constraints and joints; example: in the Relationships folder of an assembly.
     pub(crate) fn relationships(
@@ -67,10 +64,6 @@ impl ComponentRows<'_> {
                 actions.push(self.relationship_action(row, entry.choice));
             }
         }
-        self.ui.separator();
-        for label in LATER_ROWS {
-            self.ui.menu_row_config(label).enabled(false).build();
-        }
     }
 
     fn relationship_action(
@@ -110,11 +103,12 @@ fn switch(
 
 /// The rows that a constraint and a joint have.
 fn change_entries(row: &GuiBrowserRelationship, can_change: bool) -> Vec<MenuEntry> {
-    use GuiRelationshipChoice::{Diagnose, Drive, Edit, Modify, Show, Suppress};
+    use GuiRelationshipChoice::{Diagnose, Drive, Edit, Modify, Recover, Show, Suppress};
     let (sup, shown) = (row.suppressed, row.shown);
     let mut entries = vec![entry("Edit", can_change, Edit)];
     if !row.healthy {
         entries.push(entry("Diagnose", can_change, Diagnose));
+        entries.push(entry("Recover", can_change, Recover));
     }
     if row.drives || row.guards.is_none() {
         let drive_ok = can_change && row.drives && (row.guards.is_none() || !sup);

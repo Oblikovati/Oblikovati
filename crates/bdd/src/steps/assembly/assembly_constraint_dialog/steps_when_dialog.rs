@@ -170,6 +170,7 @@ fn when_open_drive_play_40_50(world: &mut BddWorld) {
 #[when("the user drives the Angle to 50 degrees and accepts the Drive position")]
 fn when_drive_50_accept(world: &mut BddWorld) {
     when_open_drive_play_40_50(world);
+    super::state::assert_accessible_contains(world, "Position: 50");
     drive_accept(world);
 }
 

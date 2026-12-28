@@ -78,7 +78,24 @@ pub(super) fn pick_occurrence_geometry(world: &mut BddWorld, occ_index: usize, t
         }
     };
     let world_pt = transform_point(&chosen_occ.transform.cells, local);
-    let pt = pixel_of(world, world_pt);
+    // Wait for the assembly dialog to reappear after switching back from the part document.
+    if let Some(dlg) = world.assembly.active_dialog.clone() {
+        crate::steps::assembly::helpers::wait_for_widget(world, &dlg);
+    }
+    let mut pt = pixel_of(world, world_pt);
+    if is_outside_viewport(world, pt) {
+        for _ in 0..10 {
+            if !is_outside_viewport(world, pt) {
+                break;
+            }
+            if let Some(win) = world.shell.os_window.as_ref() {
+                let [left, top, width, height] = win.bounds;
+                let _ = world.scroll_at(left + width * 5 / 10, top + height * 5 / 10, -2);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            pt = pixel_of(world, world_pt);
+        }
+    }
     uncover(world, pt);
     world.click_at(pt).unwrap_or_else(|e| {
         panic!(
@@ -86,6 +103,17 @@ pub(super) fn pick_occurrence_geometry(world: &mut BddWorld, occ_index: usize, t
             chosen_occ.name
         )
     });
+}
+
+fn is_outside_viewport(world: &BddWorld, pt: [i16; 2]) -> bool {
+    let Some(win) = world.shell.os_window.as_ref() else {
+        return false;
+    };
+    let [left, top, width, height] = win.bounds;
+    pt[0] < left + width * 3 / 10
+        || pt[0] > left + width - 20
+        || pt[1] < top + 120
+        || pt[1] > top + height - 40
 }
 
 /// Pick a planar face on the occurrence that does NOT have a curved face (fallback to `occ_index`).
@@ -234,7 +262,7 @@ fn pick_planar_face_point(
 ) -> [f64; 3] {
     let faces = topology(world, |b| b.faces.unwrap_or_default());
     let eye = [camera.eye.x, camera.eye.y, camera.eye.z];
-    let mut candidates: Vec<(f64, [f64; 3])> = Vec::new();
+    let mut candidates: Vec<(f64, [f64; 3], [f64; 3])> = Vec::new();
     for face in &faces {
         let surf = face_surface(world, face);
         if surf.kind != "plane" {
@@ -245,25 +273,29 @@ fn pick_planar_face_point(
             continue;
         }
         let center = average_triangle_centers(&tris);
-        let normal = surf
-            .normal
-            .as_deref()
-            .filter(|n| n.len() >= 3)
-            .map(|n| [n[0], n[1], n[2]])
-            .unwrap_or_else(|| triangle_normal(&tris[0]));
+        let normal = triangle_normal(&tris[0]);
         let w_pt = transform_point(&occ.transform.cells, center);
         let w_norm = transform_dir(&occ.transform.cells, normal);
         let to_eye = normalize(sub(eye, w_pt));
         let facing = dot(w_norm, to_eye);
         if facing > 0.05 {
-            candidates.push((facing, center));
+            candidates.push((facing, center, w_norm));
         }
     }
     candidates.sort_by(|a, b| b.0.total_cmp(&a.0));
+    if nth > 0
+        && let Some((_, _, first_n)) = candidates.first()
+        && let Some((_, pt, _)) = candidates
+            .iter()
+            .skip(1)
+            .find(|(_, _, n)| dot(*first_n, *n).abs() < 0.9)
+    {
+        return *pt;
+    }
     candidates
         .get(nth)
         .or_else(|| candidates.first())
-        .map(|(_, pt)| *pt)
+        .map(|(_, pt, _)| *pt)
         .unwrap_or([0.0, 0.0, 0.0])
 }
 
@@ -285,7 +317,9 @@ fn pick_curved_face_point(
             let w_pt = transform_point(&occ.transform.cells, center);
             let w_norm = transform_dir(&occ.transform.cells, triangle_normal(&tri));
             let to_eye = normalize(sub(eye, w_pt));
-            let score = dot(w_norm, to_eye).abs() - length(sub(eye, w_pt)) * 1e-3;
+            let facing = dot(w_norm, to_eye);
+            let front_bonus = if facing > 0.05 { 10.0 } else { 0.0 };
+            let score = front_bonus + facing.abs() - length(sub(eye, w_pt)) * 1e-3;
             if best.is_none_or(|(s, _)| score > s) {
                 best = Some((score, center));
             }
@@ -370,7 +404,7 @@ fn evaluate_edge_samples(world: &BddWorld, edge: &BodyEntity, closed: bool) -> V
     };
     let [start, end] = eval(None).param_range;
     let shares: &[f64] = if closed {
-        &[0.0, 0.25, 0.5, 0.75]
+        &[0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875]
     } else {
         &[0.5]
     };

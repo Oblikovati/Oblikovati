@@ -370,7 +370,7 @@ pub(super) fn add_rigid_joint_wire(world: &mut BddWorld) {
         .add_rigid(&AddJointArgs {
             a: geom_ref(a, "Center Point"),
             b: geom_ref(b, "Center Point"),
-            gap: 0.0,
+            gap: 1.0,
             flip: false,
         })
         .expect("assemblyJoints.addRigid should succeed");

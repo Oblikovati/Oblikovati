@@ -303,6 +303,7 @@ fn given_open_drive_move_60(world: &mut BddWorld) {
     open_drive_for(world, "Angle");
     drive_set_end(world, "60 deg");
     drive_play_forward(world);
+    super::state::assert_accessible_contains(world, "Position: 60");
 }
 
 #[given("the user drives the Angle to 5 degrees and accepts the position in a prior Drive session")]
@@ -311,6 +312,7 @@ fn given_drive_angle_to_5_accept(world: &mut BddWorld) {
     drive_set_start(world, "40 deg");
     drive_set_end(world, "5 deg");
     drive_play_backward(world);
+    super::state::assert_accessible_contains(world, "Position: 5");
     drive_accept(world);
 }
 
