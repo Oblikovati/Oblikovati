@@ -281,6 +281,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(mode) = self.frame.section_view.active_section else {
             return;
         };
+        for draft in &mut self.frame.section_planes {
+            bake_section_plane_draft(draft);
+        }
         let stage = if mode == GuiSectionViewMode::Half {
             GuiSectionStage::EditPlane1
         } else {
@@ -296,7 +299,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(mode) = self.frame.section_view.existing_prompt_mode.take() else {
             return;
         };
+        if self.workspace.active_document_id().is_some() {
+            let _ = self.workspace.set_active_part_section_view(None, &[]);
+        }
         self.start_section_view_pick(mode);
+        self.sync_live_clipping_from_workspace();
         self.frame
             .shown_once_prompts
             .remove(&ApplicationPrompt::ExistingSectionView);
@@ -322,7 +329,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = format!("Select a plane or face for {}", mode.label());
     }
 
-    fn active_doc_raw(&self) -> u64 {
+    pub(super) fn active_doc_raw(&self) -> u64 {
         self.workspace
             .active_document_id()
             .map_or(0, DocumentId::raw)
@@ -371,6 +378,16 @@ pub(super) fn apply_origin_plane_axes(
             draft.u_axis = [1.0, 0.0, 0.0];
         }
     }
+}
+
+fn bake_section_plane_draft(draft: &mut SectionPlaneDraft) {
+    let [origin, normal, u_axis] = draft.to_transformed_axes();
+    draft.origin = origin;
+    draft.normal = normal;
+    draft.u_axis = u_axis;
+    draft.offset_mm = 0.0;
+    draft.angle_deg = 0.0;
+    draft.flipped = false;
 }
 
 fn gui_mode_to_wire(mode: GuiSectionViewMode) -> &'static str {
