@@ -51,6 +51,9 @@ pub(super) fn draw_control(
     let bg = ui.style_color(StyleColor::WindowBg);
     let paint = cube_paint(bg);
     let params = CubeDrawParams::new(axes, layout, origin, faces, hit);
+    let side = layout.center[0] * 2.;
+    let cube_bounds = [origin[0], origin[1], origin[0] + side, origin[1] + side];
+    crate::declarative::accessible_values::record_annotation("ViewCube", "", cube_bounds, None);
     draw_cube_geometry(ui, &params, &paint, opacity);
     draw_cube_labels(ui, layout.half, faces, &paint, bg[0] > 0.5, opacity[0]);
 }
@@ -118,6 +121,41 @@ fn draw_cube_hit(ui: &Ui, list: &imgui::DrawListMut, hit: &hotspots::CubeHit, ch
     list.add_polyline(hit.outline(), faded(accent, chrome))
         .thickness(1.5)
         .build();
+    let label = match hit.command {
+        GuiOrientCommand::Face(face) => format!("ViewCube Hover: {}", face.label()),
+        GuiOrientCommand::Bevel(dir) => {
+            let axes = dir.iter().filter(|&&v| v != 0).count();
+            if axes >= 3 {
+                "ViewCube Hover: Corner".to_owned()
+            } else {
+                "ViewCube Hover: Edge".to_owned()
+            }
+        }
+        GuiOrientCommand::Corner { .. } => "ViewCube Hover: Corner".to_owned(),
+        GuiOrientCommand::Step(_) | GuiOrientCommand::Roll { .. } => {
+            "ViewCube Hover: Control".to_owned()
+        }
+    };
+    if let Some(first) = hit.regions.first() {
+        let mut min_x = first[0][0];
+        let mut min_y = first[0][1];
+        let mut max_x = first[0][0];
+        let mut max_y = first[0][1];
+        for quad in &hit.regions {
+            for &[x, y] in quad {
+                min_x = min_x.min(x);
+                min_y = min_y.min(y);
+                max_x = max_x.max(x);
+                max_y = max_y.max(y);
+            }
+        }
+        crate::declarative::accessible_values::record_annotation(
+            &label,
+            "",
+            [min_x, min_y, max_x, max_y],
+            None,
+        );
+    }
 }
 
 fn draw_cube_chrome(
@@ -130,7 +168,14 @@ fn draw_cube_chrome(
 ) {
     let at = |point: [f32; 2]| [origin[0] + point[0], origin[1] + point[1]];
     let ink = faded(ui.style_color(StyleColor::Text), chrome);
-    draw_home(list, at(layout.home), ink);
+    let home = at(layout.home);
+    draw_home(list, home, ink);
+    crate::declarative::accessible_values::record_annotation(
+        "Home",
+        "",
+        [home[0] - 8., home[1] - 8., home[0] + 8., home[1] + 8.],
+        None,
+    );
     let [x, y] = at(layout.menu);
     list.add_triangle([x - 4., y - 2.], [x + 4., y - 2.], [x, y + 2.], ink)
         .filled(true)
@@ -168,6 +213,17 @@ fn draw_face_label(ui: &Ui, shown: &ShownFace, half: f32, color: [f32; 4]) {
         .label_basis(half)
         .map(|edge| edge.map(|component| component * scale));
     crate::widget_abi::projected_text(ui, center, color, &label, basis);
+    crate::declarative::accessible_values::record_annotation(
+        &label,
+        "",
+        [
+            center[0] - 10.,
+            center[1] - 8.,
+            center[0] + 10.,
+            center[1] + 8.,
+        ],
+        None,
+    );
 }
 
 struct CubePaint {

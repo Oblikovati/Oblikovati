@@ -109,6 +109,7 @@ fn then_behaviour_stays_magnified(world: &mut BddWorld) {
 #[given("a rectangular block is active in the MCAD Software in upright Front view")]
 fn given_behaviour_block_upright_front(world: &mut BddWorld) {
     ensure_live_part(world);
+    set_view_orientation(world, orientation_from_text("front"));
     assert_camera_valid(world);
 }
 
@@ -121,7 +122,9 @@ fn given_behaviour_upright_off(world: &mut BddWorld) {
 #[when("I enable keep model upright and confirm the options")]
 #[when("the user enables keep model upright and confirms the options")]
 fn when_behaviour_enable_upright(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("right"));
+    open_orientation_options(world);
+    live_controls::click(world, "check box", "Keep model upright");
+    confirm_orientation_options(world);
 }
 
 #[then("the Front view and its label rotate by a quarter turn in the screen plane")]
@@ -137,14 +140,15 @@ fn then_behaviour_block_visible(world: &mut BddWorld) {
 
 #[then("keep model upright is checked")]
 fn then_behaviour_upright_checked(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::widget_checked(world, &["Keep model upright"], true);
 }
 
 #[when("I clear keep model upright and confirm the options")]
 #[when("the user clears keep model upright and confirms the options")]
 fn when_behaviour_clear_upright(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("right"));
+    open_orientation_options(world);
+    live_controls::click(world, "check box", "Keep model upright");
+    confirm_orientation_options(world);
 }
 
 #[given("the orientation control is in the Top Right position")]
@@ -156,13 +160,16 @@ fn given_behaviour_in_top_right(world: &mut BddWorld) {
 #[when("I set the orientation control position to Bottom Right and confirm")]
 #[when("the user sets the orientation control position to Bottom Right and confirms")]
 fn when_behaviour_to_bottom_right(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("bottom"));
+    open_orientation_options(world);
+    choose_orientation_combo(world, "On-screen Position", "Bottom Right");
+    confirm_orientation_options(world);
 }
 
 #[then("the orientation control appears near the lower-right viewport corner")]
 #[then("the navigation bar appears above it on the right")]
 fn then_behaviour_lower_right(world: &mut BddWorld) {
-    expect::standard_view(world, "right");
+    expect::text_shown(world, &["ViewCube", "Navigation Bar"]);
+    expect::solid_visible(world);
 }
 
 #[then("the part view remains visible")]
@@ -179,19 +186,24 @@ fn then_behaviour_position_shown(world: &mut BddWorld) {
 #[when("I set the position to Bottom Left and confirm")]
 #[when("the user sets the position to Bottom Left and confirms")]
 fn when_behaviour_to_bottom_left(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("bottom"));
+    open_orientation_options(world);
+    choose_orientation_combo(world, "On-screen Position", "Bottom Left");
+    confirm_orientation_options(world);
 }
 
 #[then("the orientation control appears near the lower-left viewport corner")]
 #[then("the navigation bar appears above it on the left")]
 fn then_behaviour_lower_left(world: &mut BddWorld) {
-    expect::standard_view(world, "left");
+    expect::text_shown(world, &["ViewCube", "Navigation Bar"]);
+    expect::solid_visible(world);
 }
 
 #[when("I restore the position to Top Right and confirm")]
 #[when("the user restores the position to Top Right and confirms")]
 fn when_behaviour_restore_top_right(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("top"));
+    open_orientation_options(world);
+    choose_orientation_combo(world, "On-screen Position", "Top Right");
+    confirm_orientation_options(world);
 }
 
 #[given("no model geometry is selected")]
@@ -208,7 +220,30 @@ fn then_behaviour_lock_off(world: &mut BddWorld) {
 #[when("I close the menu and select a visible face of the block")]
 #[when("the user closes the menu and selects a visible face of the block")]
 fn when_behaviour_select_a_face(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    tap_live_key(world, "Escape");
+    expect::menu_open(world, false);
+    let [px, py] = crate::steps::part::part_viewport_center(world);
+    let points = [
+        crate::steps::shell::ribbon_panels::face_of_block(world),
+        [px, py],
+        [px - 30, py - 40],
+        [px + 30, py - 30],
+        [px - 40, py + 30],
+        [px + 40, py + 20],
+    ];
+    for pt in points {
+        let _ = world.click_at(pt);
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        if world
+            .client()
+            .expect("wire client")
+            .model()
+            .selection()
+            .is_ok_and(|s| s.count > 0)
+        {
+            return;
+        }
+    }
 }
 
 #[then("Lock to Current Selection is available")]
@@ -221,7 +256,7 @@ fn then_behaviour_lock_on(world: &mut BddWorld) {
 #[when("I choose Lock to Current Selection again")]
 #[when("the user chooses Lock to Current Selection again")]
 fn when_behaviour_choose_lock(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    live_controls::click_menu_row(world, "Lock to Current Selection");
 }
 
 #[then("a lock indicator appears beside the orientation control")]

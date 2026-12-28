@@ -124,13 +124,20 @@ pub(crate) fn set_view_orientation(world: &BddWorld, orientation: ViewOrientatio
 
 /// Right-click the ViewCube above (or below) the Navigation Bar to open its context menu.
 pub(crate) fn open_orientation_menu(world: &mut BddWorld) {
-    let nav = live_controls::await_control(world, "button", "Navigation Wheel");
-    let [bx, by, bw, _bh] = nav.bounds.expect("Navigation Wheel bounds");
-    let cx = bx + bw / 2;
-    let pos = if by > 240 {
-        [cx, by - 55]
+    let pos = if let Some(cube) = live_controls::nodes(world)
+        .into_iter()
+        .find(|n| n.name == "ViewCube" && n.bounds.is_some())
+    {
+        live_controls::center(&cube)
     } else {
-        [cx, by + 220]
+        let nav = live_controls::await_control(world, "button", "Navigation Wheel");
+        let [bx, by, bw, _bh] = nav.bounds.expect("Navigation Wheel bounds");
+        let cx = bx + bw / 2;
+        if by > 240 {
+            [cx, by - 55]
+        } else {
+            [cx, by + 220]
+        }
     };
     world
         .right_click_at(pos)

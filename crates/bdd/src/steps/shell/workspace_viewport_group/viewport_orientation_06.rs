@@ -94,13 +94,14 @@ fn when_steps_choose_automatic(world: &mut BddWorld) {
 #[given("the viewport orientation control displays the Front view")]
 fn given_wireframe_front_view(world: &mut BddWorld) {
     ensure_live_part(world);
+    set_view_orientation(world, orientation_from_text("front"));
     assert_camera_valid(world);
 }
 
 #[when("the user inspects the visible orientation face")]
 #[when("the user inspects the viewport corners")]
 fn when_wireframe_inspect_viewport(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    assert_camera_valid(world);
 }
 
 #[then("the square face is labeled FRONT in uppercase")]
