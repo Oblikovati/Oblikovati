@@ -72,14 +72,52 @@ pub(super) fn format_controls(
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    draw_grid(
-        (ui, origin, state, icons),
-        &[
-            ("Construction", "Sketch3D.Construction"),
-            ("Driven Dimension", "Sketch3D.DrivenDimension"),
-        ],
-        actions,
-    );
+    for (idx, entry) in format_entries(icons).into_iter().enumerate() {
+        draw_format_entry((ui, origin, idx), entry, (state, icons), actions);
+    }
+}
+
+type FormatEntry = (&'static str, GuiShellAction, Option<bool>);
+
+fn format_entries(icons: &crate::icons::GuiRibbonIcons) -> [FormatEntry; 3] {
+    use GuiShellAction as A;
+    [
+        ("Construction", A::Command("Sketch3D.Construction"), None),
+        (
+            "Center Point",
+            A::ToggleCenterPointFormat,
+            Some(icons.spatial_center_point),
+        ),
+        (
+            "Driven Dimension",
+            A::Command("Sketch3D.DrivenDimension"),
+            None,
+        ),
+    ]
+}
+
+fn draw_format_entry(
+    (ui, origin, idx): (&Ui, [f32; 2], usize),
+    (label, act, checked): (&str, GuiShellAction, Option<bool>),
+    (state, icons): (&GuiCommandState, &crate::icons::GuiRibbonIcons),
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let (pos, size) = format_cell(icons, idx);
+    icons.cursor(ui, origin, pos);
+    match checked {
+        Some(checked) => {
+            icons.command_toggle_button(ui, (label, act), (state, size, checked), actions)
+        }
+        None => icons.command_button(ui, label, act, state, size, actions),
+    }
+}
+
+fn format_cell(icons: &crate::icons::GuiRibbonIcons, index: usize) -> ([f32; 2], [f32; 2]) {
+    if icons.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal {
+        ([0., index as f32 * 22.], [108., 20.])
+    } else {
+        icons.appearance.cell(index)
+    }
 }
 
 pub(super) fn pattern_controls(

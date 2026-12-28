@@ -379,6 +379,21 @@ fn a_design_view_can_be_activated_saved_and_locked() {
         locked: true,
     };
     assert!(asks(&probe.choose("Front", "Lock"), &lock));
+    if let Some(views) = probe
+        .request
+        .commands
+        .browser
+        .as_mut()
+        .and_then(|b| b.part_design_views.as_mut())
+    {
+        for view in views.views.iter_mut() {
+            if view.id == 3 {
+                view.locked = true;
+            }
+        }
+    }
+    let locked_note = probe.find("Front (Locked)");
+    assert_eq!(locked_note.value.as_deref(), Some("Locked"));
 }
 
 #[test]

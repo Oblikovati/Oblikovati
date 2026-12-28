@@ -125,10 +125,8 @@ fn define(world: &mut BddWorld) {
 }
 
 #[then("the dialog expands to show a color field, brightness control and color preview")]
-fn expanded(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the dialog expands to show a color field, brightness control and color preview",
-    );
+fn expanded(world: &mut BddWorld) {
+    expect::text_shown(world, &["Color Field", "Brightness", "Color Preview"]);
 }
 
 #[then("it shows hue, saturation, luminance and red, green and blue fields")]

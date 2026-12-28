@@ -84,6 +84,8 @@ pub(crate) struct EngineFrameState {
     pub(crate) workspaces: crate::application::document_creation::workspaces::DocumentWorkspaces,
     /// Modifier state across frames: a modifier and Tab can arrive in different frames.
     pub(crate) modifiers_held: crate::GuiModifiers,
+    pub(crate) spatial_sketch: Option<oblikovati_foundation::DocumentSketchId>,
+    pub(crate) last_host_center_point: bool,
     #[cfg(test)]
     _test_context_lease: crate::context_lease::ContextLease,
 }
@@ -102,6 +104,8 @@ impl EngineFrameState {
             known_documents: Vec::new(),
             workspaces: Default::default(),
             modifiers_held: Default::default(),
+            spatial_sketch: None,
+            last_host_center_point: false,
             #[cfg(test)]
             _test_context_lease,
         }

@@ -46,8 +46,32 @@ fn document_previews(world: &mut BddWorld) {
 }
 
 #[then("the upper document region shows labeled appearance previews")]
-fn document_previews_2(_world: &mut BddWorld) {
-    expect::not_implemented("the upper document region shows labeled appearance previews");
+fn document_previews_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["Document Appearances", "Library Appearances"]);
+    crate::steps::shell::live_controls::eventually("document appearance previews", || {
+        let nodes = crate::steps::shell::live_controls::nodes(world);
+        let doc_y = nodes
+            .iter()
+            .find(|n| n.name == "Document Appearances")
+            .and_then(|n| n.bounds)
+            .map(|b| b[1])
+            .ok_or_else(|| "Document Appearances heading missing".to_owned())?;
+        let lib_y = nodes
+            .iter()
+            .find(|n| n.name == "Library Appearances")
+            .and_then(|n| n.bounds)
+            .map(|b| b[1])
+            .ok_or_else(|| "Library Appearances heading missing".to_owned())?;
+        let has_preview = nodes.iter().any(|n| {
+            n.role == "list item"
+                && !n.name.is_empty()
+                && !n.value.is_empty()
+                && n.bounds.is_some_and(|b| b[1] > doc_y && b[1] < lib_y)
+        });
+        has_preview
+            .then_some(())
+            .ok_or_else(|| "expected labeled appearance preview in document region".to_owned())
+    });
 }
 
 #[then("the lower library region shows a category tree and labeled appearance thumbnails")]
@@ -58,8 +82,23 @@ fn library_previews(world: &mut BddWorld) {
 }
 
 #[then("preview tiles can show different colors, finishes and textures")]
-fn rendered_finishes(_world: &mut BddWorld) {
-    expect::not_implemented("preview tiles can show different colors, finishes and textures");
+fn rendered_finishes(world: &mut BddWorld) {
+    assert_appearances_listed(world);
+    capture_viewport_frame(world, "appearance-browser-finishes");
+    crate::steps::shell::live_controls::eventually("distinct appearance previews", || {
+        let nodes = crate::steps::shell::live_controls::nodes(world);
+        let distinct: std::collections::BTreeSet<&str> = nodes
+            .iter()
+            .filter(|n| n.role == "list item" && !n.value.is_empty())
+            .map(|n| n.name.as_str())
+            .collect();
+        (distinct.len() >= 2).then_some(()).ok_or_else(|| {
+            format!(
+                "expected at least 2 distinct appearance preview tiles, got {}",
+                distinct.len()
+            )
+        })
+    });
 }
 
 #[given(expr = "the document has no appearance matching {string}")]

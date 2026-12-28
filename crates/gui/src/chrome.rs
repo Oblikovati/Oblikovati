@@ -269,6 +269,23 @@ pub(crate) fn command_control(
     finish_command_control(ui, label, action, state, clicked, actions);
 }
 
+pub(crate) fn command_toggle_control(
+    ui: &Ui,
+    label: &str,
+    action: GuiShellAction,
+    (state, checked): (&GuiCommandState, bool),
+    actions: &mut Vec<GuiShellAction>,
+    draw: impl FnOnce() -> bool,
+) {
+    let enabled = action.enabled(state);
+    let disabled = ui.begin_disabled(!enabled);
+    let clicked = draw();
+    let role = crate::GuiAccessibleRole::Button;
+    crate::accessibility::record_last_item_checked(ui, role, label, enabled, Some(checked));
+    drop(disabled);
+    finish_command_control(ui, label, action, state, clicked, actions);
+}
+
 fn finish_command_control(
     ui: &Ui,
     label: &str,

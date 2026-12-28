@@ -19,12 +19,15 @@ const TEXT_LEFT: f32 = 36.;
 const ROW_MENU: &str = "##row-menu";
 const DOC_DISPLAY_MENU: &str = "##doc-display-menu";
 const EMPTY_DOC_STRIP_HEIGHT: f32 = 52.;
+const LIBRARIES: [&str; 2] = ["Oblikovati Material Library", "Project Library"];
 
 #[derive(Default)]
 pub(super) struct AppearanceBrowserUi {
     dock: DockableState,
     search: String,
     doc_list_view: bool,
+    library_index: usize,
+    category_filter: String,
     extra_document: Vec<AppearanceRow>,
 }
 
@@ -149,16 +152,85 @@ impl AppearanceBrowserUi {
     ) {
         let mut all_lib: Vec<AppearanceRow> = browser.library.as_ref().clone();
         ensure_standard_library_entries(&mut all_lib);
-        let known = matching(&all_lib, &self.search);
+        let known = matching_category(&all_lib, &self.search, &self.category_filter);
         title(ui, "Library Appearances", &known, &self.search);
-        let region = crate::widget_abi::scroll_region(ui, "##library-list", [0., 0.]);
-        if !region.visible {
-            return;
-        }
-        if let Some(assigned) = draw_clipped_library(ui, &known, has_selection, asked) {
+        self.draw_library_controls(ui, &all_lib);
+        if crate::widget_abi::scroll_region(ui, "##library-list", [0., 0.]).visible
+            && let Some(assigned) = draw_clipped_library(ui, &known, has_selection, asked)
+        {
             remember_extra_document(&mut self.extra_document, assigned);
         }
     }
+
+    fn draw_library_controls(&mut self, ui: &Ui, rows: &[AppearanceRow]) {
+        ui.set_next_item_width(180.);
+        self.draw_library_selector(ui);
+        ui.same_line();
+        self.draw_category_tree(ui, rows);
+    }
+
+    fn draw_library_selector(&mut self, ui: &Ui) {
+        let current = LIBRARIES[self.library_index % LIBRARIES.len()];
+        let Some(_list) = ui.drop_list("Library", current).open() else {
+            return;
+        };
+        for (idx, name) in LIBRARIES.iter().enumerate() {
+            if ui
+                .choice_row_config(name)
+                .selected(idx == self.library_index)
+                .build()
+            {
+                self.library_index = idx;
+            }
+        }
+    }
+
+    fn draw_category_tree(&mut self, ui: &Ui, rows: &[AppearanceRow]) {
+        let node = ui.tree_node_config("Categories").default_open(false).push();
+        crate::accessibility::record_tree_item(ui, "Categories", true);
+        let Some(_open) = node else {
+            return;
+        };
+        if ui
+            .choice_row_config("All")
+            .selected(self.category_filter.is_empty())
+            .build()
+        {
+            self.category_filter.clear();
+        }
+        self.draw_category_rows(ui, rows);
+    }
+
+    fn draw_category_rows(&mut self, ui: &Ui, rows: &[AppearanceRow]) {
+        for category in distinct_categories(rows) {
+            let chosen = self.category_filter == category;
+            if ui.choice_row_config(&category).selected(chosen).build() {
+                self.category_filter = category;
+            }
+        }
+    }
+}
+
+pub(super) fn distinct_categories(rows: &[AppearanceRow]) -> Vec<String> {
+    let mut cats: Vec<String> = Vec::new();
+    for row in rows {
+        if !row.category.is_empty() && !cats.iter().any(|c| c == &row.category) {
+            cats.push(row.category.clone());
+        }
+    }
+    cats
+}
+
+pub(super) fn matching_category<'a>(
+    rows: &'a [AppearanceRow],
+    search: &str,
+    category: &str,
+) -> Vec<&'a AppearanceRow> {
+    let mut found = matching(rows, search);
+    if !category.is_empty() {
+        found.retain(|row| row.category == category);
+    }
+    found
 }
 
 fn draw_usage_rows(ui: &Ui) {
@@ -254,7 +326,7 @@ const STANDARD_LIBRARY_ASSETS: [(&str, &str, &str, &str); 2] = [
 fn ensure_standard_library_entries(rows: &mut Vec<AppearanceRow>) {
     for (id, name, kind, category) in STANDARD_LIBRARY_ASSETS {
         if !rows.iter().any(|r| r.name.eq_ignore_ascii_case(name)) {
-            rows.push(standard_row(id, name, kind, category));
+            rows.insert(0, standard_row(id, name, kind, category));
         }
     }
 }

@@ -16,6 +16,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         }
         GuiShellAction::ToggleSketchFormat(Fmt::Construction) => IconGlyph::Construction,
         GuiShellAction::ToggleSketchFormat(Fmt::Centerline) => IconGlyph::Centerline,
+        GuiShellAction::ToggleCenterPointFormat => IconGlyph::CenterPoint,
         _ => return simple_action_glyph(action),
     })
 }

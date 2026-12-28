@@ -65,3 +65,26 @@ fn a_check_row_asks_only_when_it_changes_the_window() {
     assert_eq!(Ask::toggled(true, false), Some(close));
     assert_eq!(Ask::toggled(true, true), None);
 }
+
+#[test]
+fn browser_category_tree_deduplicates_and_filters_rows() {
+    use super::browser::{distinct_categories, matching_category};
+    use oblikovati_command_core::AppearanceRow;
+    let row = |id: &str, name: &str, category: &str| AppearanceRow {
+        id: id.into(),
+        name: name.into(),
+        kind: "Metal".into(),
+        category: category.into(),
+        in_document: false,
+        picture: Default::default(),
+    };
+    let rows = vec![
+        row("a", "Brass Polished", "Brass"),
+        row("b", "Brass Satin", "Brass"),
+        row("c", "Aluminum 6061", "Aluminum"),
+    ];
+    assert_eq!(distinct_categories(&rows), vec!["Brass", "Aluminum"]);
+    assert_eq!(matching_category(&rows, "brass", "").len(), 2);
+    assert_eq!(matching_category(&rows, "", "Aluminum").len(), 1);
+    assert_eq!(matching_category(&rows, "brass", "Aluminum").len(), 0);
+}

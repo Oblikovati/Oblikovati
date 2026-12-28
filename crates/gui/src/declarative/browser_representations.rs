@@ -20,6 +20,7 @@ pub(crate) struct RepresentationRows<'a> {
 struct Row<'a> {
     label: &'a str,
     active: bool,
+    locked: bool,
     /// The host keeps the names of the rows that each part has.
     renamable: bool,
     activate: GuiBrowserChoice,
@@ -129,8 +130,9 @@ impl<'a> RepresentationRows<'a> {
 
     fn draw_representation_item(&self, row: &Row<'_>) {
         let mark = if row.active { " (Active)" } else { "" };
+        let lock = if row.locked { " (Locked)" } else { "" };
         self.ui
-            .choice_row_config(format!("{}{mark}###row", row.label))
+            .choice_row_config(format!("{}{mark}{lock}###row", row.label))
             .selected(row.active)
             .build();
         let role = crate::GuiAccessibleRole::TreeItem;
@@ -141,6 +143,9 @@ impl<'a> RepresentationRows<'a> {
             true,
             Some(row.active),
         );
+        if row.locked {
+            record_lock_annotation(self.ui, row.label);
+        }
     }
 
     fn menu(&mut self, row: &Row<'_>, actions: &mut Vec<GuiShellAction>) {
@@ -197,10 +202,18 @@ impl<'a> RepresentationRows<'a> {
     }
 }
 
+fn record_lock_annotation(ui: &Ui, label: &str) {
+    let (min, max) = (ui.item_rect_min(), ui.item_rect_max());
+    let name = format!("{label} (Locked)");
+    let bounds = [min[0], min[1], max[0], max[1]];
+    crate::declarative::accessible_values::record_annotation(&name, "Locked", bounds, None);
+}
+
 fn state_row(member: &GuiModelStateMember, active: bool) -> Row<'_> {
     Row {
         label: &member.name,
         active,
+        locked: false,
         renamable: !member.primary,
         activate: GuiBrowserChoice::ActivateModelState(member.id),
         copy: GuiBrowserChoice::CopyModelState(member.id),
@@ -213,6 +226,7 @@ fn view_row(view: &GuiPartDesignView) -> Row<'_> {
     Row {
         label: &view.name,
         active: view.active,
+        locked: view.locked,
         renamable: !view.built_in,
         activate: GuiBrowserChoice::ActivatePartView(view.id),
         copy: GuiBrowserChoice::CopyPartView(view.id),

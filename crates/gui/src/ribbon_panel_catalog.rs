@@ -114,6 +114,7 @@ impl RibbonPanel {
         matches!(
             self,
             Self::Exit
+                | Self::Sketch3DFormat
                 | Self::Sketch3DExit
                 | Self::FreeformExit
                 | Self::AnalysisExit

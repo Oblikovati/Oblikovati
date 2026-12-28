@@ -143,6 +143,7 @@ impl<'ui> FeatureCtx<'ui, '_> {
         drop(muted);
         let label = crate::browser::browser_art::tree_label_anchor(self.ui);
         crate::browser::browser_art::prefix(self.ui, view, crate::icons::IconGlyph::NewPart, label);
+        record_body_appearance(self.ui, body, &self.browser.appearances);
         token
     }
     fn handle_body_click(
@@ -162,6 +163,21 @@ impl<'ui> FeatureCtx<'ui, '_> {
             push_choice(self.state, body_choice(body, toggle), actions);
         }
     }
+}
+
+fn record_body_appearance(
+    ui: &Ui,
+    body: &crate::GuiBrowserBody,
+    choices: &[crate::GuiAssetChoice],
+) {
+    let shown = choices
+        .iter()
+        .find(|c| c.id == body.appearance)
+        .map_or(super::body_properties::AS_PART, |c| c.name.as_str());
+    let (min, max) = (ui.item_rect_min(), ui.item_rect_max());
+    let name = format!("Body Appearance ({})", body.name);
+    let bounds = [min[0], min[1], max[0], max[1]];
+    crate::declarative::accessible_values::record_annotation(&name, shown, bounds, None);
 }
 fn body_choice(body: &crate::GuiBrowserBody, toggle: bool) -> GuiBrowserChoice {
     GuiBrowserChoice::Body {
