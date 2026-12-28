@@ -284,7 +284,7 @@ pub(super) fn choose(world: &mut BddWorld, field: &str, option: &str) {
     } else {
         press(world, option, "radio button");
     }
-    expect::field_value(world, field, option);
+    field_holds(world, field, option);
 }
 
 /// Wait until a choice field is a list ("Dropdown") or a row of icons ("Icons").
