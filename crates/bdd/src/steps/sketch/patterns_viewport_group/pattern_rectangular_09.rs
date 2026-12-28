@@ -31,7 +31,12 @@ fn given_assert_warning_open(world: &mut BddWorld) {
 
 #[when("its warning is dismissed and Cancel clicked")]
 fn when_dismiss_and_cancel(world: &mut BddWorld) {
-    ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
+    let nodes = world.query_widgets().unwrap_or_default();
+    if nodes.iter().any(|n| n.name == "Cancel") {
+        ops::click_ui(world, "Cancel");
+    } else {
+        ops::tap_key(world, "Escape");
+    }
 }
 
 #[when("Edit Pattern is reopened and options expanded")]

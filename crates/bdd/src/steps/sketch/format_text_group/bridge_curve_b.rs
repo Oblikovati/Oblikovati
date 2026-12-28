@@ -31,7 +31,12 @@ fn click_both_slider_tracks(world: &mut BddWorld) {
 
 #[when("the user cancel")]
 fn cancel_curvature_settings(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.BridgeCurve");
+    let nodes = world.query_widgets().unwrap_or_default();
+    if nodes.iter().any(|n| n.name == "Cancel") {
+        ops::click_ui(world, "Cancel");
+    } else {
+        ops::tap_key(world, "Escape");
+    }
 }
 
 #[when("the user cancel this unchanged inspection and uncheck Display Curvature")]
