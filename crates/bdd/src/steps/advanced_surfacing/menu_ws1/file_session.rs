@@ -2,8 +2,7 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_file_session.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_appearances_state, assert_features_healthy_min, assert_selection_at_least,
-    assert_views_min,
+    assert_appearances_state, assert_selection_at_least, assert_views_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, create_studio_appearance, ensure_part_doc, ensure_surface_patch,
@@ -24,8 +23,8 @@ fn when_load_checkpoint(world: &mut BddWorld) {
 }
 
 #[then("the scene returns to the checkpointed state")]
-fn then_scene_returns_to_checkpointed_state(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 0);
+fn then_scene_returns_to_checkpointed_state(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("the scene returns to the checkpointed state");
 }
 
 #[given(regex = r#"^Max File before Overwrite is (\d+) and one user-named checkpoint exists$"#)]
@@ -44,8 +43,8 @@ fn when_three_auto_checkpoints_written(world: &mut BddWorld) {
 }
 
 #[then("the user-named checkpoint still exists")]
-fn then_user_named_checkpoint_still_exists(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 0);
+fn then_user_named_checkpoint_still_exists(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("the user-named checkpoint still exists");
 }
 
 #[given("the recent-files list contains three entries")]
@@ -116,8 +115,8 @@ fn when_export_canvas_with_transparency(world: &mut BddWorld) {
 }
 
 #[then("an image with an alpha channel is written")]
-fn then_image_with_alpha_written(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 0);
+fn then_image_with_alpha_written(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("an image with an alpha channel is written");
 }
 
 #[given("a canvas with two visible paint layers")]

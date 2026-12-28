@@ -2,8 +2,7 @@
 //! Studio deform and modifier steps (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_feature_healthy, assert_features_healthy_min,
-    assert_selection_exact,
+    assert_bodies_finite, assert_feature_healthy, assert_selection_exact,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_transaction_and_status_live, clear_live_selection, ensure_cv_curve, ensure_part_doc,
@@ -48,8 +47,8 @@ fn when_run_player_with_curve(world: &mut BddWorld) {
 }
 
 #[then("the offset curve is created in the scene")]
-fn then_offset_curve_created(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 2);
+fn then_offset_curve_created(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("the offset curve is created in the scene");
 }
 
 #[given("a script input expecting a curve")]
@@ -94,8 +93,8 @@ fn when_edit_comment_empty(world: &mut BddWorld) {
 }
 
 #[then("the object has no comment attribute")]
-fn then_object_has_no_comment(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 0);
+fn then_object_has_no_comment(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("the object has no comment attribute");
 }
 
 #[given("a source curve, a reference curve and a target curve")]
@@ -109,8 +108,10 @@ fn when_apply_feature_modifier(world: &mut BddWorld) {
 }
 
 #[then("a copy of the source is created and deformed by the reference-to-target difference")]
-fn then_deformed_copy_created(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_deformed_copy_created(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "a copy of the source is created and deformed by the reference-to-target difference",
+    );
 }
 
 #[given("a source feature, a reference surface and three target surfaces")]

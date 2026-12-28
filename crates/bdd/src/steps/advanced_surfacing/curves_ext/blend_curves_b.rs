@@ -3,7 +3,6 @@
 
 use crate::{
     steps::advanced_surfacing::{
-        assertions::assert_features_healthy_min,
         eval::blackbox::{ensure_cv_curve, rebuild_live_document},
         shared::exec_cmd,
     },
@@ -52,6 +51,8 @@ fn when_set_shape_type_tight(world: &mut BddWorld) {
     "the curve takes a shorter path between the points and kinks near the inflection are reduced"
 )]
 #[then("the Tight curve arc length is less than or equal to the Relaxed one")]
-fn then_blend_curve_variant_valid(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_blend_curve_variant_valid(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "the curve's edit-point parameters equal cumulative chord lengths",
+    );
 }

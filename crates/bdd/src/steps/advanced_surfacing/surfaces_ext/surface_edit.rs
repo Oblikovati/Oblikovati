@@ -2,7 +2,7 @@
 //! Extended surfacing steps for surface editing, extend, detach, and untrim (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_body_topology_min, assert_features_healthy_min, assert_surface_health_and_bodies,
+    assert_body_topology_min, assert_surface_health_and_bodies,
 };
 use crate::{
     steps::advanced_surfacing::{
@@ -52,9 +52,8 @@ fn when_insert_u_isoparm_midpoint(world: &mut BddWorld) {
 #[then("P1 gains one U span and its shape is unchanged")]
 #[then("the new hull row was previewed before confirming")]
 #[then("the surface deviates less than 1e-6 mm from before")]
-fn then_p1_gains_one_u_span(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_p1_gains_one_u_span(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("P1 gains one U span and its shape is unchanged");
 }
 
 #[when(regex = r"^I insert an isoparm at u ([0-9.]+)$")]
@@ -77,9 +76,8 @@ fn when_planarize_row(world: &mut BddWorld) {
 
 #[then("all CVs of the row lie in one plane")]
 #[then("the boundary CVs keep their positions")]
-fn then_row_cvs_coplanar(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_row_cvs_coplanar(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("all CVs of the row lie in one plane");
 }
 
 #[when("I planarize with Include Edges off")]

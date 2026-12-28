@@ -2,7 +2,7 @@
 //! Geometric evaluation steps (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_features_healthy_min, assert_mass_properties_approx,
+    assert_bodies_finite, assert_mass_properties_approx,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, type_ui_text,
@@ -37,8 +37,10 @@ fn when_horizon_orthogonal(world: &mut BddWorld, vx: f64, vy: f64, vz: f64) {
 }
 
 #[then("a curve-on-surface traces the silhouette of the surface for that direction")]
-fn then_cos_traces_silhouette(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_cos_traces_silhouette(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "a curve-on-surface traces the silhouette of the surface for that direction",
+    );
 }
 
 #[then("one curve-on-surface is created along the equator")]

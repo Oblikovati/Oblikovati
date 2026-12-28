@@ -3,7 +3,6 @@
 
 use crate::{
     steps::advanced_surfacing::{
-        assertions::assert_features_healthy_min,
         eval::blackbox::{ensure_cv_curve, ensure_surface_patch, rebuild_live_document},
         shared::{assert_min_bodies, create_cv_curve, ensure_part_doc, exec_cmd},
     },
@@ -38,8 +37,10 @@ fn when_drag_stretch_handle_10mm(world: &mut BddWorld) {
 #[then("four line segments exist")]
 #[then("a smooth NURBS curve that follows the stroke is created")]
 #[then("the fitted curve deviates no more than 0.5 mm from the projected samples")]
-fn then_curve_edit_b_valid(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_curve_edit_b_valid(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "the curve becomes longer and its shape is scaled smoothly along its length",
+    );
 }
 
 #[given("a single untrimmed patch")]

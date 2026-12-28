@@ -2,8 +2,8 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_file_import.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_appearances_state, assert_collections_state, assert_features_healthy_min,
-    assert_freeform_cage_min_faces, assert_reference_keys_min, assert_work_planes_min,
+    assert_appearances_state, assert_collections_state, assert_freeform_cage_min_faces,
+    assert_reference_keys_min, assert_work_planes_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_healthy, assert_model_tree_active, click_ui, create_studio_appearance,
@@ -111,8 +111,10 @@ fn when_import_cloud_sampling(world: &mut BddWorld, pct: usize) {
 }
 
 #[then("a cloud object with about 10 percent of the points is created")]
-fn then_cloud_10_percent_created(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_cloud_10_percent_created(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "a cloud object with about 10 percent of the points is created",
+    );
 }
 
 #[given(regex = r#"^a cloud with (\d+) M points and Max points (\d+) M$"#)]

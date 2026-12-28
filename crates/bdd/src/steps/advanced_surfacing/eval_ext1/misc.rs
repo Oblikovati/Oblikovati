@@ -3,7 +3,6 @@
 
 use crate::steps::advanced_surfacing::assertions::{
     assert_bodies_finite, assert_camera_pose_valid, assert_clipping_planes_min,
-    assert_features_healthy_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_accessible_text_contains, click_ui, ensure_cv_curve, ensure_part_doc,
@@ -62,8 +61,8 @@ fn given_plan_and_elev_ranges(world: &mut BddWorld, x0: f64, x1: f64, x2: f64, x
 #[then(
     "a 3D curve is created whose top view matches the plan curve and whose side view matches the elevation curve"
 )]
-fn then_combined_curve_matches_views(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_combined_curve_matches_views(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("then_combined_curve_matches_views");
 }
 
 #[then(regex = r#"^no curve is created and the prompt reads "([^"]+)"$"#)]
@@ -82,8 +81,10 @@ fn when_map_xy_to_uv(world: &mut BddWorld) {
 }
 
 #[then("a curve-on-surface reproduces the curve's layout across the target surface")]
-fn then_cos_reproduces_layout(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 2);
+fn then_cos_reproduces_layout(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "a curve-on-surface reproduces the curve's layout across the target surface",
+    );
 }
 
 #[given(

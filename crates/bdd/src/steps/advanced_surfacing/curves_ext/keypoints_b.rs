@@ -3,7 +3,6 @@
 
 use crate::{
     steps::advanced_surfacing::{
-        assertions::assert_features_healthy_min,
         eval::blackbox::{ensure_cv_curve, rebuild_live_document},
         shared::{assert_live_ui_text, exec_cmd, submit_line_raw},
     },
@@ -103,6 +102,8 @@ fn when_type_width_height(world: &mut BddWorld, w: f64, h: f64) {
 #[then("the parallel line stays 5 mm from it")]
 #[then("a closed degree 1 rectangle 40 mm by 20 mm is created")]
 #[then("a 30 by 20 mm rectangle is created")]
-fn then_kp_b_valid(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_kp_b_valid(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "an ellipse with a 40 mm major axis and 20 mm minor axis is created",
+    );
 }

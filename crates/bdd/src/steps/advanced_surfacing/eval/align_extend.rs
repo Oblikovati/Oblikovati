@@ -59,8 +59,10 @@ fn when_select_free_curve_end_then_surface(world: &mut BddWorld) {
 }
 
 #[then("a curve-on-surface is created by projection and the curve aligns to it")]
-fn then_cos_created_and_curve_aligned(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 2);
+fn then_cos_created_and_curve_aligned(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "a curve-on-surface is created by projection and the curve aligns to it",
+    );
 }
 
 #[given("an align preview at G2 between P2 and P1")]

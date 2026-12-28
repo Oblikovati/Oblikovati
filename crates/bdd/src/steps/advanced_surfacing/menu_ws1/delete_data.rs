@@ -36,8 +36,8 @@ fn when_delete_only_distance_locators(world: &mut BddWorld) {
 }
 
 #[then("only the distance locators are removed")]
-fn then_only_distance_locators_removed(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 0);
+fn then_only_distance_locators_removed(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("only the distance locators are removed");
 }
 
 #[given("a surface created with metadata")]
@@ -105,8 +105,8 @@ fn when_delete_null_nodes(world: &mut BddWorld) {
 }
 
 #[then("the empty nodes are removed")]
-fn then_empty_nodes_removed(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_empty_nodes_removed(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("the empty nodes are removed");
 }
 
 #[given("a group containing only an empty child group")]
@@ -160,8 +160,8 @@ fn when_delete_static_actions(world: &mut BddWorld) {
 }
 
 #[then("the constant channel is removed")]
-fn then_constant_channel_removed(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 0);
+fn then_constant_channel_removed(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("the constant channel is removed");
 }
 
 #[given("a channel with two equal keys joined by smooth tangents that overshoot")]

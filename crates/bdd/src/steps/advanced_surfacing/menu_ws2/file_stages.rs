@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_file_stages.rs` (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_features_healthy_min, assert_multiple_documents_open,
-};
+use crate::steps::advanced_surfacing::assertions::assert_multiple_documents_open;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, assert_views_present, click_ui, ensure_part_doc,
 };
@@ -143,8 +141,10 @@ fn when_choose_save(world: &mut BddWorld) {
 }
 
 #[then("a new file with the new name is written and becomes the current file")]
-fn then_new_file_written_and_current(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 0);
+fn then_new_file_written_and_current(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "a new file with the new name is written and becomes the current file",
+    );
 }
 
 #[then("I am asked to confirm overwriting")]

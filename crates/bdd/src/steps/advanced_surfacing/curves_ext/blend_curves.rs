@@ -3,7 +3,6 @@
 
 use crate::{
     steps::advanced_surfacing::{
-        assertions::assert_features_healthy_min,
         eval::blackbox::{ensure_cv_curve, rebuild_live_document},
         shared::{assert_live_ui_text, exec_cmd, submit_line_raw},
     },
@@ -38,8 +37,10 @@ fn when_add_blend_point_middle(world: &mut BddWorld) {
 #[then("the curve changes shape through that point while the attachment stays G1")]
 #[then("the point stays on the curve")]
 #[then("the tangent length stays at 0.01 mm and direction is unchanged")]
-fn then_blend_curve_valid(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_blend_curve_valid(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "the curve gains a fourth blend point without changing shape until the point is moved",
+    );
 }
 
 #[when("I add a point beyond the end")]

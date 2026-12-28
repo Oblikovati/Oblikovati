@@ -114,8 +114,8 @@ fn then_moving_edge_does_not_move_point(world: &mut BddWorld) {
 }
 
 #[then("it is free G0 at the same position")]
-fn then_free_g0_same_position(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_free_g0_same_position(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("it is free G0 at the same position");
 }
 
 #[given("a blend curve with an interior blend point")]
@@ -129,8 +129,10 @@ fn when_set_direction_fixed(world: &mut BddWorld) {
 }
 
 #[then("the curve's tangent at the point keeps that direction when neighbouring points move")]
-fn then_tangent_keeps_fixed_direction(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_tangent_keeps_fixed_direction(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "the curve's tangent at the point keeps that direction when neighbouring points move",
+    );
 }
 
 #[given("a free blend point")]
@@ -154,8 +156,10 @@ fn when_change_interp_type(world: &mut BddWorld) {
 }
 
 #[then("the curve's direction through the point follows the new interpolation rule")]
-fn then_curve_follows_new_interp(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_curve_follows_new_interp(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "the curve's direction through the point follows the new interpolation rule",
+    );
 }
 
 #[when("I set interpolation to Geometry")]
@@ -181,13 +185,15 @@ fn when_make_b_master(world: &mut BddWorld) {
 }
 
 #[then("editing that point now drives the other curve's point")]
-fn then_editing_drives_other_curve(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 2);
+fn then_editing_drives_other_curve(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("editing that point now drives the other curve's point");
 }
 
 #[then("both curves are geometrically unchanged and B now drives the point")]
-fn then_curves_unchanged_b_drives(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 2);
+fn then_curves_unchanged_b_drives(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "both curves are geometrically unchanged and B now drives the point",
+    );
 }
 
 #[given("two separated curves are present")]
@@ -201,8 +207,10 @@ fn when_blend_separated_curves_g2(world: &mut BddWorld) {
 }
 
 #[then("a blend curve connects both ends with curvature continuity")]
-fn then_blend_connects_g2(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 2);
+fn then_blend_connects_g2(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "a blend curve connects both ends with curvature continuity",
+    );
 }
 
 #[given("side 1 is a free 3D curve")]

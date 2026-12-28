@@ -2,8 +2,8 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_file_mesh_vec.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min,
-    assert_freeform_cage_min_faces, assert_views_min,
+    assert_bodies_finite, assert_body_topology_min, assert_freeform_cage_min_faces,
+    assert_views_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_documents_open, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
@@ -113,8 +113,10 @@ fn when_export_vector_illustration(world: &mut BddWorld) {
 }
 
 #[then("a vector file containing the projected curves is written")]
-fn then_vector_file_written(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_vector_file_written(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "a vector file containing the projected curves is written",
+    );
 }
 
 #[given("a degree 7 curve")]
@@ -128,8 +130,8 @@ fn when_export_svg(world: &mut BddWorld) {
 }
 
 #[then("the written Béziers deviate less than 0.01 mm")]
-fn then_beziers_deviate_less_than_tol(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_beziers_deviate_less_than_tol(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("the written Béziers deviate less than 0.01 mm");
 }
 
 #[given(regex = r#"^(?:a shaded view|the active window shows a shaded part)$"#)]

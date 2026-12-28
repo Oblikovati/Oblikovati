@@ -3,7 +3,6 @@
 
 use crate::{
     steps::advanced_surfacing::{
-        assertions::assert_features_healthy_min,
         eval::blackbox::{ensure_cv_curve, rebuild_live_document},
         shared::{assert_live_ui_text, exec_cmd, submit_line_raw},
     },
@@ -83,6 +82,6 @@ fn when_drag_shared_keypoint(world: &mut BddWorld) {
 #[then("a circle of radius 10 mm is created")]
 #[then("both connected segments update and stay connected")]
 #[then("the arc remains tangent to the line")]
-fn then_keypoint_result_valid(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_keypoint_result_valid(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("a circular arc passes through all three points");
 }
