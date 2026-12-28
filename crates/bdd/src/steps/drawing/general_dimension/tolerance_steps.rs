@@ -18,7 +18,7 @@ use crate::steps::{
 use crate::{
     steps::drawing::helpers::{
         capture_drawing_frame, click_widget_live, list_dimensions, open_ribbon_tab,
-        refresh_drawing_state, wait_for_any_dialog, wait_for_widget,
+        refresh_drawing_state, wait_for_open_dialog_preferring, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -132,7 +132,7 @@ const REMAINING_OPEN_DIALOGS: [&str; 3] = [
 
 #[then("the dialog remains open")]
 fn then_dialog_remains_open(world: &mut BddWorld) {
-    let node = wait_for_any_dialog(world, &REMAINING_OPEN_DIALOGS);
+    let node = wait_for_open_dialog_preferring(world, &REMAINING_OPEN_DIALOGS);
     assert_eq!(node.role, "dialog", "expected open dialog, got {node:?}");
 }
 

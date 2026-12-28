@@ -152,6 +152,7 @@ const DEFAULT_HIDDEN_PANELS: &[(RibbonTab, RibbonPanel)] = &[
     (RibbonTab::Sketch, RibbonPanel::Layout),
     (RibbonTab::Sketch, RibbonPanel::Parameters),
     (RibbonTab::Tools, RibbonPanel::ToolTutorials),
+    (RibbonTab::Tools, RibbonPanel::UserCommands),
 ];
 impl Default for RibbonDisplayState {
     fn default() -> Self {
@@ -243,6 +244,28 @@ impl RibbonDisplayState {
                 self.temporary = None;
                 self.side_anchor = None;
             }
+        }
+    }
+    pub(crate) fn sync_tools_user_commands(&mut self, had: bool, has: bool) {
+        if has != had {
+            let key = (RibbonTab::Tools, RibbonPanel::UserCommands);
+            if has {
+                self.hidden_panels.remove(&key);
+            } else {
+                self.hidden_panels.insert(key);
+            }
+        }
+    }
+    pub(crate) fn interface_export<'a>(
+        &'a self,
+        quick_access: &'a crate::application::quick_access_toolbar::QuickAccessToolbar,
+        workspace: &'a crate::application::workspace_layout::WorkspaceLayout,
+    ) -> crate::application::ribbon_customization::interface_export::InterfaceExport<'a> {
+        crate::application::ribbon_customization::interface_export::InterfaceExport {
+            ribbon: self,
+            quick_access,
+            marking_menu_enabled: workspace.marking_menu_enabled,
+            mini_toolbar_visible: workspace.selection_toolbar_visible,
         }
     }
     pub(crate) fn take_customization_request(&mut self) -> bool {

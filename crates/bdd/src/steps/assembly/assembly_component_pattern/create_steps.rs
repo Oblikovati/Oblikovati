@@ -105,9 +105,29 @@ fn x_axis_highlighted_and_column_enabled(world: &mut BddWorld) {
     }
 }
 
+fn click_frontmost_ok(world: &mut BddWorld) {
+    let found = crate::wait::wait_for(std::time::Duration::from_secs(5), || {
+        let nodes = world.query_widgets().ok()?;
+        nodes
+            .into_iter()
+            .rev()
+            .find(|n| {
+                n.name == "OK"
+                    && matches!(n.role.as_str(), "button" | "menu item" | "list item")
+                    && n.center().is_some()
+            })
+            .and_then(|n| n.center())
+    });
+    if let Some(center) = found {
+        world.click_at(center).expect("click frontmost OK control");
+    } else {
+        let _ = click_widget_live(world, "OK");
+    }
+}
+
 #[when("the user chooses OK")]
 fn user_chooses_ok(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "OK");
+    click_frontmost_ok(world);
     world.assembly.active_dialog = None;
 }
 

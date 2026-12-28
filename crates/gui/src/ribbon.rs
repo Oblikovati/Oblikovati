@@ -23,14 +23,12 @@ impl DocumentRibbon {
         ),
         retain_empty_panels: bool,
     ) {
-        let export = crate::application::ribbon_customization::interface_export::InterfaceExport {
-            ribbon: &self.display,
-            quick_access,
-            marking_menu_enabled: workspace.marking_menu_enabled,
-            mini_toolbar_visible: workspace.selection_toolbar_visible,
-        };
+        let had = self.customization.has_panel(RibbonTab::Tools);
+        let export = self.display.interface_export(quick_access, workspace);
         self.customization
             .panel(ui, commands, actions, retain_empty_panels, export);
+        let has = self.customization.has_panel(RibbonTab::Tools);
+        self.display.sync_tools_user_commands(had, has);
     }
 
     pub(crate) fn draw_aux_docks(

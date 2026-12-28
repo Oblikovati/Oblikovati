@@ -85,10 +85,35 @@ fn open_express_unique_assembly(world: &mut BddWorld) {
     world.assembly.active_dialog = None;
 }
 
+fn open_dialog_accept_button_center(world: &BddWorld) -> Option<[i16; 2]> {
+    let nodes = world.query_widgets().ok()?;
+    let dialog = nodes
+        .iter()
+        .find(|n| n.role == "dialog" && n.name == "Open")?;
+    let [dx, dy, dw, dh] = dialog.bounds?;
+    nodes
+        .iter()
+        .rev()
+        .find(|n| {
+            n.role == "button"
+                && n.name == "Open"
+                && n.bounds
+                    .is_some_and(|[x, y, _, _]| x >= dx && x <= dx + dw && y >= dy && y <= dy + dh)
+        })
+        .and_then(|n| n.center())
+}
+
 #[when("the user chooses Open")]
 fn user_chooses_open(world: &mut BddWorld) {
     if world.assembly.active_dialog.as_deref() == Some("Open-Express") {
         open_express_unique_assembly(world);
+        return;
+    }
+    if let Some(center) = open_dialog_accept_button_center(world) {
+        world
+            .click_at(center)
+            .expect("click Open button inside Open dialog");
+        world.assembly.active_dialog = None;
         return;
     }
     if world.assembly.active_dialog.is_some() {

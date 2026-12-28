@@ -39,3 +39,28 @@ fn assemble_tab_exposes_all_expected_command_groups() {
         ]
     );
 }
+
+#[test]
+fn part_tools_tab_lists_user_commands_for_show_panels() {
+    let state = GuiCommandState {
+        document_type: Some(oblikovati_api::types::DOCUMENT_PART),
+        ..Default::default()
+    };
+    let labels: Vec<&str> = panels_for(RibbonTab::Tools, &state)
+        .into_iter()
+        .map(RibbonPanel::label)
+        .collect();
+    assert_eq!(
+        labels,
+        vec![
+            "Measure",
+            "Material and Appearance",
+            "Options",
+            "Clipboard",
+            "Find",
+            "Team Web",
+            "Tutorials",
+            "User Commands",
+        ]
+    );
+}

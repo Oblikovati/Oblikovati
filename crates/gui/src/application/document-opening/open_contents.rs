@@ -30,12 +30,20 @@ pub(super) fn maximize_button(ui: &Ui, draft: &mut OpenDraft) {
         "Maximize"
     };
     let width = ui.calc_text_size(label)[0] + 14.;
-    let right = ui.window_content_region_max()[0];
-    ui.set_cursor_pos([(right - width).max(0.), ui.cursor_pos()[1]]);
+    let saved = ui.cursor_pos();
+    let title_h = ui.frame_height();
+    crate::widget_abi::with_titlebar_clip_rect(ui, || {
+        ui.set_cursor_pos([(ui.window_content_region_max()[0] - width).max(0.), 2.]);
+        draw_titlebar_maximize(ui, label, [width, (title_h - 4.).max(18.)], draft);
+    });
+    ui.set_cursor_pos(saved);
+}
+
+fn draw_titlebar_maximize(ui: &Ui, label: &str, size: [f32; 2], draft: &mut OpenDraft) {
     let _bg = ui.push_style_color(imgui::StyleColor::Button, [0.; 4]);
     let _bw = ui.push_style_var(imgui::StyleVar::FrameBorderSize(0.));
     let _ink = ui.push_style_color(imgui::StyleColor::Text, crate::theme::text_secondary(ui));
-    if crate::widget_abi::button(ui, label, [width, 22.]) {
+    if crate::widget_abi::button(ui, label, size) {
         draft.geometry = Some(draft.restored.take().unwrap_or_else(|| {
             draft.restored = Some((ui.window_pos(), ui.window_size()));
             ([0., 0.], ui.io().display_size)

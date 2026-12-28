@@ -155,7 +155,10 @@ pub(crate) fn available_panels(
     customization: &crate::application::ribbon_customization::RibbonCustomization,
 ) -> Vec<RibbonPanel> {
     let mut panels = panels_for(tab, state);
-    if supports_custom_panel(tab, state) && customization.has_panel(tab) {
+    if supports_custom_panel(tab, state)
+        && customization.has_panel(tab)
+        && !panels.contains(&RibbonPanel::UserCommands)
+    {
         let before_exit = panels
             .iter()
             .position(|panel| *panel == RibbonPanel::Exit)
@@ -219,7 +222,11 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
     let mut panels = base_panels_for(tab, state);
     let is_part = state.document_type == Some(oblikovati_api::types::DOCUMENT_PART);
     if tab == RibbonTab::Tools && is_part {
-        panels.extend([RibbonPanel::ToolTeamWeb, RibbonPanel::ToolTutorials]);
+        panels.extend([
+            RibbonPanel::ToolTeamWeb,
+            RibbonPanel::ToolTutorials,
+            RibbonPanel::UserCommands,
+        ]);
     }
     if state.authoring == crate::GuiAuthoringContext::Sketch && !panels.contains(&RibbonPanel::Exit)
     {

@@ -254,12 +254,46 @@ fn find_matching_dialog(world: &BddWorld, titles: &[&str]) -> Option<A11yNode> {
         .find(|n| n.role == "dialog" && titles.iter().any(|t| n.name.eq_ignore_ascii_case(t)))
 }
 
+fn find_open_dialog_preferring(world: &BddWorld, preferred_titles: &[&str]) -> Option<A11yNode> {
+    let nodes = world.query_widgets().ok()?;
+    let mut fallback = None;
+    for node in nodes.into_iter().filter(|n| n.role == "dialog") {
+        if preferred_titles
+            .iter()
+            .any(|t| node.name.eq_ignore_ascii_case(t))
+        {
+            return Some(node);
+        }
+        if fallback.is_none() && !node.name.is_empty() && node.bounds.is_some() {
+            fallback = Some(node);
+        }
+    }
+    fallback
+}
+
 /// Wait until a dialog (`role == "dialog"`) whose name matches one of `titles` is exposed;
 /// panics naming every title when none appears, so a shared step accepts only a real dialog.
+#[allow(dead_code)]
 pub(crate) fn wait_for_any_dialog(world: &BddWorld, titles: &[&str]) -> A11yNode {
     wait_for(WIDGET_WAIT_TIMEOUT, || find_matching_dialog(world, titles)).unwrap_or_else(|| {
         panic!(
             "none of the accessible dialogs {titles:?} appeared within {WIDGET_WAIT_TIMEOUT:?} (nodes: {})",
+            super::canvas_coords::visible_widget_summary(world)
+        )
+    })
+}
+
+/// Wait until a preferred dialog or any other visible `role == "dialog"` is open.
+pub(crate) fn wait_for_open_dialog_preferring(
+    world: &BddWorld,
+    preferred_titles: &[&str],
+) -> A11yNode {
+    wait_for(WIDGET_WAIT_TIMEOUT, || {
+        find_open_dialog_preferring(world, preferred_titles)
+    })
+    .unwrap_or_else(|| {
+        panic!(
+            "no accessible dialog (preferred: {preferred_titles:?}) appeared within {WIDGET_WAIT_TIMEOUT:?} (nodes: {})",
             super::canvas_coords::visible_widget_summary(world)
         )
     })

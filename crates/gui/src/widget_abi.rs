@@ -3,6 +3,7 @@ use crate::accessible_controls::AccessibleControls;
 use imgui::{ImColor32, ImString, SelectableFlags, Ui};
 pub(crate) mod context;
 pub(crate) mod focus;
+pub(crate) use focus::with_titlebar_clip_rect;
 
 #[path = "widget_dockspace.rs"]
 mod dockspace;
