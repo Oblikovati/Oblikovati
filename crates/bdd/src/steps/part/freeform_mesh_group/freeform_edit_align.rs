@@ -146,12 +146,13 @@ fn ff_align_form_then_ok_disabled_before_selections(world: &mut BddWorld) {
 
 #[given("Vertex mode is active")]
 fn ff_align_form_given_vertex_mode_active(world: &mut BddWorld) {
+    ff_align_form_given_align_form_open(world);
     click_part_widget(world, "Vertex");
 }
 
 #[when("a freeform vertex is selected")]
 fn ff_align_form_when_freeform_vertex_selected(world: &mut BddWorld) {
-    select_refs(world, &["freeform/0/vertex/0"]);
+    panel::pick_row(world, "Geometry", "Form1");
 }
 
 #[then("Target Plane becomes active")]
@@ -161,7 +162,7 @@ fn ff_align_form_then_target_plane_becomes_active(world: &mut BddWorld) {
 
 #[when("YZ Plane is selected")]
 fn ff_align_form_when_yz_plane_selected(world: &mut BddWorld) {
-    select_refs(world, &["origin/plane/yz"]);
+    panel::pick_row(world, "Target Plane", "YZ Plane");
 }
 
 #[then("a preview appears and OK becomes available")]
@@ -184,12 +185,12 @@ fn ff_align_form_given_align_form_open(world: &mut BddWorld) {
 #[when("Symmetry Plane mode is selected and the displayed symmetry plane is clicked")]
 fn ff_align_form_when_symmetry_plane_mode_and_clicked(world: &mut BddWorld) {
     click_part_widget(world, "Symmetry Plane");
-    select_refs(world, &["freeform/0/symmetry/0"]);
+    panel::pick_row(world, "Geometry", "Form1");
 }
 
 #[when("XZ Plane is selected")]
 fn ff_align_form_when_xz_plane_selected(world: &mut BddWorld) {
-    select_refs(world, &["origin/plane/xz"]);
+    panel::pick_row(world, "Target Plane", "XZ Plane");
 }
 
 #[given("Align Form is open with the symmetry plane and target selected")]

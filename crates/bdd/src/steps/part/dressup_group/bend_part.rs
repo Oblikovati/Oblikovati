@@ -4,7 +4,7 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
-        preview_view,
+        panel, preview_view,
         shared::{
             assert_panel_closed, click_part_widget, double_click_part_widget,
             ensure_live_solid_box, open_part_fixture, open_part_panel,
@@ -56,7 +56,8 @@ fn panel_displays_one_solid(world: &mut BddWorld) {
 
 #[when("Radius and Arc Length is selected")]
 fn select_radius_and_arc_length(world: &mut BddWorld) {
-    click_part_widget(world, "Bend Part");
+    panel::choose(world, "Method", "Radius and Arc Length");
+    panel::reveal(world, "Arc Length");
 }
 
 #[then("Radius and Arc Length fields are displayed")]
@@ -66,7 +67,8 @@ fn radius_and_arc_length_displayed(world: &mut BddWorld) {
 
 #[when("Arc Length and Angle is selected")]
 fn select_arc_length_and_angle(world: &mut BddWorld) {
-    click_part_widget(world, "Bend Part");
+    panel::choose(world, "Method", "Arc Length and Angle");
+    panel::reveal(world, "Bend Angle");
 }
 
 #[then("Arc Length and Angle fields are displayed.")]
@@ -76,7 +78,8 @@ fn arc_length_and_angle_displayed(world: &mut BddWorld) {
 
 #[when("Bend Minimum is cleared")]
 fn clear_bend_minimum(world: &mut BddWorld) {
-    click_part_widget(world, "Bend Part");
+    panel::reveal(world, "Bend Minimum");
+    panel::press(world, "Bend Minimum", "check box");
 }
 
 #[then("its checkbox is unchecked.")]

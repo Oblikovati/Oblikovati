@@ -15,7 +15,7 @@ use crate::{
         work_geometry::DatumLength,
     },
     features::{
-        field::{choice, picks, size},
+        field::{choice, picks, size, toggle},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             panel_map,
@@ -80,6 +80,20 @@ const FIELDS: &[FieldBlueprint] = &[
         "1 mm",
     ),
     choice("shell_type", "Shell Type", &["Sharp", "Rounded"], "Sharp"),
+    toggle("allow_approximation", "Allow Approximation", false),
+    choice(
+        "approx_type",
+        "Type",
+        &["Mean", "Never too thin", "Never too thick"],
+        "Mean",
+    ),
+    choice(
+        "approx_tolerance",
+        "Tolerance",
+        &["Optimized", "Specified"],
+        "Optimized",
+    ),
+    size("approx_percent", "Tolerance %", Dimension::Unitless, "10.0"),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
@@ -141,7 +155,18 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         ("shell_type", choice_value(corners)),
     ]);
     values.extend(override_values(&r.face_thicknesses, doc));
+    values.extend(approx_defaults());
     values
+}
+
+fn approx_defaults() -> InitialPanelValues {
+    use oblikovati_command_core::PanelValue;
+    panel_map([
+        ("allow_approximation", PanelValue::Toggle(false)),
+        ("approx_type", choice_value("Mean")),
+        ("approx_tolerance", choice_value("Optimized")),
+        ("approx_percent", PanelValue::Expression("10.0".into())),
+    ])
 }
 
 /// The faces with their own thickness. The panel has one thickness for all of them; a shell with

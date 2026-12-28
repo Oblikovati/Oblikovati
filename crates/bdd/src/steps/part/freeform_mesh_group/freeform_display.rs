@@ -42,12 +42,28 @@ fn ff_select_through_given_accepts_box_and_remains_in_freeform(world: &mut BddWo
     assert_text_visible(world, "Freeform");
 }
 
+fn ensure_toggle_state(world: &mut BddWorld, label: &str, expected: bool) {
+    assert_widget_visible(world, label);
+    if world
+        .find_widget(label)
+        .is_ok_and(|node| node.checked != expected)
+    {
+        click_part_widget(world, label);
+    }
+    expect::widget_checked(world, &[label], expected);
+}
+
 #[given("Select Through is highlighted by default")]
 fn ff_select_through_given_select_through_highlighted_by_default(world: &mut BddWorld) {
-    assert_widget_visible(world, "Select Through");
+    ensure_toggle_state(world, "Select Through", true);
 }
 
 #[given("Select Through is clicked once")]
+fn ff_select_through_given_clicked_once(world: &mut BddWorld) {
+    click_part_widget(world, "Select Through");
+    expect::widget_checked(world, &["Select Through"], false);
+}
+
 #[when("Select Through is clicked")]
 #[when("Select Through is clicked again")]
 fn ff_select_through_click_select_through(world: &mut BddWorld) {
@@ -94,6 +110,7 @@ fn ff_select_through_then_edit_form_dialog_closes(world: &mut BddWorld) {
 #[given("the freeform is being edited in the smooth view")]
 fn ff_toggle_smooth_given_freeform_edited_in_smooth_view(world: &mut BddWorld) {
     assert_text_visible(world, "Freeform");
+    ensure_toggle_state(world, "Toggle Smooth", true);
 }
 
 #[when("Toggle Smooth is clicked")]
@@ -105,6 +122,7 @@ fn ff_toggle_smooth_when_toggle_smooth_clicked(world: &mut BddWorld) {
 #[given("Toggle Smooth has been clicked once and the faceted view is active")]
 fn ff_toggle_smooth_given_toggle_smooth_clicked_once_faceted_active(world: &mut BddWorld) {
     click_part_widget(world, "Toggle Smooth");
+    expect::widget_checked(world, &["Toggle Smooth"], false);
 }
 
 #[then("the form appears faceted")]
@@ -151,11 +169,13 @@ fn ff_toggle_smooth_then_smooth_editing_view_displayed(world: &mut BddWorld) {
 #[given("the freeform is being edited in its opaque appearance")]
 fn ff_toggle_translucent_given_freeform_edited_in_opaque_appearance(world: &mut BddWorld) {
     assert_text_visible(world, "Freeform");
+    ensure_toggle_state(world, "Toggle Translucent", false);
 }
 
 #[given("Toggle Translucent has been clicked once and the translucent appearance is active")]
 fn ff_toggle_translucent_given_toggle_translucent_active(world: &mut BddWorld) {
     click_part_widget(world, "Toggle Translucent");
+    expect::widget_checked(world, &["Toggle Translucent"], true);
 }
 
 #[when("Toggle Translucent is clicked")]

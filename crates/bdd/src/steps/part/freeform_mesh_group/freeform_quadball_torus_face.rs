@@ -203,7 +203,8 @@ fn ff_face_open_face_command(world: &mut BddWorld) {
 
 #[given("the Face dialog is open without a visibly created face")]
 fn ff_face_given_face_dialog_open_without_result(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face");
+    execute_part_command(world, "Freeform.Face");
+    assert_widget_visible(world, "Freeform Face");
 }
 
 #[then("the Face dialog shows Simple mode and Four sides")]
@@ -236,6 +237,6 @@ fn ff_face_then_status_requests_edge_and_last_corners(world: &mut BddWorld) {
 
 #[then("the dialog closes and the MCAD Software displays Ready")]
 fn ff_face_then_dialog_closes_and_displays_ready(world: &mut BddWorld) {
-    assert_panel_closed(world, "Face");
+    assert_panel_closed(world, "Freeform Face");
     assert_text_visible(world, "Ready");
 }

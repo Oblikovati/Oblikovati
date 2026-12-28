@@ -62,6 +62,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelVa
         ("angle", expr_val(bend.angle_rad().to_degrees(), "deg")),
         ("arc_length", expr_val(bend.arc_length_cm(), "cm")),
         ("flip", PanelValue::Toggle(flip)),
+        ("bend_minimum", PanelValue::Toggle(true)),
     ])
 }
 

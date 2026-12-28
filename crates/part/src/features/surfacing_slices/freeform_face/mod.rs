@@ -24,7 +24,7 @@ const FACE_CONFIG: SurfacingSliceConfig = SurfacingSliceConfig {
     primary_word: "FREEFORMFACE",
     aliases: &[],
     syntax: "FREEFORMFACE (four corners)",
-    prompt: "Select the four corners of the face, in the order around the face",
+    prompt: "Select face corners or an edge on a plane or existing vertices",
     options: &[],
     button_style: SMALL_ICON_BUTTON,
     min_picks: 4,

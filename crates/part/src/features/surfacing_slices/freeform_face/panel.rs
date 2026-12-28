@@ -14,13 +14,23 @@ use serde_json::json;
 pub(super) const FACE: &[SectionBlueprint] = &[open_section(
     "freeform_face",
     "Freeform Face",
-    &[picks(
-        "corners",
-        "Corners",
-        SelectorKind::Vertex,
-        4,
-        Some(4),
-    )],
+    &[
+        FieldBlueprint::Choice {
+            id: "mode",
+            label: "Mode",
+            options: &["Simple", "Edge"],
+            default_selected: "Simple",
+            radio: true,
+        },
+        FieldBlueprint::Choice {
+            id: "sides",
+            label: "Sides",
+            options: &["Four", "Multiple"],
+            default_selected: "Four",
+            radio: true,
+        },
+        picks("corners", "Corners", SelectorKind::Vertex, 4, Some(4)),
+    ],
 )];
 
 pub(super) const CONVERT: &[SectionBlueprint] = &[open_section(
@@ -34,6 +44,7 @@ pub(super) const CONVERT: &[SectionBlueprint] = &[open_section(
 )];
 
 pub(super) fn face_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    input.not_applicable(&["mode", "sides"]);
     let args = json!({ "corners": input.points("corners")? });
     Ok(PanelRequest::feature(KIND_FACE, args))
 }
@@ -51,7 +62,11 @@ pub(super) fn convert_request(input: &mut PanelInput<'_>) -> Result<PanelRequest
 pub(super) fn show_face(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
     let corners = face_corners(def).unwrap_or_default();
     let corners = corners.iter().map(|corner| point_text(*corner));
-    panel_map([("corners", sel_val(corners.collect()))])
+    panel_map([
+        ("mode", choice_value("Simple")),
+        ("sides", choice_value("Four")),
+        ("corners", sel_val(corners.collect())),
+    ])
 }
 
 pub(super) fn show_converted(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
