@@ -161,11 +161,42 @@ fn then_dialog_closes_diagonal_remains(world: &mut BddWorld) {
     expect::dialog_open(world, false);
 }
 
+fn chamfer_first_two_lines(world: &mut BddWorld) {
+    crate::steps::sketch::pick::look_at_sketch(world);
+    let lines: Vec<([f64; 2], [f64; 2])> = common::active_sketch_entities(world)
+        .into_iter()
+        .filter(|e| e.kind == "line")
+        .filter_map(|e| {
+            let pts = common::entity_points_cm(&e);
+            (pts.len() >= 2).then_some((pts[0], pts[1]))
+        })
+        .collect();
+    let pair = lines.iter().enumerate().find_map(|(i, &(a0, a1))| {
+        lines[i + 1..].iter().find_map(|&(b0, b1)| {
+            let adj = [a0, a1].iter().any(|p| {
+                [b0, b1]
+                    .iter()
+                    .any(|q| (p[0] - q[0]).hypot(p[1] - q[1]) < 1e-2)
+            });
+            adj.then_some((
+                [(a0[0] + a1[0]) * 0.5, (a0[1] + a1[1]) * 0.5],
+                [(b0[0] + b1[0]) * 0.5, (b0[1] + b1[1]) * 0.5],
+            ))
+        })
+    });
+    common::invoke_tool(world, "Sketch.Chamfer");
+    if let Some((m0, m1)) = pair {
+        crate::steps::sketch::pick::click(world, crate::steps::sketch::pick::Target::At(m0));
+        crate::steps::sketch::pick::click(world, crate::steps::sketch::pick::Target::At(m1));
+    }
+    common::tap_key_step(world, "Escape");
+}
+
 #[given(
     "the user creates and commits a 2 mm single-distance chamfer at the upper-left corner in this session"
 )]
 fn given_created_2mm_chamfer(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    chamfer_first_two_lines(world);
 }
 
 #[when("the user undo the operation")]
@@ -192,7 +223,7 @@ fn then_diagonal_and_annotations_return(world: &mut BddWorld) {
     "the user creates and accepts a distance-and-angle chamfer with Distance 2 mm and Angle 30 degrees in this session"
 )]
 fn given_created_distance_angle_chamfer(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    chamfer_first_two_lines(world);
 }
 
 #[when("the user reopen Chamfer in the same session")]

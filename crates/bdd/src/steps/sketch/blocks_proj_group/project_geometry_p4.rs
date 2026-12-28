@@ -9,7 +9,7 @@ use cucumber::{given, then, when};
 
 #[when("the user choose Replace Reference")]
 fn choose_replace_reference(world: &mut BddWorld) {
-    ops::project_geometry(world, "edge");
+    ops::invoke_command(world, "Sketch.ProjectGeometry");
 }
 
 #[then("the prompt asks for an edge or curve to replace the reference with")]
@@ -49,7 +49,8 @@ fn yellow_projected_arc_and_line_persist(world: &mut BddWorld) {
 
 #[given("the user finishes Sketch3, saves the working native document, closes it and reopens it")]
 fn finish_save_close_reopen_sketch3(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.ProjectGeometry");
+    ops::finish_and_save(world);
+    ops::close_and_reopen(world, "Sketch3");
 }
 
 #[given("Sketch3 is being edited")]
@@ -84,7 +85,7 @@ fn sketch_remains_fully_constrained(world: &mut BddWorld) {
 
 #[when("the user exit selection and dismiss the canvas menu")]
 fn exit_selection_and_dismiss_menu(world: &mut BddWorld) {
-    ops::project_geometry(world, "edge");
+    ops::tap_key(world, "Escape");
 }
 
 #[then("the axis reference remains visible and the status is Ready")]

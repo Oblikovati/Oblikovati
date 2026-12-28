@@ -39,7 +39,16 @@ fn given_chamfer_two_distance_1_2(world: &mut BddWorld) {
 
 #[when("the user select the top edge first and left edge second")]
 fn when_select_top_first_left_second(world: &mut BddWorld) {
+    crate::steps::sketch::pick::look_at_sketch(world);
     common::invoke_tool(world, "Sketch.Chamfer");
+    crate::steps::sketch::pick::click(
+        world,
+        crate::steps::sketch::pick::Target::Edge(crate::steps::sketch::pick::Side::Top),
+    );
+    crate::steps::sketch::pick::click(
+        world,
+        crate::steps::sketch::pick::Target::Edge(crate::steps::sketch::pick::Side::Left),
+    );
 }
 
 #[then("a diagonal replaces the upper-left corner immediately")]

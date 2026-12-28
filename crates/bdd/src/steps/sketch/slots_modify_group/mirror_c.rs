@@ -150,11 +150,29 @@ fn given_lower_circle_and_vertical_edge(world: &mut BddWorld) {
 #[when("the user open Mirror and select the circle")]
 fn when_open_mirror_select_circle(world: &mut BddWorld) {
     common::invoke_tool(world, "Sketch.Mirror");
+    pick::look_at_sketch(world);
+    pick::click(world, Target::CirclePerimeter);
 }
 
 #[when("the user activate Mirror line and select the rectangle vertical edge")]
 fn when_activate_mirror_line_select_rect_edge(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Mirror");
+    let _ = world.click_widget("Mirror Line");
+    let target = common::active_sketch_entities(world)
+        .into_iter()
+        .filter(|e| e.kind == "line")
+        .filter_map(|e| {
+            let pts = common::entity_points_cm(&e);
+            (pts.len() >= 2).then(|| {
+                let mid = [(pts[0][0] + pts[1][0]) * 0.5, (pts[0][1] + pts[1][1]) * 0.5];
+                let vertical = (pts[0][0] - pts[1][0]).abs() < (pts[0][1] - pts[1][1]).abs() * 0.25;
+                (mid, vertical)
+            })
+        })
+        .find(|(_, vertical)| *vertical)
+        .map(|(mid, _)| mid);
+    if let Some(mid) = target {
+        pick::click(world, Target::At(mid));
+    }
 }
 
 #[then("a separate circle appears opposite the reference")]

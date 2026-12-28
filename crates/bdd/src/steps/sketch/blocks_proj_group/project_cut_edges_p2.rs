@@ -53,9 +53,10 @@ fn diagnostic_closes_and_ready(world: &mut BddWorld) {
     "a writable copy of `fixtures/cad/project-cut-edges/rectangular-section.opd` is open with Sketch3 being edited"
 )]
 fn open_rectangular_section_sketch3(world: &mut BddWorld) {
-    ops::open_fixture(
+    ops::open_fixture_on_sketch(
         world,
         "fixtures/cad/project-cut-edges/rectangular-section.opd",
+        "Sketch3",
     );
 }
 
@@ -63,9 +64,10 @@ fn open_rectangular_section_sketch3(world: &mut BddWorld) {
     "a writable copy of `fixtures/cad/project-cut-edges/rectangular-section-10mm.opd` is open with Sketch3 being edited"
 )]
 fn open_rectangular_section_10mm_sketch3(world: &mut BddWorld) {
-    ops::open_fixture(
+    ops::open_fixture_on_sketch(
         world,
         "fixtures/cad/project-cut-edges/rectangular-section-10mm.opd",
+        "Sketch3",
     );
 }
 
@@ -92,7 +94,7 @@ fn yellow_rectangular_contour_remains(world: &mut BddWorld) {
 
 #[given("the user invokes Project Cut Edges on Sketch3 while the rectangular solid is visible")]
 fn invoke_cut_edges_while_visible(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::project_cut_edges(world);
 }
 
 #[given("the cut-edge contour overlaps the visible solid")]
@@ -107,5 +109,5 @@ fn source_body_is_hidden(world: &mut BddWorld) {
 
 #[given("the user invokes Project Cut Edges and finishes Sketch3")]
 fn invoke_cut_edges_and_finish(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::project_cut_edges(world);
 }

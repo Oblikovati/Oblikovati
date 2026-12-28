@@ -165,12 +165,54 @@ fn resolve_tangent_pair(world: &mut BddWorld, sid: i64) -> Vec<u64> {
     vec![line, curve]
 }
 
-fn resolve_smooth_pair(world: &mut BddWorld, sid: i64) -> Vec<u64> {
-    let entities = list_sketch_entities(world, sid);
-    let spline = entities
+fn entity_endpoints(entity: &SketchEntityInfo) -> Vec<[f64; 2]> {
+    let Some(pts) = entity.points.as_deref() else {
+        return Vec::new();
+    };
+    let coords: Vec<[f64; 2]> = pts
         .iter()
-        .rev()
-        .find(|e| e.kind == "spline")
+        .flatten()
+        .filter(|p| p.len() >= 2)
+        .map(|p| [p[0], p[1]])
+        .collect();
+    match entity.kind.as_str() {
+        "arc" if coords.len() >= 3 => vec![coords[1], coords[2]],
+        "line" if coords.len() >= 2 => vec![coords[0], coords[1]],
+        "spline" if coords.len() >= 2 => vec![coords[0], *coords.last().unwrap()],
+        _ => Vec::new(),
+    }
+}
+
+fn shares_endpoint(a: &SketchEntityInfo, b: &SketchEntityInfo) -> bool {
+    let pa = entity_endpoints(a);
+    let pb = entity_endpoints(b);
+    pa.iter()
+        .any(|u| pb.iter().any(|v| (u[0] - v[0]).hypot(u[1] - v[1]) < 1e-2))
+}
+
+pub(super) fn resolve_smooth_pair(world: &mut BddWorld, sid: i64) -> Vec<u64> {
+    let entities = list_sketch_entities(world, sid);
+    let splines: Vec<&SketchEntityInfo> = entities.iter().filter(|e| e.kind == "spline").collect();
+    for (idx, a) in splines.iter().enumerate() {
+        if let Some(b) = splines[idx + 1..].iter().find(|b| shares_endpoint(a, b)) {
+            return vec![a.id, b.id];
+        }
+    }
+    for kind in ["arc", "line"] {
+        for spline in &splines {
+            if let Some(other) = entities
+                .iter()
+                .find(|e| e.kind == kind && shares_endpoint(spline, e))
+            {
+                return vec![spline.id, other.id];
+            }
+        }
+    }
+    if splines.len() >= 2 {
+        return vec![splines[splines.len() - 2].id, splines[splines.len() - 1].id];
+    }
+    let spline = splines
+        .last()
         .map(|e| e.id)
         .unwrap_or_else(|| seed_spline_at(world, sid, 0));
     let other = entities

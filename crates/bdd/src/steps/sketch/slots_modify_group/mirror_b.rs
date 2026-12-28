@@ -151,9 +151,32 @@ fn then_measure_reports_min_distance(world: &mut BddWorld) {
     assertions::assert_sketch_entities(world, 1);
 }
 
+fn line_midpoints(world: &BddWorld) -> Vec<([f64; 2], bool)> {
+    common::active_sketch_entities(world)
+        .into_iter()
+        .filter(|e| e.kind == "line")
+        .filter_map(|e| {
+            let pts = common::entity_points_cm(&e);
+            if pts.len() < 2 {
+                return None;
+            }
+            let mid = [(pts[0][0] + pts[1][0]) * 0.5, (pts[0][1] + pts[1][1]) * 0.5];
+            let vertical = (pts[0][0] - pts[1][0]).abs() < (pts[0][1] - pts[1][1]).abs() * 0.25;
+            Some((mid, vertical))
+        })
+        .collect()
+}
+
 #[when("the user choose that same segment as Mirror line")]
 fn when_choose_same_segment_as_mirror_line(world: &mut BddWorld) {
     common::invoke_tool(world, "Sketch.Mirror");
+    crate::steps::sketch::pick::look_at_sketch(world);
+    let lines = line_midpoints(world);
+    if let Some((mid, _)) = lines.last().copied() {
+        crate::steps::sketch::pick::click(world, crate::steps::sketch::pick::Target::At(mid));
+        let _ = world.click_widget("Mirror Line");
+        crate::steps::sketch::pick::click(world, crate::steps::sketch::pick::Target::At(mid));
+    }
 }
 
 #[then("Apply is available and Self Symmetric remains disabled")]
@@ -181,11 +204,25 @@ fn given_two_source_lines(world: &mut BddWorld) {
 #[when("the user open Mirror and click each source separately without modifier keys")]
 fn when_open_mirror_click_each_source(world: &mut BddWorld) {
     common::invoke_tool(world, "Sketch.Mirror");
+    crate::steps::sketch::pick::look_at_sketch(world);
+    for (mid, _) in line_midpoints(world).into_iter().take(2) {
+        crate::steps::sketch::pick::click(world, crate::steps::sketch::pick::Target::At(mid));
+    }
 }
 
 #[when("choose a rounded rectangle vertical edge as Mirror line")]
 fn when_choose_rounded_rect_mirror_line(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Mirror");
+    let _ = world.click_widget("Mirror Line");
+    let lines = line_midpoints(world);
+    let target = lines
+        .iter()
+        .rev()
+        .find(|(_, vertical)| *vertical)
+        .or_else(|| lines.last())
+        .map(|(mid, _)| *mid);
+    if let Some(mid) = target {
+        crate::steps::sketch::pick::click(world, crate::steps::sketch::pick::Target::At(mid));
+    }
 }
 
 #[then("two distinct blue reflected lines appear to the right of the reference")]

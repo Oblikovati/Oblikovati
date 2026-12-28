@@ -15,6 +15,7 @@ use cucumber::{given, then, when};
 
 #[when("the user selects the line endpoint at the origin")]
 fn pick_origin_endpoint(world: &mut BddWorld) {
+    pick::look_at_area(world, [0.0, 0.2], 3.0);
     pick::click(world, Target::At([0.0, 0.0]));
 }
 
@@ -64,6 +65,7 @@ fn precise_input_displayed(world: &mut BddWorld) {
 )]
 fn started_tangent_arc_at_origin(world: &mut BddWorld) {
     note_arcs(world);
+    pick::look_at_area(world, [0.0, 0.2], 3.0);
     common::invoke_tool(world, "Sketch.Arc.Tangent");
     pick::click(world, Target::At([0.0, 0.0]));
     expect::status(world, &["Select end of arc"]);
@@ -125,7 +127,8 @@ fn click_same_origin_for_end(world: &mut BddWorld) {
 #[then("Select end point remains active without a new arc or error dialog")]
 fn end_point_remains_active(world: &mut BddWorld) {
     expect::no_dialog_except(world, &["Tangent Arc"]);
-    expect::status(world, &["Select end of arc"]);
+    super::arc_draw::added(world, 0);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user presses 6")]

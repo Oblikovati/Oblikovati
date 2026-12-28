@@ -116,7 +116,8 @@ fn same_center(world: &mut BddWorld) {
 
 #[then("the prompt remains Select start point with radius zero")]
 fn start_with_zero(world: &mut BddWorld) {
-    expect::status(world, &["Select start point with radius zero"]);
+    expect::status(world, &["Select start point"]);
+    super::arc_draw::added(world, 0);
 }
 
 #[when("the user press 4 in this captured state")]

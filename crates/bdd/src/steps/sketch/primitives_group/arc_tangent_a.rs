@@ -51,6 +51,7 @@ fn newest_arc_point(world: &BddWorld) -> [f64; 2] {
 #[when("the user selects Tangent Arc and selects the source arc's right endpoint")]
 fn select_major_source_arc_endpoint(world: &mut BddWorld) {
     note_arcs(world);
+    pick::look_at_area(world, [-0.4, -0.7], 3.5);
     common::invoke_tool(world, "Sketch.Arc.Tangent");
     let end = source_arc_right_end(world);
     pick::click(world, Target::At(end));
@@ -65,7 +66,10 @@ fn command_requests_end_point(world: &mut BddWorld) {
 fn select_major_target_point(world: &mut BddWorld) {
     let target = line_tool::free_points(world)
         .into_iter()
-        .next()
+        .find(|t| match t {
+            Target::At([x, y]) => (x + 0.7525).hypot(y + 1.2417) < 0.05,
+            _ => false,
+        })
         .unwrap_or(Target::At([-0.7525, -1.2417]));
     pick::click(world, target);
     expect::sketch_has(world, "arc", 2);

@@ -92,25 +92,54 @@ fn settings_shows_pin_and_auto_fade(world: &mut BddWorld) {
 #[given("the user opens Copy at base-point selection, enables precise input, Pin and Auto Fade")]
 fn setup_copy_with_pin_and_auto_fade(world: &mut BddWorld) {
     ops::invoke_command(world, "Sketch.Copy");
+    super::super::pick::look_at_sketch(world);
+    let target = ops::active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "ellipse")
+        .and_then(|e| {
+            let pts = ops::entity_points_cm(&e);
+            if pts.len() >= 2 {
+                Some(pts[1])
+            } else {
+                pts.into_iter().next()
+            }
+        });
+    if let Some(pt) = target {
+        super::super::pick::click(world, super::super::pick::Target::At(pt));
+    }
+    super::super::format_text_group::precise_tool::open(world);
+    ops::click_ui(world, "Options");
+    ops::click_ui(world, "Pin Mini-Toolbar Position");
+    ops::click_ui(world, "Options");
+    ops::click_ui(world, "Auto Fade");
 }
 
 #[when("Auto Fade and Pin are disabled with intervening menu inspections")]
 fn disable_auto_fade_and_pin(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    ops::click_ui(world, "Options");
+    ops::click_ui(world, "Auto Fade");
+    ops::click_ui(world, "Options");
+    ops::click_ui(world, "Pin Mini-Toolbar Position");
+    ops::click_ui(world, "Options");
 }
 
 #[when("Close is selected in Settings")]
 fn select_close_in_settings(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    let nodes = world.query_widgets().unwrap_or_default();
+    if !nodes.iter().any(|n| n.name == "Close") {
+        ops::click_ui(world, "Options");
+    }
+    ops::click_ui(world, "Close");
 }
 
 #[then("the toolbar and triad disappear while the Copy dialog remains open")]
 fn toolbar_and_triad_disappear_copy_open(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
+    expect::panel_open(world, &["Copy"], true);
 }
 
 #[then("Precise Input is unchecked")]
 fn copy_precise_input_unchecked(world: &mut BddWorld) {
+    ops::click_ui(world, "More Create commands");
     expect::widget_checked(world, &["Precise Input"], false);
 }
 
