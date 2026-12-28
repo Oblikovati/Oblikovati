@@ -36,16 +36,27 @@ pub(super) fn lock_rotation(
     locked: bool,
 ) -> Result<RelationshipKey, DomainError> {
     require_relationship(doc, key)?;
-    let RelationshipKey::Constraint(id) = key else {
-        return Err(crate::slices::wire::wire_err(
-            "relationship",
-            "an Insert constraint for Lock Rotation",
-        ));
+    let id = match key {
+        RelationshipKey::Constraint(id) if is_insert_constraint(doc, id) => id,
+        _ => {
+            return Err(crate::slices::wire::wire_err(
+                "relationship",
+                "an Insert constraint for Lock Rotation",
+            ));
+        }
     };
-    doc.mutate_wire_state(|state| {
-        state.constraint_extras.entry(id).or_default().lock_rotation = locked;
-    });
+    doc.mutate_wire_state(|s| s.constraint_extras.entry(id).or_default().lock_rotation = locked);
     Ok(key)
+}
+
+fn is_insert_constraint(doc: &AssemblyDocument, id: u64) -> bool {
+    doc.relationship_records().iter().any(|record| {
+        matches!(
+            record,
+            RelationshipRecord::Constraint { info, .. }
+                if info.id == id && info.type_ == "insert"
+        )
+    })
 }
 
 fn require_relationship(doc: &AssemblyDocument, key: RelationshipKey) -> Result<(), DomainError> {
@@ -104,16 +115,21 @@ fn replace_constraint_entry(state: &mut AssemblyWireState, id: u64, new: u64, na
     if name.trim().is_empty() && old.type_ == made.type_ {
         made.name.clone_from(&old.name);
     }
+    let is_insert = made.type_ == "insert";
     *old = made;
-    keep_constraint_extras(state.constraint_extras.get(&id), &mut extras);
+    keep_constraint_extras(state.constraint_extras.get(&id), &mut extras, is_insert);
     state.constraint_extras.insert(id, extras);
 }
 
-fn keep_constraint_extras(own: Option<&ConstraintExtras>, extras: &mut ConstraintExtras) {
+fn keep_constraint_extras(
+    own: Option<&ConstraintExtras>,
+    extras: &mut ConstraintExtras,
+    is_insert: bool,
+) {
     if let Some(own) = own {
         extras.sequence = own.sequence;
         extras.shown = own.shown;
-        extras.lock_rotation = own.lock_rotation;
+        extras.lock_rotation = own.lock_rotation && is_insert;
     }
 }
 

@@ -57,7 +57,7 @@ fn by_kind(
         "flush" => relation::flush(base, v),
         "angle" => angle(base, v, extras, third),
         "tangent" => relation::tangent(base, row.solution == "inside", v),
-        "insert" => relation::insert(base, v, row.solution == "aligned"),
+        "insert" => relation::insert(base, v, row.solution == "aligned", extras.lock_rotation),
         "symmetry" => relation::symmetry(base, third.ok_or("symmetry: expected a plane")?),
         "transitional" => relation::contact(base),
         kind => coupled_by_kind(base, kind, v),

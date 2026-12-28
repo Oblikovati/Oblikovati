@@ -144,20 +144,38 @@ pub(crate) fn flush(mut base: Relation, offset: f64) -> Result<Relation, String>
 }
 
 /// Two circular edges on one axis, with their planes at an offset. An origin axis has a point too,
-/// thus it stands for a circle about the origin.
-pub(crate) fn insert(mut base: Relation, offset: f64, aligned: bool) -> Result<Relation, String> {
+/// thus it stands for a circle about the origin. When `lock_rotation` is set, the relative turn
+/// about the common axis is held fixed.
+pub(crate) fn insert(
+    mut base: Relation,
+    offset: f64,
+    aligned: bool,
+    lock_rotation: bool,
+) -> Result<Relation, String> {
     let (a, b) = (base.a.primitive, base.b.primitive);
-    let has_seat = |side: &Primitive| matches!(side.form, Form::Circle | Form::OriginAxis);
-    if !(has_seat(&a) && has_seat(&b)) {
-        let expected = "two circular edges or origin axes";
-        return Err(wrong_pair("insert", expected, &a, &b));
+    let ok = |s: &Primitive| matches!(s.form, Form::Circle | Form::OriginAxis);
+    if !(ok(&a) && ok(&b)) {
+        return Err(wrong_pair(
+            "insert",
+            "two circular edges or origin axes",
+            &a,
+            &b,
+        ));
     }
+    base.rows = insert_rows(offset, aligned, lock_rotation);
+    Ok(base)
+}
+
+fn insert_rows(offset: f64, aligned: bool, lock_rotation: bool) -> Vec<Equation> {
     let sense = if aligned { 1.0 } else { -1.0 };
-    base.rows = vec![
+    let mut rows = vec![
         Equation::SameDirection { sense },
         Equation::Seated { gap: offset },
     ];
-    Ok(base)
+    if lock_rotation {
+        rows.push(Equation::Roll { angle: 0.0 });
+    }
+    rows
 }
 
 fn wrong_pair(kind: &str, expected: &str, a: &Primitive, b: &Primitive) -> String {
