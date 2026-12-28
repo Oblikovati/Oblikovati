@@ -21,6 +21,7 @@ use crate::{
 pub(crate) const SPHERE_ARGS: ArgTable = ArgTable {
     integer: &["facesAround", "facesAlong"],
     text: &["plane", "radius"],
+    boolean: &["symX", "symY", "symZ"],
     ..NO_ARGS
 };
 
@@ -31,7 +32,7 @@ pub(crate) const TORUS_ARGS: ArgTable = ArgTable {
 
 pub(crate) const CYLINDER_ARGS: ArgTable = ArgTable {
     text: &["plane", "radius", "height"],
-    boolean: &["capped", "symmetric"],
+    boolean: &["capped", "symmetric", "symX", "symY", "symZ"],
     ..SPHERE_ARGS
 };
 
@@ -64,6 +65,14 @@ impl Cage<'_> {
         u32::try_from(count).map_err(|cause| wire_err(subject, cause))
     }
 
+    fn sym(&self) -> Result<[bool; 3], DomainError> {
+        Ok([
+            flag_arg(self.args, "symX", self.kind)?,
+            flag_arg(self.args, "symY", self.kind)?,
+            flag_arg(self.args, "symZ", self.kind)?,
+        ])
+    }
+
     fn feature(&self, name: &str, made: Result<FreeformDefinition, String>) -> AddedFeature {
         let cage = made.map_err(|cause| wire_err(self.kind, cause))?;
         let definition = PartFeatureDefinition::Freeform(Box::new(cage));
@@ -72,21 +81,24 @@ impl Cage<'_> {
 }
 
 fn cylinder_spec(cage: &Cage<'_>) -> Result<FreeformCylinderSpec, DomainError> {
-    let default = FreeformCylinderSpec::default();
+    let d = FreeformCylinderSpec::default();
+    let [symmetry_x, symmetry_y, symmetry_z] = cage.sym()?;
     let direction = match flag_arg(cage.args, "symmetric", cage.kind)? {
         true => FreeformCylinderDirection::Symmetric,
         false => FreeformCylinderDirection::OneSide,
     };
-    Ok(FreeformCylinderSpec {
+    let mut spec = FreeformCylinderSpec {
         plane: cage.plane()?,
         radius_cm: cage.length("radius")?,
         height_cm: cage.length("height")?,
-        diameter_faces: cage.faces("facesAround", default.diameter_faces)?,
-        height_faces: cage.faces("facesAlong", default.height_faces)?,
+        diameter_faces: cage.faces("facesAround", d.diameter_faces)?,
+        height_faces: cage.faces("facesAlong", d.height_faces)?,
         direction,
         capped: flag_arg(cage.args, "capped", cage.kind)?,
-        ..default
-    })
+        ..d
+    };
+    (spec.symmetry_x, spec.symmetry_y, spec.symmetry_z) = (symmetry_x, symmetry_y, symmetry_z);
+    Ok(spec)
 }
 
 /// Make a cylinder about the origin of the plane, along its normal.
@@ -101,10 +113,22 @@ pub(crate) fn add_cylinder(
         kind: KIND_CYLINDER,
     };
     let spec = cylinder_spec(&cage)?;
-    cage.feature(
-        "FreeformCylinder",
-        FreeformDefinition::from_cylinder(spec, true),
-    )
+    cage.feature("Form", FreeformDefinition::from_cylinder(spec, true))
+}
+
+fn sphere_spec(cage: &Cage<'_>) -> Result<FreeformSphereSpec, DomainError> {
+    let d = FreeformSphereSpec::default();
+    let [symmetry_x, symmetry_y, symmetry_z] = cage.sym()?;
+    Ok(FreeformSphereSpec {
+        plane: cage.plane()?,
+        radius_cm: cage.length("radius")?,
+        longitude: cage.faces("facesAround", d.longitude)?,
+        latitude: cage.faces("facesAlong", d.latitude)?,
+        symmetry_x,
+        symmetry_y,
+        symmetry_z,
+        ..d
+    })
 }
 
 /// Make a sphere about the origin of the plane.
@@ -113,20 +137,29 @@ pub(crate) fn add_sphere(
     _: &mut PartEvaluationService,
     args: &Value,
 ) -> AddedFeature {
-    let kind = KIND_SPHERE;
-    let cage = Cage { doc, args, kind };
-    let default = FreeformSphereSpec::default();
-    let spec = FreeformSphereSpec {
+    let cage = Cage {
+        doc,
+        args,
+        kind: KIND_SPHERE,
+    };
+    let spec = sphere_spec(&cage)?;
+    cage.feature("Form", FreeformDefinition::from_sphere(spec, true))
+}
+
+fn torus_spec(cage: &Cage<'_>) -> Result<FreeformTorusSpec, DomainError> {
+    let d = FreeformTorusSpec::default();
+    let [symmetry_x, symmetry_y, symmetry_z] = cage.sym()?;
+    Ok(FreeformTorusSpec {
         plane: cage.plane()?,
         radius_cm: cage.length("radius")?,
-        longitude: cage.faces("facesAround", default.longitude)?,
-        latitude: cage.faces("facesAlong", default.latitude)?,
-        ..default
-    };
-    cage.feature(
-        "FreeformSphere",
-        FreeformDefinition::from_sphere(spec, true),
-    )
+        ring_cm: cage.length("ring")?,
+        radius_faces: cage.faces("facesAround", d.radius_faces)?,
+        ring_faces: cage.faces("facesAlong", d.ring_faces)?,
+        symmetry_x,
+        symmetry_y,
+        symmetry_z,
+        ..d
+    })
 }
 
 /// Make a torus about the origin of the plane, around its normal.
@@ -135,16 +168,11 @@ pub(crate) fn add_torus(
     _: &mut PartEvaluationService,
     args: &Value,
 ) -> AddedFeature {
-    let kind = KIND_TORUS;
-    let cage = Cage { doc, args, kind };
-    let default = FreeformTorusSpec::default();
-    let spec = FreeformTorusSpec {
-        plane: cage.plane()?,
-        radius_cm: cage.length("radius")?,
-        ring_cm: cage.length("ring")?,
-        radius_faces: cage.faces("facesAround", default.radius_faces)?,
-        ring_faces: cage.faces("facesAlong", default.ring_faces)?,
-        ..default
+    let cage = Cage {
+        doc,
+        args,
+        kind: KIND_TORUS,
     };
-    cage.feature("FreeformTorus", FreeformDefinition::from_torus(spec, true))
+    let spec = torus_spec(&cage)?;
+    cage.feature("Form", FreeformDefinition::from_torus(spec, true))
 }

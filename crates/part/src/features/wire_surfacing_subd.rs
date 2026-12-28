@@ -20,9 +20,11 @@ use crate::{
         },
         part::PartFeatureDefinition,
         surfacing_feature::{SurfacingOperation, freeform_to_subd_cage},
+        work_plane::{WorkPlaneOrigin, WorkPlaneReference},
     },
     features::{
-        wire_helpers::wire_err,
+        datum_refs::plane_link,
+        wire_helpers::{json_name, wire_err},
         wire_surfacing_refs::{eval_length_expr_or, resolve_canonical_surface},
     },
     kernel::{NamedSolid, body_queries::hex_key},
@@ -34,6 +36,17 @@ use oblikovati_api::wire::featureargs::{
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
+fn optional_plane(p: &Value) -> Result<WorkPlaneReference, DomainError> {
+    match p.get("plane").and_then(Value::as_str) {
+        Some(link) => plane_link(link),
+        None => Ok(WorkPlaneReference::Origin(WorkPlaneOrigin::XY)),
+    }
+}
+
+fn optional_flag(p: &Value, key: &str) -> bool {
+    p.get(key).and_then(Value::as_bool).unwrap_or(false)
+}
+
 /// Parse `features.add` for canonical `freeformBox`.
 pub(crate) fn wire_add_freeform_box(
     doc: &mut PartDocument,
@@ -42,32 +55,47 @@ pub(crate) fn wire_add_freeform_box(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: FreeformBox =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_FREEFORM_BOX, e))?;
-    let spec = build_freeform_box_spec(doc, &args)?;
+    let spec = build_freeform_box_spec(doc, &args, p)?;
     let def =
         FreeformDefinition::from_box(spec, true).map_err(|e| wire_err(KIND_FREEFORM_BOX, e))?;
     Ok((
-        "FreeformBox".to_owned(),
+        json_name(p, "Form"),
         PartFeatureDefinition::Freeform(Box::new(def)),
     ))
+}
+
+fn apply_box_symmetry(spec: &mut FreeformBoxSpec, p: &Value) {
+    spec.symmetry_length = optional_flag(p, "symLength");
+    spec.symmetry_width = optional_flag(p, "symWidth");
+    spec.symmetry_height = optional_flag(p, "symHeight");
+}
+
+fn eval_box_dims(doc: &PartDocument, a: &FreeformBox) -> Result<[f64; 3], DomainError> {
+    let x = eval_length_expr_or(doc, &a.size_x, DEFAULT_BOX_LENGTH_CM, "freeformBox.sizeX")?;
+    let y = eval_length_expr_or(doc, &a.size_y, DEFAULT_BOX_WIDTH_CM, "freeformBox.sizeY")?;
+    let z = eval_length_expr_or(doc, &a.size_z, DEFAULT_BOX_HEIGHT_CM, "freeformBox.sizeZ")?;
+    Ok([x, y, z])
 }
 
 fn build_freeform_box_spec(
     doc: &PartDocument,
     a: &FreeformBox,
+    p: &Value,
 ) -> Result<FreeformBoxSpec, DomainError> {
     let f = parse_freeform_level(a.level, DEFAULT_BOX_FACES, "freeformBox.level")?;
-    let x = eval_length_expr_or(doc, &a.size_x, DEFAULT_BOX_LENGTH_CM, "freeformBox.sizeX")?;
-    let y = eval_length_expr_or(doc, &a.size_y, DEFAULT_BOX_WIDTH_CM, "freeformBox.sizeY")?;
-    let z = eval_length_expr_or(doc, &a.size_z, DEFAULT_BOX_HEIGHT_CM, "freeformBox.sizeZ")?;
-    Ok(FreeformBoxSpec {
-        length_cm: x,
-        width_cm: y,
-        height_cm: z,
+    let [length_cm, width_cm, height_cm] = eval_box_dims(doc, a)?;
+    let mut spec = FreeformBoxSpec {
+        plane: optional_plane(p)?,
+        length_cm,
+        width_cm,
+        height_cm,
         length_faces: f,
         width_faces: f,
         height_faces: f,
         ..FreeformBoxSpec::default()
-    })
+    };
+    apply_box_symmetry(&mut spec, p);
+    Ok(spec)
 }
 
 /// Parse `features.add` for canonical `freeformPlane`.
@@ -78,11 +106,11 @@ pub(crate) fn wire_add_freeform_plane(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: FreeformPlane =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_FREEFORM_PLANE, e))?;
-    let spec = build_freeform_plane_spec(doc, &args)?;
+    let spec = build_freeform_plane_spec(doc, &args, p)?;
     let def =
         FreeformDefinition::from_plane(spec, true).map_err(|e| wire_err(KIND_FREEFORM_PLANE, e))?;
     Ok((
-        "FreeformPlane".to_owned(),
+        json_name(p, "Form"),
         PartFeatureDefinition::Freeform(Box::new(def)),
     ))
 }
@@ -90,16 +118,20 @@ pub(crate) fn wire_add_freeform_plane(
 fn build_freeform_plane_spec(
     doc: &PartDocument,
     a: &FreeformPlane,
+    p: &Value,
 ) -> Result<FreeformPlaneSpec, DomainError> {
     let f = parse_freeform_level(a.level, DEFAULT_PLANE_FACES, "freeformPlane.level")?;
     let (dx, dy) = (DEFAULT_PLANE_LENGTH_CM, DEFAULT_PLANE_WIDTH_CM);
     let length_cm = eval_length_expr_or(doc, &a.size_x, dx, "freeformPlane.sizeX")?;
     let width_cm = eval_length_expr_or(doc, &a.size_y, dy, "freeformPlane.sizeY")?;
     Ok(FreeformPlaneSpec {
+        plane: optional_plane(p)?,
         length_cm,
         width_cm,
         length_faces: f,
         width_faces: f,
+        symmetry_length: optional_flag(p, "symLength"),
+        symmetry_width: optional_flag(p, "symWidth"),
         ..FreeformPlaneSpec::default()
     })
 }
@@ -112,29 +144,29 @@ pub(crate) fn wire_add_freeform_quad_ball(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: FreeformQuadBall =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_FREEFORM_QUAD_BALL, e))?;
-    let spec = build_freeform_quad_ball_spec(doc, &args)?;
+    let spec = build_freeform_quad_ball_spec(doc, &args, p)?;
     let def = FreeformDefinition::from_quadball(spec, true)
         .map_err(|e| wire_err(KIND_FREEFORM_QUAD_BALL, e))?;
     Ok((
-        "FreeformQuadBall".to_owned(),
+        json_name(p, "FreeformQuadBall"),
         PartFeatureDefinition::Freeform(Box::new(def)),
     ))
 }
 
 fn build_freeform_quad_ball_spec(
     doc: &PartDocument,
-    args: &FreeformQuadBall,
+    a: &FreeformQuadBall,
+    p: &Value,
 ) -> Result<FreeformQuadballSpec, DomainError> {
-    let faces = parse_freeform_level(args.level, DEFAULT_QUADBALL_FACES, "freeformQuadBall.level")?;
-    let radius_cm = eval_length_expr_or(
-        doc,
-        &args.radius,
-        DEFAULT_QUADBALL_RADIUS_CM,
-        "freeformQuadBall.radius",
-    )?;
+    let faces = parse_freeform_level(a.level, DEFAULT_QUADBALL_FACES, "freeformQuadBall.level")?;
+    let r = eval_length_expr_or(doc, &a.radius, DEFAULT_QUADBALL_RADIUS_CM, "freeformQuadBall.radius")?;
     Ok(FreeformQuadballSpec {
-        radius_cm,
+        plane: optional_plane(p)?,
+        radius_cm: r,
         faces,
+        symmetry_x: optional_flag(p, "symX"),
+        symmetry_y: optional_flag(p, "symY"),
+        symmetry_z: optional_flag(p, "symZ"),
         ..FreeformQuadballSpec::default()
     })
 }
