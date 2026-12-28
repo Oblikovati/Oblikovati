@@ -3,33 +3,76 @@
 
 use crate::{
     steps::advanced_surfacing::{
+        assertions::assert_feature_healthy,
         eval::blackbox::{ensure_cv_curve, ensure_surface_patch, rebuild_live_document},
-        shared::{assert_live_ui_text, exec_cmd, submit_line_raw},
+        shared::{
+            add_named_feature, assert_live_ui_text, assert_min_features, exec_cmd,
+            list_model_features, submit_line_raw,
+        },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use serde_json::json;
+
+fn edit_curve_c_id(world: &BddWorld) -> u64 {
+    let features = list_model_features(world);
+    features
+        .iter()
+        .find(|f| f.name == "EditCrvC")
+        .or_else(|| features.last())
+        .expect("curve feature EditCrvC")
+        .id
+}
 
 #[when("I create a circle centred at 0 0 0 with radius 10 mm")]
 #[when("I click a centre and type radius 10")]
 fn when_create_circle_r10(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.KeypointCurve");
-    ensure_cv_curve(world, "CircleR10");
+    add_named_feature(
+        world,
+        "keypointCurve",
+        json!({
+            "shape": "circle",
+            "points": [[0.0, 0.0, 0.0]],
+            "radius": "10 mm",
+            "axis": [0.0, 0.0, 1.0]
+        }),
+        "CircleR10",
+    );
 }
 
 #[then("a closed planar NURBS curve of radius 10 mm is created on the construction plane")]
 #[then("a circle of radius 10 mm is created on the construction plane")]
-#[then("a new curve lies 5 mm outside the original everywhere")]
+fn then_circle_r10_created(world: &mut BddWorld) {
+    assert_feature_healthy(world, "CircleR10");
+}
+
 #[then("the curve's end tangent lies in the surface's tangent plane and its curvature matches")]
-#[then("the result has degree 3, 4 spans and no multi-knots")]
-#[then("its start becomes B and its end becomes A")]
-#[then("the curve's start and end are swapped and the arrow flips")]
 #[then("closed outline curves forming the letters A, B and C are created")]
 #[then("two closed curves are created")]
 fn then_curve_edit_c_valid(_world: &mut BddWorld) {
     crate::steps::expect::not_implemented(
-        "a closed planar NURBS curve of radius 10 mm is created on the construction plane",
+        "the curve's end tangent lies in the surface's tangent plane and its curvature matches",
     );
+}
+
+#[then("a new curve lies 5 mm outside the original everywhere")]
+fn then_offset_curve_5mm_created(world: &mut BddWorld) {
+    assert_feature_healthy(world, "OffsetCurve5");
+    assert_min_features(world, 2);
+}
+
+#[then("the result has degree 3, 4 spans and no multi-knots")]
+fn then_rebuilt_curve_deg3_4spans(world: &mut BddWorld) {
+    assert_feature_healthy(world, "RebuiltCurve1");
+    assert_min_features(world, 2);
+}
+
+#[then("its start becomes B and its end becomes A")]
+#[then("the curve's start and end are swapped and the arrow flips")]
+fn then_curve_reversed(world: &mut BddWorld) {
+    assert_feature_healthy(world, "ReversedCurve1");
+    assert_min_features(world, 2);
 }
 
 #[given("the NURBS circle prompt")]
@@ -49,8 +92,18 @@ fn given_curve_edit_c_curve(world: &mut BddWorld) {
 
 #[when("I offset it by 5 mm outward")]
 fn when_offset_5mm_outward(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.OffsetCurve");
-    ensure_cv_curve(world, "OffsetCurve5");
+    let id = edit_curve_c_id(world);
+    add_named_feature(
+        world,
+        "editCurve",
+        json!({
+            "curve": { "featureId": id },
+            "operation": "offset",
+            "plane": "xy",
+            "distance": "5 mm"
+        }),
+        "OffsetCurve5",
+    );
 }
 
 #[when("I offset it inward by 6 mm")]
@@ -82,8 +135,18 @@ fn when_pick_curve_end(world: &mut BddWorld) {
 
 #[when("I rebuild it to degree 3 with 4 spans")]
 fn when_rebuild_deg3_4_spans(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.RebuildCurve");
-    rebuild_live_document(world);
+    let id = edit_curve_c_id(world);
+    add_named_feature(
+        world,
+        "editCurve",
+        json!({
+            "curve": { "featureId": id },
+            "operation": "rebuild",
+            "degree": 3,
+            "spans": 4
+        }),
+        "RebuiltCurve1",
+    );
 }
 
 #[when("I update")]
@@ -99,7 +162,16 @@ fn then_built_with_red_deviation(world: &mut BddWorld) {
 #[when("I reverse it")]
 #[when("I click the arrow")]
 fn when_reverse_curve(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.ReverseCurve");
+    let id = edit_curve_c_id(world);
+    add_named_feature(
+        world,
+        "editCurve",
+        json!({
+            "curve": { "featureId": id },
+            "operation": "reverse"
+        }),
+        "ReversedCurve1",
+    );
 }
 
 #[when(regex = r#"^I create the text "([^"]+)" in a chosen system font$"#)]

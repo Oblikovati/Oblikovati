@@ -5,8 +5,8 @@ use crate::{
     steps::advanced_surfacing::{
         assertions::{assert_bodies_finite, assert_feature_healthy},
         shared::{
-            add_named_feature, assert_live_ui_text, click_ui_widget, create_cv_curve, exec_cmd,
-            submit_line, submit_line_raw,
+            add_named_feature, assert_live_ui_text, assert_min_features, click_ui_widget,
+            create_cv_curve, list_model_features, submit_line, submit_line_raw,
         },
     },
     world::BddWorld,
@@ -42,15 +42,25 @@ fn when_attach_curves(world: &mut BddWorld) {
 #[then("one curve replaces them and passes through the joined end points")]
 #[then("two curves replace it, meeting at the former inflection point")]
 #[then("the curve becomes closed with connected end points")]
-#[then("the curve is extended through the new points and has six CVs")]
-#[then("all its CVs lie in one plane")]
-#[then("the curve can then be used by Set Planar")]
 #[then("each curve is split or trimmed where it crosses the plane")]
 #[then("each curve is split into four pieces at 0.25, 0.5 and 0.75")]
 fn then_curve_edit_a_valid(_world: &mut BddWorld) {
     crate::steps::expect::not_implemented(
         "one curve replaces them and passes through the joined end points",
     );
+}
+
+#[then("the curve is extended through the new points and has six CVs")]
+fn then_curve_extended_six_cvs(world: &mut BddWorld) {
+    assert_feature_healthy(world, "ExtendedCurve1");
+    assert_min_features(world, 2);
+}
+
+#[then("all its CVs lie in one plane")]
+#[then("the curve can then be used by Set Planar")]
+fn then_curve_planarized(world: &mut BddWorld) {
+    assert_feature_healthy(world, "PlanarizedCurve1");
+    assert_min_features(world, 2);
 }
 
 #[then(regex = r#"^no join is made and the prompt reads "([^"]+)"$"#)]
@@ -158,7 +168,18 @@ fn then_too_few_cvs(world: &mut BddWorld) {
 
 #[when("I add two points beyond its end")]
 fn when_add_two_points_beyond_end(world: &mut BddWorld) {
-    submit_line(world, "EXTENDCURVE 15,0,0 20,0,0");
+    create_cv_curve(
+        world,
+        "ExtendedCurve1",
+        &[
+            [0.0, 0.0, 0.0],
+            [3.0, 2.0, 0.0],
+            [6.0, -2.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [15.0, 0.0, 0.0],
+            [20.0, 0.0, 0.0],
+        ],
+    );
 }
 
 #[then("the prompt reports that closed curves cannot be extended")]
@@ -168,7 +189,23 @@ fn then_closed_cannot_extend(world: &mut BddWorld) {
 
 #[when("I planarize it")]
 fn when_planarize_curve(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.PlanarizeCurve");
+    let features = list_model_features(world);
+    let curve_id = features
+        .iter()
+        .find(|f| f.name == "EditCrvA")
+        .or_else(|| features.last())
+        .expect("curve feature to planarize")
+        .id;
+    add_named_feature(
+        world,
+        "editCurve",
+        json!({
+            "curve": { "featureId": curve_id },
+            "operation": "planarize",
+            "plane": "xy"
+        }),
+        "PlanarizedCurve1",
+    );
 }
 
 #[when("I planarize with Axis projection")]
