@@ -36,7 +36,7 @@ pub fn plan_line_trim(
 }
 
 fn trim_outcome(boundaries: &[(f64, [f64; 3])], pick_t: f64) -> SpatialLineTrimOutcome {
-    let lo = boundaries.iter().copied().rfind(|(t, _)| *t <= pick_t);
+    let lo = boundaries.iter().copied().rfind(|(t, _)| *t < pick_t);
     let hi = boundaries.iter().copied().find(|(t, _)| *t >= pick_t);
     match (lo, hi) {
         (None, Some((_, pt))) => SpatialLineTrimOutcome::ShortenedStart { intersection: pt },

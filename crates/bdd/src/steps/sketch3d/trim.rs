@@ -57,7 +57,10 @@ fn tooltip_identifies_x_shortcut(world: &mut BddWorld) {
 #[when("the user presses X")]
 fn press_x_shortcut(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
-    world.tap_key("x").expect("press X for Trim shortcut");
+    // ADR-0048 routes unmodified printable letters to the Command Bar; Trim binds Shift+X.
+    world
+        .key_combo(&[crate::KEYSYM_SHIFT_L], u32::from(b'x'))
+        .expect("press Shift+X for Trim shortcut");
 }
 
 #[then("the Trim command becomes active")]

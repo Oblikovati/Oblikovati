@@ -109,7 +109,7 @@ impl Sketch3DCommandSlice {
             let slice = Self { kind };
             router.register_slice(&slice)?;
         }
-        Ok(())
+        router.register_operation(super::sketch3d_meta::trim_binding())
     }
 
     pub(super) fn new_tool(

@@ -118,13 +118,13 @@ const SKETCH3D_PANEL_META: &[(Sketch3DPanelKind, &str, &str, &str)] = &[
         Sketch3DPanelKind::IncludeGeometry,
         "Sketch3D.IncludeGeometry",
         "Include Geometry",
-        "Select model edges, vertices, or 2D sketch geometry to include",
+        "Select edge or sketch geometry to include",
     ),
     (
         Sketch3DPanelKind::Dimension,
         "Sketch3D.Dimension",
         "3D Dimension",
-        "Select 3D sketch entity to dimension",
+        "Select geometry to dimension",
     ),
     (
         Sketch3DPanelKind::Transform,
@@ -299,7 +299,8 @@ fn parametric_curve_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
     match kind {
         Sketch3DPanelKind::Bend => vec![
             selector("lines", "Lines", SelectorKind::Edge, 2, Some(2)),
-            qty("radius", "Bend Radius", Dimension::Length, "5 mm"),
+            qty("radius", "Bend Radius", Dimension::Length, "5.000 mm"),
+            toggle("equal", "=", false),
         ],
         Sketch3DPanelKind::HelicalCurve => helical_controls(),
         _ => super::sketch3d_equation::controls(),

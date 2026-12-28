@@ -10,8 +10,8 @@ impl SpatialSketch {
     /// # Example
     /// ```
     /// use oblikovati_foundation::DocumentSketchId;
-    /// use oblikovati_sketch::{SketchEntityId, SpatialSketch};
-    /// let sketch = SpatialSketch::new(DocumentSketchId(1));
+    /// use oblikovati_sketch::{Sketch3D, SketchEntityId};
+    /// let sketch = Sketch3D::new(DocumentSketchId(1), None, vec![], vec![]).unwrap();
     /// assert_eq!(sketch.is_entity_construction(SketchEntityId(1)), None);
     /// ```
     pub fn is_entity_construction(&self, id: SketchEntityId) -> Option<bool> {
@@ -26,8 +26,8 @@ impl SpatialSketch {
     /// # Example
     /// ```
     /// use oblikovati_foundation::DocumentSketchId;
-    /// use oblikovati_sketch::{SketchEntityId, SpatialSketch};
-    /// let sketch = SpatialSketch::new(DocumentSketchId(1));
+    /// use oblikovati_sketch::{Sketch3D, SketchEntityId};
+    /// let sketch = Sketch3D::new(DocumentSketchId(1), None, vec![], vec![]).unwrap();
     /// assert!(sketch.toggle_construction(&[SketchEntityId(1)]).is_none());
     /// ```
     pub fn toggle_construction(&self, ids: &[SketchEntityId]) -> Option<Self> {
@@ -42,8 +42,8 @@ impl SpatialSketch {
     /// # Example
     /// ```
     /// use oblikovati_foundation::DocumentSketchId;
-    /// use oblikovati_sketch::{SketchEntityId, SpatialSketch};
-    /// let sketch = SpatialSketch::new(DocumentSketchId(1));
+    /// use oblikovati_sketch::{Sketch3D, SketchEntityId};
+    /// let sketch = Sketch3D::new(DocumentSketchId(1), None, vec![], vec![]).unwrap();
     /// assert!(sketch.toggle_spline_polygon_visibility(SketchEntityId(1)).is_none());
     /// ```
     pub fn toggle_spline_polygon_visibility(&self, entity_id: SketchEntityId) -> Option<Self> {
