@@ -6,10 +6,7 @@ use crate::steps::expect;
 use crate::steps::sketch::{shared, shared_asserts};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::{
-    types::INFERENCE_SCOPE_CURRENT_COMMAND,
-    wire::SelectArgs,
-};
+use oblikovati_api::{types::INFERENCE_SCOPE_CURRENT_COMMAND, wire::SelectArgs};
 
 const PANEL: &str = "Constraint Inference Scope";
 const OPT_ALL: &str = "All geometry of the sketch";
@@ -118,10 +115,7 @@ fn edge_highlighted_and_ok_enabled(world: &mut BddWorld) {
 #[when("the user accept and reopen Constraint Inference Scope")]
 fn accept_and_reopen(world: &mut BddWorld) {
     let nodes = world.query_widgets().unwrap_or_default();
-    if nodes
-        .iter()
-        .any(|n| n.name == OPT_SELECTED && n.enabled)
-    {
+    if nodes.iter().any(|n| n.name == OPT_SELECTED && n.enabled) {
         shared::click_ui(world, OPT_SELECTED);
     }
     close_panel(world);
