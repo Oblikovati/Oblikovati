@@ -22,5 +22,19 @@ fn the_help_names_the_axis_or_the_plane_of_the_command() {
     ] {
         assert!(parallel.contains(token), "missing {token} in {parallel:?}");
     }
+    let bend = help("Sketch3D.Bend");
+    assert!(bend.starts_with("Bend\n") && bend.contains("Equal"));
+    let silhouette = help("Sketch3D.SilhouetteCurve");
+    assert!(
+        silhouette.starts_with("Silhouette Curve\n")
+            && silhouette.contains("boundary")
+            && silhouette.contains("direction")
+    );
+    let center_point = help("Sketch3D.CenterPoint");
+    assert!(
+        center_point.starts_with("Point, Center Point\n")
+            && center_point.contains("hole")
+            && center_point.contains("Excel")
+    );
     assert_eq!(command_help("Sketch3D.Line"), None);
 }

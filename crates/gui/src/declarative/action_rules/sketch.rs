@@ -65,9 +65,11 @@ fn edits(action: &Action, state: &GuiCommandState) -> Option<bool> {
         | Action::Measure(_)
         | Action::RemoveSketchRelations(_) => in_sketch,
         Action::DeleteSketchSelection => in_sketch && state.sketch_delete_available,
-        Action::ToggleCenterPointFormat | Action::ToggleSketchFormat(_) => {
-            in_sketch && state.sketch_format_available
+        Action::ToggleCenterPointFormat => {
+            (in_sketch && state.sketch_format_available)
+                || (state.active_spatial_sketch.is_some() && !state.transaction_open)
         }
+        Action::ToggleSketchFormat(_) => in_sketch && state.sketch_format_available,
         Action::PlaceSketchTool(tool) => placement_available(state, *tool),
         Action::SketchMove(action) => sketch_move_enabled(state, *action),
         Action::Dimension(action) => dimension_action(state, action),

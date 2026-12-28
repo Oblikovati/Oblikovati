@@ -39,6 +39,7 @@ pub(crate) struct GuiRibbonIcons {
     keys: Arc<[[GuiTextureKey; 2]]>,
     pub logical: [[f32; 2]; 2],
     pub appearance: crate::ribbon_command_layout::RibbonAppearance,
+    pub spatial_center_point: bool,
 }
 impl GuiRibbonIcons {
     pub(crate) fn key(&self, glyph: IconGlyph, size: IconSize) -> GuiTextureKey {
@@ -58,6 +59,7 @@ impl GuiRibbonIcons {
             keys: keys.into(),
             logical: [[18.; 2], [40.; 2]],
             appearance: Default::default(),
+            spatial_center_point: false,
         })
     }
 }

@@ -19,6 +19,9 @@ pub(crate) fn command_help(command: &str) -> Option<String> {
         "Sketch3D.ShowConstraints" => Some(SHOW_CONSTRAINTS.to_owned()),
         "Sketch3D.Trim" => Some(TRIM.to_owned()),
         "Sketch3D.Extend" => Some(EXTEND.to_owned()),
+        "Sketch3D.Bend" => Some(BEND.to_owned()),
+        "Sketch3D.SilhouetteCurve" => Some(SILHOUETTE_CURVE.to_owned()),
+        "Sketch3D.CenterPoint" => Some(CENTER_POINT.to_owned()),
         _ => None,
     }
 }
@@ -47,3 +50,13 @@ const TRIM: &str = "Trim (X)\n\
 const EXTEND: &str = "Extend\n\
     Extends a curve to the nearest intersecting curve or selected boundary geometry.\n\
     Pausing over a curve previews the extension and clicking applies it, creating a coincident constraint.";
+const BEND: &str = "Bend\n\
+    Places tangent corner fillets on 3D lines.\n\
+    Equal constrains radii of successively placed bends of the same radius.";
+const SILHOUETTE_CURVE: &str = "Silhouette Curve\n\
+    Creates an associative 3D curve along the outer boundary determined by a direction vector.\n\
+    Select a work plane, planar face, edge, or axis as the direction; faces in the pull direction are ignored.";
+const CENTER_POINT: &str = "Point, Center Point\n\
+    The Point command creates a sketch point or center point according to the Center Point switch.\n\
+    The switch also applies to points imported from Excel, and center points serve as hole locations.\n\
+    Selecting an existing point and reversing the switch changes that point's type.";

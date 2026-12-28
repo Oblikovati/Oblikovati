@@ -18,14 +18,39 @@ impl GuiFrameEngine {
         declarative_ctx: Option<&crate::DeclarativeFrameContext<'_>>,
     ) -> Result<GuiFrameOutput, String> {
         let (start, actions) = self.start_frame(request)?;
+        self.sync_spatial_center_point(&request.commands);
         let accessible_capture = crate::accessibility::begin_frame_capture();
         let stage = self.frame_stage(request, actions);
         let drawn = stage.draw(&start, declarative_ctx)?;
+        self.record_spatial_center_point(&request.commands, &drawn.actions);
         self.frame_state
             .known_documents
             .clone_from(&request.commands.documents);
         self.known_document_type = request.commands.document_type;
         self.finish_frame(request, accessible_capture, drawn)
+    }
+
+    fn record_spatial_center_point(
+        &mut self,
+        commands: &GuiCommandState,
+        actions: &[GuiShellAction],
+    ) {
+        if commands.active_spatial_sketch.is_some()
+            && actions.contains(&GuiShellAction::ToggleCenterPointFormat)
+        {
+            self.icons.presentation.spatial_center_point =
+                !self.icons.presentation.spatial_center_point;
+        }
+    }
+
+    fn sync_spatial_center_point(&mut self, commands: &GuiCommandState) {
+        if commands.active_spatial_sketch != self.frame_state.spatial_sketch {
+            self.frame_state.spatial_sketch = commands.active_spatial_sketch;
+            self.icons.presentation.spatial_center_point = commands.center_point_format;
+        } else if commands.center_point_format != self.frame_state.last_host_center_point {
+            self.icons.presentation.spatial_center_point = commands.center_point_format;
+        }
+        self.frame_state.last_host_center_point = commands.center_point_format;
     }
 
     fn start_frame(

@@ -238,10 +238,14 @@ impl GuiRibbonIcons {
         let active = ui.style_color(imgui::StyleColor::ButtonActive);
         let _lit = checked.then(|| ui.push_style_color(imgui::StyleColor::Button, active));
         let draw = || self.draw_action_button(ui, label, &action, size);
-        let enabled = action.enabled(state);
-        crate::chrome::command_control(ui, label, action.clone(), state, actions, draw);
-        let role = crate::GuiAccessibleRole::Button;
-        crate::accessibility::record_last_item_checked(ui, role, label, enabled, Some(checked));
+        crate::chrome::command_toggle_control(
+            ui,
+            label,
+            action.clone(),
+            (state, checked),
+            actions,
+            draw,
+        );
         show_command_help_tip(ui, &action);
     }
 
@@ -260,9 +264,13 @@ impl GuiRibbonIcons {
 }
 
 fn show_command_help_tip(ui: &Ui, action: &GuiShellAction) {
-    if let GuiShellAction::Command(cmd) = action
-        && hovered(ui)
-        && let Some(help) = crate::declarative::command_help::command_help(cmd)
+    let key = match action {
+        GuiShellAction::Command(cmd) => *cmd,
+        GuiShellAction::ToggleCenterPointFormat => "Sketch3D.CenterPoint",
+        _ => return,
+    };
+    if hovered(ui)
+        && let Some(help) = crate::declarative::command_help::command_help(key)
     {
         ui.tip_text(help);
     }
