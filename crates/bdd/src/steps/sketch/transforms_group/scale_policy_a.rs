@@ -8,7 +8,7 @@ use cucumber::{given, then, when};
 
 #[given("Scale expanded options initially show both policies Prompt")]
 fn scale_expanded_both_prompt(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Scale");
 }
 
 #[when("both are changed to Never")]
@@ -102,7 +102,7 @@ fn oblique_original_position_returns(world: &mut BddWorld) {
     "the dimension-governed oblique line with 30 mm and expression-linked 60 mm components is visible"
 )]
 fn oblique_30_60_visible(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Scale");
 }
 
 #[when("the user set both constraint policies to Always")]
@@ -151,7 +151,7 @@ fn original_line_and_fx_60_return(world: &mut BddWorld) {
 
 #[given("Scale uses Prompt for both constraint policies")]
 fn scale_uses_prompt_both(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Scale");
 }
 
 #[then("a question asks whether existing dimensions should be relaxed if necessary")]
