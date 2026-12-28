@@ -61,7 +61,11 @@ fn accept_preview_no_command_active(world: &mut BddWorld) {
 
 #[when("the user right-clicks an unobstructed interior portion of the helical curve")]
 fn right_click_interior_helical_curve(world: &mut BddWorld) {
-    right_click_viewport(world, 30, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_right_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_HELICAL.0.as_ref(),
+        0,
+    );
 }
 
 #[then("the entire helical curve appears in the selection color")]

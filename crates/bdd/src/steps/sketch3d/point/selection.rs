@@ -66,6 +66,7 @@ fn then_marking_menu_shows_checked_center_point_and_3d_transform(world: &mut Bdd
 fn when_click_center_point_in_marking_menu(world: &mut BddWorld) {
     world
         .click_widget_with_role("Center Point", "check box")
+        .or_else(|_| world.click_widget_with_role("Center Point", "list item"))
         .expect("click Center Point in marking menu");
 }
 

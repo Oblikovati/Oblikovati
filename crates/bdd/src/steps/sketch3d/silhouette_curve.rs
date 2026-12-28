@@ -3,7 +3,7 @@
 
 use super::constraint_ops::{
     active_sketch3d, assert_status_contains, assert_tooltip_any, assert_ui_contains, bodies_list,
-    ids_of_kind, start_tool,
+    hover_panel_button, ids_of_kind, start_tool,
 };
 use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
@@ -12,9 +12,7 @@ use oblikovati_api::{types::SKETCH3_D_ENTITY_SILHOUETTE, wire::AddSketch3DSurfac
 
 #[when("the user hovers over Silhouette Curve in the 3D Sketch ribbon's Draw panel")]
 fn when_hover_silhouette_curve_in_draw_panel(world: &mut BddWorld) {
-    let _ = world
-        .find_widget("Silhouette Curve")
-        .expect("find Silhouette Curve");
+    hover_panel_button(world, "Draw", "Silhouette Curve");
 }
 
 #[then(
@@ -33,6 +31,12 @@ fn then_silhouette_tooltip(world: &mut BddWorld) {
 #[given("Solid1 is selected")]
 fn given_solid1_is_selected(world: &mut BddWorld) {
     assert!(!bodies_list(world).is_empty(), "expected Solid1 body");
+    let visible = world
+        .query_widgets()
+        .is_ok_and(|n| crate::a11y::find_widget_by_name(&n, "Solid1").is_some());
+    if !visible {
+        let _ = world.click_widget("Solid Bodies");
+    }
     world.click_widget("Solid1").expect("select Solid1");
 }
 
@@ -134,10 +138,15 @@ fn then_no_silhouette_curve_present(world: &mut BddWorld) {
 )]
 fn given_setup_created_silhouette_curve1(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
+    let body_name = bodies_list(world)
+        .into_iter()
+        .next()
+        .map(|b| b.name)
+        .unwrap_or_else(|| "Solid1".into());
     let args = AddSketch3DSurfaceCurveArgs {
         sketch_index: sid,
         kind: "silhouette".into(),
-        face_refs: Some(vec!["XY".into()]),
+        face_refs: Some(vec![body_name]),
         view_dir: Some(vec![0.0, 0.0, 1.0]),
         ..Default::default()
     };

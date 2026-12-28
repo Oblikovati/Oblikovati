@@ -355,13 +355,18 @@ fn entity_click_target(ent: &Sketch3DEntityInfo) -> Option<[f64; 3]> {
     let first = pts.first().and_then(Option::as_deref);
     let second = pts.get(1).and_then(Option::as_deref);
     let third = pts.get(2).and_then(Option::as_deref);
+    let fourth = pts.get(3).and_then(Option::as_deref);
     match (first, second) {
         (Some(center), Some(start)) if ent.kind == "arc" => middle_of_arc(center, start, third?),
-        (Some(a), Some(b)) if ent.kind == "line" => Some([
-            (a[0] + b[0]) * 0.5,
-            (a[1] + b[1]) * 0.5,
-            (a[2] + b[2]) * 0.5,
-        ]),
+        (Some(a), Some(b)) if ent.kind == "line" => {
+            Some(std::array::from_fn(|i| (a[i] + b[i]) * 0.5))
+        }
+        (Some(p0), Some(p1)) if ent.kind == "controlPointSpline" => match (third, fourth) {
+            (Some(p2), Some(p3)) => Some(std::array::from_fn(|i| {
+                (p0[i] + 3.0 * p1[i] + 3.0 * p2[i] + p3[i]) * 0.125
+            })),
+            _ => Some([p1[0], p1[1], p1[2]]),
+        },
         (_, Some(mid)) => Some([mid[0], mid[1], mid[2]]),
         (Some(p), None) => Some([p[0], p[1], p[2]]),
         _ => None,
