@@ -39,9 +39,9 @@ pub(super) fn float(world: &mut BddWorld) {
     drag_tab_to(world, to);
 }
 
-#[when("I drag the floating Model tab to the left edge and release it")]
-#[when("the user drags the floating Model tab to the left edge and release it")]
 #[when("I drag the Model tab to the left edge and release it")]
+#[when("the user drags the floating Model tab to the left edge and release it")]
+#[when("I drag the floating Model tab to the left edge and release it")]
 #[when("the user drags the Model tab to the left edge and release it")]
 #[when("the user drags the floating browser by its header to the left edge of the workspace")]
 #[when("the user drags its header to the left edge of the workspace")]
@@ -49,7 +49,7 @@ pub(super) fn float(world: &mut BddWorld) {
 #[when("I drag its header to the left edge of the workspace")]
 #[when("I drag the floating browser header to the left edge of the workspace")]
 #[when("the user drags the floating browser header to the left edge of the workspace")]
-pub(super) fn dock_left(world: &mut BddWorld) {
+pub(crate) fn dock_left(world: &mut BddWorld) {
     let to = [window(world)[0] + IN_TARGET, middle_row(world)];
     drag_tab_to(world, to);
 }
@@ -58,7 +58,7 @@ pub(super) fn dock_left(world: &mut BddWorld) {
 #[when("the user drags the Model tab to the right edge and release it")]
 #[when("the user drags its header to the right edge of the workspace")]
 #[when("I drag its header to the right edge of the workspace")]
-pub(super) fn dock_right(world: &mut BddWorld) {
+pub(crate) fn dock_right(world: &mut BddWorld) {
     let [left, _, width, _] = window(world);
     let to = [left + width - IN_TARGET, middle_row(world)];
     drag_tab_to(world, to);

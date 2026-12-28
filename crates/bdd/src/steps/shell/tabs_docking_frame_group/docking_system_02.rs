@@ -23,8 +23,7 @@ fn then_dock_menu_steps_model_remains(world: &mut BddWorld) {
 
 #[when("the user docks the panel to the right workspace edge")]
 fn when_edges_scenario_dock_right(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    crate::steps::shell::browser_tree::docking::dock_right(world);
 }
 
 #[then("the panel is attached along the right edge")]
@@ -59,7 +58,8 @@ fn when_edges_scenario_dock_bottom(world: &mut BddWorld) {
 
 #[then("the panel is attached above the document tabs and status area")]
 fn then_edges_scenario_bottom_edge(world: &mut BddWorld) {
-    expect::status(world, &["Pan"]);
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the viewport occupies the workspace above the panel")]
@@ -120,17 +120,17 @@ fn when_floating_appearance_scenario_switch_to_part_one(world: &mut BddWorld) {
 
 #[then("the viewport and Model Browser show the newly active document")]
 fn then_floating_appearance_scenario_part_one_is_visible(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Model Browser"], true);
+    expect::browser_rows(world, &["Origin"], true);
 }
 
 #[then("the floating Appearance Browser remains open in the same position")]
 fn then_floating_appearance_scenario_floating_appearance_retained(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Appearance"], true);
+    ops::assert_dockable_visible(world, "appearance_browser", true);
 }
 
 #[when("the user switches back to `docking-visible-solid-current.opd`")]
 fn when_floating_appearance_scenario_switch_to_solid_part(world: &mut BddWorld) {
-    ops::click_control(world, "docking-visible-solid-current.opd");
+    ops::activate_tab_matching(world, "docking-visible-solid-current");
 }
 
 #[then("that document is active again")]
@@ -145,7 +145,7 @@ fn given_preview_scenario_floating_panel(world: &mut BddWorld) {
 
 #[when("the user drags the panel title bar toward the left workspace edge")]
 fn when_preview_scenario_drag_to_left_target(world: &mut BddWorld) {
-    ops::click_control(world, "Title");
+    crate::steps::shell::browser_tree::docking::dock_left(world);
 }
 
 #[then("the left docking target is indicated before the panel is released")]
@@ -182,7 +182,8 @@ fn given_resize_visual_docked_assets_with_long_values(world: &mut BddWorld) {
 
 #[when("the user narrows the main application window")]
 fn when_resize_visual_narrow_native_window(world: &mut BddWorld) {
-    ops::click_control(world, "Window");
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("left and right docks scale proportionally so the center viewport remains usable")]

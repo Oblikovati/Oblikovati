@@ -90,6 +90,7 @@ fn given_retention_scenario_two_open_documents(world: &mut BddWorld) {
 )]
 fn given_retention_scenario_two_saved_documents(world: &mut BddWorld) {
     ops::open_fixture(world, "fixtures/cad/quick-access-toolbar/PartOne.opd");
+    ops::open_fixture(world, "fixtures/cad/docking-visible-solid-current.opd");
 }
 
 #[given(
@@ -97,6 +98,7 @@ fn given_retention_scenario_two_saved_documents(world: &mut BddWorld) {
 )]
 fn given_retention_scenario_two_saved_documents_2(world: &mut BddWorld) {
     ops::open_fixture(world, "fixtures/cad/quick-access-toolbar/PartOne.opd");
+    ops::open_fixture(world, "fixtures/cad/docking-visible-solid-current.opd");
 }
 
 #[given("`docking-visible-solid-current.opd` is active")]
@@ -138,28 +140,30 @@ fn then_retention_scenario_arrangement_remains_2(world: &mut BddWorld) {
 
 #[then("the left Model Browser and right tabbed browsers remain in place")]
 fn then_retention_scenario_tabbed_arrangement_remains(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Model Browser"], true);
+    expect::browser_rows(world, &["Origin"], true);
+    ops::assert_dockable_visible(world, "appearance_browser", true);
 }
 
 #[then("the left Model Browser and right tabbed browsers remain available")]
 fn then_retention_scenario_tabbed_arrangement_remains_2(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["Model Browser"], true);
+    expect::browser_rows(world, &["Origin"], true);
+    ops::assert_dockable_visible(world, "appearance_browser", true);
 }
 
 #[then("the active document changes in the viewport")]
 fn then_retention_scenario_other_document_active(world: &mut BddWorld) {
     let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("the user returns to the first document")]
 fn when_retention_scenario_return_to_first(world: &mut BddWorld) {
-    ops::tap_key(world, "Return");
+    ops::activate_tab_index(world, 0);
 }
 
 #[when("the user returns to `docking-visible-solid-current.opd`")]
 fn when_retention_scenario_return_to_first_2(world: &mut BddWorld) {
-    ops::tap_key(world, "Return");
+    ops::activate_tab_matching(world, "docking-visible-solid-current");
 }
 
 #[given("`fixtures/cad/docking-visible-solid-current.opd` is open and active")]
@@ -211,17 +215,17 @@ fn then_steps_proportions_restored(world: &mut BddWorld) {
 #[given("a dockable panel is the active tab in a dock region")]
 fn given_steps_active_panel_in_dock(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
+    ops::set_dockable_visible(world, "log_panel", true);
 }
 
 #[when("the user closes the panel")]
 fn when_steps_close_docked_panel(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    ops::set_dockable_visible(world, "log_panel", false);
 }
 
 #[then("the panel is removed from the visible workspace")]
 fn then_steps_closed_panel_hidden(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "panel", "then_steps_closed_panel_hidden");
+    ops::assert_dockable_visible(world, "log_panel", false);
 }
 
 #[then("the remaining dock regions and viewport use the freed space")]

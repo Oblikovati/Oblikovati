@@ -8,14 +8,12 @@ use cucumber::{given, then, when};
 
 #[when("the user selects the closed panel")]
 fn when_steps_select_closed_panel(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    ops::set_dockable_visible(world, "log_panel", true);
 }
 
 #[then("the panel is restored to the workspace")]
 fn then_steps_restored_panel_docked(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    ops::assert_dockable_visible(world, "log_panel", true);
 }
 
 #[then("its contents are visible")]
@@ -41,23 +39,23 @@ fn given_tabbed_document_scenario_select_model_in_solid(world: &mut BddWorld) {
 
 #[given("`PartOne.opd` is active")]
 fn given_tabbed_document_scenario_activate_part_one(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    ops::activate_tab_matching(world, "PartOne");
 }
 
 #[when("the user switches to `docking-visible-solid-current.opd`")]
 fn when_tabbed_document_scenario_switch_to_solid(world: &mut BddWorld) {
-    ops::activate_tab_index(world, 0);
+    ops::activate_tab_matching(world, "docking-visible-solid-current");
 }
 
 #[then("both panels remain available in the same left dock")]
 fn then_tabbed_document_scenario_shared_left_dock(world: &mut BddWorld) {
     let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::browser_rows(world, &["Origin"], true);
 }
 
 #[then("the Model Browser is active and shows the current document")]
 fn then_tabbed_document_scenario_model_is_active(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Model Browser"], true);
+    expect::browser_rows(world, &["Origin"], true);
 }
 
 #[then("the viewport shows the current document")]
@@ -68,24 +66,26 @@ fn then_tabbed_document_scenario_solid_part_shown(world: &mut BddWorld) {
 
 #[when("the user switches back to `PartOne.opd`")]
 fn when_tabbed_document_scenario_return_to_part_one(world: &mut BddWorld) {
-    ops::click_control(world, "PartOne.opd");
+    ops::activate_tab_matching(world, "PartOne");
 }
 
 #[then("the second panel is active again")]
 fn then_tabbed_document_scenario_log_is_active(world: &mut BddWorld) {
     let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    verify::active_doc_name_contains(world, "PartOne");
 }
 
 #[then("the viewport shows `PartOne.opd`")]
 fn then_tabbed_document_scenario_part_one_shown(world: &mut BddWorld) {
     let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    verify::active_doc_name_contains(world, "PartOne");
 }
 
 #[given("two dockable panels are open in separate workspace regions")]
 fn given_tabs_scenario_separate_panels(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
+    ops::click_control(world, "Open dockable windows");
+    ops::click_control(world, "Log Panel");
 }
 
 #[when("the user drags one panel onto the center of the other panel's dock region")]
