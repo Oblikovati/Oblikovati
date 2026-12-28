@@ -153,16 +153,24 @@ pub(crate) fn wire_add_freeform_quad_ball(
     ))
 }
 
+fn eval_quadball_radius(doc: &PartDocument, raw: &str) -> Result<f64, DomainError> {
+    eval_length_expr_or(
+        doc,
+        raw,
+        DEFAULT_QUADBALL_RADIUS_CM,
+        "freeformQuadBall.radius",
+    )
+}
+
 fn build_freeform_quad_ball_spec(
     doc: &PartDocument,
     a: &FreeformQuadBall,
     p: &Value,
 ) -> Result<FreeformQuadballSpec, DomainError> {
     let faces = parse_freeform_level(a.level, DEFAULT_QUADBALL_FACES, "freeformQuadBall.level")?;
-    let r = eval_length_expr_or(doc, &a.radius, DEFAULT_QUADBALL_RADIUS_CM, "freeformQuadBall.radius")?;
     Ok(FreeformQuadballSpec {
         plane: optional_plane(p)?,
-        radius_cm: r,
+        radius_cm: eval_quadball_radius(doc, &a.radius)?,
         faces,
         symmetry_x: optional_flag(p, "symX"),
         symmetry_y: optional_flag(p, "symY"),
