@@ -40,11 +40,15 @@ mod parent_console {
         }
     }
 
+    // SAFETY: `handle` must be a valid, process-owned console handle (e.g. from `CONOUT$`)
+    // that remains live for the lifetime of the process, because standard handles are not closed.
     unsafe fn redirect_missing(handle: Handle, output_missing: bool, error_missing: bool) {
         if output_missing {
+            // SAFETY: caller guarantees `handle` is a valid, leaked process-wide console handle.
             unsafe { SetStdHandle(STD_OUTPUT_HANDLE, handle) };
         }
         if error_missing {
+            // SAFETY: caller guarantees `handle` is a valid, leaked process-wide console handle.
             unsafe { SetStdHandle(STD_ERROR_HANDLE, handle) };
         }
     }
