@@ -172,7 +172,9 @@ impl PartInteractiveTool {
             let mut shown = self.all_fields().filter(|field| self.shows(field.id()));
             return match self.shows(primary) {
                 true => Some(primary),
-                false => shown.find_map(FieldBlueprint::quantity_id),
+                false => shown
+                    .find_map(FieldBlueprint::quantity_id)
+                    .or(Some(primary)),
             };
         }
         let mode = match self.values.get("mode") {

@@ -12,10 +12,12 @@ use crate::{
     workspace_face_mesh::WorkspaceFaceMesh,
 };
 use oblikovati_command_core::{InteractiveTool, PanelValue, ToolLaunchMode};
-use oblikovati_foundation::{DocumentId, DocumentKind, ReferenceEnvelope};
-use oblikovati_part::PartFeatureKind;
+use oblikovati_foundation::{
+    DatumFeatureId, DocumentId, DocumentKind, FeatureId, ReferenceEnvelope,
+};
+use oblikovati_part::{EvaluatedPart, PartDocument, PartFeatureKind};
 use oblikovati_storage::DocumentFiles;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The linear color of the faces that the feature makes or changes.
 const ADDED_RGBA: [f32; 4] = [0.30, 0.72, 0.42, 1.0];
@@ -52,6 +54,9 @@ impl<F: DocumentFiles> Workspace<F> {
         tint_changes(&snapshot.faces, &mut faces, color);
         if let ToolLaunchMode::Edit { target_id } = request.mode {
             tint_faces_of(target_id.raw(), &mut faces, color);
+        }
+        if !faces.iter().any(|face| face.color.is_some()) {
+            self.append_removed_faces(&request, &snapshot.faces, &mut faces)?;
         }
         snapshot.faces = faces;
         Ok(Some(snapshot))
@@ -101,17 +106,48 @@ impl<F: DocumentFiles> Workspace<F> {
         &mut self,
         request: &PreviewRequest,
     ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {
-        let PreviewRequest {
-            document,
-            command,
-            mode,
-            values,
-        } = request;
-        let source = self.panel_source(*document, command, values)?;
-        let mut copy = self.state.require_part(*document)?.document().clone();
-        // The service of the part knows its features, thus only the new feature is evaluated.
-        let eval = self.state.dependencies.part_service_mut(*document);
-        change_part(&mut copy, eval, (command, *mode), values, source)?;
+        let doc = request.document;
+        let source = self.panel_source(doc, &request.command, &request.values)?;
+        let mut copy = self.state.require_part(doc)?.document().clone();
+        let eval = self.state.dependencies.part_service_mut(doc);
+        let target = (&request.command as &str, request.mode);
+        change_part(&mut copy, eval, target, &request.values, source)?;
+        let evaluated = eval.evaluate(&mut copy)?;
+        let mut faces = collect_part_face_meshes(&copy, &evaluated)?;
+        if request.command == "Pattern.Mirror" {
+            append_mirror_plane_overlay(&copy, &evaluated, request.mode, &mut faces);
+        }
+        Ok(faces)
+    }
+
+    fn append_removed_faces(
+        &mut self,
+        request: &PreviewRequest,
+        current: &[WorkspaceFaceMesh],
+        after: &mut Vec<WorkspaceFaceMesh>,
+    ) -> Result<(), WorkspaceError> {
+        let baseline = match request.mode {
+            ToolLaunchMode::Edit { target_id: id } => self.faces_without(request.document, id)?,
+            ToolLaunchMode::Create => current.to_vec(),
+        };
+        let kept: BTreeSet<Vec<u8>> = after.iter().map(|f| f.face_key.clone()).collect();
+        for mut face in baseline {
+            if !face.is_overlay && !kept.contains(&face.face_key) {
+                (face.color, face.is_overlay) = (Some(REMOVED_RGBA), true);
+                after.push(face);
+            }
+        }
+        Ok(())
+    }
+
+    fn faces_without(
+        &mut self,
+        document: DocumentId,
+        target_id: FeatureId,
+    ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {
+        let mut copy = self.state.require_part(document)?.document().clone();
+        let _ = copy.set_suppressed(DatumFeatureId(target_id.raw()), true);
+        let eval = self.state.dependencies.part_service_mut(document);
         let evaluated = eval.evaluate(&mut copy)?;
         collect_part_face_meshes(&copy, &evaluated)
     }
@@ -122,11 +158,117 @@ fn is_complete(tool: &dyn InteractiveTool) -> bool {
 }
 
 fn change_color(values: &BTreeMap<String, PanelValue>) -> [f32; 4] {
-    let is_cut = |field| matches!(values.get(field), Some(PanelValue::Choice(it)) if it == "Cut");
-    if ["operation", "boolean"].into_iter().any(is_cut) {
+    let is_remove = |field| {
+        matches!(
+            values.get(field),
+            Some(PanelValue::Choice(it)) if it == "Cut" || it == "Remove"
+        )
+    };
+    if ["operation", "boolean"].into_iter().any(is_remove) {
         return REMOVED_RGBA;
     }
     ADDED_RGBA
+}
+
+fn append_mirror_plane_overlay(
+    copy: &PartDocument,
+    evaluated: &EvaluatedPart,
+    mode: ToolLaunchMode,
+    faces: &mut Vec<WorkspaceFaceMesh>,
+) {
+    let features = copy.features().features();
+    let entry = match mode {
+        ToolLaunchMode::Edit { target_id } => features.iter().find(|f| f.id().0 == target_id.raw()),
+        ToolLaunchMode::Create => features.last(),
+    };
+    let Some(entry) = entry else { return };
+    if let (Ok(id), Some((origin, normal))) = (
+        FeatureId::new(entry.id().0),
+        entry.definition().mirror_plane_frame(evaluated),
+    ) {
+        let (center, half) = plane_quad_bounds(faces, origin, normal);
+        faces.push(plane_quad_mesh(id, center, normal, half));
+    }
+}
+
+fn faces_bbox(faces: &[WorkspaceFaceMesh]) -> Option<([f64; 3], [f64; 3])> {
+    let mut min = [f64::INFINITY; 3];
+    let mut max = [f64::NEG_INFINITY; 3];
+    let pts = faces
+        .iter()
+        .filter(|f| !f.is_overlay)
+        .flat_map(|f| f.triangles.iter().flatten());
+    for pt in pts {
+        for i in 0..3 {
+            min[i] = min[i].min(pt[i]);
+            max[i] = max[i].max(pt[i]);
+        }
+    }
+    min[0].is_finite().then_some((min, max))
+}
+
+fn plane_quad_bounds(
+    faces: &[WorkspaceFaceMesh],
+    origin: [f64; 3],
+    normal: [f64; 3],
+) -> ([f64; 3], f64) {
+    let Some((min, max)) = faces_bbox(faces) else {
+        return (origin, 2.0);
+    };
+    let mid = [0, 1, 2].map(|i| 0.5 * (min[i] + max[i]));
+    let span = (0..3).map(|i| max[i] - min[i]).fold(0.0_f64, f64::max);
+    let n = unit_vec(normal);
+    let dist = (0..3).map(|i| (mid[i] - origin[i]) * n[i]).sum::<f64>();
+    let center = [0, 1, 2].map(|i| mid[i] - dist * n[i]);
+    (center, (0.65 * span).max(1.5))
+}
+
+fn plane_corners(center: [f64; 3], n: [f64; 3], half: f64) -> [[f64; 3]; 4] {
+    let axis = if n[2].abs() < 0.9 {
+        [0.0, 0.0, 1.0]
+    } else {
+        [1.0, 0.0, 0.0]
+    };
+    let u = unit_vec(cross(axis, n));
+    let v = cross(n, u);
+    let pt = |su: f64, sv: f64| [0, 1, 2].map(|i| center[i] + su * half * u[i] + sv * half * v[i]);
+    [pt(-1.0, -1.0), pt(1.0, -1.0), pt(1.0, 1.0), pt(-1.0, 1.0)]
+}
+
+fn plane_quad_mesh(
+    feature_id: FeatureId,
+    center: [f64; 3],
+    normal: [f64; 3],
+    half: f64,
+) -> WorkspaceFaceMesh {
+    let n = unit_vec(normal);
+    let neg_n = [-n[0], -n[1], -n[2]];
+    let [a, b, c, d] = plane_corners(center, n, half);
+    WorkspaceFaceMesh {
+        feature_id,
+        face_key: Vec::new(),
+        triangles: vec![[a, b, c], [a, c, d], [a, c, b], [a, d, c]],
+        normals: vec![[n; 3], [n; 3], [neg_n; 3], [neg_n; 3]],
+        color: Some(ADDED_RGBA),
+        is_overlay: true,
+    }
+}
+
+fn unit_vec(v: [f64; 3]) -> [f64; 3] {
+    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    if len <= 1.0e-12 {
+        [0.0, 0.0, 1.0]
+    } else {
+        [v[0] / len, v[1] / len, v[2] / len]
+    }
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
 }
 
 /// Give a color to each face that the feature made. A panel that just opened to change a feature

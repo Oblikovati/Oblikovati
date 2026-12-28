@@ -187,7 +187,7 @@ pub(super) fn make_empty(world: &mut BddWorld, field: &str) {
 pub(super) fn enter(world: &mut BddWorld, field: &str, value: &str) {
     reveal(world, field);
     replace_part_field_text(world, field, value);
-    expect::field_value(world, field, value);
+    field_holds(world, field, value);
 }
 
 /// The cells of a table column, the top row first. The title of the column is their name.

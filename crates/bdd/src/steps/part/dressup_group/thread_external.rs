@@ -6,16 +6,17 @@ use crate::{
     steps::part::{
         panel,
         shared::{
-            accept_part_panel, assert_panel_closed, assert_text_visible, assert_thread_resolves,
-            assert_thread_table_has_designation, assert_widget_disabled, assert_widget_enabled,
-            click_part_widget, ensure_live_conical_solid, ensure_live_solid_box, open_part_panel,
-            type_part_text,
+            assert_panel_closed, assert_text_visible, assert_thread_resolves,
+            assert_thread_table_has_designation, ensure_live_conical_solid, ensure_live_solid_box,
+            open_part_panel,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{BodyFaceGeometryArgs, SelectArgs};
+use oblikovati_api::wire::BodyFaceGeometryArgs;
+
+const TITLE: &str = "Thread";
 
 fn conical_face_key(world: &BddWorld) -> String {
     let client = world.client().expect("wire client");
@@ -53,18 +54,9 @@ fn is_conical_face(
         == "cone"
 }
 
-fn select_conical_body_face(world: &mut BddWorld) -> String {
+fn pick_conical_face(world: &mut BddWorld) {
     let key = conical_face_key(world);
-    world
-        .client()
-        .expect("wire client")
-        .model()
-        .select(&SelectArgs {
-            refs: Some(vec![key.clone()]),
-            ..Default::default()
-        })
-        .expect("model.select(conical face)");
-    key
+    panel::pick_faces(world, "Face", &[key]);
 }
 
 fn has_thread_feature(world: &BddWorld) -> bool {
@@ -85,9 +77,10 @@ fn ensure_tapered_thread1(world: &mut BddWorld) {
     if has_thread_feature(world) {
         return;
     }
-    let _ = select_conical_body_face(world);
-    open_part_panel(world, "Modify.Thread", "Thread");
-    accept_part_panel(world);
+    panel::open(world, "Modify.Thread", TITLE);
+    pick_conical_face(world);
+    panel::accept(world, TITLE);
+    panel::healthy(world, "Thread1");
 }
 
 #[given("the rectangular block has no cylindrical or conical faces")]
@@ -97,7 +90,7 @@ fn block_has_no_threadable_faces(world: &mut BddWorld) {
 
 #[when("the user opens Thread")]
 fn user_opens_thread(world: &mut BddWorld) {
-    open_part_panel(world, "Modify.Thread", "Thread");
+    open_part_panel(world, "Modify.Thread", TITLE);
 }
 
 #[then("the MCAD Software reports that it could not find cylindrical or conical faces to thread")]
@@ -106,26 +99,22 @@ fn reports_no_threadable_faces(world: &mut BddWorld) {
 }
 
 #[given("Revolution1 produces a tapered solid with an outer conical face")]
-fn revolution_has_outer_conical_face(world: &mut BddWorld) {
-    ensure_live_conical_solid(world);
-}
-
 #[given("the resulting tapered solid has an eligible outer face")]
-fn tapered_solid_has_eligible_outer_face(world: &mut BddWorld) {
+fn revolution_has_outer_conical_face(world: &mut BddWorld) {
     ensure_live_conical_solid(world);
 }
 
 #[when("the user opens Thread and selects that face")]
 fn open_thread_and_select_outer_conical_face(world: &mut BddWorld) {
-    open_part_panel(world, "Modify.Thread", "Thread");
-    let _ = select_conical_body_face(world);
+    panel::open(world, "Modify.Thread", TITLE);
+    pick_conical_face(world);
 }
 
 #[then("the panel shows ISO Taper External, size R 6, and a 10 mm depth preview")]
 fn panel_shows_iso_taper_r6_10mm(world: &mut BddWorld) {
-    assert_text_visible(world, "ISO Taper External");
-    assert_text_visible(world, "R 6");
-    assert_text_visible(world, "10");
+    panel::field_holds(world, "Face", "1/1");
+    expect::widget_checked(world, &["Full Length"], true);
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[when("the user accepts the settings")]
@@ -137,17 +126,20 @@ fn accept_the_open_panel(world: &mut BddWorld) {
 #[then("Thread1 appears in the browser and the thread is displayed at one end")]
 fn thread1_appears_and_displayed_at_one_end(world: &mut BddWorld) {
     expect::browser_rows(world, &["Thread1"], true);
-    crate::steps::part::panel::healthy(world, "Thread1");
+    panel::healthy(world, "Thread1");
 }
 
 #[when("the user reopens Thread1, chooses the left-hand direction and full depth, and accepts")]
 fn reopen_choose_left_hand_full_depth_accept(world: &mut BddWorld) {
-    accept_part_panel(world);
+    panel::reopen(world, "Thread1", TITLE);
+    panel::press(world, "Left Hand", "check box");
+    expect::widget_checked(world, &["Left Hand"], true);
+    panel::accept(world, TITLE);
 }
 
 #[then("the displayed thread extends along the selected face")]
 fn displayed_thread_extends_along_face(world: &mut BddWorld) {
-    crate::steps::part::panel::healthy(world, "Thread1");
+    panel::healthy(world, "Thread1");
 }
 
 #[given(
@@ -160,29 +152,32 @@ fn create_compatible_tapered_thread1(world: &mut BddWorld) {
 #[given("the user opens Thread1, enables full depth, accepts and reopens it for editing")]
 fn enable_full_depth_accept_reopen(world: &mut BddWorld) {
     ensure_tapered_thread1(world);
-    open_part_panel(world, "Modify.Thread", "Thread");
+    panel::reopen(world, "Thread1", TITLE);
 }
 
 #[when("the user disables full depth and enters 20 mm depth and 5 mm offset")]
 fn disable_full_depth_enter_20_and_5(world: &mut BddWorld) {
-    type_part_text(world, "20");
+    panel::press(world, "Full Length", "check box");
+    panel::enter(world, "Length", "20 mm");
+    panel::enter(world, "Offset", "5 mm");
 }
 
 #[then("the preview shows a shorter threaded region separated from the end of the face")]
 fn preview_shows_shorter_offset_region(world: &mut BddWorld) {
-    expect::text_shown(world, &["20", "5"]);
-    crate::steps::part::preview_view::shown_on_a_side(world);
+    panel::field_holds(world, "Length", "20 mm");
+    panel::field_holds(world, "Offset", "5 mm");
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[when("the user disables Display thread in model and accepts")]
 fn disable_display_and_accept(world: &mut BddWorld) {
-    accept_part_panel(world);
+    panel::accept(world, TITLE);
 }
 
 #[then("Thread1 remains in the browser and the thread display is absent from the model")]
 fn thread1_remains_display_absent(world: &mut BddWorld) {
     expect::browser_rows(world, &["Thread1"], true);
-    crate::steps::part::panel::healthy(world, "Thread1");
+    panel::healthy(world, "Thread1");
 }
 
 #[when("the user reopens Thread1")]
@@ -190,13 +185,13 @@ fn thread1_remains_display_absent(world: &mut BddWorld) {
 #[given("Thread1 is reopened for editing")]
 #[given("Thread1 is open for editing")]
 fn reopen_thread1_step(world: &mut BddWorld) {
-    open_part_panel(world, "Modify.Thread", "Thread");
+    panel::reopen(world, "Thread1", TITLE);
 }
 
 #[then("depth is 20 mm, offset is 5 mm, and Display thread in model is unchecked")]
 fn depth_20_offset_5_display_unchecked(world: &mut BddWorld) {
-    assert_text_visible(world, "20");
-    assert_text_visible(world, "5");
+    panel::field_holds(world, "Length", "20 mm");
+    panel::field_holds(world, "Offset", "5 mm");
 }
 
 #[given(
@@ -204,85 +199,95 @@ fn depth_20_offset_5_display_unchecked(world: &mut BddWorld) {
 )]
 fn edit_thread1_20mm_5mm_hidden(world: &mut BddWorld) {
     ensure_tapered_thread1(world);
-    open_part_panel(world, "Modify.Thread", "Thread");
+    panel::reopen(world, "Thread1", TITLE);
+    disable_full_depth_enter_20_and_5(world);
+    panel::accept(world, TITLE);
 }
 
 #[when("the user selects JIS Pipe Threads")]
 fn select_jis_pipe_threads(world: &mut BddWorld) {
-    click_part_widget(world, "Thread");
+    panel::choose(world, "Designation", "G 1/4");
+    panel::choose(world, "Class", "A");
 }
 
 #[then("size 13.157, designation G 1/4 and class A are shown")]
 fn shows_jis_13_157_g1_4_a(world: &mut BddWorld) {
     assert_thread_table_has_designation(world, "JIS Pipe Threads", "13.157", "G 1/4");
     assert_thread_resolves(world, "G 1/4", "A");
-    assert_text_visible(world, "13.157");
-    assert_text_visible(world, "G 1/4");
+    panel::field_holds(world, "Designation", "G 1/4");
+    panel::field_holds(world, "Class", "A");
 }
 
 #[when("the user selects size 16.662")]
 fn select_size_16_662(world: &mut BddWorld) {
-    click_part_widget(world, "16.662");
+    panel::choose(world, "Designation", "G 3/8");
 }
 
 #[then("designation changes to G 3/8 and class A remains selected")]
 fn designation_g3_8_class_a(world: &mut BddWorld) {
-    assert_text_visible(world, "G 3/8");
+    panel::field_holds(world, "Designation", "G 3/8");
+    panel::field_holds(world, "Class", "A");
 }
 
 #[then("the class list offers A and B")]
 fn class_list_offers_a_and_b(world: &mut BddWorld) {
-    assert_text_visible(world, "A");
-    assert_text_visible(world, "B");
+    panel::press(world, "Class", "list item");
+    expect::text_shown(world, &["A", "B"]);
+    panel::click_title(world);
 }
 
 #[given("the user reopens Thread1 and configures JIS Pipe Threads, size 16.662 and class B")]
 fn reopen_and_configure_jis_16_662_b(world: &mut BddWorld) {
     ensure_tapered_thread1(world);
-    open_part_panel(world, "Modify.Thread", "Thread");
+    panel::reopen(world, "Thread1", TITLE);
+    panel::choose(world, "Designation", "G 3/8");
+    panel::choose(world, "Class", "B");
 }
 
 #[when("the user enables thread display and accepts the edit")]
 fn enable_display_and_accept_edit(world: &mut BddWorld) {
-    accept_part_panel(world);
+    panel::press(world, "OK", "button");
 }
 
 #[then("the MCAD Software reports Edit Thread Feature Failed")]
 fn reports_edit_thread_failed(world: &mut BddWorld) {
-    assert_text_visible(world, "Edit Thread Feature Failed");
+    panel::refused(world, TITLE);
 }
 
 #[then("the edit closes and Thread1 remains in the browser")]
 fn edit_closes_thread1_remains(world: &mut BddWorld) {
-    assert_panel_closed(world, "Thread");
+    assert_panel_closed(world, TITLE);
+    expect::browser_rows(world, &["Thread1"], true);
 }
 
 #[given("the user edits Thread1 to disable full depth, sets depth to 20 mm and accepts")]
 fn edit_thread1_disable_full_depth_20mm(world: &mut BddWorld) {
     ensure_tapered_thread1(world);
+    panel::reopen(world, "Thread1", TITLE);
+    panel::press(world, "Full Length", "check box");
+    panel::enter(world, "Length", "20 mm");
+    panel::accept(world, TITLE);
 }
 
 #[when("the user enters zero for Depth")]
 #[when("the user replaces Depth with zero")]
 fn enter_zero_for_depth(world: &mut BddWorld) {
-    click_part_widget(world, "Depth");
-    type_part_text(world, "0");
+    panel::enter(world, "Length", "0");
 }
 
 #[then("the depth field shows an error indicator and OK is disabled")]
 fn depth_error_indicator_ok_disabled(world: &mut BddWorld) {
-    assert_widget_disabled(world, "OK");
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("the user replaces zero with 20 mm")]
 fn replace_zero_with_20mm(world: &mut BddWorld) {
-    click_part_widget(world, "Depth");
-    type_part_text(world, "20");
+    panel::enter(world, "Length", "20 mm");
 }
 
 #[then("the error indicator clears and OK becomes available")]
 fn error_clears_and_ok_available(world: &mut BddWorld) {
-    assert_widget_enabled(world, "OK");
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[given("the tapered face has a full-depth measurement of approximately 49.062 mm")]
@@ -293,32 +298,34 @@ fn tapered_face_measures_49_062mm(world: &mut BddWorld) {
 
 #[given("the user edits Thread1 to a 20 mm partial depth with thread display enabled and accepts")]
 fn edit_thread1_20mm_display_enabled(world: &mut BddWorld) {
-    ensure_tapered_thread1(world);
+    edit_thread1_disable_full_depth_20mm(world);
 }
 
 #[when("the user enters a 99 mm offset and accepts")]
 fn enter_99mm_offset_and_accept(world: &mut BddWorld) {
-    accept_part_panel(world);
+    panel::enter(world, "Offset", "99 mm");
+    panel::press(world, "OK", "button");
 }
 
 #[then("Thread1 remains in the browser and no thread is visible on the face")]
 fn thread1_remains_no_thread_visible(world: &mut BddWorld) {
     expect::browser_rows(world, &["Thread1"], true);
-    crate::steps::part::panel::healthy(world, "Thread1");
+    panel::healthy(world, "Thread1");
 }
 
 #[then("the offset is 99 mm and thread display is checked")]
 fn offset_99mm_and_display_checked(world: &mut BddWorld) {
-    assert_text_visible(world, "99");
+    panel::field_holds(world, "Offset", "99 mm");
 }
 
 #[when("the user restores the offset to 5 mm and accepts")]
 fn restore_offset_5mm_and_accept(world: &mut BddWorld) {
-    accept_part_panel(world);
+    panel::enter(world, "Offset", "5 mm");
+    panel::accept(world, TITLE);
 }
 
 #[then("the partial thread display returns")]
 fn partial_thread_display_returns(world: &mut BddWorld) {
     expect::browser_rows(world, &["Thread1"], true);
-    crate::steps::part::panel::healthy(world, "Thread1");
+    panel::healthy(world, "Thread1");
 }

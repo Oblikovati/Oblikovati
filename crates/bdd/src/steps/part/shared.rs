@@ -140,16 +140,6 @@ pub(super) fn assert_widget_visible(world: &BddWorld, label: &str) {
     );
 }
 
-/// Assert an accessible widget is visible and currently enabled in live AccessKit.
-pub(super) fn assert_widget_enabled(world: &BddWorld, label: &str) {
-    let last = poll_widget_enabled(world, label, true);
-    assert_eq!(
-        last,
-        Some(true),
-        "expected widget {label:?} to be enabled within 1s (last enabled={last:?})"
-    );
-}
-
 /// Assert an accessible widget is visible and currently disabled in live AccessKit.
 pub(super) fn assert_widget_disabled(world: &BddWorld, label: &str) {
     let last = poll_widget_enabled(world, label, false);

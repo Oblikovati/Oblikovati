@@ -7,7 +7,7 @@ use crate::{
         panel,
         patterns_work_group::ops::{assert_body_count_at_least, work_surface_count},
         preview_view,
-        shared::{assert_widget_disabled, click_part_widget},
+        shared::click_part_widget,
     },
     world::BddWorld,
 };
@@ -155,7 +155,7 @@ fn when_select_third_operation(world: &mut BddWorld) {
 
 #[then("the Solid selector is disabled in the configuration.")]
 fn then_solid_selector_disabled(world: &mut BddWorld) {
-    assert_widget_disabled(world, "Target Solid");
+    expect::text_absent(world, &["Target Solid"]);
 }
 
 #[when("the user edits it, selects the third operation, and cancels")]

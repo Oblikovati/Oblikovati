@@ -3,8 +3,9 @@
 //! chosen type stays out of the panel (#4432).
 
 use super::{
-    body_name, chamfer, decal, emboss, extrude, hole, list_field::has_steps, mirror,
-    pattern_fields::BY_POINT, revolve, source_files::derive_panel, spec::InitialPanelValues, sweep,
+    body_name, chamfer, decal, emboss, extrude, field::NEW_SOLID, hole, list_field::has_steps,
+    mirror, pattern_fields::BY_POINT, revolve, source_files::derive_panel,
+    spec::InitialPanelValues, sweep,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
 use oblikovati_parameters::ParameterSheet;
@@ -34,6 +35,10 @@ impl Shown<'_> {
         self.0.get(id) == Some(&PanelValue::Toggle(true))
     }
 
+    fn is_off(&self, id: &str) -> bool {
+        self.0.get(id) == Some(&PanelValue::Toggle(false))
+    }
+
     fn has_steps(&self, id: &str) -> bool {
         has_steps(self.0.get(id))
     }
@@ -49,7 +54,6 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         derive_panel::COMMAND => derive_panel::is_shown(field, values),
         "Modify.Fillet" => fillet_shows(field, shown),
         "Modify.Chamfer" => chamfer_shows(field, shown),
-        "Modify.MoveBodies" => move_shows(field, shown),
         "Modify.CopyObject" | "Surface.Extend" | "Surface.RuledSurface" | decal::COMMAND => {
             surfacing_or_decal_shows(command, field, shown, values)
         }
@@ -57,6 +61,15 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         revolve::COMMAND | sweep::COMMAND => swept_shows(command, field, shown),
         "Pattern.Mirror" => mirror_shows(field, shown),
         "Pattern.Circular" | "Pattern.Rectangular" => pattern_shows(field, shown),
+        _ => modify_shows(command, field, shown),
+    }
+}
+
+fn modify_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
+    match command {
+        "Modify.MoveBodies" => move_shows(field, shown),
+        "Modify.Sculpt" => field != "solid" || shown.choice("operation", "Fill") != NEW_SOLID,
+        "Modify.Thread" => !matches!(field, "length" | "offset") || shown.is_off("full_length"),
         _ => true,
     }
 }

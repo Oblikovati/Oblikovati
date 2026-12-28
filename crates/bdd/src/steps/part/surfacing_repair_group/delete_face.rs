@@ -113,7 +113,16 @@ fn reports_create_delface_feature_failed(world: &mut BddWorld) {
 
 #[when("the user clicks Edit")]
 fn user_clicks_edit(world: &mut BddWorld) {
-    panel::press(world, "Faces", "button");
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let has_delete_face = nodes
+        .iter()
+        .any(|n| n.role == "dialog" && (n.name == TITLE || n.name == format!("Edit {TITLE}")));
+    let has_edit_btn = nodes.iter().any(|n| n.role == "button" && n.name == "Edit");
+    if has_delete_face && !has_edit_btn {
+        panel::press(world, "Faces", "button");
+    } else {
+        world.click_widget("Edit").expect("click Edit");
+    }
 }
 
 #[then("the properties return with the face selected and healing still enabled.")]
