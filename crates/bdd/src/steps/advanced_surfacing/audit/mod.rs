@@ -6,4 +6,5 @@ mod given_scene;
 mod then_features;
 mod then_locators;
 mod then_scene;
+mod verify;
 mod when_actions;
