@@ -175,10 +175,30 @@ pub(super) fn assert_audit_feature_readback(world: &BddWorld, step: &str) {
         assert_keypoint_curve_healthy(world, "AuditKpArc15");
         return;
     }
+    if matches!(
+        step,
+        "it has a keypoint at a quarter turn and at a half turn from its start"
+            | "it has no keypoint at three quarters of a turn"
+    ) {
+        assert_keypoint_curve_healthy(world, "AuditKpArc200");
+        return;
+    }
+    if step
+        == "it has a keypoint at a quarter, at a half and at three quarters of a turn from the start point"
+    {
+        assert_keypoint_circle_radius_cm(world, "KpCircleR10", 1.0);
+        return;
+    }
     if step == "both lines have the same end points as before" {
         assert_feature_scalar_cm(world, "CurveFilletUntrimmed", "Radius", 0.5);
         assert_feature_healthy(world, "LineA");
         assert_feature_healthy(world, "LineB");
+        return;
+    }
+    if step == "both lines have the end points they had before the fillet" {
+        assert_feature_scalar_cm(world, "CurveFilletTrimmed", "Radius", 0.5);
+        assert_feature_healthy(world, "FilletLineA");
+        assert_feature_healthy(world, "FilletLineB");
         return;
     }
     if step == "both input surfaces have the boundaries they had before the round" {
@@ -244,6 +264,30 @@ pub(super) fn assert_audit_locator_state(world: &BddWorld, step: &str) {
         }
         "the curve is still a keypoint line with the same start, end and middle keypoints" => {
             assert_keypoint_curve_healthy(world, "AuditKpLine20");
+            return;
+        }
+        "the line has exactly three keypoints: its start, its end and its middle" => {
+            assert_keypoint_curve_healthy(world, "AuditKpLine22");
+            return;
+        }
+        "the arc has keypoints at its centre, start, end and middle" => {
+            assert_keypoint_curve_healthy(world, "AuditKpArc200");
+            return;
+        }
+        "the circle has a keypoint at its centre and at its start point" => {
+            assert_keypoint_circle_radius_cm(world, "KpCircleR10", 1.0);
+            return;
+        }
+        "its visible region is the result of the first trim" => {
+            assert_feature_healthy(world, "UntrimLast1");
+            assert_feature_healthy(world, "TrimStage1");
+            assert_bodies_finite(world, 1);
+            return;
+        }
+        "the fillet is still in the quadrant that was picked" => {
+            assert_feature_scalar_cm(world, "CurveFilletQuad", "Radius", 0.8);
+            assert_feature_healthy(world, "CrossLineA");
+            assert_feature_healthy(world, "CrossLineB");
             return;
         }
         "one fillet curve is created" => {
