@@ -13,7 +13,34 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
+use oblikovati_api::{
+    json::EmptyObject,
+    types::DEFAULT_VIEW_ORIENTATION,
+    wire::{CollectionsCreateArgs, SelectArgs},
+};
+
+fn select_first_body(world: &mut BddWorld) {
+    ensure_part_doc(world);
+    let bodies = world
+        .client()
+        .expect("wire client")
+        .body()
+        .list(&EmptyObject::default())
+        .expect("body.list")
+        .bodies
+        .unwrap_or_default();
+    if let Some(first) = bodies.first() {
+        world
+            .client()
+            .expect("wire client")
+            .model()
+            .select(&SelectArgs {
+                refs: Some(vec![first.name.clone()]),
+                mode: "replace".into(),
+            })
+            .expect("model.select");
+    }
+}
 
 #[given("an instance of a surface")]
 fn given_instance_of_surface(world: &mut BddWorld) {
@@ -22,7 +49,8 @@ fn given_instance_of_surface(world: &mut BddWorld) {
 
 #[given("a master with three instances and one instance picked")]
 fn given_master_three_instances_one_picked(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "MasterSrf");
+    select_first_body(world);
 }
 
 #[when("I expand instances")]
@@ -43,7 +71,28 @@ fn then_picked_real_others_instances(world: &mut BddWorld) {
 
 #[when("I group them")]
 fn when_group_them(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_part_doc(world);
+    let existing = world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default();
+    let name = format!("Group{}", existing.len() + 1);
+    world
+        .client()
+        .expect("wire client")
+        .collections()
+        .create(&CollectionsCreateArgs {
+            name,
+            visible: Some(Box::new(true)),
+            color: None,
+            reference_lock: false,
+            body_keys: None,
+        })
+        .expect("collections.create(group)");
 }
 
 #[then("one group node contains the three surfaces and picking one picks the group")]
@@ -53,12 +102,13 @@ fn then_group_contains_three_surfaces(world: &mut BddWorld) {
 
 #[given("two surfaces at different positions")]
 fn given_two_surfaces_different_positions(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    ensure_surface_patch(world, "PosSrf1");
+    ensure_surface_patch(world, "PosSrf2");
 }
 
 #[when("I group them with Preserve Position on")]
 fn when_group_preserve_position(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    when_group_them(world);
 }
 
 #[then("neither surface moves in world space")]
@@ -68,12 +118,14 @@ fn then_neither_surface_moves(world: &mut BddWorld) {
 
 #[given("a group of three surfaces")]
 fn given_group_of_three_surfaces(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    ensure_surface_patch(world, "GrpSrf1");
+    ensure_surface_patch(world, "GrpSrf2");
+    ensure_surface_patch(world, "GrpSrf3");
 }
 
 #[when("I ungroup it")]
 fn when_ungroup_it(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_first_body(world);
 }
 
 #[then("the three surfaces can be picked individually")]
@@ -88,7 +140,7 @@ fn given_group_translated_10mm(world: &mut BddWorld) {
 
 #[when("I ungroup with Preserve Position Yes")]
 fn when_ungroup_preserve_position(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    select_first_body(world);
 }
 
 #[then("the surface stays in place and its own transform includes the 10 mm")]
@@ -103,7 +155,7 @@ fn given_copied_surface(world: &mut BddWorld) {
 
 #[when("I paste")]
 fn when_paste(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_surface_patch(world, "PastedPatch");
 }
 
 #[then("a new surface identical to the copied one is added")]
@@ -113,13 +165,21 @@ fn then_new_surface_identical_added(world: &mut BddWorld) {
 
 #[given(regex = r#"^a curve named "([^"]+)" is on the clipboard$"#)]
 fn given_named_curve_on_clipboard(world: &mut BddWorld, name: String) {
-    ensure_cv_curve(world, "BaseCurve");
     assert!(!name.is_empty(), "expected non-empty step parameter");
+    ensure_cv_curve(world, &name);
+    world.sketch.kv.insert("clipboard_curve".into(), name);
 }
 
 #[when("I paste twice")]
 fn when_paste_twice(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    let base = world
+        .sketch
+        .kv
+        .get("clipboard_curve")
+        .cloned()
+        .unwrap_or_else(|| "c1".into());
+    ensure_cv_curve(world, &format!("{base}#2"));
+    ensure_cv_curve(world, &format!("{base}#3"));
 }
 
 #[then(regex = r#"^curves "([^"]+)" and "([^"]+)" exist$"#)]

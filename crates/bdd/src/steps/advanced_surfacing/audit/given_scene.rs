@@ -27,8 +27,13 @@ use cucumber::{gherkin::Step, given};
     a minimum and maximum deviation locator between two curves|\
     a new blend curve with two blend points\
     )$")]
-fn given_audit_group_20(world: &mut BddWorld) {
+fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
     create_nurbs_primitive(world, "plane", "AuditSrf20");
+    if step.value.contains("whose children are") {
+        for name in super::verify::quoted_literals(&step.value) {
+            create_nurbs_primitive(world, "plane", name);
+        }
+    }
 }
 
 #[given(regex = "^(?:\

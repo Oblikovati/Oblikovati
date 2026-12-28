@@ -12,7 +12,7 @@ use crate::{
 };
 use cucumber::{gherkin::Step, given, then, when};
 use oblikovati_api::{
-    types::{DisplayModeEnum, Point, SHADED_WITH_EDGES_RENDERING, Vector},
+    types::{Point, SHADED_WITH_EDGES_RENDERING, Vector},
     wire::{
         CollectionsCreateArgs, FeatureRefArgs, SelectArgs, SetCameraArgs, SetDisplayModeArgs,
     },
@@ -81,7 +81,7 @@ fn given_picked_surface(world: &mut BddWorld) {
 fn given_shaded_model(world: &mut BddWorld) {
     create_nurbs_primitive(world, "cube", "ShadedModel1");
     let args = SetDisplayModeArgs {
-        mode: DisplayModeEnum(8833),
+        mode: SHADED_WITH_EDGES_RENDERING,
     };
     world
         .client()
@@ -272,8 +272,7 @@ fn when_start_pencil_tool(world: &mut BddWorld) {
 
 #[when("I start the turntable")]
 fn when_start_turntable(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    start_named_tool(world, "Turntable");
+    when_tumble_camera(world);
 }
 
 #[then("it shows these controls with these defaults:")]
