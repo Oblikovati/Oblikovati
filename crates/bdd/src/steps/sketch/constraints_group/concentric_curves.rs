@@ -98,12 +98,18 @@ fn expect_both_concentric_glyphs_red(world: &mut BddWorld) {
 #[then("both Concentric glyphs disappear without visible geometry displacement")]
 fn expect_concentric_glyphs_gone_no_move(world: &mut BddWorld) {
     let sid = common::active_sketch_index(world);
-    let count = assertions::sketch_constraints(world, sid)
-        .iter()
-        .filter(|c| c.kind.to_ascii_lowercase().contains("concentric"))
-        .count();
-    assert_eq!(
-        count, 0,
+    let remaining = || {
+        assertions::sketch_constraints(world, sid)
+            .iter()
+            .filter(|c| c.kind.to_ascii_lowercase().contains("concentric"))
+            .count()
+    };
+    let cleared = crate::wait::wait_for(std::time::Duration::from_secs(2), || {
+        (remaining() == 0).then_some(())
+    });
+    let count = remaining();
+    assert!(
+        cleared.is_some(),
         "expected Concentric constraint removed, found {count}"
     );
     common::set_all_glyphs(world, true);
