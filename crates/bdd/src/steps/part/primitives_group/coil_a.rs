@@ -8,8 +8,8 @@ use crate::{
         panel,
         patterns_work_group::ops::{assert_body_count, assert_feature_exists, model_tree},
         shared::{
-            add_feature_wire, assert_model_healthy, assert_widget_disabled,
-            open_part_panel, select_first_body_face,
+            add_feature_wire, assert_model_healthy, assert_widget_disabled, open_part_panel,
+            select_first_body_face,
         },
     },
     world::BddWorld,
@@ -102,7 +102,9 @@ fn starts_sketch_on_face(world: &mut BddWorld) {
 }
 
 #[when("a circle is drawn and the sketch is finished")]
-#[when("a circle with center (-20, -12.5) mm and radius 2.5 mm is drawn on that face and the sketch is finished")]
+#[when(
+    "a circle with center (-20, -12.5) mm and radius 2.5 mm is drawn on that face and the sketch is finished"
+)]
 fn draw_circle_and_finish(world: &mut BddWorld) {
     create_coil_circle_profile(world);
     open_part_panel(world, "Create.Coil", "Coil");

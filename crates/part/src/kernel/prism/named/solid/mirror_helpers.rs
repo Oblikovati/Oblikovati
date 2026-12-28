@@ -244,18 +244,15 @@ fn undrafted_planar_anchor(
     n_pull: [f64; 3],
 ) -> Option<[f64; 3]> {
     let nf = body.face_plane(ctx.0, ctx.1, key).ok()?.normal();
-    let dot = nf[0] * n_pull[0] + nf[1] * n_pull[1] + nf[2] * n_pull[2];
+    let dot = crate::vec3::dot(nf, n_pull);
     let u = [
         nf[0] - dot * n_pull[0],
         nf[1] - dot * n_pull[1],
         nf[2] - dot * n_pull[2],
     ];
-    let u2 = u[0] * u[0] + u[1] * u[1] + u[2] * u[2];
-    if u2 <= crate::tolerances::SINGULARITY_TOL {
-        return None;
-    }
-    let scale = d * dot / u2;
-    Some([c[0] + scale * u[0], c[1] + scale * u[1], c[2] + scale * u[2]])
+    let u2 = crate::vec3::dot(u, u);
+    let scale = (u2 > crate::tolerances::SINGULARITY_TOL).then_some(d * dot / u2)?;
+    Some(std::array::from_fn(|i| c[i] + scale * u[i]))
 }
 
 fn face_vertices(face: &Shape) -> Vec<[f64; 3]> {

@@ -6,10 +6,7 @@ use crate::{
     steps::part::{
         panel,
         patterns_work_group::ops::{model_tree, top_planar_face},
-        shared::{
-            assert_widget_disabled, ensure_live_solid_box,
-            select_first_body_face,
-        },
+        shared::{assert_widget_disabled, ensure_live_solid_box, select_first_body_face},
         solid_pick,
     },
     world::BddWorld,
