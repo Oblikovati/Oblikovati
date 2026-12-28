@@ -45,7 +45,7 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
     match command {
         _ if field == body_name::FIELD => body_name::makes_body(command, values),
         extrude::COMMAND => extrude::ends::is_shown(field, values),
-        hole::COMMAND | "Modify.Slot" => hole::is_shown(field, values),
+        hole::COMMAND | "Modify.Slot" => slot_shows(command, field, shown, values),
         derive_panel::COMMAND => derive_panel::is_shown(field, values),
         "Modify.Fillet" => fillet_shows(field, shown),
         "Modify.Chamfer" => chamfer_shows(field, shown),
@@ -59,6 +59,13 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         "Pattern.Circular" | "Pattern.Rectangular" => pattern_shows(field, shown),
         _ => true,
     }
+}
+
+fn slot_shows(command: &str, field: &str, shown: Shown<'_>, values: &InitialPanelValues) -> bool {
+    if command == "Modify.Slot" && field == "end_mill_point_angle" {
+        return shown.choice("end_mill", "Flat") == "Angle";
+    }
+    hole::is_shown(field, values)
 }
 
 fn fillet_shows(field: &str, shown: Shown<'_>) -> bool {

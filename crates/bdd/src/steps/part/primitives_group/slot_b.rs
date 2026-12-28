@@ -3,14 +3,15 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{assert_panel_closed, click_part_widget},
+    steps::part::{panel, shared::assert_panel_closed},
     world::BddWorld,
 };
 use cucumber::{then, when};
 
 #[when("the second End Mill icon is selected")]
 fn select_point_end_mill(world: &mut BddWorld) {
-    click_part_widget(world, "Slot");
+    panel::reveal(world, "Angle");
+    panel::press(world, "Angle", "radio button");
 }
 
 #[then("a Point field appears showing 90 degrees")]
@@ -20,17 +21,19 @@ fn point_field_appears_90_deg(world: &mut BddWorld) {
 
 #[when("the first End Mill icon is selected")]
 fn select_flat_end_mill(world: &mut BddWorld) {
-    click_part_widget(world, "Slot");
+    panel::press(world, "Flat", "radio button");
 }
 
 #[then("the Point field is hidden")]
 fn point_field_hidden(world: &mut BddWorld) {
-    expect::text_absent(world, &["Point"]);
+    expect::text_absent(world, &["Point Angle"]);
 }
 
 #[when("iMate and Extend Start are checked")]
 fn check_imate_and_extend_start(world: &mut BddWorld) {
-    click_part_widget(world, "Slot");
+    panel::reveal(world, "iMate");
+    panel::press(world, "iMate", "check box");
+    panel::press(world, "Extend Start", "check box");
 }
 
 #[then("both checkboxes are selected")]

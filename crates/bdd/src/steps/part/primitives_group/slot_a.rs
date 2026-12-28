@@ -3,9 +3,14 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        accept_part_panel, assert_widget_disabled, click_part_widget, ensure_live_solid_box,
-        open_part_panel, select_first_body_face, type_part_text,
+    steps::part::{
+        panel,
+        patterns_work_group::ops::top_planar_face,
+        shared::{
+            accept_part_panel, assert_widget_disabled, click_part_widget, ensure_live_solid_box,
+            open_part_panel,
+        },
+        solid_pick,
     },
     world::BddWorld,
 };
@@ -18,12 +23,15 @@ fn rectangular_solid_has_visible_face(world: &mut BddWorld) {
 
 #[when("the user starts Slot and sets its length to 4 mm and width to 2 mm")]
 fn start_slot_4mm_by_2mm(world: &mut BddWorld) {
-    open_part_panel(world, "Modify.Slot", "Slot");
+    panel::open(world, "Modify.Slot", "Slot");
+    panel::enter(world, "Length", "4 mm");
+    panel::enter(world, "Width", "2 mm");
 }
 
 #[when("the user clicks the face to place a position")]
 fn click_face_to_place_slot(world: &mut BddWorld) {
-    let _ = select_first_body_face(world);
+    let top = top_planar_face(world, 0);
+    solid_pick::click_face(world, 0, &top.key);
 }
 
 #[then("the panel shows one position and a cut preview")]
@@ -41,11 +49,15 @@ fn slot1_appears_and_cut_visible(world: &mut BddWorld) {
 #[given("the user starts Slot and enters a 6 mm width")]
 fn start_slot_and_enter_6mm_width(world: &mut BddWorld) {
     ensure_live_solid_box(world);
+    panel::open(world, "Modify.Slot", "Slot");
+    let top = top_planar_face(world, 0);
+    solid_pick::click_face(world, 0, &top.key);
+    panel::enter(world, "Width", "6 mm");
 }
 
 #[when("the user changes the length to 4 mm")]
 fn change_slot_length_to_4mm(world: &mut BddWorld) {
-    type_part_text(world, "4");
+    panel::enter(world, "Length", "4 mm");
 }
 
 #[then("red validation indicators appear")]
@@ -55,7 +67,7 @@ fn red_validation_indicators_appear(world: &mut BddWorld) {
 
 #[when("the user changes the width to 2 mm")]
 fn change_slot_width_to_2mm(world: &mut BddWorld) {
-    type_part_text(world, "2");
+    panel::enter(world, "Width", "2 mm");
 }
 
 #[then("those indicators disappear")]
@@ -68,49 +80,62 @@ fn validation_indicators_disappear(world: &mut BddWorld) {
 )]
 fn create_slot1_rounded_4x2x8(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Modify.Slot", "Slot");
+    panel::open(world, "Modify.Slot", "Slot");
+    let top = top_planar_face(world, 0);
+    solid_pick::click_face(world, 0, &top.key);
+    panel::enter(world, "Length", "4 mm");
+    panel::enter(world, "Width", "2 mm");
+    panel::choose(world, "Termination", "Distance");
+    panel::enter(world, "Depth", "8 mm");
+    panel::accept(world, "Slot");
+    panel::healthy(world, "Slot1");
 }
 
 #[given("the user opens Slot1 for editing")]
 fn open_slot1_for_editing(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Modify.Slot", "Slot");
+    panel::reopen(world, "Slot1", "Slot");
 }
 
 #[given("rounded ends are selected")]
 fn verify_rounded_ends_selected(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    expect::field_value(world, "Shape", "Rounded");
 }
 
 #[when("the user selects rectangular ends and enters a 45 degree rotation")]
 fn select_rect_and_45_deg(world: &mut BddWorld) {
-    click_part_widget(world, "Slot");
+    panel::choose(world, "Shape", "Rectangular");
+    panel::enter(world, "Rotation", "45 deg");
 }
 
 #[when("the user selects distance termination")]
 fn select_distance_termination(world: &mut BddWorld) {
-    click_part_widget(world, "Slot");
+    panel::choose(world, "Termination", "Distance");
 }
 
 #[then("the preview is rectangular and rotated and the Depth field shows 8 mm")]
 fn preview_rect_rotated_8mm(world: &mut BddWorld) {
+    panel::reveal(world, "Depth");
     expect::text_shown(world, &["8"]);
     crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("the user accepts and reopens Slot1")]
 fn accept_and_reopen_slot1(world: &mut BddWorld) {
-    accept_part_panel(world);
+    panel::accept(world, "Slot");
+    panel::reopen(world, "Slot1", "Slot");
 }
 
 #[then("those settings remain selected")]
 fn rect_rotation_depth_retained(world: &mut BddWorld) {
-    expect::text_shown(world, &["45", "8"]);
+    expect::field_value(world, "Shape", "Rectangular");
+    expect::field_value(world, "Rotation", "45 deg");
+    panel::reveal(world, "Depth");
+    expect::field_value(world, "Depth", "8 mm");
 }
 
 #[when("the user selects To Surface")]
 fn select_slot_to_surface(world: &mut BddWorld) {
-    let _ = select_first_body_face(world);
+    panel::choose(world, "Termination", "To Surface");
 }
 
 #[then("OK is disabled until a surface is selected")]
@@ -120,7 +145,7 @@ fn ok_disabled_until_surface_selected(world: &mut BddWorld) {
 
 #[when("the user selects the XY origin plane")]
 fn select_xy_origin_plane_for_slot(world: &mut BddWorld) {
-    let _ = select_first_body_face(world);
+    panel::pick_row(world, "Termination Surface", "XY Plane");
 }
 
 #[then("the selected surface remains shown")]
@@ -131,7 +156,8 @@ fn slot_selected_surface_retained(world: &mut BddWorld) {
 
 #[when("the user selects the second Seat icon")]
 fn select_slot_counterbore_seat(world: &mut BddWorld) {
-    click_part_widget(world, "Slot");
+    panel::reveal(world, "Counterbore");
+    panel::press(world, "Counterbore", "radio button");
 }
 
 #[then("the diagram and Counterbore field show the seat dimensions")]
@@ -141,21 +167,25 @@ fn diagram_and_counterbore_field_show_seat(world: &mut BddWorld) {
 
 #[then("the counterbore seat remains selected")]
 fn counterbore_seat_retained(world: &mut BddWorld) {
+    panel::reveal(world, "Counterbore");
     expect::text_shown(world, &["Counterbore"]);
 }
 
 #[when("the user selects the fourth Seat icon")]
 fn select_slot_countersink_seat(world: &mut BddWorld) {
-    click_part_widget(world, "Slot");
+    panel::reveal(world, "Countersink");
+    panel::press(world, "Countersink", "radio button");
 }
 
 #[then("the Countersink field shows 90 degrees")]
 fn countersink_field_shows_90_deg(world: &mut BddWorld) {
+    panel::reveal(world, "Countersink Angle");
     expect::text_shown(world, &["Countersink", "90"]);
 }
 
 #[then("the fourth Seat icon and angle remain selected")]
 fn countersink_and_angle_retained(world: &mut BddWorld) {
+    panel::reveal(world, "Countersink Angle");
     expect::text_shown(world, &["Countersink", "90"]);
 }
 
@@ -186,5 +216,5 @@ fn loose_fit_and_center_marks_retained(world: &mut BddWorld) {
 
 #[given("the user starts a new Slot with no position or target surface selected")]
 fn start_new_slot_empty_part(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    panel::open(world, "Modify.Slot", "Slot");
 }
