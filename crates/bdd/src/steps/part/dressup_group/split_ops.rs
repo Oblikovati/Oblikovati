@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Part Modify Split solid-split and clearing (`solid-model/split`, #4305).
 
+use super::split_core::create_split1_faces_mode;
 use crate::{
     steps::{
         expect,
-        part::{
-            panel,
-            shared::{
-                assert_panel_closed, assert_widget_disabled, click_part_widget,
-                ensure_live_sketch_rect, open_part_fixture, select_first_body_face,
-            },
-        },
+        part::{panel, shared::open_part_fixture},
     },
     world::BddWorld,
 };
@@ -130,7 +125,7 @@ fn verify_work_plane_and_solid_retained(world: &mut BddWorld) {
     "the user creates Split1 in Faces mode using the crossing sketch line and the top planar face"
 )]
 fn create_split1_faces_mode_top_face(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
+    create_split1_faces_mode(world);
 }
 
 #[given("Split1 is open in Faces mode with one curve and one face")]
@@ -141,31 +136,33 @@ fn reopen_split1_one_curve_one_face(world: &mut BddWorld) {
 
 #[when("the user clears the tool")]
 fn clear_split_tool(world: &mut BddWorld) {
-    click_part_widget(world, "Split");
+    panel::clear(world, TOOL);
 }
 
 #[then("Split requests a tool and OK is disabled")]
 fn split_requests_tool_and_ok_disabled(world: &mut BddWorld) {
-    assert_widget_disabled(world, "OK");
+    expect::field_value(world, TOOL, "0/1");
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[then("Tool shows one curve and OK is enabled")]
 fn tool_shows_one_curve_and_ok_enabled(world: &mut BddWorld) {
-    expect::text_shown(world, &["1"]);
+    expect::field_value(world, TOOL, "1/1");
     expect::widget_enabled(world, &["OK"], true);
 }
 
 #[when("the user clears the selected face")]
 fn clear_split_faces(world: &mut BddWorld) {
-    let _ = select_first_body_face(world);
+    panel::clear(world, TARGET);
 }
 
 #[then("Split requests faces and OK is disabled")]
 fn split_requests_faces_and_ok_disabled(world: &mut BddWorld) {
-    assert_widget_disabled(world, "OK");
+    expect::field_value(world, TARGET, "0 (min 1)");
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[then("the Split panel closes")]
 fn split_panel_closes(world: &mut BddWorld) {
-    assert_panel_closed(world, "Split");
+    expect::panel_open(world, &["Split", "Edit Split"], false);
 }
