@@ -5,8 +5,8 @@ pub(super) use crate::steps::shell::shared::{
     assert_assembly_has_zero_occurrences, assert_no_duplicate_tabs, assert_no_modal_prompt,
     assert_no_modal_prompt_while_closing, assert_part_has_zero_bodies, assert_ui_absent,
     assert_ui_contains_any, assert_zero_open_documents, click_control, create_document,
-    double_click_control, ensure_app_running, ensure_open_document, list_documents,
-    open_fixture_doc as open_fixture, right_click_control, tap_key,
+    ensure_app_running, ensure_open_document, list_documents, open_fixture_doc as open_fixture,
+    right_click_control, tap_key,
 };
 use crate::{KEYSYM_CONTROL_L, world::BddWorld};
 use oblikovati_api::wire::{CloseDocumentArgs, ListPropertiesArgs};
@@ -343,6 +343,37 @@ pub(super) fn sketch_count(world: &BddWorld) -> usize {
         .expect("sketch.list")
         .sketches
         .map_or(0, |s| s.len())
+}
+
+pub(super) fn stage_single_file_dir(
+    world: &mut BddWorld,
+    relative: &str,
+    folder_name: &str,
+) -> (PathBuf, String) {
+    let src = world
+        .copy_pinned_fixture(relative)
+        .unwrap_or_else(|e| panic!("copy pinned fixture {relative}: {e}"));
+    let file_name = src
+        .file_name()
+        .and_then(|s| s.to_str())
+        .expect("fixture file name")
+        .to_owned();
+    let dir = world
+        .ensure_scratch_dir()
+        .expect("scratch dir")
+        .join(folder_name);
+    std::fs::create_dir_all(&dir).expect("create isolated fixture dir");
+    let dst = dir.join(&file_name);
+    std::fs::copy(&src, &dst).expect("copy fixture into isolated dir");
+    world.shell.staged_document_path = Some(dir.clone());
+    (dir, file_name)
+}
+
+pub(super) fn record_current_active_doc(world: &mut BddWorld) {
+    let docs = list_documents(world);
+    if let Some(active) = docs.iter().find(|d| d.active).or_else(|| docs.first()) {
+        crate::steps::shell::shared::record_active_doc(world, active);
+    }
 }
 
 pub(super) fn click_file_list_empty_space(world: &mut BddWorld) {
