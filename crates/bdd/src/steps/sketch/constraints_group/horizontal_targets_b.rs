@@ -80,8 +80,7 @@ fn select_only_spline_handle(world: &mut BddWorld) {
     if world.is_sketch3d() {
         crate::steps::sketch3d::common_steps::given_no_command_or_modal_dialog_active(world);
         crate::steps::sketch3d::spline::interpolation_handles::given_select_interp_first_entity(
-            world,
-            "handle",
+            world, "handle",
         );
         return;
     }

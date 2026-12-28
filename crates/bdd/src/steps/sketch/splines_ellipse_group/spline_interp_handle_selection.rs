@@ -181,10 +181,20 @@ fn right_click_sketch3d_spline_target(world: &mut BddWorld, target: &str) {
                 // curve away from the fit points so right-click hits Curve rather than Point.
                 [1.0, 1.125, 0.0]
             };
-            aim(world, [pt[0], pt[1], pt[2] + 15.0], pt, "spline-body-rclick");
+            aim(
+                world,
+                [pt[0], pt[1], pt[2] + 15.0],
+                pt,
+                "spline-body-rclick",
+            );
         }
         "handle line" | "spline handle line" => {
-            aim(world, [5.0, 0.0, 0.6], [0.0, 0.0, 0.6], "spline-handle-rclick");
+            aim(
+                world,
+                [5.0, 0.0, 0.6],
+                [0.0, 0.0, 0.6],
+                "spline-handle-rclick",
+            );
         }
         _ => {}
     }
