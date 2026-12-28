@@ -57,13 +57,21 @@ fn when_click_intersection_curve_in_draw_panel(world: &mut BddWorld) {
 
 #[when("the user clicks the solid front face for selector 1")]
 fn when_click_front_face_selector1(world: &mut BddWorld) {
+    super::constraint_ops::set_camera_view(
+        world,
+        [0.0, 0.0, 40.0],
+        [0.0, 0.0, 0.0],
+        "intersection-front-face",
+    );
     super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[when("the user opens Intersection Curve and selects the solid front face for selector 1")]
 fn when_open_and_select_front_face(world: &mut BddWorld) {
     when_click_intersection_curve_in_draw_panel(world);
+    expect::panel_open(world, &["3D Intersection Curve"], true);
     when_click_front_face_selector1(world);
+    assert_status_contains(world, SELECTOR_2_PROMPT);
 }
 
 #[when("the user selects XY Plane for selector 2")]

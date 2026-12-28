@@ -217,8 +217,10 @@ fn then_status_prompt_select_faces_to_exclude(world: &mut BddWorld) {
 #[given("the Create Silhouette Curve dialog has Solid1 and X Axis selected")]
 fn given_open_silhouette_select_solid1_and_x_axis(world: &mut BddWorld) {
     open_silhouette_dialog(world);
+    expect::panel_open(world, &["Silhouette Curve"], true);
     given_solid1_is_selected(world);
     when_click_x_axis_in_browser(world);
+    super::shared_live::assert_widget_enabled(world, "Apply");
 }
 
 #[then("the definition dialog closes")]
