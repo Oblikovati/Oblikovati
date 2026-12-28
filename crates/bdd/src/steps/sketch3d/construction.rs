@@ -65,6 +65,36 @@ fn has_construction_entity(world: &BddWorld, expected: bool) -> bool {
         .any(|e| e.construction == expected)
 }
 
+fn wait_construction_entity(world: &BddWorld, expected: bool) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
+    loop {
+        if has_construction_entity(world, expected) {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "expected construction={expected} entity in active 3D sketch"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+}
+
+fn aim_and_click_primary_curve(world: &mut BddWorld) {
+    let sid = active_sketch3d_index(world);
+    let ents = sketch3d_entities(world, sid);
+    for kind in [
+        SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref(),
+        SKETCH3_D_ENTITY_ARC.0.as_ref(),
+        "line",
+    ] {
+        if ents.iter().any(|e| e.kind == kind) {
+            super::constraint_ops::aim_and_click_nth_entity(world, kind, 0);
+            return;
+        }
+    }
+    click_viewport_offset(world, 0, 0);
+}
+
 #[given("the 3D Sketch ribbon is active")]
 fn sketch3d_ribbon_active(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
@@ -126,9 +156,7 @@ fn straight_segment_solid_purple_unselected(world: &mut BddWorld) {
 )]
 fn click_construction_in_format_panel(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
-    world
-        .click_widget("Construction")
-        .expect("click Construction in Format panel");
+    super::constraint_ops::click_panel_button(world, "Format", "Construction");
 }
 
 #[then("the segment changes to a cyan dashed curve")]
@@ -141,10 +169,7 @@ fn click_construction_in_format_panel(world: &mut BddWorld) {
 #[then("the arc is highlighted blue with its dashed construction pattern")]
 #[then("the construction spline and its control polygon remain visible")]
 fn entity_is_construction(world: &mut BddWorld) {
-    assert!(
-        has_construction_entity(world, true),
-        "expected a construction entity in active 3D sketch"
-    );
+    wait_construction_entity(world, true);
 }
 
 #[then("the segment returns to a solid curve")]
@@ -152,10 +177,7 @@ fn entity_is_construction(world: &mut BddWorld) {
 #[then("the arc returns to a solid blue selected curve")]
 #[then("the arc returns to its neutral purple appearance")]
 fn entity_is_solid(world: &mut BddWorld) {
-    assert!(
-        has_construction_entity(world, false),
-        "expected a solid (non-construction) entity in active 3D sketch"
-    );
+    wait_construction_entity(world, false);
 }
 
 #[then("the selected segment appears blue")]
@@ -203,7 +225,7 @@ fn click_the_arc(world: &mut BddWorld) {
 #[when("the user clicks the spline body away from its vertices without a modifier")]
 #[when("the user clicks the construction line body without a modifier")]
 fn click_curve_body(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, 0);
+    aim_and_click_primary_curve(world);
 }
 
 #[then("the marking menu shows Construction checked")]
@@ -231,7 +253,7 @@ fn active_sketch_has_construction_cv_spline(world: &mut BddWorld) {
 
 #[when("the user selects the spline body and clicks Construction in the Format panel")]
 fn select_spline_body_and_click_construction(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, 0);
+    aim_and_click_primary_curve(world);
     click_construction_in_format_panel(world);
 }
 
@@ -252,7 +274,7 @@ fn spline_polygon_remains_visible(world: &mut BddWorld) {
 #[given("its control polygon is visible and the spline body is selected")]
 #[given("the line is the only selected object")]
 fn select_primary_curve_only(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, 0);
+    aim_and_click_primary_curve(world);
 }
 
 #[when("the user clicks the interior control vertex without a modifier")]
