@@ -218,14 +218,67 @@ fn then_steps_window_marked(world: &mut BddWorld) {
 #[when("the user chooses Zoom All and then restores Zoom as the selected action")]
 fn when_steps_all_then_zoom(world: &mut BddWorld) {
     choose_nav_zoom_option(world, "Zoom All");
+    expect::menu_open(world, false);
     choose_nav_zoom_option(world, "Zoom");
+    expect::menu_open(world, false);
 }
 
 #[given("the face is selected")]
 fn given_steps_select_face(world: &mut BddWorld) {
     ensure_live_part(world);
-    let pt = viewport_center_point(world);
-    world.click_at(pt).expect("click visible face to select");
+    expect::solid_visible(world);
+    for _ in 0..3 {
+        if live_controls::control(world, "button", "Zoom").is_ok_and(|n| !n.checked) {
+            break;
+        }
+        tap_live_key(world, "Escape");
+        std::thread::sleep(std::time::Duration::from_millis(80));
+    }
+    set_view_orientation(world, oblikovati_api::types::FRONT_VIEW_ORIENTATION);
+    let [wx, wy, ww, wh] = world
+        .window_bounds()
+        .or_else(|_| {
+            world
+                .shell
+                .os_window
+                .as_ref()
+                .map(|w| w.bounds)
+                .ok_or_else(|| "no window bounds".to_owned())
+        })
+        .expect("live window bounds");
+    let win_center = [wx + ww / 2, wy + wh / 2];
+    let [px, py] = crate::steps::part::part_viewport_center(world);
+    let candidates = [
+        [win_center[0] + 40, win_center[1] - 40],
+        [px - 30, py - 40],
+        crate::steps::shell::ribbon_panels::face_of_block(world),
+        [win_center[0] - 40, win_center[1] + 40],
+        viewport_center_point(world),
+    ];
+    let mut idx = 0usize;
+    live_controls::eventually("select visible planar face", || {
+        let pt = candidates[idx % candidates.len()];
+        idx += 1;
+        if idx % 2 == 1 {
+            click_viewport(world, f64::from(pt[0] - wx), f64::from(pt[1] - wy));
+        } else {
+            world.click_at(pt).map_err(|e| e.to_string())?;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(160));
+        let sel = world
+            .client()
+            .map_err(|e| format!("{e:?}"))?
+            .model()
+            .selection()
+            .map_err(|e| format!("model.selection: {e:?}"))?;
+        let is_face = sel
+            .refs
+            .as_deref()
+            .is_some_and(|refs| refs.iter().any(|r| r.contains("face")));
+        (sel.count >= 1 && is_face)
+            .then_some(())
+            .ok_or_else(|| format!("expected 1 selected face at {pt:?}, got {sel:?}"))
+    });
     assert_camera_valid(world);
 }
 

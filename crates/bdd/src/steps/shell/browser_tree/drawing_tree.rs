@@ -47,6 +47,11 @@ const FORMATS: &str = "Sheet Formats";
 #[given("a drawing with border entries in its resources and sheet is open in the MCAD Software")]
 fn open_drawing(world: &mut BddWorld) {
     ops::open_fixture_live(world, DRAWING);
+    if let Ok(tab) = crate::steps::shell::live_controls::control(world, "tab", "Model")
+        && !tab.checked
+    {
+        crate::steps::shell::live_controls::click(world, "tab", "Model");
+    }
     tree_is_shown(world);
 }
 

@@ -48,17 +48,22 @@ pub(super) fn press_ctrl(world: &mut BddWorld, key: char) {
 }
 
 pub(super) fn assert_active_doc_type(world: &BddWorld, expected: &str, context: &str) {
-    let docs = list_documents(world);
-    let active = docs
-        .iter()
-        .find(|d| d.active)
-        .or_else(|| docs.first())
-        .unwrap_or_else(|| panic!("{context}: expected an active document"));
-    assert!(
-        active.type_.eq_ignore_ascii_case(expected),
-        "{context}: expected active document type {expected:?}, got {:?}",
-        active.type_
-    );
+    crate::steps::shell::live_controls::eventually(context, || {
+        let docs = list_documents(world);
+        let active = docs
+            .iter()
+            .find(|d| d.active)
+            .or_else(|| docs.first())
+            .ok_or_else(|| format!("{context}: expected an active document, got []"))?;
+        if active.type_.eq_ignore_ascii_case(expected) {
+            Ok(())
+        } else {
+            Err(format!(
+                "{context}: expected active document type {expected:?}, got {:?}",
+                active.type_
+            ))
+        }
+    });
 }
 
 pub(super) fn assert_doc_properties_readable(world: &BddWorld) {

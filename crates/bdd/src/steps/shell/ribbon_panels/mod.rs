@@ -41,6 +41,7 @@ pub(crate) fn ensure_full_ribbon(world: &mut crate::world::BddWorld, tab: &'stat
         world,
         vec![
             claims::Claim::Part,
+            claims::Claim::Dock(claims::Dock::Top),
             claims::Claim::Tab(tab, true),
             claims::Claim::Display(claims::Display::Full),
         ],

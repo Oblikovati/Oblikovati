@@ -83,6 +83,14 @@ fn viewport_solid_center(world: &BddWorld) -> [i16; 2] {
 #[when("the user presses Alt and then the 3D Model tab key tip")]
 fn show_commands(world: &mut BddWorld) {
     tap_live_key(world, "Alt");
+    crate::steps::shell::live_controls::eventually("top-level key tips visible", || {
+        let shown = crate::steps::shell::live_controls::nodes(world)
+            .into_iter()
+            .any(|node| node.name.starts_with("Key tip "));
+        shown
+            .then_some(())
+            .ok_or_else(|| "expected top-level ribbon key tips after Alt".to_owned())
+    });
     tap_live_key(world, "m");
 }
 

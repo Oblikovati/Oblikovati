@@ -65,20 +65,64 @@ fn selections_staged_adjacent_drawings(world: &mut BddWorld) {
     crate::steps::shell::live_controls::click(world, "button", "Tiles");
 }
 
+pub(super) fn drag_select_both_drawings(world: &mut BddWorld) {
+    let dialog = crate::steps::shell::live_controls::await_control(world, "dialog", "Open");
+    let [dx, dy, dw, dh] = dialog.bounds.expect("Open dialog bounds");
+    let a =
+        crate::steps::shell::live_controls::still_control(world, "list item", "OpenDrawingA.odd");
+    let b =
+        crate::steps::shell::live_controls::still_control(world, "list item", "OpenDrawingB.odd");
+    let [ax, ay, aw, ah] = a.bounds.expect("OpenDrawingA bounds");
+    let [bx, by, bw, bh] = b.bounds.expect("OpenDrawingB bounds");
+    let items: Vec<[i16; 4]> = crate::steps::shell::live_controls::nodes(world)
+        .into_iter()
+        .filter(|n| n.role == "list item")
+        .filter_map(|n| n.bounds)
+        .filter(|[x, y, _, _]| *x >= dx && *x <= dx + dw && *y >= dy && *y <= dy + dh)
+        .collect();
+    let is_empty = |pt: [i16; 2]| {
+        pt[0] > dx + 4
+            && pt[0] < dx + dw - 4
+            && pt[1] > dy + 4
+            && pt[1] < dy + dh - 56
+            && !items.iter().any(|[x, y, w, h]| {
+                pt[0] >= *x && pt[0] <= *x + *w && pt[1] >= *y && pt[1] <= *y + *h
+            })
+    };
+    let same_row = (ay - by).abs() < ah.max(bh) / 2;
+    let candidates = if same_row {
+        vec![
+            [ax.min(bx) + 4, ay.max(by) + ah.max(bh) + 18],
+            [bx.max(ax) + bw + 18, by + bh - 4],
+            [ax.min(bx) + 4, ay.min(by) - 10],
+        ]
+    } else {
+        vec![
+            [bx.max(ax) + bw.max(aw) + 18, by.max(ay) + bh - 4],
+            [dx + dw - 24, by.max(ay) + bh - 4],
+            [ax + 4, by + bh + 18],
+        ]
+    };
+    let start = candidates
+        .into_iter()
+        .find(|pt| is_empty(*pt))
+        .unwrap_or([ax + 4, by + bh + 18]);
+    let end = if start[0] > bx {
+        [ax.min(bx) + 6, ay.min(by) + 4]
+    } else {
+        [bx.max(ax) + bw - 6, ay.min(by) + 4]
+    };
+    world
+        .drag_between(start, end, 16)
+        .expect("drag selection rectangle across both drawings");
+}
+
 #[when("I drag a selection rectangle from empty list space across both thumbnails")]
 #[when("the user drags a selection rectangle from empty list space across both thumbnails")]
 #[when("I select both drawing thumbnails with a selection rectangle")]
 #[when("the user selects both drawing thumbnails with a selection rectangle")]
 fn selections_drag_rectangle(world: &mut BddWorld) {
-    let a =
-        crate::steps::shell::live_controls::still_control(world, "list item", "OpenDrawingA.odd");
-    let b =
-        crate::steps::shell::live_controls::still_control(world, "list item", "OpenDrawingB.odd");
-    let [ax, ay, _, _] = a.bounds.expect("OpenDrawingA bounds");
-    let [bx, by, bw, bh] = b.bounds.expect("OpenDrawingB bounds");
-    world
-        .drag_between([ax + 4, by + bh + 18], [bx + bw - 4, ay + 4], 8)
-        .expect("drag selection rectangle across both drawing thumbnails");
+    drag_select_both_drawings(world);
 }
 
 #[then("both drawing thumbnails are selected")]

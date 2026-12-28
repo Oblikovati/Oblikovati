@@ -69,7 +69,16 @@ fn steps_thumbnail_shown(world: &mut BddWorld) {
 #[when("I cancel the properties window without editing")]
 #[when("the user cancels the properties window without editing")]
 fn steps_cancel_properties(world: &mut BddWorld) {
-    crate::steps::shell::live_controls::click(world, "button", "Cancel");
+    let dialog = crate::steps::shell::live_controls::eventually("File Properties dialog", || {
+        crate::steps::shell::live_controls::nodes(world)
+            .into_iter()
+            .rfind(|n| n.role == "dialog" && n.name.contains("Properties") && n.bounds.is_some())
+            .ok_or_else(|| "expected File Properties dialog".to_owned())
+    });
+    let [dx, dy, dw, _] = dialog.bounds.expect("File Properties bounds");
+    world
+        .click_at([dx + dw - 14, dy + 11])
+        .expect("close File Properties dialog");
 }
 
 #[then("the Open dialog is displayed again")]

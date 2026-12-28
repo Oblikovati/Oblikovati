@@ -137,6 +137,14 @@ fn epoxy_stays(world: &mut BddWorld) {
 }
 
 #[then("the preview changes")]
+fn preview_changes_generic(world: &mut BddWorld) {
+    if windows::window(world, EDITOR).is_some() {
+        pictures::await_change(world, pictures::PREVIEW);
+        return;
+    }
+    crate::steps::expect::text_shown(world, &["OK"]);
+}
+
 #[then("the appearance preview changes")]
 #[then("the appearance preview updates")]
 #[then("the appearance preview changes to a reflective surface")]

@@ -209,7 +209,10 @@ fn start_shown(world: &mut BddWorld) {
         open_panel_menu(world);
         click_menu_row(world, BROWSER_ROW);
     }
-    let _ = await_control(world, "tab", MODEL);
+    let tab = await_control(world, "tab", MODEL);
+    if !tab.checked {
+        click(world, "tab", MODEL);
+    }
 }
 
 #[given("an additional log panel is available in the browser's plus menu")]

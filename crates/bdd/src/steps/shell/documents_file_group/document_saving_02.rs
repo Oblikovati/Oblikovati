@@ -232,7 +232,13 @@ fn save_as_commands_open_app_menu(world: &mut BddWorld) {
 #[when("I expand Save As")]
 #[when("the user expands Save As")]
 fn save_as_commands_expand_save_as(world: &mut BddWorld) {
-    let row = crate::steps::shell::live_controls::await_menu_row(world, "Save As");
+    let row = crate::steps::shell::live_controls::eventually("Save As with bounds", || {
+        let row = crate::steps::shell::live_controls::menu_row(world, "Save As")?;
+        row.bounds
+            .is_some()
+            .then_some(row)
+            .ok_or_else(|| "Save As menu row has no bounds yet".to_owned())
+    });
     let pt = crate::steps::shell::live_controls::center(&row);
     world.hover_at(pt).expect("hover Save As submenu");
     std::thread::sleep(std::time::Duration::from_millis(120));
