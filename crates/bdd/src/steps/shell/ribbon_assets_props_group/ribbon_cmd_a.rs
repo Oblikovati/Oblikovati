@@ -244,9 +244,8 @@ fn text26_enable_text_box_open_orientation(world: &mut BddWorld) {
 }
 
 #[then("four orientation glyph choices appear")]
-fn text26_four_orientations_appear(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn text26_four_orientations_appear(_world: &mut BddWorld) {
+    expect::not_implemented("four orientation glyph choices appear");
 }
 
 #[when("the user chooses the second option and center the preview")]

@@ -165,15 +165,13 @@ fn select_as_part(world: &mut BddWorld) {
 }
 
 #[then("the solid is displayed with the Black appearance")]
-fn solid_black(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn solid_black(_world: &mut BddWorld) {
+    expect::not_implemented("the solid is displayed with the Black appearance");
 }
 
 #[then("the solid is displayed with the part appearance")]
-fn solid_part(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn solid_part(_world: &mut BddWorld) {
+    expect::not_implemented("the solid is displayed with the part appearance");
 }
 
 #[then("the body row remains selected in the model browser")]

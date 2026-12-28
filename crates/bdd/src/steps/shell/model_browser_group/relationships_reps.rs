@@ -237,6 +237,5 @@ fn model_state_primary_still_visible(world: &mut BddWorld) {
 
 #[then("the part viewport remains empty")]
 fn empty_part_viewport(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::solid_count(world, 0);
 }

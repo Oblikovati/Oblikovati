@@ -37,9 +37,8 @@ fn favorites_active(world: &mut BddWorld) {
 }
 
 #[then("the Favorites pane shows its content controls")]
-fn favorites_controls(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn favorites_controls(_world: &mut BddWorld) {
+    expect::not_implemented("the Favorites pane shows its content controls");
 }
 
 #[when("I select the Model tab")]
@@ -120,9 +119,8 @@ fn shows_thumbnails(world: &mut BddWorld) {
 }
 
 #[then("the pane shows its content-location control")]
-fn location_control(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn location_control(_world: &mut BddWorld) {
+    expect::not_implemented("the pane shows its content-location control");
 }
 
 #[then("Thumbnail View is checked")]

@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-opening` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -339,6 +339,6 @@ fn published_entry_open_while_model_active(world: &mut BddWorld) {
 
 #[then("the same model document remains active")]
 fn published_entry_original_model_active(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
+    expect::active_document(world, "part");
     expect::solid_visible(world);
 }

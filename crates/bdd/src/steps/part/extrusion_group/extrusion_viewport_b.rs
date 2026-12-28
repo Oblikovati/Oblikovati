@@ -86,6 +86,7 @@ fn then_updated_feature_2(world: &mut BddWorld) {
 
 #[then("the updated result appears in the viewport")]
 fn then_updated_result(world: &mut BddWorld) {
+    expect::solid_count(world, 1);
     expect::solid_visible(world);
 }
 
@@ -108,6 +109,7 @@ fn then_edit_closed(world: &mut BddWorld) {
 
 #[then("the previously committed model remains visible")]
 fn then_original_result(world: &mut BddWorld) {
+    expect::solid_count(world, 1);
     expect::solid_visible(world);
 }
 

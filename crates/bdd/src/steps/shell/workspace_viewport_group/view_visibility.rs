@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `view_visibility` (#4307).
 
 use super::common::*;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -164,7 +164,6 @@ fn when_steps_activate_mate_glyph_visi(world: &mut BddWorld) {
 }
 
 #[then("no mate glyph appears in the viewport")]
-fn then_steps_no_mate_glyph_appears(world: &mut BddWorld) {
-    expect::solid_visible(world);
-    let _ = verify::camera_distance_valid(world);
+fn then_steps_no_mate_glyph_appears(_world: &mut BddWorld) {
+    expect::not_implemented("no mate glyph appears in the viewport");
 }

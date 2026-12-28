@@ -69,9 +69,8 @@ fn rename_state(world: &mut BddWorld) {
 }
 
 #[then("the new name appears in the model-state row and branch label")]
-fn renamed_row_and_branch(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn renamed_row_and_branch(_world: &mut BddWorld) {
+    expect::not_implemented("the new name appears in the model-state row and branch label");
 }
 
 #[then("the browser root and document tab identify the new state")]
@@ -109,8 +108,7 @@ fn large_active(world: &mut BddWorld) {
 
 #[then("the viewport remains empty")]
 fn viewport_empty(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::solid_count(world, 0);
 }
 
 #[given("a named non-primary model state is active")]

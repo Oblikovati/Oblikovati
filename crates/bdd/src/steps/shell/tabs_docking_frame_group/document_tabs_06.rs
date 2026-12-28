@@ -78,9 +78,8 @@ fn when_saved_preview_quality_hover_shared_tab(world: &mut BddWorld) {
 }
 
 #[then("a smooth high-DPI thumbnail preview appears above the tab")]
-fn then_saved_preview_quality_shared_thumbnail(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_saved_preview_quality_shared_thumbnail(_world: &mut BddWorld) {
+    expect::not_implemented("a smooth high-DPI thumbnail preview appears above the tab");
 }
 
 #[then(r#"the preview path displays a normalized user-facing path without raw OS prefixes such as "\\?\\" or "\\?\\UNC\\""#)]

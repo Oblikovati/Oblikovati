@@ -39,6 +39,7 @@ fn part_and_browser(world: &mut BddWorld) {
 
 #[then("the original part geometry remains visible")]
 fn solid_remains(world: &mut BddWorld) {
+    expect::solid_count(world, 1);
     expect::solid_visible(world);
 }
 

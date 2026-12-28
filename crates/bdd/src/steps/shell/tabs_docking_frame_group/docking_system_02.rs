@@ -38,15 +38,13 @@ fn when_edges_scenario_dock_top(world: &mut BddWorld) {
 }
 
 #[then("the panel is attached below the ribbon")]
-fn then_edges_scenario_top_edge(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_edges_scenario_top_edge(_world: &mut BddWorld) {
+    expect::not_implemented("the panel is attached below the ribbon");
 }
 
 #[then("the viewport occupies the workspace below the panel")]
-fn then_edges_scenario_viewport_below(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_edges_scenario_viewport_below(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport occupies the workspace below the panel");
 }
 
 #[when("the user docks the panel to the bottom workspace edge")]
@@ -56,15 +54,13 @@ fn when_edges_scenario_dock_bottom(world: &mut BddWorld) {
 }
 
 #[then("the panel is attached above the document tabs and status area")]
-fn then_edges_scenario_bottom_edge(world: &mut BddWorld) {
-    expect::text_shown(world, &["Ready"]);
-    expect::solid_visible(world);
+fn then_edges_scenario_bottom_edge(_world: &mut BddWorld) {
+    expect::not_implemented("the panel is attached above the document tabs and status area");
 }
 
 #[then("the viewport occupies the workspace above the panel")]
-fn then_edges_scenario_viewport_above(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_edges_scenario_viewport_above(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport occupies the workspace above the panel");
 }
 
 #[when("the user drags its title bar away from the dock targets")]
@@ -196,21 +192,26 @@ fn then_resize_visual_docks_leave_a_viewport(world: &mut BddWorld) {
 #[then(
     "docked panels render slim 10px rounded scrollbars and uniform 12px-to-13px dock tab header icons that do not crowd tab labels"
 )]
-fn then_resize_visual_check_dock_scrollbars_and_tab_icons(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_resize_visual_check_dock_scrollbars_and_tab_icons(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "docked panels render slim 10px rounded scrollbars and uniform 12px-to-13px dock tab header icons that do not crowd tab labels",
+    );
 }
 
 #[then(
     "dropdown labels inside the right dock truncate cleanly without colliding with dropdown chevrons"
 )]
-fn then_resize_visual_inspect_both_selectors(world: &mut BddWorld) {
-    verify::ribbon_has_panels(world, &["Create"]);
+fn then_resize_visual_inspect_both_selectors(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "dropdown labels inside the right dock truncate cleanly without colliding with dropdown chevrons",
+    );
 }
 
 #[then(
     "inactive dock tab labels and dark/light material swatches remain clearly legible with visible swatch borders"
 )]
-fn then_resize_visual_check_tab_contrast_and_swatches(world: &mut BddWorld) {
-    expect::text_shown(world, &["Material Browser", "Appearance Browser"]);
+fn then_resize_visual_check_tab_contrast_and_swatches(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "inactive dock tab labels and dark/light material swatches remain clearly legible with visible swatch borders",
+    );
 }

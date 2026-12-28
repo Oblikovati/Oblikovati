@@ -148,9 +148,8 @@ fn apply_arial_to_preview(world: &mut BddWorld) {
 }
 
 #[then("the font field shows Arial and the preview changes")]
-fn check_arial_preview(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn check_arial_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the font field shows Arial and the preview changes");
 }
 
 #[when("the user opens the height list and choose 6.10 mm")]

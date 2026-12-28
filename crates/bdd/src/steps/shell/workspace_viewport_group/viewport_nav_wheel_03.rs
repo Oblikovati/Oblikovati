@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `viewport_nav_wheel_03` (#4307).
 
 use super::common::*;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -64,9 +64,8 @@ fn when_steps_choose_fit(world: &mut BddWorld) {
 
 #[then("the wheel remains open")]
 #[then("the navigation wheel remains open")]
-fn then_steps_stays_open(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_steps_stays_open(_world: &mut BddWorld) {
+    expect::not_implemented("the wheel remains open");
 }
 
 #[then("the wheel closes and the status area displays Ready")]

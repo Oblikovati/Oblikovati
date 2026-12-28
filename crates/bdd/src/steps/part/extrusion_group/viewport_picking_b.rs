@@ -95,6 +95,7 @@ fn then_fillet_panel_closes_without_feature(world: &mut BddWorld) {
 
 #[then("the original solid remains visible")]
 fn then_original_solid_remains_visible(world: &mut BddWorld) {
+    expect::solid_count(world, 1);
     expect::solid_visible(world);
 }
 

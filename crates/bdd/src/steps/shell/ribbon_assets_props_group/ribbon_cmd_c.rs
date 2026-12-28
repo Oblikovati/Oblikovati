@@ -60,9 +60,8 @@ fn enter_creation_content(world: &mut BddWorld) {
 }
 
 #[then("b appears in the editor and live canvas preview")]
-fn creation_preview_contains_b(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn creation_preview_contains_b(_world: &mut BddWorld) {
+    expect::not_implemented("b appears in the editor and live canvas preview");
 }
 
 #[when("the user clicks OK and press Escape")]
@@ -162,9 +161,8 @@ fn replace_with_c(world: &mut BddWorld) {
 }
 
 #[then("c replaces b in the editor and live canvas preview")]
-fn assert_replacement_preview(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn assert_replacement_preview(_world: &mut BddWorld) {
+    expect::not_implemented("c replaces b in the editor and live canvas preview");
 }
 
 #[when("the user focuses the editor, press Ctrl+A, type c, and click OK")]

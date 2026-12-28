@@ -125,9 +125,10 @@ fn define(world: &mut BddWorld) {
 }
 
 #[then("the dialog expands to show a color field, brightness control and color preview")]
-fn expanded(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn expanded(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the dialog expands to show a color field, brightness control and color preview",
+    );
 }
 
 #[then("it shows hue, saturation, luminance and red, green and blue fields")]

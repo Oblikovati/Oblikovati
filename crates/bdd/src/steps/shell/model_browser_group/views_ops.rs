@@ -66,15 +66,13 @@ fn choose_lock(world: &mut BddWorld) {
 }
 
 #[then("a lock symbol appears beside the copied view representation")]
-fn inactive_copy_is_locked(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn inactive_copy_is_locked(_world: &mut BddWorld) {
+    expect::not_implemented("a lock symbol appears beside the copied view representation");
 }
 
 #[then("the lock symbol disappears from the copied view representation")]
-fn inactive_copy_is_unlocked(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn inactive_copy_is_unlocked(_world: &mut BddWorld) {
+    expect::not_implemented("the lock symbol disappears from the copied view representation");
 }
 
 #[given("The MCAD Software has an empty part with an unlocked copied view active")]
@@ -105,9 +103,8 @@ fn choose_view_lock(world: &mut BddWorld) {
 
 #[then("the active view displays a lock indicator")]
 #[then("the active view still displays a lock indicator")]
-fn active_view_lock_visible(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn active_view_lock_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the active view displays a lock indicator");
 }
 
 #[then("the active view no longer displays a lock indicator")]
@@ -274,9 +271,8 @@ fn prism_hidden(world: &mut BddWorld) {
 }
 
 #[then("the copied view displays a lock indicator")]
-fn copied_view_is_locked(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn copied_view_is_locked(_world: &mut BddWorld) {
+    expect::not_implemented("the copied view displays a lock indicator");
 }
 
 #[when("the user activates the Primary view")]
@@ -291,15 +287,13 @@ fn activate_copied_view(world: &mut BddWorld) {
 }
 
 #[then("the copied view displays its active and locked indicators")]
-fn active_copy_is_locked(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn active_copy_is_locked(_world: &mut BddWorld) {
+    expect::not_implemented("the copied view displays its active and locked indicators");
 }
 
 #[then("the copied view is active")]
-fn copy_is_active(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn copy_is_active(_world: &mut BddWorld) {
+    expect::not_implemented("the copied view is active");
 }
 
 #[then("the solid body is visible")]
@@ -319,10 +313,11 @@ fn show_copy_bodies(world: &mut BddWorld) {
 
 #[then("the solid body is displayed in the viewport")]
 fn solid_displayed(world: &mut BddWorld) {
+    expect::solid_count(world, 1);
     expect::solid_visible(world);
 }
 
 #[then("the solid body and its extrusion remain in the model browser")]
 fn solid_and_feature_still_exist(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    verify::model_tree_counts(world, 1, 1);
 }

@@ -46,9 +46,8 @@ fn document_previews(world: &mut BddWorld) {
 }
 
 #[then("the upper document region shows labeled appearance previews")]
-fn document_previews_2(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn document_previews_2(_world: &mut BddWorld) {
+    expect::not_implemented("the upper document region shows labeled appearance previews");
 }
 
 #[then("the lower library region shows a category tree and labeled appearance thumbnails")]
@@ -59,9 +58,8 @@ fn library_previews(world: &mut BddWorld) {
 }
 
 #[then("preview tiles can show different colors, finishes and textures")]
-fn rendered_finishes(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn rendered_finishes(_world: &mut BddWorld) {
+    expect::not_implemented("preview tiles can show different colors, finishes and textures");
 }
 
 #[given(expr = "the document has no appearance matching {string}")]

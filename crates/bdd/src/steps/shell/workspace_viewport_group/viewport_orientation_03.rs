@@ -69,9 +69,8 @@ fn when_behaviour_to_tiny(world: &mut BddWorld) {
 }
 
 #[then("the orientation control is visibly smaller in the same viewport")]
-fn then_behaviour_is_smaller(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_behaviour_is_smaller(_world: &mut BddWorld) {
+    expect::not_implemented("the orientation control is visibly smaller in the same viewport");
 }
 
 #[then("the size is Tiny")]
@@ -87,15 +86,13 @@ fn when_behaviour_to_automatic(world: &mut BddWorld) {
 }
 
 #[then("the orientation control returns to its earlier apparent size")]
-fn then_behaviour_apparent_size(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_behaviour_apparent_size(_world: &mut BddWorld) {
+    expect::not_implemented("the orientation control returns to its earlier apparent size");
 }
 
 #[then("the same part view remains visible")]
-fn then_behaviour_same_view(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_behaviour_same_view(_world: &mut BddWorld) {
+    expect::not_implemented("the same part view remains visible");
 }
 
 #[given("`fixtures/cad/docking-visible-solid-current.opd` is active in the MCAD Software")]
@@ -279,9 +276,8 @@ fn then_hover_other_targets_resting(world: &mut BddWorld) {
 }
 
 #[then("the model and camera do not move")]
-fn then_hover_stationary(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_hover_stationary(_world: &mut BddWorld) {
+    expect::not_implemented("the model and camera do not move");
 }
 
 #[then(

@@ -216,9 +216,8 @@ fn show_standard_properties(world: &mut BddWorld) {
 
 #[then("Source shows the primary Part6 model and Precision is unavailable")]
 #[then("Source shows the primary current model and Precision is unavailable")]
-fn standard_source_is_part6(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn standard_source_is_part6(_world: &mut BddWorld) {
+    expect::not_implemented("Source shows the primary Part6 model and Precision is unavailable");
 }
 
 #[when("the user selects FILENAME, focus the editor, and click Insert")]

@@ -168,6 +168,7 @@ fn then_workspace_chrome_home_clears_zoom(world: &mut BddWorld) {
 
 #[then("the part's docked panels, ribbon tabs, title bar, and viewport telemetry are restored")]
 fn then_workspace_chrome_restores_part_chrome(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::active_document(world, "part");
+    expect::browser_rows(world, &["Origin"], true);
+    expect::text_shown(world, &["3D Model"]);
 }

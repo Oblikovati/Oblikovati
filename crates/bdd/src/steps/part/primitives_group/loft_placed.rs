@@ -134,5 +134,6 @@ fn cancel_the_failed_closed_edit(world: &mut BddWorld) {
 
 #[then("the previously accepted solid is visible again")]
 fn previous_solid_is_back_after_the_decline(world: &mut BddWorld) {
+    expect::solid_count(world, 1);
     expect::solid_visible(world);
 }

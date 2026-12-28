@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `viewport_orbit_01` (#4307).
 
 use super::common::*;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -77,9 +77,10 @@ fn live_os_window(world: &BddWorld, context: &str) -> crate::input::OsWindowInfo
 
 #[then("a circular guide with a central cross and radial marks is visible over the viewport")]
 #[then("a circular rotation guide appears over the viewport")]
-fn then_steps_guide_visible(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_steps_guide_visible(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a circular guide with a central cross and radial marks is visible over the viewport",
+    );
 }
 
 #[when("I open the context menu in the viewport")]
@@ -198,9 +199,8 @@ fn when_steps_click_reset(world: &mut BddWorld) {
 }
 
 #[then("the original face-on view is restored")]
-fn then_steps_view_restored(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_steps_view_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the original face-on view is restored");
 }
 
 #[when("I click Cancel")]
@@ -209,9 +209,8 @@ fn when_steps_click_cancel(world: &mut BddWorld) {
 }
 
 #[then("the changed view remains visible")]
-fn then_steps_change_stays(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_steps_change_stays(_world: &mut BddWorld) {
+    expect::not_implemented("the changed view remains visible");
 }
 
 #[given("a rectangular block is visible at an inclined orientation in the MCAD Software")]
@@ -236,9 +235,8 @@ fn when_steps_second_direction(world: &mut BddWorld) {
 }
 
 #[then("the block view changes")]
-fn then_steps_block_changes(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_steps_block_changes(_world: &mut BddWorld) {
+    expect::not_implemented("the block view changes");
 }
 
 #[when("I click the first direction button once")]
@@ -249,9 +247,8 @@ fn when_steps_first_once(world: &mut BddWorld) {
 
 #[then("the block returns to its initial apparent orientation")]
 #[then("the block remains visible in the same apparent orientation")]
-fn then_steps_orientation_returned(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+fn then_steps_orientation_returned(_world: &mut BddWorld) {
+    expect::not_implemented("the block returns to its initial apparent orientation");
 }
 
 #[then("the dialog closes and the status area displays Ready")]

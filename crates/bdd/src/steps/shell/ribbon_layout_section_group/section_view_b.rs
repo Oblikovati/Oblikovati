@@ -30,6 +30,7 @@ fn more_steps_work_plane_is_displayed_again(world: &mut BddWorld) {
 
 #[then("the sectioned solid remains displayed")]
 fn more_steps_sectioned_solid_remains_displayed(world: &mut BddWorld) {
+    expect::solid_count(world, 1);
     expect::solid_visible(world);
 }
 
