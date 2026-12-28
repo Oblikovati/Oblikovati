@@ -68,6 +68,20 @@ fn on_cap(world: &BddWorld, number: usize, turn: f64) -> Place {
 /// # Example
 /// `slot_tool::start(world)`
 pub(super) fn start(world: &mut BddWorld) {
+    prepare_area(world);
+    open_ribbon_tool(world, "Sketch", "Slot");
+    asks_for_start(world);
+}
+
+/// Start one of the Slot flyout variants (`Overall Slot`, `Center Point Slot`,
+/// `Three Point Arc Slot`, `Center Point Arc Slot`) from the ribbon and wait for `prompt`.
+pub(super) fn start_variant(world: &mut BddWorld, menu_label: &str, prompt: &str) {
+    prepare_area(world);
+    rect_tool::choose_beside(world, "Slot", menu_label);
+    expect::status(world, &[prompt]);
+}
+
+fn prepare_area(world: &mut BddWorld) {
     // Each new sketch has a point at its origin.
     let is_empty = active_sketch_entities(world).len() <= 1;
     let area = if is_empty { [0.0; 2] } else { FREE_AREA };
@@ -76,8 +90,48 @@ pub(super) fn start(world: &mut BddWorld) {
     world.sketch.kv.insert(AREA.into(), area);
     note_lines(world);
     note_needed(world);
-    open_ribbon_tool(world, "Sketch", "Slot");
-    asks_for_start(world);
+}
+
+pub(super) fn click_first(world: &mut BddWorld, next_prompt: &str) {
+    let at = in_area(world, START);
+    pick::click(world, at);
+    expect::status(world, &[next_prompt]);
+}
+
+pub(super) fn click_second(world: &mut BddWorld, next_prompt: &str) {
+    let at = in_area(world, END);
+    pick::click(world, at);
+    expect::status(world, &[next_prompt]);
+}
+
+pub(super) fn draw_overall(world: &mut BddWorld) {
+    start_variant(world, "Overall Slot", "Select start point");
+    click_first(world, "Select end point");
+    click_second(world, "Select point on slot");
+    click_side(world);
+    expect::status(world, &["Select start point"]);
+}
+
+pub(super) fn draw_overall_with_width(world: &mut BddWorld, width: &str) {
+    start_variant(world, "Overall Slot", "Select start point");
+    click_first(world, "Select end point");
+    click_second(world, "Select point on slot");
+    rect_tool::keys(world, &[width, "Return"]);
+    expect::status(world, &["Select start point"]);
+}
+
+pub(super) fn draw_overall_typed(world: &mut BddWorld, length: &str, angle: &str, width: &str) {
+    start_variant(world, "Overall Slot", "Select start point");
+    click_first(world, "Select end point");
+    rect_tool::keys(world, &[length, "Tab", angle, "Return"]);
+    asks_for_width(world);
+    rect_tool::keys(world, &[width, "Return"]);
+    expect::status(world, &["Select start point"]);
+}
+
+pub(super) fn no_warning_and_nothing_new_for(world: &BddWorld, panel: &str) {
+    expect::no_dialog_except(world, &[panel]);
+    nothing_new(world);
 }
 
 fn in_area(world: &BddWorld, place: Place) -> Target {
