@@ -31,5 +31,6 @@ mod slot_center_to_center_c;
 mod slot_overall_a;
 mod slot_overall_b;
 mod slot_tool;
+mod slot_variants;
 mod split;
 mod trim;

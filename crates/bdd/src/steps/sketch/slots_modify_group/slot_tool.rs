@@ -38,7 +38,7 @@ fn arcs(world: &BddWorld) -> Vec<SketchEntityInfo> {
 }
 
 /// The center of each cap of the newest slot, with its radius.
-fn caps(world: &BddWorld) -> [(Place, f64); CAPS] {
+pub(super) fn caps(world: &BddWorld) -> [(Place, f64); CAPS] {
     let arcs = arcs(world);
     let newest = &arcs[arcs.len().saturating_sub(CAPS)..];
     let cap = |arc: &SketchEntityInfo| {
@@ -68,6 +68,12 @@ fn on_cap(world: &BddWorld, number: usize, turn: f64) -> Place {
 /// # Example
 /// `slot_tool::start(world)`
 pub(super) fn start(world: &mut BddWorld) {
+    prepare_area(world);
+    open_ribbon_tool(world, "Sketch", "Slot");
+    asks_for_start(world);
+}
+
+pub(super) fn prepare_area(world: &mut BddWorld) {
     // Each new sketch has a point at its origin.
     let is_empty = active_sketch_entities(world).len() <= 1;
     let area = if is_empty { [0.0; 2] } else { FREE_AREA };
@@ -76,11 +82,9 @@ pub(super) fn start(world: &mut BddWorld) {
     world.sketch.kv.insert(AREA.into(), area);
     note_lines(world);
     note_needed(world);
-    open_ribbon_tool(world, "Sketch", "Slot");
-    asks_for_start(world);
 }
 
-fn in_area(world: &BddWorld, place: Place) -> Target {
+pub(super) fn in_area(world: &BddWorld, place: Place) -> Target {
     let area = world.sketch.kv.get(AREA);
     let area = area.expect("a slot command: expected an earlier step that starts it");
     let area: Place = serde_json::from_str(area).expect("a place as JSON");
@@ -213,7 +217,7 @@ pub(super) fn is_drawn(world: &BddWorld) {
     );
 }
 
-fn gap_mm(a: Place, b: Place) -> f64 {
+pub(super) fn gap_mm(a: Place, b: Place) -> f64 {
     rect_shape::length_mm([a, b])
 }
 
