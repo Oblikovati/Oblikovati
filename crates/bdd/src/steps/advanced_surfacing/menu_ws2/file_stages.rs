@@ -286,9 +286,8 @@ fn then_overwritten_without_dialog(world: &mut BddWorld, path: String) {
         .ensure_scratch_dir()
         .expect("scenario scratch dir")
         .join(&filename);
-    let meta = std::fs::metadata(&expected_path).unwrap_or_else(|e| {
-        panic!("expected saved file {expected_path:?} to exist on disk: {e}")
-    });
+    let meta = std::fs::metadata(&expected_path)
+        .unwrap_or_else(|e| panic!("expected saved file {expected_path:?} to exist on disk: {e}"));
     assert!(
         meta.len() > 0,
         "expected saved file {expected_path:?} to be non-empty"

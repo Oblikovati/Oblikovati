@@ -18,12 +18,7 @@ use cucumber::{given, then, when};
 use serde_json::json;
 
 fn create_keypoint_rect(world: &mut BddWorld, prefix: &str, w: f64, h: f64) {
-    let corners = [
-        [0.0, 0.0, 0.0],
-        [w, 0.0, 0.0],
-        [w, h, 0.0],
-        [0.0, h, 0.0],
-    ];
+    let corners = [[0.0, 0.0, 0.0], [w, 0.0, 0.0], [w, h, 0.0], [0.0, h, 0.0]];
     for i in 0..4 {
         create_keypoint_line(
             world,
