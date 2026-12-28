@@ -51,6 +51,8 @@ mod feature_preview;
 mod frame_state;
 mod free_move;
 mod freeform_commands;
+mod freeform_interaction;
+mod freeform_specs;
 mod gui_documents;
 mod guid_source;
 pub mod in_place_edit;
@@ -398,6 +400,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn finish_wire_call(&mut self, method: &str, reply: &[u8], before: &str) {
         self.follow_sketch_edit(method, reply);
+        self.sync_head_contextual_panel_selection(method, reply);
         self.sync_camera_from_workspace();
         self.adopt_workspace_status(before);
         if matches!(method, "documents.open" | "documents.close") {

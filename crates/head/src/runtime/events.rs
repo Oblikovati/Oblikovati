@@ -258,7 +258,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.activate_panel_selector(field_id);
             }
             PropertyPanelEvent::Ok => self.commit_panel_tool(false),
-            PropertyPanelEvent::Confirm if self.active_sketch_tool().is_some() => {}
+            PropertyPanelEvent::Confirm
+                if self.active_sketch_tool().is_some() || self.is_head_owned_contextual_panel() => {
+            }
             PropertyPanelEvent::Confirm => self.commit_panel_tool(false),
             PropertyPanelEvent::Apply => self.commit_panel_tool(true),
             PropertyPanelEvent::Cancel => self.escape_active_interaction(),
@@ -302,6 +304,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .property_panel_mut()
             .edit_field(field_id, value.clone());
         if self.is_head_owned_contextual_panel() {
+            self.on_head_contextual_panel_field_changed(field_id, &value);
             return;
         }
         let local_panel = self.part_panel.is_active();
