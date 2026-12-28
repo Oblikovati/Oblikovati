@@ -17,6 +17,7 @@ fn given_steps_visible_block(world: &mut BddWorld) {
 )]
 fn given_steps_saved_wheel_block(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/docking-visible-solid-current.opd");
+    verify::record_camera_before(world);
 }
 
 #[given(
@@ -35,15 +36,44 @@ fn given_steps_no_command(world: &mut BddWorld) {
     assert_camera_valid(world);
 }
 
+fn scroll_viewport_center(world: &mut BddWorld, dy: f64) {
+    let [wx, wy, _, _] = world
+        .window_bounds()
+        .or_else(|_| {
+            world
+                .shell
+                .os_window
+                .as_ref()
+                .map(|w| w.bounds)
+                .ok_or_else(|| "no window bounds".to_owned())
+        })
+        .expect("live window bounds");
+    let [cx, cy] = viewport_center_point(world);
+    let _ = world.hover_at([cx, cy]);
+    world
+        .client()
+        .expect("wire client")
+        .view()
+        .scroll(&oblikovati_api::wire::ScrollViewportArgs {
+            dy,
+            x: f64::from(cx - wx),
+            y: f64::from(cy - wy),
+            ..Default::default()
+        })
+        .expect("viewport.scroll should succeed");
+}
+
 #[when("I scroll the mouse wheel over the block in the direction that zooms out")]
 #[when("the user scrolls the mouse wheel over the block in the direction that zooms out")]
 fn when_steps_wheel_out(world: &mut BddWorld) {
-    scroll_viewport(world, 2.0);
+    verify::record_camera_before(world);
+    scroll_viewport_center(world, -3.0);
 }
 
 #[then("the block appears smaller in the viewport")]
-fn then_steps_appears_smaller(_world: &mut BddWorld) {
-    expect::not_implemented("the block appears smaller in the viewport");
+fn then_steps_appears_smaller(world: &mut BddWorld) {
+    super::camera_verify::camera_zoomed_out(world);
+    expect::solid_visible(world);
 }
 
 #[then("the same part and orientation remain active")]
@@ -55,12 +85,14 @@ fn then_steps_part_and_orientation(world: &mut BddWorld) {
 #[when("I scroll the mouse wheel over the block in the opposite direction")]
 #[when("the user scrolls the mouse wheel over the block in the opposite direction")]
 fn when_steps_wheel_in(world: &mut BddWorld) {
-    scroll_viewport(world, 2.0);
+    verify::record_camera_before(world);
+    scroll_viewport_center(world, 3.0);
 }
 
 #[then("the block appears larger than after zooming out")]
-fn then_steps_appears_larger(_world: &mut BddWorld) {
-    expect::not_implemented("the block appears larger than after zooming out");
+fn then_steps_appears_larger(world: &mut BddWorld) {
+    verify::camera_zoomed_in(world);
+    expect::solid_visible(world);
 }
 
 fn open_nav_zoom_menu(world: &mut BddWorld) {
@@ -117,7 +149,9 @@ fn then_steps_zoom_active(world: &mut BddWorld) {
 #[given("its visible planar face appears small within the viewport")]
 fn given_steps_appears_small(world: &mut BddWorld) {
     ensure_live_part(world);
-    assert_camera_valid(world);
+    verify::record_camera_before(world);
+    scroll_viewport_center(world, -6.0);
+    super::camera_verify::camera_zoomed_out(world);
 }
 
 #[when("I open the Zoom menu on the navigation bar")]
@@ -136,14 +170,14 @@ fn then_steps_zoom_rows(world: &mut BddWorld) {
 #[when("I choose Zoom All")]
 #[when("the user chooses Zoom All")]
 fn when_steps_choose_zoom_all(world: &mut BddWorld) {
+    verify::record_camera_before(world);
     choose_nav_zoom_option(world, "Zoom All");
 }
 
 #[then("the block appears larger and its visible outline fits within the viewport")]
-fn then_steps_fitted(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the block appears larger and its visible outline fits within the viewport",
-    );
+fn then_steps_fitted(world: &mut BddWorld) {
+    verify::camera_zoomed_in(world);
+    expect::solid_visible(world);
 }
 
 #[then("Zoom All is marked as the selected action")]
@@ -284,13 +318,15 @@ fn given_steps_select_face(world: &mut BddWorld) {
 #[when("I choose Zoom Selected from the navigation bar Zoom menu")]
 #[when("the user chooses Zoom Selected from the navigation bar Zoom menu")]
 fn when_steps_choose_selected(world: &mut BddWorld) {
+    verify::record_camera_before(world);
     choose_nav_zoom_option(world, "Zoom Selected");
 }
 
 #[then("the selected face appears larger and fills most of the viewport")]
 #[then("the face appears larger and fills most of the viewport")]
-fn then_steps_fills_view(_world: &mut BddWorld) {
-    expect::not_implemented("the selected face appears larger and fills most of the viewport");
+fn then_steps_fills_view(world: &mut BddWorld) {
+    verify::camera_zoomed_in(world);
+    expect::solid_visible(world);
 }
 
 #[then("the face remains selected")]
@@ -318,6 +354,7 @@ fn then_steps_entity_prompt(world: &mut BddWorld) {
 #[when("I click the visible planar face")]
 #[when("the user clicks the visible planar face")]
 fn when_steps_click_face(world: &mut BddWorld) {
+    verify::record_camera_before(world);
     let pt = viewport_center_point(world);
     world.click_at(pt).expect("click visible planar face");
 }
@@ -329,8 +366,9 @@ fn when_steps_escape_window(world: &mut BddWorld) {
 }
 
 #[then("the face retains its previous apparent size and position")]
-fn then_steps_unchanged_face(_world: &mut BddWorld) {
-    expect::not_implemented("the face retains its previous apparent size and position");
+fn then_steps_unchanged_face(world: &mut BddWorld) {
+    super::camera_verify::camera_distance_unchanged(world);
+    expect::solid_visible(world);
 }
 
 #[then("the Zoom control is highlighted")]

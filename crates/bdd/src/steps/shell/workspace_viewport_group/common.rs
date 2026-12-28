@@ -15,8 +15,7 @@ use oblikovati_api::{
         TOP_VIEW_ORIENTATION, ViewOrientationTypeEnum,
     },
     wire::{
-        ClickViewportArgs, ObjectVisibilityView, ScrollViewportArgs, SetObjectVisibilityArgs,
-        SetOrientationArgs,
+        ClickViewportArgs, ObjectVisibilityView, SetObjectVisibilityArgs, SetOrientationArgs,
     },
 };
 
@@ -198,20 +197,6 @@ pub(crate) fn click_viewport(world: &BddWorld, x: f64, y: f64) {
             ..Default::default()
         })
         .expect("viewport.click should succeed");
-}
-
-pub(crate) fn scroll_viewport(world: &BddWorld, dy: f64) {
-    world
-        .client()
-        .expect("wire client")
-        .view()
-        .scroll(&ScrollViewportArgs {
-            dy,
-            x: 320.0,
-            y: 240.0,
-            ..Default::default()
-        })
-        .expect("viewport.scroll should succeed");
 }
 
 pub(crate) fn assert_display_mode_valid(world: &BddWorld) {

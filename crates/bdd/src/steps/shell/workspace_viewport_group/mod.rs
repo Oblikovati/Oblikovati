@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Application / Shell Cucumber steps for workspace layout, viewport, and visibility (#4307).
 
+pub(crate) mod camera_verify;
 pub(crate) mod common;
 mod object_visibility;
 mod view_visibility;
