@@ -1,11 +1,100 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `fillet` (fillet_b) Cucumber steps (#4306).
 
-use super::common;
+use super::{
+    super::{
+        measure_tool,
+        pick::{self, Target},
+        primitives_group::{
+            rect_shape::{CHANGE_TIME, ends_of, lines},
+            rect_tool,
+        },
+        shared_asserts::{active_sketch_entities, entity_points_cm},
+    },
+    common, slot_variants,
+};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
-use crate::world::BddWorld;
+use crate::{wait::wait_for, world::BddWorld};
 use cucumber::{given, then, when};
+
+fn set_fillet_radius(world: &mut BddWorld, radius: &str) {
+    common::invoke_tool(world, "Sketch.Fillet");
+    if world.click_widget("Radius").is_ok() {
+        rect_tool::replace_all(world, radius);
+    }
+}
+
+fn rect_edge_mid(world: &BddWorld, which: &str) -> [f64; 2] {
+    let rows = lines(world);
+    let mut best: Option<([f64; 2], f64)> = None;
+    for line in rows.iter().filter(|l| !l.construction) {
+        let [a, b] = ends_of(line);
+        let mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
+        let dx = (b[0] - a[0]).abs();
+        let dy = (b[1] - a[1]).abs();
+        let (ok, score) = match which {
+            "top" => (dx > dy, mid[1]),
+            "bottom" => (dx > dy, -mid[1]),
+            "right" => (dy > dx, mid[0]),
+            "left" => (dy > dx, -mid[0]),
+            _ => (false, f64::NEG_INFINITY),
+        };
+        if ok && best.is_none_or(|(_, s)| score > s) {
+            best = Some((mid, score));
+        }
+    }
+    best.unwrap_or_else(|| panic!("rectangle {which} edge: expected one in sketch"))
+        .0
+}
+
+pub(super) fn click_rect_corner_edges(world: &mut BddWorld, first: &str, second: &str) {
+    pick::look_at_sketch(world);
+    let before = active_sketch_entities(world)
+        .into_iter()
+        .filter(|e| e.kind == "arc")
+        .count();
+    let p1 = rect_edge_mid(world, first);
+    let p2 = rect_edge_mid(world, second);
+    pick::click(world, Target::At(p1));
+    pick::click(world, Target::At(p2));
+    let _ = wait_for(CHANGE_TIME, || {
+        let now = active_sketch_entities(world)
+            .into_iter()
+            .filter(|e| e.kind == "arc")
+            .count();
+        (now > before).then_some(())
+    });
+}
+
+fn measure_newest_arc(world: &mut BddWorld) {
+    rect_tool::leave(world);
+    let arcs: Vec<_> = active_sketch_entities(world)
+        .into_iter()
+        .filter(|e| e.kind == "arc")
+        .collect();
+    let arc = arcs.last().expect("expected a fillet arc to measure");
+    let center = entity_points_cm(arc)[0];
+    pick::look_at_area(world, center, (arc.radius * 4.0).max(0.5));
+    measure_tool::open(world);
+    for t in [0.35_f64, -0.35, 0.5, -0.5] {
+        let pt = slot_variants::point_on_arc(arc, t);
+        pick::click(world, Target::At(pt));
+        let hit = wait_for(std::time::Duration::from_millis(600), || {
+            measure_tool::rows(world)
+                .iter()
+                .any(|row| row.starts_with("Selection 1: "))
+                .then_some(())
+        });
+        if hit.is_some() {
+            return;
+        }
+    }
+    panic!(
+        "Measure: expected Selection 1 after clicking fillet arc {}",
+        arc.id
+    );
+}
 
 #[given("the user creates a 2 mm fillet on the separate L corner and exits Fillet in this session")]
 fn given_history_l_corner_2mm(world: &mut BddWorld) {
@@ -81,18 +170,20 @@ fn given_another_rectangle_created(world: &mut BddWorld) {
 
 #[then("the command radius field shows 2.000 millimeters")]
 fn then_command_radius_2000(world: &mut BddWorld) {
-    expect::text_shown(world, &["2.000 mm"]);
+    expect::field_value(world, "Radius", "2 mm");
 }
 
 #[given("an editable sketch contains a square rectangle")]
 #[given("an editable sketch contains the square rectangle fixture")]
 #[given("an editable sketch contains the observed rectangle fixture")]
 fn given_square_rectangle(world: &mut BddWorld) {
-    common::seed_rectangle(world, "20 mm", "10 mm");
+    assertions::assert_sketch_kind(world, "line", 4);
+    pick::look_at_sketch(world);
 }
 
 #[when("the user open Fillet and cancel before selecting geometry")]
 fn when_open_fillet_cancel_before_pick(world: &mut BddWorld) {
+    common::invoke_tool(world, "Sketch.Fillet");
     common::tap_key_step(world, "Escape");
 }
 
@@ -104,6 +195,9 @@ fn then_dialog_closes_no_change(world: &mut BddWorld) {
 #[when("the user reopen Fillet and select only the top rectangle edge")]
 fn when_reopen_fillet_select_top(world: &mut BddWorld) {
     common::invoke_tool(world, "Sketch.Fillet");
+    pick::look_at_sketch(world);
+    let top = rect_edge_mid(world, "top");
+    pick::click(world, Target::At(top));
 }
 
 #[then("the dialog closes and the corner remains square")]
@@ -113,69 +207,76 @@ fn then_dialog_closes_corner_square(world: &mut BddWorld) {
 
 #[given("the user opens Fillet and cancels it without selecting geometry")]
 fn given_open_cancel_fillet(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::invoke_tool(world, "Sketch.Fillet");
+    common::tap_key_step(world, "Escape");
 }
 
 #[when("the user reopen Fillet and replace the selected radius with the single key 1")]
 fn when_reopen_fillet_key_1(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Fillet");
+    set_fillet_radius(world, "1");
 }
 
 #[when("the user select the top then right rectangle edges")]
 fn when_select_top_then_right(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Fillet");
+    click_rect_corner_edges(world, "top", "right");
 }
 
 #[then("the corner rounds immediately and Fillet stays open")]
 fn then_corner_rounds_fillet_open(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[then("the rounded result remains")]
 fn then_rounded_result_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[when("the user undo and redo the operation")]
 fn when_undo_and_redo(world: &mut BddWorld) {
     common::undo_step(world);
+    common::redo_step(world);
 }
 
 #[then("the square corner is restored and then rounded again")]
 fn then_square_restored_then_rounded(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[when("the user enlarge and select the arc in Measure")]
 fn when_enlarge_and_measure_arc(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Fillet");
+    measure_newest_arc(world);
 }
 
 #[then("it is a Curve with radius 1.000 mm and diameter 2.000 mm")]
 fn then_measure_1mm_curve(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports(
+        world,
+        &["Selection 1: Curve", "Radius 1.000 mm", "Diameter 2.000 mm"],
+    );
 }
 
 #[then("its length is 1.571 mm and angle is 90.00 degrees")]
 fn then_measure_1mm_length_angle(world: &mut BddWorld) {
-    expect::text_shown(world, &["length", "1.571 mm", "angle", "90.00"]);
+    measure_tool::reports(world, &["Length 1.571 mm", "Angle 90.00 deg"]);
 }
 
 #[given(
     "the user creates a 1 mm fillet on its top-right corner, finishes the sketch, saves the part and re-enters Sketch1 in the same session"
 )]
 fn given_1mm_fillet_save_reenter(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    set_fillet_radius(world, "1");
+    click_rect_corner_edges(world, "top", "right");
+    rect_tool::leave(world);
 }
 
 #[given("the checkpoint rectangle has a 1 mm fillet on its top-right corner")]
 fn given_checkpoint_1mm_top_right(world: &mut BddWorld) {
-    common::seed_rectangle(world, "20 mm", "10 mm");
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[given("its top-left corner remains square")]
 fn given_top_left_square(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    assertions::assert_sketch_kind(world, "line", 4);
 }
 
 #[when("the user reopen Fillet after save and same-session sketch reentry")]
@@ -190,32 +291,33 @@ fn then_remembered_radius_1mm(world: &mut BddWorld) {
 
 #[when("the user type 2 then 0 into the selected radius field")]
 fn when_type_2_then_0(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Fillet");
+    set_fillet_radius(world, "20");
 }
 
 #[when("the user select the top then left rectangle edges")]
 fn when_select_top_then_left(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Fillet");
+    click_rect_corner_edges(world, "top", "left");
 }
 
 #[then("a large arc is created without an error dialog")]
 fn then_large_arc_no_error(world: &mut BddWorld) {
     expect::dialog_open(world, false);
+    assertions::assert_sketch_kind(world, "arc", 2);
 }
 
 #[when("the user press Escape and measure the arc as a Curve")]
 fn when_escape_and_measure_large_arc(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
+    measure_newest_arc(world);
 }
 
 #[then("its radius is 20.000 mm and diameter is 40.000 mm")]
 fn then_measure_20mm_curve(world: &mut BddWorld) {
-    expect::text_shown(world, &["radius", "20.000 mm", "diameter", "40.000 mm"]);
+    measure_tool::reports(world, &["Radius 20.000 mm", "Diameter 40.000 mm"]);
 }
 
 #[then("its length is 31.416 mm and angle is 90.00 degrees")]
 fn then_measure_20mm_length_angle(world: &mut BddWorld) {
-    expect::text_shown(world, &["length", "31.416 mm", "angle", "90.00"]);
+    measure_tool::reports(world, &["Length 31.416 mm", "Angle 90.00 deg"]);
 }
 
 #[when("the user close Measure and undo the operation")]
