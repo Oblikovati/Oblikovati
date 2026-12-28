@@ -265,6 +265,7 @@ fn when_enter_angular_end_neg30_confirm(world: &mut BddWorld) {
     world
         .click_at(found[1].center().expect("OK"))
         .expect("click OK");
+    super::assert_all_widgets_absent(world, &["Edit Joint"]);
     world.assembly.active_dialog = None;
 }
 

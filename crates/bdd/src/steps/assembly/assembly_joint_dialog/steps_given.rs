@@ -122,10 +122,7 @@ fn given_place_joint_conflicting_rotational_selected(world: &mut BddWorld) {
     click_widget_live(world, "Rotational");
     click_widget_live(world, &format!("YZ Plane ({})", occs[1].name));
     click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
-    std::thread::sleep(std::time::Duration::from_millis(120));
-    if world.find_widget("Joint Confirmation").is_ok() {
-        click_widget_live(world, "Yes");
-    }
+    super::accept_second_joint(world);
 }
 
 #[given(
