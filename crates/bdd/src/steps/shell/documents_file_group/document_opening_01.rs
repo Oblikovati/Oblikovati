@@ -271,5 +271,5 @@ fn drawing_fixture_sheet_and_border(world: &mut BddWorld) {
 
 #[then("the drawing browser lists the sheet and a view")]
 fn drawing_fixture_browser_has_view(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    expect::text_shown(world, &["Sheet:1"]);
 }

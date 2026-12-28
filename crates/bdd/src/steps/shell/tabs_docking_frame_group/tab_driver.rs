@@ -97,6 +97,12 @@ pub(super) fn assert_browser_shows(world: &mut BddWorld, tab: &OpenTab) {
 /// Dear ImGui shows the close mark of an inactive tab only below the pointer.
 pub(super) fn click_close_mark(world: &mut BddWorld, tab: &OpenTab) {
     let name = format!("Close {}", tab.name);
+    let tab_pt = center(&tab_node(world, tab));
+    world
+        .hover_at(tab_pt)
+        .expect("hover the tab to show close mark");
+    std::thread::sleep(std::time::Duration::from_millis(80));
     world.hover_widget(&name).expect("move to the close mark");
+    std::thread::sleep(std::time::Duration::from_millis(80));
     click(world, "button", &name);
 }

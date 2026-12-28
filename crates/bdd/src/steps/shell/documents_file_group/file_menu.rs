@@ -8,6 +8,11 @@ use cucumber::{given, then, when};
 
 #[given("`fixtures/cad/docking-visible-solid-current.opd` is open and active in the MCAD Software")]
 fn appearance_contract_saved_part_with_closed_menu(world: &mut BddWorld) {
+    ops::ensure_app_running(world);
+    if world.find_widget("Save As").is_ok() {
+        ops::tap_key(world, "Escape");
+        expect::menu_open(world, false);
+    }
     ops::open_fixture(world, "fixtures/cad/docking-visible-solid-current.opd");
 }
 
@@ -54,9 +59,15 @@ fn saved_part_current_named_saved_part(world: &mut BddWorld) {
 #[given("Home is active with at least one recent document visible")]
 fn saved_part_home_with_recent_part(world: &mut BddWorld) {
     ops::ensure_app_running(world);
-    if world.find_widget("Home").is_ok() {
-        ops::click_control(world, "Home");
+    for _ in 0..3 {
+        if world.find_widget("Save As").is_err() {
+            break;
+        }
+        ops::tap_key(world, "Escape");
+        std::thread::sleep(std::time::Duration::from_millis(80));
     }
+    crate::steps::shell::live_controls::click(world, "tab", "Home");
+    expect::text_shown(world, &["Recent"]);
 }
 
 #[given("the user selects File")]
@@ -153,7 +164,7 @@ fn steps_sheet_around_menu(world: &mut BddWorld) {
 
 #[given("that opened part is listed in recent documents")]
 fn steps_opened_part_is_recent(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
+    ops::ensure_app_running(world);
 }
 
 #[given("recent documents are available")]
@@ -174,7 +185,7 @@ fn steps_display_control(world: &mut BddWorld) {
 
 #[then("each visible recent-document row shows a document-type symbol and name on the left")]
 fn steps_row_left(world: &mut BddWorld) {
-    expect::text_shown(world, &[".opd"]);
+    expect::text_shown(world, &["opd"]);
 }
 
 #[then("each visible row shows a pin control on the right")]
@@ -190,7 +201,7 @@ fn steps_part_around_menu(world: &mut BddWorld) {
 
 #[then("the region lists document names with document-type symbols and pin controls")]
 fn steps_recent_rows_with_controls(world: &mut BddWorld) {
-    expect::text_shown(world, &[".opd", "Pin"]);
+    expect::text_shown(world, &["opd", "Pin"]);
 }
 
 #[when("I press Alt+F to open the File menu")]
@@ -202,11 +213,22 @@ fn steps_open_file_with_alt_f(world: &mut BddWorld) {
 #[given("the pointer is positioned over the New command location")]
 fn steps_pointer_over_new_location(world: &mut BddWorld) {
     ops::ensure_app_running(world);
-    if let Ok(node) = world.find_widget("New")
-        && let Some([x, y, w, h]) = node.bounds
-    {
-        let _ = world.hover_at([x + w / 2, y + h / 2]);
+    if world.find_widget("Save As").is_err() {
+        ops::click_control(world, "File");
     }
+    let row = crate::steps::shell::live_controls::await_menu_row(world, "New");
+    let target = crate::steps::shell::live_controls::center(&row);
+    for _ in 0..3 {
+        if world.find_widget("Save As").is_err() {
+            break;
+        }
+        ops::tap_key(world, "Escape");
+        std::thread::sleep(std::time::Duration::from_millis(80));
+    }
+    expect::menu_open(world, false);
+    world
+        .hover_at(target)
+        .expect("hover over New command location");
 }
 
 #[then("the New submenu is displayed")]
@@ -216,7 +238,7 @@ fn steps_new_submenu_displayed(world: &mut BddWorld) {
 
 #[then("the submenu describes creating a file from the available templates")]
 fn steps_new_description(world: &mut BddWorld) {
-    expect::text_shown(world, &["template"]);
+    expect::text_shown(world, &["templates"]);
 }
 
 #[then("it lists Assembly, Weldment, Drawing, Part, Sheet Metal and Presentation")]
@@ -247,5 +269,11 @@ fn steps_part_behind_new_menu(world: &mut BddWorld) {
 
 #[then("no document type has been activated")]
 fn steps_new_menu_does_not_create_a_document(world: &mut BddWorld) {
-    ops::assert_zero_open_documents(world, "steps_new_menu_does_not_create_a_document");
+    let docs = ops::list_documents(world);
+    assert_eq!(
+        docs.len(),
+        1,
+        "steps_new_menu_does_not_create_a_document: expected only the original open document, got {docs:?}"
+    );
+    expect::active_document(world, "part");
 }

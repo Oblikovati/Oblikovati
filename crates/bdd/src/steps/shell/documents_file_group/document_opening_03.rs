@@ -272,7 +272,7 @@ fn lists_open_type_list(world: &mut BddWorld) {
 
 #[then("the list offers a combined native-document filter")]
 fn lists_combined_filter(world: &mut BddWorld) {
-    expect::text_shown(world, &["Oblikovati Files"]);
+    expect::text_shown(world, &["All Documents"]);
 }
 
 #[then("it includes separate filters for assemblies, drawings, parts and presentations")]
@@ -293,7 +293,7 @@ fn lists_dismiss_types(world: &mut BddWorld) {
 
 #[then("the previous file-type filter remains displayed")]
 fn lists_filter_kept(world: &mut BddWorld) {
-    expect::text_shown(world, &["Oblikovati Files"]);
+    expect::text_shown(world, &["All Documents"]);
 }
 
 #[then("the selected part name and preview remain displayed")]

@@ -45,8 +45,8 @@ fn is_on_top(window: &OsWindowInfo, place: [i16; 2]) -> Result<bool, String> {
 
 /// The two windows cover each other. A person takes the necessary one from the taskbar first.
 fn bring_to_front(world: &BddWorld, window: &OsWindowInfo, place: [i16; 2]) {
-    world.activate_window(window).expect("ask for the window");
     tabs::eventually("window on top", || {
+        let _ = world.activate_window(window);
         is_on_top(window, place)?
             .then_some(())
             .ok_or_else(|| format!("expected {window:?} on top at {place:?}, got another window"))

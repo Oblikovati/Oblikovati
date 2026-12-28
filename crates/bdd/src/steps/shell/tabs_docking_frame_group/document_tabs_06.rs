@@ -18,8 +18,20 @@ fn when_narrow_resize_narrow_populated_strip(world: &mut BddWorld) {
 #[then("the active document tab remains visible in the tab strip using middle truncation")]
 fn then_narrow_resize_active_tab_is_shortened(world: &mut BddWorld) {
     let doc = verify::active_doc(world);
-    let prefix = &doc.name[..doc.name.len().min(4)];
-    expect::text_shown(world, &[prefix]);
+    let prefix = doc.name[..doc.name.len().min(4)].to_lowercase();
+    crate::steps::shell::live_controls::eventually("truncated active document tab", || {
+        let tabs: Vec<String> = crate::steps::shell::live_controls::nodes(world)
+            .into_iter()
+            .filter(|node| node.role == "tab" && node.bounds.is_some())
+            .map(|node| node.name)
+            .collect();
+        let found = tabs
+            .iter()
+            .any(|name| name.to_lowercase().starts_with(&prefix));
+        found
+            .then_some(())
+            .ok_or_else(|| format!("expected visible tab starting with {prefix:?}, got {tabs:?}"))
+    });
 }
 
 #[then("tab overflow navigation controls remain reachable alongside the Documents button")]

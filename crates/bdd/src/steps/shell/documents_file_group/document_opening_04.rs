@@ -70,16 +70,24 @@ fn multi_reopen_dialog_shows_files(world: &mut BddWorld) {
 #[when("I select both drawings and choose Open")]
 #[when("the user selects both drawings and chooses Open")]
 fn multi_reopen_select_both_open(world: &mut BddWorld) {
-    let a =
-        crate::steps::shell::live_controls::still_control(world, "list item", "OpenDrawingA.odd");
-    let b =
-        crate::steps::shell::live_controls::still_control(world, "list item", "OpenDrawingB.odd");
-    let [ax, ay, _, _] = a.bounds.expect("OpenDrawingA bounds");
-    let [bx, by, bw, bh] = b.bounds.expect("OpenDrawingB bounds");
-    world
-        .drag_between([ax + 4, by + bh + 18], [bx + bw - 4, ay + 4], 8)
-        .expect("drag selection rectangle across both drawings");
-    crate::steps::shell::live_controls::click(world, "button", "Open");
+    super::document_opening_06::drag_select_both_drawings(world);
+    let dialog = crate::steps::shell::live_controls::await_control(world, "dialog", "Open");
+    let [dx, dy, dw, dh] = dialog.bounds.expect("Open dialog bounds");
+    let button = crate::steps::shell::live_controls::eventually("Open dialog button", || {
+        let nodes = world.query_widgets().map_err(|e| format!("{e:?}"))?;
+        nodes
+            .into_iter()
+            .find(|n| {
+                n.role == "button"
+                    && n.name == "Open"
+                    && n.bounds.is_some_and(|[x, y, w, h]| {
+                        let [cx, cy] = [x + w / 2, y + h / 2];
+                        cx >= dx && cx <= dx + dw && cy >= dy && cy <= dy + dh
+                    })
+            })
+            .ok_or_else(|| "expected Open button inside Open dialog".to_owned())
+    });
+    crate::steps::shell::live_controls::click_node(world, &button);
 }
 
 #[then("both existing drawing tabs remain available")]
