@@ -25,6 +25,32 @@ pub(super) fn draw_pages(
     }
 }
 
+pub(super) fn draw_panel_chrome(
+    ui: &Ui,
+    spec: &PropertyPanelSpec,
+    preview: &mut Option<bool>,
+    presets: &mut super::preset_row::PresetControls,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    if !spec.has_pages {
+        draw_properties_tab_strip(ui, &spec.title);
+    }
+    let Some(shown) = preview else {
+        return;
+    };
+    super::controls::draw_preview_switch(ui, shown);
+    presets.draw_advanced_menu(ui, events);
+    let command = spec.title.trim_start_matches("Edit ").to_owned();
+    presets.draw(ui, &command, events);
+}
+
+fn draw_properties_tab_strip(ui: &Ui, title: &str) {
+    if let Some(_tabs) = ui.tab_bar("##properties-tab-strip") {
+        let _tab = ui.page_tab("Properties##properties-tab");
+    }
+    ui.plain_text(title);
+}
+
 /// A table needs more room, and the user can give its window a size of its own.
 pub(super) fn window_for(spec: &PropertyPanelSpec) -> (&'static str, [f32; 2]) {
     let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
