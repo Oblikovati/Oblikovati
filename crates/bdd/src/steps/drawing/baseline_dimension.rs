@@ -195,7 +195,27 @@ fn then_context_menu_offers_edit_items(world: &mut BddWorld) {
 
 #[when("I choose Edit")]
 fn when_choose_edit(world: &mut BddWorld) {
+    // Part failure-recovery workflows share this step text; Cucumber binds one function (#4432).
+    if !crate::steps::assembly::shared_dialog::active_document_is_drawing(world) {
+        return choose_edit_non_drawing(world);
+    }
     click_menu_item_live(world, "Edit");
+}
+
+fn choose_edit_non_drawing(world: &mut BddWorld) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    if let Some(pos) = nodes
+        .iter()
+        .rfind(|n| (n.role == "menu item" || n.role == "button") && n.name == "Edit")
+        .and_then(|n| n.center())
+    {
+        world.click_at(pos).expect("click Edit");
+        return;
+    }
+    assert!(
+        nodes.iter().any(|n| n.role == "dialog"),
+        "expected an Edit button/menu item or an open feature panel in non-drawing mode"
+    );
 }
 
 #[then("the Edit Dimension dialog opens for the selected annotation")]
