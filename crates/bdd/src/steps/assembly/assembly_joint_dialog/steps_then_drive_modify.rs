@@ -273,11 +273,23 @@ fn modify_accept_disabled_now(world: &BddWorld) -> bool {
 fn then_confirmation_prompt_state(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     let s = step.value.as_str();
     if s.contains("closes") {
-        assert_widget_absent(world, "Joint Confirmation");
+        super::assert_all_widgets_absent(
+            world,
+            &["Joint Confirmation", "Reset Ribbon", "Confirm Save As"],
+        );
         return;
     }
     if s.contains("Yes and No") {
-        super::wait_for_all_widgets(world, &["Joint Confirmation", "Yes", "No"]);
+        wait_until_cached_or_live(
+            world,
+            std::time::Duration::from_secs(3),
+            "expected a confirmation dialog with enabled Yes and No buttons within 3s",
+            |nodes| {
+                nodes.iter().any(|n| n.role == "dialog")
+                    && find_widget_by_name(nodes, "Yes").is_some_and(|n| n.enabled)
+                    && find_widget_by_name(nodes, "No").is_some_and(|n| n.enabled)
+            },
+        );
     } else {
         wait_for_widget(world, "Joint Confirmation");
     }

@@ -290,6 +290,10 @@ pub struct GuiJointInputs {
     pub inverted: bool,
     /// The user cleared Automatic Playing, thus only the Animate button starts the animation.
     pub plays_by_hand: bool,
+    /// Angular limits were unchecked during this edit session without subsequent value edits.
+    pub angular_toggled_off: bool,
+    /// Dropping angular limits on commit when a linear limit is cleared after toggling angular off.
+    pub drop_angular_on_commit: bool,
     pub angular: GuiJointRange,
     pub linear: GuiJointRange,
 }

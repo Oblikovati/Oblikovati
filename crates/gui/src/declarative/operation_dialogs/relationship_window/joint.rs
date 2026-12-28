@@ -45,11 +45,17 @@ pub(super) fn draw(
     type_list(ui, kind, draft);
     if shows_limits {
         let (angular, linear) = kind.motions();
-        range(ui, &ANGULAR, angular, &mut draft.joint.angular);
-        range(ui, &LINEAR, linear, &mut draft.joint.linear);
+        draw_limits(ui, angular, linear, &mut draft.joint);
     } else {
         placement_page(ui, kind, draft, asked);
     }
+}
+
+fn draw_limits(ui: &Ui, angular: bool, linear: bool, joint: &mut super::GuiJointInputs) {
+    let mut flags = (joint.angular_toggled_off, joint.drop_angular_on_commit);
+    range(ui, &ANGULAR, angular, &mut joint.angular, &mut flags);
+    range(ui, &LINEAR, linear, &mut joint.linear, &mut flags);
+    (joint.angular_toggled_off, joint.drop_angular_on_commit) = flags;
 }
 
 fn page_tabs(ui: &Ui, shows_limits: &mut bool) {
@@ -169,13 +175,19 @@ fn field(ui: &Ui, caption: &str, enabled: bool, value: &mut String) {
     record_input(ui, caption, value, enabled);
 }
 
-fn range(ui: &Ui, rows: &MotionRows, enabled: bool, range: &mut GuiJointRange) {
+fn range(
+    ui: &Ui,
+    rows: &MotionRows,
+    enabled: bool,
+    range: &mut GuiJointRange,
+    flags: &mut (bool, bool),
+) {
     let _id = ui.push_id(rows.caption);
     ui.plain_text(rows.caption);
     let _disabled = ui.begin_disabled(!enabled);
-    end(ui, rows, (0, enabled), range);
+    end(ui, rows, (0, enabled), range, flags);
     draw_current_range(ui, rows, enabled, range);
-    end(ui, rows, (1, enabled), range);
+    end(ui, rows, (1, enabled), range, flags);
 }
 
 fn draw_current_range(ui: &Ui, rows: &MotionRows, enabled: bool, range: &mut GuiJointRange) {
@@ -194,16 +206,37 @@ fn draw_current_range(ui: &Ui, rows: &MotionRows, enabled: bool, range: &mut Gui
 }
 
 /// A check box with the value of one end of the motion.
-fn end(ui: &Ui, rows: &MotionRows, (index, has_motion): (usize, bool), range: &mut GuiJointRange) {
+fn end(
+    ui: &Ui,
+    rows: &MotionRows,
+    (index, has_motion): (usize, bool),
+    range: &mut GuiJointRange,
+    flags: &mut (bool, bool),
+) {
     let caption = ["Start", "End"][index];
     let mut is_on = range.end_mut(index).is_some();
     if ui.check_row(caption, &mut is_on) {
-        range.switch(index, is_on, rows.zero);
-        if rows.has_pair {
-            range.switch(1 - index, is_on, rows.zero);
-        }
+        toggle_end(rows, index, is_on, range, flags);
     }
-    draw_end_value(ui, rows, (index, has_motion), caption, range);
+    draw_end_value(ui, rows, (index, has_motion), caption, range, flags);
+}
+
+fn toggle_end(
+    rows: &MotionRows,
+    index: usize,
+    is_on: bool,
+    range: &mut GuiJointRange,
+    (angular_off, drop_angular): &mut (bool, bool),
+) {
+    range.switch(index, is_on, rows.zero);
+    if rows.has_pair {
+        range.switch(1 - index, is_on, rows.zero);
+        if !is_on {
+            *angular_off = true;
+        }
+    } else if !is_on && *angular_off {
+        *drop_angular = true;
+    }
 }
 
 fn draw_end_value(
@@ -212,13 +245,16 @@ fn draw_end_value(
     (index, has_motion): (usize, bool),
     caption: &str,
     range: &mut GuiJointRange,
+    flags: &mut (bool, bool),
 ) {
     ui.same_line_with_pos(FIELD_COLUMN);
     ui.set_next_item_width(-1.);
     let kept = kept_or_zero(&range.kept[index], rows.zero);
     let value = range.end_mut(index);
     let is_active = has_motion && value.is_some();
-    draw_end_input(ui, rows.caption, caption, kept, (is_active, value));
+    if draw_end_input(ui, rows.caption, caption, kept, (is_active, value)) && rows.has_pair {
+        *flags = (false, false);
+    }
 }
 
 fn draw_end_input(
@@ -227,7 +263,7 @@ fn draw_end_input(
     caption: &str,
     kept: String,
     (is_active, value): (bool, &mut Option<String>),
-) {
+) -> bool {
     let _disabled = ui.begin_disabled(!is_active);
     let mut text = value.clone().unwrap_or(kept);
     let changed = ui
@@ -236,7 +272,9 @@ fn draw_end_input(
     record_input(ui, &format!("{row_caption} {caption}"), &text, is_active);
     if changed && is_active {
         *value = Some(text);
+        return true;
     }
+    false
 }
 
 fn kept_or_zero(kept: &str, zero: &str) -> String {

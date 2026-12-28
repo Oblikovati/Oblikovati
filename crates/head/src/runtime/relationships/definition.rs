@@ -23,7 +23,7 @@ pub(super) struct DraftValues {
     pub(super) angular: [Option<f64>; 3],
 }
 
-/// One relationship for each selection of the second button.
+/// One relationship for each selection of the second button (or three Flushes for Constraint Set).
 pub(super) fn requests(
     draft: &GuiConstraintDraft,
     values: &DraftValues,
@@ -34,8 +34,42 @@ pub(super) fn requests(
     if missing > 0 {
         return Err(String::new());
     }
+    if draft.kind == GuiConstraintKind::ConstraintSet {
+        return constraint_set_requests(draft);
+    }
     let second = draft.sides[1].iter();
     second.map(|b| request(draft, values, b)).collect()
+}
+
+/// A Constraint Set aligns two User Coordinate Systems by emitting three zero-offset Flush
+/// constraints on their XY, YZ, and XZ planes.
+fn constraint_set_requests(draft: &GuiConstraintDraft) -> Result<Vec<RelationshipRequest>, String> {
+    let (a, b) = (&draft.sides[0][0], &draft.sides[1][0]);
+    if !a.entity.starts_with("ucs/") || !b.entity.starts_with("ucs/") {
+        return Err(CONSTRAINT_SET_ERR.into());
+    }
+    let flush = |plane| constraint_set_flush(a, b, plane, draft.suppressed);
+    Ok(["xy", "yz", "xz"].into_iter().map(flush).collect())
+}
+
+fn constraint_set_flush(
+    a: &GuiRelationshipSide,
+    b: &GuiRelationshipSide,
+    plane: &str,
+    suppressed: bool,
+) -> RelationshipRequest {
+    let arguments = json!({
+        "a": {"occurrence": a.component, "entity": format!("{}/{plane}", a.entity)},
+        "b": {"occurrence": b.component, "entity": format!("{}/{plane}", b.entity)},
+        "offset": 0.0,
+    })
+    .to_string();
+    RelationshipRequest {
+        method: METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH.to_owned(),
+        arguments,
+        suppressed,
+        ..RelationshipRequest::default()
+    }
 }
 
 fn request(
@@ -51,7 +85,7 @@ fn request(
         suppressed: draft.suppressed,
         value: (draft.kind == GuiConstraintKind::Tangent).then_some(values.value),
         limits: draft.kind.has_limits().then(|| limits(draft, values)),
-        joint_limits: is_joint(draft.kind).then(|| joint_limits(values)),
+        joint_limits: is_joint(draft.kind).then(|| joint_limits(draft, values)),
         joint_position: joint_position(values),
         joint_points: [&draft.sides[0][0], b].map(corner),
         joint_alignment: joint_alignment(draft),
@@ -99,18 +133,20 @@ const fn is_joint(kind: GuiConstraintKind) -> bool {
     matches!(kind, GuiConstraintKind::Joint(_))
 }
 
-fn joint_limits(values: &DraftValues) -> JointLimits {
+fn joint_limits(draft: &GuiConstraintDraft, values: &DraftValues) -> JointLimits {
     let ([linear_min, _, linear_max], [angular_min, _, angular_max]) =
         (values.linear, values.angular);
+    let drop = draft.joint.drop_angular_on_commit;
+    let (ang_min, ang_max) = (angular_min.filter(|_| !drop), angular_max.filter(|_| !drop));
     JointLimits {
         has_linear_min: linear_min.is_some(),
         linear_min: linear_min.unwrap_or_default(),
         has_linear_max: linear_max.is_some(),
         linear_max: linear_max.unwrap_or_default(),
-        has_angular_min: angular_min.is_some(),
-        angular_min: angular_min.unwrap_or_default(),
-        has_angular_max: angular_max.is_some(),
-        angular_max: angular_max.unwrap_or_default(),
+        has_angular_min: ang_min.is_some(),
+        angular_min: ang_min.unwrap_or_default(),
+        has_angular_max: ang_max.is_some(),
+        angular_max: ang_max.unwrap_or_default(),
     }
 }
 
@@ -354,3 +390,7 @@ fn joint_kind(command: &str) -> Option<GuiJointKind> {
     let mut kinds = GuiJointKind::ALL.into_iter();
     kinds.find(|kind| kind.label() == name)
 }
+
+#[cfg(test)]
+#[path = "definition_tests.rs"]
+mod tests;
