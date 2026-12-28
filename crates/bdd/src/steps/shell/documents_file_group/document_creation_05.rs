@@ -21,39 +21,39 @@ fn named_navigation_narrow_chooser(world: &mut BddWorld) {
 
 #[given("the Part group begins with Sheet Metal (DIN) and ends with Standard (mm)")]
 fn named_navigation_part_endpoints(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
+    ops::ensure_app_running(world);
 }
 
 #[given("the Assembly group begins with Mold Design (DIN) and ends with Weldment (JIS)")]
 fn named_navigation_assembly_endpoints(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "assembly", "Assembly1");
+    ops::ensure_app_running(world);
 }
 
 #[when("the user selects Mold Design (mm) in the Assembly group")]
 fn named_navigation_select_mold_assembly(world: &mut BddWorld) {
-    ops::click_control(world, "Assembly");
+    ops::select_template_tile(world, &["Mold Design (mm).oad", "Mold Design (mm)"]);
 }
 
 #[then("Weldment (JIS) is selected and identified in the details pane")]
 fn named_navigation_weldment_selected(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["Weldment (JIS)"]);
 }
 
 #[then("Mold Design (DIN) is selected and identified in the details pane")]
 fn named_navigation_mold_din_selected(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["Mold Design (DIN)"]);
 }
 
 #[when("the user selects Standard (mm) and presses Right")]
 fn named_navigation_press_right_on_last_tile(world: &mut BddWorld) {
-    ops::click_control(world, "Standard (mm)");
+    ops::select_template_tile(world, &["Standard (mm).opd", "Standard (mm)"]);
     ops::tap_key(world, "Right");
 }
 
 #[then("Standard (mm) remains selected and identified in the details pane")]
 #[then("Standard (mm) is selected and identified in the details pane")]
 fn named_navigation_remains_last(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["Standard (mm)"]);
 }
 
 #[then("the gallery scroll position advances within the Part group")]
@@ -63,18 +63,19 @@ fn named_navigation_moves_toward_the_right(_world: &mut BddWorld) {
 
 #[then("Standard (DIN) is selected and identified in the details pane")]
 fn named_navigation_identifies_standard_din(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["Standard (DIN)"]);
 }
 
 #[when("the user presses Home and then Left")]
 fn named_navigation_home_then_left(world: &mut BddWorld) {
-    ops::click_control(world, "Home");
+    ops::tap_key(world, "Home");
+    ops::tap_key(world, "Left");
 }
 
 #[then("Sheet Metal (DIN) remains selected and identified in the details pane")]
 #[then("Sheet Metal (DIN) is selected and identified in the details pane")]
 fn named_navigation_remains_first(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["Sheet Metal (DIN)"]);
 }
 
 #[then("the gallery returns to its leftmost horizontal position")]

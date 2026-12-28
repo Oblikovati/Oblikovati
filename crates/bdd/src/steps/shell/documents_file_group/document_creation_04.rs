@@ -14,7 +14,7 @@ fn gallery_views_chooser_home(world: &mut BddWorld) {
 
 #[then("the template root is selected in the folder tree")]
 fn gallery_views_root_selected(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::widget_checked(world, &["Templates"], true);
 }
 
 #[then("the gallery type sections contain no template entries")]
@@ -38,14 +38,13 @@ fn gallery_views_metric_folder_back(world: &mut BddWorld) {
 
 #[given("the metric folder is selected and templates are grouped by type")]
 fn gallery_views_metric_grouped(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::select_template_folder(world, "Metric");
 }
 
 #[when("I choose Extra large icons in the template display menu")]
 #[when("the user chooses Extra large icons in the template display menu")]
 fn gallery_views_choose_extra_large(world: &mut BddWorld) {
-    ops::click_control(world, "Template");
+    ops::choose_template_display(world, "Extra Large Icons");
 }
 
 #[then("the template gallery displays extra-large tiles")]
@@ -56,7 +55,7 @@ fn gallery_views_extra_large_tiles(world: &mut BddWorld) {
 #[when("I choose Small icons in the template display menu")]
 #[when("the user chooses Small icons in the template display menu")]
 fn gallery_views_choose_small(world: &mut BddWorld) {
-    ops::click_control(world, "Template");
+    ops::choose_template_display(world, "Small Icons");
 }
 
 #[then("the template gallery displays small icons")]
@@ -72,7 +71,7 @@ fn gallery_views_medium_sized(world: &mut BddWorld) {
 #[when("I double-click the standard metric part template")]
 #[when("the user double-clicks the standard metric part template")]
 fn gallery_views_double_click_part(world: &mut BddWorld) {
-    ops::double_click_control(world, "Metric");
+    ops::double_click_template_tile(world, &["Standard (mm).opd", "Standard metric part"]);
 }
 
 #[when("I press Enter")]
@@ -98,52 +97,53 @@ fn gallery_views_viewport_and_browser_shown(world: &mut BddWorld) {
 
 #[then("no new document tab is created")]
 fn gallery_views_no_new_tab(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "No", "gallery_views_no_new_tab");
+    let expected = world.shell.open_documents.len().max(1);
+    let actual = ops::list_documents(world).len();
+    assert!(
+        actual <= expected,
+        "gallery_views_no_new_tab: expected at most {expected} document(s), got {actual}"
+    );
 }
 
 #[given("the selected template folder contains templates")]
 fn gallery_views_selected_folder_contains_templates(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::select_template_folder(world, "Metric");
 }
 
 #[given("the selected template folder is not the English folder")]
 fn gallery_views_selected_folder_is_not_english(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::select_template_folder(world, "Metric");
 }
 
 #[given("its Metric folder contains exactly the four named native part templates used below")]
 fn named_catalog_metric_catalog(world: &mut BddWorld) {
     ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
 }
 
 #[given("its English folder contains the standard inch part template")]
 fn named_catalog_english_catalog(world: &mut BddWorld) {
     ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
 }
 
 #[given("the user selects the standard inch part in the English folder")]
 fn named_catalog_select_named_inch(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
+    ops::select_template_folder(world, "English");
+    ops::select_template_tile(world, &["Standard (in).opd", "Standard inch part"]);
 }
 
 #[given("the user switches to the metric folder and displays grouped Details view")]
 fn named_catalog_metric_details(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
+    ops::select_template_folder(world, "Metric");
+    ops::choose_template_display(world, "Details");
 }
 
 #[then("the details pane still identifies the standard inch part and inch units")]
 fn named_catalog_inch_details(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::text_shown(world, &["Standard (in)", "in"]);
 }
 
 #[given("the visible part section lists two Sheet Metal entries before two Standard entries")]
 fn given_named_catalog_by_name_ascending(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
     named_catalog_by_name_ascending(world);
 }
 
@@ -189,30 +189,30 @@ fn named_catalog_click_name_heading(world: &mut BddWorld) {
 
 #[when("the user restores Medium icons and cancels the chooser")]
 fn named_catalog_restore_icons_and_cancel(world: &mut BddWorld) {
-    ops::click_control(world, "Medium icons");
-    ops::click_control(world, "Cancel");
+    ops::choose_template_display(world, "Medium Icons");
+    crate::steps::shell::live_controls::click(world, "button", "Cancel");
 }
 
 #[given("its native catalog contains the named part and assembly templates used below")]
 fn named_navigation_check_endpoints_catalog(world: &mut BddWorld) {
     ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
 }
 
 #[given("the part group displays Sheet Metal (mm) immediately before Standard (DIN)")]
 fn named_navigation_adjacent_templates(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
+    ops::ensure_app_running(world);
 }
 
 #[when("the user selects the Sheet Metal (mm) part template")]
 #[when("the user selects Sheet Metal (mm) in the Part group")]
 fn named_navigation_select_metric_sheet(world: &mut BddWorld) {
-    ops::click_control(world, "Part");
+    ops::select_template_tile(world, &["Sheet Metal (mm).opd", "Metric sheet-metal part"]);
 }
 
 #[then("its tile is selected and its details identify millimeter units")]
 fn named_navigation_metric_sheet(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::widget_checked(world, &["Sheet Metal (mm).opd"], true);
+    expect::text_shown(world, &["mm"]);
 }
 
 #[when("the user presses Right")]
@@ -227,19 +227,18 @@ fn named_navigation_press_left(world: &mut BddWorld) {
 
 #[then("the Standard (DIN) part tile is selected")]
 fn named_navigation_standard_din_selected(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::widget_checked(world, &["Standard (DIN).opd"], true);
 }
 
 #[then("the details identify Standard (DIN) and millimeter units")]
 fn named_navigation_standard_din_details(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Standard (DIN)", "mm"]);
 }
 
 #[then("the Sheet Metal (mm) part tile is selected again")]
 #[then("Sheet Metal (mm) remains selected with its details displayed")]
 fn named_navigation_sheet_selected(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::widget_checked(world, &["Sheet Metal (mm).opd"], true);
 }
 
 #[then("its sheet-metal details are displayed")]

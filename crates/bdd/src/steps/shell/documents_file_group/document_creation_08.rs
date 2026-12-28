@@ -9,7 +9,6 @@ use cucumber::{given, then, when};
 #[given("its Metric folder contains a standard part template with the material label Generic")]
 fn template_restart_generic_template_is_available(world: &mut BddWorld) {
     ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
 }
 
 #[given(
@@ -27,7 +26,7 @@ fn template_restart_open_over_part(world: &mut BddWorld) {
 
 #[when("the user selects the standard metric part template in the Part group")]
 fn template_restart_select_generic_part(world: &mut BddWorld) {
-    ops::click_control(world, "Metric");
+    ops::select_template_tile(world, &["Standard (mm).opd", "Standard metric part"]);
 }
 
 #[when("the user closes the MCAD Software while the part remains unchanged")]
@@ -47,12 +46,12 @@ fn template_restart_grouped_gallery(world: &mut BddWorld) {
 
 #[then("Metric is selected in the template folder tree")]
 fn template_restart_metric_folder_in_tree(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::widget_checked(world, &["Metric"], true);
 }
 
 #[then("the standard metric part template is selected in the Part group")]
 fn template_restart_restored_part_template(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::text_shown(world, &["Standard (mm)", "Document type: Part"]);
 }
 
 #[then("the details identify a Part with millimeter units and Generic material")]

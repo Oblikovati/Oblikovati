@@ -18,7 +18,7 @@ fn chooser_details_new_empty_assembly(world: &mut BddWorld) {
 
 #[then("its browser displays representations, relationships and origin entries")]
 fn chooser_details_its_assembly_browser(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    expect::browser_rows(world, &["Origin"], true);
 }
 
 #[given("an inch drawing template with a populated assembly layout preview is available")]
