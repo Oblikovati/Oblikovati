@@ -114,15 +114,11 @@ fn given_conflicting_rotational_assembly(world: &mut BddWorld) {
     "Place Joint has matching corner origins selected on those occurrences and Type is Rotational"
 )]
 fn given_place_joint_conflicting_rotational_selected(world: &mut BddWorld) {
-    let occs = list_occurrences(world);
     super::expand_assembly_browser(world);
     click_widget_live(world, "Origin");
     open_place_joint(world);
-    click_widget_live(world, "Type:");
-    click_widget_live(world, "Rotational");
-    click_widget_live(world, &format!("YZ Plane ({})", occs[1].name));
-    click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
-    super::accept_second_joint(world);
+    super::steps_when::select_joint_type_gui(world, "Rotational");
+    super::pick_joint_yz_planes(world);
 }
 
 #[given(
@@ -137,8 +133,7 @@ fn given_place_joint_reconstructed_corners(world: &mut BddWorld) {
 
 #[given("Type is Rotational")]
 fn given_type_is_rotational(world: &mut BddWorld) {
-    click_widget_live(world, "Type:");
-    click_widget_live(world, "Rotational");
+    super::steps_when::select_joint_type_gui(world, "Rotational");
 }
 
 #[given(
@@ -284,10 +279,12 @@ fn given_place_joint_open_planar_first(world: &mut BddWorld) {
     super::open_edit_joint(world);
     super::ensure_edit_joint_origins(world);
     super::fast_click(world, "OK");
+    super::assert_all_widgets_absent(world, &["Edit Joint"]);
     open_place_joint(world);
-    super::fast_click(world, "Type:");
-    super::fast_click(world, "Planar");
+    super::steps_when::select_joint_type_gui(world, "Planar");
     super::steps_when_origin_pick::pick_origin_for_occ(world, None, 1);
+    let _ = wait_for_widget(world, "Origin 2");
+    std::thread::sleep(std::time::Duration::from_millis(60));
 }
 
 #[given("the expanded Drive window is open for that joint")]
