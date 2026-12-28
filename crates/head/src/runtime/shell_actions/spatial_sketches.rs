@@ -11,18 +11,19 @@ use oblikovati_command_core::{PanelControlSpec, PanelValue, ToolLaunchMode};
 use oblikovati_foundation::{DocumentSketchId, FeatureId};
 use oblikovati_gui::{GuiShellAction, Sketch3DPanelKind};
 use oblikovati_workspace::DocumentFiles;
-use std::sync::atomic::{AtomicBool, Ordering};
-
-static SPATIAL_DYNAMIC_DIMENSION: AtomicBool = AtomicBool::new(true);
 
 const SILHOUETTE_CHILD_TAG: u64 = 1 << 60;
 const PROJECT_CHILD_TAG: u64 = 1 << 61;
+// tol:numerical — collinearity dot-product threshold for matching canonical X/Y/Z axes.
+const AXIS_COLLINEAR_DOT: f64 = 1.0 - 1e-6;
+// tol:numerical — minimum Euclidean norm for a non-degenerate direction vector.
+const DIRECTION_NORM_TOL: f64 = 1e-12;
 
 pub(in crate::runtime) type SpatialSketchRow =
     (DocumentSketchId, bool, Vec<(DocumentSketchId, String)>);
 
 type SilhouetteChildData = (String, [f64; 3], bool, bool);
-type ProjectChildData = (String, String, &'static str, Option<&'static str>);
+type ProjectChildData = (Option<String>, String, &'static str, Option<&'static str>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SpatialChildKind {
@@ -134,10 +135,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             child_edit_mode(child.entity_id),
         );
         let body_ref = self.body_ref_for_name(&body_name);
-        let dir = axis_ref_for_direction(direction);
         let _ = self.apply_sketch3d_field_edit("faces", PanelValue::Selection(vec![body_ref]));
-        let _ =
-            self.apply_sketch3d_field_edit("direction", PanelValue::Selection(vec![dir.into()]));
+        if let Some(dir) = axis_ref_for_direction(direction) {
+            let _ = self
+                .apply_sketch3d_field_edit("direction", PanelValue::Selection(vec![dir.into()]));
+        }
         let _ = self.apply_sketch3d_field_edit("excludeStraightFaces", PanelValue::Toggle(ex_str));
         let _ = self.apply_sketch3d_field_edit("excludeInternalFaces", PanelValue::Toggle(ex_int));
         self.status_message = "Select faces to exclude".into();
@@ -177,7 +179,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Sketch3DPanelKind::ProjectToSurface,
             child_edit_mode(child.entity_id),
         );
-        let _ = self.apply_sketch3d_field_edit("faces", PanelValue::Selection(vec![face_ref]));
+        if let Some(face_ref) = face_ref {
+            let _ = self.apply_sketch3d_field_edit("faces", PanelValue::Selection(vec![face_ref]));
+        }
         let _ = self.apply_sketch3d_field_edit("curves", PanelValue::Selection(vec![curve_ref]));
         let _ = self.apply_sketch3d_field_edit("output", PanelValue::Choice(output.into()));
         if let Some(axis) = axis_ref {
@@ -210,10 +214,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The most recently included curve in the active 3D sketch, if any.
     pub(in crate::runtime) fn last_included_curve_id(&self) -> Option<u64> {
-        let part = self
-            .workspace
-            .active_document()
-            .and_then(|it| it.as_part())?;
+        let part = self.workspace.active_document()?.as_part()?;
         let sketch = part
             .document()
             .sketches()
@@ -276,17 +277,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(in crate::runtime) fn spatial_dynamic_dimension(&self) -> bool {
-        SPATIAL_DYNAMIC_DIMENSION.load(Ordering::Relaxed)
+        self.frame.spatial_dynamic_dimension
     }
 
     fn toggle_spatial_dynamic_dimension(&mut self) {
-        let next = !self.spatial_dynamic_dimension();
-        SPATIAL_DYNAMIC_DIMENSION.store(next, Ordering::Relaxed);
-        self.status_message = if next {
-            "Dynamic Dimension enabled".into()
-        } else {
-            "Dynamic Dimension disabled".into()
-        };
+        let next = !self.frame.spatial_dynamic_dimension;
+        self.frame.spatial_dynamic_dimension = next;
+        let state = ["disabled", "enabled"][usize::from(next)];
+        self.status_message = format!("Dynamic Dimension {state}");
     }
 
     fn toggle_spatial_driven_dimension(&mut self) -> Result<(), String> {
@@ -297,11 +295,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ..Default::default()
         };
         self.run_request(&WireRequest::new(METHOD_COMMANDS_SET_STATE, &args)?)?;
-        self.status_message = if next {
-            "Driven Dimension enabled".into()
-        } else {
-            "Driven Dimension disabled".into()
-        };
+        let state = ["disabled", "enabled"][usize::from(next)];
+        self.status_message = format!("Driven Dimension {state}");
         Ok(())
     }
 
@@ -412,14 +407,18 @@ fn child_edit_mode(entity_id: u64) -> ToolLaunchMode {
         .unwrap_or(ToolLaunchMode::Create)
 }
 
-fn axis_ref_for_direction([dx, dy, dz]: [f64; 3]) -> &'static str {
-    if dx.abs() >= dy.abs() && dx.abs() >= dz.abs() {
-        "origin/axis/x"
-    } else if dy.abs() >= dz.abs() {
-        "origin/axis/y"
-    } else {
-        "origin/axis/z"
+fn axis_ref_for_direction([dx, dy, dz]: [f64; 3]) -> Option<&'static str> {
+    let len = (dx * dx + dy * dy + dz * dz).sqrt();
+    if !len.is_finite() || len <= DIRECTION_NORM_TOL {
+        return None;
     }
+    let axes = [
+        (dx.abs() / len, "origin/axis/x"),
+        (dy.abs() / len, "origin/axis/y"),
+        (dz.abs() / len, "origin/axis/z"),
+    ];
+    axes.into_iter()
+        .find_map(|(dot, axis)| (dot >= AXIS_COLLINEAR_DOT).then_some(axis))
 }
 
 fn spatial_child_entries(
@@ -448,33 +447,34 @@ fn find_child_in_sketch(
     proj: impl Iterator<Item = (u64, u64)>,
     target: DocumentSketchId,
 ) -> Option<SpatialChildRow> {
-    let hit = |tag| move |&(e, _): &(u64, u64)| spatial_child_row_id(tag, sid, e) == target;
-    if let Some((e, o)) = sil.into_iter().find(hit(SILHOUETTE_CHILD_TAG)) {
-        let name = format!("Silhouette Curve{o}");
-        return Some(make_child_row(sid, e, name, SpatialChildKind::Silhouette));
-    }
-    let (e, o) = proj.into_iter().find(hit(PROJECT_CHILD_TAG))?;
-    let name = format!("Project to Surface{o}");
-    Some(make_child_row(
-        sid,
-        e,
-        name,
+    let s = (
+        SILHOUETTE_CHILD_TAG,
+        "Silhouette Curve",
+        SpatialChildKind::Silhouette,
+    );
+    let p = (
+        PROJECT_CHILD_TAG,
+        "Project to Surface",
         SpatialChildKind::ProjectToSurface,
-    ))
+    );
+    find_tagged_child(sid, sil, target, s).or_else(|| find_tagged_child(sid, proj, target, p))
 }
 
-fn make_child_row(
+fn find_tagged_child(
     sketch_id: DocumentSketchId,
-    entity_id: u64,
-    name: String,
-    kind: SpatialChildKind,
-) -> SpatialChildRow {
-    SpatialChildRow {
+    mut items: impl Iterator<Item = (u64, u64)>,
+    target: DocumentSketchId,
+    (tag, prefix, kind): (u64, &str, SpatialChildKind),
+) -> Option<SpatialChildRow> {
+    let (entity_id, ord) =
+        items.find(|&(e, _)| spatial_child_row_id(tag, sketch_id, e) == target)?;
+    let name = format!("{prefix}{ord}");
+    Some(SpatialChildRow {
         name,
         kind,
         sketch_id,
         entity_id,
-    }
+    })
 }
 
 fn project_child_fields(
@@ -482,18 +482,18 @@ fn project_child_fields(
     source_line: u64,
     mode_dbg: &str,
     dir_label: Option<&str>,
-) -> (String, String, &'static str, Option<&'static str>) {
-    let face_ref = face_index.map_or_else(|| "face:0".into(), |i| format!("face:{i}"));
-    let curve_ref = format!("entity:{source_line}");
+) -> ProjectChildData {
+    let face_ref = face_index.map(|i| format!("face:{i}"));
     let output = match mode_dbg {
         "ClosestPoint" => "Project to Closest Point",
         "WrapToSurface" => "Wrap to Surface",
         _ => "Project Along Vector",
     };
-    let axis = dir_label.map(|l| match l {
-        "X Axis" => "origin/axis/x",
-        "Y Axis" => "origin/axis/y",
-        _ => "origin/axis/z",
+    let axis = dir_label.and_then(|l| match l {
+        "X Axis" => Some("origin/axis/x"),
+        "Y Axis" => Some("origin/axis/y"),
+        "Z Axis" => Some("origin/axis/z"),
+        _ => None,
     });
-    (face_ref, curve_ref, output, axis)
+    (face_ref, format!("entity:{source_line}"), output, axis)
 }
