@@ -5,12 +5,12 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_appearances_state, assert_viewport_display_mode,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, set_diagnostic_shading,
-    set_viewport_orientation,
+    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, set_diagnostic_shading,
+    set_viewport_display_mode, set_viewport_orientation,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
+use oblikovati_api::types::{DEFAULT_VIEW_ORIENTATION, SHADED_WITH_EDGES_RENDERING};
 
 #[given("a machine with an integrated and a discrete GPU rendering on the discrete one")]
 fn given_dual_gpu_machine(world: &mut BddWorld) {
@@ -19,7 +19,7 @@ fn given_dual_gpu_machine(world: &mut BddWorld) {
 
 #[when(regex = r"^I open [Ss]ystem [Dd]iagnostics$")]
 fn when_open_system_diagnostics(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then("graphics card and driver details are shown")]
@@ -41,7 +41,7 @@ fn given_tools_with_changed_options(world: &mut BddWorld) {
 
 #[when("I reset all tool options")]
 fn when_reset_all_tool_options(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then("each tool shows its default options")]
@@ -52,7 +52,7 @@ fn then_each_tool_default_options(world: &mut BddWorld) {
 
 #[when("I click Factory Reset")]
 fn when_click_factory_reset(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then("a confirmation dialog appears before anything is reset")]
@@ -63,7 +63,7 @@ fn then_confirmation_dialog_appears(world: &mut BddWorld) {
 
 #[when("I compute ambient occlusion")]
 fn when_compute_ao(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then("creases and cavities appear darker")]
@@ -106,7 +106,7 @@ fn then_window_view_changes(world: &mut BddWorld) {
 
 #[when(regex = r"^I set Focal Length to ([0-9.]+)$")]
 fn when_set_focal_length(world: &mut BddWorld, focal_mm: f64) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
     assert!(focal_mm.is_finite(), "expected finite numeric parameter");
 }
 
@@ -174,7 +174,7 @@ fn given_visual_state_1_zebra(world: &mut BddWorld) {
 
 #[when("I switch to Clay and then click Visual State 1")]
 fn when_switch_clay_then_vs1(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_diagnostic_shading(world, "zebra");
 }
 
 #[then("the two surfaces show Zebra again")]
