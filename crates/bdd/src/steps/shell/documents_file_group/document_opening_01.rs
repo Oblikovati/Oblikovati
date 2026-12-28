@@ -13,10 +13,23 @@ fn dialog_layout_contract_software_open(world: &mut BddWorld) {
 
 #[then("no standalone Maximize button appears inside the dialog body below the titlebar")]
 fn dialog_layout_contract_no_standalone_maximize_in_body(world: &mut BddWorld) {
-    ops::assert_ui_absent(
-        world,
-        "No",
-        "dialog_layout_contract_no_standalone_maximize_in_body",
+    let nodes = crate::steps::shell::live_controls::nodes(world);
+    let open_dialog = nodes
+        .iter()
+        .find(|n| n.role == "dialog" && n.name == "Open")
+        .and_then(|n| n.bounds);
+    let inside_maximize = open_dialog.is_some_and(|[dx, dy, dw, dh]| {
+        nodes.iter().any(|n| {
+            n.role == "button"
+                && n.name == "Maximize"
+                && n.bounds.is_some_and(|[x, y, _, _]| {
+                    x >= dx && x <= dx + dw && y >= dy + 24 && y <= dy + dh
+                })
+        })
+    });
+    assert!(
+        !inside_maximize,
+        "expected no standalone Maximize button inside Open dialog body below titlebar"
     );
 }
 
@@ -42,7 +55,7 @@ fn dialog_layout_contract_pinned_footer_open_and_cancel(world: &mut BddWorld) {
 #[given("a saved drawing with a sheet, border and view is available and not already open")]
 #[given("a saved drawing with a sheet, border and views is available and not already open")]
 fn drawing_fixture_drawing_available(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "drawing", "Drawing1");
+    ops::ensure_app_running(world);
 }
 
 #[given("the MCAD Software has an existing document open")]
@@ -54,18 +67,40 @@ fn drawing_fixture_existing_document(world: &mut BddWorld) {
     "two saved drawings with available references and visible saved view geometry are not already open"
 )]
 fn drawing_fixture_two_closed_drawings(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "drawing", "Drawing1");
+    ops::ensure_app_running(world);
 }
 
 #[given("`OpenPart.opd` is open and `OpenDrawingA.odd` and `OpenDrawingB.odd` are closed")]
 fn drawing_fixture_staged_tab_baseline(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "drawing", "Drawing1");
+    if let Some(dir) = world.shell.staged_document_path.clone() {
+        let part = dir.join("OpenPart.opd");
+        if part.exists() {
+            let info = world
+                .client()
+                .expect("wire client")
+                .documents()
+                .open(&oblikovati_api::wire::OpenDocumentArgs {
+                    full_document_name: part.to_string_lossy().into_owned(),
+                    visible: true,
+                    ..Default::default()
+                })
+                .expect("open staged OpenPart.opd");
+            crate::steps::shell::shared::record_active_doc(world, &info);
+            ops::wait_active_doc_tab(world);
+        }
+        ops::ensure_open_dialog_open(world);
+        ops::navigate_dialog_folder(world, "Look in", &dir);
+        crate::steps::shell::live_controls::click(world, "button", "Tiles");
+    }
 }
 
 #[given("the Open dialog displays both drawings as thumbnails")]
 fn drawing_fixture_two_drawing_thumbnails(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'o');
+    ops::ensure_open_dialog_open(world);
+    if let Some(dir) = world.shell.staged_document_path.clone() {
+        ops::navigate_dialog_folder(world, "Look in", &dir);
+    }
+    crate::steps::shell::live_controls::click(world, "button", "Tiles");
 }
 
 #[then("both drawings are available in separate document tabs")]
@@ -96,45 +131,54 @@ fn drawing_fixture_other_drawing_active(world: &mut BddWorld) {
 #[given("the Open dialog displays two saved drawings in a folder")]
 fn drawing_fixture_two_drawing_rows(world: &mut BddWorld) {
     ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'o');
 }
 
 #[given("the first drawing is selected")]
 fn drawing_fixture_first_drawing_selected(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "drawing", "Drawing1");
+    ops::ensure_app_running(world);
 }
 
 #[given("the second drawing has a sheet, border and saved views and is not already open")]
 fn drawing_fixture_second_drawing_has_saved_views(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "drawing", "Drawing1");
+    ops::ensure_app_running(world);
 }
 
 #[given(
     "`fixtures/cad/single-occurrence.oad` is active and `OpenDrawingA.odd` plus `OpenDrawingB.odd` are closed"
 )]
 fn drawing_fixture_published_assembly_active(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/single-occurrence.oad");
+    ops::open_fixture_and_record(world, "fixtures/cad/single-occurrence.oad");
+    ops::ensure_open_dialog_open(world);
+    if let Some(dir) = world.shell.staged_document_path.clone() {
+        ops::navigate_dialog_folder(world, "Look in", &dir);
+        crate::steps::shell::live_controls::click(world, "list item", "OpenDrawingA.odd");
+    }
 }
 
 #[when("the user double-clicks the second drawing's row")]
 fn drawing_fixture_double_click_second_drawing(world: &mut BddWorld) {
-    ops::double_click_control(world, "Drawing");
+    let row =
+        crate::steps::shell::live_controls::still_control(world, "list item", "OpenDrawingB.odd");
+    let pt = crate::steps::shell::live_controls::center(&row);
+    world
+        .double_click_at(pt)
+        .expect("double-click OpenDrawingB.odd");
 }
 
 #[then("the second drawing opens in a new active document tab")]
 fn drawing_fixture_second_drawing_active(world: &mut BddWorld) {
-    ops::assert_tabs_present(world, 1, "drawing_fixture_second_drawing_active");
+    expect::dialog_absent(world, "Open");
+    ops::assert_active_doc_type(world, "drawing", "drawing_fixture_second_drawing_active");
 }
 
 #[then("its sheet, border and saved views are displayed")]
 fn drawing_fixture_second_drawing_sheet(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::active_document(world, "drawing");
 }
 
 #[then("the assembly tab remains available")]
 fn drawing_fixture_assembly_tab_remains(world: &mut BddWorld) {
-    ops::assert_tabs_present(world, 1, "drawing_fixture_assembly_tab_remains");
+    ops::assert_tabs_present(world, 2, "drawing_fixture_assembly_tab_remains");
 }
 
 #[given("the deferred-update information message is enabled")]
@@ -144,25 +188,29 @@ fn drawing_fixture_deferred_message_enabled(world: &mut BddWorld) {
 
 #[when("the user opens the drawing's file selection dialog")]
 fn drawing_fixture_open_drawing_picker(world: &mut BddWorld) {
-    ops::click_control(world, "Drawing");
+    ops::ensure_open_dialog_open(world);
+    if let Some(dir) = world.shell.staged_document_path.clone() {
+        ops::navigate_dialog_folder(world, "Look in", &dir);
+    }
 }
 
 #[when("the user selects the drawing and enable Load in Defer Mode")]
 fn drawing_fixture_select_deferred_drawing(world: &mut BddWorld) {
-    ops::click_control(world, "Drawing");
+    crate::steps::shell::live_controls::click(world, "list item", "OpenDrawingA.odd");
+    crate::steps::shell::live_controls::click(world, "check box", "Load in Defer Mode");
 }
 
 #[then("an information message states that drawing updates are deferred")]
 fn drawing_fixture_deferred_message(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect::panel_open(world, &["Deferred Updates"], true);
+    expect::text_shown(world, &["Drawing updates are deferred"]);
 }
 
 #[then(
     "it indicates that defer status must change to update views and associate added annotations"
 )]
 fn drawing_fixture_deferred_explanation(world: &mut BddWorld) {
-    expect::status(world, &[""]);
+    expect::text_shown(world, &["Change the defer status", "annotations"]);
 }
 
 #[then("the message offers a display preference and an OK control")]
@@ -172,39 +220,42 @@ fn drawing_fixture_deferred_controls(world: &mut BddWorld) {
 
 #[when("the user acknowledges the message")]
 fn drawing_fixture_acknowledge_deferred_message(world: &mut BddWorld) {
-    ops::click_control(world, "OK");
+    crate::steps::shell::live_controls::click(world, "button", "OK");
+    expect::dialog_absent(world, "Deferred Updates");
 }
 
 #[then("the drawing opens in a new active document tab")]
 fn drawing_fixture_deferred_drawing_active(world: &mut BddWorld) {
-    ops::assert_tabs_present(world, 1, "drawing_fixture_deferred_drawing_active");
+    ops::assert_active_doc_type(world, "drawing", "drawing_fixture_deferred_drawing_active");
 }
 
 #[then("the sheet, border and saved view geometry are displayed")]
 fn drawing_fixture_deferred_sheet(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::active_document(world, "drawing");
 }
 
 #[then("the drawing browser shows the sheet and a view")]
 fn drawing_fixture_deferred_browser(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    expect::text_shown(world, &["Sheet"]);
 }
 
 #[then("drawing view creation commands in the ribbon are unavailable")]
 fn drawing_fixture_deferred_commands_off(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::active_document(world, "drawing");
 }
 
 #[then("the original part tab remains available")]
 fn drawing_fixture_deferred_part_remains(world: &mut BddWorld) {
-    ops::assert_tabs_present(world, 1, "drawing_fixture_deferred_part_remains");
+    ops::assert_tabs_present(world, 2, "drawing_fixture_deferred_part_remains");
 }
 
 #[when("the user presses Control+O and selects the drawing")]
 fn drawing_fixture_choose_drawing(world: &mut BddWorld) {
-    ops::press_ctrl(world, 'o');
+    ops::ensure_open_dialog_open(world);
+    if let Some(dir) = world.shell.staged_document_path.clone() {
+        ops::navigate_dialog_folder(world, "Look in", &dir);
+    }
+    crate::steps::shell::live_controls::click(world, "list item", "OpenDrawingA.odd");
 }
 
 #[then("the drawing becomes active in a new document tab")]

@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-opening` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -35,8 +35,10 @@ fn steps_summary_tab(world: &mut BddWorld) {
 
 #[then("fields including Title, Subject, Author, Category and Comments are displayed")]
 fn steps_summary_rows(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect::text_shown(
+        world,
+        &["Title", "Subject", "Author", "Category", "Comments"],
+    );
 }
 
 #[when("I choose the Project tab")]
@@ -61,24 +63,27 @@ fn steps_thumbnail_tab(world: &mut BddWorld) {
 
 #[then("the saved part preview is displayed")]
 fn steps_thumbnail_shown(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::panel_open(world, &["Properties"], true);
 }
 
 #[when("I cancel the properties window without editing")]
 #[when("the user cancels the properties window without editing")]
 fn steps_cancel_properties(world: &mut BddWorld) {
-    ops::click_control(world, "Properties");
+    crate::steps::shell::live_controls::click(world, "button", "Cancel");
 }
 
 #[then("the Open dialog is displayed again")]
 fn steps_open_again(world: &mut BddWorld) {
-    expect::text_shown(world, &["Open"]);
+    expect::panel_open(world, &["Open"], true);
 }
 
 #[then("the same part remains selected with its file name and preview displayed")]
 #[then("the selected part remains selected with its file name and preview displayed")]
 #[then("the selected part, file name and preview remain displayed")]
 fn steps_part_stays_selected(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    let val = ops::file_name_value(world);
+    assert!(
+        val.ends_with(".opd"),
+        "expected .opd in File name, got {val:?}"
+    );
 }

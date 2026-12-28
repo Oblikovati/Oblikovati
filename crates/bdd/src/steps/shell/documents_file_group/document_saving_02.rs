@@ -8,44 +8,46 @@ use cucumber::{given, then, when};
 
 #[then("the subfolder is highlighted without opening")]
 fn dialog_navigation_folder_selected_without_opening(world: &mut BddWorld) {
-    ops::assert_no_modal_prompt(world, "dialog_navigation_folder_selected_without_opening");
+    expect::panel_open(world, &["Save As"], true);
+    expect::text_shown(world, &["1 item selected", "Subfolder/"]);
 }
 
 #[then("the file name field still displays the selected part file name")]
 #[then("the file name field still displays the part file name")]
 fn dialog_navigation_selected_name_retained(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    let expected = world
+        .shell
+        .active_document_name
+        .clone()
+        .unwrap_or_else(|| "ExistingPart.opd".to_owned());
+    expect::field_value(world, "File name", &expected);
 }
 
 #[when("the user clicks empty space in the file list")]
 fn dialog_navigation_clear_list_selection(world: &mut BddWorld) {
-    ops::click_control(world, "File");
+    ops::click_file_list_empty_space(world);
 }
 
 #[then("no file or folder is highlighted")]
 fn dialog_navigation_no_list_selection(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "[selected]", "dialog_navigation_no_list_selection");
+    expect::text_absent(world, &["1 item selected"]);
 }
 
 #[given("the file list is displayed in Details view")]
 fn dialog_navigation_details_columns(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::assert_ui_contains_any(
-        world,
-        &["Name", "Type", "Size", "Details"],
-        "dialog_navigation_details_columns",
-    );
+    ops::ensure_save_as_open(world);
+    expect::text_shown(world, &["Name", "Type", "Size"]);
 }
 
 #[then("the file list displays rows with name, modification date, type and size columns")]
 fn dialog_navigation_details_columns_2(world: &mut BddWorld) {
-    expect::text_shown(world, &["Name", "Type", "Size"]);
+    expect::text_shown(world, &["Name", "Date modified", "Type", "Size"]);
 }
 
 #[when("I activate the file-list view control")]
 #[when("the user activates the file-list view control")]
 fn dialog_navigation_activate_view(world: &mut BddWorld) {
-    ops::click_control(world, "File");
+    crate::steps::shell::live_controls::click(world, "button", "Tiles");
 }
 
 #[then("the file list displays thumbnail tiles with names and file information")]
@@ -55,42 +57,51 @@ fn dialog_navigation_tiles_shown(world: &mut BddWorld) {
 
 #[then("the proposed file name and preview settings remain displayed")]
 fn dialog_navigation_name_and_preview_remain(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    let val = ops::file_name_value(world);
+    assert!(
+        val.ends_with(".opd"),
+        "expected proposed .opd file name, got {val:?}"
+    );
+    expect::text_shown(world, &["Save Preview Picture"]);
 }
 
 #[when("I choose the Details view shortcut")]
 #[when("the user chooses the Details view shortcut")]
 fn dialog_navigation_choose_details_shortcut(world: &mut BddWorld) {
-    ops::click_control(world, "Details");
+    crate::steps::shell::live_controls::click(world, "button", "Details");
 }
 
 #[then("the proposed file name remains displayed")]
 fn dialog_navigation_name_remains(world: &mut BddWorld) {
-    expect::text_shown(world, &[".opd"]);
+    let val = ops::file_name_value(world);
+    assert!(
+        val.ends_with(".opd"),
+        "expected proposed .opd file name, got {val:?}"
+    );
 }
 
 #[when("I select the existing part file")]
 #[when("the user selects the existing part file")]
 #[when("the user selects `ExistingPart.opd`")]
 fn dialog_navigation_select_existing_part(world: &mut BddWorld) {
-    ops::click_control(world, "ExistingPart.opd");
+    crate::steps::shell::live_controls::click(world, "list item", "ExistingPart.opd");
 }
 
 #[when("the user chooses Save")]
 fn dialog_navigation_choose_save(world: &mut BddWorld) {
-    ops::click_control(world, "Save");
+    crate::steps::shell::live_controls::click(world, "button", "Save");
 }
 
 #[then("a confirmation identifies the existing file and asks whether to replace it")]
 fn dialog_navigation_replace_asked(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
-    expect::text_shown(world, &["replace"]);
+    expect::panel_open(world, &["Confirm Save As"], true);
+    expect::text_shown(world, &["already exists", "replace"]);
 }
 
 #[then("Save As remains open with the existing file name displayed")]
 fn dialog_navigation_save_as_remains(world: &mut BddWorld) {
-    expect::text_shown(world, &["Save As"]);
+    expect::panel_open(world, &["Save As"], true);
+    expect::field_value(world, "File name", "ExistingPart.opd");
 }
 
 #[then("the new unsaved part remains active")]
@@ -163,7 +174,13 @@ fn generated_part_save_part_written_to_assigned_location(world: &mut BddWorld) {
     "the current folder is a writable copy of `fixtures/cad/document-saving/SaveAsNativeFolder` with its part file and subfolder"
 )]
 fn native_fixtures_published_save_as_folder(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/document-saving/SaveAsNativeFolder");
+    ops::ensure_save_as_open(world);
+    let _ = ops::stage_and_navigate_folder(
+        world,
+        "Save in",
+        "fixtures/cad/document-saving/SaveAsNativeFolder",
+        &["Subfolder"],
+    );
 }
 
 #[given(
@@ -173,46 +190,52 @@ fn native_fixtures_published_save_as_folder(world: &mut BddWorld) {
     "a writable copy of `fixtures/cad/blank-metric-part.opd` is open as a saved active part in the MCAD Software"
 )]
 fn native_fixtures_open_published_empty_part(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/blank-metric-part.opd");
+    ops::open_fixture_and_record(world, "fixtures/cad/blank-metric-part.opd");
 }
 
 #[given("`fixtures/cad/quick-access-toolbar/PartOne.opd` is open in the MCAD Software")]
 fn native_fixtures_open_other_published_part(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/quick-access-toolbar/PartOne.opd");
+    ops::open_fixture_and_record(world, "fixtures/cad/quick-access-toolbar/PartOne.opd");
 }
 
 #[given("the user creates a new unsaved metric part")]
 fn native_fixtures_new_unsaved_metric_part(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
+    ops::create_ready_part(world, "Part1");
 }
 
 #[given("the user creates and finishes an empty sketch on the XY datum plane")]
 fn native_fixtures_finish_empty_sketch(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
-    ops::execute_command(world, "Sketch.Create2D");
+    ops::wait_active_doc_tab(world);
+    ops::create_xy_sketch_wire(world);
+    ops::finish_active_sketch(world);
 }
 
 #[given("the unsaved part containing that sketch is active")]
 #[given("the unsaved modified part is active")]
 fn native_fixtures_active_modified_part(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
+    ops::assert_active_doc_type(world, "part", "native_fixtures_active_modified_part");
 }
 
 #[given("a saved part is active in the MCAD Software")]
 fn save_as_commands_saved_part_active(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
+    ops::open_fixture_and_record(world, "fixtures/cad/blank-metric-part.opd");
 }
 
 #[when("I open the application menu")]
 #[when("the user opens the application menu")]
 fn save_as_commands_open_app_menu(world: &mut BddWorld) {
-    ops::click_control(world, "Open");
+    ops::click_control(world, "File");
+    expect::text_shown(world, &["Save As"]);
 }
 
 #[when("I expand Save As")]
 #[when("the user expands Save As")]
 fn save_as_commands_expand_save_as(world: &mut BddWorld) {
-    ops::click_control(world, "Save As");
+    let row = crate::steps::shell::live_controls::await_menu_row(world, "Save As");
+    let pt = crate::steps::shell::live_controls::center(&row);
+    world.hover_at(pt).expect("hover Save As submenu");
+    std::thread::sleep(std::time::Duration::from_millis(120));
 }
 
 #[then("the menu offers Save As and Save Copy As")]

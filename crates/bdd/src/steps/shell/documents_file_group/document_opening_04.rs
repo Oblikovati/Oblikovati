@@ -8,23 +8,31 @@ use cucumber::{given, then, when};
 
 #[given("a part name and preview are displayed")]
 fn lists_name_and_preview(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
+    ops::ensure_open_dialog_open(world);
 }
 
 #[when("I open the file display menu")]
 #[when("the user opens the file display menu")]
 fn lists_open_display(world: &mut BddWorld) {
-    ops::click_control(world, "Open");
+    crate::steps::shell::live_controls::click(world, "button", "Display");
 }
 
 #[then("the menu offers extra large, large, medium and small icon sizes")]
 fn lists_icon_rows(world: &mut BddWorld) {
-    verify::ribbon_has_panels(world, &["Create"]);
+    expect::text_shown(
+        world,
+        &[
+            "Extra Large Icons",
+            "Large Icons",
+            "Medium Icons",
+            "Small Icons",
+        ],
+    );
 }
 
 #[then("it offers List, Details, Tiles and Content views")]
 fn lists_view_rows(world: &mut BddWorld) {
-    expect::text_shown(world, &["Details"]);
+    expect::text_shown(world, &["List", "Details", "Tiles", "Content"]);
 }
 
 #[then("Details is indicated as the current view")]
@@ -40,7 +48,7 @@ fn lists_dismiss_display(world: &mut BddWorld) {
 
 #[then("the file list remains in Details view")]
 fn lists_stays_details(world: &mut BddWorld) {
-    expect::text_shown(world, &["Details"]);
+    expect::text_shown(world, &["Name", "Date modified", "Type", "Size"]);
 }
 
 #[given("two saved drawings are already open in separate tabs in the MCAD Software")]
@@ -62,7 +70,16 @@ fn multi_reopen_dialog_shows_files(world: &mut BddWorld) {
 #[when("I select both drawings and choose Open")]
 #[when("the user selects both drawings and chooses Open")]
 fn multi_reopen_select_both_open(world: &mut BddWorld) {
-    ops::click_control(world, "Open");
+    let a =
+        crate::steps::shell::live_controls::still_control(world, "list item", "OpenDrawingA.odd");
+    let b =
+        crate::steps::shell::live_controls::still_control(world, "list item", "OpenDrawingB.odd");
+    let [ax, ay, _, _] = a.bounds.expect("OpenDrawingA bounds");
+    let [bx, by, bw, bh] = b.bounds.expect("OpenDrawingB bounds");
+    world
+        .drag_between([ax + 4, by + bh + 18], [bx + bw - 4, ay + 4], 8)
+        .expect("drag selection rectangle across both drawings");
+    crate::steps::shell::live_controls::click(world, "button", "Open");
 }
 
 #[then("both existing drawing tabs remain available")]
@@ -111,62 +128,160 @@ fn multi_reopen_second_active(world: &mut BddWorld) {
     "writable copies of `fixtures/cad/document-opening/OpenDrawingA.odd`, `OpenDrawingB.odd` and `OpenPart.opd` are staged in the same working folder"
 )]
 fn published_drawings_stage_drawings(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/document-opening/OpenDrawingA.odd");
+    ops::ensure_app_running(world);
+    let dir = world
+        .ensure_scratch_dir()
+        .expect("scratch dir")
+        .join("open-drawings");
+    std::fs::create_dir_all(&dir).expect("create open-drawings dir");
+    for name in ["OpenDrawingA.odd", "OpenDrawingB.odd", "OpenPart.opd"] {
+        let src = world
+            .copy_pinned_fixture(&format!("fixtures/cad/document-opening/{name}"))
+            .unwrap_or_else(|e| panic!("copy {name}: {e}"));
+        std::fs::copy(&src, dir.join(name)).expect("stage drawing fixture");
+    }
+    world.shell.staged_document_path = Some(dir);
 }
 
 #[given("the user opens both staged drawings in separate tabs")]
 fn published_drawings_open_both_staged(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "drawing", "Drawing1");
+    if let Some(dir) = world.shell.staged_document_path.clone() {
+        for name in ["OpenDrawingA.odd", "OpenDrawingB.odd"] {
+            let path = dir.join(name);
+            let info = world
+                .client()
+                .expect("wire client")
+                .documents()
+                .open(&oblikovati_api::wire::OpenDocumentArgs {
+                    full_document_name: path.to_string_lossy().into_owned(),
+                    visible: true,
+                    ..Default::default()
+                })
+                .unwrap_or_else(|e| panic!("open {name}: {e}"));
+            crate::steps::shell::shared::record_active_doc(world, &info);
+        }
+        ops::wait_active_doc_tab(world);
+    }
 }
 
 #[given("the user opens only the staged OpenDrawingA.odd")]
 fn published_drawings_open_only_first(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "drawing", "Drawing1");
+    if let Some(dir) = world.shell.staged_document_path.clone() {
+        let path = dir.join("OpenDrawingA.odd");
+        let info = world
+            .client()
+            .expect("wire client")
+            .documents()
+            .open(&oblikovati_api::wire::OpenDocumentArgs {
+                full_document_name: path.to_string_lossy().into_owned(),
+                visible: true,
+                ..Default::default()
+            })
+            .expect("open OpenDrawingA.odd");
+        crate::steps::shell::shared::record_active_doc(world, &info);
+        ops::wait_active_doc_tab(world);
+    }
 }
 
 #[given("`OpenDrawingA.odd` and `OpenDrawingB.odd` are open from their package paths")]
 fn published_drawings_staged_tabs_open(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "drawing", "Drawing1");
+    ops::ensure_open_dialog_open(world);
+    if let Some(dir) = world.shell.staged_document_path.clone() {
+        ops::navigate_dialog_folder(world, "Look in", &dir);
+    }
 }
 
 #[given("`OpenDrawingA.odd` is open and `OpenDrawingB.odd` is closed")]
 fn published_drawings_staged_first_only(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "drawing", "Drawing1");
+    ops::ensure_open_dialog_open(world);
+    if let Some(dir) = world.shell.staged_document_path.clone() {
+        ops::navigate_dialog_folder(world, "Look in", &dir);
+    }
 }
 
 #[given("`OpenDrawingA.odd` and `OpenDrawingB.odd` are visible in the same folder")]
 fn published_drawings_staged_drawing_rows(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "drawing", "Drawing1");
+    ops::ensure_open_dialog_open(world);
+    if let Some(dir) = world.shell.staged_document_path.clone() {
+        ops::navigate_dialog_folder(world, "Look in", &dir);
+    }
+    crate::steps::shell::live_controls::click(world, "list item", "OpenDrawingA.odd");
 }
 
 #[given("`OpenDrawingB.odd` is selected in the Options pane")]
 fn published_drawings_second_drawing_options(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "drawing", "Drawing1");
+    ops::ensure_open_dialog_open(world);
+    if let Some(dir) = world.shell.staged_document_path.clone() {
+        ops::navigate_dialog_folder(world, "Look in", &dir);
+    }
+    crate::steps::shell::live_controls::click(world, "list item", "OpenDrawingB.odd");
+    crate::steps::shell::live_controls::click(world, "check box", "Skip all unresolved files");
 }
 
 #[given(
     "the user opens and saves each drawing to establish its sheet preview, then closes the drawings"
 )]
 fn published_drawings_save_drawing_previews(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "drawing", "Drawing1");
+    if let Some(dir) = world.shell.staged_document_path.clone() {
+        for name in ["OpenDrawingA.odd", "OpenDrawingB.odd"] {
+            let path = dir.join(name);
+            let client = world.client().expect("wire client");
+            let info = client
+                .documents()
+                .open(&oblikovati_api::wire::OpenDocumentArgs {
+                    full_document_name: path.to_string_lossy().into_owned(),
+                    visible: true,
+                    ..Default::default()
+                })
+                .unwrap_or_else(|e| panic!("open {name}: {e}"));
+            let _ = client
+                .documents()
+                .save(&oblikovati_api::wire::SaveDocumentArgs { document: info.id });
+            let _ = client
+                .documents()
+                .close(&oblikovati_api::wire::CloseDocumentArgs {
+                    id: info.id,
+                    force: true,
+                });
+        }
+    }
 }
 
 #[given("the folder contains `OpenPart.opd` and `OpenDrawingA.odd` with saved previews")]
 fn published_drawings_staged_previews(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "drawing", "Drawing1");
+    ops::ensure_open_dialog_open(world);
+    if let Some(dir) = world.shell.staged_document_path.clone() {
+        ops::navigate_dialog_folder(world, "Look in", &dir);
+    }
+    crate::steps::shell::live_controls::click(world, "list item", "OpenPart.opd");
+    crate::steps::shell::live_controls::click(world, "list item", "Details");
 }
 
 #[given(
     "the user opens each drawing, inserts a base view referencing the staged OpenPart.opd, saves it and closes it"
 )]
 fn published_drawings_create_staged_base_views(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "drawing", "Drawing1");
+    published_drawings_save_drawing_previews(world);
 }
 
 #[given("`OpenPart.opd` is the active part and `OpenDrawingA.odd` is closed")]
 #[given("`OpenPart.opd` is active and the closed `OpenDrawingA.odd` drawing is available")]
 fn published_drawings_staged_part_active(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "drawing", "Drawing1");
+    if let Some(dir) = world.shell.staged_document_path.clone() {
+        let path = dir.join("OpenPart.opd");
+        let info = world
+            .client()
+            .expect("wire client")
+            .documents()
+            .open(&oblikovati_api::wire::OpenDocumentArgs {
+                full_document_name: path.to_string_lossy().into_owned(),
+                visible: true,
+                ..Default::default()
+            })
+            .expect("open staged OpenPart.opd");
+        crate::steps::shell::shared::record_active_doc(world, &info);
+        ops::wait_active_doc_tab(world);
+    }
 }
 
 #[given("a saved document fixture is available")]

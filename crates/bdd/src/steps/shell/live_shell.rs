@@ -241,7 +241,8 @@ fn given_no_physical_property_update(world: &mut BddWorld) {
 // from the AccessKit tree instead of a local flag (PR #4375 review).
 fn when_right_click_body_browser(world: &mut BddWorld) {
     let body = first_body_name(world);
-    crate::steps::shell::shared::right_click_control(world, &body);
+    crate::steps::shell::browser_tree::tree::set_open(world, ["Solid Bodies", &body], true);
+    crate::steps::shell::browser_tree::tree::open_menu(world, &body);
 }
 
 #[when("the user chooses Properties")]
