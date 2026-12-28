@@ -132,7 +132,7 @@ const ANGLE_AXIS_FIELDS: &[FieldBlueprint] = &[
         id: "angle",
         label: "Angle",
         dimension: Dimension::Angle,
-        default_expr: "45 deg",
+        default_expr: "90 deg",
     },
     FieldBlueprint::Choice {
         id: "direction",

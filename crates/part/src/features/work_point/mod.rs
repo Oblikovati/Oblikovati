@@ -115,7 +115,7 @@ pub(crate) const AT_REFERENCE_SPEC: PartSliceSpec = PartSliceSpec {
         primary_word: "POINTATREF",
         aliases: &["WPREF"],
         syntax: "POINTATREF (point)",
-        prompt: "Select reference point or vertex",
+        prompt: "Select reference point, vertex, torus, or sphere",
         options: &[],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,

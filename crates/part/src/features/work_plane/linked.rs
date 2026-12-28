@@ -99,7 +99,7 @@ pub(crate) const TANGENT_SPEC: PartSliceSpec = PartSliceSpec {
         alias: "WPTG",
         primary_word: "TANPLANE",
         syntax: "TANPLANE (face) (plane, axis, edge, or point)",
-        prompt: "Select a round face, and a plane, an axis, an edge, or a point",
+        prompt: "Select a surface or round face, and a plane, axis, edge, or point",
         ..MIDPLANE_META
     },
     sections: &[open_section(
