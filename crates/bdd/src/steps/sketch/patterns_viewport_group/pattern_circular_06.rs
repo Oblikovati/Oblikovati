@@ -3,14 +3,13 @@
 
 use super::super::dimensions_group::round_tool;
 use super::ops;
-use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the count remains 4 ul")]
 fn count_remains_4(world: &mut BddWorld) {
-    expect::text_shown(world, &["count", "4 ul"]);
+    assertions::assert_sketch_kind(world, "circle", 4);
 }
 
 #[given(

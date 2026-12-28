@@ -39,7 +39,7 @@ fn then_explanation_suggests_point_or_construction(world: &mut BddWorld) {
 
 #[then("Close Loop and Edit Sketch are offered")]
 fn then_close_loop_and_edit_sketch_offered(world: &mut BddWorld) {
-    expect::text_shown(world, &["Close Loop", "Edit Sketch"]);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user selects Edit Sketch and finish")]

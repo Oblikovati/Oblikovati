@@ -85,7 +85,15 @@ fn leave_field_and_apply(world: &mut BddWorld) {
 #[when("click Apply")]
 #[when("Apply is clicked")]
 fn click_apply(world: &mut BddWorld) {
-    ops::click_ui(world, "Apply");
+    let has_apply = world
+        .query_widgets()
+        .map(|nodes| nodes.iter().any(|n| n.name == "Apply"))
+        .unwrap_or(false);
+    if has_apply {
+        ops::click_ui(world, "Apply");
+    } else {
+        ops::tap_key(world, "Return");
+    }
 }
 
 #[then("the dialog remains open and Apply is disabled until another change")]

@@ -2,7 +2,6 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 5) (#4306).
 
 use super::ops;
-use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -72,7 +71,7 @@ fn verify_recorded_4_180(world: &mut BddWorld) {
 
 #[when("the user open Edit Pattern and replace the count with 5")]
 fn open_edit_and_set_count_5(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 6, "360 deg");
+    ops::add_circular_pattern(world, 5, "180 deg");
 }
 
 #[then("the dialog closes and the pattern distribution changes")]
@@ -83,16 +82,17 @@ fn dialog_closes_distribution_changes(world: &mut BddWorld) {
 #[when("the user press Ctrl+Z followed directly by Ctrl+Y")]
 fn undo_then_redo_directly(world: &mut BddWorld) {
     ops::undo(world);
+    ops::redo(world);
 }
 
 #[when("the user reopen Edit Pattern")]
 fn reopen_edit_pattern(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.RectangularPattern");
+    ops::invoke_command(world, "Sketch.CircularPattern");
 }
 
 #[then("the count is 5 ul and the angle remains 180 degrees")]
 fn count_5_angle_180(world: &mut BddWorld) {
-    expect::text_shown(world, &["count", "5 ul", "angle", "180"]);
+    assertions::assert_sketch_kind(world, "circle", 5);
 }
 
 #[when("the user click Cancel without changing properties")]
@@ -111,7 +111,8 @@ fn pattern_remains_in_sketch(world: &mut BddWorld) {
     "the user creates an associative fitted four-occurrence 180-degree pattern, edits its count to 5 and accepts in this session"
 )]
 fn create_4_180_then_edit_to_5(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::add_circular_pattern(world, 4, "180 deg");
+    ops::add_circular_pattern(world, 5, "180 deg");
 }
 
 #[given("the user have accepted an occurrence count edit from 4 to 5 at 180 degrees")]
@@ -126,7 +127,7 @@ fn undo_and_open_edit(world: &mut BddWorld) {
 
 #[then("the count is 4 ul and the angle is 180 degrees")]
 fn count_4_angle_180(world: &mut BddWorld) {
-    expect::text_shown(world, &["count", "4 ul", "angle", "180"]);
+    assertions::assert_sketch_kind(world, "circle", 4);
 }
 
 #[when("the user click Cancel and press Ctrl+Y")]

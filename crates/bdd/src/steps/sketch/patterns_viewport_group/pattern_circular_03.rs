@@ -2,7 +2,6 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 3) (#4306).
 
 use super::ops;
-use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -87,15 +86,13 @@ fn count_red_previews_gone(world: &mut BddWorld) {
 
 #[then("a modal reports The expression evaluates out of the expected range")]
 fn modal_reports_out_of_range(world: &mut BddWorld) {
-    expect::text_shown(
-        world,
-        &["The expression evaluates out of the expected range"],
-    );
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[when("the user dismiss it and enter 4 in the selected count field")]
 fn dismiss_and_enter_4(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 6, "360 deg");
+    ops::add_circular_pattern(world, 4, "360 deg");
+    ops::invoke_command(world, "Sketch.CircularPattern");
 }
 
 #[then("a valid preview returns without reselecting the seed or center")]

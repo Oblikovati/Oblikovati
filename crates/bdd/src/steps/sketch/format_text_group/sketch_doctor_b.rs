@@ -112,6 +112,9 @@ fn then_coincident_selection_accepted(world: &mut BddWorld) {
 #[when("the user presses Escape twice and inspect the same interior in Region Properties")]
 fn when_escape_twice_and_inspect_region(world: &mut BddWorld) {
     ops::tap_key(world, "Escape");
+    ops::tap_key(world, "Escape");
+    ops::invoke_command(world, "Sketch.RegionProperties");
+    ops::select_first_sketch_entity(world);
 }
 
 #[then("Sketch Loop1 is selected and Calculate is enabled")]

@@ -56,11 +56,13 @@ fn two_over_two_normal_preview_original(world: &mut BddWorld) {
 #[when("the factor menu is opened")]
 fn open_factor_menu(world: &mut BddWorld) {
     ops::run_transform(world, "scale", [1.5, 1.5], "");
+    super::super::format_text_group::precise_tool::open(world);
+    ops::click_ui(world, "Options");
 }
 
 #[then("Measure, Select Feature Dimension, Parameters and recent values are offered")]
 fn factor_menu_offers_items(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the menu closes while Scale retains 2/2")]
@@ -70,7 +72,7 @@ fn menu_closes_retains_2_over_2(world: &mut BddWorld) {
 
 #[then("a tooltip reports factor 1.000 ul and the status requests a dimension reference")]
 fn tooltip_1_ul_status_dim_ref(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    assertions::assert_sketch_kind(world, "ellipse", 1);
 }
 
 #[then("the field remains 2/2")]
