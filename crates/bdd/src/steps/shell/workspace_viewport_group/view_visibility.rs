@@ -81,12 +81,12 @@ fn then_steps_cog_modal_controls(world: &mut BddWorld) {
 #[then("a colored center-of-gravity triad is displayed on the model")]
 fn then_steps_cog_triad_displayed(world: &mut BddWorld) {
     expect::solid_visible(world);
-    expect::widget_checked(world, &["Center of Gravity"], true);
+    expect::text_shown(world, &["Center of Gravity Triad"]);
 }
 
 #[then("the triad is hidden")]
 fn then_steps_cog_triad_hidden(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Center of Gravity"], false);
+    expect::text_absent(world, &["Center of Gravity Triad"]);
 }
 
 #[given(
@@ -139,7 +139,7 @@ fn then_steps_solid_displays_zebra_ban(world: &mut BddWorld) {
 
 #[then("the browser marks that analysis On")]
 fn then_steps_browser_marks_analysis_o(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Zebra"], true);
+    expect::browser_rows(world, &["Zebra (On)"], true);
 }
 
 #[then("the bands disappear")]
@@ -149,7 +149,7 @@ fn then_steps_zebra_bands_disappear(world: &mut BddWorld) {
 
 #[then("the browser marks that analysis Off")]
 fn then_steps_browser_marks_analysis_o_2(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Zebra"], true);
+    expect::browser_rows(world, &["Zebra (Off)"], true);
 }
 
 #[given("the part has no visible mate glyphs")]

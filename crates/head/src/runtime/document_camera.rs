@@ -64,6 +64,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.sketches.show(None);
         self.frame.annotations.clear();
         self.frame.browser_rows.clear();
+        self.frame.cog_updated = false;
+        self.frame.cog_visible = false;
         self.frame.window_title = "Oblikovati".into();
         self.frame.scene_dirty = true;
     }
@@ -76,6 +78,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.refresh_sketch_annotations();
         self.refresh_measure_report();
         self.frame.browser_rows = scene_upload::build_browser_rows(&snapshot.browser_features);
+        self.sync_analysis_browser_row();
         self.frame.window_title = format!("{} - Oblikovati", snapshot.title);
         self.name_front_window();
         self.frame.scene_dirty = true;

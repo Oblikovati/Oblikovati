@@ -57,6 +57,49 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some((pixels?, color, name))
         });
         commands.gizmo_lines = lines.collect();
+        if self.frame.cog_visible {
+            self.append_cog_triad_lines(commands, &scale, &pixel);
+        }
+    }
+
+    fn append_cog_triad_lines(
+        &self,
+        commands: &mut GuiCommandState,
+        scale: &PixelScale,
+        pixel: &impl Fn(&[f64; 3]) -> Option<[i32; 2]>,
+    ) {
+        let center = self.frame.scene_bounds.map_or([0.0, 0.0, 0.0], |[lo, hi]| {
+            [
+                0.5 * (lo[0] + hi[0]),
+                0.5 * (lo[1] + hi[1]),
+                0.5 * (lo[2] + hi[2]),
+            ]
+        });
+        let arm = (scale.at(center) * 36.0).max(1.0);
+        let axes = [
+            (
+                [center[0] + arm, center[1], center[2]],
+                [0.92, 0.25, 0.25, 1.0],
+                "Center of Gravity Triad",
+            ),
+            (
+                [center[0], center[1] + arm, center[2]],
+                [0.25, 0.85, 0.35, 1.0],
+                "",
+            ),
+            (
+                [center[0], center[1], center[2] + arm],
+                [0.28, 0.56, 0.96, 1.0],
+                "",
+            ),
+        ];
+        for (tip, color, label) in axes {
+            if let (Some(p0), Some(p1)) = (pixel(&center), pixel(&tip)) {
+                commands
+                    .gizmo_lines
+                    .push((vec![p0, p1], color, label.to_owned()));
+            }
+        }
     }
 
     pub(super) fn pixel_scale(&self) -> Result<PixelScale, String> {

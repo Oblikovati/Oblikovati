@@ -112,6 +112,10 @@ pub(super) struct RuntimeFrameState {
     pub(super) analysis: Option<super::relationships::ConflictAnalysis>,
     /// Last active surface diagnostic shading mode remembered across View.Analysis off/on toggles.
     pub(super) last_analysis_mode: Option<String>,
+    /// Whether Center of Gravity has been updated for the active document.
+    pub(super) cog_updated: bool,
+    /// Whether the Center of Gravity triad overlay is currently visible.
+    pub(super) cog_visible: bool,
     pub(super) bill: Option<super::bill_window::BillWindow>,
     pub(super) pattern: Option<super::component_pattern::PatternWindow>,
     pub(super) pointed: super::pointed_component::PointedComponent,

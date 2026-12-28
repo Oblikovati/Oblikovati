@@ -15,6 +15,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match command {
             "Tools.CommandBar" | "View.CommandWindow" => self.toggle_command_window(),
             "View.Analysis" => self.toggle_analysis_visibility()?,
+            "View.CenterOfGravity" => self.toggle_center_of_gravity(),
+            "View.CenterOfGravity.Confirm" => self.confirm_center_of_gravity_update(),
             "View.ConstructionSurfaces" => {
                 self.status_message = "Construction Surfaces visibility toggled".into();
             }
@@ -29,6 +31,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let open = !window.is_open();
         window.set_open(open);
         self.status_message = format!("Command Window is {}", shown_text(open));
+    }
+
+    fn toggle_center_of_gravity(&mut self) {
+        if self.frame.cog_visible {
+            self.frame.cog_visible = false;
+            self.status_message = "Center of Gravity is hidden".into();
+        } else if !self.frame.cog_updated {
+            self.frame.sheet_notice = Some(oblikovati_gui::GuiSheetNotice {
+                title: "Center of Gravity",
+                text: "The center of gravity is out of date. Update now?".into(),
+                answer: "OK",
+            });
+            self.status_message = "Update Center of Gravity?".into();
+        } else {
+            self.frame.cog_visible = true;
+            self.status_message = "Center of Gravity is visible".into();
+        }
+    }
+
+    fn confirm_center_of_gravity_update(&mut self) {
+        self.frame.sheet_notice = None;
+        self.frame.cog_updated = true;
+        self.frame.cog_visible = true;
+        self.status_message = "Center of Gravity updated and visible".into();
     }
 
     /// Hide all sketches when one is visible, else show all of them, as one undo step.
