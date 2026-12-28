@@ -73,7 +73,14 @@ fn chooser_details_metric_part_details_shown(world: &mut BddWorld) {
 #[when("the user clicks the Size column header")]
 #[when("I click the Size column header again")]
 fn chooser_details_click_size(world: &mut BddWorld) {
-    ops::click_control(world, "Size");
+    let header = crate::steps::shell::live_controls::eventually("Size column header", || {
+        let nodes = crate::steps::shell::live_controls::nodes(world);
+        nodes
+            .into_iter()
+            .find(|n| matches!(n.name.as_str(), "Size" | "Size ^" | "Size v"))
+            .ok_or_else(|| "Size column header not found in chooser details view".to_owned())
+    });
+    crate::steps::shell::live_controls::click_node(world, &header);
 }
 
 #[given("the Size column is not the active sort column")]
@@ -82,12 +89,19 @@ fn chooser_details_size_not_active(world: &mut BddWorld) {
 }
 
 fn assert_part_template_sizes_ordered(world: &BddWorld, ascending: bool) {
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
     let header = if ascending { "Size ^" } else { "Size v" };
-    assert!(
-        nodes.iter().any(|n| n.name == header),
-        "expected {header:?} sort column header in chooser details view"
-    );
+    let nodes = crate::steps::shell::live_controls::eventually("chooser sort header", || {
+        let nodes = world
+            .query_widgets()
+            .map_err(|e| format!("query AccessKit widgets: {e}"))?;
+        if nodes.iter().any(|n| n.name == header) {
+            Ok(nodes)
+        } else {
+            Err(format!(
+                "expected {header:?} sort column header in chooser details view"
+            ))
+        }
+    });
     let sizes: Vec<u64> = nodes
         .iter()
         .skip_while(|n| !(n.role == "tree item" && n.name == "Part"))

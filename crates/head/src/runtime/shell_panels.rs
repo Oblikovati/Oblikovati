@@ -29,6 +29,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.dismiss_all_domain_panels(true);
         self.shell.open_shell_panel(kind);
         match kind {
+            ShellPanelKind::Projects => self.fill_projects_panel(),
             ShellPanelKind::SketchOptions => self.fill_sketch_options_panel(),
             ShellPanelKind::MaterialAppearanceBrowser => self.fill_asset_panel(""),
             ShellPanelKind::ApplicationOptions => self.fill_application_options_panel(),
@@ -37,6 +38,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.set_shell_status(kind.status_prompt().to_owned());
         ShellPanelAction::Opened(kind)
+    }
+
+    fn fill_projects_panel(&mut self) {
+        let project = self.workspace.project();
+        let name = project.name().to_owned();
+        let root = project
+            .root()
+            .or_else(|| project.file())
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_else(|| ".".into());
+        let _ = self
+            .shell
+            .property_panel_mut()
+            .edit_field("project_name", PanelValue::Text(name));
+        let _ = self
+            .shell
+            .property_panel_mut()
+            .edit_field("workspace_path", PanelValue::Text(root));
     }
 
     /// Select a named tab or section inside the active declarative shell panel.

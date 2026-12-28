@@ -399,6 +399,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .load_project_file(&project)
                 .map_err(|e| format!("{}: {e}", project.display()))?;
         }
+        if let Some(project_file) = self.workspace.project().file().map(Path::to_path_buf)
+            && let Some(options) = self.frame.prompt_prefs_path.as_deref()
+        {
+            let _ = super::prompt_preferences::save_section(
+                options,
+                "active_project_file",
+                &project_file,
+            );
+        }
         for doc_path in documents {
             self.workspace
                 .open_document(&doc_path, &self.version, &mut self.guids)

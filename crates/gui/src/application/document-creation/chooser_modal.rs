@@ -7,10 +7,32 @@ use imgui::{Condition, Key, Ui};
 
 const TITLE: &str = "New document";
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum ProjectsReturn {
+    #[default]
+    None,
+    WaitingForOpen,
+    WaitingForClose,
+}
+
 impl TemplateChooser {
     pub(crate) fn request(&mut self) {
         self.clear_gallery_navigation();
         self.requested = true;
+    }
+
+    pub(crate) fn sync_projects_panel(&mut self, projects_open: bool) {
+        match self.projects_return {
+            ProjectsReturn::None => {}
+            ProjectsReturn::WaitingForOpen if projects_open => {
+                self.projects_return = ProjectsReturn::WaitingForClose;
+            }
+            ProjectsReturn::WaitingForClose if !projects_open => {
+                self.projects_return = ProjectsReturn::None;
+                self.request();
+            }
+            ProjectsReturn::WaitingForOpen | ProjectsReturn::WaitingForClose => {}
+        }
     }
 
     pub(crate) fn panel(
@@ -39,6 +61,9 @@ impl TemplateChooser {
             self.clear_gallery_navigation();
             return;
         };
+        if self.selected.is_none() {
+            self.restore_project_selection(state);
+        }
         self.contents(ui, state, icons);
         self.buttons(ui, state, actions);
     }
@@ -71,4 +96,22 @@ fn dialog_geometry(ui: &Ui) {
     ];
     let position = std::array::from_fn(|axis| (ui.io().display_size[axis] - size[axis]) * 0.5);
     crate::widget_abi::window_geometry(ui, position, size, Condition::Appearing);
+}
+
+pub(super) fn draw_projects_button(
+    ui: &Ui,
+    state: &GuiCommandState,
+    actions: &mut Vec<GuiShellAction>,
+) -> bool {
+    let enabled = !state.transaction_open;
+    ui.same_line();
+    let disabled = ui.begin_disabled(!enabled);
+    let pressed = crate::widget_abi::button(ui, "Projects", [0.; 2]);
+    crate::accessibility::record_button(ui, "Projects", enabled);
+    drop(disabled);
+    if pressed && enabled {
+        actions.push(crate::ShellPanelKind::Projects.open_action());
+        return true;
+    }
+    false
 }

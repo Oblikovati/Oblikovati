@@ -264,6 +264,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut output =
             self.render_shell_frame((extent, framebuffer_scale, delta_seconds), &gui_events)?;
         self.apply_frame_output(&output);
+        self.persist_selected_template();
         self.finish_frame(loads, delta_seconds, &mut output);
         Ok(output)
     }

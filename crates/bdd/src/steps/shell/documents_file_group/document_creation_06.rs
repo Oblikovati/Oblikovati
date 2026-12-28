@@ -8,8 +8,16 @@ use cucumber::{given, then, when};
 
 #[given("the user selects the `Standard (mm)` assembly template and displays its details")]
 fn project_inspection_select_root_assembly_template(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::ensure_template_chooser_open(world);
+    ops::select_template_tile(
+        world,
+        &[
+            "Standard (mm).oad",
+            "Standard (mm).iam",
+            "Standard metric assembly",
+        ],
+    );
+    expect::text_shown(world, &["Document type:", "Length:"]);
 }
 
 #[then("the fixture project name and location are listed")]

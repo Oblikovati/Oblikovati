@@ -92,6 +92,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let root = spec_text(spec, "workspace_path")
             .filter(|s| !s.trim().is_empty())
             .unwrap_or(".");
+        let current = self.workspace.project();
+        let current_root = current
+            .root()
+            .or_else(|| current.file())
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_else(|| ".".into());
+        if current.name() == name && current_root == root {
+            return format!("Applied Projects ({name})");
+        }
         let mut project = DesignProject::new(name, root);
         project.add_search_path(root);
         *self.workspace.project_mut() = project;

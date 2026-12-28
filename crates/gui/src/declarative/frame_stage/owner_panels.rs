@@ -51,6 +51,12 @@ impl FrameStage<'_> {
     }
 
     fn draw_options(&mut self) {
+        let projects_open =
+            self.surfaces.shell_panels.active_panel() == Some(crate::ShellPanelKind::Projects);
+        self.panels
+            .document_files
+            .templates
+            .sync_projects_panel(projects_open);
         let (ui, commands, icons) = (self.ui, &self.request.commands, self.icons);
         self.panels
             .document_files

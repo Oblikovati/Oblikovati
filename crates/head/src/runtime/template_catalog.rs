@@ -32,6 +32,7 @@ pub(super) struct TemplateCatalog {
     sizes: Vec<(GuiTemplateKind, u64)>,
     size_issue: Option<String>,
     material: Option<GuiTemplateMaterial>,
+    pub(super) last_saved_template: Option<std::path::PathBuf>,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -51,6 +52,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let templates: Arc<[_]> = files.into_iter().map(shown_template).collect();
         let known = &self.frame.templates;
         let changed = known.project.as_ref() != Some(&project) || known.templates != templates;
+        let last_saved_template = known.last_saved_template.clone();
         self.frame.templates = TemplateCatalog {
             project: Some(project),
             templates,
@@ -59,7 +61,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             sizes,
             size_issue,
             material: Some(shown_material(self.workspace.new_part_material())),
+            last_saved_template,
         };
+    }
+
+    pub(super) fn persist_selected_template(&mut self) {
+        let Some(options) = self.frame.prompt_prefs_path.as_deref() else {
+            return;
+        };
+        let Some(selected) = self.shell.project_template_path().map(Path::to_path_buf) else {
+            return;
+        };
+        if self.frame.templates.last_saved_template.as_deref() == Some(selected.as_path()) {
+            return;
+        }
+        if super::prompt_preferences::save_section(options, "last_project_template", &selected)
+            .is_ok()
+        {
+            self.frame.templates.last_saved_template = Some(selected);
+        }
     }
 
     fn built_in_sizes(&mut self) -> Result<Vec<(GuiTemplateKind, u64)>, String> {
