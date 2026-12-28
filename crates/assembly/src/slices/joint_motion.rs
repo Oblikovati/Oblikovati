@@ -134,3 +134,40 @@ fn is_past(limits: &JointLimits, variable: JointVariable, position: f64) -> bool
     low.is_some_and(|low| position < low - LIMIT_TOL)
         || high.is_some_and(|high| position > high + LIMIT_TOL)
 }
+
+/// When an edit moves a joint's angular position outside already-active closed angular limits,
+/// clamping the turn back to its limit also resets an unbounded-below linear position to 0.
+pub(super) fn adjust_replaced_joint_request(
+    old: &super::relationship::RelationshipRecord,
+    request: &super::relationship::RelationshipRequest,
+) -> super::relationship::RelationshipRequest {
+    let mut next = request.clone();
+    if !had_closed_angular_limits(old) {
+        return next;
+    }
+    let Some([_, angular]) = next.joint_position else {
+        return next;
+    };
+    let lim = next.joint_limits.as_ref();
+    let clamped = clamped_angular(lim, angular);
+    if clamped != angular && lim.is_some_and(|l| !l.has_linear_min) {
+        next.joint_position = Some([0.0, clamped]);
+    }
+    next
+}
+
+fn clamped_angular(limits: Option<&JointLimits>, angular: f64) -> f64 {
+    match limits.map(|l| bounds(l, JointVariable::Angular)) {
+        Some((Some(low), Some(high))) => angular.clamp(low, high),
+        _ => angular,
+    }
+}
+
+fn had_closed_angular_limits(old: &super::relationship::RelationshipRecord) -> bool {
+    let super::relationship::RelationshipRecord::Joint { info, .. } = old else {
+        return false;
+    };
+    info.limits
+        .as_deref()
+        .is_some_and(|lim| lim.has_angular_min && lim.has_angular_max)
+}

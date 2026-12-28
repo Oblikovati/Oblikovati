@@ -60,6 +60,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
 /// The words for one side. A saved relationship has no item, thus its entity gives the words.
 fn shape_word<'a>(entity: &'a str, item: &str) -> &'a str {
+    if entity.starts_with("ucs/") {
+        return "UCS";
+    }
     if OriginItem::ALL.iter().any(|it| it.label() == entity) {
         return entity;
     }
@@ -81,6 +84,9 @@ fn item_reference(item: &str) -> Result<ConstraintGeomRef, String> {
         occurrence,
         entity: entity.to_owned(),
     };
+    if let Some(ucs_ref) = ucs_item_reference(item) {
+        return Ok(ucs_ref);
+    }
     match ModelItem::of(item) {
         ModelItem::Origin(origin) => Ok(of(0, origin.label())),
         ModelItem::WorkFeature(..) => Ok(of(0, item)),
@@ -89,6 +95,26 @@ fn item_reference(item: &str) -> Result<ConstraintGeomRef, String> {
         }
         _ => geometry_ref(item),
     }
+}
+
+/// Parses `ucs/<id>` (assembly UCS) or `occurrence/<occ>/ucs/<id>` (component UCS).
+fn ucs_item_reference(item: &str) -> Option<ConstraintGeomRef> {
+    if let Some(entity) = ucs_entity(item) {
+        return Some(ConstraintGeomRef {
+            occurrence: 0,
+            entity,
+        });
+    }
+    let (occ_str, tail) = item.strip_prefix("occurrence/")?.split_once('/')?;
+    Some(ConstraintGeomRef {
+        occurrence: occ_str.parse().ok()?,
+        entity: ucs_entity(tail)?,
+    })
+}
+
+fn ucs_entity(text: &str) -> Option<String> {
+    let id = text.strip_prefix("ucs/")?.split('/').next()?;
+    (!id.is_empty() && id.chars().all(|c| c.is_ascii_digit())).then(|| format!("ucs/{id}"))
 }
 
 /// A type that connects edges cannot keep selected faces, and the other way around.
@@ -113,9 +139,8 @@ pub(super) fn refuses_side(draft: &GuiConstraintDraft, side: &GuiRelationshipSid
     let is_origin_axis = matches!(side.entity.as_str(), "X Axis" | "Y Axis" | "Z Axis");
     let is_center_point = side.entity == "Center Point";
     match draft.kind {
-        GuiConstraintKind::Transitional | GuiConstraintKind::ConstraintSet => {
-            is_origin_plane || is_origin_axis || is_center_point
-        }
+        GuiConstraintKind::ConstraintSet => !side.entity.starts_with("ucs/"),
+        GuiConstraintKind::Transitional => is_origin_plane || is_origin_axis || is_center_point,
         GuiConstraintKind::Insert => {
             is_origin_plane || is_center_point || side.item.contains("/face:")
         }

@@ -350,15 +350,14 @@ fn replace(
     key: RelationshipKey,
     request: &RelationshipRequest,
 ) -> Result<RelationshipKey, DomainError> {
-    let name = match record(doc, key)? {
-        RelationshipRecord::Constraint { info, .. } => info.name,
-        RelationshipRecord::Joint { info, .. } => info.name,
-    };
-    if name.is_empty() || request.name.trim() != name {
-        let made = add(doc, sources, request)?;
-        return take_place(doc, key, made, request);
+    let old = record(doc, key)?;
+    let name = record_name(&old).to_owned();
+    let adjusted = super::joint_motion::adjust_replaced_joint_request(&old, request);
+    if name.is_empty() || adjusted.name.trim() != name {
+        let made = add(doc, sources, &adjusted)?;
+        return take_place(doc, key, made, &adjusted);
     }
-    let mut unnamed = request.clone();
+    let mut unnamed = adjusted;
     unnamed.name.clear();
     replace(doc, sources, key, &unnamed)?;
     rename(doc, key, &name)
