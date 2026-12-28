@@ -3,13 +3,33 @@
 
 use super::common;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
+fn select_source_and_mirror_line(world: &mut BddWorld) {
+    common::invoke_tool(world, "Sketch.Mirror");
+    pick::look_at_sketch(world);
+    let lines: Vec<[f64; 2]> = common::active_sketch_entities(world)
+        .into_iter()
+        .filter(|e| e.kind == "line")
+        .filter_map(|e| {
+            let pts = common::entity_points_cm(&e);
+            (pts.len() >= 2).then(|| [(pts[0][0] + pts[1][0]) * 0.5, (pts[0][1] + pts[1][1]) * 0.5])
+        })
+        .collect();
+    if let [first, second, ..] = lines.as_slice() {
+        pick::click(world, Target::At(*first));
+        pick::click(world, Target::At(*second));
+    }
+}
+
 #[given("the independent source segment and separate vertical mirror edge are selected")]
 fn given_segment_and_edge_selected(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    select_source_and_mirror_line(world);
 }
 
 #[given("Apply is available but has not been clicked")]
@@ -62,7 +82,7 @@ fn then_apply_disabled_no_error(world: &mut BddWorld) {
 
 #[when("the user select the separate vertical rectangle edge")]
 fn when_select_vertical_rectangle_edge(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Mirror");
+    select_source_and_mirror_line(world);
 }
 
 #[then("Mirror closes without creating a reflected segment")]

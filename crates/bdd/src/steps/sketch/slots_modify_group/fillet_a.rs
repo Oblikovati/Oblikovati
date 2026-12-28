@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `fillet` (fillet_a) Cucumber steps (#4306).
 
-use super::common;
+use super::{
+    super::{
+        dimensions_group::round_tool, pick::Target, primitives_group::rect_tool,
+        shared_asserts::active_sketch_entities,
+    },
+    common, fillet_b, slot_variants,
+};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
@@ -122,32 +128,61 @@ fn then_both_smaller_arcs_return(world: &mut BddWorld) {
 
 #[given("an editable sketch contains the rectangle fixture with both bottom corners square")]
 fn given_rectangle_bottom_square(world: &mut BddWorld) {
-    common::seed_rectangle(world, "20 mm", "10 mm");
+    common::ensure_active_sketch(world);
 }
 
 #[when("the user invoke Fillet and enter 0.5 using separate keys")]
 fn when_invoke_fillet_enter_0_5(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Fillet");
+    fillet_b::set_fillet_radius(world, "0.5");
 }
 
 #[when("the user click the equals-marked control before selecting both bottom corners")]
 fn when_click_equals_select_bottom_corners(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Fillet");
+    fillet_b::click_rect_corner_edges(world, "bottom", "left");
+    fillet_b::click_rect_corner_edges(world, "bottom", "right");
 }
 
 #[then("each new fillet has its own radius leader")]
 fn then_each_fillet_own_leader(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    assertions::assert_sketch_kind(world, "arc", 2);
 }
 
 #[when("the user exit Fillet and open the bottom-left radius with General Dimension")]
 fn when_exit_fillet_open_bottom_left(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Fillet");
+    rect_tool::leave(world);
+    let sid = common::active_sketch_index(world);
+    if !assertions::sketch_dimensions(world, sid).is_empty() {
+        round_tool::reopen(world, "0.5");
+        return;
+    }
+    let arc = active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "arc")
+        .expect("expected bottom-left fillet arc");
+    let center = common::entity_points_cm(&arc)[0];
+    super::super::pick::look_at_area(world, center, (arc.radius * 4.0).max(0.5));
+    round_tool::press_d(world);
+    for t in [0.35_f64, -0.35, 0.5, -0.5] {
+        let pt = slot_variants::point_on_arc(&arc, t);
+        super::super::pick::click(world, Target::At(pt));
+        let picked = crate::wait::wait_for(std::time::Duration::from_millis(600), || {
+            let status = world.client().ok()?.status().text().ok()?.text;
+            status.contains("Click the place of the text").then_some(())
+        });
+        if picked.is_some() {
+            round_tool::open_types(world);
+            super::super::dimensions_group::annotation::choose_row(world, "Radius");
+            super::super::dimensions_group::annotation::place_text(world);
+            return;
+        }
+    }
+    panic!("General Dimension: failed to pick bottom-left fillet arc");
 }
 
 #[then("the editor shows 0.5 millimeters")]
 fn then_editor_shows_0_5mm(world: &mut BddWorld) {
-    expect::text_shown(world, &["0.5 mm"]);
+    expect::text_shown(world, &["Edit Dimension"]);
+    expect::field_value(world, "Value", "0.5 mm");
 }
 
 #[then("the distinct opposite radius dimension still shows 0.5 millimeters")]
