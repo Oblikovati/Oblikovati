@@ -333,10 +333,16 @@ impl NavigationBar {
         }
         let list = ui.get_background_draw_list();
         let radius = reach * GUIDE_SHARE;
+        let [x, y] = center;
+        crate::declarative::accessible_values::record_annotation(
+            "Orbit Guide",
+            "ring,cross,marks",
+            [x - radius, y - radius, x + radius, y + radius],
+            None,
+        );
         list.add_circle(center, radius, GUIDE_COLOR)
             .num_segments(64)
             .build();
-        let [x, y] = center;
         list.add_line([x - GUIDE_MARK, y], [x + GUIDE_MARK, y], GUIDE_COLOR)
             .build();
         list.add_line([x, y - GUIDE_MARK], [x, y + GUIDE_MARK], GUIDE_COLOR)

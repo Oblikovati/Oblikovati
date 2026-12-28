@@ -57,3 +57,36 @@ fn a_drag_becomes_the_running_commands_motion() {
     };
     assert!((yaw - 0.1).abs() < 1e-9 && pitch == 0.);
 }
+
+#[test]
+fn orbit_guide_records_annotation_only_while_rotating() {
+    let mut ctx = crate::test_context::create();
+    ctx.io_mut().display_size = [1000., 800.];
+    ctx.fonts().build_rgba32_texture();
+    let mut navigation = NavigationBar::default();
+    let mut actions = Vec::new();
+
+    let guard = crate::accessibility::begin_frame_capture();
+    {
+        let ui = ctx.frame();
+        navigation.draw_guide(ui, [400., 300.], 400.);
+    }
+    ctx.render();
+    let idle = crate::accessibility::finish_frame_capture(guard, [1., 1.]);
+    assert!(!idle.iter().any(|w| w.label == "Orbit Guide"));
+
+    navigation.start(GuiNavigationMode::Orbit, &mut actions);
+    let guard = crate::accessibility::begin_frame_capture();
+    {
+        let ui = ctx.frame();
+        navigation.draw_guide(ui, [400., 300.], 400.);
+    }
+    ctx.render();
+    let active = crate::accessibility::finish_frame_capture(guard, [1., 1.]);
+    let guide = active
+        .iter()
+        .find(|w| w.label == "Orbit Guide")
+        .expect("Orbit Guide annotation should be recorded while orbiting");
+    assert_eq!(guide.value.as_deref(), Some("ring,cross,marks"));
+    assert!(guide.bounds[2] - guide.bounds[0] > 100.);
+}
