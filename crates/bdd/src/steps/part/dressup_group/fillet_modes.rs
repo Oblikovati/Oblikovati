@@ -5,60 +5,83 @@ use super::fillet_core::{COMMAND, TITLE};
 use crate::steps::{
     expect,
     part::{panel, patterns_work_group::ops::assert_body_count, preview_view, solid_pick},
+    shell::workspace_viewport_group::common::set_view_orientation,
 };
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_panel_closed, assert_widget_visible, cancel_part_panel,
-        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
-        type_part_text,
+        accept_part_panel, assert_panel_closed, cancel_part_panel, ensure_live_sketch_rect,
+        ensure_live_solid_box, open_part_panel, type_part_text,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_api::types::ISO_BOTTOM_LEFT_VIEW_ORIENTATION;
+
+fn pick_three_origin_edges(world: &mut BddWorld) {
+    set_view_orientation(world, ISO_BOTTOM_LEFT_VIEW_ORIENTATION);
+    let edges = [[2.0, 0.0, 0.0], [0.0, 1.5, 0.0], [0.0, 0.0, 1.0]]
+        .map(|mid| solid_pick::edge_near(world, 0, mid));
+    panel::pick_edges(world, "Edges", &edges);
+}
 
 #[given(
     "the user selects the three edges meeting at the solid vertex at (0, 0, 0) in native recipe coordinates"
 )]
 fn select_three_origin_edges_step(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    pick_three_origin_edges(world);
 }
 
 #[given(
     "I open Fillet with a 2 mm radius and select the three edges meeting at (0, 0, 0) in native recipe coordinates"
 )]
 fn open_fillet_and_select_three_origin_edges(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Modify.Fillet", "Fillet");
+    panel::open(world, COMMAND, TITLE);
+    panel::field_holds(world, "Radius", "2 mm");
+    pick_three_origin_edges(world);
 }
 
 #[when("I select Corner Setbacks and the shared vertex")]
 fn select_corner_setbacks_and_shared_vertex(world: &mut BddWorld) {
-    click_part_widget(world, "Setbacks");
+    panel::choose(world, "Type", "Corner Setback");
+    panel::press(world, "Setback Vertex", "button");
+    set_view_orientation(world, ISO_BOTTOM_LEFT_VIEW_ORIENTATION);
+    solid_pick::click_space(world, [0.0, 0.0, 0.0]);
+    panel::field_holds(world, "Setback Vertex", "1/1");
 }
 
 #[given("I select Corner Setbacks, select that vertex and enable Minimal")]
 fn select_setbacks_vertex_and_minimal(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    select_corner_setbacks_and_shared_vertex(world);
+    panel::reveal(world, "Minimal");
+    panel::press(world, "Minimal", "check box");
+    expect::widget_checked(world, &["Minimal"], true);
 }
 
 #[then("Corner Setback Behavior shows three edge values of 2 mm")]
 fn corner_setback_shows_three_2mm(world: &mut BddWorld) {
-    expect::text_shown(world, &["Corner Setback", "2 mm"]);
+    panel::field_holds(world, "Type", "Corner Setback");
+    panel::field_holds(world, "Setback Distance", "2 mm");
 }
 
 #[when("I enable Minimal and accept the feature")]
 fn enable_minimal_and_accept(world: &mut BddWorld) {
-    accept_part_panel(world);
+    panel::reveal(world, "Minimal");
+    panel::press(world, "Minimal", "check box");
+    expect::widget_checked(world, &["Minimal"], true);
+    panel::accept(world, TITLE);
+    panel::healthy(world, "Fillet1");
 }
 
 #[given("the corner setback uses Minimal")]
 fn corner_setback_shows_vertex_and_minimal(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+    corner_setback_shows_vertex_and_minimal_2(world);
 }
 
 #[then("the corner setback shows one vertex and Minimal")]
 fn corner_setback_shows_vertex_and_minimal_2(world: &mut BddWorld) {
-    expect::text_shown(world, &["Minimal"]);
+    panel::field_holds(world, "Type", "Corner Setback");
+    panel::field_holds(world, "Setback Vertex", "1/1");
+    panel::reveal(world, "Minimal");
     expect::widget_checked(world, &["Minimal"], true);
 }
 
