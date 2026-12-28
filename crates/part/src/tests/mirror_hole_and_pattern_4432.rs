@@ -28,7 +28,7 @@ use std::f64::consts::PI;
 
 use super::thin_feature_and_combine::{assert_close, eval_single_body_volume_mm3, policy, solve};
 
-const DOC: DocumentGuid = DocumentGuid::from_bytes([0x44; 16]);
+const DOC: DocumentGuid = DocumentGuid::from_bytes([0x43; 16]);
 const DISC_VOL_MM3: f64 = 4500.0 * PI;
 
 fn new_history(snapshot: DocumentSnapshot) -> DocumentEditHistory {
