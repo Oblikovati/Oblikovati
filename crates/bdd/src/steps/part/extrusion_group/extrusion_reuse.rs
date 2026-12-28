@@ -21,7 +21,24 @@ fn given_open_two_profile_sketch(world: &mut BddWorld) {
 
 #[given("the user opens Extrude with the rectangular profile selected and a valid preview")]
 fn given_rectangular_draft(world: &mut BddWorld) {
-    preset_ops::open_draft(world, "Extrude");
+    panel::open(world, "Create.Extrude", "Extrude");
+    panel::make_empty(world, "Profiles");
+    let props = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .region_properties(&oblikovati_api::wire::RegionPropertiesArgs {
+            sketch_index: 0,
+            profile_index: 0,
+            accuracy: "medium".into(),
+        })
+        .expect("sketch.regionProperties");
+    if let Some(c) = props.centroid {
+        crate::steps::part::solid_pick::click_space(world, [c[0], c[1], 0.0]);
+    } else {
+        panel::pick_row(world, "Profiles", "Sketch1");
+    }
+    expect::field_value(world, "Profiles", "1 (min 1)");
 }
 
 #[given("a part-feature draft uses one profile in a sketch with another eligible profile")]
@@ -64,7 +81,25 @@ fn then_awaiting_new_profile_2(world: &mut BddWorld) {
 
 #[when("the user selects the circular profile for the next draft")]
 fn when_pick_circular_region(world: &mut BddWorld) {
-    panel::pick_row(world, "Profiles", "Sketch1");
+    panel::reveal(world, "Profiles");
+    let props = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .region_properties(&oblikovati_api::wire::RegionPropertiesArgs {
+            sketch_index: 0,
+            profile_index: 1,
+            accuracy: "medium".into(),
+        })
+        .expect("sketch.regionProperties");
+    if let Some(c) = props.centroid {
+        crate::steps::part::solid_pick::click_space(world, [c[0], c[1], 0.0]);
+    } else {
+        panel::pick_row(world, "Profiles", "Sketch1");
+    }
+    expect::field_value(world, "Profiles", "1 (min 1)");
+    panel::reveal(world, "New Solid");
+    panel::press(world, "New Solid", "radio button");
 }
 
 #[then("the second draft uses that profile without changing the first extrusion")]
