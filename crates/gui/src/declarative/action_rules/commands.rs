@@ -19,22 +19,7 @@ pub(super) fn offers(action: &Action, state: &GuiCommandState) -> Option<bool> {
 }
 
 fn command(id: &str, state: &GuiCommandState) -> bool {
-    if matches!(
-        id,
-        "Sketch.CreateBlock"
-            | "Sketch.ProjectGeometry"
-            | "Sketch.Move"
-            | "Sketch.Copy"
-            | "Sketch.Rotate"
-            | "Sketch.Scale"
-            | "Sketch.Stretch"
-            | "Sketch.Trim"
-            | "Sketch.Extend"
-            | "Sketch.Split"
-            | "Sketch.Offset"
-            | "Sketch.AutoDimension"
-            | "Sketch.ShowConstraints"
-    ) {
+    if is_sketch_edit_command(id) {
         return state.active_sketch.is_some() && !state.transaction_open;
     }
     if id == "View.SliceGraphics" {
@@ -49,6 +34,25 @@ fn command(id: &str, state: &GuiCommandState) -> bool {
     let blocked_in_express =
         state.active_express() && matches!(id, "Modify.Finish" | "Assembly.Simplify");
     state.document.is_some() && !held && !blocked_in_express && !state.transaction_open && target
+}
+
+fn is_sketch_edit_command(id: &str) -> bool {
+    matches!(
+        id,
+        "Sketch.CreateBlock"
+            | "Sketch.ProjectGeometry"
+            | "Sketch.Move"
+            | "Sketch.Copy"
+            | "Sketch.Rotate"
+            | "Sketch.Scale"
+            | "Sketch.Stretch"
+            | "Sketch.Trim"
+            | "Sketch.Extend"
+            | "Sketch.Split"
+            | "Sketch.Offset"
+            | "Sketch.AutoDimension"
+            | "Sketch.ShowConstraints"
+    )
 }
 
 fn has_step(state: &GuiCommandState, document: u64, position: i64) -> bool {

@@ -172,14 +172,18 @@ fn draw_tool_ring(
         }
         let pos = [at[0] - w / 2., at[1] - h / 2.];
         list.add_text(pos, text, tool);
-        crate::accessibility::record_widget(
-            crate::GuiAccessibleRole::StaticText,
-            tool,
-            [pos[0], pos[1], pos[0] + w, pos[1] + h],
-            true,
-            false,
-        );
+        record_tool_label(tool, pos, [w, h]);
     }
+}
+
+fn record_tool_label(tool: &str, pos: [f32; 2], [w, h]: [f32; 2]) {
+    crate::accessibility::record_widget(
+        crate::GuiAccessibleRole::StaticText,
+        tool,
+        [pos[0], pos[1], pos[0] + w, pos[1] + h],
+        true,
+        false,
+    );
 }
 
 fn ring_direction(reach: f32, place: usize, count: usize) -> [f32; 2] {

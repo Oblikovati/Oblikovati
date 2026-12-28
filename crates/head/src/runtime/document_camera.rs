@@ -32,18 +32,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.frame.panel_presets = super::panel_presets::load(persist_path)?;
             self.load_themes(persist_path)?;
             self.load_application_options(persist_path);
-            let saved_project: Option<PathBuf> =
-                super::prompt_preferences::load_section(persist_path, "active_project_file")?;
-            if let Some(project_file) = saved_project.filter(|p| p.is_file()) {
-                let _ = self.workspace.load_project_file(&project_file);
-            }
-            let saved_template: Option<PathBuf> =
-                super::prompt_preferences::load_section(persist_path, "last_project_template")?;
-            self.frame.templates.last_saved_template = saved_template.clone();
-            self.shell.remember_project_template(saved_template);
+            self.load_saved_project_and_template(persist_path)?;
         }
         self.frame.prompt_prefs_path = path;
         Ok(self)
+    }
+
+    fn load_saved_project_and_template(&mut self, persist_path: &Path) -> Result<(), String> {
+        let saved_project: Option<PathBuf> =
+            super::prompt_preferences::load_section(persist_path, "active_project_file")?;
+        if let Some(project_file) = saved_project.filter(|p| p.is_file()) {
+            let _ = self.workspace.load_project_file(&project_file);
+        }
+        let saved_template: Option<PathBuf> =
+            super::prompt_preferences::load_section(persist_path, "last_project_template")?;
+        self.frame.templates.last_saved_template = saved_template.clone();
+        self.shell.remember_project_template(saved_template);
+        Ok(())
     }
 
     pub(super) fn apply_display_snapshot(&mut self, snapshot: Option<WorkspaceDisplaySnapshot>) {

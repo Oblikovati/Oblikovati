@@ -32,7 +32,9 @@ pub(super) fn ensure_wheel_open(world: &mut BddWorld) {
         click_control(world, "Navigation Wheel");
         let pt = wheel_viewport_point(world);
         world.hover_at(pt).expect("hover viewport for wheel");
-        world.click_at(pt).expect("place navigation wheel in viewport");
+        world
+            .click_at(pt)
+            .expect("place navigation wheel in viewport");
         let _ = crate::steps::shell::live_controls::await_control(world, "button", "Wheel menu");
     }
 }

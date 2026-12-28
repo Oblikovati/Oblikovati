@@ -52,7 +52,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let templates: Arc<[_]> = files.into_iter().map(shown_template).collect();
         let known = &self.frame.templates;
         let changed = known.project.as_ref() != Some(&project) || known.templates != templates;
-        let last_saved_template = known.last_saved_template.clone();
         self.frame.templates = TemplateCatalog {
             project: Some(project),
             templates,
@@ -61,7 +60,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             sizes,
             size_issue,
             material: Some(shown_material(self.workspace.new_part_material())),
-            last_saved_template,
+            last_saved_template: known.last_saved_template.clone(),
         };
     }
 
