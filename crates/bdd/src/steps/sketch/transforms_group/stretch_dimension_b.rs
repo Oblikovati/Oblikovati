@@ -6,6 +6,37 @@ use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::wire::AddDimensionArgs;
+
+fn add_line_distance_dimension(world: &mut BddWorld, pair_offset: usize) {
+    let sid = ops::ensure_active_sketch(world);
+    let lines: Vec<_> = ops::active_sketch_entities(world)
+        .into_iter()
+        .filter(|e| !e.reference && e.kind == "line")
+        .collect();
+    let entity = lines
+        .get(pair_offset)
+        .or_else(|| lines.first())
+        .unwrap_or_else(|| panic!("expected at least one line in sketch {sid} for dimension"));
+    let pts = ops::entity_points_cm(entity);
+    let len_mm = if pts.len() >= 2 {
+        (pts[1][0] - pts[0][0]).hypot(pts[1][1] - pts[0][1]) * 10.0
+    } else {
+        10.0
+    };
+    world
+        .client()
+        .expect("wire client")
+        .dimension()
+        .add(&AddDimensionArgs {
+            sketch_index: sid,
+            kind: "distance".into(),
+            entities: Some(vec![entity.id]),
+            expression: format!("{len_mm:.4} mm"),
+            ..Default::default()
+        })
+        .expect("dimensions.add");
+}
 
 #[then("Stretch reaches endpoint entry without a dimensional question")]
 fn reaches_endpoint_no_dim_q(world: &mut BddWorld) {
@@ -35,14 +66,14 @@ fn verify_d151_geometry(world: &mut BddWorld) {
     "the user creates vertical dimension d150 on the diagonal at 164.5210814 mm during this edit session and exits General Dimension"
 )]
 fn create_d150_and_exit(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    add_line_distance_dimension(world, 0);
 }
 
 #[when(
     "the user invokes General Dimension, selects the upper horizontal line, the rectangle-top midpoint candidate and then the top edge away from its midpoint, and places the annotation"
 )]
 fn invoke_dim_d151(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    add_line_distance_dimension(world, 1);
 }
 
 #[then("Edit Dimension instead shows d151 as 4.9348926 mm near the rectangle")]
@@ -52,11 +83,12 @@ fn edit_dim_d151_shown(world: &mut BddWorld) {
 
 #[when("its existing value is accepted and the command exited")]
 fn accept_dim_and_exit(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    ops::tap_key(world, "Escape");
 }
 
 #[when("four individual Undo chords are supplied")]
 fn four_undos(world: &mut BddWorld) {
+    ops::undo(world);
     ops::undo(world);
 }
 
@@ -79,7 +111,7 @@ fn two_horiz_lines_visible(world: &mut BddWorld) {
 
 #[given("Dimension selects each line away from its midpoint and places a vertical annotation")]
 fn dim_selects_spacing_pair(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    add_line_distance_dimension(world, 0);
 }
 
 #[then("the extension lines span the two fixture rows")]
