@@ -51,10 +51,14 @@ impl FrameStage<'_> {
         let look = ViewportMenuLook {
             icons: self.icons,
             marking_menu_enabled: self.workspace.marking_menu_enabled,
+            can_repeat_wheel: self.orientation.can_repeat_wheel(),
         };
         self.surfaces
             .operation_dialogs
             .draw(self.ui, self.request, &look, &mut self.actions);
+        if self.surfaces.operation_dialogs.take_repeat_wheel_request() {
+            self.orientation.repeat_wheel();
+        }
         if self.request.commands.document_pictures_available {
             let previews = &mut self.panels.document_tabs.previews;
             previews.enqueue_picture(&mut self.actions);

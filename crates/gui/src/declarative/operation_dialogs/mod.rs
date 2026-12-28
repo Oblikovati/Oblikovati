@@ -129,6 +129,11 @@ impl OperationDialogs {
         self.viewport_menu.is_shown()
     }
 
+    /// Consume a request from the viewport menu to reopen the navigation wheel.
+    pub(crate) fn take_repeat_wheel_request(&mut self) -> bool {
+        self.viewport_menu.take_repeat_wheel_request()
+    }
+
     pub(crate) fn draw(
         &mut self,
         ui: &imgui::Ui,

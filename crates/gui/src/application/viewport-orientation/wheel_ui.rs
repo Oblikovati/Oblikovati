@@ -16,11 +16,24 @@ impl NavigationWheel {
         let list = ui.get_window_draw_list();
         let [r, g, b] = RING_COLOR;
         let fill = [r, g, b, OPACITY_ALPHAS[self.options.opacity]];
-        list.add_circle(center, side * RING_SHARE, fill)
+        let radius = side * RING_SHARE;
+        let (rim, hub) = self.layout.tools();
+        let segments = rim.len() + hub.len();
+        crate::declarative::accessible_values::record_annotation(
+            "Navigation Wheel Overlay",
+            &format!("{} ({segments})", self.layout.label()),
+            [
+                center[0] - radius,
+                center[1] - radius,
+                center[0] + radius,
+                center[1] + radius,
+            ],
+            None,
+        );
+        list.add_circle(center, radius, fill)
             .num_segments(48)
             .filled(true)
             .build();
-        let (rim, hub) = self.layout.tools();
         if self.layout.is_mini() {
             return self.draw_mini_wheel(ui, list, (center, side), rim, under);
         }

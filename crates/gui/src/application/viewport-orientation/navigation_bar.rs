@@ -170,6 +170,12 @@ impl NavigationBar {
     pub(super) fn is_running(&self) -> bool {
         self.mode.is_some() || self.wheel.is_open()
     }
+    pub(super) fn can_repeat_wheel(&self) -> bool {
+        self.wheel.can_repeat()
+    }
+    pub(super) fn repeat_wheel(&mut self) {
+        self.wheel.request();
+    }
     #[cfg(test)]
     pub(super) fn open_test_wheel(&mut self) {
         self.wheel.request();
