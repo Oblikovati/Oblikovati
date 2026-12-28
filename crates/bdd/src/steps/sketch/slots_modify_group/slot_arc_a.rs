@@ -95,7 +95,10 @@ fn min_3_center_0(world: &mut BddWorld) {
 fn retain_center_and_sweep_26282(world: &mut BddWorld) {
     slot_tool::both_caps_report(
         world,
-        &["Center Point (0.000, -1.557, 33.783) mm", "Angle 262.82 deg"],
+        &[
+            "Center Point (0.000, -1.557, 33.783) mm",
+            "Angle 262.82 deg",
+        ],
     );
 }
 

@@ -4,7 +4,8 @@
 use super::{
     super::{
         dimensions_group::round_tool,
-        measure_tool, pick::{self, Target},
+        measure_tool,
+        pick::{self, Target},
         primitives_group::{
             rect_shape::{CHANGE_TIME, ROUNDED_MM},
             rect_tool,

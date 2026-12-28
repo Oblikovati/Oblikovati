@@ -2,10 +2,7 @@
 //! Black-box 2D Sketch `slot-center-point` (slot_center_point_c) Cucumber steps (#4430).
 
 use super::{
-    super::{
-        dimensions_group::annotation,
-        primitives_group::rect_tool,
-    },
+    super::{dimensions_group::annotation, primitives_group::rect_tool},
     slot_tool, slot_variants,
 };
 use crate::steps::expect;

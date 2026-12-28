@@ -2,11 +2,7 @@
 //! Black-box 2D Sketch `slot-overall` (slot_overall_b) Cucumber steps (#4430).
 
 use super::{
-    super::{
-        dimensions_group::annotation,
-        measure_tool,
-        primitives_group::rect_tool,
-    },
+    super::{dimensions_group::annotation, measure_tool, primitives_group::rect_tool},
     common, slot_tool, slot_variants,
 };
 use crate::steps::expect;

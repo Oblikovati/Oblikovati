@@ -2,11 +2,7 @@
 //! Black-box 2D Sketch `slot-center-point-arc` (slot_center_point_arc_d) Cucumber steps (#4430).
 
 use super::{
-    super::{
-        dimensions_group::annotation,
-        measure_tool,
-        primitives_group::rect_tool,
-    },
+    super::{dimensions_group::annotation, measure_tool, primitives_group::rect_tool},
     slot_tool, slot_variants,
 };
 use crate::steps::expect;
@@ -112,11 +108,7 @@ fn measure_cap_center_and_outer(world: &mut BddWorld) {
 fn cap_radius_10_diameter_20_sweep_180(world: &mut BddWorld) {
     measure_tool::reports(
         world,
-        &[
-            "Radius 10.000 mm",
-            "Diameter 20.000 mm",
-            "Angle 180.00 deg",
-        ],
+        &["Radius 10.000 mm", "Diameter 20.000 mm", "Angle 180.00 deg"],
     );
 }
 
