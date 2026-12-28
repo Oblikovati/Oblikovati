@@ -134,6 +134,24 @@ impl BlendNamedTopology {
         Self::from_derived_ordinal(history, document, feature, tag, ordinal, shape, resolution)
     }
 
+    /// Name one body of a derived part with a stable caller-supplied ordinal.
+    pub(crate) fn from_derived_with_ordinal(
+        history: &DocumentEditHistory,
+        (document, feature, ordinal): (DocumentGuid, FeatureId, u64),
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        Self::from_derived_ordinal(
+            history,
+            document,
+            feature,
+            "derived-part",
+            ordinal,
+            shape,
+            resolution,
+        )
+    }
+
     pub(crate) fn from_simplify_envelope(
         history: &DocumentEditHistory,
         document: DocumentGuid,

@@ -11,7 +11,19 @@ use crate::feature::{
     mirror::ResolvedMirrorPlane,
     rigid_point::reflected_point,
 };
+use martensite_tkbrep::{
+    brep::BRepTool,
+    topexp::Explorer,
+    topods::{self, Shape},
+};
+use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Axis2, Direction3, Point3, Transform3};
+use martensite_tktopalgo::{
+    brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPIMakeVertex},
+    brep_extrema::BRepExtremaDistShapeShape,
+};
+
+const TOPO_MATCH_TOL: f64 = 1e-3;
 
 pub(super) fn mirror_failure(
     feature: FeatureId,
@@ -80,8 +92,8 @@ pub(super) fn build_reflected_draft(
         reflect_point(orig, plane.origin, pn),
         reflect_vector(pull, pn),
     );
-    let faces =
-        collect_mirrored_draft_faces(body, (history, document), draft, (plane.origin, pn), refl.1)?;
+    let planes = ((plane.origin, pn), (orig, pull));
+    let faces = collect_mirrored_draft_faces(body, (history, document), draft, planes, refl.1)?;
     Ok((!faces.is_empty()).then(|| assembled_reflected_draft(source, draft, refl, faces)))
 }
 
@@ -145,17 +157,21 @@ fn draft_parting_frame(
     }
 }
 
+type MirrorDraftPlanes = (([f64; 3], [f64; 3]), ([f64; 3], [f64; 3]));
+
 fn collect_mirrored_draft_faces(
     body: &NamedSolid,
     ctx: (&DocumentEditHistory, DocumentGuid),
     draft: &ResolvedDraft,
-    (origin, pn): ([f64; 3], [f64; 3]),
-    pull: [f64; 3],
+    planes: MirrorDraftPlanes,
+    reflected_pull: [f64; 3],
 ) -> Result<Vec<Vec<u8>>, String> {
-    let all = body.face_reference_keys(ctx.0, ctx.1)?;
+    let mut all = body.face_reference_keys(ctx.0, ctx.1)?;
+    all.sort();
     let mut out = Vec::new();
     for key in &draft.faces {
-        if let Some(m) = mirrored_draft_face(body, ctx, (draft, &all), key, ((origin, pn), pull))
+        if let Some(m) =
+            mirrored_draft_face(body, ctx, (draft, &all), key, (planes, reflected_pull))
             && !out.contains(&m)
         {
             out.push(m);
@@ -169,30 +185,98 @@ fn mirrored_draft_face(
     ctx: (&DocumentEditHistory, DocumentGuid),
     (draft, all): (&ResolvedDraft, &[Vec<u8>]),
     key: &[u8],
-    ((origin, pn), pull): (([f64; 3], [f64; 3]), [f64; 3]),
+    (((origin, pn), neutral), reflected_pull): (MirrorDraftPlanes, [f64; 3]),
 ) -> Option<Vec<u8>> {
-    let c = body.face_bounds_center(ctx.0, ctx.1, key).ok()?;
-    let target = reflect_point(c, origin, pn);
-    (dist3(c, target) > 1e-4)
-        .then(|| nearest_mirrored_draft_face(body, ctx, (draft, all), (target, pull)))?
+    let anchors = reflected_neutral_anchors(body, ctx, key, (origin, pn), neutral)?;
+    let matches: Vec<&Vec<u8>> = all
+        .iter()
+        .filter(|k| !is_excluded_draft_face(body, ctx, draft, k, reflected_pull))
+        .filter(|k| face_contains_all_points(body, ctx, k, &anchors))
+        .collect();
+    matches.into_iter().next().cloned()
 }
 
-fn nearest_mirrored_draft_face(
+fn reflected_neutral_anchors(
     body: &NamedSolid,
     ctx: (&DocumentEditHistory, DocumentGuid),
-    (draft, all): (&ResolvedDraft, &[Vec<u8>]),
-    (target, pull): ([f64; 3], [f64; 3]),
-) -> Option<Vec<u8>> {
-    all.iter()
-        .filter(|k| !is_excluded_draft_face(body, ctx, draft, k, pull))
-        .filter_map(|k| {
-            Some((
-                dist3(body.face_bounds_center(ctx.0, ctx.1, k).ok()?, target),
-                k,
-            ))
-        })
-        .min_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, k)| k.clone())
+    key: &[u8],
+    mirror: ([f64; 3], [f64; 3]),
+    neutral: ([f64; 3], [f64; 3]),
+) -> Option<Vec<[f64; 3]>> {
+    let face = body.native_face(ctx.0, ctx.1, key).ok()?;
+    let fixed: Vec<[f64; 3]> = face_vertices(face)
+        .into_iter()
+        .filter(|&v| plane_signed_dist(v, neutral.0, neutral.1).abs() <= TOPO_MATCH_TOL)
+        .map(|v| reflect_point(v, mirror.0, mirror.1))
+        .collect();
+    if !fixed.is_empty() {
+        return Some(fixed);
+    }
+    fallback_neutral_anchor(body, ctx, key, mirror, neutral)
+}
+
+fn fallback_neutral_anchor(
+    body: &NamedSolid,
+    ctx: (&DocumentEditHistory, DocumentGuid),
+    key: &[u8],
+    (origin, pn): ([f64; 3], [f64; 3]),
+    (n_orig, n_pull): ([f64; 3], [f64; 3]),
+) -> Option<Vec<[f64; 3]>> {
+    let c = body.face_bounds_center(ctx.0, ctx.1, key).ok()?;
+    let d = plane_signed_dist(c, n_orig, n_pull);
+    let on_neutral = [
+        c[0] - d * n_pull[0],
+        c[1] - d * n_pull[1],
+        c[2] - d * n_pull[2],
+    ];
+    let target = reflect_point(on_neutral, origin, pn);
+    (dist3(on_neutral, target) > 1e-4).then(|| vec![target])
+}
+
+fn face_vertices(face: &Shape) -> Vec<[f64; 3]> {
+    let Ok(mut exp) = Explorer::new(face, ShapeEnum::Vertex, ShapeEnum::Shape) else {
+        return Vec::new();
+    };
+    let mut pts = Vec::new();
+    while exp.more() {
+        if let Ok(v) = topods::vertex(exp.current())
+            && let Ok(p) = BRepTool::pnt(&v)
+        {
+            pts.push([p.x(), p.y(), p.z()]);
+        }
+        if exp.next().is_err() {
+            break;
+        }
+    }
+    pts
+}
+
+fn face_contains_all_points(
+    body: &NamedSolid,
+    (h, d): (&DocumentEditHistory, DocumentGuid),
+    key: &[u8],
+    pts: &[[f64; 3]],
+) -> bool {
+    let Ok(face) = body.native_face(h, d, key) else {
+        return false;
+    };
+    !pts.is_empty() && pts.iter().all(|&p| point_on_face(face, p, TOPO_MATCH_TOL))
+}
+
+fn point_on_face(face: &Shape, p: [f64; 3], tol: f64) -> bool {
+    let Ok(mut maker) = BRepBuilderAPIMakeVertex::new(Point3::new(p[0], p[1], p[2])) else {
+        return false;
+    };
+    let Ok(vertex) = maker.shape() else {
+        return false;
+    };
+    BRepExtremaDistShapeShape::with_shapes(vertex, face, Default::default())
+        .and_then(|ext| ext.value())
+        .is_ok_and(|dist| dist <= tol)
+}
+
+fn plane_signed_dist(p: [f64; 3], origin: [f64; 3], normal: [f64; 3]) -> f64 {
+    (p[0] - origin[0]) * normal[0] + (p[1] - origin[1]) * normal[1] + (p[2] - origin[2]) * normal[2]
 }
 
 fn is_excluded_draft_face(
@@ -283,10 +367,13 @@ fn find_mirrored_hole_face(
     if hole_face_accepts(body, ctx, source_face, (target, normal), res) {
         return Ok(Some(source_face.to_vec()));
     }
-    let all = body.face_reference_keys(ctx.0, ctx.1)?;
-    Ok(all
+    let mut candidates: Vec<Vec<u8>> = body
+        .face_reference_keys(ctx.0, ctx.1)?
         .into_iter()
-        .find(|k| hole_face_accepts(body, ctx, k, (target, normal), res)))
+        .filter(|k| hole_face_accepts(body, ctx, k, (target, normal), res))
+        .collect();
+    candidates.sort();
+    Ok(candidates.into_iter().next())
 }
 
 fn hole_face_accepts(
@@ -296,12 +383,15 @@ fn hole_face_accepts(
     (target, expected_normal): ([f64; 3], [f64; 3]),
     res: PrismResolution,
 ) -> bool {
-    let Ok(fp) = body.face_plane(h, d, face) else {
+    let (Ok(fp), Ok(native)) = (body.face_plane(h, d, face), body.native_face(h, d, face)) else {
         return false;
     };
     let n = fp.normal();
     let dot = n[0] * expected_normal[0] + n[1] * expected_normal[1] + n[2] * expected_normal[2];
-    dot > 0.99 && body.hole_axis(h, d, face, Some(target), res).is_ok()
+    dot > 0.99
+        && plane_signed_dist(target, fp.recipe().origin, n).abs() <= TOPO_MATCH_TOL
+        && point_on_face(native, target, TOPO_MATCH_TOL)
+        && body.hole_axis(h, d, face, Some(target), res).is_ok()
 }
 
 fn assembled_reflected_hole(

@@ -124,7 +124,7 @@ fn a_derived_part_joins_the_solids_of_its_source() {
         1
     );
 
-    // MaintainSolids preserves each source solid as its own body.
+    // MaintainSolids preserves each source solid as its own body with stable IDs.
     let mut multi = fixture();
     multi.doc.register_derived_source(BASE, &source.doc);
     let reply = multi.add(
@@ -133,7 +133,54 @@ fn a_derived_part_joins_the_solids_of_its_source() {
     );
     assert_eq!(reply["healthy"], true, "{reply}");
     let evaluated = multi.eval.evaluate(&mut multi.doc).unwrap();
-    assert_eq!(evaluated.evaluation().ordered_bodies().count(), 2);
+    let keys_both: Vec<Vec<u8>> = evaluated
+        .evaluation()
+        .ordered_bodies()
+        .map(|b| {
+            b.body_reference_key(evaluated.scope(), evaluated.document_guid())
+                .unwrap()
+                .to_vec()
+        })
+        .collect();
+    assert_eq!(keys_both.len(), 2);
+    assert_ne!(keys_both[0], keys_both[1]);
+
+    // Withholding the first source body must not shift the second body's derived ID.
+    let src_eval = source.eval.evaluate(&mut source.doc).unwrap();
+    let first_src_key = crate::kernel::body_queries::hex_key(
+        src_eval
+            .evaluation()
+            .ordered_bodies()
+            .next()
+            .unwrap()
+            .body_reference_key(src_eval.scope(), src_eval.document_guid())
+            .unwrap(),
+    );
+    source
+        .doc
+        .set_export_objects(std::collections::BTreeMap::from([(
+            format!("solid:{first_src_key}"),
+            false,
+        )]));
+    let mut only_second = fixture();
+    only_second.doc.register_derived_source(BASE, &source.doc);
+    let reply = only_second.add(
+        "derive",
+        json!({ "sourcePath": BASE, "style": "MaintainSolids" }),
+    );
+    assert_eq!(reply["healthy"], true, "{reply}");
+    let eval_one = only_second.eval.evaluate(&mut only_second.doc).unwrap();
+    let keys_one: Vec<Vec<u8>> = eval_one
+        .evaluation()
+        .ordered_bodies()
+        .map(|b| {
+            b.body_reference_key(eval_one.scope(), eval_one.document_guid())
+                .unwrap()
+                .to_vec()
+        })
+        .collect();
+    assert_eq!(keys_one.len(), 1);
+    assert_eq!(keys_one[0], keys_both[1]);
 }
 
 /// The features of the source keep the identity of the source in their selections (#4424).

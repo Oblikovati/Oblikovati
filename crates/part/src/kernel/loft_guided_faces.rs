@@ -126,15 +126,13 @@ struct WallFaceLineage {
 
 pub(super) fn guided_wall_lineage(
     wall_faces: &[Shape],
-    caps: &[Shape; 2],
+    _caps: &[Shape; 2],
     sections: &[NativeSection],
     tol: f64,
 ) -> Result<Vec<(Vec<u64>, Shape)>, EvaluationFailure> {
-    let cap_edges = [collect_edges(&caps[0])?, collect_edges(&caps[1])?];
-    let ends = [&sections[0], &sections[sections.len() - 1]];
     let mut entries = wall_faces
         .iter()
-        .map(|face| resolve_wall_face_lineage(face, &cap_edges, ends, tol))
+        .map(|face| resolve_wall_face_lineage(face, sections, tol))
         .collect::<Result<Vec<_>, _>>()?;
     entries.sort_by(|a, b| {
         a.sources
@@ -146,20 +144,37 @@ pub(super) fn guided_wall_lineage(
 
 fn resolve_wall_face_lineage(
     face: &Shape,
-    cap_edges: &[Vec<Shape>; 2],
-    ends: [&NativeSection; 2],
+    sections: &[NativeSection],
     tol: f64,
 ) -> Result<WallFaceLineage, EvaluationFailure> {
     let edges = collect_edges(face)?;
-    let start_edge = shared_cap_edge(&edges, &cap_edges[0], "start")?;
-    let end_edge = shared_cap_edge(&edges, &cap_edges[1], "end")?;
-    let (start_curve, start_param) = match_section_curve(start_edge, ends[0], tol)?;
-    let (end_curve, _) = match_section_curve(end_edge, ends[1], tol)?;
+    let matched = collect_section_matches(&edges, sections, tol)?;
+    if matched.len() < 2 {
+        return Err(history_failure(
+            "guided loft wall face did not connect at least two section profiles",
+        ));
+    }
+    let start_param = matched[0].2;
+    let sources = matched.into_iter().flat_map(|(s, c, _)| [s, c]).collect();
     Ok(WallFaceLineage {
-        sources: vec![ends[0].sketch, start_curve, ends[1].sketch, end_curve],
+        sources,
         start_param,
         face: face.clone(),
     })
+}
+
+fn collect_section_matches(
+    edges: &[Shape],
+    sections: &[NativeSection],
+    tol: f64,
+) -> Result<Vec<(u64, u64, f64)>, EvaluationFailure> {
+    let mut matched = Vec::new();
+    for section in sections {
+        if let Some((curve, param)) = match_face_to_section(edges, section, tol)? {
+            matched.push((section.sketch, curve, param));
+        }
+    }
+    Ok(matched)
 }
 
 fn collect_edges(shape: &Shape) -> Result<Vec<Shape>, EvaluationFailure> {
@@ -175,53 +190,90 @@ fn collect_edges(shape: &Shape) -> Result<Vec<Shape>, EvaluationFailure> {
     Ok(edges)
 }
 
-fn shared_cap_edge<'a>(
-    face_edges: &'a [Shape],
-    cap_edges: &[Shape],
-    label: &str,
-) -> Result<&'a Shape, EvaluationFailure> {
-    face_edges
-        .iter()
-        .find(|e| cap_edges.iter().any(|c| c.is_same(e)))
-        .ok_or_else(|| history_failure(&format!("guided loft wall face missing {label} cap edge")))
+fn match_face_to_section(
+    face_edges: &[Shape],
+    section: &NativeSection,
+    tol: f64,
+) -> Result<Option<(u64, f64)>, EvaluationFailure> {
+    for edge in face_edges {
+        if let Some(found) = exact_same_section_curve(edge, section) {
+            return Ok(Some(found));
+        }
+    }
+    for edge in face_edges {
+        if let Some(found) = contained_section_curve(edge, section, tol)? {
+            return Ok(Some(found));
+        }
+    }
+    Ok(None)
 }
 
-fn match_section_curve(
+fn exact_same_section_curve(edge: &Shape, section: &NativeSection) -> Option<(u64, f64)> {
+    section
+        .path
+        .edges
+        .iter()
+        .find(|(_, src)| src.as_ref().is_same(edge))
+        .map(|(curve, _)| (curve.0, 0.0))
+}
+
+fn contained_section_curve(
     edge: &Shape,
     section: &NativeSection,
     tol: f64,
-) -> Result<(u64, f64), EvaluationFailure> {
-    let probe = edge_midpoint_vertex(edge)?;
-    let mut best: Option<(u64, f64, f64)> = None;
+) -> Result<Option<(u64, f64)>, EvaluationFailure> {
+    let samples = edge_sample_vertices(edge)?;
     for (curve, src_edge) in &section.path.edges {
-        let (dist, param) = vertex_edge_distance(&probe, src_edge.as_ref())?;
-        if best.is_none_or(|(_, _, d)| dist < d) {
-            best = Some((curve.0, param, dist));
+        if let Some(param) = all_samples_on_edge(&samples, src_edge.as_ref(), tol)? {
+            return Ok(Some((curve.0, param)));
         }
     }
-    best.filter(|(_, _, d)| *d <= tol)
-        .map(|(curve, param, _)| (curve, param))
-        .ok_or_else(|| history_failure("guided loft wall edge not on section profile"))
+    Ok(None)
 }
 
-fn edge_midpoint_vertex(edge: &Shape) -> Result<Shape, EvaluationFailure> {
+fn all_samples_on_edge(
+    samples: &[Shape; 3],
+    src_edge: &Shape,
+    tol: f64,
+) -> Result<Option<f64>, EvaluationFailure> {
+    let (d0, _) = vertex_edge_distance(&samples[0], src_edge)?;
+    if d0 > tol {
+        return Ok(None);
+    }
+    let (d1, param) = vertex_edge_distance(&samples[1], src_edge)?;
+    if d1 > tol {
+        return Ok(None);
+    }
+    let (d2, _) = vertex_edge_distance(&samples[2], src_edge)?;
+    Ok((d2 <= tol).then_some(param))
+}
+
+fn edge_sample_vertices(edge: &Shape) -> Result<[Shape; 3], EvaluationFailure> {
     let err = |ctx, cause| native(Phase::History, ctx, cause);
-    let edge_ref = topods::edge(edge).map_err(|c| err("wall cap edge", c))?;
-    let curve = BRepAdaptorCurve::with_edge(&edge_ref).map_err(|c| err("wall cap curve", c))?;
+    let edge_ref = topods::edge(edge).map_err(|c| err("wall section edge", c))?;
+    let curve = BRepAdaptorCurve::with_edge(&edge_ref).map_err(|c| err("wall section curve", c))?;
     let first = curve
         .first_parameter()
-        .map_err(|c| err("wall cap first", c))?;
+        .map_err(|c| err("wall section first", c))?;
     let last = curve
         .last_parameter()
-        .map_err(|c| err("wall cap last", c))?;
-    let mid = curve
-        .value(0.5 * (first + last))
-        .map_err(|c| err("wall cap midpoint", c))?;
+        .map_err(|c| err("wall section last", c))?;
+    let params = [first, 0.5 * (first + last), last];
+    Ok([
+        curve_vertex(&curve, params[0])?,
+        curve_vertex(&curve, params[1])?,
+        curve_vertex(&curve, params[2])?,
+    ])
+}
+
+fn curve_vertex(curve: &BRepAdaptorCurve, t: f64) -> Result<Shape, EvaluationFailure> {
+    let err = |ctx, cause| native(Phase::History, ctx, cause);
+    let pt = curve.value(t).map_err(|c| err("wall section sample", c))?;
     let mut maker =
-        BRepBuilderAPIMakeVertex::new(mid).map_err(|c| err("wall cap midpoint vertex", c))?;
+        BRepBuilderAPIMakeVertex::new(pt).map_err(|c| err("wall section sample vertex", c))?;
     Ok(maker
         .shape()
-        .map_err(|c| err("wall cap midpoint shape", c))?
+        .map_err(|c| err("wall section sample shape", c))?
         .clone())
 }
 

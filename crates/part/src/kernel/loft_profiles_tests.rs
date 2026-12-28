@@ -161,3 +161,39 @@ fn guided_loft_wall_lineage_is_profile_backed_and_order_independent() {
         assert!(f_face.is_same(r_face));
     }
 }
+
+#[test]
+fn three_section_guided_loft_wall_lineage_is_profile_backed_and_order_independent() {
+    let sections = [
+        square_section(10, 100, 0.0),
+        square_section(15, 150, 2.0),
+        square_section(20, 200, 4.0),
+    ];
+    let stations = guided_stations(&sections);
+    let rail_edge =
+        BRepBuilderAPIMakeEdge::from_points(Point3::new(1.0, 1.0, 0.0), Point3::new(1.0, 1.0, 4.0))
+            .unwrap()
+            .edge()
+            .unwrap();
+    let options = GuidedLoftOptions::new(1e-6, 1e-2);
+    let built = build_guided_loft(&stations, &[LoftGuideRail::new("r0", rail_edge)], &options)
+        .unwrap()
+        .unwrap();
+    let solid = built.solid().clone().into_shape();
+    let planes = [xy_plane(0.0), xy_plane(4.0)];
+
+    let (caps, wall_faces) = split_guided_faces(&solid, planes, 1e-3).unwrap();
+    assert!(wall_faces.len() >= 4, "got {} wall faces", wall_faces.len());
+
+    let forward = guided_wall_lineage(&wall_faces, &caps, &sections, 1e-2).unwrap();
+    let reversed_faces: Vec<Shape> = wall_faces.iter().rev().cloned().collect();
+    let reversed = guided_wall_lineage(&reversed_faces, &caps, &sections, 1e-2).unwrap();
+
+    let forward_ids: Vec<&[u64]> = forward.iter().map(|(ids, _)| ids.as_slice()).collect();
+    let reversed_ids: Vec<&[u64]> = reversed.iter().map(|(ids, _)| ids.as_slice()).collect();
+    assert_eq!(forward_ids, reversed_ids);
+    assert_eq!(forward.len(), wall_faces.len());
+    for ids in &forward_ids {
+        assert!(ids.len() >= 4, "expected >= 2 section curve pairs: {ids:?}");
+    }
+}
