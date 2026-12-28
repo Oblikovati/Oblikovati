@@ -4,8 +4,11 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
+        patterns_work_group::ops::top_planar_face,
         preview_view,
         shared::{assert_panel_closed, click_part_widget, ensure_live_solid_box, open_part_panel},
+        solid_pick,
     },
     world::BddWorld,
 };
@@ -63,16 +66,20 @@ fn non_uniform_displayed_with_xyz_at_1(world: &mut BddWorld) {
 fn direct_edit_move_with_face_selected(world: &mut BddWorld) {
     ensure_live_solid_box(world);
     open_part_panel(world, "Modify.DirectEdit", "Direct Edit");
+    panel::press(world, "Move", "radio button");
+    let top = top_planar_face(world, 0);
+    solid_pick::click_face(world, 0, &top.key);
 }
 
 #[when("I open the selection menu and choose Solids")]
 fn open_selection_menu_choose_solids(world: &mut BddWorld) {
-    click_part_widget(world, "Direct Edit");
+    panel::clear(world, "Body (Faces for Delete)");
 }
 
 #[when("I select the solid")]
 fn select_the_solid(world: &mut BddWorld) {
-    click_part_widget(world, "Direct Edit");
+    panel::pick_bodies(world, "Body (Faces for Delete)", &[0]);
+    panel::pick_row(world, "Direction / Rotation Axis", "Z Axis");
 }
 
 #[then("the solid is highlighted and the move manipulator appears")]
