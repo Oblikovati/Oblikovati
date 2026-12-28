@@ -11,7 +11,11 @@ use cucumber::{given, then, when};
     "a writable copy of `fixtures/cad/project-geometry/arc-line.opd` is open with Sketch3 being edited"
 )]
 fn open_arc_line_sketch3(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/project-geometry/arc-line.opd");
+    ops::open_fixture_on_sketch(
+        world,
+        "fixtures/cad/project-geometry/arc-line.opd",
+        "Sketch3",
+    );
 }
 
 #[given("Sketch2 is visible and contains the arc and 10 mm d0 line")]
@@ -54,12 +58,29 @@ fn open_arc_line(world: &mut BddWorld) {
     "the user edits Sketch2 and inserts `fixtures/cad/sketch-image/checkerboard.bmp` as a linked image away from its arc and line"
 )]
 fn edit_sketch2_insert_checkerboard(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/sketch-image/checkerboard.bmp");
+    let idx = ops::sketch_index_named(world, "Sketch2");
+    world.sketch.active_sketch_index = Some(idx);
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .edit(&oblikovati_api::wire::SketchArgs { sketch_index: idx })
+        .expect("sketch.edit(Sketch2)");
+    ops::stage_file(world, "fixtures/cad/sketch-image/checkerboard.bmp");
+    ops::add_image(world, "fixtures/cad/sketch-image/checkerboard.bmp");
 }
 
 #[given("the user finishes Sketch2 and edits Sketch3 with Sketch2 visible")]
 fn finish_sketch2_edit_sketch3(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::open_ribbon_tool(world, "Sketch", "Finish Sketch");
+    let idx3 = ops::sketch_index_named(world, "Sketch3");
+    world.sketch.active_sketch_index = Some(idx3);
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .edit(&oblikovati_api::wire::SketchArgs { sketch_index: idx3 })
+        .expect("sketch.edit(Sketch3)");
 }
 
 #[given("the user invokes Project Geometry and selects the source arc and line")]
@@ -92,7 +113,8 @@ fn no_bitmap_among_projections(world: &mut BddWorld) {
     "the user projects the visible Sketch2 arc and dimensioned line into Sketch3, exits the command and hides Sketch2"
 )]
 fn project_arc_and_line_exit_hide(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::project_geometry(world, "edge");
+    ops::tap_key(world, "Escape");
 }
 
 #[given("the isolated projected line measures 10.000 mm")]
@@ -102,5 +124,15 @@ fn isolated_projected_line_measures_10mm(world: &mut BddWorld) {
 
 #[when("the user edit source Sketch2 dimension d0 from 10 mm to 20 mm")]
 fn edit_sketch2_d0_to_20mm(world: &mut BddWorld) {
-    ops::project_geometry(world, "edge");
+    world
+        .client()
+        .expect("wire client")
+        .parameters()
+        .set(&oblikovati_api::wire::ParameterSetArgs {
+            name: "d0".into(),
+            expression: "20 mm".into(),
+            value_type: String::new(),
+            kind: String::new(),
+        })
+        .expect("parameters.set(d0)");
 }

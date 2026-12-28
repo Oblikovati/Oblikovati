@@ -108,7 +108,14 @@ fn pair_retains_smooth(world: &mut BddWorld) {
 
 #[when("the user invoke Smooth and select the same first and second spline")]
 fn invoke_smooth_same_pair(world: &mut BddWorld) {
-    common::apply_constraint(world, "smooth", 2);
+    let sid = common::ensure_active_sketch(world);
+    let pair = common::resolve_smooth_pair(world, sid);
+    let p0 = super::smooth_curves::spline_interior_point(world, Some(pair[0]));
+    let p1 = super::smooth_curves::spline_interior_point(world, Some(pair[1]));
+    super::smooth_curves::frame_entities(world, &pair);
+    common::invoke_tool(world, "Sketch.Smooth");
+    super::super::pick::click(world, super::super::pick::Target::At(p0));
+    super::super::pick::click(world, super::super::pick::Target::At(p1));
 }
 
 #[then("Create Constraint reports \"Failed to create constraint\"")]

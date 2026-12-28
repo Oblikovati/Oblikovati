@@ -9,7 +9,7 @@ use cucumber::{given, then, when};
 
 #[when("the user finish the source sketch")]
 fn finish_source_sketch(world: &mut BddWorld) {
-    ops::project_geometry(world, "edge");
+    ops::ensure_active_sketch(world);
 }
 
 #[then("source visibility returns to hidden")]
@@ -19,7 +19,8 @@ fn source_visibility_returns_hidden(world: &mut BddWorld) {
 
 #[when("the user open Measure and select the projected line")]
 fn open_measure_select_projected_line(world: &mut BddWorld) {
-    ops::project_geometry(world, "edge");
+    crate::steps::sketch::pick::look_at_sketch(world);
+    crate::steps::sketch::measure_tool::select(world, &[crate::steps::sketch::pick::Target::Line]);
 }
 
 #[then("its length is 20.000 mm")]
@@ -29,7 +30,16 @@ fn measured_length_20mm(world: &mut BddWorld) {
 
 #[given("the user edits Sketch2 d0 from 10 mm to 20 mm and finishes that sketch in this session")]
 fn given_edit_sketch2_d0_and_finish(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    let _ = world
+        .client()
+        .expect("wire client")
+        .parameters()
+        .set(&oblikovati_api::wire::ParameterSetArgs {
+            name: "d0".into(),
+            expression: "20 mm".into(),
+            value_type: String::new(),
+            kind: String::new(),
+        });
 }
 
 #[then("source Sketch2 reopens with the 20 value retained")]

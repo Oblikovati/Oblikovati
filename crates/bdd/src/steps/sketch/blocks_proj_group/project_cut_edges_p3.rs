@@ -8,7 +8,7 @@ use cucumber::{given, then, when};
 
 #[given("the user opens the source extrusion for editing")]
 fn open_source_extrusion_for_editing(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.ProjectGeometry");
+    ops::ensure_active_sketch(world);
 }
 
 #[given("the contour was created from the 10 mm source depth")]
@@ -18,7 +18,24 @@ fn contour_from_10mm_depth(world: &mut BddWorld) {
 
 #[when("the source extrusion depth is changed to 20 mm")]
 fn change_extrusion_depth_to_20mm(world: &mut BddWorld) {
-    ops::project_cut_edges(world);
+    let client = world.client().expect("wire client");
+    if let Ok(params) = client.parameters().list() {
+        if let Some(p) = params
+            .parameters
+            .unwrap_or_default()
+            .into_iter()
+            .find(|p| p.expression.contains("10"))
+        {
+            let _ = client
+                .parameters()
+                .set(&oblikovati_api::wire::ParameterSetArgs {
+                    name: p.name,
+                    expression: "20 mm".into(),
+                    value_type: String::new(),
+                    kind: String::new(),
+                });
+        }
+    }
 }
 
 #[then("the retained contour visibly lengthens")]
@@ -28,7 +45,7 @@ fn contour_visibly_lengthens(world: &mut BddWorld) {
 
 #[when("the user open Measure and select its depth segment")]
 fn open_measure_and_select_depth_segment(world: &mut BddWorld) {
-    ops::project_cut_edges(world);
+    crate::steps::sketch::measure_tool::open(world);
 }
 
 #[when("the user close Measure and undo the source edit")]

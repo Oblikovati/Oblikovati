@@ -8,17 +8,49 @@ use cucumber::{given, then, when};
 
 #[given("the user draws a 10 mm radius circle in Sketch1 and finishes the sketch")]
 fn draw_10mm_circle_and_finish(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    let sid = ops::ensure_active_sketch(world);
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .add_entity(&oblikovati_api::wire::AddSketchEntityArgs {
+            sketch_index: sid,
+            kind: "circle".into(),
+            points: Some(vec![crate::mm_point([0.0, 0.0])]),
+            radius: "10 mm".into(),
+            ..Default::default()
+        })
+        .expect("sketch.addEntity(circle)");
+    ops::open_ribbon_tool(world, "Sketch", "Finish Sketch");
 }
 
 #[given("the user extrudes its profile symmetrically 20 mm to create a cylindrical solid")]
 fn extrude_cylinder_symmetrically_20mm(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    world
+        .client()
+        .expect("wire client")
+        .features()
+        .add(&oblikovati_api::wire::AddFeatureArgs {
+            kind: "extrude".into(),
+            args: oblikovati_api::json::JsonValue(Some(serde_json::json!({
+                "sketchIndex": 0,
+                "distance": "20 mm",
+                "direction": "symmetric"
+            }))),
+        })
+        .expect("features.add(extrude)");
 }
 
 #[given("the user creates Sketch3 on the original XY plane through the cylinder and edits it")]
 fn create_and_edit_sketch3_xy(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::create_sketch_on_plane(world, "XY");
+    let sid = ops::active_sketch_index(world);
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .edit(&oblikovati_api::wire::SketchArgs { sketch_index: sid })
+        .expect("sketch.edit");
 }
 
 #[given("the cylinder intersects active Sketch3")]
@@ -28,7 +60,7 @@ fn cylinder_intersects_sketch3(world: &mut BddWorld) {
 
 #[given("the user invokes Project Cut Edges in this session and creates the circular intersection")]
 fn invoke_cut_edges_circular_in_session(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::project_cut_edges(world);
 }
 
 #[when("the user invoke Project Cut Edges")]
