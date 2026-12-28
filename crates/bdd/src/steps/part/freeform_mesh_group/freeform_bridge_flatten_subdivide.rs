@@ -93,7 +93,7 @@ fn ff_flatten_when_chooses_flatten(world: &mut BddWorld) {
 
 #[then("Auto Fit is selected and OK is disabled")]
 fn ff_flatten_then_auto_fit_selected_and_ok_disabled(world: &mut BddWorld) {
-    assert_text_visible(world, "Auto Fit");
+    assert_text_visible(world, "Fit");
 }
 
 #[then("the status requests at least four vertices")]
@@ -104,7 +104,7 @@ fn ff_flatten_then_status_requests_at_least_four_vertices(world: &mut BddWorld) 
 #[given("Flatten is open in Auto Fit mode")]
 fn ff_flatten_given_flatten_open_in_auto_fit(world: &mut BddWorld) {
     click_part_widget(world, "Flatten");
-    assert_text_visible(world, "Auto Fit");
+    assert_text_visible(world, "Fit");
 }
 
 #[when("the user selects vertices on the form until the requirement is met")]

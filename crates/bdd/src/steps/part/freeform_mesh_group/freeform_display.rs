@@ -140,7 +140,7 @@ fn ff_toggle_smooth_then_resulting_solid_appears_smooth(world: &mut BddWorld) {
 #[when("the form is reopened for editing in the same document session")]
 fn ff_toggle_smooth_when_form_reopened_for_editing(world: &mut BddWorld) {
     right_click_part_widget(world, "Form1");
-    click_part_widget(world, "Edit Form");
+    click_part_widget(world, "Edit Feature");
 }
 
 #[then("the smooth editing view is displayed")]
