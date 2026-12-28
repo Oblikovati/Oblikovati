@@ -178,6 +178,33 @@ impl DocumentSketches {
         Ok(true)
     }
 
+    /// Replace the associative source reference of an existing projected 2D entity.
+    ///
+    /// # Examples
+    /// ```no_run
+    /// use oblikovati_foundation::DocumentSketchId;
+    /// use oblikovati_sketch::DocumentSketches;
+    /// let _ = (DocumentSketchId(1), DocumentSketches::default());
+    /// ```
+    pub fn replace_geometry_projection_source(
+        &mut self,
+        id: DocumentSketchId,
+        entity: SketchEntityId,
+        source: SketchProjectionSource,
+    ) -> Result<bool, SketchError> {
+        let idx = self.index(id)?;
+        let sketch = &mut self.sketches[idx];
+        let projs = sketch.geometry_projections.iter_mut();
+        let Some(proj) = projs.into_iter().find(|p| p.entity == entity) else {
+            return Ok(false);
+        };
+        if proj.source != source {
+            proj.source = source;
+            sketch.evaluation = None;
+        }
+        Ok(true)
+    }
+
     /// Append new associative `CutEdge` projection records while preserving all existing records.
     pub fn append_cut_edge_projections(
         &mut self,
@@ -242,3 +269,7 @@ fn cut_edge_projection(
         source: SketchProjectionSource::CutEdge { feature, index },
     }
 }
+
+#[cfg(test)]
+#[path = "geometry_projection_tests.rs"]
+mod tests;
