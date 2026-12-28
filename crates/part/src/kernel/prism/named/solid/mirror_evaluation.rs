@@ -4,7 +4,8 @@
 mod helpers;
 
 use self::helpers::{
-    build_reflected_draft, find_reflected_blend_edges, mirror_failure, mirror_transform,
+    build_reflected_draft, build_reflected_hole, find_reflected_blend_edges, mirror_failure,
+    mirror_transform,
 };
 use super::*;
 use crate::{
@@ -206,7 +207,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 self.evaluate_mirror_emboss(f, b, source, emboss, (p, m))
             }
             K::Surfacing { source } => self.evaluate_mirror_surfacing(f, b, source, p),
-            other => self.evaluate_mirror_dressup(f, b, other, p, m),
+            other => self.evaluate_mirror_dressup(f, b, other, (p, m)),
         }
     }
 
@@ -215,8 +216,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         f: FeatureId,
         b: &NamedSolid,
         target: ResolvedMirrorFeatureKind<'_>,
-        p: ResolvedMirrorPlane,
-        m: MirrorComputeMethod,
+        (p, m): (ResolvedMirrorPlane, MirrorComputeMethod),
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         use ResolvedMirrorFeatureKind as K;
         match target {
@@ -227,6 +227,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 self.evaluate_mirror_fillet(f, b, source, &fillet, p, m)
             }
             K::Draft { source, draft } => self.evaluate_mirror_draft(f, b, source, &draft, p, m),
+            K::Hole { face, hole } => self.evaluate_mirror_hole(f, b, face, &hole, p, m),
             _ => unreachable!(),
         }
     }
@@ -355,6 +356,24 @@ impl CertifiedNamedSolidEvaluator<'_> {
             return Err(mirror_failure(feature, ADJUST_FAILURE_MSG.into()));
         }
         self.preserve_body_identity(feature, body)
+    }
+
+    fn evaluate_mirror_hole(
+        &mut self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        face: &[u8],
+        hole: &crate::feature::hole::ResolvedHole,
+        plane: ResolvedMirrorPlane,
+        compute_method: MirrorComputeMethod,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let reflected =
+            build_reflected_hole(body, (self.history, self.document), face, hole, plane)
+                .map_err(|cause| mirror_failure(feature, cause))?;
+        if let Some((target_face, mirrored_hole)) = reflected {
+            return self.evaluate_named_hole(feature, body, &target_face, mirrored_hole);
+        }
+        self.mirror_empty_blend_fallback(feature, body, compute_method)
     }
 }
 

@@ -252,6 +252,26 @@ pub(super) fn has_multibody_prism_source(
     })
 }
 
+pub(super) fn evaluate_pattern_backend_multi(
+    backend: &mut PartKernelEvaluator<'_>,
+    feature: FeatureId,
+    body: &NamedSolid,
+    sources: Vec<PatternFeatureSource<'_>>,
+    occurrences: &[ExtrusionPatternOccurrence],
+    boundary: Option<&ResolvedPatternBoundary>,
+) -> Result<Vec<NamedSolid>, EvalFail> {
+    let all_prisms = sources
+        .iter()
+        .all(|s| matches!(s, PatternFeatureSource::Prism(_)));
+    if all_prisms && boundary.is_none() {
+        let prisms: Vec<_> = sources.into_iter().filter_map(into_prism_source).collect();
+        return backend.evaluate_extrusion_pattern_multi(feature, body, &prisms, occurrences);
+    }
+    backend
+        .evaluate_feature_pattern(feature, body, sources, occurrences, boundary)
+        .map(|solid| vec![solid])
+}
+
 pub(super) fn evaluate_pattern_backend(
     backend: &mut PartKernelEvaluator<'_>,
     feature: FeatureId,

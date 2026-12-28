@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unified recursive tool-source resolution for feature patterns and mirrors (#4367).
 use super::{
-    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot,
-    extrusion_pattern::evaluate_pattern_backend,
+    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure,
+    body_lineage::BodySlot,
+    extrusion_pattern::{evaluate_pattern_backend, evaluate_pattern_backend_multi},
 };
 use crate::{
     feature::{
@@ -114,7 +115,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         let (slot, sources, keys) =
             self.resolve_pattern_sources(snapshot, backend, req.source_ids, req.solid_mode)?;
         let body = &self.bodies[&slot];
-        let res = evaluate_pattern_backend(
+        let res = evaluate_pattern_backend_multi(
             backend,
             req.feature,
             body,
@@ -131,14 +132,18 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         slot: BodySlot,
         feature: FeatureId,
         keys: &[&[u8]],
-        res: NamedSolid,
+        mut res: Vec<NamedSolid>,
     ) -> Result<(), EvalFail> {
+        if res.len() > 1 {
+            return self.commit_split_replaced_body(slot, feature, res);
+        }
+        let one = res.remove(0);
         for key in keys {
             backend
-                .verify_body_reference(&res, key)
+                .verify_body_reference(&one, key)
                 .map_err(PartFeatureFailure::BodyReference)?;
         }
-        self.commit_replaced_body(slot, feature, res)
+        self.commit_replaced_body(slot, feature, one)
     }
 
     pub(super) fn resolve_revolve_pattern_source<'a>(

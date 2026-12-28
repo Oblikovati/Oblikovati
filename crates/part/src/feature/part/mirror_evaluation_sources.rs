@@ -43,8 +43,9 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             D::Chamfer(c) => resolve_mirror_chamfer_kind(snapshot, source_id, c),
             D::Fillet(f) => resolve_mirror_fillet_kind(snapshot, source_id, f),
             D::Draft(d) => self.resolve_mirror_draft_kind(source_id, d),
+            D::Hole(h) => self.resolve_mirror_hole_kind(snapshot, h),
             other => Err(PartFeatureFailure::Unsupported(format!(
-                "mirror source {source_id:?} ({}): expected an extrusion, draft, emboss, chamfer, or fillet",
+                "mirror source {source_id:?} ({}): expected an extrusion, draft, emboss, chamfer, fillet, or hole",
                 other.kind()
             ))),
         }
@@ -78,6 +79,22 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         Ok(ResolvedMirrorFeatureKind::Draft {
             source,
             draft: resolved,
+        })
+    }
+
+    fn resolve_mirror_hole_kind<'a>(
+        &self,
+        snapshot: &'a DocumentSnapshot,
+        hole: &'a crate::feature::hole::HoleDefinition,
+    ) -> Result<ResolvedMirrorFeatureKind<'a>, EvalFail> {
+        let mut resolved = hole
+            .resolve(&snapshot.parameters)
+            .map_err(PartFeatureFailure::HoleInput)?;
+        let surf = resolved.termination_surface.as_ref();
+        self.attach_termination_plane(&mut resolved.termination_work_plane, surf, "hole")?;
+        Ok(ResolvedMirrorFeatureKind::Hole {
+            face: hole.face(),
+            hole: resolved,
         })
     }
 
@@ -133,14 +150,22 @@ fn mirror_target_body_ref(
     if let Some(res) = mirror_sketch_body_ref(snapshot, source_id, definition) {
         return res;
     }
+    mirror_dressup_body_ref(source_id, definition)
+}
+
+fn mirror_dressup_body_ref(
+    source_id: FeatureId,
+    definition: &PartFeatureDefinition,
+) -> Result<(FeatureId, Vec<u8>), EvalFail> {
     use PartFeatureDefinition as D;
     match definition {
         D::SketchEmboss(e) => Ok((e.target_body().1, e.target_body().0.to_vec())),
         D::Chamfer(c) => Ok((c.body_source(), c.body().to_vec())),
         D::Fillet(f) => Ok((f.body_source(), f.body().to_vec())),
         D::Draft(d) => Ok((d.body_source(), d.body().to_vec())),
+        D::Hole(h) => Ok((h.body_source(), h.body().to_vec())),
         other => Err(PartFeatureFailure::Unsupported(format!(
-            "mirror source {source_id:?} ({}): expected an extrusion, revolve, sweep, mirror, draft, emboss, chamfer, or fillet",
+            "mirror source {source_id:?} ({}): expected an extrusion, revolve, sweep, mirror, draft, emboss, chamfer, fillet, or hole",
             other.kind()
         ))),
     }

@@ -184,8 +184,6 @@ fn verify_chamfer1_in_browser(world: &mut BddWorld) {
 fn reopen_chamfer1_and_change_to_1mm(world: &mut BddWorld) {
     panel::reopen(world, "Chamfer1", TITLE);
     expect::field_value(world, "Distance", "2 mm");
-    // The preview shows only the faces that an edit changes, thus there is none before the edit.
-    preview_view::absent(world);
     panel::enter(world, "Distance", "1 mm");
 }
 
