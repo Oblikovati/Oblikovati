@@ -100,7 +100,7 @@ fn isolated_pair_remains_fx80(world: &mut BddWorld) {
 
 #[given("the user opens Stretch, enables Precise Input and selects Cartesian Absolute reference")]
 fn open_precise_cartesian_absolute(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[given("Stretch retains Cartesian Absolute reference and Precise Input on")]

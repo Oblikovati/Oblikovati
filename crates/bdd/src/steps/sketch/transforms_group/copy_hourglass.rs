@@ -8,7 +8,7 @@ use cucumber::{given, then, when};
 
 #[given("Copy is open with Clipboard, Precise Input and optimization off")]
 fn copy_open_all_options_off(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Copy");
 }
 
 #[when("the upper line and lower hourglass edge are selected with ordinary clicks")]
@@ -63,19 +63,19 @@ fn copy_pair_done_undo_redo(world: &mut BddWorld) {
 
 #[when("the sketch is finished and its part is saved and closed")]
 fn finish_save_and_close_part(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    ops::finish_and_save(world);
 }
 
 #[when("the saved part is reopened and its sketch edited in the same session")]
 fn reopen_saved_part_and_edit_sketch(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    ops::close_and_reopen(world, "Sketch1");
 }
 
 #[given(
     "the user starts Copy on an isolated upper line, enables precise X/Y input and accepts its base point"
 )]
 fn start_copy_upper_line_precise_base(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Copy");
 }
 
 #[when("q is pressed without focusing a coordinate field")]
@@ -119,7 +119,7 @@ fn copy_pair_finish_and_save(world: &mut BddWorld) {
     "the user edits the sketch, starts Copy on an isolated upper line, enables precise X/Y input and accepts its base point"
 )]
 fn edit_sketch_and_start_copy_upper(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Copy");
 }
 
 #[given("the user focuses X, enters q and selects the red q")]

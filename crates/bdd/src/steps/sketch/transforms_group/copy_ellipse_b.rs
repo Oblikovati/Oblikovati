@@ -10,7 +10,7 @@ use cucumber::{given, then, when};
     "the user opens Copy, selects the ellipse, enables X/Y precise input, accepts its center as base and selects Absolute at endpoint entry"
 )]
 fn setup_absolute_endpoint_entry(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Copy");
 }
 
 #[when("individual keys enter X=0 and Y=0")]
@@ -54,11 +54,12 @@ fn no_copied_ellipse(world: &mut BddWorld) {
 )]
 fn setup_after_reposition_attempt(world: &mut BddWorld) {
     ops::invoke_command(world, "Sketch.Copy");
+    ops::select_first_kind(world, "ellipse");
 }
 
 #[when("Reset to Origin is clicked")]
 fn click_reset_to_origin(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    ops::ensure_active_sketch(world);
 }
 
 #[then("the triad moves to the visible sketch origin and X/Y fields clear")]

@@ -3,7 +3,10 @@
 
 use super::common;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions, measure_tool,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,7 +29,9 @@ fn baseline_restored(world: &mut BddWorld) {
 #[when("I select Center Point Circle, click a center, then a distinct circumference point")]
 #[when("the user select Center Point Circle, click a center, then a distinct circumference point")]
 fn pointer_circle(world: &mut BddWorld) {
-    common::add_circle(world, [0.0, 0.0], "10 mm");
+    common::invoke_tool(world, "Sketch.Circle");
+    pick::click(world, Target::At([0.0, 0.0]));
+    pick::click(world, Target::At([1.0, 0.0]));
 }
 
 #[then("one circle has the selected center and passes through the circumference point")]
@@ -42,13 +47,13 @@ fn asks_for_center(world: &mut BddWorld) {
 #[when("I select Center Point Circle from the dropdown")]
 #[when("the user select Center Point Circle from the dropdown")]
 fn from_dropdown(world: &mut BddWorld) {
-    common::add_circle(world, [0.0, 0.0], "10 mm");
+    common::invoke_tool(world, "Sketch.Circle");
 }
 
 #[when("I select a center")]
 #[when("the user select a center")]
 fn select_center(world: &mut BddWorld) {
-    common::add_circle(world, [0.0, 0.0], "10 mm");
+    pick::click(world, Target::At([0.0, 0.0]));
 }
 
 #[then("the prompt requests a point on the circle")]
@@ -101,13 +106,14 @@ fn circle_removed(world: &mut BddWorld) {
 
 #[given("the upper-right center-point circle has been restored by redo")]
 fn restored_upper_circle(world: &mut BddWorld) {
-    common::add_circle(world, [0.0, 0.0], "10 mm");
+    common::ensure_active_sketch(world);
 }
 
 #[when("I open Measure and select its circumference")]
 #[when("the user open Measure and select its circumference")]
 fn measure_circumference(world: &mut BddWorld) {
-    common::add_circle(world, [0.0, 0.0], "10 mm");
+    pick::look_at_sketch(world);
+    measure_tool::select(world, &[Target::CirclePerimeter]);
 }
 
 #[then("Measure displays diameter 8.375 mm and radius 4.187 mm")]
@@ -153,5 +159,6 @@ fn back_to_ready(world: &mut BddWorld) {
 
 #[when("Center Point Circle is invoked and a free center is selected")]
 fn invoked_with_center(world: &mut BddWorld) {
-    common::add_circle(world, [0.0, 0.0], "10 mm");
+    common::invoke_tool(world, "Sketch.Circle");
+    pick::click(world, Target::At([0.0, 0.0]));
 }

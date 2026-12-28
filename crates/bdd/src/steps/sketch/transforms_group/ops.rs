@@ -2,12 +2,13 @@
 //! Shared black-box wire, OS-input, and AccessKit helpers for 2D Sketch transform steps (#4306).
 
 use crate::mm_point;
+use crate::steps::sketch::pick::Target;
 use crate::world::BddWorld;
 use oblikovati_api::{
     types::{SKETCH_MOVE_DIMENSION_PROMPT, SKETCH_MOVE_GEOMETRIC_PROMPT},
     wire::{
-        CommitSketchMoveArgs, PlanSketchMoveArgs, SelectArgs, SketchArgs, SubmitCommandLineArgs,
-        TransformSketchArgs,
+        CommitSketchMoveArgs, PlanSketchMoveArgs, SelectArgs, SketchArgs, SketchEntityInfo,
+        SubmitCommandLineArgs, TransformSketchArgs,
     },
 };
 
@@ -23,7 +24,7 @@ pub(super) fn run_transform(world: &mut BddWorld, op: &str, vector: [f64; 2], an
         _ => {}
     }
     let idx = ensure_active_sketch(world);
-    let ids = collect_entity_ids(world, idx);
+    let ids = movable_entity_ids(world, idx);
     world
         .client()
         .expect("wire client")
@@ -38,17 +39,62 @@ pub(super) fn run_transform(world: &mut BddWorld, op: &str, vector: [f64; 2], an
             ..Default::default()
         })
         .unwrap_or_else(|e| panic!("sketch.transform({op}) failed: {e}"));
+    super::super::pick::look_at_sketch(world);
+}
+
+fn movable_entities(world: &BddWorld, idx: i64) -> Vec<SketchEntityInfo> {
+    let all = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .entities(&SketchArgs { sketch_index: idx })
+        .expect("sketch.entities")
+        .entities
+        .unwrap_or_default();
+    let owned_curves: Vec<SketchEntityInfo> = all
+        .iter()
+        .filter(|e| !e.reference && e.kind != "point")
+        .cloned()
+        .collect();
+    if !owned_curves.is_empty() {
+        return owned_curves;
+    }
+    let owned_non_origin: Vec<SketchEntityInfo> = all
+        .iter()
+        .filter(|e| !e.reference && e.id != 1)
+        .cloned()
+        .collect();
+    if !owned_non_origin.is_empty() {
+        return owned_non_origin;
+    }
+    all.into_iter().filter(|e| !e.reference).collect()
+}
+
+fn movable_entity_ids(world: &BddWorld, idx: i64) -> Vec<u64> {
+    movable_entities(world, idx)
+        .into_iter()
+        .map(|e| e.id)
+        .collect()
 }
 
 fn run_on_all_geometry(world: &mut BddWorld, line: &str) {
     let idx = ensure_active_sketch(world);
+    let prev_cmd = world
+        .client()
+        .expect("wire client")
+        .interaction()
+        .state()
+        .ok()
+        .map(|s| s.active_command)
+        .filter(|c| !c.is_empty());
+    if prev_cmd.is_some() {
+        tap_key(world, "Escape");
+    }
+    let refs = movable_entities(world, idx)
+        .into_iter()
+        .map(|item| item.reference_key)
+        .collect();
     let client = world.client().expect("wire client");
-    let listed = client.sketch().entities(&SketchArgs { sketch_index: idx });
-    let listed = listed
-        .expect("sketch.entities")
-        .entities
-        .unwrap_or_default();
-    let refs = listed.into_iter().map(|item| item.reference_key).collect();
     let selection = SelectArgs {
         refs: Some(refs),
         mode: "replace".into(),
@@ -59,6 +105,10 @@ fn run_on_all_geometry(world: &mut BddWorld, line: &str) {
     let reply = reply.expect("commandLine.submit");
     assert_eq!(reply.error, "", "{}", line.line);
     assert!(!reply.awaiting, "{}: {}", line.line, reply.prompt);
+    if let Some(cmd) = prev_cmd {
+        invoke_command(world, &cmd);
+    }
+    super::super::pick::look_at_sketch(world);
 }
 
 pub(super) fn plan_and_commit_move(world: &mut BddWorld, vector: [f64; 2], approve: bool) {
@@ -78,14 +128,89 @@ pub(super) fn plan_and_commit_move(world: &mut BddWorld, vector: [f64; 2], appro
         .sketch()
         .commit_move(&commit)
         .expect("sketch.commitMove");
+    super::super::pick::look_at_sketch(world);
 }
 
 fn build_move_plan_args(world: &BddWorld, idx: i64, vector: [f64; 2]) -> PlanSketchMoveArgs {
     PlanSketchMoveArgs {
         sketch_index: idx,
-        entities: Some(collect_entity_ids(world, idx)),
+        entities: Some(movable_entity_ids(world, idx)),
         vector: mm_point(vector),
         dimension_policy: SKETCH_MOVE_DIMENSION_PROMPT,
         geometric_policy: SKETCH_MOVE_GEOMETRIC_PROMPT,
     }
+}
+
+pub(super) fn select_all_movable(world: &mut BddWorld) {
+    let idx = ensure_active_sketch(world);
+    let refs: Vec<String> = movable_entities(world, idx)
+        .into_iter()
+        .map(|item| item.reference_key)
+        .collect();
+    assert!(
+        !refs.is_empty(),
+        "expected movable entities in sketch {idx}"
+    );
+    world
+        .client()
+        .expect("wire client")
+        .model()
+        .select(&SelectArgs {
+            refs: Some(refs),
+            mode: "replace".into(),
+        })
+        .expect("model.select");
+}
+
+pub(super) fn select_first_kind(world: &mut BddWorld, kind: &str) {
+    let idx = ensure_active_sketch(world);
+    let client = world.client().expect("wire client");
+    let listed = client
+        .sketch()
+        .entities(&SketchArgs { sketch_index: idx })
+        .expect("sketch.entities")
+        .entities
+        .unwrap_or_default();
+    let entity = listed
+        .into_iter()
+        .find(|item| item.kind == kind)
+        .unwrap_or_else(|| panic!("expected a {kind:?} entity in sketch {idx}"));
+    client
+        .model()
+        .select(&SelectArgs {
+            refs: Some(vec![entity.reference_key]),
+            mode: "replace".into(),
+        })
+        .expect("model.select");
+}
+
+pub(super) fn circle_pair(world: &BddWorld) -> [Target; 2] {
+    let idx = active_sketch_index(world);
+    let entities = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .entities(&SketchArgs { sketch_index: idx })
+        .expect("sketch.entities")
+        .entities
+        .unwrap_or_default();
+    let targets: Vec<Target> = entities
+        .into_iter()
+        .filter(|e| e.kind == "circle")
+        .filter_map(circle_perimeter_target)
+        .collect();
+    assert!(
+        targets.len() >= 2,
+        "expected at least 2 circles in sketch {idx}, got {}",
+        targets.len()
+    );
+    [targets[0], targets[1]]
+}
+
+fn circle_perimeter_target(entity: SketchEntityInfo) -> Option<Target> {
+    let center = entity.points?.into_iter().flatten().next()?;
+    if center.len() < 2 {
+        return None;
+    }
+    Some(Target::At([center[0] + entity.radius, center[1]]))
 }

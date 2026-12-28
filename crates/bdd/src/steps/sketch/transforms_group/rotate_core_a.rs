@@ -9,7 +9,7 @@ use cucumber::{given, then, when};
 
 #[given("the circle is selected in Rotate with the sketch origin as center")]
 fn circle_selected_origin_center(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Rotate");
 }
 
 #[when("angle digits 9 and 0 are entered separately")]
@@ -93,7 +93,7 @@ fn applied_90_copy_diagonal(world: &mut BddWorld) {
 
 #[given("Rotate is reopened with the source diagonal and origin center selected")]
 fn rotate_reopened_source_diagonal(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Rotate");
 }
 
 #[when("angle digits 4 and 5 are entered without clicking Apply")]
@@ -116,7 +116,7 @@ fn preview_disappears_source_and_copy_retained(world: &mut BddWorld) {
     "the user rotated the circle 90 degrees about the sketch origin with Copy off, applied the change and clicked Done"
 )]
 fn rotated_circle_90_done(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::run_transform(world, "rotate", [0.0, 0.0], "90 deg");
 }
 
 #[then("the circle returns to its previous visible position")]

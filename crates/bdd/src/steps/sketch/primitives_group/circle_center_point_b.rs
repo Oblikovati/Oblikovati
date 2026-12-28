@@ -3,9 +3,13 @@
 
 use super::common;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::wire::{SelectArgs, SketchArgs};
 
 #[given("the user creates a free Center Point Circle and exits the command")]
 fn given_free_circle_and_exit(world: &mut BddWorld) {
@@ -91,18 +95,18 @@ fn open_circles_constrained_rect(world: &mut BddWorld) {
 #[given("the circles appear side by side with their lower perimeter crossing clearly visible")]
 #[given("the two circle centers lie inside the other circle")]
 fn verify_two_crossing_circles(world: &mut BddWorld) {
-    common::add_circle(world, [0.0, 0.0], "10 mm");
+    common::ensure_active_sketch(world);
 }
 
 #[given("no sketch command is active and the upper crossing is clearly visible")]
 fn no_command_upper_crossing(world: &mut BddWorld) {
-    common::add_circle(world, [0.0, 0.0], "10 mm");
+    common::ensure_active_sketch(world);
 }
 
 #[given("geometric constraint glyphs are shown but none overlaps the circle crossing")]
 #[given("geometric constraint glyphs are shown but none overlaps that crossing")]
 fn show_glyphs_no_overlap(world: &mut BddWorld) {
-    common::add_circle(world, [0.0, 0.0], "10 mm");
+    common::ensure_active_sketch(world);
 }
 
 #[when("the user clicks their upper perimeter crossing and opens the nearby pick chooser")]
@@ -153,7 +157,24 @@ fn right_selected_left_unselected(world: &mut BddWorld) {
 
 #[given("the left circle perimeter is selected with no menu open")]
 fn select_left_circle_perimeter(world: &mut BddWorld) {
-    common::add_circle(world, [0.0, 0.0], "10 mm");
+    let sid = common::ensure_active_sketch(world);
+    let client = world.client().expect("wire client");
+    let circle = client
+        .sketch()
+        .entities(&SketchArgs { sketch_index: sid })
+        .expect("sketch.entities")
+        .entities
+        .unwrap_or_default()
+        .into_iter()
+        .find(|e| e.kind == "circle")
+        .expect("expected a circle in sketch");
+    client
+        .model()
+        .select(&SelectArgs {
+            refs: Some(vec![circle.reference_key]),
+            mode: "replace".into(),
+        })
+        .expect("model.select");
 }
 
 #[when(
@@ -161,5 +182,5 @@ fn select_left_circle_perimeter(world: &mut BddWorld) {
 )]
 #[when("the user clicks inside the shared lens away from both perimeters and center markers")]
 fn click_inside_shared_lens(world: &mut BddWorld) {
-    common::add_point(world, [5.0, 5.0]);
+    pick::click(world, Target::Empty);
 }

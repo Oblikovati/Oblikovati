@@ -24,7 +24,7 @@ fn zoom_out_diag_and_fx80(world: &mut BddWorld) {
 
 #[given("the user opens Stretch with Precise Input enabled and selects the diagonal")]
 fn open_stretch_precise_select_diag_base(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[given(
@@ -98,7 +98,7 @@ fn user_closes_stretch(world: &mut BddWorld) {
     "the user opens Stretch with Precise Input enabled, selects the diagonal and enters Base Point"
 )]
 fn open_precise_select_diag_enter_base(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[given("the user drags the toolbar handle 200 pixels right and 100 pixels down")]

@@ -8,7 +8,7 @@ use cucumber::{given, then, when};
 
 #[given("the user opens Rotate with Copy, Precise Input and optimization off")]
 fn open_rotate_all_off(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Rotate");
 }
 
 #[when("the diagonal and horizontal line are selected by separate ordinary clicks")]

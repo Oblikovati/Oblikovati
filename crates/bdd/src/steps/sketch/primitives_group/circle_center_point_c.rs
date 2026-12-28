@@ -3,13 +3,16 @@
 
 use super::common;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[when("the user clicks the left circle center marker")]
 fn click_left_center(world: &mut BddWorld) {
-    common::add_point(world, [5.0, 5.0]);
+    pick::click(world, Target::CircleCenter);
 }
 
 #[then("the left center marker is selected in blue")]
@@ -53,7 +56,7 @@ fn radius_dim_unselected(world: &mut BddWorld) {
 
 #[given("an editable metric sketch with a midpoint line")]
 fn metric_sketch(world: &mut BddWorld) {
-    common::add_circle(world, [0.0, 0.0], "10 mm");
+    common::ensure_active_sketch(world);
 }
 
 #[when("I invoke Center Point Circle using Ctrl+Shift+C")]
@@ -109,12 +112,12 @@ fn global_center(world: &mut BddWorld) {
 #[given("the retained circle has a driving diameter dimension equal to 6 mm")]
 #[given("an editable sketch contains the retained 6 mm circle and midpoint line")]
 fn retained_circle(world: &mut BddWorld) {
-    common::add_circle(world, [0.0, 0.0], "10 mm");
+    common::ensure_active_sketch(world);
 }
 
 #[given("its displayed center is (0.000, 6.553, -12.440) mm")]
 fn displayed_center(world: &mut BddWorld) {
-    common::add_circle(world, [0.0, 0.0], "10 mm");
+    common::ensure_active_sketch(world);
 }
 
 #[when("I open the diameter dimension and accept the value 8 mm")]

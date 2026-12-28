@@ -14,7 +14,7 @@ fn isolated_116_diagonal_and_horizontal(world: &mut BddWorld) {
 
 #[given("Scale opens with optimization on and precise input off")]
 fn scale_opens_opt_on_precise_off(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Scale");
 }
 
 #[when("the diagonal and its lower-left endpoint are selected")]
@@ -112,7 +112,7 @@ fn min_max_match_before_saving(world: &mut BddWorld) {
 
 #[given("the user opens Scale with optimization disabled and precise input off")]
 fn open_scale_opt_off_precise_off(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Scale");
 }
 
 #[when("the diagonal and horizontal line are selected")]

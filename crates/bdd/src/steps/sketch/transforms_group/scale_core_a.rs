@@ -80,7 +80,7 @@ fn scale_closes_without_applied_scale(world: &mut BddWorld) {
     "the user scales the circle about its center by factor 2 and finishes Scale in the current session"
 )]
 fn scale_circle_and_finish(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::run_transform(world, "scale", [2.0, 2.0], "");
 }
 
 #[given("an accepted center-based factor-two circle scale")]
@@ -126,7 +126,7 @@ fn baseline_circle_visible(world: &mut BddWorld) {
 
 #[when("the user open Scale and turn Precise Input off")]
 fn open_scale_precise_off(world: &mut BddWorld) {
-    ops::run_transform(world, "scale", [1.5, 1.5], "");
+    ops::invoke_command(world, "Sketch.Scale");
 }
 
 #[when("the user select the circle and its center as base point")]

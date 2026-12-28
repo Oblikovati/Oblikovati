@@ -8,7 +8,7 @@ use cucumber::{given, then, when};
 
 #[given("the triad origin is reset to the sketch origin, away from both diagonal endpoints")]
 fn triad_reset_to_origin(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[when("the diagonal's lower endpoint is clicked")]
@@ -34,7 +34,7 @@ fn closes_without_displacement(world: &mut BddWorld) {
 
 #[given("the diagonal is selected and its lower-left endpoint is set as base")]
 fn diag_selected_lower_left_base(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[when("the triad origin is clicked")]
@@ -94,7 +94,7 @@ fn cmd_closes_disp_retained(world: &mut BddWorld) {
 
 #[given("Stretch is open with Precise Input disabled")]
 fn stretch_open_precise_disabled(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[when("a right-to-left box is dragged around only the diagonal's lower endpoint")]

@@ -17,12 +17,12 @@ fn frame_two_curves(world: &mut BddWorld) {
     "the user opens Stretch, turns off Optimize for Single Selection and Precise Input, and sets the geometric constraint policy to Prompt"
 )]
 fn open_stretch_multi_prompt(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[when("the diagonal and horizontal curves are clicked in succession")]
 fn click_diag_and_horiz(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    ops::select_all_movable(world);
 }
 
 #[then("both are selected and geometry selection remains active")]

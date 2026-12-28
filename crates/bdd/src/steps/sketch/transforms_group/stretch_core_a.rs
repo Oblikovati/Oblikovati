@@ -48,7 +48,7 @@ fn accepted_geometry_remains(world: &mut BddWorld) {
 
 #[given("Stretch is selecting geometry with Precise Input enabled")]
 fn stretch_selecting_precise(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[then("coordinate fields are not yet displayed")]
@@ -80,7 +80,7 @@ fn preview_discarded(world: &mut BddWorld) {
     "the user opens Stretch, enables Precise Input, disables optimization and cancels the command"
 )]
 fn open_precise_no_opt_cancel(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[given("the standalone line starts at its lower location")]
@@ -132,7 +132,7 @@ fn lower_and_upper_return(world: &mut BddWorld) {
 
 #[given("Stretch is open with Precise Input and Optimize for Single Selection unchecked")]
 fn stretch_open_both_unchecked(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[when(

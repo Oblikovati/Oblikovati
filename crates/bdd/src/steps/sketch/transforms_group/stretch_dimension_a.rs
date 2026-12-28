@@ -11,7 +11,7 @@ use cucumber::{given, then, when};
     "the user opens Stretch, enables Precise Input, selects the diagonal and chooses its lower-left endpoint as base"
 )]
 fn open_precise_diag_lower_base(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[given("the diagonal has reached precise endpoint entry")]
@@ -48,7 +48,7 @@ fn toolbar_returns(world: &mut BddWorld) {
     "the user opens Stretch, enables Precise Input, selects the diagonal and chooses its upper-right endpoint as base"
 )]
 fn open_precise_diag_upper_base(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[given("the precise endpoint toolbar and endpoint triad are visible")]
@@ -113,7 +113,7 @@ fn zoom_to_diag_upper(world: &mut BddWorld) {
 
 #[given("the user opens Stretch and turns off Precise Input and Optimize for Single Selection")]
 fn open_stretch_both_off(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[when("the user clicks near the upper endpoint")]

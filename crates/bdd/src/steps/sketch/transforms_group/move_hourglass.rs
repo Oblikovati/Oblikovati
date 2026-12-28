@@ -8,7 +8,7 @@ use cucumber::{given, then, when};
 
 #[given("the user opens Move and disables Copy, Precise Input and Optimize for Single Selection")]
 fn open_move_multi(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Move");
 }
 
 #[given("Copy and Precise Input are off and optimization is off")]
@@ -41,7 +41,7 @@ fn assert_hourglass_moved(world: &mut BddWorld) {
     "the user opens Move with Copy, Precise Input and optimization off, selects the upper line and lower hourglass edge, moves them together upward, and clicks Done in this session"
 )]
 fn given_move_31_done(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Move");
 }
 
 #[given("the two-source Move has been accepted and Done clicked")]
@@ -64,7 +64,7 @@ fn assert_hourglass_restored(world: &mut BddWorld) {
     "the user opens Move, enables Precise Input, selects the upper line, chooses its base point and selects X and Y endpoint entry"
 )]
 fn setup_move_32(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Move");
 }
 
 #[given("the upper line is selected with precise X and Y endpoint entry active")]

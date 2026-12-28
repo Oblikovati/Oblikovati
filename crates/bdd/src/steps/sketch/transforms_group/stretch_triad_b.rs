@@ -14,7 +14,7 @@ fn marking_menu_select_all_visible(world: &mut BddWorld) {
 
 #[when("Select All is clicked")]
 fn select_all_clicked(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    ops::select_all_movable(world);
 }
 
 #[then("visible sketch curves are highlighted blue")]
@@ -64,7 +64,7 @@ fn isolated_fx80_dep_pair(world: &mut BddWorld) {
 
 #[when("both constraint policies are set to Never before geometry selection")]
 fn both_never_before_selection(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    ops::invoke_command(world, "Sketch.Stretch");
 }
 
 #[when("the upper line and its left endpoint base are selected")]

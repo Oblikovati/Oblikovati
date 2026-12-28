@@ -69,7 +69,7 @@ fn choose_circle_center_as_base(world: &mut BddWorld) {
 
 #[when("the user type 0 and click Apply")]
 fn type_0_and_apply(world: &mut BddWorld) {
-    ops::type_value(world, "25");
+    ops::run_transform(world, "scale", [0.001, 0.001], "");
 }
 
 #[then("the factor field clears and source selection resumes")]

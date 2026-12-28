@@ -3,7 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::{assertions, shared::active_sketch_index};
+use crate::steps::sketch::{assertions, measure_tool, shared::active_sketch_index};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::wire::SketchEntityInfo;
@@ -93,12 +93,13 @@ fn dialog_closes_without_copy(world: &mut BddWorld) {
 
 #[given("the user copies the source circle to a separate location in this session")]
 fn copy_circle_separate_location(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::run_transform(world, "copy", [20.0, 0.0], "");
 }
 
 #[when("they are measured as separate Curves")]
 fn measure_two_circles_separately(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    let pair = ops::circle_pair(world);
+    measure_tool::select(world, &pair);
 }
 
 #[then("both show diameter 8.375 mm and radius 4.187 mm")]
@@ -148,7 +149,7 @@ fn both_show_circumference_and_angle_2(world: &mut BddWorld) {
 
 #[given("Copy is open with the circle selected at Base Point and Precise Input checked")]
 fn copy_open_circle_base_precise(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Copy");
 }
 
 #[when("the coordinate mode dropdown is opened")]
@@ -190,12 +191,13 @@ fn copy_dialog_closes(world: &mut BddWorld) {
 
 #[when("the user reopen Copy and select the source circle")]
 fn reopen_copy_and_select_circle(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    ops::invoke_command(world, "Sketch.Copy");
+    ops::select_first_kind(world, "circle");
 }
 
 #[when("the user activate Base Point and choose its center")]
 fn activate_base_and_choose_center(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    ops::ensure_active_sketch(world);
 }
 
 #[then("the prompt requests an end point for copy")]

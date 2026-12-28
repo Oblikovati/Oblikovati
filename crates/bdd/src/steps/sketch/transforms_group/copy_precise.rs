@@ -91,7 +91,7 @@ fn settings_shows_pin_and_auto_fade(world: &mut BddWorld) {
 
 #[given("the user opens Copy at base-point selection, enables precise input, Pin and Auto Fade")]
 fn setup_copy_with_pin_and_auto_fade(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.PreciseInput");
+    ops::invoke_command(world, "Sketch.Copy");
 }
 
 #[when("Auto Fade and Pin are disabled with intervening menu inspections")]
