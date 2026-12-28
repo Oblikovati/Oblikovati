@@ -24,6 +24,7 @@ use oblikovati_api::{
 #[given("the user starts Equation Curve in 3D Sketch1")]
 fn start_equation_curve_in_sketch1(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
+    let _ = world.click_widget_with_role("3D Sketch", "tab");
     click_control(world, "Equation Curve");
 }
 
@@ -105,7 +106,7 @@ fn aim_eq_endpoint(world: &mut BddWorld) {
 }
 
 fn camera_center_pos(world: &BddWorld) -> [i16; 2] {
-    crate::steps::sketch3d::shared_live::viewport_offset(world, 0, -2)
+    crate::steps::sketch3d::shared_live::viewport_offset(world, 0, 0)
 }
 
 fn click_aimed_center(world: &mut BddWorld) {
@@ -158,16 +159,20 @@ fn has_candidate_button(world: &BddWorld) -> bool {
     world.query_widgets().is_ok_and(|nodes| {
         nodes
             .iter()
-            .any(|n| n.role == "button" && n.name.starts_with("Curve ("))
+            .any(|n| n.role == "list item" && n.name.contains("Curve ("))
     })
 }
 
 fn pick_and_open_select_other(world: &mut BddWorld) {
     click_aimed_center(world);
     click_control(world, "Show candidates");
-    if !has_candidate_button(world) {
-        click_control(world, "Show candidates");
-    }
+    let opened = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
+        has_candidate_button(world).then_some(())
+    });
+    assert!(
+        opened.is_some(),
+        "expected Select Other candidate list to open after clicking Show candidates"
+    );
 }
 
 #[when("the user clicks the t=1 endpoint and opens the selection candidate list")]
@@ -322,6 +327,7 @@ fn finish_3d_and_create_planar_rectangle(world: &mut BddWorld) {
 
 #[given("the user finishes the planar sketch, leaves it visible, and edits 3D Sketch1 again")]
 fn leave_planar_visible_and_edit_3d_sketch1(world: &mut BddWorld) {
+    let _ = world.click_widget("Finish Sketch");
     ensure_active_sketch3d(world);
 }
 
@@ -362,7 +368,7 @@ fn choose_planar_sketch_curve_entry(world: &mut BddWorld) {
     let target = nodes
         .iter()
         .find(|n| {
-            n.role == "button" && n.name.starts_with("Curve (") && !n.name.contains("3D Sketch")
+            n.role == "list item" && n.name.contains("Curve (") && !n.name.contains("3D Sketch")
         })
         .cloned()
         .unwrap_or_else(|| panic!("planar Curve candidate not found in {nodes:?}"));
