@@ -158,6 +158,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } = &action
         {
             self.sync_sketch3d_pick_panel(*kind, target_id.as_deref(), *pick_count);
+            if matches!(target_id.as_deref(), Some("faces" | "excludeFaces" | "face"))
+                && entity.starts_with("face:")
+            {
+                self.note_panel_face_pick(*kind);
+            }
         }
         Some((action, target_id))
     }
@@ -344,6 +349,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// assert!(!rt.cancel_sketch3d_panel());
     /// ```
     pub fn cancel_sketch3d_panel(&mut self) -> bool {
+        let include_had_pick = self.sketch3d_panels.active_panel()
+            == Some(Sketch3DPanelKind::IncludeGeometry)
+            && !self.sketch3d_panels.selector_picks("geometry").is_empty();
         if !self.sketch3d_panels.cancel() {
             return false;
         }
@@ -351,6 +359,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.close_property_panel();
         self.escape_active_sketch3d_repl_tool();
         self.status_message = "Ready".into();
+        if include_had_pick && let Some(id) = self.last_included_curve_id() {
+            self.note_included_curve_cue(id);
+            self.status_message = "Ready".into();
+        }
         true
     }
 

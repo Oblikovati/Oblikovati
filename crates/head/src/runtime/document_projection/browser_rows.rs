@@ -62,24 +62,53 @@ pub(super) fn sketches(
         .collect()
 }
 
-/// The 3D sketches with their identities; both lists are in the order of the document.
+/// The 3D sketches with their identities and child surface-curve rows; both lists are in document order.
 pub(super) fn spatial_sketches(
     infos: Vec<Sketch3DInfo>,
-    ids: &[(DocumentSketchId, bool)],
+    entries: &[(DocumentSketchId, bool, Vec<(DocumentSketchId, String)>)],
 ) -> Vec<GuiBrowserSketch> {
-    let row = |(info, (id, _)): (Sketch3DInfo, &(DocumentSketchId, bool))| GuiBrowserSketch {
-        id: *id,
-        name: info.name.clone(),
-        visible: info.visible,
+    let mut rows = Vec::with_capacity(entries.len());
+    for (info, (id, _, children)) in infos.into_iter().zip(entries) {
+        let visible = info.visible;
+        rows.push(GuiBrowserSketch {
+            id: *id,
+            name: info.name.clone(),
+            visible,
+            consumed_by: None,
+            line_style: GuiSketchLineStyle {
+                color: hex_color(&info.color),
+                ..GuiSketchLineStyle::default()
+            },
+            dimensions_shown: info.dimensions_visible,
+            inspection: Ok(spatial_info(info)),
+        });
+        for (child_id, child_name) in children {
+            rows.push(spatial_child_browser_row(*child_id, child_name, visible));
+        }
+    }
+    rows
+}
+
+fn spatial_child_browser_row(
+    id: DocumentSketchId,
+    name: &str,
+    visible: bool,
+) -> GuiBrowserSketch {
+    GuiBrowserSketch {
+        id,
+        name: name.to_owned(),
+        visible,
         consumed_by: None,
-        line_style: GuiSketchLineStyle {
-            color: hex_color(&info.color),
-            ..GuiSketchLineStyle::default()
-        },
-        dimensions_shown: info.dimensions_visible,
-        inspection: Ok(spatial_info(info)),
-    };
-    infos.into_iter().zip(ids).map(row).collect()
+        line_style: GuiSketchLineStyle::default(),
+        dimensions_shown: false,
+        inspection: Ok(SketchInfo {
+            name: name.to_owned(),
+            plane: "3D".into(),
+            visible,
+            healthy: true,
+            ..SketchInfo::default()
+        }),
+    }
 }
 
 /// The browser knows a 3D sketch by the plane "3D".

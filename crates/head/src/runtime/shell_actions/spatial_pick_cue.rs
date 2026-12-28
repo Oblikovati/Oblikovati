@@ -5,7 +5,7 @@
 use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::DocumentId;
-use oblikovati_gui::{GuiPickCueChoice, GuiSketchPickCue};
+use oblikovati_gui::{GuiPickCueChoice, GuiSketchPickCue, Sketch3DPanelKind};
 use oblikovati_workspace::DocumentFiles;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -13,6 +13,8 @@ enum SpatialItem {
     Mark(u64),
     /// A point or a curve, in the text of the model selection.
     Entity(String),
+    /// A viewport face/geometry cue owned by an active 3D Sketch panel.
+    PanelPick(Sketch3DPanelKind),
 }
 
 pub(in crate::runtime) struct SpatialPick {
@@ -93,6 +95,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             active,
             list_open: false,
         });
+    }
+
+    /// The cue names the face picked by an active 3D Sketch panel (e.g. `"1. Face"`).
+    pub(in crate::runtime) fn note_panel_face_pick(&mut self, kind: Sketch3DPanelKind) {
+        self.frame.spatial_pick = self.document_state().map(|state| SpatialPick {
+            state,
+            pixel: [400, 300],
+            items: vec![(SpatialItem::PanelPick(kind), "Face".to_owned())],
+            active: 0,
+            list_open: false,
+        });
+    }
+
+    /// Select an included curve and show its `"1. Curve (3D Sketch*)"` cue after exiting Include Geometry.
+    pub(in crate::runtime) fn note_included_curve_cue(&mut self, id: u64) {
+        self.click_model_item(format!("entity:{id}"), ClickMode::Replace);
+        self.note_relation_pick([400, 300], (id, false));
     }
 
     /// The cue names the item that the running relation command took.
@@ -182,7 +201,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return row.name.clone();
         }
         let sketches = self.spatial_sketches();
-        let pos = open.and_then(|id| sketches.iter().position(|(known, _)| *known == id));
+        let pos = open.and_then(|id| sketches.iter().position(|(known, _, _)| *known == id));
         pos.map_or_else(|| "3D Sketch".into(), |i| format!("3D Sketch{}", i + 1))
     }
 
@@ -195,6 +214,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Some(items) => items.contains(item),
                 None => self.selected_model_items().contains(item),
             },
+            SpatialItem::PanelPick(kind) => self.active_sketch3d_panel() == Some(*kind),
         }
     }
 
@@ -205,6 +225,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.drop_spatial_mark();
                 self.click_model_item(item, mode);
             }
+            SpatialItem::PanelPick(_) => {}
         }
     }
 
@@ -213,7 +234,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let pick = self.shown_spatial_pick()?;
         match &pick.items[pick.active].0 {
             SpatialItem::Entity(item) => item.split_once(':')?.1.parse().ok(),
-            SpatialItem::Mark(_) => None,
+            SpatialItem::Mark(_) | SpatialItem::PanelPick(_) => None,
         }
     }
 

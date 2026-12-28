@@ -229,12 +229,12 @@ impl Sketch3DPanelKind {
             ToolLaunchMode::Edit { .. } => format!("Edit {}", self.title()),
         };
         let mut spec = PropertyPanelSpec::new(self.command_id(), title);
+        if matches!(mode, ToolLaunchMode::Edit { .. }) {
+            spec.actions.can_apply = false;
+        }
         spec.sections.push(panel_section_for(self));
         if self == Self::SilhouetteCurve {
             spec.sections.push(silhouette_exclusion_section());
-        }
-        if self == Self::ProjectToSurface {
-            spec.disabled_fields.insert("direction".into());
         }
         spec
     }
@@ -388,15 +388,17 @@ fn project_to_surface_controls() -> Vec<PanelControlSpec> {
         selector("faces", "Faces", SelectorKind::Face, 1, None),
         selector("curves", "Curves", SelectorKind::Edge, 1, None),
         selector("direction", "Direction", SelectorKind::Axis, 0, Some(1)),
-        enum_choice(
-            "output",
-            "Output",
-            &[
-                "Project Along Vector",
-                "Project to Closest Point",
-                "Wrap to Surface",
+        PanelControlSpec::EnumChoice {
+            id: "output".into(),
+            label: "Output".into(),
+            options: vec![
+                "Project Along Vector".into(),
+                "Project to Closest Point".into(),
+                "Wrap to Surface".into(),
             ],
-        ),
+            selected: "Project Along Vector".into(),
+            radio: true,
+        },
     ]
 }
 

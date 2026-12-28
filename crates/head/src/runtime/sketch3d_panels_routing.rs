@@ -8,6 +8,9 @@ use oblikovati_gui::{EQUATION_SYSTEM, GuiBrowserChoice, Sketch3DPanelKind, equat
 use oblikovati_workspace::DocumentFiles;
 
 const INTERSECTION_SECOND_PROMPT: &str = "Click to create 3D intersection curve by plane.";
+const PROJECT_DIRECTION_PROMPT: &str =
+    "Select planar face, workplane, linear edge, sketch line or workaxis";
+const SILHOUETTE_EXCLUDE_PROMPT: &str = "Select faces to exclude";
 const ERROR_EDIT_ID: &str = "errorEdit";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -139,6 +142,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     kind.prompt().into()
                 }
             }
+            Sketch3DPanelKind::ProjectToSurface
+                if !self.sketch3d_panels.selector_picks("curves").is_empty() =>
+            {
+                PROJECT_DIRECTION_PROMPT.into()
+            }
+            Sketch3DPanelKind::SilhouetteCurve
+                if !self
+                    .sketch3d_panels
+                    .selector_picks("excludeFaces")
+                    .is_empty() =>
+            {
+                SILHOUETTE_EXCLUDE_PROMPT.into()
+            }
             _ => format!("{}: {n} selected", kind.title()),
         }
     }
@@ -231,7 +247,11 @@ pub(super) fn sketch3d_commit_status(
 ) -> String {
     match kind {
         Sketch3DPanelKind::Dimension | Sketch3DPanelKind::IncludeGeometry => kind.prompt().into(),
-        Sketch3DPanelKind::IntersectionCurve | Sketch3DPanelKind::SilhouetteCurve if !keep_open => {
+        Sketch3DPanelKind::IntersectionCurve
+        | Sketch3DPanelKind::SilhouetteCurve
+        | Sketch3DPanelKind::ProjectToSurface
+            if !keep_open =>
+        {
             "Ready".into()
         }
         _ => msg,
