@@ -54,7 +54,9 @@ fn enable_full_depth_and_left_direction(world: &mut BddWorld) {
 #[then("the ISO profile, Full Depth and left direction remain selected")]
 fn iso_full_depth_left_retained(world: &mut BddWorld) {
     panel::field_holds(world, "Thread Type", "ISO Metric profile");
+    panel::reveal(world, "Full Depth");
     expect::widget_checked(world, &["Full Depth"], true);
+    panel::reveal(world, "Left Hand");
     expect::radio_chosen(world, "Left Hand");
 }
 
@@ -145,6 +147,8 @@ fn part_with_visible_solid_open(world: &mut BddWorld) {
 
 #[given("no saved floating dialog position overrides the default placement")]
 fn no_saved_floating_override(world: &mut BddWorld) {
+    world.require_fresh_profile();
+    world.shutdown_app();
     ensure_live_solid_box(world);
     open_part_panel(world, "Modify.Hole", "Hole");
 }
