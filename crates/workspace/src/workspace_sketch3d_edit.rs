@@ -83,6 +83,34 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
+    /// Inspect context-menu capabilities for `entity_id` in the open 3D sketch:
+    /// `(is_equation_curve, is_cv_spline, polygon_visible, construction, has_curvature)`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(!ws.spatial_entity_menu_flags(1, false).0);
+    /// ```
+    pub fn spatial_entity_menu_flags(
+        &self,
+        entity_id: u64,
+        is_point: bool,
+    ) -> (bool, bool, Option<bool>, Option<bool>, bool) {
+        let sketch = self
+            .require_open_spatial_sketch("Menu")
+            .ok()
+            .and_then(|(doc, sk)| self.state.sketches_of(doc)?.spatial(sk));
+        let Some(sketch) = sketch else {
+            return (false, false, None, None, false);
+        };
+        let id = SketchEntityId(entity_id);
+        match is_point {
+            true => point_menu_flags(sketch, id),
+            false => curve_menu_flags(sketch, id),
+        }
+    }
+
     fn run_spatial_line_edit(
         &mut self,
         label: &str,
@@ -184,4 +212,32 @@ fn alloc_id(ids: &mut RecipeIdAllocator) -> Result<SketchEntityId, String> {
     ids.allocate()
         .map(SketchEntityId)
         .map_err(|cause| cause.to_string())
+}
+
+fn point_menu_flags(
+    sketch: &Sketch3D,
+    id: SketchEntityId,
+) -> (bool, bool, Option<bool>, Option<bool>, bool) {
+    let poly = sketch
+        .splines()
+        .iter()
+        .find(|s| s.control_vertices.contains(&id))
+        .map(|s| s.polygon_visible);
+    (false, false, poly, None, false)
+}
+
+fn curve_menu_flags(
+    sketch: &Sketch3D,
+    id: SketchEntityId,
+) -> (bool, bool, Option<bool>, Option<bool>, bool) {
+    let spline = sketch.splines().iter().find(|s| s.id == id);
+    let is_eq = sketch.equation_curves().iter().any(|c| c.id == id);
+    let has_curv = is_eq || spline.is_some() || sketch.arcs().iter().any(|a| a.id == id);
+    (
+        is_eq,
+        spline.is_some(),
+        spline.map(|s| s.polygon_visible),
+        sketch.is_entity_construction(id),
+        has_curv,
+    )
 }

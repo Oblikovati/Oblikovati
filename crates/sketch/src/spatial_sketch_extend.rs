@@ -91,7 +91,7 @@ impl SpatialSketch {
             return Ok(None);
         };
         let next = self.apply_line_extend(line_id, target, &mut alloc_id)?;
-        Ok(Some(next.rebuild_core_validated()?))
+        Ok(Some(next.rebuild_validated()?))
     }
 
     fn apply_line_extend(

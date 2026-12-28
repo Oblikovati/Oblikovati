@@ -135,8 +135,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let open = self.edited_spatial_sketch();
         let browser = self.frame.projection.browser();
         let mut rows = browser.iter().flat_map(|browser| &browser.sketches);
-        let row = rows.find(|row| Some(row.id) == open);
-        row.map_or_else(|| "3D Sketch".into(), |row| row.name.clone())
+        if let Some(row) = rows.find(|row| Some(row.id) == open) {
+            return row.name.clone();
+        }
+        let sketches = self.spatial_sketches();
+        let pos = open.and_then(|id| sketches.iter().position(|(known, _)| *known == id));
+        pos.map_or_else(|| "3D Sketch".into(), |i| format!("3D Sketch{}", i + 1))
     }
 
     fn is_chosen(&self, item: &SpatialItem) -> bool {

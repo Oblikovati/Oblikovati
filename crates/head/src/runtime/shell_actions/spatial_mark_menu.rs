@@ -4,7 +4,6 @@
 use crate::runtime::{DesktopRuntime, surface_shading::CURVATURE_COMB};
 use oblikovati_command_core::SketchAnnotation;
 use oblikovati_gui::{GuiShellAction, GuiViewportMenuRow};
-use oblikovati_sketch::{SketchEntityId, SpatialSketch};
 use oblikovati_workspace::DocumentFiles;
 
 const TRANSFORM: &str = "Sketch3D.Transform";
@@ -58,29 +57,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn selected_spatial_entity_rows(&self) -> Vec<GuiViewportMenuRow> {
-        let Some(sketch) = self.open_spatial_sketch_ref() else {
+        let (id, is_point) = if let Some(id) = self.selected_spatial_id("entity:") {
+            (id, false)
+        } else if let Some(id) = self.selected_spatial_id("point:") {
+            (id, true)
+        } else {
             return Vec::new();
         };
-        let mut rows = Vec::new();
-        if let Some(id) = self.selected_spatial_id("entity:") {
-            push_curve_menu_rows(sketch, id, &mut rows);
-        } else if let Some(id) = self.selected_spatial_id("point:") {
-            push_cv_vertex_rows(sketch, id, &mut rows);
-        }
-        rows
+        entity_menu_rows(self.workspace.spatial_entity_menu_flags(id, is_point))
     }
 
-    fn open_spatial_sketch_ref(&self) -> Option<&SpatialSketch> {
-        let id = self.edited_spatial_sketch()?;
-        let part = self.workspace.active_document()?.as_part()?;
-        part.document().sketches().spatial(id)
-    }
-
-    fn selected_spatial_id(&self, prefix: &str) -> Option<SketchEntityId> {
+    fn selected_spatial_id(&self, prefix: &str) -> Option<u64> {
         self.selected_model_items()
             .iter()
             .find_map(|item| item.strip_prefix(prefix)?.parse().ok())
-            .map(SketchEntityId)
     }
 
     fn center_point_row(&self) -> Option<GuiViewportMenuRow> {
@@ -116,78 +106,58 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-fn push_curve_menu_rows(
-    sketch: &SpatialSketch,
-    id: SketchEntityId,
-    rows: &mut Vec<GuiViewportMenuRow>,
-) {
-    if sketch.equation_curves().iter().any(|c| c.id == id) {
-        rows.push(row(
-            "Edit Equation Curve",
-            GuiShellAction::Command("Sketch3D.EquationCurve"),
-        ));
+type EntityMenuFlags = (bool, bool, Option<bool>, Option<bool>, bool);
+
+fn entity_menu_rows(flags: EntityMenuFlags) -> Vec<GuiViewportMenuRow> {
+    let (is_eq, is_cv, poly, construction, has_curv) = flags;
+    let mut rows = Vec::new();
+    if is_eq {
+        let edit = GuiShellAction::Command("Sketch3D.EquationCurve");
+        rows.push(row("Edit Equation Curve", edit));
         rows.push(row("Delete", GuiShellAction::DeleteSketchSelection));
     }
-    push_spline_curve_rows(sketch, id, rows);
-    if let Some(checked) = sketch.is_entity_construction(id) {
-        rows.push(GuiViewportMenuRow {
-            checked,
-            ..row("Construction", GuiShellAction::Command("Sketch3D.Construction"))
-        });
+    push_spline_rows(is_cv, poly, &mut rows);
+    push_format_rows(construction, has_curv, &mut rows);
+    rows
+}
+
+fn push_spline_rows(is_cv: bool, poly: Option<bool>, rows: &mut Vec<GuiViewportMenuRow>) {
+    if is_cv {
+        let convert = GuiShellAction::Command("Sketch3D.Spline");
+        rows.push(row("Convert to Interpolation", convert));
+        rows.push(row(
+            "Insert Vertex",
+            GuiShellAction::Command("Sketch3D.Point"),
+        ));
     }
-    if has_curvature(sketch, id) {
+    if let Some(checked) = poly {
+        let cmd = GuiShellAction::Command("Sketch3D.PolygonVisibility");
+        rows.push(checked_row("Polygon Visibility", cmd, checked));
+    }
+}
+
+fn push_format_rows(
+    construction: Option<bool>,
+    has_curv: bool,
+    rows: &mut Vec<GuiViewportMenuRow>,
+) {
+    if let Some(checked) = construction {
+        let cmd = GuiShellAction::Command("Sketch3D.Construction");
+        rows.push(checked_row("Construction", cmd, checked));
+    }
+    if has_curv {
         let comb = GuiShellAction::RunCommand(CURVATURE_COMB.into());
         rows.push(row("Display Curvature", comb));
     }
 }
 
-fn push_spline_curve_rows(
-    sketch: &SpatialSketch,
-    id: SketchEntityId,
-    rows: &mut Vec<GuiViewportMenuRow>,
-) {
-    let Some(spline) = sketch.splines().iter().find(|s| s.id == id) else {
-        return;
-    };
-    rows.push(row(
-        "Convert to Interpolation",
-        GuiShellAction::Command("Sketch3D.Spline"),
-    ));
-    rows.push(row("Insert Vertex", GuiShellAction::Command("Sketch3D.Point")));
-    rows.push(polygon_visibility_row(spline.polygon_visible));
-}
-
-fn push_cv_vertex_rows(
-    sketch: &SpatialSketch,
-    id: SketchEntityId,
-    rows: &mut Vec<GuiViewportMenuRow>,
-) {
-    let Some(spline) = sketch
-        .splines()
-        .iter()
-        .find(|s| s.control_vertices.contains(&id))
-    else {
-        return;
-    };
-    rows.push(polygon_visibility_row(spline.polygon_visible));
-}
-
-fn polygon_visibility_row(checked: bool) -> GuiViewportMenuRow {
-    GuiViewportMenuRow {
-        checked,
-        ..row(
-            "Polygon Visibility",
-            GuiShellAction::Command("Sketch3D.PolygonVisibility"),
-        )
-    }
-}
-
-fn has_curvature(sketch: &SpatialSketch, id: SketchEntityId) -> bool {
-    sketch.arcs().iter().any(|a| a.id == id)
-        || sketch.splines().iter().any(|s| s.id == id)
-        || sketch.equation_curves().iter().any(|c| c.id == id)
-}
-
 fn row(label: &str, action: GuiShellAction) -> GuiViewportMenuRow {
     GuiViewportMenuRow::new(label, action)
+}
+
+fn checked_row(label: &str, action: GuiShellAction, checked: bool) -> GuiViewportMenuRow {
+    GuiViewportMenuRow {
+        checked,
+        ..row(label, action)
+    }
 }

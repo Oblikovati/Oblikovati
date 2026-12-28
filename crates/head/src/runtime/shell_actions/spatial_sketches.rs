@@ -77,7 +77,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .iter()
             .filter_map(|item| item.strip_prefix("entity:")?.parse().ok())
             .collect();
-        if !ids.is_empty() && self.workspace.toggle_spatial_construction(&ids).map_err(|e| e.to_string())? {
+        if !ids.is_empty()
+            && self
+                .workspace
+                .toggle_spatial_construction(&ids)
+                .map_err(|e| e.to_string())?
+        {
             self.sync_display_from_workspace()?;
         }
         self.status_message = "Ready".into();
@@ -93,7 +98,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .iter()
             .find_map(|item| item.split_once(':')?.1.parse().ok());
         if let Some(id) = id
-            && self.workspace.toggle_spatial_polygon_visibility(id).map_err(|e| e.to_string())?
+            && self
+                .workspace
+                .toggle_spatial_polygon_visibility(id)
+                .map_err(|e| e.to_string())?
         {
             self.sync_display_from_workspace()?;
         }
