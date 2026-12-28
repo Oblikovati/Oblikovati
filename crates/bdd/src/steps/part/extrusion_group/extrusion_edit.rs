@@ -145,7 +145,9 @@ fn given_focus_first_distance(world: &mut BddWorld) {
 
 #[when("the user presses Tab")]
 fn when_tab_to_second_distance(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    world
+        .tap_key("Tab")
+        .unwrap_or_else(|e| panic!("tap_key(Tab) failed: {e}"));
 }
 
 #[then("focus advances to the next available field in reading order")]
