@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
-        a11y_text, add_spline_mm, assert_a11y_absent, assert_a11y_contains, assert_widget_absent,
-        click_control, click_viewport, count_kind, ensure_active_sketch3d, record_entity_baseline,
+        a11y_text, add_spline_mm, assert_a11y_absent, assert_a11y_contains, click_control,
+        click_viewport, count_kind, ensure_active_sketch3d, record_entity_baseline,
         right_click_viewport, tap_key_checked, verify_frame,
     },
     world::BddWorld,
@@ -80,19 +80,19 @@ fn given_polygon_segment_separated(world: &mut BddWorld) {
 #[given("the spline curve is selected and no context menu is open")]
 fn given_spline_curve_selected_no_menu(world: &mut BddWorld) {
     tap_key_checked(world, "Escape");
-    click_viewport(world, 20, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [2.25, 0.5, 0.0]);
 }
 
 #[given("an interior control vertex is selected and no context menu is open")]
 fn given_interior_vertex_selected_no_menu(world: &mut BddWorld) {
     tap_key_checked(world, "Escape");
-    click_viewport(world, 15, -25);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [1.5, 2.0, 0.0]);
 }
 
 #[when("the user clicks an interior control vertex away from the spline curve")]
 #[when("the user clicks an interior control vertex away from the curve without a modifier")]
 fn when_click_interior_control_vertex(world: &mut BddWorld) {
-    click_viewport(world, 15, -25);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [1.5, 2.0, 0.0]);
 }
 
 #[then("the chosen control vertex is shown in the selection color")]
@@ -222,7 +222,7 @@ fn then_interior_vertex_selected_spline_unselected(world: &mut BddWorld) {
 #[when("the user clicks the same endpoint and reopens the selection chooser")]
 #[when("the user clicks the same endpoint and opens the selection chooser")]
 fn when_click_endpoint_and_open_chooser(world: &mut BddWorld) {
-    click_viewport(world, 0, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [0.0, 0.0, 0.0]);
     click_control(world, "Show candidates");
 }
 
@@ -252,7 +252,7 @@ fn then_chooser_lists_point_and_one_curve(world: &mut BddWorld) {
     "the chooser closes and the endpoint is selected in blue while the spline curve remains unselected"
 )]
 fn then_chooser_closed_endpoint_selected(world: &mut BddWorld) {
-    assert_widget_absent(world, "Select Other");
+    expect::dialog_absent(world, "Select Other");
     verify_frame(world, "cv-spline-endpoint-selected");
 }
 
@@ -265,7 +265,7 @@ fn when_choose_first_curve_candidate(world: &mut BddWorld) {
 #[then("the chooser closes and the entire spline curve is selected in blue")]
 #[then("the complete spline is selected in blue")]
 fn then_chooser_closed_spline_selected(world: &mut BddWorld) {
-    assert_widget_absent(world, "Select Other");
+    expect::dialog_absent(world, "Select Other");
     verify_frame(world, "cv-spline-full-selected");
 }
 

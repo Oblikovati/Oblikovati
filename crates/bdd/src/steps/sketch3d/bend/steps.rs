@@ -30,9 +30,8 @@ fn sketch3d_ribbon_visible(world: &mut BddWorld) {
 
 #[when("the user hovers over Bend in the 3D Sketch ribbon's Draw panel")]
 fn hover_bend_button(world: &mut BddWorld) {
-    let node = world.find_widget("Bend").expect("find Bend ribbon button");
-    let center = node.center().expect("Bend button center");
-    world.click_at(center).expect("focus Bend button");
+    ensure_active_sketch3d(world);
+    crate::steps::sketch3d::constraint_ops::hover_panel_button(world, "Modify", "Bend");
 }
 
 #[then("the help says Bend places tangent corner fillets on 3D lines")]
@@ -63,7 +62,7 @@ fn no_command_active(world: &mut BddWorld) {
 #[when("the user clicks Bend in the 3D Sketch ribbon's Draw panel")]
 fn click_bend_in_draw_panel(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
-    click_control(world, "Bend");
+    crate::steps::sketch3d::constraint_ops::click_panel_button(world, "Modify", "Bend");
 }
 
 #[then("a compact palette titled \"Bend\" appears")]
