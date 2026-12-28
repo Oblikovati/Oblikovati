@@ -243,10 +243,11 @@ pub(super) fn validate_constraints(
     point_ids: &BTreeSet<SketchEntityId>,
     line_ids: &BTreeSet<SketchEntityId>,
     arc_ids: &BTreeSet<SketchEntityId>,
+    spline_ids: &BTreeSet<SketchEntityId>,
     identities: &mut BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
     validate_coincident_constraints(constraints, point_ids, line_ids, identities)?;
-    validate_axis_constraints(axis_constraints, line_ids, identities)?;
+    validate_axis_constraints(axis_constraints, line_ids, spline_ids, identities)?;
     validate_fix_constraints(fix_constraints, point_ids, line_ids, arc_ids, identities)?;
     validate_colinear_and_length(colinear_constraints, annotations, line_ids, identities)?;
     validate_radius_annotations(radius_annotations, arc_ids, identities)
@@ -309,13 +310,14 @@ fn is_valid_coincident_target(
 fn validate_axis_constraints(
     axis_constraints: &[SpatialSketchAxisConstraint],
     line_ids: &BTreeSet<SketchEntityId>,
+    spline_ids: &BTreeSet<SketchEntityId>,
     identities: &mut BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
     for axis in axis_constraints {
         require_unique_id("spatial axis constraint", axis.id, identities)?;
-        if !line_ids.contains(&axis.line) {
+        if !line_ids.contains(&axis.line) && !spline_ids.contains(&axis.line) {
             return Err(format!(
-                "spatial axis constraint {:?} line {:?}: expected a line in the same sketch",
+                "spatial axis constraint {:?} line {:?}: expected a line or spline in the same sketch",
                 axis.id, axis.line
             ));
         }

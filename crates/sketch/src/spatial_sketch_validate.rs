@@ -144,6 +144,7 @@ fn validate_core_constraints(
         &sets.points,
         &sets.lines,
         &sets.arcs,
+        &sets.splines,
         identities,
     )
 }

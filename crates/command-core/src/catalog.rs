@@ -3,6 +3,7 @@
 //! serving `METHOD_UI_SEARCH`, `METHOD_COMMANDS_*`, Keyboard Customize, and Marking Menu search.
 
 mod defaults;
+mod search_breadcrumbs;
 
 use crate::slice::CommandSlice;
 use defaults::descriptor_from_create_args;
@@ -323,7 +324,7 @@ impl CommandCatalog {
     /// Serve `METHOD_UI_SEARCH` with deterministic relevance ranking across ID, name, alias, and keywords.
     pub fn search(&self, args: &SearchCommandsArgs) -> SearchCommandsResult {
         let query = args.query.trim().to_ascii_lowercase();
-        let mut ranked: Vec<(u8, usize, &CommandDescriptor)> = self
+        let mut ranked: Vec<_> = self
             .order
             .iter()
             .enumerate()
@@ -332,7 +333,7 @@ impl CommandCatalog {
                 match_rank(desc, &query).map(|rank| (rank, idx, desc))
             })
             .collect();
-        ranked.sort_by_key(|&(rank, idx, desc)| (rank, !desc.is_enabled_for(&self.state), idx));
+        ranked.sort_by_key(|&(rank, idx, desc)| search_sort_key(&self.state, rank, idx, desc));
         let commands = ranked
             .into_iter()
             .map(|(_, _, d)| d.to_wire_info_for(&self.state))
@@ -400,6 +401,20 @@ impl CommandCatalog {
             is_addin: entry.is_addin,
         })
     }
+}
+
+fn search_sort_key(
+    state: &CatalogState,
+    rank: u8,
+    idx: usize,
+    desc: &CommandDescriptor,
+) -> (u8, bool, bool, usize) {
+    (
+        rank,
+        !desc.is_enabled_for(state),
+        desc.environment != state.active_environment,
+        idx,
+    )
 }
 
 fn matches_command_token(desc: &CommandDescriptor, token: &str) -> bool {

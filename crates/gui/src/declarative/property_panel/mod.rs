@@ -142,6 +142,8 @@ pub struct GenericPropertyPanel {
     preview: Option<bool>,
     /// The choice fields that the user wants as a list, in the panels of all features.
     list_fields: std::collections::BTreeSet<String>,
+    /// Mini-toolbar option toggles (Pin Mini-toolbar Position, Auto Fade).
+    toolbar_options: [bool; 2],
 }
 
 impl DockableWindow for GenericPropertyPanel {}
@@ -456,7 +458,12 @@ impl GenericPropertyPanel {
             return;
         };
         self.bounds = Some(crate::widget_abi::window_bounds(ui));
-        pages::draw_panel_chrome(ui, spec, &mut self.preview, &mut self.presets, events);
+        let chrome = (
+            &mut self.preview,
+            &mut self.presets,
+            &mut self.toolbar_options,
+        );
+        pages::draw_panel_chrome(ui, spec, chrome, events);
         let sel = &mut self.active_selector;
         PropertyPanelRenderer::draw_spec(ui, spec, sel, custom_drawer, events);
     }

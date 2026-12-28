@@ -337,3 +337,37 @@ fn validate_spline_handle_vector(handle: &SpatialSplineHandle) -> Result<(), Str
     }
     Ok(())
 }
+
+pub(super) fn align_handles_to_axis(
+    handles: &mut [SpatialSplineHandle],
+    entity: SketchEntityId,
+    axis: super::SpatialAxis,
+) -> f64 {
+    use super::SpatialAxis;
+    let target = match axis {
+        SpatialAxis::X => [1.0, 0.0, 0.0],
+        SpatialAxis::Y => [0.0, 1.0, 0.0],
+        SpatialAxis::Z => [0.0, 0.0, 1.0],
+        _ => return 0.0,
+    };
+    handles
+        .iter_mut()
+        .filter(|h| h.spline == entity || h.id == entity)
+        .map(|h| align_one_handle(h, target))
+        .fold(0.0, f64::max)
+}
+
+fn align_one_handle(handle: &mut SpatialSplineHandle, target: [f64; 3]) -> f64 {
+    let t = handle.tangent;
+    let sign = if t[0] * target[0] + t[1] * target[1] + t[2] * target[2] < 0.0 {
+        -1.0
+    } else {
+        1.0
+    };
+    let aligned = [target[0] * sign, target[1] * sign, target[2] * sign];
+    let err =
+        ((t[0] - aligned[0]).powi(2) + (t[1] - aligned[1]).powi(2) + (t[2] - aligned[2]).powi(2))
+            .sqrt();
+    handle.tangent = aligned;
+    err
+}

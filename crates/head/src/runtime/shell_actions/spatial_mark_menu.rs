@@ -115,6 +115,8 @@ fn entity_menu_rows(flags: EntityMenuFlags) -> Vec<GuiViewportMenuRow> {
         let edit = GuiShellAction::Command("Sketch3D.EquationCurve");
         rows.push(row("Edit Equation Curve", edit));
         rows.push(row("Delete", GuiShellAction::DeleteSketchSelection));
+        rows.push(row("Copy", GuiShellAction::Command("Edit.Copy")));
+        rows.push(row("Export Object", GuiShellAction::Command("File.Export")));
     }
     push_spline_rows(is_cv, poly, &mut rows);
     push_format_rows(construction, has_curv, &mut rows);

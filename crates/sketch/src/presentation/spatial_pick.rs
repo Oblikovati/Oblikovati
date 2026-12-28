@@ -92,6 +92,81 @@ impl DocumentSketches {
         });
         nearest(hits.collect())
     }
+
+    /// Visible planar sketch curves intersected by `line` within `near`, for cross-sketch
+    /// Select Other disambiguation while editing a 3D sketch.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::DocumentSketches;
+    /// let sketches = DocumentSketches::default();
+    /// let line = [[0.0, 0.0, 9.0], [0.0, 0.0, -1.0]];
+    /// assert!(sketches.visible_planar_curves_at(line, |_| Some(0.0)).is_empty());
+    /// ```
+    pub fn visible_planar_curves_at(
+        &self,
+        line: [[f64; 3]; 2],
+        near: impl Fn([f64; 3]) -> Option<f64>,
+    ) -> Vec<(DocumentSketchId, String, u64)> {
+        let mut out = Vec::new();
+        for placed in self.sketches() {
+            if !placed.visible() {
+                continue;
+            }
+            let Some(plane) = resolved_planar_plane(placed) else {
+                continue;
+            };
+            if let Some(entity_id) = nearest_planar_line_in(placed.geometry(), plane, line, &near) {
+                out.push((placed.id(), placed.name().to_owned(), entity_id));
+            }
+        }
+        out
+    }
+}
+
+fn resolved_planar_plane(
+    placed: &crate::document_sketch::PlacedSketch,
+) -> Option<crate::sketch::SketchPlane> {
+    use crate::document_sketch::SketchPlacement;
+    match placed.placement() {
+        SketchPlacement::Fixed(plane) => Some(plane),
+        SketchPlacement::OriginPlane(origin) => {
+            Some(crate::sketch::SketchPlane::from_origin(origin))
+        }
+        _ => None,
+    }
+}
+
+fn nearest_planar_line_in(
+    sketch: &crate::sketch::Sketch2D,
+    plane: crate::sketch::SketchPlane,
+    line: [[f64; 3]; 2],
+    near: &impl Fn([f64; 3]) -> Option<f64>,
+) -> Option<u64> {
+    sketch
+        .lines()
+        .iter()
+        .filter_map(|seg| {
+            let [a, b] = planar_segment_3d(sketch, plane, seg.endpoints)?;
+            let dist = near(SketchKernelService::nearest_on_segment(line, a, b))?;
+            Some((dist, seg.id.0))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, id)| id)
+}
+
+fn planar_segment_3d(
+    sketch: &crate::sketch::Sketch2D,
+    plane: crate::sketch::SketchPlane,
+    endpoints: [crate::sketch::SketchEntityId; 2],
+) -> Option<[[f64; 3]; 2]> {
+    let a = plane
+        .to_model(sketch.point(endpoints[0]).ok()?.position)
+        .ok()?;
+    let b = plane
+        .to_model(sketch.point(endpoints[1]).ok()?.position)
+        .ok()?;
+    Some([a, b])
 }
 
 fn nearest(hits: Vec<(f64, SpatialHit)>) -> Option<SpatialHit> {

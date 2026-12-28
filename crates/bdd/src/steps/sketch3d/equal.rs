@@ -145,15 +145,23 @@ fn status_prompt_second_equal(world: &mut BddWorld) {
 
 #[when("the user clicks the longer segment")]
 #[when("the user clicks the straight segment")]
-#[when("the user clicks the longer diagonal segment")]
 fn click_equal_first_line(world: &mut BddWorld) {
     super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 0);
 }
 
 #[when("the user clicks the shorter segment")]
-#[when("the user clicks the shorter horizontal segment")]
 fn click_equal_second_line(world: &mut BddWorld) {
     super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 1);
+}
+
+#[when("the user clicks the longer diagonal segment")]
+fn click_equal_first_connected_line(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 2);
+}
+
+#[when("the user clicks the shorter horizontal segment")]
+fn click_equal_second_connected_line(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 3);
 }
 
 #[when("the user clicks the larger arc")]

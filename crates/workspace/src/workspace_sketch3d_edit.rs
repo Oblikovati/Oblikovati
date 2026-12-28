@@ -83,6 +83,61 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
+    /// Find visible planar sketch curves near the pick ray `line` within `aperture` for
+    /// cross-sketch Select Other disambiguation while editing a 3D sketch.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
+    /// assert!(ws.pick_visible_planar_curves(line, [0.1, 0.0]).is_empty());
+    /// ```
+    pub fn pick_visible_planar_curves(
+        &self,
+        line: [[f64; 3]; 2],
+        aperture: [f64; 2],
+    ) -> Vec<(String, String)> {
+        let Some(sketches) = self
+            .active_document_id()
+            .and_then(|id| self.state.sketches_of(id))
+        else {
+            return Vec::new();
+        };
+        sketches
+            .visible_planar_curves_at(line, |at| ray_aperture_distance(line, aperture, at))
+            .into_iter()
+            .map(|(sid, name, eid)| (format!("sketch:{}:entity:{eid}", sid.0), name))
+            .collect()
+    }
+
+    /// Return whether `a` and `b` are two lines in the open 3D sketch that share no endpoint.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(!ws.is_separate_spatial_line_pair(1, 2));
+    /// ```
+    pub fn is_separate_spatial_line_pair(&self, a: u64, b: u64) -> bool {
+        let Some(open) = self
+            .require_open_spatial_sketch("Pair")
+            .ok()
+            .and_then(|(doc, sk)| self.state.sketches_of(doc)?.spatial(sk))
+        else {
+            return false;
+        };
+        let (Some(la), Some(lb)) = (
+            open.lines().iter().find(|l| l.id.0 == a),
+            open.lines().iter().find(|l| l.id.0 == b),
+        ) else {
+            return false;
+        };
+        !la.endpoints
+            .iter()
+            .any(|&pa| lb.endpoints.iter().any(|&pb| same_endpoint(open, pa, pb)))
+    }
+
     /// Inspect context-menu capabilities for `entity_id` in the open 3D sketch:
     /// `(is_equation_curve, is_cv_spline, polygon_visible, construction, has_curvature)`.
     ///
@@ -212,6 +267,35 @@ fn alloc_id(ids: &mut RecipeIdAllocator) -> Result<SketchEntityId, String> {
     ids.allocate()
         .map(SketchEntityId)
         .map_err(|cause| cause.to_string())
+}
+
+fn ray_aperture_distance(
+    [origin, dir]: [[f64; 3]; 2],
+    aperture: [f64; 2],
+    at: [f64; 3],
+) -> Option<f64> {
+    let rel = [at[0] - origin[0], at[1] - origin[1], at[2] - origin[2]];
+    let depth = rel[0] * dir[0] + rel[1] * dir[1] + rel[2] * dir[2];
+    if depth < 0.0 {
+        return None;
+    }
+    let perp = [
+        rel[0] - depth * dir[0],
+        rel[1] - depth * dir[1],
+        rel[2] - depth * dir[2],
+    ];
+    let dist = (perp[0] * perp[0] + perp[1] * perp[1] + perp[2] * perp[2]).sqrt();
+    (dist <= aperture[0] + depth * aperture[1]).then_some(dist)
+}
+
+fn same_endpoint(sketch: &Sketch3D, pa: SketchEntityId, pb: SketchEntityId) -> bool {
+    if pa == pb {
+        return true;
+    }
+    let (Some(a), Some(b)) = (sketch.point(pa), sketch.point(pb)) else {
+        return false;
+    };
+    (0..3).all(|i| (a.position[i] - b.position[i]).abs() < 1e-6)
 }
 
 fn point_menu_flags(

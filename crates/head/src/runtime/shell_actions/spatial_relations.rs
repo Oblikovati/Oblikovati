@@ -216,10 +216,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let keeps_pick =
             tool.relation.kind == GEO3_D_TANGENT || tool.relation.kind == GEO3_D_ON_FACE;
-        let clears_cue_first =
-            tool.relation.kind == GEO3_D_PERPENDICULAR || tool.relation.kind == GEO3_D_EQUAL;
-        let has_pick = !tool.picks.is_empty();
-        if has_pick && clears_cue_first && self.frame.spatial_pick.take().is_some() {
+        let clears_cue_first = tool.relation.kind == GEO3_D_EQUAL
+            || (tool.relation.kind == GEO3_D_PERPENDICULAR && !tool.picks.is_empty());
+        if clears_cue_first && self.frame.spatial_pick.take().is_some() {
             return true;
         }
         let picked = self.relation_items().unwrap_or_default();
@@ -378,17 +377,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn relation_takes(&self, takes: Takes, id: u64) -> bool {
         let part = self.workspace.active_document().and_then(|it| it.as_part());
         let sketches = part.map(|part| part.document().sketches().spatial_sketches());
-        let open = sketches.into_iter().flatten().find(|it| it.editing());
-        open.is_some_and(|sketch| {
-            let is_line = || sketch.lines().iter().any(|line| line.id.0 == id);
-            let is_arc = || sketch.arcs().iter().any(|arc| arc.id.0 == id);
-            match takes {
-                Takes::PointOrCurve | Takes::Curve => true,
-                Takes::Line => is_line(),
-                Takes::LineOrArc => is_line() || is_arc(),
-                Takes::FaceOrPlane => false,
-            }
-        })
+        let Some(sketch) = sketches.into_iter().flatten().find(|it| it.editing()) else {
+            return false;
+        };
+        let is_line = || sketch.lines().iter().any(|l| l.id.0 == id);
+        let handles = sketch.spline_handles();
+        let is_handle = || handles.iter().any(|h| h.spline.0 == id || h.id.0 == id);
+        let is_arc = || sketch.arcs().iter().any(|a| a.id.0 == id);
+        match takes {
+            Takes::PointOrCurve | Takes::Curve => true,
+            Takes::Line => is_line() || is_handle(),
+            Takes::LineOrArc => is_line() || is_arc(),
+            Takes::FaceOrPlane => false,
+        }
     }
 
     /// Apply the relation as one undo step. A refusal also starts again with the first item.
@@ -403,12 +404,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if relation.kind == GEO3_D_COINCIDENT && !has_point {
             return Err("Coincident: expected a point as one of the two items".into());
         }
+        let keep_cue = relation.kind == GEO3_D_EQUAL
+            && matches!(entities.as_slice(), [a, b]
+                if self.workspace.is_separate_spatial_line_pair(*a, *b));
+        self.commit_relation(relation, entities, face_ref, keep_cue)
+    }
+
+    fn commit_relation(
+        &mut self,
+        relation: &SpatialRelation,
+        entities: Vec<u64>,
+        face_ref: String,
+        keep_cue: bool,
+    ) -> Result<(), String> {
         let needs_host = !face_ref.is_empty();
         self.workspace
             .commit_sketch3d_batch(relation.title, needs_host, |sid| {
                 encode_spatial_constraint(sid, &relation.kind, entities, face_ref)
             })
             .map_err(|cause| format!("{}: {cause}", relation.title))?;
+        if !keep_cue {
+            self.frame.spatial_pick = None;
+        }
         self.sync_display_from_workspace().map(drop)
     }
 }
