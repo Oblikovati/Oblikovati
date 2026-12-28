@@ -4,15 +4,19 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::{assert_body_count_at_least, model_tree},
         shared::{
-            assert_text_visible, assert_widget_visible, click_part_widget, ensure_live_part,
-            execute_part_command, right_click_part_widget, tap_part_key,
+            add_feature_wire, assert_text_visible, assert_widget_visible, ensure_live_part,
+            execute_part_command, tap_part_key,
         },
+        shared_fixtures::ensure_live_solid_box,
+        solid_pick,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use serde_json::json;
 
 const MATRIX_COMMANDS: &[(&str, &str)] = &[
     ("starts Extrude", "Create.Extrude"),
@@ -42,11 +46,42 @@ fn command_id_for_entry(entry: &str) -> &'static str {
         .map_or("Create.Extrude", |(_, v)| *v)
 }
 
+fn prepare_shell1_matrix(world: &mut BddWorld) {
+    panel::open(world, "Modify.Shell", "Shell");
+    let top = panel::top_face(world);
+    panel::pick_faces(world, "Remove Faces", &[top]);
+    panel::enter(world, "Thickness", "2 mm");
+    panel::accept(world, "Shell");
+}
+
+fn prepare_split1_matrix(world: &mut BddWorld) {
+    panel::open(world, "Modify.Split", "Split");
+    panel::press(world, "SplitFace", "radio button");
+    panel::pick_bodies(world, "Body / Faces", &[0]);
+    panel::press(world, "Cutting Plane / Sketch Curve", "button");
+    solid_pick::click_space(world, [2.0, -0.25, 2.0]);
+    panel::accept(world, "Split");
+}
+
 #[given(
     regex = r"^(the user leaves Sketch1 visible|the user makes the profile and path sketches visible|the user creates a 2\.5 mm radius circle on the base face centered at \(-20, -12\.5\) mm and makes the origin Y axis selectable|the user leaves the cylindrical solid visible|the user leaves the block visible|the user leaves both bodies visible|the user makes the open-line sketch visible|the user makes Chamfer1 and an origin axis selectable|the user makes Chamfer1 and an origin axis selectable as a direction|the user extrudes the profile 20 mm and inserts `fixtures/cad/decal/decal-pattern\.png` in the second sketch|the user creates and accepts Shell1 with 2 mm thickness and its top face removed|the user creates and accepts a one-face Split1 using the crossing line|the user makes Chamfer1 and the two-point sketch visible)$"
 )]
 fn prepare_matrix_fixture(world: &mut BddWorld, prep: String) {
     assert!(!prep.is_empty(), "expected non-empty preparation step");
+    if prep.contains("Shell1") {
+        return prepare_shell1_matrix(world);
+    }
+    if prep.contains("Split1") {
+        return prepare_split1_matrix(world);
+    }
+    if prep.contains("extrudes the profile 20 mm") {
+        add_feature_wire(
+            world,
+            "extrude",
+            json!({ "sketchIndex": 0, "distance": "20 mm" }),
+        );
+        return;
+    }
     assert!(!model_tree(world).document.is_empty(), "active document");
 }
 
@@ -68,13 +103,11 @@ fn verify_matrix_starting_state(world: &mut BddWorld, state: String) {
 )]
 fn enter_matrix_command(world: &mut BddWorld, entry: String) {
     if entry.contains("Shell") {
-        right_click_part_widget(world, "Shell1");
-        click_part_widget(world, "Edit Feature");
+        panel::reopen(world, "Shell1", "Shell");
         return;
     }
     if entry.contains("Split") {
-        right_click_part_widget(world, "Split1");
-        click_part_widget(world, "Edit Feature");
+        panel::reopen(world, "Split1", "Split");
         return;
     }
     execute_part_command(world, command_id_for_entry(&entry));
@@ -143,12 +176,12 @@ fn floating_properties_panel_over_part(world: &mut BddWorld) {
 
 #[when("the user docks the panel beside the viewport and cancels the active command")]
 fn dock_panel_beside_viewport_and_cancel(world: &mut BddWorld) {
-    click_part_widget(world, "Cancel");
+    panel::cancel(world, "Extrude");
 }
 
 #[when("the user starts the same command again in that workspace")]
 fn restart_same_command(world: &mut BddWorld) {
-    execute_part_command(world, "Create.Extrude");
+    panel::open(world, "Create.Extrude", "Extrude");
 }
 
 #[then("Properties opens in its saved dock region")]
@@ -239,5 +272,6 @@ fn body_scrolls_footer_pinned(world: &mut BddWorld) {
 
 #[given("a Part document with a visible solid and sketch is open")]
 fn part_with_visible_solid_and_sketch(world: &mut BddWorld) {
+    ensure_live_solid_box(world);
     assert_body_count_at_least(world, 1);
 }

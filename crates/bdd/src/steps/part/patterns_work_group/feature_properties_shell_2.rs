@@ -6,8 +6,7 @@ use crate::{
     steps::part::{
         panel, preset_ops, preview_view,
         shared::{
-            assert_text_visible, click_part_widget, execute_part_command, open_part_fixture,
-            tap_part_key, type_part_text,
+            assert_text_visible, click_part_widget, open_part_fixture, replace_part_field_text,
         },
     },
     world::BddWorld,
@@ -34,32 +33,39 @@ fn advanced_values_restored(world: &mut BddWorld) {
     regex = r"^(Extrude|Revolve) Properties has a valid editable (Distance A|Angle A) and its required geometry$"
 )]
 fn open_properties_with_editable_field(world: &mut BddWorld, command: String, field: String) {
-    execute_part_command(world, &format!("Part.{command}"));
-    assert_text_visible(world, &field);
+    preset_ops::open_draft(world, &command);
+    let label = if field == "Distance A" {
+        "Distance"
+    } else {
+        &field
+    };
+    assert_text_visible(world, label);
 }
 
 #[when(regex = r"^the user replaces (Distance A|Angle A) with 0$")]
 fn replace_field_with_zero(world: &mut BddWorld, field: String) {
-    click_part_widget(world, &field);
-    type_part_text(world, "0");
-    tap_part_key(world, "Return");
+    let label = if field == "Distance A" {
+        "Distance"
+    } else {
+        &field
+    };
+    replace_part_field_text(world, label, "0");
 }
 
 #[then("the invalid field is marked in red and OK is disabled")]
 fn invalid_field_marked_red_and_ok_disabled(world: &mut BddWorld) {
-    assert_text_visible(world, "0");
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("the user enters 90 degrees in Angle A")]
 fn enter_valid_angle_a(world: &mut BddWorld) {
-    click_part_widget(world, "Angle A");
-    type_part_text(world, "90 deg");
-    tap_part_key(world, "Return");
+    panel::enter(world, "Angle A", "90 deg");
 }
 
 #[then("the error clears, the preview updates and OK becomes enabled")]
 fn error_clears_preview_updates_ok_enabled(world: &mut BddWorld) {
-    expect::normal_text(world, "Angle A");
+    let field = preset_ops::main_field(preset_ops::open_command(world));
+    expect::normal_text(world, field);
     expect::widget_enabled(world, &["OK"], true);
     preview_view::shown_on_a_side(world);
 }
@@ -74,7 +80,6 @@ fn open_revolve_profile_and_activate_properties(world: &mut BddWorld, command: S
 
 #[given("Hide Presets is checked and no preset is selected")]
 fn hide_presets_checked_no_preset(world: &mut BddWorld) {
-    preset_ops::row_shown(world, true);
     preset_ops::set_row_shown(world, false);
 }
 

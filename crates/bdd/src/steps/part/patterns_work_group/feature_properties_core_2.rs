@@ -4,6 +4,7 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::{
             feature_properties_core::active_dialog_and_window_bounds,
             ops::{model_tree, select_refs},
@@ -62,7 +63,9 @@ fn assert_borders_and_pick_pills(world: &mut BddWorld) {
     "segmented Direction and Operation buttons render non-boxed sub-labels, at least 6px horizontal text padding, and a 1px Indigo active border"
 )]
 fn assert_segmented_direction_and_operation(world: &mut BddWorld) {
-    expect::text_shown(world, &["Direction", "Operation"]);
+    expect::text_shown(world, &["Direction"]);
+    panel::reveal(world, "Join");
+    expect::text_shown(world, &["Boolean", "Join", "Cut"]);
 }
 
 #[then(

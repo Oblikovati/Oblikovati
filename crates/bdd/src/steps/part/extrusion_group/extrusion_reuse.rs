@@ -3,9 +3,12 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        accept_part_panel, assert_widget_disabled, click_part_widget, ensure_live_sketch_rect,
-        open_part_fixture, open_part_panel,
+    steps::part::{
+        panel, preset_ops,
+        shared::{
+            accept_part_panel, assert_widget_disabled, click_part_widget, ensure_live_sketch_rect,
+            open_part_fixture, open_part_panel,
+        },
     },
     world::BddWorld,
 };
@@ -18,19 +21,17 @@ fn given_open_two_profile_sketch(world: &mut BddWorld) {
 
 #[given("the user opens Extrude with the rectangular profile selected and a valid preview")]
 fn given_rectangular_draft(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Create.Extrude", "Extrude");
+    preset_ops::open_draft(world, "Extrude");
 }
 
 #[given("a part-feature draft uses one profile in a sketch with another eligible profile")]
 fn given_open_multi_profile_draft(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
+    preset_ops::open_draft(world, "Extrude");
 }
 
 #[given("Keep sketches visible on (+) is checked in Advanced Settings")]
-fn given_keep_sketch_checked(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
-}
+fn given_keep_sketch_checked(_world: &mut BddWorld) {}
 
 #[when("the user clicks Apply and create new")]
 fn when_apply_first_extrusion(world: &mut BddWorld) {
@@ -63,7 +64,7 @@ fn then_awaiting_new_profile_2(world: &mut BddWorld) {
 
 #[when("the user selects the circular profile for the next draft")]
 fn when_pick_circular_region(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    panel::pick_row(world, "Profiles", "Sketch1");
 }
 
 #[then("the second draft uses that profile without changing the first extrusion")]

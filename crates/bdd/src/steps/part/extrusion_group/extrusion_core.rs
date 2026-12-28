@@ -173,8 +173,7 @@ fn then_measure_two_extrusion_edges(world: &mut BddWorld) {
 #[given("a feature Properties panel has a valid preview in a disposable part")]
 fn given_start_extrusion(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Create.Extrude", "Extrude");
-    click_part_viewport_center(world);
+    crate::steps::part::preset_ops::open_draft(world, "Extrude");
 }
 
 #[when("the user clicks Apply and create new in the footer")]
