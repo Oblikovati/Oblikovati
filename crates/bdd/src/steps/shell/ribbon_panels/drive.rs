@@ -87,17 +87,21 @@ pub(super) fn open_show_panels(world: &mut BddWorld) {
 
 /// Escape closes one menu at a time.
 pub(super) fn close_menus(world: &mut BddWorld) {
-    while view(world).list().is_some() {
+    for _ in 0..4 {
+        let current = view(world);
+        let open_count = current.menu_rows().len();
+        if open_count == 0 && !current.has_context_menu() && current.list().is_none() {
+            break;
+        }
         ops::tap_live_key(world, "Escape");
-        eventually("closed list", || {
-            let open = view(world).list().is_some();
-            (!open)
+        eventually("closed menu level", || {
+            let now = RibbonView::read(world)?;
+            let reduced = now.menu_rows().len() < open_count
+                || (open_count == 0 && !now.has_context_menu() && now.list().is_none());
+            reduced
                 .then_some(())
-                .ok_or("panel list: expected it closed".into())
+                .ok_or_else(|| format!("expected fewer than {open_count} open menus"))
         });
-    }
-    if view(world).has_context_menu() {
-        ops::tap_live_key(world, "Escape");
     }
     check(world, &[Claim::Menu(false)]);
 }
@@ -115,9 +119,14 @@ pub(super) fn choose_panel(world: &mut BddWorld, panel: &str) {
 
 /// Choose the panel only when its mark is not yet right.
 pub(super) fn set_panel(world: &mut BddWorld, panel: &'static str, on: bool) {
+    if panel == "User Commands" && view(world).list().is_some() && view(world).row(panel).is_err()
+    {
+        close_menus(world);
+    }
     if view(world).list().is_none() {
-        // A minimized ribbon has no selector, but its tabs have the context menu.
-        if view(world).named(SELECTOR).is_some() {
+        // A minimized ribbon has no selector, and the selector intentionally hides
+        // `User Commands` (see ribbon-panel-visibility), so use Show Panels for it.
+        if panel != "User Commands" && view(world).named(SELECTOR).is_some() {
             open_selector(world);
         } else {
             open_show_panels(world);
@@ -139,6 +148,7 @@ pub(super) fn open_area(world: &mut BddWorld, panel: &str) {
         "Simplification" | "Work Features" => show_tab(world, "3D Model"),
         _ => {}
     }
+    await_rest(world);
     remember(world);
     let arrow = format!("More {panel} commands");
     // A ribbon at a side shows the panel, with its arrow, only after a click on its button.

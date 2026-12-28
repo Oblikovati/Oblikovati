@@ -38,6 +38,7 @@ fn no_sketch_is_visible(world: &mut BddWorld) {
         .right_click_at(center(&row))
         .expect("open the menu of the sketch");
     click(world, "list item", "Visibility");
+    await_absent(world, "list item", "Visibility");
     let client = world.client().expect("wire client");
     eventually("visible sketches", || {
         let listed = client.sketch().list().map_err(|it| format!("{it:?}"))?;

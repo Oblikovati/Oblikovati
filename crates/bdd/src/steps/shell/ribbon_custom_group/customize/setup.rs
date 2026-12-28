@@ -245,8 +245,7 @@ fn view_tab(world: &mut BddWorld) {
 #[given("a part is active in the MCAD Software with the full 3D Model ribbon visible")]
 #[given("the full 3D Model ribbon is visible")]
 fn model_tab(world: &mut BddWorld) {
-    ops::ensure_live_part(world);
-    drive::show_ribbon_tab(world, "3D Model");
+    crate::steps::shell::ribbon_panels::ensure_full_ribbon(world, "3D Model");
 }
 
 #[given("ribbon customization has not been opened earlier in the captured session")]
