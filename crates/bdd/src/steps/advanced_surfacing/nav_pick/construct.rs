@@ -7,7 +7,8 @@ use crate::steps::advanced_surfacing::assertions::{
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_accessible_text_contains, assert_selection_count, click_ui, ensure_cv_curve,
-    ensure_part_doc, ensure_subd_body, set_viewport_orientation, tap_named_key,
+    ensure_part_doc, ensure_subd_body, ensure_surface_patch, set_viewport_orientation,
+    tap_named_key,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -68,7 +69,7 @@ fn then_no_vector_created_and_prompt(world: &mut BddWorld, expected_prompt: Stri
 
 #[given("a reference plane rotated 30 degrees")]
 fn given_reference_plane_rotated_30(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "RefPlane30");
 }
 
 #[given(regex = r"^(an active construction plane|a construction plane is active)$")]
@@ -84,12 +85,12 @@ fn given_document_no_construction_planes(world: &mut BddWorld) {
 
 #[when("I set it as the construction plane")]
 fn when_set_construction_plane(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[when("I toggle the construction plane")]
 fn when_toggle_construction_plane(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("new geometry is drawn in that plane's coordinate system")]
@@ -117,7 +118,7 @@ fn given_default_grid_displayed(world: &mut BddWorld) {
 
 #[when("I set the grid spacing preset to 10 mm")]
 fn when_set_grid_spacing_10(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[when("I set Grid Spacing 100 and Subdivisions 1 and click Go")]

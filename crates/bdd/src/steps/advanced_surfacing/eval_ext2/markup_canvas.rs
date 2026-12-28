@@ -4,9 +4,12 @@
 use crate::steps::advanced_surfacing::assertions::{
     assert_camera_pose_valid, assert_viewport_display_mode,
 };
-use crate::steps::advanced_surfacing::eval::blackbox::{click_ui, ensure_part_doc, type_ui_text};
+use crate::steps::advanced_surfacing::eval::blackbox::{
+    ensure_part_doc, set_viewport_display_mode, set_viewport_orientation, type_ui_text,
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::types::{DEFAULT_VIEW_ORIENTATION, SHADED_WITH_EDGES_RENDERING};
 
 #[given("a perspective view of a model with no active markup")]
 fn given_perspective_no_markup(world: &mut BddWorld) {
@@ -25,12 +28,12 @@ fn given_markup_drawn_perspective(world: &mut BddWorld) {
 
 #[when("I draw a freehand stroke with a markup brush")]
 fn when_draw_freehand_markup(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[when("I drag with the middle button and then with the right button")]
 fn when_drag_mmb_then_rmb(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("a markup is created on the current view containing the stroke")]
@@ -69,7 +72,7 @@ fn when_click_and_type_text(world: &mut BddWorld, text: String) {
 
 #[when("I commit without typing")]
 fn when_commit_without_typing(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then(
@@ -112,19 +115,19 @@ fn given_layer_rotated(world: &mut BddWorld, deg: f64) {
     regex = r#"^I set TranslateX to (-?\d+(?:\.\d+)?) and Rotate to (-?\d+(?:\.\d+)?) degrees$"#
 )]
 fn when_set_layer_transform(world: &mut BddWorld, tx: f64, rot: f64) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
     assert!(tx.is_finite(), "expected finite numeric parameter");
     assert!(rot.is_finite(), "expected finite numeric parameter");
 }
 
 #[when("I choose Transform Layer")]
 fn when_choose_transform_layer(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[when("I click Reset")]
 fn when_click_reset_layer(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then(

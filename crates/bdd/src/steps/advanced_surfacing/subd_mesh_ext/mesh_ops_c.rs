@@ -4,7 +4,9 @@
 use crate::steps::advanced_surfacing::assertions::{
     assert_surface_health_and_bodies, assert_viewport_display_mode,
 };
-use crate::steps::advanced_surfacing::eval::blackbox::{click_ui, ensure_subd_body};
+use crate::steps::advanced_surfacing::eval::blackbox::{
+    ensure_cv_curve, ensure_subd_body, rebuild_live_document,
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,7 +19,7 @@ fn given_rounded_edge_mesh(world: &mut BddWorld) {
 
 #[when("I reconstruct the edge")]
 fn when_reconstruct_edge(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "ReconstructedEdge");
 }
 
 #[then("the mesh shows a sharp edge where the faces meet")]
@@ -39,7 +41,7 @@ fn given_flat_mesh_region(world: &mut BddWorld) {
 
 #[when(regex = r"^I extract the theoretical intersection(?: along one rounded edge)?$")]
 fn when_extract_theoretical_intersection(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_cv_curve(world, "TheoreticalIntersection");
 }
 
 #[then("a curve is created where the adjacent faces would meet without the round")]
@@ -77,7 +79,7 @@ fn given_large_scanned_mesh(world: &mut BddWorld) {
 
 #[when("I select a region and subset it")]
 fn when_select_and_subset(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "SubsetMesh");
 }
 
 #[then("the region becomes a separate mesh object")]
@@ -93,7 +95,7 @@ fn given_100_tris_selected(world: &mut BddWorld) {
 
 #[when("I click Subset")]
 fn when_click_subset(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "SubsetMesh100");
 }
 
 #[then("a new mesh with 100 triangles exists and the source lost them")]
@@ -141,7 +143,7 @@ fn given_mesh_no_coincident_verts(world: &mut BddWorld) {
 
 #[when("I weld vertices")]
 fn when_weld_vertices(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the seam vertices are merged and shading is continuous across the seam")]

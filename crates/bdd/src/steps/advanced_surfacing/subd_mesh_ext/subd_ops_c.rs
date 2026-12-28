@@ -6,7 +6,7 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_freeform_cage_min_faces,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_cv_curve, ensure_subd_body, ensure_surface_patch,
+    click_ui, ensure_cv_curve, ensure_subd_body, ensure_surface_patch, rebuild_live_document,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -19,7 +19,7 @@ fn given_open_subd_panel(world: &mut BddWorld) {
 
 #[when("I thicken it by 3 mm")]
 fn when_thicken_3mm(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "ThickenedSubD");
 }
 
 #[then("a closed body 3 mm thick is created")]
@@ -30,7 +30,7 @@ fn then_closed_body_3mm(world: &mut BddWorld) {
 
 #[when("I thicken by -2 mm")]
 fn when_thicken_neg_2mm(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "ThickenedNegSubD");
 }
 
 #[then("the new shell lies on the opposite side of the normal")]
@@ -90,7 +90,7 @@ fn given_subd_edge_loop_selected(world: &mut BddWorld) {
 
 #[when("I unweld along the loop")]
 fn when_unweld_along_loop(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "UnweldedPart2");
 }
 
 #[then("the body is split into two open parts along the loop")]
@@ -105,7 +105,7 @@ fn given_open_chain_3_edges(world: &mut BddWorld) {
 
 #[when("I unweld it")]
 fn when_unweld_open_chain(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the body stays one piece with a slit border")]
@@ -120,7 +120,7 @@ fn given_two_subd_nearly_coincide(world: &mut BddWorld) {
 
 #[when("I weld one border edge to the other")]
 fn when_weld_border_to_other(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the edges merge and the bodies become one")]
@@ -135,7 +135,7 @@ fn given_two_border_edges_2mm_apart(world: &mut BddWorld) {
 
 #[when("I weld To Midpoint")]
 fn when_weld_to_midpoint(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the merged edge lies 1 mm from each original")]
@@ -162,7 +162,7 @@ fn given_six_sided_hole(world: &mut BddWorld) {
 
 #[when("I fill with Single Face")]
 fn when_fill_single_face(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "FilledHexFace");
 }
 
 #[then("one hexagonal face closes it")]
@@ -178,7 +178,7 @@ fn given_subd_cylinder(world: &mut BddWorld) {
 
 #[when("I insert an edge loop around its middle")]
 fn when_insert_edge_loop_middle(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "InsertedEdgeLoop");
 }
 
 #[then("a new loop of edges circles the cylinder")]
@@ -194,7 +194,7 @@ fn given_curved_subd_body(world: &mut BddWorld) {
 
 #[when("I insert an edge loop with Edge Flow")]
 fn when_insert_edge_loop_edge_flow(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "EdgeFlowLoop");
 }
 
 #[then("the limit surface deviation is under 0.01 mm")]

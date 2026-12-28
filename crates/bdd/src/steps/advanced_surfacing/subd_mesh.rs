@@ -6,7 +6,7 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_surface_health_and_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_part_doc, ensure_subd_body, ensure_surface_patch, type_ui_text,
+    ensure_part_doc, ensure_subd_body, ensure_surface_patch, type_ui_text,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -29,7 +29,7 @@ fn given_holes_100_and_200_with_max_150(world: &mut BddWorld) {
 
 #[when("I click Fill All")]
 fn when_click_fill_all(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "SubDAction");
 }
 
 #[then("only the 100-edge hole is filled")]

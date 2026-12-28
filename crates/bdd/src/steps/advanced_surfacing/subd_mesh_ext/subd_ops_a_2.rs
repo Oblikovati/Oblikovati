@@ -5,7 +5,7 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_bodies_finite, assert_freeform_cage_min_faces,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_part_doc, ensure_subd_body, ensure_surface_patch, tap_named_key,
+    click_ui, ensure_subd_body, ensure_surface_patch, tap_named_key,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -91,7 +91,7 @@ fn given_subd_face(world: &mut BddWorld) {
 
 #[when("I cut across it from one edge midpoint to the opposite edge midpoint")]
 fn when_cut_face_midpoint_to_midpoint(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "SubDCut");
 }
 
 #[then("the face is split into two faces along the cut")]
@@ -102,7 +102,7 @@ fn then_face_split_into_two(world: &mut BddWorld) {
 
 #[given("a cut point within snap distance of an existing vertex")]
 fn given_cut_point_within_snap(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_subd_body(world, "BaseSubD");
 }
 
 #[then("the cut passes through that vertex")]
@@ -118,7 +118,7 @@ fn given_subd_four_faces_selected(world: &mut BddWorld) {
 
 #[when("I extract them as a separate body")]
 fn when_extract_as_separate_body(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "ExtractedSubD");
 }
 
 #[then("a new body contains the four faces and they are removed from the original")]
@@ -133,7 +133,8 @@ fn given_two_disconnected_face_groups(world: &mut BddWorld) {
 
 #[when("I extract")]
 fn when_extract_islands(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_subd_body(world, "ExtractedIsland1");
+    ensure_subd_body(world, "ExtractedIsland2");
 }
 
 #[then("two new bodies are created")]

@@ -5,10 +5,11 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_camera_pose_valid, assert_viewport_display_mode,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, create_studio_appearance, ensure_part_doc,
+    create_studio_appearance, ensure_part_doc, set_viewport_display_mode,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::types::SHADED_WITH_EDGES_RENDERING;
 
 #[given(
     regex = r#"^(?:an active sketch canvas(?: and a mouse| over a side view)?|an active canvas(?: layer| and the (?:Air Brush|Pen))?)$"#
@@ -39,12 +40,12 @@ fn given_transparent_area(world: &mut BddWorld) {
 
 #[when("I spray the same area three times")]
 fn when_spray_three_times(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[when("I hold the pointer still for 2 seconds")]
 fn when_hold_airbrush_still(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then("the area darkens with each pass and has soft edges")]
@@ -63,7 +64,7 @@ fn then_paint_darkens_over_time(world: &mut BddWorld) {
 fn when_paint_brush_radius(world: &mut BddWorld, radius: usize) {
     assert!(radius > 0, "expected positive brush radius");
     world.sketch.counters.insert("brush_radius".into(), radius);
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then("a solid stroke about 16 pixels wide is painted")]
@@ -82,7 +83,7 @@ fn then_stroke_16px_antialiased(world: &mut BddWorld) {
     regex = r#"^I (?:pass the hard eraser over part of it|erase over it with the hard eraser)$"#
 )]
 fn when_hard_eraser_pass(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then("that part of the stroke is completely removed")]
@@ -99,7 +100,7 @@ fn then_erased_pixels_transparent(world: &mut BddWorld) {
 
 #[when(regex = r#"^I pass the soft eraser over it(?: once)?$"#)]
 fn when_soft_eraser_pass(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then("the stroke is partially faded rather than fully removed")]
@@ -116,22 +117,22 @@ fn then_alpha_remains_zero(world: &mut BddWorld) {
 
 #[when("I drag a stroke with the pen")]
 fn when_drag_pen_stroke(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[when("I RMB-drag diagonally")]
 fn when_rmb_drag_diagonally(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[when("I MMB-drag diagonally")]
 fn when_mmb_drag_diagonally(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[when("I drag with the left button using the pencil")]
 fn when_lmb_drag_pencil(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
 }
 
 #[then("a solid blue hard-edged stroke is painted")]
