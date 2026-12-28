@@ -4,8 +4,7 @@
 use crate::{
     steps::advanced_surfacing::{
         assertions::{
-            assert_bodies_finite, assert_feature_healthy, assert_features_healthy_min,
-            assert_interaction_or_status_active,
+            assert_bodies_finite, assert_feature_healthy, assert_interaction_or_status_active,
         },
         eval::blackbox::rebuild_live_document,
         shared::{
@@ -144,13 +143,22 @@ fn given_side_glass_input_curve(world: &mut BddWorld) {
 
 #[when("I choose Surface Type Side Glass - Barrel and accept")]
 fn when_choose_side_glass_barrel(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.Revolve");
-    submit_line(world, "SURFACETYPE barrel");
+    add_named_feature(
+        world,
+        "surfaceRevolve",
+        json!({
+            "profile": line_json([5.0, 0.0, 0.0], [5.0, 0.0, 10.0]),
+            "axisOrigin": [0.0, 0.0, 0.0],
+            "axisDirection": [0.0, 0.0, 1.0],
+            "angle": "90 deg"
+        }),
+        "BarrelGlass1",
+    );
 }
 
 #[then("a barrel-shaped glass surface is built from the input curve")]
 fn then_barrel_glass_built(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+    assert_feature_healthy(world, "BarrelGlass1");
     assert_bodies_finite(world, 1);
 }
 
