@@ -310,32 +310,33 @@ fn text_input(id: &str, label: &str, value: &str) -> PanelControlSpec {
     }
 }
 
-pub(super) fn build_study_entry(
+pub(super) fn build_constraint_entry(
+    id: u64,
+    name: &str,
+    kind: super::analysis_study::AnalysisItemKind,
+    face_ref: &str,
+) -> serde_json::Value {
+    serde_json::json!({"id": id, "name": name, "kind": constraint_kind_json(kind, face_ref)})
+}
+
+pub(super) fn build_load_entry(
     id: u64,
     name: &str,
     kind: super::analysis_study::AnalysisItemKind,
     face_ref: &str,
     mag: f64,
-) -> Option<(&'static str, serde_json::Value)> {
-    use super::analysis_study::AnalysisItemKind as K;
-    let wrap = |inner| serde_json::json!({"id": id, "name": name, "kind": inner});
-    Some(match kind {
-        k if k.is_constraint() => ("constraints", wrap(constraint_kind_json(k, face_ref))),
-        k if k.is_load() => ("loads", wrap(load_kind_json(k, face_ref, mag))),
-        K::PreserveRegion => ("preserveRegions", region_json(id, name, face_ref)),
-        K::SymmetryPlane => ("symmetryPlanes", sym_plane_json(id, name)),
-        _ => return None,
-    })
+) -> serde_json::Value {
+    serde_json::json!({"id": id, "name": name, "kind": load_kind_json(kind, face_ref, mag)})
 }
 
-fn sym_plane_json(id: u64, name: &str) -> serde_json::Value {
+pub(super) fn sym_plane_json(id: u64, name: &str) -> serde_json::Value {
     serde_json::json!({
         "id": id, "name": name, "origin": [0.0, 0.0, 0.0],
         "activePlanes": [true, false, false], "displayGlyph": true
     })
 }
 
-fn region_json(id: u64, name: &str, face_ref: &str) -> serde_json::Value {
+pub(super) fn region_json(id: u64, name: &str, face_ref: &str) -> serde_json::Value {
     serde_json::json!({
         "id": id, "name": name, "shape": "box", "faceRef": face_ref,
         "center": [0.0, 0.0, 0.0], "normal": [0.0, 0.0, 1.0],

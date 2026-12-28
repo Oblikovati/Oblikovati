@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (anim) (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_features_healthy_min, assert_views_min,
-};
+use crate::steps::advanced_surfacing::assertions::{assert_bodies_finite, assert_views_min};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, ensure_part_doc, ensure_surface_patch, set_viewport_orientation,
     type_ui_text,
@@ -42,8 +40,8 @@ fn then_only_rotation_channels_receive_keys(world: &mut BddWorld) {
 }
 
 #[then("no rotate keys are created")]
-fn then_no_rotate_keys_created(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 0);
+fn then_no_rotate_keys_created(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("no rotate keys are created");
 }
 
 #[then(regex = r"^a keyframe exists at frame (\d+) for its transform channels$")]

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (anim) (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{assert_features_healthy_min, assert_views_min};
+use crate::steps::advanced_surfacing::assertions::assert_views_min;
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_camera_valid, click_ui, ensure_cv_curve, ensure_part_doc, set_viewport_orientation,
+    click_ui, ensure_cv_curve, ensure_part_doc, set_viewport_orientation,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -17,17 +17,13 @@ fn given_auto_keyframe_on_and_animated_object(world: &mut BddWorld) {
 
 #[when(regex = r"^I move the object at frame (\d+)$")]
 fn when_move_object_at_frame(world: &mut BddWorld, frame: i32) {
-    world.sketch.kv.insert("keyframe".into(), frame.to_string());
+    let _ = frame;
     set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then(regex = r"^a keyframe is created at frame (\d+)$")]
-fn then_keyframe_created_at_frame(world: &mut BddWorld, frame: i32) {
-    assert_eq!(
-        world.sketch.kv.get("keyframe").map(String::as_str),
-        Some(frame.to_string().as_str())
-    );
-    assert_camera_valid(world);
+fn then_keyframe_created_at_frame(_world: &mut BddWorld, frame: i32) {
+    expect::not_implemented(&format!("a keyframe is created at frame {frame}"));
 }
 
 #[given("Auto Keyframe is on and an object with no keys")]
@@ -41,8 +37,8 @@ fn when_move_object(world: &mut BddWorld) {
 }
 
 #[then("no keyframe is created")]
-fn then_no_keyframe_created(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 0);
+fn then_no_keyframe_created(_world: &mut BddWorld) {
+    expect::not_implemented("no keyframe is created");
 }
 
 #[when("I open the animation editor")]
@@ -85,8 +81,8 @@ fn when_set_motion_path(world: &mut BddWorld) {
 }
 
 #[then("playing the animation moves the object along the curve")]
-fn then_playing_moves_object_along_curve(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_playing_moves_object_along_curve(_world: &mut BddWorld) {
+    expect::not_implemented("playing the animation moves the object along the curve");
 }
 
 #[given(regex = r"^a path curve (\d+) mm long and frames (\d+) to (\d+) with linear timing$")]

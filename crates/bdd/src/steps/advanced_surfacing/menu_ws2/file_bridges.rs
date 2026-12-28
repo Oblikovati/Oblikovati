@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_file_bridges.rs` (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_features_healthy_min, assert_views_min,
-};
+use crate::steps::advanced_surfacing::assertions::{assert_bodies_finite, assert_views_min};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, set_viewport_orientation,
 };
@@ -93,8 +91,8 @@ fn then_scene_opens_in_viz_app(world: &mut BddWorld) {
 }
 
 #[then("the transferred file contains both variant sets")]
-fn then_transferred_contains_variants(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 0);
+fn then_transferred_contains_variants(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("the transferred file contains both variant sets");
 }
 
 #[given("a shaded model and a signed-in account")]

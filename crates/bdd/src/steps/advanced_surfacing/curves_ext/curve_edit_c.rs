@@ -3,7 +3,6 @@
 
 use crate::{
     steps::advanced_surfacing::{
-        assertions::assert_features_healthy_min,
         eval::blackbox::{ensure_cv_curve, ensure_surface_patch, rebuild_live_document},
         shared::{assert_live_ui_text, exec_cmd, submit_line_raw},
     },
@@ -27,8 +26,10 @@ fn when_create_circle_r10(world: &mut BddWorld) {
 #[then("the curve's start and end are swapped and the arrow flips")]
 #[then("closed outline curves forming the letters A, B and C are created")]
 #[then("two closed curves are created")]
-fn then_curve_edit_c_valid(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_curve_edit_c_valid(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "a closed planar NURBS curve of radius 10 mm is created on the construction plane",
+    );
 }
 
 #[given("the NURBS circle prompt")]

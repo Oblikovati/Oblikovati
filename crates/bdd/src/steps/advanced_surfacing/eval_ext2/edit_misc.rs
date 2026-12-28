@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Miscellaneous surface editing steps (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_features_healthy_min,
-};
+use crate::steps::advanced_surfacing::assertions::assert_bodies_finite;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_has_features, assert_model_healthy, click_ui, ensure_cv_curve, ensure_subd_body,
     ensure_surface_patch, rebuild_live_document, tap_named_key, type_ui_text,
@@ -34,8 +32,8 @@ fn when_drag_interior_handle(world: &mut BddWorld, dz: f64) {
 }
 
 #[then("the curve reshapes according to the handle's motion")]
-fn then_curve_reshapes(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_curve_reshapes(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("the curve reshapes according to the handle's motion");
 }
 
 #[then("the surface edges keep their position and tangent")]

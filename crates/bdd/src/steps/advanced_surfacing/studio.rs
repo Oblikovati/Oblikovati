@@ -56,8 +56,10 @@ fn when_add_curve_to_curve_locator(world: &mut BddWorld) {
 }
 
 #[then("the locator reports a minimum near 0 mm and a maximum near 2 mm")]
-fn then_locator_reports_min_0_max_2_mm(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 2);
+fn then_locator_reports_min_0_max_2_mm(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "the locator reports a minimum near 0 mm and a maximum near 2 mm",
+    );
 }
 
 #[given("curve A shorter than curve B")]
@@ -66,8 +68,8 @@ fn given_curve_a_shorter_than_curve_b(world: &mut BddWorld) {
 }
 
 #[then("measuring A to B differs from B to A")]
-fn then_measuring_a_to_b_differs_from_b_to_a(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_measuring_a_to_b_differs_from_b_to_a(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("measuring A to B differs from B to A");
 }
 
 #[given("Dynamic Section is active with 5 planes, step 10 mm and Curvature Samples 50")]
@@ -169,8 +171,8 @@ fn when_move_one_cv_5_mm_away(world: &mut BddWorld) {
 }
 
 #[then("the displayed distance increases by 5 mm")]
-fn then_displayed_distance_increases_by_5_mm(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_displayed_distance_increases_by_5_mm(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("the displayed distance increases by 5 mm");
 }
 
 #[then("the view rotates continuously around the model until stopped")]

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_pdm.rs` (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_features_healthy_min, assert_undo_state,
-};
+use crate::steps::advanced_surfacing::assertions::assert_undo_state;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_part_doc, ensure_undoable_surface_edit, rebuild_live_document,
     undo_live_transaction,
@@ -28,13 +26,15 @@ fn when_check_in(world: &mut BddWorld) {
 }
 
 #[then("a new version is stored in the vault")]
-fn then_new_version_stored(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 0);
+fn then_new_version_stored(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("a new version is stored in the vault");
 }
 
 #[then("the file remains checked out and the local copy is unchanged")]
-fn then_file_remains_checked_out_unchanged(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 0);
+fn then_file_remains_checked_out_unchanged(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "the file remains checked out and the local copy is unchanged",
+    );
 }
 
 #[given("I am logged in to the vault")]
@@ -120,8 +120,8 @@ fn then_vault_commands_unavailable(world: &mut BddWorld) {
 }
 
 #[then("the file remains checked out in the vault")]
-fn then_file_remains_checked_out_in_vault(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 0);
+fn then_file_remains_checked_out_in_vault(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("the file remains checked out in the vault");
 }
 
 #[given("another user has the file checked out")]

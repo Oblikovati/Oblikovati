@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluation locator and measurement steps (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_features_healthy_min,
-};
+use crate::steps::advanced_surfacing::assertions::assert_bodies_finite;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
 };
@@ -108,8 +106,10 @@ fn when_add_deviation_locator(world: &mut BddWorld) {
 }
 
 #[then("a locator displays the distance between the curves at the chosen location")]
-fn then_locator_displays_curve_distance(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_locator_displays_curve_distance(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "a locator displays the distance between the curves at the chosen location",
+    );
 }
 
 #[given(regex = r"^a curve ([0-9.]+) mm above a surface$")]
@@ -135,8 +135,10 @@ fn when_hover_dynamic_measurement(world: &mut BddWorld) {
 }
 
 #[then("the distance between them is shown live and nothing is added to the scene")]
-fn then_dynamic_distance_shown_nothing_added(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 0);
+fn then_dynamic_distance_shown_nothing_added(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "the distance between them is shown live and nothing is added to the scene",
+    );
 }
 
 #[given("an anchored measurement between two surface points")]

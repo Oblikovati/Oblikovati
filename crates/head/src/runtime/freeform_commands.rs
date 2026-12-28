@@ -8,7 +8,7 @@ use oblikovati_api::wire::{
     METHOD_FREEFORM_GET_CAGE, METHOD_FREEFORM_SET_LEVEL, SetFreeformLevelArgs,
 };
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
-use oblikovati_foundation::{Diagnostic, Severity};
+use oblikovati_foundation::{Diagnostic, Severity, Vec3};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -207,11 +207,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .cloned()
             .ok_or_else(|| "Freeform.AddDistance: select a geometry entity".to_owned())?;
         let point_cm = self.resolve_ref_point_cm(&entity_ref)?;
-        let (origin_cm, normal) = resolve_plane_cm(&plane_ref)?;
+        let (origin_cm, normal) = self.resolve_plane_cm(&plane_ref)?;
         let dot = (point_cm[0] - origin_cm[0]) * normal[0]
             + (point_cm[1] - origin_cm[1]) * normal[1]
             + (point_cm[2] - origin_cm[2]) * normal[2];
         Ok(dot.abs() * 10.0)
+    }
+
+    fn resolve_plane_cm(&mut self, item: &str) -> Result<([f64; 3], [f64; 3]), String> {
+        let [origin, x_axis, y_axis] = self.workspace.item_axes(item).map_err(|e| {
+            format!("Freeform.AddDistance: unsupported plane reference {item:?}: {e}")
+        })?;
+        let normal = normalize_vec3(Vec3::cross(x_axis, y_axis)).ok_or_else(|| {
+            format!("Freeform.AddDistance: degenerate normal for plane reference {item:?}")
+        })?;
+        Ok((origin, normal))
     }
 
     fn resolve_ref_point_cm(&mut self, item: &str) -> Result<[f64; 3], String> {
@@ -219,13 +229,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let cage = self.query_freeform_cage(id)?;
             return resolve_cage_point_cm(item, &cage);
         }
-        let snapshot = self
-            .workspace
-            .active_display_snapshot()
-            .map_err(|e| e.to_string())?
-            .ok_or_else(|| format!("Freeform.AddDistance: no geometry for {item:?}"))?;
-        snapshot_centroid_cm(&snapshot)
-            .ok_or_else(|| format!("Freeform.AddDistance: cannot resolve point for {item:?}"))
+        self.resolve_evaluated_point_cm(item).ok_or_else(|| {
+            format!("Freeform.AddDistance: cannot resolve evaluated geometry point for {item:?}")
+        })
+    }
+
+    fn resolve_evaluated_point_cm(&mut self, item: &str) -> Option<[f64; 3]> {
+        if item == "origin/point/center" {
+            return Some([0.0; 3]);
+        }
+        if let Ok([origin, _, _]) = self.workspace.item_axes(item) {
+            return Some(origin);
+        }
+        let datums = self.workspace.shown_datums().ok()?;
+        let (_, pts) = datums
+            .into_iter()
+            .find(|(reference, _)| reference == item)?;
+        datum_points_centroid(&pts)
     }
 
     pub(super) fn resolve_freeform_feature_id(&self) -> Result<u64, String> {
@@ -348,10 +368,20 @@ fn resolve_cage_point_cm(item: &str, cage: &FreeformGetCageResult) -> Result<[f6
     if let Some(idx) = parse_ref_tail_index(item, "/edge/") {
         return edge_midpoint_cm(cage, verts, idx);
     }
-    verts
-        .first()
+    if let Some(idx) = parse_ref_tail_index(item, "/face/") {
+        return face_centroid_cm(cage, verts, idx);
+    }
+    Err(format!(
+        "Freeform.AddDistance: unsupported freeform reference {item:?}"
+    ))
+}
+
+fn cage_vertex_cm(verts: &[[f64; 3]], vi: i64, ctx: &str) -> Result<[f64; 3], String> {
+    usize::try_from(vi)
+        .ok()
+        .and_then(|i| verts.get(i))
         .copied()
-        .ok_or_else(|| "Freeform cage has no vertices".into())
+        .ok_or_else(|| format!("{ctx} references out-of-range vertex {vi}"))
 }
 
 fn edge_midpoint_cm(
@@ -362,7 +392,11 @@ fn edge_midpoint_cm(
     let [a, b] = *cage_edges_list(cage)
         .get(idx)
         .ok_or_else(|| format!("Freeform edge {idx} out of range"))?;
-    let (pa, pb) = (verts[a as usize], verts[b as usize]);
+    let ctx = format!("Freeform edge {idx}");
+    let (pa, pb) = (
+        cage_vertex_cm(verts, a, &ctx)?,
+        cage_vertex_cm(verts, b, &ctx)?,
+    );
     Ok([
         (pa[0] + pb[0]) * 0.5,
         (pa[1] + pb[1]) * 0.5,
@@ -370,36 +404,43 @@ fn edge_midpoint_cm(
     ])
 }
 
-fn resolve_plane_cm(item: &str) -> Result<([f64; 3], [f64; 3]), String> {
-    match item {
-        "origin/plane/xy" => Ok(([0.0; 3], [0.0, 0.0, 1.0])),
-        "origin/plane/xz" => Ok(([0.0; 3], [0.0, 1.0, 0.0])),
-        "origin/plane/yz" => Ok(([0.0; 3], [1.0, 0.0, 0.0])),
-        other => Err(format!(
-            "Freeform.AddDistance: unsupported plane reference {other:?}"
-        )),
-    }
+fn face_centroid_cm(
+    cage: &FreeformGetCageResult,
+    verts: &[[f64; 3]],
+    idx: usize,
+) -> Result<[f64; 3], String> {
+    let face = cage
+        .faces
+        .as_deref()
+        .unwrap_or_default()
+        .get(idx)
+        .ok_or_else(|| format!("Freeform face {idx} out of range"))?;
+    let face_verts = face.vertices.as_deref().unwrap_or_default();
+    let ctx = format!("Freeform face {idx}");
+    let pts: Vec<[f64; 3]> = face_verts
+        .iter()
+        .map(|&vi| cage_vertex_cm(verts, vi, &ctx))
+        .collect::<Result<_, _>>()?;
+    datum_points_centroid(&pts).ok_or_else(|| format!("{ctx} has no vertices"))
 }
 
-fn snapshot_centroid_cm(
-    snapshot: &oblikovati_workspace::WorkspaceDisplaySnapshot,
-) -> Option<[f64; 3]> {
-    let mut sum = [0.0; 3];
-    let mut count = 0usize;
-    for face in snapshot.faces.iter().filter(|f| !f.is_overlay) {
-        for tri in &face.triangles {
-            for pt in tri {
-                sum[0] += pt[0];
-                sum[1] += pt[1];
-                sum[2] += pt[2];
-                count += 1;
-            }
-        }
+fn normalize_vec3(v: [f64; 3]) -> Option<[f64; 3]> {
+    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    (len > 1e-12 && len.is_finite()).then(|| v.map(|c| c / len))
+}
+
+fn datum_points_centroid(pts: &[[f64; 3]]) -> Option<[f64; 3]> {
+    if pts.is_empty() {
+        return None;
     }
-    (count > 0).then(|| {
-        let n = count as f64;
-        [sum[0] / n, sum[1] / n, sum[2] / n]
-    })
+    let mut sum = [0.0; 3];
+    for pt in pts {
+        sum[0] += pt[0];
+        sum[1] += pt[1];
+        sum[2] += pt[2];
+    }
+    let n = pts.len() as f64;
+    Some([sum[0] / n, sum[1] / n, sum[2] / n])
 }
 
 fn reset_add_distance_panel(spec: &mut PropertyPanelSpec, dist_mm: f64) {

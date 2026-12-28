@@ -3,7 +3,7 @@
 
 use crate::{
     steps::advanced_surfacing::{
-        assertions::{assert_bodies_finite, assert_features_healthy_min},
+        assertions::assert_bodies_finite,
         shared::{
             assert_live_ui_text, click_ui_widget, create_cv_curve, create_nurbs_primitive,
             exec_cmd, submit_line, submit_line_raw,
@@ -46,8 +46,10 @@ fn when_attach_curves(world: &mut BddWorld) {
 #[then("the curve can then be used by Set Planar")]
 #[then("each curve is split or trimmed where it crosses the plane")]
 #[then("each curve is split into four pieces at 0.25, 0.5 and 0.75")]
-fn then_curve_edit_a_valid(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_curve_edit_a_valid(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "one curve replaces them and passes through the joined end points",
+    );
 }
 
 #[then(regex = r#"^no join is made and the prompt reads "([^"]+)"$"#)]

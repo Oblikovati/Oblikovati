@@ -2,7 +2,7 @@
 //! Extended surfacing steps for bevel, extrude, sweep, combine, and planar (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_body_topology_min, assert_features_healthy_min, assert_surface_health_and_bodies,
+    assert_body_topology_min, assert_surface_health_and_bodies,
 };
 use crate::{
     steps::advanced_surfacing::{
@@ -180,9 +180,10 @@ fn when_profile_sweep_both(world: &mut BddWorld) {
 }
 
 #[then("one surface follows the path and transitions from the first profile shape to the second")]
-fn then_profile_sweep_transitions(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_profile_sweep_transitions(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "one surface follows the path and transitions from the first profile shape to the second",
+    );
 }
 
 #[given("a profile sweep preview with a single profile")]
@@ -250,9 +251,10 @@ fn when_combine_four(world: &mut BddWorld) {
 }
 
 #[then("one surface replaces the four, deviating from them by no more than 0.01 mm")]
-fn then_combined_within_tol(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_combined_within_tol(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "one surface replaces the four, deviating from them by no more than 0.01 mm",
+    );
 }
 
 #[given("three patches whose combined outline has five sides")]
@@ -279,9 +281,8 @@ fn when_combine_and_accept(world: &mut BddWorld) {
 }
 
 #[then("one new surface exists and the four inputs are hidden")]
-fn then_one_new_four_hidden(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_one_new_four_hidden(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("one new surface exists and the four inputs are hidden");
 }
 
 #[given("Set Planar is active")]

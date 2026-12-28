@@ -53,8 +53,7 @@ pub(super) fn accessible_text(world: &BddWorld) -> String {
 
 pub(super) fn assert_accessible_contains(world: &BddWorld, needle: &str) {
     let lower = needle.to_ascii_lowercase();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    loop {
+    let found = crate::wait::wait_for(std::time::Duration::from_secs(5), || {
         let text = accessible_text(world);
         let status = world
             .client()
@@ -62,63 +61,61 @@ pub(super) fn assert_accessible_contains(world: &BddWorld, needle: &str) {
             .and_then(|c| c.status().text().ok())
             .map(|s| s.text)
             .unwrap_or_default();
-        if text.to_ascii_lowercase().contains(&lower)
-            || status.to_ascii_lowercase().contains(&lower)
-        {
-            return;
-        }
-        if std::time::Instant::now() >= deadline {
-            panic!(
-                "expected accessible UI or status bar to contain {needle:?}, got status={status:?} ui:\n{text}"
-            );
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
+        (text.to_ascii_lowercase().contains(&lower) || status.to_ascii_lowercase().contains(&lower))
+            .then_some(())
+    });
+    if found.is_none() {
+        let text = accessible_text(world);
+        let status = world
+            .client()
+            .ok()
+            .and_then(|c| c.status().text().ok())
+            .map(|s| s.text)
+            .unwrap_or_default();
+        panic!(
+            "expected accessible UI or status bar to contain {needle:?}, got status={status:?} ui:\n{text}"
+        );
     }
 }
 
 pub(super) fn assert_widgets_enabled(world: &BddWorld, labels: &[&str], expected: bool) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    loop {
+    let matched = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
         let nodes = world.query_widgets().expect("query live AccessKit widgets");
-        let all_match = labels.iter().all(|q| {
-            crate::a11y::find_widget_by_name(&nodes, q).is_some_and(|n| n.enabled == expected)
-        });
-        if all_match {
-            return;
+        labels
+            .iter()
+            .all(|q| {
+                crate::a11y::find_widget_by_name(&nodes, q).is_some_and(|n| n.enabled == expected)
+            })
+            .then_some(())
+    });
+    if matched.is_none() {
+        for q in labels {
+            assert_widget_enabled(world, q, expected);
         }
-        if std::time::Instant::now() >= deadline {
-            for q in labels {
-                assert_widget_enabled(world, q, expected);
-            }
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
     }
 }
 
 pub(super) fn assert_widget_enabled(world: &BddWorld, query: &str, expected: bool) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    loop {
+    let matched = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
         let nodes = world.query_widgets().expect("query live AccessKit widgets");
-        if crate::a11y::find_widget_by_name(&nodes, query).is_some_and(|n| n.enabled == expected) {
-            return;
-        }
-        if std::time::Instant::now() >= deadline {
-            let node = wait_for_widget(world, query);
-            let tail: Vec<&str> = nodes
-                .iter()
-                .rev()
-                .take(25)
-                .map(|n| n.name.as_str())
-                .collect();
-            assert_eq!(
-                node.enabled, expected,
-                "expected widget {query:?} enabled={expected}, got {} (dialog tail: {tail:?})",
-                node.enabled
-            );
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
+        crate::a11y::find_widget_by_name(&nodes, query)
+            .is_some_and(|n| n.enabled == expected)
+            .then_some(())
+    });
+    if matched.is_none() {
+        let nodes = world.query_widgets().expect("query live AccessKit widgets");
+        let node = wait_for_widget(world, query);
+        let tail: Vec<&str> = nodes
+            .iter()
+            .rev()
+            .take(25)
+            .map(|n| n.name.as_str())
+            .collect();
+        assert_eq!(
+            node.enabled, expected,
+            "expected widget {query:?} enabled={expected}, got {} (dialog tail: {tail:?})",
+            node.enabled
+        );
     }
 }
 
@@ -154,19 +151,19 @@ fn formatted_value_needle(kind: &str, expected: f64) -> String {
 }
 
 pub(super) fn assert_named_value(world: &BddWorld, name: &str, value_str: &str) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    loop {
+    let found = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
         let nodes = world.query_widgets().expect("query live AccessKit widgets");
-        if nodes.iter().any(|n| {
-            n.name.contains(name) && (n.name.contains(value_str) || n.value.contains(value_str))
-        }) {
-            return;
-        }
-        if std::time::Instant::now() >= deadline {
-            panic!("expected browser row for {name:?} containing {value_str:?}");
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
+        nodes
+            .iter()
+            .any(|n| {
+                n.name.contains(name) && (n.name.contains(value_str) || n.value.contains(value_str))
+            })
+            .then_some(())
+    });
+    assert!(
+        found.is_some(),
+        "expected browser row for {name:?} containing {value_str:?}"
+    );
 }
 
 pub(super) fn assert_constraint_value(world: &BddWorld, kind: &str, expected: f64) {
@@ -178,22 +175,22 @@ pub(super) fn assert_constraint_value(world: &BddWorld, kind: &str, expected: f6
 pub(super) fn assert_last_constraint_value(world: &BddWorld, expected: f64) {
     let mm = format!("{expected:.3} mm");
     let deg = format!("{expected:.3} deg");
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    loop {
+    let found = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
         let nodes = world.query_widgets().expect("query live AccessKit widgets");
-        if nodes.iter().any(|n| {
-            n.name.contains(&mm)
-                || n.name.contains(&deg)
-                || n.value.contains(&mm)
-                || n.value.contains(&deg)
-        }) {
-            return;
-        }
-        if std::time::Instant::now() >= deadline {
-            panic!("expected browser row with value {mm:?} or {deg:?}");
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
+        nodes
+            .iter()
+            .any(|n| {
+                n.name.contains(&mm)
+                    || n.name.contains(&deg)
+                    || n.value.contains(&mm)
+                    || n.value.contains(&deg)
+            })
+            .then_some(())
+    });
+    assert!(
+        found.is_some(),
+        "expected browser row with value {mm:?} or {deg:?}"
+    );
 }
 
 fn is_context_menu_item(node: &crate::a11y::A11yNode) -> bool {
@@ -272,60 +269,49 @@ pub(super) fn last_browser_relationship(world: &BddWorld) -> String {
 }
 
 pub(super) fn assert_widgets_present(world: &BddWorld, labels: &[&str]) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    loop {
+    let found = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
         let nodes = world.query_widgets().expect("query live AccessKit widgets");
-        if labels
+        labels
             .iter()
             .all(|q| crate::a11y::find_widget_by_name(&nodes, q).is_some())
-        {
-            return;
+            .then_some(())
+    });
+    if found.is_none() {
+        for q in labels {
+            wait_for_widget(world, q);
         }
-        if std::time::Instant::now() >= deadline {
-            for q in labels {
-                wait_for_widget(world, q);
-            }
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
     }
 }
 
 pub(super) fn assert_widgets_absent(world: &BddWorld, labels: &[&str]) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    loop {
+    let absent = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
         let nodes = world.query_widgets().expect("query live AccessKit widgets");
-        if labels
+        labels
             .iter()
             .all(|q| crate::a11y::find_widget_by_name(&nodes, q).is_none())
-        {
-            return;
+            .then_some(())
+    });
+    if absent.is_none() {
+        for q in labels {
+            assert_widget_absent(world, q);
         }
-        if std::time::Instant::now() >= deadline {
-            for q in labels {
-                assert_widget_absent(world, q);
-            }
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
     }
 }
 
 pub(super) fn assert_constraint_suppressed(world: &BddWorld, expected: bool) {
     let name = last_browser_relationship(world);
     let expected_enabled = !expected;
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    loop {
+    let matched = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
         let node = wait_for_widget(world, &name);
-        if node.enabled == expected_enabled || std::time::Instant::now() >= deadline {
-            assert_eq!(
-                node.enabled, expected_enabled,
-                "expected constraint {name} suppressed={expected} (browser enabled={expected_enabled}), got enabled={}",
-                node.enabled
-            );
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
+        (node.enabled == expected_enabled).then_some(())
+    });
+    if matched.is_none() {
+        let node = wait_for_widget(world, &name);
+        assert_eq!(
+            node.enabled, expected_enabled,
+            "expected constraint {name} suppressed={expected} (browser enabled={expected_enabled}), got enabled={}",
+            node.enabled
+        );
     }
 }
 

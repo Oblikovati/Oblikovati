@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Class-A surface boundary and continuity steps (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_features_healthy_min,
-};
+use crate::steps::advanced_surfacing::assertions::assert_bodies_finite;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_model_has_features, assert_model_healthy, click_ui,
     ensure_cv_curve, ensure_part_doc, ensure_surface_patch, failed_feature, rebuild_live_document,
@@ -104,8 +102,10 @@ fn when_modify_boundary_curve(world: &mut BddWorld) {
 }
 
 #[then("the surface feature rebuilds in dependency order to follow the modified boundary")]
-fn then_surface_rebuilds_to_follow(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 2);
+fn then_surface_rebuilds_to_follow(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the surface feature rebuilds in dependency order to follow the modified boundary",
+    );
 }
 
 #[then(
@@ -162,8 +162,8 @@ fn when_move_input_back(world: &mut BddWorld) {
 }
 
 #[then("the Surface Fillet rebuilds and the failed state clears")]
-fn then_fillet_rebuilds_clears(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_fillet_rebuilds_clears(_world: &mut BddWorld) {
+    expect::not_implemented("the Surface Fillet rebuilds and the failed state clears");
 }
 
 #[given("Explicit Control is off in Class-A Structure")]
@@ -179,21 +179,12 @@ fn when_build_blend_surface_g2(world: &mut BddWorld) {
 #[when(regex = r"^I turn Explicit Control on and set degree (\d+)$")]
 fn when_explicit_control_on_set_degree(world: &mut BddWorld, deg: u32) {
     assert!((1..=11).contains(&deg), "expected valid degree, got {deg}");
-    world
-        .sketch
-        .counters
-        .insert("explicit_degree".into(), deg as usize);
     ensure_surface_patch(world, "ExplicitBlend");
 }
 
 #[then(regex = r"^the result is built with degree (\d+)$")]
-fn then_result_built_with_degree(world: &mut BddWorld, deg: u32) {
-    assert_eq!(
-        world.sketch.counters.get("explicit_degree").copied(),
-        Some(deg as usize)
-    );
-    assert_model_has_features(world, 1);
-    assert_model_healthy(&world.client().expect("wire client"));
+fn then_result_built_with_degree(_world: &mut BddWorld, deg: u32) {
+    expect::not_implemented(&format!("the result is built with degree {deg}"));
 }
 
 #[then("the continuity check reports G2 failures with their numeric deviation")]

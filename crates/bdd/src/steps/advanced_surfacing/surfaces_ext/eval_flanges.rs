@@ -2,7 +2,7 @@
 //! Extended surfacing steps for evaluation, SubD conversion, flanges, and seams (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_features_healthy_min, assert_surface_health_and_bodies,
+    assert_bodies_finite, assert_features_healthy_min,
 };
 use crate::{
     steps::advanced_surfacing::{
@@ -89,9 +89,10 @@ fn when_convert_subdiv_keep_originals(world: &mut BddWorld) {
 
 #[then("NURBS surfaces with the body's name and shader are created")]
 #[then("the subdivision body remains in the scene")]
-fn then_nurbs_from_subdiv_created(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_nurbs_from_subdiv_created(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "NURBS surfaces with the body's name and shader are created",
+    );
 }
 
 #[given("only a NURBS surface is selected")]
@@ -171,9 +172,10 @@ fn when_select_panel_outer_boundary(world: &mut BddWorld) {
 #[then("a flange 15 mm long is extruded along -Z tilted outward by 3 degrees")]
 #[then("the flange extends until its offset from the input curve equals the length value")]
 #[then("only that curve's draft uses 10 degrees")]
-fn then_drafted_flange_15mm(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_drafted_flange_15mm(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "a flange 15 mm long is extruded along -Z tilted outward by 3 degrees",
+    );
 }
 
 #[when("I set Length Mode to Projected")]
@@ -224,9 +226,10 @@ fn when_select_split_cos(world: &mut BddWorld) {
 
 #[then("rolled edges are built on both sides with a 4 mm minimum gap centred on the curve")]
 #[then("a ruled surface joins the bottom edges of the two flanges")]
-fn then_rolled_edges_4mm_gap(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_rolled_edges_4mm_gap(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "rolled edges are built on both sides with a 4 mm minimum gap centred on the curve",
+    );
 }
 
 #[when("I enable Closeout Flanges")]
@@ -256,9 +259,10 @@ fn when_create_seam_and_stitches(world: &mut BddWorld) {
 }
 
 #[then("a recessed seam follows the curve and stitch geometry is placed along it")]
-fn then_seam_and_stitches_created(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_seam_and_stitches_created(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "a recessed seam follows the curve and stitch geometry is placed along it",
+    );
 }
 
 #[given("a free 3D curve not on any surface")]

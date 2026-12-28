@@ -8,7 +8,7 @@ use oblikovati_api::wire::{
     METHOD_SKETCH_RECTANGLE,
 };
 use oblikovati_command_core::PanelValue;
-use oblikovati_gui::{GuiAuthoringContext, PropertyPanelEvent};
+use oblikovati_gui::PropertyPanelEvent;
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 use std::path::Path;
@@ -86,7 +86,8 @@ fn shape_generator_study_persists_in_part_document_and_participates_in_undo() {
 }
 
 #[test]
-fn shape_generator_computes_real_mass_refuses_empty_part_and_exports_real_stl() {
+fn shape_generator_validates_mass_refuses_unimplemented_solver_and_stl_and_persists_mesh_settings()
+{
     let _guard = lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     // Empty part (no solid mass) -> refused rather than fabricating 1.0 -> 0.4 kg.
@@ -117,7 +118,7 @@ fn shape_generator_computes_real_mass_refuses_empty_part_and_exports_real_stl() 
     );
     drop(rt);
 
-    // Real solid box (10 x 5 x 4 cm = 200 cm^3) -> real mass (not hardcoded 1.000 kg -> 0.400 kg).
+    // Real solid box -> validates real mass and refuses instead of fabricating target mass.
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     create_solid_box_part(&mut rt);
     let doc_id = rt.workspace().active_document_id().unwrap();
@@ -145,41 +146,10 @@ fn shape_generator_computes_real_mass_refuses_empty_part_and_exports_real_stl() 
     });
     let expected_orig = format!("{real_mass_kg:.3} kg");
     assert!(
-        rt.status_message().contains(&expected_orig),
-        "expected real original mass {expected_orig}, got: {}",
+        rt.status_message().contains(&expected_orig)
+            && rt.status_message().contains("not yet implemented"),
+        "expected named solver refusal with real mass {expected_orig}, got: {}",
         rt.status_message()
-    );
-    assert!(
-        !rt.status_message().contains("1.000 kg"),
-        "must not hardcode 1.000 kg: {}",
-        rt.status_message()
-    );
-
-    // Promote to STL writes a real STL file into DocumentFiles.
-    rt.start_command("Analysis.PromoteShape").unwrap();
-    rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
-        field_id: "dest".into(),
-        value: PanelValue::Choice("STL File".into()),
-    });
-    rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
-        field_id: "filename".into(),
-        value: PanelValue::Text("optimized.stl".into()),
-    });
-    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
-    assert!(rt.status_message().contains("optimized.stl"));
-    let exported = rt
-        .workspace()
-        .files()
-        .get(Path::new("optimized.stl"))
-        .expect("STL file must be written");
-    assert!(!exported.is_empty());
-
-    // Promote to Current Part File persists promotedToPart on PartDocument.
-    rt.start_command("Analysis.PromoteShape").unwrap();
-    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
-    assert_eq!(
-        rt.build_frame_commands().authoring,
-        GuiAuthoringContext::Part
     );
     let study = rt
         .workspace()
@@ -190,5 +160,50 @@ fn shape_generator_computes_real_mass_refuses_empty_part_and_exports_real_stl() 
         .document()
         .shape_generator_study()
         .unwrap();
-    assert!(study.result.as_ref().unwrap().promoted_to_part);
+    assert!(
+        study.result.is_none(),
+        "must not persist fabricated optimization result"
+    );
+
+    // MeshSettings mutates typed ShapeGeneratorStudy::mesh_settings directly.
+    rt.start_command("Analysis.MeshSettings").unwrap();
+    rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
+        field_id: "avg_size".into(),
+        value: PanelValue::Text("0.25".into()),
+    });
+    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
+    let study = rt
+        .workspace()
+        .active_document()
+        .unwrap()
+        .as_part()
+        .unwrap()
+        .document()
+        .shape_generator_study()
+        .unwrap();
+    assert!((study.mesh_settings.average_element_size - 0.25).abs() < 1e-9);
+
+    // Promote to STL refuses instead of exporting the unmodified source solid.
+    rt.start_command("Analysis.PromoteShape").unwrap();
+    rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
+        field_id: "dest".into(),
+        value: PanelValue::Choice("STL File".into()),
+    });
+    rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
+        field_id: "filename".into(),
+        value: PanelValue::Text("optimized.stl".into()),
+    });
+    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
+    assert!(
+        rt.status_message().contains("refused"),
+        "expected PromoteShape refusal without solved result, got: {}",
+        rt.status_message()
+    );
+    assert!(
+        rt.workspace()
+            .files()
+            .get(Path::new("optimized.stl"))
+            .is_none(),
+        "must not export unmodified source solid as promoted STL"
+    );
 }

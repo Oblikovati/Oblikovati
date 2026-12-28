@@ -5,9 +5,7 @@ use super::super::{
     eval::blackbox::{ensure_cv_curve, ensure_surface_patch},
     shared::{ensure_part_doc, exec_cmd},
 };
-use super::verify::{
-    create_next_numbered_layer, ensure_quoted_collections, quoted_literals, rename_layer_by_name,
-};
+use super::verify::{create_next_numbered_layer, quoted_literals, rename_layer_by_name};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, when};
 
@@ -241,7 +239,6 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
-    ensure_quoted_collections(world, &step.value);
     if step.value.contains("Edit Feature")
         || step.value == "I save the document, close it and open it again"
         || step.value == "I save the document and reopen it"

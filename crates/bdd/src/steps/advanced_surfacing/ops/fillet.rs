@@ -57,8 +57,8 @@ fn then_g2_continuity_both_contact_lines(world: &mut BddWorld) {
 }
 
 #[then("the fillet's section degree is at least 5")]
-fn then_fillet_section_degree_at_least_5(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_fillet_section_degree_at_least_5(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("the fillet's section degree is at least 5");
 }
 
 #[when("I set Trim Type to Curves on Surface and accept")]
@@ -67,8 +67,10 @@ fn when_set_trim_type_cos(world: &mut BddWorld) {
 }
 
 #[then("contact curves-on-surface are created and the input surfaces are not trimmed")]
-fn then_cos_created_inputs_untrimmed(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_cos_created_inputs_untrimmed(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "contact curves-on-surface are created and the input surfaces are not trimmed",
+    );
 }
 
 #[when("I set Construction Type to Existing Theoretical and enter a contact width")]
@@ -77,8 +79,10 @@ fn when_set_existing_theoretical_width(world: &mut BddWorld) {
 }
 
 #[then("the fillet contact lines are positioned at that width from the true intersection")]
-fn then_contact_lines_at_width(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_contact_lines_at_width(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "the fillet contact lines are positioned at that width from the true intersection",
+    );
 }
 
 #[given("a disposable NURBS cube of six single-span bicubic faces is displayed in wireframe")]

@@ -30,9 +30,10 @@ fn when_offset_p1_2mm(world: &mut BddWorld) {
     "an offset surface is created whose maximum deviation from a true 2 mm offset is within 0.01 mm"
 )]
 #[then("the offset has the same degree and span count as the input")]
-fn then_offset_within_tol(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
-    assert_surface_health_and_bodies(world, 0);
+fn then_offset_within_tol(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "the offset has the same degree and span count as the input",
+    );
 }
 
 #[when("I set Offset Mode to Original")]

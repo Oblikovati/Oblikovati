@@ -120,6 +120,8 @@ fn when_modify_upstream_driving_curve(world: &mut BddWorld) {
 }
 
 #[then("the procedural surface rebuilds and CV Sculpt reapplies the 1.5 mm local normal offset")]
-fn then_procedural_rebuilds_and_cv_sculpt_reapplies(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 2);
+fn then_procedural_rebuilds_and_cv_sculpt_reapplies(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented(
+        "the procedural surface rebuilds and CV Sculpt reapplies the 1.5 mm local normal offset",
+    );
 }

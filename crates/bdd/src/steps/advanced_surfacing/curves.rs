@@ -241,8 +241,8 @@ fn when_place_blend_points_on_a_and_b(world: &mut BddWorld) {
 #[then("each attachment can be set to G2 Curvature continuity")]
 #[then("the blend curve updates and keeps G1 continuity with A")]
 #[then("that point has G1 continuity")]
-fn then_blend_curve_attached_both_ends(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_blend_curve_attached_both_ends(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("a curve is created attached to both ends");
 }
 
 #[given("a blend curve attached to curve A at G1")]

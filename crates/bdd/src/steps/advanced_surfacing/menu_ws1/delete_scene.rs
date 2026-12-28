@@ -78,8 +78,8 @@ fn when_delete_translation_channels(world: &mut BddWorld) {
 }
 
 #[then("the object no longer animates its position")]
-fn then_no_longer_animates_position(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 1);
+fn then_no_longer_animates_position(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("the object no longer animates its position");
 }
 
 #[given("an object animated in X from 0 to 10 over frames 1 to 10 and current frame 5")]
@@ -224,8 +224,8 @@ fn when_delete_legacy_animation(world: &mut BddWorld) {
 }
 
 #[then("the legacy data is removed")]
-fn then_legacy_data_removed(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 0);
+fn then_legacy_data_removed(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("the legacy data is removed");
 }
 
 #[given("an object with modern animation actions and a legacy constraint")]
@@ -234,6 +234,6 @@ fn given_object_modern_and_legacy(world: &mut BddWorld) {
 }
 
 #[then("the constraint is removed and the actions remain")]
-fn then_constraint_removed_actions_remain(world: &mut BddWorld) {
-    assert_features_healthy_min(world, 0);
+fn then_constraint_removed_actions_remain(_world: &mut BddWorld) {
+    crate::steps::expect::not_implemented("the constraint is removed and the actions remain");
 }

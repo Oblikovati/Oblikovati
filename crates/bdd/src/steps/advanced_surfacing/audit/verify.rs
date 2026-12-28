@@ -5,8 +5,7 @@ use crate::{
     steps::{
         advanced_surfacing::{
             assertions::{
-                assert_bodies_finite, assert_collections_state, assert_features_healthy_min,
-                assert_no_bodies, assert_views_min,
+                assert_bodies_finite, assert_collections_state, assert_no_bodies, assert_views_min,
             },
             shared::{ensure_part_doc, list_model_features},
         },
@@ -169,8 +168,9 @@ pub(super) fn assert_audit_feature_readback(world: &BddWorld, step: &str) {
     }
     if step.contains("Edit Feature") || step.contains(" shows ") {
         expect::dialog_open(world, true);
+        return;
     }
-    assert_features_healthy_min(world, 1);
+    expect::not_implemented(step);
 }
 
 /// Verify a saved-document locator, curve, or folder audit step against live UI/model state.
@@ -190,7 +190,7 @@ pub(super) fn assert_audit_locator_state(world: &BddWorld, step: &str) {
         assert_collections_state(world, 1, None);
         return;
     }
-    assert_features_healthy_min(world, 1);
+    expect::not_implemented(step);
 }
 
 /// Verify a saved-document scene, rebuild, or tolerance audit step against live UI/model state.

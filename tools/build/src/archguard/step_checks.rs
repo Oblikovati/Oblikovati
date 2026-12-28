@@ -16,7 +16,7 @@ pub(crate) const MAX_GENERAL_THEN_BINDINGS: usize = 0;
 
 /// Highest number of `#[then]` bindings that fail because they have no check. Decrease this
 /// number when you write a check; never increase it.
-pub(crate) const MAX_UNIMPLEMENTED_THEN_BINDINGS: usize = 0;
+pub(crate) const MAX_UNIMPLEMENTED_THEN_BINDINGS: usize = 139;
 
 /// Highest number of steps that look for a control with the name of an action, such as "drags".
 /// No window has that control, thus the step fails always and tells a wrong cause (#4404).
@@ -77,6 +77,7 @@ pub(super) const GENERAL_CHECKS: &[&str] = &[
     "assert_display_state_valid",
     "assert_dockable_windows_available",
     "assert_entities_present",
+    "assert_features_healthy_min",
     "assert_format_modes_readable",
     "assert_interaction_or_status_active",
     "assert_mass_properties_finite",
