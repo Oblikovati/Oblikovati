@@ -8,8 +8,8 @@ use oblikovati_api::{
     types::WORK_PLANE_LINE_PLANE_ANGLE,
     wire::{
         BodyFaceGeometryArgs, BodyPhysicalPropertiesArgs, BodySetVisibleArgs, BodyTopology,
-        CreaseFreeformEdgesArgs, CreateWorkAxisArgs, CreateWorkPlaneArgs, CreateWorkPointArgs,
-        ModelTreeResult, SelectArgs, SetWorkFeatureVisibleArgs, ValidateBodyArgs, featureargs,
+        CreateWorkAxisArgs, CreateWorkPlaneArgs, CreateWorkPointArgs, ModelTreeResult, SelectArgs,
+        SetWorkFeatureVisibleArgs, ValidateBodyArgs, featureargs,
     },
 };
 use serde_json::json;
@@ -242,19 +242,26 @@ pub(in crate::steps::part) fn assert_body_valid(world: &BddWorld, body_index: i6
 
 /// Set visibility of a solid body via `body.setVisible`.
 pub(in crate::steps::part) fn set_body_visible(world: &BddWorld, body_index: i64, visible: bool) {
-    let reply = world
-        .client()
-        .expect("wire client")
+    let client = world.client().expect("wire client");
+    client
         .body()
         .set_visible(&BodySetVisibleArgs {
             body_index,
             visible,
         })
         .unwrap_or_else(|e| panic!("body.setVisible({body_index}, {visible}) failed: {e}"));
-    assert_eq!(
-        reply.body.visible, visible,
-        "body visibility did not update"
-    );
+    let bodies = client
+        .body()
+        .list(&EmptyObject {})
+        .unwrap_or_else(|e| panic!("body.list failed: {e}"))
+        .bodies
+        .unwrap_or_default();
+    let actual = bodies
+        .iter()
+        .find(|b| b.index == body_index)
+        .unwrap_or_else(|| panic!("body {body_index} missing in body.list"))
+        .visible;
+    assert_eq!(actual, visible, "body visibility did not update");
 }
 
 /// Select entities by reference key via `model.select`.
@@ -433,25 +440,6 @@ pub(in crate::steps::part) fn work_surface_count(world: &BddWorld) -> usize {
         .surfaces
         .unwrap_or_default()
         .len()
-}
-
-/// Crease freeform edges via `freeform.creaseEdges`.
-pub(in crate::steps::part) fn crease_freeform_edges(
-    world: &BddWorld,
-    id: u64,
-    edges: Vec<[i64; 2]>,
-    sharpness: f64,
-) {
-    world
-        .client()
-        .expect("wire client")
-        .freeform()
-        .crease_edges(&CreaseFreeformEdgesArgs {
-            id,
-            edges: Some(edges),
-            sharpness,
-        })
-        .unwrap_or_else(|e| panic!("freeform.creaseEdges({id}) failed: {e}"));
 }
 
 #[cfg(test)]

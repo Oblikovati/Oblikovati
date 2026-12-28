@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `boundary-patch` Cucumber step bindings (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::{
             copy_planar_faces, select_refs, sketch_index_named, work_surface_count,
         },
         shared::{
             add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget, execute_part_command, open_part_fixture,
-            right_click_part_widget, type_part_text,
+            right_click_part_widget,
         },
     },
     world::BddWorld,
@@ -49,14 +51,14 @@ fn four_edge_boundary_selected(world: &mut BddWorld) {
 
 #[when("I choose the second condition icon and enter a weight of 0.7")]
 fn choose_second_condition_and_weight(world: &mut BddWorld) {
-    click_part_widget(world, "Condition");
-    click_part_widget(world, "Weight");
-    type_part_text(world, "0.7");
+    panel::choose(world, "Continuity", "G1");
+    panel::enter(world, "Tangent Weight", "0.7");
 }
 
 #[then("the condition icon and weight field reflect those choices")]
 fn condition_and_weight_reflected(world: &mut BddWorld) {
-    assert_text_visible(world, "0.7");
+    expect::field_value(world, "Continuity", "G1");
+    expect::field_value(world, "Tangent Weight", "0.7");
 }
 
 #[given(

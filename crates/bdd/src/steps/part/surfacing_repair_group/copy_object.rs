@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `copy-object` Cucumber step bindings (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::{
-            assert_body_count, assert_body_count_at_least, copy_planar_faces, select_refs,
-            set_body_visible, work_surface_count,
+            assert_body_count, assert_body_count_at_least, copy_planar_faces, set_body_visible,
+            work_surface_count,
         },
         shared::{
-            assert_panel_closed, assert_text_visible, assert_widget_disabled,
-            assert_widget_visible, click_part_widget, execute_part_command,
-            right_click_part_widget,
+            assert_panel_closed, assert_text_visible, assert_widget_disabled, assert_widget_visible,
         },
         solid_pick,
     },
@@ -20,13 +20,14 @@ use cucumber::{given, then, when};
 
 #[when("Copy Object is selected from the expanded Modify panel")]
 fn select_copy_object_from_expanded_modify(world: &mut BddWorld) {
-    execute_part_command(world, "Modify.CopyObject");
+    panel::open(world, "Modify.CopyObject", "Copy Object");
 }
 
 #[then("the body selector, output method and object options are displayed")]
 fn body_selector_method_and_options_displayed(world: &mut BddWorld) {
     assert_text_visible(world, "Bodies");
-    assert_text_visible(world, "Create Object");
+    assert_text_visible(world, "Output");
+    assert_text_visible(world, "Delete Original");
 }
 
 #[then("OK is disabled before selection.")]
@@ -37,8 +38,7 @@ fn ok_disabled_before_selection(world: &mut BddWorld) {
 
 #[given("Copy Object is open with Delete Original cleared and Bodies active")]
 fn copy_object_open_delete_cleared_bodies_active(world: &mut BddWorld) {
-    execute_part_command(world, "Modify.CopyObject");
-    assert_widget_visible(world, "Copy Object");
+    panel::open(world, "Modify.CopyObject", "Copy Object");
 }
 
 #[when("the cylindrical solid is selected")]
@@ -48,8 +48,8 @@ fn cylindrical_solid_is_selected(world: &mut BddWorld) {
 
 #[then("the panel shows “1 Body” and OK becomes available for Create Object.")]
 fn panel_shows_1_body_and_ok_enabled(world: &mut BddWorld) {
-    assert_text_visible(world, "1 Body");
-    assert_widget_visible(world, "OK");
+    expect::field_value(world, "Bodies", "1");
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[given("Copy Object is open with its cylindrical solid selected")]
@@ -60,7 +60,7 @@ fn copy_object_open_with_cylindrical_solid_selected(world: &mut BddWorld) {
 
 #[when("Join Existing is selected")]
 fn join_existing_is_selected(world: &mut BddWorld) {
-    click_part_widget(world, "Join Existing");
+    panel::choose(world, "Output", "Join Existing");
 }
 
 #[then("an Existing selector appears")]
@@ -99,12 +99,13 @@ fn part_has_six_surfaces_and_cylinder_selectable(world: &mut BddWorld) {
 
 #[given("Copy Object is open with the cylindrical solid selected")]
 fn copy_object_open_with_two_bodies_cylinder_selected(world: &mut BddWorld) {
-    copy_object_open_with_cylindrical_solid_selected(world);
+    copy_object_open_delete_cleared_bodies_active(world);
+    solid_pick::click_body(world, 1);
 }
 
 #[given("Create Object and its first Object option are selected")]
 fn create_object_and_first_option_selected(world: &mut BddWorld) {
-    click_part_widget(world, "Create Object");
+    panel::choose(world, "Output", "Surface");
 }
 
 #[given("Delete Original is cleared")]
@@ -130,23 +131,24 @@ fn block_and_cylindrical_solid_selectable(world: &mut BddWorld) {
 
 #[given("the user opens Copy Object")]
 fn user_opens_copy_object(world: &mut BddWorld) {
-    execute_part_command(world, "Modify.CopyObject");
+    panel::open(world, "Modify.CopyObject", "Copy Object");
 }
 
 #[when("both bodies are selected in Copy Object")]
 fn both_bodies_selected_in_copy_object(world: &mut BddWorld) {
-    select_refs(world, &["body/0", "body/1"]);
+    solid_pick::click_body(world, 0);
+    solid_pick::click_body(world, 1);
 }
 
 #[then("the selector displays “2 Bodies”")]
 fn selector_displays_2_bodies(world: &mut BddWorld) {
-    assert_text_visible(world, "2 Bodies");
+    expect::field_value(world, "Bodies", "2");
 }
 
 #[when("the second Object option is selected and OK is clicked with Delete Original cleared")]
 fn second_object_option_and_ok_with_delete_cleared(world: &mut BddWorld) {
-    click_part_widget(world, "Composite");
-    click_part_widget(world, "OK");
+    panel::choose(world, "Output", "Composite");
+    panel::accept(world, "Copy Object");
 }
 
 #[then(
@@ -154,7 +156,9 @@ fn second_object_option_and_ok_with_delete_cleared(world: &mut BddWorld) {
 )]
 fn composite1_and_body_counts_in_browser(world: &mut BddWorld) {
     assert_text_visible(world, "Composite1");
-    assert_body_count(world, 2);
+    assert_text_visible(world, "Solid Bodies (2)");
+    assert_text_visible(world, "Surface Bodies (1)");
+    assert_body_count(world, 3);
     assert!(work_surface_count(world) >= 1, "expected surface body");
 }
 
@@ -169,8 +173,7 @@ fn user_creates_composite1(world: &mut BddWorld) {
 
 #[when("Redefine is selected from its context menu")]
 fn redefine_selected_from_context_menu(world: &mut BddWorld) {
-    right_click_part_widget(world, "Composite1");
-    click_part_widget(world, "Redefine");
+    panel::reopen(world, "Composite1", "Copy Object");
 }
 
 #[then("a Composite1 panel displays an empty Bodies selector and checked Delete Original")]

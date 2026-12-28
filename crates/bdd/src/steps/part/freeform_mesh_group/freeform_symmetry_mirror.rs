@@ -49,6 +49,7 @@ fn ff_symmetry_then_prompts_for_opposite_face(world: &mut BddWorld) {
 
 #[given("the first face selected for Face1 is the top face of the Box")]
 fn ff_symmetry_given_first_face_is_top_face(world: &mut BddWorld) {
+    ff_symmetry_given_symmetry_dialog_awaiting_face1(world);
     select_refs(world, &["freeform/0/face/0"]);
 }
 
@@ -76,7 +77,7 @@ fn ff_symmetry_then_symmetry_dialog_remains_open(world: &mut BddWorld) {
 
 #[given("the warning for the adjacent face pair has been dismissed")]
 fn ff_symmetry_given_warning_dismissed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Symmetry");
+    ff_symmetry_given_symmetry_dialog_awaiting_face1(world);
 }
 
 #[when("Face2 is activated")]

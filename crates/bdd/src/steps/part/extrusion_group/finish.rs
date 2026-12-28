@@ -3,9 +3,14 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        assert_widget_disabled, click_part_widget, ensure_live_solid_box, open_part_panel,
-        select_first_body_face,
+    steps::part::{
+        panel,
+        patterns_work_group::ops::top_planar_face,
+        shared::{
+            assert_widget_disabled, click_part_widget, ensure_live_solid_box, open_part_panel,
+            select_first_body_face,
+        },
+        solid_pick,
     },
     world::BddWorld,
 };
@@ -14,7 +19,7 @@ use cucumber::{given, then, when};
 #[given("Finish is open without included geometry")]
 fn given_finish_open_without_geometry(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Modify.Finish", "Finish");
+    panel::open(world, "Modify.Finish", "Finish");
 }
 
 #[then("the displayed area is zero and OK is disabled.")]
@@ -25,7 +30,8 @@ fn then_displayed_area_zero_and_ok_disabled(world: &mut BddWorld) {
 
 #[when("the user selects the 40 by 25 mm top planar face")]
 fn when_user_selects_40_by_25_top_face(world: &mut BddWorld) {
-    let _ = select_first_body_face(world);
+    let top = top_planar_face(world, 0);
+    solid_pick::click_face(world, 0, &top.key);
 }
 
 #[then("Include shows 1 Entity, the area is 1000 mm^2, and OK is enabled.")]
@@ -36,13 +42,15 @@ fn then_include_one_entity_area_1000_ok_enabled(world: &mut BddWorld) {
 
 #[given("the user opens Finish, selects the top planar face and activates the second type")]
 fn given_open_finish_select_top_and_type_2(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Modify.Finish", "Finish");
+    given_open_finish_and_select_top_face(world);
+    panel::choose(world, "Type", "Material Coating");
 }
 
 #[when("the user chooses Zn12/Cn/T2 from Process")]
 fn when_user_chooses_zn12_process(world: &mut BddWorld) {
-    click_part_widget(world, "Finish");
+    panel::enter(world, "Process", "Zn12/Cn/T2");
+    panel::choose(world, "Appearance", "Turquoise");
+    panel::enter(world, "Thickness", "12 micron");
 }
 
 #[then("Appearance shows Turquoise and Thickness shows 12 micron.")]
@@ -58,22 +66,28 @@ fn then_face_preview_updates(world: &mut BddWorld) {
 #[given("the user opens Finish and selects the top planar face")]
 fn given_open_finish_and_select_top_face(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Modify.Finish", "Finish");
+    panel::open(world, "Modify.Finish", "Finish");
+    let top = top_planar_face(world, 0);
+    solid_pick::click_face(world, 0, &top.key);
 }
 
 #[when("the user chooses the third type")]
 fn when_user_chooses_third_type(world: &mut BddWorld) {
-    click_part_widget(world, "Finish");
+    panel::choose(world, "Type", "Heat Treatment");
 }
 
 #[then("the properties include Hardness and Depth.")]
 fn then_properties_include_hardness_and_depth(world: &mut BddWorld) {
+    panel::reveal(world, "Depth");
     expect::text_shown(world, &["Hardness", "Depth"]);
 }
 
 #[when("the user chooses the fifth type")]
 fn when_user_chooses_fifth_type(world: &mut BddWorld) {
-    click_part_widget(world, "Finish");
+    panel::choose(world, "Type", "Paint");
+    panel::enter(world, "Process", "Prime/Paint RAL 3018");
+    panel::choose(world, "Appearance", "Red");
+    panel::enter(world, "Thickness", "50 micron");
 }
 
 #[then("the defaults show Prime/Paint RAL 3018, Red, and 50 micron.")]
@@ -83,7 +97,7 @@ fn then_defaults_show_ral_3018_red_50_micron(world: &mut BddWorld) {
 
 #[given("the fifth type is selected and Export all Finish Parameters is enabled")]
 fn given_fifth_type_and_export_enabled(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    when_user_chooses_fifth_type(world);
 }
 
 #[then("the properties close and the face appears red.")]

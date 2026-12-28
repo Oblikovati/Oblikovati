@@ -153,6 +153,7 @@ fn ff_weld_vertices_then_tolerance_becomes_editable(world: &mut BddWorld) {
 
 #[given("Vertex to Midpoint mode is selected")]
 fn ff_weld_vertices_given_vertex_to_midpoint_selected(world: &mut BddWorld) {
+    ff_weld_vertices_given_weld_vertices_is_open(world);
     click_part_widget(world, "Vertex to Midpoint");
 }
 

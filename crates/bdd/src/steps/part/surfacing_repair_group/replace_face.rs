@@ -4,19 +4,57 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::{
-            assert_body_count_at_least, select_refs, sketch_index_named, thicken_face,
+            assert_body_count_at_least, body_count, face_keys, sketch_index_named, thicken_face,
             top_planar_face, work_surface_count,
         },
         shared::{
             add_feature_wire, assert_panel_closed, assert_text_visible, click_part_widget,
-            execute_part_command, open_part_fixture,
+            open_part_fixture,
         },
+        solid_pick,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_api::types::{Point, Vector};
+use oblikovati_api::wire::{BodyRangeBoxArgs, SetCameraArgs};
 use serde_json::json;
+
+fn look_under_offset(world: &BddWorld, body: usize) {
+    let client = world.client().expect("wire client");
+    let args = BodyRangeBoxArgs {
+        body_index: body as i64,
+        precise: true,
+        ..Default::default()
+    };
+    let bounds = client.body().range_box(&args).expect("body.rangeBox");
+    let (min, max) = (bounds.min.expect("min"), bounds.max.expect("max"));
+    let cx = (min[0] + max[0]) / 2.0;
+    let cy = (min[1] + max[1]) / 2.0;
+    let span = (max[0] - min[0]).max(max[1] - min[1]).max(1.0);
+    let cam = SetCameraArgs {
+        eye: Point {
+            x: cx,
+            y: min[1] - span * 1.6,
+            z: max[2] + 0.04,
+        },
+        target: Point {
+            x: cx,
+            y: cy,
+            z: max[2],
+        },
+        up: Vector {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        },
+        fov: std::f64::consts::FRAC_PI_4,
+        ..Default::default()
+    };
+    client.view().set_camera(&cam).expect("view.setCamera");
+}
 
 #[given(expr = "a disposable copy of the native fixture {string} is open in 3D Model")]
 fn open_fixture_in_3d_model(world: &mut BddWorld, relative: String) {
@@ -27,7 +65,7 @@ fn open_fixture_in_3d_model(world: &mut BddWorld, relative: String) {
 #[given("Replace Face is open")]
 #[given("Replace Face is open without selections")]
 fn replace_face_is_opened(world: &mut BddWorld) {
-    execute_part_command(world, "Modify.ReplaceFace");
+    panel::open(world, "Modify.ReplaceFace", "Replace Face");
 }
 
 #[then("Existing Faces and New Faces selectors and Automatic Face Chain are displayed")]
@@ -45,7 +83,17 @@ fn user_creates_offsetsrf1_1mm_outward(world: &mut BddWorld) {
 
 #[when("the original top face and the offset surface face are selected")]
 fn select_original_top_and_offset_surface(world: &mut BddWorld) {
-    select_refs(world, &["body/0/face/0", "surface/0/face/0"]);
+    let top = top_planar_face(world, 0);
+    look_under_offset(world, 0);
+    solid_pick::click_face(world, 0, &top.key);
+    expect::field_value(world, "Existing Faces", "1");
+    let replacement = face_keys(world, 1)
+        .into_iter()
+        .next()
+        .expect("offset surface face");
+    panel::press(world, "New Faces", "button");
+    solid_pick::click_face(world, 1, &replacement);
+    expect::field_value(world, "New Faces", "1");
 }
 
 #[then("OK becomes available.")]
@@ -76,12 +124,68 @@ fn toroidal_solid_and_offset_surface_visible(world: &mut BddWorld) {
     assert!(work_surface_count(world) >= 1, "expected offset surface");
 }
 
+fn frame_body(world: &BddWorld, body: usize) {
+    let client = world.client().expect("wire client");
+    let args = BodyRangeBoxArgs {
+        body_index: body as i64,
+        precise: true,
+        ..Default::default()
+    };
+    let bounds = client.body().range_box(&args).expect("body.rangeBox");
+    let (min, max) = (bounds.min.expect("min"), bounds.max.expect("max"));
+    let cx = (min[0] + max[0]) / 2.0;
+    let cy = (min[1] + max[1]) / 2.0;
+    let cz = (min[2] + max[2]) / 2.0;
+    let span = (max[0] - min[0])
+        .max(max[1] - min[1])
+        .max(max[2] - min[2])
+        .max(1.0);
+    let cam = SetCameraArgs {
+        eye: Point {
+            x: cx + span * 1.5,
+            y: cy - span * 2.0,
+            z: cz + span * 1.5,
+        },
+        target: Point {
+            x: cx,
+            y: cy,
+            z: cz,
+        },
+        up: Vector {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        },
+        fov: std::f64::consts::FRAC_PI_4,
+        ..Default::default()
+    };
+    client.view().set_camera(&cam).expect("view.setCamera");
+}
+
 #[given(
     "Replace Face is open with a torus face selected as an existing face and the separate surface selected as a new face"
 )]
 fn open_replace_face_with_torus_and_separate_surface(world: &mut BddWorld) {
     replace_face_is_opened(world);
-    select_refs(world, &["body/1/face/0", "surface/0/face/0"]);
+    let total = body_count(world);
+    assert!(total >= 2, "expected torus and offset surface bodies");
+    let torus_body = total - 2;
+    let surf_body = total - 1;
+    let torus_face = face_keys(world, torus_body)
+        .into_iter()
+        .next()
+        .expect("torus face");
+    frame_body(world, torus_body);
+    solid_pick::click_face(world, torus_body, &torus_face);
+    expect::field_value(world, "Existing Faces", "1 (min 1)");
+    let surf_face = face_keys(world, surf_body)
+        .into_iter()
+        .next()
+        .expect("offset surface face");
+    frame_body(world, surf_body);
+    panel::press(world, "New Faces", "button");
+    solid_pick::click_face(world, surf_body, &surf_face);
+    expect::field_value(world, "New Faces", "1 (min 1)");
 }
 
 #[then("the MCAD Software reports that creation of the Replace Face feature failed")]
@@ -91,7 +195,7 @@ fn reports_replace_face_creation_failed(world: &mut BddWorld) {
 
 #[when("Edit is clicked")]
 fn edit_is_clicked(world: &mut BddWorld) {
-    click_part_widget(world, "Edit");
+    panel::click_title(world);
 }
 
 #[then("the Replace Face dialog returns with selections visible")]
