@@ -6,12 +6,15 @@ use crate::steps::advanced_surfacing::assertions::{
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_live_symmetry, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
-    ensure_surface_patch, set_live_symmetry, set_normal_debug,
+    ensure_surface_patch, set_live_symmetry, set_normal_debug, set_viewport_orientation,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::{types::ORTHOGRAPHIC_PROJECTION, wire::SetCameraArgs};
+use oblikovati_api::{
+    types::{DEFAULT_VIEW_ORIENTATION, ORTHOGRAPHIC_PROJECTION},
+    wire::SetCameraArgs,
+};
 
 #[given("a large scene where distant objects are clipped")]
 fn given_large_scene_clipped(world: &mut BddWorld) {
@@ -25,7 +28,7 @@ fn when_increase_far_clip(world: &mut BddWorld) {
 
 #[when("I drag the near plane to zero")]
 fn when_drag_near_plane_to_zero(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[then("the distant objects are drawn")]
@@ -63,11 +66,12 @@ fn given_view_flip_on(world: &mut BddWorld) {
 
 #[when("I choose View Both")]
 fn when_choose_view_both(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_live_symmetry(world, true);
 }
 
 #[when(regex = r"^(I flip the view|I invoke View Flip again)$")]
 fn when_flip_view(world: &mut BddWorld, arg1: String) {
+    set_live_symmetry(world, true);
     set_normal_debug(world, true);
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
 }
@@ -104,17 +108,17 @@ fn given_no_non_proportional_scale(world: &mut BddWorld) {
 
 #[when("I set a vertical scale of 5 times the horizontal")]
 fn when_set_vertical_scale_5x(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[when("I set non-proportional scale")]
 fn when_set_non_prop_scale_generic(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
 }
 
 #[when(regex = r"^(I toggle non-proportional|I toggle non-proportional view)$")]
 fn when_toggle_non_proportional(world: &mut BddWorld, arg1: String) {
-    click_ui(world, "OK");
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
 }
 
@@ -152,7 +156,7 @@ fn given_ortho_height_500(world: &mut BddWorld) {
 
 #[when("I calibrate against a measured on-screen length")]
 fn when_calibrate_on_screen(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    when_toggle_1_1(world);
 }
 
 #[when("I move the window to display B")]

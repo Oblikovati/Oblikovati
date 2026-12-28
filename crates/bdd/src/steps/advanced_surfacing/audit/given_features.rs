@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Saved-document audit Given steps (part 1: features and options, #4405).
 
-use super::super::shared::create_nurbs_primitive;
+use super::super::eval::blackbox::ensure_surface_patch;
 use super::verify::{ensure_quoted_collections, ensure_quoted_layers_if_mentioned};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given};
@@ -28,7 +28,7 @@ use cucumber::{gherkin::Step, given};
     Multi-Edge Blend is active with Single surface off\
     )$")]
 fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
-    create_nurbs_primitive(world, "plane", "AuditSrf1");
+    ensure_surface_patch(world, "AuditSrf1");
     ensure_quoted_layers_if_mentioned(world, &step.value);
 }
 
@@ -55,7 +55,7 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
     a bend rig with one target surface bent along a chain of two curves\
     )$")]
 fn given_audit_group_2(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AuditSrf2");
+    ensure_surface_patch(world, "AuditSrf2");
 }
 
 #[given(regex = "^(?:\
@@ -81,7 +81,7 @@ fn given_audit_group_2(world: &mut BddWorld) {
     a closest-point locator between a reference point and a surface that displays 5 mm\
     )$")]
 fn given_audit_group_3(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AuditSrf3");
+    ensure_surface_patch(world, "AuditSrf3");
 }
 
 #[given(regex = "^(?:\
@@ -107,7 +107,7 @@ fn given_audit_group_3(world: &mut BddWorld) {
     a committed corner blend over three fillets with Base Blend Control Shape, the shape lock off, Side A Shape 1\\.5 and Side B Shape 0\\.7\
     )$")]
 fn given_audit_group_4(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AuditSrf4");
+    ensure_surface_patch(world, "AuditSrf4");
 }
 
 #[given(regex = "^(?:\
@@ -133,7 +133,7 @@ fn given_audit_group_4(world: &mut BddWorld) {
     a committed multi-edge blend whose Star Point Modification is User Defined\
     )$")]
 fn given_audit_group_5(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AuditSrf5");
+    ensure_surface_patch(world, "AuditSrf5");
 }
 
 #[given(regex = "^(?:\
@@ -159,7 +159,7 @@ fn given_audit_group_5(world: &mut BddWorld) {
     a committed rail surface with 1 generation curve and 2 rails whose Transform Control is \"Scale\"\
     )$")]
 fn given_audit_group_6(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AuditSrf6");
+    ensure_surface_patch(world, "AuditSrf6");
 }
 
 #[given(regex = "^(?:\
@@ -185,7 +185,7 @@ fn given_audit_group_6(world: &mut BddWorld) {
     a committed tubular offset along a free curve with one intersecting surface picked after the curve\
     )$")]
 fn given_audit_group_7(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AuditSrf7");
+    ensure_surface_patch(world, "AuditSrf7");
 }
 
 #[given(regex = "^(?:\
@@ -211,7 +211,7 @@ fn given_audit_group_7(world: &mut BddWorld) {
     a cross-section group named \"Body X\" with X sections every 10 mm from -500 mm to 500 mm, curvature scale 2 and 20 curvature samples\
     )$")]
 fn given_audit_group_8(world: &mut BddWorld, step: &Step) {
-    create_nurbs_primitive(world, "plane", "AuditSrf8");
+    ensure_surface_patch(world, "AuditSrf8");
     ensure_quoted_collections(world, &step.value);
 }
 
@@ -238,7 +238,7 @@ fn given_audit_group_8(world: &mut BddWorld, step: &Step) {
     a curve projected onto a mesh along a direction vector, with history\
     )$")]
 fn given_audit_group_9(world: &mut BddWorld, step: &Step) {
-    create_nurbs_primitive(world, "plane", "AuditSrf9");
+    ensure_surface_patch(world, "AuditSrf9");
     ensure_quoted_layers_if_mentioned(world, &step.value);
 }
 
@@ -265,7 +265,7 @@ fn given_audit_group_9(world: &mut BddWorld, step: &Step) {
     a deviation locator whose label was dragged aside\
     )$")]
 fn given_audit_group_10(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AuditSrf10");
+    ensure_surface_patch(world, "AuditSrf10");
 }
 
 #[given(regex = "^(?:\
@@ -291,7 +291,7 @@ fn given_audit_group_10(world: &mut BddWorld) {
     a folder that contains layers A, B and C in the order B, A, C\
     )$")]
 fn given_audit_group_11(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AuditSrf11");
+    ensure_surface_patch(world, "AuditSrf11");
 }
 
 #[given(regex = "^(?:\
@@ -305,5 +305,5 @@ fn given_audit_group_11(world: &mut BddWorld) {
     a gap check locator made with Check Radius 25, Samples 30 and Show Min Gap off\
     )$")]
 fn given_audit_group_12(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AuditSrf12");
+    ensure_surface_patch(world, "AuditSrf12");
 }

@@ -6,8 +6,7 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_viewport_display_mode,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_part_doc, ensure_surface_patch, set_diagnostic_shading, set_normal_debug,
-    tap_named_key,
+    ensure_part_doc, ensure_surface_patch, set_diagnostic_shading, set_normal_debug, tap_named_key,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -35,7 +34,7 @@ fn given_sphere_radius_10mm(world: &mut BddWorld) {
 
 #[when("I evaluate Gaussian curvature")]
 fn when_evaluate_gaussian_curvature(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    set_diagnostic_shading(world, "gaussianCurvature");
 }
 
 #[then("it reads 0.01 per square millimetre everywhere")]

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Saved-document audit Given steps (part 2: scene, locators, layers, rigs, #4405).
 
+use super::super::eval::blackbox::ensure_surface_patch;
 use super::super::shared::create_nurbs_primitive;
 use super::verify::{ensure_quoted_collections, ensure_quoted_layers_if_mentioned};
 use crate::world::BddWorld;
@@ -28,7 +29,7 @@ use cucumber::{gherkin::Step, given};
     a new blend curve with two blend points\
     )$")]
 fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
-    create_nurbs_primitive(world, "plane", "AuditSrf20");
+    ensure_surface_patch(world, "AuditSrf20");
     if step.value.contains("whose children are") {
         for name in super::verify::quoted_literals(&step.value) {
             create_nurbs_primitive(world, "plane", name);
@@ -59,7 +60,7 @@ fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
     a point on the target is added as a clamper\
     )$")]
 fn given_audit_group_21(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AuditSrf21");
+    ensure_surface_patch(world, "AuditSrf21");
 }
 
 #[given(regex = "^(?:\
@@ -85,7 +86,7 @@ fn given_audit_group_21(world: &mut BddWorld) {
     a second surface is added as a free modifier\
     )$")]
 fn given_audit_group_22(world: &mut BddWorld, step: &Step) {
-    create_nurbs_primitive(world, "plane", "AuditSrf22");
+    ensure_surface_patch(world, "AuditSrf22");
     ensure_quoted_collections(world, &step.value);
 }
 
@@ -112,7 +113,7 @@ fn given_audit_group_22(world: &mut BddWorld, step: &Step) {
     a subdivision cube with one cage edge creased at 10 and all other edges smooth\
     )$")]
 fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
-    create_nurbs_primitive(world, "plane", "AuditSrf23");
+    ensure_surface_patch(world, "AuditSrf23");
     ensure_quoted_collections(world, &step.value);
 }
 
@@ -139,7 +140,7 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface with a curvature evaluation in its construction history\
     )$")]
 fn given_audit_group_24(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AuditSrf24");
+    ensure_surface_patch(world, "AuditSrf24");
 }
 
 #[given(regex = "^(?:\
@@ -165,7 +166,7 @@ fn given_audit_group_24(world: &mut BddWorld) {
     a variable surface offset of an untrimmed patch with corner distances 1, 2, 3 and 4 mm\
     )$")]
 fn given_audit_group_25(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AuditSrf25");
+    ensure_surface_patch(world, "AuditSrf25");
 }
 
 #[given(regex = "^(?:\
@@ -191,7 +192,7 @@ fn given_audit_group_25(world: &mut BddWorld) {
     an accepted freeform curve blend with Side 1 Continuity G2 Curvature, Side 2 Alignment Perpendicular, Flip 2 applied, Planar on and Lock Shape Controls off\
     )$")]
 fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
-    create_nurbs_primitive(world, "plane", "AuditSrf26");
+    ensure_surface_patch(world, "AuditSrf26");
     ensure_quoted_collections(world, &step.value);
 }
 
@@ -218,7 +219,7 @@ fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
     an instance of a surface translated by \"10 0 0\"\
     )$")]
 fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
-    create_nurbs_primitive(world, "plane", "AuditSrf27");
+    ensure_surface_patch(world, "AuditSrf27");
     ensure_quoted_collections(world, &step.value);
 }
 
@@ -245,7 +246,7 @@ fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
     layer \"body\" with symmetry on and layer \"trim\" with symmetry off\
     )$")]
 fn given_audit_group_28(world: &mut BddWorld, step: &Step) {
-    create_nurbs_primitive(world, "plane", "AuditSrf28");
+    ensure_surface_patch(world, "AuditSrf28");
     ensure_quoted_layers_if_mentioned(world, &step.value);
 }
 
@@ -272,7 +273,7 @@ fn given_audit_group_28(world: &mut BddWorld, step: &Step) {
     the rig is neither committed nor reverted\
     )$")]
 fn given_audit_group_29(world: &mut BddWorld, step: &Step) {
-    create_nurbs_primitive(world, "plane", "AuditSrf29");
+    ensure_surface_patch(world, "AuditSrf29");
     ensure_quoted_collections(world, &step.value);
 }
 
@@ -299,7 +300,7 @@ fn given_audit_group_29(world: &mut BddWorld, step: &Step) {
     two subdivision bodies, one with a hidden cage and one with a visible cage\
     )$")]
 fn given_audit_group_30(world: &mut BddWorld, step: &Step) {
-    create_nurbs_primitive(world, "plane", "AuditSrf30");
+    ensure_surface_patch(world, "AuditSrf30");
     ensure_quoted_collections(world, &step.value);
 }
 
@@ -314,5 +315,5 @@ fn given_audit_group_30(world: &mut BddWorld, step: &Step) {
     whose boundaries 2, 3 and 4 are G0 Position with Rebuild off\
     )$")]
 fn given_audit_group_31(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AuditSrf31");
+    ensure_surface_patch(world, "AuditSrf31");
 }

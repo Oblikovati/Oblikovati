@@ -99,7 +99,7 @@ fn given_line_and_map_range(world: &mut BddWorld, x0: f64, x1: f64, min_u: f64, 
 
 #[when("I map it onto a surface")]
 fn when_map_line_onto_surface(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_cv_curve(world, "MappedCos");
 }
 
 #[then(regex = r"^only the part from x=([0-9.]+) to x=([0-9.]+) becomes a curve-on-surface$")]

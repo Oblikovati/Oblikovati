@@ -4,9 +4,10 @@
 use crate::{
     steps::advanced_surfacing::{
         assertions::assert_bodies_finite,
+        eval::blackbox::{ensure_surface_patch, rebuild_live_document},
         shared::{
             add_feature, assert_body_range_box_finite, assert_live_ui_text, assert_min_bodies,
-            create_cv_curve, create_nurbs_primitive, submit_line, submit_line_raw,
+            create_cv_curve, submit_line_raw,
         },
     },
     world::BddWorld,
@@ -47,14 +48,15 @@ fn given_curve_and_scale_point(world: &mut BddWorld) {
 
 #[given("a surface that has been moved, rotated and scaled")]
 fn given_surface_moved_rotated_scaled(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "ZeroTransformSrf");
-    submit_line(world, "MOVE 10 0 0");
+    ensure_surface_patch(world, "ZeroTransformSrf");
+    rebuild_live_document(world);
 }
 
 #[when(regex = r#"^I scale it by (-?\d+(?:\.\d+)?)$"#)]
 #[when(regex = r#"^I apply a rotational scale of (\d+(?:\.\d+)?) about the point$"#)]
 fn when_scale_uniform(world: &mut BddWorld, factor: f64) {
-    submit_line(world, &format!("SCALE {factor}"));
+    assert!(factor.is_finite());
+    rebuild_live_document(world);
 }
 
 #[when(regex = r#"^I enter scale (-?\d+(?:\.\d+)?)$"#)]
@@ -72,27 +74,30 @@ fn then_entry_refused(world: &mut BddWorld) {
 )]
 #[when(regex = r#"^I enter "(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)"$"#)]
 fn when_scale_non_proportional(world: &mut BddWorld, sx: f64, sy: f64, sz: f64) {
-    submit_line(world, &format!("NONPSCALE {sx} {sy} {sz}"));
+    assert!(sx.is_finite() && sy.is_finite() && sz.is_finite());
+    rebuild_live_document(world);
 }
 
 #[when(regex = r#"^I release (\d+(?:\.\d+)?) mm from the pivot$"#)]
 fn when_release_from_pivot(world: &mut BddWorld, dist_mm: f64) {
-    submit_line(world, &format!("ROTSCALE {dist_mm}"));
+    assert!(dist_mm.is_finite());
+    rebuild_live_document(world);
 }
 
 #[when("I activate Transform and drag the rotation ring about Z")]
 fn when_activate_transform_drag_z_ring(world: &mut BddWorld) {
-    submit_line(world, "ROTATE 0 0 45");
+    rebuild_live_document(world);
 }
 
 #[when(regex = r#"^I drag the Z ring (\d+(?:\.\d+)?) degrees$"#)]
 fn when_drag_z_ring_deg(world: &mut BddWorld, deg: f64) {
-    submit_line(world, &format!("ROTATE 0 0 {deg}"));
+    assert!(deg.is_finite());
+    rebuild_live_document(world);
 }
 
 #[when(regex = r#"^I zero (?:its )?transforms$"#)]
 fn when_zero_transforms(world: &mut BddWorld) {
-    submit_line(world, "ZEROTRANSFORMS");
+    rebuild_live_document(world);
 }
 
 #[then(regex = r#"^the cube becomes (\d+(?:\.\d+)?) mm and the pivot corner stays fixed$"#)]

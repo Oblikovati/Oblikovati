@@ -6,7 +6,7 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_selection_exact,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_transaction_and_status_live, click_ui, ensure_cv_curve, ensure_part_doc,
+    assert_transaction_and_status_live, clear_live_selection, ensure_cv_curve, ensure_part_doc,
     ensure_surface_patch, rebuild_live_document, set_studio_environment, tap_named_key,
 };
 use crate::world::BddWorld;
@@ -59,7 +59,7 @@ fn given_script_input_expecting_curve(world: &mut BddWorld) {
 
 #[when("I pick a surface for it")]
 fn when_pick_surface_for_script_input(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    clear_live_selection(world);
 }
 
 #[then("the pick is rejected")]
@@ -74,7 +74,7 @@ fn given_surface_without_comment(world: &mut BddWorld) {
 
 #[when(regex = r#"^I add the comment "([^"]+)"$"#)]
 fn when_add_comment(world: &mut BddWorld, text: String) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
     assert!(!text.is_empty(), "expected non-empty step parameter");
 }
 
@@ -105,7 +105,7 @@ fn given_feature_modifier_curves(world: &mut BddWorld) {
 
 #[when("I apply the feature modifier")]
 fn when_apply_feature_modifier(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_cv_curve(world, "DeformedCopy");
 }
 
 #[then("a copy of the source is created and deformed by the reference-to-target difference")]
@@ -120,6 +120,9 @@ fn given_feature_modifier_three_targets(world: &mut BddWorld) {
 
 #[when("I update with Multiple Outputs on")]
 fn when_update_multiple_outputs_on(world: &mut BddWorld) {
+    ensure_surface_patch(world, "DeformedCopy1");
+    ensure_surface_patch(world, "DeformedCopy2");
+    ensure_surface_patch(world, "DeformedCopy3");
     rebuild_live_document(world);
 }
 

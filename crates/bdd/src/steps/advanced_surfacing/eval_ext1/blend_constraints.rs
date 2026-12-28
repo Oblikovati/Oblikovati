@@ -6,7 +6,7 @@ use crate::steps::advanced_surfacing::assertions::{
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_has_features, assert_model_healthy, click_ui, ensure_cv_curve,
-    ensure_surface_patch, type_ui_text,
+    ensure_surface_patch, rebuild_live_document, type_ui_text,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -34,7 +34,7 @@ fn given_deg5_blend_curve_g2(world: &mut BddWorld) {
 
 #[when("I set both ends to G3")]
 fn when_set_both_ends_g3(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then(regex = r"^the curve becomes degree (\d+)$")]
@@ -105,7 +105,7 @@ fn given_blend_point_attached_g2(world: &mut BddWorld) {
 
 #[when(regex = r"^I detach (?:the constraint|it)$")]
 fn when_detach_constraint(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("moving the edge no longer moves the blend point")]
@@ -140,7 +140,7 @@ fn given_free_blend_point(world: &mut BddWorld) {
 
 #[when("I set Directed and press X")]
 fn when_set_directed_press_x(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the tangent at that point is parallel to world X")]

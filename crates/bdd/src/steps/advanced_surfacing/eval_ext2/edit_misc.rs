@@ -6,7 +6,7 @@ use crate::steps::advanced_surfacing::assertions::{
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_has_features, assert_model_healthy, click_ui, ensure_cv_curve, ensure_subd_body,
-    ensure_surface_patch, tap_named_key, type_ui_text,
+    ensure_surface_patch, rebuild_live_document, tap_named_key, type_ui_text,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -24,12 +24,12 @@ fn given_surface_tangent_boundary(world: &mut BddWorld) {
 
 #[when("I drag a handle")]
 fn when_drag_curve_handle(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[when(regex = r#"^I drag an interior handle (\d+(?:\.\d+)?) mm$"#)]
 fn when_drag_interior_handle(world: &mut BddWorld, dz: f64) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
     assert!(dz.is_finite(), "expected finite numeric parameter");
 }
 

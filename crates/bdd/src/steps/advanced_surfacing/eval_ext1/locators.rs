@@ -5,7 +5,7 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_bodies_finite, assert_features_healthy_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
+    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -57,7 +57,7 @@ fn given_annotation_anchored_on_surface(world: &mut BddWorld) {
 
 #[when("I move the surface")]
 fn when_move_the_surface(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the leader start moves with it")]
@@ -104,7 +104,7 @@ fn given_two_nearly_coincident_curves(world: &mut BddWorld) {
 
 #[when("I add a deviation locator")]
 fn when_add_deviation_locator(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("a locator displays the distance between the curves at the chosen location")]
@@ -131,7 +131,7 @@ fn then_deviation_shows(world: &mut BddWorld, expected: f64) {
 
 #[when("I hover between two surface points with Dynamic Measurement")]
 fn when_hover_dynamic_measurement(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    rebuild_live_document(world);
 }
 
 #[then("the distance between them is shown live and nothing is added to the scene")]
