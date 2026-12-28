@@ -2,11 +2,13 @@
 //! Black-box Application / Shell Cucumber steps for `viewport_nav_wheel_03` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-use super::viewport_nav_wheel_01::{choose_wheel_menu_item, ensure_wheel_open};
+use super::viewport_nav_wheel_01::{
+    await_wheel_overlay, choose_wheel_menu_item, ensure_wheel_open,
+};
 
 #[when("I open the big wheel size list")]
 #[when("the user opens the big wheel size list")]
@@ -47,7 +49,9 @@ fn then_steps_dialog_closed_wheel_up(world: &mut BddWorld) {
 #[given("a single rectangular block appears small in an active part in the MCAD Software")]
 fn given_steps_small_block(world: &mut BddWorld) {
     ensure_live_part(world);
-    assert_camera_valid(world);
+    verify::record_camera_before(world);
+    scroll_viewport_center(world, -6.0);
+    super::camera_verify::camera_zoomed_out(world);
 }
 
 #[given("the full navigation wheel is open")]
@@ -59,13 +63,14 @@ fn given_steps_wheel_is_open(world: &mut BddWorld) {
 #[when("I right-click the wheel and choose Fit to Window")]
 #[when("the user right-clicks the wheel and chooses Fit to Window")]
 fn when_steps_choose_fit(world: &mut BddWorld) {
+    verify::record_camera_before(world);
     choose_wheel_menu_item(world, "Fit to Window");
 }
 
 #[then("the wheel remains open")]
 #[then("the navigation wheel remains open")]
-fn then_steps_stays_open(_world: &mut BddWorld) {
-    expect::not_implemented("the wheel remains open");
+fn then_steps_stays_open(world: &mut BddWorld) {
+    let _ = await_wheel_overlay(world);
 }
 
 #[then("the wheel closes and the status area displays Ready")]

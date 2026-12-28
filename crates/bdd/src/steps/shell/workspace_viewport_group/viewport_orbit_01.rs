@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `viewport_orbit_01` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,6 +11,7 @@ use cucumber::{given, then, when};
 )]
 fn given_saved_block_saved_block_visible(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/body-properties-start.opd");
+    verify::record_camera_before(world);
 }
 
 #[given(
@@ -18,6 +19,7 @@ fn given_saved_block_saved_block_visible(world: &mut BddWorld) {
 )]
 fn given_saved_block_saved_block_face_on(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/body-properties-start.opd");
+    verify::record_camera_before(world);
 }
 
 #[given(
@@ -25,6 +27,7 @@ fn given_saved_block_saved_block_face_on(world: &mut BddWorld) {
 )]
 fn given_saved_block_current_saved_block_face(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/docking-visible-solid-current.opd");
+    verify::record_camera_before(world);
 }
 
 #[given(
@@ -32,6 +35,7 @@ fn given_saved_block_current_saved_block_face(world: &mut BddWorld) {
 )]
 fn given_saved_block_saved_block_inclined(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/body-properties-start.opd");
+    verify::record_camera_before(world);
 }
 
 #[given(
@@ -39,6 +43,7 @@ fn given_saved_block_saved_block_inclined(world: &mut BddWorld) {
 )]
 fn given_saved_block_current_saved_block_incl(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/docking-visible-solid-current.opd");
+    verify::record_camera_before(world);
 }
 
 #[when("I select the orbit control on the navigation bar")]
@@ -77,10 +82,21 @@ fn live_os_window(world: &BddWorld, context: &str) -> crate::input::OsWindowInfo
 
 #[then("a circular guide with a central cross and radial marks is visible over the viewport")]
 #[then("a circular rotation guide appears over the viewport")]
-fn then_steps_guide_visible(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a circular guide with a central cross and radial marks is visible over the viewport",
-    );
+fn then_steps_guide_visible(world: &mut BddWorld) {
+    live_controls::eventually("Orbit Guide visible", || {
+        let guide = live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "Orbit Guide")
+            .ok_or_else(|| "Orbit Guide annotation not found".to_owned())?;
+        let [_, _, w, h] = guide
+            .bounds
+            .ok_or_else(|| "Orbit Guide missing bounds".to_owned())?;
+        if w > 10 && h > 10 {
+            Ok(())
+        } else {
+            Err(format!("Orbit Guide bounds too small: {w}x{h}"))
+        }
+    });
 }
 
 #[when("I open the context menu in the viewport")]
@@ -103,7 +119,7 @@ fn then_steps_orbit_rows(world: &mut BddWorld) {
 #[then("the circular guide disappears")]
 #[then("the guide disappears")]
 fn then_steps_guide_gone(world: &mut BddWorld) {
-    crate::steps::shell::shared::assert_no_modal_prompt(world, "then_steps_guide_gone");
+    expect::text_absent(world, &["Orbit Guide"]);
     assert_camera_valid(world);
 }
 
@@ -185,11 +201,13 @@ fn then_steps_increment_shown_check(world: &mut BddWorld) {
 #[when("I click the first direction button again")]
 #[when("the user clicks the first direction button again")]
 fn when_steps_first_direction(world: &mut BddWorld) {
+    verify::record_camera_before(world);
     click_control(world, "X+");
 }
 
 #[then("the visible view changes while the dialog remains open")]
 fn then_steps_view_changes(world: &mut BddWorld) {
+    super::camera_verify::camera_pose_changed(world);
     expect::dialog_open(world, true);
 }
 
@@ -199,8 +217,8 @@ fn when_steps_click_reset(world: &mut BddWorld) {
 }
 
 #[then("the original face-on view is restored")]
-fn then_steps_view_restored(_world: &mut BddWorld) {
-    expect::not_implemented("the original face-on view is restored");
+fn then_steps_view_restored(world: &mut BddWorld) {
+    super::camera_verify::camera_pose_restored_to_initial(world);
 }
 
 #[when("I click Cancel")]
@@ -209,13 +227,14 @@ fn when_steps_click_cancel(world: &mut BddWorld) {
 }
 
 #[then("the changed view remains visible")]
-fn then_steps_change_stays(_world: &mut BddWorld) {
-    expect::not_implemented("the changed view remains visible");
+fn then_steps_change_stays(world: &mut BddWorld) {
+    super::camera_verify::camera_pose_differs_from_initial(world);
 }
 
 #[given("a rectangular block is visible at an inclined orientation in the MCAD Software")]
 fn given_steps_inclined_block(world: &mut BddWorld) {
     ensure_live_part(world);
+    verify::record_camera_before(world);
     assert_camera_valid(world);
 }
 
@@ -225,30 +244,35 @@ fn given_steps_rotate_open(world: &mut BddWorld) {
     if world.find_widget("X+").is_err() {
         choose_nav_orbit_option(world, "Rotate at Angle");
     }
+    if world.shell.cameras_before_navigation.is_empty() {
+        verify::record_camera_before(world);
+    }
     assert_camera_valid(world);
 }
 
 #[when("I click the second direction button")]
 #[when("the user clicks the second direction button")]
 fn when_steps_second_direction(world: &mut BddWorld) {
+    verify::record_camera_before(world);
     click_control(world, "X-");
 }
 
 #[then("the block view changes")]
-fn then_steps_block_changes(_world: &mut BddWorld) {
-    expect::not_implemented("the block view changes");
+fn then_steps_block_changes(world: &mut BddWorld) {
+    super::camera_verify::camera_pose_changed(world);
 }
 
 #[when("I click the first direction button once")]
 #[when("the user clicks the first direction button once")]
 fn when_steps_first_once(world: &mut BddWorld) {
+    verify::record_camera_before(world);
     click_control(world, "X+");
 }
 
 #[then("the block returns to its initial apparent orientation")]
 #[then("the block remains visible in the same apparent orientation")]
-fn then_steps_orientation_returned(_world: &mut BddWorld) {
-    expect::not_implemented("the block returns to its initial apparent orientation");
+fn then_steps_orientation_returned(world: &mut BddWorld) {
+    super::camera_verify::camera_pose_restored_to_initial(world);
 }
 
 #[then("the dialog closes and the status area displays Ready")]
@@ -265,5 +289,6 @@ fn when_steps_numbered_direction(world: &mut BddWorld, ordinal: usize) {
         .get(ordinal.saturating_sub(1))
         .copied()
         .unwrap_or("X+");
+    verify::record_camera_before(world);
     click_control(world, label);
 }

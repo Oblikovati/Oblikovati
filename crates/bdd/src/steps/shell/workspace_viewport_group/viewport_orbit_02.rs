@@ -40,8 +40,8 @@ fn when_steps_click_pan(world: &mut BddWorld) {
 }
 
 #[then("the circular orbit guide disappears")]
-fn then_steps_orbit_guide_gone(_world: &mut BddWorld) {
-    expect::not_implemented("the circular orbit guide disappears");
+fn then_steps_orbit_guide_gone(world: &mut BddWorld) {
+    expect::text_absent(world, &["Orbit Guide"]);
 }
 
 #[when("I open the orbit context menu")]

@@ -20,7 +20,7 @@ impl OrientationControl {
         let overlay_text = push_overlay_text_color(ui, state);
         self.render_cube_and_compass(ui, axes, &layout, (position, alpha), (&faces, hit.as_ref()));
         self.handle_cube_clicks(ui, local, axes, &layout, hit.map(|h| h.command), actions);
-        draw_lock_caption(ui, state, &layout);
+        draw_lock_caption(ui, state, &layout, position);
         drop(overlay_text);
         self.context_menu(ui, state, actions);
     }
@@ -136,12 +136,31 @@ fn push_overlay_text_color<'ui>(
     ui.push_style_color(StyleColor::Text, ink)
 }
 
-fn draw_lock_caption(ui: &Ui, state: &GuiCommandState, layout: &GuiOrientationLayout) {
-    if state.orientation_selection_locked {
-        let [x, y] = layout.step_down;
-        ui.set_cursor_pos([x - layout.half, y - LOCK_CAPTION_RISE]);
-        ui.plain_text(LOCK_CAPTION);
+fn draw_lock_caption(
+    ui: &Ui,
+    state: &GuiCommandState,
+    layout: &GuiOrientationLayout,
+    origin: [f32; 2],
+) {
+    if !state.orientation_selection_locked {
+        return;
     }
+    let [x, y] = layout.step_down;
+    let local = [x - layout.half, y - LOCK_CAPTION_RISE];
+    ui.set_cursor_pos(local);
+    ui.plain_text(LOCK_CAPTION);
+    record_lock_annotation(ui, [origin[0] + local[0], origin[1] + local[1]]);
+}
+
+fn record_lock_annotation(ui: &Ui, [sx, sy]: [f32; 2]) {
+    let [w, h] = ui.calc_text_size(LOCK_CAPTION);
+    let bounds = [sx, sy, sx + w.max(24.), sy + h.max(12.)];
+    crate::declarative::accessible_values::record_annotation(
+        "ViewCube Locked",
+        LOCK_CAPTION,
+        bounds,
+        None,
+    );
 }
 
 fn draw_set_view_submenus(ui: &Ui) {

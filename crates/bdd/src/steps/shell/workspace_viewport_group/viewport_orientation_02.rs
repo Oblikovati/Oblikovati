@@ -13,14 +13,40 @@ fn when_behaviour_confirm_options(world: &mut BddWorld) {
 }
 
 #[then("the compass is visible around the orientation control")]
-fn then_behaviour_compass_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the compass is visible around the orientation control");
+fn then_behaviour_compass_visible(world: &mut BddWorld) {
+    live_controls::eventually("ViewCube Compass visible", || {
+        live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "ViewCube Compass" && n.bounds.is_some())
+            .map(|_| ())
+            .ok_or_else(|| "ViewCube Compass annotation not found".to_owned())
+    });
 }
 
 #[then("its north indicator appears to the right of the Top face")]
 fn then_behaviour_north_right(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    live_controls::eventually("ViewCube Compass N right of cube center", || {
+        let nodes = live_controls::nodes(world);
+        let cube = nodes
+            .iter()
+            .find(|n| n.name == "ViewCube" && n.bounds.is_some())
+            .ok_or_else(|| "ViewCube not found".to_owned())?;
+        let north = nodes
+            .iter()
+            .find(|n| n.name == "ViewCube Compass N" && n.bounds.is_some())
+            .ok_or_else(|| "ViewCube Compass N not found".to_owned())?;
+        let [cx, _, cw, _] = cube.bounds.expect("cube bounds");
+        let [nx, _, nw, _] = north.bounds.expect("north bounds");
+        let cube_mid_x = cx + cw / 2;
+        let north_mid_x = nx + nw / 2;
+        if north_mid_x > cube_mid_x {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected Compass N x ({north_mid_x}) > ViewCube center x ({cube_mid_x})"
+            ))
+        }
+    });
 }
 
 #[then("the block remains in Top view")]
@@ -29,19 +55,61 @@ fn then_behaviour_block_stays_top(world: &mut BddWorld) {
 }
 
 #[then("the compass is enabled and the north angle is 90 degrees")]
-fn then_behaviour_ninety_shown(_world: &mut BddWorld) {
-    expect::not_implemented("the compass is enabled and the north angle is 90 degrees");
+fn then_behaviour_ninety_shown(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Show the compass"], true);
+    live_controls::eventually("Angle of North == 90", || {
+        let field = live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name.eq_ignore_ascii_case("Angle of North"))
+            .ok_or_else(|| "Angle of North field not found".to_owned())?;
+        let parsed = field.value.trim().parse::<f64>().unwrap_or(f64::NAN);
+        if (parsed - 90.0).abs() < 0.5 {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected Angle of North ~90, got {:?}",
+                field.value
+            ))
+        }
+    });
 }
 
 #[when("I change the north angle to 0 degrees and confirm")]
 #[when("the user changes the north angle to 0 degrees and confirms")]
 fn when_behaviour_change_to_zero(world: &mut BddWorld) {
+    click_control(world, "Angle of North");
+    world
+        .key_combo(&[crate::KEYSYM_CONTROL_L], 'a' as u32)
+        .expect("select Angle of North");
+    world.type_text("0").expect("type 0 into Angle of North");
+    tap_live_key(world, "Return");
     confirm_orientation_options(world);
 }
 
 #[then("the compass north indicator appears above the Top face")]
-fn then_behaviour_north_above(_world: &mut BddWorld) {
-    expect::not_implemented("the compass north indicator appears above the Top face");
+fn then_behaviour_north_above(world: &mut BddWorld) {
+    live_controls::eventually("ViewCube Compass N above cube center", || {
+        let nodes = live_controls::nodes(world);
+        let cube = nodes
+            .iter()
+            .find(|n| n.name == "ViewCube" && n.bounds.is_some())
+            .ok_or_else(|| "ViewCube not found".to_owned())?;
+        let north = nodes
+            .iter()
+            .find(|n| n.name == "ViewCube Compass N" && n.bounds.is_some())
+            .ok_or_else(|| "ViewCube Compass N not found".to_owned())?;
+        let [_, cy, _, ch] = cube.bounds.expect("cube bounds");
+        let [_, ny, _, nh] = north.bounds.expect("north bounds");
+        let cube_mid_y = cy + ch / 2;
+        let north_mid_y = ny + nh / 2;
+        if north_mid_y < cube_mid_y {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected Compass N y ({north_mid_y}) < ViewCube center y ({cube_mid_y})"
+            ))
+        }
+    });
 }
 
 #[when("I disable the compass in the orientation control options and confirm")]
@@ -53,13 +121,42 @@ fn when_behaviour_disable_compass(world: &mut BddWorld) {
 }
 
 #[then("the compass is hidden and the block remains visible")]
-fn then_behaviour_compass_hidden(_world: &mut BddWorld) {
-    expect::not_implemented("the compass is hidden and the block remains visible");
+fn then_behaviour_compass_hidden(world: &mut BddWorld) {
+    expect::text_absent(world, &["ViewCube Compass"]);
+    expect::solid_visible(world);
+}
+
+fn click_viewcube_step_arrow(world: &mut BddWorld, up: bool) {
+    let cube = live_controls::eventually("ViewCube", || {
+        live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.name == "ViewCube" && n.bounds.is_some())
+            .ok_or_else(|| "ViewCube not found".to_owned())
+    });
+    let [x, y, w, h] = cube.bounds.expect("ViewCube bounds");
+    let side = f32::from(w.min(h));
+    let beyond = (side * (64.0 / 240.0) + 11.0).round() as i16;
+    let cx = x + w / 2;
+    let cy = y + h / 2;
+    let _ = world.hover_at([cx, cy]);
+    let target = if up {
+        [cx, cy - beyond]
+    } else {
+        [cx, cy + beyond]
+    };
+    world.hover_at(target).expect("hover ViewCube step arrow");
+    world.click_at(target).expect("click ViewCube step arrow");
 }
 
 #[given("fit to view on orientation change is enabled")]
 fn given_behaviour_fit_enabled(world: &mut BddWorld) {
     ensure_live_part(world);
+    open_orientation_options(world);
+    if !live_controls::control(world, "check box", "Fit to view on change").is_ok_and(|n| n.checked)
+    {
+        live_controls::click(world, "check box", "Fit to view on change");
+    }
+    confirm_orientation_options(world);
     assert_camera_valid(world);
 }
 
@@ -67,24 +164,31 @@ fn given_behaviour_fit_enabled(world: &mut BddWorld) {
 #[when("I magnify the Front view until the block extends beyond the viewport")]
 #[when("the user magnifies the Front view until the block extends beyond the viewport")]
 fn given_behaviour_magnified(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("front"));
+    verify::record_camera_before(world);
+    scroll_viewport_center(world, 8.0);
+    verify::camera_zoomed_in(world);
 }
 
 #[when("I use the orientation control to change to Front view")]
 #[when("the user uses the orientation control to change to Front view")]
 fn when_behaviour_change_to_front(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("front"));
+    verify::record_camera_before(world);
+    click_viewcube_step_arrow(world, false);
 }
 
 #[when("I use the orientation control to change to Top view")]
 #[when("the user uses the orientation control to change to Top view")]
 fn when_behaviour_change_to_top(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("top"));
+    verify::record_camera_before(world);
+    click_viewcube_step_arrow(world, true);
 }
 
 #[then("the whole block is visible within the viewport")]
-fn then_behaviour_whole_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the whole block is visible within the viewport");
+fn then_behaviour_whole_visible(world: &mut BddWorld) {
+    super::camera_verify::camera_pose_changed(world);
+    super::camera_verify::camera_zoomed_out(world);
+    expect::standard_view(world, "front");
+    expect::solid_visible(world);
 }
 
 #[when("I disable fit to view on orientation change in the orientation control options")]
@@ -92,12 +196,17 @@ fn then_behaviour_whole_visible(_world: &mut BddWorld) {
 #[when("I re-enable fit to view on orientation change")]
 #[when("the user re-enables fit to view on orientation change")]
 fn when_behaviour_toggle_fit(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    open_orientation_options(world);
+    live_controls::click(world, "check box", "Fit to view on change");
+    confirm_orientation_options(world);
 }
 
 #[then("the block remains magnified beyond the viewport")]
-fn then_behaviour_stays_magnified(_world: &mut BddWorld) {
-    expect::not_implemented("the block remains magnified beyond the viewport");
+fn then_behaviour_stays_magnified(world: &mut BddWorld) {
+    super::camera_verify::camera_pose_changed(world);
+    expect::standard_view(world, "top");
+    super::camera_verify::camera_distance_only_unchanged(world);
+    expect::solid_visible(world);
 }
 
 #[given("a rectangular block is active in the MCAD Software in upright Front view")]
@@ -127,8 +236,10 @@ fn then_behaviour_turned_with_upright(world: &mut BddWorld) {
 }
 
 #[then("the rectangular block remains visible")]
-fn then_behaviour_block_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the rectangular block remains visible");
+fn then_behaviour_block_visible(world: &mut BddWorld) {
+    expect::active_document(world, "part");
+    verify::model_tree_counts(world, 0, 1);
+    expect::solid_visible(world);
 }
 
 #[then("keep model upright is checked")]
@@ -166,8 +277,10 @@ fn then_behaviour_lower_right(world: &mut BddWorld) {
 }
 
 #[then("the part view remains visible")]
-fn then_behaviour_view_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the part view remains visible");
+fn then_behaviour_view_remains(world: &mut BddWorld) {
+    expect::active_document(world, "part");
+    expect::text_shown(world, &["ViewCube"]);
+    expect::solid_visible(world);
 }
 
 #[then("the position is Bottom Right")]
@@ -252,8 +365,8 @@ fn when_behaviour_choose_lock(world: &mut BddWorld) {
 }
 
 #[then("a lock indicator appears beside the orientation control")]
-fn then_behaviour_lock_shown(_world: &mut BddWorld) {
-    expect::not_implemented("a lock indicator appears beside the orientation control");
+fn then_behaviour_lock_shown(world: &mut BddWorld) {
+    expect::text_shown(world, &["ViewCube Locked"]);
 }
 
 #[then("Lock to Current Selection is checked")]

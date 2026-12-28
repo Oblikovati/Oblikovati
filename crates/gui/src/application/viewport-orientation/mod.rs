@@ -343,6 +343,14 @@ impl OrientationControl {
     pub(crate) fn owns_view_clicks(&self) -> bool {
         self.navigation.is_running()
     }
+    /// The navigation wheel was used and closed, so the viewport context menu can repeat it.
+    pub(crate) fn can_repeat_wheel(&self) -> bool {
+        self.navigation.can_repeat_wheel()
+    }
+    /// Reopen the navigation wheel from the viewport context menu.
+    pub(crate) fn repeat_wheel(&mut self) {
+        self.navigation.repeat_wheel();
+    }
     #[cfg(test)]
     pub(crate) fn open_test_dialogs(&mut self) {
         self.options.request();

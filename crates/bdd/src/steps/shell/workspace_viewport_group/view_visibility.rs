@@ -160,10 +160,23 @@ fn given_steps_no_visible_mate_glyphs(world: &mut BddWorld) {
 
 #[when("I activate mate glyph visibility")]
 fn when_steps_activate_mate_glyph_visi(world: &mut BddWorld) {
-    click_control(world, "View");
+    if world.find_widget("Mate Glyphs").is_err() {
+        click_control(world, "View");
+    }
+    click_control(world, "Mate Glyphs");
 }
 
 #[then("no mate glyph appears in the viewport")]
-fn then_steps_no_mate_glyph_appears(_world: &mut BddWorld) {
-    expect::not_implemented("no mate glyph appears in the viewport");
+fn then_steps_no_mate_glyph_appears(world: &mut BddWorld) {
+    expect::active_document(world, "part");
+    expect::dialog_open(world, false);
+    expect::solid_visible(world);
+    let glyph = live_controls::nodes(world).into_iter().find(|n| {
+        n.name.to_ascii_lowercase().contains("mate glyph")
+            && !n.role.to_ascii_lowercase().contains("button")
+    });
+    assert!(
+        glyph.is_none(),
+        "expected no mate glyph overlay in viewport, found {glyph:?}"
+    );
 }

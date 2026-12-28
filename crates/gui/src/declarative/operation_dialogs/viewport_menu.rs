@@ -86,6 +86,7 @@ pub struct GuiViewportMenu {
 pub(crate) struct ViewportMenuLook<'a> {
     pub icons: &'a GuiRibbonIcons,
     pub marking_menu_enabled: bool,
+    pub can_repeat_wheel: bool,
 }
 
 /// The menu that this window opened last.
@@ -93,6 +94,7 @@ pub(crate) struct ViewportMenuLook<'a> {
 pub(crate) struct ViewportMenuUi {
     opened: Option<u64>,
     is_shown: bool,
+    repeat_wheel_requested: bool,
     anchor: [f32; 2],
     flick: MarkingFlick,
 }
@@ -101,6 +103,11 @@ impl ViewportMenuUi {
     /// The menu was on the screen in the last frame that the window drew.
     pub(crate) fn is_shown(&self) -> bool {
         self.is_shown
+    }
+
+    /// Consume a request from the viewport menu to reopen the navigation wheel.
+    pub(crate) fn take_repeat_wheel_request(&mut self) -> bool {
+        std::mem::take(&mut self.repeat_wheel_requested)
     }
 
     pub(crate) fn draw(
@@ -140,7 +147,8 @@ impl ViewportMenuUi {
         // A flick or a tool started, or the sketch closed, thus the rows are not valid now.
         let menu = menu.filter(|_| flicked.is_none());
         actions.extend(flicked);
-        self.is_shown = draw_popup(ui, state, menu, look, actions);
+        let repeat = &mut self.repeat_wheel_requested;
+        self.is_shown = draw_popup(ui, state, menu, look, repeat, actions);
     }
 
     /// The command that a drag of the right button starts. The classic menu has no directions.
@@ -184,6 +192,7 @@ fn draw_popup(
     state: &GuiCommandState,
     menu: Option<&GuiViewportMenu>,
     look: &ViewportMenuLook<'_>,
+    repeat_wheel: &mut bool,
     actions: &mut Vec<GuiShellAction>,
 ) -> bool {
     let Some(_popup) = ui.popup_menu(POPUP) else {
@@ -193,7 +202,7 @@ fn draw_popup(
         ui.close_current_popup();
         return false;
     };
-    draw_popup_body(ui, state, menu, look, actions);
+    draw_popup_body(ui, state, menu, look, repeat_wheel, actions);
     true
 }
 
@@ -202,14 +211,26 @@ fn draw_popup_body(
     state: &GuiCommandState,
     menu: &GuiViewportMenu,
     look: &ViewportMenuLook<'_>,
+    repeat_wheel: &mut bool,
     actions: &mut Vec<GuiShellAction>,
 ) {
+    draw_repeat_wheel_row(ui, look.can_repeat_wheel, repeat_wheel);
     if shows_sectors(menu, look) {
         draw_sectors(ui, state, menu, look, actions);
     }
     for row in &menu.rows {
         draw_row(ui, state, row, actions);
     }
+}
+
+fn draw_repeat_wheel_row(ui: &Ui, can_repeat: bool, repeat_wheel: &mut bool) {
+    if !can_repeat {
+        return;
+    }
+    if ui.menu_row("Repeat Navigation Wheel") {
+        *repeat_wheel = true;
+    }
+    ui.separator();
 }
 
 /// The classic menu is a list, thus it has no directions.

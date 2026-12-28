@@ -25,14 +25,39 @@ pub(super) fn draw(ui: &Ui, area: WorkspaceArea, axes: &GuiViewAxes) {
 fn draw_axes(ui: &Ui, axes: &GuiViewAxes, position: [f32; 2], side: f32) {
     let center = [position[0] + side * 0.5, position[1] + side * 0.5];
     let list = ui.get_window_draw_list();
+    let reach = side.min(SIDE) * ARM / SIDE;
+    record_triad_box(position, side);
     for (axis, label) in ["X", "Y", "Z"].into_iter().enumerate() {
-        let tip = axis_tip(center, axes, axis, side.min(SIDE) * ARM / SIDE);
+        let tip = axis_tip(center, axes, axis, reach);
         list.add_line(center, tip, COLORS[axis])
             .thickness(2.)
             .build();
         list.add_circle(tip, 3., COLORS[axis]).filled(true).build();
         list.add_text([tip[0] + 4., tip[1] - 8.], COLORS[axis], label);
+        if axis == 2 {
+            record_z_tip(tip);
+        }
     }
+}
+
+fn record_triad_box(position: [f32; 2], side: f32) {
+    let bounds = [
+        position[0],
+        position[1],
+        position[0] + side,
+        position[1] + side,
+    ];
+    crate::declarative::accessible_values::record_annotation(
+        "Axis Triad",
+        "X=red,Y=green,Z=blue",
+        bounds,
+        None,
+    );
+}
+
+fn record_z_tip(tip: [f32; 2]) {
+    let bounds = [tip[0] - 4., tip[1] - 4., tip[0] + 4., tip[1] + 4.];
+    crate::declarative::accessible_values::record_annotation("Axis Triad Z", "blue", bounds, None);
 }
 
 fn axis_tip(center: [f32; 2], axes: &GuiViewAxes, axis: usize, reach: f32) -> [f32; 2] {

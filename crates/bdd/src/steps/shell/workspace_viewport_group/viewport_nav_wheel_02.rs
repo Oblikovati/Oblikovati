@@ -6,17 +6,32 @@ use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-use super::viewport_nav_wheel_01::{choose_wheel_menu_item, ensure_wheel_open, right_click_wheel};
+use super::viewport_nav_wheel_01::{
+    assert_wheel_overlay, choose_wheel_menu_item, ensure_wheel_open, right_click_wheel,
+    wheel_viewport_point,
+};
 
 #[when("I click within the viewport")]
 #[when("the user clicks within the viewport")]
 fn when_steps_click_view(world: &mut BddWorld) {
-    ensure_wheel_open(world);
+    if world.shell.cameras_before_navigation.is_empty() {
+        verify::record_camera_before(world);
+    }
+    if world.find_widget("Navigation Wheel Overlay").is_err() {
+        ensure_wheel_open(world);
+        return;
+    }
+    let pt = wheel_viewport_point(world);
+    world.hover_at(pt).expect("hover viewport for wheel");
+    world
+        .click_at(pt)
+        .expect("place navigation wheel in viewport");
+    let _ = live_controls::await_control(world, "button", "Wheel menu");
 }
 
 #[then("a circular navigation wheel is visible over the model")]
-fn then_steps_wheel_visible(_world: &mut BddWorld) {
-    expect::not_implemented("a circular navigation wheel is visible over the model");
+fn then_steps_wheel_visible(world: &mut BddWorld) {
+    assert_wheel_overlay(world, "Navigation Wheel", 150, 360);
 }
 
 #[then("the wheel offers Zoom, Orbit, Pan, Rewind, Center, Walk, Look and Up Down")]
@@ -38,8 +53,17 @@ fn then_steps_full_marked(world: &mut BddWorld) {
 }
 
 #[then("the menu offers alternate mini and basic wheel layouts")]
-fn then_steps_layouts_offered(_world: &mut BddWorld) {
-    expect::not_implemented("the menu offers alternate mini and basic wheel layouts");
+fn then_steps_layouts_offered(world: &mut BddWorld) {
+    expect::text_shown(
+        world,
+        &[
+            "Mini View Object Wheel",
+            "Mini Tour Building Wheel",
+            "Mini Full Navigation Wheel",
+            "Basic View Object Wheel",
+            "Basic Tour Building Wheel",
+        ],
+    );
 }
 
 #[then("the menu offers Go Home, Fit to Window, Restore Original Center, Options and Close Wheel")]
@@ -69,14 +93,18 @@ fn then_steps_wheel_gone(world: &mut BddWorld) {
 }
 
 #[then("the model remains visible in the same apparent view")]
-fn then_steps_same_view(_world: &mut BddWorld) {
-    expect::not_implemented("the model remains visible in the same apparent view");
+fn then_steps_same_view(world: &mut BddWorld) {
+    super::camera_verify::camera_pose_restored_to_initial(world);
+    expect::solid_visible(world);
 }
 
 #[given("the full navigation wheel is open over a visible model in the MCAD Software")]
 #[given("the full navigation wheel is open over a model in the MCAD Software")]
 fn given_steps_wheel_open(world: &mut BddWorld) {
     ensure_wheel_open(world);
+    if world.shell.cameras_before_navigation.is_empty() {
+        verify::record_camera_before(world);
+    }
     assert_camera_valid(world);
 }
 
@@ -126,8 +154,8 @@ fn when_steps_choose_mini_view(world: &mut BddWorld) {
 
 #[then("a small segmented circular wheel appears")]
 #[then("a small segmented circular wheel remains visible")]
-fn then_steps_small_wheel(_world: &mut BddWorld) {
-    expect::not_implemented("a small segmented circular wheel appears");
+fn then_steps_small_wheel(world: &mut BddWorld) {
+    assert_wheel_overlay(world, "Mini", 35, 145);
 }
 
 #[then("the hovered segment is identified as Rewind")]
@@ -153,8 +181,8 @@ fn when_steps_choose_mini_full(world: &mut BddWorld) {
 }
 
 #[then("a small circular wheel with more segments appears")]
-fn then_steps_more_segments(_world: &mut BddWorld) {
-    expect::not_implemented("a small circular wheel with more segments appears");
+fn then_steps_more_segments(world: &mut BddWorld) {
+    assert_wheel_overlay(world, "Mini Full Navigation Wheel (8)", 35, 145);
 }
 
 #[then("Mini Full Navigation Wheel is marked as the selected layout")]
@@ -182,8 +210,11 @@ fn then_steps_tool_rows(world: &mut BddWorld) {
 }
 
 #[then("it shows mini wheel size, big wheel size and wheel opacity controls")]
-fn then_steps_size_rows(_world: &mut BddWorld) {
-    expect::not_implemented("it shows mini wheel size, big wheel size and wheel opacity controls");
+fn then_steps_size_rows(world: &mut BddWorld) {
+    expect::text_shown(
+        world,
+        &["Mini Wheel Size", "Big Wheel Size", "Wheel Opacity"],
+    );
 }
 
 #[then("it shows navigation options and a walk speed factor slider")]

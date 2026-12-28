@@ -66,6 +66,7 @@ impl DialogFixture {
         let look = viewport_menu::ViewportMenuLook {
             icons: &self.icons,
             marking_menu_enabled: self.marking_menu_enabled,
+            can_repeat_wheel: false,
         };
         self.dialogs.draw(ui, &self.request, &look, actions);
         let over_control = ui.is_any_item_hovered();
