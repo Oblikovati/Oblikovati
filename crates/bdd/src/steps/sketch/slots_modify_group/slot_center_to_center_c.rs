@@ -5,7 +5,9 @@ use super::{
     super::{
         dimensions_group::{annotation, round_tool},
         measure_tool,
+        pick::{self, Target},
         primitives_group::rect_tool,
+        shared::open_ribbon_tool,
     },
     common, slot_tool,
 };
@@ -188,12 +190,27 @@ fn arch_is_retained_result_of_mirror_with(world: &mut BddWorld) {
     );
 }
 
+fn start_slot_on_existing_curve(world: &mut BddWorld) {
+    pick::look_at_sketch(world);
+    let mid = active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "line" && !e.construction)
+        .and_then(|e| {
+            let pts = common::entity_points_cm(&e);
+            (pts.len() >= 2).then(|| [(pts[0][0] + pts[1][0]) * 0.5, (pts[0][1] + pts[1][1]) * 0.5])
+        })
+        .expect("a non-construction line in the sketch for the slot start center");
+    open_ribbon_tool(world, "Sketch", "Slot");
+    slot_tool::asks_for_start(world);
+    pick::click(world, Target::At(mid));
+    slot_tool::asks_for_end(world);
+}
+
 #[given(
     "the user starts Center to Center Slot, clicks the first center at (1500, 900), enters length 10, angle 0 and width 4, and accepts the trial"
 )]
 fn starts_slot_enters_10_0_4_accepts(world: &mut BddWorld) {
-    slot_tool::start(world);
-    slot_tool::click_start(world);
+    start_slot_on_existing_curve(world);
     rect_tool::keys(world, &["10", "Tab", "0", "Return"]);
     slot_tool::asks_for_width(world);
     rect_tool::keys(world, &["4", "Return"]);
@@ -207,8 +224,7 @@ fn exits_command_with_escape(world: &mut BddWorld) {
 
 #[when("the user starts Center to Center Slot and clicks the first center at (1500, 900)")]
 fn starts_center_to_center_slot_and_clicks(world: &mut BddWorld) {
-    slot_tool::start(world);
-    slot_tool::click_start(world);
+    start_slot_on_existing_curve(world);
 }
 
 #[then("lower geometry appears with a changed outline of the earlier spline")]
