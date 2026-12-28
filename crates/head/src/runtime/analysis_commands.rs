@@ -68,7 +68,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn record_analysis_refs(&mut self, refs: &[String]) {
-        if self.is_analysis_panel_open() {
+        if self
+            .shell
+            .property_panel()
+            .active_spec()
+            .is_some_and(|spec| spec.command_id.starts_with("Analysis."))
+        {
             self.frame.analysis_study.pending_refs = refs.to_vec();
         }
     }
