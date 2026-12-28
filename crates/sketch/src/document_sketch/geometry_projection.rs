@@ -123,6 +123,15 @@ impl DocumentSketches {
     }
 
     /// Append new associative geometry projection records while preserving all existing records.
+    ///
+    /// # Examples
+    /// ```
+    /// use oblikovati_foundation::DocumentSketchId;
+    /// use oblikovati_sketch::DocumentSketches;
+    ///
+    /// let mut sketches = DocumentSketches::default();
+    /// assert!(sketches.append_geometry_projections(DocumentSketchId(1), Vec::new()).is_ok());
+    /// ```
     pub fn append_geometry_projections(
         &mut self,
         id: DocumentSketchId,
@@ -139,6 +148,15 @@ impl DocumentSketches {
 
     /// Break the associative link for `entity`, removing its projection record and ground
     /// constraint so the curve becomes editable sketch geometry with its natural DOF.
+    ///
+    /// # Examples
+    /// ```
+    /// use oblikovati_foundation::DocumentSketchId;
+    /// use oblikovati_sketch::{DocumentSketches, SketchEntityId};
+    ///
+    /// let mut sketches = DocumentSketches::default();
+    /// assert!(sketches.break_geometry_projection_link(DocumentSketchId(1), SketchEntityId(1)).is_err());
+    /// ```
     pub fn break_geometry_projection_link(
         &mut self,
         id: DocumentSketchId,
