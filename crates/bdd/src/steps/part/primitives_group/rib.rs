@@ -47,6 +47,7 @@ fn sketch2_on_xz_visible(world: &mut BddWorld) {
 
 #[when("Rib is opened and acceptance is attempted with the displayed 1 mm thickness")]
 fn open_rib_and_attempt_accept_1mm(world: &mut BddWorld) {
+    open_part_panel(world, "Create.Rib", "Rib");
     accept_part_panel(world);
 }
 
@@ -83,7 +84,7 @@ fn open_line_visible_rib_open_no_profile(world: &mut BddWorld) {
 
 #[when("the user opens the Boss tab")]
 fn user_opens_boss_tab(world: &mut BddWorld) {
-    click_part_widget(world, "Rib");
+    panel::reveal(world, "Centers");
 }
 
 #[then("Centers, Select All, Diameter, Offset and Draft Angle controls are shown")]
@@ -96,7 +97,7 @@ fn boss_controls_shown(world: &mut BddWorld) {
 
 #[when("the user opens the Draft tab")]
 fn user_opens_draft_tab(world: &mut BddWorld) {
-    click_part_widget(world, "Rib");
+    panel::reveal(world, "Hold Thickness");
 }
 
 #[then("Hold Thickness offers At Top and At Root and a Draft Angle field is shown")]
@@ -107,7 +108,7 @@ fn draft_controls_shown(world: &mut BddWorld) {
 
 #[when("the user selects At Root")]
 fn user_selects_at_root(world: &mut BddWorld) {
-    click_part_widget(world, "Rib");
+    panel::press(world, "At Root", "radio button");
 }
 
 #[then("the diagram changes to illustrate thickness held at the root")]
