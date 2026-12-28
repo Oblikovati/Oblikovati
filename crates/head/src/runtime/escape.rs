@@ -19,6 +19,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.escape_assembly_window()
             || self.escape_model_pick()
             || self.escape_panel_or_sheet()
+            || self.cancel_dimension_stage()
         {
             return;
         }

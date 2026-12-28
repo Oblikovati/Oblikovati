@@ -378,6 +378,53 @@ impl<F: DocumentFiles> Workspace<F> {
         }
     }
 
+    /// True when `entity` is a point entity in the open sketch.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(!Workspace::new(MemoryDocumentFiles::default()).sketch_entity_is_point(1));
+    /// ```
+    pub fn sketch_entity_is_point(&self, entity: u64) -> bool {
+        self.edited_geometry().is_some_and(|sketch| {
+            sketch
+                .entity_kind(SketchEntityId(entity))
+                .is_ok_and(|kind| kind == oblikovati_api::types::SKETCH_ENTITY_POINT)
+        })
+    }
+
+    /// The line in the open sketch whose midpoint is within `radius` (cm) of `point`, nearest first.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert_eq!(
+    ///     Workspace::new(MemoryDocumentFiles::default()).sketch_midpoint_entity_near([0.0, 0.0], 0.1),
+    ///     None
+    /// );
+    /// ```
+    pub fn sketch_midpoint_entity_near(&self, point: [f64; 2], radius: f64) -> Option<u64> {
+        let sketch = self.edited_geometry()?;
+        let mut best: Option<(f64, u64)> = None;
+        for line in sketch.lines() {
+            let Ok(a) = sketch.point(line.endpoints[0]) else {
+                continue;
+            };
+            let Ok(b) = sketch.point(line.endpoints[1]) else {
+                continue;
+            };
+            let mid = [
+                (a.position[0] + b.position[0]) * 0.5,
+                (a.position[1] + b.position[1]) * 0.5,
+            ];
+            let dist = (point[0] - mid[0]).hypot(point[1] - mid[1]);
+            if dist <= radius && best.is_none_or(|(d, _)| dist < d) {
+                best = Some((dist, line.id.0));
+            }
+        }
+        best.map(|(_, id)| id)
+    }
+
     /// A new shape is construction geometry while the construction format is on.
     ///
     /// # Example

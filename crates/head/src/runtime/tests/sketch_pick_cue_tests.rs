@@ -121,3 +121,34 @@ fn the_dimension_tool_names_its_pick_and_takes_the_other_candidate() {
     assert_eq!((point.len(), line.len()), (1, 1));
     assert_ne!(point, line);
 }
+
+#[test]
+fn clicking_line_midpoint_names_middle_point_and_escape_clears_endpoint_pick_first() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = dimensioned_line();
+    rt.start_command("Sketch.Dimension").expect("tool");
+    frame(&mut rt);
+    // Line runs from (0, 1) to (4, 1), so its midpoint is (2, 1).
+    click(&mut rt, [2.0, 1.0]);
+    let shown = cue(&rt).expect("midpoint pick cue");
+    assert_eq!(shown.candidates[shown.active], "1. Middle Point (Sketch1)");
+
+    // Restart and click an endpoint: first Escape closes label and keeps Dimension active.
+    rt.escape_active_interaction();
+    rt.start_command("Sketch.Dimension").expect("tool");
+    frame(&mut rt);
+    click(&mut rt, [4.0, 1.0]);
+    assert_eq!(
+        cue(&rt).expect("endpoint pick cue").candidates[0],
+        "1. Point (Sketch1)"
+    );
+    rt.escape_active_interaction();
+    assert_eq!(cue(&rt), None);
+    assert!(
+        rt.status_message().contains("Select an entity"),
+        "{}",
+        rt.status_message()
+    );
+    rt.escape_active_interaction();
+    assert_eq!(rt.status_message(), "Ready");
+}

@@ -34,7 +34,17 @@ pub(super) type NearEntities = [(u64, SketchEntityKind)];
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Keep what is at `pixel` for the cue of the selection that the click made.
     pub(super) fn note_sketch_pick(&mut self, pixel: [i32; 2], entities: &NearEntities) {
-        let items = self.collect_sketch_pick_items(pixel, entities);
+        self.note_sketch_pick_at(pixel, None, entities);
+    }
+
+    /// Keep what is at `pixel` for the cue, marking `midpoint` as `"Middle Point"` when hit.
+    pub(super) fn note_sketch_pick_at(
+        &mut self,
+        pixel: [i32; 2],
+        midpoint: Option<u64>,
+        entities: &NearEntities,
+    ) {
+        let items = self.collect_sketch_pick_items(pixel, midpoint, entities);
         self.frame.sketch_pick = self.document_state().map(|state| SketchPick {
             state,
             pixel,
@@ -43,13 +53,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         });
     }
 
+    /// True when a planar sketch pick cue is currently active for the current document state.
+    pub(super) fn has_shown_sketch_pick(&self) -> bool {
+        self.shown_pick().is_some()
+    }
+
     fn collect_sketch_pick_items(
         &self,
         pixel: [i32; 2],
+        midpoint: Option<u64>,
         entities: &NearEntities,
     ) -> Vec<(PickedItem, String)> {
         let sketch = self.open_sketch_name();
-        let entity = |row: &(u64, SketchEntityKind)| pick_entity_row(row, &sketch);
+        let entity = |row: &(u64, SketchEntityKind)| pick_entity_row(row, &sketch, midpoint);
         let points = entities.iter().take_while(|(_, kind)| is_point(kind));
         let curves = entities.iter().skip_while(|(_, kind)| is_point(kind));
         // A tool cannot use a mark, thus the marks are no candidates for it.
@@ -232,11 +248,17 @@ fn mark_pick_item(id: u64, dimension: bool) -> (PickedItem, String) {
     (PickedItem::Constraint(id), word.to_owned())
 }
 
-fn pick_entity_row((id, kind): &(u64, SketchEntityKind), sketch: &str) -> (PickedItem, String) {
-    (
-        PickedItem::Entity(*id),
-        format!("{} ({sketch})", entity_word(kind)),
-    )
+fn pick_entity_row(
+    (id, kind): &(u64, SketchEntityKind),
+    sketch: &str,
+    midpoint: Option<u64>,
+) -> (PickedItem, String) {
+    let word = if Some(*id) == midpoint && kind.0 == "line" {
+        "Middle Point"
+    } else {
+        entity_word(kind)
+    };
+    (PickedItem::Entity(*id), format!("{word} ({sketch})"))
 }
 
 fn is_point(kind: &SketchEntityKind) -> bool {

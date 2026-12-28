@@ -100,8 +100,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match self.sketch_position(position) {
             Ok((point, radius)) => {
                 let near = self.workspace.sketch_entities_near(point, radius);
+                let midpoint = self.workspace.sketch_midpoint_entity_near(point, radius);
                 self.give_sketch_point(point, radius);
-                self.note_sketch_pick(position, &near);
+                self.note_sketch_pick_at(position, midpoint, &near);
             }
             Err(reason) => self.status_message = reason,
         }

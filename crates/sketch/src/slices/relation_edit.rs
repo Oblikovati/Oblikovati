@@ -399,19 +399,20 @@ fn dimension_kind(
         [Shape::Ellipse] => Some((DIM_CONSTRAINT_ELLIPSE_RADIUS, in_order)),
         [Shape::OffsetSpline] => Some((DIM_CONSTRAINT_OFFSET_SPLINE, in_order)),
         [Shape::Line, Shape::Line] => line_pair(sketch, selected[0], selected[1]),
-        _ => multi_operand_dimension_kind(selected, &shapes, in_order),
+        _ => multi_operand_dimension_kind(sketch, selected, &shapes, in_order),
     }
 }
 
 fn multi_operand_dimension_kind(
+    sketch: &Sketch2D,
     selected: &[Operand],
     shapes: &[Shape],
     in_order: Vec<u64>,
 ) -> Option<(DimensionConstraintKind, Vec<u64>)> {
     let reversed = selected.iter().rev().map(|o| o.id.0).collect();
     match shapes {
-        [Shape::Point, Shape::Line] => Some((DIM_CONSTRAINT_OFFSET, in_order)),
-        [Shape::Line, Shape::Point] => Some((DIM_CONSTRAINT_OFFSET, reversed)),
+        [Shape::Point, Shape::Line] => point_line_dimension_kind(sketch, selected[0], selected[1], in_order),
+        [Shape::Line, Shape::Point] => point_line_dimension_kind(sketch, selected[1], selected[0], reversed),
         [Shape::Line, b] if b.is_circular() => Some((DIM_CONSTRAINT_TANGENT_DISTANCE, in_order)),
         [a, Shape::Line] if a.is_circular() => Some((DIM_CONSTRAINT_TANGENT_DISTANCE, reversed)),
         [Shape::Point, Shape::Point, Shape::Point] => {
@@ -419,4 +420,30 @@ fn multi_operand_dimension_kind(
         }
         _ => None,
     }
+}
+
+/// A line endpoint paired with another non-parallel line measures the angle between the two lines;
+/// a standalone point (or shared corner) paired with a line measures point-to-line offset distance.
+fn point_line_dimension_kind(
+    sketch: &Sketch2D,
+    point: Operand,
+    line: Operand,
+    fallback: Vec<u64>,
+) -> Option<(DimensionConstraintKind, Vec<u64>)> {
+    let mut owners = sketch
+        .lines()
+        .iter()
+        .filter(|candidate| candidate.id != line.id && candidate.endpoints.contains(&point.id));
+    if let (Some(owner), None) = (owners.next(), owners.next()) {
+        let owner_operand = Operand {
+            id: owner.id,
+            shape: Shape::Line,
+        };
+        if let Some((kind, ids)) = line_pair(sketch, owner_operand, line)
+            && kind == DIM_CONSTRAINT_ANGLE
+        {
+            return Some((kind, ids));
+        }
+    }
+    Some((DIM_CONSTRAINT_OFFSET, fallback))
 }

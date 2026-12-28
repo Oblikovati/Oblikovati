@@ -388,3 +388,26 @@ fn the_place_of_the_text_chooses_the_sector_of_an_angle() {
         assert!((now.value.to_degrees() - after).abs() < 1e-9, "{now:?}"); // tol:test
     }
 }
+
+#[test]
+fn line_endpoint_and_non_parallel_line_resolve_as_angle_while_free_point_stays_offset() {
+    let sketch = sketch_of_each_shape();
+    let slice = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension);
+    let pick = |ids: &[u64]| {
+        std::collections::BTreeMap::from([(
+            "entities".to_owned(),
+            PanelValue::Selection(ids.iter().map(u64::to_string).collect()),
+        )])
+    };
+    let (_, angle_body) = slice
+        .contract_request(0, &pick(&[1, STEEP_LINE]), &sketch)
+        .expect("endpoint + non-parallel line");
+    assert_eq!(angle_body["kind"], "angle");
+    assert_eq!(angle_body["entities"], serde_json::json!([FLAT_LINE, STEEP_LINE]));
+
+    let (_, offset_body) = slice
+        .contract_request(0, &pick(&[FREE_POINT, STEEP_LINE]), &sketch)
+        .expect("standalone point + line");
+    assert_eq!(offset_body["kind"], "offsetDim");
+    assert_eq!(offset_body["entities"], serde_json::json!([FREE_POINT, STEEP_LINE]));
+}
