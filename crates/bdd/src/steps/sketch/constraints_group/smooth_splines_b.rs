@@ -115,5 +115,7 @@ fn first_curve_resumes_without_warning_and_glyph(world: &mut BddWorld) {
 
 #[then("Ready retains the locks while the Smooth glyph disappears and returns through history")]
 fn ready_retains_locks_and_smooth_returns(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, false);
+    crate::steps::expect::status(world, &["Ready"]);
+    common::verify_glyphs_visible(world, true);
+    assertions::assert_sketch_constraint_kind(world, "smooth", 1);
 }

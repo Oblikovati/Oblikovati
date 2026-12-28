@@ -113,12 +113,15 @@ fn arc_and_spline_meet_at_junction(world: &mut BddWorld) {
 
 #[when("Smooth selects the arc")]
 fn smooth_selects_arc(world: &mut BddWorld) {
+    super::super::pick::look_at_sketch(world);
     common::invoke_tool(world, "Sketch.Smooth");
+    super::super::pick::click(world, super::super::pick::Target::Arc);
 }
 
 #[then("the arc is highlighted blue and the command requests the second curve")]
 fn arc_highlighted_and_second_curve(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    assertions::assert_sketch_tool_active(world);
+    assertions::assert_sketch_kind(world, "arc", 1);
 }
 
 #[when("the adjacent spline is selected")]

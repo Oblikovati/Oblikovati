@@ -122,6 +122,7 @@ fn ready_without_point_movement(world: &mut BddWorld) {
 #[when("the user invoke Coincident, select the point, then select a line interior in the overlap")]
 fn constrain_point_to_overlap_line(world: &mut BddWorld) {
     common::apply_constraint(world, "coincident", 2);
+    common::invoke_tool(world, "Sketch.Coincident");
 }
 
 #[then("the point lies on the supporting line and a Coincident marker appears")]

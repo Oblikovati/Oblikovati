@@ -94,7 +94,8 @@ fn lock_glyph_visible_on_circle(world: &mut BddWorld) {
 
 #[then("both selected objects are highlighted blue")]
 fn both_selected_objects_highlighted_blue(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    assertions::assert_sketch_entities(world, 2);
+    assertions::assert_sketch_constraint_kind(world, "fix", 1);
 }
 
 #[then("Ready returns with both fixed objects in their preceding placement")]
