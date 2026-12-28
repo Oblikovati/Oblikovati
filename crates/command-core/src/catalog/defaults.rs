@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Seed `CommandCatalog` directly from `CommandVocabulary` plus `CreateCommandArgs` conversion.
 
-use super::{CommandAvailability, CommandCatalog, CommandDescriptor};
+use super::{CommandAvailability, CommandCatalog, CommandDescriptor, search_breadcrumbs};
 use crate::cmdline::{CommandContext, CommandSpec, CommandVocabulary};
 use oblikovati_api::{
     types::{
@@ -63,6 +63,7 @@ impl CommandCatalog {
                     .expect("CommandVocabulary entries are unique and valid");
             }
         }
+        search_breadcrumbs::enrich_search_breadcrumbs(self, &predicate);
     }
 }
 
