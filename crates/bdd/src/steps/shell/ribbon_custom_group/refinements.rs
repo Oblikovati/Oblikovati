@@ -70,7 +70,7 @@ fn open_selected(world: &mut BddWorld) {
         let nodes = world.query_widgets().map_err(|e| format!("{e:?}"))?;
         nodes
             .into_iter()
-            .find(|n| {
+            .rfind(|n| {
                 n.role == "button"
                     && n.name == "Open"
                     && n.bounds.is_some_and(|[x, y, w, h]| {
@@ -94,8 +94,13 @@ fn open_selected(world: &mut BddWorld) {
         if docs.iter().any(|d| d.active) {
             Ok(())
         } else {
+            let status = world
+                .client()
+                .ok()
+                .and_then(|c| c.status().text().ok())
+                .map(|s| s.text);
             Err(format!(
-                "expected an active document after Open, got {docs:?}"
+                "expected an active document after Open, got {docs:?} (status={status:?})"
             ))
         }
     });

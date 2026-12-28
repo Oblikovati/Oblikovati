@@ -45,8 +45,8 @@ impl Default for GuiTemplateFolder {
 impl GuiTemplateFolder {
     pub(super) const ALL: [Self; 3] = [
         Self::Root,
-        Self::Units(GuiTemplateUnits::Metric),
         Self::Units(GuiTemplateUnits::Inch),
+        Self::Units(GuiTemplateUnits::Metric),
     ];
     pub(super) fn label(self) -> &'static str {
         match self {

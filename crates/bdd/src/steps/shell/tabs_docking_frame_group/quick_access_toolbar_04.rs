@@ -30,7 +30,17 @@ fn when_steps_select_print_on_part_2(world: &mut BddWorld) {
 
 #[when("the user activates PartOne.opd and selects Print in its quick access customization menu")]
 fn when_steps_select_print_on_part_3(world: &mut BddWorld) {
-    ops::click_control(world, "Print");
+    crate::steps::shell::live_controls::click(world, "tab", "PartOne");
+    crate::steps::shell::live_controls::eventually("PartOne active", || {
+        let docs = ops::list_documents(world);
+        docs.iter()
+            .find(|d| d.active && d.type_.eq_ignore_ascii_case("part"))
+            .map(|_| ())
+            .ok_or_else(|| format!("expected active part, got {docs:?}"))
+    });
+    crate::steps::shell::live_controls::click(world, "button", "Quick Access options");
+    crate::steps::shell::live_controls::click_menu_row(world, "Print");
+    let _ = crate::steps::shell::live_controls::await_control(world, "button", "Print");
 }
 
 #[then("Print appears on the part's quick access toolbar")]
@@ -40,36 +50,45 @@ fn then_steps_print_on_part(world: &mut BddWorld) {
 
 #[then("Print is visible on the part's quick access toolbar")]
 fn then_steps_print_on_part_2(world: &mut BddWorld) {
-    expect::text_shown(world, &["Print"]);
+    let _ = crate::steps::shell::live_controls::await_control(world, "button", "Print");
 }
 
 #[then("Print is absent from the assembly's quick access toolbar")]
 fn then_steps_print_off_assembly(world: &mut BddWorld) {
-    ops::assert_ui_absent(
-        world,
-        "Quick Access Toolbar",
-        "then_steps_print_off_assembly",
-    );
+    crate::steps::shell::live_controls::await_absent(world, "button", "Print");
 }
 
 #[when("I return to the part")]
 fn when_steps_return_to_part(world: &mut BddWorld) {
-    ops::tap_key(world, "Return");
+    ops::activate_tab_index(world, 0);
 }
 
 #[when("the user returns to the part")]
 fn when_steps_return_to_part_2(world: &mut BddWorld) {
-    ops::tap_key(world, "Return");
+    ops::activate_tab_index(world, 0);
 }
 
 #[when("the user returns to PartOne.opd")]
 fn when_steps_return_to_part_3(world: &mut BddWorld) {
-    ops::tap_key(world, "Return");
+    if crate::steps::shell::live_controls::menu_row(world, "Show Below the Ribbon").is_ok()
+        || crate::steps::shell::live_controls::menu_row(world, "Show Above the Ribbon").is_ok()
+    {
+        ops::tap_key(world, "Escape");
+        expect::menu_open(world, false);
+    }
+    crate::steps::shell::live_controls::click(world, "tab", "PartOne");
+    crate::steps::shell::live_controls::eventually("PartOne active", || {
+        let docs = ops::list_documents(world);
+        docs.iter()
+            .find(|d| d.active && d.type_.eq_ignore_ascii_case("part"))
+            .map(|_| ())
+            .ok_or_else(|| format!("expected active part, got {docs:?}"))
+    });
 }
 
 #[then("Print is removed from the part's quick access toolbar")]
 fn then_steps_print_off_part(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Quick Access Toolbar", "then_steps_print_off_part");
+    crate::steps::shell::live_controls::await_absent(world, "button", "Print");
 }
 
 #[given(

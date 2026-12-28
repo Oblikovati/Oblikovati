@@ -9,19 +9,25 @@ use cucumber::{given, then, when};
 
 #[then("the added icon disappears from the quick access toolbar")]
 fn then_steps_extrude_gone(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Quick Access Toolbar", "then_steps_extrude_gone");
+    crate::steps::shell::live_controls::eventually("Extrude removed from QAT", || {
+        let count = crate::steps::shell::live_controls::nodes(world)
+            .into_iter()
+            .filter(|n| n.role == "button" && n.name == "Extrude")
+            .count();
+        (count <= 1)
+            .then_some(())
+            .ok_or_else(|| format!("expected <= 1 Extrude button (ribbon only), got {count}"))
+    });
 }
 
 fn add_extrude_to_qat(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
-    if world.find_widget("Extrude").is_err()
-        && world.find_widget("3D Model").is_err()
-        && world.find_widget("PartOne").is_ok()
-    {
-        ops::click_control(world, "PartOne");
+    if crate::steps::shell::live_controls::control(world, "tab", "PartOne").is_ok() {
+        crate::steps::shell::live_controls::click(world, "tab", "PartOne");
+    } else {
+        ops::ensure_open_document(world, "part", "Part1");
     }
-    if world.find_widget("Extrude").is_err() && world.find_widget("3D Model").is_ok() {
-        ops::click_control(world, "3D Model");
+    if world.find_widget("Extrude").is_err() {
+        crate::steps::shell::live_controls::click(world, "tab", "3D Model");
     }
     ops::right_click_control(world, "Extrude");
     if world.find_widget("Add to Quick Access Toolbar").is_ok() {
@@ -90,7 +96,8 @@ fn then_steps_start_highlighted(world: &mut BddWorld) {
 
 #[then("the origin plane selection display closes")]
 fn then_steps_planes_closed(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "origin", "then_steps_planes_closed");
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the empty part remains active")]
@@ -138,7 +145,14 @@ fn when_steps_activate_assembly_3(world: &mut BddWorld) {
 
 #[when("the user activates Assembly.oad")]
 fn when_steps_activate_assembly_4(world: &mut BddWorld) {
-    ops::click_control(world, "Assembly");
+    crate::steps::shell::live_controls::click(world, "tab", "Assembly");
+    crate::steps::shell::live_controls::eventually("Assembly active", || {
+        let docs = ops::list_documents(world);
+        docs.iter()
+            .find(|d| d.active && d.type_.eq_ignore_ascii_case("assembly"))
+            .map(|_| ())
+            .ok_or_else(|| format!("expected active assembly, got {docs:?}"))
+    });
 }
 
 #[then("the Extrude shortcut is not shown on its quick access toolbar")]

@@ -157,7 +157,7 @@ fn fraction_preview(world: &mut BddWorld) {
 
 #[when("the user accepts the dialog")]
 fn accept_stacked_fraction(world: &mut BddWorld) {
-    click_control(world, "3D Model");
+    crate::steps::shell::live_controls::click(world, "button", "OK");
 }
 
 #[then("the stacked fraction remains and the status shows 35 dimensions needed")]

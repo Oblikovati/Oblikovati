@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-creation` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -120,8 +120,10 @@ fn chooser_details_ordered_increasing(world: &mut BddWorld) {
 
 #[given("Size is the active sort with visible part templates ordered by increasing file size")]
 fn chooser_details_sorted_ascending(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::select_template_folder(world, "Metric");
+    ops::choose_template_display(world, "Details");
+    ops::click_control(world, "Size");
+    assert_part_template_sizes_ordered(world, true);
 }
 
 #[then("the visible part templates are ordered by decreasing file size")]
@@ -248,8 +250,7 @@ fn chooser_details_tiles_displayed(world: &mut BddWorld) {
 
 #[then("its assembly details are displayed")]
 fn chooser_details_assembly_details_displayed(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Document type: Assembly"]);
 }
 
 #[then("Create is enabled")]

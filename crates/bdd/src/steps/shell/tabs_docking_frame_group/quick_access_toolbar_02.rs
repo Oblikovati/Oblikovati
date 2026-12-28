@@ -52,7 +52,7 @@ fn then_steps_print_appears(world: &mut BddWorld) {
 
 #[then("Print is checked")]
 fn then_steps_print_checked(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Print"], true);
+    crate::steps::shell::live_controls::expect_mark(world, "Print", true);
 }
 
 #[when("I choose Show Below the Ribbon")]
@@ -67,12 +67,17 @@ fn when_steps_show_below_2(world: &mut BddWorld) {
 
 #[then("the Print icon is removed from the toolbar")]
 fn then_steps_print_removed(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Print", "then_steps_print_removed");
+    crate::steps::shell::live_controls::await_absent(world, "button", "Print");
 }
 
 #[given("Print is visible on the toolbar")]
 fn given_steps_print_visible(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
+    if crate::steps::shell::live_controls::control(world, "button", "Print").is_err() {
+        crate::steps::shell::live_controls::click(world, "button", "Quick Access options");
+        crate::steps::shell::live_controls::click_menu_row(world, "Print");
+        let _ = crate::steps::shell::live_controls::await_control(world, "button", "Print");
+    }
 }
 
 #[then("the quick access toolbar appears in a row below the ribbon")]
@@ -113,26 +118,34 @@ fn given_steps_extrude_available(world: &mut BddWorld) {
 #[given("Extrude is not on the quick access toolbar")]
 fn given_steps_extrude_absent(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
+    let nodes = crate::steps::shell::live_controls::nodes(world);
+    let extrudes: Vec<_> = nodes
+        .into_iter()
+        .filter(|n| n.role == "button" && n.name == "Extrude")
+        .collect();
+    if extrudes.len() >= 2 {
+        let pt = crate::steps::shell::live_controls::center(&extrudes[0]);
+        world.right_click_at(pt).expect("right-click QAT Extrude");
+        crate::steps::shell::live_controls::click_menu_row(
+            world,
+            "Remove from Quick Access Toolbar",
+        );
+    }
 }
 
 #[when("I right-click Extrude on the ribbon")]
-fn when_steps_right_click_extrude(world: &mut BddWorld) {
-    ops::right_click_control(world, "Extrude");
-}
-
 #[when("the user right-clicks Extrude on the ribbon")]
-fn when_steps_right_click_extrude_2(world: &mut BddWorld) {
-    ops::right_click_control(world, "Extrude");
-}
-
 #[when("I right-click Extrude on the ribbon again")]
-fn when_steps_right_click_extrude_3(world: &mut BddWorld) {
-    ops::right_click_control(world, "Extrude");
-}
-
 #[when("the user right-clicks Extrude on the ribbon again")]
-fn when_steps_right_click_extrude_4(world: &mut BddWorld) {
-    ops::right_click_control(world, "Extrude");
+fn when_steps_right_click_extrude(world: &mut BddWorld) {
+    if crate::steps::shell::live_controls::control(world, "button", "Extrude").is_err() {
+        crate::steps::shell::live_controls::click(world, "tab", "3D Model");
+    }
+    let btn = crate::steps::shell::live_controls::still_control(world, "button", "Extrude");
+    let pt = crate::steps::shell::live_controls::center(&btn);
+    world
+        .right_click_at(pt)
+        .expect("right-click Extrude on ribbon");
 }
 
 #[then("its context menu offers Add to Quick Access Toolbar")]

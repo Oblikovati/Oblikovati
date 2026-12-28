@@ -19,7 +19,7 @@ fn gallery_folder_keyboard_captured_standard_details(world: &mut BddWorld) {
 
 #[when("the user clicks the highlighted English folder")]
 fn gallery_folder_keyboard_activate_english(world: &mut BddWorld) {
-    ops::click_control(world, "Folder");
+    crate::steps::shell::live_controls::click(world, "list item", "English");
 }
 
 #[then("the details pane still identifies Standard (mm) with millimeter units")]

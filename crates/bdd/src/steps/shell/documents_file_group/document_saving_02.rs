@@ -113,48 +113,200 @@ fn dialog_navigation_new_unsaved_remains(world: &mut BddWorld) {
     "a writable copy of `fixtures/cad/single-occurrence.oad` is staged in an isolated working folder"
 )]
 fn generated_part_save_stage_single_occurrence(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/single-occurrence.oad");
+    ops::ensure_app_running(world);
+    let src = world
+        .copy_pinned_fixture("fixtures/cad/single-occurrence.oad")
+        .expect("copy single-occurrence.oad");
+    let dir = world
+        .ensure_scratch_dir()
+        .expect("scratch dir")
+        .join("simplify-generated-save");
+    std::fs::create_dir_all(&dir).expect("create isolated simplify folder");
+    let dst = dir.join("single-occurrence.oad");
+    std::fs::copy(&src, &dst).expect("stage single-occurrence.oad");
+    world.shell.staged_document_path = Some(dir);
 }
 
 #[given(
     "a copy of `fixtures/cad/extrusion/extrusion-rect-8mm.opd` is staged in its `extrusion` subfolder so the component reference resolves"
 )]
 fn generated_part_save_stage_component_reference(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/extrusion/extrusion-rect-8mm.opd");
+    let dir = world
+        .shell
+        .staged_document_path
+        .clone()
+        .expect("staged simplify folder");
+    let src = world
+        .copy_pinned_fixture("fixtures/cad/extrusion/extrusion-rect-8mm.opd")
+        .expect("copy extrusion-rect-8mm.opd");
+    let sub = dir.join("extrusion");
+    std::fs::create_dir_all(&sub).expect("create extrusion subfolder");
+    std::fs::copy(&src, sub.join("extrusion-rect-8mm.opd")).expect("stage extrusion-rect-8mm.opd");
 }
 
 #[given("the user opens the staged assembly")]
 fn generated_part_save_open_staged_assembly(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "assembly", "Assembly1");
+    let dir = world
+        .shell
+        .staged_document_path
+        .clone()
+        .expect("staged simplify folder");
+    let asm_path = dir.join("single-occurrence.oad");
+    let info = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .open(&oblikovati_api::wire::OpenDocumentArgs {
+            full_document_name: asm_path.to_string_lossy().into_owned(),
+            visible: true,
+            ..Default::default()
+        })
+        .expect("open staged single-occurrence.oad");
+    crate::steps::shell::shared::record_active_doc(world, &info);
+    world.assembly.opened_fixture = Some(asm_path.to_string_lossy().into_owned());
+    world.shell.active_document_path = Some(asm_path);
+    ops::wait_active_doc_tab(world);
 }
 
 #[given("the working folder has no previously generated Simplify part")]
 fn generated_part_save_no_prior_simplify_part(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
+    let dir = world
+        .shell
+        .staged_document_path
+        .clone()
+        .expect("staged simplify folder");
+    let out = dir.join("single-occurrence_Simplified.opd");
+    let _ = std::fs::remove_file(&out);
+    assert!(
+        !out.exists(),
+        "expected no previously generated Simplify part at {}",
+        out.display()
+    );
 }
 
 #[given("the user places a second occurrence of the native part 60 mm along X from the first")]
 fn generated_part_save_place_second_occurrence(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
+    let asm_id = ops::active_document_id(world);
+    let dir = world
+        .shell
+        .staged_document_path
+        .clone()
+        .expect("staged simplify folder");
+    let part = dir.join("extrusion").join("extrusion-rect-8mm.opd");
+    let part_doc = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .open(&oblikovati_api::wire::OpenDocumentArgs {
+            full_document_name: part.to_string_lossy().into_owned(),
+            visible: false,
+            ..Default::default()
+        })
+        .expect("open extrusion-rect-8mm.opd for placement");
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .activate(&oblikovati_api::wire::ActivateDocumentArgs { id: asm_id })
+        .expect("reactivate staged assembly");
+    let transform = oblikovati_api::types::Matrix {
+        cells: [
+            1.0, 0.0, 0.0, 60.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+        ],
+    };
+    let _ = world
+        .client()
+        .expect("wire client")
+        .assembly()
+        .place(&oblikovati_api::wire::PlaceOccurrenceArgs {
+            document: part_doc.id,
+            name: "extrusion-rect-8mm:2".to_owned(),
+            transform,
+        })
+        .expect("place second occurrence");
+    let _ = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .save(&oblikovati_api::wire::SaveDocumentArgs { document: asm_id });
 }
 
 #[given("the user simplifies the assembly with New Part File and accepts its defaults")]
 fn generated_part_save_simplify_with_defaults(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "assembly", "Assembly1");
+    let has_simplify = world.query_widgets().ok().is_some_and(|nodes| {
+        nodes
+            .iter()
+            .any(|n| n.role == "button" && n.name == "Simplify" && n.center().is_some())
+    });
+    if !has_simplify {
+        crate::steps::shell::live_controls::click(world, "button", "Simplification");
+    }
+    crate::steps::shell::live_controls::click(world, "button", "Simplify");
+    expect::panel_open(world, &["Simplify Assembly"], true);
+    crate::steps::shell::live_controls::click(world, "button", "OK");
+    crate::steps::shell::live_controls::eventually("simplified part active", || {
+        let docs = ops::list_documents(world);
+        let active = docs
+            .iter()
+            .find(|d| d.active)
+            .ok_or_else(|| format!("expected active simplified part, got {docs:?}"))?;
+        if active.type_.eq_ignore_ascii_case("part") {
+            Ok(())
+        } else {
+            Err(format!("expected active part, got {active:?}"))
+        }
+    });
+    ops::record_current_active_doc(world);
+    ops::wait_active_doc_tab(world);
 }
 
 #[given("the resulting part is active with two solid bodies and a source-assembly reference")]
 fn generated_part_save_resulting_part_active(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "assembly", "Assembly1");
+    ops::assert_active_doc_type(world, "part", "generated_part_save_resulting_part_active");
+    let bodies = world
+        .client()
+        .expect("wire client")
+        .body()
+        .list(&oblikovati_api::json::EmptyObject::default())
+        .expect("body.list")
+        .bodies
+        .unwrap_or_default();
+    assert_eq!(
+        bodies.len(),
+        2,
+        "expected simplified part with 2 solid bodies, got {}",
+        bodies.len()
+    );
 }
 
 #[given("the assigned output path is clean and its part file is absent")]
 fn generated_part_save_assigned_output_path_absent(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
+    let dir = world
+        .shell
+        .staged_document_path
+        .clone()
+        .expect("staged simplify folder");
+    let out = dir.join("single-occurrence_Simplified.opd");
+    assert!(
+        !out.exists(),
+        "expected assigned output part file to be absent before Ctrl+S: {}",
+        out.display()
+    );
 }
 
 #[then("the part file is written to its assigned output location")]
 fn generated_part_save_part_written_to_assigned_location(world: &mut BddWorld) {
+    let dir = world
+        .shell
+        .staged_document_path
+        .clone()
+        .expect("staged simplify folder");
+    let out = dir.join("single-occurrence_Simplified.opd");
+    crate::steps::shell::live_controls::eventually("simplified part file written", || {
+        out.exists()
+            .then_some(())
+            .ok_or_else(|| format!("expected {} to be written on disk", out.display()))
+    });
     verify::active_doc_dirty(world, false);
 }
 

@@ -19,7 +19,7 @@ fn project_inspection_fixture_project_is_listed(world: &mut BddWorld) {
 
 #[then("the fixture project is marked as active")]
 fn project_inspection_fixture_project_is_active(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Project"], true);
+    expect::text_shown(world, &["Active Project"]);
 }
 
 #[given("a document is open in the MCAD Software")]
@@ -112,6 +112,7 @@ fn steps_inch_details(world: &mut BddWorld) {
 #[when("the user cancels the chooser")]
 fn steps_cancel_chooser(world: &mut BddWorld) {
     crate::steps::shell::live_controls::click(world, "button", "Cancel");
+    expect::dialog_absent(world, "New document");
 }
 
 #[then("the chooser closes")]

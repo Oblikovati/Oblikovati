@@ -160,13 +160,16 @@ fn then_open_options_and_metadata_last_active(world: &mut BddWorld) {
 }
 
 #[when("I open the Design View list")]
-fn when_open_options_and_metadata_open_view_list(world: &mut BddWorld) {
-    ops::click_control(world, "Open");
-}
-
 #[when("the user opens the Design View list")]
-fn when_open_options_and_metadata_open_view_list_2(world: &mut BddWorld) {
-    ops::click_control(world, "List");
+fn when_open_options_and_metadata_open_view_list(world: &mut BddWorld) {
+    let btn = crate::steps::shell::live_controls::eventually("Design View button", || {
+        let nodes = crate::steps::shell::live_controls::nodes(world);
+        nodes
+            .into_iter()
+            .rfind(|n| n.role == "button" && n.name.starts_with("Design View:"))
+            .ok_or_else(|| "Design View button not found".to_owned())
+    });
+    crate::steps::shell::live_controls::click_node(world, &btn);
 }
 
 #[then("the list includes the primary view and the Front view")]

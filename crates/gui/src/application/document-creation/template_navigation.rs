@@ -16,6 +16,27 @@ pub(super) enum GalleryScrollTarget {
     TileEnd,
 }
 impl TemplateChooser {
+    pub(super) fn navigate_folders(&mut self, ui: &Ui) {
+        let Some(current) = self.folder_focus else {
+            return;
+        };
+        if self.gallery_keyboard
+            || ui.io().want_text_input
+            || super::super::super::widget_abi::nested_popup_open(ui)
+        {
+            return;
+        }
+        self.apply_folder_key(ui, current);
+    }
+    fn apply_folder_key(&mut self, ui: &Ui, current: super::TemplateFolder) {
+        let all = super::TemplateFolder::ALL;
+        let idx = all.iter().position(|f| *f == current).unwrap_or(0);
+        if ui.is_key_pressed_no_repeat(Key::UpArrow) {
+            self.folder_focus = Some(all[idx.saturating_sub(1)]);
+        } else if ui.is_key_pressed_no_repeat(Key::DownArrow) {
+            self.folder_focus = Some(all[(idx + 1).min(all.len() - 1)]);
+        }
+    }
     pub(super) fn clear_gallery_navigation(&mut self) {
         self.gallery_keyboard = false;
         self.gallery_scroll_target = None;

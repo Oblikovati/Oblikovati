@@ -43,6 +43,8 @@ pub(crate) struct TemplateChooser {
     gallery_scroll_target: Option<template_navigation::GalleryScrollTarget>,
     gallery_scroll_frames: u8,
     gallery_scroll_y: Option<f32>,
+    /// Folder row highlighted by keyboard navigation in the tree.
+    folder_focus: Option<TemplateFolder>,
     /// A double click on a tile asks for what Create does.
     create_requested: bool,
 }
@@ -136,22 +138,27 @@ impl TemplateChooser {
         }
     }
     fn folders(&mut self, ui: &Ui) {
+        self.navigate_folders(ui);
+        let highlighted = self.folder_focus.unwrap_or(self.folder);
         for folder in TemplateFolder::ALL {
-            let active = self.folder == folder;
-            if crate::widget_abi::dialog_selectable(ui, folder.label(), active) {
+            let shown = highlighted == folder;
+            if crate::widget_abi::dialog_selectable(ui, folder.label(), shown) {
                 self.go_to(folder);
+                self.folder_focus = Some(folder);
+                self.gallery_keyboard = false;
             }
             crate::accessibility::record_last_item_checked(
                 ui,
                 crate::GuiAccessibleRole::ListItem,
                 folder.label(),
                 true,
-                Some(active),
+                Some(shown),
             );
         }
     }
     /// Choosing a folder starts a new path: what Back had passed through is gone.
     fn go_to(&mut self, folder: TemplateFolder) {
+        self.folder_focus = None;
         if folder != self.folder {
             self.folders_behind.push(self.folder);
             self.folders_ahead.clear();
@@ -162,12 +169,14 @@ impl TemplateChooser {
         if let Some(folder) = self.folders_behind.pop() {
             self.folders_ahead.push(self.folder);
             self.folder = folder;
+            self.folder_focus = None;
         }
     }
     fn forward(&mut self) {
         if let Some(folder) = self.folders_ahead.pop() {
             self.folders_behind.push(self.folder);
             self.folder = folder;
+            self.folder_focus = None;
         }
     }
     fn navigation_bar(&mut self, ui: &Ui) {
@@ -280,12 +289,16 @@ impl TemplateChooser {
             ui.set_keyboard_focus_here();
         }
         if self.tile_row(ui, state, &template, layout, icons, width) {
-            if self.selected.as_ref() != Some(&template) {
-                self.selected = Some(template);
-                self.sheet_accepted = false;
-            }
-            self.gallery_keyboard = true;
+            self.select_clicked_tile(template);
         }
+    }
+    fn select_clicked_tile(&mut self, template: TemplateChoice) {
+        if self.selected.as_ref() != Some(&template) {
+            self.selected = Some(template);
+            self.sheet_accepted = false;
+        }
+        self.folder_focus = None;
+        self.gallery_keyboard = true;
     }
     fn tile_row(
         &mut self,
