@@ -115,18 +115,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .set_selector_picks(field_id, refs, max_count);
     }
 
-    fn update_sketch3d_field_status(
-        &mut self,
-        kind: Sketch3DPanelKind,
-        field_id: &str,
-        text: &str,
-    ) {
+    fn update_sketch3d_field_status(&mut self, kind: Sketch3DPanelKind, field: &str, text: &str) {
         if kind == Sketch3DPanelKind::EquationCurve {
-            self.follow_equation_system(field_id, text);
-            self.status_message = kind.prompt().to_owned();
-        } else {
-            self.status_message = format!("{}: updated {field_id}", kind.title());
+            self.follow_equation_system(field, text);
         }
+        self.status_message = match kind {
+            Sketch3DPanelKind::EquationCurve | Sketch3DPanelKind::Dimension => kind.prompt().into(),
+            _ => format!("{}: updated {field}", kind.title()),
+        };
     }
 
     /// Route a 3D viewport entity/point pick into the active declarative 3D Sketch panel.
@@ -208,16 +204,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn sync_sketch3d_pick_panel(
         &mut self,
         kind: Sketch3DPanelKind,
-        target_id: Option<&str>,
-        pick_count: usize,
+        target: Option<&str>,
+        n: usize,
     ) {
-        let selected = self.selected_sketch3d_names(target_id);
+        let selected = self.selected_sketch3d_names(target);
         let panel = self.shell.property_panel_mut();
         panel.clear_diagnostics();
-        if let Some(id) = target_id {
+        if let Some(id) = target {
             advance_sketch3d_selector_pick(panel, id, selected);
         }
-        self.status_message = format!("{}: {pick_count} selected", kind.title());
+        self.status_message = match kind {
+            Sketch3DPanelKind::Dimension => kind.prompt().into(),
+            _ => format!("{}: {n} selected", kind.title()),
+        };
     }
 
     fn selected_sketch3d_names(&self, target_id: Option<&str>) -> Vec<String> {
@@ -319,11 +318,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
         };
         let action = self.sketch3d_panels.commit(keep_open)?;
-        self.finish_sketch3d_commit_ok(msg, keep_open);
+        self.finish_sketch3d_commit_ok(kind, msg, keep_open);
         Some(action)
     }
 
-    fn finish_sketch3d_commit_ok(&mut self, msg: String, keep_open: bool) {
+    fn finish_sketch3d_commit_ok(&mut self, kind: Sketch3DPanelKind, msg: String, keep_open: bool) {
         if keep_open {
             self.reset_sketch3d_panel_selectors();
         } else {
@@ -335,7 +334,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = err;
             return;
         }
-        self.status_message = msg;
+        let keep_prompt = keep_open && kind == Sketch3DPanelKind::Dimension;
+        self.status_message = if keep_prompt { kind.prompt().into() } else { msg };
     }
 
     fn reset_sketch3d_panel_selectors(&mut self) {

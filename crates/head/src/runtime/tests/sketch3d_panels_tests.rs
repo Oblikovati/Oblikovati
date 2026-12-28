@@ -420,7 +420,7 @@ fn multi_selector_sketch3d_panels_route_picks_and_enable_ok_apply() {
     let _guard = super::lock_gui_runtime();
     assert_multi_selector_panel_picks(Sketch3DPanelKind::SmoothG2, 2, &[1, 1]);
     assert_multi_selector_panel_picks(Sketch3DPanelKind::CurveOnFace, 3, &[1, 2]);
-    assert_multi_selector_panel_picks(Sketch3DPanelKind::SilhouetteCurve, 2, &[1, 1]);
+    assert_multi_selector_panel_picks(Sketch3DPanelKind::SilhouetteCurve, 2, &[1, 1, 0]);
     assert_multi_selector_panel_picks(Sketch3DPanelKind::IntersectionCurve, 2, &[1, 1]);
     assert_multi_selector_panel_picks(Sketch3DPanelKind::ProjectToSurface, 2, &[1, 1, 0]);
 }
@@ -481,4 +481,19 @@ fn repl_typo_keeps_sketch3d_panel_open_while_fallback_none_tool_dismisses() {
     assert_eq!(rt.active_sketch3d_panel(), None);
     assert_eq!(rt.shell().active_sketch3d_panel(), None);
     assert!(!rt.shell().property_panel().is_open());
+}
+
+#[test]
+fn dimension_panel_preserves_status_prompt_across_edits_and_picks() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("DimPromptPart");
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Dimension, ToolLaunchMode::Create);
+    let _ = rt.handle_sketch3d_viewport_pick("line:1", [0.0, 0.0, 0.0]);
+    assert_eq!(rt.status_message(), "Select geometry to dimension");
+    let edit = PropertyPanelEvent::FieldChanged {
+        field_id: "expression".into(),
+        value: PanelValue::Expression("10 mm".into()),
+    };
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(edit));
+    assert_eq!(rt.status_message(), "Select geometry to dimension");
 }
