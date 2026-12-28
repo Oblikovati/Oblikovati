@@ -411,14 +411,29 @@ fn collect_entity_points(
         out.push(id);
     } else if let Ok(line) = geom.line(id) {
         out.extend(line.endpoints);
-    } else if let Some(circle) = geom.circles().iter().find(|c| c.id == id) {
-        out.push(circle.center);
-    } else if let Some(arc) = geom.arcs().iter().find(|a| a.id == id) {
-        out.extend([arc.center, arc.start, arc.end]);
-    } else {
+    } else if !collect_curved_entity_points(geom, id, out) {
         return Err(sketch_err(format!("owned sketch entity {id:?}")));
     }
     Ok(())
+}
+
+fn collect_curved_entity_points(
+    geom: &Sketch2D,
+    id: SketchEntityId,
+    out: &mut Vec<SketchEntityId>,
+) -> bool {
+    if let Some(circle) = geom.circles().iter().find(|c| c.id == id) {
+        out.push(circle.center);
+    } else if let Some(arc) = geom.arcs().iter().find(|a| a.id == id) {
+        out.extend([arc.center, arc.start, arc.end]);
+    } else if let Some(ellipse) = geom.ellipses().iter().find(|e| e.id() == id) {
+        out.push(ellipse.center());
+    } else if let Some(spline) = geom.splines().iter().find(|s| s.id() == id) {
+        out.extend(spline.points().iter().copied());
+    } else {
+        return false;
+    }
+    true
 }
 
 fn shifted_target(
