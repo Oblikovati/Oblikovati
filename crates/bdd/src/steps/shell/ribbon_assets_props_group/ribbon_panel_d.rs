@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon_panel_d` (#4307).
 
 use super::common::*;
-use crate::steps::{expect, shell::verify};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,8 +18,8 @@ fn create_dialog_selectors(world: &mut BddWorld) {
 
 #[then("the block name and description fields are visible")]
 fn create_dialog_fields(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::panel_open(world, &["Create Block"], true);
+    expect::text_shown(world, &["Block Name"]);
 }
 
 #[then(

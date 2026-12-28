@@ -190,9 +190,9 @@ fn click_plane(world: &mut BddWorld) {
 #[then("the drop-down closes")]
 fn list_is_closed(world: &mut BddWorld) {
     eventually("closed list of Plane", || {
-        // The Work Plane panel has a row with the same name and a value such as "0/3".
+        // The Work Plane panel has a checked mode button or value row with the same name.
         let nodes = world.query_widgets()?;
-        let choice = |it: &&A11yNode| it.name == CHOICES[2] && it.value.is_empty();
+        let choice = |it: &&A11yNode| it.name == CHOICES[2] && it.value.is_empty() && !it.checked;
         let open = nodes.iter().find(choice);
         open.map_or(Ok(()), |it| {
             Err(format!("expected it to be gone, got {it:?}"))

@@ -124,7 +124,12 @@ fn establish(world: &mut BddWorld, claim: &Claim) {
             check(world, &[Claim::Area(Some(panel), true)]);
         }
         Claim::Pinned(on) => {
-            drive::click_pin(world);
+            let current = crate::steps::shell::live_controls::eventually("pin state", || {
+                RibbonView::read(world)?.is_pinned()
+            });
+            if current != *on {
+                drive::click_pin(world);
+            }
             check(world, &[Claim::Pinned(*on)]);
         }
         Claim::List(true) => drive::open_selector(world),
