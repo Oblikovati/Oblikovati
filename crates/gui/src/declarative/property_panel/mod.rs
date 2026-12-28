@@ -7,6 +7,7 @@ mod controls;
 pub(super) mod diagnostics;
 mod icons;
 mod inputs;
+mod layout_norm;
 mod pages;
 mod parameter_menu;
 mod preset_row;
@@ -172,7 +173,8 @@ impl GenericPropertyPanel {
     /// panel.open(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
     /// assert!(panel.is_open());
     /// ```
-    pub fn open(&mut self, spec: PropertyPanelSpec) {
+    pub fn open(&mut self, mut spec: PropertyPanelSpec) {
+        layout_norm::normalize_spec(&mut spec);
         self.active_selector = first_selector_id(&spec);
         self.presets = preset_row::PresetControls::default();
         self.preview = None;
@@ -232,7 +234,9 @@ impl GenericPropertyPanel {
     /// panel.update_spec(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
     /// assert!(panel.is_open());
     /// ```
-    pub fn update_spec(&mut self, spec: PropertyPanelSpec) {
+    pub fn update_spec(&mut self, mut spec: PropertyPanelSpec) {
+        layout_norm::normalize_spec(&mut spec);
+        layout_norm::preserve_collapsed(self.spec.as_ref(), &mut spec);
         if self
             .active_selector
             .as_deref()

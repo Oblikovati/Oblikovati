@@ -85,6 +85,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) in_shape_generator: bool,
     /// Whether the Shape Generator triangular mesh overlay is toggled on.
     pub(super) shape_generator_mesh_view: bool,
+    /// Per-document Shape Generator study items, readiness state, and results (#4432).
+    pub(super) analysis_study: super::analysis_study::AnalysisStudyState,
     /// The environment that the open sketch gave to the workspace.
     pub(super) sketch_environment: oblikovati_api::types::Environment,
     pub(super) shown_once_prompts:

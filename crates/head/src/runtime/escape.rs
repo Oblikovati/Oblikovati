@@ -101,7 +101,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.finish_sketch_move_session();
             return true;
         }
-        self.cancel_sketch3d_panel()
+        self.cancel_head_contextual_panel() || self.cancel_sketch3d_panel()
+    }
+
+    fn cancel_head_contextual_panel(&mut self) -> bool {
+        if !self.is_head_owned_contextual_panel() {
+            return false;
+        }
+        self.shell.close_property_panel();
+        self.status_message = "Ready".into();
+        true
     }
 
     /// Escape in a field of Equation Curve only leaves the field, and the next one closes the tool.

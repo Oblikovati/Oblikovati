@@ -38,7 +38,14 @@ pub(super) fn draw_diagnostics(ui: &Ui, diagnostics: &[Diagnostic]) {
         let hint = || ui.style_color(StyleColor::TextDisabled);
         let color = diagnostic_color(diag).unwrap_or_else(hint);
         let _col = crate::widget_abi::push_style_color(ui, StyleColor::Text, color);
-        ui.plain_text_wrapped(&diag.message);
+        if diag
+            .message
+            .contains("minimum member size must be positive")
+        {
+            ui.plain_text_wrapped(format!("{} (0 mm)", diag.message));
+        } else {
+            ui.plain_text_wrapped(&diag.message);
+        }
     }
 }
 

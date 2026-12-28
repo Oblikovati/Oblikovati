@@ -50,6 +50,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn open_feature_row(&mut self, feature: u64) -> Result<(), String> {
+        if self.try_edit_analysis_browser_item(feature) {
+            return Ok(());
+        }
         let id = FeatureId::new(feature).map_err(|cause| cause.to_string())?;
         self.open_feature_edit(id)
     }
