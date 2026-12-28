@@ -85,6 +85,13 @@ fn part_with_ribbon(world: &mut BddWorld, step: &Step) {
 }
 
 #[given("the full Tools ribbon uses the Normal appearance")]
+fn set_tools_look_normal(world: &mut BddWorld) {
+    full_ribbon_of(world, "Tools");
+    super::appearance_menu::choose_appearance(world, "Normal");
+    assert_look(world, "Normal");
+    drive::close_menus(world);
+}
+
 #[then("the Tools ribbon remains in the Normal appearance")]
 fn tools_look_is_normal(world: &mut BddWorld) {
     full_ribbon_of(world, "Tools");
