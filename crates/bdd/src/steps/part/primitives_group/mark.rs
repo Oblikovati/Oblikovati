@@ -3,9 +3,12 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        assert_panel_closed, assert_widget_disabled, click_part_widget, ensure_live_part,
-        ensure_live_solid_box, open_part_panel, select_first_body_face,
+    steps::part::{
+        panel,
+        shared::{
+            assert_panel_closed, assert_widget_disabled, click_part_widget, ensure_live_solid_box,
+            open_part_panel, select_first_body_face,
+        },
     },
     world::BddWorld,
 };
@@ -42,7 +45,7 @@ fn mark_is_open(world: &mut BddWorld) {
 
 #[when("the user opens the geometry-set type list")]
 fn user_opens_geometry_set_type_list(world: &mut BddWorld) {
-    click_part_widget(world, "Mark");
+    panel::press(world, "Type", "list item");
 }
 
 #[then("Mark Surface and Mark Through are available.")]
@@ -52,7 +55,7 @@ fn mark_surface_and_through_available(world: &mut BddWorld) {
 
 #[when("the user chooses Mark Through and clicks the plus beside Mark Geometry Sets")]
 fn choose_mark_through_and_add_set(world: &mut BddWorld) {
-    click_part_widget(world, "Mark");
+    panel::press(world, "Mark Through", "list item");
 }
 
 #[then("another selection row appears.")]
@@ -94,7 +97,7 @@ fn selector_shows_45_faces(world: &mut BddWorld) {
 
 #[given("Mark is open and no sketch geometry has been selected")]
 fn mark_open_no_sketch_geometry(world: &mut BddWorld) {
-    ensure_live_part(world);
+    open_part_panel(world, "Modify.Mark", "Mark");
 }
 
 #[then("OK is disabled.")]
