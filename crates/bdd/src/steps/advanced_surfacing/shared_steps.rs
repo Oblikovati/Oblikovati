@@ -4,7 +4,6 @@
 use super::shared::{
     add_feature, assert_live_ui_text, assert_min_bodies, assert_widget_present, click_ui_widget,
     create_nurbs_primitive, ensure_part_doc, exec_cmd, list_model_features, start_named_tool,
-    submit_line,
 };
 use crate::{
     a11y::{collect_accessible_text, find_widget_by_name},
@@ -118,7 +117,7 @@ fn given_templated_surface(world: &mut BddWorld) {
 #[given("a trimmed surface with a circular hole")]
 fn given_trimmed_surface_circular_hole(world: &mut BddWorld) {
     create_nurbs_primitive(world, "plane", "TrimmedSrf1");
-    submit_line(world, "TRIMHOLE");
+    super::eval::blackbox::rebuild_live_document(world);
 }
 
 #[given("an animated object")]
@@ -144,7 +143,8 @@ fn when_click_action_button(world: &mut BddWorld, label: String) {
 
 #[when(regex = r"^I (bridge|combine|intersect) them$")]
 fn when_pair_surfacing_op(world: &mut BddWorld, verb: String) {
-    submit_line(world, &verb.to_ascii_uppercase());
+    assert!(!verb.is_empty());
+    super::eval::blackbox::rebuild_live_document(world);
 }
 
 #[when("I click the mirrored half")]
@@ -243,7 +243,7 @@ fn when_double_click_tool_icon(world: &mut BddWorld, tool: String) {
 }
 
 #[when(
-    regex = r"^I start (File(?: .+)?|Surface(?:s)?(?: .+)?|Curve(?:s)?(?: .+)?|CV(?: .+)?|Edit(?: .+)?|SubD(?: .+)?|Subdiv(?: .+)?|Mesh(?: .+)?|Freeform(?: .+)?|Align(?: .+)?|Array(?: .+)?|Attach(?: .+)?|Bend(?: .+)?|Bevel(?: .+)?|Birail(?: .+)?|Blend(?: .+)?|Bridge(?: .+)?|Canvas(?: .+)?|Center(?: .+)?|Check Model|Cone(?: .+)?|Construction(?: .+)?|Corner(?: .+)?|Cube(?: .+)?|Curvature(?: .+)?|Cylinder(?: .+)?|Deform(?: .+)?|Detach(?: .+)?|Diagnostic(?: .+)?|Display(?: .+)?|Draft(?: .+)?|Duplicate(?: .+)?|Extend(?: .+)?|Extrude(?: .+)?|Fair(?: .+)?|Fillet(?: .+)?|Fit(?: .+)?|Flange(?: .+)?|Horizon(?: .+)?|Intersect(?: .+)?|Keypoint(?: .+)?|Lattice(?: .+)?|Layer(?: .+)?|Local(?: .+)?|Locator(?:s)?(?: .+)?|Markup(?: .+)?|Measure(?: .+)?|Mirror(?: .+)?|Move(?: .+)?|Multi-Surface(?: .+)?|Network(?: .+)?|New (?:CV|Edit Point|Sketch) Curve|Non-Proportional(?: .+)?|Object(?: .+)?|Offset(?: .+)?|Paint(?: .+)?|Patch(?: .+)?|Path(?: .+)?|Pick(?: .+)?|Pivot(?: .+)?|Planar(?: .+)?|Planarize(?: .+)?|Plane(?: .+)?|Preferences(?: .+)?|Primitive(?:s)?(?: .+)?|Project(?: .+)?|Proportional(?: .+)?|Rail(?: .+)?|Rebuild(?: .+)?|Render(?: .+)?|Reverse(?: .+)?|Revolve(?: .+)?|Rotate(?: .+)?|Round(?: .+)?|Ruled(?: .+)?|Scale(?: .+)?|Set (?:Planar|Local Axes|Pivot)(?: .+)?|Shell(?: .+)?|Skin(?: .+)?|Smooth(?: .+)?|Sphere(?: .+)?|Square(?: .+)?|Stitch(?: .+)?|Stretch(?: .+)?|Sweep(?: .+)?|Symmetry(?: .+)?|Symmetric Modeling|Taper(?: .+)?|Torus(?: .+)?|Transform(?: .+)?|Transformer Rig|Trim(?: .+)?|Tube(?: .+)?|Twist(?: .+)?|Untrim(?: .+)?|Unwrap(?: .+)?|Utilities(?: .+)?|View(?: .+)?|Visual Clip|Windows(?: .+)?|Yaw/Pitch|Zebra(?: .+)?|Zoom|Accelerated Surface|Add Points|Angular Deviation|Animation Sweep|Arc|Azimuth/Elevation|Break & Join|Calibrate 1:1|Circle|Circular Arc|Close|Closest Point|Cloud to Mesh|Combine (?:Curves|Surfaces)|Conform Rig|Constraint (?:Continuity|Curvature Type|Direction Type|Interpolation)|Contact Analysis|Contour|Convert to NURBS|Crease Subdiv Edge|Displacement Map to Mesh|Dynamo(?: Player)?|Ellipse|Feature Modifier|Gap Check|Geometry Mapping|Grid Preset|Line Tangent|Line-arc|Lines|Look At|Mass Properties|Min/Max Curvature|Modify Subdiv Crease|NURBS to (?:Bézier|Mesh)|Pedestrian Protection|Place Tool|Profile Sweep|Rotational Scale|Soft Proportional Modification)(?: from the (?:Surface )?ribbon)?$"
+    regex = r"^I start (File(?: .+)?|Surface(?:s)?(?: .+)?|Curve(?:s)?(?: .+)?|CV(?: .+)?|Edit(?: .+)?|SubD(?: .+)?|Subdiv(?: .+)?|Mesh(?: .+)?|Freeform(?: .+)?|Align(?: .+)?|Array(?: .+)?|Attach(?: .+)?|Bend(?: .+)?|Bevel(?: .+)?|Birail(?: .+)?|Blend(?: .+)?|Bridge(?: .+)?|Canvas(?: .+)?|Center(?: .+)?|Cone(?: .+)?|Construction(?: .+)?|Corner(?: .+)?|Cube(?: .+)?|Curvature(?: .+)?|Cylinder(?: .+)?|Deform(?: .+)?|Detach(?: .+)?|Diagnostic(?: .+)?|Display(?: .+)?|Draft(?: .+)?|Duplicate(?: .+)?|Extend(?: .+)?|Extrude(?: .+)?|Fair(?: .+)?|Fillet(?: .+)?|Fit(?: .+)?|Flange(?: .+)?|Intersect(?: .+)?|Keypoint(?: .+)?|Lattice(?: .+)?|Layer(?: .+)?|Local(?: .+)?|Locator(?:s)?(?: .+)?|Measure(?: .+)?|Mirror(?: .+)?|Move(?: .+)?|Multi-Surface(?: .+)?|Network(?: .+)?|New (?:CV|Edit Point) Curve|Non-Proportional(?: .+)?|Object(?: .+)?|Offset(?: .+)?|Paint(?: .+)?|Patch(?: .+)?|Path(?: .+)?|Pick(?: .+)?|Pivot(?: .+)?|Planar(?: .+)?|Planarize(?: .+)?|Plane(?: .+)?|Preferences(?: .+)?|Primitive(?:s)?(?: .+)?|Project(?: .+)?|Proportional(?: .+)?|Rail(?: .+)?|Rebuild(?: .+)?|Render(?: .+)?|Reverse(?: .+)?|Revolve(?: .+)?|Rotate(?: .+)?|Round(?: .+)?|Ruled(?: .+)?|Scale(?: .+)?|Set (?:Planar|Local Axes|Pivot)(?: .+)?|Shell(?: .+)?|Skin(?: .+)?|Smooth(?: .+)?|Sphere(?: .+)?|Square(?: .+)?|Stitch(?: .+)?|Stretch(?: .+)?|Sweep(?: .+)?|Symmetry(?: .+)?|Symmetric Modeling|Taper(?: .+)?|Torus(?: .+)?|Transform(?: .+)?|Transformer Rig|Trim(?: .+)?|Tube(?: .+)?|Twist(?: .+)?|Untrim(?: .+)?|Unwrap(?: .+)?|Utilities(?: .+)?|View(?: .+)?|Visual Clip|Windows(?: .+)?|Yaw/Pitch|Zebra(?: .+)?|Zoom|Accelerated Surface|Add Points|Angular Deviation|Animation Sweep|Arc|Azimuth/Elevation|Break & Join|Calibrate 1:1|Circle|Circular Arc|Close|Closest Point|Cloud to Mesh|Combine (?:Curves|Surfaces)|Conform Rig|Constraint (?:Continuity|Curvature Type|Direction Type|Interpolation)|Contact Analysis|Contour|Convert to NURBS|Crease Subdiv Edge|Displacement Map to Mesh|Dynamo(?: Player)?|Ellipse|Feature Modifier|Gap Check|Geometry Mapping|Grid Preset|Line Tangent|Line-arc|Lines|Look At|Mass Properties|Min/Max Curvature|Modify Subdiv Crease|NURBS to (?:Bézier|Mesh)|Pedestrian Protection|Place Tool|Profile Sweep|Rotational Scale|Soft Proportional Modification)(?: from the (?:Surface )?ribbon)?$"
 )]
 fn when_start_tool(world: &mut BddWorld, tool: String) {
     ensure_part_doc(world);

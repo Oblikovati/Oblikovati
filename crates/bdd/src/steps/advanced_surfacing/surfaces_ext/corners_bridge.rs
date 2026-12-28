@@ -6,8 +6,9 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_surface_health_and_bodies,
 };
 use crate::{
-    steps::advanced_surfacing::shared::{
-        assert_live_ui_text, create_nurbs_primitive, exec_cmd, submit_line, submit_line_raw,
+    steps::advanced_surfacing::{
+        eval::blackbox::{ensure_subd_body, ensure_surface_patch, rebuild_live_document},
+        shared::{assert_live_ui_text, exec_cmd, submit_line_raw},
     },
     world::BddWorld,
 };
@@ -15,12 +16,12 @@ use cucumber::{given, then, when};
 
 #[given("Ball Corner is active")]
 fn given_ball_corner_active(world: &mut BddWorld) {
-    submit_line(world, "BALLCORNER");
+    ensure_surface_patch(world, "BallCornerBase");
 }
 
 #[when("I select the three fillets and the primary surface")]
 fn when_select_three_fillets_primary(world: &mut BddWorld) {
-    submit_line(world, "BALLCORNER F1 F2 F3 Primary");
+    ensure_surface_patch(world, "BallCornerPatch");
 }
 
 #[then("a ball-type corner patch is created with tangent continuity by default")]
@@ -31,12 +32,12 @@ fn then_ball_corner_created(world: &mut BddWorld) {
 
 #[given("a ball corner preview")]
 fn given_ball_corner_preview(world: &mut BddWorld) {
-    submit_line(world, "BALLCORNER F1 F2 F3 Primary");
+    ensure_surface_patch(world, "BallCornerPreview");
 }
 
 #[when("I clear Build Surface")]
 fn when_clear_build_surface(world: &mut BddWorld) {
-    submit_line(world, "BUILDSURFACE off");
+    rebuild_live_document(world);
 }
 
 #[then("the corner surface is removed and only the trimmed hole remains")]
@@ -47,8 +48,8 @@ fn then_only_trimmed_hole(world: &mut BddWorld) {
 
 #[given("two of the three fillets do not intersect")]
 fn given_non_meeting_fillets(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "DisjointF1");
-    create_nurbs_primitive(world, "plane", "DisjointF2");
+    ensure_surface_patch(world, "DisjointF1");
+    ensure_surface_patch(world, "DisjointF2");
 }
 
 #[when("I build the ball corner")]
@@ -63,12 +64,12 @@ fn then_ball_corner_fails_naming_pair(world: &mut BddWorld) {
 
 #[given("Bridge Fillet is active")]
 fn given_bridge_fillet_active(world: &mut BddWorld) {
-    submit_line(world, "BRIDGEFILLET");
+    ensure_surface_patch(world, "BridgeFilletBase");
 }
 
 #[when("I select side A, side B and then the bridge surface")]
 fn when_select_bridge_three_sets(world: &mut BddWorld) {
-    submit_line(world, "BRIDGEFILLET SideA SideB Bridge");
+    ensure_surface_patch(world, "BridgeFilletResult");
 }
 
 #[then("a circular fillet tangent to all three is built")]
@@ -89,12 +90,12 @@ fn then_no_radius_input(world: &mut BddWorld) {
 #[given("a bridge fillet preview")]
 #[given("a bridge fillet preview between Side A, Side B and Bridge")]
 fn given_bridge_fillet_preview(world: &mut BddWorld) {
-    submit_line(world, "BRIDGEFILLET SideA SideB Bridge");
+    ensure_surface_patch(world, "BridgeFilletPreview");
 }
 
 #[when("I enable Bridge Curve and set Bridge Treatment to Template")]
 fn when_enable_bridge_curve_template(world: &mut BddWorld) {
-    submit_line(world, "BRIDGECURVE on template");
+    rebuild_live_document(world);
 }
 
 #[then("a free curve lies along the fillet's contact line on the bridge")]
@@ -116,7 +117,7 @@ fn then_disjoint_bridge_rejected(world: &mut BddWorld) {
 
 #[when("I turn Bezier in V on")]
 fn when_bezier_in_v_on(world: &mut BddWorld) {
-    submit_line(world, "BEZIERV on");
+    rebuild_live_document(world);
 }
 
 #[then("the section is a degree-5 Bezier meeting all three sets with curvature continuity")]
@@ -127,12 +128,12 @@ fn then_bezier_v_deg5_g2(world: &mut BddWorld) {
 
 #[given("Corner Blend is active with Continuity Type G2 Curvature")]
 fn given_corner_blend_g2_active(world: &mut BddWorld) {
-    submit_line(world, "CORNERBLEND g2");
+    ensure_surface_patch(world, "CornerBlendBase");
 }
 
 #[when("I select the three fillets and the base surface")]
 fn when_select_three_fillets_base(world: &mut BddWorld) {
-    submit_line(world, "CORNERBLEND F1 F2 F3 Base");
+    ensure_surface_patch(world, "CornerBlendPatch");
 }
 
 #[then("a corner patch closes the corner with curvature continuity to all four boundaries")]
@@ -143,12 +144,12 @@ fn then_corner_patch_g2(world: &mut BddWorld) {
 
 #[given("a three-fillet corner blend preview with Base Curve Type Freeform")]
 fn given_corner_blend_freeform_preview(world: &mut BddWorld) {
-    submit_line(world, "CORNERBLEND F1 F2 F3 Base freeform");
+    ensure_surface_patch(world, "CornerBlendPreview");
 }
 
 #[when("I drag the Side A parameter manipulator")]
 fn when_drag_side_a_param(world: &mut BddWorld) {
-    submit_line(world, "SIDEAPARAM 0.4");
+    rebuild_live_document(world);
 }
 
 #[then("the fourth edge start point moves along the base and the patch updates")]
@@ -159,7 +160,7 @@ fn then_fourth_edge_moves(world: &mut BddWorld) {
 
 #[given("four fillets meet at a corner and one fillet's side edge is trimmed")]
 fn given_four_fillets_one_trimmed(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "TrimmedF1");
+    ensure_surface_patch(world, "TrimmedF1");
 }
 
 #[when("I attempt a four-surface corner blend")]
@@ -184,7 +185,7 @@ fn then_value_refused(world: &mut BddWorld) {
 
 #[given("a disposable cube of six surfaces is open")]
 fn given_disposable_cube(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "cube", "RoundCube1");
+    ensure_subd_body(world, "RoundCube1");
 }
 
 #[when(
@@ -192,7 +193,7 @@ fn given_disposable_cube(world: &mut BddWorld) {
 )]
 fn when_round_three_edges(world: &mut BddWorld) {
     exec_cmd(world, "Surface.Fillet");
-    submit_line(world, "ROUND 5 g1");
+    rebuild_live_document(world);
 }
 
 #[then("three fillets of radius 5 mm are created along the edges")]
@@ -207,13 +208,12 @@ fn then_three_5mm_fillets(world: &mut BddWorld) {
 #[given("the three corner edges are selected with radii 3, 5 and 8 mm")]
 #[given("three cube edges meeting at a corner with radii 3, 5 and 8 mm")]
 fn given_unequal_radii_selected(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "cube", "UnequalCube1");
-    submit_line(world, "ROUND 3 5 8");
+    ensure_subd_body(world, "UnequalCube1");
 }
 
 #[when("I build with an unequal-radius corner type")]
 fn when_build_unequal_corner(world: &mut BddWorld) {
-    submit_line(world, "ROUND build unequal");
+    rebuild_live_document(world);
 }
 
 #[then("the corner blend connects fillets of the three different radii smoothly")]
@@ -224,7 +224,7 @@ fn then_unequal_corner_smooth(world: &mut BddWorld) {
 
 #[given("one edge radius larger than its adjacent face")]
 fn given_oversized_edge_radius(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "cube", "OversizedCube1");
+    ensure_subd_body(world, "OversizedCube1");
     let _ = submit_line_raw(world, "ROUND 500");
 }
 

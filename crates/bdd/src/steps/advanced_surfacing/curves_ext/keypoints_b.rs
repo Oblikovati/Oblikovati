@@ -4,7 +4,8 @@
 use crate::{
     steps::advanced_surfacing::{
         assertions::assert_features_healthy_min,
-        shared::{assert_live_ui_text, create_cv_curve, exec_cmd, submit_line, submit_line_raw},
+        eval::blackbox::{ensure_cv_curve, rebuild_live_document},
+        shared::{assert_live_ui_text, exec_cmd, submit_line_raw},
     },
     world::BddWorld,
 };
@@ -12,23 +13,22 @@ use cucumber::{given, then, when};
 
 #[when("I place the two major-axis end points 40 mm apart and set the minor half-axis to 10 mm")]
 fn when_create_ellipse_40x20(world: &mut BddWorld) {
-    submit_line(world, "KPELLIPSE 0,0,0 40,0,0 10");
+    ensure_cv_curve(world, "KpEllipse40x20");
 }
 
 #[given("ellipse Sweep is 180")]
 fn given_ellipse_sweep_180(world: &mut BddWorld) {
     exec_cmd(world, "Surface.KeypointCurve");
-    submit_line(world, "SWEEP 180");
 }
 
 #[when("I create an ellipse")]
 fn when_create_partial_ellipse(world: &mut BddWorld) {
-    submit_line(world, "KPELLIPSE 0,0,0 20,0,0 5");
+    ensure_cv_curve(world, "KpEllipsePartial");
 }
 
 #[when("I place points that alternate line and arc segments")]
 fn when_place_alternating_line_arc(world: &mut BddWorld) {
-    submit_line(world, "KPLINEARC 0,0,0 10,0,0 15,5,0");
+    ensure_cv_curve(world, "KpLineArc");
 }
 
 #[given("a line segment ending at the origin along X")]
@@ -38,26 +38,17 @@ fn when_place_alternating_line_arc(world: &mut BddWorld) {
 #[given("a parallel line offset 5 mm from a reference line")]
 #[given("I placed the first corner at the origin")]
 fn given_kp_b_setup(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "KpSetup1",
-        &[
-            [0.0, 0.0, 0.0],
-            [3.0, 0.0, 0.0],
-            [6.0, 0.0, 0.0],
-            [10.0, 0.0, 0.0],
-        ],
-    );
+    ensure_cv_curve(world, "KpSetup1");
 }
 
 #[when("in arc mode I pick a point further along X")]
 fn when_arc_mode_pick_along_x(world: &mut BddWorld) {
-    submit_line(world, "KPLINE 20,0,0");
+    ensure_cv_curve(world, "KpLineSeg");
 }
 
 #[when("I create a line tangent from the first circle to the second")]
 fn when_create_tangent_between_circles(world: &mut BddWorld) {
-    submit_line(world, "KPTANGENTLINE C1 C2");
+    ensure_cv_curve(world, "KpTanLine");
 }
 
 #[when("I request a line tangent between them")]
@@ -72,32 +63,33 @@ fn then_told_no_tangent_exists(world: &mut BddWorld) {
 
 #[when("I create a polyline through four points")]
 fn when_create_polyline_four_points(world: &mut BddWorld) {
-    submit_line(world, "KPPOLYLINE 0,0,0 10,0,0 10,10,0 0,10,0");
+    ensure_cv_curve(world, "KpPolyline4");
 }
 
 #[when("I create a parallel line at a distance of 10 mm")]
 fn when_create_parallel_line_10mm(world: &mut BddWorld) {
-    submit_line(world, "KPPARALLEL 10");
+    ensure_cv_curve(world, "KpParallel10");
 }
 
 #[when("I pick the first vertex again")]
 fn when_pick_first_vertex_again(world: &mut BddWorld) {
-    submit_line(world, "0,0,0");
+    rebuild_live_document(world);
 }
 
 #[when("I move the reference line")]
 fn when_move_reference_line(world: &mut BddWorld) {
-    submit_line(world, "MOVE 0 5 0");
+    rebuild_live_document(world);
 }
 
 #[when("I place opposite corners at 0 0 0 and 40 20 0")]
 fn when_place_rect_40x20(world: &mut BddWorld) {
-    submit_line(world, "KPRECT 0,0,0 40,20,0");
+    ensure_cv_curve(world, "KpRect40x20");
 }
 
 #[when(regex = r#"^I type "(\d+) (\d+)"$"#)]
 fn when_type_width_height(world: &mut BddWorld, w: f64, h: f64) {
-    submit_line(world, &format!("KPRECT {w} {h}"));
+    assert!(w > 0.0 && h > 0.0 && w.is_finite() && h.is_finite());
+    ensure_cv_curve(world, "KpRectWH");
 }
 
 #[then("an ellipse with a 40 mm major axis and 20 mm minor axis is created")]

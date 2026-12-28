@@ -54,8 +54,11 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
     a bead object and two separate path curves|\
     a bend rig with one target surface bent along a chain of two curves\
     )$")]
-fn given_audit_group_2(world: &mut BddWorld) {
+fn given_audit_group_2(world: &mut BddWorld, step: &Step) {
     ensure_surface_patch(world, "AuditSrf2");
+    if step.value.contains("Symmetry Plane Align") {
+        super::verify::ensure_quoted_collections(world, "\"SymmetryPlane\"");
+    }
 }
 
 #[given(regex = "^(?:\

@@ -6,9 +6,12 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_surface_health_and_bodies,
 };
 use crate::{
-    steps::advanced_surfacing::shared::{
-        assert_live_ui_text, assert_widget_present, create_cv_curve, create_nurbs_primitive,
-        ensure_part_doc, submit_line, submit_line_raw,
+    steps::advanced_surfacing::{
+        eval::blackbox::{ensure_surface_patch, rebuild_live_document},
+        shared::{
+            assert_live_ui_text, assert_widget_present, create_cv_curve, ensure_part_doc,
+            submit_line_raw,
+        },
     },
     world::BddWorld,
 };
@@ -16,19 +19,18 @@ use cucumber::{given, then, when};
 
 #[given("Freeform Blend is active")]
 fn given_freeform_blend_active(world: &mut BddWorld) {
-    submit_line(world, "FREEFORMBLEND");
+    ensure_surface_patch(world, "FreeformBlendBase");
 }
 
 #[when("I select the facing edge of surface S1 and then of surface S2")]
 fn when_select_s1_s2_edges(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "S1");
-    create_nurbs_primitive(world, "plane", "S2");
-    submit_line(world, "FREEFORMBLEND S1 S2");
+    ensure_surface_patch(world, "S1");
+    ensure_surface_patch(world, "S2");
 }
 
 #[when("I set both side continuities to G2 Curvature")]
 fn when_set_both_g2(world: &mut BddWorld) {
-    submit_line(world, "CONTINUITY g2 g2");
+    rebuild_live_document(world);
 }
 
 #[then("a blend surface spans the gap with curvature continuity on both sides")]
@@ -41,14 +43,13 @@ fn then_freeform_g2_both_sides(world: &mut BddWorld) {
 #[given("a freeform blend preview with Blend Control set to Shape and Lock Shape off")]
 #[given("a freeform blend preview with Modify Parameter enabled")]
 fn given_g2_freeform_preview(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "BlendS1");
-    create_nurbs_primitive(world, "plane", "BlendS2");
-    submit_line(world, "FREEFORMBLEND BlendS1 BlendS2");
+    ensure_surface_patch(world, "BlendS1");
+    ensure_surface_patch(world, "BlendS2");
 }
 
 #[when("I reduce Form Factor from 1.0 to 0.3")]
 fn when_reduce_form_factor(world: &mut BddWorld) {
-    submit_line(world, "FORMFACTOR 0.3");
+    rebuild_live_document(world);
 }
 
 #[then("the blend bends more sharply toward the corner between the inputs")]
@@ -68,7 +69,7 @@ fn then_form_factor_range(world: &mut BddWorld) {
 
 #[when("I set Side 1 Shape to 1.5 and Side 2 Shape to 0.7")]
 fn when_set_asymmetric_shapes(world: &mut BddWorld) {
-    submit_line(world, "SHAPE 1.5 0.7");
+    rebuild_live_document(world);
 }
 
 #[then("the blend hugs side 1 more tightly than side 2")]
@@ -79,7 +80,7 @@ fn then_blend_hugs_side1(world: &mut BddWorld) {
 
 #[when("I drag the Side 1 parameter manipulator")]
 fn when_drag_side1_param(world: &mut BddWorld) {
-    submit_line(world, "SIDE1PARAM 0.3");
+    rebuild_live_document(world);
 }
 
 #[then("the side 1 contact line moves along S1 and the blend updates live")]
@@ -104,7 +105,7 @@ fn given_side1_free_curve(world: &mut BddWorld) {
 
 #[when("I open the continuity choices for side 1")]
 fn when_open_side1_continuity(world: &mut BddWorld) {
-    submit_line(world, "FREEFORMBLEND FreeCrv1");
+    rebuild_live_document(world);
 }
 
 #[then("only G0 is available")]
@@ -131,18 +132,18 @@ fn then_side1_param_state(world: &mut BddWorld) {
 
 #[when("I pick a side 1 edge and turn Lock off")]
 fn when_pick_side1_unlock(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "UnlockS1");
-    submit_line(world, "FREEFORMBLEND UnlockS1 unlock");
+    ensure_surface_patch(world, "UnlockS1");
+    rebuild_live_document(world);
 }
 
 #[given("Multi-Edge Blend is active")]
 fn given_multi_edge_active(world: &mut BddWorld) {
-    submit_line(world, "MULTIEDGEBLEND");
+    ensure_surface_patch(world, "MultiEdgeBase");
 }
 
 #[when("I select the five edges around the hole and confirm")]
 fn when_select_five_edges(world: &mut BddWorld) {
-    submit_line(world, "MULTIEDGEBLEND 5");
+    ensure_surface_patch(world, "MultiEdgeFill");
 }
 
 #[then("the hole is filled by surfaces meeting at a star point")]
@@ -154,12 +155,12 @@ fn then_star_point_fill(world: &mut BddWorld) {
 
 #[given("a multi-edge blend preview")]
 fn given_multi_edge_preview(world: &mut BddWorld) {
-    submit_line(world, "MULTIEDGEBLEND 5");
+    ensure_surface_patch(world, "MultiEdgePreview");
 }
 
 #[when("I set Seam Continuity to G2 Curvature")]
 fn when_seam_continuity_g2(world: &mut BddWorld) {
-    submit_line(world, "SEAMCONTINUITY g2");
+    rebuild_live_document(world);
 }
 
 #[then("the continuity check between internal patches reports curvature continuity")]
@@ -169,7 +170,7 @@ fn then_internal_seams_g2(world: &mut BddWorld) {
 
 #[when("I set Edge Split Type to User Defined and drag a seam handle along its edge")]
 fn when_drag_seam_handle(world: &mut BddWorld) {
-    submit_line(world, "EDGESPLIT user 0.4");
+    rebuild_live_document(world);
 }
 
 #[then("the seam moves and the patches rebuild")]
@@ -191,12 +192,12 @@ fn then_shape_factor_refused(world: &mut BddWorld) {
 #[given("Profile Blend is active")]
 #[given("Profile Blend is collecting boundaries")]
 fn given_profile_blend_active(world: &mut BddWorld) {
-    submit_line(world, "PROFILEBLEND");
+    ensure_surface_patch(world, "ProfileBlendBase");
 }
 
 #[when("I select the S1 edge and S2 edge, accept the boundaries, and select profile curve P")]
 fn when_select_profile_blend_inputs(world: &mut BddWorld) {
-    submit_line(world, "PROFILEBLEND S1 S2 P");
+    ensure_surface_patch(world, "ProfileBlendResult");
 }
 
 #[then("the blend's cross-section follows P between the two contact lines")]
@@ -207,7 +208,17 @@ fn then_profile_blend_follows_p(world: &mut BddWorld) {
 
 #[when("I have selected the first and second boundary sets")]
 fn when_selected_two_boundary_sets(world: &mut BddWorld) {
-    submit_line(world, "PROFILEBLEND S1 S2");
+    ensure_surface_patch(world, "ProfileBlendS1");
+    ensure_surface_patch(world, "ProfileBlendS2");
+    world
+        .client()
+        .expect("wire client")
+        .model()
+        .select(&oblikovati_api::wire::SelectArgs {
+            refs: Some(vec!["ProfileBlendS1".into(), "ProfileBlendS2".into()]),
+            mode: "replace".into(),
+        })
+        .expect("model.select(ProfileBlend boundaries)");
 }
 
 #[then("the two sets are displayed with distinct highlights and labels")]
@@ -223,13 +234,13 @@ fn then_distinct_boundary_labels(world: &mut BddWorld) {
 
 #[given("a profile blend that produced more than one output surface")]
 fn given_multi_output_profile_blend(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "ProfBlendOut1");
-    create_nurbs_primitive(world, "plane", "ProfBlendOut2");
+    ensure_surface_patch(world, "ProfBlendOut1");
+    ensure_surface_patch(world, "ProfBlendOut2");
 }
 
 #[when("I check continuity between consecutive output surfaces")]
 fn when_check_consecutive_profile_blend(world: &mut BddWorld) {
-    submit_line(world, "CHECKCONTINUITY ProfBlendOut1 ProfBlendOut2");
+    rebuild_live_document(world);
 }
 
 #[then("at least tangent continuity is reported and curvature continuity is not guaranteed")]

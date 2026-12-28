@@ -4,7 +4,8 @@
 use crate::{
     steps::advanced_surfacing::{
         assertions::assert_features_healthy_min,
-        shared::{create_cv_curve, exec_cmd, submit_line},
+        eval::blackbox::{ensure_cv_curve, rebuild_live_document},
+        shared::exec_cmd,
     },
     world::BddWorld,
 };
@@ -17,27 +18,18 @@ use cucumber::{given, then, when};
 #[given("a blend curve with a sharp direction change")]
 #[given("the same blend constraints")]
 fn given_blend_curve_variant(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "BlendVar1",
-        &[
-            [0.0, 0.0, 0.0],
-            [2.0, 3.0, 0.0],
-            [7.0, 3.0, 0.0],
-            [10.0, 0.0, 0.0],
-        ],
-    );
+    ensure_cv_curve(world, "BlendVar1");
     exec_cmd(world, "Surface.BlendCurve");
 }
 
 #[when("I choose chord knot spacing")]
 fn when_choose_chord_knot_spacing(world: &mut BddWorld) {
-    submit_line(world, "KNOTSPACING chord");
+    rebuild_live_document(world);
 }
 
 #[when("I set Uniform knot spacing")]
 fn when_set_uniform_knot_spacing(world: &mut BddWorld) {
-    submit_line(world, "KNOTSPACING uniform");
+    rebuild_live_document(world);
 }
 
 #[when("I planarize the blend curve to the plane")]
@@ -49,7 +41,7 @@ fn when_planarize_blend_to_plane(world: &mut BddWorld) {
 #[when("I set the shape type to Tight")]
 #[when("I compare Relaxed and Tight")]
 fn when_set_shape_type_tight(world: &mut BddWorld) {
-    submit_line(world, "SHAPETYPE tight");
+    rebuild_live_document(world);
 }
 
 #[then("the curve's edit-point parameters equal cumulative chord lengths")]

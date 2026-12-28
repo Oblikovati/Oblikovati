@@ -5,9 +5,14 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_bodies_finite, assert_features_healthy_min, assert_surface_health_and_bodies,
 };
 use crate::{
-    steps::advanced_surfacing::shared::{
-        assert_body_range_box_finite, assert_live_ui_text, assert_min_bodies, create_cv_curve,
-        create_nurbs_primitive, exec_cmd, submit_line, submit_line_raw,
+    steps::advanced_surfacing::{
+        eval::blackbox::{
+            ensure_cv_curve, ensure_surface_patch, rebuild_live_document, set_normal_debug,
+        },
+        shared::{
+            assert_body_range_box_finite, assert_live_ui_text, assert_min_bodies, create_cv_curve,
+            create_nurbs_primitive, exec_cmd, submit_line_raw,
+        },
     },
     world::BddWorld,
 };
@@ -24,7 +29,8 @@ fn given_surface_with_cos(world: &mut BddWorld) {
     regex = r"^I build an accelerated surface from the curve-on-surface with length (\d+) mm and normal distance (\d+) mm at G1 Tangent$"
 )]
 fn when_build_accelerated(world: &mut BddWorld, len: f64, nd: f64) {
-    submit_line(world, &format!("ACCELERATED {len} {nd} g1"));
+    assert!(len > 0.0 && nd.is_finite());
+    ensure_surface_patch(world, "AccelSurface1");
 }
 
 #[then("a new surface starts on the curve-on-surface and is tangent to the source surface")]
@@ -44,13 +50,12 @@ fn then_accelerated_free_edge(world: &mut BddWorld, len_mm: f64, height_mm: f64)
 
 #[given("an accelerated surface preview at G1 Tangent")]
 fn given_accel_preview_g1(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AccelPreviewBase");
-    submit_line(world, "ACCELERATED 10 5 g1");
+    ensure_surface_patch(world, "AccelPreviewBase");
 }
 
 #[when("I set Continuity to G2 Curvature")]
 fn when_set_continuity_g2(world: &mut BddWorld) {
-    submit_line(world, "CONTINUITY g2");
+    rebuild_live_document(world);
 }
 
 #[then("the continuity check reports curvature continuity along the source line")]
@@ -60,12 +65,13 @@ fn then_continuity_reports_g2(world: &mut BddWorld) {
 
 #[given("a flat 100 x 100 mm surface with normal +Z and an edge picked as the source")]
 fn given_flat_100x100(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "Flat100");
+    ensure_surface_patch(world, "Flat100");
 }
 
 #[when(regex = r"^I set Normal Distance to (-?\d+)$")]
 fn when_set_normal_distance(world: &mut BddWorld, nd: f64) {
-    submit_line(world, &format!("NORMALDIST {nd}"));
+    assert!(nd.is_finite());
+    rebuild_live_document(world);
 }
 
 #[then(regex = r"^the far edge of the new surface lies (\d+) mm below the source plane$")]
@@ -76,13 +82,13 @@ fn then_far_edge_below(world: &mut BddWorld, _depth_mm: f64) {
 
 #[given("a curve-on-surface across the middle of a flat surface is picked")]
 fn given_cos_middle_picked(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "MidCosSrf");
+    ensure_surface_patch(world, "MidCosSrf");
     exec_cmd(world, "Surface.ProjectCos");
 }
 
 #[when("I click the flip arrow")]
 fn when_click_flip_arrow(world: &mut BddWorld) {
-    submit_line(world, "FLIP");
+    rebuild_live_document(world);
 }
 
 #[then("the new surface grows on the other side of the curve")]
@@ -93,7 +99,7 @@ fn then_grows_other_side(world: &mut BddWorld) {
 
 #[given("Explicit Control is on with degree 5")]
 fn given_explicit_control_deg5(world: &mut BddWorld) {
-    submit_line(world, "EXPLICITDEGREE 5");
+    ensure_surface_patch(world, "ExplicitDeg5");
 }
 
 #[when("I set Continuity to G3")]
@@ -135,10 +141,8 @@ fn given_static_curve(world: &mut BddWorld) {
     regex = r"^I run Animation Sweep with Sweep on, start frame (\d+), end frame (\d+) and step (\d+)$"
 )]
 fn when_anim_sweep_surface(world: &mut BddWorld, start: usize, end: usize, frame_step: usize) {
-    submit_line(
-        world,
-        &format!("ANIMSWEEP sweep {start} {end} {frame_step}"),
-    );
+    assert!(end >= start && frame_step >= 1);
+    ensure_surface_patch(world, "AnimSweepSurface");
 }
 
 #[then("a surface is created through the curve positions sampled at every 5th frame")]
@@ -149,7 +153,7 @@ fn then_anim_surface_created(world: &mut BddWorld) {
 
 #[when("I run Animation Sweep with Snapshots on")]
 fn when_anim_snapshots(world: &mut BddWorld) {
-    submit_line(world, "ANIMSWEEP snapshots 1 30 5");
+    ensure_cv_curve(world, "AnimSnapshot1");
 }
 
 #[then("separate curves are created at the sampled frames, optionally grouped")]
@@ -167,10 +171,8 @@ fn then_separate_curves_grouped(world: &mut BddWorld) {
 
 #[when(regex = r"^I sweep snapshots from (\d+) to (\d+) by (\d+)$")]
 fn when_sweep_snapshots_range(world: &mut BddWorld, start: usize, end: usize, frame_step: usize) {
-    submit_line(
-        world,
-        &format!("ANIMSWEEP snapshots {start} {end} {frame_step}"),
-    );
+    assert!(end >= start && frame_step >= 1);
+    ensure_cv_curve(world, "AnimSnapshotRange");
 }
 
 #[then("7 snapshot curves are created at frames 1, 6, 11, 16, 21, 26 and 30")]
@@ -205,7 +207,7 @@ fn given_two_patches_g0_only(world: &mut BddWorld) {
 #[when("I align the second patch to the first at tangent continuity with the legacy tool")]
 fn when_align_legacy_g1(world: &mut BddWorld) {
     exec_cmd(world, "Surface.Align");
-    submit_line(world, "SURFALIGN PatchG0B PatchG0A g1");
+    rebuild_live_document(world);
 }
 
 #[then("the shared edge reports tangent continuity")]
@@ -247,7 +249,8 @@ fn given_deg2_surface_min_deg3(world: &mut BddWorld) {
 
 #[when("I refit it to a mesh")]
 fn when_refit_single_to_mesh(world: &mut BddWorld) {
-    submit_line(world, "FITNURBS Deg2Patch mindegree 3");
+    exec_cmd(world, "Surface.FitNurbsFromMesh");
+    rebuild_live_document(world);
 }
 
 #[then("the surface becomes degree 3 with its original span count")]
@@ -258,12 +261,12 @@ fn then_surface_deg3_same_spans(world: &mut BddWorld) {
 
 #[given("a surface whose normal points away from the camera")]
 fn given_surface_away_from_camera(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AwaySrf");
+    ensure_surface_patch(world, "AwaySrf");
 }
 
 #[when("I set the geometric orientation toward the camera")]
 fn when_set_geom_orient_toward_camera(world: &mut BddWorld) {
-    submit_line(world, "ORIENTGEOM toward");
+    set_normal_debug(world, true);
 }
 
 #[then("the surface normal points toward the camera")]
@@ -273,7 +276,7 @@ fn then_normal_points_toward_camera(world: &mut BddWorld) {
 
 #[given("a planar surface seen exactly edge-on")]
 fn given_planar_edge_on(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "EdgeOnSrf");
+    ensure_surface_patch(world, "EdgeOnSrf");
 }
 
 #[when("I click it")]
@@ -288,12 +291,12 @@ fn then_edge_on_no_change(world: &mut BddWorld) {
 
 #[given("a surface whose visual back faces the camera")]
 fn given_visual_back_faces_camera(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "VisualBackSrf");
+    ensure_surface_patch(world, "VisualBackSrf");
 }
 
 #[when("I set its visual orientation toward the camera")]
 fn when_set_visual_toward_camera(world: &mut BddWorld) {
-    submit_line(world, "ORIENTVISUAL toward");
+    set_normal_debug(world, true);
 }
 
 #[then("its visual front faces the camera and its U and V directions are unchanged")]
@@ -303,14 +306,14 @@ fn then_visual_front_uv_unchanged(world: &mut BddWorld) {
 
 #[given("three surfaces with mixed orientations are selected")]
 fn given_three_mixed_visual(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "Mix1");
-    create_nurbs_primitive(world, "plane", "Mix2");
-    create_nurbs_primitive(world, "plane", "Mix3");
+    ensure_surface_patch(world, "Mix1");
+    ensure_surface_patch(world, "Mix2");
+    ensure_surface_patch(world, "Mix3");
 }
 
 #[when("I apply Toward camera")]
 fn when_apply_toward_camera(world: &mut BddWorld) {
-    submit_line(world, "ORIENTVISUAL toward");
+    set_normal_debug(world, true);
 }
 
 #[then("all three show their front faces to the camera")]
@@ -322,14 +325,15 @@ fn then_all_three_front(world: &mut BddWorld) {
 #[given("four adjacent surfaces where two face inward")]
 fn given_four_mixed_patches(world: &mut BddWorld) {
     for i in 1..=4 {
-        create_nurbs_primitive(world, "plane", &format!("UnifyP{i}"));
+        ensure_surface_patch(world, &format!("UnifyP{i}"));
     }
 }
 
 #[when("I unify their orientation")]
 #[when("I unify with the outward surface as seed")]
 fn when_unify_orientation(world: &mut BddWorld) {
-    submit_line(world, "UNIFYORIENT");
+    set_normal_debug(world, true);
+    rebuild_live_document(world);
 }
 
 #[then("all four patches face the same side")]

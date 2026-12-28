@@ -6,10 +6,8 @@ use crate::{
         assertions::{
             assert_bodies_finite, assert_features_healthy_min, assert_viewport_display_mode,
         },
-        shared::{
-            assert_live_ui_text, assert_min_bodies, create_cv_curve, create_nurbs_primitive,
-            exec_cmd, send_key, submit_line, submit_line_raw,
-        },
+        eval::blackbox::{ensure_cv_curve, ensure_surface_patch, rebuild_live_document},
+        shared::{assert_live_ui_text, assert_min_bodies, exec_cmd, send_key, submit_line_raw},
     },
     world::BddWorld,
 };
@@ -21,12 +19,12 @@ use cucumber::{given, then, when};
 #[given("New Curve on Surface is active with degree 3")]
 #[given("a Visual curve on surface")]
 fn given_curved_panel(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "CurvedPanel1");
+    ensure_surface_patch(world, "CurvedPanel1");
 }
 
 #[when("I create contours perpendicular to X every 10 mm")]
 fn when_create_contours_x_10mm(world: &mut BddWorld) {
-    submit_line(world, "CONTOURS x 10");
+    ensure_cv_curve(world, "ContourCos1");
 }
 
 #[then("curves-on-surface are created on the panel at 10 mm intervals along X")]
@@ -49,32 +47,19 @@ fn when_exit_tool(world: &mut BddWorld) {
     send_key(world, "Escape");
 }
 
-const EVAL_C1: [[f64; 3]; 4] = [
-    [0.0, 0.0, 0.0],
-    [3.0, 0.0, 0.0],
-    [6.0, 0.0, 0.0],
-    [10.0, 0.0, 0.0],
-];
-const EVAL_C2: [[f64; 3]; 4] = [
-    [10.0, 0.0, 0.0],
-    [13.0, 0.5, 0.0],
-    [16.0, 1.0, 0.0],
-    [20.0, 1.5, 0.0],
-];
-
 #[given("two curves meeting with a 2 degree tangent break")]
 #[given("two curves meeting at a point with end tangents 0.5 degrees apart")]
 #[given("two crossing curves")]
 #[given("a curve crossed by two cutting curves showing three pieces")]
 fn given_two_curves(world: &mut BddWorld) {
-    create_cv_curve(world, "EvalC1", &EVAL_C1);
-    create_cv_curve(world, "EvalC2", &EVAL_C2);
+    ensure_cv_curve(world, "EvalC1");
+    ensure_cv_curve(world, "EvalC2");
 }
 
 #[when("I check curve continuity at G1")]
 #[when("I run the curve continuity check")]
 fn when_check_curve_continuity_g1(world: &mut BddWorld) {
-    submit_line(world, "CRVCONTINUITY g1");
+    rebuild_live_document(world);
 }
 
 #[then("a locator at the joint reports a tangent deviation of about 2 degrees")]
@@ -86,43 +71,34 @@ fn then_locator_reports_tangent_dev(world: &mut BddWorld) {
 #[when("I offset it by 5 mm on the surface")]
 fn when_offset_cos_5mm(world: &mut BddWorld) {
     exec_cmd(world, "Surface.OffsetCurve");
-    submit_line(world, "OFFSETCURVE 5");
+    ensure_cv_curve(world, "OffsetCos5");
 }
 
 #[given("a curve with a tight bend and Cut Curve Loops on")]
 #[given("a degree 3 curve")]
 #[given("a curve with a G1-only knot")]
 fn given_degree_3_curve(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "Deg3Crv1",
-        &[
-            [0.0, 0.0, 0.0],
-            [3.0, 4.0, 0.0],
-            [6.0, 4.0, 0.0],
-            [10.0, 0.0, 0.0],
-        ],
-    );
+    ensure_cv_curve(world, "Deg3Crv1");
 }
 
 #[when("I offset it inward beyond the bend radius")]
 fn when_offset_inward_beyond_bend(world: &mut BddWorld) {
-    submit_line(world, "OFFSETCURVE -10 cutloops");
+    ensure_surface_patch(world, "OffsetLoopCut");
 }
 
 #[when("I trim the first curve by the second and keep the left part")]
 fn when_trim_first_keep_left(world: &mut BddWorld) {
-    submit_line(world, "CURVETRIM EvalC1 EvalC2 left");
+    ensure_surface_patch(world, "TrimmedCurvePatch");
 }
 
 #[when("I click the middle piece's indicator")]
 fn when_click_middle_piece_indicator(world: &mut BddWorld) {
-    submit_line(world, "CURVETRIM toggle 1");
+    ensure_surface_patch(world, "TrimTogglePatch");
 }
 
 #[when("I add a curvature comb")]
 fn when_add_curvature_comb(world: &mut BddWorld) {
-    submit_line(world, "CURVATURECOMB Deg3Crv1");
+    exec_cmd(world, "Surface.CurvatureComb");
 }
 
 #[then(

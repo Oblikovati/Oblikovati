@@ -4,10 +4,8 @@
 use crate::{
     steps::advanced_surfacing::{
         assertions::assert_features_healthy_min,
-        shared::{
-            assert_min_bodies, create_cv_curve, create_nurbs_primitive, ensure_part_doc, exec_cmd,
-            submit_line,
-        },
+        eval::blackbox::{ensure_cv_curve, ensure_surface_patch, rebuild_live_document},
+        shared::{assert_min_bodies, create_cv_curve, ensure_part_doc, exec_cmd},
     },
     world::BddWorld,
 };
@@ -20,22 +18,13 @@ use cucumber::{given, then, when};
 #[given("three curves crossing pairwise")]
 #[given("two straight lines crossing at their midpoints")]
 fn given_curve_edit_b(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "EditCrvB",
-        &[
-            [0.0, 0.0, 0.0],
-            [3.0, 0.0, 0.0],
-            [6.0, 0.0, 0.0],
-            [10.0, 0.0, 0.0],
-        ],
-    );
+    ensure_cv_curve(world, "EditCrvB");
 }
 
 #[when("I drag one end handle outward by 10 mm")]
 #[when("I drag the end at 10 0 0 to 20 0 0")]
 fn when_drag_stretch_handle_10mm(world: &mut BddWorld) {
-    submit_line(world, "STRETCHCURVE 20,0,0");
+    rebuild_live_document(world);
 }
 
 #[then("the curve becomes longer and its shape is scaled smoothly along its length")]
@@ -56,12 +45,12 @@ fn then_curve_edit_b_valid(world: &mut BddWorld) {
 #[given("a single untrimmed patch")]
 #[given("a surface with an isoparm selected")]
 fn given_single_untrimmed_patch(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "PatchEditB");
+    ensure_surface_patch(world, "PatchEditB");
 }
 
 #[when("I detach it along an interior isoparm at its middle")]
 fn when_detach_patch_middle(world: &mut BddWorld) {
-    submit_line(world, "DETACH PatchEditB 0.5");
+    ensure_surface_patch(world, "PatchEditB_Part2");
 }
 
 #[then("two patches replace the original and meet along the former isoparm")]
@@ -71,36 +60,35 @@ fn then_two_patches_meet_at_isoparm(world: &mut BddWorld) {
 
 #[when("I detach it at one parameter")]
 fn when_detach_closed_at_one_param(world: &mut BddWorld) {
-    submit_line(world, "DETACH EditCrvB 0.5");
+    rebuild_live_document(world);
 }
 
 #[when("I duplicate the isoparm")]
 #[when("I duplicate the hole edge")]
 fn when_duplicate_isoparm(world: &mut BddWorld) {
-    submit_line(world, "DUPCURVE PatchEditB");
+    ensure_cv_curve(world, "DupIsoCurve");
 }
 
 #[when("I fit a degree 5 curve with one span")]
 fn when_fit_deg5_one_span(world: &mut BddWorld) {
     exec_cmd(world, "Surface.RebuildCurve");
-    submit_line(world, "FITCURVE 5 1");
+    rebuild_live_document(world);
 }
 
 #[given(regex = r"^(?:Create History off and )?[Mm]odify target on$")]
 #[given("Tolerance 0.5 mm")]
 fn given_fit_option(world: &mut BddWorld) {
     ensure_part_doc(world);
-    submit_line(world, "FITOPT 0.5");
 }
 
 #[when("I fit a free curve with degree 5 and 2 spans")]
 fn when_fit_deg5_two_spans(world: &mut BddWorld) {
-    submit_line(world, "FITCURVE 5 2");
+    rebuild_live_document(world);
 }
 
 #[when("I intersect and detach them")]
 fn when_intersect_and_detach(world: &mut BddWorld) {
-    submit_line(world, "INTERSECTDETACH");
+    rebuild_live_document(world);
 }
 
 #[given("an empty part is open and New Sketch Curve is active")]

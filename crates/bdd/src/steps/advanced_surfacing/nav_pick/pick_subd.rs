@@ -6,8 +6,8 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_selection_at_least, assert_surface_health_and_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_selection_count, clear_live_selection, ensure_cv_curve, ensure_part_doc,
-    ensure_subd_body, ensure_surface_patch,
+    assert_selection_count, clear_live_selection, ensure_cv_curve, ensure_subd_body,
+    ensure_surface_patch,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};

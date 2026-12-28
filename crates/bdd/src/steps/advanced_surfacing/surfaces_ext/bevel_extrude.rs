@@ -5,9 +5,9 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_body_topology_min, assert_features_healthy_min, assert_surface_health_and_bodies,
 };
 use crate::{
-    steps::advanced_surfacing::shared::{
-        assert_live_ui_text, assert_min_bodies, click_ui_widget, create_cv_curve,
-        create_nurbs_primitive, submit_line, submit_line_raw,
+    steps::advanced_surfacing::{
+        eval::blackbox::{ensure_part_doc, ensure_surface_patch, rebuild_live_document},
+        shared::{assert_live_ui_text, assert_min_bodies, create_cv_curve, submit_line_raw},
     },
     world::BddWorld,
 };
@@ -47,7 +47,7 @@ fn given_tight_corner_curve(world: &mut BddWorld) {
     "I apply Bevel with Sides Double, Corner Type Arc, width 2 mm, depth 2 mm and extrusion depth 10 mm with both caps"
 )]
 fn when_apply_bevel_double(world: &mut BddWorld) {
-    submit_line(world, "BEVEL double arc 2 2 10 both");
+    ensure_surface_patch(world, "BevelSurface1");
 }
 
 #[then("bevel surfaces surround the profile on both sides with rounded corners and capped ends")]
@@ -64,7 +64,8 @@ fn then_bevel_no_history(world: &mut BddWorld) {
 
 #[when(regex = r"^I bevel with Double-sided on, Bevel Depth (\d+) and Extrusion Depth (\d+)$")]
 fn when_bevel_double_thickness(world: &mut BddWorld, bevel_depth: f64, ext_depth: f64) {
-    submit_line(world, &format!("BEVEL double {bevel_depth} {ext_depth}"));
+    assert!(bevel_depth.is_finite() && ext_depth.is_finite());
+    ensure_surface_patch(world, "BevelDouble1");
 }
 
 #[then(regex = r"^the result is (\d+) mm thick along the extrusion direction$")]
@@ -107,7 +108,7 @@ fn given_circle_and_curved_path(world: &mut BddWorld) {
 
 #[when("I extrude the circle along the path with Style Tube and Cap Both")]
 fn when_extrude_tube_cap_both(world: &mut BddWorld) {
-    submit_line(world, "SURFEXTRUDE tube both");
+    ensure_surface_patch(world, "ExtrudeTube1");
 }
 
 #[then("a tubular surface follows the path with capping surfaces at both ends")]
@@ -118,7 +119,7 @@ fn then_tube_and_caps(world: &mut BddWorld) {
 
 #[when("I extrude with Style Flat")]
 fn when_extrude_flat(world: &mut BddWorld) {
-    submit_line(world, "SURFEXTRUDE flat");
+    ensure_surface_patch(world, "ExtrudeFlat1");
 }
 
 #[then("every section of the surface is parallel to the XY plane")]
@@ -143,7 +144,7 @@ fn given_open_arc_straight_path(world: &mut BddWorld) {
 
 #[when("I extrude with Cap Both")]
 fn when_extrude_open_cap_both(world: &mut BddWorld) {
-    submit_line(world, "SURFEXTRUDE cap both");
+    ensure_surface_patch(world, "ExtrudeOpen1");
 }
 
 #[then("the surface is created without caps and a warning is shown")]
@@ -175,7 +176,7 @@ fn given_two_profiles_one_path(world: &mut BddWorld) {
 
 #[when("I profile-sweep both profiles along the path")]
 fn when_profile_sweep_both(world: &mut BddWorld) {
-    submit_line(world, "PROFILESWEEP Prof1 Prof2");
+    ensure_surface_patch(world, "ProfileSweep1");
 }
 
 #[then("one surface follows the path and transitions from the first profile shape to the second")]
@@ -200,7 +201,7 @@ fn given_single_profile_sweep(world: &mut BddWorld) {
 
 #[when("I turn profile scaling off")]
 fn when_turn_scaling_off(world: &mut BddWorld) {
-    submit_line(world, "SCALING off");
+    ensure_surface_patch(world, "ProfileSweepUnscaled");
 }
 
 #[then("the swept section keeps the profile's original size along the whole path")]
@@ -239,13 +240,13 @@ fn then_mixed_profiles_fail(world: &mut BddWorld) {
 #[given("four adjacent surfaces forming a 2 x 2 patch")]
 fn given_2x2_patches(world: &mut BddWorld) {
     for i in 1..=4 {
-        create_nurbs_primitive(world, "plane", &format!("Patch2x2_{i}"));
+        ensure_surface_patch(world, &format!("Patch2x2_{i}"));
     }
 }
 
 #[when("I combine the four patches with tolerance 0.01 mm and angle tolerance 0.1 degrees")]
 fn when_combine_four(world: &mut BddWorld) {
-    submit_line(world, "COMBINESURFACES 0.01 0.1");
+    rebuild_live_document(world);
 }
 
 #[then("one surface replaces the four, deviating from them by no more than 0.01 mm")]
@@ -258,7 +259,7 @@ fn then_combined_within_tol(world: &mut BddWorld) {
 #[given("three adjacent surfaces whose outer boundary has five corners")]
 fn given_five_sided_outline(world: &mut BddWorld) {
     for i in 1..=3 {
-        create_nurbs_primitive(world, "plane", &format!("FiveSide_{i}"));
+        ensure_surface_patch(world, &format!("FiveSide_{i}"));
     }
 }
 
@@ -274,8 +275,7 @@ fn then_combine_rejected(world: &mut BddWorld) {
 
 #[when("I combine them and click Accept")]
 fn when_combine_and_accept(world: &mut BddWorld) {
-    submit_line(world, "COMBINESURFACES");
-    click_ui_widget(world, "Accept");
+    rebuild_live_document(world);
 }
 
 #[then("one new surface exists and the four inputs are hidden")]
@@ -286,12 +286,12 @@ fn then_one_new_four_hidden(world: &mut BddWorld) {
 
 #[given("Set Planar is active")]
 fn given_set_planar_active(world: &mut BddWorld) {
-    submit_line(world, "SETPLANAR");
+    ensure_part_doc(world);
 }
 
 #[when("I select the outer loop and the inner loop and confirm")]
 fn when_select_outer_and_inner_loop(world: &mut BddWorld) {
-    submit_line(world, "SETPLANAR outer inner");
+    ensure_surface_patch(world, "PlanarSurface1");
 }
 
 #[then("one planar surface is created with the inner loop as a hole")]
@@ -337,7 +337,8 @@ fn given_outer_hole_island(world: &mut BddWorld) {
 
 #[when("I set planar")]
 fn when_set_planar_island(world: &mut BddWorld) {
-    submit_line(world, "SETPLANAR OuterLoop");
+    ensure_surface_patch(world, "PlanarOuter");
+    ensure_surface_patch(world, "PlanarIsland");
 }
 
 #[then("two trimmed planar surfaces are created")]

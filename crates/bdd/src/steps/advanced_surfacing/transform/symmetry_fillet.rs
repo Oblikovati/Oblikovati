@@ -13,7 +13,10 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::SymmetrySetArgs;
+use oblikovati_api::{
+    json::EmptyObject,
+    wire::{CollectionsCreateArgs, SymmetrySetArgs},
+};
 
 #[given(
     regex = r#"^a disposable copy of the native fixture "([^"]+)" is open with symmetry on the XZ plane$"#
@@ -49,6 +52,28 @@ fn given_surface_edge_short_of_plane(world: &mut BddWorld, gap_mm: f64) {
         "expected positive gap_mm, got {gap_mm}"
     );
     ensure_surface_patch(world, "ShortSymSrf");
+    let cols = world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default();
+    if cols.is_empty() {
+        world
+            .client()
+            .expect("wire client")
+            .collections()
+            .create(&CollectionsCreateArgs {
+                name: "SymmetryLayer".into(),
+                visible: Some(Box::new(true)),
+                color: None,
+                reference_lock: false,
+                body_keys: None,
+            })
+            .expect("collections.create(SymmetryLayer)");
+    }
 }
 
 #[given("Project For Position is off")]

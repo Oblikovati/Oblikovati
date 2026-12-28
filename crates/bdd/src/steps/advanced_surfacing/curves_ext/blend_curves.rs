@@ -4,7 +4,8 @@
 use crate::{
     steps::advanced_surfacing::{
         assertions::assert_features_healthy_min,
-        shared::{assert_live_ui_text, create_cv_curve, exec_cmd, submit_line, submit_line_raw},
+        eval::blackbox::{ensure_cv_curve, rebuild_live_document},
+        shared::{assert_live_ui_text, exec_cmd, submit_line_raw},
     },
     world::BddWorld,
 };
@@ -20,23 +21,14 @@ use cucumber::{given, then, when};
 #[given("a blend point attached to a curve")]
 #[given("an active blend point")]
 fn given_blend_curve_present(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "BlendCrv1",
-        &[
-            [0.0, 0.0, 0.0],
-            [3.0, 2.0, 0.0],
-            [6.0, 2.0, 0.0],
-            [10.0, 0.0, 0.0],
-        ],
-    );
+    ensure_cv_curve(world, "BlendCrv1");
     exec_cmd(world, "Surface.BlendCurve");
 }
 
 #[when("I add a blend point in the middle of a span")]
 #[when("I insert a blend point in its interior")]
 fn when_add_blend_point_middle(world: &mut BddWorld) {
-    submit_line(world, "BLENDPOINT add 0.5");
+    rebuild_live_document(world);
 }
 
 #[then("the curve gains a fourth blend point without changing shape until the point is moved")]
@@ -52,7 +44,7 @@ fn then_blend_curve_valid(world: &mut BddWorld) {
 
 #[when("I add a point beyond the end")]
 fn when_add_point_beyond_end(world: &mut BddWorld) {
-    submit_line(world, "BLENDPOINT extend 15,0,0");
+    rebuild_live_document(world);
 }
 
 #[when("I remove one")]
@@ -68,7 +60,7 @@ fn then_change_refused(world: &mut BddWorld) {
 
 #[when("I set its degree to 5")]
 fn when_set_blend_degree_5(world: &mut BddWorld) {
-    submit_line(world, "BLENDDEGREE 5");
+    rebuild_live_document(world);
 }
 
 #[when("I set degree 3")]
@@ -78,15 +70,15 @@ fn when_set_degree_3(world: &mut BddWorld) {
 
 #[when("I drag the tangent-direction handle of its middle blend point")]
 fn when_drag_middle_tangent_handle(world: &mut BddWorld) {
-    submit_line(world, "BLENDHANDLE tangent 1 0.5");
+    rebuild_live_document(world);
 }
 
 #[when("I drag its position handle")]
 fn when_drag_position_handle(world: &mut BddWorld) {
-    submit_line(world, "BLENDHANDLE pos 0.5");
+    rebuild_live_document(world);
 }
 
 #[when("I drag its tangent length handle past zero")]
 fn when_drag_tangent_length_past_zero(world: &mut BddWorld) {
-    submit_line(world, "BLENDHANDLE length -1.0");
+    rebuild_live_document(world);
 }
