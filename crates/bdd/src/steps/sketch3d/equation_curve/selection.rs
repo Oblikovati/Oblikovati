@@ -25,7 +25,7 @@ use oblikovati_api::{
 fn start_equation_curve_in_sketch1(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
     let _ = world.click_widget_with_role("3D Sketch", "tab");
-    click_control(world, "Equation Curve");
+    crate::steps::sketch3d::constraint_ops::click_panel_button(world, "Draw", "Equation Curve");
 }
 
 #[given("the user enters Cartesian x(t)=20*t, y(t)=0 and z(t)=20*t with t from 0 to 1")]
@@ -394,19 +394,26 @@ fn equation_curve_remains_unselected_color(world: &mut BddWorld) {
 fn select_curve_body_and_click_construction(world: &mut BddWorld) {
     aim_eq_interior(world);
     click_aimed_center(world);
-    click_control(world, "Construction");
+    crate::steps::sketch3d::constraint_ops::click_panel_button(world, "Format", "Construction");
 }
 
 #[then("the selected curve changes to construction format without moving")]
 fn selected_curve_changes_to_construction(world: &mut BddWorld) {
-    let eq = entities(world)
-        .into_iter()
-        .find(|e| e.kind == SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref())
-        .expect("equation curve entity");
-    assert!(
-        eq.construction,
-        "expected equation curve to be construction"
-    );
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
+    loop {
+        let eq = entities(world)
+            .into_iter()
+            .find(|e| e.kind == SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref())
+            .expect("equation curve entity");
+        if eq.construction {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "expected equation curve to be construction"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
 }
 
 #[when("the user clicks empty viewport space and then clicks the construction curve body")]
@@ -430,17 +437,27 @@ fn marking_menu_shows_construction_checked_and_edit(world: &mut BddWorld) {
 
 #[when("the user chooses Construction from the marking menu")]
 fn choose_construction_from_marking_menu(world: &mut BddWorld) {
-    click_control(world, "Construction");
+    world
+        .click_widget_with_role("Construction", "list item")
+        .or_else(|_| world.click_widget("Construction"))
+        .expect("click Construction in marking menu");
 }
 
 #[then("the selected equation curve returns to ordinary format at the same location")]
 fn equation_curve_returns_to_ordinary_format(world: &mut BddWorld) {
-    let eq = entities(world)
-        .into_iter()
-        .find(|e| e.kind == SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref())
-        .expect("equation curve entity");
-    assert!(
-        !eq.construction,
-        "expected equation curve to return to ordinary format"
-    );
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
+    loop {
+        let eq = entities(world)
+            .into_iter()
+            .find(|e| e.kind == SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref())
+            .expect("equation curve entity");
+        if !eq.construction {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "expected equation curve to return to ordinary format"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
 }
