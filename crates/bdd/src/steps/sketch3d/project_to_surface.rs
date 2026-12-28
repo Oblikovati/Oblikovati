@@ -124,7 +124,11 @@ fn when_click_face_on_solid1(world: &mut BddWorld) {
 fn when_click_visible_3d_curve(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     let (a, b) = super::constraint_ops::first_line_endpoints(world, sid);
-    let mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5];
+    let mid = [
+        (a[0] + b[0]) * 0.5,
+        (a[1] + b[1]) * 0.5,
+        (a[2] + b[2]) * 0.5,
+    ];
     super::constraint_ops::set_camera_view(
         world,
         [mid[0], mid[1], mid[2] + 12.0],

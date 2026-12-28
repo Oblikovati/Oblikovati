@@ -352,7 +352,9 @@ fn entity_click_target(ent: &Sketch3DEntityInfo) -> Option<[f64; 3]> {
         (Some(center), Some(start)) if ent.kind == "arc" => middle_of_arc(center, start, third?),
         (Some(a0), Some(a1)) if ent.kind == "helical" => {
             let s = third?;
-            Some(std::array::from_fn(|i| 0.5 * (a0[i] + a1[i]) - (s[i] - a0[i])))
+            Some(std::array::from_fn(|i| {
+                0.5 * (a0[i] + a1[i]) - (s[i] - a0[i])
+            }))
         }
         (Some(a), Some(b))
             if ent.kind == "line" || (ent.kind == "includedCurve" && third.is_none()) =>

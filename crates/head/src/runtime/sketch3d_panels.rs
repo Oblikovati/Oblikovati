@@ -71,11 +71,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(kind) = self.sketch3d_panels.active_panel() else {
             return false;
         };
-        if self.dismiss_sketch3d_error_edit(field_id) {
-            return true;
-        }
-        if kind == Sketch3DPanelKind::HelicalCurve && field_id == "helixAddRow" {
-            self.sync_helical_curve_fields(kind, field_id, "");
+        if self.try_handle_sketch3d_button_edit(kind, field_id) {
             return true;
         }
         let panel = self.shell.property_panel_mut();
@@ -163,11 +159,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } = &action
         {
             self.sync_sketch3d_pick_panel(*kind, target_id.as_deref(), *pick_count);
-            if matches!(target_id.as_deref(), Some("faces" | "excludeFaces" | "face"))
-                && entity.starts_with("face:")
-            {
-                self.note_panel_face_pick(*kind);
-            }
+            self.maybe_note_panel_face_pick(*kind, target_id.as_deref(), entity);
         }
         Some((action, target_id))
     }

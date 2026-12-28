@@ -138,9 +138,8 @@ pub(super) fn draw_quantity_input(
     else {
         return false;
     };
-    let enabled = !fields.disabled.contains(id);
     let meta = (id.as_str(), label.as_str(), *dimension, *parameter_menu);
-    render_quantity_input(ui, meta, expression, enabled, fields.parameters, events);
+    render_quantity_input(ui, meta, expression, fields, events);
     true
 }
 
@@ -148,19 +147,19 @@ fn render_quantity_input(
     ui: &Ui,
     (id, label, dimension, parameter_menu): (&str, &str, Dimension, bool),
     expression: &mut String,
-    enabled: bool,
-    parameters: &[(String, Dimension, String)],
+    fields: &FieldStates<'_>,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let button = if parameter_menu { fx_width(ui) } else { 0.0 };
     let width = field_width(ui, label, button);
+    let enabled = !fields.disabled.contains(id);
     if quantity_field(ui, (id, label), width, expression, enabled) {
         let val = PanelValue::Expression(expression.clone());
         events.push(PropertyPanelEvent::changed(id, val));
     }
     push_confirm(ui, events);
     if parameter_menu {
-        draw_parameter_menu(ui, (id, label, dimension), parameters, events);
+        draw_parameter_menu(ui, (id, label, dimension), fields.parameters, events);
     }
 }
 

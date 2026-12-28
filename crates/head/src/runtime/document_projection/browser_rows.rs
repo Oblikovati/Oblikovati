@@ -62,26 +62,18 @@ pub(super) fn sketches(
         .collect()
 }
 
+type SpatialChildEntry = (DocumentSketchId, String);
+type SpatialSketchEntry = (DocumentSketchId, bool, Vec<SpatialChildEntry>);
+
 /// The 3D sketches with their identities and child surface-curve rows; both lists are in document order.
 pub(super) fn spatial_sketches(
     infos: Vec<Sketch3DInfo>,
-    entries: &[(DocumentSketchId, bool, Vec<(DocumentSketchId, String)>)],
+    entries: &[SpatialSketchEntry],
 ) -> Vec<GuiBrowserSketch> {
     let mut rows = Vec::with_capacity(entries.len());
     for (info, (id, _, children)) in infos.into_iter().zip(entries) {
         let visible = info.visible;
-        rows.push(GuiBrowserSketch {
-            id: *id,
-            name: info.name.clone(),
-            visible,
-            consumed_by: None,
-            line_style: GuiSketchLineStyle {
-                color: hex_color(&info.color),
-                ..GuiSketchLineStyle::default()
-            },
-            dimensions_shown: info.dimensions_visible,
-            inspection: Ok(spatial_info(info)),
-        });
+        rows.push(spatial_sketch_row(*id, info));
         for (child_id, child_name) in children {
             rows.push(spatial_child_browser_row(*child_id, child_name, visible));
         }
@@ -89,11 +81,29 @@ pub(super) fn spatial_sketches(
     rows
 }
 
-fn spatial_child_browser_row(
-    id: DocumentSketchId,
-    name: &str,
-    visible: bool,
-) -> GuiBrowserSketch {
+fn spatial_sketch_row(id: DocumentSketchId, info: Sketch3DInfo) -> GuiBrowserSketch {
+    GuiBrowserSketch {
+        id,
+        name: info.name.clone(),
+        visible: info.visible,
+        consumed_by: None,
+        line_style: GuiSketchLineStyle {
+            color: hex_color(&info.color),
+            ..GuiSketchLineStyle::default()
+        },
+        dimensions_shown: info.dimensions_visible,
+        inspection: Ok(spatial_info(info)),
+    }
+}
+
+fn spatial_child_browser_row(id: DocumentSketchId, name: &str, visible: bool) -> GuiBrowserSketch {
+    let info = SketchInfo {
+        name: name.to_owned(),
+        plane: "3D".into(),
+        visible,
+        healthy: true,
+        ..SketchInfo::default()
+    };
     GuiBrowserSketch {
         id,
         name: name.to_owned(),
@@ -101,13 +111,7 @@ fn spatial_child_browser_row(
         consumed_by: None,
         line_style: GuiSketchLineStyle::default(),
         dimensions_shown: false,
-        inspection: Ok(SketchInfo {
-            name: name.to_owned(),
-            plane: "3D".into(),
-            visible,
-            healthy: true,
-            ..SketchInfo::default()
-        }),
+        inspection: Ok(info),
     }
 }
 

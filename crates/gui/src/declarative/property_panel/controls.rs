@@ -63,22 +63,34 @@ pub(super) fn draw_controls(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     for control in &mut section.controls {
-        let disabled = fields.disabled.contains(control.id());
-        let _state = ui.begin_disabled(disabled);
-        let _refused = fields.refusal_color(ui, control.id());
-        let is_drawn = draw_text_input(ui, control, fields, events)
-            || draw_quantity_input(ui, control, fields, events)
-            || draw_choice(ui, control, fields.lists, events);
-        if !is_drawn {
-            draw_control(ui, control, !disabled, active_selector, custom_drawer, events);
-        }
+        draw_one_control(
+            (ui, control, fields),
+            active_selector,
+            custom_drawer,
+            events,
+        );
+    }
+}
+
+fn draw_one_control(
+    (ui, control, fields): (&Ui, &mut PanelControlSpec, &FieldStates<'_>),
+    active: &mut Option<String>,
+    drawer: &mut Option<CustomViewDrawer<'_>>,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    let disabled = fields.disabled.contains(control.id());
+    let _state = ui.begin_disabled(disabled);
+    let _refused = fields.refusal_color(ui, control.id());
+    let drawn = draw_text_input(ui, control, fields, events)
+        || draw_quantity_input(ui, control, fields, events)
+        || draw_choice(ui, control, fields.lists, events);
+    if !drawn {
+        draw_control((ui, control, !disabled), active, drawer, events);
     }
 }
 
 fn draw_control(
-    ui: &Ui,
-    control: &mut PanelControlSpec,
-    enabled: bool,
+    (ui, control, enabled): (&Ui, &mut PanelControlSpec, bool),
     active_selector: &mut Option<String>,
     custom_drawer: &mut Option<CustomViewDrawer<'_>>,
     events: &mut Vec<PropertyPanelEvent>,

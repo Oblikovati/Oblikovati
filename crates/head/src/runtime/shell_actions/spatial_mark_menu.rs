@@ -80,10 +80,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Vec::new();
         };
         let mut rows = entity_menu_rows(self.workspace.spatial_entity_menu_flags(id, is_point));
-        if !is_point && self.is_included_curve(id) {
-            push_included_curve_rows(&mut rows);
+        if !is_point {
+            self.append_special_curve_rows(id, &mut rows);
         }
-        if !is_point && self.is_helical_curve(id) {
+        rows
+    }
+
+    fn append_special_curve_rows(&self, id: u64, rows: &mut Vec<GuiViewportMenuRow>) {
+        if self.is_included_curve(id) {
+            push_included_curve_rows(rows);
+        }
+        if self.is_helical_curve(id) {
             rows.insert(
                 0,
                 row(
@@ -98,7 +105,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 ));
             }
         }
-        rows
     }
 
     fn is_helical_curve(&self, id: u64) -> bool {
