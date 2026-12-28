@@ -19,22 +19,21 @@ fn contour_from_10mm_depth(world: &mut BddWorld) {
 #[when("the source extrusion depth is changed to 20 mm")]
 fn change_extrusion_depth_to_20mm(world: &mut BddWorld) {
     let client = world.client().expect("wire client");
-    if let Ok(params) = client.parameters().list() {
-        if let Some(p) = params
+    if let Ok(params) = client.parameters().list()
+        && let Some(p) = params
             .parameters
             .unwrap_or_default()
             .into_iter()
             .find(|p| p.expression.contains("10"))
-        {
-            let _ = client
-                .parameters()
-                .set(&oblikovati_api::wire::ParameterSetArgs {
-                    name: p.name,
-                    expression: "20 mm".into(),
-                    value_type: String::new(),
-                    kind: String::new(),
-                });
-        }
+    {
+        let _ = client
+            .parameters()
+            .set(&oblikovati_api::wire::ParameterSetArgs {
+                name: p.name,
+                expression: "20 mm".into(),
+                value_type: String::new(),
+                kind: String::new(),
+            });
     }
 }
 
