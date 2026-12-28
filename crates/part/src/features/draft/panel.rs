@@ -11,6 +11,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "faceRefs": input.faces("faces")?,
         "angle": input.expression("angle")?,
         "neutralPlane": plane,
+        "angleMode": input.choice("angle_mode")?.to_ascii_lowercase(),
     });
     if !input.picks("parting_plane")?.is_empty() {
         args["partingPlane"] = json!(input.plane_ref("parting_plane")?);
