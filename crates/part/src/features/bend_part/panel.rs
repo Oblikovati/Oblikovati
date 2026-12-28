@@ -26,6 +26,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
         size("angle", "Bend Angle", Dimension::Angle, "90 deg"),
         size("arc_length", "Arc Length", Dimension::Length, "15 mm"),
         toggle("flip", "Flip Direction", false),
+        toggle("bend_minimum", "Bend Minimum", true),
     ],
 )];
 
@@ -62,6 +63,7 @@ pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "flip": input.toggle("flip")?,
     });
     fill_bend_sizes(method, input, &mut args)?;
+    input.not_applicable(&["bend_minimum"]);
     Ok(PanelRequest::feature(featureargs::KIND_BEND_PART, args))
 }
 
