@@ -26,7 +26,7 @@ impl SketchDimensionNameReservations {
         for &sketch in restored.next_ordinals.keys() {
             require_sketch_namespace(sketch, sketch_mark)?;
         }
-        restored.restore_live_names(sketches, parameters, sketch_mark, saved.is_some())?;
+        restored.restore_live_names(sketches, parameters, sketch_mark, saved)?;
         Ok(restored)
     }
     fn restore_live_names(
@@ -34,12 +34,13 @@ impl SketchDimensionNameReservations {
         sketches: &DocumentSketches,
         parameters: &ParameterCollection<u64>,
         sketch_mark: u64,
-        explicit: bool,
+        saved: Option<&BTreeMap<u64, u64>>,
     ) -> Result<(), RecipeIdError> {
         for placed in sketches.sketches() {
             let sketch = placed.id().0;
             require_sketch_namespace(sketch, sketch_mark)?;
-            self.restore_owner_names(placed.geometry(), parameters, sketch, explicit)?;
+            let explicit_mark = saved.and_then(|marks| marks.get(&sketch).copied());
+            self.restore_owner_names(placed.geometry(), parameters, sketch, explicit_mark)?;
         }
         Ok(())
     }
@@ -48,7 +49,7 @@ impl SketchDimensionNameReservations {
         geometry: &crate::sketch::Sketch2D,
         parameters: &ParameterCollection<u64>,
         sketch: u64,
-        explicit: bool,
+        explicit_mark: Option<u64>,
     ) -> Result<(), RecipeIdError> {
         let names = geometry
             .dimensional_constraints()
@@ -59,7 +60,7 @@ impl SketchDimensionNameReservations {
                     .map(|state| state.name.as_str())
             });
         for name in names {
-            self.restore_live_name(sketch, name, explicit)?;
+            self.restore_live_name(sketch, name, explicit_mark)?;
         }
         Ok(())
     }
@@ -67,14 +68,16 @@ impl SketchDimensionNameReservations {
         &mut self,
         sketch: u64,
         name: &str,
-        explicit: bool,
+        explicit_mark: Option<u64>,
     ) -> Result<(), RecipeIdError> {
         let Some(ordinal) = canonical_dimension_ordinal(name) else {
             return Ok(());
         };
         let minimum = ordinal.checked_add(1).ok_or(RecipeIdError::Exhausted)?;
+        if let Some(mark) = explicit_mark {
+            require_mark_at_least(sketch, mark, minimum)?;
+        }
         let mark = self.next_ordinals.get(&sketch).copied().unwrap_or(0);
-        require_mark_at_least(sketch, mark, minimum, explicit)?;
         self.next_ordinals.insert(sketch, mark.max(minimum));
         Ok(())
     }
@@ -105,13 +108,8 @@ impl SketchDimensionNameReservations {
             .collect()
     }
 }
-fn require_mark_at_least(
-    sketch: u64,
-    mark: u64,
-    minimum: u64,
-    explicit: bool,
-) -> Result<(), RecipeIdError> {
-    if explicit && mark < minimum {
+fn require_mark_at_least(sketch: u64, mark: u64, minimum: u64) -> Result<(), RecipeIdError> {
+    if mark < minimum {
         return Err(RecipeIdError::DimensionNameMark {
             sketch,
             mark,

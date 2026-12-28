@@ -104,12 +104,14 @@ fn stored_reservations(
     restored: RestoredDocumentSketches,
     marks: SketchReservationMarks,
 ) -> StoredSketchCollection {
+    let dimension_name_ordinals = restored.dimension_names.marks();
     StoredSketchCollection {
         recipe: restored.sketches.recipe(),
         sketch_high_water: marks.sketch,
         entity_high_water: marks.entity,
         constraint_high_water: Some(restored.constraint_ids.marks()),
-        dimension_name_ordinals: Some(restored.dimension_names.marks()),
+        dimension_name_ordinals: (!dimension_name_ordinals.is_empty())
+            .then_some(dimension_name_ordinals),
     }
 }
 
