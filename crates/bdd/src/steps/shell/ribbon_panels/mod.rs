@@ -36,6 +36,17 @@ mod words;
 pub(crate) use appearance_menu::choose_appearance;
 pub(crate) use drive::{click_free_space, face_of_block};
 
+pub(crate) fn ensure_full_ribbon(world: &mut crate::world::BddWorld, tab: &'static str) {
+    setup::establish_claims(
+        world,
+        vec![
+            claims::Claim::Part,
+            claims::Claim::Tab(tab, true),
+            claims::Claim::Display(claims::Display::Full),
+        ],
+    );
+}
+
 #[cfg(test)]
 #[path = "claims_tests.rs"]
 mod tests;

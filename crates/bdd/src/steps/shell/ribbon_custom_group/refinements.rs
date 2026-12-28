@@ -38,12 +38,21 @@ fn browser_root_named(world: &mut BddWorld) {
 #[when("I open the file-opening dialog in the same session")]
 #[when("the user opens the file-opening dialog in the same session")]
 fn open_dialog(world: &mut BddWorld) {
-    click_control(world, "Customize");
+    crate::steps::shell::shared::press_live_combo(world, "Control", "o");
+    expect::panel_open(world, &["Open"], true);
 }
 
 #[when("I select the saved part")]
 fn select_saved(world: &mut BddWorld) {
-    click_control(world, "Customize");
+    let name = world
+        .shell
+        .staged_document_path
+        .as_deref()
+        .and_then(|p| std::path::Path::new(p).file_name())
+        .and_then(|n| n.to_str())
+        .map(str::to_owned)
+        .unwrap_or_else(|| "extrusion-rect-8mm.opd".to_owned());
+    crate::steps::shell::live_controls::click(world, "list item", &name);
 }
 
 #[then("the dialog displays a thumbnail of its sketch")]
@@ -55,7 +64,41 @@ fn dialog_thumbnail(world: &mut BddWorld) {
 #[when("I open the selected part")]
 #[when("the user opens the selected part")]
 fn open_selected(world: &mut BddWorld) {
-    click_control(world, "Customize");
+    let dialog = crate::steps::shell::live_controls::await_control(world, "dialog", "Open");
+    let [dx, dy, dw, dh] = dialog.bounds.expect("Open dialog bounds");
+    let button = crate::steps::shell::live_controls::eventually("Open dialog button", || {
+        let nodes = world.query_widgets().map_err(|e| format!("{e:?}"))?;
+        nodes
+            .into_iter()
+            .find(|n| {
+                n.role == "button"
+                    && n.name == "Open"
+                    && n.bounds.is_some_and(|[x, y, w, h]| {
+                        let [cx, cy] = [x + w / 2, y + h / 2];
+                        cx >= dx && cx <= dx + dw && cy >= dy && cy <= dy + dh
+                    })
+            })
+            .ok_or_else(|| "expected Open button inside Open dialog".to_owned())
+    });
+    crate::steps::shell::live_controls::click_node(world, &button);
+    expect::dialog_absent(world, "Open");
+    crate::steps::shell::live_controls::eventually("active part document after Open", || {
+        let docs = world
+            .client()
+            .map_err(|e| format!("{e:?}"))?
+            .documents()
+            .list()
+            .map_err(|e| format!("documents.list: {e:?}"))?
+            .documents
+            .unwrap_or_default();
+        if docs.iter().any(|d| d.active) {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected an active document after Open, got {docs:?}"
+            ))
+        }
+    });
 }
 
 #[then("the Save As dialog remains behind the confirmation")]

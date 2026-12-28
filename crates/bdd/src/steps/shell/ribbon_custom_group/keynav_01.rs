@@ -35,7 +35,7 @@ fn down(world: &mut BddWorld) {
 #[then("the child sketch is selected in the browser")]
 fn sketch_selected(world: &mut BddWorld) {
     verify::selection_at_least(world, 1);
-    expect::browser_rows(world, &["Sketch"], true);
+    expect::browser_rows(world, &["Sketch1"], true);
 }
 
 #[then("the corresponding sketch geometry is highlighted in the viewport")]
@@ -51,7 +51,7 @@ fn up(world: &mut BddWorld) {
 #[then("the extrusion is selected again")]
 fn feature_selected(world: &mut BddWorld) {
     verify::selection_at_least(world, 1);
-    expect::browser_rows(world, &["Extrusion"], true);
+    expect::browser_rows(world, &["Extrusion1"], true);
 }
 
 #[given("no model face is selected")]
