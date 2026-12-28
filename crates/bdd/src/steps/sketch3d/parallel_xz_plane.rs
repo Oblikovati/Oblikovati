@@ -2,8 +2,8 @@
 //! Black-box Cucumber steps for 3D Sketch -> Parallel with XZ Plane (`features/sketch3d/parallel-xz-plane`) (#4303).
 
 use super::constraint_ops::{
-    add_constraint3d, assert_command_active, assert_status_contains, assert_ui_contains,
-    current_sketch3d, first_entity_of_kind, has_constraint, start_tool,
+    add_constraint3d, assert_command_active, assert_has_constraint, assert_status_contains,
+    assert_ui_contains, current_sketch3d, first_entity_of_kind, has_constraint, start_tool,
 };
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
@@ -17,11 +17,7 @@ fn click_xz_parallel_in_gallery(world: &mut BddWorld) {
 #[then("a translucent green plane highlight appears")]
 fn translucent_green_plane_highlight_appears(world: &mut BddWorld) {
     let sid = current_sketch3d(world);
-    assert!(has_constraint(
-        world,
-        sid,
-        GEO3_D_PARALLEL_TO_XZ_PLANE.0.as_ref()
-    ));
+    assert_has_constraint(world, sid, GEO3_D_PARALLEL_TO_XZ_PLANE.0.as_ref());
     capture_and_verify_vulkan_frame(world, "parallel-xz-plane-highlight");
 }
 
