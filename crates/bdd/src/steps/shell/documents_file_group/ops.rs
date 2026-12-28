@@ -134,10 +134,7 @@ pub(super) fn select_template_folder(world: &mut BddWorld, folder: &str) {
     crate::steps::expect::widget_checked(world, &[folder], true);
 }
 
-pub(super) fn find_template_tile(
-    world: &BddWorld,
-    candidates: &[&str],
-) -> crate::a11y::A11yNode {
+pub(super) fn find_template_tile(world: &BddWorld, candidates: &[&str]) -> crate::a11y::A11yNode {
     crate::steps::shell::live_controls::eventually("template tile", || {
         let nodes = crate::steps::shell::live_controls::nodes(world);
         candidates
