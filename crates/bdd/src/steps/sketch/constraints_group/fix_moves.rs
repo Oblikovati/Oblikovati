@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `fix` (fix_moves) Cucumber steps (#4306).
 
+use super::super::{dimensions_group::round_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -65,7 +66,9 @@ fn movement_failure_and_original_coordinates(world: &mut BddWorld) {
 
 #[when("Move selects the fixed line and its base point")]
 fn move_selects_fixed_line_and_base(world: &mut BddWorld) {
-    common::apply_constraint(world, "ground", 1);
+    pick::look_at_sketch(world);
+    pick::click(world, pick::Target::Line);
+    common::invoke_tool(world, "Sketch.Move");
 }
 
 #[when("the frequency dropdown is expanded")]
@@ -112,7 +115,10 @@ fn line_moves_without_lock_and_resets(world: &mut BddWorld) {
 
 #[when("Done, Undo, and Redo are used")]
 fn done_undo_and_redo_used(world: &mut BddWorld) {
+    round_tool::leave(world);
     common::undo_step(world);
+    common::redo_step(world);
+    round_tool::leave(world);
 }
 
 #[then(
