@@ -10,8 +10,7 @@ use crate::{
             work_surface_count,
         },
         shared::{
-            assert_panel_closed, assert_text_visible, assert_widget_disabled,
-            assert_widget_visible,
+            assert_panel_closed, assert_text_visible, assert_widget_disabled, assert_widget_visible,
         },
         solid_pick,
     },
