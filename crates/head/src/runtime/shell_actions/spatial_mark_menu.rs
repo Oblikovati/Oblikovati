@@ -83,7 +83,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !is_point && self.is_included_curve(id) {
             push_included_curve_rows(&mut rows);
         }
+        if !is_point && self.is_helical_curve(id) {
+            rows.insert(
+                0,
+                row(
+                    "Edit Helical Curve",
+                    GuiShellAction::Command("Sketch3D.HelicalCurve"),
+                ),
+            );
+            if !rows.iter().any(|r| r.label == "Display Curvature") {
+                rows.push(row(
+                    "Display Curvature",
+                    GuiShellAction::RunCommand(CURVATURE_COMB.into()),
+                ));
+            }
+        }
         rows
+    }
+
+    fn is_helical_curve(&self, id: u64) -> bool {
+        let Some(part) = self.workspace.active_document().and_then(|it| it.as_part()) else {
+            return false;
+        };
+        part.document()
+            .sketches()
+            .spatial_sketches()
+            .iter()
+            .filter(|s| s.editing())
+            .any(|s| s.helices().iter().any(|h| h.id.0 == id))
     }
 
     fn is_included_curve(&self, id: u64) -> bool {

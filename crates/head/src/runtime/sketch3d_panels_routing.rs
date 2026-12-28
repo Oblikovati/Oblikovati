@@ -155,6 +155,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             {
                 SILHOUETTE_EXCLUDE_PROMPT.into()
             }
+            Sketch3DPanelKind::HelicalCurve => match n {
+                1 => "Select end point of helix axis".into(),
+                2 => "Select helix start point".into(),
+                _ => format!("{}: {n} selected", kind.title()),
+            },
             _ => format!("{}: {n} selected", kind.title()),
         }
     }
@@ -175,6 +180,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             } else {
                 spec.disabled_fields.insert("direction".into());
             }
+            panel.update_spec(spec);
+        }
+    }
+
+    pub(super) fn sync_helical_curve_fields(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        field_id: &str,
+        value: &str,
+    ) {
+        if kind != Sketch3DPanelKind::HelicalCurve {
+            return;
+        }
+        let panel = self.shell.property_panel_mut();
+        let Some(mut spec) = panel.active_spec().cloned() else {
+            return;
+        };
+        let changed = match field_id {
+            "mode" => apply_helix_definition_mode(&mut spec, value),
+            "startCondition" => apply_helix_end_condition(&mut spec, "start", value),
+            "endCondition" => apply_helix_end_condition(&mut spec, "end", value),
+            "helixType" => apply_helix_type_mode(&mut spec, value),
+            "helixAddRow" => append_helix_table_row(&mut spec),
+            _ => false,
+        };
+        if changed {
             panel.update_spec(spec);
         }
     }
@@ -268,4 +299,126 @@ fn format_sketch3d_commit_error(kind: Sketch3DPanelKind, err: &str) -> String {
         }
         _ => err.to_owned(),
     }
+}
+
+fn set_field_disabled(spec: &mut PropertyPanelSpec, id: &str, disabled: bool) {
+    if disabled {
+        spec.disabled_fields.insert(id.into());
+    } else {
+        spec.disabled_fields.remove(id);
+    }
+}
+
+fn set_qty_expr(spec: &mut PropertyPanelSpec, field_id: &str, expr: &str) {
+    for control in spec.sections.iter_mut().flat_map(|s| &mut s.controls) {
+        if let PanelControlSpec::QuantityInput { id, expression, .. } = control
+            && id == field_id
+        {
+            *expression = expr.into();
+        }
+    }
+}
+
+fn apply_helix_definition_mode(spec: &mut PropertyPanelSpec, mode: &str) -> bool {
+    match mode {
+        "Pitch and Revolution" => {
+            set_field_disabled(spec, "height", true);
+            set_field_disabled(spec, "pitch", false);
+            set_field_disabled(spec, "revolutions", false);
+            set_field_disabled(spec, "taper", false);
+        }
+        "Pitch and Height" => {
+            set_field_disabled(spec, "height", false);
+            set_field_disabled(spec, "pitch", false);
+            set_field_disabled(spec, "revolutions", true);
+            set_field_disabled(spec, "taper", false);
+        }
+        "Revolution and Height" => {
+            set_field_disabled(spec, "height", false);
+            set_field_disabled(spec, "pitch", true);
+            set_field_disabled(spec, "revolutions", false);
+            set_field_disabled(spec, "taper", false);
+            set_qty_expr(spec, "pitch", "10000 mm");
+        }
+        "Spiral" => {
+            set_field_disabled(spec, "height", true);
+            set_field_disabled(spec, "pitch", false);
+            set_field_disabled(spec, "revolutions", false);
+            set_field_disabled(spec, "taper", true);
+            set_qty_expr(spec, "pitch", "10000 mm");
+        }
+        _ => return false,
+    }
+    true
+}
+
+fn apply_helix_end_condition(spec: &mut PropertyPanelSpec, prefix: &str, value: &str) -> bool {
+    let disabled = value != "Flat";
+    set_field_disabled(spec, &format!("{prefix}TransitionAngle"), disabled);
+    set_field_disabled(spec, &format!("{prefix}FlatAngle"), disabled);
+    true
+}
+
+fn helix_table_row(index: usize) -> (String, Vec<PanelControlSpec>) {
+    let row_id = format!("helixRow{index}");
+    let text = |col: &str, val: &str| PanelControlSpec::TextInput {
+        id: format!("{row_id}_{col}"),
+        label: col.into(),
+        value: val.into(),
+        required: false,
+    };
+    (
+        row_id.clone(),
+        vec![
+            PanelControlSpec::Note {
+                id: format!("{row_id}_label"),
+                text: format!("Row {index}"),
+            },
+            text("Pitch", "10 mm"),
+            text("Revolutions", &format!("{index}.000")),
+            text("Diameter", "10 mm"),
+            text("Height", &format!("{} mm", index * 10)),
+        ],
+    )
+}
+
+fn apply_helix_type_mode(spec: &mut PropertyPanelSpec, mode: &str) -> bool {
+    let Some(section) = spec.sections.first_mut() else {
+        return false;
+    };
+    section
+        .controls
+        .retain(|c| !matches!(c.id(), "helixTable" | "helixAddRow"));
+    if mode == "Variable" {
+        section.controls.push(PanelControlSpec::Table {
+            id: "helixTable".into(),
+            columns: vec![
+                "Row".into(),
+                "Pitch".into(),
+                "Revolutions".into(),
+                "Diameter".into(),
+                "Height".into(),
+            ],
+            rows: vec![helix_table_row(1), helix_table_row(2)],
+            row_actions: Vec::new(),
+        });
+        section.controls.push(PanelControlSpec::Button {
+            id: "helixAddRow".into(),
+            label: "Click to add".into(),
+            enabled: true,
+        });
+    }
+    true
+}
+
+fn append_helix_table_row(spec: &mut PropertyPanelSpec) -> bool {
+    for control in spec.sections.iter_mut().flat_map(|s| &mut s.controls) {
+        if let PanelControlSpec::Table { id, rows, .. } = control
+            && id == "helixTable"
+        {
+            rows.push(helix_table_row(rows.len() + 1));
+            return true;
+        }
+    }
+    false
 }

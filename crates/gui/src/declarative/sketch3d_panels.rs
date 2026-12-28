@@ -236,20 +236,51 @@ impl Sketch3DPanelKind {
         if self == Self::SilhouetteCurve {
             spec.sections.push(silhouette_exclusion_section());
         }
+        if self == Self::HelicalCurve {
+            spec.sections.push(helix_ends_section());
+            spec.disabled_fields.extend(
+                [
+                    "height",
+                    "startTransitionAngle",
+                    "startFlatAngle",
+                    "endTransitionAngle",
+                    "endFlatAngle",
+                ]
+                .into_iter()
+                .map(str::to_owned),
+            );
+        }
         spec
     }
 }
 
 fn panel_section_for(kind: Sketch3DPanelKind) -> PanelSection {
-    let title = match kind {
-        Sketch3DPanelKind::IntersectionCurve => "Define Intersecting Geometry",
-        _ => "Input Geometry",
+    let (id, title) = match kind {
+        Sketch3DPanelKind::IntersectionCurve => ("sketch3d_inputs", "Define Intersecting Geometry"),
+        Sketch3DPanelKind::HelicalCurve => ("helical_shape", "Helical Shape"),
+        _ => ("sketch3d_inputs", "Input Geometry"),
     };
     PanelSection {
-        id: "sketch3d_inputs".into(),
+        id: id.into(),
         title: title.into(),
         collapsed: false,
         controls: panel_controls_for(kind),
+    }
+}
+
+fn helix_ends_section() -> PanelSection {
+    PanelSection {
+        id: "helix_ends".into(),
+        title: "Helix Ends".into(),
+        collapsed: true,
+        controls: vec![
+            enum_choice("startCondition", "Start", &["Natural", "Flat"]),
+            qty("startTransitionAngle", "Transition Angle", Dimension::Angle, "90 deg"),
+            qty("startFlatAngle", "Flat Angle", Dimension::Angle, "90 deg"),
+            enum_choice("endCondition", "End", &["Natural", "Flat"]),
+            qty("endTransitionAngle", "Transition Angle", Dimension::Angle, "90 deg"),
+            qty("endFlatAngle", "Flat Angle", Dimension::Angle, "90 deg"),
+        ],
     }
 }
 
@@ -332,10 +363,11 @@ fn parametric_curve_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
 
 fn helical_controls() -> Vec<PanelControlSpec> {
     vec![
-        selector("points", "Center", SelectorKind::Vertex, 1, Some(1)),
+        selector("points", "Center", SelectorKind::Vertex, 1, Some(3)),
+        radio_choice("helixType", "Type", &["Constant", "Variable"]),
         enum_choice(
             "mode",
-            "Type",
+            "Definition",
             &[
                 "Pitch and Revolution",
                 "Pitch and Height",
@@ -343,17 +375,35 @@ fn helical_controls() -> Vec<PanelControlSpec> {
                 "Spiral",
             ],
         ),
-        qty("diameter", "Diameter", Dimension::Length, "20 mm"),
+        qty("diameter", "Diameter", Dimension::Length, "10 mm"),
+        qty("height", "Height", Dimension::Length, "10 mm"),
         qty("pitch", "Pitch", Dimension::Length, "10 mm"),
-        text_input("revolutions", "Revolutions", "3"),
+        text_input("revolutions", "Revolutions", "1.000"),
+        qty("taper", "Taper", Dimension::Angle, "0 deg"),
         toggle("clockwise", "Clockwise", false),
     ]
 }
 
 fn surface_and_include_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
     match kind {
-        Sketch3DPanelKind::IntersectionCurve => intersection_controls(),
-        Sketch3DPanelKind::ProjectToSurface => project_to_surface_controls(),
+        Sketch3DPanelKind::IntersectionCurve => vec![
+            selector("firstSet", "1", SelectorKind::Face, 1, None),
+            selector("secondSet", "2", SelectorKind::Face, 1, None),
+        ],
+        Sketch3DPanelKind::ProjectToSurface => vec![
+            selector("faces", "Faces", SelectorKind::Face, 1, None),
+            selector("curves", "Curves", SelectorKind::Edge, 1, None),
+            selector("direction", "Direction", SelectorKind::Axis, 0, Some(1)),
+            radio_choice(
+                "output",
+                "Output",
+                &[
+                    "Project Along Vector",
+                    "Project to Closest Point",
+                    "Wrap to Surface",
+                ],
+            ),
+        ],
         Sketch3DPanelKind::CurveOnFace => vec![
             selector("face", "Target Face", SelectorKind::Face, 1, Some(1)),
             selector("points", "Fit Points", SelectorKind::Vertex, 2, None),
@@ -362,44 +412,8 @@ fn surface_and_include_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec
             selector("faces", "Body / Faces", SelectorKind::Face, 1, None),
             selector("direction", "Direction", SelectorKind::Axis, 1, Some(1)),
         ],
-        _ => include_geometry_controls(),
+        _ => vec![selector("geometry", "Edges / Vertices / Sketch", SelectorKind::Edge, 1, None)],
     }
-}
-
-fn include_geometry_controls() -> Vec<PanelControlSpec> {
-    vec![selector(
-        "geometry",
-        "Edges / Vertices / Sketch",
-        SelectorKind::Edge,
-        1,
-        None,
-    )]
-}
-
-fn intersection_controls() -> Vec<PanelControlSpec> {
-    vec![
-        selector("firstSet", "1", SelectorKind::Face, 1, None),
-        selector("secondSet", "2", SelectorKind::Face, 1, None),
-    ]
-}
-
-fn project_to_surface_controls() -> Vec<PanelControlSpec> {
-    vec![
-        selector("faces", "Faces", SelectorKind::Face, 1, None),
-        selector("curves", "Curves", SelectorKind::Edge, 1, None),
-        selector("direction", "Direction", SelectorKind::Axis, 0, Some(1)),
-        PanelControlSpec::EnumChoice {
-            id: "output".into(),
-            label: "Output".into(),
-            options: vec![
-                "Project Along Vector".into(),
-                "Project to Closest Point".into(),
-                "Wrap to Surface".into(),
-            ],
-            selected: "Project Along Vector".into(),
-            radio: true,
-        },
-    ]
 }
 
 fn dim_transform_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
@@ -462,12 +476,20 @@ pub(super) fn text_input(id: &str, label: &str, value: &str) -> PanelControlSpec
 }
 
 pub(super) fn enum_choice(id: &str, label: &str, options: &[&str]) -> PanelControlSpec {
+    choice_control(id, label, options, false)
+}
+
+fn radio_choice(id: &str, label: &str, options: &[&str]) -> PanelControlSpec {
+    choice_control(id, label, options, true)
+}
+
+fn choice_control(id: &str, label: &str, options: &[&str], radio: bool) -> PanelControlSpec {
     let selected = options.first().copied().unwrap_or_default().to_owned();
     PanelControlSpec::EnumChoice {
         id: id.into(),
         label: label.into(),
         options: options.iter().map(|s| (*s).to_owned()).collect(),
         selected,
-        radio: false,
+        radio,
     }
 }

@@ -67,7 +67,7 @@ pub(super) fn draw_controls(
         let _state = ui.begin_disabled(disabled);
         let _refused = fields.refusal_color(ui, control.id());
         let is_drawn = draw_text_input(ui, control, fields, events)
-            || draw_quantity_input(ui, control, fields.parameters, events)
+            || draw_quantity_input(ui, control, fields, events)
             || draw_choice(ui, control, fields.lists, events);
         if !is_drawn {
             draw_control(ui, control, !disabled, active_selector, custom_drawer, events);

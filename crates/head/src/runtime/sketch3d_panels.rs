@@ -74,6 +74,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.dismiss_sketch3d_error_edit(field_id) {
             return true;
         }
+        if kind == Sketch3DPanelKind::HelicalCurve && field_id == "helixAddRow" {
+            self.sync_helical_curve_fields(kind, field_id, "");
+            return true;
+        }
         let panel = self.shell.property_panel_mut();
         if panel.edit_field(field_id, value.clone()).is_none() {
             return true;
@@ -106,6 +110,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.follow_equation_system(field, text);
         }
         self.sync_project_to_surface_direction_enabled(kind, field, text);
+        self.sync_helical_curve_fields(kind, field, text);
         self.status_message = match kind {
             Sketch3DPanelKind::EquationCurve | Sketch3DPanelKind::Dimension => kind.prompt().into(),
             _ => format!("{}: updated {field}", kind.title()),

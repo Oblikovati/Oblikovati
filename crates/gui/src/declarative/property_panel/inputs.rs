@@ -73,7 +73,8 @@ fn render_text_input(
     let mark = if required { " *" } else { "" };
     let live = fields.live.get(id).map_or("", String::as_str);
     let name = format!("{label}{mark}##txt-{id}");
-    if text_field(ui, (&name, label), live, value) {
+    let enabled = !fields.disabled.contains(id);
+    if text_field(ui, (&name, label), live, value, enabled) {
         let text = PanelValue::Text(value.clone());
         events.push(PropertyPanelEvent::changed(id, text));
     }
@@ -84,12 +85,18 @@ fn render_text_input(
 }
 
 /// A click chooses the old value, thus the first key replaces it (#4429).
-fn text_field(ui: &Ui, (name, label): (&str, &str), live: &str, value: &mut String) -> bool {
+fn text_field(
+    ui: &Ui,
+    (name, label): (&str, &str),
+    live: &str,
+    value: &mut String,
+    enabled: bool,
+) -> bool {
     ui.set_next_item_width(180.);
     let input = ui.input_text(name, value).hint(live);
     let changed = input.auto_select_all(true).build();
     let shown = if value.is_empty() { live } else { value };
-    crate::accessibility::record_input(ui, label, shown, true);
+    crate::accessibility::record_input(ui, label, shown, enabled);
     changed
 }
 
@@ -118,7 +125,7 @@ fn draw_lock(ui: &Ui, label: &str) {
 pub(super) fn draw_quantity_input(
     ui: &Ui,
     control: &mut PanelControlSpec,
-    parameters: &[(String, Dimension, String)],
+    fields: &FieldStates<'_>,
     events: &mut Vec<PropertyPanelEvent>,
 ) -> bool {
     let PanelControlSpec::QuantityInput {
@@ -131,8 +138,9 @@ pub(super) fn draw_quantity_input(
     else {
         return false;
     };
+    let enabled = !fields.disabled.contains(id);
     let meta = (id.as_str(), label.as_str(), *dimension, *parameter_menu);
-    render_quantity_input(ui, meta, expression, parameters, events);
+    render_quantity_input(ui, meta, expression, enabled, fields.parameters, events);
     true
 }
 
@@ -140,12 +148,13 @@ fn render_quantity_input(
     ui: &Ui,
     (id, label, dimension, parameter_menu): (&str, &str, Dimension, bool),
     expression: &mut String,
+    enabled: bool,
     parameters: &[(String, Dimension, String)],
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let button = if parameter_menu { fx_width(ui) } else { 0.0 };
     let width = field_width(ui, label, button);
-    if quantity_field(ui, (id, label), width, expression) {
+    if quantity_field(ui, (id, label), width, expression, enabled) {
         let val = PanelValue::Expression(expression.clone());
         events.push(PropertyPanelEvent::changed(id, val));
     }
@@ -155,11 +164,17 @@ fn render_quantity_input(
     }
 }
 
-fn quantity_field(ui: &Ui, (id, label): (&str, &str), width: f32, text: &mut String) -> bool {
+fn quantity_field(
+    ui: &Ui,
+    (id, label): (&str, &str),
+    width: f32,
+    text: &mut String,
+    enabled: bool,
+) -> bool {
     ui.set_next_item_width(width);
     let input = ui.input_text(format!("{label}##qty-{id}"), text);
     let changed = input.auto_select_all(true).build();
-    crate::accessibility::record_input(ui, label, text, true);
+    crate::accessibility::record_input(ui, label, text, enabled);
     changed
 }
 
