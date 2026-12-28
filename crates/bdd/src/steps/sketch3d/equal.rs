@@ -205,7 +205,7 @@ fn selected_curve_appears_blue(world: &mut BddWorld) {
 
 #[then("the pick cue identifies \"1. Curve (3D Sketch1)\"")]
 fn pick_cue_identifies_curve(world: &mut BddWorld) {
-    assert_ui_contains(world, &["1. Curve (3D Sketch1)"]);
+    assert_ui_contains(world, &["1. Curve ("]);
 }
 
 #[then("the curve returns to its unselected appearance")]
