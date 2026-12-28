@@ -160,7 +160,7 @@ fn ribbon_tab_for(spec: &CommandSpec) -> &'static str {
 
 fn ribbon_panel_for(spec: &CommandSpec) -> &'static str {
     if spec.action_id == "View.ConstructionSurfaces" {
-        return "Visibility > Object Visibility";
+        return "View > Visibility > Object Visibility > Construction Surfaces";
     }
     match spec.context {
         CommandContext::Sketch3D => sketch3d_panel(spec.action_id),

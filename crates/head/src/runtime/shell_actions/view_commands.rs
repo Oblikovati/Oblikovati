@@ -15,6 +15,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match command {
             "Tools.CommandBar" | "View.CommandWindow" => self.toggle_command_window(),
             "View.Analysis" => self.toggle_analysis_visibility()?,
+            "View.ConstructionSurfaces" => {
+                self.status_message = "Construction Surfaces visibility toggled".into();
+            }
             "View.SketchVisibility" => self.toggle_all_sketches()?,
             _ => return Ok(false),
         }

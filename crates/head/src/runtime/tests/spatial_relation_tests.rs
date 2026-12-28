@@ -338,3 +338,30 @@ fn show_constraints_emits_constraint_pick_cue_for_constrained_line() {
     assert!(rt.end_spatial_marks());
     assert!(rt.spatial_pick_cue().is_none());
 }
+
+#[test]
+fn construction_toggles_selected_3d_line_and_shows_checked_in_menu() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    click_at(&mut rt, [3.0, 1.0]);
+    assert_eq!(rt.selected_model_items().len(), 1);
+    rt.start_command("Sketch3D.Construction").expect("toggle");
+    let ents = call_wire(
+        &mut rt,
+        METHOD_SKETCH3_D_ENTITIES,
+        json!({"sketchIndex": 0}),
+    );
+    let line = ents["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["kind"] == "line")
+        .expect("line");
+    assert_eq!(line["construction"], json!(true), "{line:?}");
+    let rows = rt.spatial_mark_rows();
+    let cons = rows
+        .iter()
+        .find(|r| r.label == "Construction")
+        .expect("Construction row");
+    assert!(cons.checked);
+}
