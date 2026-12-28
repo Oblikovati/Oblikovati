@@ -427,7 +427,7 @@ pub(super) fn add_equation_curve(
         request.t0,
         request.t1,
         4,
-        1.0,
+        0.1,
     )
     .map_err(Error)?;
     let (start_pos, end_pos) = equation_endpoints(&samples, request.t0, request.t1)?;
