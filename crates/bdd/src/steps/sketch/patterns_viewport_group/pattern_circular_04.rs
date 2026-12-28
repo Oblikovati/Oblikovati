@@ -86,6 +86,11 @@ fn four_distinct_opposite_positions(world: &mut BddWorld) {
 
 #[when("the user accept")]
 fn user_accept(world: &mut BddWorld) {
+    let nodes = world.query_widgets().unwrap_or_default();
+    if nodes.iter().any(|n| n.name == "Constraint Inference Scope") {
+        ops::click_ui(world, "Close");
+        return;
+    }
     ops::add_circular_pattern(world, 6, "360 deg");
 }
 
