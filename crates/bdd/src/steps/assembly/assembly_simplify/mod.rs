@@ -267,7 +267,28 @@ fn user_clicks_cancel(world: &mut BddWorld) {
 
 #[when("the user clicks OK")]
 fn user_clicks_ok(world: &mut BddWorld) {
-    click_button(world, "OK");
+    if world.assembly.active_dialog.as_deref() == Some(SIMPLIFY_WINDOW) {
+        click_button(world, "OK");
+        world.assembly.active_dialog = None;
+        return;
+    }
+    let found = wait_for(PATIENCE, || {
+        let nodes = world.query_widgets().ok()?;
+        nodes
+            .into_iter()
+            .rev()
+            .find(|n| {
+                n.name == "OK"
+                    && matches!(n.role.as_str(), "button" | "menu item" | "list item")
+                    && n.center().is_some()
+            })
+            .and_then(|n| n.center())
+    });
+    if let Some(center) = found {
+        world.click_at(center).expect("click active dialog OK");
+    } else {
+        click_button(world, "OK");
+    }
     world.assembly.active_dialog = None;
 }
 

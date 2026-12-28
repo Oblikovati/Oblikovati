@@ -241,9 +241,43 @@ fn standard_context_menu_opens_beside_face(world: &mut BddWorld) {
     wait_for_widget(world, "Select Other");
 }
 
+fn active_document_is_assembly(world: &BddWorld) -> bool {
+    world
+        .client()
+        .ok()
+        .and_then(|client| client.documents().list().ok())
+        .and_then(|listed| listed.documents)
+        .unwrap_or_default()
+        .into_iter()
+        .find(|doc| doc.active)
+        .is_some_and(|doc| doc.type_.eq_ignore_ascii_case("assembly"))
+}
+
+fn find_live_radial_menu_item(world: &BddWorld) -> Option<crate::a11y::A11yNode> {
+    let nodes = world.query_widgets().ok()?;
+    let menu = nodes.iter().rev().find(|n| n.role == "menu")?;
+    let [mx, my, mw, mh] = menu.bounds?;
+    nodes.into_iter().rev().find(|n| {
+        matches!(n.role.as_str(), "button" | "list item" | "menu item")
+            && !n.name.is_empty()
+            && n.bounds
+                .is_some_and(|[x, y, _, _]| x >= mx && x <= mx + mw && y >= my && y <= my + mh)
+    })
+}
+
 #[then("a radial shortcut menu appears near the pointer")]
 fn radial_shortcut_menu_appears(world: &mut BddWorld) {
-    wait_for_widget(world, "Free Move");
+    if active_document_is_assembly(world) {
+        wait_for_widget(world, "Free Move");
+        return;
+    }
+    let found = crate::wait::wait_for(std::time::Duration::from_secs(5), || {
+        find_live_radial_menu_item(world)
+    });
+    assert!(
+        found.is_some(),
+        "expected radial shortcut menu items near pointer"
+    );
 }
 
 #[then("the standard context menu offers Select Other")]
