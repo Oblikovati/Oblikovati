@@ -75,7 +75,7 @@ fn count_is_two_and_apply_available(world: &mut BddWorld) {
 #[given("the user opens Stitch and its Analyze tab")]
 fn open_stitch_and_analyze_tab(world: &mut BddWorld) {
     panel::open(world, "Surface.Stitch", TITLE);
-    click_part_widget(world, "Analyze");
+    panel::reveal(world, "Show Edge Conditions");
 }
 
 #[when("the user enables Show Edge Conditions and Show Near Tangent")]
@@ -105,9 +105,12 @@ fn hide_rounded_body(world: &mut BddWorld) {
     "the user opens Stitch and selects the two coaxial surfaces centered at X = -100 mm, spanning Z = 0 to 10 mm and Z = 10 to 20 mm"
 )]
 fn open_stitch_and_select_coaxial_surfaces(world: &mut BddWorld) {
+    let count = work_surface_count(world);
+    let first = format!("Srf{}", count.saturating_sub(1).max(1));
+    let second = format!("Srf{}", count.max(2));
     panel::open(world, "Surface.Stitch", TITLE);
-    panel::pick_row(world, "Surfaces", "Srf1");
-    panel::press(world, "Srf2", "tree item");
+    panel::pick_row(world, "Surfaces", &first);
+    panel::press(world, &second, "tree item");
     expect::field_value(world, "Surfaces", "2 (min 2)");
 }
 

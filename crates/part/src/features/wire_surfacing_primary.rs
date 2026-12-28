@@ -38,11 +38,15 @@ pub(crate) fn wire_add_boundary_patch(
     build_sketch_boundary_patch(doc, &args)
 }
 
-fn sketch_boundary_recipe(edges: Vec<BoundaryCurveRef>) -> BoundaryPatchRecipe {
+fn sketch_boundary_recipe(
+    edges: Vec<BoundaryCurveRef>,
+    condition: BoundaryCondition,
+    weight: f64,
+) -> BoundaryPatchRecipe {
     let edge_set = BoundaryEdgeSet {
         edges,
-        condition: BoundaryCondition::Free,
-        weight: 1.0,
+        condition,
+        weight,
     };
     BoundaryPatchRecipe {
         version: 1,
@@ -52,16 +56,41 @@ fn sketch_boundary_recipe(edges: Vec<BoundaryCurveRef>) -> BoundaryPatchRecipe {
     }
 }
 
+fn parse_sketch_condition(raw: &str) -> Result<BoundaryCondition, DomainError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "" | "free" | "g0" => Ok(BoundaryCondition::Free),
+        "tangent" | "g1" => Ok(BoundaryCondition::Tangent),
+        "smooth" | "g2" => Ok(BoundaryCondition::Smooth),
+        other => Err(wire_err(
+            "boundaryPatch.condition",
+            format!("free/g0, tangent/g1, or smooth/g2, got {other:?}"),
+        )),
+    }
+}
+
+fn parse_sketch_weight(raw: f64) -> Result<f64, DomainError> {
+    if !raw.is_finite() || raw < 0.0 {
+        return Err(wire_err(
+            "boundaryPatch.tangentWeight",
+            format!("finite non-negative tangentWeight, got {raw}"),
+        ));
+    }
+    Ok(if raw == 0.0 { 1.0 } else { raw })
+}
+
 fn build_sketch_boundary_patch(
     doc: &PartDocument,
     args: &BoundaryPatch,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     refuse_edge_only_args(doc, args)?;
+    let condition = parse_sketch_condition(&args.condition)?;
+    let weight = parse_sketch_weight(args.tangent_weight)?;
     let sketch = doc
         .sketches()
         .at_wire_index(args.sketch_index)
         .map_err(|cause| wire_err("boundaryPatch.sketchIndex", cause))?;
-    let recipe = sketch_boundary_recipe(profile_edges(doc, sketch, args.profile_index)?);
+    let edges = profile_edges(doc, sketch, args.profile_index)?;
+    let recipe = sketch_boundary_recipe(edges, condition, weight);
     let def = BoundaryPatchDefinition::from_recipe(recipe)
         .map_err(|cause| wire_err(KIND_BOUNDARY_PATCH, cause))?;
     Ok((
@@ -72,15 +101,9 @@ fn build_sketch_boundary_patch(
 
 /// A sketch profile is flat and has no neighbour faces, so these arguments have no effect on it.
 fn refuse_edge_only_args(doc: &PartDocument, args: &BoundaryPatch) -> Result<(), DomainError> {
-    let condition = args.condition.trim().to_ascii_lowercase();
     let crown = eval_length_expr_or(doc, &args.crown, 0.0, "boundaryPatch.crown")?;
     let is_set = |list: &Option<Vec<String>>| list.as_ref().is_some_and(|list| !list.is_empty());
     let unused = [
-        (
-            "condition",
-            !["", "free", "g0"].contains(&condition.as_str()),
-        ),
-        ("tangentWeight", ![0.0, 1.0].contains(&args.tangent_weight)),
         ("crown", crown != 0.0),
         ("guideRailRefs", is_set(&args.guide_rail_refs)),
         ("boundaryContinuities", is_set(&args.boundary_continuities)),

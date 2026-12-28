@@ -11,7 +11,6 @@ use crate::{
         shared::{
             add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget, execute_part_command, open_part_fixture,
-            right_click_part_widget,
         },
     },
     world::BddWorld,
@@ -95,8 +94,9 @@ fn make_sketch9_visible_again(world: &mut BddWorld) {
 
 #[given("Boundary Patch has automatically chained all four edges of that lower-right loop")]
 fn chain_lower_right_loop(world: &mut BddWorld) {
+    let sketch = sketch_index_named(world, "Sketch9");
     execute_part_command(world, "Surface.BoundaryPatch");
-    select_refs(world, &["sketch/8/loop/4"]);
+    select_refs(world, &[&format!("sketch/{sketch}/profile/4")]);
 }
 
 #[given("the second boundary condition is selected with weight 0.7")]
@@ -141,17 +141,16 @@ fn boundary_patch1_retains_condition_and_weight(world: &mut BddWorld) {
 
 #[when("I edit it, choose the first condition icon, and cancel")]
 fn edit_patch1_choose_first_and_cancel(world: &mut BddWorld) {
-    right_click_part_widget(world, "Boundary Patch1");
-    click_part_widget(world, "Edit Feature");
-    click_part_widget(world, "Condition");
-    click_part_widget(world, "Cancel");
+    panel::reopen(world, "BoundaryPatch1", "Boundary Patch");
+    panel::choose(world, "Continuity", "G0");
+    panel::cancel(world, "Boundary Patch");
 }
 
 #[then("reopening it shows the second condition icon and weight 0.7")]
 fn reopening_shows_second_condition_and_weight(world: &mut BddWorld) {
-    right_click_part_widget(world, "Boundary Patch1");
-    click_part_widget(world, "Edit Feature");
-    assert_text_visible(world, "0.7");
+    panel::reopen(world, "BoundaryPatch1", "Boundary Patch");
+    expect::field_value(world, "Continuity", "G1");
+    expect::field_value(world, "Tangent Weight", "0.7");
 }
 
 #[given("a visible diagonal crosses the area inside the boundary")]

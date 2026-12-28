@@ -43,6 +43,7 @@ fn given_create_freeform_sphere_60mm(world: &mut BddWorld) {
 fn given_create_uncapped_freeform_cylinder(world: &mut BddWorld) {
     panel::open(world, "Freeform.Cylinder", "Freeform Cylinder");
     panel::pick_row(world, "Plane", "XY Plane");
+    panel::choose(world, "Direction", "One Side");
     panel::press(world, "Cap Ends", "check box");
     panel::accept(world, "Freeform Cylinder");
     finish_freeform(world);

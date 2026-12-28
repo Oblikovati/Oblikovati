@@ -51,17 +51,41 @@ pub(super) fn hydrate_boundary(
     doc: &PartDocument,
 ) -> InitialPanelValues {
     match def {
-        PartFeatureDefinition::BoundaryPatch(patch) => {
-            let edges = patch.edge_sets().iter().flat_map(|set| &set.edges);
-            let edges: Vec<_> = edges.copied().collect();
-            let curves = edges.iter().map(|edge| edge.entity().0).collect();
-            let sketch = edges.first().map(|edge| edge.sketch());
-            let profile = sketch.and_then(|sketch| profile_with(doc, sketch, &curves));
-            panel_map([("edges", sel_val(profile.into_iter().collect()))])
-        }
+        PartFeatureDefinition::BoundaryPatch(patch) => hydrate_sketch_boundary(patch, doc),
         PartFeatureDefinition::Surfacing(surface) => boundary_of_edges(surface),
         _ => InitialPanelValues::new(),
     }
+}
+
+fn sketch_boundary_profile(
+    patch: &crate::feature::boundary_patch::BoundaryPatchDefinition,
+    doc: &PartDocument,
+) -> Option<String> {
+    let edges: Vec<_> = patch
+        .edge_sets()
+        .iter()
+        .flat_map(|s| &s.edges)
+        .copied()
+        .collect();
+    let curves = edges.iter().map(|edge| edge.entity().0).collect();
+    profile_with(doc, edges.first()?.sketch(), &curves)
+}
+
+fn hydrate_sketch_boundary(
+    patch: &crate::feature::boundary_patch::BoundaryPatchDefinition,
+    doc: &PartDocument,
+) -> InitialPanelValues {
+    let first = patch.edge_sets().first();
+    let cond = first.map_or("G0", |set| set.condition.short_label());
+    let weight = first.map_or(1.0, |set| set.weight);
+    let chain = PanelValue::Toggle(patch.recipe().automatic_edge_chain);
+    let profile = sketch_boundary_profile(patch, doc);
+    panel_map([
+        ("edges", sel_val(profile.into_iter().collect())),
+        ("automaticEdgeChain", chain),
+        ("condition", choice_value(cond)),
+        ("weight", number(weight)),
+    ])
 }
 
 fn uniform_boundary_condition(options: &SquareBoundaryOptions) -> Option<(ContinuityOrder, f64)> {
@@ -102,6 +126,7 @@ fn boundary_of_edges(surface: &SurfacingFeatureDefinition) -> InitialPanelValues
     };
     panel_map([
         ("edges", shown_list(&edges)),
+        ("automaticEdgeChain", PanelValue::Toggle(true)),
         ("condition", shown_continuity(continuity)),
         ("weight", number(weight)),
         ("crown", expr_val(crown, "cm")),

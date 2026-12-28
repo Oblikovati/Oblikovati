@@ -283,9 +283,17 @@ pub(crate) fn refusal(
     match field {
         "seat" => taper_seat_refusal(values),
         "seat_diameter" => small_seat(values, parameters),
+        "length" => short_slot(values, parameters),
         "termination_surface" => empty_selection_refusal(values, field),
         _ => None,
     }
+}
+
+fn short_slot(values: &InitialPanelValues, parameters: &ParameterSheet) -> Option<String> {
+    let length = length_cm(values, "length", parameters)? * 10.0;
+    let width = length_cm(values, "width", parameters)? * 10.0;
+    (length < width)
+        .then(|| format!("Length: expected at least the slot width {width} mm, got {length} mm"))
 }
 
 fn taper_seat_refusal(values: &InitialPanelValues) -> Option<String> {

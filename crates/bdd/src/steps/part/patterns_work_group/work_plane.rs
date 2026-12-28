@@ -9,8 +9,8 @@ use crate::{
         },
         preview_view,
         shared::{
-            assert_panel_closed, assert_text_visible, assert_widget_visible, execute_part_command,
-            tap_part_key, type_part_text,
+            assert_panel_closed, assert_widget_visible, execute_part_command, tap_part_key,
+            type_part_text,
         },
     },
     world::BddWorld,
@@ -81,12 +81,12 @@ fn given_choose_offset_from_plane(world: &mut BddWorld) {
 
 #[given("the command is waiting for a planar face")]
 fn command_waiting_for_planar_face(world: &mut BddWorld) {
-    assert_widget_visible(world, "Work Plane");
+    assert_widget_visible(world, "Offset from Plane");
 }
 
 #[then("the MCAD Software returns to the ready state without creating another plane")]
 fn returns_to_ready_without_plane(world: &mut BddWorld) {
-    assert_panel_closed(world, "Work Plane");
+    assert_panel_closed(world, "Offset from Plane");
 }
 
 #[given("three non-collinear vertices on the rectangular solid are selectable")]
@@ -147,19 +147,21 @@ fn xy_plane_and_base_edge_available(world: &mut BddWorld) {
 
 #[when("the user chooses Angle to Plane around Edge and selects those references")]
 fn choose_angle_and_select_references(world: &mut BddWorld) {
-    execute_part_command(world, "WorkPlane.Offset");
+    execute_part_command(world, "WorkPlane.AtAngleAboutAxis");
     select_refs(world, &["origin/plane/xy", "body/0/edge/0"]);
 }
 
 #[then("an angle field appears with 90 degrees selected")]
 fn angle_field_with_90_degrees_appears(world: &mut BddWorld) {
-    assert_text_visible(world, "90");
+    expect::field_value(world, "Angle", "90 deg");
 }
 
 #[when("the user enters 45 degrees and presses Enter")]
 fn enter_45_degrees_and_press_enter(world: &mut BddWorld) {
-    type_part_text(world, "45 deg");
-    tap_part_key(world, "Return");
+    crate::steps::part::panel::enter(world, "Angle", "45 deg");
+    crate::steps::part::panel::pick_row(world, "Axis", "X Axis");
+    crate::steps::part::panel::pick_row(world, "Reference Plane", "XY Plane");
+    crate::steps::part::panel::accept(world, "Angle to Plane around Edge");
 }
 
 #[then("a new angled work plane appears in the model browser")]

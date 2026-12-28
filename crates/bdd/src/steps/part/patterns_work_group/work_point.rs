@@ -5,10 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{create_work_point, edge_keys, select_refs, work_point_count},
-        shared::{
-            assert_text_visible, click_part_widget, execute_part_command, open_part_fixture,
-            tap_part_key,
-        },
+        shared::{assert_text_visible, execute_part_command, open_part_fixture, tap_part_key},
     },
     world::BddWorld,
 };
@@ -117,8 +114,7 @@ fn select_xy_plane_and_z_axis(world: &mut BddWorld) {
 
 #[when("the user chooses Center Point of Torus")]
 fn choose_center_point_of_torus(world: &mut BddWorld) {
-    execute_part_command(world, "WorkPoint.Coordinates");
-    click_part_widget(world, "Center Point of Torus");
+    execute_part_command(world, "WorkPoint.AtReference");
 }
 
 #[then("the MCAD Software prompts me to select a torus")]
@@ -129,8 +125,7 @@ fn prompts_to_select_torus(world: &mut BddWorld) {
 #[when("the user cancels and chooses Center Point of Sphere")]
 fn cancel_and_choose_center_point_of_sphere(world: &mut BddWorld) {
     tap_part_key(world, "Escape");
-    execute_part_command(world, "WorkPoint.Coordinates");
-    click_part_widget(world, "Center Point of Sphere");
+    execute_part_command(world, "WorkPoint.AtReference");
 }
 
 #[then("the MCAD Software prompts me to select a sphere")]

@@ -19,8 +19,22 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[
             size("length", "Length", Dimension::Length, "20 mm"),
             size("width", "Width", Dimension::Length, "6 mm"),
             quantity("rotation", "Rotation", Dimension::Angle, "0 deg"),
+            FieldBlueprint::Choice {
+                id: "end_mill",
+                label: "End Mill",
+                options: &["Flat", "Angle"],
+                default_selected: "Flat",
+                radio: true,
+            },
+            size(
+                "end_mill_point_angle",
+                "Point Angle",
+                Dimension::Angle,
+                "90 deg",
+            ),
             toggle("flip", "Flip Direction", false),
             toggle("extend_start", "Extend Start", false),
+            toggle("imate", "iMate", false),
         ],
     ),
     open_section("behavior", "Behavior", TERMINATION),
@@ -30,6 +44,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[
 pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let face = input.single_pick("placement")?;
     let shapes = [("Rounded", "rounded"), ("Rectangular", "rectangular")];
+    input.not_applicable(&["end_mill", "end_mill_point_angle", "imate"]);
     let mut args = json!({
         "faceRef": input.face_key("placement", &face)?,
         "shape": input.choice_as("shape", &shapes)?,

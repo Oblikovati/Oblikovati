@@ -70,6 +70,9 @@ fn an_angle_plane_turns_in_the_two_directions() {
     let [axis, base] = refs;
     let mut values = vec![axis, base];
     part.datum(Kind::WorkPlaneAtAngleAboutAxis, &values);
+    part.assert_plane([0.0, -1.0, 0.0], 0.0);
+    values.push(("angle", typed("45 deg")));
+    part.datum(Kind::WorkPlaneAtAngleAboutAxis, &values);
     part.assert_plane([0.0, -half, half], 0.0);
     values.push(("direction", chosen("Clockwise")));
     part.datum(Kind::WorkPlaneAtAngleAboutAxis, &values);

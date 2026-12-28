@@ -5,10 +5,10 @@ use crate::{
     steps::part::{
         patterns_work_group::ops::{
             assert_body_count_at_least, assert_body_valid, create_angled_work_plane,
-            create_work_plane, select_refs, set_work_feature_visible, work_plane_count,
+            create_work_plane, model_tree, select_refs, set_work_feature_visible, work_plane_count,
         },
         shared::{
-            add_feature_wire, assert_text_visible, click_part_widget, execute_part_command,
+            add_feature_wire, assert_text_visible, ensure_live_solid_box, execute_part_command,
             right_click_part_widget, tap_part_key,
         },
     },
@@ -44,14 +44,12 @@ fn asks_to_define_plane_by_selecting_geometry(world: &mut BddWorld) {
 
 #[when("the user chooses Midplane of Torus")]
 fn choose_midplane_of_torus(world: &mut BddWorld) {
-    execute_part_command(world, "WorkPlane.Offset");
-    click_part_widget(world, "Midplane of Torus");
+    execute_part_command(world, "WorkPlane.Midplane");
 }
 
 #[when("the user chooses Tangent to Surface through Edge")]
 fn choose_tangent_through_edge(world: &mut BddWorld) {
-    execute_part_command(world, "WorkPlane.Offset");
-    click_part_widget(world, "Tangent to Surface through Edge");
+    execute_part_command(world, "WorkPlane.Tangent");
 }
 
 #[then("the MCAD Software prompts me to select a surface or edge")]
@@ -62,8 +60,7 @@ fn prompts_to_select_surface_or_edge(world: &mut BddWorld) {
 #[when("the user cancels and chooses Tangent to Surface through Point")]
 fn cancel_and_choose_tangent_through_point(world: &mut BddWorld) {
     tap_part_key(world, "Escape");
-    execute_part_command(world, "WorkPlane.Offset");
-    click_part_widget(world, "Tangent to Surface through Point");
+    execute_part_command(world, "WorkPlane.Tangent");
 }
 
 #[then("the MCAD Software prompts me to select a surface or point")]
@@ -99,6 +96,7 @@ fn visibility_checked_again(world: &mut BddWorld) {
 
 #[given("a part with a work axis and a reference plane containing it")]
 fn part_with_work_axis_and_reference_plane(world: &mut BddWorld) {
+    ensure_live_solid_box(world);
     assert_body_count_at_least(world, 1);
 }
 
@@ -114,6 +112,7 @@ fn plane_contains_axis_and_makes_20_degrees(world: &mut BddWorld) {
 
 #[given("a part with an offset work plane")]
 fn part_with_offset_work_plane(world: &mut BddWorld) {
+    ensure_live_solid_box(world);
     create_work_plane(world, &WORK_PLANE_OFFSET.0, &["origin/plane/xy"], "10 mm");
 }
 
@@ -157,7 +156,15 @@ fn add_circle(
 
 #[when("the user starts a sketch on that plane and extrudes a closed profile")]
 fn start_sketch_on_work_plane_and_extrude(world: &mut BddWorld) {
-    let sk = circle_sketch(world, "plane/1", "5 mm");
+    let plane_id = model_tree(world)
+        .features
+        .unwrap_or_default()
+        .into_iter()
+        .rev()
+        .find(|row| row.name.contains("Work Plane"))
+        .map(|row| row.id)
+        .unwrap_or(1);
+    let sk = circle_sketch(world, &format!("plane/{plane_id}"), "5 mm");
     add_feature_wire(
         world,
         "extrude",

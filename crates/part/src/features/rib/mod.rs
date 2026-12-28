@@ -4,7 +4,7 @@ mod panel;
 mod wire_add;
 
 use crate::{
-    feature::sketch_rib::{RibDirection, RibThickenSide},
+    feature::sketch_rib::{RibDirection, RibThickenSide, RibThicknessPlane},
     features::{
         arg_edit::{ScalarArg, edit_with_args, scalar_list},
         spec::{FEATURE_WIRE, PartSliceMeta, prelude::*},
@@ -81,22 +81,30 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     values
 }
 
+fn rib_thickness_plane_label(plane: RibThicknessPlane) -> &'static str {
+    match plane {
+        RibThicknessPlane::AtTop => "At Top",
+        RibThicknessPlane::AtRoot => "At Root",
+    }
+}
+
 fn rib_panel_values(
     rib: &crate::feature::sketch_rib::SketchRibDefinition,
     doc: &PartDocument,
 ) -> InitialPanelValues {
     let extent = if rib.to_next() { "ToNext" } else { "Distance" };
+    let dir = rib_direction_label(rib.direction());
+    let plane = rib_thickness_plane_label(rib.thickness_plane());
     panel_map([
         ("profile", sel_val(rib_curve_tags(rib))),
         ("thickness", length_value(&rib.thickness(), doc)),
         ("side", choice_value(rib_side_label(rib.thicken_side()))),
-        (
-            "direction",
-            choice_value(rib_direction_label(rib.direction())),
-        ),
+        ("direction", choice_value(dir)),
         ("flip", PanelValue::Toggle(rib.flip_direction())),
         ("extent", choice_value(extent)),
         ("extend_profile", PanelValue::Toggle(rib.extend_profile())),
+        ("thickness_plane", choice_value(plane)),
+        ("draft", angle_value(&rib.draft(), doc)),
     ])
 }
 
