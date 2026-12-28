@@ -321,6 +321,22 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
         oblikovati_api::client::Caller::call(&host, method, request)
     }
 
+    pub(super) fn enrich_workspace_layout_reply(
+        &self,
+        method: &str,
+        reply: Vec<u8>,
+    ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        if method != oblikovati_api::wire::METHOD_UI_GET_WORKSPACE_LAYOUT {
+            return Ok(reply);
+        }
+        let (Some(area), Some(extent)) =
+            (self.frame.navigation.document_area, self.frame.pick.extent)
+        else {
+            return Ok(reply);
+        };
+        apply_live_dock_widths(method, reply, area, extent)
+    }
+
     fn display_host_parts<'a>(
         &'a mut self,
         has_unsaved: bool,
@@ -339,6 +355,23 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
         };
         DisplayHostParts(&mut self.workspace, &mut self.guids, &self.version, surface)
     }
+}
+
+fn apply_live_dock_widths(
+    method: &str,
+    reply: Vec<u8>,
+    [left, _, right, _]: [u32; 4],
+    [width, _]: [u32; 2],
+) -> Result<Vec<u8>, oblikovati_api::Error> {
+    let mut layout: oblikovati_api::wire::WorkspaceLayoutSpec = serde_json::from_slice(&reply)
+        .map_err(|cause| oblikovati_api::Error(format!("{method}: {cause}")))?;
+    if layout.left_width_px == 0 {
+        layout.left_width_px = i64::from(left);
+    }
+    if layout.right_width_px == 0 {
+        layout.right_width_px = i64::from(width.saturating_sub(right));
+    }
+    serde_json::to_vec(&layout).map_err(|cause| oblikovati_api::Error(format!("{method}: {cause}")))
 }
 
 impl super::display_host::DisplaySurface for RuntimeDisplayAdapter<'_> {
