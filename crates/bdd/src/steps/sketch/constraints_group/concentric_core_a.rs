@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `concentric` (concentric_core_a) Cucumber steps (#4306).
 
-use super::super::measure_tool;
+use super::super::{measure_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -55,7 +55,11 @@ fn open_unequal_related(world: &mut BddWorld) {
 
 #[when("the user invoke Concentric and select the inner then outer circle edge")]
 fn concentric_select_inner_then_outer(world: &mut BddWorld) {
-    common::apply_constraint(world, "concentric", 2);
+    pick::look_at_sketch(world);
+    let circles = common::circle_pair(world);
+    common::invoke_tool(world, "Sketch.Concentric");
+    pick::click(world, circles[0]);
+    pick::click(world, circles[1]);
 }
 
 #[then("Create Constraint reports that the sketch constraint already exists")]
@@ -65,7 +69,8 @@ fn expect_already_exists_dialog(world: &mut BddWorld) {
 
 #[then("the dialog closes and Concentric requests its first arc, circle, or ellipse")]
 fn dialog_closed_concentric_requests_first(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
+    expect::text_absent(world, &["Create Constraint"]);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("Ready returns with the existing geometry visible")]

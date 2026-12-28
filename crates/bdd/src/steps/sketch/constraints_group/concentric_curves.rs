@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `concentric` (concentric_curves) Cucumber steps (#4306).
 
+use super::super::pick;
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -60,32 +61,33 @@ fn open_ellipse_horizontal_start(world: &mut BddWorld) {
 
 #[given("the user applies Concentric to the circle and ellipse in this session")]
 fn apply_concentric_in_session(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::apply_constraint(world, "concentric", 2);
 }
 
 #[given("the circle and ellipse have a retained Concentric relation")]
 fn verify_circle_ellipse_concentric(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    assertions::assert_sketch_constraint_kind(world, "concentric", 1);
 }
 
 #[given("a nearby Horizontal relation glyph is visible")]
 fn verify_nearby_horizontal_glyph(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::set_all_glyphs(world, true);
 }
 
 #[when("the user zoom in to separate the nearby glyphs")]
 fn zoom_in_to_separate_glyphs(world: &mut BddWorld) {
-    common::apply_constraint(world, "concentric", 2);
+    pick::look_at_sketch(world);
+    common::set_all_glyphs(world, true);
 }
 
 #[when("the user right-click the isolated Concentric glyph")]
 fn right_click_concentric_glyph(world: &mut BddWorld) {
-    common::apply_constraint(world, "concentric", 2);
+    pick::right_click_glyph(world, "Concentric constraint", None);
 }
 
 #[then("the circle and ellipse are highlighted blue")]
 fn expect_circle_and_ellipse_blue(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    expect::text_shown(world, &["Delete"]);
 }
 
 #[then("both corresponding Concentric glyphs are highlighted red")]
@@ -95,7 +97,16 @@ fn expect_both_concentric_glyphs_red(world: &mut BddWorld) {
 
 #[then("both Concentric glyphs disappear without visible geometry displacement")]
 fn expect_concentric_glyphs_gone_no_move(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, false);
+    let sid = common::active_sketch_index(world);
+    let count = assertions::sketch_constraints(world, sid)
+        .iter()
+        .filter(|c| c.kind.to_ascii_lowercase().contains("concentric"))
+        .count();
+    assert_eq!(
+        count, 0,
+        "expected Concentric constraint removed, found {count}"
+    );
+    common::set_all_glyphs(world, true);
 }
 
 #[then("the nearby Horizontal glyph remains visible")]
@@ -111,7 +122,15 @@ fn undo_then_redo_glyphs(world: &mut BddWorld) {
 
 #[then("both Concentric glyphs return and disappear in turn")]
 fn expect_glyphs_return_and_disappear(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, false);
+    let sid = common::active_sketch_index(world);
+    let count = assertions::sketch_constraints(world, sid)
+        .iter()
+        .filter(|c| c.kind.to_ascii_lowercase().contains("concentric"))
+        .count();
+    assert_eq!(
+        count, 0,
+        "expected Concentric constraint removed after redo, found {count}"
+    );
 }
 
 #[given("`fixtures/cad/concentric/arc-circle.opd` is open with Sketch1 being edited")]

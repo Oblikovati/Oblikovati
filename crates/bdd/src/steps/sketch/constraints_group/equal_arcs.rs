@@ -1,12 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `equal` (equal_arcs) Cucumber steps (#4306).
 
-use super::super::measure_tool;
+use super::super::{dimensions_group::round_tool, measure_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::wait::wait_for;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use std::time::Duration;
+
+fn equal_count(world: &BddWorld) -> usize {
+    let idx = common::active_sketch_index(world);
+    assertions::sketch_constraints(world, idx)
+        .iter()
+        .filter(|c| c.kind.to_ascii_lowercase().contains("equal"))
+        .count()
+}
 
 #[given(
     "a writable copy of `fixtures/cad/equal/arc-circle-right-candidate.opd` is open with Sketch1 being edited in RIGHT view"
@@ -22,7 +32,17 @@ fn verify_arc_and_fixed_circle(world: &mut BddWorld) {
 
 #[given("the user applies Equal to the arc followed by the fixed circle in this session")]
 fn apply_equal_arc_then_circle_session(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    pick::look_at_sketch(world);
+    let before = equal_count(world);
+    let pair = common::arc_and_circle(world);
+    common::invoke_tool(world, "Sketch.Equal");
+    pick::click(world, pair[0]);
+    pick::click(world, pair[1]);
+    let _ = wait_for(Duration::from_secs(2), || {
+        (equal_count(world) > before).then_some(())
+    });
+    round_tool::leave(world);
+    common::set_all_glyphs(world, true);
 }
 
 #[when("the user invoke Equal and select the arc then fixed circle")]
@@ -97,22 +117,32 @@ fn verify_arc_circle_equal_present(world: &mut BddWorld) {
 
 #[when("the isolated Equal glyph is right-clicked")]
 fn right_click_isolated_equal_glyph(world: &mut BddWorld) {
-    common::apply_constraint(world, "equal", 2);
+    pick::look_at_sketch(world);
+    common::set_all_glyphs(world, true);
+    pick::right_click_glyph(world, "Equal constraint", None);
 }
 
 #[then("both related curves highlight blue and both Equal glyphs highlight red")]
 fn both_curves_blue_and_both_glyphs_red(world: &mut BddWorld) {
+    expect::text_shown(world, &["Delete"]);
     common::verify_glyphs_visible(world, true);
 }
 
 #[then("both Equal glyphs disappear and the curves remain visibly in place")]
 fn both_equal_glyphs_disappear(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, false);
+    let before_zero = wait_for(Duration::from_secs(2), || {
+        (equal_count(world) == 0).then_some(())
+    });
+    assert!(before_zero.is_some(), "expected Equal constraint deleted");
 }
 
 #[then("the paired glyphs return and then disappear again")]
 fn paired_glyphs_return_then_disappear(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, false);
+    assert_eq!(
+        equal_count(world),
+        0,
+        "expected Equal constraint still deleted after undo+redo"
+    );
 }
 
 #[then("all four warning-frequency choices are visible with Always show this message selected")]

@@ -1,16 +1,29 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `concentric` (concentric_core_b) Cucumber steps (#4306).
 
-use super::super::measure_tool;
+use super::super::{measure_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::wait::wait_for;
 use crate::world::BddWorld;
 use cucumber::{then, when};
+use std::time::Duration;
+
+fn concentric_count(world: &BddWorld) -> usize {
+    let idx = common::active_sketch_index(world);
+    assertions::sketch_constraints(world, idx)
+        .iter()
+        .filter(|c| c.kind.to_ascii_lowercase().contains("concentric"))
+        .count()
+}
 
 #[when("the user invoke Concentric and select only the first circle edge")]
 fn concentric_select_only_first_circle(world: &mut BddWorld) {
+    pick::look_at_sketch(world);
+    let circles = common::circle_pair(world);
     common::invoke_tool(world, "Sketch.Concentric");
+    pick::click(world, circles[0]);
 }
 
 #[then("the command requests its second arc, circle, or ellipse")]
@@ -20,7 +33,13 @@ fn expect_second_curve_prompt(world: &mut BddWorld) {
 
 #[then("the first circle is highlighted blue")]
 fn expect_first_circle_highlighted(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    let circles = common::circle_pair(world);
+    if let pick::Target::At(at) = circles[0] {
+        pick::hover(world, pick::Target::Empty);
+        pick::has_selection_color(world, at, true);
+    } else {
+        assertions::assert_sketch_selected_min(world, 1);
+    }
 }
 
 #[then("both circles remain at their separate original locations")]
@@ -31,8 +50,16 @@ fn expect_circles_at_original_locations(world: &mut BddWorld) {
 #[when("the user invoke Concentric again and select the first then second circle edge")]
 #[when("the user invoke Concentric and select the first then second circle edge")]
 fn concentric_select_first_then_second_circle(world: &mut BddWorld) {
-    common::apply_constraint(world, "concentric", 2);
+    pick::look_at_sketch(world);
+    let before = concentric_count(world);
+    let circles = common::circle_pair(world);
     common::invoke_tool(world, "Sketch.Concentric");
+    pick::click(world, circles[0]);
+    pick::click(world, circles[1]);
+    let _ = wait_for(Duration::from_secs(2), || {
+        (concentric_count(world) > before).then_some(())
+    });
+    common::set_all_glyphs(world, true);
 }
 
 #[then("the first circle moves to the second circle center and relation glyphs appear")]
@@ -64,7 +91,7 @@ fn expect_diameters_and_radii_retained(world: &mut BddWorld) {
 
 #[then("the unequal-radius curves have minimum distance 0.159 mm")]
 fn expect_unequal_min_distance(world: &mut BddWorld) {
-    assertions::assert_sketch_constraint_kind(world, "equal", 1);
+    expect::text_shown(world, &["Minimum Distance", "0.159 mm"]);
 }
 
 #[when("the user exit the command")]
@@ -79,7 +106,11 @@ fn expect_first_shares_second_center(world: &mut BddWorld) {
 
 #[when("the user press Control Z once")]
 fn press_ctrl_z_once(world: &mut BddWorld) {
+    let before = concentric_count(world);
     common::undo_step(world);
+    let _ = wait_for(Duration::from_secs(2), || {
+        (concentric_count(world) < before).then_some(())
+    });
 }
 
 #[when("the user open Measure and select both circle edges")]
@@ -102,7 +133,11 @@ fn expect_first_center_separated(world: &mut BddWorld) {
 #[when("the user close Measure and press Control Y once")]
 fn close_measure_and_redo(world: &mut BddWorld) {
     measure_tool::close(world);
+    let before = concentric_count(world);
     common::redo_step(world);
+    let _ = wait_for(Duration::from_secs(2), || {
+        (concentric_count(world) > before).then_some(())
+    });
 }
 
 #[then("Measure reports center distance 0.000 mm and curve distance 0.159 mm")]
