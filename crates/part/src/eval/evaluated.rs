@@ -9,6 +9,7 @@ use crate::{
         FeatureHealthRecord, FeatureId,
         part::{PartFeatureEvaluation, PartFeatureFailure},
         simplify::SimplifyEnvelopeType,
+        ucs::ResolvedUcs,
         work_axis::WorkAxisLine,
         work_plane::WorkPlaneResolver,
     },
@@ -168,6 +169,19 @@ impl EvaluatedPart {
             .datum_evaluation()
             .point(feature)
             .map_err(|e| eval_err("work_point", e))
+    }
+
+    /// Read the evaluated orthonormal frame for a `Ucs` feature.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn frame(ev: &oblikovati_part::EvaluatedPart, id: oblikovati_foundation::DatumFeatureId) { let _ = ev.datum_ucs(id); }
+    /// ```
+    pub fn datum_ucs(&self, feature: FeatureId) -> Result<ResolvedUcs, DomainError> {
+        self.evaluation
+            .datum_evaluation()
+            .ucs(feature)
+            .map_err(|e| eval_err("ucs", e))
     }
 
     /// Resolve the real ADR-0021 body `ReferenceKey` for `feature`.
