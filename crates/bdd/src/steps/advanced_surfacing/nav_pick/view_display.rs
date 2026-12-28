@@ -11,6 +11,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::{types::ORTHOGRAPHIC_PROJECTION, wire::SetCameraArgs};
 
 #[given("a large scene where distant objects are clipped")]
 fn given_large_scene_clipped(world: &mut BddWorld) {
@@ -161,12 +162,32 @@ fn when_move_window_display_b(world: &mut BddWorld) {
 
 #[when("I toggle 1:1")]
 fn when_toggle_1_1(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_part_doc(world);
+    let cam = world
+        .client()
+        .expect("wire client")
+        .view()
+        .camera()
+        .expect("view.camera");
+    world
+        .client()
+        .expect("wire client")
+        .view()
+        .set_camera(&SetCameraArgs {
+            document: 0,
+            eye: cam.eye,
+            target: cam.target,
+            up: cam.up,
+            fov: cam.fov,
+            projection: ORTHOGRAPHIC_PROJECTION,
+        })
+        .expect("view.set_camera");
 }
 
 #[when("I toggle true scale on and off")]
 fn when_toggle_true_scale_on_and_off(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    when_toggle_1_1(world);
+    when_toggle_1_1(world);
 }
 
 #[then("a 100 mm object measures 100 mm on the screen once 1:1 is shown")]
