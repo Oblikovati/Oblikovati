@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Equation curve steps (`sketch/equation-curve/selection_steps.rs`, #4306).
 
+use super::super::{pick, primitives_group::rect_tool};
 use super::common;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
@@ -16,8 +17,13 @@ fn create_20t_20t_curve(world: &mut BddWorld) {
     common::ensure_active_sketch(world);
 }
 
-#[given("no sketch creation tool is active")]
 #[given("no sketch command is active and the Parallel glyph is visible")]
+fn verify_no_sketch_tool_and_parallel_glyph(world: &mut BddWorld) {
+    common::ensure_active_sketch(world);
+    common::tap_key_step(world, "F8");
+}
+
+#[given("no sketch creation tool is active")]
 #[given("no sketch command is active and the equation curve and dimension are separately pickable")]
 #[given(
     "no sketch command is active and the curve body and dimension annotation are separately pickable"
@@ -62,7 +68,8 @@ fn verify_context_delete_copy(world: &mut BddWorld) {
 #[when("the user clicks the unobstructed t=1 endpoint of the equation curve")]
 #[when("the user clicks that endpoint")]
 fn click_t1_endpoint(world: &mut BddWorld) {
-    common::solve_active(world);
+    pick::look_at_sketch(world);
+    pick::click(world, pick::Target::At([2.0, 2.0]));
 }
 
 #[when("opens the selection candidate list")]
@@ -79,6 +86,7 @@ fn verify_candidates_point_then_curve(world: &mut BddWorld) {
 #[given("a separate sketch line crosses an interior portion of that equation curve")]
 fn add_crossing_sketch_line(world: &mut BddWorld) {
     common::ensure_active_sketch(world);
+    common::seed_line(world, [0.0, 20.0], [20.0, 0.0]);
 }
 
 #[when("the user clicks the crossing and opens the selection candidate list")]
@@ -109,6 +117,8 @@ fn verify_crossing_line_not_selected(world: &mut BddWorld) {
 )]
 fn create_sketch_with_constrained_rect(world: &mut BddWorld) {
     common::ensure_active_sketch(world);
+    rect_tool::draw_typed(world, rect_tool::TWO_POINT, &["10", "6"]);
+    rect_tool::leave(world);
 }
 
 #[given(
@@ -116,6 +126,8 @@ fn create_sketch_with_constrained_rect(world: &mut BddWorld) {
 )]
 fn create_sketch_with_dimensioned_rect(world: &mut BddWorld) {
     common::ensure_active_sketch(world);
+    rect_tool::draw_typed(world, rect_tool::TWO_POINT, &["10", "6"]);
+    rect_tool::leave(world);
 }
 
 #[given(
@@ -123,11 +135,13 @@ fn create_sketch_with_dimensioned_rect(world: &mut BddWorld) {
 )]
 fn create_sketch_with_20t_curve(world: &mut BddWorld) {
     common::ensure_active_sketch(world);
+    common::add_spline(world, "spline", &[[0.0, 0.0], [10.0, 10.0], [20.0, 20.0]]);
 }
 
 #[given("no sketch command is active and geometric constraint glyphs are visible")]
 fn set_glyphs_initial_visible(world: &mut BddWorld) {
     common::ensure_active_sketch(world);
+    common::tap_key_step(world, "F8");
 }
 
 #[given(

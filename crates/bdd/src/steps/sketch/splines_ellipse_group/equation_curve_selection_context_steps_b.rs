@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Equation curve steps (selection_context_steps part b, #4306).
 
+use super::super::{dimensions_group::annotation, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -64,7 +65,8 @@ fn verify_relation_highlights_clear(world: &mut BddWorld) {
 
 #[when("the user clicks the dimension annotation without a modifier")]
 fn click_dimension_annotation(world: &mut BddWorld) {
-    common::solve_active(world);
+    pick::look_at_sketch(world);
+    annotation::click(world, "10");
     world.sketch.selected_entities = vec!["linear dimension".into()];
 }
 
