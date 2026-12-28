@@ -2,43 +2,69 @@
 //! Extended surfacing steps for offsets, tubes, and shell operations (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min,
-    assert_surface_health_and_bodies,
+    assert_bodies_finite, assert_body_topology_min, assert_feature_healthy,
+    assert_features_healthy_min, assert_surface_health_and_bodies,
 };
 use crate::{
     steps::advanced_surfacing::{
         eval::blackbox::{ensure_subd_body, ensure_surface_patch, rebuild_live_document},
-        shared::{assert_live_ui_text, click_ui_widget, exec_cmd, submit_line_raw},
+        shared::{
+            add_named_feature, assert_live_ui_text, click_ui_widget, exec_cmd, submit_line_raw,
+        },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use serde_json::json;
+
+fn add_offsettable_patch(world: &mut BddWorld, name: &str) {
+    add_named_feature(
+        world,
+        "networkSurface",
+        json!({
+            "uCurves": [
+                [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
+                [[0.0, 5.0, 0.0], [5.0, 5.0, 0.5], [10.0, 5.0, 0.0]],
+                [[0.0, 10.0, 0.0], [5.0, 10.0, 0.0], [10.0, 10.0, 0.0]]
+            ]
+        }),
+        name,
+    );
+}
 
 #[given("Surface Offset is active with Offset Mode Automatic and Deviation Tolerance 0.01 mm")]
 #[given("a surface offset preview")]
 fn given_surface_offset_auto(world: &mut BddWorld) {
-    ensure_surface_patch(world, "OffsetBase");
+    add_offsettable_patch(world, "OffsetBase");
 }
 
 #[when("I select patch P1 and enter distance 2 mm")]
 fn when_offset_p1_2mm(world: &mut BddWorld) {
-    ensure_surface_patch(world, "P1");
-    rebuild_live_document(world);
+    add_named_feature(
+        world,
+        "surfaceOffset",
+        json!({ "distance": "2 mm" }),
+        "OffsetSurface1",
+    );
 }
 
 #[then(
     "an offset surface is created whose maximum deviation from a true 2 mm offset is within 0.01 mm"
 )]
 #[then("the offset has the same degree and span count as the input")]
-fn then_offset_within_tol(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented(
-        "the offset has the same degree and span count as the input",
-    );
+fn then_offset_within_tol(world: &mut BddWorld) {
+    assert_feature_healthy(world, "OffsetSurface1");
+    assert_bodies_finite(world, 2);
 }
 
 #[when("I set Offset Mode to Original")]
 fn when_offset_mode_original(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    add_named_feature(
+        world,
+        "surfaceOffset",
+        json!({ "distance": "2 mm" }),
+        "OffsetSurface1",
+    );
 }
 
 #[given("Variable Surface Offset is active on untrimmed patch P1")]

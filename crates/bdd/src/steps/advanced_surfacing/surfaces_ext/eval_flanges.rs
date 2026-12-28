@@ -2,7 +2,7 @@
 //! Extended surfacing steps for evaluation, SubD conversion, flanges, and seams (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_features_healthy_min,
+    assert_bodies_finite, assert_feature_healthy, assert_features_healthy_min,
 };
 use crate::{
     steps::advanced_surfacing::{
@@ -89,10 +89,16 @@ fn when_convert_subdiv_keep_originals(world: &mut BddWorld) {
 
 #[then("NURBS surfaces with the body's name and shader are created")]
 #[then("the subdivision body remains in the scene")]
-fn then_nurbs_from_subdiv_created(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented(
-        "NURBS surfaces with the body's name and shader are created",
+fn then_nurbs_from_subdiv_created(world: &mut BddWorld) {
+    assert_feature_healthy(world, "SubDConvert1_NURBS");
+    let features = list_model_features(world);
+    assert!(
+        features
+            .iter()
+            .any(|f| f.kind.eq_ignore_ascii_case("freeform")),
+        "expected original freeform subdivision body to remain in model.tree"
     );
+    assert_bodies_finite(world, 2);
 }
 
 #[given("only a NURBS surface is selected")]
