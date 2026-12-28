@@ -76,8 +76,16 @@ pub(super) fn open_staged_assembly(world: &mut BddWorld) {
 
 pub(super) fn add_three_flushes_wire(world: &mut BddWorld) {
     let occs = list_occurrences(world);
-    let a = occs.first().expect("first occurrence").id;
-    let b = occs.get(1).expect("second occurrence").id;
+    let movable = occs
+        .iter()
+        .find(|o| !o.grounded)
+        .or_else(|| occs.get(1))
+        .expect("movable occurrence")
+        .id;
+    add_three_flushes_between_wire(world, 0, movable);
+}
+
+pub(super) fn add_three_flushes_between_wire(world: &mut BddWorld, a: u64, b: u64) {
     for plane in ["XY Plane", "YZ Plane", "XZ Plane"] {
         add_single_flush_wire(world, a, b, plane, 0.0);
     }

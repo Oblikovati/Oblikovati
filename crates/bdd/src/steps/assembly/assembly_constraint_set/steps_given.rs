@@ -2,8 +2,9 @@
 //! Given step bindings for `features/assembly/assembly-constraint-set` (#4302).
 
 use super::{
-    add_three_flushes_wire, create_ucs_in_staged_component, enter_text_in_widget, list_flushes,
-    open_constraint_set_dialog, open_flush_edit_at, sync_relationships, toggle_flush_suppress_menu,
+    add_three_flushes_between_wire, add_three_flushes_wire, create_ucs_in_staged_component,
+    enter_text_in_widget, list_flushes, open_constraint_set_dialog, open_flush_edit_at,
+    sync_relationships, toggle_flush_suppress_menu,
 };
 use crate::{
     steps::assembly::helpers::{
@@ -115,10 +116,29 @@ fn given_three_flushes_zero_offset(world: &mut BddWorld) {
 )]
 fn given_occ2_movable_occ1_grounded(world: &mut BddWorld) {
     let occs = list_occurrences(world);
+    let grounded = occs
+        .iter()
+        .find(|o| o.grounded)
+        .unwrap_or_else(|| panic!("expected grounded occurrence in {occs:?}"));
     assert!(
-        occs.iter().any(|o| !o.grounded) && occs.iter().any(|o| o.grounded),
-        "expected one grounded and one movable occurrence in {occs:?}"
+        occs.iter().any(|o| !o.grounded),
+        "expected movable occurrence in {occs:?}"
     );
+    // Stage the grounded reference at z = 5 mm (0.5 cm) so the @fixture_variation
+    // 5 mm Assembly-to-LayoutComponent:2 XY Flush is geometrically consistent with
+    // the subsequent 0 mm occurrence-to-occurrence UCS Constraint Set.
+    let mut transform = grounded.transform;
+    transform.cells[11] = 0.5;
+    world
+        .client()
+        .expect("wire client")
+        .assembly()
+        .transform(&oblikovati_api::wire::TransformOccurrenceArgs {
+            id: grounded.id,
+            transform,
+        })
+        .expect("stage grounded occurrence at z = 5 mm");
+    sync_relationships(world);
 }
 
 #[given("both occurrence coordinate systems are visible")]
@@ -172,7 +192,18 @@ fn given_create_asm_set_and_5mm(world: &mut BddWorld) {
 )]
 fn given_create_suppressed_occ_set_and_restore(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    add_three_flushes_wire(world);
+    let occs = list_occurrences(world);
+    let movable = occs
+        .iter()
+        .find(|o| !o.grounded)
+        .expect("movable occurrence")
+        .id;
+    let grounded = occs
+        .iter()
+        .find(|o| o.grounded)
+        .expect("grounded occurrence")
+        .id;
+    add_three_flushes_between_wire(world, movable, grounded);
     let last_idx = list_flushes(world)
         .len()
         .checked_sub(1)
