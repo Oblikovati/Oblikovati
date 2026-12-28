@@ -3,7 +3,7 @@
 //! chosen type stays out of the panel (#4432).
 
 use super::{
-    body_name, chamfer, emboss, extrude, hole, list_field::has_steps, mirror,
+    body_name, chamfer, decal, emboss, extrude, hole, list_field::has_steps, mirror,
     pattern_fields::BY_POINT, revolve, source_files::derive_panel, spec::InitialPanelValues, sweep,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
@@ -50,8 +50,8 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         "Modify.Fillet" => fillet_shows(field, shown),
         "Modify.Chamfer" => chamfer_shows(field, shown),
         "Modify.MoveBodies" => move_shows(field, shown),
-        "Modify.CopyObject" | "Surface.Extend" | "Surface.RuledSurface" => {
-            surfacing_shows(command, field, shown)
+        "Modify.CopyObject" | "Surface.Extend" | "Surface.RuledSurface" | decal::COMMAND => {
+            surfacing_or_decal_shows(command, field, shown, values)
         }
         emboss::COMMAND => emboss_shows(field, shown),
         revolve::COMMAND | sweep::COMMAND => swept_shows(command, field, shown),
@@ -62,8 +62,12 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
 }
 
 fn slot_shows(command: &str, field: &str, shown: Shown<'_>, values: &InitialPanelValues) -> bool {
-    if command == "Modify.Slot" && field == "end_mill_point_angle" {
-        return shown.choice("end_mill", "Flat") == "Angle";
+    if command == "Modify.Slot" {
+        match field {
+            "end_mill_point_angle" => return shown.choice("end_mill", "Flat") == "Angle",
+            "width" => return shown.choice("hole_type", "Simple") == "Simple",
+            _ => {}
+        }
     }
     hole::is_shown(field, values)
 }
@@ -220,7 +224,7 @@ pub(crate) fn computed_size(
         "Modify.Chamfer" => {
             chamfer::driven_note(values, parameters).map(|text| ("partial_driven", text))
         }
-        hole::COMMAND => hole::bore_note(values, parameters),
+        hole::COMMAND | "Modify.Slot" => hole::bore_note(values, parameters),
         _ => None,
     }
 }
@@ -236,6 +240,25 @@ pub(crate) fn without_unavailable(
         strip_through_all_join(&mut control);
     }
     control
+}
+
+fn surfacing_or_decal_shows(
+    command: &str,
+    field: &str,
+    shown: Shown<'_>,
+    values: &InitialPanelValues,
+) -> bool {
+    if command == decal::COMMAND {
+        return decal_shows(field, values);
+    }
+    surfacing_shows(command, field, shown)
+}
+
+fn decal_shows(field: &str, values: &InitialPanelValues) -> bool {
+    if field != "wrap_to_face" {
+        return true;
+    }
+    !matches!(values.get("face"), Some(PanelValue::Selection(items)) if !items.is_empty())
 }
 
 fn strip_through_all_join(control: &mut PanelControlSpec) {

@@ -212,7 +212,7 @@ const TWO_AXES_SEC: &[SectionBlueprint] = &[SectionBlueprint {
 pub(crate) const OFFSET_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.Offset",
-        label: "Offset from Plane",
+        label: "Work Plane: Offset from Plane",
         tab: "3D Model",
         category: "Work Features",
         alias: "WP",
@@ -239,7 +239,7 @@ pub(crate) const OFFSET_SPEC: PartSliceSpec = PartSliceSpec {
 pub(crate) const PARALLEL_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.ParallelThroughPoint",
-        label: "Parallel to Plane through Point",
+        label: "Work Plane: Parallel to Plane through Point",
         tab: "3D Model",
         category: "Work Features",
         alias: "WPP",
@@ -266,7 +266,7 @@ pub(crate) const PARALLEL_SPEC: PartSliceSpec = PartSliceSpec {
 pub(crate) const THREE_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.ThroughThreePoints",
-        label: "Plane through Three Points",
+        label: "Work Plane: Plane through Three Points",
         tab: "3D Model",
         category: "Work Features",
         alias: "WP3",
@@ -293,7 +293,7 @@ pub(crate) const THREE_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
 pub(crate) const LINE_POINT_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.LineThroughPoint",
-        label: "Plane through Line and Point",
+        label: "Work Plane: Plane through Line and Point",
         tab: "3D Model",
         category: "Work Features",
         alias: "WPL",
@@ -320,7 +320,7 @@ pub(crate) const LINE_POINT_SPEC: PartSliceSpec = PartSliceSpec {
 pub(crate) const NORMAL_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.NormalToAxis",
-        label: "Normal to Axis through Point",
+        label: "Work Plane: Normal to Axis through Point",
         tab: "3D Model",
         category: "Work Features",
         alias: "WPN",
@@ -347,7 +347,7 @@ pub(crate) const NORMAL_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
 pub(crate) const ANGLE_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.AtAngleAboutAxis",
-        label: "Angle to Plane around Edge",
+        label: "Work Plane: Angle to Plane around Edge",
         tab: "3D Model",
         category: "Work Features",
         alias: "WPA",
@@ -374,7 +374,7 @@ pub(crate) const ANGLE_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
 pub(crate) const TWO_AXES_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.ThroughTwoAxes",
-        label: "Plane through Two Coplanar Edges",
+        label: "Work Plane: Plane through Two Coplanar Edges",
         tab: "3D Model",
         category: "Work Features",
         alias: "WP2",

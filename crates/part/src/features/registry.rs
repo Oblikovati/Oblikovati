@@ -93,7 +93,7 @@ const fn utility_feature_kind(def: &PartFeatureDefinition) -> Option<PartFeature
 pub(super) fn datum_kind_from_def(def: &PartFeatureDefinition) -> Option<PartFeatureKind> {
     use PartFeatureDefinition as D;
     match def {
-        D::Offset { .. } => Some(PartFeatureKind::WorkPlaneOffset),
+        D::Fixed(_) | D::Offset { .. } => Some(PartFeatureKind::WorkPlaneOffset),
         D::ParallelThroughPoint(_) => Some(PartFeatureKind::WorkPlaneParallelThroughPoint),
         D::ThroughThreePoints(_) => Some(PartFeatureKind::WorkPlaneThroughThreePoints),
         D::LineThroughPoint(_) => Some(PartFeatureKind::WorkPlaneLineThroughPoint),
@@ -128,14 +128,16 @@ fn linked_plane_kind(plane: &WorkPlaneExtendedDefinition) -> Option<PartFeatureK
         P::MidplaneTwoPlanes { .. } | P::MidplaneOfTorus { .. } => {
             Some(PartFeatureKind::WorkPlaneMidplane)
         }
+        P::ThreePoints { .. } => Some(PartFeatureKind::WorkPlaneThroughThreePoints),
+        P::ParallelThroughPoint { .. } => Some(PartFeatureKind::WorkPlaneParallelThroughPoint),
+        P::AngleToPlaneAroundEdge { .. } => Some(PartFeatureKind::WorkPlaneAtAngleAboutAxis),
         P::TangentThroughEdge { .. }
         | P::TangentThroughPoint { .. }
         | P::TangentParallelToPlane { .. } => Some(PartFeatureKind::WorkPlaneTangent),
         P::TwoCoplanarEdges { .. } => Some(PartFeatureKind::WorkPlaneTwoEdges),
-        P::NormalToEdgeAtPoint { .. } | P::NormalToAxisThroughPoint { .. } => {
-            Some(PartFeatureKind::WorkPlaneNormalToEdge)
-        }
-        _ => None,
+        P::NormalToEdgeAtPoint { .. }
+        | P::NormalToAxisThroughPoint { .. }
+        | P::NormalToCurveAtPoint { .. } => Some(PartFeatureKind::WorkPlaneNormalToEdge),
     }
 }
 

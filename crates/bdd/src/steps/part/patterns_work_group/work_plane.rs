@@ -4,14 +4,14 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::{
-            assert_body_count_at_least, create_work_plane, select_refs, work_plane_count,
+            assert_body_count_at_least, create_work_plane, select_refs, top_planar_face,
+            work_plane_count,
         },
         preview_view,
-        shared::{
-            assert_panel_closed, assert_widget_visible, execute_part_command, tap_part_key,
-            type_part_text,
-        },
+        shared::{assert_panel_closed, assert_widget_visible, execute_part_command},
+        solid_pick,
     },
     world::BddWorld,
 };
@@ -25,8 +25,9 @@ fn rectangular_solid_has_top_face(world: &mut BddWorld) {
 
 #[when("the user chooses Offset from Plane and selects that face")]
 fn choose_offset_and_select_top_face(world: &mut BddWorld) {
-    execute_part_command(world, "WorkPlane.Offset");
-    select_refs(world, &["body/0/face/0"]);
+    panel::open(world, "WorkPlane.Offset", "Work Plane: Offset from Plane");
+    let top = top_planar_face(world, 0);
+    solid_pick::click_face(world, 0, &top.key);
 }
 
 #[then("a distance field and plane preview appear")]
@@ -37,8 +38,8 @@ fn distance_field_and_plane_preview_appear(world: &mut BddWorld) {
 
 #[when("the user enters 5 mm and presses Enter")]
 fn enter_5_mm_and_press_enter(world: &mut BddWorld) {
-    type_part_text(world, "5 mm");
-    tap_part_key(world, "Return");
+    panel::enter(world, "Offset Distance", "5 mm");
+    panel::accept(world, "Work Plane: Offset from Plane");
 }
 
 #[then("Work Plane1 appears in the model browser")]
@@ -81,12 +82,12 @@ fn given_choose_offset_from_plane(world: &mut BddWorld) {
 
 #[given("the command is waiting for a planar face")]
 fn command_waiting_for_planar_face(world: &mut BddWorld) {
-    assert_widget_visible(world, "Offset from Plane");
+    assert_widget_visible(world, "Work Plane: Offset from Plane");
 }
 
 #[then("the MCAD Software returns to the ready state without creating another plane")]
 fn returns_to_ready_without_plane(world: &mut BddWorld) {
-    assert_panel_closed(world, "Offset from Plane");
+    assert_panel_closed(world, "Work Plane: Offset from Plane");
 }
 
 #[given("three non-collinear vertices on the rectangular solid are selectable")]
@@ -158,10 +159,10 @@ fn angle_field_with_90_degrees_appears(world: &mut BddWorld) {
 
 #[when("the user enters 45 degrees and presses Enter")]
 fn enter_45_degrees_and_press_enter(world: &mut BddWorld) {
-    crate::steps::part::panel::enter(world, "Angle", "45 deg");
-    crate::steps::part::panel::pick_row(world, "Axis", "X Axis");
-    crate::steps::part::panel::pick_row(world, "Reference Plane", "XY Plane");
-    crate::steps::part::panel::accept(world, "Angle to Plane around Edge");
+    panel::enter(world, "Angle", "45 deg");
+    panel::pick_row(world, "Axis", "X Axis");
+    panel::pick_row(world, "Reference Plane", "XY Plane");
+    panel::accept(world, "Work Plane: Angle to Plane around Edge");
 }
 
 #[then("a new angled work plane appears in the model browser")]

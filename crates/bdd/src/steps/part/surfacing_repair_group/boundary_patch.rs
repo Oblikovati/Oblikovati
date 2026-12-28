@@ -94,9 +94,8 @@ fn make_sketch9_visible_again(world: &mut BddWorld) {
 
 #[given("Boundary Patch has automatically chained all four edges of that lower-right loop")]
 fn chain_lower_right_loop(world: &mut BddWorld) {
-    let sketch = sketch_index_named(world, "Sketch9");
-    execute_part_command(world, "Surface.BoundaryPatch");
-    select_refs(world, &[&format!("sketch/{sketch}/profile/4")]);
+    panel::open(world, "Surface.BoundaryPatch", "Boundary Patch");
+    panel::pick_row(world, "Edges or Profile", "Sketch9");
 }
 
 #[given("the second boundary condition is selected with weight 0.7")]

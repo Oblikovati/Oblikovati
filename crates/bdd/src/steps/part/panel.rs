@@ -97,14 +97,9 @@ pub(super) fn click_title(world: &mut BddWorld) {
     world.click_at([x + 80, y + 11]).expect("click the title");
 }
 
-/// The middle of the browser row of a feature.
-pub(super) fn feature_row(world: &BddWorld, feature: &str) -> [i16; 2] {
-    let row = wait_for(FEATURE_TIME, || {
-        let nodes = world.query_widgets().expect("query AccessKit widgets");
-        let is_row = |node: &&A11yNode| node.role == "tree item" && node.name == feature;
-        nodes.iter().find(is_row).and_then(A11yNode::center)
-    });
-    row.unwrap_or_else(|| panic!("browser row {feature:?}: expected on the screen, found none"))
+/// The middle of the browser row of a feature, scrolling the model browser when needed.
+pub(super) fn feature_row(world: &mut BddWorld, feature: &str) -> [i16; 2] {
+    super::panel_scroll::feature_row(world, feature, FEATURE_TIME)
 }
 
 /// Make the selection field `field` active, then click each face of the first body.
@@ -160,7 +155,8 @@ pub(super) fn pick_bodies(world: &mut BddWorld, field: &str, bodies: &[usize]) {
 /// `panel::pick_row(world, "Cutting Plane / Sketch Curve", "XY Plane")`
 pub(super) fn pick_row(world: &mut BddWorld, field: &str, row: &str) {
     press(world, field, "button");
-    press(world, row, "tree item");
+    let pos = feature_row(world, row);
+    world.click_at(pos).expect("click the browser row");
 }
 
 /// Click the button that removes all items of a selection field.

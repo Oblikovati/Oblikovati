@@ -61,7 +61,7 @@ const TANGENT_FIELDS: &[FieldBlueprint] = &[
 
 pub(super) const MIDPLANE_META: PartSliceMeta = PartSliceMeta {
     command_id: "WorkPlane.Midplane",
-    label: "Midplane",
+    label: "Work Plane: Midplane",
     tab: "3D Model",
     category: "Work Features",
     alias: "WPM",
@@ -95,7 +95,7 @@ pub(crate) const MIDPLANE_SPEC: PartSliceSpec = PartSliceSpec {
 pub(crate) const TANGENT_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.Tangent",
-        label: "Tangent Plane",
+        label: "Work Plane: Tangent Plane",
         alias: "WPTG",
         primary_word: "TANPLANE",
         syntax: "TANPLANE (face) (plane, axis, edge, or point)",

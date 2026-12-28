@@ -10,6 +10,7 @@ mod shown;
 mod wire_add;
 
 use crate::features::panel_values::{face_values, length_value};
+pub(crate) use clearance::clearance_bore;
 pub(crate) use fields::{SEAT, TERMINATION, bore_note, is_shown, refusal};
 pub(crate) use panel::{add_seat, add_termination, panel_request};
 pub(crate) use placement::{extent, placement_face, position, seat};

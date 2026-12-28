@@ -6,10 +6,7 @@ use crate::{
     steps::part::{
         panel,
         patterns_work_group::ops::top_planar_face,
-        shared::{
-            accept_part_panel, assert_widget_disabled, click_part_widget, ensure_live_solid_box,
-            open_part_panel,
-        },
+        shared::{assert_widget_disabled, ensure_live_solid_box},
         solid_pick,
     },
     world::BddWorld,
@@ -191,27 +188,33 @@ fn countersink_and_angle_retained(world: &mut BddWorld) {
 
 #[when("the user chooses the second Hole type and Loose fit")]
 fn choose_clearance_and_loose_fit(world: &mut BddWorld) {
-    click_part_widget(world, "Slot");
+    panel::reveal(world, "Clearance");
+    panel::press(world, "Clearance", "radio button");
+    panel::choose(world, "Fit", "Loose");
 }
 
 #[then("Fastener fields appear and the displayed width changes")]
 fn fastener_fields_appear_and_width_changes(world: &mut BddWorld) {
-    expect::text_shown(world, &["Fastener"]);
+    expect::text_shown(world, &["Fastener", "2.6 mm"]);
 }
 
 #[when("the user selects the fourth Center Marks icon and accepts the edit")]
 fn select_all_center_marks_and_accept(world: &mut BddWorld) {
-    accept_part_panel(world);
+    panel::reveal(world, "All");
+    panel::press(world, "All", "radio button");
+    panel::accept(world, "Slot");
 }
 
 #[when("the user reopens Slot1")]
 fn reopen_slot1_when(world: &mut BddWorld) {
-    open_part_panel(world, "Modify.Slot", "Slot");
+    panel::reopen(world, "Slot1", "Slot");
 }
 
 #[then("Loose fit and the fourth Center Marks icon remain selected")]
 fn loose_fit_and_center_marks_retained(world: &mut BddWorld) {
-    expect::text_shown(world, &["Loose"]);
+    expect::field_value(world, "Fit", "Loose");
+    panel::reveal(world, "All");
+    expect::widget_checked(world, &["All"], true);
 }
 
 #[given("the user starts a new Slot with no position or target surface selected")]

@@ -14,7 +14,7 @@ use crate::{
             assert_body_count_at_least, assert_feature_exists, body_count, body_volume_cm3,
             circular_end_face, planar_faces, thicken_face,
         },
-        shared::{add_feature_wire, click_part_widget},
+        shared::add_feature_wire,
     },
     world::BddWorld,
 };
@@ -189,7 +189,7 @@ fn edit_mirror_pattern_failure_reports_failed(world: &mut BddWorld) {
 
 #[when("the user expands the error tree through Part16 and Mirror1")]
 fn expand_error_tree_part16_and_mirror1(world: &mut BddWorld) {
-    click_part_widget(world, "Mirror1");
+    expect::text_shown(world, &["Edit Mirror Pattern Failure"]);
 }
 
 #[then("it reports that one or more feature occurrences failed to execute")]

@@ -9,7 +9,7 @@ use oblikovati_api::{
     wire::{
         BodyFaceGeometryArgs, BodyPhysicalPropertiesArgs, BodySetVisibleArgs, BodyTopology,
         CreateWorkAxisArgs, CreateWorkPlaneArgs, CreateWorkPointArgs, ModelTreeResult, SelectArgs,
-        SetWorkFeatureVisibleArgs, ValidateBodyArgs, featureargs,
+        ValidateBodyArgs, featureargs,
     },
 };
 use serde_json::json;
@@ -409,24 +409,6 @@ pub(in crate::steps::part) fn work_point_count(world: &BddWorld) -> usize {
         .points
         .unwrap_or_default()
         .len()
-}
-
-/// Set visibility of a work feature via `workFeatures.setVisible`.
-pub(in crate::steps::part) fn set_work_feature_visible(
-    world: &BddWorld,
-    ref_key: &str,
-    visible: bool,
-) {
-    let reply = world
-        .client()
-        .expect("wire client")
-        .work_features()
-        .set_visible(&SetWorkFeatureVisibleArgs {
-            ref_: ref_key.to_owned(),
-            visible,
-        })
-        .unwrap_or_else(|e| panic!("workFeatures.setVisible({ref_key:?}) failed: {e}"));
-    assert!(reply.ok, "workFeatures.setVisible returned ok=false");
 }
 
 /// Return the live work surface count via `workSurfaces.list`.

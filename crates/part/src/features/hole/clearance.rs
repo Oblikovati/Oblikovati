@@ -67,7 +67,7 @@ fn check_clearance_standard(given: &str, standard: &str, size: &str) -> Result<(
 }
 
 /// The fastener of a clearance hole and the diameter of its bore in cm.
-pub(super) fn clearance_bore(
+pub(crate) fn clearance_bore(
     request: &HoleClearance,
 ) -> Result<(HoleFastenerSpec, f64), DomainError> {
     let (fit, column) = fit(&request.fit)?;

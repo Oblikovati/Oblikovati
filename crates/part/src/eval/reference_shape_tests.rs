@@ -85,8 +85,93 @@ fn a_cylinder_has_its_axis_and_circles_that_look_out_of_the_solid() {
 #[test]
 fn an_unknown_key_and_a_wrong_work_feature_are_refused_by_name() {
     let (_, part) = part_with(&json!({"kind": "block", "min": [0, 0, 0], "max": [1, 1, 1]}));
-    for wrong in ["", "+z", "00ff", "plane/99", "plane/x", "tree/1"] {
+    for wrong in [
+        "",
+        "+z",
+        "00ff",
+        "plane/99",
+        "plane/x",
+        "tree/1",
+        "ucs/1",
+        "ucs/99/xy",
+        "ucs/1/nope",
+    ] {
         let refused = part.reference_shape(wrong).unwrap_err().to_string();
         assert!(refused.contains(&format!("{wrong:?}")), "{refused}");
     }
+}
+
+#[test]
+fn a_ucs_resolves_its_planes_axes_and_origin_point() {
+    let mut doc = crate::PartDocument::new(oblikovati_foundation::DocumentId::new(1).unwrap(), "U");
+    let mut eval = crate::PartEvaluationService::new();
+    let req = json!({
+        "kind": "ucs",
+        "args": {
+            "origin": [1.0, 2.0, 3.0],
+            "xDirection": [0.0, 1.0, 0.0],
+            "yDirection": [0.0, 0.0, 1.0]
+        }
+    });
+    crate::PartFeatureSlice::dispatch_wire(
+        &mut doc,
+        &mut eval,
+        oblikovati_api::wire::METHOD_FEATURES_ADD,
+        &req.to_string(),
+    )
+    .unwrap();
+    let part = eval.evaluate(&mut doc).unwrap();
+    let id = part.health()[0].feature.0;
+    let resolved = part.datum_ucs(part.health()[0].feature).unwrap();
+    assert_eq!(resolved.origin, [1.0, 2.0, 3.0]);
+    assert_eq!(resolved.z_dir, [1.0, 0.0, 0.0]);
+
+    for (suffix, expected_normal, expected_across) in [
+        ("xy", [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        ("plane/xy", [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        ("yz", [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
+        ("plane/yz", [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
+        ("xz", [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]),
+        ("plane/xz", [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]),
+    ] {
+        let entity = format!("ucs/{id}/{suffix}");
+        assert_eq!(
+            part.reference_shape(&entity).unwrap(),
+            ReferenceShape::Plane {
+                at: [1.0, 2.0, 3.0],
+                normal: expected_normal,
+                across: expected_across,
+            },
+            "{entity}"
+        );
+    }
+    assert_eq!(
+        part.reference_shape(&format!("ucs/{id}/axis/x")).unwrap(),
+        ReferenceShape::Line {
+            at: [1.0, 2.0, 3.0],
+            along: [0.0, 1.0, 0.0],
+        }
+    );
+    assert_eq!(
+        part.reference_shape(&format!("ucs/{id}/axis/y")).unwrap(),
+        ReferenceShape::Line {
+            at: [1.0, 2.0, 3.0],
+            along: [0.0, 0.0, 1.0],
+        }
+    );
+    assert_eq!(
+        part.reference_shape(&format!("ucs/{id}/axis/z")).unwrap(),
+        ReferenceShape::Line {
+            at: [1.0, 2.0, 3.0],
+            along: [1.0, 0.0, 0.0],
+        }
+    );
+    assert_eq!(
+        part.reference_shape(&format!("ucs/{id}/point/center"))
+            .unwrap(),
+        ReferenceShape::Point {
+            at: [1.0, 2.0, 3.0],
+        }
+    );
+    assert!(part.reference_shape(&format!("ucs/{id}/unknown")).is_err());
 }
