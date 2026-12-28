@@ -248,6 +248,51 @@ impl DocumentSketches {
         }
         out
     }
+
+    /// Visible planar sketch points within `near`, resolving custom work planes through `planes`
+    /// when supplied.
+    ///
+    /// # Examples
+    /// ```
+    /// use oblikovati_sketch::DocumentSketches;
+    /// let sketches = DocumentSketches::default();
+    /// assert!(sketches.visible_planar_points_at(None, |_| Some(0.0)).is_empty());
+    /// ```
+    pub fn visible_planar_points_at(
+        &self,
+        planes: Option<&dyn crate::document_sketch::SketchPlaneResolver>,
+        near: impl Fn([f64; 3]) -> Option<f64>,
+    ) -> Vec<(DocumentSketchId, String, u64, [f64; 3])> {
+        let mut out = Vec::new();
+        for placed in self.sketches() {
+            if !placed.visible() {
+                continue;
+            }
+            let Some(plane) = resolved_planar_plane(placed, planes) else {
+                continue;
+            };
+            if let Some((eid, at)) = nearest_planar_point_in(placed.geometry(), plane, &near) {
+                out.push((placed.id(), placed.name().to_owned(), eid, at));
+            }
+        }
+        out
+    }
+}
+
+fn nearest_planar_point_in(
+    sketch: &crate::sketch::Sketch2D,
+    plane: crate::sketch::SketchPlane,
+    near: &impl Fn([f64; 3]) -> Option<f64>,
+) -> Option<(u64, [f64; 3])> {
+    sketch
+        .points()
+        .iter()
+        .filter_map(|pt| {
+            let world = plane.to_model(pt.position).ok()?;
+            Some((near(world)?, pt.id.0, world))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, id, world)| (id, world))
 }
 
 fn resolved_planar_plane(

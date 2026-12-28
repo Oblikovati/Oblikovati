@@ -115,4 +115,17 @@ fn visible_planar_curves_with_planes_at_resolves_custom_work_plane() {
         hits,
         vec![(DocumentSketchId(7), "WorkPlaneSketch".into(), line_id.0)]
     );
+    let point_hits = sketches.visible_planar_points_at(Some(&resolver), |at| {
+        let d = crate::vec3::dist(at, [4.0, 0.0, 0.0]);
+        (d < 0.05).then_some(d)
+    });
+    assert_eq!(
+        point_hits,
+        vec![(
+            DocumentSketchId(7),
+            "WorkPlaneSketch".into(),
+            p1.0,
+            [4.0, 0.0, 0.0]
+        )]
+    );
 }
