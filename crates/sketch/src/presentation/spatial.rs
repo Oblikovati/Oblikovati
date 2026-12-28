@@ -35,12 +35,21 @@ impl SpatialStrokes {
         for (entity, stroke) in self.strokes(deflection) {
             append_spatial_stroke(sketch, entity, stroke, palette, batch);
         }
-        batch.items.extend(
-            self.0
-                .points()
-                .iter()
-                .map(|point| spatial_point_item(sketch, point, palette)),
-        );
+        self.append_axes_and_points(sketch, palette, batch);
+    }
+
+    fn append_axes_and_points(
+        &self,
+        sketch: u64,
+        palette: &SketchOverlayPalette,
+        batch: &mut SketchRenderBatch,
+    ) {
+        for helix in self.0.helices() {
+            batch.items.push(helix_axis_item(sketch, helix, palette));
+        }
+        for point in self.0.points() {
+            batch.items.push(spatial_point_item(sketch, point, palette));
+        }
     }
 
     pub(super) fn strokes(&self, deflection: f64) -> Vec<(SketchEntityId, Stroke)> {
@@ -134,6 +143,24 @@ fn append_spatial_stroke(
             entity: entity.0,
             cause,
         }),
+    }
+}
+
+fn helix_axis_item(
+    sketch: u64,
+    helix: &crate::spatial_sketch::SpatialSketchHelix,
+    palette: &SketchOverlayPalette,
+) -> SketchRenderItem {
+    SketchRenderItem {
+        entity_key: Some((sketch, helix.id.0)),
+        is_text: false,
+        primitive: SketchRenderPrimitive::Paths3D {
+            paths: vec![vec![helix.axis_start, helix.axis_end]],
+            color: palette.construction.clone(),
+            line_style: SketchLineStyle::Dot,
+            width: 1.0,
+            transient: false,
+        },
     }
 }
 

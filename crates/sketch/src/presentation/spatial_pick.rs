@@ -44,6 +44,54 @@ impl DocumentSketches {
         nearest(hits)
     }
 
+    /// All curves of the edited 3D sketch within `near`, sorted nearest-first and deduplicated.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::DocumentSketches;
+    /// let sketches = DocumentSketches::default();
+    /// let line = [[0.0, 0.0, 9.0], [0.0, 0.0, -1.0]];
+    /// assert!(sketches.spatial_curves_at(line, |_| Some(0.0)).is_empty());
+    /// ```
+    pub fn spatial_curves_at(
+        &self,
+        line: [[f64; 3]; 2],
+        near: impl Fn([f64; 3]) -> Option<f64>,
+    ) -> Vec<SpatialHit> {
+        let Some(sketch) = self.spatial_sketches().iter().find(|it| it.editing()) else {
+            return Vec::new();
+        };
+        let mut best: std::collections::BTreeMap<u64, (f64, [f64; 3])> = Default::default();
+        for (entity, stroke) in SpatialStrokes::capture(sketch).strokes(PICK_DEFLECTION) {
+            let Ok(path) = stroke else { continue };
+            record_nearest_curve_hit(&mut best, entity.0, &path, line, &near);
+        }
+        sorted_hits(best)
+    }
+
+    /// The dotted axis segment of a helical curve in the edited 3D sketch nearest to `line`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::DocumentSketches;
+    /// let sketches = DocumentSketches::default();
+    /// let line = [[0.0, 0.0, 9.0], [0.0, 0.0, -1.0]];
+    /// assert!(sketches.spatial_helix_axis_at(line, |_| Some(0.0)).is_none());
+    /// ```
+    pub fn spatial_helix_axis_at(
+        &self,
+        line: [[f64; 3]; 2],
+        near: impl Fn([f64; 3]) -> Option<f64>,
+    ) -> Option<SpatialHit> {
+        let sketch = self.spatial_sketches().iter().find(|it| it.editing())?;
+        let hits = sketch.helices().iter().filter_map(|helix| {
+            let at =
+                SketchKernelService::nearest_on_segment(line, helix.axis_start, helix.axis_end);
+            Some((near(at)?, (helix.id.0, at)))
+        });
+        nearest(hits.collect())
+    }
+
     /// The chords of one curve of the edited 3D sketch; `None` when the sketch has no such curve.
     ///
     /// # Example
@@ -172,6 +220,32 @@ fn planar_segment_3d(
 fn nearest(hits: Vec<(f64, SpatialHit)>) -> Option<SpatialHit> {
     let first = hits.into_iter().min_by(|a, b| a.0.total_cmp(&b.0));
     first.map(|(_, hit)| hit)
+}
+
+fn record_nearest_curve_hit(
+    best: &mut std::collections::BTreeMap<u64, (f64, [f64; 3])>,
+    id: u64,
+    path: &[[f64; 3]],
+    line: [[f64; 3]; 2],
+    near: &impl Fn([f64; 3]) -> Option<f64>,
+) {
+    for pair in path.windows(2) {
+        let at = SketchKernelService::nearest_on_segment(line, pair[0], pair[1]);
+        if let Some(dist) = near(at)
+            && best.get(&id).is_none_or(|(prev, _)| dist < *prev)
+        {
+            best.insert(id, (dist, at));
+        }
+    }
+}
+
+fn sorted_hits(best: std::collections::BTreeMap<u64, (f64, [f64; 3])>) -> Vec<SpatialHit> {
+    let mut ordered: Vec<(f64, SpatialHit)> = best
+        .into_iter()
+        .map(|(id, (dist, at))| (dist, (id, at)))
+        .collect();
+    ordered.sort_by(|a, b| a.0.total_cmp(&b.0));
+    ordered.into_iter().map(|(_, hit)| hit).collect()
 }
 
 impl SpatialSketch {
