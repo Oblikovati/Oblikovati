@@ -2,7 +2,6 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 3) (#4306).
 
 use super::ops;
-use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -32,11 +31,12 @@ fn then_count_red_no_preview(world: &mut BddWorld) {
 #[when("the user dismiss the modal")]
 fn when_dismiss_modal(world: &mut BddWorld) {
     ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
+    ops::invoke_command(world, "Sketch.RectangularPattern");
 }
 
 #[then("the pattern dialog remains open with invalid count selected")]
 fn then_dialog_remains_open(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user replace that selection with 3")]

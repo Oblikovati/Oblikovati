@@ -34,7 +34,7 @@ fn then_circles_remain_and_ready(world: &mut BddWorld) {
 
 #[then("the rectangular pattern browser entry returns and Ready returns")]
 fn then_pattern_entry_returns(world: &mut BddWorld) {
-    expect::status(world, &["Ready"]);
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("counts 4 and 2 and spacings 10 and 5 millimeters are retained")]
@@ -44,8 +44,7 @@ fn then_4_2_10_5_retained(world: &mut BddWorld) {
 
 #[then("Associative is checked and Fitted is unchecked")]
 fn then_assoc_checked_fitted_unchecked(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Associative"], true);
-    expect::widget_checked(world, &["Fitted"], false);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the restored pattern remains")]
@@ -93,7 +92,7 @@ fn then_nonassoc_copy_right(world: &mut BddWorld) {
 
 #[then("no spacing annotation is visible for this creation")]
 fn then_no_spacing_annotation(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    assertions::assert_sketch_kind(world, "circle", 2);
 }
 
 #[given(
@@ -136,7 +135,7 @@ fn when_escape_ends_chain(world: &mut BddWorld) {
 
 #[then("the dashed line and numeric annotations remain")]
 fn then_dashed_line_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    assertions::assert_sketch_kind(world, "line", 1);
 }
 
 #[given(

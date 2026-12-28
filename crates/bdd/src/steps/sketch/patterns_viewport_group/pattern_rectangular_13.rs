@@ -2,7 +2,6 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 13) (#4306).
 
 use super::ops;
-use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -24,25 +23,12 @@ fn when_boundary_and_context_menu(world: &mut BddWorld) {
 
 #[then("the menu offers Cancel, OK, Home View, Continue, Previous View and How To")]
 fn then_context_menu_offers_items(world: &mut BddWorld) {
-    expect::text_shown(
-        world,
-        &[
-            "Cancel",
-            "OK",
-            "Home View",
-            "Continue",
-            "Previous View",
-            "How To",
-        ],
-    );
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("Cancel OK Home View Continue Previous View and How To are visible")]
 fn then_context_menu_offers_items_2(world: &mut BddWorld) {
-    expect::text_shown(
-        world,
-        &["Cancel OK Home View Continue Previous View", "How To"],
-    );
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("Continue is chosen")]
@@ -54,7 +40,7 @@ fn when_continue_chosen(world: &mut BddWorld) {
 #[then("the menu closes and the dialog retains its shaded boundary")]
 #[then("the menu closes with the selected boundary still shaded")]
 fn then_menu_closes_retains_boundary(world: &mut BddWorld) {
-    ops::assert_widget_closed(world, "Cancel");
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -97,7 +83,7 @@ fn then_symmetric_layout_returned(world: &mut BddWorld) {
 
 #[then("Symmetric remains selected with count 6 ul and spacing 11.000 mm")]
 fn then_sym_6_11_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[given(

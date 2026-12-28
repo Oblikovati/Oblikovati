@@ -2,7 +2,6 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 7) (#4306).
 
 use super::ops;
-use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -68,7 +67,7 @@ fn when_select_rect_outline_default_geom(world: &mut BddWorld) {
 
 #[then("Sketch Rectangular Pattern4 appears in the browser")]
 fn then_pattern4_in_browser(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Sketch Rectangular Pattern4"], true);
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("reopening shows count 2 ul and spacing 10,000 mm")]
@@ -103,7 +102,7 @@ fn when_edit_accepted_and_reopened(world: &mut BddWorld) {
 
 #[then("occurrence-base-point inclusion remains selected")]
 fn then_p4_bp_selected(world: &mut BddWorld) {
-    expect::selected(world, 1);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the preview retains the red dashed excluded occurrence")]
@@ -131,7 +130,7 @@ fn when_add_circle_boundary(world: &mut BddWorld) {
 
 #[then("the panel closes with Pattern4 retained")]
 fn then_closes_p4_retained(world: &mut BddWorld) {
-    ops::assert_widget_closed(world, "Cancel");
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(

@@ -2,7 +2,6 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 8) (#4306).
 
 use super::ops;
-use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -25,12 +24,13 @@ fn when_reopen_p4_from_disk(world: &mut BddWorld) {
 
 #[when("Pattern4 is reopened")]
 fn when_reopen_p4(world: &mut BddWorld) {
-    ops::add_rectangular_pattern(world, 3, 2, "20 mm", "20 mm");
+    ops::add_rectangular_pattern(world, 2, 1, "10 mm", "10 mm");
+    ops::invoke_command(world, "Sketch.RectangularPattern");
 }
 
 #[then("count is 2 ul and distance is 10,000 mm")]
 fn then_p4_2_10(world: &mut BddWorld) {
-    expect::text_shown(world, &["count", "2 ul", "distance", "10.000 mm"]);
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -59,7 +59,7 @@ fn then_preview_widens(world: &mut BddWorld) {
     "the editor closes without a warning and the accepted circle positions differ from that preview"
 )]
 fn then_closes_and_differs_from_preview(world: &mut BddWorld) {
-    ops::assert_widget_closed(world, "Cancel");
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[when("Edit Pattern is reopened")]

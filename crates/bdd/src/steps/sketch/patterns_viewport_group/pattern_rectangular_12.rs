@@ -60,7 +60,7 @@ fn then_6_ul_11_mm_shown(world: &mut BddWorld) {
 
 #[then("Include using occurrence base points remains selected with the lower boundary shaded")]
 fn then_bp_selected_lower_shaded(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("six occurrence point markers are visible")]

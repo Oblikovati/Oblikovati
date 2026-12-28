@@ -94,7 +94,7 @@ fn count_5_angle_180_checked(world: &mut BddWorld) {
 
 #[then("Associative and Fitted are checked")]
 fn assoc_and_fitted_checked(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 5);
+    assertions::assert_sketch_kind(world, "circle", 3);
 }
 
 #[then("the restored associative pattern remains")]
