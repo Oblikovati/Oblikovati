@@ -26,6 +26,10 @@ fn context_offers_select_other_and_activate(world: &mut BddWorld) {
 #[when("the user dismisses the menu and right-clicks empty viewport space")]
 fn dismiss_and_right_click_empty(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    if world.is_sketch3d() {
+        crate::steps::sketch3d::shared_live::right_click_viewport_offset(world, 140, 80);
+        return;
+    }
     spline_draw::right_click_empty(world);
 }
 
