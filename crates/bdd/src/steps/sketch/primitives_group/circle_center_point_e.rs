@@ -3,7 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{assertions, dimensions_group::annotation};
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -47,7 +47,9 @@ fn retained_remain(world: &mut BddWorld) {
     "General Dimension opens the diameter dimension and the selected expression is replaced with 9"
 )]
 fn dimension_tool_edit(world: &mut BddWorld) {
-    common::add_circle(world, [0.0, 0.0], "10 mm");
+    annotation::start_tool(world);
+    annotation::click(world, "6");
+    common::type_value(world, "9");
 }
 
 #[when("Escape cancels the editor")]
@@ -62,7 +64,7 @@ fn dimension_stays(world: &mut BddWorld) {
 
 #[when("the diameter annotation is clicked again")]
 fn clicked_again(world: &mut BddWorld) {
-    common::add_circle(world, [0.0, 0.0], "10 mm");
+    annotation::click(world, "6");
 }
 
 #[then("Edit Dimension displays the retained 6 mm expression")]
@@ -72,7 +74,7 @@ fn retained_expression(world: &mut BddWorld) {
 
 #[when("Escape closes the editor and Escape exits General Dimension")]
 fn two_escapes(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
+    annotation::escape(world, 2);
 }
 
 #[then("Ready appears")]

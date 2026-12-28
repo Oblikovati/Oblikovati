@@ -7,6 +7,7 @@ use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::wire::{SelectArgs, SketchArgs};
 
 #[given("Sketch2 is being edited on a fixed plane coincident with the top planar face")]
 fn edit_sketch2_on_top_face(world: &mut BddWorld) {
@@ -71,12 +72,30 @@ fn create_rectangle_visible_glyphs_and_regular_point(world: &mut BddWorld) {
 
 #[given("no sketch command is active and the regular point is selected")]
 fn no_command_regular_point_selected(world: &mut BddWorld) {
-    common::add_point(world, [0.0, 0.0]);
+    let sid = common::ensure_active_sketch(world);
+    let id = common::add_point(world, [2.0, 2.0]);
+    let client = world.client().expect("wire client");
+    let point = client
+        .sketch()
+        .entities(&SketchArgs { sketch_index: sid })
+        .expect("sketch.entities")
+        .entities
+        .unwrap_or_default()
+        .into_iter()
+        .find(|e| e.id == id)
+        .expect("placed sketch point");
+    client
+        .model()
+        .select(&SelectArgs {
+            refs: Some(vec![point.reference_key]),
+            mode: "replace".into(),
+        })
+        .expect("model.select");
 }
 
 #[when("the user right-clicks the regular point marker")]
 fn right_click_regular_point_marker(world: &mut BddWorld) {
-    common::add_point(world, [5.0, 5.0]);
+    pick::right_click(world, Target::Empty);
 }
 
 #[when(regex = r"^the user presses (F8|F9) and right-clicks empty viewport space$")]
@@ -145,7 +164,7 @@ fn open_xy_fixture_ready(world: &mut BddWorld, relative: String) {
         relative.ends_with(".opd"),
         "expected .opd fixture: {relative}"
     );
-    common::add_point(world, [0.0, 0.0]);
+    common::open_sketch_fixture(world, &relative);
 }
 
 #[given("Center Point is enabled in Format")]

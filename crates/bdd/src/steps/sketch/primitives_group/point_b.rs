@@ -3,7 +3,10 @@
 
 use super::common;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -15,7 +18,7 @@ fn start_point_in_center_mode(world: &mut BddWorld) {
 
 #[given("the user starts Point")]
 fn user_starts_point(world: &mut BddWorld) {
-    common::add_point(world, [0.0, 0.0]);
+    common::invoke_tool(world, "Sketch.Point");
 }
 
 #[when("the user press Escape without placing a point")]
@@ -44,7 +47,7 @@ fn escape_twice(world: &mut BddWorld) {
 #[when("I right-click empty canvas to inspect state")]
 #[when("the user right-click empty canvas to inspect state")]
 fn right_click_empty(world: &mut BddWorld) {
-    common::add_point(world, [5.0, 5.0]);
+    pick::right_click(world, Target::Empty);
 }
 
 #[then("Ready is displayed and the menu offers Repeat Point, Center Point")]
@@ -133,7 +136,7 @@ fn verify_conversion_pair(world: &mut BddWorld) {
 #[when("the user right-click the first point and choose Center Point")]
 #[when("I right-click the first point and choose Center Point")]
 fn convert_first(world: &mut BddWorld) {
-    common::add_point(world, [5.0, 5.0]);
+    pick::right_click(world, Target::Empty);
 }
 
 #[then("its selected marker is a cross")]
