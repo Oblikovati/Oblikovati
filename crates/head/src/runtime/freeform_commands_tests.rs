@@ -3,9 +3,13 @@
 
 use super::super::tests::{call_wire, lock_gui_runtime};
 use crate::runtime::DesktopRuntime;
-use oblikovati_api::wire::{
-    FreeformGetCageResult, METHOD_DOCUMENTS_CREATE, METHOD_FEATURES_ADD, METHOD_FREEFORM_GET_CAGE,
-    METHOD_MODEL_SELECT,
+use oblikovati_api::{
+    types::{WORK_PLANE_OFFSET, WORK_REF_XY_PLANE},
+    wire::{
+        CreateWorkPlaneArgs, CreateWorkPlaneResult, FreeformGetCageResult, METHOD_DOCUMENTS_CREATE,
+        METHOD_FEATURES_ADD, METHOD_FREEFORM_GET_CAGE, METHOD_MODEL_SELECT,
+        METHOD_WORK_PLANES_CREATE,
+    },
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{GuiAuthoringContext, PropertyPanelEvent};
@@ -222,6 +226,101 @@ fn freeform_match_edge_checks_real_geometry_without_hardcoded_position_branch() 
     assert!(
         !rt.status_message().contains("Applied"),
         "must not claim Applied: {}",
+        rt.status_message()
+    );
+}
+
+#[test]
+fn freeform_add_distance_resolves_custom_work_plane_face_centroid_and_refuses_tessellation_fallback()
+ {
+    let _guard = lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+    call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
+    let ff_id = add_freeform_box(&mut rt);
+
+    // Create a custom offset work plane 50 mm (5 cm) above XY.
+    let wp_reply = call_wire(
+        &mut rt,
+        METHOD_WORK_PLANES_CREATE,
+        serde_json::to_value(CreateWorkPlaneArgs {
+            kind: WORK_PLANE_OFFSET.0.into(),
+            refs: Some(vec![WORK_REF_XY_PLANE.to_owned()]),
+            offset: "50 mm".into(),
+            ..Default::default()
+        })
+        .unwrap(),
+    );
+    let created: CreateWorkPlaneResult = serde_json::from_value(wp_reply).unwrap();
+    let plane_ref = created.ref_;
+
+    // Pick a freeform face and compute its exact vertex centroid distance to the offset plane.
+    let cage = get_cage(&mut rt, ff_id);
+    let verts = cage.vertices.as_deref().unwrap();
+    let faces = cage.faces.as_deref().unwrap();
+    let (face_idx, face_centroid) = faces
+        .iter()
+        .enumerate()
+        .find_map(|(i, f)| {
+            let idxs = f.vertices.as_deref()?;
+            let n = idxs.len() as f64;
+            let mut sum = [0.0; 3];
+            for &vi in idxs {
+                let p = verts[vi as usize];
+                sum[0] += p[0];
+                sum[1] += p[1];
+                sum[2] += p[2];
+            }
+            let c = [sum[0] / n, sum[1] / n, sum[2] / n];
+            // Choose a face whose centroid differs from verts[0] in Z so we prove face centroid is used.
+            ((c[2] - verts[0][2]).abs() > 1e-3).then_some((i, c))
+        })
+        .expect("freeform box must have a face whose centroid Z differs from vertex 0");
+    let expected_face_mm = format!("{:.3} mm", (face_centroid[2] - 5.0).abs() * 10.0);
+
+    rt.start_command("Freeform.AddDistance").unwrap();
+    call_wire(
+        &mut rt,
+        METHOD_MODEL_SELECT,
+        json!({"refs": [format!("freeform/{ff_id}/face/{face_idx}")]}),
+    );
+    call_wire(&mut rt, METHOD_MODEL_SELECT, json!({"refs": [&plane_ref]}));
+    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
+    assert!(
+        rt.status_message().contains(&expected_face_mm),
+        "expected custom work plane face-centroid distance {expected_face_mm}, got: {}",
+        rt.status_message()
+    );
+
+    // Evaluated non-freeform point (`origin/point/center`) resolves without display tessellation.
+    call_wire(
+        &mut rt,
+        METHOD_MODEL_SELECT,
+        json!({"refs": ["origin/point/center"]}),
+    );
+    call_wire(&mut rt, METHOD_MODEL_SELECT, json!({"refs": [&plane_ref]}));
+    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
+    assert!(
+        rt.status_message().contains("50.000 mm"),
+        "expected 50.000 mm from origin center to offset plane, got: {}",
+        rt.status_message()
+    );
+
+    // Unresolvable non-freeform reference must return an explicit error (no tessellation fallback).
+    call_wire(
+        &mut rt,
+        METHOD_MODEL_SELECT,
+        json!({"refs": ["body/999/face/0"]}),
+    );
+    call_wire(
+        &mut rt,
+        METHOD_MODEL_SELECT,
+        json!({"refs": ["origin/plane/xy"]}),
+    );
+    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
+    assert!(
+        rt.status_message()
+            .contains("cannot resolve evaluated geometry point"),
+        "expected explicit refusal without tessellation fallback, got: {}",
         rt.status_message()
     );
 }
