@@ -105,7 +105,16 @@ fn shell_goes_on(world: &mut BddWorld) {
 #[when("the user clicks a face of the block")]
 #[when("the user clicks the same face again")]
 fn select_face(world: &mut BddWorld) {
-    let face = crate::steps::shell::ribbon_panels::face_of_block(world);
+    let shell_open = crate::steps::shell::live_controls::nodes(world)
+        .iter()
+        .any(|node| node.name == "Shell");
+    let face = if shell_open {
+        // The Shell properties panel sits over the left face, so pick the unobstructed right face.
+        let [x, y] = crate::steps::part::part_viewport_center(world);
+        [x - 30, y - 40]
+    } else {
+        crate::steps::shell::ribbon_panels::face_of_block(world)
+    };
     world.click_at(face).expect("click a face of the block");
 }
 
@@ -118,7 +127,7 @@ fn one_face(world: &mut BddWorld) {
 #[then("the Shell properties panel reports one selected face")]
 #[then("the Shell properties panel still reports one selected face")]
 fn shell_has_one_face(world: &mut BddWorld) {
-    expect::text_shown(world, &["Remove Faces: 1"]);
+    expect::field_value(world, "Remove Faces", "1 (min 1)");
 }
 
 #[when("the user cancels Shell")]
@@ -134,7 +143,7 @@ fn cancel_shell(world: &mut BddWorld) {
 #[then("the model preview remains visible")]
 #[then("the selected-face preview remains visible")]
 fn preview_is_drawn(world: &mut BddWorld) {
-    expect::text_shown(world, &["Remove Faces: 1"]);
+    expect::field_value(world, "Remove Faces", "1 (min 1)");
     capture_and_verify_vulkan_frame(world, "shell-with-removed-face");
 }
 
@@ -149,7 +158,7 @@ fn shell_is_closed(world: &mut BddWorld) {
 #[then("the Shell face selection field still prompts for faces")]
 fn shell_has_no_face(world: &mut BddWorld) {
     expect::panel_open(world, &["Shell"], true);
-    expect::text_shown(world, &["Remove Faces: 0"]);
+    expect::field_value(world, "Remove Faces", "0 (min 1)");
 }
 
 #[then("the model preview disappears")]
