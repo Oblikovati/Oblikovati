@@ -334,8 +334,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = err;
             return;
         }
-        let keep_prompt = keep_open && kind == Sketch3DPanelKind::Dimension;
-        self.status_message = if keep_prompt { kind.prompt().into() } else { msg };
+        self.status_message = match keep_open && kind == Sketch3DPanelKind::Dimension {
+            true => kind.prompt().into(),
+            false => msg,
+        };
     }
 
     fn reset_sketch3d_panel_selectors(&mut self) {
