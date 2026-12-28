@@ -121,6 +121,15 @@ impl HomeWorkspace {
         if checkbox(ui, "##recent-all", &mut all, state == HeaderCheck::Partial) {
             self.checks.toggle_header(rows);
         }
+        if state == HeaderCheck::Partial {
+            crate::declarative::accessible_values::record_last_value(
+                ui,
+                crate::GuiAccessibleRole::CheckBox,
+                "Select all recent documents",
+                "partial",
+                !rows.is_empty(),
+            );
+        }
         drop(name);
         drop(disabled);
     }
