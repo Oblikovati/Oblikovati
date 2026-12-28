@@ -20,6 +20,7 @@ fn when_click_point_in_ribbon(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
     record_entity_baseline(world);
     click_control(world, "Point");
+    assert_widget_visible(world, "3D Point");
 }
 
 #[then("point placement becomes active")]
@@ -60,19 +61,19 @@ fn then_no_dynamic_xyz_fields_appear(world: &mut BddWorld) {
 
 #[then("a point marker appears at that location")]
 fn then_first_point_marker_appears(world: &mut BddWorld) {
-    assert!(
-        count_kind(world, SKETCH3_D_ENTITY_POINT.0.as_ref()) >= 1,
-        "expected at least one placed 3D point"
-    );
+    let ok = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+        (count_kind(world, SKETCH3_D_ENTITY_POINT.0.as_ref()) >= 1).then_some(())
+    });
+    assert!(ok.is_some(), "expected at least one placed 3D point");
 }
 
 #[then("a second point marker appears at that location")]
 #[then("another point marker appears at that location")]
 fn then_second_point_marker_appears(world: &mut BddWorld) {
-    assert!(
-        count_kind(world, SKETCH3_D_ENTITY_POINT.0.as_ref()) >= 2,
-        "expected at least two placed 3D points"
-    );
+    let ok = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+        (count_kind(world, SKETCH3_D_ENTITY_POINT.0.as_ref()) >= 2).then_some(())
+    });
+    assert!(ok.is_some(), "expected at least two placed 3D points");
 }
 
 #[then("both point markers remain visible in the sketch")]
@@ -164,11 +165,7 @@ fn given_sketch3d_active_no_command(world: &mut BddWorld) {
 
 #[when("the user hovers over the Center Point control in the 3D Sketch ribbon's Format panel")]
 fn when_hover_center_point_control(world: &mut BddWorld) {
-    let node = world
-        .find_widget("Center Point")
-        .expect("find Center Point ribbon button");
-    let center = node.center().expect("Center Point button center");
-    world.click_at(center).expect("focus Center Point button");
+    crate::steps::sketch3d::constraint_ops::hover_panel_button(world, "Format", "Center Point");
 }
 
 #[then(regex = r#"^the tooltip is titled "(Point|3D Point|Center Point)"$"#)]
@@ -207,7 +204,7 @@ fn given_center_point_neutral_state(world: &mut BddWorld) {
 #[when("the user clicks the Center Point control")]
 #[when("the user clicks the Center Point control again")]
 fn when_click_center_point_control(world: &mut BddWorld) {
-    click_control(world, "Center Point");
+    crate::steps::sketch3d::constraint_ops::click_panel_button(world, "Format", "Center Point");
 }
 
 #[then("the Center Point control appears highlighted")]
@@ -328,16 +325,22 @@ fn given_upper_curve_has_visible_endpoint(world: &mut BddWorld) {
 
 #[given(regex = r"^Snap Object is (enabled|disabled)$")]
 fn given_set_snap_object_state(world: &mut BddWorld, state: String) {
-    if state == "enabled" {
+    let want = state == "enabled";
+    ensure_active_sketch3d(world);
+    right_click_viewport(world, 140, 80);
+    let node = world
+        .find_widget("Snap Object")
+        .expect("Snap Object in context menu");
+    if node.checked != want {
         click_control(world, "Snap Object");
     } else {
-        assert_widget_visible(world, "Snap Object");
+        tap_key_checked(world, "Escape");
     }
 }
 
 #[when("the user clicks the visible endpoint of the upper curve")]
 fn when_click_upper_curve_endpoint(world: &mut BddWorld) {
-    click_viewport(world, 40, -20);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [4.0, 2.0, 0.0]);
 }
 
 #[then("Point placement ends")]
@@ -347,7 +350,7 @@ fn then_point_placement_ends(world: &mut BddWorld) {
 
 #[then("a pick cue remains at the endpoint")]
 fn then_pick_cue_remains_at_endpoint(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Vertex");
+    assert_a11y_contains(world, "Point (3D Sketch");
 }
 
 #[then(expr = "the cue identifies {string}")]

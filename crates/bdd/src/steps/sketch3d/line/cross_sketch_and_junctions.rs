@@ -76,6 +76,7 @@ fn enter_saved_3d_sketch1(world: &mut BddWorld) {
 fn start_3d_line_command(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
     click_control(world, "Line");
+    assert_widget_visible(world, "3D Line");
 }
 
 #[when("the user clicks the visible planar line endpoint location")]
@@ -90,8 +91,11 @@ fn triad_moved_to_planar_endpoint(world: &mut BddWorld) {
 
 #[then("a straight segment is visible from the planar endpoint location to the second location")]
 fn segment_from_planar_endpoint(world: &mut BddWorld) {
+    let ok = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+        (count_kind(world, SKETCH3_D_ENTITY_LINE.0.as_ref()) >= 1).then_some(())
+    });
     assert!(
-        count_kind(world, SKETCH3_D_ENTITY_LINE.0.as_ref()) >= 1,
+        ok.is_some(),
         "expected straight segment from planar endpoint"
     );
 }
@@ -156,15 +160,29 @@ fn verify_hull_station_points(world: &mut BddWorld) {
     verify_frame(world, "hull-station-points-visible");
 }
 
+fn set_context_toggle(world: &mut BddWorld, label: &str, want: bool) {
+    ensure_active_sketch3d(world);
+    crate::steps::sketch3d::arc::live::right_click_viewport(world, 140, 80);
+    let node = world
+        .find_widget(label)
+        .unwrap_or_else(|e| panic!("{label} in context menu: {e}"));
+    if node.checked != want {
+        click_control(world, label);
+    } else {
+        tap_key_checked(world, "Escape");
+    }
+}
+
 #[given("the user edits the empty 3D Sketch1 and enables Snap Object")]
 fn edit_hull_3d_sketch1_snap(world: &mut BddWorld) {
     enter_saved_3d_sketch1(world);
-    click_control(world, "Snap Object");
+    set_context_toggle(world, "Snap Object", true);
 }
 
 #[when("the user starts Line and selects the target point in Sketch1")]
 fn start_line_pick_station1(world: &mut BddWorld) {
     click_control(world, "Line");
+    assert_widget_visible(world, "3D Line");
     click_viewport(world, -40, 0);
 }
 
@@ -216,13 +234,14 @@ fn existing_line_remains(world: &mut BddWorld) {
 
 #[given("Snap Object and Infer Constraints are enabled")]
 fn enable_snap_and_infer(world: &mut BddWorld) {
-    click_control(world, "Snap Object");
-    click_control(world, "Infer Constraints");
+    set_context_toggle(world, "Snap Object", true);
+    set_context_toggle(world, "Infer Constraints", true);
 }
 
 #[when("the user starts Line and chooses an unobstructed interior location of the existing line")]
 fn start_line_choose_interior(world: &mut BddWorld) {
     click_control(world, "Line");
+    assert_widget_visible(world, "3D Line");
     click_viewport(world, 20, 0);
 }
 

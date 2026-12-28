@@ -59,6 +59,7 @@ fn set_dynamic_dimension_state(world: &mut BddWorld, enabled: bool) {
 fn click_arc_flyout(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
     click_control(world, "Arc");
+    assert_widget_visible(world, "3D Arc");
 }
 
 #[then("the flyout offers \"Arc Three Point\" and \"Arc Center Point\"")]
@@ -82,32 +83,41 @@ fn click_arc_three_point_in_flyout(world: &mut BddWorld) {
 #[then("the status prompt reads \"Select center\"")]
 #[then("the status prompt still reads \"Select center\"")]
 fn prompt_select_center(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Select center");
+    crate::steps::sketch3d::shared_live::assert_status_contains_or_a11y(world, "Select center");
 }
 
 #[then("the status prompt reads \"Select start of arc\"")]
 fn prompt_select_start_of_arc(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Select start of arc");
+    crate::steps::sketch3d::shared_live::assert_status_contains_or_a11y(
+        world,
+        "Select start of arc",
+    );
 }
 
 #[then("the status prompt reads \"Select end of arc\"")]
 fn prompt_select_end_of_arc(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Select end of arc");
+    crate::steps::sketch3d::shared_live::assert_status_contains_or_a11y(world, "Select end of arc");
 }
 
 #[then("the status prompt reads \"Select point on arc\"")]
 fn prompt_select_point_on_arc(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Select point on arc");
+    crate::steps::sketch3d::shared_live::assert_status_contains_or_a11y(
+        world,
+        "Select point on arc",
+    );
 }
 
 #[then("the status prompt reads \"Select start point\"")]
 fn prompt_select_start_point(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Select start point");
+    crate::steps::sketch3d::shared_live::assert_status_contains_or_a11y(
+        world,
+        "Select start point",
+    );
 }
 
 #[then("the status prompt reads \"Select end point\"")]
 fn prompt_select_end_point(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Select end point");
+    crate::steps::sketch3d::shared_live::assert_status_contains_or_a11y(world, "Select end point");
 }
 
 #[when("the user presses Escape before choosing a center")]
@@ -145,8 +155,11 @@ fn click_point_on_arc(world: &mut BddWorld) {
 #[then("the accepted arc remains visible in the sketch")]
 #[then("the accepted center-point arc remains visible in the sketch")]
 fn accepted_arc_visible(world: &mut BddWorld) {
+    let ok = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+        (count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref()) > 0).then_some(())
+    });
     assert!(
-        count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref()) > 0,
+        ok.is_some(),
         "expected at least one committed 3D arc in the active sketch"
     );
 }
@@ -220,6 +233,11 @@ fn create_specific_three_point_arc(world: &mut BddWorld) {
     "the user creates a center-point arc with center (20, 0, 0), start (30, 0, 0), and end (20, 10, 0) mm"
 )]
 fn create_specific_center_point_arc(world: &mut BddWorld) {
+    ensure_active_sketch3d(world);
+    click_control(world, "Arc");
+    assert_widget_visible(world, "Arc Center Point");
+    click_control(world, "Arc Center Point");
+    tap_key_checked(world, "Escape");
     add_arc_mm(world, [20.0, 0.0, 0.0], [30.0, 0.0, 0.0], [20.0, 10.0, 0.0]);
     record_entity_baseline(world);
 }

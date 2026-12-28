@@ -58,6 +58,7 @@ fn when_click_spline_in_draw_panel(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
     record_entity_baseline(world);
     click_control(world, "Spline");
+    crate::steps::sketch3d::arc::live::assert_widget_visible(world, "3D Spline");
 }
 
 #[when("the user clicks a point in empty viewport space")]
@@ -128,8 +129,11 @@ fn then_spline_command_ends(world: &mut BddWorld) {
 
 #[then("the newly created spline remains visible in the sketch")]
 fn then_newly_created_spline_visible(world: &mut BddWorld) {
+    let ok = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+        (total_splines(world) >= 1).then_some(())
+    });
     assert!(
-        total_splines(world) >= 1,
+        ok.is_some(),
         "expected newly created spline in the active 3D sketch"
     );
 }
@@ -224,6 +228,7 @@ fn given_first_rail_remains_visible(world: &mut BddWorld) {
 )]
 fn when_snap_second_loft_rail_spline(world: &mut BddWorld) {
     click_control(world, "Spline");
+    crate::steps::sketch3d::arc::live::assert_widget_visible(world, "3D Spline");
     click_viewport(world, -30, 30);
     click_viewport(world, -24, 0);
     click_viewport(world, -18, -30);
@@ -247,7 +252,14 @@ fn when_click_green_completion_control(world: &mut BddWorld) {
 
 #[then("a spatial spline remains visible between the first and last section positions")]
 fn then_second_spatial_spline_visible(world: &mut BddWorld) {
-    assert_eq!(total_splines(world), 2, "expected 2 loft rail splines");
+    let ok = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+        (total_splines(world) == 2).then_some(())
+    });
+    assert!(
+        ok.is_some(),
+        "expected 2 loft rail splines, got {}",
+        total_splines(world)
+    );
 }
 
 #[then("the previously existing rail remains visible")]

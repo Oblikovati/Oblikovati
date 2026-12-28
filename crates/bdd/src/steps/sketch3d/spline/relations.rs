@@ -5,7 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
         add_line_mm, add_spline_mm, assert_a11y_contains, count_kind, ensure_active_sketch3d,
-        open_fixture_and_enter_sketch3d, record_entity_baseline, tap_key_checked, verify_frame,
+        open_fixture_and_enter_sketch3d, record_entity_baseline, verify_frame,
     },
     world::BddWorld,
 };
@@ -77,7 +77,6 @@ fn given_select_spline_curve(world: &mut BddWorld) {
 )]
 #[given("the axis relation is independently pickable and no sketch command is active")]
 fn given_spline_and_axis_pickable(world: &mut BddWorld) {
-    tap_key_checked(world, "Escape");
     verify_frame(world, "spline-and-axis-pickable");
 }
 
