@@ -35,20 +35,47 @@ fn as_part(world: &mut BddWorld) {
     assert_body_props_valid(world);
 }
 
+fn open_body_properties_from_browser(world: &mut BddWorld) {
+    let bodies = world
+        .client()
+        .expect("wire client")
+        .body()
+        .list(&oblikovati_api::json::EmptyObject::default())
+        .expect("body.list");
+    let body_name = bodies
+        .bodies
+        .unwrap_or_default()
+        .into_iter()
+        .next()
+        .expect("expected one solid body")
+        .name;
+    crate::steps::shell::browser_tree::tree::set_open(world, ["Solid Bodies", &body_name], true);
+    crate::steps::shell::browser_tree::tree::choose_in_menu(world, &body_name, "Properties");
+    expect::panel_open(world, &["Body Properties"], true);
+}
+
 #[given("Body Properties is open for the body")]
 fn given_open(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_body_props_valid(world);
+    if !world
+        .query_widgets()
+        .ok()
+        .is_some_and(|nodes| nodes.iter().any(|n| n.name == "Body Properties"))
+    {
+        open_body_properties_from_browser(world);
+    }
 }
 
 #[when("I right-click the body in the model browser")]
 fn right_click_body(world: &mut BddWorld) {
-    right_click_control(world, "Solid1");
+    crate::steps::shell::browser_tree::tree::set_open(world, ["Solid Bodies", "Solid1"], true);
+    crate::steps::shell::browser_tree::tree::open_menu(world, "Solid1");
 }
 
 #[when("I choose Properties")]
 fn choose_properties(world: &mut BddWorld) {
-    click_control(world, "Properties");
+    crate::steps::shell::live_controls::click_menu_row(world, "Properties");
 }
 
 #[then("the solid remains highlighted in the viewport")]
@@ -63,47 +90,71 @@ fn highlighted_behind(world: &mut BddWorld) {
 #[when("the user reopens Body Properties for the same body")]
 #[when("the user opens Body Properties for the body from the model browser")]
 fn reopen(world: &mut BddWorld) {
-    click_control(world, "Properties");
+    open_body_properties_from_browser(world);
 }
 
 #[when("I open the Body Appearance list")]
 #[when("the user opens the Body Appearance list")]
 fn open_list(world: &mut BddWorld) {
-    click_control(world, "OK");
+    click_control(world, "Body Appearance");
+}
+
+fn pick_black_appearance_row(world: &mut BddWorld) {
+    let row = crate::steps::shell::live_controls::eventually("Black appearance row", || {
+        let nodes = crate::steps::shell::live_controls::nodes(world);
+        nodes
+            .iter()
+            .find(|n| n.role == "list item" && (n.name == "Black" || n.name == "ABS (Black)"))
+            .cloned()
+            .ok_or_else(|| "expected \"Black\" or \"ABS (Black)\" list item".to_owned())
+    });
+    crate::steps::shell::live_controls::click_node(world, &row);
 }
 
 #[then("a scrollable list of named appearances is displayed")]
 fn named_list(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["As Part", "Default", "Aluminum"]);
 }
 
 #[when("I choose Black")]
 #[when("the user chooses Black")]
 fn choose_black(world: &mut BddWorld) {
-    crate::steps::shell::live_controls::click_menu_row(world, "Black");
+    pick_black_appearance_row(world);
 }
 
 #[then("Body Appearance displays Black")]
 fn displays_black(world: &mut BddWorld) {
-    expect::text_shown(world, &["Black"]);
+    crate::steps::shell::live_controls::eventually("Body Appearance displays Black", || {
+        let field =
+            crate::steps::shell::live_controls::control(world, "combo box", "Body Appearance")
+                .or_else(|_| {
+                    crate::steps::shell::live_controls::control(world, "list item", "Body Appearance")
+                })?;
+        if field.value.contains("Black") {
+            Ok(())
+        } else {
+            Err(format!("expected Body Appearance containing Black, got {:?}", field.value))
+        }
+    });
 }
 
 #[then("Body Appearance displays As Part")]
 fn displays_as_part(world: &mut BddWorld) {
-    expect::text_shown(world, &["As Part"]);
+    expect::field_value(world, "Body Appearance", "As Part");
 }
 
 #[when("I select Black in Body Appearance")]
 #[when("the user selects Black in Body Appearance")]
 fn select_black(world: &mut BddWorld) {
-    click_control(world, "OK");
+    click_control(world, "Body Appearance");
+    pick_black_appearance_row(world);
 }
 
 #[when("I select As Part in Body Appearance")]
 #[when("the user selects As Part in Body Appearance")]
 fn select_as_part(world: &mut BddWorld) {
-    click_control(world, "OK");
+    click_control(world, "Body Appearance");
+    crate::steps::shell::live_controls::click_menu_row(world, "As Part");
 }
 
 #[then("the solid is displayed with the Black appearance")]
@@ -126,5 +177,23 @@ fn row_selected(world: &mut BddWorld) {
 #[when("I close the dialog using its title-bar close control")]
 #[when("the user closes the dialog using its title-bar close control")]
 fn close_control(world: &mut BddWorld) {
-    click_control(world, "OK");
+    let nodes = crate::steps::shell::live_controls::nodes(world);
+    let panel = nodes
+        .iter()
+        .find(|n| n.name == "Body Properties" && n.bounds.is_some())
+        .expect("expected Body Properties window bounds");
+    let [px, py, pw, _] = panel.bounds.expect("Body Properties bounds");
+    if let Some(close_btn) = nodes.iter().find(|n| {
+        n.role == "button"
+            && (n.name == "Close Body Properties" || n.name == "Close")
+            && n.bounds
+                .is_some_and(|[bx, by, _, _]| bx >= px && bx <= px + pw && by >= py && by <= py + 32)
+    }) {
+        crate::steps::shell::live_controls::click_node(world, close_btn);
+    } else {
+        world
+            .click_at([px + pw - 12, py + 12])
+            .expect("click Body Properties title-bar close button");
+    }
+    expect::panel_open(world, &["Body Properties"], false);
 }
