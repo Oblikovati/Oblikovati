@@ -114,8 +114,7 @@ impl PropertyPanelRenderer {
     ) {
         let (dim_banner, diagnostics) = spatial_dimension::validate_and_sync_spec(spec);
         let (faults, hints) = diagnostics::faults_and_hints(&diagnostics);
-        let footer = ui.frame_height() + 2.0 * ui.clone_style().item_spacing[1]
-            + diagnostics::diagnostics_height(ui, &faults);
+        let footer = spatial_dimension::footer_height(ui, &faults);
         crate::widget_abi::scrolling_fields(ui, c"##panel-fields", footer, || {
             spatial_dimension::draw_dim_banner(ui, dim_banner);
             draw_sections(ui, spec, active_selector, custom_drawer, events);

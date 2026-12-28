@@ -15,6 +15,12 @@ pub(super) fn validate_and_sync_spec(
     (banner, diagnostics)
 }
 
+pub(super) fn footer_height(ui: &Ui, faults: &[Diagnostic]) -> f32 {
+    ui.frame_height()
+        + 2.0 * ui.clone_style().item_spacing[1]
+        + super::diagnostics::diagnostics_height(ui, faults)
+}
+
 pub(super) fn draw_dim_banner(ui: &Ui, banner: Option<(&'static str, &'static str)>) {
     if let Some((heading, unit)) = banner {
         ui.plain_text_wrapped(heading);
@@ -22,7 +28,9 @@ pub(super) fn draw_dim_banner(ui: &Ui, banner: Option<(&'static str, &'static st
     }
 }
 
-fn sync_spatial_dimension_spec(spec: &mut PropertyPanelSpec) -> Option<(&'static str, &'static str)> {
+fn sync_spatial_dimension_spec(
+    spec: &mut PropertyPanelSpec,
+) -> Option<(&'static str, &'static str)> {
     if spec.command_id != "Sketch3D.Dimension" {
         return None;
     }
@@ -57,15 +65,24 @@ fn spatial_dimension_state(spec: &PropertyPanelSpec) -> (usize, bool) {
 
 fn update_spatial_dimension_expr(spec: &mut PropertyPanelSpec, is_angle: bool) {
     for control in spec.sections.iter_mut().flat_map(|s| &mut s.controls) {
-        if let PanelControlSpec::QuantityInput { id, dimension, expression, .. } = control
-            && id == "expression"
-        {
-            unwrap_parens(expression);
-            if is_angle {
-                *dimension = Dimension::Angle;
-                if expression.trim() == "25 mm" {
-                    *expression = "90.00 deg".into();
-                }
+        update_expr_control(control, is_angle);
+    }
+}
+
+fn update_expr_control(control: &mut PanelControlSpec, is_angle: bool) {
+    if let PanelControlSpec::QuantityInput {
+        id,
+        dimension,
+        expression,
+        ..
+    } = control
+        && id == "expression"
+    {
+        unwrap_parens(expression);
+        if is_angle {
+            *dimension = Dimension::Angle;
+            if expression.trim() == "25 mm" {
+                *expression = "90.00 deg".into();
             }
         }
     }

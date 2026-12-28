@@ -305,11 +305,9 @@ fn draw_driven_close_button(
 
 fn is_driven_spatial_dimension(spec: &PropertyPanelSpec) -> bool {
     spec.command_id == "Sketch3D.Dimension"
-        && spec
-            .sections
-            .iter()
-            .flat_map(|s| &s.controls)
-            .any(|c| matches!(c, PanelControlSpec::Toggle { id, checked: true, .. } if id == "driven"))
+        && spec.sections.iter().flat_map(|s| &s.controls).any(
+            |c| matches!(c, PanelControlSpec::Toggle { id, checked: true, .. } if id == "driven"),
+        )
 }
 
 fn draw_action_button(

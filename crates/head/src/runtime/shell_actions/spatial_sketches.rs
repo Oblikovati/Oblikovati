@@ -19,6 +19,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         command: &str,
     ) -> Result<bool, String> {
+        if command == "Sketch3D.Point" {
+            self.clear_model_items();
+            return Ok(false);
+        }
+        if command == "Sketch3D.Dimension" && self.is_spatial_driven_dimension() {
+            self.open_driven_spatial_dimension();
+            return Ok(true);
+        }
+        self.run_spatial_sketch_toggle(command)
+    }
+
+    fn run_spatial_sketch_toggle(&mut self, command: &str) -> Result<bool, String> {
         match command {
             "Sketch3D.Start" | "Sketch.Create3D" => self.start_spatial_sketch()?,
             "Sketch3D.Edit" => self.edit_chosen_spatial_sketch()?,
@@ -26,9 +38,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch3D.Construction" => self.toggle_spatial_construction()?,
             "Sketch3D.PolygonVisibility" => self.toggle_spatial_polygon_visibility()?,
             "Sketch3D.DrivenDimension" => self.toggle_spatial_driven_dimension()?,
-            "Sketch3D.Dimension" if self.is_spatial_driven_dimension() => {
-                self.open_driven_spatial_dimension();
-            }
             _ => return Ok(false),
         }
         Ok(true)

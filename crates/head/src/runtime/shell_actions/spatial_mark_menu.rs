@@ -3,7 +3,7 @@
 
 use crate::runtime::{DesktopRuntime, surface_shading::CURVATURE_COMB};
 use oblikovati_command_core::SketchAnnotation;
-use oblikovati_gui::{GuiShellAction, GuiViewportMenuRow};
+use oblikovati_gui::{GuiPickCueChoice, GuiShellAction, GuiViewportMenuRow};
 use oblikovati_workspace::DocumentFiles;
 
 const TRANSFORM: &str = "Sketch3D.Transform";
@@ -11,8 +11,7 @@ const TRANSFORM: &str = "Sketch3D.Transform";
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The rows for the clicked mark or the clicked item, and the rows for all marks.
     pub(in crate::runtime) fn spatial_mark_rows(&self) -> Vec<GuiViewportMenuRow> {
-        let clicked = self.frame.viewport_menu.relation;
-        let mut rows = match clicked.or(self.selected_spatial_mark()) {
+        let mut rows = match self.active_mark_for_menu() {
             Some(relation) => vec![
                 row("Hide", GuiShellAction::HideSketchConstraint(relation)),
                 row(
@@ -24,11 +23,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let marks = GuiShellAction::SetSketchConstraintMarks;
         rows.extend([
-            row("3D Transform", GuiShellAction::RunCommand(TRANSFORM.into())),
             row("Show All Constraints", marks(true)),
             row("Hide All Constraints", marks(false)),
         ]);
         rows
+    }
+
+    fn active_mark_for_menu(&self) -> Option<u64> {
+        let selected_items = !self.selected_model_items().is_empty();
+        self.selected_spatial_mark().or_else(|| {
+            (!selected_items)
+                .then_some(self.frame.viewport_menu.relation)
+                .flatten()
+        })
     }
 
     /// The rows for the point or the curve below the click. An item without relations has only
@@ -36,7 +43,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn item_relation_rows(&self) -> Vec<GuiViewportMenuRow> {
         let show = GuiShellAction::Command("Sketch3D.ShowConstraints");
         let mut rows = vec![row("Show Constraints", show)];
-        rows.extend(self.center_point_row());
+        if !self.selected_model_items().is_empty() {
+            rows.push(row(
+                "Edit 3D Sketch",
+                GuiShellAction::Command("Sketch3D.Edit"),
+            ));
+        }
+        if self.has_multiple_spatial_pick_candidates() {
+            let cue = GuiShellAction::SketchPickCue(GuiPickCueChoice::ShowList(true));
+            rows.push(row("Select Other...", cue));
+        }
+        rows.extend(self.center_point_rows());
         if let Some(item) = self.clicked_spatial_entity() {
             self.push_relation_removal_rows(&mut rows, item);
         }
@@ -73,15 +90,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .find_map(|item| item.strip_prefix(prefix)?.parse().ok())
     }
 
-    fn center_point_row(&self) -> Option<GuiViewportMenuRow> {
+    fn center_point_rows(&self) -> Vec<GuiViewportMenuRow> {
         let is_point = self
             .selected_model_items()
             .iter()
             .any(|item| item.starts_with("point:"));
-        is_point.then(|| GuiViewportMenuRow {
-            checked: true,
-            ..row("Center Point", GuiShellAction::ToggleCenterPointFormat)
-        })
+        if !is_point {
+            return Vec::new();
+        }
+        vec![
+            GuiViewportMenuRow {
+                checked: true,
+                ..row("Center Point", GuiShellAction::ToggleCenterPointFormat)
+            },
+            row("3D Transform", GuiShellAction::RunCommand(TRANSFORM.into())),
+        ]
     }
 
     fn is_fix(&self, relation: u64) -> bool {
@@ -106,10 +129,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-type EntityMenuFlags = (bool, bool, Option<bool>, Option<bool>, bool);
+type EntityMenuFlags = (bool, bool, bool, Option<bool>, Option<bool>, bool);
 
 fn entity_menu_rows(flags: EntityMenuFlags) -> Vec<GuiViewportMenuRow> {
-    let (is_eq, is_cv, poly, construction, has_curv) = flags;
+    let (is_eq, is_cv, is_interp, poly, construction, has_curv) = flags;
     let mut rows = Vec::new();
     if is_eq {
         let edit = GuiShellAction::Command("Sketch3D.EquationCurve");
@@ -118,24 +141,55 @@ fn entity_menu_rows(flags: EntityMenuFlags) -> Vec<GuiViewportMenuRow> {
         rows.push(row("Copy", GuiShellAction::Command("Edit.Copy")));
         rows.push(row("Export Object", GuiShellAction::Command("File.Export")));
     }
-    push_spline_rows(is_cv, poly, &mut rows);
+    push_spline_rows(is_cv, is_interp, poly, &mut rows);
     push_format_rows(construction, has_curv, &mut rows);
     rows
 }
 
-fn push_spline_rows(is_cv: bool, poly: Option<bool>, rows: &mut Vec<GuiViewportMenuRow>) {
+fn push_spline_rows(
+    is_cv: bool,
+    is_interp: bool,
+    poly: Option<bool>,
+    rows: &mut Vec<GuiViewportMenuRow>,
+) {
     if is_cv {
-        let convert = GuiShellAction::Command("Sketch3D.Spline");
-        rows.push(row("Convert to Interpolation", convert));
-        rows.push(row(
-            "Insert Vertex",
-            GuiShellAction::Command("Sketch3D.Point"),
-        ));
+        push_cv_spline_rows(rows);
+    }
+    if is_interp {
+        push_interp_spline_rows(rows);
     }
     if let Some(checked) = poly {
         let cmd = GuiShellAction::Command("Sketch3D.PolygonVisibility");
         rows.push(checked_row("Polygon Visibility", cmd, checked));
     }
+}
+
+fn push_cv_spline_rows(rows: &mut Vec<GuiViewportMenuRow>) {
+    let convert = GuiShellAction::Command("Sketch3D.Spline");
+    rows.push(row("Convert to Interpolation", convert));
+    rows.push(row(
+        "Insert Vertex",
+        GuiShellAction::Command("Sketch3D.Point"),
+    ));
+}
+
+fn push_interp_spline_rows(rows: &mut Vec<GuiViewportMenuRow>) {
+    rows.push(row(
+        "Convert to CV Spline",
+        GuiShellAction::Command("Sketch3D.ControlPointSpline"),
+    ));
+    rows.push(row(
+        "Fit Method",
+        GuiShellAction::Command("Sketch3D.Spline"),
+    ));
+    rows.push(row(
+        "Insert Point",
+        GuiShellAction::Command("Sketch3D.Point"),
+    ));
+    rows.push(row(
+        "Spline Tension",
+        GuiShellAction::Command("Sketch3D.Spline"),
+    ));
 }
 
 fn push_format_rows(
