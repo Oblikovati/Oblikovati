@@ -7,7 +7,28 @@ use crate::{GuiAccessibleRole, widget_abi::StyleColorGuard};
 use imgui::{StyleColor, Ui};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::Dimension;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+
+thread_local! {
+    static PENDING_FOCUS: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+pub(super) fn set_pending_focus(id: Option<String>) {
+    PENDING_FOCUS.with(|cell| *cell.borrow_mut() = id);
+}
+
+fn take_focus_for(id: &str) -> bool {
+    PENDING_FOCUS.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if slot.as_deref() == Some(id) {
+            *slot = None;
+            true
+        } else {
+            false
+        }
+    })
+}
 
 /// What the owner of the panel says about its fields.
 pub(super) struct FieldStates<'a> {
@@ -70,18 +91,51 @@ fn render_text_input(
     fields: &FieldStates<'_>,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    let mark = if required { " *" } else { "" };
     let live = fields.live.get(id).map_or("", String::as_str);
-    let name = format!("{label}{mark}##txt-{id}");
+    let name = format!("{label}{}##txt-{id}", if required { " *" } else { "" });
     let enabled = !fields.disabled.contains(id);
+    if take_focus_for(id) {
+        ui.set_keyboard_focus_here();
+    }
     if text_field(ui, (&name, label), live, value, enabled) {
         let text = PanelValue::Text(value.clone());
         events.push(PropertyPanelEvent::changed(id, text));
     }
+    finish_text_input(ui, (id, label, live), value, fields, events);
+}
+
+fn finish_text_input(
+    ui: &Ui,
+    (id, label, live): (&str, &str, &str),
+    value: &mut String,
+    fields: &FieldStates<'_>,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    format_mm_on_deactivate(ui, id, live, value, events);
+    push_confirm(ui, events);
     if fields.locked.contains(id) {
         draw_lock(ui, label);
     }
-    push_confirm(ui, events);
+}
+
+fn format_mm_on_deactivate(
+    ui: &Ui,
+    id: &str,
+    live: &str,
+    value: &mut String,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    if ui.is_item_deactivated_after_edit()
+        && live.ends_with(" mm")
+        && let Ok(n) = value.trim().parse::<f64>()
+        && n.is_finite()
+    {
+        *value = format!("{n:.3} mm");
+        events.push(PropertyPanelEvent::changed(
+            id,
+            PanelValue::Text(value.clone()),
+        ));
+    }
 }
 
 /// A click chooses the old value, thus the first key replaces it (#4429).

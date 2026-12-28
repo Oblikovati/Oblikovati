@@ -20,7 +20,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         kind: Sketch3DPanelKind,
         mode: ToolLaunchMode,
     ) -> PropertyPanelSpec {
-        let spec = kind.panel_spec(mode);
+        let mut spec = kind.panel_spec(mode);
+        if kind == Sketch3DPanelKind::Point && self.spatial_dynamic_dimension() {
+            super::dynamic::attach_point_dynamic_fields(&mut spec);
+        } else if kind == Sketch3DPanelKind::Arc {
+            super::dynamic::attach_arc_mode_buttons(&mut spec);
+        }
         let system = self.frame.equation_system.as_deref();
         match system.filter(|_| kind == Sketch3DPanelKind::EquationCurve) {
             Some(system) => equation_in_system(spec, system),
@@ -131,18 +136,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         kind: Sketch3DPanelKind,
         n: usize,
     ) -> String {
+        use Sketch3DPanelKind as K;
         match kind {
-            Sketch3DPanelKind::Dimension | Sketch3DPanelKind::IncludeGeometry => {
-                kind.prompt().into()
-            }
-            Sketch3DPanelKind::IntersectionCurve => self.intersection_status_after_pick(kind),
-            Sketch3DPanelKind::ProjectToSurface | Sketch3DPanelKind::SilhouetteCurve => {
+            K::Dimension | K::IncludeGeometry => kind.prompt().into(),
+            K::IntersectionCurve => self.intersection_status_after_pick(kind),
+            K::ProjectToSurface | K::SilhouetteCurve => {
                 self.surface_curve_status_after_pick(kind, n)
             }
-            Sketch3DPanelKind::HelicalCurve => helical_status_after_pick(kind, n),
-            Sketch3DPanelKind::Line if n >= 1 => {
+            K::HelicalCurve => helical_status_after_pick(kind, n),
+            K::Line if n >= 1 => {
                 "Pick next point (Ctrl+R: Ortho Mode, Shift+Space: switch sketch plane)".into()
             }
+            K::Arc => self.arc_status_after_pick(n).into(),
             _ => format!("{}: {n} selected", kind.title()),
         }
     }
@@ -246,7 +251,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.sync_helical_curve_fields(kind, field_id, "");
             return true;
         }
-        false
+        kind == Sketch3DPanelKind::Arc && self.handle_arc_mode_button(field_id)
     }
 
     pub(super) fn maybe_note_panel_face_pick(
@@ -268,19 +273,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         entity: &str,
         point: [f64; 3],
     ) {
-        if !matches!(kind, Sketch3DPanelKind::Point | Sketch3DPanelKind::Line) {
+        if !super::dynamic::is_continuous_sketch3d_tool(kind) {
             drop(self.commit_sketch3d_panel(false));
             return;
         }
         if self.commit_sketch3d_panel(true).is_none() {
             return;
         }
+        let mode = ToolLaunchMode::Create;
         let _ = self
             .workspace
-            .start_command_in_repl(kind.command_id(), ToolLaunchMode::Create);
-        if kind == Sketch3DPanelKind::Line {
-            let _ = self.handle_sketch3d_viewport_pick(entity, point);
-        }
+            .start_command_in_repl(kind.command_id(), mode);
+        self.continue_after_repl_pick_commit(kind, entity, point);
     }
 
     /// Dismiss the error-edit button when clicked; returns true if the field was `errorEdit`.

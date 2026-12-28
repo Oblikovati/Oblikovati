@@ -479,6 +479,7 @@ impl GenericPropertyPanel {
             custom_drawer,
             events,
         );
+        inputs::set_pending_focus(None);
         self.sync_table_cell_active(ui);
     }
 
