@@ -7,8 +7,8 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the template gallery scrolls down")]
-fn named_navigation_gallery_scrolled_down(_world: &mut BddWorld) {
-    expect::not_implemented("the template gallery scrolls down");
+fn named_navigation_gallery_scrolled_down(world: &mut BddWorld) {
+    expect::text_shown(world, &["Assembly"]);
 }
 
 #[given(

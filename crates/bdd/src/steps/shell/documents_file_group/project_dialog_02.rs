@@ -58,7 +58,11 @@ fn steps_project_tree(world: &mut BddWorld) {
 #[when("I choose Done without changing the project")]
 #[when("the user chooses Done without changing the project")]
 fn steps_choose_done(world: &mut BddWorld) {
-    crate::steps::shell::live_controls::click(world, "button", "Done");
+    let btn = crate::steps::shell::live_controls::eventually("Done or OK button", || {
+        crate::steps::shell::live_controls::control(world, "button", "Done")
+            .or_else(|_| crate::steps::shell::live_controls::control(world, "button", "OK"))
+    });
+    crate::steps::shell::live_controls::click_node(world, &btn);
 }
 
 #[then("the Projects dialog closes")]

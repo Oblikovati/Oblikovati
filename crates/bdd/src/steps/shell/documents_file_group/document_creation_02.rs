@@ -186,29 +186,34 @@ fn chooser_navigation_regressions_part_group_stays_collapsed(world: &mut BddWorl
 
 #[then("Standard (mm) is shown as the selected template")]
 fn chooser_navigation_regressions_part_selection_is_visible(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    let tile = ops::find_template_tile(world, &["Standard (mm).opd", "Standard metric part"]);
+    assert!(
+        tile.checked,
+        "expected Standard (mm) to be selected, got {tile:?}"
+    );
 }
 
 #[given("the details pane identifies the selected Standard (mm) part template")]
 fn gallery_folder_keyboard_metric_part_selected(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'n');
+    ops::select_template_folder(world, "Metric");
+    ops::select_template_tile(world, &["Standard (mm).opd", "Standard metric part"]);
 }
 
 #[when("the user clicks the Metric folder in the folder tree")]
 fn gallery_folder_keyboard_click_metric_folder(world: &mut BddWorld) {
-    ops::click_control(world, "Metric");
+    crate::steps::shell::live_controls::click(world, "list item", "Metric");
 }
 
 #[when("the user clicks Metric in the folder tree and presses Up")]
 fn gallery_folder_keyboard_highlight_english(world: &mut BddWorld) {
-    ops::click_control(world, "Metric");
+    crate::steps::shell::live_controls::click(world, "list item", "Metric");
+    ops::tap_key(world, "Up");
 }
 
 #[then("English is highlighted in the tree")]
 #[then("the English folder is highlighted in the tree")]
 fn gallery_folder_keyboard_english_highlighted(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::widget_checked(world, &["English"], true);
 }
 
 #[then("the metric gallery and Standard (mm) details remain visible")]
