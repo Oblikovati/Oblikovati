@@ -61,68 +61,71 @@ fn then_history_and_checks_sort_by_up(world: &mut BddWorld) {
 
 #[given(regex = r#"^no recent document matches "zzq_no_match_7319"$"#)]
 fn given_history_and_checks_nothing_matches(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    ops::ensure_home_list_view(world);
 }
 
 #[when("the user enters \"zzq_no_match_7319\" in Search recent")]
 fn when_history_and_checks_enter_no_match(world: &mut BddWorld) {
-    ops::tap_key(world, "Return");
+    ops::enter_recent_search(world, "zzq_no_match_7319");
 }
 
 #[when(regex = r#"^I enter "zzq_no_match_7319" in Search recent$"#)]
 fn when_history_and_checks_enter_no_match_2(world: &mut BddWorld) {
-    ops::tap_key(world, "Return");
+    ops::enter_recent_search(world, "zzq_no_match_7319");
 }
 
 #[then("the recent-document rows are replaced by a No results message")]
 fn then_history_and_checks_no_results(world: &mut BddWorld) {
-    expect::text_shown(world, &["No"]);
+    expect::text_shown(world, &["No results"]);
 }
 
 #[then("No results is displayed")]
 fn then_history_and_checks_no_results_2(world: &mut BddWorld) {
-    expect::text_shown(world, &["No"]);
+    expect::text_shown(world, &["No results"]);
 }
 
 #[then("the page offers Clear search and filters")]
 fn then_history_and_checks_offers_clear(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Clear search and filters"]);
 }
 
 #[when("the user activates Clear search and filters")]
 fn when_history_and_checks_activate_clear(world: &mut BddWorld) {
-    ops::click_control(world, "Search");
+    ops::live_controls::click(world, "button", "Clear search and filters");
 }
 
 #[when("I activate Clear search and filters")]
 fn when_history_and_checks_activate_clear_2(world: &mut BddWorld) {
-    ops::click_control(world, "Search");
+    ops::live_controls::click(world, "button", "Clear search and filters");
 }
 
 #[given(regex = r#"^no assembly matches "Part26"$"#)]
 fn given_history_and_checks_no_assembly_match(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "assembly", "Assembly1");
+    ops::ensure_home_list_view(world);
 }
 
 #[when("the user searches recent documents for \"Part26\"")]
 fn when_history_and_checks_search_part26(world: &mut BddWorld) {
-    ops::click_control(world, "Recent");
+    ops::search_recent(world, "Part26");
 }
 
 #[when(regex = r#"^I search recent documents for "Part26"$"#)]
 fn when_history_and_checks_search_part26_2(world: &mut BddWorld) {
-    ops::click_control(world, "Recent");
+    ops::search_recent(world, "Part26");
 }
 
 #[when("the user opens Filter")]
 fn when_history_and_checks_when_open_filter(world: &mut BddWorld) {
-    ops::click_control(world, "Filter");
+    if ops::live_controls::control(world, "check box", "Assembly").is_err() {
+        ops::live_controls::click(world, "button", "Filter");
+    }
 }
 
 #[when("I open Filter")]
 fn when_history_and_checks_when_open_filter_2(world: &mut BddWorld) {
-    ops::click_control(world, "Open");
+    if ops::live_controls::control(world, "check box", "Assembly").is_err() {
+        ops::live_controls::click(world, "button", "Filter");
+    }
 }
 
 #[then("Assembly is unchecked")]
@@ -132,32 +135,34 @@ fn then_history_and_checks_assembly_clear(world: &mut BddWorld) {
 
 #[given(regex = r#"^searching for "Part26" displays a matching recent part$"#)]
 fn given_history_and_checks_searching_shows(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    ops::ensure_home_list_view(world);
+    ops::search_recent(world, "Part26");
+    expect::text_shown(world, &["Part26"]);
 }
 
 #[when("the user activates the clear control beside the active filter indicator")]
 fn when_history_and_checks_clear_indicator(world: &mut BddWorld) {
-    ops::activate_tab_index(world, 0);
+    ops::live_controls::click(world, "button", "Clear filter");
 }
 
 #[when("I activate the clear control beside the active filter indicator")]
 fn when_history_and_checks_clear_indicator_2(world: &mut BddWorld) {
-    ops::click_control(world, "Filter");
+    ops::live_controls::click(world, "button", "Clear filter");
 }
 
 #[when("the user clears the active filter")]
 fn when_history_and_checks_clear_indicator_3(world: &mut BddWorld) {
-    ops::click_control(world, "Filter");
+    ops::live_controls::click(world, "button", "Clear filter");
 }
 
 #[when("I clear the active filter")]
 fn when_history_and_checks_clear_indicator_4(world: &mut BddWorld) {
-    ops::click_control(world, "Filter");
+    ops::live_controls::click(world, "button", "Clear filter");
 }
 
 #[then("the active-filter count is removed")]
 fn then_history_and_checks_count_gone(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Filter", "then_history_and_checks_count_gone");
+    let _ = ops::live_controls::await_control(world, "button", "Filter");
 }
 
 #[given("Location is displayed immediately after Name")]
@@ -173,17 +178,17 @@ fn then_lists_location_gone(world: &mut BddWorld) {
 
 #[given(regex = r#"^the recent list includes parts named "Part2", "Part23" and "Part26"$"#)]
 fn given_names_and_cards_partial_named(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    ops::ensure_home_list_view(world);
 }
 
 #[when("the user enters \"part2\" in Search recent")]
 fn when_names_and_cards_enter_partial(world: &mut BddWorld) {
-    ops::tap_key(world, "Return");
+    ops::enter_recent_search(world, "part2");
 }
 
 #[when(regex = r#"^I enter "part2" in Search recent$"#)]
 fn when_names_and_cards_enter_partial_2(world: &mut BddWorld) {
-    ops::tap_key(world, "Return");
+    ops::enter_recent_search(world, "part2");
 }
 
 #[then(regex = r#"^the results include "Part2", "Part23" and "Part26"$"#)]

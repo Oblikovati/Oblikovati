@@ -8,8 +8,7 @@ use cucumber::{given, then, when};
 
 #[then("a Pin control appears on the card")]
 fn then_sort_and_rows_pin_offered(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    let _ = ops::live_controls::await_control(world, "button", "Pin");
 }
 
 #[then("the control offers Pin again")]
@@ -34,7 +33,7 @@ fn then_sort_and_rows_unpin_offered(world: &mut BddWorld) {
 
 #[then("the part remains in the recent grid")]
 fn then_sort_and_rows_stays_in_grid(world: &mut BddWorld) {
-    expect::text_shown(world, &[".opd"]);
+    ops::assert_recent_extensions(world, &[".opd"]);
 }
 
 #[when("the user activates Unpin")]
@@ -49,13 +48,14 @@ fn when_sort_and_rows_activate_unpin_2(world: &mut BddWorld) {
 
 #[when("the user opens Column Settings and clears Location")]
 fn when_sort_and_rows_clear_location(world: &mut BddWorld) {
-    ops::click_control(world, "Column Settings");
-    ops::click_control(world, "Location");
+    ops::live_controls::click(world, "button", "Column Settings");
+    ops::live_controls::click(world, "check box", "Location");
 }
 
 #[when("I open Column Settings and clear Location")]
 fn when_sort_and_rows_clear_location_2(world: &mut BddWorld) {
-    ops::click_control(world, "Open");
+    ops::live_controls::click(world, "button", "Column Settings");
+    ops::live_controls::click(world, "check box", "Location");
 }
 
 #[then("Location is unchecked in Available Columns")]

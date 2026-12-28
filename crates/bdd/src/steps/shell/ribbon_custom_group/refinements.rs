@@ -228,6 +228,5 @@ fn inspect_list(world: &mut BddWorld) {
 
 #[given("one recent-document row is checked and no other rows are checked")]
 fn one_only(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
+    crate::steps::shell::gestures::check_recent_row(world, 0, true);
 }

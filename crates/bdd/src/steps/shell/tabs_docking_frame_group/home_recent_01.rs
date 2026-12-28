@@ -9,7 +9,8 @@ use cucumber::{given, then, when};
 
 #[given("recent parts and an assembly modified today are available")]
 fn given_date_filter_native_rows_modified_today(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "assembly", "Assembly1");
+    ops::ensure_home_list_view(world);
+    ops::assert_recent_extensions(world, &[".opd", ".oad"]);
 }
 
 #[when("the user opens Filter and chooses Today under Date Modified")]
@@ -26,12 +27,12 @@ fn when_date_filter_filter_today_2(world: &mut BddWorld) {
 
 #[then("the recent list includes the parts and assembly modified today")]
 fn then_date_filter_today_list(world: &mut BddWorld) {
-    expect::text_shown(world, &[".opd", ".oad"]);
+    ops::assert_recent_extensions(world, &[".opd", ".oad"]);
 }
 
 #[then("the list displays the parts and assembly modified today")]
 fn then_date_filter_today_list_2(world: &mut BddWorld) {
-    expect::text_shown(world, &[".opd", ".oad"]);
+    ops::assert_recent_extensions(world, &[".opd", ".oad"]);
 }
 
 #[when("the user selects Part under File Types")]
@@ -52,7 +53,7 @@ fn then_date_filter_two_filters(world: &mut BddWorld) {
 
 #[then("the list displays the parts modified today")]
 fn then_date_filter_parts_today(world: &mut BddWorld) {
-    expect::text_shown(world, &[".opd"]);
+    ops::assert_recent_extensions(world, &[".opd"]);
 }
 
 #[then("the assembly is not displayed")]
@@ -142,12 +143,12 @@ fn then_history_and_checks_field_contains_2(world: &mut BddWorld) {
 
 #[when("the user checks the list header checkbox")]
 fn when_history_and_checks_header_box(world: &mut BddWorld) {
-    ops::click_control(world, "List");
+    gestures::click_recent_header(world);
 }
 
 #[when("I check the list header checkbox")]
 fn when_history_and_checks_header_box_2(world: &mut BddWorld) {
-    ops::click_control(world, "List");
+    gestures::click_recent_header(world);
 }
 
 #[when("the user activates the partially selected header checkbox")]
@@ -172,12 +173,12 @@ fn when_history_and_checks_header_box_6(world: &mut BddWorld) {
 
 #[then("all visible recent-document rows are checked and highlighted")]
 fn then_history_and_checks_all_checked(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    ops::assert_all_recent_checked(world, true);
 }
 
 #[then("all visible recent-document rows are checked again")]
 fn then_history_and_checks_all_checked_2(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    ops::assert_all_recent_checked(world, true);
 }
 
 #[when("the user clears one visible row's checkbox")]

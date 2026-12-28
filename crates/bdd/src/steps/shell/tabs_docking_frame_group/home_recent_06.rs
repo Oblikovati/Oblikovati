@@ -8,7 +8,7 @@ use cucumber::{given, then, when};
 
 #[then("the part remains checked")]
 fn then_selection_and_properties_part_remains_checked(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Part"], true);
+    ops::assert_recent_checked_count(world, 1, Some(".opd"));
 }
 
 #[then("the assembly is displayed again unchecked")]
@@ -82,21 +82,25 @@ fn then_selection_and_properties_shown_as_row(world: &mut BddWorld) {
 
 #[then("the Location column disappears")]
 fn then_selection_and_properties_location_column_gone(world: &mut BddWorld) {
-    ops::assert_ui_absent(
-        world,
-        "Location",
-        "then_selection_and_properties_location_column_gone",
-    );
+    ops::live_controls::eventually("Location column header absent", || {
+        let nodes = ops::live_controls::nodes(world);
+        let has_header = nodes.iter().any(|n| {
+            n.role == "button" && (n.name == "Location" || n.name.starts_with("Location "))
+        });
+        (!has_header)
+            .then_some(())
+            .ok_or_else(|| "expected Location column header button to be absent".to_owned())
+    });
 }
 
 #[when("the user chooses Reset to default")]
 fn when_selection_and_properties_reset_columns(world: &mut BddWorld) {
-    ops::click_control(world, "Reset");
+    ops::live_controls::click(world, "button", "Reset to default");
 }
 
 #[when("I choose Reset to default")]
 fn when_selection_and_properties_reset_columns_2(world: &mut BddWorld) {
-    ops::click_control(world, "Reset");
+    ops::live_controls::click(world, "button", "Reset to default");
 }
 
 #[then("Location is checked in Available Columns")]
@@ -112,7 +116,10 @@ fn then_selection_and_properties_location_after_name_again(world: &mut BddWorld)
 
 #[then("Column Settings remains open")]
 fn then_selection_and_properties_columns_open(world: &mut BddWorld) {
-    expect::panel_open(world, &["Column Settings"], true);
+    expect::text_shown(
+        world,
+        &["Displayed Columns", "Available Columns", "Reset to default"],
+    );
 }
 
 #[then("the Filter panel remains open")]
@@ -122,11 +129,17 @@ fn then_selection_and_properties_filter_open(world: &mut BddWorld) {
 
 #[given("recent documents with different names are shown in Grid View")]
 fn given_sort_and_rows_names_in_grid(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
+    ops::ensure_home_grid_view(world);
 }
 
 fn open_sort_by_menu(world: &mut BddWorld) {
-    ops::click_control(world, "Sort by ");
+    let btn = ops::live_controls::eventually("Sort by button", || {
+        ops::live_controls::nodes(world)
+            .into_iter()
+            .find(|n| n.role == "button" && n.name.starts_with("Sort by "))
+            .ok_or_else(|| "Sort by button not found".to_owned())
+    });
+    ops::live_controls::click_node(world, &btn);
 }
 
 #[when("the user opens the Sort by menu")]
