@@ -16,9 +16,11 @@ pub(super) fn arc_radius_source(
         return Ok(None);
     }
     match constraint.relation {
-        PlanarConstraint::ArcLength { arc, parameter } => {
-            collapsed_arc_length_source(sketch, constraint, arc, parameter, parameters)
-        }
+        PlanarConstraint::ArcLength { arc: id, parameter }
+        | PlanarConstraint::Diameter {
+            curve: id,
+            parameter,
+        } => collapsed_arc_zero_source(sketch, constraint, id, parameter, parameters),
         PlanarConstraint::Radius { curve, parameter } => {
             positive_arc_radius_source(sketch, constraint, curve, parameter, parameters)
         }
@@ -26,7 +28,7 @@ pub(super) fn arc_radius_source(
     }
 }
 
-fn collapsed_arc_length_source(
+fn collapsed_arc_zero_source(
     sketch: &Sketch2D,
     constraint: &SketchConstraint,
     arc_id: SketchEntityId,
@@ -114,19 +116,29 @@ fn is_zero_arc_dimension(
     parameters: &ParameterCollection<u64>,
     arc_id: SketchEntityId,
 ) -> bool {
-    if sketch.owned_relations.contains_key(&constraint.id)
-        || sketch
-            .dimension_is_reference(constraint.id)
-            .unwrap_or(false)
-    {
+    let reference = sketch
+        .dimension_is_reference(constraint.id)
+        .unwrap_or(false);
+    if sketch.owned_relations.contains_key(&constraint.id) || reference {
         return false;
     }
-    let param = match constraint.relation {
-        PlanarConstraint::Radius { curve, parameter } if curve == arc_id => parameter,
-        PlanarConstraint::ArcLength { arc, parameter } if arc == arc_id => parameter,
-        _ => return false,
+    let Some(param) = arc_dimension_parameter(&constraint.relation, arc_id) else {
+        return false;
     };
     super::signed_length_target(constraint, param, parameters).is_ok_and(|value| value == 0.0)
+}
+
+fn arc_dimension_parameter(relation: &PlanarConstraint, arc_id: SketchEntityId) -> Option<u64> {
+    match *relation {
+        PlanarConstraint::Radius { curve, parameter }
+        | PlanarConstraint::Diameter { curve, parameter }
+            if curve == arc_id =>
+        {
+            Some(parameter)
+        }
+        PlanarConstraint::ArcLength { arc, parameter } if arc == arc_id => Some(parameter),
+        _ => None,
+    }
 }
 
 fn point_pair_columns(

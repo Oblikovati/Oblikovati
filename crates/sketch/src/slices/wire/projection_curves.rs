@@ -2,8 +2,12 @@
 //! 2D sketch entity and 3D B-Rep curve/face projection onto target [`SketchPlane`]s (#4306).
 
 use super::{SketchWireContext, alloc_entity, current_plane, projection_conics as conics};
-use crate::sketch::{
-    Sketch2D, SketchEllipse2D, SketchEntityId, SketchPlane, SketchSpline2D, SketchSplineKind,
+use crate::{
+    document_sketch::{DocumentSketchId, SketchProjectionSource},
+    feature::FeatureId,
+    sketch::{
+        Sketch2D, SketchEllipse2D, SketchEntityId, SketchPlane, SketchSpline2D, SketchSplineKind,
+    },
 };
 use oblikovati_api::Error;
 
@@ -17,17 +21,36 @@ pub(super) fn project_single_ref(
     target_plane: SketchPlane,
     dst: &mut Sketch2D,
     raw_ref: &str,
-) -> Result<Vec<u64>, Error> {
+) -> Result<(Vec<u64>, SketchProjectionSource), Error> {
     let trimmed = validate_non_empty_ref(raw_ref)?;
     if trimmed.eq_ignore_ascii_case("origin") || trimmed.starts_with("origin/") {
-        return project_model_point(ctx, target_plane, dst, [0.0, 0.0, 0.0]);
+        let ids = project_model_point(ctx, target_plane, dst, [0.0, 0.0, 0.0])?;
+        return Ok((ids, SketchProjectionSource::OriginCenterPoint));
     }
     if let Some(polylines) = ctx.host.brep_polylines.get(trimmed).cloned()
         && !polylines.is_empty()
     {
-        return project_brep_polylines(ctx, target_plane, dst, &polylines);
+        return project_brep_ref(ctx, target_plane, dst, trimmed, &polylines);
     }
     project_sketch_entity_ref(ctx, target_plane, dst, trimmed)
+}
+
+fn project_brep_ref(
+    ctx: &mut SketchWireContext<'_>,
+    target_plane: SketchPlane,
+    dst: &mut Sketch2D,
+    trimmed: &str,
+    polylines: &[Vec<[f64; 3]>],
+) -> Result<(Vec<u64>, SketchProjectionSource), Error> {
+    let ids = project_brep_polylines(ctx, target_plane, dst, polylines)?;
+    let key = trimmed.as_bytes().to_vec();
+    Ok((
+        ids,
+        SketchProjectionSource::SolidEdge {
+            feature: FeatureId(0),
+            key,
+        },
+    ))
 }
 
 fn validate_non_empty_ref(raw_ref: &str) -> Result<&str, Error> {
@@ -122,7 +145,7 @@ fn project_sketch_entity_ref(
     target_plane: SketchPlane,
     dst: &mut Sketch2D,
     trimmed: &str,
-) -> Result<Vec<u64>, Error> {
+) -> Result<(Vec<u64>, SketchProjectionSource), Error> {
     let eid = trimmed
         .rsplit(['/', ':'])
         .next()
@@ -140,30 +163,36 @@ fn project_found_entity(
     ctx: &mut SketchWireContext<'_>,
     target_plane: SketchPlane,
     dst: &mut Sketch2D,
-    eid: SketchEntityId,
+    entity: SketchEntityId,
     trimmed: &str,
-) -> Result<Vec<u64>, Error> {
-    if let Some((src_plane, src_geom)) = source_sketch(ctx, eid)?
+) -> Result<(Vec<u64>, SketchProjectionSource), Error> {
+    if let Some((sketch, src_plane, src_geom)) = source_sketch(ctx, entity)?
         && let Some(ids) =
-            try_project_from_sketch(ctx, src_plane, &src_geom, target_plane, dst, eid)?
+            try_project_from_sketch(ctx, src_plane, &src_geom, target_plane, dst, entity)?
     {
-        return Ok(ids);
+        return Ok((ids, SketchProjectionSource::SketchEntity { sketch, entity }));
     }
     Err(Error(format!(
         "ref {trimmed:?} (entity {}): expected existing sketch entity or B-Rep reference",
-        eid.0
+        entity.0
     )))
 }
 
-/// The plane and the geometry of the sketch that owns the entity.
+/// The sketch id, plane, and geometry of the sketch that owns the entity.
 fn source_sketch(
     ctx: &SketchWireContext<'_>,
     eid: SketchEntityId,
-) -> Result<Option<(SketchPlane, Sketch2D)>, Error> {
+) -> Result<Option<(DocumentSketchId, SketchPlane, Sketch2D)>, Error> {
     let mut sketches = ctx.sketches.sketches().iter();
     let owner = sketches.find(|sketch| owns_entity(sketch.geometry(), eid));
     owner
-        .map(|sketch| Ok((current_plane(ctx, sketch)?, sketch.geometry().clone())))
+        .map(|sketch| {
+            Ok((
+                sketch.id(),
+                current_plane(ctx, sketch)?,
+                sketch.geometry().clone(),
+            ))
+        })
         .transpose()
 }
 

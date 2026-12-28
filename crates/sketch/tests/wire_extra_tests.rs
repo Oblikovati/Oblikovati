@@ -351,3 +351,118 @@ fn a_font_file_comes_into_the_document_and_a_missing_file_is_refused() {
     let refused = call_raw_err(&mut h, METHOD_SKETCH_SET_TEXT_FONT, &args);
     assert!(refused.contains("expected a font file"), "{refused}");
 }
+
+#[test]
+fn projected_geometry_has_zero_dof_until_link_is_broken() {
+    let mut h = Harness::new();
+    let line_id = seed_line_entity(&mut h, 0, [0.0, 0.0], [2.0, 0.0]);
+    let circle_id = seed_circle_entity(&mut h, 0, [4.0, 1.0], 1.5);
+    let arc_id = seed_arc_entity(&mut h, 0);
+    let spline_id = seed_spline_entity(&mut h, 0);
+    let dst_idx = add_empty_test_sketch(&mut h, "ProjectedDst", SketchPlane::xy());
+    let refs = vec![
+        "origin".into(),
+        format!("entity:{line_id}"),
+        format!("entity:{circle_id}"),
+        format!("entity:{arc_id}"),
+        format!("entity:{spline_id}"),
+    ];
+    let proj: ProjectGeometryResult = h.call(
+        METHOD_SKETCH_PROJECT,
+        &ProjectGeometryArgs {
+            sketch_index: dst_idx,
+            refs: Some(refs),
+            ..Default::default()
+        },
+    );
+    let created = proj.created.expect("created projected ids");
+    assert_eq!(created.len(), 5);
+    assert!(proj.healthy);
+
+    let solved: SolveSketchResult = h.call(
+        METHOD_SKETCH_SOLVE,
+        &SketchArgs {
+            sketch_index: dst_idx,
+        },
+    );
+    assert_eq!(
+        solved.dof, 0,
+        "projected entities must be fully constrained"
+    );
+    assert_eq!(solved.status, "well");
+    assert!(solved.healthy);
+
+    let dst_id = h.sketches.at_wire_index(dst_idx).expect("dst sketch").id();
+    let params = oblikovati_parameters::ParameterSheet::new(h.units.clone());
+    let infos = h
+        .sketches
+        .entity_infos(dst_id, &params, &[], h.guid)
+        .expect("entity infos");
+    for &raw_id in &created {
+        assert!(
+            infos.iter().any(|info| info.id == raw_id && info.reference),
+            "projected entity {raw_id} must report reference=true"
+        );
+    }
+
+    // Break link on projected line (index 1) -> releases 4 DOF and clears reference flag.
+    assert!(
+        h.sketches
+            .break_geometry_projection_link(dst_id, oblikovati_sketch::SketchEntityId(created[1]))
+            .expect("break line link")
+    );
+    let after_line: SolveSketchResult = h.call(
+        METHOD_SKETCH_SOLVE,
+        &SketchArgs {
+            sketch_index: dst_idx,
+        },
+    );
+    assert_eq!(after_line.dof, 4, "unlinked line must release 4 DOF");
+    let infos_after = h
+        .sketches
+        .entity_infos(dst_id, &params, &[], h.guid)
+        .expect("entity infos after break");
+    assert!(
+        infos_after
+            .iter()
+            .any(|info| info.id == created[1] && !info.reference),
+        "unlinked line must no longer report reference=true"
+    );
+
+    // Break link on projected circle (index 2) -> releases +3 DOF (total 7).
+    assert!(
+        h.sketches
+            .break_geometry_projection_link(dst_id, oblikovati_sketch::SketchEntityId(created[2]))
+            .expect("break circle link")
+    );
+    let after_circle: SolveSketchResult = h.call(
+        METHOD_SKETCH_SOLVE,
+        &SketchArgs {
+            sketch_index: dst_idx,
+        },
+    );
+    assert_eq!(after_circle.dof, 7, "unlinked circle must release +3 DOF");
+
+    // Break link on projected arc (index 3) -> releases +5 DOF (total 12).
+    assert!(
+        h.sketches
+            .break_geometry_projection_link(dst_id, oblikovati_sketch::SketchEntityId(created[3]))
+            .expect("break arc link")
+    );
+    let after_arc: SolveSketchResult = h.call(
+        METHOD_SKETCH_SOLVE,
+        &SketchArgs {
+            sketch_index: dst_idx,
+        },
+    );
+    assert_eq!(after_arc.dof, 12, "unlinked arc must release +5 DOF");
+}
+
+fn seed_line_entity(h: &mut Harness, sk: i64, a: [f64; 2], b: [f64; 2]) -> u64 {
+    draw(h, sk, |geometry, [p0, p1, line, ..]| {
+        geometry.add_defining_point(p0, a).expect("p0");
+        geometry.add_defining_point(p1, b).expect("p1");
+        geometry.add_line(line, [p0, p1]).expect("line");
+        line
+    })
+}
