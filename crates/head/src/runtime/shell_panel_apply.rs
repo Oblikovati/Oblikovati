@@ -92,6 +92,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let root = spec_text(spec, "workspace_path")
             .filter(|s| !s.trim().is_empty())
             .unwrap_or(".");
+        let current = self.workspace.project();
+        if current.name() == name && project_root_string(current) == root {
+            return format!("Applied Projects ({name})");
+        }
         let mut project = DesignProject::new(name, root);
         project.add_search_path(root);
         *self.workspace.project_mut() = project;
@@ -198,4 +202,12 @@ pub(super) fn spec_text<'a>(spec: Option<&'a PropertyPanelSpec>, id: &str) -> Op
         PanelControlSpec::TextInput { value, .. } => Some(value.as_str()),
         _ => None,
     }
+}
+
+fn project_root_string(project: &DesignProject) -> String {
+    project
+        .root()
+        .or_else(|| project.file())
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|| ".".into())
 }

@@ -46,7 +46,12 @@ fn named_navigation_mold_din_selected(world: &mut BddWorld) {
 
 #[when("the user selects Standard (mm) and presses Right")]
 fn named_navigation_press_right_on_last_tile(world: &mut BddWorld) {
-    ops::select_template_tile(world, &["Standard (mm).opd", "Standard (mm)"]);
+    // When the gallery is at its leftmost horizontal position in Medium Icons mode,
+    // Standard (mm) is off-screen to the right; select the first Part tile and press End
+    // to bring Standard (mm) into view and select it, then press Right at the boundary.
+    ops::select_template_tile(world, &["Sheet Metal (DIN).opd", "Sheet Metal (DIN)"]);
+    ops::tap_key(world, "End");
+    expect::text_shown(world, &["Standard (mm)"]);
     ops::tap_key(world, "Right");
 }
 
@@ -57,8 +62,18 @@ fn named_navigation_remains_last(world: &mut BddWorld) {
 }
 
 #[then("the gallery scroll position advances within the Part group")]
-fn named_navigation_moves_toward_the_right(_world: &mut BddWorld) {
-    expect::not_implemented("the gallery scroll position advances within the Part group");
+fn named_navigation_moves_toward_the_right(world: &mut BddWorld) {
+    let first = ops::find_template_tile(world, &["Sheet Metal (DIN).opd", "Sheet Metal (DIN)"]);
+    let last = ops::find_template_tile(world, &["Standard (mm).opd", "Standard (mm)"]);
+    let last_b = last
+        .bounds
+        .expect("Standard (mm) tile should be scrolled into view");
+    assert!(
+        last_b[2] > 0 && first.bounds.is_none_or(|b| b[0] < last_b[0]),
+        "expected gallery scrolled right within Part group: first={:?}, last={:?}",
+        first.bounds,
+        last.bounds
+    );
 }
 
 #[then("Standard (DIN) is selected and identified in the details pane")]
@@ -79,8 +94,15 @@ fn named_navigation_remains_first(world: &mut BddWorld) {
 }
 
 #[then("the gallery returns to its leftmost horizontal position")]
-fn named_navigation_at_leftmost_position(_world: &mut BddWorld) {
-    expect::not_implemented("the gallery returns to its leftmost horizontal position");
+fn named_navigation_at_leftmost_position(world: &mut BddWorld) {
+    let first = ops::find_template_tile(world, &["Sheet Metal (DIN).opd", "Sheet Metal (DIN)"]);
+    let bounds = first
+        .bounds
+        .expect("Sheet Metal (DIN) tile should have bounds at leftmost scroll position");
+    assert!(
+        bounds[0] >= 0 && bounds[2] > 0,
+        "expected Sheet Metal (DIN) visible at leftmost gallery position, got {bounds:?}"
+    );
 }
 
 #[given("the active document is `fixtures/cad/document-opening/OpenPart.opd` in the MCAD Software")]

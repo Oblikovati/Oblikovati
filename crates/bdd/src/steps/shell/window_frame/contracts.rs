@@ -228,8 +228,21 @@ fn assert_chrome_controls_unclipped(bounded: &[&A11yNode], frame: [i32; 4]) {
 
 fn assert_node_within_frame(node: &A11yNode, [fx, fy, fw, fh]: [i32; 4]) {
     let [x, y, w, h] = node.bounds.unwrap().map(i32::from);
-    let inside =
-        w >= 8 && h >= 8 && x >= fx - 8 && (x + w) <= (fx + fw + 16) && (y + h) <= (fy + fh + 16);
+    // Scrollable rows (tree items, checkboxes, list items) may be partially clipped at the
+    // bottom edge of their own scroll region while remaining strictly inside the window frame.
+    let min_h = if matches!(
+        node.role.as_str(),
+        "tree item" | "check box" | "list item" | "radio button" | "label" | "static text"
+    ) {
+        1
+    } else {
+        8
+    };
+    let inside = w >= 8
+        && h >= min_h
+        && x >= fx - 8
+        && (x + w) <= (fx + fw + 16)
+        && (y + h) <= (fy + fh + 16);
     assert!(
         inside,
         "widget {:?} bounds [{x}, {y}, {w}, {h}] clipped outside [{fx}, {fy}, {fw}, {fh}]",

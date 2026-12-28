@@ -86,22 +86,23 @@ impl TemplateChooser {
             .iter()
             .find(|project| project.active)
             .map(|project| project.location.as_str());
-        let changed = self.active_project_location.as_deref() != current
-            || self.project_template_revision != state.project_template_revision;
+        let location_changed = self.active_project_location.as_deref() != current;
+        let changed =
+            location_changed || self.project_template_revision != state.project_template_revision;
         if self.project_context_seen && changed {
-            self.reset_project_selection(state);
+            self.reset_project_selection(state, location_changed);
         }
         self.project_context_seen = true;
         self.project_template_revision = state.project_template_revision;
-        if self.active_project_location.as_deref() != current {
+        if location_changed {
             self.active_project_location = current.map(str::to_owned);
         }
     }
 
-    fn reset_project_selection(&mut self, state: &GuiCommandState) {
+    fn reset_project_selection(&mut self, state: &GuiCommandState, location_changed: bool) {
         self.selected = None;
         // The desktop can render Home before the startup project is loaded.
-        if self.active_project_location.is_some() {
+        if location_changed && self.active_project_location.is_some() {
             self.remembered_project_template = None;
         }
         self.sheet_accepted = false;

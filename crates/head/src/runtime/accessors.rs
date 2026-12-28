@@ -399,6 +399,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .load_project_file(&project)
                 .map_err(|e| format!("{}: {e}", project.display()))?;
         }
+        self.persist_active_project();
         for doc_path in documents {
             self.workspace
                 .open_document(&doc_path, &self.version, &mut self.guids)
@@ -406,6 +407,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.sync_display_from_workspace()?;
         Ok(())
+    }
+
+    fn persist_active_project(&self) {
+        let Some(project_file) = self.workspace.project().file().map(Path::to_path_buf) else {
+            return;
+        };
+        if let Some(options) = self.frame.prompt_prefs_path.as_deref() {
+            let _ = super::prompt_preferences::save_section(
+                options,
+                "active_project_file",
+                &project_file,
+            );
+        }
     }
     /// The number that the API and the GUI give to the active document.
     pub(crate) fn active_document_number(&self) -> Option<u64> {

@@ -84,11 +84,15 @@ pub(super) fn is_floating(world: &mut BddWorld) {
 
 #[then("the viewport occupies the space formerly used by the docked panel")]
 pub(super) fn view_is_wide(world: &mut BddWorld) {
-    assert_near(
-        "left side of the view",
-        home_tab(world)[0],
-        window(world)[0],
-    );
+    let left = window(world)[0];
+    eventually("left side of the view", || {
+        let view = home_tab(world)[0];
+        if (view - left).abs() <= FREE {
+            Ok(())
+        } else {
+            Err(format!("expected {left} (+/- {FREE}), got {view}"))
+        }
+    });
 }
 
 /// Whether the browser is docked at the left before the first action.
