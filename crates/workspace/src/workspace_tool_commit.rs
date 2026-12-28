@@ -334,11 +334,12 @@ fn commit_tool_into_assembly<F: DocumentFiles>(
     commit_assembly_tool(ws, doc_id, cmd, values)
 }
 
-/// An assembly can have its own work planes, axes, and points, and no other part feature (#4428).
+/// An assembly can have its own work planes, axes, points, and user coordinate systems (#4428, #4433).
 fn is_work_feature(command: &str) -> bool {
-    ["WorkPlane.", "WorkAxis.", "WorkPoint."]
-        .iter()
-        .any(|kind| command.starts_with(kind))
+    command == "Work.UCS"
+        || ["WorkPlane.", "WorkAxis.", "WorkPoint."]
+            .iter()
+            .any(|kind| command.starts_with(kind))
 }
 
 fn commit_part_tool(

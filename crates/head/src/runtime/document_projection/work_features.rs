@@ -29,8 +29,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let axes = axes.into_iter().map(|it| (it.ref_, it.name, it.reason));
         let points = points.into_iter().map(|it| (it.ref_, it.name, it.reason));
         let mut rows: Vec<_> = planes.chain(axes).chain(points).filter_map(row).collect();
+        rows.extend(self.read_assembly_ucs_features());
         rows.sort_by_key(|row| row.id.0);
         rows
+    }
+
+    fn read_assembly_ucs_features(&self) -> Vec<GuiBrowserFeature> {
+        let doc = self.workspace.active_document();
+        let Some(asm) = doc.and_then(|d| d.as_assembly()) else {
+            return Vec::new();
+        };
+        asm.document()
+            .ucs_feature_rows()
+            .into_iter()
+            .map(ucs_row)
+            .collect()
+    }
+}
+
+fn ucs_row((id, name, suppressed): (DatumFeatureId, String, bool)) -> GuiBrowserFeature {
+    GuiBrowserFeature {
+        id,
+        name,
+        suppressed,
+        extended: None,
+        kind: "UCS",
+        perf_summary: None,
     }
 }
 
