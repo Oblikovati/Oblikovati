@@ -174,7 +174,7 @@ fn steps_frequency_offers(world: &mut BddWorld) {
 #[when("I dismiss the list without changing its selection")]
 #[when("the user dismisses the list without changing its selection")]
 fn steps_dismiss_frequency(world: &mut BddWorld) {
-    crate::steps::shell::live_controls::click(world, "list item", "Always show this message");
+    crate::steps::shell::live_controls::click(world, "combo box", "Always show this message");
 }
 
 #[then("the document closes")]

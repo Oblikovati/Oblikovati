@@ -148,6 +148,23 @@ fn steps_control_o_to_folder(world: &mut BddWorld) {
 
 #[when("the user selects the saved part")]
 fn steps_select_saved_part(world: &mut BddWorld) {
+    let candidate = world
+        .shell
+        .active_document_path
+        .clone()
+        .or_else(|| world.shell.staged_document_path.clone());
+    if let Some(staged) = candidate {
+        let path = std::path::Path::new(&staged);
+        if path.is_file() {
+            if let Some(dir) = path.parent() {
+                ops::navigate_dialog_folder(world, "Look in", dir);
+            }
+            if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                crate::steps::shell::live_controls::click(world, "list item", name);
+                return;
+            }
+        }
+    }
     crate::steps::shell::live_controls::click(world, "list item", "extrusion-rect-8mm.opd");
 }
 

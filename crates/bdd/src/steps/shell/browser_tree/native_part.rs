@@ -40,6 +40,11 @@ fn open_native(world: &mut BddWorld) {
 )]
 fn open_with_branch(world: &mut BddWorld) {
     open_native(world);
+    if let Ok(tab) = crate::steps::shell::live_controls::control(world, "tab", "Model")
+        && !tab.checked
+    {
+        click(world, "tab", "Model");
+    }
     tree::set_open(world, ["Extrusion1", "Sketch1"], true);
 }
 
