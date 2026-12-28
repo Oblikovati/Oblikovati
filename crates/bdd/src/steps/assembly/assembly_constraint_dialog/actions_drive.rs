@@ -122,15 +122,12 @@ pub(super) fn drive_set_end(world: &mut BddWorld, text: &str) {
 }
 
 fn wait_widget_enabled(world: &BddWorld, label: &str) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while std::time::Instant::now() < deadline {
-        if let Ok(nodes) = world.query_widgets()
-            && crate::a11y::find_widget_by_name(&nodes, label).is_some_and(|n| n.enabled)
-        {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(30));
-    }
+    let _ = crate::wait::wait_for(std::time::Duration::from_secs(5), || {
+        let nodes = world.query_widgets().ok()?;
+        crate::a11y::find_widget_by_name(&nodes, label)
+            .is_some_and(|n| n.enabled)
+            .then_some(())
+    });
 }
 
 pub(super) fn drive_play_forward(world: &mut BddWorld) {

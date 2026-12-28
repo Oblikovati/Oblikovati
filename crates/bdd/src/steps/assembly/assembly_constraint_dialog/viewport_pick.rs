@@ -166,14 +166,10 @@ fn dialog_pick_signature(world: &BddWorld) -> (String, usize, bool) {
 }
 
 fn wait_pick_changed(world: &BddWorld, before: &(String, usize, bool)) -> bool {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(300);
-    while std::time::Instant::now() < deadline {
-        if &dialog_pick_signature(world) != before {
-            return true;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(30));
-    }
-    false
+    crate::wait::wait_for(std::time::Duration::from_millis(300), || {
+        (&dialog_pick_signature(world) != before).then_some(())
+    })
+    .is_some()
 }
 
 fn is_outside_viewport(world: &BddWorld, pt: [i16; 2]) -> bool {

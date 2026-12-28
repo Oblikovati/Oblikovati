@@ -153,16 +153,17 @@ fn representation_controls_available(world: &mut BddWorld) {
 }
 
 fn wait_for_enabled_state(world: &BddWorld, query: &str, expected: bool) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    while std::time::Instant::now() < deadline {
-        if let Ok(node) = world.find_widget(query)
-            && node.enabled == expected
-        {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-    panic!("expected widget {query:?} to reach enabled={expected}");
+    let matched = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
+        world
+            .find_widget(query)
+            .ok()
+            .is_some_and(|node| node.enabled == expected)
+            .then_some(())
+    });
+    assert!(
+        matched.is_some(),
+        "expected widget {query:?} to reach enabled={expected}"
+    );
 }
 
 #[when("the user selects Load in Express Mode")]

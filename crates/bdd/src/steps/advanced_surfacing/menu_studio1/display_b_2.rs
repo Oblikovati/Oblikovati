@@ -34,6 +34,11 @@ fn given_invisible_surface_on_hidden_layer(world: &mut BddWorld) {
     ensure_surface_patch(world, "BasePatch");
 }
 
+/// Dispatches `When I choose Visible` for non-drawing (part/surfacing) documents (#4405).
+pub(crate) fn choose_visible_in_part(world: &mut BddWorld) {
+    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
+}
+
 #[when("I run Visible with Scope All")]
 fn when_run_visible_scope_all(world: &mut BddWorld) {
     set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);

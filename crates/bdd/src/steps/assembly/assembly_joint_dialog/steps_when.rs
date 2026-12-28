@@ -47,19 +47,12 @@ fn open_joint_type_combo(world: &mut BddWorld, nodes: &[A11yNode]) {
 
 /// Waits up to 2 s for the list item of `kind_name` and clicks it.
 fn click_joint_type_option_when_listed(world: &mut BddWorld, kind_name: &str) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-    loop {
-        if let Some(pt) = find_exact_widget_center(world, kind_name) {
-            super::invalidate_a11y_cache();
-            world.click_at(pt).expect("click exact joint type item");
-            return;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "joint type option {kind_name:?} did not appear in Type list"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(40));
-    }
+    let pt = crate::wait::wait_for(std::time::Duration::from_secs(2), || {
+        find_exact_widget_center(world, kind_name)
+    })
+    .unwrap_or_else(|| panic!("joint type option {kind_name:?} did not appear in Type list"));
+    super::invalidate_a11y_cache();
+    world.click_at(pt).expect("click exact joint type item");
 }
 
 fn click_last_widget(world: &mut BddWorld, name: &str) {
@@ -166,20 +159,17 @@ fn when_select_second_or_grounded_origin(world: &mut BddWorld, step: &cucumber::
     } else {
         pick_origin_for_occ(world, None, idx);
     }
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    while std::time::Instant::now() < deadline {
-        if let Ok(nodes) = world.query_widgets() {
-            let has_confirm =
-                crate::a11y::find_widget_by_name(&nodes, "Joint Confirmation").is_some();
-            let ok_enabled =
-                crate::a11y::find_widget_by_name(&nodes, "OK").is_some_and(|n| n.enabled);
-            if has_confirm || ok_enabled {
-                super::a11y_cache::store(world, nodes);
-                return;
-            }
+    let _ = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
+        let nodes = world.query_widgets().ok()?;
+        let has_confirm = crate::a11y::find_widget_by_name(&nodes, "Joint Confirmation").is_some();
+        let ok_enabled = crate::a11y::find_widget_by_name(&nodes, "OK").is_some_and(|n| n.enabled);
+        if has_confirm || ok_enabled {
+            super::a11y_cache::store(world, nodes);
+            Some(())
+        } else {
+            None
         }
-        std::thread::sleep(std::time::Duration::from_millis(40));
-    }
+    });
 }
 
 #[when("the user picks a different visible corner on the movable occurrence")]

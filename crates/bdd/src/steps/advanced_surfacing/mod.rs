@@ -13,7 +13,7 @@ mod curves_ext;
 mod eval;
 mod eval_ext1;
 mod eval_ext2;
-mod menu_studio1;
+pub(crate) mod menu_studio1;
 mod menu_studio2;
 mod menu_ws1;
 mod menu_ws2;

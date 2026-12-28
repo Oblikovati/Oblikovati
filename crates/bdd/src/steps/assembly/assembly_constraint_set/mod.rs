@@ -266,25 +266,19 @@ fn find_ucs_after_occurrence(world: &BddWorld, occ_name: &str) -> Option<[i16; 4
 
 pub(super) fn click_occurrence_ucs(world: &mut BddWorld, occ_name: &str) {
     expand_occurrence_row_if_needed(world, occ_name);
-    let mut collapsed_rels = false;
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    loop {
-        let Some(b) = find_ucs_after_occurrence(world, occ_name) else {
-            assert!(
-                std::time::Instant::now() < deadline,
-                "expected UCS1 under occurrence {occ_name:?}"
-            );
-            std::thread::sleep(std::time::Duration::from_millis(50));
-            continue;
-        };
-        if !collapsed_rels && ucs_row_near_window_bottom(world, b) {
-            collapsed_rels = true;
-            collapse_relationships_branch(world);
-            continue;
-        }
-        click_occurrence_ucs_row(world, b);
-        return;
+    let mut b = wait_ucs_after_occurrence(world, occ_name);
+    if ucs_row_near_window_bottom(world, b) {
+        collapse_relationships_branch(world);
+        b = wait_ucs_after_occurrence(world, occ_name);
     }
+    click_occurrence_ucs_row(world, b);
+}
+
+fn wait_ucs_after_occurrence(world: &BddWorld, occ_name: &str) -> [i16; 4] {
+    crate::wait::wait_for(std::time::Duration::from_secs(3), || {
+        find_ucs_after_occurrence(world, occ_name)
+    })
+    .unwrap_or_else(|| panic!("expected UCS1 under occurrence {occ_name:?}"))
 }
 
 /// Clicks the centre of the located occurrence UCS1 row.
@@ -337,14 +331,11 @@ fn collapse_relationships_branch(world: &mut BddWorld) {
 }
 
 pub(super) fn wait_browser_flushes_at_least(world: &BddWorld, min_count: usize) -> usize {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    loop {
-        let count = count_browser_flushes(world);
-        if count >= min_count || std::time::Instant::now() >= deadline {
-            return count;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
+    crate::wait::wait_until_or_last(
+        std::time::Duration::from_secs(3),
+        || count_browser_flushes(world),
+        |&count| count >= min_count,
+    )
 }
 
 pub(super) fn count_browser_flushes(world: &BddWorld) -> usize {

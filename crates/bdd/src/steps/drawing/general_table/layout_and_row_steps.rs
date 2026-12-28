@@ -281,6 +281,10 @@ fn visible_unchecked_in_menu(world: &mut BddWorld) {
 
 #[when("I choose Visible")]
 fn choose_visible_in_menu(world: &mut BddWorld) {
+    // Advanced surfacing shares this step text on part documents; Cucumber binds one function.
+    if !crate::steps::assembly::shared_dialog::active_document_is_drawing(world) {
+        return crate::steps::advanced_surfacing::menu_studio1::choose_visible_in_part(world);
+    }
     click_menu_item_live(world, "Visible");
 }
 

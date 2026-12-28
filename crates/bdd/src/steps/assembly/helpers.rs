@@ -110,20 +110,22 @@ pub(crate) fn shown_center(world: &mut BddWorld, query: &str) -> [i16; 2] {
 
 /// The field with the name `label` gets the content `value`; typing needs one frame for each key.
 pub(crate) fn wait_for_field(world: &BddWorld, label: &str, value: &str) {
-    let deadline = std::time::Instant::now() + WIDGET_WAIT_TIMEOUT;
-    loop {
+    let mut last_seen = None;
+    let matched = crate::wait::wait_for(WIDGET_WAIT_TIMEOUT, || {
         let nodes = world.query_widgets().expect("query accessible widgets");
-        let mut fields = nodes.iter().filter(|n| n.name == label);
-        if fields.any(|n| n.value == value) {
-            return;
+        if nodes.iter().any(|n| n.name == label && n.value == value) {
+            return Some(());
         }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "field {label:?}: expected {value:?}, got {:?}",
-            nodes.iter().find(|n| n.name == label).map(|n| &n.value)
-        );
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
+        last_seen = nodes
+            .iter()
+            .find(|n| n.name == label)
+            .map(|n| n.value.clone());
+        None
+    });
+    assert!(
+        matched.is_some(),
+        "field {label:?}: expected {value:?}, got {last_seen:?}"
+    );
 }
 
 /// The field gets a name that the application made: `stem`, a number, and perhaps a file extension.

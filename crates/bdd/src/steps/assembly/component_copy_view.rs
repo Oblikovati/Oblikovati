@@ -96,13 +96,11 @@ pub(super) fn solid_is_shown(world: &mut BddWorld, at: [f64; 3], expected: bool)
         let mut change = shown.iter().zip(background);
         change.any(|(a, b)| a.abs_diff(b) > SOLID_CONTRAST) == expected
     };
-    for _ in 0..10 {
-        if is_reached(world) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(200));
-    }
-    panic!("solid at {at:?}: expected shown = {expected}");
+    let settled = wait_for(Duration::from_secs(2), || is_reached(world).then_some(()));
+    assert!(
+        settled.is_some(),
+        "solid at {at:?}: expected shown = {expected}"
+    );
 }
 
 /// The background changes from the top to the bottom, thus the height is the same as of `place`.
@@ -251,15 +249,15 @@ pub(super) fn place_has_color(
 
 fn area_has_color(world: &mut BddWorld, area: [i16; 4], color: [u8; 3], expected: bool) {
     let mut count = 0;
-    for _ in 0..10 {
+    let settled = wait_for(Duration::from_secs(2), || {
         let picture = capture_framebuffer(world);
         count = close_pixels(world, &picture, area, color);
-        if (count > 0) == expected {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(200));
-    }
-    panic!("view in {area:?}: expected color {color:?} is {expected}, got {count} pixels");
+        ((count > 0) == expected).then_some(())
+    });
+    assert!(
+        settled.is_some(),
+        "view in {area:?}: expected color {color:?} is {expected}, got {count} pixels"
+    );
 }
 
 /// The columns and the rows of the picture for an area of the screen.

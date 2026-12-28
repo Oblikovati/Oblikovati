@@ -13,9 +13,10 @@ use crate::{
         wait_for_field, wait_for_widget, wait_for_widget_checked,
     },
     steps::shell::live_controls::eventually,
+    wait::{wait_for, wait_until_or_last},
     world::BddWorld,
 };
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const SHOW_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -115,15 +116,15 @@ pub(super) fn choose_template(world: &mut BddWorld, file: &str) {
 }
 
 pub(super) fn assert_template(world: &BddWorld, file: &str) {
-    let deadline = Instant::now() + SHOW_TIMEOUT;
-    loop {
-        let shown = wait_for_widget(world, "Template:").name;
-        if shown.trim().ends_with(file) {
-            return;
-        }
-        let waits = Instant::now() < deadline;
-        assert!(waits, "expected template {file:?}, got {shown:?}");
-    }
+    let shown = wait_until_or_last(
+        SHOW_TIMEOUT,
+        || wait_for_widget(world, "Template:").name,
+        |shown| shown.trim().ends_with(file),
+    );
+    assert!(
+        shown.trim().ends_with(file),
+        "expected template {file:?}, got {shown:?}"
+    );
 }
 
 /// The browser row of the component, also while the component is edited in its assembly. Then the
@@ -162,15 +163,12 @@ fn is_beside(nodes: &[A11yNode], row: &str, shown: &str) -> bool {
 
 /// A document tab can have the same name as a browser row, thus the role is necessary.
 pub(super) fn wait_for_browser_row(world: &BddWorld, name: &str) {
-    let deadline = Instant::now() + SHOW_TIMEOUT;
-    loop {
+    let found = wait_for(SHOW_TIMEOUT, || {
         let nodes = world.query_widgets().expect("query accessible widgets");
         let is_row = |node: &A11yNode| node.role == "tree item" && node.name.trim() == name;
-        if nodes.iter().any(is_row) {
-            return;
-        }
-        assert!(Instant::now() < deadline, "no browser row {name:?}");
-    }
+        nodes.iter().any(is_row).then_some(())
+    });
+    assert!(found.is_some(), "no browser row {name:?}");
 }
 
 pub(super) fn pick_assembly_xy_plane(world: &mut BddWorld) {

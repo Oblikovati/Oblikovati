@@ -17,14 +17,11 @@ use oblikovati_api::wire::{AddJointArgs, ConstraintGeomRef, DocumentInfo, OpenDo
 const KEYSYM_TAB: u32 = 0xFF09;
 
 fn wait_active_doc_change(world: &mut BddWorld, previous_id: u64) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    while std::time::Instant::now() < deadline {
+    if let Some(current) = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
         let current = active_doc_id_wire(world);
-        if current != previous_id {
-            world.shell.active_document_id = Some(current);
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        (current != previous_id).then_some(current)
+    }) {
+        world.shell.active_document_id = Some(current);
     }
     // The same keys switch parts and drawings, which have no occurrences.
     if crate::steps::shell::live_shell::active_document_type(world).as_deref() == Some("assembly") {

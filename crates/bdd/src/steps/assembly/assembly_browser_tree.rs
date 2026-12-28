@@ -7,13 +7,13 @@ use crate::{
         click_widget_live, ensure_assembly_document, list_occurrences, open_assembly_fixture,
         record_assembly_viewport_baseline, wait_for_widget,
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const BRANCH_TIMEOUT: Duration = Duration::from_secs(3);
-const BRANCH_POLL: Duration = Duration::from_millis(50);
 
 fn representations_expanded(world: &BddWorld) -> bool {
     let Ok(reps) = world.find_widget("Representations") else {
@@ -30,14 +30,13 @@ fn representations_expanded(world: &BddWorld) -> bool {
 }
 
 fn wait_representations_state(world: &BddWorld, expanded: bool) {
-    let deadline = Instant::now() + BRANCH_TIMEOUT;
-    while Instant::now() < deadline {
-        if representations_expanded(world) == expanded {
-            return;
-        }
-        std::thread::sleep(BRANCH_POLL);
-    }
-    panic!("expected Representations expanded={expanded}");
+    let settled = wait_for(BRANCH_TIMEOUT, || {
+        (representations_expanded(world) == expanded).then_some(())
+    });
+    assert!(
+        settled.is_some(),
+        "expected Representations expanded={expanded}"
+    );
 }
 
 fn click_branch_toggle(world: &mut BddWorld, branch: &str) {

@@ -113,16 +113,16 @@ pub(super) fn assert_driven(world: &mut BddWorld, expected: bool) {
     let before = last.and_then(|view| view.picture);
     let before = before.expect("a picture of the view from the start of Drive");
     let mut count = 0;
-    for _ in 0..20 {
+    let settled = wait_for(Duration::from_secs(4), || {
         let now = quiet_picture(world);
         let is_other = |index: usize| !is_close(&before.pixels[index..], &now.pixels[index..]);
         count = view_pixels(world, &now, is_other).len();
-        if (count > MOVED_PIXELS) == expected {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(200));
-    }
-    panic!("view since Drive opened: expected moved {expected}, got {count} different pixels");
+        ((count > MOVED_PIXELS) == expected).then_some(())
+    });
+    assert!(
+        settled.is_some(),
+        "view since Drive opened: expected moved {expected}, got {count} different pixels"
+    );
 }
 
 fn is_close(a: &[u8], b: &[u8]) -> bool {
@@ -174,14 +174,14 @@ fn colored_pixels(world: &mut BddWorld, color: [u8; 3]) -> Vec<[u32; 2]> {
 /// The view shows lines of this color, or none.
 pub(super) fn assert_view_has(world: &mut BddWorld, color: [u8; 3], expected: bool) {
     let mut count = 0;
-    for _ in 0..20 {
+    let settled = wait_for(Duration::from_secs(4), || {
         count = colored_pixels(world, color).len();
-        if (count > 0) == expected {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(200));
-    }
-    panic!("view: expected color {color:?} is {expected}, got {count} pixels");
+        ((count > 0) == expected).then_some(())
+    });
+    assert!(
+        settled.is_some(),
+        "view: expected color {color:?} is {expected}, got {count} pixels"
+    );
 }
 
 pub(super) fn assert_preview(world: &mut BddWorld, expected: bool) {

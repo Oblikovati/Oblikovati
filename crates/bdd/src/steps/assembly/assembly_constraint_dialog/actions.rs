@@ -57,19 +57,14 @@ pub(in crate::steps::assembly) fn input_widget_center(
 }
 
 fn click_input_widget_live(world: &mut BddWorld, widget: &str) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    loop {
-        if let Some(pt) = input_widget_center(world, widget) {
-            world
-                .click_at(pt)
-                .unwrap_or_else(|e| panic!("click input {widget:?}: {e}"));
-            return;
-        }
-        if std::time::Instant::now() >= deadline {
-            click_widget_live(world, widget);
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
+    if let Some(pt) = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
+        input_widget_center(world, widget)
+    }) {
+        world
+            .click_at(pt)
+            .unwrap_or_else(|e| panic!("click input {widget:?}: {e}"));
+    } else {
+        click_widget_live(world, widget);
     }
 }
 
@@ -85,18 +80,16 @@ pub(in crate::steps::assembly) fn type_into_widget(world: &mut BddWorld, widget:
         .unwrap_or_else(|e| panic!("type {text:?} into {widget:?}: {e}"));
     let trimmed = text.trim();
     if !trimmed.is_empty() {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-        while std::time::Instant::now() < deadline {
-            if let Ok(nodes) = world.query_widgets()
-                && nodes.iter().any(|n| {
+        let _ = crate::wait::wait_for(std::time::Duration::from_secs(2), || {
+            let nodes = world.query_widgets().ok()?;
+            nodes
+                .iter()
+                .any(|n| {
                     n.name.eq_ignore_ascii_case(widget)
                         && (n.value.contains(trimmed) || n.name.contains(trimmed))
                 })
-            {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(30));
-        }
+                .then_some(())
+        });
     }
 }
 

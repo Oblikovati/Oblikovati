@@ -227,18 +227,17 @@ fn representations_contains_expected_children(world: &mut BddWorld) {
 
 /// Assert that the tab with `name` is currently selected (`role == "tab" && checked`).
 pub(crate) fn assert_tab_active(world: &BddWorld, name: &str) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    while std::time::Instant::now() < deadline {
-        if let Ok(nodes) = world.query_widgets()
-            && nodes
-                .iter()
-                .any(|n| n.role == "tab" && n.name == name && n.checked)
-        {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-    panic!("expected tab {name:?} to be active (checked)");
+    let active = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
+        let nodes = world.query_widgets().ok()?;
+        nodes
+            .iter()
+            .any(|n| n.role == "tab" && n.name == name && n.checked)
+            .then_some(())
+    });
+    assert!(
+        active.is_some(),
+        "expected tab {name:?} to be active (checked)"
+    );
 }
 
 #[then("the Assemble ribbon tab is active")]

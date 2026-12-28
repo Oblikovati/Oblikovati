@@ -247,12 +247,12 @@ fn then_modify_toolbar_state(world: &mut BddWorld, step: &cucumber::gherkin::Ste
 
 /// Waits up to 600 ms for a disabled Accept, then asserts it on the cached widget lookup.
 fn assert_modify_accept_disabled(world: &BddWorld) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-    while std::time::Instant::now() < deadline {
-        if modify_accept_disabled_now(world) {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(40));
+    if crate::wait::wait_for(std::time::Duration::from_millis(600), || {
+        modify_accept_disabled_now(world).then_some(())
+    })
+    .is_some()
+    {
+        return;
     }
     let found = super::wait_for_all_widgets(world, &["Modify Joint", "Accept"]);
     assert!(!found[1].enabled, "expected Accept disabled");

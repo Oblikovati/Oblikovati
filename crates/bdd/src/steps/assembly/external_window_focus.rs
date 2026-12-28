@@ -5,32 +5,28 @@
 //! Oblikovati owns the keyboard focus; an unknown, empty, or Oblikovati-owned foreground
 //! window is never treated as the file browser.
 
-use std::{
-    process::Command,
-    thread,
-    time::{Duration, Instant},
-};
-
-/// Poll interval between foreground-window probes.
-const POLL: Duration = Duration::from_millis(100);
+use std::{process::Command, thread, time::Duration};
 
 /// Wait until a non-Oblikovati window is focused and return its title.
 ///
 /// Fails with the last probe diagnostic when no external window gains focus before `timeout`.
 pub(crate) fn wait_for_external_window_focus(timeout: Duration) -> Result<String, String> {
-    let deadline = Instant::now() + timeout;
     let mut last = String::from("no foreground-window probe completed");
-    while Instant::now() < deadline {
+    crate::wait::wait_for(timeout, || {
         match focused_window_title().and_then(require_external) {
-            Ok(title) => return Ok(title),
-            Err(err) => last = err,
+            Ok(title) => Some(title),
+            Err(err) => {
+                last = err;
+                None
+            }
         }
-        thread::sleep(POLL);
-    }
-    Err(format!(
-        "expected an external file browser window to gain focus within {timeout:?}; \
-         last probe: {last}"
-    ))
+    })
+    .ok_or_else(|| {
+        format!(
+            "expected an external file browser window to gain focus within {timeout:?}; \
+             last probe: {last}"
+        )
+    })
 }
 
 /// Accept `title` only when it names a window that is positively not Oblikovati.

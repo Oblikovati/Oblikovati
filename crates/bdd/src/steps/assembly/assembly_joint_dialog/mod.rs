@@ -184,14 +184,12 @@ pub(crate) fn expand_assembly_browser(world: &mut BddWorld) {
 }
 
 pub(crate) fn ensure_relationships_visible_in_browser(world: &mut BddWorld, expected: &str) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(500);
-    while std::time::Instant::now() < deadline {
-        if world.find_widget(expected).is_ok() {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(40));
+    let found = crate::wait::wait_for(std::time::Duration::from_millis(500), || {
+        world.find_widget(expected).ok()
+    });
+    if found.is_none() {
+        wait_for_widget(world, expected);
     }
-    wait_for_widget(world, expected);
 }
 
 pub(super) fn right_click_latest_joint(world: &mut BddWorld) {
@@ -303,20 +301,13 @@ pub(super) fn wait_for_ok_enabled(world: &BddWorld) -> crate::a11y::A11yNode {
     if let Some(node) = a11y_cache::fresh_snapshot(world).and_then(|nodes| enabled_ok(&nodes)) {
         return node;
     }
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-    loop {
-        if let Ok(nodes) = world.query_widgets()
-            && let Some(out) = enabled_ok(&nodes)
-        {
-            a11y_cache::store(world, nodes);
-            return out;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected OK enabled in Place/Edit Joint"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(40));
-    }
+    crate::wait::wait_for(std::time::Duration::from_secs(2), || {
+        let nodes = world.query_widgets().ok()?;
+        let out = enabled_ok(&nodes)?;
+        a11y_cache::store(world, nodes);
+        Some(out)
+    })
+    .expect("expected OK enabled in Place/Edit Joint")
 }
 
 pub(crate) fn create_constraint_gui(
