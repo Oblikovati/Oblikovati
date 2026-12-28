@@ -336,7 +336,7 @@ fn when_activate_sel2(world: &mut BddWorld) {
 )]
 fn when_activate_sel2_and_pick_face(world: &mut BddWorld) {
     set_active_selector(world, 1);
-    when_pick_second_planar_face(world);
+    super::viewport_pick::pick_planar_on_other_occurrence(world, 1);
 }
 
 #[when("activates the third geometry selector")]

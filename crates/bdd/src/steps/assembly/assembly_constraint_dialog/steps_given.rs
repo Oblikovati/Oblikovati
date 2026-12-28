@@ -156,7 +156,8 @@ fn given_curved_conflict_state(world: &mut BddWorld) {
 #[given("a disposable native assembly has the captured Tangent drive solver state")]
 fn given_tangent_drive_state(world: &mut BddWorld) {
     open_curved_unique(world);
-    create_origin_constraint(world, "Flush", 1, "XY Plane", 0.0);
+    create_origin_constraint(world, "Flush", 1, "YZ Plane", 0.0);
+    create_origin_constraint(world, "Flush", 1, "XZ Plane", 0.0);
 }
 
 #[given(

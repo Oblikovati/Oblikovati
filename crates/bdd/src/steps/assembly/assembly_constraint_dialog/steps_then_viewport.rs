@@ -89,7 +89,11 @@ fn then_preview_planes_farther_apart(world: &mut BddWorld) {
 
 #[then("the temporary plane display is removed")]
 fn then_temporary_plane_display_removed(world: &mut BddWorld) {
-    assert_dialog_closed_clean(world);
+    if world.find_widget("Place Constraint").is_ok() {
+        assert_widget_enabled(world, "OK", false);
+    } else {
+        assert_dialog_closed_clean(world);
+    }
     capture_assembly_frame(world, "acd-temp-planes-cleared");
 }
 

@@ -62,12 +62,12 @@ fn then_rotation_2_listed(world: &mut BddWorld) {
 #[then("the editor closes and the Rotation relationship remains listed")]
 fn then_edit_closes_rotation_remains(world: &mut BddWorld) {
     assert_dialog_closed(world, "Edit Constraint");
-    wait_for_widget(world, "Rotation:");
+    wait_for_widget(world, "RotateRotate:");
 }
 
 #[then("a Rotation/Translation relationship appears under Relationships")]
 fn then_rot_trans_listed(world: &mut BddWorld) {
-    wait_for_widget(world, "Rotation-Translation:");
+    wait_for_widget(world, "RotateTranslate:");
 }
 
 #[then("a new Insert relationship appears in the Relationships browser branch")]
@@ -199,7 +199,8 @@ fn then_sol2_selected(world: &mut BddWorld) {
 
 #[then("the replacement work plane is highlighted as the third reference")]
 fn then_wp2_third_ref(world: &mut BddWorld) {
-    wait_for_widget(world, "Work Plane2");
+    wait_for_widget(world, "Work Plane 2");
+    wait_for_widget(world, "3: Work Plane");
     assert_widget_enabled(world, "OK", true);
 }
 
