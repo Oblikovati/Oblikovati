@@ -27,14 +27,12 @@ fn select_diagonal_lower_left(world: &mut BddWorld) {
 
 #[when("factor 2 is entered and applied")]
 fn factor_2_entered_and_applied(world: &mut BddWorld) {
-    let diag = ops::active_sketch_entities(world)
-        .into_iter()
-        .find(|e| {
-            e.kind == "line" && {
-                let pts = ops::entity_points_cm(e);
-                pts.len() >= 2 && (pts[1][1] - pts[0][1]).abs() > 0.1
-            }
-        });
+    let diag = ops::active_sketch_entities(world).into_iter().find(|e| {
+        e.kind == "line" && {
+            let pts = ops::entity_points_cm(e);
+            pts.len() >= 2 && (pts[1][1] - pts[0][1]).abs() > 0.1
+        }
+    });
     if let Some(line) = diag {
         let pts = ops::entity_points_cm(&line);
         let base = if pts[0][0] <= pts[1][0] {

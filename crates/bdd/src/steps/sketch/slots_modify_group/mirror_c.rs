@@ -82,8 +82,7 @@ fn when_activate_mirror_line_select_crossing_line(world: &mut BddWorld) {
         .find(|e| e.kind == "line")
         .and_then(|e| {
             let pts = common::entity_points_cm(&e);
-            (pts.len() >= 2)
-                .then(|| [(pts[0][0] + pts[1][0]) * 0.5, (pts[0][1] + pts[1][1]) * 0.5])
+            (pts.len() >= 2).then(|| [(pts[0][0] + pts[1][0]) * 0.5, (pts[0][1] + pts[1][1]) * 0.5])
         });
     if let Some(pt) = line_pt {
         pick::click(world, Target::At(pt));

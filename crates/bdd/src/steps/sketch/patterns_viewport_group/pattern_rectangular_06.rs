@@ -117,18 +117,16 @@ fn when_line_20_tab_60_return(world: &mut BddWorld) {
         .rfind(|e| e.kind == "line")
         .map(|e| e.id)
         .expect("seeded line");
-    let _ = world
-        .client()
-        .expect("wire client")
-        .dimension()
-        .add(&oblikovati_api::wire::AddDimensionArgs {
+    let _ = world.client().expect("wire client").dimension().add(
+        &oblikovati_api::wire::AddDimensionArgs {
             sketch_index: idx,
             kind: "length".into(),
             entities: Some(vec![line_id]),
             expression: "20 mm".into(),
             driven: false,
             ..Default::default()
-        });
+        },
+    );
 }
 
 #[when("Escape ends the chain")]

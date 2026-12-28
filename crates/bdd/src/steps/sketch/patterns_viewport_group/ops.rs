@@ -67,18 +67,16 @@ pub(super) fn select_first_entity(world: &mut BddWorld) {
     use super::super::pick::{self, Target};
     close_pattern_panel(world);
     pick::look_at_sketch(world);
-    let pt = active_sketch_entities(world)
-        .into_iter()
-        .find_map(|e| {
-            let pts = entity_points_cm(&e);
-            match e.kind.as_str() {
-                "circle" if !pts.is_empty() => Some([pts[0][0] + e.radius, pts[0][1]]),
-                "line" if pts.len() >= 2 => {
-                    Some([(pts[0][0] + pts[1][0]) * 0.5, (pts[0][1] + pts[1][1]) * 0.5])
-                }
-                _ => None,
+    let pt = active_sketch_entities(world).into_iter().find_map(|e| {
+        let pts = entity_points_cm(&e);
+        match e.kind.as_str() {
+            "circle" if !pts.is_empty() => Some([pts[0][0] + e.radius, pts[0][1]]),
+            "line" if pts.len() >= 2 => {
+                Some([(pts[0][0] + pts[1][0]) * 0.5, (pts[0][1] + pts[1][1]) * 0.5])
             }
-        });
+            _ => None,
+        }
+    });
     if let Some(p) = pt {
         pick::click(world, Target::At(p));
     }

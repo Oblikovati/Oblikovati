@@ -49,11 +49,8 @@ fn apply_zero_to_circle(world: &mut BddWorld) {
 )]
 fn ellipse_unit_and_negative_trials(world: &mut BddWorld) {
     let idx = ops::ensure_active_sketch(world);
-    let _ = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .add_entity(&oblikovati_api::wire::AddSketchEntityArgs {
+    let _ = world.client().expect("wire client").sketch().add_entity(
+        &oblikovati_api::wire::AddSketchEntityArgs {
             sketch_index: idx,
             kind: "ellipse".into(),
             points: Some(vec![
@@ -62,7 +59,8 @@ fn ellipse_unit_and_negative_trials(world: &mut BddWorld) {
                 Some(vec![0.0, 1.0]),
             ]),
             ..Default::default()
-        });
+        },
+    );
     ops::run_transform(world, "scale", [1.0, 1.0], "");
 }
 
