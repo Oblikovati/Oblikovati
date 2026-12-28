@@ -9,7 +9,7 @@ use super::{
     tool_place::placement,
     tool_recipe::{SketchToolRecipe, TANGENT_ARC, ToolPoint},
     tool_request::uses_contract,
-    tool_sizes::{fillet_radius, typed_sizes},
+    tool_sizes::{modification_dimensions, typed_sizes},
 };
 use crate::sketch::{Sketch2D, SketchEntityId, SketchError, SketchPlacementRecipe};
 use oblikovati_api::wire::AddDimensionArgs;
@@ -89,7 +89,7 @@ fn apply_modification(
     }
     .apply()?;
     Ok(ToolEdit {
-        sizes: fillet_radius(recipe, ctx.sketch, &entities),
+        sizes: modification_dimensions(recipe, ctx.sketch, &entities),
         entities,
     })
 }

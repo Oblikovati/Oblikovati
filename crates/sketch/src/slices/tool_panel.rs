@@ -37,11 +37,19 @@ fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
     let mut controls = Vec::new();
     controls.extend(selector(recipe));
     controls.extend(step_fields(recipe).map(|field| {
-        let value = recipe.fields.get(field.id).cloned().unwrap_or_default();
+        let value = display_field_value(recipe, field);
         field_control(field, value)
     }));
     append_tool_toggles(recipe, &mut controls);
     controls
+}
+
+fn display_field_value(recipe: &SketchToolRecipe, field: &ToolField) -> String {
+    let raw = recipe.fields.get(field.id).cloned().unwrap_or_default();
+    if recipe.kind == SketchToolKind::Chamfer && field.id == "angle" && raw.is_empty() {
+        return "45 deg".into();
+    }
+    raw
 }
 
 fn append_tool_toggles(recipe: &SketchToolRecipe, controls: &mut Vec<PanelControlSpec>) {
