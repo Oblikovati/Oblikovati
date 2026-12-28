@@ -37,8 +37,9 @@ fn favorites_active(world: &mut BddWorld) {
 }
 
 #[then("the Favorites pane shows its content controls")]
-fn favorites_controls(_world: &mut BddWorld) {
-    expect::not_implemented("the Favorites pane shows its content controls");
+fn favorites_controls(world: &mut BddWorld) {
+    expect::text_shown(world, &["Tree View", "No favorites yet"]);
+    let _ = live_controls::await_control(world, "text", "Search");
 }
 
 #[when("I select the Model tab")]
@@ -119,8 +120,9 @@ fn shows_thumbnails(world: &mut BddWorld) {
 }
 
 #[then("the pane shows its content-location control")]
-fn location_control(_world: &mut BddWorld) {
-    expect::not_implemented("the pane shows its content-location control");
+fn location_control(world: &mut BddWorld) {
+    expect::text_shown(world, &["Content Location"]);
+    expect::widget_enabled(world, &["Content Location"], true);
 }
 
 #[then("Thumbnail View is checked")]

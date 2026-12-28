@@ -89,8 +89,20 @@ fn view_publication_checked(world: &mut BddWorld) {
 }
 
 #[then("the copied view remains active")]
-fn published_copy_remains_active(_world: &mut BddWorld) {
-    expect::not_implemented("the copied view remains active");
+fn published_copy_remains_active(world: &mut BddWorld) {
+    crate::steps::shell::live_controls::eventually("copied view remains active", || {
+        let nodes = crate::steps::shell::live_controls::nodes(world);
+        let active_copy = nodes.iter().any(|n| {
+            n.role == "tree item"
+                && n.checked
+                && !n.name.is_empty()
+                && n.name != "Primary"
+                && n.name != "View"
+        });
+        active_copy
+            .then_some(())
+            .ok_or_else(|| "expected a non-Primary copied view tree item to be active".to_owned())
+    });
 }
 
 #[given("Primary is the active view representation")]

@@ -65,14 +65,42 @@ fn choose_lock(world: &mut BddWorld) {
     ops::click_control(world, "Lock");
 }
 
+fn assert_view_lock_annotation(world: &BddWorld, expected_locked: bool) {
+    crate::steps::shell::live_controls::eventually("view lock indicator", || {
+        let nodes = crate::steps::shell::live_controls::nodes(world);
+        let locked = nodes
+            .iter()
+            .any(|n| n.name.ends_with(" (Locked)") && n.value == "Locked");
+        (locked == expected_locked).then_some(()).ok_or_else(|| {
+            format!("expected view lock indicator={expected_locked}, found={locked}")
+        })
+    });
+}
+
+fn assert_copied_view_active(world: &BddWorld) {
+    crate::steps::shell::live_controls::eventually("copied view active", || {
+        let nodes = crate::steps::shell::live_controls::nodes(world);
+        let active_copy = nodes.iter().any(|n| {
+            n.role == "tree item"
+                && n.checked
+                && !n.name.is_empty()
+                && n.name != "Primary"
+                && n.name != "View"
+        });
+        active_copy
+            .then_some(())
+            .ok_or_else(|| "expected copied view tree item to be active".to_owned())
+    });
+}
+
 #[then("a lock symbol appears beside the copied view representation")]
-fn inactive_copy_is_locked(_world: &mut BddWorld) {
-    expect::not_implemented("a lock symbol appears beside the copied view representation");
+fn inactive_copy_is_locked(world: &mut BddWorld) {
+    assert_view_lock_annotation(world, true);
 }
 
 #[then("the lock symbol disappears from the copied view representation")]
-fn inactive_copy_is_unlocked(_world: &mut BddWorld) {
-    expect::not_implemented("the lock symbol disappears from the copied view representation");
+fn inactive_copy_is_unlocked(world: &mut BddWorld) {
+    assert_view_lock_annotation(world, false);
 }
 
 #[given("The MCAD Software has an empty part with an unlocked copied view active")]
@@ -103,8 +131,8 @@ fn choose_view_lock(world: &mut BddWorld) {
 
 #[then("the active view displays a lock indicator")]
 #[then("the active view still displays a lock indicator")]
-fn active_view_lock_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the active view displays a lock indicator");
+fn active_view_lock_visible(world: &mut BddWorld) {
+    assert_view_lock_annotation(world, true);
 }
 
 #[then("the active view no longer displays a lock indicator")]
@@ -271,8 +299,8 @@ fn prism_hidden(world: &mut BddWorld) {
 }
 
 #[then("the copied view displays a lock indicator")]
-fn copied_view_is_locked(_world: &mut BddWorld) {
-    expect::not_implemented("the copied view displays a lock indicator");
+fn copied_view_is_locked(world: &mut BddWorld) {
+    assert_view_lock_annotation(world, true);
 }
 
 #[when("the user activates the Primary view")]
@@ -287,13 +315,14 @@ fn activate_copied_view(world: &mut BddWorld) {
 }
 
 #[then("the copied view displays its active and locked indicators")]
-fn active_copy_is_locked(_world: &mut BddWorld) {
-    expect::not_implemented("the copied view displays its active and locked indicators");
+fn active_copy_is_locked(world: &mut BddWorld) {
+    assert_copied_view_active(world);
+    assert_view_lock_annotation(world, true);
 }
 
 #[then("the copied view is active")]
-fn copy_is_active(_world: &mut BddWorld) {
-    expect::not_implemented("the copied view is active");
+fn copy_is_active(world: &mut BddWorld) {
+    assert_copied_view_active(world);
 }
 
 #[then("the solid body is visible")]
