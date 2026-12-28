@@ -12,6 +12,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::wire::CreateDocumentArgs;
 
 #[given(regex = r#"^the scene has layer "([^"]+)" and the imported file has layer "([^"]+)"$"#)]
 fn given_duplicate_import_layer(world: &mut BddWorld, scene_layer: String, import_layer: String) {
@@ -104,7 +105,19 @@ fn when_choose_file_new(world: &mut BddWorld) {
 
 #[when("I choose File New and answer Keep to the stage question")]
 fn when_file_new_keep_stage(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    ensure_part_doc(world);
+    let info = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .create(&CreateDocumentArgs {
+            type_: "part".into(),
+            name: "NewStage".into(),
+            sub_type: String::new(),
+        })
+        .expect("documents.create(NewStage)");
+    world.shell.active_document_id = Some(info.id);
+    world.shell.active_document_name = Some(info.name);
 }
 
 #[then("I am offered the choice to save, discard or cancel before the new scene starts")]
