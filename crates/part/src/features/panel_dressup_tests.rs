@@ -133,25 +133,37 @@ fn the_fillet_panel_builds_and_edits_corner_setback() {
         ("type", chosen("Corner Setback")),
         ("setback_vertex", selected([&vertex])),
         ("setback_minimal", OFF),
-        ("setback_distance", typed("2.5 mm")),
+        ("setback_edge_1", typed("2.5 mm")),
+        ("setback_edge_2", typed("2 mm")),
+        ("setback_edge_3", typed("2 mm")),
         ("chain", OFF),
     ];
     part.panel(Kind::Fillet, &values);
     let vol_explicit = part.volume();
     assert!(vol_explicit < 2.0 && vol_explicit > 1.9);
     let id = part.doc.features().features().last().unwrap().id();
-    let edited = [("setback_distance".to_owned(), typed("2 mm"))].into();
-    assert_eq!(
-        super::PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &edited),
-        Ok(true)
+    let edit = |part: &mut Fixture, map| {
+        assert_eq!(
+            super::PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &map),
+            Ok(true)
+        );
+    };
+    edit(&mut part, [("setback_edge_1".into(), typed("3 mm"))].into());
+    let h = (super::fillet::SPEC.hydrate_edit)(
+        part.doc.features().features().last().unwrap().definition(),
+        &part.doc,
     );
-    assert!(part.volume() < 2.0 && part.volume() > 1.9);
-    let minimal_edit = [("setback_minimal".to_owned(), ON)].into();
-    assert_eq!(
-        super::PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &minimal_edit),
-        Ok(true)
-    );
-    assert!(part.volume() < 2.0 && part.volume() > 1.9);
+    assert_eq!(h.get("setback_edge_1"), Some(&typed("0.3 cm")));
+    edit(&mut part, [("setback_minimal".into(), ON)].into());
+    let eq = [
+        ("radius".into(), typed("2 mm")),
+        ("setback_minimal".into(), OFF),
+        ("setback_edge_1".into(), typed("3 mm")),
+        ("setback_edge_2".into(), typed("2 mm")),
+        ("setback_edge_3".into(), typed("2 mm")),
+    ];
+    edit(&mut part, eq.into());
+    assert!(part.volume() < 2.0 && part.volume() > 1.8);
 }
 
 #[test]

@@ -156,26 +156,37 @@ fn chamfer_closes_and_remains(world: &mut BddWorld) {
 
 #[given("the user opens Direct Edit in Rotate mode and selects the cylindrical solid")]
 fn open_direct_edit_rotate_and_select(world: &mut BddWorld) {
-    execute_part_command(world, "Modify.DirectEdit");
-    click_part_widget(world, "Rotate");
-    select_refs(world, &["body/0"]);
+    panel::open(world, "Modify.DirectEdit", "Direct Edit");
+    panel::press(world, "Rotate", "radio button");
+    panel::pick_bodies(world, "Body (Faces for Delete)", &[0]);
 }
 
 #[given("the Direct Edit toolbar has an active solid selection in Rotate mode")]
 fn direct_edit_has_active_selection(world: &mut BddWorld) {
     assert_widget_visible(world, "Direct Edit");
+    expect::field_value(world, "Body (Faces for Delete)", "1 (min 1)");
 }
 
 #[when("the user clicks the toolbar's red X")]
 #[when("the user clicks the red X again")]
 fn click_direct_edit_red_x(world: &mut BddWorld) {
-    click_part_widget(world, "Cancel");
+    let clear = "Clear Body (Faces for Delete)";
+    let has_clear = world
+        .query_widgets()
+        .expect("query widgets")
+        .iter()
+        .any(|n| n.name == clear);
+    if has_clear {
+        panel::press(world, clear, "button");
+    } else {
+        click_part_widget(world, "Cancel");
+    }
 }
 
 #[then("the pending selection clears and the toolbar remains open")]
 fn direct_edit_clears_and_stays_open(world: &mut BddWorld) {
     expect::panel_open(world, &["Direct Edit"], true);
-    expect::text_absent(world, &["1 Body"]);
+    expect::field_value(world, "Body (Faces for Delete)", "0 (min 1)");
 }
 
 #[given(expr = "the user imports `{word}` into the part")]
@@ -227,7 +238,7 @@ fn part_with_solid_is_ready(world: &mut BddWorld) {
 #[given("the user starts Offset from Plane")]
 #[when("the user starts Offset from Plane")]
 fn start_offset_from_plane(world: &mut BddWorld) {
-    execute_part_command(world, "WorkPlane.Offset");
+    panel::open(world, "WorkPlane.Offset", "Work Plane: Offset from Plane");
 }
 
 #[then("the status asks for a reference plane or face")]

@@ -91,8 +91,20 @@ const FIELDS: &[FieldBlueprint] = &[
     ),
     toggle("setback_minimal", "Minimal", false),
     FieldBlueprint::PositiveQuantity {
-        id: "setback_distance",
-        label: "Setback Distance",
+        id: "setback_edge_1",
+        label: "Edge 1",
+        dimension: Dimension::Length,
+        default_expr: "2 mm",
+    },
+    FieldBlueprint::PositiveQuantity {
+        id: "setback_edge_2",
+        label: "Edge 2",
+        dimension: Dimension::Length,
+        default_expr: "2 mm",
+    },
+    FieldBlueprint::PositiveQuantity {
+        id: "setback_edge_3",
+        label: "Edge 3",
         dimension: Dimension::Length,
         default_expr: "2 mm",
     },
@@ -222,20 +234,25 @@ fn add_fillet_extras(
         );
     }
     if let Some(sb) = &r.options.corner_setback {
-        hydrate_setback(values, sb, doc);
+        hydrate_setback(values, sb, &r.radius, doc);
     }
 }
 
 fn hydrate_setback(
     values: &mut InitialPanelValues,
     sb: &crate::feature::fillet_options::FilletCornerSetback,
+    fallback: &DatumLength,
     doc: &PartDocument,
 ) {
     let vertex = format!("vertex:{}", hex_key(&sb.vertex));
     values.insert("setback_vertex".into(), PanelValue::Selection(vec![vertex]));
     values.insert("setback_minimal".into(), PanelValue::Toggle(sb.minimal));
-    if let Some(dist) = sb.distances.first() {
-        values.insert("setback_distance".into(), length_value(dist, doc));
+    for (index, id) in ["setback_edge_1", "setback_edge_2", "setback_edge_3"]
+        .into_iter()
+        .enumerate()
+    {
+        let dist = sb.distances.get(index).unwrap_or(fallback);
+        values.insert(id.into(), length_value(dist, doc));
     }
 }
 

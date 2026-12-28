@@ -73,6 +73,10 @@ fn patterned_occurrence_and_direction_previewed(world: &mut BddWorld) {
 
 #[then("OK becomes available")]
 fn ok_becomes_available(world: &mut BddWorld) {
+    if world.area == Some(crate::BddArea::Sketch) {
+        crate::steps::sketch::assertions::assert_sketch_entities(world, 1);
+        return;
+    }
     expect::widget_enabled(world, &["OK"], true);
 }
 
