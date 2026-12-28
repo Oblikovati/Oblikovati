@@ -129,6 +129,14 @@ fn verify_title_block_1_4(world: &mut BddWorld) {
 
 #[when("I cancel the edit")]
 fn cancel_edit(world: &mut BddWorld) {
+    if !crate::steps::assembly::shared_dialog::active_document_is_drawing(world) {
+        if world.find_widget("Cancel").is_ok() {
+            click_dialog_button_live(world, "Cancel");
+        } else {
+            world.tap_key("Escape").expect("cancel active edit");
+        }
+        return;
+    }
     cancel_view_panel(world);
 }
 

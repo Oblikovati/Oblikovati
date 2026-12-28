@@ -116,11 +116,16 @@ fn an_alias_starts_a_command_that_has_only_a_key() {
 }
 
 #[test]
-fn the_new_part_key_makes_a_part() {
+fn the_new_document_key_opens_the_template_chooser() {
     let _guard = lock_gui_runtime();
     let mut rt = part_with_a_parameter();
     let count = |rt: &Runtime| rt.workspace().documents().len();
     let before = count(&rt);
     press(&mut rt, ViewportPhysicalKey::N, ctrl());
-    assert_eq!(count(&rt), before + 1, "{}", rt.status_message());
+    assert_eq!(
+        count(&rt),
+        before,
+        "Ctrl+N should open the template chooser instead of creating a part immediately"
+    );
+    assert_eq!(rt.status_message(), "New document");
 }

@@ -15,15 +15,12 @@ fn the_control_cycles_through_every_mode_and_returns_to_full() {
     }
 }
 #[test]
-fn the_default_policy_toggles_between_full_and_panel_buttons() {
+fn the_default_policy_toggles_between_full_and_tabs() {
     let mut state = RibbonDisplayState::default();
     assert_eq!(state.mode, RibbonDisplay::Full);
-    assert_eq!(
-        state.internal.minimized.0,
-        Some(RibbonDisplay::PanelButtons)
-    );
+    assert_eq!(state.internal.minimized.0, Some(RibbonDisplay::Tabs));
     state.advance_from_tab();
-    assert_eq!(state.mode, RibbonDisplay::PanelButtons);
+    assert_eq!(state.mode, RibbonDisplay::Tabs);
     assert!(!state.take_tab_release());
     state.advance_from_tab();
     assert_eq!(state.mode, RibbonDisplay::Full);

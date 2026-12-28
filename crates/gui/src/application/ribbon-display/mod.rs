@@ -88,7 +88,7 @@ pub(crate) enum TemporaryPanel {
 struct MinimizedMode(Option<RibbonDisplay>);
 impl Default for MinimizedMode {
     fn default() -> Self {
-        Self(Some(RibbonDisplay::PanelButtons))
+        Self(Some(RibbonDisplay::Tabs))
     }
 }
 #[derive(Debug, Default)]

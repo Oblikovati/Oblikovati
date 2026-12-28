@@ -372,6 +372,7 @@ impl TemplateChooser {
         if cancel_btn || (keys_are_ours && ui.is_key_pressed(imgui::Key::Escape)) {
             ui.close_current_popup();
         }
+        draw_projects_button(ui, state, actions);
         draw_active_project_label(ui, state);
     }
     fn draw_create_button(
@@ -402,6 +403,17 @@ fn all_template_kinds() -> Vec<GuiTemplateKind> {
         .iter()
         .flat_map(|(_, k)| k.iter().copied())
         .collect()
+}
+fn draw_projects_button(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+    let enabled = !state.transaction_open;
+    ui.same_line();
+    let disabled = ui.begin_disabled(!enabled);
+    let pressed = crate::widget_abi::button(ui, "Projects", [0.; 2]);
+    crate::accessibility::record_button(ui, "Projects", enabled);
+    drop(disabled);
+    if pressed && enabled {
+        actions.push(crate::ShellPanelKind::Projects.open_action());
+    }
 }
 fn draw_active_project_label(ui: &Ui, state: &GuiCommandState) {
     let Some(active) = state.projects.iter().find(|project| project.active) else {

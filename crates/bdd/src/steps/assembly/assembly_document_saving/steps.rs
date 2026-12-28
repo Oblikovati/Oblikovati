@@ -149,10 +149,22 @@ fn place_component_remains_active(world: &mut BddWorld) {
 #[when("the user presses Control+S")]
 #[when("the user presses Control+S again")]
 fn press_ctrl_s_again(world: &mut BddWorld) {
-    ensure_assembly_document(world);
+    if !has_any_open_document(world) {
+        ensure_assembly_document(world);
+    }
     world
         .key_combo(&[KEYSYM_CONTROL_L], b's' as u32)
         .expect("press Control+S");
+}
+
+fn has_any_open_document(world: &BddWorld) -> bool {
+    world.process.is_some()
+        && world
+            .client()
+            .ok()
+            .and_then(|c| c.documents().list().ok())
+            .and_then(|resp| resp.documents)
+            .is_some_and(|docs| !docs.is_empty())
 }
 
 #[given(
