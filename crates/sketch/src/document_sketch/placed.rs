@@ -56,7 +56,16 @@ impl PlacedSketch {
         parameters: &ParameterCollection<u64>,
         rank_tolerance: f64,
     ) -> Result<ConstraintStructure, SketchError> {
-        let mut anchor_ids: Vec<_> = self
+        let anchors = self
+            .unconstrained_anchor_ids()
+            .into_iter()
+            .map(|id| geometry.point(id).copied())
+            .collect::<Result<Vec<_>, _>>()?;
+        geometry.analyze_with_grounded_points(parameters, &anchors, rank_tolerance)
+    }
+
+    fn unconstrained_anchor_ids(&self) -> Vec<crate::sketch::SketchEntityId> {
+        let mut ids: Vec<_> = self
             .point_projections
             .iter()
             .map(|projection| projection.anchor)
@@ -67,13 +76,9 @@ impl PlacedSketch {
                     .flat_map(|proj| proj.points.iter().copied()),
             )
             .collect();
-        anchor_ids.sort_by_key(|id| id.0);
-        anchor_ids.dedup();
-        let anchors = anchor_ids
-            .into_iter()
-            .map(|id| geometry.point(id).copied())
-            .collect::<Result<Vec<_>, _>>()?;
-        geometry.analyze_with_grounded_points(parameters, &anchors, rank_tolerance)
+        ids.sort_by_key(|id| id.0);
+        ids.dedup();
+        ids
     }
     /// A copy with other geometry, for a preview that the document does not keep.
     pub(crate) fn with_geometry(&self, geometry: Sketch2D) -> Self {

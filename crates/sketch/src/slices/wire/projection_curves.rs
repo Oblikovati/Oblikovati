@@ -30,14 +30,27 @@ pub(super) fn project_single_ref(
     if let Some(polylines) = ctx.host.brep_polylines.get(trimmed).cloned()
         && !polylines.is_empty()
     {
-        let ids = project_brep_polylines(ctx, target_plane, dst, &polylines)?;
-        let source = SketchProjectionSource::SolidEdge {
-            feature: FeatureId(0),
-            key: trimmed.as_bytes().to_vec(),
-        };
-        return Ok((ids, source));
+        return project_brep_ref(ctx, target_plane, dst, trimmed, &polylines);
     }
     project_sketch_entity_ref(ctx, target_plane, dst, trimmed)
+}
+
+fn project_brep_ref(
+    ctx: &mut SketchWireContext<'_>,
+    target_plane: SketchPlane,
+    dst: &mut Sketch2D,
+    trimmed: &str,
+    polylines: &[Vec<[f64; 3]>],
+) -> Result<(Vec<u64>, SketchProjectionSource), Error> {
+    let ids = project_brep_polylines(ctx, target_plane, dst, polylines)?;
+    let key = trimmed.as_bytes().to_vec();
+    Ok((
+        ids,
+        SketchProjectionSource::SolidEdge {
+            feature: FeatureId(0),
+            key,
+        },
+    ))
 }
 
 fn validate_non_empty_ref(raw_ref: &str) -> Result<&str, Error> {
@@ -150,22 +163,18 @@ fn project_found_entity(
     ctx: &mut SketchWireContext<'_>,
     target_plane: SketchPlane,
     dst: &mut Sketch2D,
-    eid: SketchEntityId,
+    entity: SketchEntityId,
     trimmed: &str,
 ) -> Result<(Vec<u64>, SketchProjectionSource), Error> {
-    if let Some((src_id, src_plane, src_geom)) = source_sketch(ctx, eid)?
+    if let Some((sketch, src_plane, src_geom)) = source_sketch(ctx, entity)?
         && let Some(ids) =
-            try_project_from_sketch(ctx, src_plane, &src_geom, target_plane, dst, eid)?
+            try_project_from_sketch(ctx, src_plane, &src_geom, target_plane, dst, entity)?
     {
-        let source = SketchProjectionSource::SketchEntity {
-            sketch: src_id,
-            entity: eid,
-        };
-        return Ok((ids, source));
+        return Ok((ids, SketchProjectionSource::SketchEntity { sketch, entity }));
     }
     Err(Error(format!(
         "ref {trimmed:?} (entity {}): expected existing sketch entity or B-Rep reference",
-        eid.0
+        entity.0
     )))
 }
 

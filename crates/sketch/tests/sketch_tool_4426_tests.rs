@@ -296,7 +296,8 @@ fn slot_overall_rejects_width_greater_or_equal_to_length() {
             )
             .expect_err("width >= overall length must be refused");
         assert!(
-            err.to_string().contains("expected length greater than width"),
+            err.to_string()
+                .contains("expected length greater than width"),
             "unexpected error for width {bad_width}: {err}"
         );
         assert!(

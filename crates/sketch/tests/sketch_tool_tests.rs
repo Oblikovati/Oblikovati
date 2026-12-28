@@ -262,35 +262,6 @@ fn slots_have_two_sides_and_two_round_ends() {
 }
 
 #[test]
-fn slot_overall_rejects_width_greater_or_equal_to_length() {
-    for bad_width in ["20 mm", "10 mm"] {
-        let mut bench = Bench::default();
-        let err = bench
-            .run(
-                K::SlotOverall,
-                &values(&["0,0", "10 mm,0"], &[], &[("secondary", bad_width)]),
-            )
-            .expect_err("width >= overall length must be refused");
-        assert!(
-            err.to_string().contains("expected length greater than width"),
-            "unexpected error for width {bad_width}: {err}"
-        );
-        assert!(
-            bench.sketch.lines().is_empty() && bench.sketch.arcs().is_empty(),
-            "refused SlotOverall must not mutate sketch"
-        );
-    }
-    let mut ok_bench = Bench::default();
-    ok_bench
-        .run(
-            K::SlotOverall,
-            &values(&["0,0", "10 mm,0"], &[], &[("secondary", "4 mm")]),
-        )
-        .expect("width < overall length must succeed");
-    assert!(!ok_bench.sketch.lines().is_empty() && !ok_bench.sketch.arcs().is_empty());
-}
-
-#[test]
 fn an_ellipse_measures_its_minor_radius_from_the_major_axis() {
     let mut bench = Bench::default();
     bench.draw(K::Ellipse, &["0,0", "3 cm,0", "7 cm,1 cm"]);

@@ -144,21 +144,19 @@ impl DocumentSketches {
         id: DocumentSketchId,
         entity: SketchEntityId,
     ) -> Result<bool, SketchError> {
-        let index = self.index(id)?;
-        let Some(pos) = self.sketches[index]
+        let idx = self.index(id)?;
+        let sketch = &mut self.sketches[idx];
+        let Some(pos) = sketch
             .geometry_projections
             .iter()
             .position(|p| p.entity == entity)
         else {
             return Ok(false);
         };
-        let removed = self.sketches[index].geometry_projections.remove(pos);
-        if let Some(cid) = removed.ground_constraint {
-            let _ = self.sketches[index]
-                .geometry
-                .remove_geometric_constraint(cid);
+        if let Some(cid) = sketch.geometry_projections.remove(pos).ground_constraint {
+            let _ = sketch.geometry.remove_geometric_constraint(cid);
         }
-        self.sketches[index].evaluation = None;
+        sketch.evaluation = None;
         Ok(true)
     }
 

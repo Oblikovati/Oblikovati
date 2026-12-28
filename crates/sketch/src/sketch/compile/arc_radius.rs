@@ -16,20 +16,19 @@ pub(super) fn arc_radius_source(
         return Ok(None);
     }
     match constraint.relation {
-        PlanarConstraint::ArcLength { arc, parameter } => {
-            collapsed_arc_length_source(sketch, constraint, arc, parameter, parameters)
-        }
+        PlanarConstraint::ArcLength { arc: id, parameter }
+        | PlanarConstraint::Diameter {
+            curve: id,
+            parameter,
+        } => collapsed_arc_zero_source(sketch, constraint, id, parameter, parameters),
         PlanarConstraint::Radius { curve, parameter } => {
             positive_arc_radius_source(sketch, constraint, curve, parameter, parameters)
-        }
-        PlanarConstraint::Diameter { curve, parameter } => {
-            collapsed_arc_diameter_source(sketch, constraint, curve, parameter, parameters)
         }
         _ => Ok(None),
     }
 }
 
-fn collapsed_arc_length_source(
+fn collapsed_arc_zero_source(
     sketch: &Sketch2D,
     constraint: &SketchConstraint,
     arc_id: SketchEntityId,
@@ -37,23 +36,6 @@ fn collapsed_arc_length_source(
     parameters: &ParameterCollection<u64>,
 ) -> Result<Option<PreparedConstraint>, SketchError> {
     let Ok(arc) = sketch.arc(arc_id) else {
-        return Ok(None);
-    };
-    let target = super::signed_length_target(constraint, parameter, parameters)?;
-    if target != 0.0 {
-        return Ok(None);
-    }
-    coincident_pair(sketch, [arc.center, arc.start]).map(Some)
-}
-
-fn collapsed_arc_diameter_source(
-    sketch: &Sketch2D,
-    constraint: &SketchConstraint,
-    curve: SketchEntityId,
-    parameter: u64,
-    parameters: &ParameterCollection<u64>,
-) -> Result<Option<PreparedConstraint>, SketchError> {
-    let Ok(arc) = sketch.arc(curve) else {
         return Ok(None);
     };
     let target = super::signed_length_target(constraint, parameter, parameters)?;
@@ -134,24 +116,29 @@ fn is_zero_arc_dimension(
     parameters: &ParameterCollection<u64>,
     arc_id: SketchEntityId,
 ) -> bool {
-    if sketch.owned_relations.contains_key(&constraint.id)
-        || sketch
-            .dimension_is_reference(constraint.id)
-            .unwrap_or(false)
-    {
+    let reference = sketch
+        .dimension_is_reference(constraint.id)
+        .unwrap_or(false);
+    if sketch.owned_relations.contains_key(&constraint.id) || reference {
         return false;
     }
-    let param = match constraint.relation {
+    let Some(param) = arc_dimension_parameter(&constraint.relation, arc_id) else {
+        return false;
+    };
+    super::signed_length_target(constraint, param, parameters).is_ok_and(|value| value == 0.0)
+}
+
+fn arc_dimension_parameter(relation: &PlanarConstraint, arc_id: SketchEntityId) -> Option<u64> {
+    match *relation {
         PlanarConstraint::Radius { curve, parameter }
         | PlanarConstraint::Diameter { curve, parameter }
             if curve == arc_id =>
         {
-            parameter
+            Some(parameter)
         }
-        PlanarConstraint::ArcLength { arc, parameter } if arc == arc_id => parameter,
-        _ => return false,
-    };
-    super::signed_length_target(constraint, param, parameters).is_ok_and(|value| value == 0.0)
+        PlanarConstraint::ArcLength { arc, parameter } if arc == arc_id => Some(parameter),
+        _ => None,
+    }
 }
 
 fn point_pair_columns(

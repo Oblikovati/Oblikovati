@@ -78,27 +78,11 @@ fn analyze_with_unconstrained_projections(
     doc: &oblikovati_part::PartDocument,
     placed: &oblikovati_sketch::PlacedSketch,
 ) -> Result<ConstraintStatusResult, Error> {
-    let geom = placed.geometry();
-    let mut ids: Vec<_> = placed
-        .point_projections()
-        .iter()
-        .map(|binding| binding.anchor)
-        .chain(
-            placed
-                .geometry_projections()
-                .iter()
-                .filter(|p| p.ground_constraint.is_none())
-                .flat_map(|p| p.points.iter().copied()),
-        )
-        .collect();
-    ids.sort_by_key(|id| id.0);
-    ids.dedup();
-    let anchors: Vec<_> = ids
-        .into_iter()
-        .filter_map(|id| geom.point(id).ok().copied())
-        .collect();
-    let s = geom
-        .analyze_with_grounded_points(doc.parameters(), &anchors, super::sketch::SKETCH_SOLVE_TOL_CM)
+    let anchors = unconstrained_projection_anchors(placed);
+    let tol = super::sketch::SKETCH_SOLVE_TOL_CM;
+    let s = placed
+        .geometry()
+        .analyze_with_grounded_points(doc.parameters(), &anchors, tol)
         .map_err(|e| Error(e.to_string()))?;
     Ok(ConstraintStatusResult {
         status: oblikovati_sketch::Sketch2D::constraint_status_name(s.status),
@@ -107,4 +91,25 @@ fn analyze_with_unconstrained_projections(
         equations: s.equations as i64,
         redundant: s.redundant_equations as i64,
     })
+}
+
+fn unconstrained_projection_anchors(
+    placed: &oblikovati_sketch::PlacedSketch,
+) -> Vec<oblikovati_sketch::SketchPoint2D> {
+    let geom_pts = placed
+        .geometry_projections()
+        .iter()
+        .filter(|p| p.ground_constraint.is_none())
+        .flat_map(|p| p.points.iter().copied());
+    let mut ids: Vec<_> = placed
+        .point_projections()
+        .iter()
+        .map(|b| b.anchor)
+        .chain(geom_pts)
+        .collect();
+    ids.sort_by_key(|id| id.0);
+    ids.dedup();
+    ids.into_iter()
+        .filter_map(|id| placed.geometry().point(id).ok().copied())
+        .collect()
 }

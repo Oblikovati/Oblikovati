@@ -99,24 +99,33 @@ fn collect_projected_refs(
     geom: &mut Sketch2D,
     refs: &[String],
 ) -> Result<(Vec<u64>, Vec<SketchGeometryProjection>, bool), Error> {
-    let mut created = Vec::new();
-    let mut projections = Vec::new();
-    let mut every_ref_projected = true;
+    let (mut created, mut projections, mut all_ok) = (Vec::new(), Vec::new(), true);
     for r in refs {
         let (ids, source) = projection_curves::project_single_ref(ctx, plane, geom, r)?;
-        every_ref_projected &= !ids.is_empty();
-        for &raw_id in &ids {
-            let proj = ground_projected_entity(
-                ctx.allocator,
-                geom,
-                SketchEntityId(raw_id),
-                source.clone(),
-            )?;
-            projections.push(proj);
-        }
+        all_ok &= !ids.is_empty();
+        ground_projected_batch(ctx.allocator, geom, &ids, &source, &mut projections)?;
         created.extend(ids);
     }
-    Ok((created, projections, every_ref_projected))
+    Ok((created, projections, all_ok))
+}
+
+fn ground_projected_batch(
+    allocator: &mut oblikovati_foundation::RecipeIdAllocator,
+    geom: &mut Sketch2D,
+    ids: &[u64],
+    source: &SketchProjectionSource,
+    out: &mut Vec<SketchGeometryProjection>,
+) -> Result<(), Error> {
+    for &raw_id in ids {
+        let entity = SketchEntityId(raw_id);
+        out.push(ground_projected_entity(
+            allocator,
+            geom,
+            entity,
+            source.clone(),
+        )?);
+    }
+    Ok(())
 }
 
 fn ground_projected_entity(
@@ -126,11 +135,10 @@ fn ground_projected_entity(
     source: SketchProjectionSource,
 ) -> Result<SketchGeometryProjection, Error> {
     let (points, relation) = projected_ground_relation(geom, entity)?;
-    let cid = SketchConstraintId(
-        allocator
-            .allocate()
-            .map_err(|e| Error(format!("allocate projection ground id: {e}")))?,
-    );
+    let raw = allocator
+        .allocate()
+        .map_err(|e| Error(format!("allocate projection ground id: {e}")))?;
+    let cid = SketchConstraintId(raw);
     geom.add_constraint(cid, relation)
         .map_err(|e| Error(format!("ground projected entity {}: {e}", entity.0)))?;
     Ok(SketchGeometryProjection {
@@ -146,16 +154,7 @@ fn projected_ground_relation(
     entity: SketchEntityId,
 ) -> Result<(Vec<SketchEntityId>, PlanarConstraint), Error> {
     if let Ok(circle) = geom.circle(entity) {
-        let center = geom
-            .point(circle.center)
-            .map_err(|e| Error(e.to_string()))?
-            .position;
-        let relation = PlanarConstraint::FixCircle {
-            circle: entity,
-            center,
-            radius: circle.radius,
-        };
-        return Ok((vec![circle.center], relation));
+        return projected_circle_ground(geom, entity, *circle);
     }
     let point_ids = projected_entity_point_ids(geom, entity)?;
     let points: Vec<SketchPoint2D> = point_ids
@@ -165,29 +164,46 @@ fn projected_ground_relation(
     Ok((point_ids, PlanarConstraint::Ground { points }))
 }
 
+fn projected_circle_ground(
+    geom: &Sketch2D,
+    entity: SketchEntityId,
+    circle: crate::sketch::SketchCircle2D,
+) -> Result<(Vec<SketchEntityId>, PlanarConstraint), Error> {
+    let center = geom
+        .point(circle.center)
+        .map_err(|e| Error(e.to_string()))?;
+    let rel = PlanarConstraint::FixCircle {
+        circle: entity,
+        center: center.position,
+        radius: circle.radius,
+    };
+    Ok((vec![circle.center], rel))
+}
+
 fn projected_entity_point_ids(
     geom: &Sketch2D,
     entity: SketchEntityId,
 ) -> Result<Vec<SketchEntityId>, Error> {
+    find_entity_point_ids(geom, entity).ok_or_else(|| {
+        Error(format!(
+            "projected entity {}: expected owned point, line, circle, arc, spline, or ellipse",
+            entity.0
+        ))
+    })
+}
+
+fn find_entity_point_ids(geom: &Sketch2D, entity: SketchEntityId) -> Option<Vec<SketchEntityId>> {
     if geom.point(entity).is_ok() {
-        return Ok(vec![entity]);
+        Some(vec![entity])
+    } else if let Ok(line) = geom.line(entity) {
+        Some(line.endpoints.to_vec())
+    } else if let Ok(arc) = geom.arc(entity) {
+        Some(vec![arc.center, arc.start, arc.end])
+    } else if let Ok(spline) = geom.spline(entity) {
+        Some(spline.points().to_vec())
+    } else {
+        geom.ellipse(entity).ok().map(|e| vec![e.center()])
     }
-    if let Ok(line) = geom.line(entity) {
-        return Ok(line.endpoints.to_vec());
-    }
-    if let Ok(arc) = geom.arc(entity) {
-        return Ok(vec![arc.center, arc.start, arc.end]);
-    }
-    if let Ok(spline) = geom.spline(entity) {
-        return Ok(spline.points().to_vec());
-    }
-    if let Ok(ellipse) = geom.ellipse(entity) {
-        return Ok(vec![ellipse.center()]);
-    }
-    Err(Error(format!(
-        "projected entity {}: expected owned point, line, circle, arc, spline, or ellipse",
-        entity.0
-    )))
 }
 
 fn set_spline_handle(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {

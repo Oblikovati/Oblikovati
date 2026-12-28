@@ -385,7 +385,10 @@ fn projected_geometry_has_zero_dof_until_link_is_broken() {
             sketch_index: dst_idx,
         },
     );
-    assert_eq!(solved.dof, 0, "projected entities must be fully constrained");
+    assert_eq!(
+        solved.dof, 0,
+        "projected entities must be fully constrained"
+    );
     assert_eq!(solved.status, "well");
     assert!(solved.healthy);
 

@@ -25,23 +25,46 @@ impl DocumentSketches {
         guid: DocumentGuid,
     ) -> Result<Vec<SketchEntityInfo>, SketchError> {
         let placed = self.get(id)?;
-        let geometry = placed.geometry();
-        let projections = placed.geometry_projections();
-        let shapes = geometry.inspect_entities(parameters, anchors, Default::default())?;
+        let shapes = placed
+            .geometry()
+            .inspect_entities(parameters, anchors, Default::default())?;
         let names = DocumentSketchReferenceIndex::new(self, guid)?;
         let scale = parameters.units().working_scale();
-        let rows = (0_i64..).zip(shapes);
-        rows.map(|(index, shape)| {
-            let reference_key = names.entity_key(id, shape.id)?;
-            let reference = anchors.iter().any(|anchor| anchor.id == shape.id)
-                || projections
-                    .iter()
-                    .any(|proj| proj.entity == shape.id || proj.points.contains(&shape.id));
-            let info = entity_info(index, shape, reference_key, scale)?;
-            Ok(SketchEntityInfo { reference, ..info })
-        })
-        .collect()
+        (0_i64..)
+            .zip(shapes)
+            .map(|(idx, s)| build_entity_row(id, idx, s, (&names, anchors, placed), scale))
+            .collect()
     }
+}
+
+fn build_entity_row(
+    id: DocumentSketchId,
+    index: i64,
+    shape: SketchEntityInspection,
+    (names, anchors, placed): (
+        &DocumentSketchReferenceIndex,
+        &[SketchPoint2D],
+        &super::PlacedSketch,
+    ),
+    scale: f64,
+) -> Result<SketchEntityInfo, SketchError> {
+    let key = names.entity_key(id, shape.id)?;
+    let reference = is_reference_entity(shape.id, anchors, placed.geometry_projections());
+    Ok(SketchEntityInfo {
+        reference,
+        ..entity_info(index, shape, key, scale)?
+    })
+}
+
+fn is_reference_entity(
+    id: crate::sketch::SketchEntityId,
+    anchors: &[SketchPoint2D],
+    projections: &[super::SketchGeometryProjection],
+) -> bool {
+    anchors.iter().any(|anchor| anchor.id == id)
+        || projections
+            .iter()
+            .any(|proj| proj.entity == id || proj.points.contains(&id))
 }
 
 fn entity_info(

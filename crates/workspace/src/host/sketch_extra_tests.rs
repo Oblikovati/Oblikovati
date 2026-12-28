@@ -61,7 +61,10 @@ fn project_cut_edges_cuts_intersecting_xz_plane_and_refuses_outside_plane() {
         serde_json::from_slice(&raw).unwrap()
     };
 
-    call_ok(METHOD_DOCUMENTS_CREATE, json!({"type": "part", "name": "CutTest"}));
+    call_ok(
+        METHOD_DOCUMENTS_CREATE,
+        json!({"type": "part", "name": "CutTest"}),
+    );
     // Sketch 0 on XY: centered 4x3 cm rectangle spanning x in [-2, 2], y in [-1.5, 1.5]
     call_ok(METHOD_SKETCH_CREATE, json!({"plane": "XY"}));
     for (a, b) in [
@@ -84,13 +87,26 @@ fn project_cut_edges_cuts_intersecting_xz_plane_and_refuses_outside_plane() {
     let sk_xz = call_ok(METHOD_SKETCH_CREATE, json!({"plane": "XZ"}))["sketchIndex"]
         .as_i64()
         .unwrap();
-    let res = call_ok(METHOD_SKETCH_PROJECT_CUT_EDGES, json!({"sketchIndex": sk_xz}));
+    let res = call_ok(
+        METHOD_SKETCH_PROJECT_CUT_EDGES,
+        json!({"sketchIndex": sk_xz}),
+    );
     assert_eq!(res["healthy"], true);
     let created = res["created"].as_array().unwrap();
-    assert_eq!(created.len(), 4, "XZ plane cutting box must yield 4 cut edges");
+    assert_eq!(
+        created.len(),
+        4,
+        "XZ plane cutting box must yield 4 cut edges"
+    );
     let solved = call_ok(METHOD_SKETCH_SOLVE, json!({"sketchIndex": sk_xz}));
-    assert_eq!(solved["dof"], 0, "projected cut edges must have 0 DOF in solve");
-    let status = call_ok(METHOD_SKETCH_CONSTRAINT_STATUS, json!({"sketchIndex": sk_xz}));
+    assert_eq!(
+        solved["dof"], 0,
+        "projected cut edges must have 0 DOF in solve"
+    );
+    let status = call_ok(
+        METHOD_SKETCH_CONSTRAINT_STATUS,
+        json!({"sketchIndex": sk_xz}),
+    );
     assert_eq!(
         status["dof"], 0,
         "projected cut edges must have 0 DOF in constraintStatus"
@@ -114,10 +130,7 @@ fn project_cut_edges_cuts_intersecting_xz_plane_and_refuses_outside_plane() {
     )["index"]
         .as_i64()
         .unwrap();
-    let sk_out = call_ok(
-        METHOD_SKETCH_CREATE,
-        json!({"workPlaneIndex": wp}),
-    )["sketchIndex"]
+    let sk_out = call_ok(METHOD_SKETCH_CREATE, json!({"workPlaneIndex": wp}))["sketchIndex"]
         .as_i64()
         .unwrap();
     let out_err = host
