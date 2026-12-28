@@ -35,10 +35,11 @@ fn add_dim_arc_3d(world: &BddWorld, sid: i64) {
         .add_entity(&AddSketch3DEntityArgs {
             sketch_index: sid,
             kind: SKETCH3_D_ENTITY_ARC.0.into_owned(),
+            // Wire API takes [center, start, end]; CCW from (60,40,80) to (20,40,80) passes through (40,60,80) mm.
             points: Some(vec![
-                Some(vec![2.0, 4.0, 8.0]),
-                Some(vec![4.0, 6.0, 8.0]),
+                Some(vec![4.0, 4.0, 8.0]),
                 Some(vec![6.0, 4.0, 8.0]),
+                Some(vec![2.0, 4.0, 8.0]),
             ]),
             ..Default::default()
         })
@@ -104,17 +105,13 @@ fn dimension_chain_active_with_segment(world: &mut BddWorld) {
 #[given("Driven Dimension is enabled")]
 fn driven_dimension_enabled(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
-    world
-        .click_widget("Driven Dimension")
-        .expect("enable Driven Dimension toggle");
+    super::constraint_ops::click_panel_button(world, "Format", "Driven Dimension");
 }
 
 #[when("The MCAD Software clicks Dimension in the 3D Sketch ribbon's Constrain panel")]
 fn click_dimension_in_constrain_panel(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
-    world
-        .click_widget("Dimension")
-        .expect("click Dimension in Constrain panel");
+    super::constraint_ops::click_panel_button(world, "Constrain", "Dimension");
 }
 
 #[then("the status prompt reads \"Select geometry to dimension\"")]
@@ -132,17 +129,17 @@ fn status_prompt_select_geometry_to_dimension(world: &mut BddWorld) {
 #[when("The MCAD Software clicks the straight segment")]
 #[when("The MCAD Software clicks the first segment")]
 fn click_first_segment(world: &mut BddWorld) {
-    click_viewport_offset(world, -30, 0);
+    super::constraint_ops::aim_and_click_nth_entity(world, "line", 0);
 }
 
 #[when("The MCAD Software clicks the second segment")]
 fn click_second_segment(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, -20);
+    super::constraint_ops::aim_and_click_nth_entity(world, "line", 1);
 }
 
 #[when("The MCAD Software clicks the arc")]
 fn click_arc(world: &mut BddWorld) {
-    click_viewport_offset(world, 40, 0);
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_ARC.0.as_ref(), 0);
 }
 
 #[then("the segment is highlighted")]
@@ -187,13 +184,31 @@ fn inline_editor_opens_with_value_selected(world: &mut BddWorld) {
 
 #[when("The MCAD Software clicks the green check control to confirm the generated value")]
 fn click_green_check_confirm(world: &mut BddWorld) {
-    world.tap_key("Return").expect("confirm dimension value");
+    if world.find_widget("OK").is_ok() {
+        world
+            .click_widget("OK")
+            .expect("click OK to confirm dimension");
+    } else {
+        world.tap_key("Return").expect("confirm dimension value");
+    }
 }
 
 #[when(expr = "The MCAD Software enters {string} and clicks the green check control")]
 fn enter_value_and_click_green_check(world: &mut BddWorld, value: String) {
+    if world.find_widget("Value").is_ok() {
+        world.click_widget("Value").expect("focus Value field");
+        world
+            .key_combo(&[crate::KEYSYM_CONTROL_L], b'a' as u32)
+            .expect("select all in Value field");
+    }
     world.type_text(&value).expect("type dimension value");
-    world.tap_key("Return").expect("confirm typed dimension");
+    if world.find_widget("OK").is_ok() {
+        world
+            .click_widget("OK")
+            .expect("click OK to confirm typed dimension");
+    } else {
+        world.tap_key("Return").expect("confirm typed dimension");
+    }
 }
 
 #[when("The MCAD Software closes the editor with its close control without changing the value")]
@@ -223,39 +238,44 @@ fn dimension_annotation_visible(world: &mut BddWorld) {
     );
 }
 
+fn wait_dimension_matching(world: &BddWorld, label: &str, pred: impl Fn(&Dimension3DInfo) -> bool) {
+    let sid = active_sketch3d_index(world);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
+    loop {
+        let dims = sketch3d_dimensions(world, sid);
+        if dims.iter().any(&pred) {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "expected {label} dimension, got {dims:?}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+}
+
 #[then("the dimension annotation displays 10")]
 #[then("the dimension annotation still displays 10")]
 #[then("the segment changes to satisfy the dimension")]
 fn dimension_value_is_10_mm(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    let dims = sketch3d_dimensions(world, sid);
-    assert!(
-        dims.iter().any(|d| (d.value - 1.0).abs() < 1e-2),
-        "expected 10 mm (1.0 cm) dimension, got {dims:?}"
-    );
+    wait_dimension_matching(world, "10 mm (1.0 cm)", |d| (d.value - 1.0).abs() < 1e-2);
 }
 
 #[then("the angular annotation displays 90.00")]
 #[then("the connected segments adjust to satisfy the angle")]
 fn angular_dimension_is_90_deg(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    let dims = sketch3d_dimensions(world, sid);
     let target = std::f64::consts::FRAC_PI_2;
-    assert!(
-        dims.iter().any(|d| (d.value - target).abs() < 1e-2),
-        "expected 90 deg (pi/2 rad) dimension, got {dims:?}"
-    );
+    wait_dimension_matching(world, "90 deg (pi/2 rad)", |d| {
+        (d.value - target).abs() < 1e-2
+    });
 }
 
 #[then("the radius annotation displays 5")]
 #[then("the arc changes to satisfy the radius")]
 fn radius_dimension_is_5_mm(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    let dims = sketch3d_dimensions(world, sid);
-    assert!(
-        dims.iter().any(|d| (d.value - 0.5).abs() < 1e-2),
-        "expected 5 mm (0.5 cm) radius dimension, got {dims:?}"
-    );
+    wait_dimension_matching(world, "5 mm (0.5 cm) radius", |d| {
+        (d.value - 0.5).abs() < 1e-2
+    });
 }
 
 #[then("the segment remains unchanged")]
