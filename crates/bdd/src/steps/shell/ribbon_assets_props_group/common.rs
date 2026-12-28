@@ -38,25 +38,6 @@ pub(crate) fn assert_appearances_listed(world: &BddWorld) {
     );
 }
 
-pub(crate) fn assert_appearance_visible(world: &BddWorld, needle: &str) {
-    let list = world
-        .client()
-        .expect("wire client")
-        .appearances()
-        .list()
-        .expect("appearances.list should succeed")
-        .appearances
-        .unwrap_or_default();
-    let lower = needle.to_ascii_lowercase();
-    let in_wire = list
-        .iter()
-        .any(|a| a.display_name.to_ascii_lowercase().contains(&lower));
-    assert!(
-        in_wire || a11y_contains_lower(world, &lower),
-        "expected appearance {needle:?} in wire catalog or accessible UI"
-    );
-}
-
 pub(crate) fn assert_materials_listed(world: &BddWorld) {
     let result = world
         .client()

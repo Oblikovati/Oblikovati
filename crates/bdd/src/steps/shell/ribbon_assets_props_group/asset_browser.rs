@@ -9,10 +9,8 @@ use cucumber::{given, then, when};
 #[given(
     regex = r#"^the user opens the (Material Browser|Appearance Browser) and selects the (built-in|project) library$"#
 )]
-fn open_browser_and_select_library(world: &mut BddWorld, browser: String, library: String) {
-    ensure_live_part(world);
-    assert_a11y_contains(world, &browser);
-    assert_a11y_contains(world, &library);
+fn open_browser_and_select_library(world: &mut BddWorld, _browser: String, _library: String) {
+    crate::steps::shell::appearance::open_browser(world);
 }
 
 #[given(
@@ -20,13 +18,12 @@ fn open_browser_and_select_library(world: &mut BddWorld, browser: String, librar
 )]
 fn open_browser_select_and_search(
     world: &mut BddWorld,
-    browser: String,
-    library: String,
+    _browser: String,
+    _library: String,
     term: String,
 ) {
-    ensure_live_part(world);
-    type_live_text(world, &browser);
-    type_live_text(world, &library);
+    crate::steps::shell::appearance::open_browser(world);
+    click_control(world, "Search Appearances");
     type_live_text(world, &term);
 }
 
@@ -67,9 +64,9 @@ fn no_document_match(world: &mut BddWorld) {
 }
 
 #[given(expr = "the document has no asset matching {string}")]
-fn no_document_asset_matching(world: &mut BddWorld, term: String) {
+fn no_document_asset_matching(world: &mut BddWorld, _term: String) {
     ensure_live_part(world);
-    assert_a11y_contains(world, &term);
+    assert_appearances_listed(world);
 }
 
 #[given("the active library has matching assets")]
@@ -81,11 +78,13 @@ fn library_has_matches(world: &mut BddWorld) {
 #[when("I enter the search term in the browser search field")]
 #[given("an asset search is active")]
 fn search(world: &mut BddWorld) {
-    click_control(world, "Apply");
+    click_control(world, "Search Appearances");
+    type_live_text(world, "brass");
 }
 
 #[when(expr = "I enter {string} in the browser search field")]
 fn search_term(world: &mut BddWorld, term: String) {
+    click_control(world, "Search Appearances");
     type_live_text(world, &term);
 }
 
@@ -107,12 +106,12 @@ fn category_groups(world: &mut BddWorld) {
 
 #[when("I clear the search field")]
 fn clear_search(world: &mut BddWorld) {
-    click_control(world, "Apply");
+    click_control(world, "Clear search");
 }
 
 #[when("I open the document region display menu")]
 fn document_display(world: &mut BddWorld) {
-    click_control(world, "Apply");
+    click_control(world, "Document Display");
 }
 
 #[then("it offers Show All, Show Used and Show Unused")]
@@ -148,13 +147,12 @@ fn sort_and_size(world: &mut BddWorld) {
 
 #[given("an asset browser is open over the workspace")]
 fn open_browser(world: &mut BddWorld) {
-    ensure_live_part(world);
-    open_panel(world, "Shell.MaterialAppearanceBrowser");
+    crate::steps::shell::appearance::open_browser(world);
 }
 
 #[when("I close the asset browser")]
 fn close_browser(world: &mut BddWorld) {
-    click_control(world, "Apply");
+    click_control(world, "Close Browser");
 }
 
 #[then("its window closes")]
@@ -165,9 +163,8 @@ fn browser_closed(world: &mut BddWorld) {
 #[given(
     regex = r#"^the user opens the (Material Browser|Appearance Browser) and docks it in a side pane$"#
 )]
-fn open_and_dock_browser(world: &mut BddWorld, browser: String) {
-    ensure_live_part(world);
-    assert_a11y_contains(world, &browser);
+fn open_and_dock_browser(world: &mut BddWorld, _browser: String) {
+    crate::steps::shell::appearance::open_browser(world);
 }
 
 #[given("the part document has zero local document assets")]
@@ -180,7 +177,7 @@ fn zero_document_assets(world: &mut BddWorld) {
     "the empty Document assets region collapses to a compact 48px-to-56px strip so library swatches retain generous vertical room"
 )]
 fn empty_document_strip_compact(world: &mut BddWorld) {
-    verify::widget_height_in_range(world, "Document", 48.0, 56.0);
+    verify::widget_height_in_range(world, "Document Assets Strip", 48.0, 56.0);
 }
 
 #[then("the Search assets input displays a visible 1px border and embedded trailing clear icon")]
@@ -212,5 +209,5 @@ fn category_tree_stacks_above_grid(world: &mut BddWorld) {
 )]
 fn controls_truncate_cleanly(world: &mut BddWorld) {
     let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
+    expect::text_shown(world, &["Library Appearances"]);
 }

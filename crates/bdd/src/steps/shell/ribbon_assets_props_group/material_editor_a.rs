@@ -130,8 +130,7 @@ fn document_material_assigned(world: &mut BddWorld, name: String) {
 
 #[given("the user opens the Material Browser")]
 fn user_opens_material_browser(world: &mut BddWorld) {
-    ensure_live_part(world);
-    open_panel(world, "Shell.MaterialAppearanceBrowser");
+    crate::steps::shell::appearance::open_browser(world);
 }
 
 #[when("I select a document material row")]
