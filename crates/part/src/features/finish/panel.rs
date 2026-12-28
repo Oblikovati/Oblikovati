@@ -2,7 +2,7 @@
 //! The fields of the Finish panel, and its `features.add` request.
 use super::KIND_FINISH;
 use crate::features::{
-    field::{choice, note, picks},
+    field::{choice, note, picks, toggle},
     panel_input::{PanelInput, PanelRequest},
     spec::{open_section, prelude::*},
 };
@@ -67,6 +67,11 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[
             note("description", "Description"),
             note("short_description", "Short Description"),
             note("comment", "Comment"),
+            toggle(
+                "export_all_parameters",
+                "Export all Finish Parameters",
+                false,
+            ),
         ],
     ),
 ];
@@ -81,6 +86,7 @@ pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "excludedFaceRefs": excluded,
         "type": input.choice("type")?,
         "appearance": input.choice("appearance")?,
+        "exportAllParameters": input.toggle("export_all_parameters")?,
     });
     for (field, key) in NOTES {
         args[key] = json!(input.note(field)?);

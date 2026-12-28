@@ -23,6 +23,7 @@ pub(crate) const ARGS: ArgTable = ArgTable {
         "comment",
     ],
     list: &["faceRefs", "excludedFaceRefs"],
+    boolean: &["exportAllParameters"],
     choice: &[("type", super::panel::TYPES), ("appearance", APPEARANCES)],
     ..NO_ARGS
 };
@@ -66,7 +67,7 @@ fn described_finish(v: &Value, body: Vec<u8>) -> Result<FinishRecipe, DomainErro
         description: note("description")?,
         short_description: note("shortDescription")?,
         comment: note("comment")?,
-        export_all_parameters: false,
+        export_all_parameters: json_bool(v, "exportAllParameters").unwrap_or(false),
     })
 }
 

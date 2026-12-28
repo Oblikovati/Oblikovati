@@ -34,20 +34,25 @@ fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelVa
     let PartFeatureDefinition::Finish(finish) = def else {
         return InitialPanelValues::new();
     };
-    let recipe = finish.recipe();
-    let text = |value: String| PanelValue::Text(value);
+    finish_panel_values(finish.recipe())
+}
+
+fn finish_panel_values(r: crate::feature::finish::FinishRecipe) -> InitialPanelValues {
+    let t = PanelValue::Text;
+    let export = PanelValue::Toggle(r.export_all_parameters);
     panel_map([
-        ("faces", face_values(&recipe.included_faces)),
-        ("excluded", face_values(&recipe.excluded_faces)),
-        ("type", choice_value(recipe.finish_type.label())),
-        ("appearance", choice_value(&recipe.appearance)),
-        ("process", text(recipe.process)),
-        ("thickness", text(recipe.thickness)),
-        ("hardness", text(recipe.hardness)),
-        ("depth", text(recipe.depth)),
-        ("description", text(recipe.description)),
-        ("short_description", text(recipe.short_description)),
-        ("comment", text(recipe.comment)),
+        ("faces", face_values(&r.included_faces)),
+        ("excluded", face_values(&r.excluded_faces)),
+        ("type", choice_value(r.finish_type.label())),
+        ("appearance", choice_value(&r.appearance)),
+        ("process", t(r.process)),
+        ("thickness", t(r.thickness)),
+        ("hardness", t(r.hardness)),
+        ("depth", t(r.depth)),
+        ("description", t(r.description)),
+        ("short_description", t(r.short_description)),
+        ("comment", t(r.comment)),
+        ("export_all_parameters", export),
     ])
 }
 

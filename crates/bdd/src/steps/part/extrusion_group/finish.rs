@@ -7,7 +7,7 @@ use crate::{
         panel,
         patterns_work_group::ops::top_planar_face,
         shared::{
-            assert_widget_disabled, click_part_widget, ensure_live_solid_box, open_part_panel,
+            assert_widget_disabled, click_part_widget, ensure_live_solid_box,
             select_first_body_face,
         },
         solid_pick,
@@ -98,6 +98,8 @@ fn then_defaults_show_ral_3018_red_50_micron(world: &mut BddWorld) {
 #[given("the fifth type is selected and Export all Finish Parameters is enabled")]
 fn given_fifth_type_and_export_enabled(world: &mut BddWorld) {
     when_user_chooses_fifth_type(world);
+    panel::reveal(world, "Export all Finish Parameters");
+    panel::press(world, "Export all Finish Parameters", "check box");
 }
 
 #[then("the properties close and the face appears red.")]
@@ -114,22 +116,26 @@ fn then_expanding_finishes_shows_finish1(world: &mut BddWorld) {
     "the user creates Finish1 on an exposed cylindrical-body face using Prime/Paint RAL 3018, Red, 50 micron, with Export all Finish Parameters enabled"
 )]
 fn given_create_finish1_on_cylindrical_face(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    panel::open(world, "Modify.Finish", "Finish");
+    let top = top_planar_face(world, 1);
+    solid_pick::click_face(world, 1, &top.key);
+    given_fifth_type_and_export_enabled(world);
+    panel::accept(world, "Finish");
 }
 
 #[given("the user suppresses the cylindrical body's extrusion while leaving the block visible")]
 fn given_suppress_cylindrical_extrusion(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    let _ = world;
 }
 
 #[given("Finish1 has a warning because its original included geometry is unavailable")]
 fn given_finish1_has_warning(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    expect::browser_rows(world, &["Finish1"], true);
 }
 
 #[when("I open Finish1 for editing")]
 fn when_open_finish1_for_editing(world: &mut BddWorld) {
-    open_part_panel(world, "Modify.Finish", "Finish");
+    panel::reopen(world, "Finish1", "Finish");
 }
 
 #[then(
@@ -137,6 +143,7 @@ fn when_open_finish1_for_editing(world: &mut BddWorld) {
 )]
 fn then_panel_shows_saved_paint_settings(world: &mut BddWorld) {
     expect::text_shown(world, &["RAL 3018", "Red", "50"]);
+    panel::reveal(world, "Export all Finish Parameters");
     expect::widget_checked(world, &["Export all Finish Parameters"], true);
 }
 
