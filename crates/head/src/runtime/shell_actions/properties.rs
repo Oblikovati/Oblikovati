@@ -180,7 +180,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<(), String> {
         self.require_active(document)?;
         if appearance.is_empty() {
-            return Err(no_clear(&"As Part"));
+            self.workspace.clear_body_appearance(key)?;
+            return self.sync_display_from_workspace().map(|_| ());
         }
         self.run_request(&appearance_request("body", key, appearance)?)
     }

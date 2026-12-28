@@ -77,3 +77,43 @@ fn the_libraries_have_categories_and_a_drawing_has_no_appearances() {
     create(&mut ws, DocumentKind::Drawing, "Sheet");
     assert!(ws.create_appearance("Generic").is_err());
 }
+
+#[test]
+fn clearing_body_appearance_restores_as_part_and_is_undoable() {
+    use crate::{host_caller::call, mass_rollup_host::create_block_part};
+    use oblikovati_api::wire::{METHOD_BODY_LIST, METHOD_MODEL_ASSIGN_APPEARANCE};
+    use oblikovati_workspace::WorkspaceHost;
+    use serde_json::json;
+
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let look = ws.library_appearances()[0].id.clone();
+    let mut guids = NamedGuid(99);
+    let key = {
+        let host = WorkspaceHost::new(&mut ws, &mut guids, "0.170.0");
+        create_block_part(&host, "Block", None);
+        let bodies = call(&host, METHOD_BODY_LIST, json!({}));
+        let key = bodies["bodies"][0]["key"].as_str().unwrap().to_owned();
+        call(
+            &host,
+            METHOD_MODEL_ASSIGN_APPEARANCE,
+            json!({"scope": "body", "key": key, "appearanceId": look}),
+        );
+        key
+    };
+    let count = |ws: &Workspace<MemoryDocumentFiles>| {
+        ws.active_document()
+            .unwrap()
+            .assets()
+            .unwrap()
+            .assignments
+            .body_appearances()
+            .count()
+    };
+    assert_eq!(count(&ws), 1);
+    ws.clear_body_appearance(&key).unwrap();
+    assert_eq!(count(&ws), 0);
+    let doc_id = ws.active_document_id().unwrap();
+    ws.undo(doc_id).unwrap();
+    assert_eq!(count(&ws), 1);
+    assert!(ws.clear_body_appearance("not-hex").is_err());
+}
