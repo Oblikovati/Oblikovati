@@ -155,3 +155,64 @@ fn the_menu_repeats_the_last_sketch_tool() {
     let tool = rt.workspace().repl().active_tool();
     assert_eq!(tool.expect("the arc tool").command_id(), "Sketch.Arc");
 }
+
+#[test]
+fn projected_curve_offers_break_link_and_replace_reference() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 0.0], [4.0, 0.0]]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
+    let src_id = entities(&mut rt, "line")[0]["id"]
+        .as_u64()
+        .expect("source line id");
+    rt.start_command("Sketch.Finish").expect("finish sketch");
+    call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
+    call_wire(
+        &mut rt,
+        METHOD_SKETCH_PROJECT,
+        json!({"sketchIndex": 1, "refs": [format!("entity:{src_id}")]}),
+    );
+    frame(&mut rt);
+
+    // Selecting the projected line offers both Break Link and Replace Reference.
+    let menu = menu_of(&mut rt, [2.0, 0.0]);
+    assert!(has(&menu, "Break Link"), "expected Break Link row");
+    assert!(
+        has(&menu, "Replace Reference"),
+        "expected Replace Reference row"
+    );
+
+    // Replacing the source updates the projection record via Workspace -> DocumentSketches.
+    let replaced = rt
+        .replace_selected_projection_reference("Y Axis")
+        .expect("replace reference");
+    assert!(replaced);
+    assert_eq!(rt.status_message(), "Replaced projection reference");
+
+    // Break Link removes the associative projection link and releases DOF.
+    let menu = menu_of(&mut rt, [2.0, 0.0]);
+    assert!(has(&menu, "Break Link"));
+    choose(&mut rt, "Break Link");
+    assert_eq!(rt.status_message(), "Broke 1 projection link");
+    let after_menu = menu_of(&mut rt, [2.0, 0.0]);
+    assert!(!has(&after_menu, "Break Link"), "link should be broken");
+    assert!(
+        !has(&after_menu, "Replace Reference"),
+        "replace reference should disappear after break link"
+    );
+
+    // Undo restores the projection link; Replace Reference activates Project Geometry.
+    rt.start_command("Edit.Undo").expect("undo break link");
+    frame(&mut rt);
+    let restored = menu_of(&mut rt, [2.0, 0.0]);
+    assert!(has(&restored, "Replace Reference"));
+    choose(&mut rt, "Replace Reference");
+    assert_eq!(
+        rt.status_message(),
+        "Select an edge or curve to replace the reference with"
+    );
+    assert_eq!(
+        rt.workspace().repl().active_tool().map(|t| t.command_id()),
+        Some("Sketch.ProjectGeometry")
+    );
+}

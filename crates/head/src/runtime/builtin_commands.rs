@@ -68,6 +68,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(self.try_view_command(command_id)
             || self.try_visibility_command(command_id)?
             || self.try_toggle_sketch_marks(command_id)?
+            || self.try_sketch_projection_command(command_id)?
             || self.try_open_priority_menu(command_id)?
             || self.try_return_command(command_id)?
             || self.try_start_measure(command_id)?

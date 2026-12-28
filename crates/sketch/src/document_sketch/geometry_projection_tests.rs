@@ -46,4 +46,21 @@ fn replace_geometry_projection_source_updates_existing_and_returns_false_when_mi
             )
             .unwrap()
     );
+    assert!(
+        sketches
+            .replace_geometry_projection_source_ref(id, entity, "sketch:2:entity:7")
+            .unwrap()
+    );
+    assert_eq!(
+        sketches.get(id).unwrap().geometry_projections()[0].source,
+        SketchProjectionSource::SketchEntity {
+            sketch: DocumentSketchId(2),
+            entity: SketchEntityId(7),
+        }
+    );
+    assert!(
+        sketches
+            .replace_geometry_projection_source_ref(id, entity, "bogus")
+            .is_err()
+    );
 }

@@ -78,6 +78,117 @@ impl<F: DocumentFiles> Workspace<F> {
             })?;
         Ok(())
     }
+
+    /// Selected entity IDs of the open 2D sketch that have an associative projection record.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.selected_projected_entities().is_empty());
+    /// ```
+    pub fn selected_projected_entities(&self) -> Vec<SketchEntityId> {
+        let Some((document, sketch)) = self.open_sketch() else {
+            return Vec::new();
+        };
+        let Some(placed) = self
+            .state
+            .sketches_of(document)
+            .and_then(|sketches| sketches.get(sketch).ok())
+        else {
+            return Vec::new();
+        };
+        let projected = placed.geometry_projections();
+        self.selected_sketch_entities()
+            .iter()
+            .map(|id| SketchEntityId(*id))
+            .filter(|id| projected.iter().any(|rec| rec.entity == *id))
+            .collect()
+    }
+
+    /// Break the associative projection links of all currently selected projected 2D sketch
+    /// entities in one undoable step.
+    ///
+    /// # Errors
+    /// Refuses when no sketch is open or no selected entity has a projection link.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.break_selected_sketch_projection_links().is_err());
+    /// ```
+    pub fn break_selected_sketch_projection_links(&mut self) -> Result<usize, WorkspaceError> {
+        let (document, sketch) = self.open_sketch().ok_or_else(|| {
+            WorkspaceError::Invalid("Break Link: expected an open 2D sketch".into())
+        })?;
+        let targets = self.selected_projected_entities();
+        if targets.is_empty() {
+            return Err(WorkspaceError::Invalid(
+                "Break Link: select at least one projected sketch entity".into(),
+            ));
+        }
+        self.state
+            .edit_sketch_owner(document, "Break Link", |part| {
+                part.edit_sketches(|sketches, _, _| {
+                    break_links_in_sketch(sketches, sketch, &targets)
+                })
+            })
+    }
+
+    /// Replace the associative projection source of a projected 2D sketch entity in one undoable
+    /// step.
+    ///
+    /// # Errors
+    /// Refuses when no sketch is open or the underlying sketch mutation fails.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::SketchEntityId;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.replace_sketch_projection_source(SketchEntityId(1), "Y Axis").is_err());
+    /// ```
+    pub fn replace_sketch_projection_source(
+        &mut self,
+        entity: SketchEntityId,
+        source_ref: &str,
+    ) -> Result<bool, WorkspaceError> {
+        let (document, sketch) = self.open_sketch().ok_or_else(|| {
+            WorkspaceError::Invalid("Replace Reference: expected an open 2D sketch".into())
+        })?;
+        self.state
+            .edit_sketch_owner(document, "Replace Reference", |part| {
+                part.edit_sketches(|sketches, _, _| {
+                    sketches
+                        .replace_geometry_projection_source_ref(sketch, entity, source_ref)
+                        .map_err(|e| oblikovati_foundation::DomainError::Validation {
+                            subject: "Replace Reference".into(),
+                            expected: e.to_string(),
+                        })
+                })
+            })
+    }
+}
+
+fn break_links_in_sketch(
+    sketches: &mut oblikovati_sketch::DocumentSketches,
+    sketch: oblikovati_sketch::DocumentSketchId,
+    targets: &[SketchEntityId],
+) -> Result<usize, oblikovati_foundation::DomainError> {
+    let mut count = 0usize;
+    for entity in targets {
+        if sketches
+            .break_geometry_projection_link(sketch, *entity)
+            .map_err(|e| oblikovati_foundation::DomainError::Validation {
+                subject: "Break Link".into(),
+                expected: e.to_string(),
+            })?
+        {
+            count += 1;
+        }
+    }
+    Ok(count)
 }
 
 fn curve_centers(sketch: &Sketch2D) -> Vec<SketchEntityId> {
