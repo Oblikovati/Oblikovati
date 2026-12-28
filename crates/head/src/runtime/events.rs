@@ -198,6 +198,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.shell.active_assembly_panel().is_some()
             || self.sketch3d_panels.active_panel().is_some()
             || self.shell.active_sketch3d_panel().is_some()
+            || self.is_head_owned_contextual_panel()
     }
 
     pub(super) fn submit_expanded_line(&mut self, line: &str) -> CommandLineResult {
