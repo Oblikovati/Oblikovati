@@ -77,6 +77,10 @@ pub(super) struct RuntimeFrameState {
     pub(super) in_freeform: bool,
     /// Display toggles shown on the contextual Freeform ribbon.
     pub(super) freeform_display: oblikovati_gui::GuiFreeformDisplay,
+    /// Whether a contextual Freeform panel preview tint is currently displayed.
+    pub(super) freeform_preview_drawn: bool,
+    /// Pre-selected entity references captured from `model.select` before a Freeform panel opens.
+    pub(super) pending_freeform_refs: Vec<String>,
     /// The user is inside the contextual Shape Generator (Analysis) environment.
     pub(super) in_shape_generator: bool,
     /// Whether the Shape Generator triangular mesh overlay is toggled on.

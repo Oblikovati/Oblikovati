@@ -43,10 +43,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// After a slow preview, the next one waits for the same time without a change. Thus the user
     /// can type a value without a stop at each key.
     pub(super) fn refresh_feature_preview(&mut self) -> Result<(), String> {
-        if self.workspace.panel_changes_bodies() {
-            self.shell.property_panel_mut().offer_preview();
-            self.show_presets();
+        if self.refresh_freeform_preview()? {
+            return Ok(());
         }
+        self.offer_workspace_preview();
         let key = self.feature_preview_key();
         let state = &mut self.frame.feature_preview;
         if state.key != key {
@@ -60,6 +60,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         state.is_stale = false;
         self.draw_feature_preview()
+    }
+
+    fn offer_workspace_preview(&mut self) {
+        if self.workspace.panel_changes_bodies() {
+            self.shell.property_panel_mut().offer_preview();
+            self.show_presets();
+        }
     }
 
     /// `None` when no panel makes a feature, or when the user turned the preview off.
