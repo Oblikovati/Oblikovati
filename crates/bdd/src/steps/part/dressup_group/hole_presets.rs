@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Hole presets and sketch placement (`solid-model/hole`, #4305).
 
-use super::hole_ops::{TITLE, reopen};
+use super::hole_ops::{TITLE, check, reopen};
 use crate::{
     steps::{
         expect,
         part::{
-            panel, preset_ops,
-            shared::{
-                assert_panel_closed, cancel_part_panel, click_part_widget, ensure_live_sketch_rect,
-                ensure_live_solid_box, open_part_fixture, open_part_panel,
-            },
+            panel,
+            patterns_work_group::ops::{model_tree, top_planar_face},
+            preset_ops,
+            shared::{assert_panel_closed, open_part_fixture, open_part_panel},
         },
     },
     world::BddWorld,
@@ -145,29 +144,29 @@ fn open_extrusion_base_circle(world: &mut BddWorld) {
 
 #[given("the top-face circular sketch is visible")]
 fn top_face_circular_sketch_visible(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
+    assert!(model_tree(world).sketches >= 1, "expected visible sketch");
 }
 
 #[given("the user opens Hole with center-point creation enabled")]
 fn open_hole_with_center_point(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Modify.Hole", "Hole");
+    open_part_panel(world, "Modify.Hole", TITLE);
 }
 
 #[when("the user clicks near the upper circular sketch")]
 fn click_near_upper_circular_sketch(world: &mut BddWorld) {
-    click_part_widget(world, "Hole");
+    let top = top_planar_face(world, 0);
+    panel::pick_faces(world, "Positions", &[top.key]);
 }
 
 #[then("Positions shows one position and OK is enabled")]
 fn positions_one_and_ok_enabled(world: &mut BddWorld) {
-    expect::text_shown(world, &["1"]);
+    panel::field_holds(world, "Positions", "1");
     expect::widget_enabled(world, &["OK"], true);
 }
 
 #[when("the user chooses the other Direction icon")]
 fn choose_other_direction(world: &mut BddWorld) {
-    click_part_widget(world, "Direction");
+    check(world, "Extend Start");
 }
 
 #[then("the red preview changes sides")]
@@ -177,7 +176,15 @@ fn red_preview_changes_sides(world: &mut BddWorld) {
 
 #[when("the user restores the first direction and clear Extend Start")]
 fn restore_direction_and_clear_extend_start(world: &mut BddWorld) {
-    click_part_widget(world, "Hole");
+    panel::reveal(world, "Extend Start");
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    if nodes
+        .iter()
+        .any(|it| it.name == "Extend Start" && it.checked)
+    {
+        panel::press(world, "Extend Start", "check box");
+    }
+    expect::widget_checked(world, &["Extend Start"], false);
 }
 
 #[then("the red preview is reduced on one side of the sketch plane")]
@@ -187,7 +194,7 @@ fn red_preview_reduced_on_start_side(world: &mut BddWorld) {
 
 #[when("the user checks Extend Start again")]
 fn check_extend_start_again(world: &mut BddWorld) {
-    click_part_widget(world, "Hole");
+    check(world, "Extend Start");
 }
 
 #[then("the larger preview returns")]
@@ -197,7 +204,7 @@ fn larger_preview_returns(world: &mut BddWorld) {
 
 #[when("the user cancels the command")]
 fn cancel_hole_command(world: &mut BddWorld) {
-    cancel_part_panel(world);
+    panel::cancel(world, TITLE);
 }
 
 #[then("the Hole property window closes")]

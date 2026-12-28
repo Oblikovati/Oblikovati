@@ -81,6 +81,7 @@ const FIELDS: &[FieldBlueprint] = &[
         id: "positions",
         spec: &POSITIONS,
     },
+    toggle("smooth_transition", "Smooth Radius Transition", true),
     picks(
         "setback_vertex",
         "Setback Vertex",
@@ -99,12 +100,26 @@ const FIELDS: &[FieldBlueprint] = &[
     toggle("chain", "Automatic Edge Chain", true),
 ];
 
-const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "selection_sets",
-    title: "Selection Sets",
-    collapsed: false,
-    fields: FIELDS,
-}];
+const ADVANCED_FIELDS: &[FieldBlueprint] = &[
+    toggle("roll_along_sharp", "Roll Along Sharp Edges", false),
+    toggle("rolling_ball", "Rolling Ball Where Possible", true),
+    toggle("preserve_all", "Preserve All Features", true),
+];
+
+const SECTIONS: &[SectionBlueprint] = &[
+    SectionBlueprint {
+        id: "selection_sets",
+        title: "Selection Sets",
+        collapsed: false,
+        fields: FIELDS,
+    },
+    SectionBlueprint {
+        id: "advanced",
+        title: "Advanced Properties",
+        collapsed: true,
+        fields: ADVANCED_FIELDS,
+    },
+];
 
 pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
@@ -164,16 +179,32 @@ fn hydrate_fillet_values(
     kind: &str,
     doc: &PartDocument,
 ) -> InitialPanelValues {
-    let chain = PanelValue::Toggle(r.options.advanced.automatic_edge_chain);
     let mut values = panel_map([
         ("edges", edge_values(&r.edges)),
         ("radius", length_value(&r.radius, doc)),
         ("type", choice_value(kind)),
         ("section", choice_value(fillet_section_label(r))),
-        ("chain", chain),
     ]);
+    hydrate_fillet_advanced(&mut values, r);
     add_fillet_extras(&mut values, r, doc);
     values
+}
+
+fn hydrate_fillet_advanced(
+    values: &mut InitialPanelValues,
+    r: &crate::feature::fillet::FilletRecipe,
+) {
+    let adv = &r.options.advanced;
+    let toggles = [
+        ("chain", adv.automatic_edge_chain),
+        ("smooth_transition", r.options.smooth_radius_transition),
+        ("roll_along_sharp", adv.roll_along_sharp_edges),
+        ("rolling_ball", adv.rolling_ball_where_possible),
+        ("preserve_all", adv.preserve_all_features),
+    ];
+    for (key, checked) in toggles {
+        values.insert(key.into(), PanelValue::Toggle(checked));
+    }
 }
 
 fn add_fillet_extras(

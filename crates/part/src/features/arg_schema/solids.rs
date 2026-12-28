@@ -189,6 +189,7 @@ pub(crate) const RIB: ArgTable = ArgTable {
 
 pub(crate) const UNWRAP: ArgTable = ArgTable {
     text: &["faceRef"],
+    boolean: &["autoFaceChain", "mergeResultBody"],
     choice: &[("alignment", &["xy", "xz", "yz", "flip"])],
     ..NO_ARGS
 };
@@ -272,7 +273,13 @@ pub(crate) const MIRROR: ArgTable = ArgTable {
 pub(crate) const FILLET: ArgTable = ArgTable {
     number: &["rho"],
     text: &["radius", "width"],
-    boolean: &["tangentPropagation"],
+    boolean: &[
+        "tangentPropagation",
+        "smoothRadiusTransition",
+        "rollAlongSharpEdges",
+        "rollingBallWherePossible",
+        "preserveAllFeatures",
+    ],
     list: &[
         "edgeRefs",
         "edgeSets",

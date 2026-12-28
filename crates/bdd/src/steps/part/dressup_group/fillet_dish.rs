@@ -62,7 +62,7 @@ fn add_position_0_5_radius_1mm(world: &mut BddWorld) {
 
 #[then("the edge summary shows a range from 1 to 2 mm")]
 fn edge_summary_shows_1_to_2mm(world: &mut BddWorld) {
-    expect::field_value(world, "Edges", "1 (min 1)");
+    panel::field_holds(world, "Edges", "1 (min 1)");
     expect::text_shown(world, &["Radius from 1 mm to 2 mm"]);
 }
 
@@ -93,6 +93,7 @@ fn reopen_fillet_when(world: &mut BddWorld) {
 
 #[then("Smooth Radius Transition is unchecked")]
 fn smooth_transition_unchecked(world: &mut BddWorld) {
+    panel::reveal(world, "Smooth Radius Transition");
     expect::widget_checked(world, &["Smooth Radius Transition"], false);
 }
 

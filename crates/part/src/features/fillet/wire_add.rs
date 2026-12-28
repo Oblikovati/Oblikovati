@@ -57,8 +57,24 @@ fn build_fillet_shape(
     let mut shape = select_fillet_mode(doc, eval, v, args)?;
     shape.options.continuity = continuity;
     shape.options.conic_rho = conic_rho;
+    apply_advanced_flags(v, &mut shape.options);
     super::face_fillet::apply_wire_setback(doc, v, shape.radius, &mut shape.options)?;
     Ok(shape)
+}
+
+fn apply_advanced_flags(v: &Value, options: &mut FilletOptions) {
+    if let Some(smooth) = v.get("smoothRadiusTransition").and_then(Value::as_bool) {
+        options.smooth_radius_transition = smooth;
+    }
+    if let Some(roll) = v.get("rollAlongSharpEdges").and_then(Value::as_bool) {
+        options.advanced.roll_along_sharp_edges = roll;
+    }
+    if let Some(ball) = v.get("rollingBallWherePossible").and_then(Value::as_bool) {
+        options.advanced.rolling_ball_where_possible = ball;
+    }
+    if let Some(preserve) = v.get("preserveAllFeatures").and_then(Value::as_bool) {
+        options.advanced.preserve_all_features = preserve;
+    }
 }
 
 fn select_fillet_mode(

@@ -188,6 +188,7 @@ fn import_stl_into_part(world: &mut BddWorld, relative: String) {
 )]
 fn open_fit_mesh_face_and_pick_facet(world: &mut BddWorld) {
     execute_part_command(world, "Part.FitMeshFace");
+    select_refs(world, &["mesh/0/facet/0"]);
     click_part_widget(world, "Plane");
 }
 

@@ -198,10 +198,23 @@ fn revolve_selection_tags(
         .collect();
     let axis = r
         .axis
+        .or_else(|| sketch_centerline_id(doc, r.sketch))
         .map(|l| format!("sketch:{}/entity/{}", r.sketch.0, l.0))
         .into_iter()
         .collect();
     (profile, axis)
+}
+
+fn sketch_centerline_id(
+    doc: &PartDocument,
+    sketch: oblikovati_sketch::DocumentSketchId,
+) -> Option<crate::sketch::SketchEntityId> {
+    let item = doc.sketches().get(sketch).ok()?;
+    item.geometry()
+        .centerline_axis()
+        .ok()
+        .flatten()
+        .map(|l| l.id)
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {
