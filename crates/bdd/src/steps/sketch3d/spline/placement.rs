@@ -229,9 +229,9 @@ fn given_first_rail_remains_visible(world: &mut BddWorld) {
 fn when_snap_second_loft_rail_spline(world: &mut BddWorld) {
     click_control(world, "Spline");
     crate::steps::sketch3d::arc::live::assert_widget_visible(world, "3D Spline");
-    click_viewport(world, -30, 30);
-    click_viewport(world, -24, 0);
-    click_viewport(world, -18, -30);
+    for pt in [[-1.0, 0.0, 0.0], [-0.8, 0.0, 1.5], [-0.6, 0.0, 3.0]] {
+        crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, pt);
+    }
 }
 
 #[then("a three-axis placement glyph and dynamic dimension appear during point placement")]

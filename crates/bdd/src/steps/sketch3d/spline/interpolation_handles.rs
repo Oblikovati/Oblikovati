@@ -90,6 +90,7 @@ fn aim_and_click_handle(world: &mut BddWorld) {
         "spline-handle-click",
     );
     click_viewport(world, 0, 0);
+    expect::selected(world, 1);
 }
 
 #[given("the spline body and the handle constraint glyph are separately pickable")]
@@ -120,6 +121,9 @@ fn given_zoom_view_for_separated_handle(world: &mut BddWorld) {
 )]
 fn given_select_interp_spline_only(world: &mut BddWorld) {
     crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [2.0, 1.5, 0.0]);
+    crate::steps::sketch3d::arc::live::click_control(world, "Show candidates");
+    crate::steps::sketch3d::arc::live::click_control(world, "Curve (");
+    expect::selected(world, 1);
 }
 
 #[given(
@@ -128,6 +132,7 @@ fn given_select_interp_spline_only(world: &mut BddWorld) {
 fn given_select_handle_constraint_only_step(world: &mut BddWorld) {
     frame_handle_glyph(world);
     crate::steps::sketch3d::marks::click(world, 0);
+    crate::steps::sketch3d::marks::selection_is(world, &[true]);
 }
 
 pub(crate) fn given_select_interp_first_entity(world: &mut BddWorld, entity: &str) {
@@ -135,10 +140,12 @@ pub(crate) fn given_select_interp_first_entity(world: &mut BddWorld, entity: &st
         "handle constraint" => {
             frame_handle_glyph(world);
             crate::steps::sketch3d::marks::click(world, 0);
+            crate::steps::sketch3d::marks::selection_is(world, &[true]);
         }
         "handle" | "spline handle" => aim_and_click_handle(world),
         "endpoint" => {
             crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [4.0, 0.0, 0.0]);
+            expect::selected(world, 1);
         }
         "spline curve" => {
             let pt = if count_kind(
@@ -153,6 +160,7 @@ pub(crate) fn given_select_interp_first_entity(world: &mut BddWorld, entity: &st
                 [2.0, 1.5, 0.0]
             };
             crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, pt);
+            expect::selected(world, 1);
         }
         other => panic!("unexpected spline entity {other:?}"),
     }
@@ -250,6 +258,7 @@ fn then_handle_constraint_glyph_visibility(world: &mut BddWorld, vis: String) {
 #[given("the user right-clicks empty viewport space to open the handle context")]
 fn given_right_click_empty_to_open_handle_context(world: &mut BddWorld) {
     right_click_viewport(world, -140, -140);
+    expect::text_shown(world, &["Construction"]);
 }
 
 #[then("the handle context closes")]

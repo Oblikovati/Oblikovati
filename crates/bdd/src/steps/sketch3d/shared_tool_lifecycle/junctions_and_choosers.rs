@@ -96,7 +96,11 @@ fn then_point_curve_identify_active_sketch(world: &mut BddWorld) {
     regex = r"^the user chooses the (Point|Curve for the newly created line|Curve for the original line) candidate$"
 )]
 fn when_choose_t_junction_target(world: &mut BddWorld, target: String) {
-    let query = if target == "Point" { "Point" } else { "Curve" };
+    let query = if target == "Point" {
+        "Point ("
+    } else {
+        "Curve ("
+    };
     world
         .click_widget(query)
         .unwrap_or_else(|e| panic!("choose {target:?} candidate: {e}"));

@@ -125,7 +125,36 @@ pub(crate) fn then_sketch3d_selection_empty(world: &mut BddWorld) {
 
 #[when("the spline curve is the only selected object")]
 pub(crate) fn given_or_when_click_spline_body_or_handle(world: &mut BddWorld) {
-    super::shared_live::click_viewport_offset(world, 0, 0);
+    let sid = current_sketch3d(world);
+    let target = super::shared_live::sketch3d_entities(world, sid)
+        .into_iter()
+        .find(|e| {
+            e.kind
+                == oblikovati_api::types::SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE
+                    .0
+                    .as_ref()
+                || e.kind == oblikovati_api::types::SKETCH3_D_ENTITY_SPLINE.0.as_ref()
+        })
+        .and_then(|e| {
+            let pts = e.points?;
+            if pts.len() == 4 {
+                let p = |i: usize| pts.get(i).and_then(|v| v.as_ref());
+                let (p0, p1, p2, p3) = (p(0)?, p(1)?, p(2)?, p(3)?);
+                Some([
+                    0.125 * p0[0] + 0.375 * p1[0] + 0.375 * p2[0] + 0.125 * p3[0],
+                    0.125 * p0[1] + 0.375 * p1[1] + 0.375 * p2[1] + 0.125 * p3[1],
+                    0.125 * p0[2] + 0.375 * p1[2] + 0.375 * p2[2] + 0.125 * p3[2],
+                ])
+            } else {
+                None
+            }
+        });
+    if let Some(pt) = target {
+        super::constraint_ops::aim_and_click_3d_point(world, pt);
+    } else {
+        super::shared_live::click_viewport_offset(world, 0, 0);
+    }
+    crate::steps::expect::selected(world, 1);
 }
 
 pub(crate) fn then_arc_remains_in_place_3d(world: &mut BddWorld) {
