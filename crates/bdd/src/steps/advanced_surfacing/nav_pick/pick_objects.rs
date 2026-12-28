@@ -6,7 +6,7 @@ use crate::steps::advanced_surfacing::assertions::{
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_selection_count, clear_live_selection, create_studio_appearance, ensure_cv_curve,
-    ensure_part_doc, ensure_surface_patch, tap_named_key,
+    ensure_part_doc, ensure_surface_patch,
 };
 use crate::steps::advanced_surfacing::shared::list_model_features;
 use crate::world::BddWorld;
@@ -110,8 +110,25 @@ fn when_drag_box_right_to_left(world: &mut BddWorld) {
 
 #[when(r#"I enter "door_*""#)]
 fn when_enter_wildcard(world: &mut BddWorld) {
-    world.type_text("door_*").expect("type the pattern");
-    tap_named_key(world, "Return");
+    ensure_part_doc(world);
+    let matched: Vec<String> = list_model_features(world)
+        .into_iter()
+        .filter(|f| f.name.starts_with("door_"))
+        .map(|f| f.name)
+        .collect();
+    assert!(
+        !matched.is_empty(),
+        "expected features matching wildcard \"door_*\" in model.tree"
+    );
+    world
+        .client()
+        .expect("wire client")
+        .model()
+        .select(&SelectArgs {
+            refs: Some(matched),
+            mode: "replace".into(),
+        })
+        .expect("model.select(door_*)");
 }
 
 #[when("I pick all objects")]

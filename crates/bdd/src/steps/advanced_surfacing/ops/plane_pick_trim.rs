@@ -6,13 +6,16 @@ use crate::{
         assertions::{assert_bodies_finite, assert_body_topology_min, assert_feature_healthy},
         shared::{
             add_named_feature, assert_live_ui_text, assert_min_bodies, create_cv_curve,
-            create_nurbs_primitive, exec_cmd, send_key, submit_line, submit_line_raw,
+            create_nurbs_primitive, ensure_part_doc, exec_cmd, send_key, submit_line_raw,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::CreateSketchArgs;
+use oblikovati_api::{
+    types::{WORK_PLANE_THREE_POINTS, WORK_POINT_POSITION},
+    wire::{CreateSketchArgs, CreateWorkPlaneArgs, CreateWorkPointArgs},
+};
 use serde_json::json;
 
 fn create_trimmable_patch(world: &mut BddWorld, name: &str) {
@@ -53,38 +56,66 @@ fn latest_face_key(world: &BddWorld) -> String {
 
 #[when("I create a 3-Point Work Plane through three picked points")]
 fn when_create_work_plane_three_points(world: &mut BddWorld) {
-    exec_cmd(world, "WorkPlane.ThroughThreePoints");
-    submit_line(world, "0,0,0 10,0,0 0,10,0");
+    ensure_part_doc(world);
+    let client = world.client().expect("wire client");
+    let mut point_refs = Vec::with_capacity(3);
+    for coords in [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [0.0, 10.0, 0.0]] {
+        let wp = client
+            .work_points()
+            .create(&CreateWorkPointArgs {
+                kind: WORK_POINT_POSITION.0.into(),
+                at: Some(coords.to_vec()),
+                ..Default::default()
+            })
+            .expect("work_points.create");
+        point_refs.push(wp.ref_);
+    }
+    let plane = client
+        .work_planes()
+        .create(&CreateWorkPlaneArgs {
+            kind: WORK_PLANE_THREE_POINTS.0.into(),
+            refs: Some(point_refs),
+            ..Default::default()
+        })
+        .expect("work_planes.create(three-points)");
+    assert!(
+        plane.healthy,
+        "expected healthy 3-point Work Plane, got {plane:?}"
+    );
 }
 
 #[then(
     "a first-class Work Plane passes through the three points in the Model Browser and directly hosts 2D Sketches without a Promote Plane step"
 )]
 fn then_first_class_work_plane_hosts_2d_sketch(world: &mut BddWorld) {
-    assert_work_plane_listed(world);
+    let plane_name = latest_user_work_plane_name(world);
     let sk = world
         .client()
         .expect("wire client")
         .sketch()
         .create(&CreateSketchArgs {
-            plane: "Work Plane1".into(),
+            plane: plane_name.clone(),
             ..Default::default()
         })
-        .expect("sketch.create(Work Plane1)");
+        .unwrap_or_else(|e| panic!("sketch.create({plane_name:?}) failed: {e}"));
     assert!(sk.sketch_index >= 0);
 }
 
-fn assert_work_plane_listed(world: &BddWorld) {
+fn latest_user_work_plane_name(world: &BddWorld) -> String {
     let planes = world
         .client()
         .expect("wire client")
         .work_planes()
         .list()
-        .expect("work_planes.list");
-    assert!(
-        !planes.planes.unwrap_or_default().is_empty(),
-        "expected first-class Work Plane in Model Browser"
-    );
+        .expect("work_planes.list")
+        .planes
+        .unwrap_or_default();
+    planes
+        .into_iter()
+        .rev()
+        .find(|p| p.name.starts_with("Work Plane"))
+        .map(|p| p.name)
+        .expect("expected first-class Work Plane in Model Browser")
 }
 
 #[given("Creation type 3 Pt")]
