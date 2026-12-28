@@ -5,7 +5,8 @@ use crate::{
     steps::{
         advanced_surfacing::{
             assertions::{
-                assert_bodies_finite, assert_collections_state, assert_no_bodies, assert_views_min,
+                assert_bodies_finite, assert_collections_state, assert_feature_healthy,
+                assert_no_bodies, assert_views_min,
             },
             domain_checks::{
                 assert_freeform_box_cage_intact, assert_freeform_edge_crease,
@@ -163,6 +164,12 @@ fn all_quoted_present_in_model_or_collections(world: &BddWorld, quoted: &[&str])
 
 /// Verify a saved-document feature option or Edit Feature readback step against live UI/model state.
 pub(super) fn assert_audit_feature_readback(world: &BddWorld, step: &str) {
+    if step == "Edit Feature is not offered for the sphere" {
+        assert_feature_healthy(world, "Sphere1");
+        expect::dialog_open(world, false);
+        expect::text_absent(world, &["Edit Feature"]);
+        return;
+    }
     if matches!(
         step,
         "every other edge has crease weight 0" | "every other edge of the cube has crease weight 0"

@@ -2,16 +2,28 @@
 //! Curve-on-surface evaluation black-box steps (#4304).
 
 use crate::{
-    steps::advanced_surfacing::{
-        assertions::{
-            assert_bodies_finite, assert_features_healthy_min, assert_viewport_display_mode,
+    steps::{
+        advanced_surfacing::{
+            assertions::{
+                assert_bodies_finite, assert_features_healthy_min, assert_viewport_display_mode,
+            },
+            eval::blackbox::{ensure_cv_curve, ensure_surface_patch, rebuild_live_document},
+            shared::{
+                assert_live_ui_text, assert_min_bodies, ensure_part_doc, exec_cmd, send_key,
+                submit_line_raw,
+            },
         },
-        eval::blackbox::{ensure_cv_curve, ensure_surface_patch, rebuild_live_document},
-        shared::{assert_live_ui_text, assert_min_bodies, exec_cmd, send_key, submit_line_raw},
+        camera_view::ScreenCamera,
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_api::{
+    types::{Point, Vector},
+    wire::{AddSketchEntityArgs, CreateSketchArgs, SetCameraArgs, SketchArgs},
+};
+use std::time::Duration;
 
 #[given("a curved panel")]
 #[given("a surface examined with 5 planes at step 10 and Persistent Sections on")]
@@ -96,8 +108,96 @@ fn when_click_middle_piece_indicator(world: &mut BddWorld) {
     ensure_surface_patch(world, "TrimTogglePatch");
 }
 
+fn create_and_select_sketch_spline(world: &mut BddWorld) {
+    ensure_part_doc(world);
+    let client = world.client().expect("wire client");
+    let created = client
+        .sketch()
+        .create(&CreateSketchArgs {
+            plane: "XY".into(),
+            ..Default::default()
+        })
+        .expect("sketch.create(XY)");
+    client
+        .sketch()
+        .edit(&SketchArgs {
+            sketch_index: created.sketch_index,
+        })
+        .expect("sketch.edit");
+    client
+        .sketch()
+        .add_entity(&AddSketchEntityArgs {
+            sketch_index: created.sketch_index,
+            kind: "spline".into(),
+            points: Some(vec![
+                Some(vec![-2.0, 0.0]),
+                Some(vec![0.0, 2.0]),
+                Some(vec![2.0, 0.0]),
+            ]),
+            ..Default::default()
+        })
+        .expect("sketch.addEntity(spline)");
+    let cam = client.view().camera().expect("view.camera");
+    let fov = if cam.fov > 0.0 && cam.fov < std::f64::consts::PI {
+        cam.fov
+    } else {
+        std::f64::consts::FRAC_PI_4
+    };
+    client
+        .view()
+        .set_camera(&SetCameraArgs {
+            eye: Point {
+                x: -1.0,
+                y: 1.5,
+                z: 10.0,
+            },
+            target: Point {
+                x: -1.0,
+                y: 1.5,
+                z: 0.0,
+            },
+            up: Vector {
+                x: 0.0,
+                y: 1.0,
+                z: 0.0,
+            },
+            fov,
+            ..Default::default()
+        })
+        .expect("view.setCamera");
+    let window = world
+        .shell
+        .os_window
+        .as_ref()
+        .expect("live OS window")
+        .bounds;
+    let camera = world
+        .client()
+        .expect("wire client")
+        .view()
+        .camera()
+        .expect("view.camera");
+    let pixel = ScreenCamera::new(&camera, window)
+        .expect("screen camera")
+        .pixel([-1.0, 1.5, 0.0])
+        .expect("spline interior point in front of camera")
+        .map(|v| v.round() as i16);
+    world
+        .click_at(pixel)
+        .expect("click sketch spline in viewport");
+    let selected = wait_for(Duration::from_secs(3), || {
+        let count = world.client().ok()?.model().selection().ok()?.count;
+        (count >= 1).then_some(())
+    });
+    assert!(
+        selected.is_some(),
+        "expected sketch spline to be selected after viewport click at {pixel:?}"
+    );
+}
+
 #[when("I add a curvature comb")]
 fn when_add_curvature_comb(world: &mut BddWorld) {
+    create_and_select_sketch_spline(world);
     exec_cmd(world, "Surface.CurvatureComb");
 }
 
