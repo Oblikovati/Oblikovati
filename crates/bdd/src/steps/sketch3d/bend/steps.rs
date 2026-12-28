@@ -171,11 +171,40 @@ fn green_radius_callout_5(world: &mut BddWorld) {
     assert_a11y_contains(world, "5");
 }
 
+fn rounded_corner_arc_count(world: &BddWorld) -> usize {
+    let client = world.client().expect("wire client");
+    let sketches_3d = client
+        .sketch3_d()
+        .list()
+        .ok()
+        .and_then(|r| r.sketches)
+        .unwrap_or_default();
+    let editing_3d = sketches_3d.iter().any(|s| s.editing);
+    if editing_3d {
+        return count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref());
+    }
+    let sketches_2d = client
+        .sketch()
+        .list()
+        .ok()
+        .and_then(|r| r.sketches)
+        .unwrap_or_default();
+    if sketches_2d.iter().any(|s| s.editing) || (sketches_3d.is_empty() && !sketches_2d.is_empty())
+    {
+        let sid = crate::steps::sketch::active_sketch_index(world);
+        return crate::steps::sketch::assertions::sketch_entities(world, sid)
+            .iter()
+            .filter(|e| e.kind.eq_ignore_ascii_case("arc"))
+            .count();
+    }
+    count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref())
+}
+
 #[then("the rounded corner remains in the sketch")]
 #[then("the rounded corner returns")]
 fn rounded_corner_present(world: &mut BddWorld) {
     assert!(
-        count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref()) >= 1,
+        rounded_corner_arc_count(world) >= 1,
         "expected rounded corner arc to be present"
     );
 }
@@ -183,7 +212,7 @@ fn rounded_corner_present(world: &mut BddWorld) {
 #[then("the rounded corner is removed")]
 fn rounded_corner_removed(world: &mut BddWorld) {
     assert_eq!(
-        count_kind(world, SKETCH3_D_ENTITY_ARC.0.as_ref()),
+        rounded_corner_arc_count(world),
         0,
         "expected rounded corner arc to be removed"
     );
