@@ -58,7 +58,11 @@ fn lists_published_sort_sizes(world: &mut BddWorld) {
         .expect("scratch dir")
         .join("open-sort");
     std::fs::create_dir_all(&dir).expect("create open-sort dir");
-    for name in ["OpenSortSmall.opd", "OpenSortMedium.opd", "OpenSortLarge.opd"] {
+    for name in [
+        "OpenSortSmall.opd",
+        "OpenSortMedium.opd",
+        "OpenSortLarge.opd",
+    ] {
         let src = world
             .copy_pinned_fixture(&format!("fixtures/cad/document-opening/{name}"))
             .unwrap_or_else(|e| panic!("copy {name}: {e}"));
@@ -192,7 +196,9 @@ fn lists_part_preview(world: &mut BddWorld) {
 #[given("the Open dialog is open in the MCAD Software as a restored window")]
 fn lists_restored_window(world: &mut BddWorld) {
     ops::ensure_open_dialog_open(world);
-    if let Some(bounds) = crate::steps::shell::live_controls::await_control(world, "dialog", "Open").bounds {
+    if let Some(bounds) =
+        crate::steps::shell::live_controls::await_control(world, "dialog", "Open").bounds
+    {
         world.shell.places_before.insert("Open".to_owned(), bounds);
     }
 }
@@ -217,14 +223,19 @@ fn lists_fills_screen(world: &mut BddWorld) {
         if nw > bw || nh > bh {
             Ok(())
         } else {
-            Err(format!("expected dialog to grow from {bw}x{bh}, got {nw}x{nh}"))
+            Err(format!(
+                "expected dialog to grow from {bw}x{bh}, got {nw}x{nh}"
+            ))
         }
     });
 }
 
 #[then("the file list, navigation pane, preview and bottom actions remain visible")]
 fn lists_all_visible(world: &mut BddWorld) {
-    expect::text_shown(world, &["Look in", "Libraries", "File name", "Open", "Cancel"]);
+    expect::text_shown(
+        world,
+        &["Look in", "Libraries", "File name", "Open", "Cancel"],
+    );
 }
 
 #[when("I restore the Open dialog")]

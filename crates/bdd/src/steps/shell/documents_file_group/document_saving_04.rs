@@ -183,7 +183,9 @@ fn steps_document_closes(world: &mut BddWorld) {
     crate::steps::shell::live_controls::eventually("document closed", || {
         let docs = ops::list_documents(world);
         if closed_id.is_some_and(|id| docs.iter().any(|d| d.id == id)) {
-            Err(format!("expected document {closed_id:?} to close, still in {docs:?}"))
+            Err(format!(
+                "expected document {closed_id:?} to close, still in {docs:?}"
+            ))
         } else {
             Ok(())
         }

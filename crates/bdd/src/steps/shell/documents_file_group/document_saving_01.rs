@@ -75,7 +75,10 @@ fn dialog_navigation_initial_subfolder(world: &mut BddWorld) {
 fn dialog_navigation_proposal_shown(world: &mut BddWorld) {
     ops::ensure_save_as_open(world);
     let val = ops::file_name_value(world);
-    assert!(!val.is_empty(), "expected proposed file name in File name field");
+    assert!(
+        !val.is_empty(),
+        "expected proposed file name in File name field"
+    );
 }
 
 #[when("I open the subfolder")]

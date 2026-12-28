@@ -35,7 +35,10 @@ fn steps_summary_tab(world: &mut BddWorld) {
 
 #[then("fields including Title, Subject, Author, Category and Comments are displayed")]
 fn steps_summary_rows(world: &mut BddWorld) {
-    expect::text_shown(world, &["Title", "Subject", "Author", "Category", "Comments"]);
+    expect::text_shown(
+        world,
+        &["Title", "Subject", "Author", "Category", "Comments"],
+    );
 }
 
 #[when("I choose the Project tab")]

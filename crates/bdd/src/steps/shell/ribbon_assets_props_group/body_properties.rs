@@ -128,12 +128,19 @@ fn displays_black(world: &mut BddWorld) {
         let field =
             crate::steps::shell::live_controls::control(world, "combo box", "Body Appearance")
                 .or_else(|_| {
-                    crate::steps::shell::live_controls::control(world, "list item", "Body Appearance")
+                    crate::steps::shell::live_controls::control(
+                        world,
+                        "list item",
+                        "Body Appearance",
+                    )
                 })?;
         if field.value.contains("Black") {
             Ok(())
         } else {
-            Err(format!("expected Body Appearance containing Black, got {:?}", field.value))
+            Err(format!(
+                "expected Body Appearance containing Black, got {:?}",
+                field.value
+            ))
         }
     });
 }
@@ -186,8 +193,9 @@ fn close_control(world: &mut BddWorld) {
     if let Some(close_btn) = nodes.iter().find(|n| {
         n.role == "button"
             && (n.name == "Close Body Properties" || n.name == "Close")
-            && n.bounds
-                .is_some_and(|[bx, by, _, _]| bx >= px && bx <= px + pw && by >= py && by <= py + 32)
+            && n.bounds.is_some_and(|[bx, by, _, _]| {
+                bx >= px && bx <= px + pw && by >= py && by <= py + 32
+            })
     }) {
         crate::steps::shell::live_controls::click_node(world, close_btn);
     } else {
