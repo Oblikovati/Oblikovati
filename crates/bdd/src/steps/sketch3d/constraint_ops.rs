@@ -111,35 +111,27 @@ pub(super) fn has_constraint(world: &BddWorld, sid: i64, kind: &str) -> bool {
 }
 
 pub(super) fn assert_has_constraint(world: &BddWorld, sid: i64, kind: &str) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-    loop {
-        if has_constraint(world, sid, kind) {
-            return;
-        }
-        if std::time::Instant::now() >= deadline {
-            let found = constraints3d(world, sid);
-            let status = status_text(world);
-            panic!(
-                "expected 3D constraint {kind:?} on sketch {sid}, got {found:?} (status={status:?})"
-            );
-        }
-        std::thread::sleep(std::time::Duration::from_millis(25));
+    let found = crate::wait::wait_for(std::time::Duration::from_millis(600), || {
+        has_constraint(world, sid, kind).then_some(())
+    });
+    if found.is_none() {
+        let constraints = constraints3d(world, sid);
+        let status = status_text(world);
+        panic!(
+            "expected 3D constraint {kind:?} on sketch {sid}, got {constraints:?} (status={status:?})"
+        );
     }
 }
 
 pub(super) fn assert_status_contains(world: &BddWorld, needle: &str) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-    loop {
-        let text = status_text(world);
-        if text.contains(needle) {
-            return;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected status containing {needle:?}, got {text:?}"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(25));
-    }
+    let matched = crate::wait::wait_for(std::time::Duration::from_millis(600), || {
+        status_text(world).contains(needle).then_some(())
+    });
+    assert!(
+        matched.is_some(),
+        "expected status containing {needle:?}, got {:?}",
+        status_text(world)
+    );
 }
 
 /// Status-bar prompts a running 3D Sketch constraint command shows. The host exposes no
@@ -159,18 +151,18 @@ fn command_status_prompts(command: &str) -> &'static [&'static str] {
 
 pub(super) fn assert_command_active(world: &BddWorld, expected: &str) {
     let prompts = command_status_prompts(expected);
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-    loop {
+    let matched = crate::wait::wait_for(std::time::Duration::from_millis(600), || {
         let status = status_text(world);
-        if prompts.iter().any(|p| status.eq_ignore_ascii_case(p)) {
-            return;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected {expected:?} active (status one of {prompts:?}), got status {status:?}"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(25));
-    }
+        prompts
+            .iter()
+            .any(|p| status.eq_ignore_ascii_case(p))
+            .then_some(())
+    });
+    assert!(
+        matched.is_some(),
+        "expected {expected:?} active (status one of {prompts:?}), got status {:?}",
+        status_text(world)
+    );
 }
 
 pub(super) fn search_commands(world: &mut BddWorld, query: &str) {
