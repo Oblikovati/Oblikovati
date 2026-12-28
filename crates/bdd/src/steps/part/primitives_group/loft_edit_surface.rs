@@ -48,6 +48,11 @@ fn saved_options_remain_unchecked(world: &mut BddWorld) {
         .any(|n| n.role == "dialog" && n.name.eq_ignore_ascii_case("Loft"));
     let labels = if is_loft {
         &["Closed Loop", "Merge Tangent Faces"][..]
+    } else if nodes
+        .iter()
+        .any(|n| n.name.eq_ignore_ascii_case("Pin Mini-Toolbar Position"))
+    {
+        &["Pin Mini-Toolbar Position", "Auto Fade"][..]
     } else {
         &["Pin", "Auto Fade"][..]
     };
