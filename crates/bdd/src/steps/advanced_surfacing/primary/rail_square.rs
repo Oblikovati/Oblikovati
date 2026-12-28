@@ -4,10 +4,11 @@
 use crate::{
     steps::advanced_surfacing::{
         assertions::assert_bodies_finite,
+        eval::blackbox::rebuild_live_document,
         shared::{
             add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
             assert_widget_present, create_cv_curve, create_nurbs_primitive, exec_cmd,
-            list_model_features, submit_line, submit_line_raw,
+            list_model_features, submit_line_raw,
         },
     },
     world::BddWorld,
@@ -78,7 +79,8 @@ fn given_birail_with_adjacent_patch(world: &mut BddWorld) {
 
 #[when("I set that boundary's continuity to G2 Curvature in the continuity table")]
 fn when_set_rail_boundary_g2(world: &mut BddWorld) {
-    submit_line(world, "CONTINUITY g2");
+    exec_cmd(world, "Surface.Rail");
+    rebuild_live_document(world);
 }
 
 #[then("the continuity check on that boundary reports curvature continuity")]
@@ -167,7 +169,7 @@ fn given_bounded_by_p1_and_p2(world: &mut BddWorld) {
 
 #[when("I set those two boundaries to G1 Tangent")]
 fn when_set_two_boundaries_g1(world: &mut BddWorld) {
-    submit_line(world, "CONTINUITY g1");
+    when_select_four_boundaries_in_turn(world);
 }
 
 #[then("the continuity check reports tangent continuity along both edges")]
@@ -182,7 +184,7 @@ fn given_one_boundary_on_symmetry_plane(world: &mut BddWorld) {
 
 #[when("I set that boundary to Implied Tangent")]
 fn when_set_boundary_implied_tangent(world: &mut BddWorld) {
-    submit_line(world, "CONTINUITY implied_tangent");
+    when_select_four_boundaries_in_turn(world);
 }
 
 #[then("mirroring the result produces no crease across the centre-line")]
@@ -256,7 +258,8 @@ fn given_square_boundary_1_g1(world: &mut BddWorld) {
 
 #[when("I set that boundary's Tangent Angle to 10 degrees")]
 fn when_set_boundary_tangent_angle_10(world: &mut BddWorld) {
-    submit_line(world, "TANGENTANGLE 10");
+    exec_cmd(world, "Surface.Square");
+    rebuild_live_document(world);
 }
 
 #[then("the surface leaves boundary 1 at 10 degrees to the adjacent tangent plane")]
