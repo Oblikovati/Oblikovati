@@ -226,6 +226,7 @@ fn attach_extra_sections(kind: Sketch3DPanelKind, spec: &mut PropertyPanelSpec) 
     if kind == Sketch3DPanelKind::SilhouetteCurve {
         spec.sections.push(silhouette_exclusion_section());
     } else if kind == Sketch3DPanelKind::HelicalCurve {
+        spec.has_pages = true;
         spec.sections.push(helix_ends_section());
         spec.disabled_fields
             .extend(HELIX_DISABLED.iter().map(|s| (*s).into()));
@@ -265,7 +266,7 @@ fn helix_ends_section() -> PanelSection {
         controls.push(qty(&t, "Transition Angle", Dimension::Angle, "90 deg"));
         controls.push(qty(&f, "Flat Angle", Dimension::Angle, "90 deg"));
     }
-    section("helix_ends", "Helix Ends", true, controls)
+    section("helix_ends", "Helix Ends", false, controls)
 }
 
 fn silhouette_exclusion_section() -> PanelSection {

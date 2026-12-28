@@ -415,6 +415,7 @@ fn helix_table_row(index: usize) -> (String, Vec<PanelControlSpec>) {
 }
 
 fn apply_helix_type_mode(spec: &mut PropertyPanelSpec, mode: &str) -> bool {
+    const SCALARS: &[&str] = &["diameter", "height", "pitch", "revolutions", "taper"];
     let Some(section) = spec.sections.first_mut() else {
         return false;
     };
@@ -422,6 +423,7 @@ fn apply_helix_type_mode(spec: &mut PropertyPanelSpec, mode: &str) -> bool {
         .controls
         .retain(|c| !matches!(c.id(), "helixTable" | "helixAddRow"));
     if mode == "Variable" {
+        section.controls.retain(|c| !SCALARS.contains(&c.id()));
         section.controls.push(helix_variable_table());
         section.controls.push(PanelControlSpec::Button {
             id: "helixAddRow".into(),

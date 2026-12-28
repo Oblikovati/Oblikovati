@@ -1,10 +1,33 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A panel with pages shows one section behind each tab (#4429).
 
-use super::{CustomViewDrawer, PropertyPanelEvent, controls::draw_controls, inputs::FieldStates};
+use super::{
+    CustomViewDrawer, PropertyPanelEvent,
+    controls::{draw_controls, draw_section},
+    inputs::FieldStates,
+};
 use crate::accessible_controls::AccessibleControls as _;
 use imgui::Ui;
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec};
+
+pub(super) fn draw_sections(
+    ui: &Ui,
+    spec: &mut PropertyPanelSpec,
+    selector: &mut Option<String>,
+    mut drawer: Option<CustomViewDrawer<'_>>,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    let mut sections = std::mem::take(&mut spec.sections);
+    let fields = FieldStates::of(spec);
+    if spec.has_pages {
+        draw_pages(ui, &mut sections, &fields, selector, &mut drawer, events);
+    } else {
+        for section in &mut sections {
+            draw_section(ui, section, &fields, selector, &mut drawer, events);
+        }
+    }
+    spec.sections = sections;
+}
 
 pub(super) fn draw_pages(
     ui: &Ui,
@@ -84,7 +107,27 @@ pub(super) fn window_for(spec: &PropertyPanelSpec) -> (&'static str, [f32; 2]) {
     let has_table = controls.any(|control| matches!(control, PanelControlSpec::Table { .. }));
     match has_table && !spec.has_small_tables {
         true => ("table-property-panel", [720., 560.]),
+        false if spec.command_id == "Sketch3D.HelicalCurve" => {
+            ("page-property-panel", [310., 420.])
+        }
         false if spec.has_pages => ("page-property-panel", [620., 420.]),
         false => ("generic-property-panel", [310., 420.]),
     }
+}
+
+pub(super) fn first_selector_id(spec: &PropertyPanelSpec) -> Option<String> {
+    spec.sections
+        .iter()
+        .flat_map(|s| &s.controls)
+        .find_map(|ctrl| match ctrl {
+            PanelControlSpec::Selector { id, .. } => Some(id.clone()),
+            _ => None,
+        })
+}
+
+pub(super) fn spec_has_selector(spec: &PropertyPanelSpec, target: &str) -> bool {
+    spec.sections
+        .iter()
+        .flat_map(|s| &s.controls)
+        .any(|ctrl| matches!(ctrl, PanelControlSpec::Selector { id, .. } if id == target))
 }
