@@ -1,18 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box 2D Sketch `circle-center-point` (circle_center_point_d) Cucumber steps (#4306).
+//! Black-box 2D Sketch `circle-center-point` (circle_center_point_d) Cucumber steps (#4430).
 
-use super::common;
-use crate::steps::expect;
-use crate::steps::sketch::{
-    assertions, measure_tool,
-    pick::{self, Target},
+use super::{
+    super::{
+        dimensions_group::{annotation, round_tool},
+        measure_tool,
+        pick::{self, Target},
+    },
+    common,
 };
+use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the visible dimension and extent return to 8 mm")]
 fn back_to_eight(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    round_tool::has_radius(world, "circle", 4.0);
+    annotation::shown(world, &["8"]);
 }
 
 #[when("I undo once more")]
@@ -23,6 +28,7 @@ fn undo_once_more(world: &mut BddWorld) {
 
 #[then("the 6 mm baseline is restored with the surrounding midpoint line retained")]
 fn baseline_restored(world: &mut BddWorld) {
+    round_tool::has_radius(world, "circle", 3.0);
     assertions::assert_sketch_kind(world, "line", 1);
 }
 
@@ -31,7 +37,7 @@ fn baseline_restored(world: &mut BddWorld) {
 fn pointer_circle(world: &mut BddWorld) {
     common::invoke_tool(world, "Sketch.Circle");
     pick::click(world, Target::At([0.0, 0.0]));
-    pick::click(world, Target::At([1.0, 0.0]));
+    pick::click(world, Target::At([0.6, 0.0]));
 }
 
 #[then("one circle has the selected center and passes through the circumference point")]
@@ -58,7 +64,7 @@ fn select_center(world: &mut BddWorld) {
 
 #[then("the prompt requests a point on the circle")]
 fn asks_for_point(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    expect::status(world, &["Select point on circle"]);
 }
 
 #[then("the MCAD Software returns to Ready without a new circle")]
@@ -75,12 +81,15 @@ fn invoke_circle(world: &mut BddWorld) {
 #[when("I select a center and a distinct circumference point")]
 #[when("the user select a center and a distinct circumference point")]
 fn center_and_edge(world: &mut BddWorld) {
-    common::add_circle(world, [0.0, 0.0], "10 mm");
+    pick::click(world, Target::At([0.0, 0.0]));
+    expect::status(world, &["Select point on circle"]);
+    pick::click(world, Target::At([0.6, 0.0]));
 }
 
 #[then("a circle appears and the command requests another center")]
 fn circle_and_next(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    expect::sketch_has(world, "circle", 1);
+    expect::status(world, &["Select center of circle"]);
 }
 
 #[then("the circle is retained")]
@@ -101,12 +110,12 @@ fn undo(world: &mut BddWorld) {
 
 #[then("the circle is removed")]
 fn circle_removed(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::sketch_has(world, "circle", 0);
 }
 
 #[given("the upper-right center-point circle has been restored by redo")]
 fn restored_upper_circle(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[when("I open Measure and select its circumference")]
@@ -118,38 +127,39 @@ fn measure_circumference(world: &mut BddWorld) {
 
 #[then("Measure displays diameter 8.375 mm and radius 4.187 mm")]
 fn upper_size(world: &mut BddWorld) {
-    expect::text_shown(world, &["diameter", "8.375 mm", "radius", "4.187 mm"]);
+    measure_tool::reports(world, &["Diameter 8.375 mm", "Radius 4.187 mm"]);
 }
 
 #[then("length 26.310 mm and angle 360.00 degrees")]
 fn upper_length(world: &mut BddWorld) {
-    expect::text_shown(world, &["length", "26.310 mm", "angle", "360.00"]);
+    measure_tool::reports(world, &["Length 26.310 mm", "Angle 360.00 deg"]);
 }
 
 #[then("center X 0.000 mm, Y 27.574 mm, Z -85.283 mm")]
 fn upper_center(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports(world, &["Center Point (0.000, 27.574, -85.283) mm"]);
 }
 
 #[when("the user click the same position for its circumference")]
 #[when("the user click the same screen position for its circumference")]
 fn same_position(world: &mut BddWorld) {
-    common::add_point(world, [5.0, 5.0]);
+    pick::click(world, Target::At([0.0, 0.0]));
 }
 
 #[then("Select point on circle remains active")]
 fn still_asking(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    expect::status(world, &["Select point on circle"]);
 }
 
 #[then("the displayed radius is 0.000 mm")]
 fn zero_shown(world: &mut BddWorld) {
-    expect::text_shown(world, &["radius", "0.000 mm"]);
+    expect::field_value(world, "Radius", "0.000 mm");
 }
 
 #[then("no error dialog or new circle appears")]
 fn nothing_appears(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
+    expect::no_dialog_except(world, &["Center Point Circle"]);
+    expect::sketch_has(world, "circle", 0);
 }
 
 #[then("the MCAD Software returns to Ready")]
@@ -161,4 +171,5 @@ fn back_to_ready(world: &mut BddWorld) {
 fn invoked_with_center(world: &mut BddWorld) {
     common::invoke_tool(world, "Sketch.Circle");
     pick::click(world, Target::At([0.0, 0.0]));
+    expect::status(world, &["Select point on circle"]);
 }
