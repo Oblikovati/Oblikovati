@@ -79,8 +79,19 @@ fn a_boundary_patch_fills_the_selected_profile_only() {
         panic!("{:?}", part.last());
     };
     assert_eq!(patch.edge_sets()[0].edges.len(), 4);
-    let tangent = [("edges", selected([&profile])), ("condition", chosen("G1"))];
-    part.assert_panel_refused(Kind::BoundaryPatch, &tangent, "condition");
+    let tangent = [
+        ("edges", selected([&profile])),
+        ("condition", chosen("G1")),
+        ("weight", typed("0.7")),
+    ];
+    part.panel(Kind::BoundaryPatch, &tangent);
+    let Definition::BoundaryPatch(patch) = part.last() else {
+        panic!("{:?}", part.last());
+    };
+    assert_eq!(patch.edge_sets()[0].condition.short_label(), "G1");
+    assert!((patch.edge_sets()[0].weight - 0.7).abs() < 1e-9);
+    let crowned = [("edges", selected([&profile])), ("crown", typed("1 cm"))];
+    part.assert_panel_refused(Kind::BoundaryPatch, &crowned, "crown");
 }
 
 #[test]

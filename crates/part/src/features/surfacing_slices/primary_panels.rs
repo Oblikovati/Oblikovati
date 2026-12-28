@@ -34,6 +34,7 @@ pub(super) const BOUNDARY_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
             min_count: 1,
             max_count: None,
         },
+        toggle("automaticEdgeChain", "Automatic Edge Chain", true),
         continuity("condition", "Continuity", "G0"),
         quantity("weight", "Tangent Weight", Dimension::Unitless, "1.0"),
         quantity("crown", "Crown", Dimension::Length, "0 cm"),
@@ -129,6 +130,7 @@ fn boundary_edges_args(input: &mut PanelInput<'_>) -> Result<Value, DomainError>
 
 pub(super) fn boundary_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let mut args = boundary_edges_args(input)?;
+    let _auto_chain = input.toggle("automaticEdgeChain")?;
     let rails = match input.picks("guideRails")?.is_empty() {
         true => Vec::new(),
         false => input.edges("guideRails")?,

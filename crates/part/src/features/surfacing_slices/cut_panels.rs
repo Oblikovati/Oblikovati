@@ -6,6 +6,7 @@ use super::panel_parts::{
 use crate::{
     feature::surfacing_feature::SurfacingOperation,
     features::{
+        field::note,
         panel_input::{PanelInput, PanelRequest},
         spec::prelude::*,
         wire_helpers::dto::body_selector_token,
@@ -77,22 +78,34 @@ pub(super) const EXTEND_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-pub(super) const STITCH_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "stitch_settings",
-    title: "Stitch",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Selector {
-            id: "surfaces",
-            label: "Surfaces",
-            kind: SelectorKind::Body,
-            min_count: 2,
-            max_count: None,
-        },
-        quantity("tolerance", "Tolerance", Dimension::Length, "0.01 cm"),
-        toggle("maintainAsSurface", "Maintain as Surface", true),
-    ],
-}];
+pub(super) const STITCH_SECTIONS: &[SectionBlueprint] = &[
+    SectionBlueprint {
+        id: "stitch_settings",
+        title: "Stitch",
+        collapsed: false,
+        fields: &[
+            FieldBlueprint::Selector {
+                id: "surfaces",
+                label: "Surfaces",
+                kind: SelectorKind::Body,
+                min_count: 2,
+                max_count: None,
+            },
+            quantity("tolerance", "Tolerance", Dimension::Length, "0.01 cm"),
+            toggle("maintainAsSurface", "Maintain as Surface", true),
+        ],
+    },
+    SectionBlueprint {
+        id: "stitch_analyze",
+        title: "Analyze",
+        collapsed: false,
+        fields: &[
+            toggle("showEdgeConditions", "Show Edge Conditions", false),
+            toggle("showNearTangent", "Show Near Tangent", false),
+            note("freeEdges", "Free Edges"),
+        ],
+    },
+];
 
 pub(super) fn trim_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let mut args = cutting_tool(input)?;
@@ -143,6 +156,7 @@ pub(super) fn stitch_request(input: &mut PanelInput<'_>) -> Result<PanelRequest,
         .iter()
         .map(|key| hex_key(key))
         .collect();
+    input.not_applicable(&["showEdgeConditions", "showNearTangent", "freeEdges"]);
     let args = json!({
         "targetBodyKeys": bodies,
         "tolerance": input.expression("tolerance")?,
