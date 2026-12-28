@@ -35,24 +35,35 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Enter is OK for the open tool panel. A sketch tool has its own Enter for a typed size, and
     /// a text field, a menu, or a different button of the panel keeps the key.
     fn try_confirm_panel(&mut self, key: ViewportPhysicalKey) -> bool {
-        let is_enter = matches!(
+        if !matches!(
             key,
             ViewportPhysicalKey::Enter | ViewportPhysicalKey::KeypadEnter
-        );
-        let mut widgets = self.frame.accessible_widgets.iter();
-        let on_other_button =
-            widgets.any(|it| it.focused && ["Apply", "Cancel"].contains(&it.label.as_str()));
-        let is_busy = self.frame.want_text_input || self.frame.popup_open || on_other_button;
-        if is_enter && !is_busy && self.finish_sheet_points() {
-            return true;
-        }
-        let has_panel =
-            self.shell.property_panel().is_open() && self.active_sketch_tool().is_none();
-        if !is_enter || is_busy || !has_panel {
+        ) {
             return false;
         }
-        self.handle_property_panel_event(&PropertyPanelEvent::Ok);
-        true
+        if !self.frame.popup_open && self.has_typed_dynamic_sketch3d_input() {
+            self.commit_sketch3d_panel(true);
+            return true;
+        }
+        if self.confirm_panel_blocked() {
+            return false;
+        }
+        self.finish_sheet_points() || self.confirm_open_panel_ok()
+    }
+
+    fn confirm_panel_blocked(&self) -> bool {
+        let on_other = self
+            .frame
+            .accessible_widgets
+            .iter()
+            .any(|it| it.focused && ["Apply", "Cancel"].contains(&it.label.as_str()));
+        self.frame.want_text_input || self.frame.popup_open || on_other
+    }
+
+    fn confirm_open_panel_ok(&mut self) -> bool {
+        let open = self.shell.property_panel().is_open() && self.active_sketch_tool().is_none();
+        open.then(|| self.handle_property_panel_event(&PropertyPanelEvent::Ok))
+            .is_some()
     }
 
     pub(super) fn build_router_context(&self) -> RouterContext {

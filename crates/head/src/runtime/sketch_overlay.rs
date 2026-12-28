@@ -43,6 +43,35 @@ impl SketchOverlayState {
             .flat_map(|item| item.primitive.model_points())
             .collect()
     }
+
+    /// Distinct sketch IDs whose sampled overlay geometry has a point within `tol_sq` of `at`.
+    pub(super) fn sketch_ids_near(&self, at: [f64; 3], tol_sq: f64) -> Vec<u64> {
+        let palette = SketchOverlayPalette::default();
+        let Some(batch) = self
+            .sampler
+            .as_ref()
+            .and_then(|s| s.sample(BOUNDS_DEFLECTION, &palette).ok())
+        else {
+            return Vec::new();
+        };
+        let mut ids = Vec::new();
+        for item in batch.items {
+            if let Some((sid, _)) = item.entity_key
+                && primitive_near(&item.primitive, at, tol_sq)
+                && !ids.contains(&sid)
+            {
+                ids.push(sid);
+            }
+        }
+        ids
+    }
+}
+
+fn primitive_near(primitive: &SketchRenderPrimitive, at: [f64; 3], tol_sq: f64) -> bool {
+    primitive
+        .model_points()
+        .into_iter()
+        .any(|p| (0..3).map(|i| (p[i] - at[i]).powi(2)).sum::<f64>() <= tol_sq)
 }
 
 /// One document state in the form that the viewport reads.

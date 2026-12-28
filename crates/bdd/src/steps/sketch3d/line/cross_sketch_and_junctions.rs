@@ -47,7 +47,7 @@ fn line_active_with_first_point(world: &mut BddWorld) {
 
 #[when("the user clicks the visible curve endpoint as the second point")]
 fn click_visible_curve_endpoint(world: &mut BddWorld) {
-    click_viewport(world, 30, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [3.0, 0.0, 0.0]);
 }
 
 #[then("the accepted straight segment ends at the visible curve endpoint")]
@@ -132,7 +132,8 @@ fn activate_3d_sketch3_top_view(world: &mut BddWorld) {
 #[given("the user starts Line and opens the shared point candidate list at (-20, -12.5, 20) mm")]
 fn open_shared_point_candidates(world: &mut BddWorld) {
     click_control(world, "Line");
-    click_viewport(world, 0, 0);
+    assert_widget_visible(world, "3D Line");
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [-2.0, -1.25, 2.0]);
     click_control(world, "Show candidates");
 }
 
@@ -148,8 +149,11 @@ fn preview_starts_at_2d_point(world: &mut BddWorld) {
 
 #[then("an accepted straight segment extends from the selected 2D sketch point")]
 fn segment_extends_from_2d_point(world: &mut BddWorld) {
+    let ok = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+        (entities(world).len() > world.sketch.entity_count).then_some(())
+    });
     assert!(
-        entities(world).len() > world.sketch.entity_count,
+        ok.is_some(),
         "expected new 3D line segment extending from 2D sketch point"
     );
 }
@@ -242,7 +246,7 @@ fn enable_snap_and_infer(world: &mut BddWorld) {
 fn start_line_choose_interior(world: &mut BddWorld) {
     click_control(world, "Line");
     assert_widget_visible(world, "3D Line");
-    click_viewport(world, 20, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [3.0, 0.0, 0.0]);
 }
 
 #[when("the user chooses a distinct second location and presses Escape")]
@@ -279,7 +283,7 @@ fn new_start_coincident_to_existing(world: &mut BddWorld) {
 #[when("the user shows geometric constraints and clicks the junction")]
 fn show_constraints_and_click_junction(world: &mut BddWorld) {
     crate::steps::sketch3d::show_constraints::set_all_marks(world, true);
-    click_viewport(world, 20, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [3.0, 0.0, 0.0]);
 }
 
 #[then("the captured list contains a Constraint, a Point, and two Curve candidates")]
@@ -356,7 +360,8 @@ fn start_line_and_click_junction(world: &mut BddWorld) {
         return crate::steps::sketch::start_line_at_junction(world);
     }
     click_control(world, "Line");
-    click_viewport(world, 20, 0);
+    assert_widget_visible(world, "3D Line");
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [3.0, 0.0, 0.0]);
 }
 
 #[then("a pending line preview and dynamic length input are visible")]

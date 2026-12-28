@@ -45,6 +45,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     .map_err(WorkspaceError::Invalid)
             })
             .map_err(|e| e.to_string())?;
+        self.maybe_infer_line_coincident(kind, picks, &replies);
         Ok(commit_text(kind, &replies))
     }
 
@@ -269,7 +270,10 @@ fn build_transform_batch(
     Ok(vec![encode_wire_cmd(METHOD_SKETCH3_D_TRANSFORM, &args)?])
 }
 
-fn encode_wire_cmd<T: Serialize>(method: &str, args: &T) -> Result<(String, Vec<u8>), String> {
+pub(super) fn encode_wire_cmd<T: Serialize>(
+    method: &str,
+    args: &T,
+) -> Result<(String, Vec<u8>), String> {
     let json = serde_json::to_vec(args).map_err(|e| {
         format!("encode {method}: {e} (expected valid JSON-serializable wire args)")
     })?;

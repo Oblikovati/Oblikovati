@@ -42,7 +42,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// End what waits for an answer before all other work.
     fn escape_question(&mut self) -> bool {
-        self.dismiss_constraint_dialog()
+        self.frame.sheet_notice.take().is_some()
+            || self.dismiss_constraint_dialog()
             || self.close_viewport_menu()
             || self.shell.close_temporary_ribbon_group()
             || self.cancel_drawing_prompt()
@@ -70,6 +71,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.end_spatial_relation()
             || self.end_spatial_edit()
             || self.close_spatial_pick_list()
+            || self.clear_spatial_panel_pick_cue(Sketch3DPanelKind::Arc)
             || self.end_spatial_marks()
     }
 
@@ -126,6 +128,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn is_in_equation_field(&self) -> bool {
         let panel = self.active_sketch3d_panel();
         self.frame.want_text_input && panel == Some(Sketch3DPanelKind::EquationCurve)
+    }
+
+    /// Create Silhouette Curve stays open on keyboard Escape; only Cancel closes it (#4431).
+    pub(super) fn keeps_panel_open_on_escape(&self) -> bool {
+        self.active_sketch3d_panel() == Some(Sketch3DPanelKind::SilhouetteCurve)
     }
 
     fn try_cancel_doc_or_part_panel(&mut self) -> bool {

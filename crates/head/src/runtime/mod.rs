@@ -94,6 +94,7 @@ mod shell_panel_apply;
 mod shell_panel_apply_assets;
 mod shell_panels;
 mod shown_sheets;
+mod sketch3d_line_helpers;
 mod sketch3d_panels;
 mod sketch3d_panels_commit;
 mod sketch3d_panels_helpers;

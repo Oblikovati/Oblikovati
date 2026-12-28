@@ -226,7 +226,8 @@ fn straight_segment_visible(world: &mut BddWorld) {
     });
     assert!(
         ok.is_some(),
-        "expected at least one 3D line segment in the sketch"
+        "expected at least one 3D line segment in the sketch (status={:?})",
+        crate::steps::sketch3d::shared_live::status_text(world)
     );
 }
 
@@ -304,9 +305,13 @@ fn ortho_guides_state(world: &mut BddWorld) {
 
 #[then("two connected straight segments remain visible in the sketch")]
 fn two_connected_segments_visible(world: &mut BddWorld) {
-    assert_eq!(
+    let ok = crate::wait::wait_for(std::time::Duration::from_millis(800), || {
+        (count_kind(world, SKETCH3_D_ENTITY_LINE.0.as_ref()) == 2).then_some(())
+    });
+    assert!(
+        ok.is_some(),
+        "expected 2 connected 3D line segments, got {} (status={:?})",
         count_kind(world, SKETCH3_D_ENTITY_LINE.0.as_ref()),
-        2,
-        "expected 2 connected 3D line segments"
+        crate::steps::sketch3d::shared_live::status_text(world)
     );
 }

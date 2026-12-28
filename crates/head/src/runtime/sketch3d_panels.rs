@@ -316,6 +316,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if keep_open {
             self.reset_sketch3d_panel_selectors();
             self.reset_dynamic_fields(kind);
+            if dynamic::is_continuous_sketch3d_tool(kind) {
+                let _ = self
+                    .workspace
+                    .start_command_in_repl(kind.command_id(), ToolLaunchMode::Create);
+            }
         } else {
             self.frame.sketch3d_selector_explicit = false;
             self.shell.close_property_panel();

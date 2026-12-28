@@ -244,6 +244,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } else if kind == Sketch3DPanelKind::Point {
             self.maybe_focus_point_dynamic_x(kind);
         } else if kind == Sketch3DPanelKind::Arc {
+            self.note_panel_point_pick(Sketch3DPanelKind::Arc);
             self.status_message = self.arc_status_after_pick(0).into();
             self.workspace.set_status_text(&self.status_message);
         }
