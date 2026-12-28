@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Domain-specific black-box wire and AccessKit verification helpers for `steps/shell/` (#4429).
 
-use crate::{
-    a11y::collect_accessible_text, steps::shell::live_controls::await_control, world::BddWorld,
-};
+use crate::{a11y::collect_accessible_text, world::BddWorld};
 use oblikovati_api::{json::EmptyObject, types::ProjectionTypeEnum, wire::DocumentInfo};
 
 /// Assert the ribbon tab `tab_name` is selected in the live AccessKit tree.
 pub(crate) fn ribbon_tab_selected(world: &BddWorld, tab_name: &str) {
-    let tab = await_control(world, "tab", tab_name);
-    assert!(
-        tab.checked,
-        "ribbon tab {tab_name:?}: expected selected/checked, got {tab:?}"
-    );
+    crate::steps::shell::live_controls::eventually("ribbon tab selected", || {
+        let tab = crate::steps::shell::live_controls::control(world, "tab", tab_name)?;
+        if tab.checked {
+            Ok(())
+        } else {
+            Err(format!(
+                "ribbon tab {tab_name:?}: expected selected/checked, got {tab:?}"
+            ))
+        }
+    });
 }
 
 /// Assert the live wire ribbon exposes every panel name in `panels`.
@@ -42,30 +45,40 @@ pub(crate) fn ribbon_has_panels(world: &BddWorld, panels: &[&str]) {
 
 /// Assert the wire selection count equals `expected`.
 pub(crate) fn selection_count(world: &BddWorld, expected: i64) {
-    let sel = world
-        .client()
-        .expect("wire client")
-        .model()
-        .selection()
-        .expect("model.selection");
-    assert_eq!(
-        sel.count, expected,
-        "model.selection: expected {expected} selected item(s), got {sel:?}"
-    );
+    crate::steps::shell::live_controls::eventually("model.selection count", || {
+        let sel = world
+            .client()
+            .map_err(|e| format!("{e:?}"))?
+            .model()
+            .selection()
+            .map_err(|e| format!("model.selection: {e:?}"))?;
+        if sel.count == expected {
+            Ok(())
+        } else {
+            Err(format!(
+                "model.selection: expected {expected} selected item(s), got {sel:?}"
+            ))
+        }
+    });
 }
 
 /// Assert at least `min` items are selected in the live model.
 pub(crate) fn selection_at_least(world: &BddWorld, min: i64) {
-    let sel = world
-        .client()
-        .expect("wire client")
-        .model()
-        .selection()
-        .expect("model.selection");
-    assert!(
-        sel.count >= min,
-        "model.selection: expected >= {min} selected item(s), got {sel:?}"
-    );
+    crate::steps::shell::live_controls::eventually("model.selection at least", || {
+        let sel = world
+            .client()
+            .map_err(|e| format!("{e:?}"))?
+            .model()
+            .selection()
+            .map_err(|e| format!("model.selection: {e:?}"))?;
+        if sel.count >= min {
+            Ok(())
+        } else {
+            Err(format!(
+                "model.selection: expected >= {min} selected item(s), got {sel:?}"
+            ))
+        }
+    });
 }
 
 /// Assert the active document's model tree root name contains `needle`.
@@ -280,19 +293,25 @@ pub(crate) fn camera_zoomed_in(world: &BddWorld) {
         .shell
         .cameras_before_navigation
         .last()
-        .expect("camera before zoom must be recorded");
-    let now = world
-        .client()
-        .expect("wire client")
-        .view()
-        .camera()
-        .expect("view.getCamera");
-    let before_dist = camera_distance(before);
-    let now_dist = camera_distance(&now);
-    assert!(
-        now_dist.is_finite() && now_dist < before_dist - 1e-6,
-        "view.getCamera: expected zoom-in distance < {before_dist}, got {now_dist}"
-    );
+        .expect("camera before zoom must be recorded")
+        .clone();
+    let before_dist = camera_distance(&before);
+    crate::steps::shell::live_controls::eventually("view.getCamera zoom-in", || {
+        let now = world
+            .client()
+            .map_err(|e| format!("{e:?}"))?
+            .view()
+            .camera()
+            .map_err(|e| format!("view.getCamera: {e:?}"))?;
+        let now_dist = camera_distance(&now);
+        if now_dist.is_finite() && now_dist < before_dist - 1e-6 {
+            Ok(())
+        } else {
+            Err(format!(
+                "view.getCamera: expected zoom-in distance < {before_dist}, got {now_dist}"
+            ))
+        }
+    });
 }
 
 /// Assert the camera viewing direction changed relative to the recorded pre-input camera.
@@ -301,20 +320,26 @@ pub(crate) fn camera_orientation_changed(world: &BddWorld) {
         .shell
         .cameras_before_navigation
         .last()
-        .expect("camera before rotation must be recorded");
-    let now = world
-        .client()
-        .expect("wire client")
-        .view()
-        .camera()
-        .expect("view.getCamera");
-    let a = camera_unit_dir(before);
-    let b = camera_unit_dir(&now);
-    let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    assert!(
-        dot < 1.0 - 1e-4,
-        "view.getCamera: expected camera orientation to change, before={a:?} now={b:?}"
-    );
+        .expect("camera before rotation must be recorded")
+        .clone();
+    let a = camera_unit_dir(&before);
+    crate::steps::shell::live_controls::eventually("view.getCamera orientation change", || {
+        let now = world
+            .client()
+            .map_err(|e| format!("{e:?}"))?
+            .view()
+            .camera()
+            .map_err(|e| format!("view.getCamera: {e:?}"))?;
+        let b = camera_unit_dir(&now);
+        let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        if dot < 1.0 - 1e-4 {
+            Ok(())
+        } else {
+            Err(format!(
+                "view.getCamera: expected camera orientation to change, before={a:?} now={b:?}"
+            ))
+        }
+    });
 }
 
 /// Assert the camera viewing direction returned to the recorded pre-input camera.

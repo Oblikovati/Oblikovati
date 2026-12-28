@@ -273,20 +273,26 @@ pub(crate) fn assert_ribbon_populated(world: &BddWorld) {
 
 /// Assert the live status bar mentions one of `terms` (case-insensitive).
 pub(crate) fn assert_status_contains_any(world: &BddWorld, terms: &[&str], context: &str) {
-    let status = world
-        .client()
-        .expect("wire client")
-        .status()
-        .text()
-        .expect("status.getText should succeed")
-        .text;
-    let lower = status.to_ascii_lowercase();
-    assert!(
-        terms
+    crate::steps::shell::live_controls::eventually(context, || {
+        let status = world
+            .client()
+            .map_err(|e| format!("{e:?}"))?
+            .status()
+            .text()
+            .map_err(|e| format!("status.getText: {e:?}"))?
+            .text;
+        let lower = status.to_ascii_lowercase();
+        if terms
             .iter()
-            .any(|t| lower.contains(&t.to_ascii_lowercase())),
-        "{context}: expected status text to mention one of {terms:?}, got {status:?}"
-    );
+            .any(|t| lower.contains(&t.to_ascii_lowercase()))
+        {
+            Ok(())
+        } else {
+            Err(format!(
+                "{context}: expected status text to mention one of {terms:?}, got {status:?}"
+            ))
+        }
+    });
 }
 
 pub(crate) fn assert_table_in_a11y(world: &BddWorld, step: &Step) {
