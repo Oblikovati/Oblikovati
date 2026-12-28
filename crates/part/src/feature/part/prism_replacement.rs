@@ -141,7 +141,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         self.commit_split_replaced_body(slot, feature, results)
     }
 
-    fn commit_split_replaced_body(
+    pub(super) fn commit_split_replaced_body(
         &mut self,
         slot: BodySlot,
         feature: FeatureId,

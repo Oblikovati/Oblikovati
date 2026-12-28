@@ -79,7 +79,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         require_available(recipe.compute_method)?;
         let (base, occ) = self.resolve_circular_occurrences(snapshot, backend, definition)?;
         self.trace_occurrences(backend, (feature, &recipe.sources), &occ, None);
-        self.dispatch_circular_pattern(snapshot, backend, feature, definition, (base, occ))
+        self.dispatch_circular_pattern((snapshot, backend), feature, definition, (base, occ))
     }
 
     fn resolve_circular_occurrences(
@@ -100,22 +100,22 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
 
     fn dispatch_circular_pattern(
         &mut self,
-        snap: &DocumentSnapshot,
-        backend: &mut PartKernelEvaluator<'_>,
-        feat: FeatureId,
+        (s, b): (&DocumentSnapshot, &mut PartKernelEvaluator<'_>),
+        f: FeatureId,
         def: &CircularPatternDefinition,
         (base, occ): CircularResolved,
     ) -> Result<(), EvalFail> {
         use CircularSourceGroup as G;
-        let (recipe, srcs) = (def.recipe(), &def.recipe().sources);
-        let group = classify_circular_sources(snap, srcs);
+        let (r, srcs) = (def.recipe(), &def.recipe().sources);
+        let group = classify_circular_sources(s, srcs);
         if !matches!(group, G::Single) {
-            require_base_point(recipe.orientation, base)?;
+            require_base_point(r.orientation, base)?;
         }
         match group {
-            G::Prisms => self.evaluate_circular_prisms(snap, backend, feat, srcs, &occ),
-            G::Tools => self.evaluate_circular_tools(snap, backend, feat, srcs, &occ),
-            G::Single => self.evaluate_circular_single(snap, backend, feat, recipe, (base, occ)),
+            G::Prisms => self.evaluate_circular_prisms(s, b, f, srcs, &occ),
+            G::Single => self.evaluate_circular_single(s, b, f, r, (base, occ)),
+            G::Tools => self.evaluate_circular_tools(s, b, f, srcs, &occ, false),
+            G::SolidBodies => self.evaluate_circular_tools(s, b, f, srcs, &occ, true),
         }
     }
 
@@ -126,13 +126,14 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         feature: FeatureId,
         source_ids: &[FeatureId],
         occurrences: &[ExtrusionPatternOccurrence],
+        solid_mode: bool,
     ) -> Result<(), EvalFail> {
         let req = ToolPatternEvalRequest {
             feature,
             source_ids,
             occurrences,
             boundary: None,
-            solid_mode: false,
+            solid_mode,
         };
         self.evaluate_tool_pattern_sources(snapshot, backend, req)
     }
@@ -241,9 +242,14 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         let labels = ("extrusion pattern", "circular pattern");
         let (slot, keys, prisms) =
             self.resolve_pattern_prism_sources(snapshot, backend, sources, labels.0, labels.1)?;
-        let res = backend.evaluate_extrusion_pattern(feature, &self.bodies[&slot], &prisms, occ)?;
-        verify_body_keys(backend, &res, &keys)?;
-        self.commit_replaced_body(slot, feature, res)
+        let mut res =
+            backend.evaluate_extrusion_pattern_multi(feature, &self.bodies[&slot], &prisms, occ)?;
+        if res.len() > 1 {
+            return self.commit_split_replaced_body(slot, feature, res);
+        }
+        let one = res.remove(0);
+        verify_body_keys(backend, &one, &keys)?;
+        self.commit_replaced_body(slot, feature, one)
     }
 
     pub(super) fn resolve_pattern_prism_sources<'a>(
@@ -287,16 +293,30 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
 }
 
 enum CircularSourceGroup {
+    SolidBodies,
     Prisms,
     Tools,
     Single,
+}
+
+fn is_standalone_solid_source(def: &PartFeatureDefinition) -> bool {
+    use PartFeatureDefinition as D;
+    match def {
+        D::SketchPrism(p) => p.boolean_target().is_none() && !p.is_auto_boolean(),
+        D::SketchRevolve(r) => r.boolean_target().is_none(),
+        D::SketchSweep(s) => s.boolean_target().is_none(),
+        D::Mirror(m) => m.mode() == crate::feature::mirror::MirrorMode::Solid,
+        _ => false,
+    }
 }
 
 fn classify_circular_sources(
     snapshot: &DocumentSnapshot,
     sources: &[FeatureId],
 ) -> CircularSourceGroup {
-    if all_sources_match(snapshot, sources, |d| {
+    if all_sources_match(snapshot, sources, is_standalone_solid_source) {
+        CircularSourceGroup::SolidBodies
+    } else if all_sources_match(snapshot, sources, |d| {
         matches!(d, PartFeatureDefinition::SketchPrism(_))
     }) {
         CircularSourceGroup::Prisms

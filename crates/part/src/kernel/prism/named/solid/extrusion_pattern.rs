@@ -23,6 +23,7 @@ struct ExtrusionPatternBatch<'a> {
     body_parent: &'a [u8],
     allow_unchanged_cut: bool,
     current: NamedSolid,
+    extra_bodies: Vec<NamedSolid>,
     tools: Vec<BooleanTool>,
     operation: PrismBoolean,
 }
@@ -53,14 +54,50 @@ impl CertifiedNamedSolidEvaluator<'_> {
         sources: &[PatternPrismSource<'_>],
         occurrences: &[ExtrusionPatternOccurrence],
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let mut solids =
+            self.evaluate_named_extrusion_pattern_multi(feature, body, sources, occurrences)?;
+        Ok(solids.remove(0))
+    }
+
+    pub(crate) fn evaluate_extrusion_pattern_multi(
+        &mut self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        sources: &[PatternPrismSource<'_>],
+        occurrences: &[ExtrusionPatternOccurrence],
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        self.record_evaluation();
+        self.evaluate_named_extrusion_pattern_multi(feature, body, sources, occurrences)
+    }
+
+    pub(super) fn evaluate_named_extrusion_pattern_multi(
+        &mut self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        sources: &[PatternPrismSource<'_>],
+        occurrences: &[ExtrusionPatternOccurrence],
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         if occurrences.is_empty() {
-            return Ok(body.clone());
+            return Ok(vec![body.clone()]);
         }
         let body_parent = self.body_parent_key(body)?;
         let seeds = self.evaluate_extrusion_pattern_seeds(feature, sources)?;
         let mut batch = start_pattern_batch(feature, body, sources, occurrences, &body_parent)?;
         self.run_pattern_occurrences(&mut batch, sources, &seeds, occurrences)?;
-        self.verify_and_return(body, batch.current)
+        self.finalize_pattern_batch(body, batch)
+    }
+
+    fn finalize_pattern_batch(
+        &self,
+        body: &NamedSolid,
+        batch: ExtrusionPatternBatch<'_>,
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        if batch.extra_bodies.is_empty() {
+            return Ok(vec![self.verify_and_return(body, batch.current)?]);
+        }
+        let mut out = vec![batch.current];
+        out.extend(batch.extra_bodies);
+        Ok(out)
     }
 
     pub(super) fn body_parent_key(
@@ -189,14 +226,29 @@ impl CertifiedNamedSolidEvaluator<'_> {
         if batch.tools.is_empty() {
             return Ok(());
         }
-        batch.current = self.apply_pattern_tools_with_mode(
+        let tools = std::mem::take(&mut batch.tools);
+        if batch.operation == PrismBoolean::Cut && batch.allow_unchanged_cut {
+            let (f, cur, par) = (batch.feature, &batch.current, batch.body_parent);
+            batch.current = self.apply_tolerant_cut_tools(f, cur, tools, par)?;
+            return Ok(());
+        }
+        self.flush_split_boolean_batch(batch, tools)
+    }
+
+    fn flush_split_boolean_batch(
+        &self,
+        batch: &mut ExtrusionPatternBatch<'_>,
+        tools: Vec<BooleanTool>,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        let (f, cur, op, par) = (
             batch.feature,
             &batch.current,
-            std::mem::take(&mut batch.tools),
             batch.operation,
             batch.body_parent,
-            batch.allow_unchanged_cut,
-        )?;
+        );
+        let mut solids = self.apply_batch_boolean_tools_multi(f, cur, tools, op, par)?;
+        batch.current = solids.remove(0);
+        batch.extra_bodies.extend(solids);
         Ok(())
     }
 
@@ -227,6 +279,40 @@ impl CertifiedNamedSolidEvaluator<'_> {
             return self.apply_tolerant_cut_tools(feature, body, tools, body_parent);
         }
         self.apply_batch_boolean_tools(feature, body, tools, operation, body_parent)
+    }
+
+    fn apply_batch_boolean_tools_multi(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        tools: Vec<BooleanTool>,
+        operation: PrismBoolean,
+        body_parent: &[u8],
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        let size = tools.len();
+        let fail = |cause| pattern_failure(feature, format!("{size} {operation} tools: {cause}"));
+        let named = body
+            .pattern_boolean_tools(self.history, self.document, tools, operation)
+            .map_err(fail)?
+            .with_body_parent(body_parent)
+            .name_boolean_topologies(self.history, self.document, feature)
+            .map_err(fail)?;
+        self.finalize_pattern_topologies(body, named)
+    }
+
+    fn finalize_pattern_topologies(
+        &self,
+        body: &NamedSolid,
+        mut named: Vec<BlendNamedTopology>,
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        if named.len() == 1 {
+            let one = NamedSolid::Derived(Box::new(named.remove(0)));
+            return Ok(vec![self.verify_and_return(body, one)?]);
+        }
+        Ok(named
+            .into_iter()
+            .map(|n| NamedSolid::Derived(Box::new(n)))
+            .collect())
     }
 
     fn apply_batch_boolean_tools(
@@ -314,12 +400,12 @@ fn start_pattern_batch<'a>(
     let first = sources
         .first()
         .ok_or_else(|| pattern_failure(feature, "expected a source extrusion".into()))?;
-    let allow_unchanged_cut = all_reflections(occurrences);
     Ok(ExtrusionPatternBatch {
         feature,
         body_parent,
-        allow_unchanged_cut,
+        allow_unchanged_cut: all_reflections(occurrences),
         current: body.clone(),
+        extra_bodies: Vec::new(),
         tools: Vec::new(),
         operation: first.operation,
     })

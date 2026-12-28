@@ -10,6 +10,7 @@ struct BooleanRunContext<'a> {
     tools: Vec<BooleanTool>,
     kind: PrismBoolean,
     operation: &'a str,
+    allow_split: bool,
 }
 
 impl NamedSolid {
@@ -28,6 +29,7 @@ impl NamedSolid {
             tools,
             kind,
             operation: &operation,
+            allow_split: matches!(kind, PrismBoolean::Cut | PrismBoolean::Intersect),
         };
         self.boolean_tools_with_properties(run)
             .map_err(|failure| failure.to_string())
@@ -41,6 +43,27 @@ impl NamedSolid {
         kind: PrismBoolean,
     ) -> Result<BlendCandidate, String> {
         self.boolean_tools(history, document, tools, kind, &format!("extrude {kind}"))
+            .map_err(|failure| failure.to_string())
+    }
+
+    pub(in crate::kernel::prism::named) fn pattern_boolean_tools(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        tools: Vec<BooleanTool>,
+        kind: PrismBoolean,
+    ) -> Result<BlendCandidate, String> {
+        let operation = format!("extrude {kind}");
+        let run = BooleanRunContext {
+            history,
+            document,
+            tools,
+            kind,
+            operation: &operation,
+            allow_split: true,
+        };
+        self.boolean_tools_with_properties(run)
+            .map(|(candidate, _)| candidate)
             .map_err(|failure| failure.to_string())
     }
 
@@ -58,6 +81,7 @@ impl NamedSolid {
             tools,
             kind,
             operation,
+            allow_split: matches!(kind, PrismBoolean::Cut | PrismBoolean::Intersect),
         };
         self.boolean_tools_with_properties(run)
             .map(|(candidate, _)| candidate)
@@ -102,7 +126,7 @@ fn run_boolean_tools_with_properties(
         operation: run.operation,
         cached_before,
         cached_face_volumes,
-        allow_split: matches!(run.kind, PrismBoolean::Cut | PrismBoolean::Intersect),
+        allow_split: run.allow_split,
     })
 }
 
