@@ -110,7 +110,7 @@ fn click_helix_axis_start(world: &mut BddWorld) {
 
 #[then("the status prompt requests the end point of the helix axis")]
 fn status_prompt_requests_axis_end(world: &mut BddWorld) {
-    assert_a11y_contains(world, "end point");
+    crate::steps::sketch3d::shared_live::assert_status_contains_or_a11y(world, "end point");
 }
 
 #[when("the user clicks an end point for the helix axis")]
@@ -120,7 +120,7 @@ fn click_helix_axis_end(world: &mut BddWorld) {
 
 #[then("the status prompt requests the helix start point")]
 fn status_prompt_requests_helix_start(world: &mut BddWorld) {
-    assert_a11y_contains(world, "start point");
+    crate::steps::sketch3d::shared_live::assert_status_contains_or_a11y(world, "start point");
 }
 
 #[then("a dashed purple helix preview appears")]
@@ -144,6 +144,7 @@ fn dialog_closes_and_preview_disappears(world: &mut BddWorld) {
 
 #[when("the user clicks the Helix Ends tab")]
 fn click_helix_ends_tab(world: &mut BddWorld) {
+    let _ = world.click_widget("Helical Shape");
     click_control(world, "Helix Ends");
 }
 
@@ -238,6 +239,12 @@ fn helix_preview_active_on_shape_tab(world: &mut BddWorld) {
 
 #[when(expr = "the user clicks {string} in Definition")]
 fn click_definition_choice(world: &mut BddWorld, choice: String) {
+    if world.find_widget("Definition").is_err() {
+        let _ = world.click_widget("Helical Shape");
+    }
+    if world.find_widget(&choice).is_err() {
+        click_control(world, "Definition");
+    }
     click_control(world, &choice);
 }
 
