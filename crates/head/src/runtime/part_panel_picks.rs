@@ -133,10 +133,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let field = self
             .selector_for_click()
             .ok_or("the open panel has no selection field")?;
+        if field.kind == SelectorKind::Profile && self.try_start_sketch_for_profile_plane(row)? {
+            return Ok(());
+        }
         let item = self.workspace.row_item(field.kind, row);
         let item = item.map_err(|cause| cause.to_string())?;
         self.status_message = self.toggle_item(&field, item);
         Ok(())
+    }
+
+    /// Selecting a plane for a Profile selector in a part with no sketches enters 2D sketch
+    /// creation on that plane and remembers the panel to reopen on Finish Sketch (#4432).
+    fn try_start_sketch_for_profile_plane(&mut self, row: &str) -> Result<bool, String> {
+        let Some(plane) = sketch_plane_from_browser_row(row) else {
+            return Ok(false);
+        };
+        let has_no_sketches = self
+            .workspace
+            .active_document()
+            .and_then(|doc| doc.as_part())
+            .is_some_and(|part| part.document().sketches().sketches().is_empty());
+        if !has_no_sketches {
+            return Ok(false);
+        }
+        let pending = self.active_part_panel();
+        let _ = self.cancel_part_panel();
+        self.frame.pending_part_panel = pending;
+        self.start_sketch_on_plane(plane)?;
+        Ok(true)
     }
 
     /// A new panel starts with the items that were selected before the command. Each item goes to
@@ -381,4 +405,14 @@ pub(super) const fn kind_name(kind: SelectorKind) -> &'static str {
 fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
     let [x, y, z] = std::array::from_fn(|i| a[i] - b[i]);
     x.hypot(y).hypot(z)
+}
+
+fn sketch_plane_from_browser_row(row: &str) -> Option<&str> {
+    match row.trim() {
+        "origin/plane/xy" | "XY Plane" | "XY" => Some("XY"),
+        "origin/plane/xz" | "XZ Plane" | "XZ" => Some("XZ"),
+        "origin/plane/yz" | "YZ Plane" | "YZ" => Some("YZ"),
+        other if other.starts_with("plane/") => Some(other),
+        _ => None,
+    }
 }

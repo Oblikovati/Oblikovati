@@ -226,12 +226,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn finish_active_sketch_shell_action(&mut self) {
+        let finished_sketch = self.active_sketch();
         let left = self.leave_edited_sketch();
         self.frame.sketch_move = None;
         self.clear_sketch_operation_prompts();
         drop(self.workspace.escape_command_line());
         self.shell.close_property_panel();
-        self.status_message = left.err().unwrap_or_else(|| "Finished sketch".into());
+        match left {
+            Err(err) => {
+                self.frame.pending_part_panel = None;
+                self.status_message = err;
+            }
+            Ok(()) => self.reopen_pending_part_panel(finished_sketch),
+        }
+    }
+
+    fn reopen_pending_part_panel(
+        &mut self,
+        sketch: Option<oblikovati_foundation::DocumentSketchId>,
+    ) {
+        self.status_message = "Finished sketch".into();
+        let Some(kind) = self.frame.pending_part_panel.take() else {
+            return;
+        };
+        self.open_part_panel(kind, oblikovati_command_core::ToolLaunchMode::Create);
+        if let Some(sketch) = sketch {
+            let _ = self.offer_row_to_panel(&format!("sketch:{}", sketch.0));
+        }
     }
 }
 

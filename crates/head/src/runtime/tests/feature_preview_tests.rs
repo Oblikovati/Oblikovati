@@ -62,15 +62,77 @@ fn a_cancelled_or_wrong_panel_gives_the_accepted_model_again() {
     rt.start_command("Part.Shell").unwrap();
     top_face(&mut rt);
     settle(&mut rt);
-    assert_ne!(*rt.current_scene(), accepted);
+    let valid_preview = rt.current_scene().clone();
+    assert_ne!(valid_preview, accepted);
+    // An out-of-range quantity keeps the preceding valid preview visible (#4432, revolve-03).
     change(&mut rt, "thickness", PanelValue::Expression("0 mm".into()));
-    assert_eq!(*rt.current_scene(), accepted, "zero makes no shell");
+    assert_eq!(
+        *rt.current_scene(),
+        valid_preview,
+        "refused quantity keeps preceding preview"
+    );
+    // Clearing the required selector removes the preview.
+    change(&mut rt, "remove_faces", PanelValue::Selection(Vec::new()));
+    assert_eq!(*rt.current_scene(), accepted, "missing face has no preview");
+    top_face(&mut rt);
     change(&mut rt, "thickness", PanelValue::Expression("1 mm".into()));
     assert_ne!(*rt.current_scene(), accepted);
     let cancel = DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Cancel);
     rt.handle_gui_event(&cancel);
     settle(&mut rt);
     assert_eq!(*rt.current_scene(), accepted);
+}
+
+#[test]
+fn escape_from_advanced_settings_menu_cancels_part_panel() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = runtime_over_box();
+    rt.open_part_panel(
+        oblikovati_gui::PartPanelKind::Revolve,
+        oblikovati_command_core::ToolLaunchMode::Create,
+    );
+    assert_eq!(
+        rt.active_part_panel(),
+        Some(oblikovati_gui::PartPanelKind::Revolve)
+    );
+    rt.frame.popup_open = true;
+    rt.frame
+        .accessible_widgets
+        .push(oblikovati_gui::GuiAccessibleWidget {
+            role: oblikovati_gui::GuiAccessibleRole::Button,
+            label: "Hide Presets".into(),
+            bounds: [0.0, 0.0, 120.0, 24.0],
+            enabled: true,
+            focused: false,
+            checked: Some(false),
+            value: None,
+        });
+    assert!(rt.route_physical_key(
+        oblikovati_viewport::ViewportPhysicalKey::Escape,
+        oblikovati_viewport::ViewportModifiers::default(),
+        true,
+    ));
+    assert!(rt.active_part_panel().is_none());
+    assert!(!rt.shell.property_panel().is_open());
+}
+
+#[test]
+fn picking_origin_plane_for_revolve_profile_in_empty_part_starts_sketch() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    rt.start_command("File.NewPart").unwrap();
+    rt.open_part_panel(
+        oblikovati_gui::PartPanelKind::Revolve,
+        oblikovati_command_core::ToolLaunchMode::Create,
+    );
+    rt.offer_row_to_panel("origin/plane/xy").unwrap();
+    assert!(rt.active_sketch().is_some(), "expected sketch creation");
+    assert!(rt.active_part_panel().is_none());
+    rt.handle_shell_action(&oblikovati_gui::GuiShellAction::FinishSketch);
+    assert_eq!(
+        rt.active_part_panel(),
+        Some(oblikovati_gui::PartPanelKind::Revolve)
+    );
 }
 
 fn only_item(value: &PanelValue) -> String {
