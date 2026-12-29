@@ -180,7 +180,12 @@ fn swept_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         (revolve::COMMAND, "angle2") => {
             !to_extent && shown.choice("direction", "") == revolve::ASYMMETRIC
         }
-        (sweep::COMMAND, "taper" | "twist") => shown.choice("orientation", "") != sweep::FIXED,
+        (sweep::COMMAND, "taper" | "twist") => {
+            shown.choice("orientation", sweep::FOLLOW_PATH) == sweep::FOLLOW_PATH
+        }
+        (sweep::COMMAND, "guide") => {
+            shown.choice("orientation", sweep::FOLLOW_PATH) == sweep::GUIDE
+        }
         (_, "boolean") => !shown.is_on("surface"),
         _ => true,
     }
@@ -229,6 +234,7 @@ pub(crate) fn refusal(
         "Surface.Extend" => extend_refusal(field, values),
         "Surface.RuledSurface" => ruled_refusal(field, values),
         revolve::COMMAND => revolve_refusal(field, values),
+        sweep::COMMAND => sweep_refusal(field, values),
         thicken_offset::COMMAND => thicken_refusal(field, values),
         _ => None,
     }
@@ -270,6 +276,12 @@ fn revolve_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
     let to_extent = Shown(values).choice("extent", "Angle") == "To";
     (field == "to_face" && to_extent && missing_selection("to_face", values))
         .then(|| "select a termination face".into())
+}
+
+fn sweep_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
+    let guide = Shown(values).choice("orientation", sweep::FOLLOW_PATH) == sweep::GUIDE;
+    (field == "guide" && guide && missing_selection("guide", values))
+        .then(|| "select a guide rail or surface".into())
 }
 
 /// A line with a computed size, and the field above it.
