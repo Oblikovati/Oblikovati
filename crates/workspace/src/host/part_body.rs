@@ -3,12 +3,12 @@
 
 use super::{
     decode_wire_arguments, encode_wire_reply, mass_properties,
-    reference_layer_selection::deselect_reference_bodies,
+    reference_layer_selection::deselect_reference_bodies, sketch3d::hex_key,
 };
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::DocumentId;
-use oblikovati_part::PartFeatureSlice;
+use oblikovati_part::{EvaluatedPart, PartFeatureSlice};
 
 const METHOD_FEATURES_PERF: &str = "features.perf";
 const METHOD_SURFACE_CONTINUITY: &str = "surface.continuity";
@@ -169,17 +169,35 @@ fn features_list() -> Result<Vec<u8>, Error> {
 fn body_face_geometry(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: BodyFaceGeometryArgs = decode_wire_arguments(METHOD_BODY_FACE_GEOMETRY, request)?;
     let id = active_part_id(ws)?;
-    let index = usize::try_from(args.body_index).map_err(|_| {
-        Error(format!(
-            "body index {}: expected non-negative solid body index",
-            args.body_index
-        ))
-    })?;
     let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
+    let index = face_body_index(&evaluated, &args)?;
     let reply = evaluated
         .solid_face_geometry(index, &args.face_key, args.as_nurbs)
         .map_err(|e| Error(e.to_string()))?;
     encode_wire_reply(&reply)
+}
+
+/// The position of the body in `body.list`. A key is more exact than an index, because an index
+/// changes with the other bodies, thus a request that has the two uses the key (#4430).
+fn face_body_index(evaluated: &EvaluatedPart, args: &BodyFaceGeometryArgs) -> Result<usize, Error> {
+    let wanted = args.body_key.trim();
+    if wanted.is_empty() {
+        return usize::try_from(args.body_index).map_err(|_| {
+            let given = args.body_index;
+            Error(format!(
+                "body index {given}: expected non-negative body index"
+            ))
+        });
+    }
+    let keys = evaluated.live_body_keys();
+    let keys = keys.map_err(|cause| Error(cause.to_string()))?;
+    let names_body = |key: &Vec<u8>| hex_key(key).eq_ignore_ascii_case(wanted);
+    keys.iter().position(names_body).ok_or_else(|| {
+        let count = keys.len();
+        Error(format!(
+            "{METHOD_BODY_FACE_GEOMETRY} bodyKey {wanted:?}: expected the key of one of {count} bodies"
+        ))
+    })
 }
 
 fn dispatch_part_slice(

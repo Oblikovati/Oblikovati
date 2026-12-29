@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! A click does not select a body on a reference layer (#4430).
+//! A click does not select a body on a reference layer, and `body.faceGeometry` finds a body by
+//! its key (#4430).
 
 use crate::{cut_split_4365::split_disc, host_caller::call, part_harness::TestPart};
-use oblikovati_api::{wire::*};
+use oblikovati_api::{client::Caller, wire::*};
 use oblikovati_command_core::SelectorKind;
 use serde_json::json;
 
@@ -10,6 +11,13 @@ const EVERYWHERE: [([f64; 2], bool); 1] = [([0.0, f64::INFINITY], false)];
 /// From the right, through the ring first and then through the core.
 const ACROSS: [[f64; 3]; 2] = [[10.0, 0.0, 0.5], [-1.0, 0.0, 0.0]];
 const ONTO_RING: [[f64; 3]; 2] = [[1.5, 0.0, 10.0], [0.0, 0.0, -1.0]];
+
+fn body_keys(part: &mut TestPart) -> Vec<String> {
+    let listed = call(&part.host(), METHOD_BODY_LIST, json!({}));
+    let bodies = listed["bodies"].as_array().expect("bodies");
+    let key = |body: &serde_json::Value| body["key"].as_str().expect("key").to_owned();
+    bodies.iter().map(key).collect()
+}
 
 fn seen_body(part: &mut TestPart, line: [[f64; 3]; 2]) -> Option<String> {
     let picked = part.workspace.pick_active_surface(line, &EVERYWHERE);
@@ -97,5 +105,30 @@ fn a_body_that_goes_onto_a_reference_layer_is_deselected() {
         selected(&mut part),
         json!([core]),
         "the core is not on the layer"
+    );
+}
+
+#[test]
+fn a_face_is_found_in_the_body_that_the_key_names() {
+    let mut part = split_disc();
+    let keys = body_keys(&mut part);
+    let topology = call(&part.host(), METHOD_MODEL_REFERENCE_KEYS, json!({}));
+    let face = |body: usize| topology["bodies"][body]["faces"][0]["key"].clone();
+    for (index, key) in keys.iter().enumerate() {
+        let by_index = json!({ "bodyIndex": index, "faceKey": face(index) });
+        let by_index = call(&part.host(), METHOD_BODY_FACE_GEOMETRY, by_index);
+        // The key is more exact than the index, which is that of the other body here.
+        let by_key = json!({ "bodyIndex": 1 - index, "bodyKey": key, "faceKey": face(index) });
+        let by_key = call(&part.host(), METHOD_BODY_FACE_GEOMETRY, by_key);
+        assert_eq!(by_key, by_index);
+    }
+    let unknown = json!({ "bodyKey": "00ff", "faceKey": face(0) }).to_string();
+    let refused = part
+        .host()
+        .call(METHOD_BODY_FACE_GEOMETRY, unknown.as_bytes());
+    let cause = refused.expect_err("no such body").to_string();
+    assert!(
+        cause.contains("00ff") && cause.contains("one of 2 bodies"),
+        "{cause}"
     );
 }
