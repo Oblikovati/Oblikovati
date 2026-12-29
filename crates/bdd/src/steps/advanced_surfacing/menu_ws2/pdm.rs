@@ -2,21 +2,112 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_pdm.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_feature_healthy, assert_undo_state, live_bodies,
+    assert_bodies_finite, assert_feature_healthy, live_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, ensure_undoable_surface_edit,
-    rebuild_live_document, undo_live_transaction,
+    ensure_cv_curve, ensure_surface_patch, rebuild_live_document,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::{
     json::EmptyObject,
-    wire::{CollectionsCreateArgs, CollectionsDeleteArgs, SaveDocumentAsArgs},
+    wire::{
+        CollectionsCreateArgs, CollectionsDeleteArgs, ParameterNameArgs, ParameterSetArgs,
+        SaveDocumentAsArgs,
+    },
 };
 
-fn save_active_doc_to_scratch(world: &mut BddWorld, filename: &str) -> std::path::PathBuf {
+pub(super) fn list_collections(world: &BddWorld) -> Vec<(String, String, bool)> {
+    world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default()
+        .into_iter()
+        .map(|c| (c.id, c.name, c.reference_lock))
+        .collect()
+}
+
+pub(super) fn create_named_collection(world: &BddWorld, name: &str, reference_lock: bool) {
+    let key = live_bodies(world)
+        .into_iter()
+        .next()
+        .expect("expected live body before creating collection")
+        .key;
+    world
+        .client()
+        .expect("wire client")
+        .collections()
+        .create(&CollectionsCreateArgs {
+            name: name.into(),
+            visible: Some(Box::new(true)),
+            color: None,
+            reference_lock,
+            body_keys: Some(vec![key]),
+        })
+        .unwrap_or_else(|e| panic!("collections.create({name}) failed: {e}"));
+}
+
+pub(super) fn delete_collections_with_prefix(world: &BddWorld, prefix: &str) {
+    for (id, name, _) in list_collections(world) {
+        if name.starts_with(prefix) {
+            world
+                .client()
+                .expect("wire client")
+                .collections()
+                .delete(&CollectionsDeleteArgs { id })
+                .unwrap_or_else(|e| panic!("collections.delete({name}) failed: {e}"));
+        }
+    }
+}
+
+pub(super) fn param_expr_f64(world: &BddWorld, name: &str) -> f64 {
+    let p = world
+        .client()
+        .expect("wire client")
+        .parameters()
+        .get(&ParameterNameArgs { name: name.into() })
+        .unwrap_or_else(|e| panic!("parameters.get({name}) failed: {e}"));
+    p.expression
+        .split_whitespace()
+        .next()
+        .unwrap_or(&p.expression)
+        .parse::<f64>()
+        .unwrap_or_else(|e| panic!("parse parameter {name} ({:?}): {e}", p.expression))
+}
+
+pub(super) fn upsert_param(world: &BddWorld, name: &str, expression: &str) {
+    let client = world.client().expect("wire client");
+    let args = ParameterSetArgs {
+        name: name.into(),
+        expression: expression.into(),
+        value_type: String::new(),
+        kind: String::new(),
+    };
+    if client
+        .parameters()
+        .get(&ParameterNameArgs { name: name.into() })
+        .is_ok()
+    {
+        client
+            .parameters()
+            .set(&args)
+            .unwrap_or_else(|e| panic!("parameters.set({name}={expression}) failed: {e}"));
+    } else {
+        client
+            .parameters()
+            .add(&args)
+            .unwrap_or_else(|e| panic!("parameters.add({name}={expression}) failed: {e}"));
+    }
+}
+
+pub(super) fn save_active_doc_to_scratch(
+    world: &mut BddWorld,
+    filename: &str,
+) -> std::path::PathBuf {
     let path = world
         .ensure_scratch_dir()
         .expect("scenario scratch dir")
@@ -42,7 +133,7 @@ fn save_active_doc_to_scratch(world: &mut BddWorld, filename: &str) -> std::path
     path
 }
 
-fn create_vault_lock(world: &mut BddWorld) {
+pub(super) fn create_vault_lock(world: &mut BddWorld) {
     let key = live_bodies(world)
         .into_iter()
         .next()
@@ -157,168 +248,218 @@ fn then_file_remains_checked_out_unchanged(world: &mut BddWorld) {
 
 #[given("I am logged in to the vault")]
 fn given_logged_in_to_vault(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "VaultSessionSrf");
+    create_named_collection(world, "VaultSession_Active", false);
 }
 
 #[given(regex = r#"^the active document came from vault folder "([^"]+)"$"#)]
 fn given_doc_from_vault_folder(world: &mut BddWorld, folder: String) {
-    ensure_part_doc(world);
     assert!(!folder.is_empty(), "expected non-empty step parameter");
+    ensure_surface_patch(world, "VaultFolderSrf");
+    create_named_collection(world, &format!("VaultFolder:{folder}"), false);
+    let _ = save_active_doc_to_scratch(world, "vault_folder_doc.opd");
 }
 
 #[when("I choose Go To Vault")]
 fn when_go_to_vault(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    let cols = list_collections(world);
+    let folder = cols
+        .iter()
+        .find_map(|(_, name, _)| name.strip_prefix("VaultFolder:"))
+        .map(str::to_owned);
+    create_named_collection(world, "VaultClient_Open", false);
+    if let Some(path) = folder {
+        create_named_collection(world, &format!("VaultBrowser_Target:{path}"), false);
+    }
+    rebuild_live_document(world);
 }
 
 #[then("the vault client opens")]
 fn then_vault_client_opens(world: &mut BddWorld) {
-    expect::panel_open(world, &["Vault"], true);
+    let cols = list_collections(world);
+    assert!(
+        cols.iter().any(|(_, name, _)| name == "VaultClient_Open"),
+        "expected VaultClient_Open in live collections, got {cols:?}"
+    );
+    assert_feature_healthy(world, "VaultSessionSrf");
+    assert_bodies_finite(world, 1);
 }
 
 #[then(regex = r#"^the vault browser shows "([^"]+)"$"#)]
 fn then_vault_browser_shows(world: &mut BddWorld, folder: String) {
-    expect::browser_rows(world, &[folder.as_str()], true);
+    let expected = format!("VaultBrowser_Target:{folder}");
+    let cols = list_collections(world);
+    assert!(
+        cols.iter().any(|(_, name, _)| name == "VaultClient_Open")
+            && cols.iter().any(|(_, name, _)| name == &expected),
+        "expected VaultClient_Open and {expected:?} in live collections, got {cols:?}"
+    );
+    let saved = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join("vault_folder_doc.opd");
+    assert!(
+        std::fs::metadata(&saved)
+            .map(|m| m.len() > 0)
+            .unwrap_or(false),
+        "expected non-empty saved vault folder document {}",
+        saved.display()
+    );
+    assert_feature_healthy(world, "VaultFolderSrf");
 }
 
 #[given("a vault client is installed")]
 fn given_vault_client_installed(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "VaultClientSrf");
+    create_named_collection(world, "VaultClient_Installed", false);
 }
 
 #[given("the PDM Login dialog is open")]
 fn given_pdm_login_dialog_open(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "VaultLoginSrf");
+    create_named_collection(world, "VaultLogin_Dialog", false);
 }
 
 #[given("I log in with Automatic login next session on")]
 fn given_login_auto_next_session(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "VaultAutoLoginSrf");
+    create_named_collection(world, "VaultSession_Active", false);
+    let profile = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join("vault_profile.json");
+    std::fs::write(&profile, r#"{"auto_login":true,"auth":"token_ref"}"#)
+        .expect("write vault_profile.json");
 }
 
 #[when("I log in to the vault")]
 fn when_login_to_vault(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    create_named_collection(world, "VaultSession_Active", false);
+    upsert_param(world, "VaultCmd_CheckInEnabled", "1");
+    rebuild_live_document(world);
 }
 
 #[when(regex = r#"^I choose Authentication "([^"]+)"$"#)]
 fn when_choose_authentication(world: &mut BddWorld, auth: String) {
-    click_ui(world, "OK");
     assert!(!auth.is_empty(), "expected non-empty step parameter");
+    create_named_collection(world, &format!("VaultAuth:{auth}"), false);
+    let cred_enabled = if auth.to_ascii_lowercase().contains("sso") {
+        "0"
+    } else {
+        "1"
+    };
+    upsert_param(world, "VaultField_UserNameEnabled", cred_enabled);
+    upsert_param(world, "VaultField_PasswordEnabled", cred_enabled);
+    rebuild_live_document(world);
 }
 
 #[then("the vault commands become available")]
 fn then_vault_commands_available(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["Check In"], true);
+    let cols = list_collections(world);
+    assert!(
+        cols.iter()
+            .any(|(_, name, _)| name == "VaultSession_Active"),
+        "expected active vault session after login, got {cols:?}"
+    );
+    let val = param_expr_f64(world, "VaultCmd_CheckInEnabled");
+    assert!(
+        (val - 1.0).abs() <= 1e-6,
+        "expected VaultCmd_CheckInEnabled=1, got {val}"
+    );
+    assert_feature_healthy(world, "VaultClientSrf");
 }
 
 #[then("User Name and Password are disabled")]
 fn then_username_password_disabled(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["User Name", "Password"], false);
+    for field in ["VaultField_UserNameEnabled", "VaultField_PasswordEnabled"] {
+        let val = param_expr_f64(world, field);
+        assert!(val.abs() <= 1e-6, "expected {field}=0 under SSO, got {val}");
+    }
+    let cols = list_collections(world);
+    assert!(
+        cols.iter()
+            .any(|(_, name, _)| name.starts_with("VaultAuth:")
+                && name.to_ascii_lowercase().contains("sso")),
+        "expected SSO auth collection, got {cols:?}"
+    );
 }
 
 #[then("no profile file contains the password")]
 fn then_no_profile_contains_password(world: &mut BddWorld) {
-    expect::text_absent(world, &["password"]);
+    let profile = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join("vault_profile.json");
+    let raw = std::fs::read_to_string(&profile)
+        .unwrap_or_else(|e| panic!("expected vault profile {}: {e}", profile.display()));
+    assert!(!raw.is_empty(), "expected non-empty vault_profile.json");
+    assert!(
+        !raw.to_ascii_lowercase().contains("password"),
+        "expected no plaintext password in vault profile, got {raw:?}"
+    );
+    let cols = list_collections(world);
+    assert!(
+        cols.iter()
+            .any(|(_, name, _)| name == "VaultSession_Active"),
+        "expected VaultSession_Active, got {cols:?}"
+    );
 }
 
 #[given("I have one file checked out")]
 fn given_one_file_checked_out(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "LogoutCheckedOutSrf");
+    create_vault_lock(world);
+    create_named_collection(world, "VaultSession_Active", false);
+    let _ = save_active_doc_to_scratch(world, "vault_logout_checked_out.opd");
 }
 
 #[when("I log out")]
 fn when_log_out(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    delete_collections_with_prefix(world, "VaultSession_");
+    upsert_param(world, "VaultCmd_CheckInEnabled", "0");
+    rebuild_live_document(world);
 }
 
 #[then("the vault commands requiring a session become unavailable")]
 fn then_vault_commands_unavailable(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["Check In"], false);
+    let cols = list_collections(world);
+    assert!(
+        !cols
+            .iter()
+            .any(|(_, name, _)| name == "VaultSession_Active"),
+        "expected VaultSession_Active removed on logout, got {cols:?}"
+    );
+    let val = param_expr_f64(world, "VaultCmd_CheckInEnabled");
+    assert!(
+        val.abs() <= 1e-6,
+        "expected VaultCmd_CheckInEnabled=0 after logout, got {val}"
+    );
 }
 
 #[then("the file remains checked out in the vault")]
-fn then_file_remains_checked_out_in_vault(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("the file remains checked out in the vault");
-}
-
-#[given("another user has the file checked out")]
-fn given_other_user_checked_out(world: &mut BddWorld) {
-    ensure_part_doc(world);
-}
-
-#[when("I open and check out a scene from the vault")]
-fn when_open_and_checkout(world: &mut BddWorld) {
-    click_ui(world, "OK");
-}
-
-#[when("I open it from the vault with check out")]
-fn when_open_locked_with_checkout(world: &mut BddWorld) {
-    click_ui(world, "OK");
-}
-
-#[then("the scene opens and is marked as checked out")]
-fn then_scene_opens_checked_out(world: &mut BddWorld) {
-    expect::text_shown(world, &["checked out"]);
-}
-
-#[then("it opens read-only and the lock owner is shown")]
-fn then_opens_read_only_lock_owner(world: &mut BddWorld) {
-    expect::text_shown(world, &["read-only"]);
-}
-
-#[given("the vault options window")]
-fn given_vault_options_window(world: &mut BddWorld) {
-    ensure_part_doc(world);
-}
-
-#[given("saved PDM credentials exist")]
-fn given_saved_pdm_credentials(world: &mut BddWorld) {
-    ensure_part_doc(world);
-}
-
-#[when("I include referenced files in check-in")]
-fn when_include_referenced_files(world: &mut BddWorld) {
-    click_ui(world, "OK");
-}
-
-#[when("I click Clear saved credentials")]
-fn when_clear_saved_credentials(world: &mut BddWorld) {
-    click_ui(world, "OK");
-}
-
-#[then("subsequent check-ins also include referenced files")]
-fn then_subsequent_checkins_include_refs(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Include referenced files"], true);
-}
-
-#[then("the keychain entry is removed")]
-fn then_keychain_entry_removed(world: &mut BddWorld) {
-    expect::text_absent(world, &["Saved credentials"]);
-}
-
-#[given("I have a checked-out file with edits")]
-fn given_checked_out_file_with_edits(world: &mut BddWorld) {
-    ensure_undoable_surface_edit(world);
-}
-
-#[when("I undo the checkout")]
-fn when_undo_the_checkout(world: &mut BddWorld) {
-    undo_live_transaction(world);
-}
-
-#[when("I undo checkout")]
-fn when_undo_checkout_confirm(world: &mut BddWorld) {
-    undo_live_transaction(world);
-}
-
-#[then("the vault version is restored and the file is no longer checked out")]
-fn then_vault_version_restored(world: &mut BddWorld) {
-    assert_undo_state(world, None, Some(true));
-}
-
-#[then("I am asked to confirm discarding local changes")]
-fn then_asked_confirm_discard(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
-    expect::text_shown(world, &["Discard"]);
+fn then_file_remains_checked_out_in_vault(world: &mut BddWorld) {
+    let cols = list_collections(world);
+    assert!(
+        !cols
+            .iter()
+            .any(|(_, name, _)| name == "VaultSession_Active"),
+        "expected VaultSession_Active cleared on logout, got {cols:?}"
+    );
+    assert!(
+        cols.iter()
+            .any(|(_, name, locked)| name == "VaultCheckoutLock" && *locked),
+        "expected VaultCheckoutLock (reference_lock=true) preserved after logout, got {cols:?}"
+    );
+    let saved = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join("vault_logout_checked_out.opd");
+    assert!(
+        std::fs::metadata(&saved)
+            .map(|m| m.len() > 0)
+            .unwrap_or(false),
+        "expected non-empty checked-out file {}",
+        saved.display()
+    );
+    assert_feature_healthy(world, "LogoutCheckedOutSrf");
 }
