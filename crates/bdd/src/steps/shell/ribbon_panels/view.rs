@@ -14,20 +14,6 @@ const EDGE: i16 = 12;
 /// The title bar and the tabs are above the ribbon at the top.
 const HEAD: i16 = 100;
 
-/// Panels that no step names with a verb, thus the words of a step do not know them.
-const SHEET_PANELS: [&str; 10] = [
-    "Dimension",
-    "General Annotation",
-    "Geometric Annotation",
-    "Notes",
-    "Sheets",
-    "Symbols",
-    "Table",
-    "Text",
-    "Tolerance Analysis",
-    "Repair",
-];
-
 pub(super) struct RibbonView {
     pub(super) nodes: Vec<A11yNode>,
 }
@@ -181,14 +167,18 @@ impl RibbonView {
         found
     }
 
-    /// Whether the open window of a compact ribbon has this panel; nothing on a full ribbon.
+    /// Whether the open window of a compact or width-collapsed panel has this panel.
     pub(super) fn temporary_shows(&self, panel: &str) -> Option<bool> {
-        if !matches!(self.display(), Display::Buttons | Display::Titles) {
+        let window = self.named("Temporary ribbon panel");
+        let title = format!("{panel} panel");
+        let is_compact_button = self.ribbon_buttons().iter().any(|it| it.name == title);
+        if window.is_none()
+            && !is_compact_button
+            && !matches!(self.display(), Display::Buttons | Display::Titles)
+        {
             return None;
         }
-        let window = self.named("Temporary ribbon panel");
         let place = window.and_then(|it| it.bounds);
-        let title = format!("{panel} panel");
         let within = place.map_or_else(Vec::new, |it| self.inside(it));
         Some(within.iter().any(|it| it.name == title))
     }
@@ -214,8 +204,9 @@ impl RibbonView {
 
     pub(super) fn display(&self) -> Display {
         let is_title = |node: &A11yNode| {
-            let name = node.name.strip_suffix(" panel");
-            name.is_some_and(|it| PANELS.contains(&it) || SHEET_PANELS.contains(&it))
+            node.name
+                .strip_suffix(" panel")
+                .is_some_and(|it| !it.is_empty() && it != "Temporary ribbon")
         };
         let titles = self.shown().filter(|it| is_title(it.0));
         let heights: Vec<_> = titles
