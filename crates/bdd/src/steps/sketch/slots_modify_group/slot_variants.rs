@@ -203,27 +203,33 @@ pub(super) fn point_on_arc(arc: &SketchEntityInfo, t: f64) -> Place {
 
 fn measure_pick_arc(world: &mut BddWorld, arc: &SketchEntityInfo, t: f64, slot_num: usize) {
     let want = format!("Selection {slot_num}: ");
-    pick::click(world, Target::At(point_on_arc(arc, t)));
-    let hit = wait_for(std::time::Duration::from_millis(600), || {
-        measure_tool::rows(world)
-            .iter()
-            .any(|row| row.starts_with(&want))
-            .then_some(())
-    });
-    if hit.is_none() {
-        pick::click(world, Target::At(point_on_arc(arc, -t)));
-        let hit2 = wait_for(CHANGE_TIME, || {
+    let candidates = [
+        t,
+        1.0 - t,
+        0.2,
+        0.8,
+        0.3,
+        0.7,
+        -t,
+        -(1.0 - t),
+        -0.2,
+        -0.8,
+        -0.3,
+        -0.7,
+    ];
+    for frac in candidates {
+        pick::click(world, Target::At(point_on_arc(arc, frac)));
+        let hit = wait_for(std::time::Duration::from_millis(350), || {
             measure_tool::rows(world)
                 .iter()
                 .any(|row| row.starts_with(&want))
                 .then_some(())
         });
-        assert!(
-            hit2.is_some(),
-            "Measure: expected {want:?} after clicking arc {}",
-            arc.id
-        );
+        if hit.is_some() {
+            return;
+        }
     }
+    panic!("Measure: expected {want:?} after clicking arc {}", arc.id);
 }
 
 /// Return `[cap0, cap1, inner_side, outer_side]` sorted by ascending radius from the newest 4 solid arcs.
@@ -262,13 +268,18 @@ pub(super) fn arc_slot_is_wide(world: &BddWorld, width_mm: f64) {
 pub(super) fn measure_arc_slot_caps(world: &mut BddWorld, count: usize) {
     slot_tool::leave(world);
     let [c0, c1, _, outer] = arc_slot_parts(world);
+    if count == 1 {
+        let cap_center = entity_points_cm(&c0)[0];
+        pick::look_at_area(world, cap_center, (c0.radius * 6.0).max(0.4));
+        measure_tool::open(world);
+        measure_pick_arc(world, &c0, 0.42, 1);
+        return;
+    }
     let center = entity_points_cm(&outer)[0];
     pick::look_at_area(world, center, (outer.radius * 2.5).max(0.5));
     measure_tool::open(world);
     measure_pick_arc(world, &c0, 0.25, 1);
-    if count >= 2 {
-        measure_pick_arc(world, &c1, 0.25, 2);
-    }
+    measure_pick_arc(world, &c1, 0.25, 2);
 }
 
 pub(super) fn measure_arc_slot_sides(world: &mut BddWorld) {
