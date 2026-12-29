@@ -16,7 +16,7 @@ use oblikovati_sketch::SketchCodec;
 use oblikovati_storage::{
     DocumentPackageCodec, PackageCodecError, RawDocumentPackage, is_ole_compound_file,
 };
-use sections::PartPackage;
+use sections::{PartPackage, body_visibility::BodyVisibility};
 use serde_yaml_ng::Value;
 
 /// Public `.opd` / `.obk` / `.ipt` codec facade for [`PartDocument`].
@@ -181,8 +181,19 @@ fn encode_optional_sections(
     if !doc.body_names().is_empty() {
         part_pkg = part_pkg.with_body_names(doc.body_names())?;
     }
-    part_pkg = part_pkg.with_freeform_cages(&doc.extras.freeform_cages)?;
-    part_pkg = part_pkg.with_collections(&doc.extras.collections)?;
+    encode_extras(part_pkg, doc)
+}
+
+fn encode_extras(
+    part_pkg: PartPackage,
+    doc: &PartDocument,
+) -> Result<RawDocumentPackage, PackageCodecError> {
+    let extras = &doc.extras;
+    let shown = BodyVisibility::to_save(&extras.body_visibility, &extras.surface_visibility);
+    let part_pkg = part_pkg
+        .with_body_visibility(&shown)?
+        .with_freeform_cages(&extras.freeform_cages)?
+        .with_collections(&extras.collections)?;
     let raw = with_dimension_names(part_pkg.raw, doc)?;
     SketchCodec::with_sketch_settings(&raw, doc.extras.sketch_settings.as_ref())
 }
@@ -273,6 +284,9 @@ fn apply_pkg_sections(pkg: &PartPackage, extras: &mut PartExtras) -> Result<(), 
     extras.export_objects = pkg.restore_export_objects()?;
     extras.shape_generator = pkg.restore_shape_generator()?;
     extras.body_names = pkg.restore_body_names()?;
+    let visibility = pkg.restore_body_visibility()?;
+    extras.body_visibility = visibility.bodies;
+    extras.surface_visibility = visibility.surfaces;
     extras.freeform_cages = pkg.restore_freeform_cages()?;
     extras.collections = pkg.restore_collections()?;
     extras.next_collection_id = sections::collections::next_collection_id_from(&extras.collections);
