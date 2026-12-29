@@ -325,7 +325,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let local_panel = self.part_panel.is_active();
         if !local_panel || self.workspace.repl().active_tool().is_some() {
             self.forward_repl_field_change(field_id, value);
-            self.follow_edge_chain(field_id);
+            self.follow_chain_toggles(field_id);
         }
     }
 

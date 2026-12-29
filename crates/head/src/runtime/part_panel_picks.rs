@@ -174,6 +174,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         fields.find(|field| field.kind == SelectorKind::Edge)
     }
 
+    pub(super) fn face_field(&self) -> Option<SelectorField> {
+        let spec = self.shell.property_panel().active_spec()?;
+        let mut fields = selector_fields(spec).into_iter();
+        fields.find(|field| field.kind == SelectorKind::Face)
+    }
+
     /// The view line at a pixel, and the pick radius at its start with the growth per centimeter.
     pub(super) fn pick_sight(&self, at: [i32; 2]) -> Result<(ViewLine, [f64; 2]), String> {
         let seen = self.view_line_at(at)?;
@@ -224,6 +230,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let verb = toggle_item_group(&mut items, group, field.most);
         if field.kind == SelectorKind::Edge {
             self.note_clicked_edges(&before, &clicked, &items);
+        } else if field.kind == SelectorKind::Face {
+            self.note_clicked_faces(&before, &clicked, &items);
         }
         let count = items.len();
         if let Err(reason) = self.store_items(&field.id, items) {

@@ -6,7 +6,7 @@
 
 use super::{DesktopRuntime, part_panel_picks::SelectorField};
 use oblikovati_command_core::{PanelControlSpec, SelectorKind};
-use oblikovati_workspace::DocumentFiles;
+use oblikovati_workspace::{DocumentFiles, FaceChainMode};
 
 const MODE: &str = "select";
 const CHAIN: &str = "chain";
@@ -16,6 +16,8 @@ const FACE_CHAIN_TOGGLES: [&str; 4] = [
     "auto_chain",
     "chain_faces",
 ];
+const SHELL_COMMAND: &str = "Modify.Shell";
+const CONNECTED_CHAIN_COMMANDS: [&str; 2] = ["Modify.Mark", "Create.Unwrap"];
 
 /// The edges that the user clicked, for the selection that the runtime stored last.
 #[derive(Default)]
@@ -65,17 +67,39 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         chain.map_err(|cause| cause.to_string())
     }
 
-    /// Add the faces that continue `items` smoothly, when the panel asks for Automatic Face Chain.
+    /// Add the faces that continue `items` according to the active panel's face-chain rule.
     pub(super) fn with_face_chain(
         &mut self,
         field: &SelectorField,
         items: Vec<String>,
     ) -> Result<Vec<String>, String> {
-        if field.kind != SelectorKind::Face || field.most == Some(1) || !self.face_chain_is_on() {
+        let Some(mode) = self.face_chain_mode(field) else {
             return Ok(items);
-        }
-        let chain = self.workspace.face_chain(&items);
+        };
+        let chain = self.workspace.face_chain_with_mode(&items, mode);
         chain.map_err(|cause| cause.to_string())
+    }
+
+    /// Face-chain expansion mode for `field`, or `None` when chaining is inactive for it.
+    fn face_chain_mode(&self, field: &SelectorField) -> Option<FaceChainMode> {
+        if field.kind != SelectorKind::Face {
+            return None;
+        }
+        let command = self
+            .shell
+            .property_panel()
+            .active_spec()
+            .map(|spec| spec.command_id.as_str());
+        if command == Some(SHELL_COMMAND) && field.id == "remove_faces" {
+            return Some(FaceChainMode::ShellTangent);
+        }
+        if !self.face_chain_is_on() {
+            return None;
+        }
+        if command.is_some_and(|id| CONNECTED_CHAIN_COMMANDS.contains(&id)) {
+            return Some(FaceChainMode::Connected);
+        }
+        (field.most != Some(1)).then_some(FaceChainMode::TangentSameClass)
     }
 
     /// Keep the edges that the user clicked apart from the edges that the chain added.
@@ -95,6 +119,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
     }
 
+    /// Keep the faces that the user clicked apart from the faces that Automatic Face Chain added.
+    pub(super) fn note_clicked_faces(
+        &mut self,
+        before: &[String],
+        clicked: &[String],
+        now: &[String],
+    ) {
+        let mut faces = self.clicked_faces(before);
+        faces.retain(|face| !clicked.contains(face));
+        faces.extend_from_slice(clicked);
+        faces.retain(|face| now.contains(face));
+        self.frame.face_clicks = EdgeClicks {
+            clicked: faces,
+            selected: now.to_vec(),
+        };
+    }
+
     /// The clicked edges of this selection. Another selection is from another panel or an API
     /// call, and it has no clicks.
     fn clicked_edges(&self, selected: &[String]) -> Vec<String> {
@@ -105,12 +146,35 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// Change the selection after the user changed the toggle or the type of the blend.
-    pub(super) fn follow_edge_chain(&mut self, changed: &str) {
+    fn clicked_faces(&self, selected: &[String]) -> Vec<String> {
+        let clicks = &self.frame.face_clicks;
+        match clicks.selected == selected {
+            true => clicks.clicked.clone(),
+            false => Vec::new(),
+        }
+    }
+
+    /// Change the edge or face selection after the user changes a chain toggle or blend type.
+    pub(super) fn follow_chain_toggles(&mut self, changed: &str) {
+        self.follow_edge_chain(changed);
+        self.follow_face_chain(changed);
+    }
+
+    fn follow_edge_chain(&mut self, changed: &str) {
         if ![CHAIN, "type"].contains(&changed) || self.shown_control(MODE).is_none() {
             return;
         }
         if let Err(reason) = self.refresh_edge_chain_field() {
+            self.status_message = reason;
+        }
+    }
+
+    /// Re-evaluate the face selector when the user toggles Automatic Face Chain.
+    fn follow_face_chain(&mut self, changed: &str) {
+        if !FACE_CHAIN_TOGGLES.contains(&changed) {
+            return;
+        }
+        if let Err(reason) = self.refresh_face_chain_field() {
             self.status_message = reason;
         }
     }
@@ -127,6 +191,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let items = self.with_edge_chain(&field, base.clone())?;
         self.note_clicked_edges(&selected, &base, &items);
+        self.store_items(&field.id, items)
+    }
+
+    fn refresh_face_chain_field(&mut self) -> Result<(), String> {
+        let Some(field) = self.face_field() else {
+            return Ok(());
+        };
+        let selected = self.selected_items(&field.id);
+        if selected.is_empty() {
+            return Ok(());
+        }
+        let mut base = self.clicked_faces(&selected);
+        if base.is_empty() {
+            base.clone_from(&selected);
+        }
+        let items = self.with_face_chain(&field, base.clone())?;
+        self.note_clicked_faces(&selected, &base, &items);
         self.store_items(&field.id, items)
     }
 

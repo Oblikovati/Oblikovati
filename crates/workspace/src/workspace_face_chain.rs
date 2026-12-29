@@ -11,6 +11,18 @@ const SHARED_VERTEX_TOL_SQ: f64 = 1e-6; // (1e-3 cm)^2
 /// Minimum cosine of the angle between unit normals for G1 tangency across a shared edge.
 const TANGENT_NORMAL_COS: f64 = 0.99;
 
+/// How [`Workspace::face_chain_with_mode`] expands a seed face selection (#4432).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FaceChainMode {
+    /// G1 tangent-continuous faces of the same curvature class (planar vs curved).
+    TangentSameClass,
+    /// Shell tangent face chain: a planar seed returns itself only; a curved seed expands to all
+    /// edge-adjacent G1 tangent-continuous faces (including tangent planar faces).
+    ShellTangent,
+    /// All edge-connected faces on the owning solid body regardless of dihedral angle.
+    Connected,
+}
+
 impl<F: DocumentFiles> Workspace<F> {
     /// Expand face selections `items` (`face:<hex>`) to all G1 tangent-continuous faces of the
     /// same curvature class (planar vs curved) on the owning solid body.
@@ -22,15 +34,32 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.face_chain(&["face:00".into()]).is_err(), "no part is open");
     /// ```
     pub fn face_chain(&mut self, items: &[String]) -> Result<Vec<String>, WorkspaceError> {
+        self.face_chain_with_mode(items, FaceChainMode::TangentSameClass)
+    }
+
+    /// Expand face selections `items` (`face:<hex>`) on the owning solid body using `mode`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{FaceChainMode, MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.face_chain_with_mode(&["face:00".into()], FaceChainMode::Connected).is_err());
+    /// ```
+    pub fn face_chain_with_mode(
+        &mut self,
+        items: &[String],
+        mode: FaceChainMode,
+    ) -> Result<Vec<String>, WorkspaceError> {
         let id = self.picked_part()?;
         let (evaluated, _) = self.part_with_result(id)?;
-        expand_face_chain(&evaluated, items)
+        expand_face_chain(&evaluated, items, mode)
     }
 }
 
 fn expand_face_chain(
     evaluated: &EvaluatedPart,
     items: &[String],
+    mode: FaceChainMode,
 ) -> Result<Vec<String>, WorkspaceError> {
     let mut ordered = Vec::new();
     let mut seen = BTreeSet::new();
@@ -39,7 +68,7 @@ fn expand_face_chain(
         if seen.contains(&key) {
             continue;
         }
-        let chain = single_face_chain(evaluated, &key)?;
+        let chain = single_face_chain(evaluated, &key, mode)?;
         for member in chain {
             if seen.insert(member.clone()) {
                 ordered.push(format!("face:{}", encode_hex(&member)));
@@ -52,6 +81,7 @@ fn expand_face_chain(
 fn single_face_chain(
     evaluated: &EvaluatedPart,
     seed: &[u8],
+    mode: FaceChainMode,
 ) -> Result<Vec<Vec<u8>>, WorkspaceError> {
     let Some(slot) = find_owning_body_slot(evaluated, seed)? else {
         return Ok(vec![seed.to_vec()]);
@@ -66,7 +96,7 @@ fn single_face_chain(
         .collect();
     let vertices: Vec<Vec<([f64; 3], [f64; 3])>> =
         meshes.iter().map(face_sample_vertices).collect();
-    Ok(bfs_tangent_chain(&meshes, &is_planar, &vertices, seed_idx))
+    Ok(bfs_face_chain(&meshes, &is_planar, &vertices, seed_idx, mode))
 }
 
 fn find_owning_body_slot(
@@ -82,18 +112,22 @@ fn find_owning_body_slot(
     Ok(None)
 }
 
-fn bfs_tangent_chain(
+fn bfs_face_chain(
     meshes: &[NamedFaceMesh],
     is_planar: &[bool],
     vertices: &[Vec<([f64; 3], [f64; 3])>],
     seed_idx: usize,
+    mode: FaceChainMode,
 ) -> Vec<Vec<u8>> {
+    if mode == FaceChainMode::ShellTangent && is_planar[seed_idx] {
+        return vec![meshes[seed_idx].key.clone()];
+    }
     let mut visited = BTreeSet::from([seed_idx]);
     let mut queue = VecDeque::from([seed_idx]);
     let mut ordered = vec![meshes[seed_idx].key.clone()];
     while let Some(current) = queue.pop_front() {
         for (other, mesh) in meshes.iter().enumerate() {
-            if is_tangent_neighbor(is_planar, vertices, (seed_idx, current, other), &visited) {
+            if is_chain_neighbor(is_planar, vertices, (seed_idx, current, other), &visited, mode) {
                 visited.insert(other);
                 queue.push_back(other);
                 ordered.push(mesh.key.clone());
@@ -103,15 +137,42 @@ fn bfs_tangent_chain(
     ordered
 }
 
-fn is_tangent_neighbor(
+fn is_chain_neighbor(
     is_planar: &[bool],
     vertices: &[Vec<([f64; 3], [f64; 3])>],
     (seed, current, other): (usize, usize, usize),
     visited: &BTreeSet<usize>,
+    mode: FaceChainMode,
 ) -> bool {
-    !visited.contains(&other)
-        && is_planar[other] == is_planar[seed]
-        && faces_share_tangent_edge(&vertices[current], &vertices[other])
+    if visited.contains(&other) {
+        return false;
+    }
+    match mode {
+        FaceChainMode::TangentSameClass => {
+            is_planar[other] == is_planar[seed]
+                && faces_share_tangent_edge(&vertices[current], &vertices[other])
+        }
+        FaceChainMode::ShellTangent => {
+            faces_share_tangent_edge(&vertices[current], &vertices[other])
+        }
+        FaceChainMode::Connected => faces_share_edge(&vertices[current], &vertices[other]),
+    }
+}
+
+/// True when two faces share at least two boundary vertices (an edge), regardless of dihedral angle.
+fn faces_share_edge(a: &[([f64; 3], [f64; 3])], b: &[([f64; 3], [f64; 3])]) -> bool {
+    let mut shared = 0usize;
+    for &(pa, _) in a {
+        if b.iter()
+            .any(|(pb, _)| dist_sq(pa, *pb) <= SHARED_VERTEX_TOL_SQ)
+        {
+            shared += 1;
+            if shared >= 2 {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Collect unique `(position, unit_normal)` samples from a face's triangles.

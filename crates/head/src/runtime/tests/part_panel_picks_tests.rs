@@ -299,6 +299,70 @@ fn a_partial_chamfer_shows_the_dimension_that_the_edge_gives() {
     assert!(note(&rt).contains("Partial Length 16 mm"), "{}", note(&rt));
 }
 
+#[test]
+fn unwrap_auto_face_chain_toggles_between_single_and_connected_faces() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    start(&mut rt, "Create.Unwrap");
+    // Unwrap defaults auto_face_chain = true; clicking one face selects all 6 connected box faces.
+    click_at(&mut rt, [1.0, 0.5]);
+    assert_eq!(selection(&rt, "face").len(), 6);
+    // Turning auto_face_chain off restores the single clicked face.
+    change(&mut rt, "auto_face_chain", PanelValue::Toggle(false));
+    assert_eq!(selection(&rt, "face").len(), 1);
+    // Turning auto_face_chain back on re-expands to all 6 connected faces.
+    change(&mut rt, "auto_face_chain", PanelValue::Toggle(true));
+    assert_eq!(selection(&rt, "face").len(), 6);
+}
+
+#[test]
+fn shell_remove_faces_chains_curved_fillet_to_three_tangent_faces_and_keeps_planar_single() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    // Fillet one upright edge of the box so there is 1 cylindrical fillet + 2 tangent side planes.
+    start(&mut rt, "Modify.Fillet");
+    change(&mut rt, "select", PanelValue::Choice("Feature".into()));
+    click_at(&mut rt, [1.0, 0.5]);
+    let one_upright = upright_edges(&mut rt).into_iter().take(1).collect();
+    change(&mut rt, "edges", PanelValue::Selection(one_upright));
+    type_expression(&mut rt, "radius", "2 mm");
+    rt.commit_part_panel(false).unwrap();
+    frame(&mut rt);
+
+    // Find the cylindrical fillet face key and the planar top face key.
+    let doc = rt.workspace().active_document_id().unwrap();
+    let evaluated = rt.workspace_mut().evaluate_part(doc).unwrap();
+    let slot = evaluated.live_body_slots()[0];
+    let keys = evaluated.body_face_keys(slot).unwrap();
+    let curved = keys
+        .iter()
+        .find(|k| evaluated.planar_face_frame(k).is_none())
+        .expect("filleted box must have a cylindrical fillet face");
+    let curved_item = format!(
+        "face:{}",
+        curved.iter().map(|b| format!("{b:02x}")).collect::<String>()
+    );
+    let planar = keys
+        .iter()
+        .find(|k| evaluated.planar_face_frame(k).is_some())
+        .expect("filleted box must have a planar face");
+    let planar_item = format!(
+        "face:{}",
+        planar.iter().map(|b| format!("{b:02x}")).collect::<String>()
+    );
+
+    start(&mut rt, "Modify.Shell");
+    let field = rt.face_field().expect("Shell must expose Remove Faces");
+    let planar_chain = rt.with_face_chain(&field, vec![planar_item]).unwrap();
+    assert_eq!(planar_chain.len(), 1, "planar pick in Shell stays 1 face");
+    let curved_chain = rt.with_face_chain(&field, vec![curved_item]).unwrap();
+    assert_eq!(
+        curved_chain.len(),
+        3,
+        "curved fillet pick in Shell must expand to fillet + 2 tangent planes"
+    );
+}
+
 /// The edges of the box that are parallel to Z.
 fn upright_edges(rt: &mut Runtime) -> Vec<String> {
     let all = selection(rt, "edges");
