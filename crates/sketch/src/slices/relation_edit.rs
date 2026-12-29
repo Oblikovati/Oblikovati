@@ -6,7 +6,7 @@ use super::{
     SketchConstraintKind, SketchConstraintSlice,
     constraint_session::TEXT_PLACE,
     dimension_measure::{chosen_measure, placed_orientation, placed_radius},
-    dimension_operands::{dimensional_creation, line_pair},
+    dimension_operands::{dimensional_creation, line_pair, spans_one_axis},
     relation_operands::{Operand, Shape, geometric_creation, operands},
     relation_preserve::keep_sizes,
 };
@@ -271,8 +271,10 @@ fn dimension_request(
     let (kind, entities) = resolve_dimension_kind(sketch, selected, &shapes)?;
     let measure = chosen_measure(values, &shapes)?;
     let (chosen, orientation) = measure.clone().unwrap_or_default();
+    let linear_diameter = spans_one_axis(sketch, &kind, selected);
     let args = (chosen.unwrap_or(kind), orientation, entities);
     let mut request = build_dimension_args(sketch_index, values, args)?;
+    request.linear_diameter = linear_diameter;
     fill_dimension_defaults(sketch, selected, measure.is_none(), &mut request)?;
     encode(METHOD_SKETCH_ADD_DIMENSION, &request)
 }

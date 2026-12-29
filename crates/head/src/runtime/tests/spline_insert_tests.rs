@@ -11,6 +11,7 @@ use super::{
     viewport_menu_tests::right_click,
 };
 use oblikovati_api::wire::METHOD_SKETCH_ADD_ENTITY;
+use oblikovati_gui::GuiShellAction;
 use oblikovati_viewport::ViewportPhysicalKey as Key;
 use serde_json::json;
 
@@ -94,7 +95,7 @@ fn the_menu_of_the_command_offers_ok_and_cancel_and_escape_ends_both() {
 fn escape_from_the_sketch_menu_takes_away_the_last_result() {
     let _lease = crate::test_context::acquire();
     let (mut rt, _) = with_spline("spline");
-    rt.start_command("Sketch.SplineFitAutoCAD").expect("fit");
+    rt.start_command("Sketch.SplineToggleClose").expect("close");
     assert_ne!(rt.status_message(), "Ready");
     let free = pixel(&rt, [-3.0, -3.0]);
     right_click(&mut rt, free);
@@ -118,4 +119,59 @@ fn a_reset_handle_has_the_curvature_mode() {
     let checked = rt.sketch_item_rows().into_iter().filter(|row| row.checked);
     let checked: Vec<String> = checked.map(|row| row.label).collect();
     assert_eq!(checked, ["Activate Handle", "Curvature"]);
+}
+
+/// Spline-interpolation-02 and spline-control-vertex-02.
+#[test]
+fn enter_after_one_point_tells_the_cause_and_asks_for_the_first_point_again() {
+    let _lease = crate::test_context::acquire();
+    for command in ["Sketch.Spline", "Sketch.Spline.ControlVertex"] {
+        let mut rt = open_sketch();
+        rt.start_command(command).expect("spline tool");
+        click(&mut rt, [0.0, 0.0]);
+        press(&mut rt, &[Key::Enter]);
+        let notice = rt.frame.sheet_notice.as_ref().expect("message");
+        assert_eq!((notice.title, notice.answer), ("Create Spline", "Cancel"));
+        assert!(notice.text.contains("at least two points"));
+        assert_eq!(rt.status_message(), "Select first point", "{command}");
+        rt.handle_shell_action(&GuiShellAction::CloseSheetNotice);
+        assert_eq!(rt.status_message(), "Select first point", "{command}");
+        assert!(rt.sketch_picks("points").is_empty(), "{command}");
+        assert_eq!(active_tool(&rt).as_deref(), Some(command));
+    }
+}
+
+/// Spline-interpolation-05.
+#[test]
+fn enter_keeps_the_spline_and_the_tool_asks_for_another_one() {
+    let _lease = crate::test_context::acquire();
+    for (command, kind) in [
+        ("Sketch.Spline", "spline"),
+        ("Sketch.Spline.ControlVertex", "controlPointSpline"),
+    ] {
+        let mut rt = open_sketch();
+        rt.start_command(command).expect("spline tool");
+        for at in [[0.0, 0.0], [2.0, 1.0], [4.0, 0.0]] {
+            click(&mut rt, at);
+        }
+        press(&mut rt, &[Key::Enter]);
+        assert_eq!(point_count(&mut rt, kind), 3, "{command}");
+        assert_eq!(rt.status_message(), "Select first point", "{command}");
+        press(&mut rt, &[Key::Enter]);
+        assert_eq!(rt.status_message(), "Select first point", "{command}");
+        assert_eq!(active_tool(&rt).as_deref(), Some(command));
+    }
+}
+
+/// Escape answers the message only, and the tool goes on.
+#[test]
+fn escape_closes_the_message_of_a_short_spline_and_not_the_tool() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Spline").expect("spline tool");
+    click(&mut rt, [0.0, 0.0]);
+    press(&mut rt, &[Key::Enter]);
+    press(&mut rt, &[Key::Escape]);
+    assert!(rt.frame.sheet_notice.is_none());
+    assert_eq!(active_tool(&rt).as_deref(), Some("Sketch.Spline"));
 }

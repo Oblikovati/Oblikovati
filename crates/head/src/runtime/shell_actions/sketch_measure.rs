@@ -23,6 +23,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let started = self.workspace.start_sketch_measure();
         started.map_err(|cause| cause.to_string())?;
+        // Measure has no tool panel; a menu that was open would come back after it.
+        self.frame.viewport_menu.close();
         self.status_message = "Measure: select a point or a curve".into();
         self.refresh_measure_report();
         Ok(true)

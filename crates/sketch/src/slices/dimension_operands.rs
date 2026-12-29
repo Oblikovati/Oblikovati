@@ -190,7 +190,23 @@ fn three_points(kind: &DimensionConstraintKind, operands: [Operand; 3]) -> Optio
     seeded(ThreePointAngle(operands.map(|operand| operand.id)))
 }
 
-/// Parallel lines have a distance; other lines have an angle.
+/// A distance from exactly one centerline is a diameter: the shape turns around this axis, thus the
+/// user sees the size across it (centerline-05).
+pub(super) fn spans_one_axis(
+    sketch: &Sketch2D,
+    kind: &DimensionConstraintKind,
+    selected: &[Operand],
+) -> bool {
+    let axes = selected.iter().filter(|operand| is_axis(sketch, **operand));
+    *kind == DIM_CONSTRAINT_OFFSET && axes.count() == 1
+}
+
+fn is_axis(sketch: &Sketch2D, operand: Operand) -> bool {
+    operand.shape == Shape::Line && sketch.is_centerline(operand.id).unwrap_or(false)
+}
+
+/// Parallel lines have a distance; other lines have an angle. The distance is from an end of one
+/// line to the other line, and a centerline is always that other line.
 pub(super) fn line_pair(
     sketch: &Sketch2D,
     first: Operand,
@@ -203,8 +219,13 @@ pub(super) fn line_pair(
     if (a[0] * b[1] - a[1] * b[0]).abs() > crate::tolerances::DIRECTION_TOL {
         return Some((DIM_CONSTRAINT_ANGLE, vec![first.id.0, second.id.0]));
     }
-    let start = sketch.line(first.id).ok()?.endpoints[0];
-    Some((DIM_CONSTRAINT_OFFSET, vec![start.0, second.id.0]))
+    let (from, to) = if is_axis(sketch, first) && !is_axis(sketch, second) {
+        (second, first)
+    } else {
+        (first, second)
+    };
+    let start = sketch.line(from.id).ok()?.endpoints[0];
+    Some((DIM_CONSTRAINT_OFFSET, vec![start.0, to.id.0]))
 }
 
 fn line_unit_dir(sketch: &Sketch2D, id: SketchEntityId) -> Option<[f64; 2]> {

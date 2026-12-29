@@ -410,6 +410,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(command) = self.active_sketch_tool() else {
             return;
         };
+        if self.refuses_short_spline(&command) {
+            return;
+        }
         let sizes = keep_open.then(|| self.kept_sizes());
         let step = self.workspace.submit_command_line("");
         self.follow_sketch_step(&command, &step, sizes);

@@ -218,18 +218,26 @@ impl Reader<'_> {
 
     fn nearest(&self, [first, second]: [SketchMeasurePick; 2]) -> Result<NearestPlaces, String> {
         let places = [first.place(self.sketch)?, second.place(self.sketch)?];
-        let on_curve = |pick: SketchMeasurePick, from| {
-            let near = SketchKernelService::pick_entity(self.sketch, pick.entity(), from);
-            near.map(|near| near.position)
-                .map_err(|cause| cause.to_string())
-        };
         match places {
             [Some(a), Some(b)] => Ok([a, b]),
-            [Some(a), None] => Ok([a, on_curve(second, a)?]),
-            [None, Some(b)] => Ok([on_curve(first, b)?, b]),
+            [Some(a), None] => Ok([a, self.nearest_to_point(second.entity(), a)?]),
+            [None, Some(b)] => Ok([self.nearest_to_point(first.entity(), b)?, b]),
             [None, None] => nearest_places(self.sketch, [first.entity(), second.entity()])
                 .map_err(|cause| cause.to_string()),
         }
+    }
+
+    /// The place on a curve that is nearest to a point. A line is measured along its full straight
+    /// line, thus a point beyond its end but in its direction is at distance zero (coincident-06).
+    fn nearest_to_point(&self, curve: SketchEntityId, point: [f64; 2]) -> Result<[f64; 2], String> {
+        if let Ok(line) = self.sketch.line(curve) {
+            let [a, b] = line.endpoints;
+            let ends = [point_pos(self.sketch, a)?, point_pos(self.sketch, b)?];
+            return Ok(foot_on_line(ends, point));
+        }
+        SketchKernelService::pick_entity(self.sketch, curve, point)
+            .map(|near| near.position)
+            .map_err(|cause| cause.to_string())
     }
 
     fn measure(&self, id: SketchEntityId) -> Result<SketchCurveMeasure, String> {
@@ -289,6 +297,18 @@ fn without_negative_zero(shown: String) -> String {
 
 fn gap([a, b]: NearestPlaces) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1])
+}
+
+/// The foot of the perpendicular from `point` to the straight line through two ends. A line without
+/// a length is one place.
+fn foot_on_line([a, b]: [[f64; 2]; 2], point: [f64; 2]) -> [f64; 2] {
+    let [along, offset] = [ray(a, b), ray(a, point)];
+    let square = along[0] * along[0] + along[1] * along[1];
+    if square == 0.0 {
+        return a;
+    }
+    let part = (along[0] * offset[0] + along[1] * offset[1]) / square;
+    [a[0] + part * along[0], a[1] + part * along[1]]
 }
 
 /// The angle that a dimension holds, the inner angle of a corner, or the acute angle between two

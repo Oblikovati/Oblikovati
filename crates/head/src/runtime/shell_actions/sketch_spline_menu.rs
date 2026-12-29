@@ -33,11 +33,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<bool, String> {
         match command_id {
             "Sketch.SplineToggleClose" => self.toggle_selected_spline_closed().map(|()| true),
-            "Sketch.SplineFitStandard" => self.set_spline_fit_method(SPLINE_FIT_SMOOTH, "Standard"),
-            "Sketch.SplineFitAutoCAD" => self.set_spline_fit_method(SPLINE_FIT_CHORD, "AutoCAD"),
-            "Sketch.SplineFitMinimumEnergy" => {
-                self.set_spline_fit_method(SPLINE_FIT_SWEET, "Minimum Energy")
-            }
+            "Sketch.SplineFitStandard" => self.set_spline_fit_method(SPLINE_FIT_SMOOTH),
+            "Sketch.SplineFitAutoCAD" => self.set_spline_fit_method(SPLINE_FIT_CHORD),
+            "Sketch.SplineFitMinimumEnergy" => self.set_spline_fit_method(SPLINE_FIT_SWEET),
             "Sketch.SplineConvertToCV" => self.convert_selected_spline_to_cv().map(|()| true),
             _ => self.try_sketch_cv_spline_command(command_id),
         }
@@ -90,16 +88,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn set_spline_fit_method(
-        &mut self,
-        method: SplineFitMethod,
-        label: &str,
-    ) -> Result<bool, String> {
+    fn set_spline_fit_method(&mut self, method: SplineFitMethod) -> Result<bool, String> {
         self.workspace
             .set_selected_spline_fit_method(method)
             .map_err(|cause| cause.to_string())?;
         self.sync_display_from_workspace()?;
-        self.status_message = format!("Spline fit method: {label}");
+        // The menu shows the method, thus the status bar has nothing to tell (#4430).
+        self.status_message = self.resting_status();
         Ok(true)
     }
 
@@ -122,16 +117,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn toggle_selected_cv_spline_polygon_visibility(&mut self) -> Result<(), String> {
-        let visible = self
-            .workspace
+        self.workspace
             .toggle_selected_cv_spline_polygon_visibility()
             .map_err(|cause| cause.to_string())?;
         self.sync_display_from_workspace()?;
-        self.status_message = if visible {
-            "Polygon visibility on".into()
-        } else {
-            "Polygon visibility off".into()
-        };
+        self.status_message = self.resting_status();
         Ok(())
     }
 
@@ -182,6 +172,7 @@ fn cv_spline_curve_rows(polygon_visible: bool) -> Vec<GuiViewportMenuRow> {
             "Sketch.SplinePolygonVisibility",
             polygon_visible,
         ),
+        region_properties_row(),
     ]
 }
 
@@ -192,7 +183,13 @@ fn fit_spline_curve_rows(closed: bool, method: SplineFitMethod) -> Vec<GuiViewpo
         row("Insert Point", "Sketch.SplineInsertPoint", false),
         row("Close Spline", "Sketch.SplineToggleClose", closed),
         row("Spline Tension", "Sketch.SplineTension", false),
+        region_properties_row(),
     ]
+}
+
+/// A spline can go around a region, thus its menu starts the measure of one.
+fn region_properties_row() -> GuiViewportMenuRow {
+    row("Region Properties", "Sketch.RegionProperties", false)
 }
 
 fn fit_method_rows(method: SplineFitMethod) -> Vec<GuiViewportMenuRow> {

@@ -85,11 +85,29 @@ fn preview_result(
     sketch_id: u64,
 ) -> Option<Shape> {
     let ((id, values), pick) = (command?, pick?);
-    let recipe = recipe_after(tool_kind(id)?, values, pick);
+    let kind = tool_kind(id)?;
+    let mut recipe = recipe_after(kind, values, pick);
+    if repeats_spline_point(&recipe, sketch, parameters) {
+        recipe = SketchToolRecipe::from_values(kind, values);
+    }
     let inference = LineInference::of(session, sketch_id).ok()?;
     shape_of(&recipe, sketch, parameters, inference)
         .ok()
         .flatten()
+}
+
+/// The pointer stays on the last point of a spline after each click. No curve goes through the same
+/// point two times in sequence, thus the preview then has only the points of the clicks (#4430).
+fn repeats_spline_point(
+    recipe: &SketchToolRecipe,
+    sketch: &Sketch2D,
+    parameters: &ParameterSheet,
+) -> bool {
+    if recipe.kind != SketchToolKind::Spline {
+        return false;
+    }
+    let points = recipe.resolve_points(sketch, parameters);
+    points.is_ok_and(|points| matches!(&points[..], [.., last, now] if last.at == now.at))
 }
 
 fn used_preview_entities(

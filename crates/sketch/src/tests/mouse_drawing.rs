@@ -264,6 +264,20 @@ fn a_tool_that_needs_more_points_shows_a_guide_line() {
     assert!(none.items.is_empty());
 }
 
+/// Spline-interpolation-02 and -17: after a click, the pointer is on the point of that click.
+#[test]
+fn a_spline_preview_does_not_use_the_last_point_two_times() {
+    let sketch = Sketch2D::default();
+    let shown = |clicks: &[&str], pointer| {
+        let pointer = ToolPick::Point2D(pointer);
+        paths(&preview(Kind::Spline, &points(clicks), pointer, &sketch))
+    };
+    assert!(shown(&["0,0"], [0., 0.]).is_empty());
+    let after_click = shown(&["0,0", "4,1"], [4., 1.]);
+    assert_eq!(after_click, shown(&["0,0"], [4., 1.]));
+    assert_eq!(after_click.len(), 1);
+}
+
 #[test]
 fn a_circle_preview_is_round() {
     let batch = preview(

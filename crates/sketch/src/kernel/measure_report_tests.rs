@@ -117,6 +117,24 @@ fn two_items_report_their_angle_and_their_distances() {
     has(points, &["Delta (40.000, 0.000, 0.000) mm"]);
 }
 
+/// The point 50 is 60 mm beyond the end of the flat line, in its direction (coincident-06).
+#[test]
+fn a_point_beyond_the_end_of_a_line_is_measured_to_the_full_straight_line() {
+    use SketchMeasurePick::{Curve, Point};
+    let center = Point(SketchEntityId(50));
+    for picks in [[center, Curve(FLAT)], [Curve(FLAT), center]] {
+        let rows = report(&picks);
+        for row in ["Minimum Distance 0.000 mm", "Maximum Distance 100.000 mm"] {
+            assert!(rows.iter().any(|found| found == row), "{row}: {rows:?}");
+        }
+    }
+    assert_eq!(foot_on_line([[1.0, 2.0]; 2], [5.0, 5.0]), [1.0, 2.0]);
+    assert_eq!(
+        foot_on_line([[0.0, 0.0], [0.0, 2.0]], [3.0, 7.0]),
+        [0.0, 7.0]
+    );
+}
+
 #[test]
 fn a_line_reports_its_greatest_distance_and_two_points_do_not() {
     use SketchMeasurePick::{Curve, Point};

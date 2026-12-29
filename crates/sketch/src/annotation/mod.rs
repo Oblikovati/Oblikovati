@@ -4,6 +4,7 @@
 mod anchors;
 mod dimension_line;
 mod dimension_text;
+mod fixes;
 mod placement;
 mod preview;
 mod relation_marks;
@@ -15,6 +16,8 @@ mod annotation_tests;
 mod dimension_label_tests;
 #[cfg(test)]
 mod document_mark_tests;
+#[cfg(test)]
+mod fixes_tests;
 #[cfg(test)]
 mod preview_tests;
 

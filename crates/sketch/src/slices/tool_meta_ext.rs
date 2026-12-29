@@ -138,7 +138,7 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         primary_word: "SPLINE",
         aliases: &["SPL"],
         syntax: "SPLINE <p1> <p2> [p3 ...] [Close | Done]",
-        prompt: "Specify spline fit point",
+        prompt: "Select first point",
         options: &["Close", "Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_ENTITY,

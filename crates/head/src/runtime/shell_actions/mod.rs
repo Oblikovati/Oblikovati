@@ -24,6 +24,7 @@ pub(in crate::runtime) mod properties;
 mod representations;
 mod requests;
 pub(in crate::runtime) mod sheet_tools;
+mod sketch_format_rows;
 mod sketch_item_menu;
 mod sketch_measure;
 mod sketch_selection;

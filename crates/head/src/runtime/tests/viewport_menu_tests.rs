@@ -233,6 +233,7 @@ fn interpolation_spline_curve_and_fit_point_context_menus_expose_and_apply_splin
         "Insert Point",
         "Close Spline",
         "Spline Tension",
+        "Region Properties",
     ] {
         assert!(
             labels.contains(&expected),
@@ -257,6 +258,7 @@ fn interpolation_spline_curve_and_fit_point_context_menus_expose_and_apply_splin
 
     rt.start_command("Sketch.SplineFitMinimumEnergy")
         .expect("minimum energy");
+    assert_eq!(rt.status_message(), "Ready");
     let fit_after = rt
         .sketch_item_rows()
         .into_iter()
@@ -315,6 +317,7 @@ fn interpolation_spline_curve_and_fit_point_context_menus_expose_and_apply_splin
         "Convert to Interpolation",
         "Close Loop",
         "Polygon Visibility",
+        "Region Properties",
     ] {
         assert!(
             cv_labels.contains(&expected),
@@ -330,6 +333,7 @@ fn interpolation_spline_curve_and_fit_point_context_menus_expose_and_apply_splin
     // Toggling Polygon Visibility unchecks the menu item and is undoable.
     rt.start_command("Sketch.SplinePolygonVisibility")
         .expect("toggle polygon visibility");
+    assert_eq!(rt.status_message(), "Ready");
     let cv_rows_hidden = rt.sketch_item_rows();
     assert!(
         cv_rows_hidden
@@ -348,11 +352,61 @@ fn interpolation_spline_curve_and_fit_point_context_menus_expose_and_apply_splin
     rt.start_command("Sketch.Spline.ControlVertex")
         .expect("start CV spline");
     assert_eq!(rt.status_message(), "Select first point");
-    let create_rows = rt.spline_create_rows();
+    let create_rows = rt.snap_control_rows();
     assert!(create_rows.iter().any(|r| r.label == "Point Snaps"));
     assert!(
         create_rows
             .iter()
             .any(|r| r.label == "Autoproject" && r.checked)
     );
+}
+
+/// Insert-block-06: the menu of the placement has the snap controls, and the placement goes on.
+#[test]
+fn place_block_has_the_menu_with_the_snap_controls() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.PlaceBlock").expect("place block");
+    let at = pixel(&rt, [1.0, 1.0]);
+    right_click(&mut rt, at);
+    let shown = rows(&rt);
+    let row = |label: &str| shown.iter().find(|row| row.label == label);
+    assert!(
+        row("Point Snaps").is_some_and(|row| row.enabled),
+        "{shown:?}"
+    );
+    assert!(
+        row("Autoproject").is_some_and(|row| row.checked),
+        "{shown:?}"
+    );
+    choose(&mut rt, "Autoproject");
+    right_click(&mut rt, at);
+    let after = rows(&rt);
+    let autoproject = after.iter().find(|row| row.label == "Autoproject");
+    assert!(autoproject.is_some_and(|row| !row.checked), "{after:?}");
+    assert_eq!(
+        rt.active_sketch_tool().as_deref(),
+        Some("Sketch.PlaceBlock")
+    );
+}
+
+/// Centerline-11: the menu of the selection came back when Measure ended, and took the next keys.
+#[test]
+fn a_command_from_the_ribbon_closes_the_open_menu() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let at = pixel(&rt, [1.0, 1.0]);
+    right_click(&mut rt, at);
+    assert!(!rows(&rt).is_empty());
+    rt.start_command("Sketch.Circle").expect("circle tool");
+    // Escape would close the menu too, thus the tool ends here without a key.
+    let _ = rt.workspace_mut().escape_command_line();
+    assert_eq!(rt.active_sketch_tool(), None);
+    assert!(rows(&rt).is_empty(), "{:?}", rows(&rt));
+
+    right_click(&mut rt, at);
+    assert!(!rows(&rt).is_empty());
+    rt.start_command("Inspect.Measure").expect("measure");
+    assert!(rt.workspace_mut().end_sketch_measure());
+    assert!(rows(&rt).is_empty(), "{:?}", rows(&rt));
 }

@@ -89,6 +89,7 @@ mod sketch3d_selector_tests;
 mod sketch3d_sync_tests;
 mod sketch_annotation_tests;
 mod sketch_dimension_menu_tests;
+mod sketch_format_rows_tests;
 mod sketch_grid_tests;
 mod sketch_item_menu_tests;
 mod sketch_marks_tests;
