@@ -62,7 +62,9 @@ fn create_two_point_and_exit(world: &mut BddWorld) {
 fn start_one_point_fail_and_cancel(world: &mut BddWorld) {
     spline_draw::start_interp_and_click(world, &[[0.0, 0.0]]);
     common::tap_key_step(world, "Return");
-    spline_draw::start_interp(world);
+    expect::text_shown(world, &["at least two points"]);
+    common::click_ui(world, "Cancel");
+    expect::text_absent(world, &["at least two points"]);
 }
 
 #[given("a two-point spline preview is displayed")]

@@ -166,5 +166,5 @@ fn help_and_ok(world: &mut BddWorld) {
 
 #[when("OK is clicked")]
 fn accept(world: &mut BddWorld) {
-    panel::press(world, "OK", "button");
+    world.click_widget("OK").expect("click OK");
 }

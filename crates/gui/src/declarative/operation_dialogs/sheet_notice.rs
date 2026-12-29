@@ -45,7 +45,7 @@ impl SheetNoticeUi {
         let Some(notice) = notice else {
             return ui.close_current_popup();
         };
-        crate::accessibility::record_dialog(ui, title);
+        crate::declarative::accessible_values::record_modal(ui, title);
         ui.plain_text(&notice.text);
         if notice.title == "Center of Gravity" {
             self.draw_cog_update_controls(ui, actions);
