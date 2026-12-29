@@ -36,6 +36,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.set_spline_fit_method(SPLINE_FIT_SWEET, "Minimum Energy")
             }
             "Sketch.SplineConvertToCV" => self.convert_selected_spline_to_cv().map(|()| true),
+            _ => self.try_sketch_cv_spline_command(command_id),
+        }
+    }
+
+    fn try_sketch_cv_spline_command(&mut self, command_id: &str) -> Result<bool, String> {
+        match command_id {
             "Sketch.SplineConvertToInterpolation" => self
                 .convert_selected_spline_to_interpolation()
                 .map(|()| true),

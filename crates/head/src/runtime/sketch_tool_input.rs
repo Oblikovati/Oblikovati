@@ -211,17 +211,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.commit_panel_tool(true);
                 true
             }
-            ("calculate", Some("Sketch.RegionProperties")) => {
-                if let Some(loop_sel) = self.frame.sketch_input.region_loop.as_mut() {
-                    let report = loop_sel.pending_report.clone();
-                    loop_sel.calculated_report = Some(report.clone());
-                    self.show_sketch_tool_panel();
-                    self.status_message = report;
-                }
-                true
-            }
+            ("calculate", Some("Sketch.RegionProperties")) => self.calculate_region_loop(),
             _ => false,
         }
+    }
+
+    fn calculate_region_loop(&mut self) -> bool {
+        if let Some(loop_sel) = self.frame.sketch_input.region_loop.as_mut() {
+            let report = loop_sel.pending_report.clone();
+            loop_sel.calculated_report = Some(report.clone());
+            self.show_sketch_tool_panel();
+            self.status_message = report;
+        }
+        true
     }
 
     fn pick_active_sketch_tool(&mut self, command: &str, point: [f64; 2], radius: f64) {
@@ -360,31 +362,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if spec.command_id != "Sketch.RegionProperties" {
             return;
         }
-        let Some(section) = spec.sections.first_mut() else {
-            return;
-        };
-        if let Some(loop_sel) = &self.frame.sketch_input.region_loop {
-            section.controls.push(PanelControlSpec::Note {
-                id: "selected_loop".into(),
-                text: loop_sel.label.clone(),
-            });
-            section.controls.push(PanelControlSpec::Button {
-                id: "calculate".into(),
-                label: "Calculate".into(),
-                enabled: true,
-            });
-            if let Some(report) = &loop_sel.calculated_report {
-                section.controls.push(PanelControlSpec::Note {
-                    id: "region_report".into(),
-                    text: report.clone(),
-                });
-            }
-        } else {
-            section.controls.push(PanelControlSpec::Button {
-                id: "calculate".into(),
-                label: "Calculate".into(),
-                enabled: false,
-            });
+        if let Some(section) = spec.sections.first_mut() {
+            section.controls.extend(region_loop_controls(
+                self.frame.sketch_input.region_loop.as_ref(),
+            ));
         }
     }
 
@@ -436,4 +417,27 @@ pub(super) fn panel_controls(spec: PropertyPanelSpec) -> impl Iterator<Item = Pa
     spec.sections
         .into_iter()
         .flat_map(|section| section.controls)
+}
+
+fn region_loop_controls(selected: Option<&RegionLoopSelection>) -> Vec<PanelControlSpec> {
+    let calc = |enabled| PanelControlSpec::Button {
+        id: "calculate".into(),
+        label: "Calculate".into(),
+        enabled,
+    };
+    let Some(loop_sel) = selected else {
+        return vec![calc(false)];
+    };
+    let mut controls = vec![region_note("selected_loop", &loop_sel.label), calc(true)];
+    if let Some(report) = &loop_sel.calculated_report {
+        controls.push(region_note("region_report", report));
+    }
+    controls
+}
+
+fn region_note(id: &str, text: &str) -> PanelControlSpec {
+    PanelControlSpec::Note {
+        id: id.into(),
+        text: text.into(),
+    }
 }

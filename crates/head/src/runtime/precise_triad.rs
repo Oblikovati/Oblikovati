@@ -109,25 +109,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The triad in pixels while a tool or Move session can take a position.
     pub(super) fn sketch_triad(&self) -> Option<GuiSketchTriad> {
-        if self.active_sketch_tool().is_none() && self.frame.sketch_move.is_none() {
-            return None;
-        }
-        let plane = self.known_sketch_plane()?;
+        let active = self.active_sketch_tool().is_some() || self.frame.sketch_move.is_some();
+        let plane = active.then(|| self.known_sketch_plane()).flatten()?;
         let at = self.triad_place();
         let pixel = |place: [f64; 2]| self.view_pixel(plane.to_model(place).ok()?);
         let center = pixel(at)?;
         let end = |axis: usize| {
             let mut far = at;
             far[axis] += 1.0;
-            let far = pixel(far)?;
-            let along = [0, 1].map(|side| f64::from(far[side] - center[side]));
-            let length = along[0].hypot(along[1]).max(1.0);
-            let step = along.map(|part| (part / length * AXIS_PIXELS).round() as i32);
-            Some([center[0] + step[0], center[1] + step[1]])
+            triad_axis_end(center, pixel(far)?)
         };
         Some(GuiSketchTriad {
             center,
             ends: [end(0)?, end(1)?],
         })
     }
+}
+
+fn triad_axis_end(center: [i32; 2], far: [i32; 2]) -> Option<[i32; 2]> {
+    let along = [0, 1].map(|side| f64::from(far[side] - center[side]));
+    let length = along[0].hypot(along[1]).max(1.0);
+    let step = along.map(|part| (part / length * AXIS_PIXELS).round() as i32);
+    Some([center[0] + step[0], center[1] + step[1]])
 }

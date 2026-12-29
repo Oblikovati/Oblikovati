@@ -184,17 +184,21 @@ fn invalid_tangent_arc_pick(
     let Ok(points) = after.resolve_points(sketch, sheet) else {
         return true;
     };
-    match points.as_slice() {
+    !valid_tangent_arc_points(sketch, &points)
+}
+
+fn valid_tangent_arc_points(sketch: &Sketch2D, points: &[ToolPoint]) -> bool {
+    match points {
         [first] => first
             .owned
-            .is_none_or(|start| !has_tangent_arc_start(sketch, start)),
-        [first, second] => first.owned.is_none_or(|start| {
+            .is_some_and(|start| has_tangent_arc_start(sketch, start)),
+        [first, second] => first.owned.is_some_and(|start| {
             let end = second
                 .owned
                 .map_or(SketchPointInput::New(second.at), SketchPointInput::Owned);
-            !can_commit_tangent_arc(sketch, start, end)
+            can_commit_tangent_arc(sketch, start, end)
         }),
-        _ => false,
+        _ => true,
     }
 }
 
