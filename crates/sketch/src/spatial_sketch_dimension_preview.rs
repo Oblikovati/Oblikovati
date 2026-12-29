@@ -135,7 +135,7 @@ impl SpatialSketch {
     }
 }
 
-fn is_driven_toggle_checked(spec: &PropertyPanelSpec) -> bool {
+pub(super) fn is_driven_toggle_checked(spec: &PropertyPanelSpec) -> bool {
     spec.sections
         .iter()
         .flat_map(|s| &s.controls)
@@ -208,4 +208,4 @@ fn unit_ray(from: [f64; 3], to: [f64; 3]) -> Option<[f64; 3]> {
 
 #[cfg(test)]
 #[path = "spatial_sketch_dimension_preview_tests.rs"]
-mod tests;
+pub(super) mod tests;

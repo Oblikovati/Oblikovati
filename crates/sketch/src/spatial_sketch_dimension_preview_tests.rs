@@ -11,7 +11,7 @@ use crate::{
 };
 use oblikovati_foundation::DocumentSketchId;
 
-fn sample_sketch() -> SpatialSketch {
+pub(in crate::spatial_sketch) fn sample_sketch() -> SpatialSketch {
     let recipe = SpatialSketchRecipe {
         id: DocumentSketchId(1),
         name: Some("3D Sketch1".into()),

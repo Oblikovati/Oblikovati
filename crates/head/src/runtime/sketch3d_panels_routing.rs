@@ -3,7 +3,7 @@
 //! tool panels (#4431).
 
 use super::DesktopRuntime;
-use crate::runtime::{assembly_panels_helpers, sketch3d_panels_helpers};
+use crate::runtime::sketch3d_panels_helpers;
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec, ToolLaunchMode};
 use oblikovati_foundation::DatumFeatureId;
 use oblikovati_gui::{EQUATION_SYSTEM, GuiBrowserChoice, Sketch3DPanelKind, equation_in_system};
@@ -465,33 +465,5 @@ fn datum_prefix_for_panel(kind: Sketch3DPanelKind, row_kind: &str) -> Option<&'s
         }
         (K::IncludeGeometry, "Work Point") => Some("point"),
         _ => None,
-    }
-}
-
-pub(in crate::runtime) fn dimension_wire_kind(spec: &PropertyPanelSpec) -> &'static str {
-    let is_angle = spec.sections.iter().flat_map(|s| &s.controls).any(|c| {
-        matches!(
-            c,
-            PanelControlSpec::QuantityInput {
-                id,
-                dimension: oblikovati_foundation::Dimension::Angle,
-                ..
-            } if id == "expression"
-        )
-    });
-    if is_angle {
-        oblikovati_api::types::DIM3_D_TWO_LINE_ANGLE.0.as_ref()
-    } else {
-        oblikovati_api::types::DIM3_D_LINE_LENGTH.0.as_ref()
-    }
-}
-
-pub(in crate::runtime) fn dimension_wire_expression(spec: &PropertyPanelSpec) -> String {
-    let raw = assembly_panels_helpers::spec_qty_expr(spec, "expression", "25 mm");
-    let driven = assembly_panels_helpers::spec_toggle(spec, "driven", false);
-    if driven && !raw.trim().starts_with('(') {
-        format!("({})", raw.trim())
-    } else {
-        raw
     }
 }
