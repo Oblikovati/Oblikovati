@@ -125,6 +125,28 @@ impl SketchToolSlice {
                 ))
     }
 
+    /// The name of the undo step of this tool, which the history shows. A tool that draws gives
+    /// `Create` and its label, because the label alone names the geometry and not the change.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{SketchToolKind, SketchToolSlice};
+    /// let line = SketchToolSlice::new(SketchToolKind::Line);
+    /// assert_eq!(line.undo_step_name(), "Create Line");
+    /// ```
+    pub fn undo_step_name(&self) -> String {
+        let label = meta_for(self.kind).label;
+        // A contract method makes these curves, thus `draws_geometry` does not include them.
+        let creates = matches!(
+            self.kind,
+            SketchToolKind::Text | SketchToolKind::EquationCurve | SketchToolKind::BridgeCurve
+        );
+        match creates || self.draws_geometry() {
+            true => format!("Create {label}"),
+            false => label.into(),
+        }
+    }
+
     /// True when a contract method does the work of this tool; see [`Self::contract_request`].
     ///
     /// # Example

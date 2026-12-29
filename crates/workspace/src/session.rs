@@ -290,6 +290,12 @@ impl<D: Document> DocumentSession<D> {
         self.next_tx_id
     }
 
+    /// Rename the undo steps that were made from the change `first` on.
+    pub(crate) fn name_changes_since(&mut self, first: u64, name: &str) {
+        let made = self.undo_labels.iter_mut().filter(|step| step.id >= first);
+        made.for_each(|step| name.clone_into(&mut step.name));
+    }
+
     /// Begin an explicit named transaction, returning mutable access to the document aggregate.
     pub fn begin_transaction(&mut self, name: impl Into<String>) -> Result<&mut D, DomainError> {
         self.evaluated.changes += 1;

@@ -5,6 +5,7 @@
 //! selected. Each commit is one undo step, and a refused commit makes none.
 
 use crate::{
+    open_document::OpenDocument,
     types::WorkspaceError,
     workspace_sketch_choice::RefusedDimension,
     workspace_sketch_reports::{region_report, report_problems, target_sketch},
@@ -167,7 +168,7 @@ pub(crate) fn place(
 ) -> Result<Vec<u64>, WorkspaceError> {
     let session = tool_session(state, document)?;
     let keeps_sizes = state.shell.sketch_options.create_dimensions_on_value_input;
-    let (made, _) = state.edit_part(document, tool_label(&tool), |part| {
+    let (made, _) = state.edit_part(document, tool.undo_step_name(), |part| {
         let (entities, sizes) = draw(part, sketch, tool, values, &session)?;
         for size in sizes.iter().filter(|_| keeps_sizes) {
             part.add_tool_sketch_dimension(sketch, size, over_constrained)?;
@@ -183,16 +184,30 @@ fn send_request(
     (document, sketch): (DocumentId, DocumentSketchId),
     (tool, values): (&SketchToolSlice, &PanelValues),
 ) -> Result<String, WorkspaceError> {
-    let part = state.require_part(document)?.document();
+    let session = state.require_part(document)?;
+    let (part, next_change) = (session.document(), session.next_change());
     let placed = part.sketches().get(sketch).map_err(sketch_error)?;
     let index = part.sketches().wire_index(sketch).map_err(sketch_error)?;
     let request = tool.contract_request(index, values, placed.geometry(), part.parameters());
     let (method, body) = request?;
     let units = part.parameters().units().clone();
     let reply = dispatch(state, method, &body)?;
+    name_steps(state, (document, next_change), tool);
     match tool.kind() {
         SketchToolKind::RegionProperties => region_report(&units, &reply),
         _ => Ok(tool_label(tool)),
+    }
+}
+
+/// Give the undo steps from `first` on the name of the tool. The contract method names its step
+/// after itself, but the user knows the tool (#4430).
+fn name_steps(
+    state: &mut WorkspaceState,
+    (document, first): (DocumentId, u64),
+    tool: &SketchToolSlice,
+) {
+    if let Some(OpenDocument::Part(session)) = state.documents.get_mut(&document) {
+        session.name_changes_since(first, &tool.undo_step_name());
     }
 }
 
@@ -243,11 +258,10 @@ fn commit_constraint(
     over_constrained: OverConstrainedDimensionBehavior,
 ) -> Result<String, WorkspaceError> {
     let sketch = edited_sketch(state, document)?;
-    let label = format!("Add {:?}", slice.kind());
-    state.edit_part(document, label.clone(), |part| {
+    state.edit_part(document, slice.undo_step_name(), |part| {
         add_new_relation(part, sketch, (slice, values), over_constrained)
     })?;
-    Ok(label)
+    Ok(format!("Add {:?}", slice.kind()))
 }
 
 /// Add the relation, and refuse one that repeats what the sketch already fixes.
