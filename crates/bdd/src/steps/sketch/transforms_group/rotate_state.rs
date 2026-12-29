@@ -320,7 +320,11 @@ mod tests {
         let source = line(1, [[0.0, 0.0], [1.0, 0.0]]);
         let shifted = source.shifted([0.0, 1.0]);
         let clicked = line(1, [[0.004, 1.0], [1.004, 1.0]]);
-        assert!(are_same(&[clicked.clone()], &[shifted.clone()], 0.01));
+        assert!(are_same(
+            std::slice::from_ref(&clicked),
+            std::slice::from_ref(&shifted),
+            0.01
+        ));
         assert!(!are_same(&[clicked], &[shifted], SAME_CM));
     }
 }
