@@ -5,6 +5,7 @@ mod common;
 
 mod coincident_fixtures;
 mod coincident_moves;
+mod coincident_overlap;
 mod coincident_points;
 mod collinear_core;
 mod collinear_ellipse;
