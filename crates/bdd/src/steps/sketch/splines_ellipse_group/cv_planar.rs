@@ -21,8 +21,8 @@ type Place = [f64; 2];
 
 const POLYGON_ROW: &str = "Polygon Visibility";
 /// Parts of the curve for a look at its color, away from its ends and from its middle, where a
-/// click has its place.
-const COLOR_PARTS: [f64; 4] = [0.2, 0.35, 0.65, 0.8];
+/// click has its place. An open menu covers the middle ones.
+const COLOR_PARTS: [f64; 6] = [0.06, 0.2, 0.35, 0.65, 0.8, 0.94];
 /// The leg between the two interior vertices is the farthest one from the curve.
 const FAR_LEG: usize = 1;
 /// A free place below the spline: this part of its width under its lowest vertex.

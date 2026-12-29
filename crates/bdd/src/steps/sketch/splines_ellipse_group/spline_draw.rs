@@ -3,12 +3,14 @@
 
 use super::{
     super::{
+        format_text_group::curve_format,
         measure_tool,
         pick::{self, Target},
         primitives_group::{rect_shape::CHANGE_TIME, rect_tool},
         shared_asserts::{active_sketch_entities, entity_points_cm},
     },
     common,
+    ellipse_pick::{covered_areas, is_covered},
     spline_math::curve_at,
 };
 use crate::{steps::expect, wait::wait_for, world::BddWorld};
@@ -181,11 +183,20 @@ pub(super) fn point_is_selected(world: &mut BddWorld, place: Place) {
     let rows = active_sketch_entities(world);
     let Some(row) = rows.iter().find(|row| refs.contains(&row.reference_key)) else {
         // The contract does not list the vertices inside a spline, but the view shows them.
-        super::cv_planar::move_pointer_away(world);
-        return pick::has_selection_color(world, place, true);
+        return vertex_is_selected(world, place);
     };
     let found = (row.kind.as_str(), entity_points_cm(row));
     assert_eq!(found, ("point", vec![place]));
+}
+
+/// The vertex has the color of the selection. The menu of a right-click covers the vertex, but only
+/// a selection of points gives that menu its row for a center point.
+fn vertex_is_selected(world: &mut BddWorld, place: Place) {
+    super::cv_planar::move_pointer_away(world);
+    if is_covered(&covered_areas(world), pick::pixel_at(world, place)) {
+        return curve_format::row_is_offered(world, "Center Point");
+    }
+    pick::has_selection_color(world, place, true);
 }
 
 /// First endpoint (in cm) of the first spline.
