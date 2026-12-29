@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_layers_create.rs` (#4304).
 
-use super::layer_checks::{assert_layer_holds, pick_surfaces, picked_keys};
+use super::layer_checks::{assert_layer_holds, assert_layer_is_active, pick_surfaces, picked_keys};
 use crate::steps::advanced_surfacing::{
     audit::collections::add_flat_patch, eval::blackbox::ensure_part_doc, shared::start_named_tool,
+    tree_rows::assert_in_one_folder,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -143,10 +144,12 @@ fn given_three_layers(world: &mut BddWorld) {
     ensure_collection(world, "LayerC", vec![]);
 }
 
+/// Layer C stays outside the selection, thus a list of all layers does not look like a folder.
 #[given("layers A and B are selected")]
 fn given_layers_a_b_selected(world: &mut BddWorld) {
-    ensure_collection(world, "A", vec![]);
-    ensure_collection(world, "B", vec![]);
+    for name in ["A", "B", "C"] {
+        ensure_collection(world, name, vec![]);
+    }
 }
 
 /// The two surfaces that a step picks, and the surface beside them that it does not pick.
@@ -200,13 +203,13 @@ fn when_create_new_layer(world: &mut BddWorld) {
 }
 
 #[then("the folder contains the two layers")]
-fn then_folder_contains_two(_world: &mut BddWorld) {
-    expect::not_implemented("the folder contains the two layers");
+fn then_folder_contains_two(world: &mut BddWorld) {
+    assert_in_one_folder(world, &["LayerA", "LayerB"], &["LayerC"]);
 }
 
 #[then("A and B are inside the new folder")]
-fn then_a_b_inside_folder(_world: &mut BddWorld) {
-    expect::not_implemented("A and B are inside the new folder");
+fn then_a_b_inside_folder(world: &mut BddWorld) {
+    assert_in_one_folder(world, &["A", "B"], &["C"]);
 }
 
 #[then("a new layer containing those surfaces is created")]
@@ -220,15 +223,16 @@ fn then_only_two_move_to_new_layer(world: &mut BddWorld) {
     assert_layer_holds(world, "A", &[NOT_PICKED]);
 }
 
-/// The application has no active layer, thus a new collection alone does not agree with the text.
 #[then(
     "a new collection layer appears under Collections / Layers in the Model Browser and becomes active"
 )]
-fn then_new_layer_tab_current(_world: &mut BddWorld) {
-    expect::not_implemented("a new collection layer appears and becomes active");
+fn then_new_layer_tab_current(world: &mut BddWorld) {
+    let layer = list_collections(world).pop().expect("a new layer").name;
+    assert_layer_is_active(world, &layer);
+    expect::browser_rows(world, &[&layer], true);
 }
 
 #[then(regex = r#"^layer "([^"]+)" exists and is the current layer$"#)]
-fn then_named_layer_current(_world: &mut BddWorld, name: String) {
-    expect::not_implemented(&format!("layer {name:?} exists and is the current layer"));
+fn then_named_layer_current(world: &mut BddWorld, name: String) {
+    assert_layer_is_active(world, &name);
 }

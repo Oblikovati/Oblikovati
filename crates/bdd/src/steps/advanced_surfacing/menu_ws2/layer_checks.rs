@@ -3,10 +3,17 @@
 
 use super::layers_create::list_collections;
 use crate::{
-    steps::advanced_surfacing::{assertions::live_bodies, audit::collections::body_keys},
+    steps::advanced_surfacing::{
+        assertions::live_bodies,
+        audit::collections::{add_flat_patch, body_keys},
+        tree_rows::assert_only_chosen,
+    },
     world::BddWorld,
 };
 use oblikovati_api::wire::SelectArgs;
+
+/// The surface that a check adds without a layer.
+const NEW_SURFACE: &str = "NewSurface";
 
 /// Names of the features whose surfaces are on the layer `layer`, in alphabetical order.
 pub(super) fn surfaces_on(world: &BddWorld, layer: &str) -> Vec<String> {
@@ -28,6 +35,31 @@ pub(super) fn surfaces_on(world: &BddWorld, layer: &str) -> Vec<String> {
 pub(super) fn assert_layer_holds(world: &BddWorld, layer: &str, wanted: &[&str]) {
     let read = surfaces_on(world, layer);
     assert_eq!(read, wanted, "surfaces on layer {layer:?}");
+}
+
+/// A new surface goes to the layer `layer` when nobody names a layer for it: that is what an active
+/// layer does for a user.
+///
+/// # Example
+/// `assert_layer_is_active(world, "L1");`
+pub(super) fn assert_layer_is_active(world: &mut BddWorld, layer: &str) {
+    let before = surfaces_on(world, layer);
+    add_flat_patch(world, NEW_SURFACE, [60.0, 70.0], [0.0, 10.0]);
+    let mut wanted: Vec<&str> = before.iter().map(String::as_str).collect();
+    wanted.push(NEW_SURFACE);
+    wanted.sort_unstable();
+    let read = surfaces_on(world, layer);
+    assert_eq!(read, wanted, "surfaces on the active layer {layer:?}");
+}
+
+/// In the Model Browser the rows of the layers `wanted` are selected, and no other layer row.
+///
+/// # Example
+/// `assert_only_layers_selected(world, &["L3", "L4"]);`
+pub(super) fn assert_only_layers_selected(world: &BddWorld, wanted: &[&str]) {
+    let layers = list_collections(world).into_iter();
+    let names: Vec<String> = layers.map(|layer| layer.name).collect();
+    assert_only_chosen(world, &names, wanted);
 }
 
 /// No layer of the document has the name `layer`.

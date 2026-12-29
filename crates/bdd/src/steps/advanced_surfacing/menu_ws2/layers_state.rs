@@ -1,70 +1,69 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_layers_state.rs` (#4304).
 
-use super::layer_checks::{assert_layer_holds, pick_surfaces, picked_keys};
+use super::layer_checks::{
+    assert_layer_holds, assert_only_layers_selected, pick_surfaces, picked_keys,
+};
 use super::layers_create::{
     assign_bodies_to_collection, create_next_collection, delete_collection, ensure_collection,
     list_collections, live_body_keys, set_collection_props,
 };
 use crate::steps::advanced_surfacing::audit::{
-    collections::{add_flat_patch, body_keys},
-    drawn_panels::assert_drawn,
+    collections::{add_flat_patch, body_keys, create_set_of_panels},
+    drawn_panels::{assert_drawn, click_panel},
     saved_visibility::hide_surface,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_selection_count, ensure_part_doc, ensure_surface_patch, undo_live_transaction,
+    ensure_part_doc, ensure_surface_patch, undo_live_transaction,
 };
 use crate::steps::advanced_surfacing::shared::start_named_tool;
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::{types::Color, wire::SelectArgs};
+use oblikovati_api::types::Color;
 
 /// Surfaces that the steps put on a layer, and the layers that hold them before an assignment.
 const PANEL: &str = "LayerPanel1";
 const SECOND_PANEL: &str = "LayerPanel2";
+/// A layer and its surface that a step does not pick.
+const OTHER_LAYER: &str = "OtherLayer";
+const OTHER_PANEL: &str = "OtherPanel";
+const LAYER_OF_FOUR: [&str; 4] = ["Layered1", "Layered2", "Layered3", "Layered4"];
 const PREVIOUS_LAYERS: [(&str, &str); 2] = [("Old1", PANEL), ("Old2", SECOND_PANEL)];
 
 #[given(regex = r#"^layer "([^"]+)" holding four surfaces$"#)]
 fn given_layer_four_surfaces(world: &mut BddWorld, name: String) {
-    assert!(!name.is_empty(), "expected non-empty step parameter");
-    ensure_surface_patch(world, "LayerSurf1");
-    let keys = live_body_keys(world);
-    ensure_collection(world, &name, keys);
+    create_set_of_panels(world, &name, &LAYER_OF_FOUR);
+    assert_layer_holds(world, &name, &LAYER_OF_FOUR);
+    add_flat_patch(world, OTHER_PANEL, [0.0, 10.0], [30.0, 40.0]);
 }
 
 #[given("a layer with one visible and one invisible surface")]
 fn given_layer_vis_and_invis(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
-    let keys = live_body_keys(world);
-    ensure_collection(world, "MixedVisLayer", keys);
+    create_set_of_panels(world, "MixedVisLayer", &[PANEL, SECOND_PANEL]);
+    hide_surface(world, SECOND_PANEL);
 }
 
 #[when(regex = r#"^I pick (?:the layer's|its) objects$"#)]
 fn when_pick_layer_objects(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    let keys = live_body_keys(world);
-    if !keys.is_empty() {
-        world
-            .client()
-            .expect("wire client")
-            .model()
-            .select(&SelectArgs {
-                refs: Some(keys),
-                mode: "replace".into(),
-            })
-            .expect("model.select(layer bodies)");
-    }
+    start_named_tool(world, "Pick Layer Objects");
 }
 
 #[then("the four surfaces are picked")]
 fn then_four_surfaces_picked(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_picked(world, &LAYER_OF_FOUR);
 }
 
 #[then("only the visible surface is picked")]
 fn then_only_visible_picked(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_picked(world, &[PANEL]);
+}
+
+fn assert_picked(world: &BddWorld, features: &[&str]) {
+    let [mut read, mut wanted] = [picked_keys(world), body_keys(world, features)];
+    read.sort();
+    wanted.sort();
+    assert_eq!(read, wanted, "expected the selected surfaces {features:?}");
 }
 
 #[given("layers numbered 1 to 10")]
@@ -81,28 +80,40 @@ fn when_select_layer_range(world: &mut BddWorld, _first: u32, _last: u32) {
 }
 
 #[then("layers 3, 4, 5 and 6 are selected")]
-fn then_layers_3_to_6_selected(_world: &mut BddWorld) {
-    expect::not_implemented("layers 3, 4, 5 and 6 are selected");
+fn then_layers_3_to_6_selected(world: &mut BddWorld) {
+    assert_only_layers_selected(world, &["L3", "L4", "L5", "L6"]);
 }
 
 #[then("layers L3 to L8 are selected")]
-fn then_layers_l3_to_l8_selected(_world: &mut BddWorld) {
-    expect::not_implemented("layers L3 to L8 are selected");
+fn then_layers_l3_to_l8_selected(world: &mut BddWorld) {
+    assert_only_layers_selected(world, &["L3", "L4", "L5", "L6", "L7", "L8"]);
 }
 
 #[given(regex = r#"^a picked surface on layer "([^"]+)"$"#)]
 fn given_picked_surface_on_named_layer(world: &mut BddWorld, name: String) {
-    ensure_surface_patch(world, "BasePatch");
-    assert!(!name.is_empty(), "expected non-empty step parameter");
-    let keys = live_body_keys(world);
-    ensure_collection(world, &name, keys);
+    put_panels_on_layers(world, &[(&name, PANEL), (OTHER_LAYER, OTHER_PANEL)]);
+    pick_surfaces(world, &[PANEL]);
+}
+
+/// Add each surface side by side, and put it on its layer.
+fn put_panels_on_layers(world: &mut BddWorld, panels: &[(&str, &str)]) {
+    for (index, (layer, panel)) in panels.iter().enumerate() {
+        let start = 15.0 * index as f64;
+        add_flat_patch(world, panel, [start, start + 10.0], [0.0, 10.0]);
+        ensure_collection(world, layer, body_keys(world, &[panel]));
+        assert_layer_holds(world, layer, &[panel]);
+    }
 }
 
 #[given("surfaces on layers A and B are picked")]
 fn given_surfaces_on_a_and_b_picked(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
-    ensure_collection(world, "A", vec![]);
-    ensure_collection(world, "B", vec![]);
+    let panels = [
+        ("A", PANEL),
+        ("B", SECOND_PANEL),
+        (OTHER_LAYER, OTHER_PANEL),
+    ];
+    put_panels_on_layers(world, &panels);
+    pick_surfaces(world, &[PANEL, SECOND_PANEL]);
 }
 
 #[when(regex = r#"^I (?:select layers picked by objects|choose Layers Picked By Objects)$"#)]
@@ -111,13 +122,13 @@ fn when_select_layers_by_picked(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^layer "([^"]+)" is selected$"#)]
-fn then_named_layer_selected(_world: &mut BddWorld, name: String) {
-    expect::not_implemented(&format!("layer {name:?} is selected"));
+fn then_named_layer_selected(world: &mut BddWorld, name: String) {
+    assert_only_layers_selected(world, &[&name]);
 }
 
 #[then("layers A and B are selected")]
-fn then_layers_a_b_selected(_world: &mut BddWorld) {
-    expect::not_implemented("layers A and B are selected");
+fn then_layers_a_b_selected(world: &mut BddWorld) {
+    assert_only_layers_selected(world, &["A", "B"]);
 }
 
 #[given("three layers without colours")]
@@ -178,9 +189,10 @@ fn then_a_red_b_colored(world: &mut BddWorld) {
 
 #[given("a pickable layer")]
 fn given_pickable_layer(world: &mut BddWorld) {
-    ensure_surface_patch(world, "PickableSurf");
-    let keys = live_body_keys(world);
-    ensure_collection(world, "PickableLayer", keys);
+    put_panels_on_layers(world, &[("PickableLayer", PANEL)]);
+    click_panel(world, PANEL);
+    let picked = picked_keys(world);
+    assert!(!picked.is_empty(), "expected a click to pick {PANEL:?}");
 }
 
 #[given("a picked surface on layer A")]
@@ -215,12 +227,10 @@ fn when_set_a_to_reference(world: &mut BddWorld) {
 
 #[then("its objects are visible but cannot be picked")]
 fn then_visible_not_pickable(world: &mut BddWorld) {
-    let cols = list_collections(world);
-    assert!(
-        cols.iter().any(|c| c.visible && c.reference_lock),
-        "expected a visible reference-locked layer, got {cols:?}"
-    );
-    assert_selection_count(world, 0);
+    assert_drawn(world, PANEL, true);
+    click_panel(world, PANEL);
+    let picked = picked_keys(world);
+    assert!(picked.is_empty(), "expected no pick, got {picked:?}");
 }
 
 #[then("the surface is deselected")]

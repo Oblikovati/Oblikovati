@@ -14,7 +14,7 @@ use crate::steps::advanced_surfacing::audit::{
     saved_visibility::hide_surface,
 };
 use crate::steps::advanced_surfacing::shared::start_named_tool;
-use crate::steps::expect;
+use crate::steps::advanced_surfacing::tree_rows::assert_group_below;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -65,10 +65,11 @@ fn then_both_surfaces_on_layer(world: &mut BddWorld, name: String) {
     assert_layer_holds(world, &name, &SURFACES);
 }
 
-/// A layer and a group are the same object in the application, thus it cannot hold a group.
+/// A group in the application is a layer, thus layer B can hold the surfaces and not their group.
 #[then("the group and both children are on layer B")]
-fn then_group_and_children_on_b(_world: &mut BddWorld) {
-    expect::not_implemented("the group and both children are on layer B");
+fn then_group_and_children_on_b(world: &mut BddWorld) {
+    assert_layer_holds(world, "B", &SURFACES);
+    assert_group_below(world, "B", &SURFACES);
 }
 
 #[given("two empty layers and one empty folder")]
