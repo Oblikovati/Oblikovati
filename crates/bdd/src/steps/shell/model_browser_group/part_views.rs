@@ -52,11 +52,7 @@ fn copy_primary_view(world: &mut BddWorld) {
 
 #[then("a new view representation appears with its generated name selected for editing")]
 fn copied_name_selected(world: &mut BddWorld) {
-    let field = live_controls::await_control(world, "text", "Inline Name");
-    assert!(
-        !field.value.trim().is_empty(),
-        "expected generated view name in inline edit field, got {field:?}"
-    );
+    ops::expect_name_in_edit(world);
 }
 
 #[then("Primary remains active")]
