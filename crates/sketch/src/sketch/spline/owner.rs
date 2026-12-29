@@ -217,11 +217,10 @@ impl Sketch2D {
                 continue;
             }
             if let Some(index) = spline.points().iter().position(|&p| p == point) {
-                let mode = self.spline_handle(spline.id(), index).ok().map(|h| match h.mode() {
-                    SketchSplineHandleMode::Standard => 0,
-                    SketchSplineHandleMode::Curvature => 1,
-                    SketchSplineHandleMode::Flat => 2,
-                });
+                let mode = self
+                    .spline_handle(spline.id(), index)
+                    .ok()
+                    .map(|h| handle_mode_code(h.mode()));
                 return Some((spline.id(), index, mode));
             }
         }
@@ -253,5 +252,13 @@ impl Sketch2D {
             _ => SketchSplineHandleMode::Standard,
         };
         self.set_spline_handle_mode(parent, fit_index, mode)
+    }
+}
+
+fn handle_mode_code(mode: SketchSplineHandleMode) -> u8 {
+    match mode {
+        SketchSplineHandleMode::Standard => 0,
+        SketchSplineHandleMode::Curvature => 1,
+        SketchSplineHandleMode::Flat => 2,
     }
 }

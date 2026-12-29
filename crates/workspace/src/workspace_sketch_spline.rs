@@ -128,9 +128,10 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(Workspace::new(MemoryDocumentFiles::default()).toggle_selected_spline_handle().is_err());
     /// ```
     pub fn toggle_selected_spline_handle(&mut self) -> Result<bool, WorkspaceError> {
-        let (spline_id, fit_index, active) = self.selected_fit_point_handle_state().ok_or_else(
-            || WorkspaceError::Invalid("Activate Handle: select a spline fit point first".into()),
-        )?;
+        let (spline_id, fit_index, active) =
+            self.selected_fit_point_handle_state().ok_or_else(|| {
+                WorkspaceError::Invalid("Activate Handle: select a spline fit point first".into())
+            })?;
         let activate = active.is_none();
         self.edit_open_spline("Activate Handle", |sketches, sketch, allocator| {
             let mut geom = clone_sketch(sketches, sketch)?;
@@ -158,9 +159,10 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(Workspace::new(MemoryDocumentFiles::default()).set_selected_spline_handle_mode(2).is_err());
     /// ```
     pub fn set_selected_spline_handle_mode(&mut self, mode: u8) -> Result<(), WorkspaceError> {
-        let (spline_id, fit_index, active) = self.selected_fit_point_handle_state().ok_or_else(
-            || WorkspaceError::Invalid("Spline Handle: select a spline fit point first".into()),
-        )?;
+        let (spline_id, fit_index, active) =
+            self.selected_fit_point_handle_state().ok_or_else(|| {
+                WorkspaceError::Invalid("Spline Handle: select a spline fit point first".into())
+            })?;
         self.edit_open_spline("Spline Handle Mode", |sketches, sketch, allocator| {
             let mut geom = clone_sketch(sketches, sketch)?;
             let parent = SketchEntityId(spline_id);

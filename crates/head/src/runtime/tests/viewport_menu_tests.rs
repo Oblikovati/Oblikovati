@@ -234,7 +234,10 @@ fn interpolation_spline_curve_and_fit_point_context_menus_expose_and_apply_splin
         "Close Spline",
         "Spline Tension",
     ] {
-        assert!(labels.contains(&expected), "missing {expected} in {labels:?}");
+        assert!(
+            labels.contains(&expected),
+            "missing {expected} in {labels:?}"
+        );
     }
     let fit_group = curve_rows
         .iter()
@@ -266,22 +269,27 @@ fn interpolation_spline_curve_and_fit_point_context_menus_expose_and_apply_splin
         .expect("Minimum Energy");
     assert!(min_energy.checked, "Minimum Energy should be checked");
 
-    // Select a fit point of the spline: Activate Handle, Curvature, Flat shown; curve-only items absent.
-    let entities = call_wire(&mut rt, METHOD_SKETCH_ENTITIES, json!({"sketchIndex": 0}));
-    let pt_id = entities["entities"]
-        .as_array()
-        .expect("entities")
-        .iter()
-        .find(|e| e["kind"] == "point")
-        .and_then(|e| e["id"].as_u64())
-        .expect("fit point id");
+    // Select the middle fit point of the spline: Activate Handle, Curvature, Flat shown; curve-only items absent.
+    let pt_id = rt
+        .workspace()
+        .sketch_entities_near([2.0, 1.0], 0.5)
+        .into_iter()
+        .find(|(_, kind)| kind.0 == "point")
+        .map(|(id, _)| id)
+        .expect("middle fit point id");
     rt.workspace_mut().select_sketch_entity(pt_id, false);
     let pt_rows = rt.sketch_item_rows();
     let pt_labels: Vec<&str> = pt_rows.iter().map(|r| r.label.as_str()).collect();
     for expected in ["Activate Handle", "Curvature", "Flat"] {
-        assert!(pt_labels.contains(&expected), "missing {expected} in {pt_labels:?}");
+        assert!(
+            pt_labels.contains(&expected),
+            "missing {expected} in {pt_labels:?}"
+        );
     }
-    assert!(!pt_labels.contains(&"Reset Handle"), "absent before activation");
+    assert!(
+        !pt_labels.contains(&"Reset Handle"),
+        "absent before activation"
+    );
     assert!(!pt_labels.contains(&"Convert to CV Spline"));
     assert!(!pt_labels.contains(&"Spline Tension"));
 

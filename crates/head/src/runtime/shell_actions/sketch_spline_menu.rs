@@ -2,7 +2,9 @@
 //! 2D interpolation spline context-menu rows and commands (#4430).
 
 use crate::runtime::DesktopRuntime;
-use oblikovati_api::types::{SPLINE_FIT_CHORD, SPLINE_FIT_SMOOTH, SPLINE_FIT_SWEET, SplineFitMethod};
+use oblikovati_api::types::{
+    SPLINE_FIT_CHORD, SPLINE_FIT_SMOOTH, SPLINE_FIT_SWEET, SplineFitMethod,
+};
 use oblikovati_gui::{GuiShellAction, GuiViewportMenuRow};
 use oblikovati_workspace::DocumentFiles;
 

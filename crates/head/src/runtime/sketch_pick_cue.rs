@@ -254,7 +254,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         self.workspace.select_sketch_entity(id, false);
-        self.note_sketch_pick([400, 300], &[(id, oblikovati_api::types::SKETCH_ENTITY_POINT)]);
+        self.note_sketch_pick(
+            [400, 300],
+            &[(id, oblikovati_api::types::SKETCH_ENTITY_POINT)],
+        );
     }
 }
 

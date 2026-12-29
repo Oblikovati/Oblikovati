@@ -248,14 +248,22 @@ fn spline_edit_helpers_toggle_close_fit_method_handles_and_cv_conversion() {
     );
     assert!(sketch.set_spline_closed(id(4), true).unwrap());
     assert!(sketch.spline(id(4)).unwrap().closed());
-    assert!(sketch.set_spline_fit_method(id(4), SPLINE_FIT_SWEET).unwrap());
+    assert!(
+        sketch
+            .set_spline_fit_method(id(4), SPLINE_FIT_SWEET)
+            .unwrap()
+    );
     assert_eq!(
         sketch.spline(id(4)).unwrap().kind(),
         SketchSplineKind::Fit {
             method: SPLINE_FIT_SWEET
         }
     );
-    assert!(sketch.set_spline_fit_method(id(4), SPLINE_FIT_CHORD).unwrap());
+    assert!(
+        sketch
+            .set_spline_fit_method(id(4), SPLINE_FIT_CHORD)
+            .unwrap()
+    );
     sketch.add_defining_point(id(6), [2.0, 0.0]).unwrap();
     sketch
         .add_spline_handle(SketchSplineHandle2D::new(id(4), 1, id(6)).unwrap())
@@ -272,8 +280,15 @@ fn spline_edit_helpers_toggle_close_fit_method_handles_and_cv_conversion() {
     assert!(sketch.remove_spline_handle(id(4), 1).unwrap());
     assert!(sketch.spline_handle(id(4), 1).is_err());
     assert!(sketch.convert_spline_to_cv(id(4)).unwrap());
-    assert_eq!(sketch.spline(id(4)).unwrap().kind(), SketchSplineKind::Control);
-    assert!(sketch.set_spline_fit_method(id(4), SPLINE_FIT_SMOOTH).is_err());
+    assert_eq!(
+        sketch.spline(id(4)).unwrap().kind(),
+        SketchSplineKind::Control
+    );
+    assert!(
+        sketch
+            .set_spline_fit_method(id(4), SPLINE_FIT_SMOOTH)
+            .is_err()
+    );
 }
 
 #[path = "sketch_spline/dimension.rs"]
