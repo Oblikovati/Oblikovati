@@ -11,14 +11,7 @@ use oblikovati_api::types::Rgba;
 
 pub(super) fn append_spline_polygons(ctx: &mut SketchDrawCtx<'_>) {
     for spline in ctx.sketch.geometry.splines() {
-        if spline.kind() != SketchSplineKind::Control {
-            continue;
-        }
-        if ctx
-            .selected
-            .hidden_spline_polygons
-            .contains(&(ctx.sketch.sketch, spline.id()))
-        {
+        if spline.kind() != SketchSplineKind::Control || !spline.polygon_visible() {
             continue;
         }
         append_control_polygon(ctx, spline);

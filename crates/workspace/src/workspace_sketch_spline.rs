@@ -156,7 +156,20 @@ impl<F: DocumentFiles> Workspace<F> {
                 .map_err(domain_err("Polygon Visibility"))?;
             replace_sketch(sketches, sketch, geom)
         })?;
+        self.deselect_hidden_control_vertices();
         Ok(next)
+    }
+
+    /// The user cannot see that an item without a marker is selected.
+    fn deselect_hidden_control_vertices(&mut self) {
+        let sketch = self.edited_geometry();
+        let hidden = sketch.map(Sketch2D::hidden_control_vertices);
+        let hidden = hidden.unwrap_or_default();
+        let mut selected = self.selected_sketch_entities();
+        selected.retain(|id| hidden.contains(&SketchEntityId(*id)));
+        for vertex in selected {
+            self.select_sketch_entity(vertex, true);
+        }
     }
 
     /// Convert the selected 2D control-vertex spline to an interpolation spline as one undo step.

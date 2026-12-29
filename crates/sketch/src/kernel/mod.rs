@@ -296,10 +296,11 @@ fn entities_near(sketch: &Sketch2D, query: [f64; 2], radius: f64) -> Vec<SketchP
 
 /// The points that belong to curves and are not entities of the sketch themselves.
 fn defining_points_near(sketch: &Sketch2D, query: [f64; 2], radius: f64) -> Vec<SketchPickWitness> {
-    let entities: BTreeSet<_> = sketch.entity_ids().iter().copied().collect();
+    let mut skipped: BTreeSet<_> = sketch.entity_ids().iter().copied().collect();
+    skipped.extend(sketch.hidden_control_vertices());
     let points = sketch.points().iter().map(|point| point.id);
-    let hidden: Vec<_> = points.filter(|id| !entities.contains(id)).collect();
-    entities_at(sketch, &hidden, query, radius)
+    let owned: Vec<_> = points.filter(|id| !skipped.contains(id)).collect();
+    entities_at(sketch, &owned, query, radius)
 }
 
 /// A curve that the kernel cannot measure is not selectable, and the others stay selectable.
