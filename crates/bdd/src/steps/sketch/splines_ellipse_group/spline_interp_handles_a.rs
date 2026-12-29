@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Interpolation spline steps (handles part a, #4306).
 
-use super::{common, spline_draw};
+use super::{common, handle_shape, spline_draw};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,6 +10,14 @@ use cucumber::{given, then, when};
 fn middle_rows_are_checked(world: &mut BddWorld, rows: &[&str]) {
     spline_draw::open_middle_point_menu(world);
     expect::widget_checked(world, rows, true);
+    common::tap_key_step(world, "Escape");
+    expect::menu_open(world, false);
+}
+
+/// The menu of the middle fit point has no check mark at `row`. The menu closes again.
+fn middle_row_is_unchecked(world: &mut BddWorld, row: &str) {
+    spline_draw::open_middle_point_menu(world);
+    expect::widget_checked(world, &[row], false);
     common::tap_key_step(world, "Escape");
     expect::menu_open(world, false);
 }
@@ -35,12 +42,14 @@ fn activate_and_choose_curvature(world: &mut BddWorld) {
 #[given("the user activates the middle-point handle and chooses Flat")]
 fn activate_and_choose_flat(world: &mut BddWorld) {
     spline_draw::choose_middle_point_menu(world, "Activate Handle");
+    handle_shape::note_rounded(world);
     spline_draw::choose_middle_point_menu(world, "Flat");
 }
 
 #[given("the middle point has Activate Handle and Curvature checked")]
 fn middle_has_handle_and_curvature(world: &mut BddWorld) {
     middle_rows_are_checked(world, &["Activate Handle", "Curvature"]);
+    handle_shape::note_rounded(world);
 }
 
 #[given("the middle point has Activate Handle and Flat checked")]
@@ -50,7 +59,7 @@ fn middle_has_handle_and_flat(world: &mut BddWorld) {
 
 #[given("Flat is unchecked")]
 fn flat_is_unchecked(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    middle_row_is_unchecked(world, "Flat");
 }
 
 #[then("Flat is unchecked")]
@@ -60,17 +69,19 @@ fn flat_is_unchecked_2(world: &mut BddWorld) {
 
 #[given("Curvature is unchecked and the curve has a visibly flattened middle region")]
 fn curvature_unchecked_flattened(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "spline", 1);
+    middle_row_is_unchecked(world, "Curvature");
+    handle_shape::is_flatter(world);
 }
 
 #[then("the menu closes and a circular glyph appears near that point")]
 fn menu_closes_circular_glyph(world: &mut BddWorld) {
     expect::menu_open(world, false);
+    handle_shape::glyph_is_shown(world, true);
 }
 
 #[then("the added glyph disappears")]
 fn added_glyph_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    handle_shape::glyph_is_shown(world, false);
 }
 
 #[when("the user presses Ctrl+Y and reopen the middle-point context menu")]
@@ -109,7 +120,7 @@ fn choose_flat_from_point_menu(world: &mut BddWorld) {
 
 #[then("the curve becomes visibly flatter around the middle point")]
 fn curve_visibly_flatter(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "point", 1);
+    handle_shape::is_flatter(world);
 }
 
 #[when("the user reopens the point context menu")]
@@ -133,12 +144,12 @@ fn dismiss_menu_and_undo(world: &mut BddWorld) {
 #[then("the rounded middle profile returns")]
 #[then("the rounded profile returns")]
 fn rounded_profile_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    handle_shape::is_rounded_again(world);
 }
 
 #[then("the flattened profile returns")]
 fn flattened_profile_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    handle_shape::is_flat_again(world);
 }
 
 #[when("the user chooses Reset Handle")]

@@ -26,6 +26,7 @@ mod equation_curve_polar_steps_b;
 mod equation_curve_selection_context_steps_a;
 mod equation_curve_selection_context_steps_b;
 mod equation_curve_selection_steps;
+mod handle_shape;
 mod spline_ambiguous_join;
 mod spline_close_loop;
 mod spline_cv_creation_a;
