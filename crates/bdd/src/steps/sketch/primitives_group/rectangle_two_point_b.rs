@@ -2,7 +2,10 @@
 //! Steps of Two Point Rectangle, part 2: real clicks, real keys, and real checks (#4430).
 
 use super::{
-    super::{dimensions_group::annotation, measure_tool},
+    super::{
+        dimensions_group::{annotation, line_tool},
+        measure_tool, pick,
+    },
     common, rect_measure, rect_shape, rect_tool,
 };
 use crate::steps::expect;
@@ -49,7 +52,12 @@ fn rectangle_remains_and_ready_returns(world: &mut BddWorld) {
 
 #[when("the user starts General Dimension and selects the rectangle's vertical side")]
 fn starts_general_dimension_and_selects_rectangle_s(world: &mut BddWorld) {
-    rect_tool::open_editor(world, "6");
+    pick::look_at_sketch(world);
+    rect_shape::note_shape(world);
+    let side = rect_measure::side_along(world, 1);
+    line_tool::select(world, &[side]);
+    annotation::place_text(world);
+    annotation::note_text(world, "6");
 }
 
 #[then("the height dimension editor opens with 6 mm selected")]
@@ -80,12 +88,12 @@ fn accepts_height_8_mm_and_exits_general(world: &mut BddWorld) {
 #[then("the height annotation shows 8 and the width annotation remains 4")]
 fn height_annotation_shows_8_and_width_annotation(world: &mut BddWorld) {
     annotation::shown(world, &["8", "4"]);
-    rect_shape::sides_along_axes(world, [8.0, 4.0]);
+    rect_shape::sides_along_axes(world, [4.0, 8.0]);
 }
 
 #[when("the user opens Measure and selects the left edge")]
 fn opens_measure_and_selects_left_edge(world: &mut BddWorld) {
-    rect_measure::measure_vertical(world);
+    rect_measure::measure_axis(world, 1);
 }
 
 #[then("Measure reports the selected left edge length as 8.000 mm")]
@@ -102,7 +110,7 @@ fn closes_measure_and_undoes_height_edit(world: &mut BddWorld) {
 #[then("the visible height annotation returns to 6")]
 fn visible_height_annotation_returns_to_6(world: &mut BddWorld) {
     annotation::shown(world, &["6"]);
-    rect_shape::sides_along_axes(world, [6.0, 4.0]);
+    rect_shape::sides_along_axes(world, [4.0, 6.0]);
 }
 
 #[when("the user redoes the height edit")]
@@ -113,7 +121,7 @@ fn redoes_height_edit(world: &mut BddWorld) {
 #[then("the visible height annotation returns to 8")]
 fn visible_height_annotation_returns_to_8(world: &mut BddWorld) {
     annotation::shown(world, &["8"]);
-    rect_shape::sides_along_axes(world, [8.0, 4.0]);
+    rect_shape::sides_along_axes(world, [4.0, 8.0]);
 }
 
 #[then("width annotation 4 remains")]

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch `centerline` (#4306).
 
+use super::super::{
+    dimensions_group::round_tool,
+    pick::{self, Side, Target},
+};
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -167,7 +171,12 @@ fn menu_closes_without_changing_circle(world: &mut BddWorld) {
 
 #[given("the user exits the command, selects the top edge and chooses Centerline")]
 fn exit_select_top_and_centerline(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    round_tool::leave(world);
+    ops::ensure_rectangle_parallel_constraint(world);
+    ops::tap_key(world, "F8");
+    pick::click(world, Target::Edge(Side::Top));
+    expect::selected(world, 1);
+    ops::set_format_mode(world, None, Some(true), None);
 }
 
 #[given("the Parallel glyph, dimension text and centerline body are independently pickable")]
@@ -177,7 +186,7 @@ fn parallel_dimension_and_body_pickable(world: &mut BddWorld) {
 
 #[when("the user clicks the top edge's Parallel glyph without a modifier")]
 fn click_top_parallel_glyph(world: &mut BddWorld) {
-    ops::set_format_mode(world, None, Some(true), None);
+    pick::click_glyph(world, "Parallel constraint", Some(Side::Top));
 }
 
 #[then("both related edges are highlighted")]
@@ -187,5 +196,5 @@ fn both_related_edges_highlighted(world: &mut BddWorld) {
 
 #[when("the user clicks the top edge's length dimension text without a modifier")]
 fn click_top_length_dimension_text(world: &mut BddWorld) {
-    ops::set_format_mode(world, None, Some(true), None);
+    pick::click(world, Target::DimensionText);
 }

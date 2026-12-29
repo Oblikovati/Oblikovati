@@ -36,9 +36,8 @@ pub(in crate::steps::sketch) fn right_and_touching(world: &BddWorld) {
     measure_tool::reports(world, &["Angle 90.00 deg", "Minimum Distance 0.000 mm"]);
 }
 
-/// The side of the first rectangle that runs along the sketch axis `axis`. The axis 0 is vertical
-/// in the Right view, because the sketch X axis is the model Y axis there.
-fn side_along(world: &BddWorld, axis: usize) -> Target {
+/// The side of the first rectangle that runs along the sketch axis `axis`.
+pub(in crate::steps::sketch) fn side_along(world: &BddWorld, axis: usize) -> Target {
     let rows = lines(world);
     let along = |line: &SketchEntityInfo| {
         !line.construction && direction(ends_of(line))[axis].abs() > 0.999
@@ -48,23 +47,22 @@ fn side_along(world: &BddWorld, axis: usize) -> Target {
     curve(world, found)
 }
 
+/// Measure a side of the first rectangle that runs along sketch axis `axis`.
+///
+/// # Example
+/// `rect_measure::measure_axis(world, 1)`
+pub(in crate::steps::sketch) fn measure_axis(world: &mut BddWorld, axis: usize) {
+    pick::look_at_sketch(world);
+    let side = side_along(world, axis);
+    measure_tool::select(world, &[side]);
+}
+
 /// Measure a vertical side of the Right view.
 ///
 /// # Example
 /// `rect_measure::measure_vertical(world)`
 pub(in crate::steps::sketch) fn measure_vertical(world: &mut BddWorld) {
-    pick::look_at_sketch(world);
-    let side = side_along(world, 0);
-    measure_tool::select(world, &[side]);
-}
-
-/// Measure a horizontal side of the Right view.
-///
-/// # Example
-/// `rect_measure::measure_horizontal(world)`
-pub(in crate::steps::sketch) fn measure_horizontal(world: &mut BddWorld) {
-    let side = side_along(world, 1);
-    measure_tool::select(world, &[side]);
+    measure_axis(world, 0);
 }
 
 /// Click a place without geometry, and Measure forgets its items.

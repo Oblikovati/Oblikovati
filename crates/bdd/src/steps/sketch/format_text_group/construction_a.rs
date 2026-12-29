@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch `construction` (#4306).
 
-use super::super::splines_ellipse_group::ellipse_fixture;
+use super::super::splines_ellipse_group::{ellipse_fixture, ellipse_pick};
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -18,7 +18,8 @@ fn open_horizontal_ellipse_writable(world: &mut BddWorld) {
 
 #[given("the ellipse's Horizontal major-axis constraint glyph is visible")]
 fn ellipse_horizontal_glyph_visible(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ellipse_pick::ready(world);
+    ops::tap_key(world, "F8");
 }
 
 #[given("its perimeter, center and constraint glyph are independently pickable")]
@@ -28,17 +29,18 @@ fn ellipse_targets_independently_pickable(world: &mut BddWorld) {
 
 #[given("the ellipse is the only selected object")]
 fn select_ellipse_only(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ellipse_pick::click_curve(world);
+    expect::selected(world, 1);
 }
 
 #[when("the user clicks the Horizontal constraint glyph without a modifier")]
 fn click_horizontal_glyph(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    ellipse_pick::click_glyph(world);
 }
 
 #[when("the user clicks the ellipse center without a modifier")]
 fn click_ellipse_center(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    ellipse_pick::click_center(world);
 }
 
 #[then("the center point is the only selected object")]
@@ -53,7 +55,7 @@ fn nearby_pick_cue_identifies_point(world: &mut BddWorld) {
 
 #[when("the user clicks the ellipse perimeter without a modifier")]
 fn click_ellipse_perimeter(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    ellipse_pick::click_curve(world);
 }
 
 #[then("the ellipse is the only selected object")]
@@ -73,12 +75,14 @@ fn ellipse_remains_in_place(world: &mut BddWorld) {
 
 #[given("the ellipse is selected and has Construction enabled")]
 fn ellipse_selected_and_construction_enabled(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ellipse_pick::click_curve(world);
+    expect::selected(world, 1);
+    ops::set_format_mode(world, Some(true), None, None);
 }
 
 #[when("the user right-clicks the Horizontal constraint glyph")]
 fn right_click_horizontal_glyph(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    ellipse_pick::right_click_glyph(world);
 }
 
 #[then("the ellipse and its major-axis indicator are highlighted")]
@@ -89,6 +93,7 @@ fn ellipse_highlighted_for_horizontal_glyph(world: &mut BddWorld) {
 #[when("the user presses Escape and right-clicks the ellipse center")]
 fn escape_and_right_click_ellipse_center(world: &mut BddWorld) {
     ops::tap_key(world, "Escape");
+    ellipse_pick::right_click_center(world);
 }
 
 #[then("its marking menu offers Center Point and Finish 2D Sketch")]
@@ -99,6 +104,7 @@ fn center_marking_menu_offers_center_point_and_finish(world: &mut BddWorld) {
 #[when("the user presses Escape and right-clicks the ellipse perimeter")]
 fn escape_and_right_click_ellipse_perimeter(world: &mut BddWorld) {
     ops::tap_key(world, "Escape");
+    ellipse_pick::right_click_curve(world);
 }
 
 #[then("its marking menu shows Construction checked")]

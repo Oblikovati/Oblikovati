@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch `centerline` (#4306).
 
+use super::super::pick::{self, Side, Target};
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -9,7 +10,7 @@ use cucumber::{given, then, when};
 
 #[when("the user clicks the top edge body away from endpoints and glyphs without a modifier")]
 fn click_top_edge_body_away_from_glyphs(world: &mut BddWorld) {
-    ops::set_format_mode(world, None, Some(true), None);
+    pick::click(world, Target::Edge(Side::Top));
 }
 
 #[then("the top edge is the only selected object and remains a Centerline")]
@@ -31,7 +32,9 @@ fn marking_menu_shows_centerline_checked(world: &mut BddWorld) {
 #[given("the user selects the top edge and chooses Centerline")]
 #[given("the user selects its top edge and chooses Centerline")]
 fn select_top_edge_and_choose_centerline(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::click(world, Target::Edge(Side::Top));
+    expect::selected(world, 1);
+    ops::set_format_mode(world, None, Some(true), None);
 }
 
 #[given("the centerline body and constraint glyph are independently pickable")]
@@ -41,7 +44,7 @@ fn centerline_body_and_glyph_pickable(world: &mut BddWorld) {
 
 #[when("the user right-clicks the top edge's Parallel glyph")]
 fn right_click_top_parallel_glyph(world: &mut BddWorld) {
-    ops::set_format_mode(world, None, Some(true), None);
+    pick::right_click_glyph(world, "Parallel constraint", Some(Side::Top));
 }
 
 #[when(
@@ -49,6 +52,7 @@ fn right_click_top_parallel_glyph(world: &mut BddWorld) {
 )]
 fn press_escape_and_right_click_top_edge(world: &mut BddWorld) {
     ops::tap_key(world, "Escape");
+    pick::right_click(world, Target::Edge(Side::Top));
 }
 
 #[then("the geometric constraint glyphs disappear")]
@@ -63,12 +67,16 @@ fn top_edge_remains_visible_centerline(world: &mut BddWorld) {
 
 #[given("the user converts its top edge to Centerline and hides geometric constraint glyphs")]
 fn convert_top_to_centerline_and_hide_glyphs(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::click(world, Target::Edge(Side::Top));
+    expect::selected(world, 1);
+    ops::set_format_mode(world, None, Some(true), None);
+    ops::tap_key(world, "F9");
 }
 
 #[given("the top centerline edge is the only selected object")]
 fn top_centerline_only_selected(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::click(world, Target::Edge(Side::Top));
+    expect::selected(world, 1);
 }
 
 #[then("geometric constraint glyphs become visible")]

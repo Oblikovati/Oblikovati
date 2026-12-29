@@ -163,7 +163,18 @@ fn click_upper_reference_line(world: &mut BddWorld) {
 
 #[then("an angular preview appears and both lines are blue")]
 fn angular_preview_both_lines_blue(world: &mut BddWorld) {
-    expect::label_shown(world, "\u{00B0}");
+    let found = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
+        let nodes = world.query_widgets().ok()?;
+        nodes
+            .iter()
+            .any(|node| {
+                [&node.name, &node.value]
+                    .iter()
+                    .any(|t| t.contains('\u{00B0}'))
+            })
+            .then_some(())
+    });
+    assert!(found.is_some(), "expected angular preview containing '°'");
 }
 
 #[given("the standalone point and separate reference line are present")]

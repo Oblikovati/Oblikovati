@@ -12,7 +12,7 @@ mod ellipse_dimension_major;
 mod ellipse_draw;
 pub(super) mod ellipse_fixture;
 mod ellipse_measure;
-mod ellipse_pick;
+pub(super) mod ellipse_pick;
 mod ellipse_selection_a;
 mod ellipse_selection_b;
 mod ellipse_steps;
