@@ -1,24 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Surfacing operations steps for Class-A surface fillet and workflow (#4304).
 
-use super::fillet_checks::{assert_curvature_continuous, edge_degree, section_edges};
+use super::fillet_checks::{
+    FIXTURE_SETS, FilletSets, MADE_SETS, assert_circular_sections, assert_curvature_continuous,
+    assert_trimmed_to_contacts, section_edges,
+};
 use crate::{
     steps::advanced_surfacing::{
-        assertions::{assert_bodies_finite, assert_body_topology_min, assert_feature_healthy},
-        shared::{
-            add_named_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
-            assert_widget_present, create_nurbs_primitive, exec_cmd, list_model_features, send_key,
-            submit_line_raw,
-        },
+        assertions::assert_feature_healthy,
+        geometry_probe::{SAME_POINT_CM, edge_degree, live_faces},
+        shared::{add_named_feature, exec_cmd, list_model_features},
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::{
-    json::EmptyObject,
-    wire::{FeatureRefArgs, SelectArgs},
-};
-use serde_json::json;
+use oblikovati_api::wire::FeatureRefArgs;
+use serde_json::{Value, json};
 
 pub(crate) fn create_perpendicular_fillet_sets(world: &mut BddWorld) -> (String, String) {
     let existing = list_model_features(world);
@@ -85,23 +82,32 @@ pub(crate) fn add_live_surface_fillet(
     trim_type: &str,
     name: &str,
 ) {
-    let (key_a, key_b) = create_perpendicular_fillet_sets(world);
-    add_named_feature(
-        world,
-        "surfaceFillet",
-        json!({
-            "setA": [{ "referenceKey": key_a }],
-            "setB": [{ "referenceKey": key_b }],
-            "radius": radius,
-            "sectionMode": section_mode,
-            "continuity": continuity,
-            "formFactor": form_factor,
-            "trimType": trim_type,
-            "flipNormalA": false,
-            "flipNormalB": true
-        }),
-        name,
-    );
+    let sets = create_perpendicular_fillet_sets(world);
+    let args = json!({
+        "radius": radius,
+        "sectionMode": section_mode,
+        "continuity": continuity,
+        "formFactor": form_factor,
+        "trimType": trim_type
+    });
+    add_fillet_on(world, sets, args, name);
+}
+
+/// Add a surface fillet with the options `args` between two faces.
+///
+/// # Example
+/// `add_fillet_on(world, (key_a, key_b), json!({"radius": "8 mm"}), "SurfaceFillet1");`
+pub(crate) fn add_fillet_on(
+    world: &mut BddWorld,
+    (key_a, key_b): (String, String),
+    mut args: Value,
+    name: &str,
+) {
+    args["setA"] = json!([{ "referenceKey": key_a }]);
+    args["setB"] = json!([{ "referenceKey": key_b }]);
+    args["flipNormalA"] = json!(false);
+    args["flipNormalB"] = json!(true);
+    add_named_feature(world, "surfaceFillet", args, name);
 }
 
 fn rebuild_fillet_with(
@@ -143,29 +149,40 @@ fn given_surface_fillet_active(world: &mut BddWorld) {
     exec_cmd(world, "Surface.Fillet");
 }
 
+/// The first patch of set A (z = 0) and the patch of set B (x = 80 mm) of the fixture.
+fn fixture_sets(world: &BddWorld) -> (String, String) {
+    let faces = live_faces(world);
+    let on = |sets: (usize, f64)| {
+        let (axis, at) = sets;
+        let found = faces
+            .iter()
+            .find(|f| f.normal[axis].abs() > 0.999 && (f.point[axis] - at).abs() <= SAME_POINT_CM);
+        found
+            .unwrap_or_else(|| panic!("expected a face at {sets:?}, got {faces:?}"))
+            .key
+            .clone()
+    };
+    let FilletSets { first, second } = FIXTURE_SETS;
+    (on(first), on(second))
+}
+
 #[when("I select set A, accept, select set B, and enter radius 8 mm")]
 fn when_select_sets_and_enter_8mm(world: &mut BddWorld) {
-    add_live_surface_fillet(
-        world,
-        "8 mm",
-        "circular",
-        "g1",
-        "0.5",
-        "auto",
-        "SurfaceFillet1",
-    );
+    let sets = fixture_sets(world);
+    let args = json!({
+        "radius": "8 mm", "sectionMode": "circular", "continuity": "g1", "trimType": "auto"
+    });
+    add_fillet_on(world, sets, args, "SurfaceFillet1");
 }
 
 #[then("a circular fillet of radius 8 mm is built tangent to both sets")]
 fn then_circular_fillet_8mm_tangent(world: &mut BddWorld) {
-    assert_feature_present(world, "SurfaceFillet1");
-    assert_min_bodies(world, 1);
+    assert_circular_sections(world, "SurfaceFillet1", FIXTURE_SETS, 0.8);
 }
 
 #[then("with Trim Type Automatic the inputs are trimmed to the fillet contact lines")]
 fn then_automatic_trim_trims_inputs(world: &mut BddWorld) {
-    assert_body_topology_min(world, 1, 1);
-    assert_bodies_finite(world, 1);
+    assert_trimmed_to_contacts(world, "SurfaceFillet1", FIXTURE_SETS, 0.8);
 }
 
 #[given("a surface fillet preview between set A and set B")]
@@ -198,12 +215,12 @@ fn when_change_section_type_g2(world: &mut BddWorld) {
 #[then("the continuity check reports curvature continuity on both contact lines")]
 fn then_g2_continuity_both_contact_lines(world: &mut BddWorld) {
     assert_feature_healthy(world, "SurfaceFillet1");
-    assert_curvature_continuous(world, "SurfaceFillet1");
+    assert_curvature_continuous(world, "SurfaceFillet1", MADE_SETS);
 }
 
 #[then("the fillet's section degree is at least 5")]
 fn then_fillet_section_degree_at_least_5(world: &mut BddWorld) {
-    for index in section_edges(world, "SurfaceFillet1") {
+    for index in section_edges(world, "SurfaceFillet1", MADE_SETS) {
         let degree = edge_degree(world, "SurfaceFillet1", index);
         assert!(
             degree >= 5,
@@ -252,112 +269,6 @@ fn then_contact_lines_at_width(_world: &mut BddWorld) {
     );
 }
 
-#[given("a disposable NURBS cube of six single-span bicubic faces is displayed in wireframe")]
-fn given_disposable_nurbs_cube(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "cube", "FilletCube1");
-}
-
-#[when("I pick a face where several faces overlap on screen")]
-fn when_pick_overlapping_face(world: &mut BddWorld) {
-    select_face_at(world, 0);
-}
-
-fn select_face_at(world: &mut BddWorld, idx: usize) {
-    let client = world.client().expect("wire client");
-    let keys = client
-        .model()
-        .reference_keys()
-        .expect("model.reference_keys");
-    let faces: Vec<String> = keys
-        .bodies
-        .unwrap_or_default()
-        .into_iter()
-        .flat_map(|b| b.faces.unwrap_or_default())
-        .map(|f| f.key)
-        .collect();
-    if let Some(key) = faces.get(idx).or_else(|| faces.first()) {
-        client
-            .model()
-            .select(&SelectArgs {
-                refs: Some(vec![key.clone()]),
-                mode: "replace".into(),
-            })
-            .expect("model.select(face)");
-    }
-}
-
-#[then("a chooser lists the overlapping candidate faces by name")]
-fn then_chooser_lists_candidates(world: &mut BddWorld) {
-    assert_live_ui_text(world, "Face");
-}
-
-#[when("I choose one face and press Space")]
-fn when_choose_first_face_and_space(world: &mut BddWorld) {
-    select_face_at(world, 0);
-    send_key(world, "space");
-}
-
-#[then("the first set is highlighted distinctly and shows a normal-direction arrow")]
-fn then_first_set_highlighted_with_arrow(world: &mut BddWorld) {
-    let sel = world
-        .client()
-        .expect("wire client")
-        .model()
-        .selection()
-        .expect("model.selection");
-    assert!(sel.count >= 1, "expected first fillet set selected");
-}
-
-#[when("I pick a second face")]
-fn when_pick_second_face(world: &mut BddWorld) {
-    select_face_at(world, 1);
-}
-
-#[then(
-    "the second set is highlighted with a different distinct highlight and its own normal arrow"
-)]
-fn then_second_set_highlighted_distinctly(world: &mut BddWorld) {
-    let sel = world
-        .client()
-        .expect("wire client")
-        .model()
-        .selection()
-        .expect("model.selection");
-    assert!(sel.count >= 1, "expected second fillet set selected");
-}
-
-#[then("the prompt asks to adjust normal directions and click Build")]
-fn then_prompt_asks_adjust_normals_and_build(world: &mut BddWorld) {
-    assert_live_ui_text(world, "Build");
-}
-
-#[then("a Build control is available in the viewport")]
-fn then_build_control_available(world: &mut BddWorld) {
-    assert_widget_present(world, "Build");
-}
-
-#[given("two parallel opposite faces of the cube are the two fillet sets")]
-fn given_parallel_opposite_faces(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "cube", "ParallelCube1");
-    let _ = submit_line_raw(world, "SURFFILLET Face0 Face5 5");
-}
-
-#[then("no fillet surface is created")]
-fn then_no_fillet_surface_created(world: &mut BddWorld) {
-    let bodies = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list")
-        .bodies
-        .unwrap_or_default();
-    assert!(
-        !bodies.iter().any(|b| b.name.contains("Fillet")),
-        "expected no fillet body for parallel faces"
-    );
-}
-
 #[given("a G1 Circular fillet of radius 5 mm between two perpendicular faces")]
 fn given_g1_circular_5mm_perpendicular(world: &mut BddWorld) {
     add_live_surface_fillet(
@@ -386,28 +297,5 @@ fn when_change_form_factor(world: &mut BddWorld) {
 
 #[then("the fillet cross-section remains a circular arc of radius 5 mm")]
 fn then_fillet_remains_circular_5mm(world: &mut BddWorld) {
-    assert_feature_healthy(world, "SurfaceFillet5mm");
-    assert_bodies_finite(world, 1);
-}
-
-#[given("two fillet sets with one normal arrow pointing away from the fillet side")]
-fn given_opposed_normal_arrows(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.Fillet");
-    let _ = submit_line_raw(world, "FLIPNORMAL 1");
-}
-
-#[then("no fillet is created until I flip that arrow")]
-fn then_no_fillet_until_flip(world: &mut BddWorld) {
-    let bodies = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list")
-        .bodies
-        .unwrap_or_default();
-    assert!(
-        !bodies.iter().any(|b| b.name.contains("Fillet")),
-        "expected no fillet until normal arrow flipped"
-    );
+    assert_circular_sections(world, "SurfaceFillet5mm", MADE_SETS, 0.5);
 }

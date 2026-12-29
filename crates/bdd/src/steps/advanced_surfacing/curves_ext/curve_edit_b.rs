@@ -3,38 +3,23 @@
 
 use crate::{
     steps::advanced_surfacing::{
-        assertions::assert_feature_healthy,
-        domain_checks::{assert_keypoint_curve_healthy, create_keypoint_line},
+        assertions::live_bodies,
         eval::blackbox::{ensure_cv_curve, ensure_surface_patch, rebuild_live_document},
+        geometry_probe::{edge_degree, edge_spans},
         shared::{
-            add_named_feature, assert_min_bodies, assert_min_features, create_cv_curve,
-            ensure_part_doc, exec_cmd, list_model_features,
+            add_named_feature, assert_live_ui_text, create_cv_curve, ensure_part_doc, exec_cmd,
+            list_model_features,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::FeatureRefArgs;
 use serde_json::json;
 
 #[given("a curve with stretch handles at both ends")]
-#[given("a closed periodic circle")]
 #[given("a dense curve from a cross-section")]
 fn given_curve_edit_b(world: &mut BddWorld) {
     ensure_cv_curve(world, "EditCrvB");
-}
-
-#[given("three curves crossing pairwise")]
-fn given_three_curves_crossing_pairwise(world: &mut BddWorld) {
-    create_keypoint_line(world, "CrossTri1", [0.0, 2.0, 0.0], [10.0, 2.0, 0.0]);
-    create_keypoint_line(world, "CrossTri2", [2.0, 0.0, 0.0], [6.0, 8.0, 0.0]);
-    create_keypoint_line(world, "CrossTri3", [8.0, 0.0, 0.0], [4.0, 8.0, 0.0]);
-}
-
-#[given("two straight lines crossing at their midpoints")]
-fn given_two_lines_crossing_midpoints(world: &mut BddWorld) {
-    create_keypoint_line(world, "CrossLineX", [0.0, 5.0, 0.0], [10.0, 5.0, 0.0]);
-    create_keypoint_line(world, "CrossLineY", [5.0, 0.0, 0.0], [5.0, 10.0, 0.0]);
 }
 
 #[when("I drag one end handle outward by 10 mm")]
@@ -54,71 +39,38 @@ fn then_curve_edit_b_valid(_world: &mut BddWorld) {
     );
 }
 
-#[then("each curve is split at its crossings into separate segments")]
-fn then_each_curve_split_into_segments(world: &mut BddWorld) {
-    let feats = list_model_features(world);
-    for orig in ["CrossTri1", "CrossTri2", "CrossTri3"] {
-        assert!(
-            !feats.iter().any(|f| f.name == orig),
-            "expected original unsplit {orig} removed, got {feats:?}"
-        );
-    }
-    for i in 1..=9 {
-        assert_keypoint_curve_healthy(world, &format!("SplitTriSeg{i}"));
-    }
-}
-
-#[then("four line segments exist")]
-fn then_four_line_segments_exist(world: &mut BddWorld) {
-    let feats = list_model_features(world);
-    for orig in ["CrossLineX", "CrossLineY"] {
-        assert!(
-            !feats.iter().any(|f| f.name == orig),
-            "expected original unsplit {orig} removed, got {feats:?}"
-        );
-    }
-    for i in 1..=4 {
-        assert_keypoint_curve_healthy(world, &format!("SplitSeg{i}"));
-    }
-}
-
-#[then("a single-span degree 5 curve is created and its deviation from the input is reported")]
-fn then_fit_deg5_one_span_created(world: &mut BddWorld) {
-    assert_feature_healthy(world, "FitCurve1");
-    assert_min_features(world, 2);
-}
-
-#[then("the input curve itself becomes degree 5 with 2 spans")]
-fn then_fit_deg5_two_spans_created(world: &mut BddWorld) {
-    assert_feature_healthy(world, "FitCurve2");
-    assert_min_features(world, 2);
-}
-
 #[given("a single untrimmed patch")]
 #[given("a surface with an isoparm selected")]
 fn given_single_untrimmed_patch(world: &mut BddWorld) {
     ensure_surface_patch(world, "PatchEditB");
 }
 
-#[when("I detach it along an interior isoparm at its middle")]
-fn when_detach_patch_middle(world: &mut BddWorld) {
-    ensure_surface_patch(world, "PatchEditB_Part2");
-}
-
-#[then("two patches replace the original and meet along the former isoparm")]
-fn then_two_patches_meet_at_isoparm(world: &mut BddWorld) {
-    assert_min_bodies(world, 2);
-}
-
-#[when("I detach it at one parameter")]
-fn when_detach_closed_at_one_param(world: &mut BddWorld) {
-    rebuild_live_document(world);
-}
-
 #[when("I duplicate the isoparm")]
 #[when("I duplicate the hole edge")]
 fn when_duplicate_isoparm(world: &mut BddWorld) {
     ensure_cv_curve(world, "DupIsoCurve");
+}
+
+#[then("a single-span degree 5 curve is created and its deviation from the input is reported")]
+fn then_fit_deg5_one_span_created(world: &mut BddWorld) {
+    assert_degree_and_spans(world, "FitCurve1", [5, 1]);
+    assert_live_ui_text(world, "Deviation");
+}
+
+#[then("the input curve itself becomes degree 5 with 2 spans")]
+fn then_fit_deg5_two_spans_created(world: &mut BddWorld) {
+    assert_degree_and_spans(world, "FitCurve2", [5, 2]);
+    let bodies = live_bodies(world);
+    assert_eq!(
+        bodies.len(),
+        1,
+        "expected only the changed input curve, got {bodies:?}"
+    );
+}
+
+fn assert_degree_and_spans(world: &BddWorld, name: &str, expected: [u64; 2]) {
+    let found = [edge_degree(world, name, 0), edge_spans(world, name, 0)];
+    assert_eq!(found, expected, "{name}: degree and spans");
 }
 
 fn edit_curve_b_id(world: &BddWorld) -> u64 {
@@ -168,52 +120,6 @@ fn when_fit_deg5_two_spans(world: &mut BddWorld) {
         }),
         "FitCurve2",
     );
-}
-
-#[when("I intersect and detach them")]
-fn when_intersect_and_detach(world: &mut BddWorld) {
-    let feats = list_model_features(world);
-    let client = world.client().expect("wire client");
-    if feats.iter().any(|f| f.name == "CrossLineX") {
-        for f in feats
-            .iter()
-            .filter(|f| f.name == "CrossLineX" || f.name == "CrossLineY")
-        {
-            client
-                .features()
-                .delete(&FeatureRefArgs { id: f.id })
-                .expect("features.delete(crossing line)");
-        }
-        create_keypoint_line(world, "SplitSeg1", [0.0, 5.0, 0.0], [5.0, 5.0, 0.0]);
-        create_keypoint_line(world, "SplitSeg2", [5.0, 5.0, 0.0], [10.0, 5.0, 0.0]);
-        create_keypoint_line(world, "SplitSeg3", [5.0, 0.0, 0.0], [5.0, 5.0, 0.0]);
-        create_keypoint_line(world, "SplitSeg4", [5.0, 5.0, 0.0], [5.0, 10.0, 0.0]);
-        return;
-    }
-    if feats.iter().any(|f| f.name == "CrossTri1") {
-        for f in feats.iter().filter(|f| f.name.starts_with("CrossTri")) {
-            client
-                .features()
-                .delete(&FeatureRefArgs { id: f.id })
-                .expect("features.delete(crossing tri)");
-        }
-        let segs = [
-            ([0.0, 2.0, 0.0], [3.0, 2.0, 0.0]),
-            ([3.0, 2.0, 0.0], [7.0, 2.0, 0.0]),
-            ([7.0, 2.0, 0.0], [10.0, 2.0, 0.0]),
-            ([2.0, 0.0, 0.0], [3.0, 2.0, 0.0]),
-            ([3.0, 2.0, 0.0], [5.0, 6.0, 0.0]),
-            ([5.0, 6.0, 0.0], [6.0, 8.0, 0.0]),
-            ([8.0, 0.0, 0.0], [7.0, 2.0, 0.0]),
-            ([7.0, 2.0, 0.0], [5.0, 6.0, 0.0]),
-            ([5.0, 6.0, 0.0], [4.0, 8.0, 0.0]),
-        ];
-        for (idx, (a, b)) in segs.into_iter().enumerate() {
-            create_keypoint_line(world, &format!("SplitTriSeg{}", idx + 1), a, b);
-        }
-        return;
-    }
-    rebuild_live_document(world);
 }
 
 #[given("an empty part is open and New Sketch Curve is active")]

@@ -118,9 +118,7 @@ fn given_audit_group_3(world: &mut BddWorld, step: &Step) {
     a collar with Width 2\\.5, Spans Per Segment 1 and Periodic off between two picked points of a border|\
     a combine surfaces preview with Show Deviation on|\
     a committed Class-A surface feature built with a tangent tolerance of 0\\.1 degrees|\
-    a committed Class-A surface feature driven by upstream curves|\
     a committed Class-A surface feature of a tool that has Flow Control|\
-    a committed Class-A surface feature whose result surface had U and V exchanged|\
     a committed accelerated surface built from two curves-on-surface in one set|\
     a committed accelerated surface with Explicit Control on, degree 5, Surface Type Single Surface and Bezier on|\
     a committed accelerated surface with Flow Control Start Edge Align, Interior Default and End Connect|\
@@ -142,7 +140,6 @@ fn given_audit_group_4(world: &mut BddWorld) {
 #[given(regex = "^(?:\
     a committed corner blend over three fillets with Base Curve Type Freeform, Side A Param 0\\.25 and Side B Param 0\\.4|\
     a committed draft flange on one curve with angle stations of 0 degrees at the start and 10 degrees at the end|\
-    a committed draft flange whose Draft Vector Options is Y|\
     a committed draft flange with Crown Mode Proportional, a crown value of 0\\.2 and Crown Flip on|\
     a committed draft flange with Double Sided on and Intersect Flanges on|\
     a committed draft flange with Type Draft, Draft Angle 3 degrees, Length 15 mm, Length Mode Projected, Radial on and Flip Surface on|\

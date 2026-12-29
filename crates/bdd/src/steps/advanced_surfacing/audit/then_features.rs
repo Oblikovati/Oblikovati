@@ -32,7 +32,6 @@ fn then_audit_group_1(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     Double Sided is on and Intersect Flanges is on|\
-    Draft Vector Options shows Y|\
     Edge Shape 1 to 4 show 1\\.0, 0\\.8, 1\\.2 and 0\\.9|\
     Edit Feature is not offered for the sphere|\
     Edit Feature on the corner blend lists four blend surfaces and no base surface|\

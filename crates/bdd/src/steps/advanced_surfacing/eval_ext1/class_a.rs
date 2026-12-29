@@ -3,7 +3,6 @@
 
 use crate::steps::advanced_surfacing::assertions::assert_bodies_finite;
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_bodies_present, assert_model_has_features, assert_model_healthy, click_ui,
     ensure_cv_curve, ensure_part_doc, ensure_surface_patch, failed_feature, rebuild_live_document,
     set_diagnostic_shading,
 };
@@ -41,31 +40,6 @@ fn then_g3_offered_only_by_supporting_tools(world: &mut BddWorld) {
     expect::text_shown(world, &["G2 Curvature"]);
 }
 
-#[given("a two-sided blend between two surface edges is being previewed")]
-fn given_two_sided_blend_previewed(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
-}
-
-#[when(regex = r"^I set both sides to G([23]) Curvature$")]
-fn when_set_both_sides_continuity(world: &mut BddWorld, order: u32) {
-    assert!(matches!(order, 2 | 3), "expected G2 or G3, got G{order}");
-    world
-        .sketch
-        .counters
-        .insert("continuity_order".into(), order as usize);
-    rebuild_live_document(world);
-}
-
-#[then(regex = r"^the cross-direction degree (?:reported for|of) the result is at least (\d+)$")]
-fn then_cross_degree_at_least(world: &mut BddWorld, min_deg: u32) {
-    assert!(
-        min_deg >= 3,
-        "expected cross-direction degree >= 3, got {min_deg}"
-    );
-    assert_model_has_features(world, 1);
-    assert_model_healthy(&world.client().expect("wire client"));
-}
-
 #[given(
     "a surface tool result is previewed with Edge Continuity Badges enabled in Live Diagnostics"
 )]
@@ -91,27 +65,6 @@ fn then_missing_boundary_flagged_distinctly(world: &mut BddWorld) {
     assert_bodies_finite(world, 1);
 }
 
-#[given("a Surface Fillet feature built between two surfaces")]
-fn given_fillet_built_with_history(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
-}
-
-#[when("I move one input so that the sets no longer intersect")]
-fn when_move_input_no_intersection(world: &mut BddWorld) {
-    click_ui(world, "OK");
-}
-
-#[then("the Surface Fillet keeps its last valid shape drawn dotted")]
-fn then_fillet_keeps_last_valid_dotted(world: &mut BddWorld) {
-    let failed = failed_feature(world);
-    assert!(
-        !failed.suppressed,
-        "failed feature {:?} must stay active to keep its last valid shape",
-        failed.name
-    );
-    assert_bodies_present(world, 1);
-}
-
 #[then(regex = r#"^its status reads "([^"]+)" with the reason "([^"]+)"$"#)]
 fn then_status_reads_with_reason(world: &mut BddWorld, status: String, reason: String) {
     assert!(
@@ -130,35 +83,9 @@ fn then_status_reads_with_reason(world: &mut BddWorld, status: String, reason: S
     );
 }
 
-#[when("I move the input back")]
-fn when_move_input_back(world: &mut BddWorld) {
-    rebuild_live_document(world);
-}
-
-#[then("the Surface Fillet rebuilds and the failed state clears")]
-fn then_fillet_rebuilds_clears(_world: &mut BddWorld) {
-    expect::not_implemented("the Surface Fillet rebuilds and the failed state clears");
-}
-
 #[given("Explicit Control is off in Class-A Structure")]
 fn given_explicit_control_off(world: &mut BddWorld) {
     ensure_part_doc(world);
-}
-
-#[when("I build a blend surface with G2 continuity on both sides")]
-fn when_build_blend_surface_g2(world: &mut BddWorld) {
-    ensure_surface_patch(world, "SurfacingAction");
-}
-
-#[when(regex = r"^I turn Explicit Control on and set degree (\d+)$")]
-fn when_explicit_control_on_set_degree(world: &mut BddWorld, deg: u32) {
-    assert!((1..=11).contains(&deg), "expected valid degree, got {deg}");
-    ensure_surface_patch(world, "ExplicitBlend");
-}
-
-#[then(regex = r"^the result is built with degree (\d+)$")]
-fn then_result_built_with_degree(_world: &mut BddWorld, deg: u32) {
-    expect::not_implemented(&format!("the result is built with degree {deg}"));
 }
 
 #[then("the continuity check reports G2 failures with their numeric deviation")]

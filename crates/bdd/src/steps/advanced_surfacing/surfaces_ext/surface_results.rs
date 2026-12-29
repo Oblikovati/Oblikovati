@@ -11,7 +11,9 @@ use crate::{
             edit_first_scalar, face_key, feature_body, feature_id, gaps, largest, minus,
             nearest_on_surface, surface_at,
         },
-        shared::{add_named_feature, create_cv_curve, exec_cmd, list_model_features},
+        shared::{
+            add_named_feature, create_cv_curve, exec_cmd, list_model_features, start_named_tool,
+        },
     },
     world::BddWorld,
 };
@@ -61,12 +63,17 @@ fn when_modify_boundary_curve(world: &mut BddWorld) {
 
 #[then("the surface feature rebuilds in dependency order to follow the modified boundary")]
 fn then_surface_follows_boundary(world: &mut BddWorld) {
+    assert_follows_boundary(world, FOLLOWING_SURFACE);
+}
+
+/// The first side has its new height, and all sides lie on the surface of the feature `surface`.
+fn assert_follows_boundary(world: &BddWorld, surface: &str) {
     let moved = edge_samples(world, SIDE_CURVES[0], 0, 11);
     let height = moved.iter().map(|p| p[2]).fold(0.0, f64::max);
     assert!(height > 0.1, "expected a modified boundary, got {moved:?}");
     for side in SIDE_CURVES {
         let boundary = edge_samples(world, side, 0, 11);
-        let (gap, _) = nearest_on_surface(world, FOLLOWING_SURFACE, &boundary);
+        let (gap, _) = nearest_on_surface(world, surface, &boundary);
         assert!(gap <= SAME_POINT_CM, "{side}: {gap} cm from the surface");
     }
 }
@@ -84,6 +91,28 @@ fn then_open_boundary_marks_failure(world: &mut BddWorld) {
     );
 }
 
+#[then("the surface rebuilds")]
+fn then_surface_rebuilds(world: &mut BddWorld) {
+    assert_follows_boundary(world, PROCEDURAL_SURFACE);
+}
+
+/// Start the tool that the application must have to change the directions of a surface.
+fn reverse_surface_directions(world: &mut BddWorld) {
+    start_named_tool(world, "Reverse Surface UV");
+}
+
+#[given("the U direction of its result surface was reversed")]
+fn given_u_direction_reversed(world: &mut BddWorld) {
+    reverse_surface_directions(world);
+}
+
+#[given("a committed Class-A surface feature whose result surface had U and V exchanged")]
+fn given_surface_with_exchanged_uv(world: &mut BddWorld) {
+    create_surface_from_boundaries(world, PROCEDURAL_SURFACE);
+    reverse_surface_directions(world);
+}
+
+#[given("a committed Class-A surface feature driven by upstream curves")]
 #[given("a procedural surface feature driven by upstream curves")]
 fn given_procedural_surface(world: &mut BddWorld) {
     create_surface_from_boundaries(world, PROCEDURAL_SURFACE);

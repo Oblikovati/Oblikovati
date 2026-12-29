@@ -34,11 +34,6 @@ pub(crate) fn assert_model_has_features(world: &BddWorld, min_features: usize) {
     shared::assert_min_features(world, min_features);
 }
 
-/// Assert that live `body.list` returns at least `min_bodies` bodies.
-pub(crate) fn assert_bodies_present(world: &BddWorld, min_bodies: usize) {
-    shared::assert_min_bodies(world, min_bodies);
-}
-
 /// Assert that the live AccessKit tree or status bar contains `needle` (case-insensitive).
 pub(crate) fn assert_accessible_text_contains(world: &BddWorld, needle: &str) {
     shared::assert_live_ui_text(world, needle);

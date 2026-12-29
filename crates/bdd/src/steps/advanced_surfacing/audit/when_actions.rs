@@ -293,10 +293,8 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
     I save the document, reopen it and choose Edit Feature on the blend|\
     I save the document, reopen it and choose Edit Feature on the combined surface|\
     I save the document, reopen it and choose Edit Feature on the corner blend|\
-    I save the document, reopen it and choose Edit Feature on the draft flange|\
     I save the document, reopen it and choose Edit Feature on the extrusion|\
     I save the document, reopen it and choose Edit Feature on the feature|\
-    I save the document, reopen it and choose Edit Feature on the fillet|\
     I save the document, reopen it and choose Edit Feature on the fillet flange\
     )$")]
 fn when_audit_group_7(world: &mut BddWorld, step: &Step) {

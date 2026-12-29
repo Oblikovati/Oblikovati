@@ -9,6 +9,7 @@ mod curve_edit_a;
 mod curve_edit_b;
 mod curve_edit_c;
 mod curve_results;
-mod derived_curves;
+pub(crate) mod derived_curves;
+mod detach_pieces;
 mod keypoints;
 mod keypoints_b;

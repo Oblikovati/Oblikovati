@@ -2,14 +2,16 @@
 //! Reads evaluated curve and surface geometry from the live process, so that a step can compare
 //! the result of an operation with the geometry that its text describes (#4405).
 
-use super::shared::list_model_features;
+use super::{assertions::live_bodies, shared::list_model_features};
 use crate::world::BddWorld;
 use oblikovati_api::{
-    json::{EmptyObject, JsonValue},
+    json::JsonValue,
+    types::BSplineCurveDef,
     wire::{
-        BodyEdgeEvaluateArgs, BodyEdgeEvaluateResult, BodyInfo, EDGE_EVAL_CLOSEST_POINT,
-        EDGE_EVAL_POINT, EditFeatureArgs, FACE_EVAL_CLOSEST_POINT, FACE_EVAL_NORMAL_AT_PARAM,
-        FACE_EVAL_POINT_AT_PARAM, FaceEvaluateArgs, FaceEvaluateResult, ScalarEdit,
+        BodyEdgeEvaluateArgs, BodyEdgeEvaluateResult, BodyEdgeGeometryArgs, BodyInfo,
+        EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_POINT, EditFeatureArgs, FACE_EVAL_CLOSEST_POINT,
+        FACE_EVAL_NORMAL_AT_PARAM, FACE_EVAL_POINT_AT_PARAM, FaceEvaluateArgs, FaceEvaluateResult,
+        ScalarEdit,
     },
 };
 use serde_json::Value;
@@ -40,14 +42,7 @@ pub(crate) fn feature_id(world: &BddWorld, name: &str) -> u64 {
 /// `let body = feature_body(world, "AssocSurface");`
 pub(crate) fn feature_body(world: &BddWorld, name: &str) -> BodyInfo {
     let id = feature_id(world, name);
-    let bodies = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list")
-        .bodies
-        .unwrap_or_default();
+    let bodies = live_bodies(world);
     let owners: Vec<_> = bodies.iter().map(|b| b.feature_name.clone()).collect();
     bodies
         .into_iter()
@@ -102,6 +97,46 @@ pub(crate) fn eval_edge(
         .unwrap_or_else(|e| panic!("body.edgeEvaluate({name:?}, {index}, {mode:?}): {e}"))
 }
 
+/// Edge `index` of the body of `name` as a B-spline.
+fn edge_spline(world: &BddWorld, name: &str, index: usize) -> BSplineCurveDef {
+    let geometry = world
+        .client()
+        .expect("wire client")
+        .body()
+        .edge_geometry(&BodyEdgeGeometryArgs {
+            body_key: feature_body(world, name).key,
+            edge_key: edge_key(world, name, index),
+            as_nurbs: true,
+            ..Default::default()
+        })
+        .unwrap_or_else(|e| panic!("body.edgeGeometry({name:?}, {index}): {e}"));
+    let curve = serde_json::to_value(&geometry.curve).expect("serialize the curve");
+    serde_json::from_value(curve["bspline"].clone()).unwrap_or_else(|e| {
+        panic!("edge {index} of {name:?}: expected a B-spline, got {curve}: {e}")
+    })
+}
+
+/// Degree of edge `index` of the body of `name` as a B-spline.
+///
+/// # Example
+/// `let degree = edge_degree(world, "SurfaceFillet1", 0);`
+pub(crate) fn edge_degree(world: &BddWorld, name: &str, index: usize) -> u64 {
+    let degree = edge_spline(world, name, index).degree;
+    u64::try_from(degree).expect("a degree of zero or more")
+}
+
+/// Number of spans of edge `index` of the body of `name` as a B-spline.
+///
+/// # Example
+/// `let spans = edge_spans(world, "FitCurve1", 0);`
+pub(crate) fn edge_spans(world: &BddWorld, name: &str, index: usize) -> u64 {
+    let knots = edge_spline(world, name, index).knots.unwrap_or_default();
+    knots
+        .windows(2)
+        .filter(|pair| pair[1] - pair[0] > 1e-9)
+        .count() as u64
+}
+
 /// Points of edge `index` of the feature `name` at `count` equal steps of its parameter range.
 ///
 /// # Example
@@ -153,18 +188,64 @@ pub(crate) fn nearest_on_edge(
 }
 
 fn eval_face(world: &BddWorld, name: &str, mode: &str, inputs: Vec<f64>) -> FaceEvaluateResult {
+    let body = feature_body(world, name).key;
+    eval_keyed_face(world, &body, &face_key(world, name), mode, inputs)
+}
+
+fn eval_keyed_face(
+    world: &BddWorld,
+    body: &str,
+    face: &str,
+    mode: &str,
+    inputs: Vec<f64>,
+) -> FaceEvaluateResult {
     world
         .client()
         .expect("wire client")
         .body()
         .face_evaluate(&FaceEvaluateArgs {
             body_index: 0,
-            body_key: feature_body(world, name).key,
-            face_key: face_key(world, name),
+            body_key: body.into(),
+            face_key: face.into(),
             mode: mode.into(),
             inputs: Some(inputs),
         })
-        .unwrap_or_else(|e| panic!("body.faceEvaluate({name:?}, {mode:?}): {e}"))
+        .unwrap_or_else(|e| panic!("body.faceEvaluate({face:?}, {mode:?}): {e}"))
+}
+
+/// One face of the live model, with its unit normal at the middle of its parameters.
+#[derive(Debug)]
+pub(crate) struct LiveFace {
+    /// Reference key of the face.
+    pub(crate) key: String,
+    /// Point in cm at the middle of the parameters.
+    pub(crate) point: Point3,
+    /// Unit normal at `point`.
+    pub(crate) normal: Point3,
+}
+
+/// All faces of all bodies of the live model.
+///
+/// # Example
+/// `let flat = live_faces(world).into_iter().find(|f| f.normal[2].abs() > 0.99);`
+pub(crate) fn live_faces(world: &BddWorld) -> Vec<LiveFace> {
+    let of_body = |body: BodyInfo| {
+        let keys = body.face_keys.unwrap_or_default();
+        let read = |key: String| read_face(world, &body.key, key);
+        keys.into_iter().map(read).collect::<Vec<_>>()
+    };
+    live_bodies(world).into_iter().flat_map(of_body).collect()
+}
+
+fn read_face(world: &BddWorld, body: &str, key: String) -> LiveFace {
+    let middle = || vec![0.5, 0.5];
+    let at = eval_keyed_face(world, body, &key, FACE_EVAL_POINT_AT_PARAM, middle());
+    let normal = eval_keyed_face(world, body, &key, FACE_EVAL_NORMAL_AT_PARAM, middle());
+    LiveFace {
+        point: points(at.points)[0],
+        normal: points(normal.normals)[0],
+        key,
+    }
 }
 
 /// Point and unit normal of the first face of the feature `name` at `uv`.

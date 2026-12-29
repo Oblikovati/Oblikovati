@@ -4,6 +4,7 @@
 use crate::steps::advanced_surfacing::assertions::{
     assert_bodies_finite, assert_camera_pose_valid, assert_clipping_planes_min,
 };
+use crate::steps::advanced_surfacing::curves_ext::derived_curves::assert_no_derived_curve;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_accessible_text_contains, click_ui, ensure_cv_curve, ensure_part_doc,
 };
@@ -42,6 +43,7 @@ fn then_estimated_tolerances(world: &mut BddWorld, vtol: f64, gtol: f64) {
 
 #[then(regex = r#"^no curve is created and the prompt reads "([^"]+)"$"#)]
 fn then_no_curve_created_prompt(world: &mut BddWorld, expected: String) {
+    assert_no_derived_curve(world);
     assert_accessible_text_contains(world, &expected);
 }
 
