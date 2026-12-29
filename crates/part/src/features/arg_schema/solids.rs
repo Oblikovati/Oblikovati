@@ -189,6 +189,7 @@ pub(crate) const RIB: ArgTable = ArgTable {
 
 pub(crate) const UNWRAP: ArgTable = ArgTable {
     text: &["faceRef"],
+    list: &["faceRefs"],
     boolean: &["autoFaceChain", "mergeResultBody"],
     choice: &[("alignment", &["xy", "xz", "yz", "flip"])],
     ..NO_ARGS

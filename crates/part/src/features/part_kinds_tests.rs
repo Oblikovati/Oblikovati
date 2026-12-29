@@ -415,12 +415,12 @@ fn an_unwrap_of_an_old_file_names_the_option_that_it_cannot_do() {
         panic!("{:?}", part.last());
     };
     let mut recipe = unwrap.recipe();
-    recipe.auto_face_chain = true;
+    recipe.seam_edges = vec![vec![1]];
     let unwrap = crate::feature::unwrap::UnwrapDefinition::from_recipe(&recipe).unwrap();
     let unwrap = PartFeatureDefinition::Unwrap(Box::new(unwrap));
     part.doc.replace_feature(id, unwrap).unwrap();
     let reason = health(&mut part, id);
-    assert!(reason.contains("face chain"), "{reason}");
+    assert!(reason.contains("seam edges"), "{reason}");
     let error = edit(&mut part, json!({ "args": { "alignment": "yz" } })).unwrap_err();
     assert!(
         error.contains("a feature whose inputs are all in its panel"),

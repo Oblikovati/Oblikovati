@@ -254,3 +254,66 @@ fn mark_rejects_surface_only_zero_volume_body() {
         "expected no-volume diagnostic, saw {diagnostic}"
     );
 }
+
+#[test]
+fn unwrap_multi_face_chain_produces_contiguous_planar_shell() {
+    use crate::tests::harness::oblikovati_model::feature::unwrap::{
+        UnwrapAlignment, UnwrapDefinition, UnwrapRecipe,
+    };
+    let mut history = owner(cube_document());
+    let eval_cube = {
+        let mut backend =
+            CertifiedNamedSolidEvaluator::new(&history, document(), certified_resolution());
+        history
+            .snapshot()
+            .evaluate_part_features(&mut backend)
+            .unwrap()
+    };
+    let (_, cube_body) = eval_cube
+        .ordered_body_slots()
+        .next()
+        .expect("expected cube body");
+    let all_faces = cube_body.face_reference_keys(&history, document()).unwrap();
+    assert_eq!(all_faces.len(), 6);
+    let unwrap_def = UnwrapDefinition::from_recipe(&UnwrapRecipe {
+        version: 1,
+        target_body: cube_body
+            .body_reference_key(&history, document())
+            .unwrap()
+            .to_vec(),
+        faces: all_faces.clone(),
+        alignment_vertex: None,
+        auto_face_chain: true,
+        merge_result_body: true,
+        alignment: UnwrapAlignment::OriginXY,
+        linear_result_edges: Vec::new(),
+        rigid_result_edges: Vec::new(),
+        seam_edges: Vec::new(),
+    })
+    .unwrap();
+    let token = history.begin("Unwrap chain").unwrap();
+    let unwrap_id = history
+        .edit(&token, |snapshot, ids| {
+            snapshot.create_unwrap("UnwrapChain1", unwrap_def, ids)
+        })
+        .unwrap();
+    history.commit(&token, false).unwrap();
+
+    let evaluated = {
+        let mut backend =
+            CertifiedNamedSolidEvaluator::new(&history, document(), certified_resolution());
+        history
+            .snapshot()
+            .evaluate_part_features(&mut backend)
+            .unwrap()
+    };
+    let surface = evaluated
+        .body(unwrap_id)
+        .expect("expected UnwrapChain1 surface body");
+    assert!(surface.is_surface());
+    let face_count = surface
+        .face_reference_keys(&history, document())
+        .unwrap()
+        .len();
+    assert_eq!(face_count, 6, "expected all 6 chained faces in flat shell");
+}

@@ -44,6 +44,7 @@ pub mod stored_prism;
 pub mod sweep;
 pub mod transient_brep;
 pub mod unwrap;
+mod unwrap_chain;
 pub mod wrapped_cylinder;
 
 pub use analytic_body::AnalyticBodyProperties;
