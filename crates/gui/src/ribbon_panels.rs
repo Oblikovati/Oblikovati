@@ -285,7 +285,7 @@ fn draw_row(
     measure_new_panels(ctx, tab, &panels, layout);
     let collapsed = max_collapsed_caption(ctx, tab, &panels);
     let (widths, expanded) = collapsed::row_widths(ctx, tab, &panels, layout, available, collapsed);
-    let activated = draw_row_panels(ctx, tab, panels, (&widths, expanded), (layout, display));
+    let activated = draw_row_panels(ctx, tab, panels, (&widths, &expanded), (layout, display));
     layout.title_press.finish_frame(ctx.ui);
     activated
 }
@@ -303,12 +303,12 @@ fn draw_row_panels(
     ctx: &mut PanelDrawContext<'_>,
     tab: RibbonTab,
     panels: Vec<RibbonPanel>,
-    (widths, expanded): (&[f32], usize),
+    (widths, expanded): (&[f32], &[bool]),
     (layout, display): (&mut RibbonPanelLayout, &mut RibbonDisplayState),
 ) -> bool {
     let (mut x, mut activated) = (0., false);
     for (index, panel) in panels.into_iter().enumerate() {
-        let slot = (x, widths[index], expanded);
+        let slot = (x, widths[index], expanded[index]);
         let (w, act) = draw_row_panel(ctx, (tab, panel, index), slot, layout, display);
         activated |= act;
         x += w + 8.;
@@ -318,14 +318,14 @@ fn draw_row_panels(
 fn draw_row_panel(
     ctx: &mut PanelDrawContext<'_>,
     (tab, panel, index): (RibbonTab, RibbonPanel, usize),
-    (x, slot_w, expanded): (f32, f32, usize),
+    (x, slot_w, expanded): (f32, f32, bool),
     layout: &mut RibbonPanelLayout,
     display: &mut RibbonDisplayState,
 ) -> (f32, bool) {
     if index > 0 {
         collapsed::draw_divider(ctx, x - 4.);
     }
-    if panel_draws_expanded(ctx, (tab, panel, index), (slot_w, expanded)) {
+    if panel_draws_expanded(ctx, (tab, panel), (slot_w, expanded)) {
         let (width, local) = draw_expanded(ctx, (tab, panel), [x, 0.], layout, None);
         display.close_panel_with_room(panel);
         layout.record_width(tab, panel, width);
@@ -337,15 +337,15 @@ fn draw_row_panel(
 }
 fn panel_draws_expanded(
     ctx: &PanelDrawContext<'_>,
-    (tab, panel, index): (RibbonTab, RibbonPanel, usize),
-    (slot_w, expanded): (f32, usize),
+    (tab, panel): (RibbonTab, RibbonPanel),
+    (slot_w, expanded): (f32, bool),
 ) -> bool {
     let compact = ctx.owners.icons.appearance
         == crate::ribbon_command_layout::RibbonAppearance::Compact
         && panel == RibbonPanel::PartSimplification;
     let user_fit = collapsed::user_commands_fit(ctx, tab, panel, slot_w);
     // Keep Finish directly available when other groups collapse (#3956).
-    (index < expanded || panel.stays_expanded() || user_fit) && !compact
+    (expanded || panel.stays_expanded() || user_fit) && !compact
 }
 /// A panel without room shows its commands in the same window as a minimized ribbon.
 fn draw_collapsed(

@@ -64,15 +64,29 @@ pub(super) fn click_body(world: &mut BddWorld, body: usize) {
 /// # Example
 /// `solid_pick::click_space(world, [0.3, 0.0, 0.0])`
 pub(super) fn click_space(world: &mut BddWorld, place: Space) {
+    let at = free_pixel(world, place);
+    world.click_at(at).expect("click the place");
+}
+
+/// Turn the wheel over a place of the model: the view zooms in on it.
+///
+/// # Example
+/// `solid_pick::zoom_in_on(world, [0.0, 0.0, 2.0], 5)`
+pub(super) fn zoom_in_on(world: &mut BddWorld, place: Space, notches: i16) {
+    let [x, y] = free_pixel(world, place);
+    let turned = world.scroll_at(x, y, notches);
+    turned.expect("turn the wheel over the place");
+}
+
+/// The pixel of a place that is in the view and not below a widget.
+fn free_pixel(world: &BddWorld, place: Space) -> [i16; 2] {
     let covered = covered_areas(world);
     let pixel = view_camera(world).pixel(place);
     let free = pixel.filter(|at| is_free(*at, &covered));
     let at = free.unwrap_or_else(|| {
         panic!("place {place:?} at {pixel:?}: expected in the view and free of widgets")
     });
-    world
-        .click_at(at.map(|value| value.round() as i16))
-        .expect("click the place");
+    at.map(|value| value.round() as i16)
 }
 
 /// Look for a place in the view as it is, and then from each side of the model, as a user turns
@@ -171,7 +185,7 @@ pub(super) fn look_at_edge(world: &mut BddWorld, body: usize, key: &str) {
 }
 
 /// The lowest and the highest corner of the box around a body (cm).
-fn body_box(world: &BddWorld, body: usize) -> [Space; 2] {
+pub(super) fn body_box(world: &BddWorld, body: usize) -> [Space; 2] {
     let args = BodyRangeBoxArgs {
         body_index: wire_index(body),
         precise: true,
@@ -254,8 +268,28 @@ pub(super) fn face_middle(world: &BddWorld, body: usize, key: &str) -> Space {
     middle(&face_places(world, body, key))
 }
 
+/// The area of a face (cm2) from its triangles; an open surface has no other measure in the API.
+///
+/// # Example
+/// `solid_pick::face_area(world, 0, &wall.key) > 1.0`
+pub(super) fn face_area(world: &BddWorld, body: usize, key: &str) -> f64 {
+    let triangles = face_triangles(world, body, key);
+    triangles.iter().map(double_area).sum::<f64>() / 2.0
+}
+
 /// Places in each triangle of a face, the largest triangle first and its middle before the rest.
 fn face_places(world: &BddWorld, body: usize, key: &str) -> Vec<Space> {
+    let mut triangles = face_triangles(world, body, key);
+    triangles.sort_by(|a, b| double_area(b).total_cmp(&double_area(a)));
+    let shares = triangle_shares();
+    let places = |t: &[Space; 3]| shares.iter().map(|share| place_in(t, *share)).collect();
+    triangles
+        .iter()
+        .flat_map(|t| -> Vec<Space> { places(t) })
+        .collect()
+}
+
+fn face_triangles(world: &BddWorld, body: usize, key: &str) -> Vec<[Space; 3]> {
     let args = FaceFacetsArgs {
         body_index: wire_index(body),
         face_key: key.to_owned(),
@@ -267,19 +301,8 @@ fn face_places(world: &BddWorld, body: usize, key: &str) -> Vec<Space> {
     let points = triples(&facets.vertex_coordinates.unwrap_or_default());
     let indices = facets.vertex_indices.unwrap_or_default();
     let corner = |index: &i64| points[usize::try_from(*index).expect("vertex index")];
-    let mut triangles: Vec<[Space; 3]> = indices
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .map(|three| three.each_ref().map(corner))
-        .collect();
-    triangles.sort_by(|a, b| double_area(b).total_cmp(&double_area(a)));
-    let shares = triangle_shares();
-    let places = |t: &[Space; 3]| shares.iter().map(|share| place_in(t, *share)).collect();
-    triangles
-        .iter()
-        .flat_map(|t| -> Vec<Space> { places(t) })
-        .collect()
+    let corners = indices.as_chunks::<3>().0.iter();
+    corners.map(|three| three.each_ref().map(corner)).collect()
 }
 
 /// The shares of the three corners for a grid of places, the most central place first.

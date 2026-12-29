@@ -10,7 +10,8 @@ use crate::{
         expect,
         part::{
             panel, preview_view,
-            shared::{click_part_widget, open_part_fixture},
+            shared::{click_part_widget, open_part_fixture, tap_part_key},
+            solid_pick,
         },
     },
     world::BddWorld,
@@ -31,12 +32,17 @@ fn invoke_revolve_and_select_plane(world: &mut BddWorld) {
 
 #[then("sketch creation is entered")]
 fn sketch_creation_entered(world: &mut BddWorld) {
-    let sketches = crate::steps::part::patterns_work_group::ops::model_tree(world).sketches;
-    assert!(sketches >= 1, "expected sketch creation to add a sketch");
+    expect::dialog_open(world, false);
+    expect::widget_enabled(world, &["Finish Sketch"], true);
 }
 
 #[when("a rectangle is drawn and Finish Sketch is clicked")]
 fn draw_rectangle_and_finish_sketch(world: &mut BddWorld) {
+    click_part_widget(world, "Rectangle");
+    for corner in [[0.4, 0.4, 0.0], [1.4, 1.0, 0.0]] {
+        solid_pick::click_space(world, corner);
+    }
+    tap_part_key(world, "Escape");
     click_part_widget(world, "Finish Sketch");
 }
 

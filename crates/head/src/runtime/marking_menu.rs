@@ -4,6 +4,7 @@
 use super::{
     DesktopRuntime,
     shell_actions::{command_names, sheet_tools::SheetMenu},
+    sketch_menu::cancel_sectors,
 };
 use oblikovati_api::{
     types::{BASE_ENVIRONMENT, Environment, SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT},
@@ -31,6 +32,8 @@ pub(super) enum OpenMenu {
     Trim,
     /// The controls of the active 2D Spline creation command.
     SplineCreate,
+    /// The controls of the command that adds points to a spline.
+    SplineInsert,
     Assembly,
     /// The controls of the component that follows the cursor.
     Placement,
@@ -73,9 +76,9 @@ impl ViewportMenuState {
         self.open.take()
     }
 
-    /// True when the active Trim/Extend/Split context menu is open.
-    pub(super) fn is_trim(&self) -> bool {
-        self.open == Some(OpenMenu::Trim)
+    /// True when Escape in the open menu also ends its command.
+    pub(super) fn ends_its_tool(&self) -> bool {
+        matches!(self.open, Some(OpenMenu::Trim | OpenMenu::SplineInsert))
     }
 }
 
@@ -127,10 +130,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Some(self.menu_of(self.line_sectors(), self.line_rows()))
             }
             OpenMenu::Trim if self.trim_tool_is_active() => {
-                Some(self.menu_of(self.trim_sectors(), self.trim_rows()))
+                Some(self.menu_of(cancel_sectors("Cancel (ESC)"), self.trim_rows()))
             }
             OpenMenu::SplineCreate if self.spline_tool_is_active() => {
-                Some(self.menu_of(self.trim_sectors(), self.spline_create_rows()))
+                Some(self.menu_of(cancel_sectors("Cancel (ESC)"), self.spline_create_rows()))
+            }
+            OpenMenu::SplineInsert if self.spline_insert_is_active() => {
+                Some(self.menu_of(cancel_sectors("Cancel Esc"), Vec::new()))
             }
             OpenMenu::Placement if self.places_component() => {
                 Some(self.menu_of(self.placement_sectors(), self.placement_rows()))

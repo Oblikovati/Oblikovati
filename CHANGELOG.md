@@ -4,6 +4,7 @@
 
 ### Added
 
+- Insert Point and Insert Vertex add a point to a sketch spline at each click, and the sketch menu offers Select Other (#4430). Loft has the path modes With Rails, With Center Line, and With Placed Sections, and it names a surface result `LoftSrf`. Simplify has envelope types and Remove Internal Bodies, and it accepts a panel with all options off. A selected coordinate system shows its axes and gives no error (#4432)
 - **Part features.** Added panels for Derive, iMate, Simplify, Repair Bodies, Copy Object, `Create.Decal`, `Freeform.AlignForm`, Freeform Cylinder, Sphere, Torus and Face, Convert to Freeform, Shape Generator (with document editor, persisted study transactions, computed solid mass, and STL export), and the curve, primitive, untrim, and mesh surface tools. Added face `Fillet`, Hole mirror support, and Circular Pattern body merge. Made work features from the geometry of a part. Raised and engraved the letters of a sketch text with Emboss, permitted more than two closed profiles in a loft, moved flat faces with Move Face, and added a parting plane to drafts. Made the member table of an iPart editable and usable. Accepted a work plane as the mirror plane of a derived part (#4423, #4424)
 - **Part panels.** Showed the result of a panel in the view before OK. Added a direction, a second distance or angle, and an end and a taper for each side to Extrude and Revolve. Added a variable radius, G2 cross-section, conic `rho`, corner setback, and selection by loop, feature, or solid to Fillet, and guide rails to Loft. Added a partial chamfer, a reference face, and a swap of the distances to Chamfer. Completed the options of Thicken, Sweep, and Emboss. Added presets for settings, kept the link of an expression, and marked in red a value that a command cannot use (#4425, #4432)
 - **Sketch.** Added the commands Precise Input with a triad and all coordinate modes, Format, Sketch Doctor, Region Properties, Create Block, Dimension Properties, Dimension Display, curvature combs, and Measure, plus the Copy option on `Sketch.Move`. Drew tangent arcs with the Line tool. Accepted a typed length, angle, and width in each step of a tool. Placed a dimension by a click, and used the place of its text to select what it measures. Added a style for each character of a text, and parameters in a text (#4426, #4430)
@@ -357,8 +358,7 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 
 ### Fixed
 
-- Replace Reference to an axis or a plane releases the projected curve. Before, the sketch stayed Fully Constrained although nothing could move the curve to its new source (#4430)
-- Measure reads the curves of placed sketch blocks, at their place, rotation, and scale. Before, a click on a placed block found nothing (#4430)
+- Replace Reference to an axis or a plane releases the projected curve. Before, the sketch stayed Fully Constrained although nothing could move the curve to its new source. Measure reads the curves of placed sketch blocks, at their place, rotation, and scale. Before, a click on a placed block found nothing. Activate Handle keeps the shape of a spline, and Reset Handle gives the free curve back. The status bar shows the prompt of the command, or Ready, after undo, redo, and Escape from a menu in a sketch (#4430)
 - Kept the body solid after a fillet or a chamfer (#4379). Made the face keys, the facets, and the normals of a body agree (#4418, #4419). Gave each body its own keys after Combine with kept tools (#4414). Accepted cylinders, cones, spheres, tori, and the results of Booleans in base features (#4388, #4413)
 - Closed the loops of a plane section (#4416), and kept the holes of the body open in a section cap (#4400). Made drawing curves and sketch silhouettes from the exact B-rep, not from facets (#4397)
 - Imported STL files that have a point with more than 16 edges, and binary files with an empty header (#4417, #4420). Stopped an import with many flat triangles from blocking the window (#4410)
@@ -366,7 +366,7 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 - Repaired Start 2D Sketch, and showed all the state that the host has in the window (#4439, #4393). Reported a refused command or shortcut at the start, and started with the other commands (#4422)
 - Repaired six live tests that failed after the merge of M50 (#4436), and built the application before the time limit of a live test started (#4406)
 - `parameters.set` changes text and Boolean parameters, and it obeys a value list (#4308)
-- A theme choice changes the new window and its sketch colors. `theme.list` and `theme.active` return the true themes with all their colors, and an unknown theme name is refused (#4308)
+- A theme choice changes the new window and its sketch colors. `theme.list` and `theme.active` return the true themes with all their colors, and an unknown theme name is refused (#4308). Ribbon panels behind a wide collapsed panel show their commands when the row has sufficient free room (#4429)
 - `workPlanes.list`, `workAxes.list`, and `workPoints.list` include the origin planes, axes, and center point, with their true visibility (#4308)
 - The command line no longer answers "Executed" for a command that has no tool (#4308)
 - Sketch tools work on the sketch that the user opened, not on the last sketch of the part (#4308)

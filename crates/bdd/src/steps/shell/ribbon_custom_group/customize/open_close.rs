@@ -4,7 +4,7 @@
 use super::{
     drive::{self, close, open_from, press, show_ribbon_tab, wait_closed, wait_open},
     setup::ensure_open,
-    view::dialog_button,
+    view::{CustomizeView, dialog_button},
 };
 use crate::{
     a11y::A11yNode,
@@ -116,6 +116,10 @@ fn click_quoted_cancel(world: &mut BddWorld) {
 fn click_apply(world: &mut BddWorld) {
     if world.is_sketch3d() {
         return crate::steps::sketch3d::common_steps::when_click_apply_btn(world);
+    }
+    // The panel of a feature behind the dialog has a button with this name too (#4429).
+    if CustomizeView::read(world).is_ok() {
+        return press(world, "Apply");
     }
     ops::click_control(world, "Apply");
 }

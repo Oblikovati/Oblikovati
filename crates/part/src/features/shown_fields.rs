@@ -4,7 +4,7 @@
 
 use super::{
     body_name, chamfer, decal, emboss, extrude, field::NEW_SOLID, hole, list_field::has_steps,
-    mirror, pattern_fields::BY_POINT, revolve, source_files::derive_panel,
+    loft, mirror, pattern_fields::BY_POINT, revolve, simplify, source_files::derive_panel,
     spec::InitialPanelValues, sweep, thicken_offset,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
@@ -75,8 +75,20 @@ fn modify_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
                 || shown.choice("orientation", "Identical") == "Reference Face"
         }
         thicken_offset::COMMAND => thicken_shows(field, shown),
+        loft::COMMAND => loft_shows(field, shown),
+        "Part.Simplify" => simplify_shows(field, shown),
         _ => true,
     }
+}
+
+fn loft_shows(field: &str, shown: Shown<'_>) -> bool {
+    let path = shown.choice("path", loft::RAILS);
+    loft::is_shown(field, path, shown.choice("start", "Free"))
+}
+
+fn simplify_shows(field: &str, shown: Shown<'_>) -> bool {
+    let envelope = shown.choice("envelope", "None");
+    simplify::is_shown(field, envelope, shown.is_on("by_size"))
 }
 
 fn thicken_shows(field: &str, shown: Shown<'_>) -> bool {
@@ -235,6 +247,7 @@ pub(crate) fn refusal(
         "Surface.RuledSurface" => ruled_refusal(field, values),
         revolve::COMMAND => revolve_refusal(field, values),
         sweep::COMMAND => sweep_refusal(field, values),
+        loft::COMMAND => loft_refusal(field, values),
         thicken_offset::COMMAND => thicken_refusal(field, values),
         _ => None,
     }
@@ -282,6 +295,12 @@ fn sweep_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
     let guide = Shown(values).choice("orientation", sweep::FOLLOW_PATH) == sweep::GUIDE;
     (field == "guide" && guide && missing_selection("guide", values))
         .then(|| "select a guide rail or surface".into())
+}
+
+fn loft_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
+    let needs_line = is_shown(loft::COMMAND, "centerline", values);
+    (field == "centerline" && needs_line && missing_selection("centerline", values))
+        .then(|| "select a center line".into())
 }
 
 /// A line with a computed size, and the field above it.

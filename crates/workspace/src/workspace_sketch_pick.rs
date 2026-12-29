@@ -223,18 +223,27 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
-/// The entity at most the radius from the point as a pick of a tool. With `curve_points`, the ends
-/// and the centers of the curves come before the curves.
+/// Which entity near a click a tool takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum EntityOrder {
+    /// The ends and the centers of the curves come before the curves.
+    PointsFirst,
+    Nearest,
+    /// Only a spline; its points and the other curves do not hide it.
+    Spline,
+}
+
+/// The entity at most the radius from the point as a pick of a tool.
 pub(crate) fn entity_pick(
     sketch: &Sketch2D,
     (point, radius): ([f64; 2], f64),
-    curve_points: bool,
+    order: EntityOrder,
 ) -> Option<ToolPick> {
-    let found = if curve_points {
-        let near = SketchKernelService::pick_all_near(sketch, point, radius);
-        near.into_iter().next()?
-    } else {
-        SketchKernelService::pick_nearest(sketch, point, radius)?
+    let near = || SketchKernelService::pick_all_near(sketch, point, radius).into_iter();
+    let found = match order {
+        EntityOrder::PointsFirst => near().next()?,
+        EntityOrder::Nearest => SketchKernelService::pick_nearest(sketch, point, radius)?,
+        EntityOrder::Spline => near().find(|it| sketch.spline(it.entity).is_ok())?,
     };
     let [x, y] = found.position;
     let is_curve = found.curve.is_some();

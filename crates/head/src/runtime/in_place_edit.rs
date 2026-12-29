@@ -58,14 +58,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let [step, _] = self.workspace.in_place_steps();
         self.run_history_step(step.is_some(), Workspace::undo_step)?;
-        self.status_message = "Undid last edit".into();
+        self.status_message = self.resting_status();
         Ok(true)
     }
 
     pub(super) fn builtin_redo(&mut self) -> Result<bool, String> {
         let [_, step] = self.workspace.in_place_steps();
         self.run_history_step(step.is_some(), Workspace::redo_step)?;
-        self.status_message = "Redid edit".into();
+        self.status_message = self.resting_status();
         Ok(true)
     }
 

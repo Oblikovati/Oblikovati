@@ -15,12 +15,15 @@ use crate::{
 };
 
 const SUBJECT: &str = "simplify";
+/// The preset of a feature that keeps the part as it is.
+const NO_SIMPLIFICATION: &str = "noSimplification";
 
 pub(crate) const ARGS: ArgTable = ArgTable {
     text: &["maxDiagonal"],
     boolean: &["fillVoids", "removeInternal"],
     list: &["bodyKeys", "envelopeBodyKeys", "faceRefs"],
     choice: &[
+        ("preset", &["custom", NO_SIMPLIFICATION]),
         ("bodyMode", &["exclude", "include"]),
         ("envelope", &["none", "allInOne", "each", "selected"]),
         (
@@ -39,6 +42,11 @@ const UNAVAILABLE: &[(&str, &str)] = &[
 
 /// The diagonal that a recipe without a size limit keeps; it has no effect.
 const NO_LIMIT_CM: f64 = 1.0;
+
+const PRESETS: &[(&str, SimplifyPreset)] = &[
+    ("custom", SimplifyPreset::Custom),
+    (NO_SIMPLIFICATION, SimplifyPreset::NoSimplification),
+];
 
 const BODY_MODES: &[(&str, SimplifyBodyMode)] = &[
     ("exclude", SimplifyBodyMode::Exclude),
@@ -70,8 +78,8 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> AddedFeature {
     refuse_unavailable(v, UNAVAILABLE, SUBJECT)?;
-    let recipe = build_simplify_recipe(doc, eval, v)?;
-    require_work(&recipe)?;
+    let mut recipe = build_simplify_recipe(doc, eval, v)?;
+    recipe.preset = preset(&recipe, v)?;
     let simplify = SimplifyDefinition::from_recipe(recipe).map_err(|c| wire_err(SUBJECT, c))?;
     Ok((
         json_name(v, "Simplify"),
@@ -109,8 +117,20 @@ fn size_limit(doc: &PartDocument, v: &Value) -> Result<Option<f64>, DomainError>
         .map_err(|cause| wire_err(format!("{SUBJECT} maxDiagonal"), cause))
 }
 
-/// A feature that changes nothing would hide a wrong request.
-fn require_work(recipe: &SimplifyRecipe) -> Result<(), DomainError> {
+/// A feature that changes nothing would hide a wrong request, unless the request asks for it.
+fn preset(recipe: &SimplifyRecipe, v: &Value) -> Result<SimplifyPreset, DomainError> {
+    let asked = named_arg(v, "preset", PRESETS, SUBJECT)?;
+    match has_work(recipe) {
+        true => Ok(SimplifyPreset::Custom),
+        false if asked == SimplifyPreset::NoSimplification => Ok(asked),
+        false => Err(wire_err(
+            SUBJECT,
+            "bodies to select, a maximum diagonal, an envelope, or the preset noSimplification",
+        )),
+    }
+}
+
+fn has_work(recipe: &SimplifyRecipe) -> bool {
     let selects = !recipe.selected_bodies.is_empty()
         || recipe.exclude_by_size
         || recipe.remove_internal_bodies;
@@ -119,11 +139,5 @@ fn require_work(recipe: &SimplifyRecipe) -> Result<(), DomainError> {
         SimplifyEnvelopeMode::SelectedBodies => !recipe.envelope_bodies.is_empty(),
         _ => true,
     };
-    match selects || covers {
-        true => Ok(()),
-        false => Err(wire_err(
-            SUBJECT,
-            "bodies to select, a maximum diagonal, or an envelope",
-        )),
-    }
+    selects || covers
 }

@@ -2,7 +2,14 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon_cmd_c` (#4307).
 
 use super::common::*;
-use crate::steps::{expect, shell::verify};
+use crate::steps::{
+    drawing::text_ui,
+    expect,
+    shell::{
+        shared::{press_live_combo, type_live_text},
+        verify,
+    },
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -56,7 +63,7 @@ fn pick_recorded_insertion(world: &mut BddWorld) {
 
 #[when("the user focuses the empty Format Text editor and press lowercase b")]
 fn enter_creation_content(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
+    text_ui::write_text(world, "b");
 }
 
 #[then("b appears in the editor and live canvas preview")]
@@ -66,6 +73,7 @@ fn creation_preview_contains_b(_world: &mut BddWorld) {
 
 #[when("the user clicks OK and press Escape")]
 fn commit_and_exit_creation(world: &mut BddWorld) {
+    click_control(world, "OK");
     tap_live_key(world, "Escape");
 }
 
@@ -76,12 +84,12 @@ fn ready_after_text_creation(world: &mut BddWorld) {
 
 #[when("the user presses Ctrl+Z once")]
 fn undo_text_creation(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
+    press_live_combo(world, "Control", "z");
 }
 
 #[when("the user presses Ctrl+Y once")]
 fn redo_text_creation(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
+    press_live_combo(world, "Control", "y");
 }
 
 #[then("the new b text disappears and the baseline state returns")]
@@ -157,7 +165,10 @@ fn original_draft(world: &mut BddWorld) {
 
 #[when("the user focuses the editor, press Ctrl+A, and type c")]
 fn replace_with_c(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
+    text_ui::focus_text(world);
+    press_live_combo(world, "Control", "a");
+    type_live_text(world, "c");
+    text_ui::text_area_holds(world, "c");
 }
 
 #[then("c replaces b in the editor and live canvas preview")]
@@ -167,7 +178,8 @@ fn assert_replacement_preview(_world: &mut BddWorld) {
 
 #[when("the user focuses the editor, press Ctrl+A, type c, and click OK")]
 fn accept_c(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
+    replace_with_c(world);
+    click_control(world, "OK");
 }
 
 #[then("the original b returns on the canvas")]

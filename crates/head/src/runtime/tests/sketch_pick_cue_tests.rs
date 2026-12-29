@@ -6,7 +6,8 @@ use super::{
     call_wire,
     sketch_annotation_tests::dimensioned_line,
     sketch_marks_tests::{center, mark, marked_line},
-    sketch_tool_input_tests::{Runtime, click, frame, open_sketch, press},
+    sketch_tool_input_tests::{Runtime, click, frame, open_sketch, pixel, press},
+    viewport_menu_tests::right_click,
 };
 use oblikovati_api::wire::METHOD_SKETCH_ADD_ENTITY;
 use oblikovati_gui::{GuiPickCueChoice, GuiShellAction, GuiSketchPickCue};
@@ -59,6 +60,28 @@ fn a_click_on_the_line_of_a_dimension_selects_it() {
     assert_eq!(rt.workspace.selected_sketch_constraints().len(), 1);
     let shown = cue(&rt).expect("a cue beside the click");
     assert_eq!(shown.candidates, ["1. Dimension"]);
+}
+
+/// The menu of a point offers the line below it, and a free place has nothing else to offer.
+#[test]
+fn a_right_click_on_an_end_offers_the_line_in_select_other() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = dimensioned_line();
+    let end = pixel(&rt, [4.0, 1.0]);
+    right_click(&mut rt, end);
+    let point = rt.workspace.selected_sketch_entities();
+    let other = rt.select_other_group().expect("another item at the click");
+    assert_eq!(other.rows.len(), 1);
+    assert_eq!(other.rows[0].label, "Curve (Sketch1)");
+    rt.handle_shell_action(&other.rows[0].action);
+    frame(&mut rt);
+    let line = rt.workspace.selected_sketch_entities();
+    assert_eq!((point.len(), line.len()), (1, 1));
+    assert_ne!(point, line);
+    rt.close_viewport_menu();
+    let middle = pixel(&rt, [1.0, 1.0]);
+    right_click(&mut rt, middle);
+    assert_eq!(rt.select_other_group(), None);
 }
 
 #[test]

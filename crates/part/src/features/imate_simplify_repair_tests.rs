@@ -225,6 +225,59 @@ fn a_simplify_that_changes_nothing_is_refused() {
     assert!(message.contains("an envelope"), "{message}");
 }
 
+/// The scenario "Confirm with size exclusion disabled" accepts the panel with all controls off.
+#[test]
+fn the_simplify_panel_can_keep_the_part_as_it_is() {
+    let (mut part, _) = two_bodies();
+    part.panel(Kind::Simplify, &[]);
+    part.assert_volume(BIG + SMALL);
+    assert_eq!(body_keys(&mut part).len(), 2);
+}
+
+#[test]
+fn the_simplify_panel_has_the_envelope_type_of_the_feature() {
+    let (mut part, [_, small]) = two_bodies();
+    let values = [
+        ("envelope", chosen("Selected Bodies")),
+        (
+            "envelope_type",
+            chosen("Oriented Minimum Bounding Cylinder"),
+        ),
+        ("envelope_bodies", selected([&small])),
+        ("internal", ON),
+    ];
+    part.panel(Kind::Simplify, &values);
+    let cylinder = BIG + std::f64::consts::PI * 0.02 * 0.2;
+    part.assert_volume(cylinder);
+    // An edit reads all other arguments from the values that the panel shows.
+    part.edit_last(json!({ "args": { "bodyMode": "exclude" } }))
+        .unwrap();
+    part.assert_volume(cylinder);
+    match part.last() {
+        PartFeatureDefinition::Simplify(it) => assert!(it.recipe().remove_internal_bodies),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn the_simplify_panel_shows_a_field_only_when_it_has_an_effect() {
+    use super::simplify::is_shown;
+    for (field, envelope, by_size, expected) in [
+        ("diagonal", "None", false, false),
+        ("diagonal", "None", true, true),
+        ("envelope_type", "None", false, false),
+        ("envelope_type", "Each Top-Level Component", false, true),
+        ("envelope_bodies", "Each Top-Level Component", false, false),
+        ("envelope_bodies", "Selected Bodies", false, true),
+    ] {
+        assert_eq!(
+            is_shown(field, envelope, by_size),
+            expected,
+            "{field} {envelope}"
+        );
+    }
+}
+
 #[test]
 fn the_simplify_panel_makes_and_edits_the_feature() {
     let (mut part, [_, small]) = two_bodies();

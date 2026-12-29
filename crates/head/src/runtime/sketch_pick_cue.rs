@@ -7,7 +7,10 @@ use super::{DesktopRuntime, part_panels::bounds_contain};
 use oblikovati_api::types::SketchEntityKind;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DocumentId;
-use oblikovati_gui::{GuiCommandState, GuiConstraintGlyph, GuiPickCueChoice, GuiSketchPickCue};
+use oblikovati_gui::{
+    GuiCommandState, GuiConstraintGlyph, GuiPickCueChoice, GuiShellAction, GuiSketchPickCue,
+    GuiViewportMenuRow,
+};
 use oblikovati_workspace::DocumentFiles;
 
 /// A relation mark stands beside its point, thus the click on the point also finds the mark.
@@ -51,6 +54,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             items,
             list_open: false,
         });
+    }
+
+    /// Keep the items at a right click. A click on a free place keeps the last ones, because the
+    /// menu is then for the selection that is already there.
+    pub(super) fn note_menu_pick(&mut self, pixel: [i32; 2], point: [f64; 2], radius: f64) {
+        let near = self.workspace.sketch_entities_near(point, radius);
+        if !near.is_empty() {
+            self.note_sketch_pick(pixel, &near);
+        }
+    }
+
+    /// The menu row that offers the other items at the place of the selected one.
+    pub(super) fn select_other_group(&self) -> Option<GuiViewportMenuRow> {
+        let (pick, active) = self.shown_pick()?;
+        let others = pick.items.iter().enumerate();
+        let others = others.filter(|(index, _)| *index != active);
+        let rows: Vec<_> = others
+            .map(|(index, (_, label))| {
+                let choice = GuiPickCueChoice::Choose(index);
+                GuiViewportMenuRow::new(label, GuiShellAction::SketchPickCue(choice))
+            })
+            .collect();
+        (!rows.is_empty()).then(|| GuiViewportMenuRow::group("Select Other", rows))
     }
 
     /// True when a planar sketch pick cue is currently active for the current document state.

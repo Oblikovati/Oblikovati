@@ -100,6 +100,7 @@ fn loft_tool_rejects_placed_position_at_or_above_one() {
         .start_tool(ToolLaunchMode::Create)
         .into_option()
         .unwrap();
+    let _ = tool.on_panel_edit("path", PanelValue::Choice("With Placed Sections".into()));
     let bad_one = tool.on_panel_edit("placed_position", PanelValue::Expression("1.0".into()));
     assert!(matches!(bad_one, ToolStepOutcome::Rejected { .. }));
     assert!(!tool.panel_spec().is_valid());

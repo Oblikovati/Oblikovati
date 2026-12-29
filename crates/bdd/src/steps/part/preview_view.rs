@@ -14,7 +14,7 @@ use oblikovati_api::{
         ISO_BOTTOM_LEFT_VIEW_ORIENTATION, ISO_TOP_RIGHT_VIEW_ORIENTATION, LEFT_VIEW_ORIENTATION,
         RIGHT_VIEW_ORIENTATION, TOP_VIEW_ORIENTATION, ViewOrientationTypeEnum,
     },
-    wire::CaptureViewportArgs,
+    wire::CaptureWindowArgs,
 };
 use std::{path::Path, time::Duration};
 
@@ -150,11 +150,14 @@ pub(super) fn wait_until(
 fn measure(world: &BddWorld) -> PreviewArea {
     let folder = tempfile::tempdir().expect("folder for a picture");
     let path = folder.path().join("view.png");
-    let args = CaptureViewportArgs {
+    let args = CaptureWindowArgs {
         path: path.to_string_lossy().into_owned(),
     };
     let client = world.client().expect("wire client");
-    client.view().capture(&args).expect("viewport.capture");
+    // The places of the widgets are places of the window. A picture of only the view starts at
+    // another corner, and the panel then hid a part of the model and not its own red text (#4432).
+    let taken = client.view().capture_window(&args);
+    taken.expect("viewport.captureWindow");
     let (width, mut pixels) = read_picture(&path);
     hide_widgets(world, width, &mut pixels);
     changed_area(width, &pixels)
@@ -206,11 +209,12 @@ fn changed_area(width: usize, pixels: &[[u8; 3]]) -> PreviewArea {
     area
 }
 
-/// The light makes a face darker, but it does not change the relation of the colors.
+/// The light makes a face darker, but it does not change the relation of the colors. A cut has as
+/// much green as blue; a selected sketch or work plane is orange and has less blue (#4432).
 fn is_changed_face(pixel: [u8; 3]) -> bool {
     let [red, green, blue] = pixel.map(f64::from);
     let is_green = green > 50.0 && green > 1.25 * red && green > 1.12 * blue;
-    let is_red = red > 50.0 && red > 1.35 * green && red > 1.35 * blue;
+    let is_red = red > 50.0 && red > 1.35 * green && red > 1.35 * blue && green < 1.25 * blue;
     is_green || is_red
 }
 

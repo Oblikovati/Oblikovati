@@ -3,7 +3,7 @@
 
 mod panel;
 mod wire_add;
-pub(crate) use panel::panel_request;
+pub(crate) use panel::{RAILS, is_shown, panel_request};
 pub(crate) use wire_add::wire_add;
 
 use crate::{
@@ -41,6 +41,8 @@ const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_query(METHOD_FEATURES_GET, "Inspect a Loft feature"),
 ];
 
+pub(crate) const COMMAND: &str = "Create.Loft";
+
 const SECTIONS: &[SectionBlueprint] = &[
     SectionBlueprint {
         id: "curves",
@@ -58,7 +60,7 @@ const SECTIONS: &[SectionBlueprint] = &[
 
 pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
-        command_id: "Create.Loft",
+        command_id: COMMAND,
         label: "Loft",
         tab: "3D Model",
         category: "Create",

@@ -10,6 +10,7 @@ mod helical_spring;
 mod loft_core_a;
 mod loft_core_b;
 mod loft_edit_surface;
+mod loft_inputs;
 mod loft_placed;
 mod mark;
 mod revolve_booleans;

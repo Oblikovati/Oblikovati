@@ -95,7 +95,7 @@ impl Sketch2D {
         points
     }
 
-    fn collect_curve_points(
+    pub(super) fn collect_curve_points(
         &self,
         include: impl Fn(SketchEntityId) -> bool,
         include_splines: bool,

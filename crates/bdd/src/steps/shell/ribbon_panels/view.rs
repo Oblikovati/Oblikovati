@@ -202,15 +202,23 @@ impl RibbonView {
         own.find(|it| !self.in_temporary(it.1)).map(|it| it.1)
     }
 
-    pub(super) fn display(&self) -> Display {
+    /// The title or the button of each panel on the ribbon itself, also of a panel that has no
+    /// name in `PANELS`.
+    pub(super) fn panel_titles(&self) -> Vec<(&A11yNode, Place)> {
         let is_title = |node: &A11yNode| {
             node.name
                 .strip_suffix(" panel")
                 .is_some_and(|it| !it.is_empty() && it != "Temporary ribbon")
         };
         let titles = self.shown().filter(|it| is_title(it.0));
-        let heights: Vec<_> = titles
+        titles
             .filter(|(_, place)| !self.in_temporary(*place))
+            .collect()
+    }
+
+    pub(super) fn display(&self) -> Display {
+        let titles = self.panel_titles().into_iter();
+        let heights: Vec<_> = titles
             .map(|(node, place)| (node.role == "button", place[3]))
             .collect();
         // A wide ribbon has titles below the commands; a narrow one has some buttons too.

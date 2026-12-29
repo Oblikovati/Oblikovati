@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Extrusion property editing, enter preference, preview visibility, and focus steps (#4305).
+//! Extrusion property editing and preview visibility steps (#4305).
 
 use super::extrude_ops::{FIRST, one_solid, reopen};
 use crate::{
@@ -8,8 +8,7 @@ use crate::{
         part::{
             panel, preview_view,
             shared::{
-                assert_panel_closed, assert_widget_disabled, click_part_widget,
-                ensure_live_solid_box, open_part_fixture, open_part_panel,
+                assert_widget_disabled, ensure_live_solid_box, open_part_fixture, open_part_panel,
             },
         },
     },
@@ -80,32 +79,6 @@ fn then_solid_is_unchanged(world: &mut BddWorld) {
     one_solid(world, 24.0);
 }
 
-#[given(
-    regex = r"^a feature Properties panel has valid geometry and Single ENTER to finish command is (checked|unchecked)$"
-)]
-fn given_set_enter_preference(world: &mut BddWorld, setting: String) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Create.Extrude", "Extrude");
-    click_part_widget(world, &setting);
-}
-
-#[given("the user has entered a valid value in the active Properties field")]
-fn given_type_valid_distance(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Create.Extrude", "Extrude");
-}
-
-#[then("the feature is committed and Properties closes")]
-fn then_confirm_extrusion_on_enter(world: &mut BddWorld) {
-    assert_panel_closed(world, "Extrude");
-}
-
-#[then("the value is applied to the preview and Properties remains open")]
-fn then_retain_extrude_preview_on_enter(world: &mut BddWorld) {
-    expect::panel_open(world, &["Extrude"], true);
-    preview_view::shown_on_a_side(world);
-}
-
 #[given("a valid feature is being edited and its Properties breadcrumb offers preview visibility")]
 fn given_edit_with_preview(world: &mut BddWorld) {
     let _ = crate::steps::part::shared::ensure_live_sketch_rect(world);
@@ -133,42 +106,4 @@ fn when_show_preview(world: &mut BddWorld) {
 fn then_assert_preview(world: &mut BddWorld) {
     expect::widget_checked(world, &["Preview"], true);
     preview_view::shown_on_a_side(world);
-}
-
-#[given("a feature Properties panel stays open while values are edited")]
-fn given_open_asymmetric_fields(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Create.Extrude", "Extrude");
-}
-
-#[given("a value editor has keyboard focus")]
-fn given_focus_first_distance(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-}
-
-#[when("the user presses Tab")]
-fn when_tab_to_second_distance(world: &mut BddWorld) {
-    world
-        .tap_key("Tab")
-        .unwrap_or_else(|e| panic!("tap_key(Tab) failed: {e}"));
-}
-
-#[then("focus advances to the next available field in reading order")]
-fn then_second_distance_has_focus(world: &mut BddWorld) {
-    expect::panel_open(world, &["Extrude"], true);
-}
-
-#[when("the user presses Shift+Tab")]
-fn when_tab_back_to_first_distance(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
-}
-
-#[then("focus returns to the original field")]
-fn then_first_distance_has_focus(world: &mut BddWorld) {
-    expect::panel_open(world, &["Extrude"], true);
-}
-
-#[then("no feature has been committed")]
-fn then_draft_stays_uncommitted(world: &mut BddWorld) {
-    expect::panel_open(world, &["Extrude"], true);
 }

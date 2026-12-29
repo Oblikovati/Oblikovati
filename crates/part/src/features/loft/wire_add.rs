@@ -58,8 +58,13 @@ pub(crate) fn wire_add(
     require_unused(v, NOT_AVAILABLE, "loft")?;
     let recipe = build_loft_recipe(doc, v, &args)?;
     let def = SketchLoftDefinition::from_recipe(recipe).map_err(|cause| wire_err("loft", cause))?;
+    // A surface has its own numbers, as for Revolve and Sweep.
+    let base = match def.recipe().output {
+        SketchLoftOutput::Solid => "Loft",
+        SketchLoftOutput::Surface => "LoftSrf",
+    };
     Ok((
-        json_name(v, "Loft"),
+        json_name(v, base),
         PartFeatureDefinition::SketchLoft(Box::new(def)),
     ))
 }

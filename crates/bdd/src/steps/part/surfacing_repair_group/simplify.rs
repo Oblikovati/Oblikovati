@@ -6,6 +6,7 @@ use crate::{
     steps::part::{
         panel,
         patterns_work_group::ops::{assert_body_count_at_least, assert_feature_exists},
+        preset_ops, preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
             double_click_part_widget, execute_part_command,
@@ -14,6 +15,8 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+
+const BY_SIZE: &str = "Exclude Bodies by Size";
 
 #[given("the part is displayed in 3D Model")]
 fn part_displayed_in_3d_model(world: &mut BddWorld) {
@@ -28,7 +31,11 @@ fn click_simplify(world: &mut BddWorld) {
 #[then("the Properties panel displays presets and simplification controls.")]
 fn panel_displays_presets_and_controls(world: &mut BddWorld) {
     expect::panel_open(world, &["Simplify"], true);
-    expect::text_shown(world, &["Simplify"]);
+    preset_ops::row_shown(world, true);
+    for control in ["Selected Bodies", BY_SIZE, "Envelope"] {
+        panel::reveal(world, control);
+        expect::text_shown(world, &[control]);
+    }
 }
 
 #[given("Simplify is open with the moderate-detail preset active")]
@@ -70,32 +77,37 @@ fn max_diameter_field_appears(world: &mut BddWorld) {
 
 #[given("Simplify is open with an envelope preview for the solid displayed")]
 fn simplify_open_with_envelope_preview(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Simplify");
-    assert_widget_visible(world, "Simplify");
+    panel::open(world, "Part.Simplify", "Simplify");
+    panel::choose(world, "Envelope", "All in One Envelope");
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("the panel closes and the preview is removed.")]
 fn panel_closes_and_preview_removed(world: &mut BddWorld) {
     assert_panel_closed(world, "Simplify");
+    preview_view::absent(world);
+    expect::browser_rows(world, &["Simplify1"], false);
 }
 
 #[given("Simplify is open with size-based exclusion cleared")]
 fn simplify_open_size_exclusion_cleared(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Simplify");
-    assert_widget_visible(world, "Simplify");
-    panel::choose(world, "Envelope", "All in One Envelope");
+    panel::open(world, "Part.Simplify", "Simplify");
+    panel::reveal(world, BY_SIZE);
+    expect::widget_checked(world, &[BY_SIZE], false);
 }
 
 #[then("the properties panel closes and the part view returns.")]
 fn panel_closes_and_part_returns(world: &mut BddWorld) {
     assert_panel_closed(world, "Simplify");
+    panel::healthy(world, "Simplify1");
+    expect::solid_visible(world);
 }
 
 #[given("the user confirms Simplify with size-based exclusion disabled, creating Simplify1")]
 fn confirm_simplify1(world: &mut BddWorld) {
     simplify_open_size_exclusion_cleared(world);
     panel::accept(world, "Simplify");
-    assert_feature_exists(world, "Simplify1");
+    panel::healthy(world, "Simplify1");
 }
 
 #[when("the user finds Simplify1 in the browser and double-clicks it")]
@@ -106,7 +118,8 @@ fn double_click_simplify1_in_browser(world: &mut BddWorld) {
 #[then("its properties reopen with size-based exclusion cleared")]
 fn reopened_with_size_exclusion_cleared(world: &mut BddWorld) {
     expect::panel_open(world, &["Simplify"], true);
-    expect::widget_checked(world, &["Exclude by Size"], false);
+    panel::reveal(world, BY_SIZE);
+    expect::widget_checked(world, &[BY_SIZE], false);
 }
 
 #[when("the user cancels editing")]

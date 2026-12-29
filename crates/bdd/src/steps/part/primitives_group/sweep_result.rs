@@ -147,7 +147,7 @@ fn select_surface_output(world: &mut BddWorld) {
 
 #[then("Profiles shows 1 Curve and Body Name shows Srf1")]
 fn surface_inputs_and_name(world: &mut BddWorld) {
-    expect::field_value(world, "Profile", "1/1");
+    panel::field_holds(world, "Profile", "1/1");
     panel::field_holds(world, "Body Name", "Srf1");
 }
 

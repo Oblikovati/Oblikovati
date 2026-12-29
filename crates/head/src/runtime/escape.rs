@@ -54,12 +54,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn escape_question(&mut self) -> bool {
         self.frame.sheet_notice.take().is_some()
             || self.dismiss_constraint_dialog()
-            || self.close_viewport_menu()
+            || self.escape_viewport_menu()
             || self.shell.close_temporary_ribbon_group()
             || self.cancel_drawing_prompt()
             || self.cancel_text()
             || self.cancel_viewport_pick()
             || self.cancel_base_plane()
+    }
+
+    /// The result of the last command must not stay after the menu in the sketch closes (#4430).
+    fn escape_viewport_menu(&mut self) -> bool {
+        let closed = self.close_viewport_menu();
+        if closed && self.active_sketch().is_some() && self.frame.model_measure.is_none() {
+            self.status_message = self.resting_status();
+        }
+        closed
     }
 
     fn escape_assembly_window(&mut self) -> bool {

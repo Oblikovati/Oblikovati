@@ -241,6 +241,29 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
+    /// Put the handle of the selected 2D spline fit point back to the free curve as one undo step.
+    ///
+    /// # Errors
+    /// Refuses when no open sketch or no fit point with an active handle is selected.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(Workspace::new(MemoryDocumentFiles::default()).reset_selected_spline_handle().is_err());
+    /// ```
+    pub fn reset_selected_spline_handle(&mut self) -> Result<(), WorkspaceError> {
+        let selected = self.selected_fit_point_handle_state();
+        let (spline_id, fit_index, _) = selected.ok_or_else(|| {
+            WorkspaceError::Invalid("Reset Handle: select a spline fit point first".into())
+        })?;
+        self.edit_open_spline("Reset Handle", |sketches, sketch, _| {
+            let mut geom = clone_sketch(sketches, sketch)?;
+            geom.reset_spline_handle(SketchEntityId(spline_id), fit_index)
+                .map_err(domain_err("Reset Handle"))?;
+            replace_sketch(sketches, sketch, geom)
+        })
+    }
+
     fn edit_open_spline<E>(&mut self, label: &str, edit: E) -> Result<(), WorkspaceError>
     where
         E: FnOnce(
