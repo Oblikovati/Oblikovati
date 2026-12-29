@@ -3,7 +3,7 @@
 //! Selection of sketch entities in the viewport, and the actions that use it (#4308).
 
 use super::requests::WireRequest;
-use crate::runtime::DesktopRuntime;
+use crate::runtime::{DesktopRuntime, sketch_marks::DRAG_START_PIXELS};
 use oblikovati_api::{
     types::SketchFormatModes,
     wire::{METHOD_SKETCH_GET_FORMAT_MODES, METHOD_SKETCH_SET_FORMAT_MODES, SketchFormatModesView},
@@ -45,17 +45,43 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         extend: bool,
     ) {
         let near = self.workspace.sketch_entities_near(point, radius);
-        match self.dimensions_with_line_at(position).first() {
-            // The curves are below the lines, thus a line is only for a free place.
-            Some(line) if near.is_empty() => {
-                let _changed = self.workspace.select_sketch_constraint(*line, extend);
+        match near.first() {
+            Some((entity, _)) => {
+                self.workspace.select_sketch_entity(*entity, extend);
+                self.frame.sketch_input.entity_press = Some(position);
             }
-            _ => match near.first() {
-                Some((entity, _)) => drop(self.workspace.select_sketch_entity(*entity, extend)),
-                None => self.select_spline_part_at(point, radius, extend),
-            },
+            None => self.select_beside_entities(position, (point, radius), extend),
         }
         self.note_sketch_pick(position, &near);
+        self.report_sketch_selection();
+    }
+
+    /// The place has no entity. The curves are below the dimension lines, thus a line is only for
+    /// a free place.
+    fn select_beside_entities(
+        &mut self,
+        position: [i32; 2],
+        (point, radius): ([f64; 2], f64),
+        extend: bool,
+    ) {
+        match self.dimensions_with_line_at(position).first() {
+            Some(line) => drop(self.workspace.select_sketch_constraint(*line, extend)),
+            None => self.select_spline_part_at(point, radius, extend),
+        }
+    }
+
+    /// The left button goes up at `position`. When the pointer moved from the entity of the press,
+    /// the user did not click it, thus it does not stay selected (#4430).
+    pub(in crate::runtime) fn release_sketch_entity(&mut self, position: [i32; 2]) {
+        let Some(press) = self.frame.sketch_input.entity_press.take() else {
+            return;
+        };
+        let is_drag = (0..2).any(|axis| (position[axis] - press[axis]).abs() >= DRAG_START_PIXELS);
+        if !is_drag {
+            return;
+        }
+        self.close_sketch_pick_list();
+        self.workspace.clear_selection();
         self.report_sketch_selection();
     }
 

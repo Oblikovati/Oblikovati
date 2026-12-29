@@ -38,6 +38,8 @@ pub(super) struct SketchToolInput {
     pub(super) typing: SizeTyping,
     /// A press on the last corner of a line chain that waits for its release.
     pub(super) corner_press: Option<[i32; 2]>,
+    /// The press that selected an entity while no tool was active.
+    pub(super) entity_press: Option<[i32; 2]>,
     /// Line-command AutoProject toggle (enabled by default).
     pub(super) autoproject_disabled: bool,
     /// Selected closed region loop for `Sketch.RegionProperties`.
