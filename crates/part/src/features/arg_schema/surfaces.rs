@@ -26,7 +26,7 @@ pub(crate) const RULED_SURFACE: ArgTable = ArgTable {
         "flangeMode",
         "filletRadius",
     ],
-    boolean: &["flip"],
+    boolean: &["flip", "automaticEdgeChain"],
     list: &["edgeRefs", "direction", "pullDirection"],
     object: &["curve"],
     ..NO_ARGS

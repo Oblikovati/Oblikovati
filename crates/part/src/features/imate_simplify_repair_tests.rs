@@ -293,9 +293,16 @@ fn the_copy_object_panel_makes_and_edits_the_feature() {
     let (mut part, _) = block();
     let values = [("bodies", selected(["body/0"]))];
     part.panel(Kind::CopyObject, &values);
+    part.assert_panel_shows_all_inputs();
     part.edit_last(json!({ "args": { "output": "composite" } }))
         .unwrap();
-    part.assert_panel_shows_all_inputs();
+    let id = part.doc.features().features().last().unwrap().id();
+    let (_, shown) = crate::features::panel_edit::shown_values(&part.doc, id).unwrap();
+    assert_eq!(
+        shown.get("bodies"),
+        Some(&PanelValue::Selection(Vec::new()))
+    );
+    assert_eq!(shown.get("delete"), Some(&PanelValue::Toggle(true)));
 }
 
 #[test]

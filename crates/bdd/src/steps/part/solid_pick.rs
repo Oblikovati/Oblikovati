@@ -113,7 +113,9 @@ fn hidden(body: usize, what: &str) -> ! {
 /// `solid_pick::click_edge(world, 0, &key)`
 pub(super) fn click_edge(world: &mut BddWorld, body: usize, key: &str) {
     let places = edge_places(world, body, key);
-    let at = visible_place(world, body, key, &places, EDGE_REACH_CM);
+    let at = on_a_side(world, || {
+        visible_place(world, body, key, &places, EDGE_REACH_CM)
+    });
     world
         .click_at(at.unwrap_or_else(|| hidden(body, key)))
         .expect("click the edge");

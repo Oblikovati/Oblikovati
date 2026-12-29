@@ -18,25 +18,38 @@ const TITLE: &str = "Ruled Surface";
 const FEATURE: &str = "Flange1";
 const EDGES: &str = "Edges or Profile";
 
-fn pick_offset_edge(world: &mut BddWorld, index: usize) {
-    let keys = edge_keys(world, 1);
+fn pick_offset_edge(world: &mut BddWorld, body: usize, index: usize, expected_count: usize) {
+    let keys = edge_keys(world, body);
     let key = keys
         .get(index)
         .or_else(|| keys.first())
         .expect("offset surface edge");
     panel::press(world, EDGES, "button");
-    solid_pick::click_edge(world, 1, key);
-    expect::field_value(world, EDGES, "1 (min 1)");
+    solid_pick::click_edge(world, body, key);
+    expect::field_value(world, EDGES, &format!("{expected_count} (min 1)"));
+}
+
+fn disable_edge_chain(world: &mut BddWorld) {
+    let checked = world
+        .query_widgets()
+        .expect("widgets")
+        .iter()
+        .any(|n| n.role == "check box" && n.name == "Automatic Edge Chain" && n.checked);
+    if checked {
+        panel::press(world, "Automatic Edge Chain", "check box");
+        expect::widget_checked(world, &["Automatic Edge Chain"], false);
+    }
 }
 
 #[given("Ruled Surface is open with Automatic Edge Chain checked")]
 fn ruled_surface_open_chain_checked(world: &mut BddWorld) {
     panel::open(world, "Surface.RuledSurface", TITLE);
+    expect::widget_checked(world, &["Automatic Edge Chain"], true);
 }
 
 #[when("the user clicks one edge of the rectangular surface")]
 fn click_one_rectangular_surface_edge(world: &mut BddWorld) {
-    pick_offset_edge(world, 0);
+    pick_offset_edge(world, 1, 0, 4);
 }
 
 #[then("the selection list contains its four edges and Apply is available.")]
@@ -63,12 +76,13 @@ fn surface_body_added_selection_cleared_dialog_open(world: &mut BddWorld) {
 #[given("Ruled Surface is open in the third mode with Automatic Edge Chain unchecked")]
 fn ruled_surface_open_third_mode_no_chain(world: &mut BddWorld) {
     panel::open(world, "Surface.RuledSurface", TITLE);
+    disable_edge_chain(world);
     panel::choose(world, "Type", "Sweep");
 }
 
 #[when("the user selects one edge")]
 fn user_selects_one_edge(world: &mut BddWorld) {
-    pick_offset_edge(world, 0);
+    pick_offset_edge(world, 1, 0, 1);
 }
 
 #[then("the list contains one edge and Apply is disabled")]
@@ -108,8 +122,16 @@ fn select_one_edge_third_mode_z_axis_preview(world: &mut BddWorld) {
     if !already_open {
         panel::open(world, "Surface.RuledSurface", TITLE);
     }
+    disable_edge_chain(world);
     panel::choose(world, "Type", "Sweep");
-    pick_offset_edge(world, usize::from(already_open));
+    if already_open {
+        let key = solid_pick::edge_toward(world, 2, [0.0, 0.0, 1.0]);
+        panel::press(world, EDGES, "button");
+        solid_pick::click_edge(world, 2, &key);
+        expect::field_value(world, EDGES, "1 (min 1)");
+    } else {
+        pick_offset_edge(world, 1, 0, 1);
+    }
     user_chooses_z_axis_as_vector(world);
 }
 
@@ -134,6 +156,7 @@ fn dialog_closes_and_applied_surface_remains(world: &mut BddWorld) {
 #[given("Ruled Surface is open in the second mode with Automatic Edge Chain unchecked")]
 fn ruled_surface_open_second_mode_no_chain(world: &mut BddWorld) {
     panel::open(world, "Surface.RuledSurface", TITLE);
+    disable_edge_chain(world);
     panel::choose(world, "Type", "Tangent");
 }
 

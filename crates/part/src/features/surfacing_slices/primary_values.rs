@@ -168,6 +168,7 @@ fn ruled_of_edges(ruled: &RuledSurfaceDefinition) -> InitialPanelValues {
         ("draftAngle", expr_val(ruled.angle_deg(), "deg")),
         ("direction", shown_direction(direction)),
         ("flip", PanelValue::Toggle(ruled.flip())),
+        ("chain", PanelValue::Toggle(ruled.automatic_edge_chain())),
     ])
 }
 
@@ -187,6 +188,7 @@ fn ruled_of_side(surface: &SurfacingFeatureDefinition) -> InitialPanelValues {
         ("draftAngle", expr_val(spec.draft_angle_deg, "deg")),
         ("direction", shown_direction(direction)),
         ("flip", PanelValue::Toggle(spec.flip)),
+        ("chain", PanelValue::Toggle(false)),
     ])
 }
 
@@ -226,6 +228,7 @@ fn ruled_of_sketch(surface: &SurfacingFeatureDefinition, doc: &PartDocument) -> 
         ("distance", expr_val(vec3::norm(step), "cm")),
         ("direction", direction),
         ("flip", PanelValue::Toggle(flip)),
+        ("chain", PanelValue::Toggle(false)),
     ])
 }
 
