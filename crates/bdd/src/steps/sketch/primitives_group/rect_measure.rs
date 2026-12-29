@@ -65,15 +65,6 @@ pub(in crate::steps::sketch) fn measure_vertical(world: &mut BddWorld) {
     measure_axis(world, 0);
 }
 
-/// Measure a horizontal side of the Right view.
-///
-/// # Example
-/// `rect_measure::measure_horizontal(world)`
-pub(in crate::steps::sketch) fn measure_horizontal(world: &mut BddWorld) {
-    let side = side_along(world, 1);
-    measure_tool::select(world, &[side]);
-}
-
 /// Click a place without geometry, and Measure forgets its items.
 ///
 /// # Example
