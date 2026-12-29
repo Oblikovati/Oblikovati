@@ -6,6 +6,11 @@ use super::checks::{
     assert_curve_edit_degree_and_param, assert_curve_edit_degree_and_spans,
     assert_curve_edit_param, assert_snapped_blend_pair_healthy, assert_two_face_stitched_shell,
 };
+use super::collections::{
+    assert_collection_no_color, assert_collection_rgb, assert_hood_contains_panel_lh,
+    assert_pivot_surface_world_position_preserved, assert_surface_membership,
+    assert_surfaces_kept_layers, assert_three_surfaces_no_group,
+};
 use crate::{
     steps::{
         advanced_surfacing::{
@@ -229,6 +234,14 @@ pub(super) fn assert_audit_feature_readback(world: &mut BddWorld, step: &str) {
         assert_curve_edit_degree(world, "SurfBlendCurve5", "5");
         return;
     }
+    if step == "every control vertex of the surface has the same world position as before" {
+        assert_pivot_surface_world_position_preserved(world);
+        return;
+    }
+    if step == "each surface is still on the layer it was on before" {
+        assert_surfaces_kept_layers(world);
+        return;
+    }
     if step
         == "each of its two points is attached to the surface at the position where it was placed"
     {
@@ -374,8 +387,26 @@ pub(super) fn assert_audit_locator_state(world: &mut BddWorld, step: &str) {
             assert_two_face_stitched_shell(world, "ShellStitch21");
             return;
         }
-        "the copy is unchanged" => {
+        "the copy is unchanged" | "the expanded surface is unchanged" => {
             assert_copy_unchanged_after_source_sculpt(world);
+            return;
+        }
+        "the document contains the three surfaces and no group node" => {
+            assert_three_surfaces_no_group(world);
+            return;
+        }
+        "layer A has the colour red 200, green 40, blue 10" => {
+            assert_collection_rgb(world, "LayerA", 200, 40, 10);
+            return;
+        }
+        "layer A has its colour and layer B has no colour" => {
+            assert_collection_rgb(world, "LayerA", 200, 40, 10);
+            assert_collection_no_color(world, "LayerB");
+            return;
+        }
+        "the folder has the blue colour and layer A has no colour of its own" => {
+            assert_collection_rgb(world, "Folder1", 0, 0, 255);
+            assert_collection_no_color(world, "LayerA");
             return;
         }
         "no corner blend surface is created at either end of the edge" => {
@@ -422,6 +453,18 @@ pub(super) fn assert_audit_scene_state(world: &BddWorld, step: &str) {
     }
     if step == "the same edge has crease weight 10" {
         assert_freeform_edge_crease(world, [0, 1], 1.0);
+        return;
+    }
+    if step == "the surface is a member of \"roof\"" {
+        assert_surface_membership(world, "roof", true);
+        return;
+    }
+    if step == "the surface is not a member of \"hood\"" {
+        assert_surface_membership(world, "hood", false);
+        return;
+    }
+    if step == "the set \"hood\" contains the surface \"panel_lh\"" {
+        assert_hood_contains_panel_lh(world);
         return;
     }
     let quoted = quoted_literals(step);

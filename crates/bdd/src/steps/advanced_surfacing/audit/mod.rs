@@ -3,6 +3,7 @@
 
 mod actions;
 mod checks;
+pub(super) mod collections;
 mod given_features;
 mod given_scene;
 mod then_features;

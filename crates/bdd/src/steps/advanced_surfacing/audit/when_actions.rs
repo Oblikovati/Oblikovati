@@ -9,12 +9,15 @@ use super::super::{
     eval::blackbox::{ensure_cv_curve, ensure_surface_patch},
     ops::fillet::add_live_surface_fillet,
     ops::plane_pick_trim::untrim_with_stages_last,
-    shared::{ensure_part_doc, exec_cmd, list_model_features},
+    shared::{ensure_part_doc, exec_cmd},
 };
 use super::actions::{
     add_untrimmed_curve_fillet, create_surface_blend_curve_deg5, delete_round_feature,
     edit_align_p2_to_g0, rebuild_blend_deg5_to_deg7_3spans, sculpt_dup_source_cv,
     snap_free_curve_to_ref_g0,
+};
+use super::collections::{
+    create_exclusive_roof_from_surface, needs_audit_roundtrip, rename_panel_to_panel_lh,
 };
 use super::verify::{create_next_numbered_layer, quoted_literals, rename_layer_by_name};
 use crate::world::BddWorld;
@@ -145,6 +148,10 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
         add_untrimmed_curve_fillet(world);
         return;
     }
+    if step.value == "I create an exclusive selection set named \"roof\" from that surface" {
+        create_exclusive_roof_from_surface(world);
+        return;
+    }
     if step.value == "I delete the round feature" {
         delete_round_feature(world);
         return;
@@ -214,7 +221,11 @@ fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_5(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
-    if step.value == "I move a control vertex of the source surface" {
+    if matches!(
+        step.value.as_str(),
+        "I move a control vertex of the source surface"
+            | "I move a control vertex of the original surface"
+    ) {
         sculpt_dup_source_cv(world);
     }
 }
@@ -299,6 +310,10 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value == "I rename the surface to \"panel_lh\"" {
+        rename_panel_to_panel_lh(world);
+        return;
+    }
     if step.value == "I round that edge with radius 1 mm and build" {
         add_live_surface_fillet(
             world,
@@ -318,23 +333,7 @@ fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
         untrim_with_stages_last(world);
         return;
     }
-    let features = list_model_features(world);
-    let is_roundtrip = (step.value == "I save the document and reopen it"
-        && features.iter().any(|f| {
-            f.kind.to_ascii_lowercase().contains("freeform")
-                || matches!(
-                    f.name.as_str(),
-                    "BlendDeg7Uniform22" | "BlendDeg7Saved" | "BlendChord22"
-                )
-        }))
-        || (step.value == "I save the document, close it and open it again"
-            && features.iter().any(|f| {
-                matches!(
-                    f.name.as_str(),
-                    "AuditKpLine20" | "AuditKpCircle10" | "AuditKpArc15"
-                )
-            }));
-    if is_roundtrip {
+    if needs_audit_roundtrip(world, &step.value) {
         save_close_and_reopen_active_part(world);
         return;
     }
