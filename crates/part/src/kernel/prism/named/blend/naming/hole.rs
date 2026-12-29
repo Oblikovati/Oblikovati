@@ -3,7 +3,7 @@
 use super::*;
 
 impl BlendNamedTopology {
-    pub(super) fn with_blend_input<T>(
+    pub(in crate::kernel::prism::named::blend) fn with_blend_input<T>(
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,

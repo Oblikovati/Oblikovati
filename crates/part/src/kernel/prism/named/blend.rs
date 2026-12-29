@@ -44,6 +44,7 @@ mod thicken_offset_chain;
 pub(super) mod thread;
 mod thread_overlay;
 mod tolerances;
+mod void_fill;
 
 #[cfg(test)]
 pub use finish::finish_appearance_rgba;
