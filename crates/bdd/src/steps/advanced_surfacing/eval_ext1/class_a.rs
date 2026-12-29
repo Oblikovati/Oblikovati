@@ -91,32 +91,6 @@ fn then_missing_boundary_flagged_distinctly(world: &mut BddWorld) {
     assert_bodies_finite(world, 1);
 }
 
-#[given("a surface feature was created from boundary curves")]
-fn given_surface_created_with_history(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
-}
-
-#[when("I modify a boundary curve or its driving sketch dimension")]
-fn when_modify_boundary_curve(world: &mut BddWorld) {
-    ensure_cv_curve(world, "CurveAction");
-}
-
-#[then("the surface feature rebuilds in dependency order to follow the modified boundary")]
-fn then_surface_rebuilds_to_follow(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the surface feature rebuilds in dependency order to follow the modified boundary",
-    );
-}
-
-#[then(
-    "if the boundaries no longer meet the build criteria the surface feature is marked as failed to build rather than deleted"
-)]
-fn then_invalid_boundaries_marked_failed_not_deleted(world: &mut BddWorld) {
-    // The step is conditional: a feature that fails to build must stay in the tree with its
-    // failure reason, so a healthy-model assertion would contradict the failure branch.
-    assert_model_has_features(world, 1);
-}
-
 #[given("a Surface Fillet feature built between two surfaces")]
 fn given_fillet_built_with_history(world: &mut BddWorld) {
     ensure_surface_patch(world, "BasePatch");

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Surfacing operations steps for Class-A surface fillet and workflow (#4304).
 
+use super::fillet_checks::{assert_curvature_continuous, edge_degree, section_edges};
 use crate::{
     steps::advanced_surfacing::{
         assertions::{assert_bodies_finite, assert_body_topology_min, assert_feature_healthy},
@@ -197,11 +198,18 @@ fn when_change_section_type_g2(world: &mut BddWorld) {
 #[then("the continuity check reports curvature continuity on both contact lines")]
 fn then_g2_continuity_both_contact_lines(world: &mut BddWorld) {
     assert_feature_healthy(world, "SurfaceFillet1");
+    assert_curvature_continuous(world, "SurfaceFillet1");
 }
 
 #[then("the fillet's section degree is at least 5")]
-fn then_fillet_section_degree_at_least_5(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("the fillet's section degree is at least 5");
+fn then_fillet_section_degree_at_least_5(world: &mut BddWorld) {
+    for index in section_edges(world, "SurfaceFillet1") {
+        let degree = edge_degree(world, "SurfaceFillet1", index);
+        assert!(
+            degree >= 5,
+            "section {index}: expected degree >= 5, got {degree}"
+        );
+    }
 }
 
 #[when("I set Trim Type to Curves on Surface and accept")]

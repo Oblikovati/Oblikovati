@@ -1,33 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Live wire/UI verification helpers for saved-document audit `Then` steps (#4405).
 
-use super::super::assertions::{assert_bodies_finite, assert_feature_healthy, live_bodies};
+use super::super::{
+    assertions::{assert_bodies_finite, assert_feature_healthy, live_bodies},
+    edit_panel,
+};
 use crate::{steps::expect, world::BddWorld};
 use oblikovati_api::wire::BodyRangeBoxArgs;
-
-fn open_edit_feature(world: &mut BddWorld, name: &str) {
-    world
-        .right_click_widget(name)
-        .unwrap_or_else(|e| panic!("right-click {name:?} in Model Browser: {e}"));
-    world
-        .click_widget("Edit Feature")
-        .unwrap_or_else(|e| panic!("click Edit Feature on {name:?}: {e}"));
-    expect::dialog_open(world, true);
-}
-
-fn close_edit_feature(world: &mut BddWorld) {
-    world
-        .click_widget("Cancel")
-        .expect("click Cancel to close Edit Feature panel");
-    expect::dialog_open(world, false);
-}
 
 /// Verify a curve feature is healthy and its live Edit Feature panel shows `degree`.
 pub(super) fn assert_curve_edit_degree(world: &mut BddWorld, name: &str, degree: &str) {
     assert_feature_healthy(world, name);
-    open_edit_feature(world, name);
+    edit_panel::open(world, name);
     expect::field_value(world, "Degree", degree);
-    close_edit_feature(world);
+    edit_panel::close_with(world, "Cancel");
 }
 
 /// Verify a rebuilt curve feature is healthy and its Edit Feature panel shows `degree` & `spans`.
@@ -38,14 +24,14 @@ pub(super) fn assert_curve_edit_degree_and_spans(
     spans: &str,
 ) {
     assert_feature_healthy(world, name);
-    open_edit_feature(world, name);
+    edit_panel::open(world, name);
     expect::field_value(world, "Degree", degree);
     let nodes = world.query_widgets().expect("query widgets");
     if let Some(spans_node) = nodes.into_iter().find(|n| n.name == "Spans") {
         let _ = world.scroll_into_view(spans_node);
     }
     expect::field_value(world, "Spans", spans);
-    close_edit_feature(world);
+    edit_panel::close_with(world, "Cancel");
 }
 
 /// Verify a curve feature is healthy and its Edit Feature panel shows `degree` & `param`.
@@ -56,18 +42,18 @@ pub(super) fn assert_curve_edit_degree_and_param(
     param: &str,
 ) {
     assert_feature_healthy(world, name);
-    open_edit_feature(world, name);
+    edit_panel::open(world, name);
     expect::field_value(world, "Degree", degree);
     expect::text_shown(world, &[param]);
-    close_edit_feature(world);
+    edit_panel::close_with(world, "Cancel");
 }
 
 /// Verify a curve feature is healthy and its Edit Feature panel shows parametrization `param`.
 pub(super) fn assert_curve_edit_param(world: &mut BddWorld, name: &str, param: &str) {
     assert_feature_healthy(world, name);
-    open_edit_feature(world, name);
+    edit_panel::open(world, name);
     expect::text_shown(world, &[param]);
-    close_edit_feature(world);
+    edit_panel::close_with(world, "Cancel");
 }
 
 /// Verify both `BlendDeg7Uniform22` and `BlendRefCurve22` survived `.opd` round-trip healthy.

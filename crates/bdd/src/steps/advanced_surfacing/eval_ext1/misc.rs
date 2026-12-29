@@ -40,31 +40,6 @@ fn then_estimated_tolerances(world: &mut BddWorld, vtol: f64, gtol: f64) {
     expect::field_value(world, "Grouping Tolerance", &g);
 }
 
-#[given(
-    "a plan-view curve on the XY plane and an elevation curve on the XZ plane spanning the same X range"
-)]
-fn given_plan_and_elevation_curves(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
-}
-
-#[given(
-    regex = r"^a plan curve spanning x ([0-9.]+)\.\.([0-9.]+) and an elevation curve spanning x ([0-9.]+)\.\.([0-9.]+)$"
-)]
-fn given_plan_and_elev_ranges(world: &mut BddWorld, x0: f64, x1: f64, x2: f64, x3: f64) {
-    ensure_cv_curve(world, "BaseCurve");
-    assert!(x0.is_finite(), "expected finite numeric parameter");
-    assert!(x1.is_finite(), "expected finite numeric parameter");
-    assert!(x2.is_finite(), "expected finite numeric parameter");
-    assert!(x3.is_finite(), "expected finite numeric parameter");
-}
-
-#[then(
-    "a 3D curve is created whose top view matches the plan curve and whose side view matches the elevation curve"
-)]
-fn then_combined_curve_matches_views(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("then_combined_curve_matches_views");
-}
-
 #[then(regex = r#"^no curve is created and the prompt reads "([^"]+)"$"#)]
 fn then_no_curve_created_prompt(world: &mut BddWorld, expected: String) {
     assert_accessible_text_contains(world, &expected);

@@ -2,4 +2,5 @@
 //! Black-box Advanced Surfacing `ops` Cucumber step bindings (#4304).
 
 pub(crate) mod fillet;
+mod fillet_checks;
 pub(crate) mod plane_pick_trim;

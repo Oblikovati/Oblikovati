@@ -36,21 +36,6 @@ fn then_send_disabled_status_disconnected(world: &mut BddWorld) {
     assert_transaction_and_status_live(world);
 }
 
-#[given("a saved script that offsets a picked curve")]
-fn given_saved_offset_script(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
-}
-
-#[when("I run it in the player with a curve selected")]
-fn when_run_player_with_curve(world: &mut BddWorld) {
-    ensure_cv_curve(world, "CurveAction");
-}
-
-#[then("the offset curve is created in the scene")]
-fn then_offset_curve_created(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("the offset curve is created in the scene");
-}
-
 #[given("a script input expecting a curve")]
 fn given_script_input_expecting_curve(world: &mut BddWorld) {
     ensure_cv_curve(world, "BaseCurve");
