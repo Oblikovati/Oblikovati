@@ -46,7 +46,8 @@ pub struct GuiMaterial {
     pub physical: GuiMaterialPhysics,
 }
 
-/// How a material looks.
+/// How a material looks: the values of the appearance that the material names. The editor only
+/// shows them, thus the host does not store them with the material.
 ///
 /// # Example
 /// ```
@@ -80,7 +81,7 @@ pub struct GuiMaterialAppearance {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiMaterialPhysics {
     pub behavior: GuiMaterialBehavior,
-    /// W/(m*K) along X, Y and Z.
+    /// W/(m*K) along X, Y and Z. These are also the axes 1, 2 and 3 of the elastic constants.
     pub thermal_conductivity: [f64; 3],
     /// J/(g*C)
     pub specific_heat: f64,

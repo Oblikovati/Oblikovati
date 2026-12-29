@@ -183,3 +183,19 @@ fn an_orthotropic_material_has_a_value_for_each_direction() {
         assert!(widgets.iter().any(|it| it.label == name), "{name}");
     }
 }
+
+#[test]
+fn the_look_of_the_appearance_is_only_shown() {
+    let mut store = FakeMaterialStore::new();
+    let editor = store.editor.as_mut().unwrap();
+    editor.material.appearance.color = "RGB(1, 2, 3)".into();
+    editor.material.appearance.tint_enabled = true;
+    store.click(Role::Button, "Appearance");
+    let color = store.widget(Role::StaticText, "Color");
+    assert_eq!(color.value.as_deref(), Some("RGB(1, 2, 3)"));
+    let tint = store.widget(Role::CheckBox, "Enable Tint");
+    assert_eq!((tint.enabled, tint.checked), (false, Some(true)));
+    assert!(!store.widget(Role::Button, "Preview Options").enabled);
+    store.click(Role::CheckBox, "Enable Tint");
+    assert_eq!(store.can_accept(), [false; 2]);
+}

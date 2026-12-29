@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Tab contents for the Material Editor: Identity, Appearance, and Physical properties.
 
+use super::material_editor::disabled_button;
 use super::material_types::{
     GuiMaterial, GuiMaterialAppearance, GuiMaterialBehavior, GuiMaterialPhysics, MATERIAL_TYPES,
 };
@@ -10,8 +11,7 @@ use crate::declarative::accessible_values::record_last_value;
 use crate::widget_abi::{button, scroll_region};
 use imgui::Ui;
 
-const PREVIEW_OPTIONS_MENU: &str = "##mat-preview-options";
-const HIGHLIGHTS: [&str; 2] = ["Non-Metallic", "Metallic"];
+const APPEARANCE_NOTE: &str = "The Appearance Editor changes these values.";
 
 pub(super) fn draw_identity(
     ui: &Ui,
@@ -99,47 +99,71 @@ fn comments_field(ui: &Ui, comments: &mut String, expanded: &mut bool) {
     *expanded = ui.is_item_active() || ui.is_item_focused();
 }
 
-pub(super) fn draw_appearance(ui: &Ui, draft: &mut GuiMaterial, footer: f32) {
+/// The look of the material. A material names its appearance, and the Appearance Editor changes
+/// that appearance; thus no control of this tab takes a change.
+pub(super) fn draw_appearance(ui: &Ui, look: &GuiMaterialAppearance, footer: f32) {
     let height = (ui.content_region_avail()[1] - footer).max(120.);
     let region = scroll_region(ui, "##mat-appearance-scroll", [0., height]);
     if region.visible {
-        draw_preview_header(ui, &draft.appearance);
+        draw_preview_header(ui, look);
         ui.separator();
-        draw_generic_appearance(ui, &mut draft.appearance);
-        draw_effect_sections(ui, &mut draft.appearance);
+        ui.muted_text(APPEARANCE_NOTE);
+        draw_generic_appearance(ui, look);
+        draw_effects(ui, look);
     }
 }
 
-fn draw_generic_appearance(ui: &Ui, app: &mut GuiMaterialAppearance) {
-    if let Some(_generic) = ui.tree_node_config("Generic").default_open(true).push() {
-        text_row(ui, "Color", "##mat-color", &mut app.color);
-        text_row(ui, "Image", "##mat-image", &mut app.image);
-        stepper_row(ui, "Image Fade", "%", &mut app.image_fade, 5.0);
-        stepper_row(ui, "Glossiness", "", &mut app.glossiness, 1.0);
-        highlights_dropdown(ui, &mut app.highlights);
+fn draw_generic_appearance(ui: &Ui, look: &GuiMaterialAppearance) {
+    let node = ui.tree_node_config("Generic").default_open(true).push();
+    crate::accessibility::record_tree_item(ui, "Generic", true);
+    if let Some(_generic) = node {
+        value_row(ui, "Color", &look.color);
+        value_row(ui, "Image", &look.image);
+        value_row(ui, "Image Fade", &format!("{:.2} %", look.image_fade));
+        value_row(ui, "Glossiness", &format!("{:.2}", look.glossiness));
+        value_row(ui, "Highlights", &look.highlights);
     }
 }
 
-fn draw_effect_sections(ui: &Ui, app: &mut GuiMaterialAppearance) {
-    effect_section(ui, "Reflectivity", &mut app.reflectivity_enabled);
-    effect_section(ui, "Transparency", &mut app.transparency_enabled);
-    effect_section(ui, "Cutouts", &mut app.cutouts_enabled);
-    effect_section(ui, "Self Illumination", &mut app.self_illumination_enabled);
-    effect_section(ui, "Bump", &mut app.bump_enabled);
-    effect_section(ui, "Tint", &mut app.tint_enabled);
+fn draw_effects(ui: &Ui, look: &GuiMaterialAppearance) {
+    let effects = [
+        ("Reflectivity", look.reflectivity_enabled),
+        ("Transparency", look.transparency_enabled),
+        ("Cutouts", look.cutouts_enabled),
+        ("Self Illumination", look.self_illumination_enabled),
+        ("Bump", look.bump_enabled),
+        ("Tint", look.tint_enabled),
+    ];
+    for (label, is_on) in effects {
+        effect_section(ui, label, is_on);
+    }
 }
 
-fn draw_preview_header(ui: &Ui, app: &GuiMaterialAppearance) {
-    draw_preview_swatch(ui, &app.color);
+fn effect_section(ui: &Ui, label: &str, mut is_on: bool) {
+    {
+        let _disabled = ui.begin_disabled(true);
+        ui.check_row(format!("Enable {label}"), &mut is_on);
+    }
     ui.same_line();
-    if button(ui, "Preview Options", [0.; 2]) {
-        ui.open_popup(PREVIEW_OPTIONS_MENU);
+    let node = ui.tree_node_config(label).default_open(false).push();
+    crate::accessibility::record_tree_item(ui, label, true);
+    if let Some(_open) = node {
+        ui.muted_text(if is_on { "Active" } else { "Disabled" });
     }
-    if let Some(_menu) = ui.popup_menu(PREVIEW_OPTIONS_MENU) {
-        for item in ["Sphere", "Cube", "Cylinder"] {
-            let _ = ui.menu_row(item);
-        }
-    }
+}
+
+fn value_row(ui: &Ui, label: &str, value: &str) {
+    ui.plain_text(label);
+    ui.same_line_with_pos(120.);
+    ui.plain_text(value);
+    record_last_value(ui, Role::StaticText, label, value, true);
+}
+
+/// The preview has one shape for now, thus its options are not available.
+fn draw_preview_header(ui: &Ui, look: &GuiMaterialAppearance) {
+    draw_preview_swatch(ui, &look.color);
+    ui.same_line();
+    disabled_button(ui, "Preview Options", false);
 }
 
 fn draw_preview_swatch(ui: &Ui, color: &str) {
@@ -152,25 +176,6 @@ fn draw_preview_swatch(ui: &Ui, color: &str) {
     list.add_rect(origin, end, [0.75, 0.78, 0.82, 1.0]).build();
     ui.dummy([72., 72.]);
     record_last_value(ui, Role::StaticText, "Appearance Preview", color, true);
-}
-
-fn highlights_dropdown(ui: &Ui, current: &mut String) {
-    ui.plain_text("Highlights");
-    ui.same_line_with_pos(120.);
-    ui.set_next_item_width(-1.);
-    if let Some(_list) = ui.drop_list("Highlights", current.as_str()).open() {
-        pick_choice(ui, &HIGHLIGHTS, current);
-    }
-}
-
-fn effect_section(ui: &Ui, label: &str, enabled: &mut bool) {
-    ui.check_row(format!("Enable {label}"), enabled);
-    ui.same_line();
-    let node = ui.tree_node_config(label).default_open(false).push();
-    crate::accessibility::record_tree_item(ui, label, true);
-    if let Some(_open) = node {
-        ui.muted_text(if *enabled { "Active" } else { "Disabled" });
-    }
 }
 
 pub(super) fn draw_physical(ui: &Ui, draft: &mut GuiMaterial, footer: f32) {

@@ -11,6 +11,8 @@ use imgui::Ui;
 const LIST_SIZE: [f32; 2] = [290., 150.];
 const TRANSFER_SIZE: [f32; 2] = [96., 150.];
 const TRANSFER_BUTTON: [f32; 2] = [88., 0.];
+/// The host gives no property when it cannot store one for each member.
+pub(super) const NO_PROPERTIES: &str = "The document properties are not available.";
 /// Parameters that belong to no feature are in this group.
 const NO_FEATURE: (u64, &str) = (0, "Part Parameters");
 const TABS: [(TableTab, &str, &str); 3] = [
@@ -69,6 +71,17 @@ impl OpenTable {
     }
 
     fn property_choices(&mut self, ui: &Ui) {
+        if self
+            .draft
+            .table
+            .available_properties
+            .iter()
+            .flatten()
+            .count()
+            == 0
+        {
+            return ui.muted_text(NO_PROPERTIES);
+        }
         ui.plain_text("Summary");
         let chosen = self.draft.columns();
         let choices = self.draft.table.available_properties.iter().flatten();

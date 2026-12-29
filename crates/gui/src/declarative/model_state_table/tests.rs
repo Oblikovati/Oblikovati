@@ -416,3 +416,11 @@ fn without_a_table_of_the_host_the_dialog_does_not_take_a_change() {
     host.click(Role::Button, "Cancel");
     assert!(!host.window.is_open());
 }
+
+#[test]
+fn a_host_without_properties_tells_that_they_are_not_available() {
+    let mut host = FakeTableHost::new(Some(view()));
+    host.click(Role::Button, "Properties");
+    assert!(host.find(Role::StaticText, panes::NO_PROPERTIES).is_some());
+    assert!(!host.widget(Role::Button, "Add >>").enabled);
+}

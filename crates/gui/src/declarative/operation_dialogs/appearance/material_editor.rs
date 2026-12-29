@@ -117,7 +117,9 @@ impl MaterialEditorUi {
             MaterialTab::Identity => {
                 material_editor_tabs::draw_identity(ui, draft, &mut self.comments_expanded, footer);
             }
-            MaterialTab::Appearance => material_editor_tabs::draw_appearance(ui, draft, footer),
+            MaterialTab::Appearance => {
+                material_editor_tabs::draw_appearance(ui, &draft.appearance, footer);
+            }
             MaterialTab::Physical => material_editor_tabs::draw_physical(ui, draft, footer),
         }
     }
@@ -194,7 +196,7 @@ pub(super) fn edit_row_button(ui: &Ui) -> bool {
     clicked
 }
 
-fn disabled_button(ui: &Ui, label: &str, enabled: bool) -> bool {
+pub(super) fn disabled_button(ui: &Ui, label: &str, enabled: bool) -> bool {
     let _disabled = ui.begin_disabled(!enabled);
     let clicked = button(ui, label, [70., 0.]);
     crate::accessibility::record_button(ui, label, enabled);
