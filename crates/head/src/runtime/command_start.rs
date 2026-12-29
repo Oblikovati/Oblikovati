@@ -51,8 +51,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn activate_repl_panel(&mut self, spec: oblikovati_command_core::PropertyPanelSpec) {
         self.dismiss_all_domain_panels(false);
-        // A menu that was open would come back when the tool ends (centerline-11).
-        self.frame.viewport_menu.close();
         self.status_message = self.active_tool_prompt_or(&spec.title);
         self.open_tool_panel(spec);
     }
@@ -64,6 +62,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.start_command("Part.Extrude");
     /// ```
     pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
+        // A menu that was open would come back when the command ends (centerline-11).
+        self.frame.viewport_menu.close();
         let raw_id = command_id;
         let command_id = shell_actions::command_names::panel_name(command_id);
         self.refuse_deferred_command(command_id)?;
