@@ -58,15 +58,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         });
     }
 
-    /// Escape in General Dimension dismisses a post-refusal editor stage or a single-point
+    /// Escape in General Dimension dismisses a post-edit stage or a single-point
     /// selection label before exiting the tool.
     pub(super) fn cancel_dimension_stage(&mut self) -> bool {
         if !self.dimension_tool_is_active() {
-            self.frame.dimension_edit_rejected = false;
+            self.frame.dimension_edit_stage = false;
             return false;
         }
-        if self.frame.dimension_edit_rejected {
-            self.frame.dimension_edit_rejected = false;
+        if self.frame.dimension_edit_stage {
+            self.frame.dimension_edit_stage = false;
             self.show_sketch_tool_panel();
             return true;
         }

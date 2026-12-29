@@ -159,9 +159,9 @@ pub(super) struct RuntimeFrameState {
     pub(super) measure_rows: Vec<String>,
     pub(super) model_measure: Option<shell_actions::model_measure::ModelMeasure>,
     pub(super) dimension_value_request: Option<oblikovati_gui::GuiDimensionValueRequest>,
-    /// True after a dimension edit value was refused; the next Escape after closing the editor
-    /// keeps General Dimension at its geometry-selection prompt.
-    pub(super) dimension_edit_rejected: bool,
+    /// True after a dimension edit value completes (accepted or refused) while General Dimension
+    /// is active; the next Escape keeps General Dimension at its geometry-selection prompt.
+    pub(super) dimension_edit_stage: bool,
     pub(super) viewport_menu: marking_menu::ViewportMenuState,
     pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,
     pub(super) sheet_tool: shell_actions::sheet_tools::SheetToolState,
