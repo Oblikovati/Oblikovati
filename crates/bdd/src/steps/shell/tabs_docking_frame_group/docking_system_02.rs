@@ -172,6 +172,7 @@ fn then_preview_scenario_viewport_fits(world: &mut BddWorld) {
 )]
 fn given_resize_visual_docked_assets_with_long_values(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
+    crate::steps::shell::appearance::asset_windows::open(world, "Material Browser");
     crate::steps::shell::appearance::open_browser(world);
     ops::set_dockable_visible(world, "appearance_browser", true);
 }

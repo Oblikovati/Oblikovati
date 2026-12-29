@@ -19,4 +19,6 @@ pub(crate) struct AppearanceMemory {
     pub(super) before: BTreeMap<String, Picture>,
     /// The areas of controls before the last action.
     pub(super) places: BTreeMap<String, [i16; 4]>,
+    /// The asset browser that the user closed.
+    pub(crate) closed_browser: Option<&'static str>,
 }

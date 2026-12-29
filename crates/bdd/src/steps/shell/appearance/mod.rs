@@ -5,6 +5,7 @@
 //! front window say which control it is. Pictures are compared with the pixels of the window.
 
 mod answers;
+pub(crate) mod asset_windows;
 mod choices;
 mod color_dialog;
 mod create;
@@ -27,4 +28,4 @@ mod windows;
 mod words;
 
 pub(crate) use memory::AppearanceMemory;
-pub(crate) use windows::{CHOOSER, browser_controls, dock_browser, narrow_browser, open_browser};
+pub(crate) use windows::{CHOOSER, await_closed, await_window, open_browser};

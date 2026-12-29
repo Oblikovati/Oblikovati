@@ -22,19 +22,6 @@ pub(crate) fn assert_appearances_listed(world: &BddWorld) {
     );
 }
 
-pub(crate) fn assert_materials_listed(world: &BddWorld) {
-    let result = world
-        .client()
-        .expect("wire client")
-        .materials()
-        .list()
-        .expect("materials.list should succeed");
-    assert!(
-        !result.materials.unwrap_or_default().is_empty(),
-        "expected non-empty material catalog"
-    );
-}
-
 pub(crate) fn assert_material_visible(world: &BddWorld, needle: &str) {
     let list = world
         .client()
