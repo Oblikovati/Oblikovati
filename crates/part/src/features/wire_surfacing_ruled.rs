@@ -66,7 +66,11 @@ pub(crate) fn wire_add_ruled_surface(
     }
 }
 
-fn ruled_spec(doc: &PartDocument, args: &RuledSurface, raw: &Value) -> Result<RuledSpec, DomainError> {
+fn ruled_spec(
+    doc: &PartDocument,
+    args: &RuledSurface,
+    raw: &Value,
+) -> Result<RuledSpec, DomainError> {
     let distance = eval_length_expr(doc, &args.distance, "ruledSurface.distance")?;
     if distance <= 0.0 {
         let subject = format!("ruledSurface.distance {:?}", args.distance);

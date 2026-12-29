@@ -146,11 +146,7 @@ pub(super) fn boundary_request(input: &mut PanelInput<'_>) -> Result<PanelReques
 pub(super) fn ruled_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let mut args = match input.sketch_profile("edges")? {
         Some(profile) => profile,
-        None => json!({
-            "sketchIndex": 0,
-            "profileIndex": 0,
-            "edgeRefs": input.edges("edges")?,
-        }),
+        None => json!({ "sketchIndex": 0, "profileIndex": 0, "edgeRefs": input.edges("edges")? }),
     };
     let ruling = input.choice_as("type", RULINGS)?;
     match ruling {

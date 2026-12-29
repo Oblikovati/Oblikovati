@@ -298,7 +298,10 @@ fn the_copy_object_panel_makes_and_edits_the_feature() {
         .unwrap();
     let id = part.doc.features().features().last().unwrap().id();
     let (_, shown) = crate::features::panel_edit::shown_values(&part.doc, id).unwrap();
-    assert_eq!(shown.get("bodies"), Some(&PanelValue::Selection(Vec::new())));
+    assert_eq!(
+        shown.get("bodies"),
+        Some(&PanelValue::Selection(Vec::new()))
+    );
     assert_eq!(shown.get("delete"), Some(&PanelValue::Toggle(true)));
 }
 
