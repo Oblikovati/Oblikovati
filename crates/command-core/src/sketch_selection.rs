@@ -13,7 +13,6 @@ pub struct ViewportSketchSelection {
     pub spline_handles: Vec<(DocumentSketchId, SketchLocalEntityId, usize)>,
     pub spline_handles_hidden: bool,
     pub spline_polygon_segments: Vec<(DocumentSketchId, SketchLocalEntityId, usize)>,
-    pub hidden_spline_polygons: Vec<(DocumentSketchId, SketchLocalEntityId)>,
     /// When true, Show Format is toggled off so entity color/type/weight overrides render as default.
     pub formats_hidden: bool,
 }
@@ -31,7 +30,6 @@ impl ViewportSketchSelection {
         sort_dedup(&mut selection.spline_polygon_segments, |(s, e, i)| {
             (s.0, e.0, *i)
         });
-        sort_dedup(&mut selection.hidden_spline_polygons, |(s, e)| (s.0, e.0));
         selection
     }
 }
