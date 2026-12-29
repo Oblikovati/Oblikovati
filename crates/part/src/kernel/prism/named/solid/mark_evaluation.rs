@@ -1,31 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Connected face-chain query and Mark feature evaluation during ordered Part replay (#3918).
-use super::blend::mark::{build_mark_overlay_triangles, connected_face_chain_shapes};
+use super::blend::mark::build_mark_overlay_triangles;
 use super::display_marks::inherit_display;
 use super::*;
-use crate::feature::mark::{MarkMethod, ResolvedMark};
+use crate::feature::mark::{MarkMethod, NO_VOLUME, ResolvedMark};
 use crate::kernel::prism::FaceLines;
 
 const MIN_SOLID_VOLUME_CM3: f64 = 1e-9;
 
 impl NamedSolid {
-    /// Expand a seed face to all edge-connected faces on this solid via B-rep topology traversal.
-    /// Example: `solid.connected_face_chain(&history, document, &face_key)?`.
-    pub fn connected_face_chain(
-        &self,
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        face_key: &[u8],
-    ) -> Result<Vec<Vec<u8>>, String> {
-        let keys = self.face_reference_keys(history, document)?;
-        let mut faces = Vec::with_capacity(keys.len());
-        for key in keys {
-            let shape = self.native_face(history, document, &key)?.clone();
-            faces.push((key, shape));
-        }
-        connected_face_chain_shapes(&faces, face_key)
-    }
-
     /// The mark lines on the faces of this solid.
     pub(crate) fn mark_overlays(&self) -> &[FaceLines] {
         match self {
@@ -129,10 +112,7 @@ fn apply_mark_overlays(
 }
 
 fn no_volume_mark_failure(feature: FeatureId) -> PartFeatureFailure<EvaluationFailure> {
-    mark_failure(
-        feature,
-        "Mark failed. The selected component has no volume.".into(),
-    )
+    mark_failure(feature, NO_VOLUME.into())
 }
 
 fn mark_failure(feature: FeatureId, message: String) -> PartFeatureFailure<EvaluationFailure> {

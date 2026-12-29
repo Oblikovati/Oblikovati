@@ -3,6 +3,7 @@
 
 pub mod body_display;
 pub mod body_names;
+pub(crate) mod body_visibility;
 pub(crate) mod collections;
 pub mod export_objects;
 pub(crate) mod freeform_cages;

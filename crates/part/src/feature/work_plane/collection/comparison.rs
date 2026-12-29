@@ -6,6 +6,8 @@ impl WorkPlaneDefinition {
     /// Compare exact authored definition bits; example: `old.same_recipe(candidate)` before editing.
     pub fn same_recipe(&self, other: &Self) -> bool {
         same_modify_recipe(self, other)
+            || same_surface_recipe(self, other)
+            || same_body_recipe(self, other)
             || same_pattern_recipe(self, other)
             || same_sketch_recipe(self, other)
             || same_datum_recipe(self, other)
@@ -29,6 +31,37 @@ fn same_modify_recipe(a: &WorkPlaneDefinition, b: &WorkPlaneDefinition) -> bool 
         (IMate(x), IMate(y)) => x == y,
         (Shell(x), Shell(y)) => x == y,
         (Draft(x), Draft(y)) => x == y,
+        _ => false,
+    }
+}
+
+/// A kind that is absent here is never equal to itself: each change then evaluates all features
+/// after the first one of that kind again (#4432).
+fn same_surface_recipe(a: &WorkPlaneDefinition, b: &WorkPlaneDefinition) -> bool {
+    use WorkPlaneDefinition::*;
+    match (a, b) {
+        (Slot(x), Slot(y)) => x == y,
+        (CopyObject(x), CopyObject(y)) => x == y,
+        (DirectEdit(x), DirectEdit(y)) => x == y,
+        (Thread(x), Thread(y)) => x == y,
+        (DeleteFace(x), DeleteFace(y)) => x == y,
+        (Mark(x), Mark(y)) => x == y,
+        (Finish(x), Finish(y)) => x == y,
+        _ => false,
+    }
+}
+
+fn same_body_recipe(a: &WorkPlaneDefinition, b: &WorkPlaneDefinition) -> bool {
+    use WorkPlaneDefinition::*;
+    match (a, b) {
+        (RuledSurface(x), RuledSurface(y)) => x == y,
+        (ExtendSurface(x), ExtendSurface(y)) => x == y,
+        (BoundaryPatch(x), BoundaryPatch(y)) => x == y,
+        (FitMeshFace(x), FitMeshFace(y)) => x == y,
+        (BendPart(x), BendPart(y)) => x == y,
+        (Freeform(x), Freeform(y)) => x == y,
+        (RepairBodies(x), RepairBodies(y)) => x == y,
+        (Simplify(x), Simplify(y)) => x == y,
         _ => false,
     }
 }

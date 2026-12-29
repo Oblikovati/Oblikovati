@@ -4,7 +4,7 @@ use super::KIND_MARK;
 use crate::{
     eval::EvaluatedPart,
     feature::mark::{
-        MarkDefinition, MarkDirection, MarkGeometrySet, MarkMethod, MarkRecipe, MarkType,
+        MarkDefinition, MarkDirection, MarkGeometrySet, MarkMethod, MarkRecipe, MarkType, NO_VOLUME,
     },
     features::{
         add_registry::AddedFeature,
@@ -14,8 +14,11 @@ use crate::{
         spec::prelude::*,
         wire_helpers::sketch_at_index,
     },
+    kernel::{MarkEligibility, check_mark_eligibility},
     sketch::{Sketch2D, SketchEntityId},
 };
+
+const MANY_SOLIDS: &str = "Mark is not supported when multiple solid bodies exist.";
 
 pub(crate) const ARGS: ArgTable = ArgTable {
     integer: &["sketchIndex"],
@@ -169,6 +172,21 @@ fn marked_body(
     }
     match faces.first() {
         Some(face) => owner_body_for_face(&eval.evaluate(doc)?, face, "mark faceRefs"),
-        None => sole_solid_key(doc, eval, KIND_MARK),
+        None => only_solid(doc, eval),
+    }
+}
+
+/// The body of a mark without a selected body. The kernel gives the same text for a surface that
+/// the user selects (#4432).
+fn only_solid(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+) -> Result<Vec<u8>, DomainError> {
+    let part = eval.evaluate(doc)?;
+    let bodies = part.evaluation().ordered_bodies();
+    match check_mark_eligibility(part.scope(), part.document_guid(), bodies) {
+        MarkEligibility::NoVolume => Err(wire_err(KIND_MARK, NO_VOLUME)),
+        MarkEligibility::Eligible => sole_solid_key(doc, eval, KIND_MARK),
+        MarkEligibility::MultipleSolidBodies { .. } => Err(wire_err(KIND_MARK, MANY_SOLIDS)),
     }
 }

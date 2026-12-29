@@ -4,6 +4,7 @@
 mod extrude_ops;
 mod extrusion_boolean;
 mod extrusion_boolean_ops;
+mod extrusion_cone_cut;
 mod extrusion_core;
 mod extrusion_direction;
 mod extrusion_distance_a;
@@ -17,7 +18,9 @@ mod extrusion_priority_options;
 mod extrusion_priority_piston;
 mod extrusion_priority_profiles;
 mod extrusion_reference_extent;
+mod extrusion_regions;
 mod extrusion_reuse;
+mod extrusion_solids;
 mod extrusion_taper_a;
 mod extrusion_taper_b;
 mod extrusion_viewport_a;

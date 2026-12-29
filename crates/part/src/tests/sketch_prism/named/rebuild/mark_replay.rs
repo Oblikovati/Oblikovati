@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real-kernel verification of Mark eligibility, face chaining, zero-volume rejection, and replay (#3918).
 use super::*;
+use crate::kernel::{FaceChain, FaceGraph};
 use crate::tests::harness::oblikovati_martensite::{MarkEligibility, check_mark_eligibility};
 use crate::tests::harness::oblikovati_model::{
     document_sketch::DocumentSketchId,
@@ -117,9 +118,8 @@ fn mark_surface_and_mark_through_replay_preserve_volume_and_produce_overlays() {
         .face_reference_keys(&history, document())
         .unwrap();
     assert_eq!(face_keys.len(), 6);
-    let chained = surface_body
-        .connected_face_chain(&history, document(), &face_keys[0])
-        .unwrap();
+    let graph = FaceGraph::of(surface_body, &history, document()).unwrap();
+    let chained = graph.chain(&face_keys[0], FaceChain::Connected).unwrap();
     assert_eq!(chained.len(), 6);
 
     // Edit Mark1 to Mark Through with Wrap to Face across chained faces.

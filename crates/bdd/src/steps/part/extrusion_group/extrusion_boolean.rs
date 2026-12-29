@@ -8,7 +8,10 @@ use super::extrude_ops::{
 use crate::{
     steps::{
         expect,
-        part::{panel, patterns_work_group::ops::assert_solids, preview_view},
+        part::{
+            drawn_part, panel, patterns_work_group::ops::assert_solids, preview_view, solid_pick,
+        },
+        shell::browser_tree::tree,
     },
     world::BddWorld,
 };
@@ -93,6 +96,7 @@ fn then_two_solid_bodies(world: &mut BddWorld) {
 #[then("expanding it shows the original body and b")]
 #[then("expanding it shows Solid1 and b")]
 fn then_solid_names(world: &mut BddWorld) {
+    tree::set_open(world, ["Solid Bodies", "Solid1"], true);
     expect::browser_rows(world, &["Solid1", "b"], true);
 }
 
@@ -170,6 +174,7 @@ fn given_pinned_intersection_for_measure(world: &mut BddWorld) {
 #[when("its top face and cylindrical face are selected in Measure")]
 fn when_measure_intersection_faces(world: &mut BddWorld) {
     panel::open(world, "Inspect.Measure", "Measure");
+    solid_pick::click_face(world, 0, &panel::face_toward(world, [0.0, 0.0, 1.0]));
 }
 
 #[then("the top face area is 7.069 square mm")]
@@ -179,5 +184,7 @@ fn then_circular_cap_area(world: &mut BddWorld) {
 
 #[then("the cylindrical face diameter is 3.000 mm and radius 1.500 mm")]
 fn then_cylindrical_face_dimensions(world: &mut BddWorld) {
+    let walls = drawn_part::faces_of_kind(world, 0, "cylinder");
+    solid_pick::click_face(world, 0, &walls[0]);
     expect::text_shown(world, &["3.000", "1.500"]);
 }

@@ -4,7 +4,7 @@ use crate::feature::direct_edit::{
     DirectEditCoordinateMode, DirectEditOperationKind, DirectEditScaleMode,
 };
 use crate::features::{
-    panel_input::{PanelInput, PanelRequest, TargetPick},
+    panel_input::{PanelInput, PanelRequest, PickedAxis, TargetPick},
     spec::prelude::*,
 };
 use serde_json::json;
@@ -110,6 +110,11 @@ const MODES: &[(&str, &str)] = &[
 
 const SCALE_MODES: &[(&str, &str)] = &[("Uniform", "uniform"), ("Non Uniform", "non-uniform")];
 const COORD_MODES: &[(&str, &str)] = &[("Local", "local"), ("World", "world")];
+/// The axis of a rotation when the user selects none.
+const Z_AXIS: PickedAxis = PickedAxis {
+    origin: [0.0; 3],
+    direction: [0.0, 0.0, 1.0],
+};
 const UNUSED_FIELDS: &[&str] = &[
     "axis",
     "distance",
@@ -139,12 +144,28 @@ fn fill_rotate_args(
     input: &mut PanelInput<'_>,
     args: &mut serde_json::Value,
 ) -> Result<(), DomainError> {
-    let axis = input.axis("axis")?;
+    refuse_snap_parallel(input)?;
+    args["angle"] = json!(input.expression("angle")?);
+    // A selected axis has its own place in the part, thus no coordinate system applies to it.
+    let (axis, coordinate) = match input.optional_pick("axis")? {
+        Some(_) => (input.axis("axis")?, "world"),
+        None => (Z_AXIS, input.choice_as("coordinate", COORD_MODES)?),
+    };
     args["axisPoint"] = json!(axis.origin);
     args["axisDir"] = json!(axis.direction);
-    args["angle"] = json!(input.expression("angle")?);
-    args["coordinate"] = json!(input.choice_as("coordinate", COORD_MODES)?);
+    args["coordinate"] = json!(coordinate);
     Ok(())
+}
+
+/// Snap Parallel turns a selected flat face, and the kernel can only turn a whole body (#4432).
+fn refuse_snap_parallel(input: &mut PanelInput<'_>) -> Result<(), DomainError> {
+    match input.optional_pick("snap_parallel")? {
+        None => Ok(()),
+        Some(_) => Err(input.refuse(
+            "snap_parallel",
+            "no face; the rotation of a face is not available, so enter the angle",
+        )),
+    }
 }
 
 fn fill_scale_args(

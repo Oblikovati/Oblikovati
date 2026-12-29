@@ -11,6 +11,9 @@ use crate::{
 };
 use std::collections::BTreeSet;
 
+/// The reason when the body of a mark is not a solid.
+pub(crate) const NO_VOLUME: &str = "Mark failed. The selected component has no volume.";
+
 /// Marking depth mode applied to one geometry set.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]

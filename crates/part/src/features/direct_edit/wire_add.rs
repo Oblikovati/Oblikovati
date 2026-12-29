@@ -4,6 +4,7 @@
 //! The contract has no body argument, so an operation without faces acts on the body of `bodyKey`
 //! or `bodyIndex`, or on the only solid of the part.
 use crate::{
+    eval::EvaluatedPart,
     feature::direct_edit::{
         DirectEditCoordinateMode, DirectEditDefinition, DirectEditOperation,
         DirectEditOperationKind, DirectEditScaleMode, DirectEditSelectionFilter,
@@ -11,12 +12,12 @@ use crate::{
     features::{
         arg_schema::{ArgTable, NO_ARGS},
         feature_args::{contract_args, require_unused, vector_arg},
-        selection::face_selection,
+        selection::{face_selection, find_body_by_key},
         spec::prelude::*,
         wire_helpers::{json_opt_angle_rad, json_opt_length_cm},
     },
     tolerances::DIRECTION_TOL,
-    vec3::norm,
+    vec3::{add, norm},
 };
 use oblikovati_api::wire::featureargs::DirectEdit;
 
@@ -67,7 +68,8 @@ pub(crate) fn wire_add(
     let args: DirectEdit = contract_args(v, featureargs::KIND_DIRECT_EDIT)?;
     check_unused_direct_edit_args(v, args.operation.trim())?;
     let (body, faces) = target(doc, eval, v, &args)?;
-    let kind = operation_kind(doc, v, args, faces)?;
+    let mut kind = operation_kind(doc, v, args, faces)?;
+    place_local_axis(&eval.evaluate(doc)?, &body, &mut kind)?;
     let op = DirectEditOperation {
         name: format!("{}1", kind.mode().label()),
         kind,
@@ -77,6 +79,28 @@ pub(crate) fn wire_add(
         json_name(v, "Direct Edit"),
         PartFeatureDefinition::DirectEdit(Box::new(def)),
     ))
+}
+
+/// The local system has the directions of the part and its origin at the center of mass of the
+/// body. The recipe keeps the axis in the part, as it did before `local` had an effect, thus a
+/// file does not change when it opens (#4432).
+fn place_local_axis(
+    part: &EvaluatedPart,
+    body: &[u8],
+    kind: &mut DirectEditOperationKind,
+) -> Result<(), DomainError> {
+    let DirectEditOperationKind::Rotate {
+        coordinate: DirectEditCoordinateMode::Local,
+        origin,
+        ..
+    } = kind
+    else {
+        return Ok(());
+    };
+    let solid = find_body_by_key(part, body, "directEdit body")?;
+    let center = solid.centroid(part.scope(), part.document_guid());
+    *origin = add(*origin, center.map_err(|c| wire_err("directEdit", c))?);
+    Ok(())
 }
 
 fn check_unused_direct_edit_args(v: &Value, name: &str) -> Result<(), DomainError> {

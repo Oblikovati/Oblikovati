@@ -302,6 +302,7 @@ fn datum_ref_for(kind: &str, id: FeatureId) -> Option<String> {
         "work-plane" => Some(format!("plane/{}", id.0)),
         "work-axis" => Some(format!("axis/{}", id.0)),
         "work-point" => Some(format!("point/{}", id.0)),
+        "ucs" => Some(format!("ucs/{}", id.0)),
         _ => None,
     }
 }
@@ -329,7 +330,7 @@ fn resolve_user_datum_ref(doc: &PartDocument, raw: &str) -> Result<FeatureId, Do
     }
     Err(wire_err(
         format!("work feature ref {trimmed:?}"),
-        "plane/<id>, axis/<id>, point/<id>, or existing datum name",
+        "plane/<id>, axis/<id>, point/<id>, ucs/<id>, or existing datum name",
     ))
 }
 
@@ -367,9 +368,10 @@ fn datum_kind_for_prefix(prefix: &str, full_ref: &str) -> Result<&'static str, D
         "plane" => Ok("work-plane"),
         "axis" => Ok("work-axis"),
         "point" => Ok("work-point"),
+        "ucs" => Ok("ucs"),
         _ => Err(wire_err(
             format!("work feature ref {full_ref:?}"),
-            "plane/<id>, axis/<id>, or point/<id>",
+            "plane/<id>, axis/<id>, point/<id>, or ucs/<id>",
         )),
     }
 }

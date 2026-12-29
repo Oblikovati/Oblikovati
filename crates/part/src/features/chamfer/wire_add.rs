@@ -20,10 +20,15 @@ use crate::{
             dto::decode_wire_ref, json_name, json_opt_angle_rad, json_opt_length_cm, wire_err,
         },
     },
+    tolerances::PLANARITY_SEW_TOL,
+    vec3::{norm, sub},
 };
 use oblikovati_api::wire::featureargs::{self, Chamfer, GeomFaceSel};
 use oblikovati_foundation::{DomainError, LENGTH_TOLERANCE_CM};
 use serde_json::Value;
+
+/// A corner has a setback when this number of chamfers meets there.
+const CORNER_EDGES: usize = 3;
 
 /// Make a Chamfer from its contract arguments.
 ///
@@ -52,12 +57,43 @@ fn chamfer_edges(
     args: &Chamfer,
     v: &Value,
 ) -> Result<BodySelection, DomainError> {
+    let mut own = v.clone();
+    if is_on(v, "edgeChainSecond") {
+        own["tangentPropagation"] = false.into();
+    }
     let source = EdgeSource {
         refs: args.edge_refs.as_deref(),
         geometry: args.edges_geom.as_deref(),
-        args: v,
+        args: &own,
     };
     edge_selection(part, &source, "chamfer")
+}
+
+fn is_on(v: &Value, key: &str) -> bool {
+    v[key].as_bool().unwrap_or(false)
+}
+
+/// The kernel closes a corner of three chamfers with a flat face, which is the setback. Without
+/// such a corner the two choices make the same body (#4432).
+fn refuse_sharp_corner(part: &EvaluatedPart, edges: &[Vec<u8>]) -> Result<(), DomainError> {
+    let mut ends: Vec<[f64; 3]> = Vec::new();
+    for edge in edges {
+        let (_, path) = part.edge_path(edge)?;
+        ends.extend(path.first().into_iter().chain(path.last()));
+    }
+    let meets = |at: &[f64; 3]| {
+        let near = ends
+            .iter()
+            .filter(|end| norm(sub(**end, *at)) <= PLANARITY_SEW_TOL);
+        near.count() >= CORNER_EDGES
+    };
+    match ends.iter().find(|end| meets(end)) {
+        None => Ok(()),
+        Some(at) => Err(wire_err(
+            format!("chamfer setbackSecond true at the corner {at:?}"),
+            "Setback; a corner of three chamfers without a setback is not available",
+        )),
+    }
 }
 
 fn chamfer_options(
@@ -69,8 +105,11 @@ fn chamfer_options(
 ) -> Result<ChamferOptions, DomainError> {
     let mut options = mode_options(doc, part, v, args)?;
     options.automatic_edge_chain = tangent_propagation(v, "chamfer")?;
-    options.edge_chain_second = v["edgeChainSecond"].as_bool().unwrap_or(false);
-    options.setback_second = v["setbackSecond"].as_bool().unwrap_or(false);
+    options.edge_chain_second = is_on(v, "edgeChainSecond");
+    options.setback_second = is_on(v, "setbackSecond");
+    if options.setback_second {
+        refuse_sharp_corner(part, &picked.keys)?;
+    }
     options.partial = partial_span(doc, part, v, picked)?;
     Ok(options)
 }

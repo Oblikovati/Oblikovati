@@ -30,6 +30,10 @@ pub(crate) const DRAFT_CENTER_MATCH_TOL_CM: f64 = 10.0 * PICK_HIT_TOL_CM; // tol
 /// Minimum unit-normal cosine alignment for `Draft.facesGeom` face matching (~8.1 deg).
 pub(crate) const DRAFT_NORMAL_ALIGN_DOT_MIN: f64 = 0.99; // tol:draft-normal-align — minimum unit-normal dot product for face matching
 
+/// Minimum cosine between the outward normals of two faces that continue each other (~5.7 deg).
+/// A blend that follows a spline by approximation is not exactly tangent.
+pub(crate) const FACE_TANGENT_DOT_MIN: f64 = 0.995; // tol:face-tangent — minimum unit-normal dot product across a common edge
+
 /// Upper spatial chordal fit cap for wrapped cylindrical normal extrusion in centimeters.
 pub(crate) const WRAPPED_SPATIAL_ERROR_CAP_CM: f64 = 1.0e-3; // tol:wrapped-spatial-cap — 1e-3 cm wrapped extrusion spatial fit ceiling
 
