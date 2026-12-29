@@ -344,7 +344,7 @@ pub(super) fn open_branch(probe: &mut Probe, label: &str) {
 fn a_model_state_can_be_activated_and_duplicated() {
     let _lease = crate::test_context::acquire();
     let mut probe = part();
-    open_branch(&mut probe, "Model State");
+    open_branch(&mut probe, "Model State: Primary");
     let actions = probe.choose("Short", "Activate");
     assert!(asks(&actions, &GuiBrowserChoice::ActivateModelState(2)));
     let actions = probe.choose("Short", "Duplicate");
@@ -369,7 +369,7 @@ fn the_member_table_of_an_ipart_opens_and_activates_a_member() {
 fn a_design_view_can_be_activated_saved_and_locked() {
     let _lease = crate::test_context::acquire();
     let mut probe = part();
-    open_branch(&mut probe, "View");
+    open_branch(&mut probe, "View: Primary");
     let actions = probe.choose("Front", "Activate");
     assert!(asks(&actions, &GuiBrowserChoice::ActivatePartView(3)));
     let actions = probe.choose("Front", "Save Camera");

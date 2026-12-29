@@ -100,8 +100,8 @@ pub(crate) struct BrowserView {
     /// Explicit non-automatic datum displays, scoped to each open document.
     origin_fixed_size: std::collections::BTreeSet<(u64, usize)>,
     design_view_expansion: bool,
-    /// The text in the Rename field of a model state or a design view.
-    pub representation_name: String,
+    /// Transient selection, inline rename, and dialogs for model states and design views.
+    pub representations: crate::declarative::browser_representations_dialogs::RepresentationUiState,
     auto_expand_representations: AutoExpandRepresentations,
     pub find: FindDialog,
     pub relationships: RelationshipsDialog,
@@ -278,6 +278,7 @@ impl BrowserView {
             || self.geometry.needs_frame()
             || self.feature_properties.needs_frame()
             || self.sketch_delete.needs_frame()
+            || self.representations.needs_frame()
     }
     pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState) {
         let suspended = state.browser.is_none();
@@ -288,6 +289,8 @@ impl BrowserView {
         self.find.set_suspended(suspended);
         self.relationships.sync_before_docking(state, suspended);
         self.sketch_delete.sync_before_docking(state);
+        self.representations
+            .sync_document(state.document, suspended);
     }
     /// Draw browser-owned windows independently of the current tree filter.
     pub(crate) fn dialogs(
@@ -302,6 +305,7 @@ impl BrowserView {
         self.geometry.panel(ui, state, actions);
         self.feature_properties.panel(ui, state, browser, actions);
         self.sketch_delete.panel(ui, state.document, actions);
+        self.representations.dialogs(ui);
     }
     /// A row chosen in the Relationships dialog reads as chosen in the tree.
     pub(crate) fn follow_relationships(&mut self) {
@@ -356,7 +360,11 @@ impl BrowserView {
     }
     /// True from the frame search is requested until the search input loses focus (#4447).
     pub(crate) fn search_wants_text(&self) -> bool {
-        self.focus_search || self.search_focused_this_frame
+        self.focus_search || self.search_focused_this_frame || self.representations.wants_text()
+    }
+    /// True while an inline representation rename field is open and owns Escape (#4429).
+    pub(crate) fn has_inline_rename(&self) -> bool {
+        self.representations.inline_rename.is_some()
     }
     fn search_field(&mut self, ui: &Ui) {
         self.search_focused_this_frame = false;

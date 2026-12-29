@@ -134,6 +134,9 @@ impl WorkspaceLayout {
     pub(crate) fn search_wants_text(&self) -> bool {
         self.view.search_wants_text()
     }
+    pub(crate) fn browser_has_inline_rename(&self) -> bool {
+        self.view.has_inline_rename()
+    }
     /// Open the tree options from the Model dock tab.
     pub(crate) fn request_browser_menu(&mut self) {
         self.view.menu_requested = true;

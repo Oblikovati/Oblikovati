@@ -1,59 +1,135 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The model states and the design views of a part in the Model Browser (#4308).
 
-use super::view_models::part_views::{GuiModelStateMember, GuiPartDesignView};
+use super::browser_representations_dialogs::{
+    PendingNewState, RepresentationKind, RepresentationRow as Row, RepresentationUiState,
+    draw_annotation_scale_submenu, draw_camera_view_submenu, is_duplicate_view_name,
+    record_lock_annotation, state_row, view_row,
+};
+use super::view_models::part_views::{GuiModelStateMembers, GuiPartDesignView};
 use crate::accessible_controls::AccessibleControls;
 use crate::{GuiBrowserChoice, GuiCommandState, GuiModelBrowser, GuiShellAction};
-use imgui::{Condition, MouseButton, Ui};
+use imgui::{Condition, InputTextFlags, Key, MouseButton, Ui};
 
-/// One frame of the two branches; `name` is the text in the Rename field of the open menu.
+/// One frame of the two branches; `ui_state` holds transient selection, inline rename, and dialogs.
 pub(crate) struct RepresentationRows<'a> {
     pub ui: &'a Ui,
     pub state: &'a GuiCommandState,
     pub expansion: Option<bool>,
     /// The View branch is open when it is drawn for the first time.
     pub views_open: bool,
-    pub name: &'a mut String,
-}
-
-/// What one row shows and what its commands ask for.
-struct Row<'a> {
-    label: &'a str,
-    active: bool,
-    locked: bool,
-    /// The host keeps the names of the rows that each part has.
-    renamable: bool,
-    activate: GuiBrowserChoice,
-    copy: GuiBrowserChoice,
-    rename: fn(u64, String) -> GuiBrowserChoice,
-    id: u64,
+    pub ui_state: &'a mut RepresentationUiState,
 }
 
 impl<'a> RepresentationRows<'a> {
     pub(crate) fn draw(&mut self, browser: &GuiModelBrowser, actions: &mut Vec<GuiShellAction>) {
-        if let Some(states) = &browser.model_states
-            && let Some(_branch) = self.branch("Model State", false)
-        {
-            for member in states.list() {
-                let active = member.id == states.active_id;
-                self.row(&state_row(member, active), None, actions);
-            }
+        let document = self.state.document.unwrap_or(0);
+        if let Some(states) = &browser.model_states {
+            self.ui_state
+                .resolve_pending_state(document, states.list(), actions);
+            self.draw_model_states_branch(states, actions);
         }
         if !browser.ipart_members.is_empty() {
             self.ipart_table(&browser.ipart_members, actions);
         }
-        if let Some(views) = &browser.part_design_views
-            && let Some(_branch) = self.branch("View", self.views_open)
-        {
-            for view in views.list() {
-                self.row(&view_row(view), Some(view), actions);
+        if let Some(views) = &browser.part_design_views {
+            self.ui_state.resolve_pending_view(views.list());
+            self.draw_design_views_branch(browser, views.list(), actions);
+        }
+    }
+
+    fn draw_model_states_branch(
+        &mut self,
+        states: &GuiModelStateMembers,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let active = states.active().map_or("Primary", |m| m.name.as_str());
+        let label = format!("Model State: {active}");
+        let local = self.ui_state.model_state_expansion.take();
+        let branch = self.branch_with_id(&label, "Model State", false, local);
+        self.model_state_branch_menu(states, active, actions);
+        if let Some(_branch) = branch {
+            for member in states.list() {
+                let row = state_row(member, member.id == states.active_id);
+                self.row(&row, None, &[], &[], actions);
+            }
+        }
+    }
+
+    fn model_state_branch_menu(
+        &mut self,
+        states: &GuiModelStateMembers,
+        active_name: &str,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let Some(_menu) = self.ui.item_menu(None) else {
+            return;
+        };
+        self.new_model_state_submenu(states, active_name, actions);
+        if self.ui.menu_row("Expand All Children") {
+            self.ui_state.model_state_expansion = Some(true);
+        }
+        if self.ui.menu_row("Collapse All Children") {
+            self.ui_state.model_state_expansion = Some(false);
+        }
+    }
+
+    fn new_model_state_submenu(
+        &mut self,
+        states: &GuiModelStateMembers,
+        active_name: &str,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let free = !self.state.transaction_open;
+        let Some(_sub) = self.ui.sub_menu_enabled("New Model State", free) else {
+            return;
+        };
+        if crate::accessibility::menu_item_enabled(self.ui, "New Model State", free) {
+            self.queue_model_state_copy(states, true, actions);
+        }
+        let dup_label = format!("Duplicate {active_name}");
+        if crate::accessibility::menu_item_enabled(self.ui, &dup_label, free) {
+            self.queue_model_state_copy(states, false, actions);
+        }
+    }
+
+    fn queue_model_state_copy(
+        &mut self,
+        states: &GuiModelStateMembers,
+        activate: bool,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let existing_ids = states.list().iter().map(|m| m.id).collect();
+        self.ui_state.pending_new_state = Some(PendingNewState {
+            existing_ids,
+            activate,
+        });
+        actions.push(self.action(GuiBrowserChoice::CopyModelState(states.active_id)));
+    }
+
+    fn draw_design_views_branch(
+        &mut self,
+        browser: &GuiModelBrowser,
+        views: &[GuiPartDesignView],
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let active = views
+            .iter()
+            .find(|v| v.active)
+            .map(|v| v.name.as_str())
+            .unwrap_or("Primary");
+        let label = format!("View: {active}");
+        if let Some(_branch) = self.branch_with_id(&label, "View", self.views_open, None) {
+            for view in views {
+                let row = view_row(view);
+                self.row(&row, Some(view), &browser.bodies, views, actions);
             }
         }
     }
 
     /// The members of an iPart; the menu of the branch opens the table (#4424).
     fn ipart_table(&self, members: &[(u64, String, bool)], actions: &mut Vec<GuiShellAction>) {
-        let branch = self.branch("Table", false);
+        let branch = self.branch_with_id("Table", "Table", false, None);
         let free = !self.state.transaction_open;
         if let Some(_menu) = self.ui.item_menu(None)
             && crate::accessibility::menu_item_enabled(self.ui, "Edit Table", free)
@@ -98,14 +174,20 @@ impl<'a> RepresentationRows<'a> {
         self.ui.is_item_hovered() && self.ui.is_mouse_double_clicked(MouseButton::Left)
     }
 
-    fn branch(&self, label: &str, open: bool) -> Option<imgui::TreeNodeToken<'a>> {
-        let ui: &'a Ui = self.ui;
-        let node = ui.tree_node_config(label).default_open(open);
-        let token = match self.expansion {
+    fn branch_with_id(
+        &self,
+        display: &str,
+        stable_id: &str,
+        default_open: bool,
+        local_expansion: Option<bool>,
+    ) -> Option<imgui::TreeNodeToken<'a>> {
+        let label = format!("{display}###{stable_id}");
+        let node = self.ui.tree_node_config(&label).default_open(default_open);
+        let token = match local_expansion.or(self.expansion) {
             Some(open) => node.opened(open, Condition::Always).push(),
             None => node.push(),
         };
-        crate::accessibility::record_tree_item(self.ui, label, true);
+        crate::accessibility::record_tree_item(self.ui, display, true);
         token
     }
 
@@ -113,32 +195,157 @@ impl<'a> RepresentationRows<'a> {
         &mut self,
         row: &Row<'_>,
         view: Option<&GuiPartDesignView>,
+        bodies: &[crate::GuiBrowserBody],
+        all_views: &[GuiPartDesignView],
         actions: &mut Vec<GuiShellAction>,
     ) {
         let _id = self.ui.push_id(format!("representation-{}", row.id));
-        self.draw_representation_item(row);
+        if self.is_inline_renaming(row) {
+            return self.draw_inline_rename(row, all_views, actions);
+        }
+        self.draw_live_row(row, actions);
+        self.row_context_menu(row, view, bodies, all_views, actions);
+    }
+
+    fn draw_live_row(&mut self, row: &Row<'_>, actions: &mut Vec<GuiShellAction>) {
+        if self.draw_representation_item(row) {
+            self.select_row(row);
+        }
         if self.double_clicked() && !row.active {
             actions.push(self.action(row.activate.clone()));
         }
-        if let Some(_menu) = self.ui.item_menu(None) {
-            self.menu(row, actions);
-            if let Some(view) = view {
-                self.view_menu(view, actions);
-            }
+        self.maybe_start_f2_rename(row);
+    }
+
+    fn row_context_menu(
+        &mut self,
+        row: &Row<'_>,
+        view: Option<&GuiPartDesignView>,
+        bodies: &[crate::GuiBrowserBody],
+        all_views: &[GuiPartDesignView],
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let Some(_menu) = self.ui.item_menu(None) else {
+            return;
+        };
+        self.select_row(row);
+        self.menu(row, all_views, actions);
+        if let Some(view) = view {
+            self.view_menu(view, bodies, actions);
         }
     }
 
-    fn draw_representation_item(&self, row: &Row<'_>) {
+    fn is_inline_renaming(&self, row: &Row<'_>) -> bool {
+        self.ui_state
+            .inline_rename
+            .as_ref()
+            .is_some_and(|r| r.kind == row.kind && r.id == row.id)
+    }
+
+    fn select_row(&mut self, row: &Row<'_>) {
+        let id = row.renamable.then_some(row.id);
+        match row.kind {
+            RepresentationKind::PartView => self.ui_state.selected_view = id,
+            RepresentationKind::ModelState => self.ui_state.selected_state = id,
+        }
+    }
+
+    fn is_row_selected(&self, row: &Row<'_>) -> bool {
+        match row.kind {
+            RepresentationKind::PartView => self.ui_state.selected_view == Some(row.id),
+            RepresentationKind::ModelState => self.ui_state.selected_state == Some(row.id),
+        }
+    }
+
+    fn maybe_start_f2_rename(&mut self, row: &Row<'_>) {
+        let free = !self.state.transaction_open;
+        if free
+            && row.renamable
+            && self.is_row_selected(row)
+            && self.ui_state.inline_rename.is_none()
+            && self.ui_state.duplicate_prompt.is_none()
+            && self.ui.is_key_pressed_no_repeat(Key::F2)
+        {
+            self.ui_state
+                .start_inline_rename(row.kind, row.id, row.label);
+        }
+    }
+
+    fn draw_inline_rename(
+        &mut self,
+        row: &Row<'_>,
+        views: &[GuiPartDesignView],
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let escape = self.ui.is_key_pressed_no_repeat(Key::Escape);
+        let entered = self.draw_inline_rename_input();
+        self.finish_inline_rename(escape, entered, row, views, actions);
+    }
+
+    fn draw_inline_rename_input(&mut self) -> bool {
+        let Some(rename) = self.ui_state.inline_rename.as_mut() else {
+            return false;
+        };
+        if std::mem::take(&mut rename.focus_next) {
+            self.ui.set_keyboard_focus_here();
+        }
+        let flags = InputTextFlags::AUTO_SELECT_ALL | InputTextFlags::ENTER_RETURNS_TRUE;
+        let entered = self
+            .ui
+            .input_text("##inline-rep-rename", &mut rename.buffer)
+            .flags(flags)
+            .build();
+        crate::accessibility::record_input(self.ui, "Inline Name", &rename.buffer, true);
+        entered
+    }
+
+    fn finish_inline_rename(
+        &mut self,
+        escape: bool,
+        entered: bool,
+        row: &Row<'_>,
+        all_views: &[GuiPartDesignView],
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        if escape || self.ui.is_key_pressed_no_repeat(Key::Escape) {
+            self.ui_state.inline_rename = None;
+        } else if entered {
+            self.commit_inline_rename(row, all_views, actions);
+        }
+    }
+
+    fn commit_inline_rename(
+        &mut self,
+        row: &Row<'_>,
+        all_views: &[GuiPartDesignView],
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let Some(rename) = self.ui_state.inline_rename.take() else {
+            return;
+        };
+        let candidate = rename.buffer.trim().to_owned();
+        if candidate.is_empty() || candidate == rename.original {
+            return;
+        }
+        if is_duplicate_view_name(row, all_views, &candidate) {
+            self.ui_state
+                .prompt_duplicate(row.kind, row.id, rename.original, candidate);
+            return;
+        }
+        actions.push(self.action((row.rename)(row.id, candidate)));
+    }
+
+    fn draw_representation_item(&self, row: &Row<'_>) -> bool {
         let mark = if row.active { " (Active)" } else { "" };
         let lock = if row.locked { " (Locked)" } else { "" };
-        self.ui
+        let clicked = self
+            .ui
             .choice_row_config(format!("{}{mark}{lock}###row", row.label))
-            .selected(row.active)
+            .selected(row.active || self.is_row_selected(row))
             .build();
-        let role = crate::GuiAccessibleRole::TreeItem;
         crate::accessibility::record_last_item_checked(
             self.ui,
-            role,
+            crate::GuiAccessibleRole::TreeItem,
             row.label,
             true,
             Some(row.active),
@@ -146,51 +353,114 @@ impl<'a> RepresentationRows<'a> {
         if row.locked {
             record_lock_annotation(self.ui, row.label);
         }
+        clicked
     }
 
-    fn menu(&mut self, row: &Row<'_>, actions: &mut Vec<GuiShellAction>) {
+    fn menu(
+        &mut self,
+        row: &Row<'_>,
+        views: &[GuiPartDesignView],
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         if self.ui.is_window_appearing() {
-            row.label.clone_into(self.name);
+            row.label.clone_into(&mut self.ui_state.rename_buffer);
         }
         let free = !self.state.transaction_open;
         if crate::accessibility::menu_item_enabled(self.ui, "Activate", free && !row.active) {
             actions.push(self.action(row.activate.clone()));
         }
-        if crate::accessibility::menu_item_enabled(self.ui, "Duplicate", free) {
+        if crate::accessibility::menu_item_enabled(self.ui, row.copy_label, free) {
+            self.arm_copy_rename(row, views);
             actions.push(self.action(row.copy.clone()));
+        }
+        self.menu_extras(row, free, actions);
+    }
+
+    fn menu_extras(&mut self, row: &Row<'_>, free: bool, actions: &mut Vec<GuiShellAction>) {
+        if row.kind == RepresentationKind::PartView {
+            crate::accessibility::menu_item_enabled(self.ui, "Edit View", false);
         }
         if row.renamable && free {
             self.rename_field(row, actions);
         }
     }
 
+    fn arm_copy_rename(&mut self, row: &Row<'_>, all_views: &[GuiPartDesignView]) {
+        if row.kind == RepresentationKind::PartView {
+            self.ui_state.pending_new_view_ids = Some(all_views.iter().map(|v| v.id).collect());
+        }
+    }
+
     fn rename_field(&mut self, row: &Row<'_>, actions: &mut Vec<GuiShellAction>) {
         let entered = self
             .ui
-            .input_text("Rename", self.name)
+            .input_text("Rename", &mut self.ui_state.rename_buffer)
             .enter_returns_true(true)
             .build();
-        crate::accessibility::record_input(self.ui, "Rename", self.name, true);
+        crate::accessibility::record_input(self.ui, "Rename", &self.ui_state.rename_buffer, true);
         if !entered {
             return;
         }
-        if self.name != row.label {
-            actions.push(self.action((row.rename)(row.id, self.name.clone())));
+        if self.ui_state.rename_buffer != row.label {
+            let name = self.ui_state.rename_buffer.clone();
+            actions.push(self.action((row.rename)(row.id, name)));
         }
         self.ui.close_current_popup();
     }
 
-    fn view_menu(&self, view: &GuiPartDesignView, actions: &mut Vec<GuiShellAction>) {
+    fn view_menu(
+        &mut self,
+        view: &GuiPartDesignView,
+        bodies: &[crate::GuiBrowserBody],
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         let free = !self.state.transaction_open;
+        let document = self.state.document.unwrap_or(0);
         if crate::accessibility::menu_item_enabled(self.ui, "Save Camera", free && !view.locked) {
             actions.push(self.action(GuiBrowserChoice::SavePartViewCamera(view.id)));
         }
-        let item = self.ui.menu_row_config("Lock").selected(view.locked);
-        if item.enabled(free).build() {
+        draw_camera_view_submenu(self.ui, document, view, free, actions);
+        draw_annotation_scale_submenu(self.ui, view, free, self.ui_state);
+        self.view_option_items(view, free, actions);
+        self.view_bulk_visibility_items(view, bodies, free, actions);
+    }
+
+    fn view_option_items(
+        &self,
+        view: &GuiPartDesignView,
+        free: bool,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let lock_item = self.ui.menu_row_config("Lock").selected(view.locked);
+        if lock_item.enabled(free && view.id != 1).build() {
             actions.push(self.action(GuiBrowserChoice::LockPartView {
                 id: view.id,
                 locked: !view.locked,
             }));
+        }
+        self.ui
+            .menu_row_config("Publish")
+            .selected(view.published)
+            .enabled(free)
+            .build();
+    }
+
+    fn view_bulk_visibility_items(
+        &self,
+        view: &GuiPartDesignView,
+        bodies: &[crate::GuiBrowserBody],
+        free: bool,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        for (label, visible) in [("All Visible", true), ("All Hidden", false)] {
+            if crate::accessibility::menu_item_enabled(self.ui, label, free && view.active) {
+                for body in bodies {
+                    actions.push(self.action(GuiBrowserChoice::BodyVisible {
+                        key: body.key.clone(),
+                        visible,
+                    }));
+                }
+            }
         }
     }
 
@@ -199,38 +469,5 @@ impl<'a> RepresentationRows<'a> {
             document: self.state.document.unwrap_or(0),
             choice,
         }
-    }
-}
-
-fn record_lock_annotation(ui: &Ui, label: &str) {
-    let (min, max) = (ui.item_rect_min(), ui.item_rect_max());
-    let name = format!("{label} (Locked)");
-    let bounds = [min[0], min[1], max[0], max[1]];
-    crate::declarative::accessible_values::record_annotation(&name, "Locked", bounds, None);
-}
-
-fn state_row(member: &GuiModelStateMember, active: bool) -> Row<'_> {
-    Row {
-        label: &member.name,
-        active,
-        locked: false,
-        renamable: !member.primary,
-        activate: GuiBrowserChoice::ActivateModelState(member.id),
-        copy: GuiBrowserChoice::CopyModelState(member.id),
-        rename: |id, name| GuiBrowserChoice::RenameModelState { id, name },
-        id: member.id,
-    }
-}
-
-fn view_row(view: &GuiPartDesignView) -> Row<'_> {
-    Row {
-        label: &view.name,
-        active: view.active,
-        locked: view.locked,
-        renamable: !view.built_in,
-        activate: GuiBrowserChoice::ActivatePartView(view.id),
-        copy: GuiBrowserChoice::CopyPartView(view.id),
-        rename: |id, name| GuiBrowserChoice::RenamePartView { id, name },
-        id: view.id,
     }
 }

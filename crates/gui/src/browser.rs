@@ -182,7 +182,7 @@ impl BrowserTree<'_> {
             state: self.state,
             expansion: self.expansion,
             views_open: view.design_view_expansion(),
-            name: &mut view.representation_name,
+            ui_state: &mut view.representations,
         }
         .draw(self.browser, actions);
     }
