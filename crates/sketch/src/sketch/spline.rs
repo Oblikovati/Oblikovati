@@ -17,6 +17,12 @@ pub enum SketchSplineKind {
 fn is_zero_u8(value: &u8) -> bool {
     *value == 0
 }
+fn default_true() -> bool {
+    true
+}
+fn is_true(value: &bool) -> bool {
+    *value
+}
 /// Authored parent identity and shared defining points; no sampled geometry is stored.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -27,6 +33,8 @@ pub struct SketchSpline2D {
     kind: SketchSplineKind,
     #[serde(default, skip_serializing_if = "is_zero_u8")]
     tension: u8,
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    polygon_visible: bool,
 }
 impl SketchSpline2D {
     /// Prepare a parent before ownership resolution; example: `SketchSpline2D::new(id, points, false, SketchSplineKind::Control)?`.
@@ -43,6 +51,7 @@ impl SketchSpline2D {
             closed,
             kind,
             tension: 0,
+            polygon_visible: true,
         })
     }
     /// Inspect the curve identity; example: `spline.id()`.
@@ -64,6 +73,10 @@ impl SketchSpline2D {
     /// Inspect spline tension in 0..=100; example: `spline.tension()`.
     pub fn tension(&self) -> u8 {
         self.tension
+    }
+    /// Inspect whether a control-vertex spline's control polygon is visible; example: `spline.polygon_visible()`.
+    pub fn polygon_visible(&self) -> bool {
+        self.polygon_visible
     }
 }
 fn require_spline_definition(

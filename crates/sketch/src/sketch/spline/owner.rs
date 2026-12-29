@@ -163,6 +163,50 @@ impl Sketch2D {
         Ok(changed)
     }
 
+    /// Convert a control-vertex 2D spline to an interpolation spline; example: `sketch.convert_spline_to_interpolation(id)?`.
+    pub fn convert_spline_to_interpolation(
+        &mut self,
+        id: SketchEntityId,
+    ) -> Result<bool, SketchError> {
+        let target = SketchSplineKind::Fit {
+            method: oblikovati_api::types::SPLINE_FIT_SMOOTH,
+        };
+        let spline = self.spline_mut(id)?;
+        let changed = spline.kind != target;
+        spline.kind = target;
+        Ok(changed)
+    }
+
+    /// Set whether a control-vertex 2D spline's control polygon is visible; example: `sketch.set_spline_polygon_visible(id, false)?`.
+    pub fn set_spline_polygon_visible(
+        &mut self,
+        id: SketchEntityId,
+        visible: bool,
+    ) -> Result<bool, SketchError> {
+        let spline = self.spline_mut(id)?;
+        if spline.kind != SketchSplineKind::Control {
+            return Err(SketchError::Definition(format!(
+                "sketch spline {id:?}: expected a control-vertex spline for polygon visibility"
+            )));
+        }
+        let changed = spline.polygon_visible != visible;
+        spline.polygon_visible = visible;
+        Ok(changed)
+    }
+
+    /// Return `(spline_id, polygon_visible)` when `id` is a control-vertex 2D spline or one of its
+    /// defining control vertices.
+    pub fn cv_spline_info(&self, id: SketchEntityId) -> Option<(SketchEntityId, bool)> {
+        if let Ok(spline) = self.spline(id) {
+            return (spline.kind() == SketchSplineKind::Control)
+                .then_some((spline.id(), spline.polygon_visible()));
+        }
+        self.splines.iter().find_map(|spline| {
+            (spline.kind() == SketchSplineKind::Control && spline.points().contains(&id))
+                .then_some((spline.id(), spline.polygon_visible()))
+        })
+    }
+
     /// Deactivate an active handle at `(parent, fit_index)`; example: `sketch.remove_spline_handle(parent, 1)?`.
     pub fn remove_spline_handle(
         &mut self,

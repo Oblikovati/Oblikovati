@@ -303,10 +303,48 @@ fn interpolation_spline_curve_and_fit_point_context_menus_expose_and_apply_splin
     );
     assert!(pt_rows_active.iter().any(|r| r.label == "Reset Handle"));
 
-    // Converting to CV removes interpolation-only Close Spline from curve menu.
+    // Converting to CV replaces interpolation-only rows with CV spline rows.
     rt.workspace_mut().select_sketch_entity(spline_id, false);
     rt.start_command("Sketch.SplineConvertToCV")
         .expect("convert to CV");
-    let cv_labels: Vec<String> = rt.sketch_item_rows().into_iter().map(|r| r.label).collect();
-    assert!(!cv_labels.contains(&"Close Spline".to_owned()));
+    let cv_rows = rt.sketch_item_rows();
+    let cv_labels: Vec<&str> = cv_rows.iter().map(|r| r.label.as_str()).collect();
+    assert!(!cv_labels.contains(&"Close Spline"));
+    for expected in [
+        "Insert Vertex",
+        "Convert to Interpolation",
+        "Close Loop",
+        "Polygon Visibility",
+    ] {
+        assert!(
+            cv_labels.contains(&expected),
+            "missing {expected} in {cv_labels:?}"
+        );
+    }
+    assert!(
+        cv_rows
+            .iter()
+            .any(|r| r.label == "Polygon Visibility" && r.checked)
+    );
+
+    // Toggling Polygon Visibility unchecks the menu item and is undoable.
+    rt.start_command("Sketch.SplinePolygonVisibility")
+        .expect("toggle polygon visibility");
+    let cv_rows_hidden = rt.sketch_item_rows();
+    assert!(
+        cv_rows_hidden
+            .iter()
+            .any(|r| r.label == "Polygon Visibility" && !r.checked)
+    );
+
+    // Converting back to interpolation restores Close Spline.
+    rt.start_command("Sketch.SplineConvertToInterpolation")
+        .expect("convert back to interpolation");
+    let interp_labels: Vec<String> = rt.sketch_item_rows().into_iter().map(|r| r.label).collect();
+    assert!(interp_labels.contains(&"Close Spline".to_owned()));
+
+    // Control Vertex Spline tool opens with the "Select first point" status prompt.
+    rt.start_command("Sketch.Spline.ControlVertex")
+        .expect("start CV spline");
+    assert_eq!(rt.status_message(), "Select first point");
 }
