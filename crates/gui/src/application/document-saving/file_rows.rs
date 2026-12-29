@@ -15,16 +15,23 @@ const TILE_HEIGHT: f32 = 44.;
 const PICTURE_IN_ROW: f32 = 40.;
 const CELL_GAP: f32 = 4.;
 
+pub(in super::super) fn size_heading_label(size_order_descending: Option<bool>) -> &'static str {
+    match size_order_descending {
+        Some(true) => "Size v",
+        Some(false) => "Size ^",
+        None => "Size",
+    }
+}
+
 /// True when a press landed on the Size heading.
-pub(in super::super) fn details_heading(ui: &Ui) -> bool {
+pub(in super::super) fn details_heading(ui: &Ui, size_order_descending: Option<bool>) -> bool {
     ui.plain_text("Name");
     ui.same_line_with_pos(DATE_COLUMN);
     ui.plain_text("Date modified");
     ui.same_line_with_pos(TYPE_COLUMN);
     ui.plain_text("Type");
     ui.same_line_with_pos(SIZE_COLUMN);
-    ui.plain_text("Size");
-    ui.is_item_clicked()
+    ui.small_push_button(size_heading_label(size_order_descending))
 }
 pub(in super::super) fn details_row(ui: &Ui, row: &FolderEntry, highlighted: bool) -> RowHit {
     let hit = detail_name(ui, row, highlighted);
@@ -190,4 +197,16 @@ pub(super) fn entry_type(row: &FolderEntry) -> &'static str {
 fn modified_text(row: &FolderEntry) -> String {
     row.modified
         .map_or_else(String::new, crate::application::file_system::timestamp_text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::size_heading_label;
+
+    #[test]
+    fn size_heading_label_reflects_sort_direction() {
+        assert_eq!(size_heading_label(None), "Size");
+        assert_eq!(size_heading_label(Some(true)), "Size v");
+        assert_eq!(size_heading_label(Some(false)), "Size ^");
+    }
 }
