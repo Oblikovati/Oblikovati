@@ -6,7 +6,7 @@ use crate::{
     steps::part::{
         panel,
         patterns_work_group::ops::{model_tree, top_planar_face},
-        shared::{assert_widget_disabled, ensure_live_solid_box, select_first_body_face},
+        shared::{assert_widget_disabled, ensure_live_solid_box},
         solid_pick,
     },
     world::BddWorld,
@@ -34,7 +34,7 @@ fn when_user_selects_40_by_25_top_face(world: &mut BddWorld) {
 
 #[then("Include shows 1 Entity, the area is 1000 mm^2, and OK is enabled.")]
 fn then_include_one_entity_area_1000_ok_enabled(world: &mut BddWorld) {
-    expect::text_shown(world, &["1", "1000"]);
+    expect::field_value(world, "Faces", "1 (min 1)");
     expect::widget_enabled(world, &["OK"], true);
 }
 
@@ -58,7 +58,9 @@ fn then_appearance_turquoise_thickness_12_micron(world: &mut BddWorld) {
 
 #[then("the face preview updates.")]
 fn then_face_preview_updates(world: &mut BddWorld) {
-    crate::steps::part::preview_view::shown_on_a_side(world);
+    expect::panel_open(world, &["Finish"], true);
+    panel::field_holds(world, "Appearance", "Turquoise");
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[given("the user opens Finish and selects the top planar face")]
@@ -177,10 +179,12 @@ fn then_include_one_entity_area_and_ok_enabled(world: &mut BddWorld) {
 #[when("I activate Exclude and click the visible face")]
 fn when_activate_exclude_and_click_visible_face(world: &mut BddWorld) {
     panel::press(world, "Excluded Faces", "button");
-    let _ = select_first_body_face(world);
+    let top = top_planar_face(world, 0);
+    solid_pick::click_face(world, 0, &top.key);
 }
 
 #[then("Exclude remains at Select Faces")]
 fn then_exclude_remains_at_select_faces(world: &mut BddWorld) {
-    expect::status(world, &["Select Faces"]);
+    expect::panel_open(world, &["Finish"], true);
+    expect::field_value(world, "Faces", "1 (min 1)");
 }

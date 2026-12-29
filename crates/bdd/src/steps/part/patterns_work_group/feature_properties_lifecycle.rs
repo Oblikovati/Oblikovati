@@ -198,14 +198,15 @@ fn import_stl_into_part(world: &mut BddWorld, relative: String) {
     "the user opens Fit Mesh Face, selects a triangular mesh facet and chooses the planar face type"
 )]
 fn open_fit_mesh_face_and_pick_facet(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FitMeshFace");
+    panel::open(world, "Part.FitMeshFace", "Fit Mesh Face");
     select_refs(world, &["mesh/0/facet/0"]);
-    click_part_widget(world, "Plane");
+    panel::choose(world, "Face Type", "Plane");
 }
 
 #[given("a fit of the selected mesh facet has a valid preview in Fit Mesh Face")]
 fn fit_mesh_face_has_valid_preview(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fit Mesh Face");
+    expect::panel_open(world, &["Fit Mesh Face"], true);
+    panel::field_holds(world, "Face Type", "Plane");
 }
 
 #[then("the resulting surface is added to the model")]

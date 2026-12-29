@@ -87,7 +87,7 @@ const ENDS: &[(&str, &str)] = &[
 /// The value of a choice; a field without a value has its default.
 fn chosen<'a>(values: &'a InitialPanelValues, field: &str, default: &'a str) -> &'a str {
     match values.get(field) {
-        Some(PanelValue::Choice(choice)) => choice,
+        Some(PanelValue::Choice(choice)) if !choice.is_empty() => choice,
         _ => default,
     }
 }

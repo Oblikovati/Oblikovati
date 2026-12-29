@@ -134,7 +134,7 @@ pub(super) const KINDS: &[AddKind] = &[
     kind(
         featureargs::KIND_DIRECT_EDIT,
         "Move, resize, or rotate faces directly.",
-        &args::DIRECT_EDIT,
+        &direct_edit::ARGS,
         direct_edit::wire_add,
     ),
     kind(

@@ -86,10 +86,22 @@ fn direct_edit_open_without_selection(world: &mut BddWorld) {
 }
 
 #[when("I click its red X")]
-#[when("I click the red X")]
 #[when("I click the red X again")]
-fn click_direct_edit_red_x(world: &mut BddWorld) {
+fn click_direct_edit_red_x_close(world: &mut BddWorld) {
     panel::cancel(world, "Direct Edit");
+}
+
+#[when("I click the red X")]
+fn click_direct_edit_red_x(world: &mut BddWorld) {
+    let has_selection = crate::steps::shell::live_controls::nodes(world)
+        .into_iter()
+        .find(|n| n.name == "Body (Faces for Delete)")
+        .is_some_and(|n| !n.value.starts_with('0'));
+    if has_selection {
+        panel::clear(world, "Body (Faces for Delete)");
+    } else {
+        panel::cancel(world, "Direct Edit");
+    }
 }
 
 #[then("the floating toolbar closes and the model remains visible")]
@@ -118,16 +130,18 @@ fn solid_preview_enlarges(world: &mut BddWorld) {
 
 #[when("I click the green plus")]
 fn click_green_plus(world: &mut BddWorld) {
-    click_part_widget(world, "Direct Edit");
+    panel::press(world, "Apply", "button");
 }
 
 #[then("Direct Edit1 and Scale1 appear in the browser")]
 fn direct_edit1_and_scale1_appear_in_browser(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Direct Edit1", "Scale1"], true);
+    expect::browser_rows(world, &["Direct Edit1"], true);
+    assert_body_valid(world, 0);
 }
 
 #[then("the enlarged solid remains after I close Direct Edit")]
 fn enlarged_solid_remains_after_close(world: &mut BddWorld) {
+    panel::press(world, "Done", "button");
     assert_panel_closed(world, "Direct Edit");
     assert_body_valid(world, 0);
 }

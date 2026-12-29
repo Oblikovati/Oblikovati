@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared black-box Part helpers and deduplicated cross-suite Solid-Model steps (#4305).
 
-use crate::{
-    a11y::collect_accessible_text, steps::shell::capture_and_verify_vulkan_frame, world::BddWorld,
-};
+use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::then;
 use oblikovati_api::{
     json::{EmptyObject, JsonValue},
@@ -161,18 +159,6 @@ fn poll_widget_enabled(world: &BddWorld, label: &str, expected: bool) -> Option<
         std::thread::sleep(std::time::Duration::from_millis(25));
     }
     world.find_widget(label).ok().map(|n| n.enabled).or(last)
-}
-
-/// Assert that `needle` does not appear in the live accessible UI text.
-pub(super) fn assert_text_absent(world: &BddWorld, needle: &str) {
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let text = collect_accessible_text(&nodes);
-    assert!(
-        !text
-            .to_ascii_lowercase()
-            .contains(&needle.to_ascii_lowercase()),
-        "expected UI text NOT to contain {needle:?}, got: {text:?}"
-    );
 }
 
 /// Assert an accessible dialog or panel title is no longer present in live AccessKit.

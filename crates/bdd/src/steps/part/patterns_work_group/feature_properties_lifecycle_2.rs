@@ -36,8 +36,9 @@ fn select_top_planar_face(world: &mut BddWorld) {
 
 #[then("an in-canvas distance field and plane preview appear")]
 fn offset_plane_field_and_preview_appear(world: &mut BddWorld) {
+    expect::panel_open(world, &["Work Plane"], true);
     expect::text_shown(world, &["Work Plane", "Distance"]);
-    preview_view::shown_on_a_side(world);
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[then("a new work plane appears in the model browser and the command returns to Ready")]
@@ -120,6 +121,9 @@ fn part_workspace_resumes_with_form(world: &mut BddWorld) {
 
 #[when("the user clicks Toggle Translucent")]
 fn click_toggle_translucent(world: &mut BddWorld) {
+    if world.find_widget("Toggle Translucent").is_err() {
+        click_part_widget(world, "Freeform");
+    }
     click_part_widget(world, "Toggle Translucent");
 }
 

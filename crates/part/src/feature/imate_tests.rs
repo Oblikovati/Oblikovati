@@ -32,6 +32,7 @@ fn imate_recipe_validates_entity_version_and_matching_list() {
         min_limit_enabled: true,
         min_limit: "2.000 mm".into(),
         matching_list: vec!["CaptureMate".into()],
+        suppressed: false,
     };
     let def = IMateDefinition::from_recipe(valid.clone()).unwrap();
     let resolved = def.resolve().unwrap();

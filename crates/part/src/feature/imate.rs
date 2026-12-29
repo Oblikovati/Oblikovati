@@ -173,6 +173,8 @@ pub struct IMateRecipe {
     pub min_limit: String,
     #[serde(default)]
     pub matching_list: Vec<String>,
+    #[serde(default)]
+    pub suppressed: bool,
 }
 
 /// Validated authored iMate definition.
@@ -238,6 +240,11 @@ impl IMateDefinition {
     /// Return the encoded selected entity key; example: `definition.entity()`.
     pub fn entity(&self) -> &[u8] {
         &self.recipe.entity
+    }
+
+    /// Return whether the iMate is authored as suppressed; example: `definition.suppressed()`.
+    pub fn suppressed(&self) -> bool {
+        self.recipe.suppressed
     }
 
     /// Report every upstream feature read by this iMate definition; example: `definition.reads()`.

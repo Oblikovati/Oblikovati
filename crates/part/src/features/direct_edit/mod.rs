@@ -8,7 +8,7 @@ mod wire_add;
 use self::{edit::apply_edit, panel::FIELDS};
 use crate::{feature::direct_edit::DirectEditOperationKind, features::spec::prelude::*};
 pub(crate) use panel::{panel_request, primary_quantity};
-pub(crate) use wire_add::wire_add;
+pub(crate) use wire_add::{ARGS, wire_add};
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "direct_edit",

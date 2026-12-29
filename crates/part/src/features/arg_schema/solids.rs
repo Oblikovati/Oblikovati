@@ -448,22 +448,6 @@ pub(crate) const SPLIT_SOLID: ArgTable = ArgTable {
     ..NO_ARGS
 };
 
-pub(crate) const DIRECT_EDIT: ArgTable = ArgTable {
-    integer: &["bodyIndex"],
-    number: &["scale"],
-    text: &["distance", "angle", "bodyKey"],
-    list: &[
-        "faceRefs",
-        "translation",
-        "direction",
-        "axisPoint",
-        "axisDir",
-        "base",
-    ],
-    choice: &[("operation", &["move", "rotate", "delete", "scale"])],
-    ..NO_ARGS
-};
-
 pub(crate) const DELETE_FACE: ArgTable = ArgTable {
     boolean: &["heal"],
     list: &["faceRefs"],

@@ -1,219 +1,238 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for iMate authoring and editing (#4305).
+//! Black-box Cucumber steps for iMate authoring and editing (#4305, #4432).
 
 use crate::{
-    steps::part::{
-        patterns_work_group::ops::select_refs,
-        shared::{
-            assert_text_absent, assert_text_visible, assert_widget_visible, click_part_widget,
-            execute_part_command, right_click_part_widget, tap_part_key, type_part_text,
+    steps::{
+        expect,
+        part::{
+            panel,
+            patterns_work_group::ops::{model_tree, top_planar_face},
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
+const CMD: &str = "Manage.IMate";
+const TITLE: &str = "Create iMate";
+
+fn pick_planar_face(world: &mut BddWorld) {
+    let face = top_planar_face(world, 0);
+    panel::pick_faces(world, "Face", &[face.key]);
+}
+
+fn imate_suppressed(world: &mut BddWorld) -> bool {
+    let features = model_tree(world).features.unwrap_or_default();
+    let imate = features
+        .iter()
+        .find(|f| f.name == "iMate:1")
+        .unwrap_or_else(|| panic!("expected iMate:1 in model tree: {features:?}"));
+    imate.suppressed
+}
+
 #[given("Create iMate is displayed")]
 fn create_imate_is_displayed(world: &mut BddWorld) {
-    execute_part_command(world, "Manage.IMate");
-    assert_widget_visible(world, "Create iMate");
+    panel::open(world, CMD, TITLE);
 }
 
 #[when("the visible side face is selected")]
 fn visible_side_face_is_selected(world: &mut BddWorld) {
-    select_refs(world, &["body/0/face/1"]);
+    pick_planar_face(world);
 }
 
 #[then("OK and Apply become available")]
 fn ok_and_apply_become_available(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
-    assert_widget_visible(world, "Apply");
+    expect::widget_enabled(world, &["OK", "Apply"], true);
 }
 
 #[then("an iMates folder containing iMate:1 appears in the model browser.")]
 fn imates_folder_contains_imate1(world: &mut BddWorld) {
-    assert_text_visible(world, "iMate:1");
+    expect::browser_rows(world, &["iMate:1"], true);
 }
 
 #[given("the user creates iMate:1 by selecting a planar side face in Create iMate and accepting")]
 fn user_creates_imate1(world: &mut BddWorld) {
-    select_refs(world, &["body/0/face/1"]);
-    execute_part_command(world, "Manage.IMate");
-    click_part_widget(world, "OK");
+    panel::open(world, CMD, TITLE);
+    pick_planar_face(world);
+    panel::accept(world, TITLE);
+    expect::browser_rows(world, &["iMate:1"], true);
 }
 
 #[when("its edit dialog is opened and its offset is changed to 2 mm and accepted")]
 fn edit_offset_to_2_mm_and_accept(world: &mut BddWorld) {
-    right_click_part_widget(world, "iMate:1");
-    click_part_widget(world, "Properties");
-    click_part_widget(world, "Offset");
-    type_part_text(world, "2 mm");
-    click_part_widget(world, "OK");
+    panel::reopen(world, "iMate:1", TITLE);
+    panel::enter(world, "Offset", "2 mm");
+    panel::accept(world, TITLE);
 }
 
 #[then("reopening the edit dialog displays 2 mm.")]
 fn reopening_displays_2_mm(world: &mut BddWorld) {
-    right_click_part_widget(world, "iMate:1");
-    click_part_widget(world, "Properties");
-    assert_text_visible(world, "2");
+    panel::reopen(world, "iMate:1", TITLE);
+    panel::field_holds(world, "Offset", "2 mm");
 }
 
 #[given("Create iMate is open with a planar side face selected")]
 fn create_imate_open_with_side_face(world: &mut BddWorld) {
-    select_refs(world, &["body/0/face/1"]);
-    execute_part_command(world, "Manage.IMate");
+    panel::open(world, CMD, TITLE);
+    pick_planar_face(world);
 }
 
 #[when("the dialog is expanded")]
 fn dialog_is_expanded(world: &mut BddWorld) {
-    click_part_widget(world, "More");
+    panel::reveal(world, "iMate Names");
 }
 
 #[then("Name, Limits and Matching List controls are displayed")]
 fn name_limits_matching_list_displayed(world: &mut BddWorld) {
-    assert_text_visible(world, "Name");
-    assert_text_visible(world, "Limits");
-    assert_text_visible(world, "Matching List");
+    expect::text_shown(world, &["Limits", "Matching List", "iMate Names"]);
 }
 
 #[then("selecting Matching List displays an empty list with add and ordering controls.")]
 fn matching_list_empty_with_controls(world: &mut BddWorld) {
-    click_part_widget(world, "Matching List");
-    assert_text_visible(world, "Matching List");
+    panel::field_holds(world, "iMate Names", "");
 }
 
 #[given("Edit iMate is open")]
+#[given("iMate:1 is open for editing")]
 fn edit_imate_is_open(world: &mut BddWorld) {
-    right_click_part_widget(world, "iMate:1");
-    click_part_widget(world, "Properties");
-    assert_widget_visible(world, "Edit iMate");
+    panel::reopen(world, "iMate:1", TITLE);
 }
 
 #[when("Motion is selected")]
 fn motion_is_selected(world: &mut BddWorld) {
-    click_part_widget(world, "Motion");
+    panel::choose(world, "Type", "Rotation");
 }
 
 #[then("the dialog displays motion type icons, a Ratio field and Solution icons.")]
 fn motion_controls_displayed(world: &mut BddWorld) {
-    assert_text_visible(world, "Ratio");
-    assert_text_visible(world, "Solution");
+    expect::text_shown(world, &["Rotation", "Ratio", "Solution"]);
 }
 
 #[given("the user edits iMate:1 to offset 2 mm, accepts and reopens it")]
 fn edit_imate1_offset_2mm_accept_reopen(world: &mut BddWorld) {
     edit_offset_to_2_mm_and_accept(world);
-    edit_imate_is_open(world);
+    panel::reopen(world, "iMate:1", TITLE);
 }
 
 #[when("Maximum and Minimum are checked")]
 fn max_and_min_checked(world: &mut BddWorld) {
-    click_part_widget(world, "Maximum");
-    click_part_widget(world, "Minimum");
+    panel::reveal(world, "Minimum");
+    panel::enter(world, "Maximum", "2.000 mm");
+    panel::enter(world, "Minimum", "2.000 mm");
 }
 
 #[then("their fields become enabled and each displays 2.000 mm.")]
 fn limit_fields_enabled_and_display_2_000_mm(world: &mut BddWorld) {
-    assert_text_visible(world, "2.000");
+    panel::field_holds(world, "Maximum", "2.000 mm");
+    panel::field_holds(world, "Minimum", "2.000 mm");
 }
 
 #[given("the user opens Edit iMate and its empty Matching List")]
 fn open_edit_imate_and_empty_matching_list(world: &mut BddWorld) {
-    edit_imate_is_open(world);
-    click_part_widget(world, "Matching List");
+    panel::reopen(world, "iMate:1", TITLE);
+    panel::reveal(world, "iMate Names");
+    panel::field_holds(world, "iMate Names", "");
 }
 
 #[when("the add button is clicked and CaptureMate is typed and committed")]
 fn add_capture_mate(world: &mut BddWorld) {
-    click_part_widget(world, "Add");
-    type_part_text(world, "CaptureMate");
-    tap_part_key(world, "Return");
+    panel::reveal(world, "iMate Names");
+    panel::enter(world, "iMate Names", "CaptureMate");
 }
 
 #[then("CaptureMate appears in the list.")]
 fn capture_mate_appears_in_list(world: &mut BddWorld) {
-    assert_text_visible(world, "CaptureMate");
+    panel::field_holds(world, "iMate Names", "CaptureMate");
 }
 
 #[given("Edit iMate is open on Assembly")]
 fn edit_imate_open_on_assembly(world: &mut BddWorld) {
-    edit_imate_is_open(world);
-    click_part_widget(world, "Assembly");
+    panel::reopen(world, "iMate:1", TITLE);
+    panel::field_holds(world, "Type", "Mate");
 }
 
 #[when("the second type is selected")]
 fn second_assembly_type_selected(world: &mut BddWorld) {
-    click_part_widget(world, "Angle");
+    panel::choose(world, "Type", "Angle");
 }
 
 #[then("an Angle field appears")]
 fn angle_field_appears(world: &mut BddWorld) {
-    assert_text_visible(world, "Angle");
+    expect::text_shown(world, &["Angle"]);
 }
 
 #[when("the third or fourth type is selected")]
 fn third_or_fourth_type_selected(world: &mut BddWorld) {
-    click_part_widget(world, "Tangent");
+    panel::choose(world, "Type", "Tangent");
 }
 
 #[then("the Solution icons change and the dialog requests a selection.")]
 fn solution_changes_and_requests_selection(world: &mut BddWorld) {
-    assert_text_visible(world, "Solution");
-}
-
-#[given("iMate:1 is open for editing")]
-fn imate1_open_for_editing(world: &mut BddWorld) {
-    edit_imate_is_open(world);
+    expect::text_shown(world, &["Tangent", "Solution"]);
 }
 
 #[when("CaptureMate is added to Matching List and Suppress is checked and accepted")]
 fn add_capture_mate_suppress_and_accept(world: &mut BddWorld) {
-    click_part_widget(world, "Matching List");
+    panel::reveal(world, "Suppress");
+    panel::press(world, "Suppress", "check box");
+    expect::widget_checked(world, &["Suppress"], true);
     add_capture_mate(world);
-    click_part_widget(world, "Suppress");
-    click_part_widget(world, "OK");
+    panel::accept(world, TITLE);
 }
 
 #[then("iMate:1 is grayed in the browser")]
 fn imate1_is_grayed_in_browser(world: &mut BddWorld) {
-    assert_text_visible(world, "iMate:1");
+    expect::browser_rows(world, &["iMate:1"], true);
+    assert!(imate_suppressed(world), "expected iMate:1 suppressed");
 }
 
 #[then("reopening shows Suppress checked and CaptureMate in the list")]
 fn reopening_shows_suppress_and_capture_mate(world: &mut BddWorld) {
-    edit_imate_is_open(world);
-    assert_text_visible(world, "Suppress");
-    assert_text_visible(world, "CaptureMate");
+    panel::reopen(world, "iMate:1", TITLE);
+    panel::reveal(world, "Suppress");
+    expect::widget_checked(world, &["Suppress"], true);
+    panel::reveal(world, "iMate Names");
+    panel::field_holds(world, "iMate Names", "CaptureMate");
 }
 
 #[when("Suppress is cleared and accepted")]
 fn suppress_cleared_and_accepted(world: &mut BddWorld) {
-    click_part_widget(world, "Suppress");
-    click_part_widget(world, "OK");
+    panel::cancel(world, TITLE);
+    panel::reopen(world, "iMate:1", TITLE);
+    panel::reveal(world, "Suppress");
+    panel::press(world, "Suppress", "check box");
+    expect::widget_checked(world, &["Suppress"], false);
+    panel::accept(world, TITLE);
 }
 
 #[then("the browser entry returns to its normal appearance.")]
 fn browser_entry_normal_appearance(world: &mut BddWorld) {
-    assert_text_visible(world, "iMate:1");
+    expect::browser_rows(world, &["iMate:1"], true);
+    assert!(!imate_suppressed(world), "expected iMate:1 unsuppressed");
 }
 
 #[given(
     "the user opens Edit iMate, enables limits, adds CaptureMate to Matching List and selects an alternate type"
 )]
 fn exploratory_edits_in_edit_imate(world: &mut BddWorld) {
-    edit_imate_is_open(world);
+    panel::reopen(world, "iMate:1", TITLE);
     max_and_min_checked(world);
-    click_part_widget(world, "Matching List");
     add_capture_mate(world);
+    panel::reveal(world, "Type");
+    panel::choose(world, "Type", "Angle");
 }
 
 #[when("Cancel is clicked and the iMate is reopened")]
 fn cancel_clicked_and_reopened(world: &mut BddWorld) {
-    click_part_widget(world, "Cancel");
-    edit_imate_is_open(world);
+    panel::cancel(world, TITLE);
+    panel::reopen(world, "iMate:1", TITLE);
 }
 
 #[then("the original type is selected, the limits are unchecked and the matching list is empty.")]
 fn original_state_retained_after_cancel(world: &mut BddWorld) {
-    assert_text_absent(world, "CaptureMate");
+    panel::field_holds(world, "Type", "Mate");
+    panel::reveal(world, "iMate Names");
+    panel::field_holds(world, "Maximum", "");
+    panel::field_holds(world, "Minimum", "");
+    panel::field_holds(world, "iMate Names", "");
 }
