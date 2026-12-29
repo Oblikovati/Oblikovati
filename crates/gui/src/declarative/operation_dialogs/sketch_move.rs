@@ -7,6 +7,7 @@ use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_command_core::ApplicationPrompt;
+use std::cell::Cell;
 
 const REJECTION_POPUP: &str = "Move could not be completed";
 const DIM_RELAX_POPUP: &str = "Relax Dimensions";
@@ -100,6 +101,7 @@ const MOVE_WINDOW: &str = "Move";
 #[derive(Default)]
 pub(crate) struct SketchMoveUi {
     dock: DockableState,
+    precise_input: Cell<bool>,
 }
 
 impl DockableWindow for SketchMoveUi {}
@@ -113,14 +115,31 @@ impl SketchMoveUi {
         self.dock.set_open(state.sketch_move.is_some());
     }
 
-    pub(crate) fn draw(&self, ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+    pub(crate) fn set_precise_input(&self, enabled: bool) {
+        self.precise_input.set(enabled);
+    }
+
+    #[cfg(test)]
+    pub(super) fn precise_input_checked(&self) -> bool {
+        self.precise_input.get()
+    }
+
+    pub(crate) fn draw(
+        &self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> Option<bool> {
         let status = state.sketch_move;
-        if let Some(status) = status.filter(|_| self.dock.is_open()) {
-            self.draw_window(ui, state, status, actions);
-        }
+        let toggled = if let Some(status) = status.filter(|_| self.dock.is_open()) {
+            self.draw_window(ui, state, status, actions)
+        } else {
+            None
+        };
         rejected_move_dialog(ui, status, actions);
         dim_relax_dialog(ui, status, actions);
         constraint_removal_dialog(ui, state, status, actions);
+        toggled
     }
 
     fn draw_window(
@@ -129,14 +148,17 @@ impl SketchMoveUi {
         state: &GuiCommandState,
         status: GuiSketchMoveStatus,
         actions: &mut Vec<GuiShellAction>,
-    ) {
-        Self::fit_dockable(ui, MOVE_WINDOW, [1100., 250.], [340., 280.]);
+    ) -> Option<bool> {
+        Self::fit_dockable(ui, MOVE_WINDOW, [1100., 250.], [340., 300.]);
         let mut open = true;
-        Self::dockable_window(ui, MOVE_WINDOW, &mut open)
-            .build(|| draw_body(ui, state, status, actions));
+        let mut toggled = None;
+        Self::dockable_window(ui, MOVE_WINDOW, &mut open).build(|| {
+            toggled = draw_body(ui, state, status, &self.precise_input, actions);
+        });
         if !open {
             actions.push(GuiShellAction::SketchMove(GuiSketchMoveAction::Done));
         }
+        toggled
     }
 }
 
@@ -157,10 +179,26 @@ fn draw_body(
     ui: &Ui,
     state: &GuiCommandState,
     status: GuiSketchMoveStatus,
+    precise_input: &Cell<bool>,
     actions: &mut Vec<GuiShellAction>,
-) {
+) -> Option<bool> {
     ui.plain_text(stage_prompt(status.stage));
     draw_selection_options(ui, status, actions);
+    let toggled = draw_precise_input_row(ui, precise_input);
+    draw_action_buttons(ui, state, actions);
+    draw_policies(ui, status, actions);
+    toggled
+}
+
+fn draw_precise_input_row(ui: &Ui, precise_input: &Cell<bool>) -> Option<bool> {
+    let mut precise = precise_input.get();
+    ui.check_row("Precise Input", &mut precise).then(|| {
+        precise_input.set(precise);
+        precise
+    })
+}
+
+fn draw_action_buttons(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
     let base = GuiShellAction::SketchMove(GuiSketchMoveAction::ChooseBase);
     let disabled = ui.begin_disabled(!base.enabled(state));
     if ui.push_button("Base Point") {
@@ -171,7 +209,6 @@ fn draw_body(
     if ui.push_button("Done") {
         actions.push(GuiShellAction::SketchMove(GuiSketchMoveAction::Done));
     }
-    draw_policies(ui, status, actions);
 }
 
 fn draw_selection_options(ui: &Ui, status: GuiSketchMoveStatus, actions: &mut Vec<GuiShellAction>) {

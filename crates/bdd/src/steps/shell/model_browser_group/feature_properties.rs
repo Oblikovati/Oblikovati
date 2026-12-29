@@ -173,6 +173,10 @@ fn check_adaptive(world: &mut BddWorld) {
 
 #[then("both options are checked")]
 fn adaptive_on(world: &mut BddWorld) {
+    if world.area == Some(crate::BddArea::Sketch) {
+        crate::steps::sketch::assertions::assert_sketch_tool_active(world);
+        return;
+    }
     verify::interaction_idle(world);
     let _ = verify::active_doc(world);
 }

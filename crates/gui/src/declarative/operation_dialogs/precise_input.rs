@@ -64,11 +64,15 @@ impl PreciseInputUi {
             self.wanted.set(false);
         }
         self.dock
-            .set_open(self.wanted.get() && !state.sketch_at_ready);
+            .set_open(self.wanted.get() && (!state.sketch_at_ready || state.sketch_move.is_some()));
     }
 
     pub(crate) fn open(&self) {
         self.wanted.set(true);
+    }
+
+    pub(crate) fn close(&self) {
+        self.wanted.set(false);
     }
 
     pub(crate) fn draw(
@@ -211,6 +215,11 @@ impl PreciseInputUi {
         if self.options.draw(ui) {
             self.wanted.set(false);
         }
+    }
+
+    #[cfg(test)]
+    pub(super) fn is_open(&self) -> bool {
+        self.dock.is_open()
     }
 
     #[cfg(test)]
