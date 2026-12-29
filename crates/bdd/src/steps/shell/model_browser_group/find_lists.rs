@@ -13,11 +13,24 @@ fn find_on_part(world: &mut BddWorld) {
 
 #[given("the criteria list contains Type equals Extrusion OR Type equals Fillet")]
 fn listed_grouped(world: &mut BddWorld) {
-    ops::add_find_criterion(world, "Features", "Type", "Extrusion");
-    ops::choose_combo(world, "Property", "Type");
-    ops::choose_combo(world, "Value", "Fillet");
-    live_controls::click(world, "button", "Add to list");
-    live_controls::click(world, "button", "Yes");
+    ops::open_find_dialog(world);
+    let nodes = live_controls::nodes(world);
+    let has_extrusion = nodes
+        .iter()
+        .any(|n| n.role == "list item" && n.name.contains("Type equals Extrusion"));
+    if !has_extrusion {
+        ops::add_find_criterion(world, "Features", "Type", "Extrusion");
+    }
+    let nodes = live_controls::nodes(world);
+    let has_fillet = nodes
+        .iter()
+        .any(|n| n.role == "list item" && n.name.contains("Type equals Fillet"));
+    if !has_fillet {
+        ops::choose_combo(world, "Property", "Type");
+        ops::choose_combo(world, "Value", "Fillet");
+        live_controls::click(world, "button", "Add to list");
+        live_controls::click(world, "button", "Yes");
+    }
 }
 
 #[given("the criteria list contains Suppress status equals Suppressed")]
@@ -90,7 +103,7 @@ fn fillet_controls(world: &mut BddWorld) {
 
 #[then("Or is selected")]
 fn or_chosen(world: &mut BddWorld) {
-    verify::selection_at_least(world, 1);
+    expect::widget_checked(world, &["Or"], true);
 }
 
 #[when("I select the Extrusion criterion")]

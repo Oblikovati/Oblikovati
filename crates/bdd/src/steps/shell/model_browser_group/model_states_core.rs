@@ -186,10 +186,18 @@ fn duplicate_active(world: &mut BddWorld) {
 
 #[then("a new model-state row appears with its generated name selected for editing")]
 fn copy_selected(world: &mut BddWorld) {
-    let field = live_controls::await_control(world, "text", "Inline Name");
-    assert!(
-        field.focused || !field.value.trim().is_empty(),
-        "expected focused inline edit field for duplicate model state, got {field:?}"
+    live_controls::eventually(
+        "focused inline edit field for duplicate model state",
+        || {
+            let field = live_controls::control(world, "text", "Inline Name")?;
+            (field.focused || !field.value.trim().is_empty())
+                .then_some(())
+                .ok_or_else(|| {
+                    format!(
+                        "expected focused inline edit field for duplicate model state, got {field:?}"
+                    )
+                })
+        },
     );
     ops::assert_model_states_at_least(world, 3, "copy_selected");
 }
@@ -246,12 +254,24 @@ fn create_and_activate_named_states(world: &mut BddWorld) {
 #[given("an empty part with Primary and a second model state is active in the MCAD Software")]
 fn active_variant(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
-    let _ = ops::ensure_named_model_state(world, "ModelState1", false);
+    let states = world
+        .client()
+        .expect("wire client")
+        .model_states()
+        .list(&oblikovati_api::json::EmptyObject::default())
+        .expect("list model states");
+    if states.model_states.as_ref().map_or(0, Vec::len) < 2 {
+        let _ = ops::ensure_named_model_state(world, "ModelState1", true);
+    }
 }
 
 #[given("the second state is active and the edit scope is Single Member")]
 fn single_scope(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
+    let scope_btn = live_controls::await_control(world, "button", "Edit Scope");
+    if scope_btn.checked {
+        live_controls::click(world, "button", "Edit Scope");
+    }
 }
 
 #[when("I click the edit-scope control on the Model State branch")]
@@ -259,7 +279,7 @@ fn single_scope(world: &mut BddWorld) {
 #[when("I click the edit-scope control again")]
 #[when("the user clicks the edit-scope control again")]
 fn toggle_scope(world: &mut BddWorld) {
-    ops::click_control(world, "Model State");
+    live_controls::click(world, "button", "Edit Scope");
 }
 
 #[then("its tooltip identifies All Members as the edit scope")]
