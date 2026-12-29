@@ -389,3 +389,40 @@ fn slot_overall_failure_opens_modal_and_dismiss_restores_tool_prompt() {
     assert!(rt.build_frame_commands().constraint_dialog.is_none());
     assert_eq!(rt.status_message(), "Select start point");
 }
+
+#[test]
+fn failed_constraint_closes_panel_until_cancel_then_escape_returns_ready() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = seed_constrained_line_sketch(&mut rt);
+    rt.start_command("Sketch.Tangent").expect("start tangent");
+    assert!(rt.shell.property_panel().is_open());
+
+    rt.on_panel_commit_err(
+        "sketch constraint \"tangent\" of [1, 2]: expected a new constraint; this one already exists"
+            .into(),
+    );
+    assert_eq!(
+        rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
+        Some(GuiConstraintDialogKind::AlreadyExists)
+    );
+    assert!(
+        !rt.shell.property_panel().is_open(),
+        "tool panel must yield to the modal Create Constraint dialog so Cancel targets the modal"
+    );
+
+    rt.frame.popup_open = true;
+    rt.handle_shell_action(&GuiShellAction::DismissConstraintDialog);
+    assert!(rt.build_frame_commands().constraint_dialog.is_none());
+    assert!(!rt.frame.popup_open);
+    assert!(rt.shell.property_panel().is_open());
+
+    let handled = rt.route_physical_key(
+        oblikovati_viewport::ViewportPhysicalKey::Escape,
+        oblikovati_viewport::ViewportModifiers::default(),
+        true,
+    );
+    assert!(handled);
+    assert_eq!(rt.status_message(), "Ready");
+    assert!(rt.workspace().repl().active_tool().is_none());
+}

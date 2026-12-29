@@ -35,7 +35,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn intercept_physical_key(&mut self, key: ViewportPhysicalKey, pressed: bool) -> bool {
         (pressed && self.try_confirm_panel(key))
             || (!pressed && self.release_view_key(key))
-            || (pressed && key == ViewportPhysicalKey::Escape && self.cancel_trim_menu())
+            || (pressed && key == ViewportPhysicalKey::Escape && self.cancel_popup_escape())
+    }
+
+    fn cancel_popup_escape(&mut self) -> bool {
+        self.cancel_trim_menu() || self.dismiss_constraint_dialog()
     }
 
     /// Enter is OK for the open tool panel. A sketch tool has its own Enter for a typed size, and

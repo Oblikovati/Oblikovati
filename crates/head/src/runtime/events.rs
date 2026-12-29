@@ -179,7 +179,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match self.workspace.repl().active_tool() {
             Some(tool)
                 if !self.shell.property_panel().is_open()
-                    && self.shell.active_shell_panel().is_none() =>
+                    && self.shell.active_shell_panel().is_none()
+                    && self.frame.constraint_dialog.is_none() =>
             {
                 let spec = tool.panel_spec();
                 self.open_tool_panel(spec);
@@ -461,6 +462,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn on_panel_commit_err(&mut self, msg: String) {
         self.status_message = msg.clone();
         self.maybe_open_constraint_dialog_for_error(&msg);
+        if self.frame.constraint_dialog.is_some() {
+            return;
+        }
         // The command line tool of a 3D sketch command has no selection fields, but its panel does.
         let has_own_panel = self.sketch3d_panels.active_panel().is_some();
         if !has_own_panel && let Some(spec) = self.active_tool_panel_spec() {

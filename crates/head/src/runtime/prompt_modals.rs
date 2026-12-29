@@ -83,6 +83,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(dialog) = self.frame.constraint_dialog.take() else {
             return false;
         };
+        self.frame.popup_open = false;
         if let Some(command) = self.active_sketch_tool() {
             if matches!(
                 dialog.kind,
@@ -212,6 +213,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         if !suppressed {
             self.frame.constraint_dialog = Some(GuiConstraintDialogState { kind });
+            self.shell.close_property_panel();
         }
     }
 
