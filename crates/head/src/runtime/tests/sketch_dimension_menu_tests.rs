@@ -53,6 +53,7 @@ fn the_right_button_chooses_what_the_active_tool_measures() {
         ("Aligned", true),
         ("Vertical", false),
         ("Horizontal", false),
+        ("Edit Dimension", true),
     ];
     assert_eq!(labels(&rt), offered.map(|(name, on)| (name.to_owned(), on)));
     choose(&mut rt, "Vertical");
@@ -62,6 +63,27 @@ fn the_right_button_chooses_what_the_active_tool_measures() {
     assert_eq!(rows.len(), 1, "{}", rt.status_message());
     assert_eq!(rows[0]["orientation"], "vertical");
     assert!((rows[0]["value"].as_f64().unwrap() - 4.0).abs() < 1e-6);
+}
+
+/// Dimension-aligned-16: the row is the document setting, and the tool keeps its line.
+#[test]
+fn edit_dimension_decides_if_the_value_editor_opens() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = dimension_of_a_sloping_line();
+    let prompt = rt.status_message().to_owned();
+    let free = pixel(&rt, [-2.0, -2.0]);
+    right_click(&mut rt, free);
+    choose(&mut rt, "Edit Dimension");
+    let settings = rt.active_sketch_settings().expect("part settings");
+    assert!(!settings.edit_dimensions_when_created);
+    assert_eq!(rt.status_message(), prompt);
+    close_menu(&mut rt);
+    right_click(&mut rt, free);
+    assert!(labels(&rt).contains(&("Edit Dimension".to_owned(), false)));
+    choose(&mut rt, "Edit Dimension");
+    close_menu(&mut rt);
+    press(&mut rt, &[ViewportPhysicalKey::Enter]);
+    assert_eq!(dimensions(&mut rt).len(), 1, "{}", rt.status_message());
 }
 
 #[test]
