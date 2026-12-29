@@ -92,11 +92,11 @@ mod feature {
 pub use codec::{LegacySketchCandidate, RestoredDocumentSketches, SketchCodec};
 pub use document_sketch::{
     DocumentSketchId, DocumentSketches, PlacedSketch, SketchAxisResolver, SketchFrameOrigin,
-    SketchFrameTopologyOrigin, SketchImage, SketchPlacement, SketchPlaneLookupError,
-    SketchPlaneResolver, SketchReadinessError, SketchSolveDiagnostics, WorkPlaneOrigin,
-    WrappedCylinderPlacement,
+    SketchFrameTopologyOrigin, SketchImage, SketchMeasureItem, SketchPlacement,
+    SketchPlaneLookupError, SketchPlaneResolver, SketchReadinessError, SketchSolveDiagnostics,
+    WorkPlaneOrigin, WrappedCylinderPlacement,
 };
-pub use kernel::{SketchKernelService, SketchMeasurePick};
+pub use kernel::SketchKernelService;
 pub use reservations::SketchDimensionNameReservations;
 pub use sketch::{
     OwnedSketchGeometry, Sketch2D, SketchEntityId, SketchError, SketchPlane, SketchPlaneOptions,
