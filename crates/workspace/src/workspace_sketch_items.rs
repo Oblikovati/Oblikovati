@@ -194,6 +194,27 @@ impl<F: DocumentFiles> Workspace<F> {
         }
         ids
     }
+
+    /// Highest entity ID of a standalone point in the open 2D sketch, if any.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert_eq!(Workspace::new(MemoryDocumentFiles::default()).newest_sketch_point_id(), None);
+    /// ```
+    pub fn newest_sketch_point_id(&self) -> Option<u64> {
+        let sketch = self.edited_geometry()?;
+        sketch
+            .points()
+            .iter()
+            .filter(|point| {
+                sketch
+                    .entity_kind(point.id)
+                    .is_ok_and(|kind| kind == SKETCH_ENTITY_POINT)
+            })
+            .map(|point| point.id.0)
+            .max()
+    }
 }
 
 fn entity_anchor_ids(sketch: &Sketch2D, eid: SketchEntityId) -> Vec<u64> {

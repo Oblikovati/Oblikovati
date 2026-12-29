@@ -3,12 +3,15 @@
 //! The cue beside a click names the selected item, and its list selects the others (#4430).
 
 use super::{
+    call_wire,
     sketch_annotation_tests::dimensioned_line,
     sketch_marks_tests::{center, mark, marked_line},
-    sketch_tool_input_tests::{Runtime, click, frame, press},
+    sketch_tool_input_tests::{Runtime, click, frame, open_sketch, press},
 };
+use oblikovati_api::wire::METHOD_SKETCH_ADD_ENTITY;
 use oblikovati_gui::{GuiPickCueChoice, GuiShellAction, GuiSketchPickCue};
 use oblikovati_viewport::ViewportPhysicalKey;
+use serde_json::json;
 
 fn cue(rt: &Runtime) -> Option<GuiSketchPickCue> {
     rt.build_frame_commands().sketch_pick_cue
@@ -151,4 +154,24 @@ fn clicking_line_midpoint_names_middle_point_and_escape_clears_endpoint_pick_fir
     );
     rt.escape_active_interaction();
     assert_eq!(rt.status_message(), "Ready");
+}
+
+#[test]
+fn escape_after_placing_sketch_point_emits_point_pick_cue_and_cancel_without_point_does_not() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Point").expect("point tool");
+    frame(&mut rt);
+    rt.escape_active_interaction();
+    assert_eq!(cue(&rt), None, "cancel without placement emits no cue");
+
+    rt.start_command("Sketch.Point").expect("point tool");
+    frame(&mut rt);
+    let point = json!({"sketchIndex": 0, "kind": "point", "points": [[1.0, 2.0]]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, point);
+    rt.escape_active_interaction();
+    let shown = cue(&rt).expect("point pick cue after escape");
+    assert_eq!(shown.candidates[shown.active], "1. Point (Sketch1)");
+    rt.escape_active_interaction();
+    assert_eq!(cue(&rt), None, "second escape clears selection and cue");
 }

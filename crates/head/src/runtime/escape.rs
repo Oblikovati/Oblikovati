@@ -24,6 +24,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         self.clear_navigation_mode();
+        self.escape_command_line_with_cues();
+    }
+
+    fn escape_command_line_with_cues(&mut self) {
+        let was_point_tool = self.active_sketch_tool().as_deref() == Some("Sketch.Point");
         let res = self.workspace.escape_command_line();
         self.restart_table_panel();
         self.show_panel_after_escape();
@@ -32,6 +37,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } else {
             res.prompt
         };
+        if was_point_tool {
+            self.note_placed_point_pick_cue();
+        }
     }
 
     fn clear_navigation_mode(&mut self) {
