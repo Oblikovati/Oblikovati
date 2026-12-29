@@ -6,6 +6,7 @@ use super::arc_draw::Side;
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -67,7 +68,8 @@ fn arc_161_2(world: &mut BddWorld) {
 
 #[then("the arc disappears and 156 dimensions are needed")]
 fn gone_156(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
+    expect::dimensions_needed(world, 156);
 }
 
 #[given("the sketch is Ready with 161 dimensions needed")]

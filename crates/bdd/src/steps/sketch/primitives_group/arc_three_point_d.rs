@@ -7,6 +7,7 @@ use super::common;
 use super::rect_tool::keys;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -129,7 +130,8 @@ fn four_return(world: &mut BddWorld) {
 
 #[then("Select end of arc is shown and no new arc is visible")]
 fn end_again(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::status(world, &["Select end of arc"]);
+    trace::is_unchanged(world);
 }
 
 #[then("Ready returns with 9 dimensions needed and earlier geometry retained")]

@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::trace;
 use crate::steps::sketch::{
     assertions,
     pick::{self, Target},
@@ -28,7 +29,7 @@ fn cancel_unplaced_point(world: &mut BddWorld) {
 
 #[then("no new point marker is visible")]
 fn no_marker_after_cancel(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::is_unchanged(world);
 }
 
 #[then("the menu closes and Ready remains displayed")]
@@ -63,7 +64,7 @@ fn ready_with_menu_2(world: &mut BddWorld) {
 
 #[then("no new point marker is retained")]
 fn no_new_point(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::is_unchanged(world);
 }
 
 #[then("the Ready-state menu closes")]
@@ -83,7 +84,7 @@ fn center_point_cross_visible(world: &mut BddWorld) {
 
 #[then("the point cross disappears")]
 fn cross_gone(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
 }
 
 #[then("the point cross returns at its prior visible location")]
@@ -115,7 +116,7 @@ fn click_two(world: &mut BddWorld) {
 
 #[then("both dot-style markers appear")]
 fn both_dots(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::newest_point_is_cross(world, false);
 }
 
 #[then("Point remains available after each placement")]
@@ -142,7 +143,7 @@ fn convert_first(world: &mut BddWorld) {
 #[then("its selected marker is a cross")]
 #[then("the point is a Center Point again")]
 fn first_is_cross(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::newest_point_is_cross(world, true);
 }
 
 #[then("reopening its context menu shows Center Point checked")]
@@ -159,7 +160,7 @@ fn choose_again(world: &mut BddWorld) {
 #[then("the first point returns to a dot marker")]
 #[then("the point returns to its dot marker")]
 fn first_is_dot(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::newest_point_is_cross(world, false);
 }
 
 #[then("the separate point retains its dot marker at its displayed location")]

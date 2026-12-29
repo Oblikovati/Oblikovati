@@ -10,6 +10,7 @@ use super::super::{
 use super::{common, rect_tool};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -139,7 +140,7 @@ fn typed_rows_with_comma(world: &mut BddWorld) {
 #[then("its center is the sketch origin")]
 #[then("its center remains at the sketch origin")]
 fn center_is_origin(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_center(world, "arc", [0.0, 0.0]);
 }
 
 #[when("the user starts General Dimension and selects the arc radius")]

@@ -4,6 +4,7 @@
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::pick;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -41,7 +42,7 @@ fn click_and_escape(world: &mut BddWorld) {
 
 #[then("a center point remains at that location")]
 fn center_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::newest_point_is_cross(world, true);
 }
 
 #[then("existing regular points retain their dot-style type")]
