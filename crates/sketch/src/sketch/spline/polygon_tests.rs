@@ -57,3 +57,22 @@ fn a_vertex_of_a_second_visible_polygon_stays() {
     sketch.set_spline_polygon_visible(OTHER, false).unwrap();
     assert_eq!(sketch.hidden_control_vertices().len(), 1);
 }
+
+/// The curve of the three vertices has its highest place at (1, 0.5).
+#[test]
+fn the_nearer_one_of_a_vertex_and_its_curve_is_first() {
+    let mut sketch = control_spline(false);
+    let first = |sketch: &Sketch2D, at| {
+        let near = SketchKernelService::pick_all_near(sketch, at, 0.6);
+        assert_eq!(near.len(), 2, "{near:?}");
+        near[0].entity
+    };
+    assert_eq!(first(&sketch, [1.0, 0.55]), SPLINE);
+    assert_eq!(first(&sketch, [1.0, 0.95]), id(2));
+
+    // A line goes through the vertex, thus the vertex is also an end of a curve.
+    sketch.add_defining_point(id(4), [1.0, 9.0]).unwrap();
+    sketch.add_line(id(5), [id(2), id(4)]).unwrap();
+    let near = SketchKernelService::pick_all_near(&sketch, [1.0, 0.55], 0.6);
+    assert_eq!(near[0].entity, id(2));
+}

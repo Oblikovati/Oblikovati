@@ -9,16 +9,29 @@ impl Sketch2D {
     /// the curve, and a vertex that another curve uses stays in view with that curve.
     /// Example: `sketch.hidden_control_vertices().contains(&vertex)`.
     pub fn hidden_control_vertices(&self) -> BTreeSet<SketchEntityId> {
-        let splines = self.splines.iter().filter(|spline| hides_vertices(spline));
-        let mut hidden: BTreeSet<_> = splines.clone().flat_map(vertices_off_curve).collect();
-        if hidden.is_empty() {
-            return hidden;
+        self.vertices_only_of(hides_vertices)
+    }
+
+    /// The vertices beside the curve of the control spline `spline` that no other curve uses; an
+    /// entity of another kind has none. Example: `sketch.vertices_beside(spline).len()`.
+    pub(crate) fn vertices_beside(&self, spline: SketchEntityId) -> BTreeSet<SketchEntityId> {
+        self.vertices_only_of(|it| it.id() == spline && it.kind() == SketchSplineKind::Control)
+    }
+
+    fn vertices_only_of(
+        &self,
+        takes: impl Fn(&SketchSpline2D) -> bool,
+    ) -> BTreeSet<SketchEntityId> {
+        let splines = self.splines.iter().filter(|spline| takes(spline));
+        let mut vertices: BTreeSet<_> = splines.clone().flat_map(vertices_off_curve).collect();
+        if vertices.is_empty() {
+            return vertices;
         }
-        let hiding: BTreeSet<_> = splines.map(SketchSpline2D::id).collect();
+        let owners: BTreeSet<_> = splines.map(SketchSpline2D::id).collect();
         let mut shared = BTreeSet::new();
-        self.collect_curve_points(|id| !hiding.contains(&id), true, &mut shared);
-        hidden.retain(|vertex| !shared.contains(vertex));
-        hidden
+        self.collect_curve_points(|id| !owners.contains(&id), true, &mut shared);
+        vertices.retain(|vertex| !shared.contains(vertex));
+        vertices
     }
 }
 

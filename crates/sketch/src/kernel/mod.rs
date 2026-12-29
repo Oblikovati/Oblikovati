@@ -88,7 +88,8 @@ impl SketchKernelService {
 
     /// Each entity at most `radius` away from `query`: first the points and then the curves, and
     /// in each group the nearest one first. The ends and the centers of the curves are points too;
-    /// of the points that a relation holds together, there is only the first one.
+    /// of the points that a relation holds together, there is only the first one. A control vertex
+    /// beside its spline comes after the spline when the spline is nearer.
     ///
     /// # Example
     /// ```
@@ -111,7 +112,13 @@ impl SketchKernelService {
                 near.push(point);
             }
         }
-        near.sort_by(points_first);
+        let behind = vertices_behind_curve(sketch, &near);
+        near.sort_by(|a, b| {
+            let after = |found: &SketchPickWitness| behind.contains(&found.entity);
+            let covered = |found: &SketchPickWitness| found.curve.is_some() || after(found);
+            let order = covered(a).cmp(&covered(b));
+            order.then(a.distance.total_cmp(&b.distance))
+        });
         near
     }
 
@@ -288,6 +295,22 @@ impl SketchKernelService {
 fn points_first(a: &SketchPickWitness, b: &SketchPickWitness) -> std::cmp::Ordering {
     let on_curve = a.curve.is_some().cmp(&b.curve.is_some());
     on_curve.then(a.distance.total_cmp(&b.distance))
+}
+
+/// The control vertices that are farther than the curve of their spline. The curve does not go
+/// through them, thus it does not cover them.
+fn vertices_behind_curve(
+    sketch: &Sketch2D,
+    near: &[SketchPickWitness],
+) -> BTreeSet<SketchEntityId> {
+    let curves = near.iter().filter(|found| found.curve.is_some());
+    let behind = curves.flat_map(|curve| {
+        let vertices = sketch.vertices_beside(curve.entity);
+        let far = near.iter().filter(|it| it.distance > curve.distance);
+        let far = far.map(|it| it.entity);
+        far.filter(move |entity| vertices.contains(entity))
+    });
+    behind.collect()
 }
 
 fn entities_near(sketch: &Sketch2D, query: [f64; 2], radius: f64) -> Vec<SketchPickWitness> {

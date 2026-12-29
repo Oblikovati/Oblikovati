@@ -4,11 +4,18 @@
 //! (#4430).
 
 use super::{
-    sketch_tool_input_tests::{Runtime, click, frame, pixel},
+    call_wire,
+    sketch_tool_input_tests::{Runtime, click, entities, frame, open_sketch, pixel, press},
     spline_insert_tests::with_spline,
     viewport_menu_tests::{right_click, rows},
 };
+use oblikovati_api::{
+    types::ORTHOGRAPHIC_PROJECTION,
+    wire::{METHOD_SKETCH_ADD_ENTITY, METHOD_VIEW_SET_CAMERA},
+};
 use oblikovati_gui::{GuiPickCueChoice, GuiShellAction, GuiViewportMenuRow};
+use oblikovati_viewport::ViewportPhysicalKey as Key;
+use serde_json::json;
 
 const END: [f64; 2] = [0.0, 0.0];
 const VERTEX: [f64; 2] = [1.0, 2.0];
@@ -110,4 +117,47 @@ fn a_polygon_does_not_take_the_format_of_a_curve() {
     rt.handle_shell_action(&action);
     let status = rt.status_message();
     assert!(status.contains("always construction geometry"), "{status}");
+}
+
+/// Spline-control-vertex-24a, -25 and -26: a second command starts at the menu of the curve.
+#[test]
+fn the_curve_offers_insert_vertex_again_after_an_insertion() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let spline = json!({
+        "sketchIndex": 0, "kind": "controlSpline",
+        "points": [[0.0, 0.0], [-0.6666666667, -1.0], [-0.6666666667, -3.0], [0.0, -4.0]],
+    });
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, spline);
+    frame(&mut rt);
+    zoom_out(&mut rt);
+    // The first insertion puts a vertex a few pixels beside the middle of the curve.
+    for (middle, place) in [
+        ([-0.5, -2.0], [-0.48, -1.552]),
+        ([-0.5, -1.85], [-0.4, -2.8]),
+    ] {
+        let rows = menu_at(&mut rt, middle);
+        let insert = row(&rows, "Insert Vertex").expect("a row Insert Vertex");
+        rt.handle_shell_action(&insert.action);
+        // The window reports the menu until its popup is gone.
+        for _ in 0..6 {
+            frame(&mut rt);
+        }
+        click(&mut rt, place);
+        press(&mut rt, &[Key::Escape]);
+        press(&mut rt, &[Key::Escape]);
+        assert_eq!(rt.status_message(), "Ready");
+    }
+    let spline = &entities(&mut rt, "controlPointSpline")[0];
+    assert_eq!(spline["points"].as_array().map(Vec::len), Some(6));
+}
+
+/// A view that shows more, thus 8 pixels are longer on the sketch.
+fn zoom_out(rt: &mut Runtime) {
+    let view = json!({
+        "eye": [0, 0, 40], "target": [0, 0, 0], "up": [0, 1, 0], "fov": 0.5,
+        "projection": ORTHOGRAPHIC_PROJECTION.0,
+    });
+    call_wire(rt, METHOD_VIEW_SET_CAMERA, view);
+    frame(rt);
 }
