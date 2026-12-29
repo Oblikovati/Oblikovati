@@ -7,7 +7,7 @@ use super::{
     loft, mirror, pattern_fields::BY_POINT, revolve, simplify, source_files::derive_panel,
     spec::InitialPanelValues, sweep, thicken_offset,
 };
-use oblikovati_command_core::{PanelControlSpec, PanelValue};
+use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_parameters::ParameterSheet;
 
 /// The field of the partial chamfer that follows from the other two dimensions.
@@ -229,6 +229,24 @@ fn pattern_shows(field: &str, shown: Shown<'_>) -> bool {
 pub(crate) fn missing_selection(field: &str, values: &InitialPanelValues) -> bool {
     let is_empty = |items: &PanelValue| matches!(items, PanelValue::Selection(s) if s.is_empty());
     values.get(field).is_none_or(is_empty)
+}
+
+/// Tell the panel that a refused selector without an item needs one, thus the view does not keep
+/// the preview of the values before (#4432).
+pub(crate) fn require_item(panel: &mut PropertyPanelSpec, field: &str) {
+    let controls = panel.sections.iter_mut().flat_map(|it| &mut it.controls);
+    for control in controls {
+        if let PanelControlSpec::Selector {
+            id,
+            min_count,
+            selected_count: 0,
+            ..
+        } = control
+            && id == field
+        {
+            *min_count = (*min_count).max(1);
+        }
+    }
 }
 
 /// Why the feature cannot have the value of a field, when the reason needs other fields.
