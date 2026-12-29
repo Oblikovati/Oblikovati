@@ -202,6 +202,7 @@ fn build_circle_loft_doc() -> (PartDocument, PartEvaluationService, FeatureId) {
         placed: None,
         takeoff: None,
         rails: Vec::new(),
+        closed: false,
     };
     let def = SketchLoftDefinition::from_recipe(recipe).unwrap();
     let loft_id = doc

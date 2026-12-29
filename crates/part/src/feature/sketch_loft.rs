@@ -143,6 +143,9 @@ pub struct SketchLoftRecipe {
     pub takeoff: Option<LoftTakeoffCondition>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rails: Vec<SketchLoftRail>,
+    /// The loft goes from the last section back to the first one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub closed: bool,
 }
 
 /// A Loft whose sources are structurally valid and can be resolved for the current Part.
@@ -171,6 +174,7 @@ pub struct ResolvedSketchLoft {
     pub center_line: Option<ResolvedLoftCenterLine>,
     pub placed: Option<SketchLoftPlacedSection>,
     pub takeoff: Option<LoftTakeoffCondition>,
+    pub closed: bool,
 }
 
 impl ResolvedSketchLoft {
@@ -231,6 +235,7 @@ impl SketchLoftDefinition {
             placed: None,
             takeoff: None,
             rails: Vec::new(),
+            closed: false,
         })
     }
 
@@ -254,7 +259,8 @@ impl SketchLoftDefinition {
         }
         loft.with_placed_section(recipe.placed)?
             .with_takeoff(recipe.takeoff)?
-            .with_rails(recipe.rails)
+            .with_rails(recipe.rails)?
+            .with_closed_loop(recipe.closed)
     }
 
     /// Choose the result kind (solid or open surface) over the same sections.
@@ -458,6 +464,7 @@ impl SketchLoftDefinition {
             center_line,
             placed: self.0.placed,
             takeoff: self.0.takeoff,
+            closed: self.0.closed,
         })
     }
 

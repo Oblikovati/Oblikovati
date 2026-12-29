@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A Loft through closed profiles that are not two circles (#4425).
 use super::PartFeatureKind as Kind;
-use super::test_args_fixture::{Fixture, chosen, fixture, selected};
+use super::test_args_fixture::{Fixture, ON, chosen, fixture, selected};
 use crate::feature::part::PartFeatureDefinition as Definition;
 use crate::feature::sketch_loft::{SketchLoftDefinition, SketchLoftSections};
 use oblikovati_command_core::PanelValue;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
+use serde_json::json;
 use std::f64::consts::PI;
 
 fn plane(height: f64) -> SketchPlane {
@@ -117,6 +118,54 @@ fn a_loft_joins_profiles_with_different_curves() {
     let (mut part, sections) = self::part(vec![(0.0, square(1.0)), (2.0, triangle)]);
     part.panel(Kind::Loft, &[sections]);
     assert!(faces(&mut part) >= 6);
+}
+
+/// Four squares around the Y axis, each at a distance of 5 cm from it.
+fn ring() -> (Fixture, (&'static str, PanelValue)) {
+    let mut part = fixture();
+    let mut picks = Vec::new();
+    for (first, quarter) in (100..).step_by(100).zip(0..4) {
+        let (sin, cos) = (f64::from(quarter) * PI / 2.0).sin_cos();
+        let out = [cos, 0.0, sin];
+        let origin = out.map(|part| 5.0 * part);
+        let plane = SketchPlane::from_directions(origin, out, [0.0, 1.0, 0.0], Default::default());
+        let name = format!("Section {quarter}");
+        let drawn = sketch(first, &square(0.5));
+        let id = part.doc.add_sketch(&name, plane.unwrap(), drawn).unwrap();
+        picks.push(format!("sketch:{}/profile/0", id.0));
+    }
+    (part, ("sections", PanelValue::Selection(picks)))
+}
+
+/// Scenario loft-15 needs the option; the loft refused it (#4432).
+#[test]
+fn a_closed_loop_comes_back_to_the_first_section_and_has_no_caps() {
+    let (mut part, sections) = ring();
+    part.panel(Kind::Loft, &[sections.clone(), ("closed", ON)]);
+    assert_eq!(faces(&mut part), 4);
+    // A smooth ring through four sections is near the ring of a full turn (2 pi R A).
+    let (volume, turned) = (part.volume(), 2.0 * PI * 5.0);
+    assert!((volume - turned).abs() < 0.05 * turned, "{volume}");
+    part.edit_last(json!({ "args": { "surface": true } }))
+        .unwrap();
+    assert_eq!(faces(&mut part), 4);
+    let Definition::SketchLoft(loft) = part.last() else {
+        panic!("expected a loft");
+    };
+    assert!(loft.recipe().closed);
+}
+
+#[test]
+fn a_closed_loop_names_the_sections_that_it_needs() {
+    let (mut part, sections) = part(vec![(0.0, square(1.0)), (3.0, square(0.5))]);
+    let closed = ("closed", ON);
+    part.assert_panel_refused(Kind::Loft, &[sections, closed.clone()], "three sections");
+    let parallel = [0.0, 1.0, 3.0].map(|height| (height, square(1.0)));
+    let (mut part, sections) = self::part(parallel.to_vec());
+    part.assert_panel_refused(Kind::Loft, &[sections, closed.clone()], "around an axis");
+    let circles = vec![(0.0, Shape::Circle(1.0)), (3.0, Shape::Circle(0.5))];
+    let (mut part, sections) = self::part(circles);
+    part.assert_panel_refused(Kind::Loft, &[sections, closed], "Center Line");
 }
 
 #[test]

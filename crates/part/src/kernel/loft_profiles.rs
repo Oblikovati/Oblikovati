@@ -13,6 +13,7 @@ use crate::{
         sketch_prism::profile_extent::resolved_profile_extent,
         sweep::path::{NativePath, build_path},
     },
+    tolerances::DIRECTION_TOL,
 };
 use martensite_tkbrep::topods::{Builder, Shell};
 use martensite_tkoffset::guided_loft::{
@@ -28,7 +29,10 @@ pub(crate) struct ProfileLoftCandidate {
     pub(crate) shape: Shape,
     /// The solid that has the wall and both caps. It names the edges of a surface too.
     pub(crate) solid: Shape,
-    pub(crate) caps: [(u64, Shape); 2],
+    /// The first and the last cap, or none for a closed loop.
+    pub(crate) caps: Vec<(u64, Shape)>,
+    /// The sketches of the first and the last section.
+    pub(crate) ends: [u64; 2],
     /// Each wall face with a sketch and a curve of each section that made it.
     pub(crate) wall: Vec<(Vec<u64>, Shape)>,
     pub(crate) output: SketchLoftOutput,
@@ -41,10 +45,10 @@ struct NativeSection {
     path: NativePath,
 }
 
-/// The solid through the sections, with the first and the last cap.
+/// The solid through the sections, with the first and the last cap. A closed loop has no cap.
 struct SolidLoft {
     solid: Shape,
-    caps: [Shape; 2],
+    caps: Vec<Shape>,
     wall: Vec<(Vec<u64>, Shape)>,
 }
 
@@ -84,13 +88,13 @@ fn build_profile_candidate(
     resolution: PrismResolution,
     achieved: PrismAchievedTolerance,
 ) -> ProfileLoftCandidate {
-    let SolidLoft { solid, caps, wall } = loft;
-    let caps = pair_section_caps(sections, caps);
+    let ends = [0, sections.len() - 1].map(|index| sections[index].sketch);
     ProfileLoftCandidate {
         shape,
-        solid,
-        caps,
-        wall,
+        solid: loft.solid,
+        caps: ends.into_iter().zip(loft.caps).collect(),
+        ends,
+        wall: loft.wall,
         output,
         resolution,
         achieved,
@@ -101,13 +105,6 @@ fn native_sections(
     sections: &[ResolvedLoftProfile<'_>],
 ) -> Result<Vec<NativeSection>, EvaluationFailure> {
     sections.iter().map(native_section).collect()
-}
-
-fn pair_section_caps(sections: &[NativeSection], [start, end]: [Shape; 2]) -> [(u64, Shape); 2] {
-    [
-        (sections[0].sketch, start),
-        (sections[sections.len() - 1].sketch, end),
-    ]
 }
 
 fn loft_resolution(
@@ -128,27 +125,60 @@ fn build_loft_solid(
     input: &ResolvedProfileLoft<'_>,
     limit: f64,
 ) -> Result<SolidLoft, EvaluationFailure> {
+    if input.closed {
+        require_ring(&input.sections)?;
+    }
     if input.rails.is_empty() {
-        solid_loft(sections, limit)
+        solid_loft(sections, input.closed, limit)
     } else {
         guided_solid_loft(sections, &input.sections, &input.rails, limit)
     }
 }
 
+/// Between parallel sections a closed loop goes back through its own material.
+fn require_ring(sections: &[ResolvedLoftProfile<'_>]) -> Result<(), EvaluationFailure> {
+    let normals: Vec<_> = sections.iter().map(|s| s.sketch.plane.normal()).collect();
+    let turn = |normal: &[f64; 3]| {
+        let [a, b] = [normals[0], *normal];
+        (0..3)
+            .map(|i| a[(i + 1) % 3] * b[(i + 2) % 3] - a[(i + 2) % 3] * b[(i + 1) % 3])
+            .fold(0.0, f64::hypot)
+    };
+    if normals.iter().any(|normal| turn(normal) > DIRECTION_TOL) {
+        return Ok(());
+    }
+    let text = "Closed Loop through parallel sections: expected sections around an axis";
+    Err(Phase::Profile.refused(Kind::InvalidInput, Entity::Body, text.into()))
+}
+
 /// Build the checked solid, and find the sources of its faces.
-fn solid_loft(sections: &[NativeSection], tolerance: f64) -> Result<SolidLoft, EvaluationFailure> {
+fn solid_loft(
+    sections: &[NativeSection],
+    closed: bool,
+    tolerance: f64,
+) -> Result<SolidLoft, EvaluationFailure> {
     let mut maker = BRepOffsetAPIThruSections::new(true, false, tolerance);
-    for section in sections {
+    // The builder closes the wall when the last wire is the first one.
+    for section in sections.iter().chain(sections.first().filter(|_| closed)) {
         maker.add_wire(&section.path.wire);
     }
     let solid = maker.shape().cloned();
     let solid = solid.map_err(|cause| native(Phase::Loft, "body through the profiles", cause))?;
     require_body_kind(&solid, true)?;
     crate::kernel::checked_shape::require_geometry(&solid, "loft result")?;
-    let caps = [maker.first_shape(), maker.last_shape()].map(|face| face.as_ref().clone());
+    let caps = end_caps(&maker, closed);
     let wall = wall_history(&mut maker, sections)?;
     verify_faces(&solid, &sources(&caps, &wall))?;
     Ok(SolidLoft { solid, caps, wall })
+}
+
+/// A closed loop has no caps.
+fn end_caps(maker: &BRepOffsetAPIThruSections, closed: bool) -> Vec<Shape> {
+    if closed {
+        return Vec::new();
+    }
+    let caps = [maker.first_shape(), maker.last_shape()];
+    caps.map(|face| face.as_ref().clone()).into()
 }
 
 fn guided_solid_loft(
@@ -167,6 +197,7 @@ fn guided_solid_loft(
     let (caps, wall_faces) = split_guided_faces(&solid, planes, tolerance.max(1e-3))?;
     let wall = guided_wall_lineage(&wall_faces, &caps, sections, tolerance.max(1e-2))?;
     verify_faces(&solid, &sources(&caps, &wall))?;
+    let caps = caps.into();
     Ok(SolidLoft { solid, caps, wall })
 }
 
@@ -225,7 +256,7 @@ fn rail_source<'a>(rail: &ResolvedLoftRail<'a>) -> crate::history::ResolvedDocum
     }
 }
 
-fn sources<'a>(caps: &'a [Shape; 2], wall: &'a [(Vec<u64>, Shape)]) -> Vec<&'a Shape> {
+fn sources<'a>(caps: &'a [Shape], wall: &'a [(Vec<u64>, Shape)]) -> Vec<&'a Shape> {
     caps.iter()
         .chain(wall.iter().map(|(_, face)| face))
         .collect()
@@ -335,7 +366,6 @@ fn result_shape(
             .add(&mut shape, face)
             .map_err(|cause| native(Phase::Loft, "shell of the wall", cause))?;
     }
-    require_body_kind(&shape, false)?;
     crate::kernel::checked_shape::require_geometry(&shape, "loft surface")?;
     Ok(shape)
 }

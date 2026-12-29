@@ -31,7 +31,6 @@ use oblikovati_sketch::DocumentSketchId;
 use serde_json::Value;
 
 const NOT_AVAILABLE: &[&str] = &[
-    "closed",
     "last",
     "mapCurves",
     "crownMode",
@@ -85,6 +84,7 @@ fn build_loft_recipe(
         placed,
         takeoff,
         rails,
+        closed: args.closed,
     })
 }
 
