@@ -55,20 +55,19 @@ pub(super) fn block_instance_row_id(sketch: DocumentSketchId, entity: u64) -> Do
 }
 
 /// Build `(row_id, "Def:Ordinal")` entries for all placed block instances of one 2D sketch.
-pub(super) fn block_instance_entries(
+pub(super) fn block_instance_entries<'a>(
     sketch_id: DocumentSketchId,
-    instances: &[oblikovati_sketch::SketchBlockInstance],
+    instances: impl IntoIterator<Item = (u64, &'a str, Option<u64>)>,
 ) -> Vec<BlockInstanceChildEntry> {
-    let mut per_def: std::collections::BTreeMap<&str, u64> = std::collections::BTreeMap::new();
+    let mut per_def: std::collections::BTreeMap<&'a str, u64> = std::collections::BTreeMap::new();
     instances
-        .iter()
-        .map(|inst| {
-            let def = inst.definition();
+        .into_iter()
+        .map(|(entity_id, def, ordinal)| {
             let next = per_def.entry(def).or_insert(0);
             *next += 1;
-            let ord = inst.ordinal().unwrap_or(*next);
+            let ord = ordinal.unwrap_or(*next);
             (
-                block_instance_row_id(sketch_id, inst.id().0),
+                block_instance_row_id(sketch_id, entity_id),
                 format!("{def}:{ord}"),
             )
         })
@@ -82,17 +81,8 @@ pub(super) fn sketches(
 ) -> Vec<GuiBrowserSketch> {
     let mut rows = Vec::with_capacity(infos.len());
     for (id, info, block_children) in infos {
-        let visible = info.visible;
-        let plane = info.plane.clone();
-        rows.push(GuiBrowserSketch {
-            id,
-            name: info.name.clone(),
-            visible,
-            consumed_by: consumer(&info, features),
-            line_style: line_style(&info),
-            dimensions_shown: true,
-            inspection: Ok(info),
-        });
+        let (visible, plane) = (info.visible, info.plane.clone());
+        rows.push(sketch_row(id, info, features));
         for (child_id, child_name) in block_children {
             rows.push(block_instance_browser_row(
                 child_id,
@@ -105,19 +95,28 @@ pub(super) fn sketches(
     rows
 }
 
+fn sketch_row(
+    id: DocumentSketchId,
+    info: SketchInfo,
+    features: &[GuiBrowserFeature],
+) -> GuiBrowserSketch {
+    GuiBrowserSketch {
+        id,
+        name: info.name.clone(),
+        visible: info.visible,
+        consumed_by: consumer(&info, features),
+        line_style: line_style(&info),
+        dimensions_shown: true,
+        inspection: Ok(info),
+    }
+}
+
 fn block_instance_browser_row(
     id: DocumentSketchId,
     name: &str,
     plane: &str,
     visible: bool,
 ) -> GuiBrowserSketch {
-    let info = SketchInfo {
-        name: name.to_owned(),
-        plane: plane.to_owned(),
-        visible,
-        healthy: true,
-        ..SketchInfo::default()
-    };
     GuiBrowserSketch {
         id,
         name: name.to_owned(),
@@ -125,7 +124,17 @@ fn block_instance_browser_row(
         consumed_by: None,
         line_style: GuiSketchLineStyle::default(),
         dimensions_shown: false,
-        inspection: Ok(info),
+        inspection: Ok(block_instance_sketch_info(name, plane, visible)),
+    }
+}
+
+fn block_instance_sketch_info(name: &str, plane: &str, visible: bool) -> SketchInfo {
+    SketchInfo {
+        name: name.to_owned(),
+        plane: plane.to_owned(),
+        visible,
+        healthy: true,
+        ..SketchInfo::default()
     }
 }
 
