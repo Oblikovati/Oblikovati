@@ -110,6 +110,7 @@ mod sketch_pick_cue;
 mod sketch_preview;
 mod sketch_tool_input;
 mod sketch_typed_sizes;
+mod spline_notice;
 mod surface_shading;
 mod template_catalog;
 #[cfg(test)]

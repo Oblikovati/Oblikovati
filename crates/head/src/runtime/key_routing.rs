@@ -77,7 +77,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.confirm_panel_blocked() {
             return false;
         }
-        self.finish_sheet_points() || self.confirm_open_panel_ok()
+        self.finish_sheet_points() || self.finish_spline_by_key() || self.confirm_open_panel_ok()
     }
 
     fn confirm_panel_blocked(&self) -> bool {

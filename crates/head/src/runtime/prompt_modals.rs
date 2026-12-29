@@ -50,7 +50,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn try_editor_modal_action(&mut self, action: &GuiShellAction) -> bool {
         use GuiShellAction as A;
         match action {
-            A::CloseSheetNotice => self.frame.sheet_notice = None,
+            A::CloseSheetNotice => drop(self.close_sheet_notice()),
             A::StyleEditor(it) => self.style_editor_action(it),
             A::Table(it) => self.table_action(it),
             A::CloseComponentProperties => self.frame.component_properties = None,

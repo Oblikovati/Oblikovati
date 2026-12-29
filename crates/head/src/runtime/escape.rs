@@ -52,7 +52,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// End what waits for an answer before all other work.
     fn escape_question(&mut self) -> bool {
-        self.frame.sheet_notice.take().is_some()
+        self.close_sheet_notice()
             || self.dismiss_constraint_dialog()
             || self.escape_viewport_menu()
             || self.shell.close_temporary_ribbon_group()
