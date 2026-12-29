@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pick what the active Part shows under a view line.
 
-use crate::{
-    DocumentFiles, Workspace, WorkspaceError, workspace_component_pick::ViewSight,
-};
+use crate::{DocumentFiles, Workspace, WorkspaceError, workspace_component_pick::ViewSight};
 use oblikovati_api::wire::ViewportPickedEvent;
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::DocumentId;
