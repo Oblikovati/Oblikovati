@@ -132,9 +132,7 @@ fn set_panel_field(world: &mut BddWorld, label: &str, value: &str) {
         .unwrap_or_else(|| panic!("Sketch.Text: expected {label} input field on screen"));
     let b = field.bounds.expect("field bounds");
     let x = b[0] + 16_i16.min(b[2] / 2);
-    world
-        .click_at([x, b[1] + b[3] / 2])
-        .expect("click field");
+    world.click_at([x, b[1] + b[3] / 2]).expect("click field");
     ops::press_ctrl(world, 'a');
     ops::type_value(world, value);
     ops::tap_key(world, "Tab");
