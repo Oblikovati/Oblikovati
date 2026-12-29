@@ -8,6 +8,7 @@ use super::super::{
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -55,7 +56,7 @@ fn selected_upper_line_highlighted_blue(world: &mut BddWorld) {
 
 #[then("both original slopes remain unchanged")]
 fn both_original_slopes_unchanged(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[given("the two lines have a retained Perpendicular relation")]
@@ -70,7 +71,8 @@ fn move_measure_aside_and_select_both(world: &mut BddWorld) {
 
 #[then("Measure reports an angle of 90.00 degrees and minimum distance of 48.240 mm")]
 fn measure_reports_90_and_48_240(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["90.00"]);
+    measure_tool::reports_parts(world, &["Minimum Distance 48.240 mm"]);
 }
 
 #[given("the user applies Parallel to the upper then lower line and exits the command")]
@@ -113,7 +115,7 @@ fn undo_preceding_parallel(world: &mut BddWorld) {
 
 #[then("both independent segment slopes return")]
 fn independent_segment_slopes_return(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[when("the user invoke Perpendicular, select the first then second segment and press Escape")]
@@ -157,7 +159,8 @@ fn close_measure_and_redo_perpendicular(world: &mut BddWorld) {
 
 #[then("the angle is 90.00 degrees and the committed placement returns")]
 fn measure_90_and_committed_placement_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["90.00"]);
+    trace::came_back(world);
 }
 
 #[given("both independent nonperpendicular lines have Fix relations")]

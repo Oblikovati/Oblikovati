@@ -4,6 +4,7 @@
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::widget_state;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -131,12 +132,15 @@ fn open_setup_curvature_display(world: &mut BddWorld) {
 
 #[then("Curvature Settings shows two graphical sliders near Minimum")]
 fn curvature_settings_two_sliders_near_minimum(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Curvature Settings"], true);
+    expect::text_shown(world, &["Minimum", "Maximum"]);
+    widget_state::slider_count(world, 2);
 }
 
 #[then("no numeric slider readouts are visible and OK and Apply appear disabled")]
 fn no_numeric_readouts_ok_apply_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Curvature Settings"], true);
+    expect::widget_enabled(world, &["OK", "Apply"], false);
 }
 
 #[when("Cancel is used")]

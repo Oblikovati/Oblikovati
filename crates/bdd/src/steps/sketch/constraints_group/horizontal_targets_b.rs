@@ -5,6 +5,7 @@ use super::super::{dimensions_group::round_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::relation_checks;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,14 +21,21 @@ fn expand_prompts(world: &mut BddWorld) {
 
 #[then("four warning-frequency choices are visible with Always show this message selected")]
 fn four_frequency_choices_always_selected(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::offers_four_choices(world);
 }
 
 #[then(
     "the other choices offer once per operation, suppress for this session and suppress permanently"
 )]
 fn other_frequency_choices_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(
+        world,
+        &[
+            "once per operation",
+            "this session",
+            "Do not show this message again",
+        ],
+    );
 }
 
 #[then("the existing glyph and aligned line remain without changing a preference")]

@@ -4,6 +4,7 @@
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::measure_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -81,7 +82,7 @@ fn both_diameters_12(world: &mut BddWorld) {
 
 #[then("center distance is 54.923 mm at displayed precision")]
 fn center_distance_54_923(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["Center Distance 54.923 mm"]);
 }
 
 #[then("minimum and maximum distances are 42.923 mm and 66.923 mm")]
@@ -101,12 +102,13 @@ fn circle_centers_share_x_y(world: &mut BddWorld) {
 
 #[then("their global Z coordinates are -12.949 mm and -67.873 mm")]
 fn circle_centers_z(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["-12.949"]);
+    measure_tool::reports_parts(world, &["-67.873"]);
 }
 
 #[then("both axis endpoints have global X 0.000 mm and Z -40.411 mm")]
 fn axis_endpoints_x_z(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["0.000", "-40.411"]);
 }
 
 #[then("the displayed circle-center midpoint lies on the supporting symmetry line")]

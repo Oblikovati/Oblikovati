@@ -4,6 +4,7 @@
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::relation_checks;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -40,7 +41,7 @@ fn ready_returns_with_accepted_relation(world: &mut BddWorld) {
 
 #[then("the accepted major-axis relation remains")]
 fn accepted_major_axis_relation_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::label_shown(world, "Perpendicular constraint");
 }
 
 #[when("the user undo and redo its creation")]
@@ -50,7 +51,7 @@ fn undo_and_redo_creation(world: &mut BddWorld) {
 
 #[then("four message-frequency choices are visible with Always show this message selected")]
 fn four_message_frequency_choices_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::offers_four_choices(world);
 }
 
 #[when("the user leave that option unchanged and click Cancel then press Escape")]

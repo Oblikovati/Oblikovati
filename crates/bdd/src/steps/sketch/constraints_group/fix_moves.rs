@@ -5,6 +5,7 @@ use super::super::{dimensions_group::round_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::relation_checks;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -16,7 +17,9 @@ fn move_fixed_point_and_base(world: &mut BddWorld) {
 #[then("The MCAD Software asks whether constraints should be removed")]
 #[then("a question offers Yes and No for constraint removal")]
 fn asks_whether_constraints_removed(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Remove constraints"]);
+    expect::widget_enabled(world, &["Yes", "No"], true);
 }
 
 #[when("No is chosen and a distinct destination is specified")]
@@ -26,7 +29,8 @@ fn choose_no_and_distinct_destination(world: &mut BddWorld) {
 
 #[then("The MCAD Software reports that the selected geometry could not be moved")]
 fn reports_geometry_could_not_be_moved(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["could not be moved"]);
 }
 
 #[when("the failure is canceled, Move is closed, and the point is measured")]
@@ -78,7 +82,7 @@ fn expand_move_frequency_dropdown(world: &mut BddWorld) {
 
 #[then("four choices are visible with Always show this message selected")]
 fn move_frequency_four_choices_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::offers_four_choices(world);
 }
 
 #[then("Always is selected in the recorded state")]
@@ -100,7 +104,9 @@ fn choose_yes_for_constraint_removal(world: &mut BddWorld) {
     "the question closes, the visible lock disappears, and a movement preview follows the pointer"
 )]
 fn question_closes_lock_disappears_preview_follows(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::dialog_open(world, false);
+    expect::text_absent(world, &["Fix constraint"]);
+    expect::status(world, &["endpoint"]);
 }
 
 #[when("a distinct destination is selected")]

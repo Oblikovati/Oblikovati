@@ -4,6 +4,8 @@
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::measure_tool;
+use crate::steps::sketch::relation_checks;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -64,12 +66,12 @@ fn measure_p_and_q(world: &mut BddWorld) {
 
 #[then("P is at global 0.000 70.731 62.106 mm")]
 fn p_at_global_70_731(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["0.000, 70.731, 62.106"]);
 }
 
 #[then("Q is at global 0.000 -26.784 62.106 mm")]
 fn q_at_global_neg_26_784(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["0.000, -26.784, 62.106"]);
 }
 
 #[when("the user measures the two axis endpoints")]
@@ -79,17 +81,18 @@ fn measure_two_axis_endpoints(world: &mut BddWorld) {
 
 #[then("both axis endpoints have global Y 21.973 mm")]
 fn axis_endpoints_y_21_973(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["21.973"]);
 }
 
 #[then("their global Z coordinates are 47.277 mm and 19.726 mm")]
 fn axis_endpoints_z_47_277_and_19_726(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["47.277"]);
+    measure_tool::reports_parts(world, &["19.726"]);
 }
 
 #[then("the arithmetic midpoint of P and Q agrees with the supporting axis within 0.001 mm")]
 fn midpoint_p_q_agrees_with_axis(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::points_are_symmetric(world);
 }
 
 #[given("the user applies Fix separately to points P and Q")]
@@ -180,7 +183,8 @@ fn p_then_q_selected_again(world: &mut BddWorld) {
 
 #[then("the duplicate warning appears before another axis click")]
 fn duplicate_warning_before_axis_click(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["already"]);
 }
 
 #[then("Always show this message is selected among four displayed choices")]

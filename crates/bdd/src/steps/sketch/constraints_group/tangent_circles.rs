@@ -5,6 +5,7 @@ use super::super::{dimensions_group::round_tool, measure_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::relation_checks;
 use crate::wait::wait_for;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -57,7 +58,7 @@ fn diameters_are_4095_and_4413(world: &mut BddWorld) {
 
 #[then("both states retain diameters 4.095 mm and 4.413 mm")]
 fn diameters_are_4095_and_4413_2(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::diameters_are(world, [4.095, 4.413]);
 }
 
 #[then("Center Distance is 4.254 mm and Minimum Distance is 0.000 mm")]
@@ -147,7 +148,7 @@ fn escape_and_measure_both_circles(world: &mut BddWorld) {
 
 #[then("the center distance is 4.254 mm at displayed precision")]
 fn center_distance_4254(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["Center Distance 4.254 mm"]);
 }
 
 #[then("the minimum distance is 0.000 mm")]
@@ -288,10 +289,11 @@ fn maximum_distance_7200(world: &mut BddWorld) {
 
 #[then("the displayed centers are (0.000, 17.762, 15.518) and (0.000, 16.749, 18.360) mm")]
 fn displayed_internal_centers(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["0.000, 17.762, 15.518"]);
+    measure_tool::reports_parts(world, &["0.000, 16.749, 18.360"]);
 }
 
 #[then("the radius difference matches center distance at displayed precision")]
 fn radius_difference_matches_center_distance(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::radius_difference_is_center_distance(world);
 }

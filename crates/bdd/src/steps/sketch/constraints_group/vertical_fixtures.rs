@@ -3,7 +3,9 @@
 
 use super::super::dimensions_group::line_tool;
 use super::common;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,12 +28,13 @@ fn vertical_select_rectangle_edge(world: &mut BddWorld) {
 
 #[then("the rectangle visibly reorients")]
 fn rectangle_reorients_vertical(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
 }
 
 #[then("the result remains")]
 fn rectangle_result_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
+    expect::status(world, &["Ready"]);
 }
 
 #[given("the independent oblique line is fixed")]

@@ -5,6 +5,7 @@ use super::super::{dimensions_group::round_tool, measure_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::relation_checks;
 use crate::wait::wait_for;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -80,12 +81,14 @@ fn both_display_3600_and_7200(world: &mut BddWorld) {
 
 #[then("their displayed lengths are respectively 9.240 mm and 22.619 mm")]
 fn lengths_9240_and_22619(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["9.240 mm"]);
+    measure_tool::reports_parts(world, &["22.619 mm"]);
 }
 
 #[then("their displayed angles are respectively 147.06 and 360.00 degrees")]
 fn angles_14706_and_36000(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["147.06"]);
+    measure_tool::reports_parts(world, &["360.00"]);
 }
 
 #[then("their center distance is 9.889 mm")]
@@ -147,12 +150,12 @@ fn paired_glyphs_return_then_disappear(world: &mut BddWorld) {
 
 #[then("all four warning-frequency choices are visible with Always show this message selected")]
 fn all_four_prompt_choices_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::offers_four_choices(world);
 }
 
 #[then("the first-selection prompt precedes Ready")]
 fn first_selection_prompt_precedes_ready(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["Ready"]);
 }
 
 #[then("the existing Equal glyphs and geometry remain")]

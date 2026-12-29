@@ -3,7 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -87,7 +87,8 @@ fn hidden_rectangle_remains(world: &mut BddWorld) {
 
 #[then("red translation and rotation indicators are visible")]
 fn red_translation_and_rotation_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::RED, true);
+    expect::label_shown(world, "Degrees of freedom");
 }
 
 #[then("the red indicators disappear while geometry and constraint glyphs remain visible")]
@@ -97,7 +98,8 @@ fn hidden_geometry_and_glyphs_remain(world: &mut BddWorld) {
 
 #[then("the red indicators return")]
 fn red_indicators_return(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::RED, true);
+    expect::label_shown(world, "Degrees of freedom");
 }
 
 #[then("the status remains 13 dimensions needed")]

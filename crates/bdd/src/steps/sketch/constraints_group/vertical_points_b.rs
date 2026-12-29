@@ -2,7 +2,11 @@
 //! Black-box 2D Sketch `vertical` (vertical_points_b) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::relation_checks;
+use crate::steps::sketch::shared_asserts;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,7 +22,7 @@ fn both_lines_vertical_with_glyphs(world: &mut BddWorld) {
 
 #[then("the command resets its selection prompt after each acceptance")]
 fn prompt_reset_after_each_acceptance(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["first"]);
 }
 
 #[then("Ready retains the aligned lines without their glyphs shown")]
@@ -38,7 +42,8 @@ fn undo_twice_settled(world: &mut BddWorld) {
 
 #[then("glyph display disappears first and the lower oblique form returns next")]
 fn verify_undo_glyphs_then_lower_oblique(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::is_reverted(world);
+    expect::constraint_glyphs(world, false);
 }
 
 #[when("Redo is used twice")]
@@ -48,7 +53,8 @@ fn redo_twice(world: &mut BddWorld) {
 
 #[then("lower alignment returns first and glyph display returns next")]
 fn verify_redo_lower_alignment_then_glyphs(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
+    expect::constraint_glyphs(world, true);
 }
 
 #[given("the user applies Vertical separately to each of the two lines")]
@@ -73,17 +79,19 @@ fn vertical_duplicate_constraint_dialog(world: &mut BddWorld) {
 
 #[then("four frequency choices are shown with Always show this message selected")]
 fn four_frequency_choices_shown_always(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::offers_four_choices(world);
 }
 
 #[then("the first-selection prompt precedes Ready and the two relations remain")]
 fn first_prompt_precedes_ready_two_relations(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["Ready"]);
+    expect::label_shown(world, "Vertical constraint");
 }
 
 #[then("no preference is changed")]
 fn no_duplicate_preference_changed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shared_asserts::assert_sketch_healthy(world);
+    trace::is_unchanged(world);
 }
 
 #[given("the user applies Vertical separately to both lines and shows constraints")]
@@ -113,7 +121,7 @@ fn lower_glyph_disappears_lines_aligned(world: &mut BddWorld) {
 
 #[then("the upper relation remains shown")]
 fn upper_relation_remains_shown(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::label_shown(world, "Vertical constraint");
 }
 
 #[then("the lower glyph returns and then disappears again")]

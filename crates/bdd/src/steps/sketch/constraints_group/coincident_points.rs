@@ -5,6 +5,7 @@ use super::super::pick::{self, Target};
 use super::{coincident_fixtures, common};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::measure_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -97,7 +98,8 @@ fn then_line_joined_to_arc_end(world: &mut BddWorld) {
 
 #[then("the sketch solve does not stall, as it does not for offsets of 1e-8 or 1e-10")]
 fn then_solve_does_not_stall(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::no_dialog_except(world, &[]);
+    expect::status(world, &["Ready"]);
 }
 
 #[given("the point-to-line Coincident relation is retained")]
@@ -119,12 +121,12 @@ fn displayed_span_positions(world: &mut BddWorld) {
 
 #[then("their separation is 17.120 mm")]
 fn displayed_span_separation(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["17.120 mm"]);
 }
 
 #[then("the selected short Curve also measures 17.120 mm")]
 fn measure_short_curve_also(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["Length 17.120 mm"]);
 }
 
 #[then(
