@@ -327,23 +327,34 @@ impl SketchMenuCtx<'_> {
     }
     fn tail_items(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         use crate::application::workspace_layout::browser_view::muted_menu_item;
-        if self.ui.menu_row("Show Input")
-            && let Some(RelatedRow::Origin(place)) = self.state.browser.as_ref().and_then(|b| {
-                crate::application::model_browser::relationships::plane_of_sketch(b, self.row.id)
-            })
-        {
-            view.selected_origin_row = Some(place);
-            let choice = crate::GuiBrowserChoice::Nothing;
-            actions.push(GuiShellAction::BrowserChoice {
-                document: self.state.document.unwrap_or(0),
-                choice,
-            });
+        if self.ui.menu_row("Show Input") {
+            self.select_input_plane(view, actions);
         }
         if self.ui.menu_row("Relationships") {
             view.relationships.request(RelatedRow::Sketch(self.row.id));
         }
         muted_menu_item(self.ui, "Export Sketch As");
         crate::declarative::addin_menu::draw_addin_rows(self.ui, self.state, "sketch", actions);
+    }
+
+    fn select_input_plane(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
+        let Some(RelatedRow::Origin(place)) = self.state.browser.as_ref().and_then(|b| {
+            crate::application::model_browser::relationships::plane_of_sketch(b, self.row.id)
+        }) else {
+            return;
+        };
+        view.selected_origin_row = Some(place);
+        let choice = oblikovati_command_core::OriginItem::ALL
+            .get(place)
+            .copied()
+            .map_or(
+                crate::GuiBrowserChoice::Nothing,
+                crate::GuiBrowserChoice::Origin,
+            );
+        actions.push(GuiShellAction::BrowserChoice {
+            document: self.state.document.unwrap_or(0),
+            choice,
+        });
     }
 }
 fn share_sketch_label(spatial: bool, consumed: bool) -> &'static str {

@@ -17,6 +17,10 @@ fn toggle_joint_browser_menu(world: &mut BddWorld, item: &str) {
     regex = r#"^the user (?:chooses Lock(?: again| from (?:its|the joint's) browser context menu)|enables Lock in the joint context menu)$"#
 )]
 fn when_toggle_lock(world: &mut BddWorld) {
+    if crate::steps::shell::active_document_type(world).as_deref() == Some("part") {
+        crate::steps::shell::live_controls::click_menu_row(world, "Lock");
+        return;
+    }
     toggle_joint_browser_menu(world, "Lock");
 }
 

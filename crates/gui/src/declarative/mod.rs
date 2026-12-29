@@ -50,6 +50,7 @@ mod marking_commands;
 pub(crate) mod measure_panel;
 pub mod model_browser;
 pub(crate) mod model_pick_cue;
+pub(crate) mod model_state_table_dialog;
 pub mod operation_dialogs;
 mod overlay_colors;
 pub mod panel_presets;

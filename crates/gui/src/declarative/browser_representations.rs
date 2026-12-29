@@ -48,6 +48,8 @@ impl<'a> RepresentationRows<'a> {
         let local = self.ui_state.model_state_expansion.take();
         let branch = self.branch_with_id(&label, "Model State", false, local);
         self.model_state_branch_menu(states, active, actions);
+        let scope = &mut self.ui_state.edit_scope_all;
+        super::model_state_table_dialog::draw_edit_scope_control(self.ui, states, scope);
         if let Some(_branch) = branch {
             for member in states.list() {
                 let row = state_row(member, member.id == states.active_id);
@@ -66,10 +68,13 @@ impl<'a> RepresentationRows<'a> {
             return;
         };
         self.new_model_state_submenu(states, active_name, actions);
+        let free = !self.state.transaction_open;
+        if crate::accessibility::menu_item_enabled(self.ui, "Edit Table", free) {
+            self.ui_state.open_model_state_table(states);
+        }
         if self.ui.menu_row("Expand All Children") {
             self.ui_state.model_state_expansion = Some(true);
-        }
-        if self.ui.menu_row("Collapse All Children") {
+        } else if self.ui.menu_row("Collapse All Children") {
             self.ui_state.model_state_expansion = Some(false);
         }
     }
@@ -288,6 +293,8 @@ impl<'a> RepresentationRows<'a> {
         };
         if std::mem::take(&mut rename.focus_next) {
             self.ui.set_keyboard_focus_here();
+        } else {
+            rename.settle_frames = rename.settle_frames.saturating_sub(1);
         }
         let flags = InputTextFlags::AUTO_SELECT_ALL | InputTextFlags::ENTER_RETURNS_TRUE;
         let entered = self

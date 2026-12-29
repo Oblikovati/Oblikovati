@@ -250,7 +250,14 @@ fn consumed_sketch(world: &mut BddWorld) {
 
 #[given("the sketch is hidden and its Dimension Visibility setting is enabled")]
 fn sketch_hidden(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
+    ops::ensure_sketch_row_visible(world);
+    tree::open_menu(world, "Sketch");
+    if live_controls::menu_row(world, "Visibility").is_ok_and(|r| r.checked) {
+        live_controls::click_menu_row(world, "Visibility");
+    } else {
+        ops::tap_key(world, "Escape");
+        live_controls::await_absent(world, "menu", "Menu");
+    }
 }
 
 #[when("I choose Visibility from the sketch row context menu")]
@@ -308,5 +315,9 @@ fn one_checked(world: &mut BddWorld) {
 
 #[then("the sketch and its annotations are hidden again")]
 fn all_hidden(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Sketch", "all_hidden");
+    ops::ensure_sketch_row_visible(world);
+    tree::open_menu(world, "Sketch");
+    live_controls::expect_mark(world, "Visibility", false);
+    ops::tap_key(world, "Escape");
+    live_controls::await_absent(world, "menu", "Menu");
 }

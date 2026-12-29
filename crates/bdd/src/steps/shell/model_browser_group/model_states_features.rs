@@ -241,15 +241,16 @@ fn set_saved_extrusion_suppression(world: &mut BddWorld) {
 
 #[given("the user adds and accepts the Category property column in the model-state table")]
 fn add_saved_category(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
+    super::model_state_table_core::ensure_category_column_saved(world);
 }
 
 #[given("the user sets the active state Category to Prototype and accepts the table")]
 fn set_saved_prototype(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
+    super::model_state_table_core::set_active_category_saved(world, "Prototype");
 }
 
 #[given("the user reopens the model-state table and selects the Properties category")]
 fn reopen_properties_for_fixture(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
+    super::model_state_table_core::open_model_state_table(world);
+    live_controls::click(world, "button", "Properties");
 }

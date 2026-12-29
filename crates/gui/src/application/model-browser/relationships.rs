@@ -302,9 +302,15 @@ impl RelationshipsDialog {
 
 fn browser_choice_action(document: u64, row: RelatedRow) -> GuiShellAction {
     match row {
-        RelatedRow::Origin(_) => GuiShellAction::BrowserChoice {
+        RelatedRow::Origin(place) => GuiShellAction::BrowserChoice {
             document,
-            choice: crate::GuiBrowserChoice::Nothing,
+            choice: oblikovati_command_core::OriginItem::ALL
+                .get(place)
+                .copied()
+                .map_or(
+                    crate::GuiBrowserChoice::Nothing,
+                    crate::GuiBrowserChoice::Origin,
+                ),
         },
         RelatedRow::Sketch(sketch) => GuiShellAction::SelectBrowserSketch {
             document,
