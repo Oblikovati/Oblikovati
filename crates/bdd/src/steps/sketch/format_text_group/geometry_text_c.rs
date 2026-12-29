@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -27,12 +29,14 @@ fn verify_formatted_remains_ready(world: &mut BddWorld) {
 
 #[then("the prior smaller purple glyphs return")]
 fn verify_prior_purple_glyphs(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::RED, false);
+    expect::sketch_has(world, "text", 1);
 }
 
 #[then("the red formatted glyphs return")]
 fn verify_red_glyphs_returned(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::RED, true);
+    trace::came_back(world);
 }
 
 #[then("the solver count remains 47 dimensions needed")]
@@ -64,7 +68,7 @@ fn choose_degree_symbol(world: &mut BddWorld) {
 
 #[then("the editor contains ab followed by degree")]
 fn verify_editor_ab_degree(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "Text", "ab°");
 }
 
 #[then("the canvas retains its prior text until Update")]
@@ -74,7 +78,8 @@ fn verify_canvas_still_ab(world: &mut BddWorld) {
 
 #[then("the degree is included in the on-path rendering")]
 fn verify_degree_rendered(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::sketch_has(world, "text", 1);
+    trace::is_changed(world);
 }
 
 #[given(
@@ -116,7 +121,8 @@ fn select_geometry_text_and_horizontal(world: &mut BddWorld) {
 
 #[then("the empty Geometry-Text editor disables OK and Update")]
 fn verify_empty_disables_ok_update(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::field_value(world, "Text", "");
+    expect::widget_enabled(world, &["OK", "Update"], false);
 }
 
 #[then("Start Angle is unavailable for the selected line")]
@@ -152,7 +158,7 @@ fn verify_glyphs_above_line(world: &mut BddWorld) {
 #[then("the editor content remains ab")]
 #[then("the editor still contains ab")]
 fn verify_editor_contains_ab(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "Text", "ab");
 }
 
 #[given(
@@ -184,7 +190,7 @@ fn select_right_and_update(world: &mut BddWorld) {
 
 #[then("the glyph pair moves toward the opposite endpoint")]
 fn verify_glyph_pair_near_right_end(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
 }
 
 #[given(

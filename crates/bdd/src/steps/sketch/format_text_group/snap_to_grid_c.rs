@@ -89,7 +89,8 @@ fn apply_and_close_document_settings(world: &mut BddWorld) {
 
 #[then("X displays 5.000 mm and Y displays 3.000 mm")]
 fn x_5mm_y_3mm(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "X snap spacing", "5.000 mm");
+    expect::field_value(world, "Y snap spacing", "3.000 mm");
 }
 
 #[then("grid intervals remain 2 snaps per minor and 10 minor lines per major")]
@@ -104,7 +105,8 @@ fn cancel_without_changing(world: &mut BddWorld) {
 
 #[then("the applied unequal spacing remains available for the placement observation")]
 fn unequal_spacing_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "X snap spacing", "5.000 mm");
+    expect::field_value(world, "Y snap spacing", "3.000 mm");
 }
 
 #[given("the reopened Sketch settings retain X spacing 5 mm and Y spacing 3 mm")]
@@ -144,10 +146,12 @@ fn replace_y_1_and_x_1(world: &mut BddWorld) {
 
 #[then("Apply becomes disabled without another warning")]
 fn apply_disabled_without_warning(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_enabled(world, &["Apply"], false);
+    expect::no_dialog_except(world, &["Document Settings"]);
 }
 
 #[then("Document Settings closes and snapping remains off")]
 fn doc_settings_closes_snapping_off(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Document Settings"], false);
+    expect::widget_checked(world, &["Snap to Grid"], false);
 }

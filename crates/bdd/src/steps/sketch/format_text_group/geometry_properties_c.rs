@@ -4,6 +4,11 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::curve_format;
+use crate::steps::sketch::pick;
+use crate::steps::sketch::pick::Side;
+use crate::steps::sketch::pick::Target;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -33,7 +38,8 @@ fn choose_select_from_color_selector(world: &mut BddWorld) {
 
 #[then("the owned Color dialog shows basic and custom color palettes")]
 fn color_dialog_shows_palettes(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Color"], true);
+    expect::text_shown(world, &["Basic colors", "Custom colors"]);
 }
 
 #[when("the user click Define Custom Colors")]
@@ -43,7 +49,13 @@ fn click_define_custom_colors(world: &mut BddWorld) {
 
 #[then("the dialog expands to show the spectrum and HSL and RGB fields")]
 fn dialog_expands_spectrum_hsl_rgb(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Color"], true);
+    expect::field_enabled(world, "Hue", true);
+    expect::field_enabled(world, "Sat", true);
+    expect::field_enabled(world, "Lum", true);
+    expect::field_enabled(world, "Red", true);
+    expect::field_enabled(world, "Green", true);
+    expect::field_enabled(world, "Blue", true);
 }
 
 #[then("the Color dialog closes without accepting a color")]
@@ -71,13 +83,15 @@ fn clear_or_ok_and_clear(world: &mut BddWorld) {
 
 #[then("only that top edge is visibly red among the rectangle edges")]
 fn only_top_edge_visibly_red(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::RED, true);
+    pick::target_has_selection_color(world, Target::Edge(Side::Left), false);
 }
 
 #[then("the top edge is purple again and both rectangles remain")]
 #[then("the top edge returns to purple and both rectangles remain")]
 fn top_edge_purple_again(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::RED, false);
+    expect::sketch_has(world, "line", 8);
 }
 
 #[when("the user expand Format and choose Dashed in its first selector")]
@@ -87,12 +101,13 @@ fn expand_format_and_choose_dashed(world: &mut BddWorld) {
 
 #[then("the top edge is visibly dashed and its other edges are continuous")]
 fn top_edge_visibly_dashed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    curve_format::line_is_broken(world, 0, true);
+    curve_format::line_is_broken(world, 1, false);
 }
 
 #[then("the top edge is continuous again")]
 fn top_edge_continuous_again(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    curve_format::line_is_broken(world, 0, false);
 }
 
 #[when("the user choose 0.61 mm in the Format line-weight selector")]
@@ -107,7 +122,7 @@ fn reopen_format_after_weight(world: &mut BddWorld) {
 
 #[then("the selected edge's weight selector displays 0.61 mm")]
 fn weight_selector_displays_061_mm(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["0.61 mm"]);
 }
 
 #[when("the user clear selection and press Control Z")]
@@ -127,5 +142,5 @@ fn weight_selector_displays_default(world: &mut BddWorld) {
 
 #[then("both rectangles remain")]
 fn both_rectangles_remain(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::sketch_has(world, "line", 8);
 }

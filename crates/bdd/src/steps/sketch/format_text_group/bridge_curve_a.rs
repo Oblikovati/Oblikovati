@@ -3,6 +3,8 @@
 
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::then;
 
@@ -21,7 +23,8 @@ fn prompt_select_second(world: &mut BddWorld) {
 
 #[then("Select second curve remains and no connector is committed")]
 fn prompt_second_no_connector(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["Select second curve"]);
+    trace::is_unchanged(world);
 }
 
 #[then("the arc is highlighted and Select second curve appears")]
@@ -31,7 +34,8 @@ fn arc_highlighted_and_second(world: &mut BddWorld) {
 
 #[then("Select second curve appears and its right endpoint is highlighted")]
 fn second_and_right_endpoint_highlighted(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["Select second curve"]);
+    view_colors::shows(world, view_colors::GREEN, true);
 }
 
 #[then("no connector or error dialog is visible")]
@@ -73,12 +77,13 @@ fn indicator_remains_112(world: &mut BddWorld) {
 
 #[then("the connector disappears and the earlier interpolation shape returns")]
 fn connector_gone_and_shape_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
+    trace::is_reverted(world);
 }
 
 #[then("the connector and changed interpolation shape return")]
 fn connector_and_changed_shape_return(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[then("the MCAD Software returns to Ready and a straight-looking connector spans the gap")]
@@ -94,34 +99,36 @@ fn original_lines_remain(world: &mut BddWorld) {
 #[then("the gap connector disappears")]
 #[then("the connecting curve disappears")]
 fn connector_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
 }
 
 #[then("the gap connector returns")]
 #[then("the connecting curve returns")]
 #[then("the connector returns")]
 fn connector_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[then("Ready appears with a second connector at the opposite endpoints")]
 fn second_connector_appears(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["Ready"]);
+    trace::has_more(world, "spline", 1);
 }
 
 #[then("the earlier connector remains visible")]
 fn earlier_connector_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::keeps_a_point(world);
 }
 
 #[then("only the second connector disappears")]
 fn only_second_connector_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
+    expect::sketch_has(world, "spline", 1);
 }
 
 #[then("the second connector returns")]
 fn second_connector_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[then("generic constraint controls are available")]

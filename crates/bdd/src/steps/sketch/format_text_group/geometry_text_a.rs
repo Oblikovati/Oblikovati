@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -129,7 +131,7 @@ fn press_ctrl_y_three_times(world: &mut BddWorld) {
 
 #[then("those applied states are restored in order")]
 fn verify_redo_order(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[given(
@@ -151,22 +153,27 @@ fn start_and_select_upper_arc(world: &mut BddWorld) {
 
 #[then("the editor is empty with OK and Update disabled")]
 fn verify_empty_disabled_ok_update(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::field_value(world, "Text", "");
+    expect::widget_enabled(world, &["OK", "Update"], false);
 }
 
 #[then("it shows Tahoma size 3.05 mm and purple color")]
 fn verify_default_font_size_color(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Tahoma", "3.05 mm"]);
 }
 
 #[then("it shows offset zero and Stretch 100 and first Direction and first Position")]
 fn verify_default_layout_fields(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Offset", 0.0);
+    panel_checks::number_is(world, "Stretch", 100.0);
+    expect::radio_chosen(world, "Direction 1");
+    expect::radio_chosen(world, "Position 1");
 }
 
 #[then("Start Angle zero is enabled")]
 fn verify_start_angle_zero_enabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Start Angle", 0.0);
+    expect::field_enabled(world, "Start Angle", true);
 }
 
 #[given("an editable sketch and an oblique line without Geometry Text")]
@@ -181,7 +188,9 @@ fn start_and_select_oblique(world: &mut BddWorld) {
 
 #[then("Geometry-Text opens with an empty editor and disabled OK and Update controls")]
 fn verify_empty_dialog_line(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::panel_open(world, &["Geometry-Text"], true);
+    expect::field_value(world, "Text", "");
+    expect::widget_enabled(world, &["OK", "Update"], false);
 }
 
 #[then("Start Angle is disabled for this line path")]

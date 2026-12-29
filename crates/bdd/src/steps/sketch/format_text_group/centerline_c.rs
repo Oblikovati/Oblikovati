@@ -11,6 +11,7 @@ use super::centerline_b::{CENTERLINE, UPPER, size_is_diameter};
 use super::{curve_format, ops};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -68,7 +69,7 @@ fn geometric_constraint_glyphs_disappear(world: &mut BddWorld) {
 
 #[then("the top edge remains visible with its centerline pattern")]
 fn top_edge_remains_visible_centerline(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    curve_format::line_is_broken(world, 0, true);
 }
 
 #[given("the user converts its top edge to Centerline and hides geometric constraint glyphs")]
@@ -92,7 +93,7 @@ fn geometric_constraint_glyphs_become_visible(world: &mut BddWorld) {
 
 #[then("the centerline and rectangle remain in place")]
 fn centerline_and_rectangle_remain_in_place(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[given("`fixtures/cad/centerline/parallel-reference-lines.opd` is open with Sketch1 being edited")]

@@ -4,6 +4,7 @@
 use super::super::splines_ellipse_group::{ellipse_fixture, ellipse_pick};
 use super::{curve_format, ops};
 use crate::steps::expect;
+use crate::steps::sketch::trace;
 use crate::steps::sketch::{assertions, measure_tool, pick::Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -73,7 +74,8 @@ fn ellipse_remains_construction(world: &mut BddWorld) {
 
 #[then("its position and shape remain unchanged")]
 fn ellipse_remains_in_place(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::keeps_a_point(world);
+    expect::sketch_has(world, "ellipse", 1);
 }
 
 #[given("the ellipse is selected and has Construction enabled")]

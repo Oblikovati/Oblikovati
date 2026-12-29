@@ -4,12 +4,14 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("no property assignment is made")]
 fn no_property_assignment_made(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
+    expect::panel_open(world, &["Color"], false);
 }
 
 #[given("the user expands the Format panel")]
@@ -36,7 +38,17 @@ fn color_dropdown_entries_offered(world: &mut BddWorld) {
 
 #[then("the Color dialog shows Basic colors, Custom colors, OK, Cancel and Define Custom Colors")]
 fn color_dialog_basic_controls(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Color"], true);
+    expect::text_shown(
+        world,
+        &[
+            "Basic colors",
+            "Custom colors",
+            "OK",
+            "Cancel",
+            "Define Custom Colors",
+        ],
+    );
 }
 
 #[when("the user expand Define Custom Colors")]
@@ -46,7 +58,8 @@ fn expand_define_custom_colors(world: &mut BddWorld) {
 
 #[then("a color spectrum and luminance slider are displayed")]
 fn color_spectrum_and_luminance_displayed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Color"], true);
+    expect::text_shown(world, &["Hue", "Sat", "Lum"]);
 }
 
 #[then("Hue, Sat, Lum, Red, Green and Blue fields and Add to Custom Colors are available")]
@@ -104,7 +117,8 @@ fn weights_range_3(world: &mut BddWorld) {
 
 #[then("the list is dismissed without selecting a weight")]
 fn weight_list_dismissed_without_selecting(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, false);
+    expect::text_shown(world, &["Default"]);
 }
 
 #[given("the user selects the lower circle and applies Dashed and Red")]
@@ -159,7 +173,7 @@ fn accept_selection_undo_redo_reselect(world: &mut BddWorld) {
 
 #[then("the ribbon displays BORDER with Red color and Default weight")]
 fn ribbon_displays_border_red_default(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["BORDER", "Red", "Default"]);
 }
 
 #[given(

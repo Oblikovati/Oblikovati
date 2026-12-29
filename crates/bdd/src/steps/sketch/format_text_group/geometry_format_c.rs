@@ -4,6 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::measure_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -86,7 +87,7 @@ fn reselect_line_inspect_format(world: &mut BddWorld) {
 
 #[then("the weight is Default and the type remains Dashed")]
 fn weight_default_type_dashed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Default", "Dashed"]);
 }
 
 #[when("the user redo and finally reselect and inspect the line")]
@@ -96,7 +97,7 @@ fn redo_reselect_inspect_line(world: &mut BddWorld) {
 
 #[then("the weight is 0.61 mm and the type remains Dashed")]
 fn weight_061_type_dashed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["0.61 mm", "Dashed"]);
 }
 
 #[given("the user uses Measure to verify the upper line and then closes Measure")]
@@ -131,7 +132,7 @@ fn measure_same_line(world: &mut BddWorld) {
 
 #[then("its displayed length is 43.670 mm at precision 3.123")]
 fn displayed_length_43670(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["43.670 mm"]);
 }
 
 #[given(

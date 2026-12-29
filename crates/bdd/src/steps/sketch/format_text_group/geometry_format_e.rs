@@ -4,12 +4,13 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::widget_state;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("a settled observation confirms no line type dialog is visible")]
 fn settled_no_lt_dialog_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Load Line Type", "Select Line Type"], false);
 }
 
 #[given("the user selects the upper line, applies Dashed and opens Select Line Type through Other")]
@@ -42,7 +43,8 @@ fn selector_shows_lin_files(world: &mut BddWorld) {
 
 #[then("the filename field initially shows acadiso")]
 fn filename_initially_shows_acadiso(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Load Line Type"], true);
+    expect::text_shown(world, &["acadiso"]);
 }
 
 #[then("Load Line Types returns with no available row selected and OK disabled")]
@@ -135,12 +137,13 @@ fn page_select_lt_to_bottom(world: &mut BddWorld) {
 
 #[then("its last row is Double Dash Triple Dot")]
 fn select_lt_last_row_double_dash_triple_dot(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    widget_state::last_list_row_is(world, "Double Dash Triple Dot");
 }
 
 #[then("the current fixture list has no BORDER row")]
 fn select_lt_has_no_border(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Select Line Type"], true);
+    expect::text_absent(world, &["BORDER"]);
 }
 
 #[when("the user clicks Load, browses to the candidate definition file and opens it")]
@@ -155,7 +158,7 @@ fn pages_available_list_to_end(world: &mut BddWorld) {
 
 #[then("the definition inventory extends through ACAD_ISO15W100")]
 fn inventory_extends_through_acad_iso(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["ACAD_ISO15W100"]);
 }
 
 #[then("OK remains disabled because no definition is selected")]

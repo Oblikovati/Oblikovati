@@ -10,7 +10,7 @@ use super::super::{
 use super::centerline_a::{dimension_pair, measure_pair, pair_measures};
 use super::{curve_format, ops};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::relation_checks;
 use crate::{a11y::A11yNode, wait::wait_for, world::BddWorld};
 use cucumber::{given, then, when};
 use std::time::Duration;
@@ -299,7 +299,7 @@ fn click_top_parallel_glyph(world: &mut BddWorld) {
 
 #[then("both related edges are highlighted")]
 fn both_related_edges_highlighted(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::edges_are_green(world, [Side::Top, Side::Bottom]);
 }
 
 #[when("the user clicks the top edge's length dimension text without a modifier")]

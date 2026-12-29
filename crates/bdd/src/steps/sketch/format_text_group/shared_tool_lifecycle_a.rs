@@ -3,8 +3,8 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::trace;
 use crate::steps::sketch::{
-    assertions,
     pick::{self, Target},
     primitives_group::{line_draw, rect_tool},
 };
@@ -102,17 +102,17 @@ fn start_and_place_center_point_arc(world: &mut BddWorld) {
 
 #[then("the accepted straight segment is visible")]
 fn accepted_segment_is_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_new(world, "line", 1);
 }
 
 #[then("the accepted rectangle is visible")]
 fn accepted_rectangle_is_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_new(world, "line", 4);
 }
 
 #[then("the accepted rectangle remains visible")]
 fn accepted_rectangle_remains_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_new(world, "line", 4);
 }
 
 #[then("the accepted circle is visible")]

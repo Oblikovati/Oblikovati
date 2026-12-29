@@ -4,6 +4,9 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::curve_format;
+use crate::steps::sketch::view_colors;
+use crate::steps::sketch::widget_state;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,12 +22,13 @@ fn when_accept_five_checked_diagnostics(world: &mut BddWorld) {
 
 #[then("the first finding is Self-intersecting loop")]
 fn then_first_finding_self_intersecting(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    widget_state::first_finding_is(world, "Self-intersecting loop");
 }
 
 #[then("the bow-tie edges and crossing are highlighted")]
 fn then_bowtie_edges_and_crossing_highlighted(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Highlight Problem"]);
+    view_colors::shows(world, view_colors::GREEN, true);
 }
 
 #[when("the user advances through Examine and Treat")]
@@ -49,7 +53,8 @@ fn when_select_edit_sketch_and_finish(world: &mut BddWorld) {
 
 #[then("an information dialog hands control back to sketch editing")]
 fn then_info_dialog_hands_back_to_sketch(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Sketch Doctor", "OK"]);
 }
 
 #[given(
@@ -76,7 +81,7 @@ fn when_diagnose_again_all_five(world: &mut BddWorld) {
 
 #[then("Self-intersecting loop is still the first finding")]
 fn then_self_intersecting_still_first(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    widget_state::first_finding_is(world, "Self-intersecting loop");
 }
 
 #[given("the user adds a point at the crossing and returns to Ready")]
@@ -98,17 +103,19 @@ fn when_open_diagnosis_only_self_intersecting(world: &mut BddWorld) {
 
 #[then("the returned first finding is Open loop")]
 fn then_returned_first_finding_open_loop(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    widget_state::first_finding_is(world, "Open loop");
 }
 
 #[then("its highlight follows the three remaining profile edges")]
 fn then_highlight_follows_three_edges(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::sketch_has(world, "line", 3);
+    view_colors::shows(world, view_colors::GREEN, true);
 }
 
 #[then("the construction diagonal is excluded from that highlight")]
 fn then_construction_diagonal_excluded(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    curve_format::line_is_broken(world, 3, true);
+    view_colors::shows(world, view_colors::GREEN, true);
 }
 
 #[given("the post-conversion diagnostic selection shows only Self-intersecting loops checked")]
@@ -118,7 +125,7 @@ fn given_only_self_intersecting_checked(world: &mut BddWorld) {
 
 #[then("the resulting tree includes Open loop findings")]
 fn then_resulting_tree_includes_open_loop(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Open loop"]);
 }
 
 #[when("the user undoes and diagnose with all five tests checked")]
@@ -128,7 +135,8 @@ fn when_undo_and_diagnose_all_five(world: &mut BddWorld) {
 
 #[then("the first finding is Self-intersecting loop and all four edges are highlighted")]
 fn then_self_intersecting_and_four_edges(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    widget_state::first_finding_is(world, "Self-intersecting loop");
+    view_colors::shows(world, view_colors::GREEN, true);
 }
 
 #[when("the user cancels then redo and diagnose with all five tests checked")]
@@ -138,7 +146,8 @@ fn when_cancel_redo_diagnose_all_five(world: &mut BddWorld) {
 
 #[then("the first finding is Open loop and three profile edges are highlighted")]
 fn then_open_loop_and_three_edges(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    widget_state::first_finding_is(world, "Open loop");
+    view_colors::shows(world, view_colors::GREEN, true);
 }
 
 #[then("Ready returns with the construction edit retained")]

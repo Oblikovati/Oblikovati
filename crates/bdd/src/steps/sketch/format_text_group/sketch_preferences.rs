@@ -4,6 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -41,7 +42,8 @@ fn close_application_options_without_changes(world: &mut BddWorld) {
 
 #[then("the sketch workspace remains available")]
 fn sketch_workspace_remains_available(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Finish Sketch"]);
+    trace::is_unchanged(world);
 }
 
 #[given(expr = "Axes is checked {word} Sketch preferences")]
@@ -65,7 +67,7 @@ fn uncheck_axes(world: &mut BddWorld) {
 
 #[then("OK and enabled Cancel and Apply controls appear")]
 fn pending_controls(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_enabled(world, &["OK", "Cancel", "Apply"], true);
 }
 
 #[when("the user presses Escape without applying and reopens the Sketch page")]
@@ -141,7 +143,11 @@ fn disable_pointer(world: &mut BddWorld) {
 
 #[then("its coordinate radio controls are disabled")]
 fn pointer_modes_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_enabled(
+        world,
+        &["Cartesian Coordinates", "Polar Coordinates"],
+        false,
+    );
 }
 
 #[then("the dimension coordinate controls remain active")]
@@ -156,7 +162,11 @@ fn disable_dimension(world: &mut BddWorld) {
 
 #[then("its coordinate radio controls are disabled too")]
 fn dimension_modes_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_enabled(
+        world,
+        &["Cartesian Coordinates", "Polar Coordinates"],
+        false,
+    );
 }
 
 #[when("the user clicks Cancel and reopens HUD Settings")]
@@ -166,7 +176,15 @@ fn cancel_and_reopen(world: &mut BddWorld) {
 
 #[then("both input checkboxes are checked again")]
 fn inputs_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(
+        world,
+        &[
+            "Enable Heads-Up Display",
+            "Pointer Input",
+            "Dimension Input",
+        ],
+        true,
+    );
 }
 
 #[then("Pointer Cartesian and Dimension Polar selections are restored")]

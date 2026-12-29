@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,7 +16,7 @@ fn verify_closed_x_remains_ready(world: &mut BddWorld) {
 
 #[then("the applied x is removed")]
 fn verify_x_removed(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
 }
 
 #[then("x returns to the same visible line-path position")]
@@ -41,7 +43,8 @@ fn invoke_and_select_horizontal(world: &mut BddWorld) {
 
 #[then("Geometry-Text opens with an empty editor")]
 fn verify_empty_editor(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::panel_open(world, &["Geometry-Text"], true);
+    expect::field_value(world, "Text", "");
 }
 
 #[when("the user focus the editor and type y")]
@@ -51,7 +54,8 @@ fn focus_and_type_y(world: &mut BddWorld) {
 
 #[then("y appears in the editor and OK and Update become enabled")]
 fn verify_y_in_editor_enabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "Text", "y");
+    expect::widget_enabled(world, &["OK", "Update"], true);
 }
 
 #[then("y is not yet displayed on the line")]
@@ -71,7 +75,7 @@ fn verify_ready_no_y(world: &mut BddWorld) {
 
 #[then("the previously applied x remains")]
 fn verify_x_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::sketch_has(world, "text", 1);
 }
 
 #[given(
@@ -93,7 +97,7 @@ fn replace_start_angle_30(world: &mut BddWorld) {
 
 #[then("the canvas remains at its previous placement")]
 fn verify_canvas_still_angle0(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[then("a moves along the arc toward its top")]
@@ -193,7 +197,8 @@ fn replace_stretch_with_zero_and_tab(world: &mut BddWorld) {
 
 #[then("a warning states that the expression evaluates out of the expected range")]
 fn verify_stretch_warning_modal(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["out of the expected range"]);
 }
 
 #[when("the user acknowledge the warning and correct the selected zero to 1")]
@@ -266,10 +271,13 @@ fn choose_red_color(world: &mut BddWorld) {
 
 #[then("the editor is enlarged and the color swatch is red")]
 fn verify_editor_enlarged_and_red(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Geometry-Text"], true);
+    expect::text_shown(world, &["6.10 mm"]);
+    view_colors::shows(world, view_colors::RED, true);
 }
 
 #[then("the canvas displays the combined larger red emphasized and underlined glyphs")]
 fn verify_canvas_red_bold_italic_underlined(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::RED, true);
+    trace::is_changed(world);
 }
