@@ -287,6 +287,16 @@ pub(super) fn choose(world: &mut BddWorld, field: &str, option: &str) {
     if is_list(world, field) {
         press(world, field, "list item");
         pick_option(world, option);
+        if option != field {
+            let closed = || {
+                let nodes = world.query_widgets().expect("query AccessKit widgets");
+                (!nodes
+                    .iter()
+                    .any(|n| n.role == "list item" && n.name == option))
+                .then_some(())
+            };
+            let _ = wait_for(CONTROL_TIME, closed);
+        }
     } else {
         press(world, option, "radio button");
     }
