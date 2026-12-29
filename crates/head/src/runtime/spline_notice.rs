@@ -15,11 +15,12 @@ pub(super) fn draws_spline(command: &str) -> bool {
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Enter finishes the active spline tool, and the tool starts again for the next spline. The
-    /// tool has no typed size, thus the router gives it no keys.
+    /// tool has no typed size, thus the router gives it no keys. Before the first point, the tool
+    /// has nothing to finish and keeps its prompt.
     pub(super) fn finish_spline_by_key(&mut self) -> bool {
         let tool = self.active_sketch_tool();
         let is_spline = tool.is_some_and(|tool| draws_spline(&tool));
-        if is_spline {
+        if is_spline && !self.sketch_picks("points").is_empty() {
             self.finish_sketch_tool(true);
         }
         is_spline

@@ -156,6 +156,8 @@ fn enter_keeps_the_spline_and_the_tool_asks_for_another_one() {
         press(&mut rt, &[Key::Enter]);
         assert_eq!(point_count(&mut rt, kind), 3, "{command}");
         assert_eq!(rt.status_message(), "Select first point", "{command}");
+        press(&mut rt, &[Key::Enter]);
+        assert_eq!(rt.status_message(), "Select first point", "{command}");
         assert_eq!(active_tool(&rt).as_deref(), Some(command));
     }
 }
