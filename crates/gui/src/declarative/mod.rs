@@ -62,6 +62,7 @@ pub(crate) mod preview_picture;
 pub(crate) mod prompt_frequency;
 pub mod property_panel;
 pub(crate) mod ribbon;
+pub(crate) mod row_room;
 pub(crate) mod select_other;
 mod sheet_box;
 pub(crate) mod sheet_canvas;

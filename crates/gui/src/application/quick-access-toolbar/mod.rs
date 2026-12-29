@@ -3,7 +3,6 @@
 mod catalog_entries;
 mod clear_appearance;
 mod materials;
-mod row_room;
 mod standard_buttons;
 mod standard_commands;
 mod tip_activation;
@@ -99,7 +98,7 @@ pub(crate) struct QuickAccessToolbar {
     open_selection: bool,
     open_materials: bool,
     requests: QuickAccessRequests,
-    room: row_room::RowRoom,
+    room: crate::declarative::row_room::RowRoom,
     /// A right press landed on a command with its own menu, not on the ribbon behind it.
     pub command_took_right_click: bool,
 }
@@ -156,7 +155,7 @@ impl QuickAccessToolbar {
         ui: &Ui,
         selection: &KindSelection,
         (icons, _, state, tips): RowContext<'_>,
-        room: &mut row_room::RowRoom,
+        room: &mut crate::declarative::row_room::RowRoom,
         actions: &mut Vec<GuiShellAction>,
     ) {
         for (index, command) in selection.standard().enumerate() {
@@ -171,7 +170,7 @@ impl QuickAccessToolbar {
         ui: &Ui,
         selection: &KindSelection,
         (icons, catalog, state, tips): RowContext<'_>,
-        room: &mut row_room::RowRoom,
+        room: &mut crate::declarative::row_room::RowRoom,
         actions: &mut Vec<GuiShellAction>,
     ) {
         let mut index = selection.standard().count();

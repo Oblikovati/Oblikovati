@@ -22,6 +22,7 @@ pub mod pattern_window;
 pub mod place_component;
 pub(crate) mod precise_input;
 pub(crate) mod precise_point;
+pub(crate) mod projects;
 pub mod relationship_window;
 mod rows;
 pub mod section_view;
