@@ -2,7 +2,7 @@
 //! The preview of the feature that the open part panel makes or changes (#4432).
 
 use super::{DesktopRuntime, scene_upload};
-use oblikovati_command_core::{PanelValue, ToolLaunchMode};
+use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode};
 use oblikovati_foundation::{DocumentId, Instant};
 use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
 use std::{collections::BTreeMap, time::Duration};
@@ -21,6 +21,7 @@ struct PreviewKey {
 #[derive(Default)]
 pub(super) struct FeaturePreviewState {
     key: Option<PreviewKey>,
+    drawn_for: Option<(DocumentId, String, ToolLaunchMode)>,
     changed_at: Option<Instant>,
     is_stale: bool,
     is_drawn: bool,
@@ -86,15 +87,52 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn draw_feature_preview(&mut self) -> Result<(), String> {
-        let snapshot = self.evaluate_feature_preview();
-        let was_drawn =
-            std::mem::replace(&mut self.frame.feature_preview.is_drawn, snapshot.is_some());
-        if let Some(snapshot) = snapshot {
-            self.show_scene_of(&snapshot);
-        } else if was_drawn {
+        if let Some(snapshot) = self.evaluate_feature_preview() {
+            self.record_drawn_preview(&snapshot);
+            return Ok(());
+        }
+        if self.keeps_preceding_preview() {
+            return Ok(());
+        }
+        let was_drawn = std::mem::replace(&mut self.frame.feature_preview.is_drawn, false);
+        self.frame.feature_preview.drawn_for = None;
+        if was_drawn {
             self.show_accepted_scene()?;
         }
         Ok(())
+    }
+
+    fn record_drawn_preview(&mut self, snapshot: &WorkspaceDisplaySnapshot) {
+        self.frame.feature_preview.is_drawn = true;
+        self.frame.feature_preview.drawn_for = self
+            .frame
+            .feature_preview
+            .key
+            .as_ref()
+            .map(|k| (k.document.0, k.command.clone(), k.mode));
+        self.show_scene_of(snapshot);
+    }
+
+    /// Keep the preceding valid preview visible while the same open panel only has a refused
+    /// field value (for example, Revolve Angle A set to `0` in `revolve-03`).
+    fn keeps_preceding_preview(&self) -> bool {
+        if !self.is_same_drawn_panel() {
+            return false;
+        }
+        self.workspace.repl().active_tool().is_some_and(|tool| {
+            let spec = tool.panel_spec();
+            !spec.refused_fields.is_empty() && selectors_satisfied(&spec)
+        })
+    }
+
+    fn is_same_drawn_panel(&self) -> bool {
+        let state = &self.frame.feature_preview;
+        let (true, Some(key), Some((doc, cmd, mode))) =
+            (state.is_drawn, &state.key, &state.drawn_for)
+        else {
+            return false;
+        };
+        *doc == key.document.0 && cmd == &key.command && *mode == key.mode
     }
 
     fn evaluate_feature_preview(&mut self) -> Option<WorkspaceDisplaySnapshot> {
@@ -126,4 +164,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.last_scene_stamp = None;
         self.sync_display_from_workspace().map(drop)
     }
+}
+
+fn selectors_satisfied(spec: &PropertyPanelSpec) -> bool {
+    spec.sections
+        .iter()
+        .flat_map(|section| &section.controls)
+        .all(|control| match control {
+            PanelControlSpec::Selector {
+                selected_count,
+                min_count,
+                ..
+            } => *selected_count >= *min_count,
+            _ => true,
+        })
 }
