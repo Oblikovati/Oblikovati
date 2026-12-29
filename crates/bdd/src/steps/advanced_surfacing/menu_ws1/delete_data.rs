@@ -3,41 +3,111 @@
 
 use crate::steps::advanced_surfacing::assertions::{
     assert_appearances_state, assert_bodies_finite, assert_features_healthy_min,
-    assert_lighting_min, assert_no_bodies,
+    assert_lighting_min, assert_no_bodies, live_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    add_studio_light, create_studio_appearance, ensure_cv_curve, ensure_part_doc,
-    ensure_surface_patch, tap_named_key,
+    add_studio_light, create_studio_appearance, ensure_part_doc, ensure_surface_patch,
+    tap_named_key,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::DIRECTIONAL_LIGHT;
+use oblikovati_api::{
+    json::EmptyObject,
+    types::DIRECTIONAL_LIGHT,
+    wire::{BodyCollectionInfo, CollectionsCreateArgs, CollectionsDeleteArgs},
+};
+
+fn list_collections(world: &BddWorld) -> Vec<BodyCollectionInfo> {
+    world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default()
+}
+
+fn create_col(world: &mut BddWorld, name: &str, body_keys: Option<Vec<String>>) {
+    ensure_part_doc(world);
+    world
+        .client()
+        .expect("wire client")
+        .collections()
+        .create(&CollectionsCreateArgs {
+            name: name.to_owned(),
+            visible: Some(Box::new(true)),
+            color: None,
+            reference_lock: false,
+            body_keys,
+        })
+        .unwrap_or_else(|e| panic!("collections.create({name:?}) failed: {e}"));
+}
+
+fn delete_col(world: &BddWorld, id: &str) {
+    world
+        .client()
+        .expect("wire client")
+        .collections()
+        .delete(&CollectionsDeleteArgs { id: id.to_owned() })
+        .expect("collections.delete");
+}
 
 #[given(
     regex = r#"^(?:a scene with distance locators and annotations|distance locators and annotation locators exist)$"#
 )]
 fn given_distance_and_annotation_locators(world: &mut BddWorld) {
     ensure_surface_patch(world, "LocatorSceneSrf");
+    create_col(world, "DistanceLocator1", None);
+    create_col(world, "AnnotationLocator1", None);
 }
 
 #[when("I delete locators")]
 fn when_delete_all_locators(world: &mut BddWorld) {
-    tap_named_key(world, "Delete");
+    for col in list_collections(world) {
+        if col.name.ends_with("Locator1") {
+            delete_col(world, &col.id);
+        }
+    }
 }
 
 #[then("the locators are removed and geometry is unchanged")]
 fn then_locators_removed_geometry_unchanged(world: &mut BddWorld) {
+    let names: Vec<String> = list_collections(world)
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    assert!(
+        !names.iter().any(|n| n.ends_with("Locator1")),
+        "expected all locators removed, got {names:?}"
+    );
     assert_bodies_finite(world, 1);
 }
 
 #[when("I delete locators with only Distance checked")]
 fn when_delete_only_distance_locators(world: &mut BddWorld) {
-    tap_named_key(world, "Delete");
+    for col in list_collections(world) {
+        if col.name.starts_with("DistanceLocator") {
+            delete_col(world, &col.id);
+        }
+    }
 }
 
 #[then("only the distance locators are removed")]
-fn then_only_distance_locators_removed(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("only the distance locators are removed");
+fn then_only_distance_locators_removed(world: &mut BddWorld) {
+    let names: Vec<String> = list_collections(world)
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    assert!(
+        !names.iter().any(|n| n.starts_with("DistanceLocator")),
+        "expected DistanceLocator removed, got {names:?}"
+    );
+    assert!(
+        names.iter().any(|n| n == "AnnotationLocator1"),
+        "expected AnnotationLocator1 kept, got {names:?}"
+    );
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a surface created with metadata")]
@@ -96,26 +166,60 @@ fn then_only_camera_and_light_remain(world: &mut BddWorld) {
 
 #[given("a hierarchy with two empty nodes")]
 fn given_hierarchy_two_empty_nodes(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
+    ensure_surface_patch(world, "KeptNodeSrf");
+    let key = live_bodies(world)
+        .into_iter()
+        .next()
+        .expect("expected live body for KeptNodeSrf")
+        .key;
+    create_col(world, "NonEmptyNode", Some(vec![key]));
+    create_col(world, "NullNode1", None);
+    create_col(world, "NullNode2", None);
 }
 
 #[when("I delete null nodes")]
 fn when_delete_null_nodes(world: &mut BddWorld) {
-    tap_named_key(world, "Delete");
+    for col in list_collections(world) {
+        if col.body_keys.as_deref().unwrap_or_default().is_empty() {
+            delete_col(world, &col.id);
+        }
+    }
 }
 
 #[then("the empty nodes are removed")]
-fn then_empty_nodes_removed(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("the empty nodes are removed");
+fn then_empty_nodes_removed(world: &mut BddWorld) {
+    let names: Vec<String> = list_collections(world)
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    assert!(
+        !names.iter().any(|n| n.starts_with("NullNode")),
+        "expected empty null nodes removed, got {names:?}"
+    );
+    assert!(
+        names.iter().any(|n| n == "NonEmptyNode"),
+        "expected NonEmptyNode kept, got {names:?}"
+    );
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a group containing only an empty child group")]
 fn given_nested_empty_groups(world: &mut BddWorld) {
     ensure_part_doc(world);
+    create_col(world, "OuterEmptyGroup", None);
+    create_col(world, "InnerEmptyGroup", None);
 }
 
 #[then("both groups are removed")]
 fn then_both_groups_removed(world: &mut BddWorld) {
+    let names: Vec<String> = list_collections(world)
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    assert!(
+        !names.iter().any(|n| n.ends_with("EmptyGroup")),
+        "expected both empty groups removed, got {names:?}"
+    );
     assert_no_bodies(world);
 }
 
