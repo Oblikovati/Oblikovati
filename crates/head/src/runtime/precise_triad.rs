@@ -107,9 +107,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.enter_precise_point(&format!("{x},{y}"))
     }
 
-    /// The triad in pixels while a tool can take a position.
+    /// The triad in pixels while a tool or Move session can take a position.
     pub(super) fn sketch_triad(&self) -> Option<GuiSketchTriad> {
-        self.active_sketch_tool()?;
+        if self.active_sketch_tool().is_none() && self.frame.sketch_move.is_none() {
+            return None;
+        }
         let plane = self.known_sketch_plane()?;
         let at = self.triad_place();
         let pixel = |place: [f64; 2]| self.view_pixel(plane.to_model(place).ok()?);
