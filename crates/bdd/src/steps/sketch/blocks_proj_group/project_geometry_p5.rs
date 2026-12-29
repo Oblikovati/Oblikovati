@@ -47,21 +47,45 @@ fn original_horizontal_yellow_reference_remains(world: &mut BddWorld) {
 #[given("the user projects Origin Z Axis into Sketch3 and exits Project Geometry")]
 fn given_project_z_axis_and_exit(world: &mut BddWorld) {
     ops::ensure_active_sketch(world);
+    ops::tap_key(world, "Escape");
 }
 
 #[given("Origin Y Axis is visible in the canvas")]
 fn origin_y_axis_visible_in_canvas(world: &mut BddWorld) {
     ops::ensure_active_sketch(world);
+    if world.find_widget("Y Axis").is_err() && world.find_widget("Origin").is_ok() {
+        ops::click_ui(world, "Origin");
+        ops::tap_key(world, "Right");
+    }
 }
 
 #[when("the user choose Replace Reference on the projected horizontal axis")]
 fn replace_reference_on_projected_axis(world: &mut BddWorld) {
-    ops::project_geometry(world, "edge");
+    let axis_ref = ops::active_sketch_entities(world)
+        .into_iter()
+        .rev()
+        .find(|e| e.kind == "line" && e.reference)
+        .map(|e| e.reference_key)
+        .expect("Replace Reference: expected a projected axis line in active sketch");
+    world
+        .client()
+        .expect("wire client")
+        .model()
+        .select(&oblikovati_api::wire::SelectArgs {
+            refs: Some(vec![axis_ref]),
+            mode: "replace".into(),
+        })
+        .expect("model.select(projected axis)");
+    ops::invoke_command(world, "Sketch.ReplaceReference");
 }
 
 #[when("the user click the visible vertical Y Axis")]
 fn click_visible_vertical_y_axis(world: &mut BddWorld) {
-    ops::project_geometry(world, "edge");
+    if world.find_widget("Y Axis").is_err() && world.find_widget("Origin").is_ok() {
+        ops::click_ui(world, "Origin");
+        ops::tap_key(world, "Right");
+    }
+    ops::click_ui(world, "Y Axis");
 }
 
 #[then("the command returns Ready with 4 dimensions needed")]
