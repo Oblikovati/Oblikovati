@@ -21,8 +21,11 @@ type Place = [f64; 2];
 
 const POLYGON_ROW: &str = "Polygon Visibility";
 /// Parts of the curve for a look at its color, away from its ends and from its middle, where a
-/// click has its place. An open menu covers the middle ones.
-const COLOR_PARTS: [f64; 6] = [0.06, 0.2, 0.35, 0.65, 0.8, 0.94];
+/// click has its place.
+const COLOR_PARTS: [f64; 4] = [0.2, 0.35, 0.65, 0.8];
+/// The parts for a menu that covers all of the others. The mark of an end can be on them, and its
+/// color is near the color of the selection.
+const END_PARTS: [f64; 2] = [0.06, 0.94];
 /// The leg between the two interior vertices is the farthest one from the curve.
 const FAR_LEG: usize = 1;
 /// A free place below the spline: this part of its width under its lowest vertex.
@@ -96,24 +99,33 @@ pub(crate) fn only_curve_is_selected(world: &mut BddWorld) {
 /// The curve has the color of the selection, or its own color.
 pub(crate) fn curve_is_blue(world: &mut BddWorld, blue: bool) {
     move_pointer_away(world);
-    let areas = covered_areas(world);
-    let places = color_places(world);
-    let is_free = |at: &Place| !is_covered(&areas, pick::pixel_at(world, *at));
-    let free: Vec<Place> = places.iter().copied().filter(is_free).collect();
-    assert!(!free.is_empty(), "the menus {areas:?} cover {places:?}");
+    let mut free = free_places(world, &COLOR_PARTS);
+    if free.is_empty() {
+        free = free_places(world, &END_PARTS);
+    }
+    assert!(!free.is_empty(), "curve: expected a place beside the menu");
     for at in free {
         pick::has_selection_color(world, at, blue);
     }
 }
 
+/// The places at `parts` of the curve that no menu covers.
+fn free_places(world: &mut BddWorld, parts: &[f64]) -> Vec<Place> {
+    let areas = covered_areas(world);
+    let places = color_places(world, parts).into_iter();
+    let is_free = |at: &Place| !is_covered(&areas, pick::pixel_at(world, *at));
+    places.filter(is_free).collect()
+}
+
 /// The contract gives no more than one sure place on an interpolation curve.
-fn color_places(world: &BddWorld) -> Vec<Place> {
+fn color_places(world: &BddWorld, parts: &[f64]) -> Vec<Place> {
     let is_control = spline_draw::splines(world)[0].kind.contains("control");
     if !is_control {
         return vec![spline_draw::curve_pick_cm(world)];
     }
     let vertices = spline_draw::spline_points_cm(world);
-    COLOR_PARTS.map(|part| curve_at(&vertices, part)).to_vec()
+    let places = parts.iter().map(|part| curve_at(&vertices, *part));
+    places.collect()
 }
 
 /// The end of the spline is the only selected object, and the curve has its own color.
