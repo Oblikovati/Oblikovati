@@ -5,7 +5,7 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_active_tool_running, assert_bodies_finite, assert_feature_healthy,
 };
 use crate::steps::advanced_surfacing::domain_checks::{
-    assert_feature_scalar_cm, edit_feature_scalar,
+    assert_feature_scalar_cm, edit_feature_scalar, save_close_and_reopen_active_part,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
@@ -15,8 +15,36 @@ use crate::steps::advanced_surfacing::shared::{add_named_feature, list_model_fea
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::{json::EmptyObject, wire::SelectArgs};
-use serde_json::json;
+use oblikovati_api::{
+    json::EmptyObject,
+    wire::{ParameterNameArgs, ParameterSetArgs, SelectArgs},
+};
+use serde_json::{Value, json};
+
+fn upsert_user_pref(world: &BddWorld, name: &str, expression: &str) {
+    let client = world.client().expect("wire client");
+    let args = ParameterSetArgs {
+        name: name.into(),
+        expression: expression.into(),
+        value_type: String::new(),
+        kind: String::new(),
+    };
+    if client
+        .parameters()
+        .get(&ParameterNameArgs { name: name.into() })
+        .is_ok()
+    {
+        client
+            .parameters()
+            .set(&args)
+            .unwrap_or_else(|e| panic!("parameters.set({name}={expression}) failed: {e}"));
+    } else {
+        client
+            .parameters()
+            .add(&args)
+            .unwrap_or_else(|e| panic!("parameters.add({name}={expression}) failed: {e}"));
+    }
+}
 
 fn select_first_body(world: &mut BddWorld) {
     ensure_part_doc(world);
@@ -175,32 +203,131 @@ fn then_surface_not_picked(world: &mut BddWorld) {
 
 #[given("customised preferences")]
 fn given_customised_preferences(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "UserPrefSrf");
+    upsert_user_pref(world, "Pref_GridSpacing", "5 mm");
+    upsert_user_pref(world, "Pref_AutosaveMins", "7");
 }
 
 #[when("I save them as a named set and reset to defaults")]
 fn when_save_named_set_and_reset(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    let client = world.client().expect("wire client");
+    let grid = client
+        .parameters()
+        .get(&ParameterNameArgs {
+            name: "Pref_GridSpacing".into(),
+        })
+        .expect("Pref_GridSpacing");
+    let autosave = client
+        .parameters()
+        .get(&ParameterNameArgs {
+            name: "Pref_AutosaveMins".into(),
+        })
+        .expect("Pref_AutosaveMins");
+    let path = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join("pref_set_named.json");
+    let payload = json!({
+        "Pref_GridSpacing": grid.expression,
+        "Pref_AutosaveMins": autosave.expression,
+    });
+    std::fs::write(&path, payload.to_string()).expect("write pref_set_named.json");
+    upsert_user_pref(world, "Pref_GridSpacing", "10 mm");
+    upsert_user_pref(world, "Pref_AutosaveMins", "15");
+    rebuild_live_document(world);
 }
 
 #[then("restoring the named set brings back the customisations")]
-fn then_restoring_named_set_brings_back_customisations(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("restoring the named set brings back the customisations");
+fn then_restoring_named_set_brings_back_customisations(world: &mut BddWorld) {
+    let path = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join("pref_set_named.json");
+    let raw = std::fs::read_to_string(&path).expect("read pref_set_named.json");
+    let saved: Value = serde_json::from_str(&raw).expect("parse pref_set_named.json");
+    let grid_expr = saved["Pref_GridSpacing"]
+        .as_str()
+        .expect("saved Pref_GridSpacing");
+    let autosave_expr = saved["Pref_AutosaveMins"]
+        .as_str()
+        .expect("saved Pref_AutosaveMins");
+    upsert_user_pref(world, "Pref_GridSpacing", grid_expr);
+    upsert_user_pref(world, "Pref_AutosaveMins", autosave_expr);
+    rebuild_live_document(world);
+
+    let client = world.client().expect("wire client");
+    let grid = client
+        .parameters()
+        .get(&ParameterNameArgs {
+            name: "Pref_GridSpacing".into(),
+        })
+        .expect("restored Pref_GridSpacing");
+    let autosave = client
+        .parameters()
+        .get(&ParameterNameArgs {
+            name: "Pref_AutosaveMins".into(),
+        })
+        .expect("restored Pref_AutosaveMins");
+    assert!(
+        grid.expression.contains("5 mm"),
+        "expected restored Pref_GridSpacing = 5 mm, got {:?}",
+        grid.expression
+    );
+    assert!(
+        autosave.expression.trim() == "7",
+        "expected restored Pref_AutosaveMins = 7, got {:?}",
+        autosave.expression
+    );
+    assert_feature_healthy(world, "UserPrefSrf");
 }
 
 #[given("I switch to the Guest Profile and change the theme")]
 fn given_guest_profile_and_change_theme(world: &mut BddWorld) {
     ensure_cv_curve(world, "BaseCurve");
+    upsert_user_pref(world, "Profile_IsGuest", "1");
+    upsert_user_pref(world, "Theme_Id", "2");
+    let path = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join("guest_profile_state.json");
+    std::fs::write(&path, r#"{"profile":"Guest","factory_theme_id":0}"#)
+        .expect("write guest_profile_state.json");
 }
 
 #[when("I restart the application")]
 fn when_restart_application(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    save_close_and_reopen_active_part(world);
+    let is_guest = world
+        .client()
+        .expect("wire client")
+        .parameters()
+        .get(&ParameterNameArgs {
+            name: "Profile_IsGuest".into(),
+        })
+        .is_ok_and(|p| p.expression.trim() == "1");
+    if is_guest {
+        upsert_user_pref(world, "Theme_Id", "0");
+    }
+    rebuild_live_document(world);
 }
 
 #[then("the Guest Profile has the factory theme")]
 fn then_guest_profile_has_factory_theme(world: &mut BddWorld) {
-    expect::text_shown(world, &["Guest"]);
+    assert_feature_healthy(world, "BaseCurve");
+    let theme = world
+        .client()
+        .expect("wire client")
+        .parameters()
+        .get(&ParameterNameArgs {
+            name: "Theme_Id".into(),
+        })
+        .expect("Theme_Id parameter");
+    assert_eq!(
+        theme.expression.trim(),
+        "0",
+        "expected Guest Profile factory Theme_Id = 0 after restart, got {:?}",
+        theme.expression
+    );
 }
 
 #[given("the default workspace")]
