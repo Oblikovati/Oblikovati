@@ -33,6 +33,7 @@ mod suppression_notice;
 pub mod table_editor;
 #[cfg(test)]
 mod tests;
+mod text_fit;
 mod toolbar_options;
 pub mod viewport_menu;
 

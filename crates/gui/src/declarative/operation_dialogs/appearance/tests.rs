@@ -156,3 +156,61 @@ fn material_editor_tracks_dirty_state_and_renders_all_tabs() {
         );
     }
 }
+
+/// Draw the body of the browser in a panel of this width; the result has the ends of the controls.
+fn control_ends(width: f32) -> Vec<(String, [f32; 4])> {
+    let mut ctx = crate::test_context::create();
+    ctx.set_ini_filename(None);
+    ctx.io_mut().display_size = [1280., 720.];
+    ctx.fonts().build_rgba32_texture();
+    let mut browser = super::browser::AppearanceBrowserUi::default();
+    let (windows, shown) = (Default::default(), Default::default());
+    let guard = crate::accessibility::begin_frame_capture();
+    let ui = ctx.frame();
+    let panel = ui
+        .window("panel")
+        .position([0.; 2], imgui::Condition::Always);
+    panel
+        .size([width, 600.], imgui::Condition::Always)
+        .build(|| {
+            browser.draw_browser_body(ui, &windows, &shown, false, &mut Vec::new());
+        });
+    ctx.render();
+    let widgets = crate::accessibility::finish_frame_capture(guard, [1.0, 1.0]);
+    widgets
+        .into_iter()
+        .map(|it| (it.label, it.bounds))
+        .collect()
+}
+
+fn place_of(controls: &[(String, [f32; 4])], name: &str) -> [f32; 4] {
+    let found = controls.iter().find(|it| it.0 == name);
+    found
+        .unwrap_or_else(|| panic!("{name}: expected it in {controls:?}"))
+        .1
+}
+
+/// The search field and the list of libraries had a fixed width, thus a narrow dock cut the
+/// controls after them (#4429).
+#[test]
+fn a_narrow_browser_keeps_its_controls_inside_and_the_categories_above_the_rows() {
+    let _lease = crate::test_context::acquire();
+    for width in [250., 370.] {
+        let controls = control_ends(width);
+        for name in [
+            "Clear search",
+            "Create Appearance",
+            "Close Browser",
+            "Library",
+        ] {
+            let end = place_of(&controls, name)[2];
+            assert!(
+                end <= width,
+                "{name}: expected its end before {width}, got {end}"
+            );
+        }
+        let library = place_of(&controls, "Library");
+        let categories = place_of(&controls, "Categories");
+        assert!(categories[1] >= library[3], "{library:?} {categories:?}");
+    }
+}

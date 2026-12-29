@@ -3,6 +3,7 @@
 //! open edit, and each control asks it for one change.
 
 mod browser;
+mod browser_rows;
 mod creation_menu;
 mod editor;
 mod form;

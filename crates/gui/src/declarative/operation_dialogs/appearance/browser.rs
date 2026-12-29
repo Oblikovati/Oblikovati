@@ -2,20 +2,21 @@
 //! The Appearance Browser: the appearances of the document above those of the libraries.
 
 use super::{
-    creation_menu, picture,
+    super::text_fit,
+    browser_rows::{RowPress, row, title},
+    creation_menu,
     types::{GuiAppearanceAction as Ask, GuiAppearanceBrowser, GuiAppearanceWindows},
 };
 use crate::accessible_controls::AccessibleControls;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
-use imgui::{ListClipper, MouseButton, SelectableFlags, Ui};
+use imgui::{ListClipper, MouseButton, Ui};
 use oblikovati_command_core::AppearanceRow;
 
 const WINDOW: &str = "Appearance Browser";
 const POSITION: [f32; 2] = [20., 130.];
 const SIZE: [f32; 2] = [370., 620.];
-const THUMBNAIL: f32 = 24.;
-const TEXT_LEFT: f32 = 36.;
+const CREATE: &str = "Create Appearance";
 const ROW_MENU: &str = "##row-menu";
 const DOC_DISPLAY_MENU: &str = "##doc-display-menu";
 const EMPTY_DOC_STRIP_HEIGHT: f32 = 52.;
@@ -62,7 +63,7 @@ impl AppearanceBrowserUi {
         open_material
     }
 
-    fn draw_browser_body(
+    pub(super) fn draw_browser_body(
         &mut self,
         ui: &Ui,
         windows: &GuiAppearanceWindows,
@@ -79,7 +80,8 @@ impl AppearanceBrowserUi {
     }
 
     fn draw_search_row(&mut self, ui: &Ui) {
-        ui.set_next_item_width(210.);
+        let clear = text_fit::button_width(ui, "Clear");
+        ui.set_next_item_width(text_fit::field_width(ui, 210., clear));
         ui.input_text("##search", &mut self.search)
             .hint("Search")
             .build();
@@ -97,9 +99,9 @@ impl AppearanceBrowserUi {
         }
         crate::accessibility::record_button(ui, "Document Display", true);
         self.draw_display_menu(ui);
-        ui.same_line();
-        creation_menu::draw(ui, "Create Appearance", &windows.kinds, false, asked);
-        ui.same_line();
+        text_fit::same_line_if_fits(ui, text_fit::button_width(ui, CREATE));
+        creation_menu::draw(ui, CREATE, &windows.kinds, false, asked);
+        text_fit::same_line_if_fits(ui, text_fit::button_width(ui, "Close"));
         if crate::widget_abi::button(ui, "Close##close-asset-browser", [0.; 2]) {
             asked.push(Ask::CloseBrowser);
         }
@@ -184,9 +186,8 @@ impl AppearanceBrowserUi {
     }
 
     fn draw_library_controls(&mut self, ui: &Ui, rows: &[AppearanceRow]) {
-        ui.set_next_item_width(180.);
+        ui.set_next_item_width(text_fit::field_width(ui, 180., 0.));
         self.draw_library_selector(ui);
-        ui.same_line();
         self.draw_category_tree(ui, rows);
     }
 
@@ -435,61 +436,8 @@ fn draw_common_asset_actions(ui: &Ui) {
     }
 }
 
-fn title(ui: &Ui, title: &str, known: &[&AppearanceRow], search: &str) {
-    ui.separator();
-    ui.plain_text(title);
-    ui.same_line();
-    let suffix = match (known.is_empty(), search.trim()) {
-        (true, "") => format!("{title}: No results"),
-        (true, q) => format!("{title}: \"{q}\" not found"),
-        (false, _) => format!("({})", known.len()),
-    };
-    ui.muted_text(suffix);
-}
-
 fn matching<'a>(rows: &'a [AppearanceRow], search: &str) -> Vec<&'a AppearanceRow> {
     let words = search.trim().to_lowercase();
     let found = |row: &&AppearanceRow| row.name.to_lowercase().contains(&words);
     rows.iter().filter(found).collect()
-}
-
-/// What the pointer did on one row.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum RowPress {
-    Nothing,
-    Choose,
-    Menu,
-}
-
-fn press_of(ui: &Ui, is_chosen: bool) -> RowPress {
-    if is_chosen {
-        return RowPress::Choose;
-    }
-    let is_menu = ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right);
-    if is_menu {
-        RowPress::Menu
-    } else {
-        RowPress::Nothing
-    }
-}
-
-/// One row: the picture, the name, and the facts. The choice has the name, thus its text is clear.
-fn row(ui: &Ui, item: &AppearanceRow, is_selected: bool) -> RowPress {
-    let origin = ui.cursor_pos();
-    let choice = ui.choice_row_config(format!("{}##row", item.name));
-    let choice = choice.flags(SelectableFlags::ALLOW_DOUBLE_CLICK);
-    let choice = choice.selected(is_selected).size([0., THUMBNAIL]);
-    let clear = ui.push_style_color(imgui::StyleColor::Text, [0.; 4]);
-    let press = press_of(ui, choice.build());
-    drop(clear);
-    let facts = format!("{}, {}", item.kind, item.category);
-    let role = crate::GuiAccessibleRole::ListItem;
-    crate::declarative::accessible_values::record_last_value(ui, role, &item.name, &facts, true);
-    let next = ui.cursor_pos();
-    ui.set_cursor_pos(origin);
-    picture::draw(ui, &item.picture, [THUMBNAIL; 2]);
-    ui.set_cursor_pos([origin[0] + TEXT_LEFT, origin[1] + 4.]);
-    ui.plain_text(format!("{}  ({facts})", item.name));
-    ui.set_cursor_pos(next);
-    press
 }
