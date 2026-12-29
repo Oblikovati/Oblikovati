@@ -257,6 +257,10 @@ fn then_center_point_marker_selected_blue(world: &mut BddWorld) {
 #[then("the center point remains in place")]
 #[then("the original center point remains in place")]
 fn then_single_point_remains_in_place(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        crate::steps::sketch::assertions::assert_sketch_kind(world, "point", 1);
+        return;
+    }
     assert!(count_kind(world, SKETCH3_D_ENTITY_POINT.0.as_ref()) >= 1);
 }
 
@@ -273,6 +277,10 @@ fn given_point_specific_menus_are_open(world: &mut BddWorld) {
 
 #[given("no sketch command is active and no geometry is selected")]
 fn given_no_command_and_no_selection(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        crate::steps::sketch::point_2d_clear_selection(world);
+        return;
+    }
     ensure_active_sketch3d(world);
     tap_key_checked(world, "Escape");
     click_viewport(world, -140, -140);
@@ -280,6 +288,10 @@ fn given_no_command_and_no_selection(world: &mut BddWorld) {
 
 #[when("the user right-clicks the center-point marker")]
 fn when_right_click_center_point_marker(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        crate::steps::sketch::point_2d_right_click_center_point(world);
+        return;
+    }
     crate::steps::sketch3d::constraint_ops::aim_and_right_click_nth_entity(
         world,
         SKETCH3_D_ENTITY_POINT.0.as_ref(),
@@ -300,6 +312,10 @@ fn then_point_specific_marking_menu_shown_again(world: &mut BddWorld) {
 
 #[given("no sketch command is active and the center point is selected")]
 fn given_no_command_and_center_point_selected(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        crate::steps::sketch::point_2d_select_center_point(world);
+        return;
+    }
     ensure_active_sketch3d(world);
     tap_key_checked(world, "Escape");
     crate::steps::sketch3d::constraint_ops::aim_and_click_last_point(world);

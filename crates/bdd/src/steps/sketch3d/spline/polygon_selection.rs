@@ -277,6 +277,10 @@ fn then_chooser_closed_spline_selected(world: &mut BddWorld) {
 
 #[when("the user chooses the second Curve candidate")]
 fn when_choose_second_curve_candidate(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        crate::steps::sketch::choose_second_curve_candidate(world);
+        return;
+    }
     click_control(world, "3. Curve (3D Sketch1)");
 }
 

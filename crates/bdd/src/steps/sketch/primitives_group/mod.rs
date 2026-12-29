@@ -4,6 +4,9 @@
 mod common;
 
 pub(crate) use line_draw::start_line_at_junction;
+pub(crate) use point_a::{
+    point_2d_clear_selection, point_2d_right_click_center_point, point_2d_select_center_point,
+};
 
 mod arc_center_point_a;
 mod arc_center_point_b;

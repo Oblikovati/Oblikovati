@@ -70,6 +70,45 @@ fn create_rectangle_visible_glyphs_and_regular_point(world: &mut BddWorld) {
     common::add_point(world, [0.0, 0.0]);
 }
 
+/// Clear any active 2D sketch tool and selection without touching 3D sketches.
+pub(crate) fn point_2d_clear_selection(world: &mut BddWorld) {
+    common::ensure_active_sketch(world);
+    common::tap_key_step(world, "Escape");
+    world
+        .client()
+        .expect("wire client")
+        .model()
+        .select(&SelectArgs {
+            refs: Some(Vec::new()),
+            mode: "replace".into(),
+        })
+        .expect("model.select clear");
+}
+
+/// Select the standalone 2D sketch point and open its context/marking menu.
+pub(crate) fn point_2d_right_click_center_point(world: &mut BddWorld) {
+    right_click_regular_point_marker(world);
+}
+
+/// Ensure Ready mode and select the standalone 2D sketch point.
+pub(crate) fn point_2d_select_center_point(world: &mut BddWorld) {
+    common::ensure_active_sketch(world);
+    common::tap_key_step(world, "Escape");
+    let point = common::active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "point" && !e.reference)
+        .expect("standalone 2D sketch point");
+    world
+        .client()
+        .expect("wire client")
+        .model()
+        .select(&SelectArgs {
+            refs: Some(vec![point.reference_key]),
+            mode: "replace".into(),
+        })
+        .expect("model.select");
+}
+
 #[given("no sketch command is active and the regular point is selected")]
 fn no_command_regular_point_selected(world: &mut BddWorld) {
     let sid = common::ensure_active_sketch(world);

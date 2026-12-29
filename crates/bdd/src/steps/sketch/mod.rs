@@ -9,8 +9,16 @@ mod shared;
 mod shared_asserts;
 
 pub(crate) use format_text_group::typed_point_returned;
-pub(crate) use primitives_group::start_line_at_junction;
+pub(crate) use primitives_group::{
+    point_2d_clear_selection, point_2d_right_click_center_point, point_2d_select_center_point,
+    start_line_at_junction,
+};
 pub(crate) use shared::active_sketch_index;
+
+/// Choose the second `Curve` candidate in the open 2D sketch `Select Other` list.
+pub(crate) fn choose_second_curve_candidate(world: &mut crate::world::BddWorld) {
+    pick::choose_candidate(world, "Curve", 1);
+}
 
 mod blocks_proj_group;
 mod constraints_group;
