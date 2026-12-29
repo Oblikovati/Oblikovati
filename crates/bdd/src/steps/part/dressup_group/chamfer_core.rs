@@ -310,9 +310,10 @@ fn select_second_edge_chain_and_setback_1mm(world: &mut BddWorld) {
 
 #[then("Chamfer2 appears in the browser and the dialog remains open for another selection")]
 fn verify_apply_created_chamfer2_and_kept_open(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Chamfer2"], true);
     panel::healthy(world, "Chamfer2");
     expect::panel_open(world, &[TITLE], true);
-    expect::field_value(world, "Edges", "0 (min 1)");
+    panel::field_holds(world, "Edges", "0 (min 1)");
 }
 
 #[then("the dialog closes and Chamfer2 remains in the browser")]
