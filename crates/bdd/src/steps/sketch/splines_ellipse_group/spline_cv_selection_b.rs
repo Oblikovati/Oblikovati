@@ -30,7 +30,8 @@ fn polygon_visible_again(world: &mut BddWorld) {
 #[then("the interior vertex is selected in blue and the spline is in its unselected color")]
 #[then("the control vertex is selected as a sketch point instead of the ellipse relation")]
 fn interior_vertex_selected_only(world: &mut BddWorld) {
-    expect::selected(world, 0);
+    expect::selected(world, 1);
+    super::spline_draw::middle_point_is_selected(world);
 }
 
 #[then("the context menu shows Polygon Visibility checked")]

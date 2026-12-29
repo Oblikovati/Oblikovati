@@ -166,7 +166,11 @@ fn measure_point_and_short_segment(world: &mut BddWorld) {
 
 #[then("Measure identifies a Point and a Curve of length 17.120 mm")]
 fn measure_identifies_point_and_short_curve(world: &mut BddWorld) {
-    let rows = ["Selection 1: Point", "Selection 2: Curve", "Length 17.120 mm"];
+    let rows = [
+        "Selection 1: Point",
+        "Selection 2: Curve",
+        "Length 17.120 mm",
+    ];
     measure_tool::reports(world, &rows);
 }
 

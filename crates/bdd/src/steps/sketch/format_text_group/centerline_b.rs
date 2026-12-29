@@ -73,7 +73,8 @@ fn calculate_rectangle(world: &mut BddWorld) {
 fn construction_guides_present(world: &mut BddWorld) {
     let rows = ops::active_sketch_entities(world);
     assert!(
-        rows.iter().any(|row| row.construction && row.kind == "line"),
+        rows.iter()
+            .any(|row| row.construction && row.kind == "line"),
         "guides: expected construction lines in {rows:?}"
     );
 }
@@ -175,7 +176,11 @@ fn convert_left_edge_and_measure_endpoints(world: &mut BddWorld) {
 #[then("both displayed XYZ positions and the 7.150 mm separation match")]
 fn displayed_xyz_and_separation_match(world: &mut BddWorld) {
     let rows = |name: &str| world.sketch.kv.get(name).cloned();
-    assert_eq!(rows(ENDS_AFTER), rows(ENDS_BEFORE), "Measure rows of the ends");
+    assert_eq!(
+        rows(ENDS_AFTER),
+        rows(ENDS_BEFORE),
+        "Measure rows of the ends"
+    );
     measure_tool::reports(world, &["Minimum Distance 7.150 mm"]);
 }
 

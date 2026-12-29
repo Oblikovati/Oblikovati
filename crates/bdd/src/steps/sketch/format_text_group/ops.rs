@@ -23,7 +23,10 @@ pub(super) fn fetch_dimensions(world: &BddWorld) -> Vec<oblikovati_api::wire::Di
     };
     let client = world.client().expect("wire client");
     let listed = client.sketch().dimensions(&args);
-    listed.expect("sketch.dimensions").dimensions.unwrap_or_default()
+    listed
+        .expect("sketch.dimensions")
+        .dimensions
+        .unwrap_or_default()
 }
 
 pub(super) fn set_format_mode(

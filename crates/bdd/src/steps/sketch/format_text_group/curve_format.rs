@@ -79,7 +79,9 @@ pub(super) fn open_menu(world: &mut BddWorld, target: Target) {
 /// `curve_format::choose_row(world, "Construction")`
 pub(super) fn choose_row(world: &mut BddWorld, name: &str) {
     let at = menu_row(world, name).center();
-    world.click_at(at.expect("bounds of the row")).expect("click the row");
+    world
+        .click_at(at.expect("bounds of the row"))
+        .expect("click the row");
     expect::menu_open(world, false);
 }
 
@@ -89,7 +91,10 @@ pub(super) fn choose_row(world: &mut BddWorld, name: &str) {
 /// `curve_format::row_is_checked(world, "Centerline")`
 pub(super) fn row_is_checked(world: &BddWorld, name: &str) {
     let row = menu_row(world, name);
-    assert!(row.checked, "menu row {name:?}: expected a check mark, got {row:?}");
+    assert!(
+        row.checked,
+        "menu row {name:?}: expected a check mark, got {row:?}"
+    );
 }
 
 /// The open menu offers the row `name`.
@@ -98,7 +103,10 @@ pub(super) fn row_is_checked(world: &BddWorld, name: &str) {
 /// `curve_format::row_is_offered(world, "Remove Fix Constraints")`
 pub(super) fn row_is_offered(world: &BddWorld, name: &str) {
     let row = menu_row(world, name);
-    assert!(row.enabled, "menu row {name:?}: expected it enabled, got {row:?}");
+    assert!(
+        row.enabled,
+        "menu row {name:?}: expected it enabled, got {row:?}"
+    );
 }
 
 /// The open menu does not have the row `name`.
@@ -108,7 +116,10 @@ pub(super) fn row_is_offered(world: &BddWorld, name: &str) {
 pub(super) fn row_is_absent(world: &BddWorld, name: &str) {
     let names: Vec<String> = menu_rows(world).into_iter().map(|row| row.name).collect();
     assert!(!names.is_empty(), "menu: expected it open");
-    assert!(!names.iter().any(|row| row == name), "menu: got {name:?} in {names:?}");
+    assert!(
+        !names.iter().any(|row| row == name),
+        "menu: got {name:?} in {names:?}"
+    );
 }
 
 fn menu_row(world: &BddWorld, name: &str) -> A11yNode {
@@ -205,7 +216,8 @@ fn drawn_share(world: &mut BddWorld, pixels: &[[i16; 2]]) -> f64 {
 
 fn is_colored(color: &Color) -> bool {
     let [low, high] = [color.iter().min(), color.iter().max()].map(|part| part.copied());
-    high.zip(low).is_some_and(|(high, low)| high - low >= COLORED)
+    high.zip(low)
+        .is_some_and(|(high, low)| high - low >= COLORED)
 }
 
 #[cfg(test)]
