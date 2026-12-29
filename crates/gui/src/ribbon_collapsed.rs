@@ -28,7 +28,7 @@ pub(super) fn row_widths(
     layout: &RibbonPanelLayout,
     available: f32,
     natural: f32,
-) -> (Vec<f32>, usize) {
+) -> (Vec<f32>, Vec<bool>) {
     let factor = context.owners.icons.layout_factor();
     let room = compact_room(tab, panels, layout, available, factor);
     let (minimum, count) = compact_row_minimum(context, panels, factor);
@@ -37,7 +37,7 @@ pub(super) fn row_widths(
         return normal_row_widths(context, tab, panels, layout, available, natural);
     }
     let widths = compressed_group_widths(context, panels, room, minimum, count);
-    (widths, 0)
+    (widths, vec![false; panels.len()])
 }
 
 fn normal_widths_fit(
@@ -59,14 +59,18 @@ fn normal_row_widths(
     layout: &RibbonPanelLayout,
     available: f32,
     natural: f32,
-) -> (Vec<f32>, usize) {
+) -> (Vec<f32>, Vec<bool>) {
     let widths: Vec<f32> = panels
         .iter()
         .copied()
         .map(|p| normal_group_width(context, tab, p, natural))
         .collect();
-    let expanded = layout.expanded_count(tab, panels, natural, &widths, available);
-    (widths, expanded)
+    let count = layout.expanded_count(tab, panels, natural, &widths, available);
+    let is_shown = |(index, panel): (usize, &RibbonPanel)| index < count || panel.stays_expanded();
+    let mut shown: Vec<bool> = panels.iter().enumerate().map(is_shown).collect();
+    let scale = context.owners.icons.layout_factor();
+    layout.fill_row((tab, panels), &mut shown, &widths, (available, scale));
+    (widths, shown)
 }
 
 fn normal_group_width(

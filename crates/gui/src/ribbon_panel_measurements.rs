@@ -42,6 +42,19 @@ impl RibbonPanelLayout {
         }
         expanded_count_unreserved(tab, panels, args, available)
     }
+    /// Show also the panels behind the first button that fit in the free room.
+    pub(super) fn fill_row(
+        &self,
+        (tab, panels): (RibbonTab, &[RibbonPanel]),
+        shown: &mut [bool],
+        buttons: &[f32],
+        (available, scale): (f32, f32),
+    ) {
+        let full = self.panel_widths(tab, panels);
+        let sizes: Vec<(f32, f32)> = full.into_iter().zip(buttons.iter().copied()).collect();
+        let allowed = crate::ribbon_fit::FREE_ROOM * scale;
+        crate::ribbon_fit::fill_free_room(shown, &sizes, 8., available, allowed);
+    }
     fn panel_widths(&self, tab: RibbonTab, panels: &[RibbonPanel]) -> Vec<f32> {
         panels
             .iter()

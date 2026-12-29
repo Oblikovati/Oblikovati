@@ -5,7 +5,7 @@
 pub(crate) use crate::steps::shell::live_controls;
 pub(crate) use crate::steps::shell::shared::{
     assert_a11y_active, assert_camera_valid, assert_table_in_a11y, click_control, ensure_live_part,
-    open_fixture_live as open_fixture, right_click_control, tap_live_key,
+    open_fixture_live as open_fixture, tap_live_key,
 };
 use crate::world::BddWorld;
 use oblikovati_api::{
