@@ -3,7 +3,10 @@
 
 pub(crate) mod camera_verify;
 pub(crate) mod common;
+mod entity_pick;
+mod flat_pick;
 mod object_visibility;
+mod spatial_pick;
 mod view_visibility;
 mod viewport_entity_selection_01;
 mod viewport_entity_selection_02;
