@@ -96,6 +96,62 @@ fn sketch_move_hit_tests_transitions_base_and_preserves_once_on_cancel() {
 }
 
 #[test]
+fn sketch_move_single_select_status_zero_displacement_and_constrained_rejection() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = seed_constrained_line_sketch(&mut rt);
+    let entities = call_wire(&mut rt, METHOD_SKETCH_ENTITIES, json!({"sketchIndex": 0}));
+    let pt_ids: Vec<u64> = entities["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] == "point")
+        .filter_map(|e| e["id"].as_u64().filter(|&id| id != 1))
+        .collect();
+    for pt_id in pt_ids {
+        let _ = call_wire(
+            &mut rt,
+            METHOD_SKETCH_ADD_CONSTRAINT,
+            json!({"sketchIndex": 0, "kind": "fix", "entities": [pt_id]}),
+        );
+    }
+    let stage = |r: &DesktopRuntime<_>| r.build_frame_commands().sketch_move.map(|m| m.stage);
+
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::Start));
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Geometry));
+
+    // Optimize for Single Selection is on by default: picking one entity advances to Base.
+    rt.give_sketch_point([0.05, 0.0], 0.02);
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Base));
+    assert_eq!(rt.status_message, "Select base point");
+
+    // Zero displacement transitions to ZeroDisplacement and CancelRejection returns to Geometry.
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::SetCopy(true)));
+    rt.give_sketch_point([0.05, 0.0], 0.02);
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Target));
+    assert_eq!(rt.status_message, "Select endpoint for Move");
+    rt.give_sketch_point([0.05, 0.0], 0.02);
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::ZeroDisplacement));
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::CancelRejection));
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Geometry));
+    assert_eq!(rt.status_message, "Select sketch geometry to move");
+
+    // Never geometric policy on a constrained line transitions to ConstrainedRejection.
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::SetCopy(false)));
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::SetGeomPolicy(
+        oblikovati_gui::GuiSketchMoveGeomPolicy::Never,
+    )));
+    rt.give_sketch_point([0.05, 0.0], 0.02);
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Base));
+    rt.give_sketch_point([0.05, 0.0], 0.02);
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Target));
+    rt.give_sketch_point([0.05, 0.5], 0.02);
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::ConstrainedRejection));
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::CancelRejection));
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Geometry));
+}
+
+#[test]
 fn sketch_move_with_the_copy_option_keeps_the_picked_line_and_adds_one() {
     let _guard = lock_gui_runtime();
     let mut rt = make_runtime();

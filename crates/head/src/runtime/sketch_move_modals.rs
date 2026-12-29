@@ -102,8 +102,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.frame.sketch_move_picked.contains(&hit_id) {
             self.frame.sketch_move_picked.push(hit_id);
         }
+        let mut advanced_to_base = false;
         if let Some(status) = self.frame.sketch_move.as_mut() {
             status.selection_count = self.frame.sketch_move_picked.len();
+            if status.optimize_single && status.stage == GuiSketchMoveStage::Geometry {
+                status.stage = GuiSketchMoveStage::Base;
+                advanced_to_base = true;
+            }
+        }
+        if advanced_to_base {
+            self.status_message = "Select base point".into();
         }
     }
 
@@ -111,9 +119,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.sketch_move_base = Some(point_cm);
         // A copy leaves the picked geometry and its constraints as they are.
         if !self.moves_a_copy() && self.picked_entities_have_constraints() {
-            self.request_sketch_move_constraint_removal();
-        } else if let Some(status) = self.frame.sketch_move.as_mut() {
+            let prompt_geom = self
+                .frame
+                .sketch_move
+                .is_none_or(|s| s.geom_policy == GuiSketchMoveGeomPolicy::Prompt);
+            if prompt_geom {
+                self.request_sketch_move_constraint_removal();
+                return;
+            }
+        }
+        if let Some(status) = self.frame.sketch_move.as_mut() {
             status.stage = GuiSketchMoveStage::Target;
+            self.status_message = "Select endpoint for Move".into();
         }
     }
 
@@ -123,10 +140,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let base = self.frame.sketch_move_base.unwrap_or([0.0, 0.0]);
         let delta_cm = [point_cm[0] - base[0], point_cm[1] - base[1]];
+        if delta_cm[0].hypot(delta_cm[1]) <= 1e-6 {
+            if let Some(status) = self.frame.sketch_move.as_mut() {
+                status.stage = GuiSketchMoveStage::ZeroDisplacement;
+            }
+            self.status_message =
+                "The selected geometry could not be moved. Check Constraint Settings for Sketch Edit Tools."
+                    .into();
+            return;
+        }
         let approve_geom = self.frame.sketch_move_approved_geom
             || self.is_prompt_suppressed(ApplicationPrompt::RemoveSketchConstraintsOnMove);
-        if let Err(err) = self.execute_sketch_move_plan_and_commit(sk, delta_cm, approve_geom) {
-            self.status_message = err;
+        match self.execute_sketch_move_plan_and_commit(sk, delta_cm, approve_geom) {
+            Ok(()) => self.reset_sketch_move_to_geometry(),
+            Err(err) => {
+                if let Some(status) = self.frame.sketch_move.as_mut() {
+                    status.stage = GuiSketchMoveStage::ConstrainedRejection;
+                }
+                self.status_message = err;
+            }
         }
     }
 
@@ -147,8 +179,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.begin_sketch_move();
             }
             GuiSketchMoveAction::ChooseBase => self.advance_sketch_move_to_base(),
-            GuiSketchMoveAction::Done | GuiSketchMoveAction::CancelRejection => {
+            GuiSketchMoveAction::Done => {
                 self.finish_sketch_move_session();
+            }
+            GuiSketchMoveAction::CancelRejection => {
+                self.reset_sketch_move_to_geometry();
             }
             GuiSketchMoveAction::RespondConstraintRemoval(confirm)
             | GuiSketchMoveAction::RespondDimRelax(confirm) => {
@@ -156,6 +191,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             other => self.apply_sketch_move_option(other),
         }
+    }
+
+    fn reset_sketch_move_to_geometry(&mut self) {
+        self.frame.sketch_move_picked.clear();
+        self.frame.sketch_move_base = None;
+        self.frame.sketch_move_approved_geom = false;
+        if let Some(status) = self.frame.sketch_move.as_mut() {
+            status.stage = GuiSketchMoveStage::Geometry;
+            status.selection_count = 0;
+        }
+        self.status_message = "Select sketch geometry to move".into();
     }
 
     fn advance_sketch_move_to_base(&mut self) {
@@ -167,6 +213,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if status.stage == GuiSketchMoveStage::Geometry {
             status.stage = GuiSketchMoveStage::Base;
+            self.status_message = "Select base point".into();
         }
     }
 
@@ -201,8 +248,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             status.stage = GuiSketchMoveStage::Target;
             self.frame.sketch_move_approved_geom = true;
             self.consume_once_prompt(ApplicationPrompt::RemoveSketchConstraintsOnMove);
+            self.status_message = "Select endpoint for Move".into();
         } else {
             status.stage = GuiSketchMoveStage::Geometry;
+            self.status_message = "Select sketch geometry to move".into();
         }
     }
 
@@ -217,6 +266,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return self.commit_sketch_move_copy(sk, entities, delta_cm);
         }
         let token = self.plan_sketch_move_token(sk, entities, delta_cm)?;
+        if self
+            .workspace
+            .preview_pending_sketch_move(&token)
+            .is_some_and(|preview| !preview.changed)
+        {
+            return Err(
+                "The selected geometry could not be moved. Check Constraint Settings for Sketch Edit Tools."
+                    .into(),
+            );
+        }
         let commit_args = CommitSketchMoveArgs {
             token,
             approve_dimensions: true,
