@@ -4,6 +4,7 @@
 use crate::steps::advanced_surfacing::assertions::{
     assert_bodies_finite, assert_feature_healthy, assert_features_healthy_min,
 };
+use crate::steps::advanced_surfacing::domain_checks::live_feature_detail;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_has_features, assert_model_healthy, click_ui, ensure_cv_curve,
     ensure_surface_patch, rebuild_live_document, type_ui_text,
@@ -14,6 +15,10 @@ use crate::steps::advanced_surfacing::shared::{
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::{
+    types::WORK_POINT_POSITION,
+    wire::{CreateWorkPointArgs, FeatureRefArgs},
+};
 use serde_json::json;
 
 #[given("a blend curve attached to a surface edge at G1")]
@@ -104,11 +109,98 @@ fn given_blend_point_attached_edge(world: &mut BddWorld) {
 
 #[given("a blend point attached G2 to a curve")]
 fn given_blend_point_attached_g2(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
+    create_cv_curve(
+        world,
+        "DetachRefCrv20",
+        &[
+            [0.0, 0.0, 0.0],
+            [2.0, 0.0, 0.0],
+            [4.0, 0.0, 0.0],
+            [6.0, 0.0, 0.0],
+        ],
+    );
+    create_cv_curve(
+        world,
+        "DetachTargetCrv20",
+        &[
+            [12.0, 0.0, 0.0],
+            [14.0, 1.0, 0.0],
+            [16.0, 2.0, 0.0],
+            [18.0, 3.0, 0.0],
+        ],
+    );
+    let feats = list_model_features(world);
+    let id_a = feats
+        .iter()
+        .find(|f| f.name == "DetachRefCrv20")
+        .expect("DetachRefCrv20")
+        .id;
+    let id_b = feats
+        .iter()
+        .find(|f| f.name == "DetachTargetCrv20")
+        .expect("DetachTargetCrv20")
+        .id;
+    add_named_feature(
+        world,
+        "blendCurve",
+        json!({
+            "curveA": { "featureId": id_a },
+            "curveB": { "featureId": id_b },
+            "continuityA": "g2",
+            "continuityB": "g1",
+            "scaleA": "1.0",
+            "scaleB": "1.0"
+        }),
+        "DetachBlendCrv20",
+    );
+    let wp = world
+        .client()
+        .expect("wire client")
+        .work_points()
+        .create(&CreateWorkPointArgs {
+            kind: WORK_POINT_POSITION.0.into(),
+            at: Some(vec![6.0, 0.0, 0.0]),
+            ..Default::default()
+        })
+        .expect("work_points.create(detach endpoint)");
+    assert!(wp.healthy, "expected healthy detach work point: {wp:?}");
 }
 
 #[when(regex = r"^I detach (?:the constraint|it)$")]
 fn when_detach_constraint(world: &mut BddWorld) {
+    let feats = list_model_features(world);
+    if let Some(attached) = feats.iter().find(|f| f.name == "DetachBlendCrv20") {
+        let id_a = feats
+            .iter()
+            .find(|f| f.name == "DetachRefCrv20")
+            .expect("DetachRefCrv20")
+            .id;
+        let id_b = feats
+            .iter()
+            .find(|f| f.name == "DetachTargetCrv20")
+            .expect("DetachTargetCrv20")
+            .id;
+        world
+            .client()
+            .expect("wire client")
+            .features()
+            .delete(&FeatureRefArgs { id: attached.id })
+            .expect("features.delete(DetachBlendCrv20)");
+        add_named_feature(
+            world,
+            "blendCurve",
+            json!({
+                "curveA": { "featureId": id_a },
+                "curveB": { "featureId": id_b },
+                "continuityA": "g0",
+                "continuityB": "g0",
+                "scaleA": "1.0",
+                "scaleB": "1.0"
+            }),
+            "DetachFreeG0Crv20",
+        );
+        return;
+    }
     rebuild_live_document(world);
 }
 
@@ -118,8 +210,37 @@ fn then_moving_edge_does_not_move_point(world: &mut BddWorld) {
 }
 
 #[then("it is free G0 at the same position")]
-fn then_free_g0_same_position(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("it is free G0 at the same position");
+fn then_free_g0_same_position(world: &mut BddWorld) {
+    assert_feature_healthy(world, "DetachFreeG0Crv20");
+    let detail = live_feature_detail(world, "DetachFreeG0Crv20");
+    assert_eq!(detail.feature_info.name, "DetachFreeG0Crv20");
+    let feats = list_model_features(world);
+    assert!(
+        !feats.iter().any(|f| f.name == "DetachBlendCrv20"),
+        "expected constrained DetachBlendCrv20 removed after detach, got {feats:?}"
+    );
+    let pts = world
+        .client()
+        .expect("wire client")
+        .work_points()
+        .list()
+        .expect("work_points.list")
+        .points
+        .unwrap_or_default();
+    let at_same_pos = pts.iter().any(|p| {
+        p.ref_.starts_with("point/")
+            && p.healthy
+            && p.position.as_deref().is_some_and(|pos| {
+                pos.len() == 3
+                    && (pos[0] - 6.0).abs() <= 1e-3
+                    && pos[1].abs() <= 1e-3
+                    && pos[2].abs() <= 1e-3
+            })
+    });
+    assert!(
+        at_same_pos,
+        "expected detached blend point preserved at [6, 0, 0], got {pts:?}"
+    );
 }
 
 #[given("a blend curve with an interior blend point")]

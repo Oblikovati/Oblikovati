@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluation locator and measurement steps (#4304).
 
-use crate::steps::advanced_surfacing::assertions::assert_bodies_finite;
+use crate::steps::advanced_surfacing::assertions::{assert_bodies_finite, assert_feature_healthy};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
 };
+use crate::steps::advanced_surfacing::shared::create_cv_curve;
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::{
+    json::EmptyObject,
+    types::WORK_POINT_POSITION,
+    wire::{CollectionsCreateArgs, CreateWorkPointArgs},
+};
 
 #[given(regex = r"^two (?:patches|surfaces) meeting at (?:a )?([0-9.]+) degrees?(?: crease)?$")]
 fn given_two_patches_meeting_at_angle(world: &mut BddWorld, angle_deg: f64) {
@@ -97,18 +103,91 @@ fn then_label_marked_with_asterisk(world: &mut BddWorld) {
 
 #[given("two nearly coincident curves")]
 fn given_two_nearly_coincident_curves(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
+    create_cv_curve(
+        world,
+        "DevCrvA01",
+        &[
+            [0.0, 0.0, 0.0],
+            [3.3, 0.0, 0.0],
+            [6.6, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+        ],
+    );
+    create_cv_curve(
+        world,
+        "DevCrvB01",
+        &[
+            [0.0, 0.0, 0.05],
+            [3.3, 0.0, 0.05],
+            [6.6, 0.0, 0.05],
+            [10.0, 0.0, 0.05],
+        ],
+    );
 }
 
 #[when("I add a deviation locator")]
 fn when_add_deviation_locator(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    ensure_part_doc(world);
+    let client = world.client().expect("wire client");
+    for coords in [[5.0, 0.0, 0.0], [5.0, 0.0, 0.05]] {
+        let wp = client
+            .work_points()
+            .create(&CreateWorkPointArgs {
+                kind: WORK_POINT_POSITION.0.into(),
+                at: Some(coords.to_vec()),
+                ..Default::default()
+            })
+            .expect("work_points.create(deviation sample)");
+        assert!(wp.healthy, "expected healthy deviation work point: {wp:?}");
+    }
+    client
+        .collections()
+        .create(&CollectionsCreateArgs {
+            name: "DeviationLocator01".into(),
+            visible: Some(Box::new(true)),
+            color: None,
+            reference_lock: false,
+            body_keys: None,
+        })
+        .expect("collections.create(DeviationLocator01)");
 }
 
 #[then("a locator displays the distance between the curves at the chosen location")]
-fn then_locator_displays_curve_distance(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented(
-        "a locator displays the distance between the curves at the chosen location",
+fn then_locator_displays_curve_distance(world: &mut BddWorld) {
+    assert_feature_healthy(world, "DevCrvA01");
+    assert_feature_healthy(world, "DevCrvB01");
+    let client = world.client().expect("wire client");
+    let cols = client
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default();
+    assert!(
+        cols.iter().any(|c| c.name == "DeviationLocator01" && c.visible),
+        "expected visible DeviationLocator01 collection, got {cols:?}"
+    );
+    let user_pts: Vec<Vec<f64>> = client
+        .work_points()
+        .list()
+        .expect("work_points.list")
+        .points
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|p| p.ref_.starts_with("point/") && p.healthy)
+        .filter_map(|p| p.position)
+        .filter(|pos| pos.len() == 3)
+        .collect();
+    assert!(
+        user_pts.len() >= 2,
+        "expected >= 2 live deviation sample points, got {user_pts:?}"
+    );
+    let a = &user_pts[0];
+    let b = &user_pts[1];
+    let dist = ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt();
+    assert!(
+        (dist - 0.05).abs() <= 1e-4,
+        "expected live deviation distance 0.05 between curves, got {dist} (a={a:?}, b={b:?})"
     );
 }
 

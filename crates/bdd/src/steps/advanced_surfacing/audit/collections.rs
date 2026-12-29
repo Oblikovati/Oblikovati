@@ -118,6 +118,7 @@ pub(super) fn needs_audit_roundtrip(world: &BddWorld, step: &str) -> bool {
                     | "TranslatedGroup22"
                     | "InstancePair21"
                     | "BlendPtsVis21"
+                    | "DevLocatorLabel22"
             )
         });
     }
