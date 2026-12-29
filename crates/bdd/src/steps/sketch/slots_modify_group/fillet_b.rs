@@ -27,9 +27,18 @@ pub(super) fn set_fillet_radius(world: &mut BddWorld, radius: &str) {
     }
 }
 
-fn rect_edge_mid(world: &BddWorld, which: &str) -> [f64; 2] {
+pub(super) fn rect_edge_mid(world: &BddWorld, which: &str) -> [f64; 2] {
+    let [a, b] = rect_edge(world, which);
+    [0, 1].map(|axis| (a[axis] + b[axis]) * 0.5)
+}
+
+/// The two ends of a side of the rectangle, such as "top".
+///
+/// # Example
+/// `let [from, to] = fillet_b::rect_edge(world, "top");`
+pub(super) fn rect_edge(world: &BddWorld, which: &str) -> [[f64; 2]; 2] {
     let rows = lines(world);
-    let mut best: Option<([f64; 2], f64)> = None;
+    let mut best: Option<([[f64; 2]; 2], f64)> = None;
     for line in rows.iter().filter(|l| !l.construction) {
         let [a, b] = ends_of(line);
         let mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
@@ -43,7 +52,7 @@ fn rect_edge_mid(world: &BddWorld, which: &str) -> [f64; 2] {
             _ => (false, f64::NEG_INFINITY),
         };
         if ok && best.is_none_or(|(_, s)| score > s) {
-            best = Some((mid, score));
+            best = Some(([a, b], score));
         }
     }
     best.unwrap_or_else(|| panic!("rectangle {which} edge: expected one in sketch"))

@@ -10,6 +10,8 @@ use crate::{steps::expect, wait::wait_for, world::BddWorld};
 use std::time::Duration;
 
 const PROMPT: &str = "Select a point or a curve.";
+/// One unit of the last digit, and the error of its binary number.
+const LAST_DIGIT_MM: f64 = 1.0e-3 + 1.0e-9; // tol:test
 const DONE: &str = "Done";
 const PANEL_TIME: Duration = Duration::from_millis(3000);
 
@@ -112,6 +114,33 @@ pub(super) fn reports_parts(world: &BddWorld, parts: &[&str]) {
     assert!(
         complete.is_some(),
         "Measure: expected rows with {parts:?}, found {:?}",
+        rows(world)
+    );
+}
+
+/// The panel has a row that starts with `title`, and its number is `expected` mm within 0.001 mm.
+///
+/// # Example
+/// `measure_tool::reports_near(world, "Length", 15.657)`
+pub(super) fn reports_near(world: &BddWorld, title: &str, expected: f64) {
+    let number = |row: &String| {
+        row.strip_prefix(title)?
+            .trim_end_matches("mm")
+            .trim()
+            .parse()
+            .ok()
+    };
+    let is_near = |found: f64| (found - expected).abs() < LAST_DIGIT_MM;
+    let complete = wait_for(PANEL_TIME, || {
+        rows(world)
+            .iter()
+            .filter_map(number)
+            .any(is_near)
+            .then_some(())
+    });
+    assert!(
+        complete.is_some(),
+        "Measure: expected {title:?} {expected} mm within 0.001 mm, found {:?}",
         rows(world)
     );
 }

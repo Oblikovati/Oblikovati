@@ -356,7 +356,11 @@ pub(super) fn invoke_tool(world: &mut BddWorld, command_id: &str) {
 /// # Example
 /// `open_ribbon_tool(world, "Constrain", "Dimension")`
 pub(super) fn open_ribbon_tool(world: &mut BddWorld, tab: &str, button: &str) {
-    trace::note_start(world);
+    // The commands of this tab change nothing, thus an Undo after them goes back to the start of
+    // the earlier command.
+    if tab != "Inspect" {
+        trace::note_start(world);
+    }
     expect::text_shown(world, &[tab]);
     click_ui(world, tab);
     expect::text_shown(world, &[button]);

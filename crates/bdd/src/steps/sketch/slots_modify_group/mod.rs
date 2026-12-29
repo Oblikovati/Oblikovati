@@ -3,9 +3,11 @@
 
 mod common;
 
+mod boundary;
 mod chamfer_a;
 mod chamfer_b;
 mod chamfer_c;
+mod chamfer_tool;
 mod extend;
 mod fillet_a;
 mod fillet_b;
