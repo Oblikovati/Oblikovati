@@ -6,7 +6,7 @@ use crate::features::panel_values::{
 };
 use crate::features::{
     body_name,
-    field::{NEW_SOLID, note, quantity},
+    field::{NEW_SOLID, note, picks, quantity},
 };
 use crate::{
     document::PartDocument,
@@ -44,8 +44,9 @@ pub(crate) use panel::panel_request;
 pub(crate) use wire_add::wire_add;
 
 pub(crate) const COMMAND: &str = "Create.Sweep";
-const FOLLOW_PATH: &str = "Follow Path";
+pub(crate) const FOLLOW_PATH: &str = "Follow Path";
 pub(crate) const FIXED: &str = "Fixed";
+pub(crate) const GUIDE: &str = "Guide";
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Sweep feature"),
@@ -68,13 +69,14 @@ const INPUT_FIELDS: &[FieldBlueprint] = &[
         min_count: 1,
         max_count: None,
     },
+    picks("guide", "Guide", SelectorKind::Face, 0, Some(1)),
 ];
 
 const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: "orientation",
         label: "Orientation",
-        options: &[FOLLOW_PATH, FIXED],
+        options: &[FOLLOW_PATH, FIXED, GUIDE],
         default_selected: FOLLOW_PATH,
         radio: true,
     },
@@ -95,6 +97,12 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
     note(body_name::FIELD, "Body Name"),
 ];
 
+const ADVANCED_FIELDS: &[FieldBlueprint] = &[FieldBlueprint::Toggle {
+    id: "optimize_single_selection",
+    label: "Optimize for Single Selection",
+    default_checked: false,
+}];
+
 const SECTIONS: &[SectionBlueprint] = &[
     SectionBlueprint {
         id: "input",
@@ -107,6 +115,12 @@ const SECTIONS: &[SectionBlueprint] = &[
         title: "Behavior",
         collapsed: false,
         fields: BEHAVIOR_FIELDS,
+    },
+    SectionBlueprint {
+        id: "advanced",
+        title: "Advanced Properties",
+        collapsed: true,
+        fields: ADVANCED_FIELDS,
     },
 ];
 
