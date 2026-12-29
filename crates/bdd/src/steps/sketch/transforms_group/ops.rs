@@ -134,18 +134,40 @@ pub(super) fn plan_and_commit_move(world: &mut BddWorld, vector: [f64; 2], appro
     }
 }
 
-pub(super) fn pick_ellipse_perimeter(world: &mut BddWorld) {
-    super::super::pick::look_at_sketch(world);
-    let target = active_sketch_entities(world)
+pub(super) fn ensure_optimize_single(world: &mut BddWorld) {
+    if world
+        .find_widget("Optimize for Single Selection")
+        .is_ok_and(|node| !node.checked)
+    {
+        click_ui(world, "Optimize for Single Selection");
+    }
+}
+
+pub(super) fn ellipse_center_cm(world: &BddWorld) -> [f64; 2] {
+    active_sketch_entities(world)
         .into_iter()
         .find(|e| e.kind == "ellipse")
-        .and_then(|e| {
-            let pts = entity_points_cm(&e);
-            pts.get(1).copied().or_else(|| pts.into_iter().next())
-        });
-    if let Some(pt) = target {
-        super::super::pick::click(world, Target::At(pt));
-    }
+        .and_then(|e| entity_points_cm(&e).into_iter().next())
+        .expect("ellipse center in active sketch")
+}
+
+pub(super) fn pick_ellipse_perimeter(world: &mut BddWorld) {
+    let Some(ellipse) = active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "ellipse")
+    else {
+        return;
+    };
+    let Some(center) = entity_points_cm(&ellipse).into_iter().next() else {
+        return;
+    };
+    let radius = if ellipse.radius > 0.0 {
+        ellipse.radius
+    } else {
+        0.8
+    };
+    super::super::pick::look_at_area(world, center, radius * 4.0);
+    super::super::pick::click(world, Target::At([center[0] + radius, center[1]]));
 }
 
 pub(super) fn ensure_precise_input_open(world: &mut BddWorld) {

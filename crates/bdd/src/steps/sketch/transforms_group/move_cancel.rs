@@ -44,7 +44,8 @@ fn move_without_copy_or_precise_input(world: &mut BddWorld) {
 
 #[when("the user enables Optimize for Single Selection and clicks the ellipse perimeter")]
 fn select_one_ellipse(world: &mut BddWorld) {
-    ops::run_transform(world, "move", [10.0, 0.0], "");
+    ops::ensure_optimize_single(world);
+    ops::pick_ellipse_perimeter(world);
 }
 
 #[then("Base Point activates without a separate button click")]

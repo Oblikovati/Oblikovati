@@ -68,27 +68,52 @@ fn open_fixed_spline(world: &mut BddWorld) {
     );
 }
 
-#[given("both Move constraint policies are Never and precise input is off")]
 #[given("the user sets both Move constraint policies to Never and turns precise input off")]
-fn spline_policies_never(world: &mut BddWorld) {
+fn spline_policies_never_setup(world: &mut BddWorld) {
     ops::ensure_active_sketch(world);
+}
+
+#[given("both Move constraint policies are Never and precise input is off")]
+fn spline_policies_never(world: &mut BddWorld) {
+    ops::invoke_command(world, "Sketch.Move");
+    ops::click_ui(world, "Constraint Policies");
+    ops::click_ui(world, "Relax Dimensions");
+    ops::click_ui(world, "Never");
+    ops::click_ui(world, "Break Constraints");
+    ops::click_ui(world, "Never");
+}
+
+fn first_spline_point(world: &BddWorld) -> [f64; 2] {
+    ops::active_sketch_entities(world)
+        .into_iter()
+        .find(|e| !e.reference && e.kind != "point")
+        .and_then(|e| ops::entity_points_cm(&e).into_iter().next())
+        .expect("reconstructed spline point")
 }
 
 #[when(
     "the user selects the reconstructed spline at screen (640, 479) and chooses screen (605, 502) as the base"
 )]
 fn spline_select_and_base(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    super::super::pick::look_at_sketch(world);
+    let target = first_spline_point(world);
+    super::super::pick::click(world, super::super::pick::Target::At(target));
+    ops::click_ui(world, "Base Point");
+    super::super::pick::click(world, super::super::pick::Target::At(target));
 }
 
 #[when("the user supplies screen (605, 650) as the endpoint")]
 fn spline_supply_endpoint(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    let base = first_spline_point(world);
+    super::super::pick::click(
+        world,
+        super::super::pick::Target::At([base[0], base[1] + 0.5]),
+    );
 }
 
 #[then("the Move constraint-settings failure is displayed")]
 fn spline_failure_displayed(world: &mut BddWorld) {
-    assertions::assert_sketch_constraints(world, 1);
+    crate::steps::expect::text_shown(world, &["The selected geometry could not be moved"]);
 }
 
 #[then("the original white outline remains")]
