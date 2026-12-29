@@ -179,6 +179,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.note_sketch_move_pick(point, radius);
             return;
         }
+        if self.try_complete_replace_projection_pick(point, radius) {
+            return;
+        }
         let Some(command) = self.active_sketch_tool() else {
             return;
         };
@@ -342,7 +345,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let Some((mut spec, prompt)) = self.active_tool_panel_spec().zip(prompt) else {
             self.shell.close_property_panel();
-            self.status_message = "Ready".into();
+            self.status_message = self.sketch_move_stage_prompt().unwrap_or("Ready").into();
             return;
         };
         self.status_message = prompt;

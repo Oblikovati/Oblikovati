@@ -43,23 +43,99 @@ fn browser_kind(label: &'static str) -> &'static str {
     label
 }
 
-/// The 2D sketches with their identities; both lists are in the order of the document.
-pub(super) fn sketches(
-    infos: Vec<(DocumentSketchId, SketchInfo)>,
-    features: &[GuiBrowserFeature],
-) -> Vec<GuiBrowserSketch> {
-    infos
+const BLOCK_INSTANCE_CHILD_TAG: u64 = 1 << 62;
+
+pub(super) type BlockInstanceChildEntry = (DocumentSketchId, String);
+
+/// Stable synthetic browser row identity for one placed 2D sketch block instance.
+pub(super) fn block_instance_row_id(sketch: DocumentSketchId, entity: u64) -> DocumentSketchId {
+    DocumentSketchId(
+        BLOCK_INSTANCE_CHILD_TAG | ((sketch.0 & 0x000F_FFFF) << 24) | (entity & 0x00FF_FFFF),
+    )
+}
+
+/// Build `(row_id, "Def:Ordinal")` entries for all placed block instances of one 2D sketch.
+pub(super) fn block_instance_entries<'a>(
+    sketch_id: DocumentSketchId,
+    instances: impl IntoIterator<Item = (u64, &'a str, Option<u64>)>,
+) -> Vec<BlockInstanceChildEntry> {
+    let mut per_def: std::collections::BTreeMap<&'a str, u64> = std::collections::BTreeMap::new();
+    instances
         .into_iter()
-        .map(|(id, info)| GuiBrowserSketch {
-            id,
-            name: info.name.clone(),
-            visible: info.visible,
-            consumed_by: consumer(&info, features),
-            line_style: line_style(&info),
-            dimensions_shown: true,
-            inspection: Ok(info),
+        .map(|(entity_id, def, ordinal)| {
+            let next = per_def.entry(def).or_insert(0);
+            *next += 1;
+            let ord = ordinal.unwrap_or(*next);
+            (
+                block_instance_row_id(sketch_id, entity_id),
+                format!("{def}:{ord}"),
+            )
         })
         .collect()
+}
+
+/// The 2D sketches with their identities and placed block-instance rows, in document order.
+pub(super) fn sketches(
+    infos: Vec<(DocumentSketchId, SketchInfo, Vec<BlockInstanceChildEntry>)>,
+    features: &[GuiBrowserFeature],
+) -> Vec<GuiBrowserSketch> {
+    let mut rows = Vec::with_capacity(infos.len());
+    for (id, info, block_children) in infos {
+        let (visible, plane) = (info.visible, info.plane.clone());
+        rows.push(sketch_row(id, info, features));
+        for (child_id, child_name) in block_children {
+            rows.push(block_instance_browser_row(
+                child_id,
+                &child_name,
+                &plane,
+                visible,
+            ));
+        }
+    }
+    rows
+}
+
+fn sketch_row(
+    id: DocumentSketchId,
+    info: SketchInfo,
+    features: &[GuiBrowserFeature],
+) -> GuiBrowserSketch {
+    GuiBrowserSketch {
+        id,
+        name: info.name.clone(),
+        visible: info.visible,
+        consumed_by: consumer(&info, features),
+        line_style: line_style(&info),
+        dimensions_shown: true,
+        inspection: Ok(info),
+    }
+}
+
+fn block_instance_browser_row(
+    id: DocumentSketchId,
+    name: &str,
+    plane: &str,
+    visible: bool,
+) -> GuiBrowserSketch {
+    GuiBrowserSketch {
+        id,
+        name: name.to_owned(),
+        visible,
+        consumed_by: None,
+        line_style: GuiSketchLineStyle::default(),
+        dimensions_shown: false,
+        inspection: Ok(block_instance_sketch_info(name, plane, visible)),
+    }
+}
+
+fn block_instance_sketch_info(name: &str, plane: &str, visible: bool) -> SketchInfo {
+    SketchInfo {
+        name: name.to_owned(),
+        plane: plane.to_owned(),
+        visible,
+        healthy: true,
+        ..SketchInfo::default()
+    }
 }
 
 type SpatialChildEntry = (DocumentSketchId, String);

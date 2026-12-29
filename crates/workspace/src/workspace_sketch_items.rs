@@ -170,6 +170,25 @@ impl<F: DocumentFiles> Workspace<F> {
             })
     }
 
+    /// Replace the associative projection source of a projected 2D sketch entity by raw entity ID.
+    ///
+    /// # Errors
+    /// Refuses when no sketch is open or the underlying sketch mutation fails.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.replace_sketch_projection_source_id(1, "Y Axis").is_err());
+    /// ```
+    pub fn replace_sketch_projection_source_id(
+        &mut self,
+        entity_id: u64,
+        source_ref: &str,
+    ) -> Result<bool, WorkspaceError> {
+        self.replace_sketch_projection_source(SketchEntityId(entity_id), source_ref)
+    }
+
     /// Selected sketch entities plus the endpoint/center point IDs owned by any selected curves.
     ///
     /// # Example

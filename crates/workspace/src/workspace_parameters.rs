@@ -77,18 +77,34 @@ fn store_document_sheet(
     sheet: ParameterSheet,
 ) -> Result<Option<u64>, Error> {
     let generation = match document {
-        OpenDocument::Part(session) => store(session, label, meta, |p| p.replace_parameters(sheet)),
-        OpenDocument::Assembly(session) => store(session, label, meta, |a| {
+        OpenDocument::Part(s) => store(s, label, meta, |p| replace_part_params(p, sheet)),
+        OpenDocument::Assembly(s) => store(s, label, meta, |a| {
             *a.parameters_mut() = sheet;
             Ok(())
         }),
-        OpenDocument::Presentation(session) => store(session, label, meta, |p| {
+        OpenDocument::Presentation(s) => store(s, label, meta, |p| {
             *p.parameters_mut() = sheet;
             Ok(())
         }),
         OpenDocument::Drawing(_) => Ok(None),
     };
     generation.map_err(|cause| Error(cause.to_string()))
+}
+
+fn replace_part_params(
+    part: &mut oblikovati_part::PartDocument,
+    sheet: ParameterSheet,
+) -> Result<(), DomainError> {
+    part.replace_parameters(sheet)?;
+    part.edit_sketches(|sketches, _, _| {
+        sketches
+            .refresh_sketch_entity_projections(&std::collections::BTreeMap::new())
+            .map(|_| ())
+            .map_err(|cause| DomainError::Validation {
+                subject: "refresh sketch projections".into(),
+                expected: cause.to_string(),
+            })
+    })
 }
 
 fn last_identity(document: &OpenDocument) -> u64 {

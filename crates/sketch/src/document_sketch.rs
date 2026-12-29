@@ -45,6 +45,7 @@ mod point_projection;
 mod text_profile;
 pub use point_projection::{SketchPointProjection, SketchProjectionInputs};
 mod geometry_projection;
+mod projection_refresh;
 pub use geometry_projection::{SketchGeometryProjection, SketchProjectionSource};
 mod readiness;
 mod references;

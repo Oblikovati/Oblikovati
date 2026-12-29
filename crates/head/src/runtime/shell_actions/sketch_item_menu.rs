@@ -195,12 +195,82 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn start_replace_projection_reference(&mut self) -> Result<(), String> {
-        if self.workspace.selected_projected_entities().is_empty() {
+        let Some(target) = self
+            .workspace
+            .selected_projected_entities()
+            .into_iter()
+            .next()
+        else {
             return Err("Replace Reference: select a projected sketch entity first".into());
-        }
+        };
+        self.frame.replace_projection_target = Some(target.0);
         self.workspace.clear_selection();
         let _ = self.try_start_repl_tool("Sketch.ProjectGeometry");
         self.status_message = "Select an edge or curve to replace the reference with".into();
+        Ok(())
+    }
+
+    /// Offer a Model Browser row (such as `origin/axis/y`) to an active `Sketch.ReplaceReference`.
+    pub(in crate::runtime) fn try_complete_replace_projection_row(
+        &mut self,
+        row: &str,
+    ) -> Option<Result<(), String>> {
+        let target_id = self.frame.replace_projection_target?;
+        let source_ref = map_browser_row_to_projection_source(row)?;
+        Some(self.finish_replace_projection_reference(target_id, source_ref))
+    }
+
+    /// Offer a viewport pick on the open sketch plane to an active `Sketch.ReplaceReference`.
+    pub(in crate::runtime) fn try_complete_replace_projection_pick(
+        &mut self,
+        point: [f64; 2],
+        radius: f64,
+    ) -> bool {
+        let Some(target) = self.frame.replace_projection_target else {
+            return false;
+        };
+        let Some((picked_id, sketch)) = self.replace_projection_candidate(target, point, radius)
+        else {
+            return false;
+        };
+        let source = format!("sketch:{sketch}:entity:{picked_id}");
+        if let Err(err) = self.finish_replace_projection_reference(target, &source) {
+            self.status_message = err;
+        }
+        true
+    }
+
+    fn replace_projection_candidate(
+        &self,
+        target: u64,
+        point: [f64; 2],
+        radius: f64,
+    ) -> Option<(u64, u64)> {
+        let (picked_id, _) = self
+            .workspace
+            .sketch_entity_near(point, radius)
+            .filter(|(id, _)| *id != target)?;
+        Some((picked_id, self.active_sketch()?.0))
+    }
+
+    fn finish_replace_projection_reference(
+        &mut self,
+        target_id: u64,
+        source_ref: &str,
+    ) -> Result<(), String> {
+        let replaced = self
+            .workspace
+            .replace_sketch_projection_source_id(target_id, source_ref)
+            .map_err(|cause| cause.to_string())?;
+        self.frame.replace_projection_target = None;
+        let _ = self.workspace.escape_command_line();
+        self.shell.close_property_panel();
+        self.sync_display_from_workspace()?;
+        self.status_message = if replaced {
+            "Ready".into()
+        } else {
+            "Projection reference unchanged".into()
+        };
         Ok(())
     }
 
@@ -261,6 +331,16 @@ fn coincident_id(ann: &SketchAnnotation, open: Option<u64>, selected: &[u64]) ->
         {
             Some(*constraint)
         }
+        _ => None,
+    }
+}
+
+fn map_browser_row_to_projection_source(row: &str) -> Option<&'static str> {
+    match row.trim() {
+        "origin/axis/x" | "X Axis" => Some("X Axis"),
+        "origin/axis/y" | "Y Axis" => Some("Y Axis"),
+        "origin/axis/z" | "Z Axis" => Some("Z Axis"),
+        "origin/center" | "origin" | "Center Point" => Some("origin"),
         _ => None,
     }
 }

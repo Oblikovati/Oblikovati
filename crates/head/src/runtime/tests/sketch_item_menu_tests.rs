@@ -215,6 +215,20 @@ fn projected_curve_offers_break_link_and_replace_reference() {
         rt.workspace().repl().active_tool().map(|t| t.command_id()),
         Some("Sketch.ProjectGeometry")
     );
+
+    // Interactive browser click on Origin Y Axis completes Replace Reference and returns to Ready.
+    let doc_id = rt.workspace().active_document_id().expect("doc id").raw();
+    rt.click_row(
+        doc_id,
+        "origin/axis/y".into(),
+        crate::runtime::model_selection::ClickMode::Replace,
+    )
+    .expect("complete replace reference from browser row");
+    assert_eq!(rt.status_message(), "Ready");
+    assert_eq!(
+        rt.workspace().repl().active_tool().map(|t| t.command_id()),
+        None
+    );
 }
 
 #[test]

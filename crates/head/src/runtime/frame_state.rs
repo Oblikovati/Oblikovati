@@ -152,6 +152,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketches: sketch_overlay::SketchOverlayState,
     pub(super) waiting_files: super::document_loading::WaitingFiles,
     pub(super) marks: sketch_marks::SketchMarkState,
+    /// Projected 2D sketch entity awaiting a replacement reference in `Sketch.ReplaceReference`.
+    pub(super) replace_projection_target: Option<u64>,
     pub(super) sketch_pick: Option<super::sketch_pick_cue::SketchPick>,
     /// Document state when `Sketch.Point` started; used to emit a pick cue only if a point was placed.
     pub(super) point_tool_start_generation: Option<(oblikovati_foundation::DocumentId, u64)>,

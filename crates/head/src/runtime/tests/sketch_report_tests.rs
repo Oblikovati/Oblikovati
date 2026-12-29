@@ -177,3 +177,56 @@ fn sketch_triad_is_available_during_sketch_move_session() {
         "expected coordinate triad during Sketch.Move"
     );
 }
+
+#[test]
+fn triad_reset_during_sketch_move_preserves_move_prompt() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.handle_shell_action(&GuiShellAction::Command("Sketch.Move"));
+    assert_eq!(rt.status_message(), "Select sketch geometry to move");
+    rt.handle_shell_action(&GuiShellAction::PreciseTriad(
+        oblikovati_gui::GuiTriadStep::Reset,
+    ));
+    assert_eq!(rt.status_message(), "Select sketch geometry to move");
+    assert!(rt.sketch_triad().is_some());
+}
+
+#[test]
+fn placed_sketch_block_instances_appear_as_browser_rows() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let line = json!({
+        "sketchIndex": 0,
+        "kind": "line",
+        "points": [[0.0, 0.0], [10.0, 0.0]]
+    });
+    let added = call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
+    let eid = added["entityId"].as_u64().unwrap();
+    let def = json!({
+        "name": "Block1",
+        "sourceSketchIndex": 0,
+        "entityRefs": [eid]
+    });
+    call_wire(&mut rt, METHOD_SKETCH_BLOCK_DEFINITION_CREATE, def);
+    for x in [0.0, 5.0] {
+        let place = json!({
+            "sketchIndex": 0,
+            "definition": "Block1",
+            "position": [x, 0.0]
+        });
+        call_wire(&mut rt, METHOD_SKETCH_ADD_BLOCK_INSTANCE, place);
+    }
+    super::sketch_tool_input_tests::frame(&mut rt);
+    let names: Vec<String> = rt
+        .build_frame_commands()
+        .browser
+        .expect("browser")
+        .sketches
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
+    assert!(
+        names.iter().any(|n| n == "Block1:1") && names.iter().any(|n| n == "Block1:2"),
+        "expected Block1:1 and Block1:2 in browser sketch rows, got {names:?}"
+    );
+}

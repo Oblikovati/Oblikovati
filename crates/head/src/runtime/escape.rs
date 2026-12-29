@@ -28,6 +28,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn escape_command_line_with_cues(&mut self) {
+        self.frame.replace_projection_target = None;
         let was_point_tool = self.active_sketch_tool().as_deref() == Some("Sketch.Point");
         let res = self.workspace.escape_command_line();
         self.restart_table_panel();

@@ -155,3 +155,42 @@ fn a_right_click_in_a_3d_sketch_opens_its_own_menu() {
     assert!(rt.active_sketch3d_panel().is_some());
     assert!(right_click(&mut rt).is_none(), "the tool keeps the mouse");
 }
+
+#[test]
+fn selecting_a_solid_face_emits_face_pick_cue_and_context_menu_rows() {
+    let _guard = lock_gui_runtime();
+    let mut rt = part();
+    rt.frame.pick.extent = Some([640, 480]);
+    assert!(rt.build_frame_commands().sketch_pick_cue.is_none());
+    rt.select_model_item(
+        "face:0".into(),
+        [320, 240],
+        crate::runtime::model_selection::ClickMode::Replace,
+    )
+    .expect("select face");
+    let cue = rt
+        .build_frame_commands()
+        .sketch_pick_cue
+        .expect("face pick cue");
+    assert_eq!(cue.candidates, vec!["1. Face"]);
+    assert_eq!(cue.pixel, [320, 240]);
+
+    rt.open_part_menu();
+    let menu = rt
+        .build_frame_commands()
+        .viewport_menu
+        .expect("face context menu");
+    let rows = labels(&menu);
+    for expected in [
+        "New Sketch",
+        "Select Other...",
+        "Select Tangencies",
+        "Properties",
+        "Export Face As...",
+    ] {
+        assert!(rows.contains(&expected), "missing {expected} in {rows:?}");
+    }
+
+    assert!(rt.clear_model_selection());
+    assert!(rt.build_frame_commands().sketch_pick_cue.is_none());
+}

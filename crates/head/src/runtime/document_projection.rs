@@ -295,7 +295,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         browser.features.extend(study_rows);
     }
 
-    /// The 2D sketches of a part or of an assembly.
+    /// The 2D sketches of a part or of an assembly, with placed block-instance child rows.
     fn read_sketch_rows(
         &mut self,
         features: &[GuiBrowserFeature],
@@ -304,11 +304,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let sketches: Option<ListSketchesResult> = self.query(METHOD_SKETCH_LIST, issues);
         let sketches = sketches.and_then(|r| r.sketches).unwrap_or_default();
         let identity = |info: SketchInfo| {
-            let id = self.workspace.sketch_at_wire_index(info.index)?;
-            Some((DocumentSketchId(id), info))
+            let id = DocumentSketchId(self.workspace.sketch_at_wire_index(info.index)?);
+            Some((id, info, self.block_rows_for_sketch(id)))
         };
         let sketches = sketches.into_iter().filter_map(identity).collect();
         browser_rows::sketches(sketches, features)
+    }
+
+    fn block_rows_for_sketch(
+        &self,
+        id: DocumentSketchId,
+    ) -> Vec<browser_rows::BlockInstanceChildEntry> {
+        let Some(placed) = self
+            .workspace
+            .active_document()
+            .and_then(|doc| doc.as_part())
+            .and_then(|part| part.document().sketches().get(id).ok())
+        else {
+            return Vec::new();
+        };
+        let items = placed
+            .block_instances()
+            .iter()
+            .map(|inst| (inst.id().0, inst.definition(), inst.ordinal()));
+        browser_rows::block_instance_entries(id, items)
     }
 
     /// The bodies of the active part, in the order of `body.list`.
