@@ -6,7 +6,7 @@ use crate::{
     feature::unwrap::UnwrapAlignment,
     features::{
         arg_edit::edit_with_args,
-        field::{choice, one_pick, picks, toggle},
+        field::{choice, picks, toggle},
         panel_input::{PanelInput, PanelRequest},
         panel_values::edge_values,
         spec::{FEATURE_WIRE, PartSliceMeta, open_section, prelude::*},
@@ -20,7 +20,7 @@ const SECTIONS: &[SectionBlueprint] = &[open_section(
     "input",
     "Input Geometry",
     &[
-        one_pick("face", "Face", SelectorKind::Face),
+        picks("face", "Face", SelectorKind::Face, 1, None),
         toggle("auto_face_chain", "Auto Face Chain", true),
         toggle("merge_result_body", "Merge Result Body", true),
         choice("alignment", "Alignment", &["XY", "XZ", "YZ", "Flip"], "XY"),
@@ -61,11 +61,12 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
 
 fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let faces = input.faces("face")?;
-    let [face] = faces.as_slice() else {
-        return Err(input.refuse("face", "one face"));
+    let Some(first) = faces.first() else {
+        return Err(input.refuse("face", "at least one face"));
     };
     let args = json!({
-        "faceRef": face,
+        "faceRef": first,
+        "faceRefs": faces,
         "alignment": input.choice("alignment")?.to_lowercase(),
         "autoFaceChain": input.toggle("auto_face_chain")?,
         "mergeResultBody": input.toggle("merge_result_body")?,

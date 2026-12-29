@@ -3,6 +3,9 @@
 
 mod live_extrude;
 mod panel;
+pub(crate) fn click_apply_in_part(world: &mut crate::world::BddWorld) {
+    panel::press(world, "Apply", "button");
+}
 mod panel_scroll;
 mod part_viewport;
 pub(crate) use part_viewport::part_viewport_center;

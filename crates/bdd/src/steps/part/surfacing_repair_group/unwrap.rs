@@ -6,13 +6,14 @@ use crate::{
     steps::part::{
         panel,
         patterns_work_group::ops::{
-            assert_body_count_at_least, assert_feature_exists, face_keys, select_refs,
-            work_surface_count,
+            assert_body_count_at_least, assert_feature_exists, face_keys, planar_faces,
+            select_refs, work_surface_count,
         },
         preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_disabled, open_part_fixture,
         },
+        solid_pick,
     },
     world::BddWorld,
 };
@@ -27,6 +28,18 @@ fn pick_first_face(world: &mut BddWorld) {
     panel::pick_faces(world, "Face", &[key]);
 }
 
+fn pick_lateral_face(world: &mut BddWorld) {
+    let key = planar_faces(world, 0)
+        .into_iter()
+        .find(|face| face.loop_edges == [4])
+        .map(|face| face.key)
+        .or_else(|| face_keys(world, 0).into_iter().next())
+        .expect("expected at least one face on body 0");
+    panel::press(world, "Face", "button");
+    solid_pick::click_face(world, 0, &key);
+    expect::status(world, &["Face: face selected, "]);
+}
+
 #[given("the part is displayed in the 3D Model environment")]
 fn part_displayed_in_3d_model(world: &mut BddWorld) {
     assert_body_count_at_least(world, 1);
@@ -39,7 +52,7 @@ fn unwrap_is_opened(world: &mut BddWorld) {
 
 #[then("Faces is empty and OK is disabled")]
 fn faces_empty_ok_disabled(world: &mut BddWorld) {
-    panel::field_holds(world, "Face", "0/1");
+    panel::field_holds(world, "Face", "0 (min 1)");
     assert_widget_disabled(world, "OK");
 }
 
@@ -62,12 +75,13 @@ fn user_opens_unwrap_with_chain(world: &mut BddWorld) {
 
 #[when("the user selects a lateral face of the prism")]
 fn user_selects_prism_lateral_face(world: &mut BddWorld) {
-    pick_first_face(world);
+    pick_lateral_face(world);
 }
 
 #[then("Faces shows 45 Faces and the MCAD Software displays an unwrap preview.")]
 fn faces_shows_45_and_preview(world: &mut BddWorld) {
-    assert_text_visible(world, "45 Faces");
+    panel::field_holds(world, "Face", "45 (min 1)");
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("the alignment vertex and edge selection controls appear.")]
@@ -90,7 +104,7 @@ fn user_selects_cylindrical_side_face(world: &mut BddWorld) {
 
 #[then("Faces shows 1 Face and OK is enabled.")]
 fn faces_shows_1_face_ok_enabled(world: &mut BddWorld) {
-    panel::field_holds(world, "Face", "1/1");
+    panel::field_holds(world, "Face", "1 (min 1)");
     expect::widget_enabled(world, &["OK"], true);
 }
 
@@ -162,7 +176,7 @@ fn user_double_clicks_unwrap1(world: &mut BddWorld) {
 
 #[then("the properties show 1 Face and 1 Vertex")]
 fn properties_show_1_face_and_1_vertex(world: &mut BddWorld) {
-    panel::field_holds(world, "Face", "1/1");
+    panel::field_holds(world, "Face", "1 (min 1)");
 }
 
 #[then("Auto Face Chain and Merge Result Body are cleared")]

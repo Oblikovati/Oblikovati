@@ -50,6 +50,10 @@ fn select_bottom_heading_and_confirm(world: &mut BddWorld) {
 #[when("I click Apply")]
 #[when("I click Apply in the Table editor")]
 fn click_apply_in_editor(world: &mut BddWorld) {
+    // Part property panels share this step text; Cucumber binds one function.
+    if !crate::steps::assembly::shared_dialog::active_document_is_drawing(world) {
+        return crate::steps::part::click_apply_in_part(world);
+    }
     click_apply(world);
 }
 

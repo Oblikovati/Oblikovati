@@ -176,7 +176,6 @@ impl UnwrapDefinition {
     fn unsupported_option(&self) -> Option<&'static str> {
         let recipe = &self.recipe;
         let options = [
-            ("face chain", recipe.auto_face_chain),
             ("alignment vertex", recipe.alignment_vertex.is_some()),
             ("linear edges", !recipe.linear_result_edges.is_empty()),
             ("rigid edges", !recipe.rigid_result_edges.is_empty()),

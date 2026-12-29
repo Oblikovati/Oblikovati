@@ -11,7 +11,9 @@ use crate::feature::{
 };
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
-    NamedSolid, body_queries::nurbs_extract::extract_edge_pcurve,
+    NamedSolid,
+    body_queries::nurbs_extract::extract_edge_pcurve,
+    unwrap_chain::{FlatFace, UnwrapEdge, edge_endpoints_3d, layout_chain},
 };
 use crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
 use martensite_tkbrep::{
@@ -55,18 +57,35 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: &ResolvedUnwrap<'_>,
     ) -> Result<Shape, PartFeatureFailure<EvaluationFailure>> {
-        use EvaluationFailureKind::{InvalidReference, InvalidResult};
-        let (h, d) = (self.history, self.document);
-        let key = only_face(input).map_err(|c| unwrap_err(feature, InvalidResult, c))?;
-        let face = body
-            .native_face(h, d, key)
-            .map_err(|c| unwrap_err(feature, InvalidReference, format!("unwrap face: {c}")))?;
+        use EvaluationFailureKind::InvalidResult;
+        let keys = unwrap_face_keys(input).map_err(|c| unwrap_err(feature, InvalidResult, c))?;
+        let flat_faces = self.collect_flat_faces(feature, body, keys)?;
         let src = body
-            .native_shape(h, d)
+            .native_shape(self.history, self.document)
             .map_err(|c| unwrap_err(feature, InvalidResult, c))?;
-        flat_pattern(face)
-            .and_then(|o| planar_shell(&o, pattern_origin(src)?, input.alignment))
+        let origin = pattern_origin(src).map_err(|c| unwrap_err(feature, InvalidResult, c))?;
+        let outlines = layout_chain(flat_faces, PATTERN_GAP_CM);
+        planar_shell(&outlines, origin, input.alignment)
             .map_err(|c| unwrap_err(feature, InvalidResult, c))
+    }
+
+    fn collect_flat_faces(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        keys: &[Vec<u8>],
+    ) -> Result<Vec<FlatFace>, PartFeatureFailure<EvaluationFailure>> {
+        use EvaluationFailureKind::{InvalidReference, InvalidResult};
+        keys.iter()
+            .map(|key| {
+                let face = body
+                    .native_face(self.history, self.document, key)
+                    .map_err(|c| {
+                        unwrap_err(feature, InvalidReference, format!("unwrap face: {c}"))
+                    })?;
+                flat_face(face).map_err(|c| unwrap_err(feature, InvalidResult, c))
+            })
+            .collect()
     }
 }
 
@@ -78,21 +97,18 @@ fn unwrap_err(
     crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
 }
 
-fn only_face<'a>(input: &ResolvedUnwrap<'a>) -> Result<&'a [u8], String> {
+fn unwrap_face_keys<'a>(input: &ResolvedUnwrap<'a>) -> Result<&'a [Vec<u8>], String> {
     if let Some(option) = input.unsupported_option {
         return Err(format!("unwrap {option}: this option is not available"));
     }
-    match input.faces {
-        [only] => Ok(only),
-        faces => Err(format!(
-            "unwrap of {} faces: expected one face",
-            faces.len()
-        )),
+    if input.faces.is_empty() {
+        return Err("unwrap of 0 faces: expected at least one face".into());
     }
+    Ok(input.faces)
 }
 
-/// The corners of the flat pattern, seen from outside of the body.
-fn flat_pattern(shape: &Shape) -> Result<Vec<[f64; 2]>, String> {
+/// The boundary edges of one face in its flat pattern, seen from outside of the body.
+fn flat_face(shape: &Shape) -> Result<FlatFace, String> {
     let face = topods::face(shape).map_err(text)?;
     let [u_scale, v_scale] = parameter_lengths(&face)?;
     require_no_holes(&face)?;
@@ -100,11 +116,16 @@ fn flat_pattern(shape: &Shape) -> Result<Vec<[f64; 2]>, String> {
     let mut explorer = WireExplorer::with_wire_on_face(&wire, &face).map_err(text)?;
     let mut edges = Vec::new();
     while explorer.more() {
-        let ends = straight_edge(explorer.current(), &face)?;
-        edges.push(ends.map(|[u, v]| [u * u_scale, v * v_scale]));
+        let edge = explorer.current();
+        let ends = straight_edge(edge, &face)?;
+        let p2d = ends.map(|[u, v]| [u * u_scale, v * v_scale]);
+        let p3d = edge_endpoints_3d(edge)?;
+        edges.push(UnwrapEdge { p2d, p3d });
         explorer.next().map_err(text)?;
     }
-    closed_outline(&edges)
+    let segs: Vec<[[f64; 2]; 2]> = edges.iter().map(|e| e.p2d).collect();
+    closed_outline(&segs)?;
+    Ok(FlatFace { edges })
 }
 
 /// The length of one unit of each parameter. The sign of the first one shows the outside.
@@ -204,13 +225,30 @@ fn unwrap_axes(alignment: UnwrapAlignment) -> ([f64; 3], [f64; 3]) {
 }
 
 fn planar_shell(
-    outline: &[[f64; 2]],
+    outlines: &[Vec<[f64; 2]>],
     origin: [f64; 3],
     alignment: UnwrapAlignment,
 ) -> Result<Shape, String> {
     let (u, v) = unwrap_axes(alignment);
-    let u_min = outline.iter().map(|c| c[0]).fold(f64::MAX, f64::min);
-    let v_min = outline.iter().map(|c| c[1]).fold(f64::MAX, f64::min);
+    let all = outlines.iter().flatten();
+    let u_min = all.clone().map(|c| c[0]).fold(f64::MAX, f64::min);
+    let v_min = all.map(|c| c[1]).fold(f64::MAX, f64::min);
+    let mut shell = Shell::default();
+    Builder.make_shell(&mut shell);
+    let mut shape = shell.into_shape();
+    for outline in outlines {
+        let face = make_planar_face(outline, origin, (u, v), [u_min, v_min])?;
+        Builder.add(&mut shape, &face).map_err(text)?;
+    }
+    Ok(shape)
+}
+
+fn make_planar_face(
+    outline: &[[f64; 2]],
+    origin: [f64; 3],
+    (u, v): ([f64; 3], [f64; 3]),
+    [u_min, v_min]: [f64; 2],
+) -> Result<Shape, String> {
     let mut polygon = BRepBuilderAPIMakePolygon::new();
     for c in outline {
         let [x, y, z] =
@@ -220,15 +258,7 @@ fn planar_shell(
     polygon.close().map_err(text)?;
     let maker =
         BRepBuilderAPIMakeFace::from_wire(&polygon.wire().map_err(text)?, true).map_err(text)?;
-    shell_of(&maker.face().map_err(text)?.into_shape())
-}
-
-fn shell_of(face: &Shape) -> Result<Shape, String> {
-    let mut shell = Shell::default();
-    Builder.make_shell(&mut shell);
-    let mut shape = shell.into_shape();
-    Builder.add(&mut shape, face).map_err(text)?;
-    Ok(shape)
+    Ok(maker.face().map_err(text)?.into_shape())
 }
 
 fn text(cause: impl std::fmt::Display) -> String {

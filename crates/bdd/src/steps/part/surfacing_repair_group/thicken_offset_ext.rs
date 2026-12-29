@@ -49,7 +49,10 @@ fn disable_automatic_blending(world: &mut BddWorld) {
 
 #[then("the Boolean controls and third direction choice reappear")]
 fn boolean_and_third_direction_reappear(world: &mut BddWorld) {
-    expect::text_shown(world, &["Join", "Cut", "Intersect", "Symmetric"]);
+    panel::reveal(world, "Symmetric");
+    expect::text_shown(world, &["Symmetric"]);
+    panel::reveal(world, "Intersect");
+    expect::text_shown(world, &["Join", "Cut", "Intersect"]);
 }
 
 #[given("the two-body part has an exposed circular planar end face")]
