@@ -1,10 +1,31 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Live wire and UI action helpers for saved-document audit `When` steps (#4405).
 
-use super::super::shared::{add_named_feature, list_model_features};
+use super::super::shared::{add_named_feature, exec_cmd, list_model_features};
 use crate::world::BddWorld;
 use oblikovati_api::wire::FeatureRefArgs;
 use serde_json::json;
+
+/// Open the properties panel for the audit feature referenced in `step`.
+pub(super) fn open_audit_properties_panel(world: &mut BddWorld, step: &str) {
+    let low = step.to_ascii_lowercase();
+    let cmd = if low.contains("offset") || low.contains("tubular") {
+        "Surface.Offset"
+    } else if low.contains("rail") || low.contains("profile sweep") {
+        "Surface.Rail"
+    } else if low.contains("skin") || low.contains("blend") {
+        "Surface.Skin"
+    } else if low.contains("square") {
+        "Surface.Square"
+    } else if low.contains("revolve") {
+        "Surface.Revolve"
+    } else if low.contains("align") {
+        "Surface.Align"
+    } else {
+        "Surface.Fillet"
+    };
+    exec_cmd(world, cmd);
+}
 
 /// Edit `AlignP2ToP1` in the live `Align Surface` Properties panel and switch Continuity to `G0`.
 pub(super) fn edit_align_p2_to_g0(world: &mut BddWorld) {
@@ -243,23 +264,36 @@ pub(super) fn create_dup_source_and_copy(world: &mut BddWorld) {
     add_patch_span(world, "DupCopyPatch", 20.0, 30.0);
 }
 
-/// Move CV `(1, 1)` of `DupSourcePatch` by `+5 cm` in Z (`menu-edit-duplicate-object-23`).
+/// Move CV `(1, 1)` of `DupSourcePatch` (or both `InstSourcePatch` and `InstMirrorPatch`) by `+5 cm` in Z.
 pub(super) fn sculpt_dup_source_cv(world: &mut BddWorld) {
-    let Some(src) = list_model_features(world)
-        .into_iter()
-        .rev()
-        .find(|f| f.name == "DupSourcePatch")
-    else {
+    let feats = list_model_features(world);
+    let sculpt = |world: &mut BddWorld, target_id: u64, name: &str| {
+        add_named_feature(
+            world,
+            "cvSculpt",
+            json!({
+                "targetFeatureId": target_id,
+                "frame": "uvn",
+                "deltas": [{ "u": 1, "v": 1, "delta": [0.0, 0.0, 5.0] }]
+            }),
+            name,
+        );
+    };
+    if let Some(src) = feats.iter().rev().find(|f| f.name == "InstSourcePatch") {
+        let src_id = src.id;
+        let mirror_id = feats
+            .iter()
+            .rev()
+            .find(|f| f.name == "InstMirrorPatch")
+            .map(|f| f.id);
+        sculpt(world, src_id, "InstSourceCvMove");
+        if let Some(mid) = mirror_id {
+            sculpt(world, mid, "InstMirrorCvMove");
+        }
+        return;
+    }
+    let Some(src) = feats.iter().rev().find(|f| f.name == "DupSourcePatch") else {
         return;
     };
-    add_named_feature(
-        world,
-        "cvSculpt",
-        json!({
-            "targetFeatureId": src.id,
-            "frame": "uvn",
-            "deltas": [{ "u": 1, "v": 1, "delta": [0.0, 0.0, 5.0] }]
-        }),
-        "SourceCvMove",
-    );
+    sculpt(world, src.id, "SourceCvMove");
 }

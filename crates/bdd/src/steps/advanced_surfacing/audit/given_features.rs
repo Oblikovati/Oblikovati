@@ -97,6 +97,9 @@ fn given_audit_group_2(world: &mut BddWorld, step: &Step) {
     a closest-point locator between a reference point and a surface that displays 5 mm\
     )$")]
 fn given_audit_group_3(world: &mut BddWorld, step: &Step) {
+    if try_given_display_layer(world, &step.value) {
+        return;
+    }
     match step.value.as_str() {
         "a blend curve of degree 7 with Uniform knot spacing whose first point is attached to a curve end at G2 and whose last point is free" =>
         {
@@ -234,6 +237,9 @@ fn given_audit_group_7(world: &mut BddWorld) {
     a cross-section group named \"Body X\" with X sections every 10 mm from -500 mm to 500 mm, curvature scale 2 and 20 curvature samples\
     )$")]
 fn given_audit_group_8(world: &mut BddWorld, step: &Step) {
+    if try_given_display_layer(world, &step.value) {
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf8");
     ensure_quoted_collections(world, &step.value);
 }

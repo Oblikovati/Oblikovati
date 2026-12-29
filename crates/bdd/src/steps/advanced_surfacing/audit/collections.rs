@@ -113,6 +113,10 @@ pub(super) fn needs_audit_roundtrip(world: &BddWorld, step: &str) -> bool {
                     | "InvisCol21"
                     | "TmplCol21"
                     | "RefLayerHidden"
+                    | "CanvasPlane22"
+                    | "HiddenCPlane23"
+                    | "TranslatedGroup22"
+                    | "InstancePair21"
             )
         });
     }
