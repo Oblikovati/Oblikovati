@@ -2,9 +2,12 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_edit_clipboard.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{assert_bodies_finite, assert_no_bodies};
+use crate::steps::advanced_surfacing::audit::collections::{
+    add_flat_patch, body_keys, create_collection, find_collection,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_live_symmetry, assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc,
-    ensure_surface_patch, set_live_symmetry,
+    assert_live_symmetry, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
+    set_live_symmetry,
 };
 use crate::steps::advanced_surfacing::shared::list_model_features;
 use crate::steps::expect;
@@ -14,6 +17,10 @@ use oblikovati_api::{
     json::EmptyObject,
     wire::{CollectionsCreateArgs, FeatureRefArgs, SelectArgs},
 };
+
+const THREE_SURFACES: [&str; 3] = ["PickedSrf1", "PickedSrf2", "PickedSrf3"];
+/// Key of the note with the reply to the last request for a set; it is empty without a refusal.
+const SET_REFUSAL: &str = "set-refusal";
 
 fn select_first_body(world: &mut BddWorld) {
     ensure_part_doc(world);
@@ -65,56 +72,55 @@ fn then_copy_disabled_clipboard_kept(world: &mut BddWorld) {
 
 #[given("three picked surfaces")]
 fn given_three_picked_surfaces(world: &mut BddWorld) {
-    ensure_surface_patch(world, "PickedSrf1");
-    ensure_surface_patch(world, "PickedSrf2");
-    ensure_surface_patch(world, "PickedSrf3");
-    select_first_body(world);
+    for (index, name) in THREE_SURFACES.into_iter().enumerate() {
+        let start = 15.0 * index as f64;
+        add_flat_patch(world, name, [start, start + 10.0], [0.0, 10.0]);
+    }
+    let args = SelectArgs {
+        refs: Some(body_keys(world, &THREE_SURFACES)),
+        mode: "replace".into(),
+    };
+    let client = world.client().expect("wire client");
+    let picked = client.model().select(&args).expect("model.select");
+    assert_eq!(picked.refs, args.refs, "three picked surfaces");
 }
 
 #[when(regex = r#"^I create a (?:selection )?set named "([^"]+)"$"#)]
 fn when_create_selection_set(world: &mut BddWorld, name: String) {
-    assert!(!name.is_empty(), "expected non-empty step parameter");
     ensure_part_doc(world);
-    let existing = world
-        .client()
-        .expect("wire client")
-        .collections()
-        .list(&EmptyObject::default())
-        .expect("collections.list")
-        .collections
-        .unwrap_or_default();
-    if !existing.iter().any(|c| c.name.eq_ignore_ascii_case(&name)) {
-        world
-            .client()
-            .expect("wire client")
-            .collections()
-            .create(&CollectionsCreateArgs {
-                name,
-                visible: Some(Box::new(true)),
-                color: None,
-                reference_lock: false,
-                body_keys: None,
-            })
-            .expect("collections.create(selection set)");
-    }
-    select_first_body(world);
+    let client = world.client().expect("wire client");
+    let picked = client.model().selection().expect("model.selection").refs;
+    let reply = client.collections().create(&CollectionsCreateArgs {
+        name,
+        visible: Some(Box::new(true)),
+        color: None,
+        reference_lock: false,
+        body_keys: picked.filter(|keys| !keys.is_empty()),
+    });
+    let refusal = reply.err().map(|e| e.to_string()).unwrap_or_default();
+    world.sketch.kv.insert(SET_REFUSAL.into(), refusal);
 }
 
 #[then(regex = r#"^a selection set "([^"]+)" containing the three surfaces exists$"#)]
 fn then_selection_set_exists(world: &mut BddWorld, name: String) {
-    assert_selection_count(world, 1);
-    assert!(!name.is_empty(), "expected non-empty step parameter");
+    let wanted = body_keys(world, &THREE_SURFACES);
+    let set = find_collection(world, &name);
+    assert_eq!(set.body_keys, Some(wanted), "surfaces of the set {name:?}");
 }
 
 #[given(regex = r#"^a set named "([^"]+)" exists$"#)]
 fn given_set_named_exists(world: &mut BddWorld, name: String) {
-    ensure_part_doc(world);
-    assert!(!name.is_empty(), "expected non-empty step parameter");
+    create_collection(world, &name, None, None);
 }
 
+/// The refusal names the set that exists, and the prompt for the name stays open.
 #[then("the name is refused and the prompt asks again")]
 fn then_name_refused_prompt_asks_again(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
+    let refusal = world.sketch.kv.get(SET_REFUSAL).cloned();
+    let refusal = refusal.expect("the reply to the second set");
+    let is_refused = refusal.contains("hood") && refusal.contains("already exists");
+    assert!(is_refused, "expected a refusal, got {refusal:?}");
+    expect::field_value(world, "Set Name", "hood");
 }
 
 #[when("I cut it")]

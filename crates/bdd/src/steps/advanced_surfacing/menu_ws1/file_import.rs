@@ -9,6 +9,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_healthy, assert_model_tree_active, click_ui, create_studio_appearance,
     ensure_part_doc, ensure_subd_body, rebuild_live_document, tap_named_key,
 };
+use crate::steps::advanced_surfacing::shared::start_named_tool;
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -31,12 +32,21 @@ fn given_two_textures_same_name_diff_folders(world: &mut BddWorld, fname: String
 
 #[when(regex = r#"^I extract image references(?: to a folder)?$"#)]
 fn when_extract_image_references(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    start_named_tool(world, "Extract Image References");
 }
 
+/// The step with the scene embeds no image yet, because the application stores no texture.
 #[then("the texture images are written to the folder")]
 fn then_texture_images_written(world: &mut BddWorld) {
-    assert_appearances_state(world, 0, None);
+    let folder = world.ensure_scratch_dir().expect("scenario scratch dir");
+    let files = std::fs::read_dir(folder)
+        .expect("read the folder")
+        .flatten();
+    let mut names = files.map(|file| file.file_name().to_string_lossy().into_owned());
+    assert!(
+        names.any(|name| name.ends_with(".png")),
+        "expected a PNG file in {folder:?}"
+    );
 }
 
 #[then(regex = r#"^"([^"]+)" and "([^"]+)" are written$"#)]
