@@ -20,7 +20,15 @@ use oblikovati_sketch::{
 use oblikovati_storage::DocumentFiles;
 
 /// These tools use the position of the click, thus a selection is not sufficient for them.
-const CLICKED_POSITION_TOOLS: [&str; 3] = ["Sketch.Trim", "Sketch.Extend", "Sketch.Split"];
+const CLICKED_POSITION_TOOLS: [&str; 4] = [
+    "Sketch.Trim",
+    "Sketch.Extend",
+    "Sketch.Split",
+    SPLINE_INSERT_TOOL,
+];
+
+/// This tool adds a point to the spline at the click.
+pub(crate) const SPLINE_INSERT_TOOL: &str = "Sketch.Spline.InsertPoint";
 
 pub(crate) const DIMENSION_TOOL: &str = "Sketch.Dimension";
 

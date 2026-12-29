@@ -183,6 +183,7 @@ const NON_DRAW_TOOLS: &[SketchToolKind] = &[
     SketchToolKind::Trim,
     SketchToolKind::Extend,
     SketchToolKind::Split,
+    SketchToolKind::SplineInsertPoint,
     SketchToolKind::Fillet,
     SketchToolKind::Chamfer,
     SketchToolKind::Stretch,

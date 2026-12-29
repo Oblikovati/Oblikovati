@@ -51,6 +51,7 @@ impl SketchModification<'_> {
             K::Trim => self.trim(),
             K::Extend => self.extend(),
             K::Split => self.split(),
+            K::SplineInsertPoint => self.insert_spline_point(),
             K::Fillet => self.fillet(),
             K::Chamfer => self.chamfer(),
             K::Stretch | K::Scale | K::Rotate => self.transform(),
@@ -60,10 +61,13 @@ impl SketchModification<'_> {
             K::Construction => self.toggle(SketchCurveFormat::Construction),
             K::Centerline => self.toggle(SketchCurveFormat::Centerline),
             K::Format => self.format(),
-            other => Err(self
-                .recipe
-                .refused(&format!("a tool that changes the sketch, got {other:?}"))),
+            other => Err(self.changes_nothing(other)),
         }
+    }
+
+    fn changes_nothing(&self, kind: SketchToolKind) -> DomainError {
+        let expected = format!("a tool that changes the sketch, got {kind:?}");
+        self.recipe.refused(&expected)
     }
 
     pub(super) fn ids(&self) -> Vec<SketchEntityId> {
@@ -81,7 +85,7 @@ impl SketchModification<'_> {
     }
 
     /// The picked position tells which part of the curve the user wants.
-    fn picked(&self, index: usize) -> Result<(SketchEntityId, [f64; 2]), DomainError> {
+    pub(super) fn picked(&self, index: usize) -> Result<(SketchEntityId, [f64; 2]), DomainError> {
         let entity = self.entity(index)?;
         let expected = "an entity with its picked position \"id@x,y\"";
         let at = entity.at.ok_or_else(|| self.recipe.refused(expected))?;

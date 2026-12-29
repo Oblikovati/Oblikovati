@@ -4,9 +4,12 @@ use oblikovati_api::types::{
     SPLINE_FIT_CHORD, SPLINE_FIT_SMOOTH, SPLINE_FIT_SWEET, SplineFitMethod,
 };
 mod dimension;
+mod handle_place;
+mod insertion;
 mod owner;
 mod storage;
 mod variables;
+pub use insertion::SketchSplineInsertion;
 /// Defining points either control the curve or are interpolated by the chosen fit method.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]

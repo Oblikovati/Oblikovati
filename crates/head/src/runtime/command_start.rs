@@ -135,6 +135,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
+    /// What the status bar shows when nothing new happened: the prompt of the command, or Ready.
+    pub(super) fn resting_status(&self) -> String {
+        self.active_tool_prompt_or(self.sketch_move_stage_prompt().unwrap_or("Ready"))
+    }
+
     pub(super) fn active_tool_prompt_or(&self, fallback: &str) -> String {
         self.workspace
             .repl()

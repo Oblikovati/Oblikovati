@@ -119,7 +119,7 @@ mod symmetric_residual;
 pub use entity_delete::{SketchDeletionSelection, SketchEntityDeletion};
 pub use spline::{
     SketchOffsetSpline2D, SketchSpline2D, SketchSplineHandle2D, SketchSplineHandleMode,
-    SketchSplineKind,
+    SketchSplineInsertion, SketchSplineKind,
 };
 mod tangent;
 mod tangent_distance;

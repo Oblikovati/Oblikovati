@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Exhaustive registration and enums for all 50 2D sketch tools and 13 sketch constraints.
+//! Exhaustive registration and enums for all 51 2D sketch tools and 13 sketch constraints.
 
 mod click_preview;
 mod constraint_meta;
@@ -47,6 +47,7 @@ mod tool_request;
 mod tool_session;
 mod tool_sizes;
 mod tool_slice;
+mod tool_spline_insert;
 mod tool_steps;
 mod wire;
 
@@ -116,10 +117,11 @@ pub enum SketchToolKind {
     RegionProperties,
     Doctor,
     EditCoordinateSystem,
+    SplineInsertPoint,
 }
 
 impl SketchToolKind {
-    /// Complete ordered catalog of all 50 2D sketch tools.
+    /// Complete ordered catalog of all 51 2D sketch tools.
     pub const ALL: &'static [Self] = &[
         Self::Line,
         Self::MidpointLine,
@@ -171,6 +173,7 @@ impl SketchToolKind {
         Self::RegionProperties,
         Self::Doctor,
         Self::EditCoordinateSystem,
+        Self::SplineInsertPoint,
     ];
 }
 
