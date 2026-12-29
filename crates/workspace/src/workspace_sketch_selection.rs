@@ -152,6 +152,13 @@ impl<F: DocumentFiles> Workspace<F> {
             .collect()
     }
 
+    /// Add a placed block of the open sketch to the selection; an entity test does not know it.
+    pub(crate) fn select_placed_block(&mut self, instance: u64) {
+        if let Some((document, sketch)) = self.open_sketch() {
+            self.choose_sketch_item(document, entity_prefix(sketch), instance, true);
+        }
+    }
+
     fn choose_sketch_item(&mut self, document: DocumentId, prefix: String, id: u64, extend: bool) {
         let reference_key = format!("{prefix}{id}");
         let item = SelectionItem {

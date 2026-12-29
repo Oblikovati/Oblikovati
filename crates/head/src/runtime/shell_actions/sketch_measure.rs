@@ -34,13 +34,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         }
         match self.sketch_position(position) {
-            Ok((point, radius)) => {
-                self.workspace.pick_for_sketch_measure(point, radius);
-                self.refresh_measure_report();
-            }
+            Ok((point, radius)) => self.measure_sketch_place(point, radius),
             Err(reason) => self.status_message = reason,
         }
         true
+    }
+
+    fn measure_sketch_place(&mut self, point: [f64; 2], radius: f64) {
+        match self.workspace.pick_for_sketch_measure(point, radius) {
+            Ok(_) => self.refresh_measure_report(),
+            Err(cause) => self.status_message = cause.to_string(),
+        }
     }
 
     /// Read the report again after a pick or after a change of the document.

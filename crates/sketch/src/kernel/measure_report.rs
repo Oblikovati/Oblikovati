@@ -17,15 +17,9 @@ type Rows = Result<Vec<String>, String>;
 /// One item that Measure reads. It names the geometry, thus an edit or an undo changes the report.
 ///
 /// # Example
-/// ```
-/// use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchMeasurePick};
-/// let mut sketch = Sketch2D::default();
-/// sketch.add_point(SketchEntityId(1), [2.0, 3.0]).unwrap();
-/// let pick = SketchMeasurePick::at(&sketch, [2.0, 3.1], 0.5);
-/// assert_eq!(pick, Some(SketchMeasurePick::Point(SketchEntityId(1))));
-/// ```
+/// `SketchMeasurePick::at(&sketch, [2.0, 3.1], 0.5)` is `Point` for a point at (2, 3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SketchMeasurePick {
+pub(crate) enum SketchMeasurePick {
     Point(SketchEntityId),
     /// The middle of the line or of the arc with this number.
     Middle(SketchEntityId),
@@ -67,6 +61,15 @@ impl SketchMeasurePick {
     pub fn entity(self) -> SketchEntityId {
         match self {
             Self::Point(id) | Self::Middle(id) | Self::Curve(id) => id,
+        }
+    }
+
+    /// The same kind of pick on another entity; example: the copy of a line in a placed block.
+    pub(crate) fn with_entity(self, entity: SketchEntityId) -> Self {
+        match self {
+            Self::Point(_) => Self::Point(entity),
+            Self::Middle(_) => Self::Middle(entity),
+            Self::Curve(_) => Self::Curve(entity),
         }
     }
 

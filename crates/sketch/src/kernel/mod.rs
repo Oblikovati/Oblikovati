@@ -9,7 +9,7 @@ pub(crate) mod planar_spline;
 pub(crate) mod projection;
 pub(crate) mod sketch_region;
 
-pub use measure_report::SketchMeasurePick;
+pub(crate) use measure_report::SketchMeasurePick;
 pub use planar_curve::sketch::{
     SketchCurveFailure, SketchCurveMeasure as SolvedSketchCurve,
     SketchEntityPickWitness as SketchPickWitness,
