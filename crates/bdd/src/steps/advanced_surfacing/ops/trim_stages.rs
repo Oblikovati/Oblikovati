@@ -28,7 +28,7 @@ const IN_CIRCLE: [Place; 3] = [[5.0, 5.01], [5.0, 6.8], [3.3, 5.01]];
 const OUT_OF_CIRCLE: [Place; 3] = [[5.0, 7.3], [2.7, 5.01], [7.3, 5.01]];
 /// The first trim removes the part above X = 8 cm, and the second one the part below X = 2 cm.
 const FIRST_TRIM: &str = "TrimStage1";
-const SECOND_TRIM: &str = "TrimStage2";
+pub(crate) const SECOND_TRIM: &str = "TrimStage2";
 const REMOVED_FIRST: Place = [9.0, 5.01];
 const REMOVED_SECOND: Place = [1.0, 5.01];
 const KEPT: Place = [5.0, 5.01];
@@ -209,9 +209,10 @@ fn assert_first_result(world: &BddWorld, name: &str) {
     assert_reach(world, name, 0.0, 8.0);
 }
 
+/// A surface from X = 2 cm to X = 8 cm and from Y = 0 to Y = 10 cm, which two trims made.
 #[given("a surface trimmed twice in sequence")]
 #[given("a surface trimmed twice in sequence, which reports two trim stages")]
-fn given_surface_trimmed_twice(world: &mut BddWorld) {
+pub(crate) fn given_surface_trimmed_twice(world: &mut BddWorld) {
     given_patch_trimmed_once(world);
     when_trim_again(world);
 }

@@ -12,7 +12,10 @@ use oblikovati_api::{
     types::Point,
     wire::{AttachPointCloudArgs, NearestPointArgs},
 };
-use std::{fmt::Write, path::PathBuf};
+use std::{
+    fmt::Write,
+    path::{Path, PathBuf},
+};
 
 const CLOUD: &str = "ScanCloud";
 const POINT_COUNT: usize = 200;
@@ -23,6 +26,30 @@ const POINT_CM: f64 = 1e-6;
 fn file_point(index: usize) -> Point3 {
     let height = (index * 7 % 11) as f64;
     [(index % 20) as f64, (index / 20) as f64, height]
+}
+
+/// Attach the points `places` in cm to the open part as the point cloud `name`.
+///
+/// # Example
+/// `attach_cloud(world, "SparseCloud", &[[0.0; 3], [8.0, 0.0, 0.0]]);`
+pub(crate) fn attach_cloud(world: &mut BddWorld, name: &str, places: &[Point3]) {
+    ensure_part_doc(world);
+    let line = |place: &Point3| place.map(|value| (value * 10.0).to_string()).join(" ");
+    let lines: Vec<String> = places.iter().map(line).collect();
+    let folder = world.ensure_scratch_dir().expect("scenario scratch dir");
+    let path = folder.join(format!("{name}.xyz"));
+    std::fs::write(&path, lines.join("\n")).unwrap_or_else(|e| panic!("write {path:?}: {e}"));
+    attach_file(world, name, &path);
+}
+
+fn attach_file(world: &BddWorld, name: &str, path: &Path) {
+    let args = AttachPointCloudArgs {
+        name: name.into(),
+        full_file_name: path.to_string_lossy().into_owned(),
+    };
+    let client = world.client().expect("wire client");
+    let cloud = client.point_clouds().attach(&args);
+    cloud.unwrap_or_else(|e| panic!("pointClouds.attach({args:?}): {e}"));
 }
 
 fn cloud_file(world: &mut BddWorld) -> PathBuf {
@@ -45,13 +72,7 @@ fn given_point_file(world: &mut BddWorld) {
 fn when_import_save_and_reopen(world: &mut BddWorld) {
     ensure_part_doc(world);
     let path = cloud_file(world);
-    let args = AttachPointCloudArgs {
-        name: CLOUD.into(),
-        full_file_name: path.to_string_lossy().into_owned(),
-    };
-    let client = world.client().expect("wire client");
-    let cloud = client.point_clouds().attach(&args);
-    cloud.unwrap_or_else(|e| panic!("pointClouds.attach({args:?}): {e}"));
+    attach_file(world, CLOUD, &path);
     std::fs::remove_file(&path).unwrap_or_else(|e| panic!("remove {path:?}: {e}"));
     save_close_and_reopen_active_part(world);
 }

@@ -52,8 +52,11 @@ pub(crate) fn look_down_at(world: &BddWorld, [x, y, z]: Point3) {
         .unwrap_or_else(|e| panic!("view.setCamera({camera:?}): {e}"));
 }
 
-/// The area of the screen around the place `at` of the model.
-fn area_at(world: &BddWorld, at: Point3) -> [i16; 4] {
+/// The pixel of the screen where the camera shows the place `at` of the model.
+///
+/// # Example
+/// `let [x, y] = pixel_of(world, [5.0, 5.0, 0.0]);`
+pub(crate) fn pixel_of(world: &BddWorld, at: Point3) -> [i16; 2] {
     let window = world
         .shell
         .os_window
@@ -66,7 +69,12 @@ fn area_at(world: &BddWorld, at: Point3) -> [i16; 4] {
     let pixel = camera
         .pixel(at)
         .unwrap_or_else(|| panic!("{at:?}: expected it in the view"));
-    let [x, y] = pixel.map(|value| value.round() as i16 - AREA / 2);
+    pixel.map(|value| value.round() as i16)
+}
+
+/// The area of the screen around the place `at` of the model.
+pub(crate) fn area_at(world: &BddWorld, at: Point3) -> [i16; 4] {
+    let [x, y] = pixel_of(world, at).map(|value| value - AREA / 2);
     [x, y, AREA, AREA]
 }
 
@@ -113,8 +121,7 @@ pub(crate) fn click_panel(world: &mut BddWorld, name: &str) {
 /// # Example
 /// `click_place(world, [4.0, 3.0, 0.0]);`
 pub(crate) fn click_place(world: &mut BddWorld, at: Point3) {
-    let [x, y, ..] = area_at(world, at);
-    let place = [x + AREA / 2, y + AREA / 2];
+    let place = pixel_of(world, at);
     let clicked = world.click_at(place);
     clicked.unwrap_or_else(|e| panic!("click {at:?} cm at {place:?}: {e}"));
     // The application reads the click in a later frame.

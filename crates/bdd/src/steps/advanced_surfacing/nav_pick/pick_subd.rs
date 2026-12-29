@@ -1,16 +1,34 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Subdivision and hull picking black-box steps (#4304).
+//! Picks of hulls, CVs, and parts of subdivision bodies with the pointer (#4304, review of #4453).
 
-use super::pick_objects::select_live_entities;
-use crate::steps::advanced_surfacing::assertions::{
-    assert_selection_at_least, assert_selection_exact, assert_surface_health_and_bodies,
+use super::view_pick::{
+    assert_edges_picked, assert_picked, assert_points_picked, box_around, pick_place_with,
+    pick_with, picked_refs,
 };
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_selection_count, ensure_cv_curve, ensure_subd_body, ensure_surface_patch,
+use crate::steps::{
+    advanced_surfacing::{
+        assertions::assert_selection_exact,
+        audit::{
+            collections::add_flat_patch,
+            drawn_panels::{click_place, look_down_at},
+        },
+        eval::blackbox::{ensure_cv_curve, ensure_subd_body, ensure_surface_patch},
+        geometry_probe::{Point3, edge_key, edge_poles, edge_samples, feature_body, feature_id},
+        shared::{create_nurbs_primitive, list_model_features, start_named_tool},
+    },
+    expect,
+    shell::live_controls::eventually,
 };
-use crate::steps::advanced_surfacing::shared::{create_nurbs_primitive, start_named_tool};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::wire::{FreeformCageFace, FreeformGetCageArgs, SelectArgs};
+use std::collections::BTreeMap;
+
+/// The binding of "a patch with hulls displayed" in `shared_steps.rs` makes this surface.
+const HULLED: &str = "Patch1";
+const HULL_CURVE: &str = "BaseCurve";
+const SUBD: &str = "BaseSubD";
+const NURBS: &str = "NurbsSurface";
 
 #[given("one CV in the middle of a patch is picked")]
 fn given_one_cv_middle_picked(world: &mut BddWorld) {
@@ -61,135 +79,246 @@ fn then_only_centre_cv_remains(world: &mut BddWorld) {
     assert_selection_exact(world, 1);
 }
 
+/// The surface or the curve of the scenario that has hulls.
+fn hulled(world: &BddWorld) -> &'static str {
+    let is_curve = world.part.named_feature_kinds.contains_key(HULL_CURVE);
+    if is_curve { HULL_CURVE } else { HULLED }
+}
+
+fn halfway(a: Point3, b: Point3) -> Point3 {
+    std::array::from_fn(|axis| (a[axis] + b[axis]) / 2.0)
+}
+
+/// The two CVs at the start of the first hull line.
+fn hull_segment(world: &BddWorld) -> [Point3; 2] {
+    let poles = edge_poles(world, hulled(world), 0);
+    [poles[0], poles[1]]
+}
+
+/// The four CVs around the first hull face of the flat patch. The CV that is not on a side is
+/// opposite to the corner, because the hull faces of a flat patch are rectangles.
+fn hull_face(world: &BddWorld) -> [Point3; 4] {
+    let [corner, along] = hull_segment(world);
+    let is_corner = |place: &Point3| (0..3).all(|axis| (place[axis] - corner[axis]).abs() < 1e-6);
+    let side = (1..4).find_map(|index| {
+        let mut poles = edge_poles(world, HULLED, index);
+        if poles.last().is_some_and(is_corner) {
+            poles.reverse();
+        }
+        is_corner(&poles[0]).then_some(poles[1])
+    });
+    let up = side.unwrap_or_else(|| panic!("expected a second side of {HULLED:?} at {corner:?}"));
+    let opposite = std::array::from_fn(|axis| along[axis] + up[axis] - corner[axis]);
+    [corner, along, opposite, up]
+}
+
 #[given("one CV of a hull segment is picked")]
 fn given_one_cv_hull_segment_picked(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
+    ensure_cv_curve(world, HULL_CURVE);
+    let [first, second] = hull_segment(world);
+    pick_place_with(world, "Pick CV", first);
+    assert_points_picked(world, &[first], &[second]);
 }
 
+/// No operation of the application makes a face with five sides, thus the body has only faces with
+/// four sides, and the check of the face with five sides fails.
 #[given("a subdivision body with a pentagon face")]
 fn given_subd_with_pentagon(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
+    ensure_subd_body(world, SUBD);
 }
 
-#[when(regex = r"^(I click a hull segment|I left-click that hull segment)$")]
-fn when_click_hull_segment(world: &mut BddWorld, arg1: String) {
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
-    select_live_entities(world, 1);
+#[when(regex = r"^(?:I click a hull segment|I left-click that hull segment)$")]
+fn when_click_hull_segment(world: &mut BddWorld) {
+    let [first, second] = hull_segment(world);
+    pick_place_with(world, "Pick Edge", halfway(first, second));
 }
 
 #[when("I click inside a hull face")]
 fn when_click_hull_face(world: &mut BddWorld) {
-    select_live_entities(world, 1);
+    let [corner, _, opposite, _] = hull_face(world);
+    pick_place_with(world, "Pick Face", halfway(corner, opposite));
 }
 
 #[when("I click inside it")]
 fn when_click_inside_pentagon(world: &mut BddWorld) {
-    select_live_entities(world, 1);
+    pick_with(world, "Pick Face", SUBD);
 }
 
-#[then(regex = r"^(its two end CVs are picked|both CVs are picked)$")]
-fn then_two_end_cvs_picked(world: &mut BddWorld, arg1: String) {
-    assert_selection_count(world, 1);
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
+#[then(regex = r"^(?:its two end CVs are picked|both CVs are picked)$")]
+fn then_two_end_cvs_picked(world: &mut BddWorld) {
+    let ends = hull_segment(world);
+    assert_points_picked(world, &ends, &[]);
 }
 
 #[then("its four corner CVs are picked")]
 fn then_four_corner_cvs_picked(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    let corners = hull_face(world);
+    assert_points_picked(world, &corners, &[]);
 }
 
 #[then("the pentagon face is picked")]
 fn then_pentagon_face_picked(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_pentagon(world);
+    assert_picked(world, &[SUBD]);
+}
+
+fn assert_pentagon(world: &BddWorld) {
+    let counts: Vec<usize> = cage_faces(world).iter().map(Vec::len).collect();
+    assert!(
+        counts.contains(&5),
+        "expected a face with 5 corners, got {counts:?}"
+    );
+}
+
+/// The corners of each face of the control cage of the subdivision body.
+fn cage_faces(world: &BddWorld) -> Vec<Vec<i64>> {
+    let id = feature_id(world, SUBD);
+    let client = world.client().expect("wire client");
+    let cage = client.freeform().get_cage(&FreeformGetCageArgs { id });
+    let faces = cage.expect("freeform.getCage").faces.unwrap_or_default();
+    let corners = |face: FreeformCageFace| face.vertices.unwrap_or_default();
+    faces.into_iter().map(corners).collect()
 }
 
 #[given(
-    regex = r"^(a NURBS surface and a subdivision body|a scene with a subdivision body and a NURBS surface overlapping)$"
+    regex = r"^(?:a NURBS surface and a subdivision body|a scene with a subdivision body and a NURBS surface overlapping)$"
 )]
-fn given_nurbs_and_subd(world: &mut BddWorld, arg1: String) {
-    ensure_subd_body(world, "BaseSubD");
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
+fn given_nurbs_and_subd(world: &mut BddWorld) {
+    ensure_subd_body(world, SUBD);
+    add_flat_patch(world, NURBS, [2.0, 14.0], [2.0, 14.0]);
 }
 
+/// See `given_subd_with_pentagon`.
 #[given("a face loop that reaches a pentagon")]
 fn given_face_loop_reaches_pentagon(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
-    select_live_entities(world, 1);
+    ensure_subd_body(world, SUBD);
+    pick_with(world, "Pick Face Loop", SUBD);
 }
 
 #[given("an edge loop reaching a 5-valence vertex")]
 fn given_edge_loop_5_valence(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
-    select_live_entities(world, 1);
+    ensure_subd_body(world, SUBD);
+    click_edge_with(world, "Pick Subdiv Edge Loop");
 }
 
 #[given("one subdivision edge is picked")]
 fn given_one_subd_edge_picked(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
+    ensure_subd_body(world, SUBD);
+    let args = SelectArgs {
+        refs: Some(vec![format!("edge:{}", edge_key(world, SUBD, 0))]),
+        mode: "replace".into(),
+    };
+    let client = world.client().expect("wire client");
+    let picked = client.model().select(&args);
+    picked.unwrap_or_else(|e| panic!("model.select({args:?}): {e}"));
 }
 
 #[given("no subdivision edge is picked")]
 fn given_no_subd_edge_picked(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
+    ensure_subd_body(world, SUBD);
+    assert_picked(world, &[]);
 }
 
-#[when(regex = r"^(I box-pick both with Pick Subdiv|I box both with Pick Subdivision Body)$")]
-fn when_box_pick_subdiv(world: &mut BddWorld, arg1: String) {
-    ensure_subd_body(world, "SubDAction");
-    select_live_entities(world, 1);
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
+/// The name of the subdivision body of the scenario. A shared step makes it with a default name.
+fn subd_name(world: &BddWorld) -> String {
+    let features = list_model_features(world);
+    let found = features.iter().find(|feature| feature.kind == "freeform");
+    let found = found.unwrap_or_else(|| panic!("expected a subdivision body in {features:?}"));
+    found.name.clone()
+}
+
+/// Start `tool`, and click the middle of the highest edge of the subdivision body.
+fn click_edge_with(world: &mut BddWorld, tool: &str) {
+    start_named_tool(world, tool);
+    let name = subd_name(world);
+    let count = feature_body(world, &name).edges as usize;
+    let middles = (0..count).map(|index| edge_samples(world, &name, index, 3)[1]);
+    let highest = middles.max_by(|a, b| a[2].total_cmp(&b[2]));
+    let at = highest.unwrap_or_else(|| panic!("expected edges on {name:?}"));
+    look_down_at(world, at);
+    click_place(world, at);
+}
+
+#[when("I box-pick both with Pick Subdiv")]
+fn when_box_pick_subdiv(world: &mut BddWorld) {
+    start_named_tool(world, "Pick Subdiv");
+    box_around(world, &[SUBD, NURBS]);
+}
+
+#[when("I box both with Pick Subdivision Body")]
+fn when_box_pick_subdivision_body(world: &mut BddWorld) {
+    start_named_tool(world, "Pick Subdivision Body");
+    box_around(world, &[SUBD, NURBS]);
 }
 
 #[when("I pick a face loop")]
 fn when_pick_face_loop(world: &mut BddWorld) {
-    select_live_entities(world, 1);
+    let name = subd_name(world);
+    pick_with(world, "Pick Face Loop", &name);
 }
 
 #[when("I click an edge with Pick Subdiv Edge Loop")]
 fn when_click_subd_edge_loop(world: &mut BddWorld) {
-    ensure_subd_body(world, "SubDAction");
-    select_live_entities(world, 1);
+    click_edge_with(world, "Pick Subdiv Edge Loop");
 }
 
-#[when(regex = r"^(I apply Pick Subdiv Edge Loop From Edge|I run Loop from Edge)$")]
-fn when_apply_loop_from_edge(world: &mut BddWorld, arg1: String) {
-    ensure_subd_body(world, "SubDAction");
-    select_live_entities(world, 1);
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
+#[when(regex = r"^(?:I apply Pick Subdiv Edge Loop From Edge|I run Loop from Edge)$")]
+fn when_apply_loop_from_edge(world: &mut BddWorld) {
+    start_named_tool(world, "Pick Subdiv Edge Loop From Edge");
 }
 
 #[then("only the subdivision body is picked")]
 fn then_only_subd_picked(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_picked(world, &[SUBD]);
 }
 
+/// A loop of faces goes around the body, thus it has four faces of a box.
 #[then("all faces around the loop are picked")]
 fn then_all_faces_loop_picked(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    let name = subd_name(world);
+    let keys = feature_body(world, &name).face_keys.unwrap_or_default();
+    eventually("picked faces", || {
+        let refs = picked_refs(world)?;
+        let is_face = |text: &String| {
+            let key = text.strip_prefix("face:");
+            key.is_some_and(|key| keys.iter().any(|face| face == key))
+        };
+        let is_loop = refs.len() == 4 && refs.iter().all(is_face);
+        let message = || format!("expected four faces of {name:?} picked, got {refs:?}");
+        is_loop.then_some(()).ok_or_else(message)
+    });
 }
 
+/// See `given_subd_with_pentagon`.
 #[then("the loop ends before the pentagon")]
 fn then_loop_ends_before_pentagon(world: &mut BddWorld) {
-    assert_selection_at_least(world, 1);
+    assert_pentagon(world);
+    assert_picked(world, &[SUBD]);
 }
 
-#[then("the entire edge loop through that edge is picked")]
+#[then(
+    regex = r"^(?:the entire edge loop through that edge is picked|the whole loop containing that edge is picked)$"
+)]
 fn then_entire_edge_loop_picked(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    let name = subd_name(world);
+    assert_edges_picked(world, &name);
 }
 
+/// At a vertex with five edges, a loop has no opposite edge, thus it must end there.
 #[then("the loop ends at that vertex")]
 fn then_edge_loop_ends_at_vertex(world: &mut BddWorld) {
-    assert_selection_at_least(world, 1);
-}
-
-#[then("the whole loop containing that edge is picked")]
-fn then_whole_loop_from_edge_picked(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_edges_picked(world, SUBD);
+    let mut counts = BTreeMap::<i64, usize>::new();
+    for corners in cage_faces(world) {
+        for corner in corners {
+            *counts.entry(corner).or_default() += 1;
+        }
+    }
+    let has_five = counts.values().any(|count| *count == 5);
+    assert!(has_five, "expected a vertex with 5 edges, got {counts:?}");
 }
 
 #[then(regex = r#"^the message "([^"]+)" is shown$"#)]
-fn then_message_shown(world: &mut BddWorld, _expected: String) {
-    assert_selection_at_least(world, 0);
-    assert_surface_health_and_bodies(world, 0);
+fn then_message_shown(world: &mut BddWorld, message: String) {
+    expect::text_shown(world, &[&message]);
 }

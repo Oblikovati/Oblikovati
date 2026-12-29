@@ -1,171 +1,251 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Selection filter and visibility picking black-box steps (#4304).
+//! Picks with a tool that takes only some objects: components, sets, visible objects, templates,
+//! references, locators, and scans (#4304, review of #4453).
 
-use super::pick_objects::select_live_entities;
-use crate::steps::advanced_surfacing::assertions::{
-    assert_selection_at_least, assert_surface_health_and_bodies,
+use super::pick_objects::{OVERLAPPED, add_overlapped};
+use super::view_pick::{
+    assert_picked, box_around, drag_places, pick_place_with, pick_with, picked_refs,
 };
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_selection_count, clear_live_selection, ensure_cv_curve, ensure_part_doc,
-    ensure_surface_patch,
+use crate::steps::{
+    advanced_surfacing::{
+        audit::{
+            collections::{
+                add_flat_patch, body_box, body_keys, create_collection, create_set_of_panels,
+            },
+            drawn_panels::{click_place, look_down_at},
+            saved_clouds::attach_cloud,
+        },
+        eval::blackbox::{ensure_part_doc, set_viewport_display_mode},
+        geometry_probe::Point3,
+        shared::{click_ui_widget, send_key, start_named_tool},
+        tree_rows::shown_rows,
+    },
+    expect,
+    shell::live_controls::eventually,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::types::{SHADED_RENDERING, WIREFRAME_RENDERING};
+
+const MEMBERS: [&str; 3] = ["Member1", "Member2", "Member3"];
+const SHARED: &str = "SharedSurface";
+/// The binding of "a templated surface" in `shared_steps.rs` makes the first one.
+const TEMPLATED: &str = "TemplatedSrf1";
+const NORMAL: &str = "NormalSurface";
+const REFERENCED: &str = "ReferencedSurface";
+const CLOUD: &str = "SparseCloud";
+/// A small scan in cm: four corners and one point near a corner, thus its middle is empty.
+const CLOUD_POINTS: [Point3; 5] = [
+    [0.0, 0.0, 0.0],
+    [10.0, 0.0, 0.0],
+    [10.0, 10.0, 0.0],
+    [0.0, 10.0, 0.0],
+    [1.0, 1.0, 0.0],
+];
+/// The end points of the distance locator in cm.
+const LOCATOR_ENDS: [Point3; 2] = [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]];
+const LOCATOR: &str = "Distance Locator";
 
 #[given("a group containing two surfaces")]
 fn given_group_two_surfaces(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    create_set_of_panels(world, "Group1", &MEMBERS[..2]);
 }
 
 #[given("all object type filters are off")]
 fn given_all_filters_off(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    start_named_tool(world, "Pick Component");
+    click_ui_widget(world, "All Off");
 }
 
 #[given("a selection set containing three surfaces")]
 fn given_selection_set_three(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    create_set_of_panels(world, "SelectionSet1", &MEMBERS);
 }
 
 #[given(regex = r#"^a surface in sets "([^"]+)" and "([^"]+)"$"#)]
-fn given_surface_in_two_sets(world: &mut BddWorld, a: String, b: String) {
-    ensure_surface_patch(world, "BasePatch");
-    assert!(!a.is_empty(), "expected non-empty step parameter");
-    assert!(!b.is_empty(), "expected non-empty step parameter");
+fn given_surface_in_two_sets(world: &mut BddWorld, first: String, second: String) {
+    add_flat_patch(world, SHARED, [0.0, 10.0], [0.0, 10.0]);
+    for set in [first, second] {
+        let keys = body_keys(world, &[SHARED]);
+        create_collection(world, &set, None, Some(keys));
+    }
 }
 
-#[given(
-    regex = r"^(a shaded view in which a front surface hides a back surface|a surface fully behind another in a wireframe view)$"
-)]
-fn given_front_and_back_surfaces(world: &mut BddWorld, arg1: String) {
-    ensure_surface_patch(world, "BasePatch");
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
+#[given("a shaded view in which a front surface hides a back surface")]
+fn given_front_hides_back(world: &mut BddWorld) {
+    add_overlapped(world);
+    set_viewport_display_mode(world, SHADED_RENDERING);
+}
+
+#[given("a surface fully behind another in a wireframe view")]
+fn given_surface_behind_in_wireframe(world: &mut BddWorld) {
+    add_overlapped(world);
+    set_viewport_display_mode(world, WIREFRAME_RENDERING);
 }
 
 #[given("a templated surface and a normal surface")]
 fn given_templated_and_normal(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    super::super::shared_steps::given_templated_surface(world);
+    add_flat_patch(world, NORMAL, [15.0, 25.0], [0.0, 10.0]);
 }
 
 #[given("a referenced file is loaded")]
 fn given_referenced_file_loaded(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    add_flat_patch(world, REFERENCED, [0.0, 10.0], [0.0, 10.0]);
 }
 
 #[given("a referenced surface picked at Object level")]
 fn given_referenced_surface_picked(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    given_referenced_file_loaded(world);
+    pick_with(world, "Pick Reference", REFERENCED);
+    assert_picked(world, &[REFERENCED]);
 }
 
-#[given(regex = r"^(a distance locator|a distance locator is present)$")]
-fn given_distance_locator(world: &mut BddWorld, arg1: String) {
+#[given(regex = r"^(?:a distance locator|a distance locator is present)$")]
+fn given_distance_locator(world: &mut BddWorld) {
     ensure_part_doc(world);
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
+    start_named_tool(world, LOCATOR);
+    look_down_at(world, middle_of(LOCATOR_ENDS));
+    for end in LOCATOR_ENDS {
+        click_place(world, end);
+    }
+    expect::browser_rows(world, &[LOCATOR], true);
 }
 
-#[given(regex = r"^(a point cloud is loaded|a sparse point cloud)$")]
-fn given_point_cloud(world: &mut BddWorld, arg1: String) {
-    ensure_part_doc(world);
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
+fn middle_of([a, b]: [Point3; 2]) -> Point3 {
+    std::array::from_fn(|axis| (a[axis] + b[axis]) / 2.0)
+}
+
+#[given(regex = r"^(?:a point cloud is loaded|a sparse point cloud)$")]
+fn given_point_cloud(world: &mut BddWorld) {
+    attach_cloud(world, CLOUD, &CLOUD_POINTS);
+    look_down_at(world, middle_of([CLOUD_POINTS[0], CLOUD_POINTS[2]]));
 }
 
 #[when("I pick one surface with Pick Component")]
 fn when_pick_one_surface_component(world: &mut BddWorld) {
-    select_live_entities(world, 1);
+    pick_with(world, "Pick Component", MEMBERS[0]);
 }
 
 #[when("I click one of them with Pick Selection Set")]
 fn when_click_pick_selection_set(world: &mut BddWorld) {
-    select_live_entities(world, 1);
+    pick_with(world, "Pick Selection Set", MEMBERS[0]);
 }
 
 #[when("I click it with Pick Selection Set")]
 fn when_click_shared_pick_selection_set(world: &mut BddWorld) {
-    select_live_entities(world, 1);
+    pick_with(world, "Pick Selection Set", SHARED);
 }
 
-#[when(regex = r"^(I box-pick over both with Pick Visible|I box with Pick Visible)$")]
-fn when_box_pick_visible(world: &mut BddWorld, arg1: String) {
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
-    select_live_entities(world, 1);
+#[when(regex = r"^(?:I box-pick over both with Pick Visible|I box with Pick Visible)$")]
+fn when_box_pick_visible(world: &mut BddWorld) {
+    start_named_tool(world, "Pick Visible");
+    box_around(world, &OVERLAPPED);
 }
 
-#[when(regex = r"^(I pick it with Pick Template|I box both with Pick Template)$")]
-fn when_pick_template(world: &mut BddWorld, arg1: String) {
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
-    select_live_entities(world, 1);
+#[when("I pick it with Pick Template")]
+fn when_pick_template(world: &mut BddWorld) {
+    pick_with(world, "Pick Template", TEMPLATED);
+}
+
+#[when("I box both with Pick Template")]
+fn when_box_pick_template(world: &mut BddWorld) {
+    start_named_tool(world, "Pick Template");
+    box_around(world, &[TEMPLATED, NORMAL]);
 }
 
 #[when("I pick one of its surfaces with Pick Reference")]
 fn when_pick_reference(world: &mut BddWorld) {
-    select_live_entities(world, 1);
+    pick_with(world, "Pick Reference", REFERENCED);
 }
 
 #[when("I try to move its CVs")]
 fn when_try_move_ref_cvs(world: &mut BddWorld) {
-    ensure_cv_curve(world, "CurveAction");
+    start_named_tool(world, "Move CV");
+    let [low, _] = body_box(world, REFERENCED);
+    let beside = [low[0] - 2.0, low[1] - 2.0, low[2]];
+    drag_places(world, low, beside);
 }
 
-#[when(regex = r"^(I pick it with Pick Locator|I click its leader line)$")]
-fn when_pick_locator(world: &mut BddWorld, arg1: String) {
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
-    select_live_entities(world, 1);
+#[when("I pick it with Pick Locator")]
+fn when_pick_locator(world: &mut BddWorld) {
+    pick_place_with(world, "Pick Locator", LOCATOR_ENDS[0]);
+}
+
+#[when("I click its leader line")]
+fn when_click_leader_line(world: &mut BddWorld) {
+    click_place(world, middle_of(LOCATOR_ENDS));
 }
 
 #[when("I click one of its points")]
 fn when_click_cloud_point(world: &mut BddWorld) {
-    select_live_entities(world, 1);
+    click_place(world, CLOUD_POINTS[4]);
 }
 
+/// The nearest point of the scan is 7 cm from there, which is much more than 6 px.
 #[when("I click empty space inside its bounds farther than 6 px from any point")]
 fn when_click_cloud_empty_space(world: &mut BddWorld) {
-    clear_live_selection(world);
+    click_place(world, middle_of([CLOUD_POINTS[0], CLOUD_POINTS[2]]));
 }
 
 #[then("only that surface is picked, not the whole group")]
 fn then_only_that_surface_not_group(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_picked(world, &MEMBERS[..1]);
 }
 
 #[then(regex = r#"^a chooser lists "([^"]+)" and "([^"]+)"$"#)]
-fn then_chooser_lists_two(world: &mut BddWorld, _a: String, _b: String) {
-    assert_selection_at_least(world, 0);
-    assert_surface_health_and_bodies(world, 0);
+fn then_chooser_lists_two(world: &mut BddWorld, first: String, second: String) {
+    expect::menu_open(world, true);
+    expect::text_shown(world, &[&first, &second]);
 }
 
 #[then("only the front surface is picked")]
 fn then_only_front_surface_picked(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_picked(world, &OVERLAPPED[..1]);
 }
 
-#[then(regex = r"^(the templated surface becomes picked|only the templated surface is picked)$")]
-fn then_only_templated_picked(world: &mut BddWorld, arg1: String) {
-    assert_selection_count(world, 1);
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
+#[then(regex = r"^(?:the templated surface becomes picked|only the templated surface is picked)$")]
+fn then_only_templated_picked(world: &mut BddWorld) {
+    assert_picked(world, &[TEMPLATED]);
 }
 
 #[then("the referenced surface is picked")]
 fn then_referenced_surface_picked(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_picked(world, &[REFERENCED]);
 }
 
 #[then("the edit is refused")]
 fn then_edit_refused(world: &mut BddWorld) {
-    assert_selection_at_least(world, 0);
-    assert_surface_health_and_bodies(world, 0);
+    let read = body_box(world, REFERENCED);
+    assert_eq!(read, [[0.0; 3], [10.0, 10.0, 0.0]], "box of the surface");
+    expect::text_shown(world, &["reference"]);
 }
 
 #[then("the locator is picked and can be deleted")]
 fn then_locator_picked_and_deletable(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_only_row(world, LOCATOR);
+    send_key(world, "Delete");
+    expect::browser_rows(world, &[LOCATOR], false);
 }
 
 #[then("the locator is picked")]
 fn then_locator_picked(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_only_row(world, LOCATOR);
 }
 
 #[then("the whole cloud object is picked")]
 fn then_whole_cloud_picked(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_only_row(world, CLOUD);
+}
+
+/// The application reports one picked item, and only the browser row `name` is marked.
+fn assert_only_row(world: &BddWorld, name: &str) {
+    eventually("picked item", || {
+        let refs = picked_refs(world)?;
+        let rows = shown_rows(world);
+        let chosen: Vec<_> = rows.iter().filter(|row| row.is_chosen).collect();
+        let is_only = refs.len() == 1 && matches!(chosen[..], [row] if row.name == name);
+        let message = || format!("expected only {name:?} picked, got {refs:?} and {chosen:?}");
+        is_only.then_some(()).ok_or_else(message)
+    });
 }
