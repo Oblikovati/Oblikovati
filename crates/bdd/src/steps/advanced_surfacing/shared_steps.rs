@@ -141,7 +141,7 @@ fn when_click_action_button(world: &mut BddWorld, label: String) {
     click_ui_widget(world, &label);
 }
 
-#[when(regex = r"^I (bridge|combine|intersect) them$")]
+#[when(regex = r"^I (bridge|intersect) them$")]
 fn when_pair_surfacing_op(world: &mut BddWorld, verb: String) {
     assert!(!verb.is_empty());
     super::eval::blackbox::rebuild_live_document(world);
