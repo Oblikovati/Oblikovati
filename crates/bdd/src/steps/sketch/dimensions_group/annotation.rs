@@ -139,6 +139,19 @@ pub(in crate::steps::sketch) fn shown(world: &BddWorld, texts: &[&str]) {
     }
 }
 
+/// The text of the dimension `text` has the color of the selection, or a different one.
+///
+/// # Example
+/// `annotation::has_selection_color(world, "10", true)`
+pub(in crate::steps::sketch) fn has_selection_color(
+    world: &mut BddWorld,
+    text: &str,
+    chosen: bool,
+) {
+    let area = bounds(world, text);
+    pick::area_has_selection_color(world, area, chosen);
+}
+
 /// The view does not show the dimension `text`.
 ///
 /// # Example

@@ -62,7 +62,9 @@ fn round_preview(world: &mut BddWorld) {
 
 #[when("the user open its mini-toolbar options dropdown")]
 fn open_options(world: &mut BddWorld) {
-    common::click_ui(world, "Options");
+    // The ribbon has a control with a similar name, thus the name must be exact.
+    let clicked = world.click_widget_with_role("Options", "button");
+    clicked.expect("options of the Equation Curve panel");
 }
 
 #[then("Pin Mini-Toolbar Position and Auto Fade are listed")]

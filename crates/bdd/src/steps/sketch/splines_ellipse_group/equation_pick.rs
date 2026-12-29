@@ -20,7 +20,9 @@ type Place = [f64; 2];
 /// A part of the curve where no other geometry of the scenarios is.
 const BODY: f64 = 0.8;
 /// More parts for the colors: a menu can cover some of them, but not all.
-const PARTS: [f64; 6] = [0.62, 0.68, 0.74, 0.8, 0.86, 0.92];
+const PARTS: [f64; 15] = [
+    0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.86, 0.92,
+];
 const FORMAT_TIME: Duration = Duration::from_millis(2000);
 pub(super) const RELATION: &str = "Parallel constraint";
 /// The number in the text of the linear dimension.
@@ -36,7 +38,7 @@ fn part_of(world: &BddWorld, part: f64) -> Place {
 /// # Example
 /// `equation_pick::ready(world)`
 pub(super) fn ready(world: &mut BddWorld) {
-    pick::look_at_sketch(world);
+    pick::look_at_curves(world);
     annotation::escape(world, 1);
     expect::status(world, &["Ready"]);
     expect::selected(world, 0);
@@ -80,22 +82,59 @@ pub(super) fn choose_at_end(world: &mut BddWorld, kind: &str) {
     expect::selected(world, 1);
 }
 
+/// Choose the equation curve in a list with two rows "Curve". The names of the rows are equal, thus
+/// the user looks at the color of the curve, and chooses the other row when it is not this one.
+///
+/// # Example
+/// `equation_pick::choose_of_two(world, crossing)`
+pub(super) fn choose_of_two(world: &mut BddWorld, crossing: Target) {
+    pick::choose_candidate(world, "Curve", 0);
+    expect::selected(world, 1);
+    pick::hover(world, Target::Empty);
+    let at = pick::pixel_at(world, part_of(world, BODY));
+    if !pick::pixel_is_selected(world, at) {
+        pick::click(world, crossing);
+        pick::chooser_open(world);
+        pick::choose_candidate(world, "Curve", 1);
+    }
+}
+
 /// Each visible part of the curve has the color of the selection, or none has it.
 ///
 /// # Example
 /// `equation_pick::has_selection_color(world, true)`
 pub(super) fn has_selection_color(world: &mut BddWorld, chosen: bool) {
+    // The curve below the pointer has the same color as a selected curve.
+    if !chosen {
+        pick::hover(world, Target::Empty);
+    }
     let areas = covered_areas(world);
     let places = PARTS.map(|part| part_of(world, part)).into_iter();
     let free = places.filter(|at| !is_covered(&areas, pick::pixel_at(world, *at)));
     let free: Vec<Place> = free.collect();
     assert!(
         !free.is_empty(),
-        "equation curve: a menu covers all of {PARTS:?}"
+        "equation curve: the menu areas {areas:?} cover all of {PARTS:?}"
     );
     for at in free {
         pick::has_selection_color(world, at, chosen);
     }
+}
+
+/// A dashed curve has the color of the selection at some of its parts: a part can be in a gap.
+///
+/// # Example
+/// `equation_pick::dashes_are_selected(world)`
+pub(super) fn dashes_are_selected(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    let selected = PARTS.iter().any(|part| {
+        let at = pick::pixel_at(world, part_of(world, *part));
+        pick::pixel_is_selected(world, at)
+    });
+    assert!(
+        selected,
+        "construction curve: expected the selection color at some of {PARTS:?}"
+    );
 }
 
 /// The curve is the only selected object, and it has the color of the selection.

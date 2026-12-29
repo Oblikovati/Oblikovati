@@ -3,6 +3,7 @@
 //! steps of the 3D sketch call it when the open sketch is planar.
 
 use super::super::{
+    dimensions_group::annotation,
     format_text_group::curve_format,
     pick::{self, Target},
     shared::tap_key,
@@ -52,7 +53,7 @@ pub(crate) fn lost_selection(world: &mut BddWorld) {
 /// `equation_planar::is_selected_construction(world)`
 pub(crate) fn is_selected_construction(world: &mut BddWorld) {
     equation_pick::is_construction(world, true);
-    equation_pick::is_only_selection(world);
+    equation_pick::dashes_are_selected(world);
 }
 
 /// The open menu has a mark at Construction, and it offers the editor of the equation.
@@ -71,6 +72,15 @@ pub(crate) fn menu_has_construction(world: &BddWorld) {
 pub(crate) fn is_ordinary(world: &BddWorld) {
     equation_pick::is_construction(world, false);
     equation_tool::is_at(world, 0);
+}
+
+/// The linear dimension of the scenario lost the color of the selection.
+///
+/// # Example
+/// `equation_planar::dimension_is_plain(world)`
+pub(crate) fn dimension_is_plain(world: &mut BddWorld) {
+    pick::hover(world, Target::Empty);
+    annotation::has_selection_color(world, equation_pick::SIZE, false);
 }
 
 /// The equation curves are as in the newest noted state.

@@ -6,6 +6,7 @@ use super::state::{
     right_click_viewport_offset, setup_two_segments, start_3d_sketch, toggle_constraints_key,
 };
 use crate::steps::expect;
+use crate::steps::sketch::equation_planar;
 use crate::steps::sketch3d::{
     assertions::{
         assert_any_glyph_selected, assert_no_glyph_selected, assert_sketch3d_constraints,
@@ -122,13 +123,20 @@ fn then_glyph_highlight_cleared(world: &mut BddWorld) {
 
 #[then("both segments remain purple")]
 #[then("both segments remain in their unselected color")]
+#[then("the dimension returns to its unselected color")]
+fn then_dimension_is_plain(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return then_sketch_geometry_and_dims_present(world);
+    }
+    equation_planar::dimension_is_plain(world);
+}
+
 #[then("both adjacent segments remain in their unselected color")]
 #[then("the first segment remains purple and its dimension is no longer blue")]
 #[then("the dimension remains visible in green and is no longer selected")]
 #[then("the dimension returns to its unselected green appearance")]
 #[then("the dimension remains visible in its unselected color")]
 #[then("the linear dimension remains in its unselected color")]
-#[then("the dimension returns to its unselected color")]
 #[then("the sketch geometry remains in place")]
 #[then("the connected geometry remains in place")]
 #[then("the geometry and dimension remain in place")]

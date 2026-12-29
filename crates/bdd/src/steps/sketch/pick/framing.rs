@@ -17,6 +17,9 @@ const SKETCH_PIXELS: f64 = 380.0;
 const FREE_CENTER: [f64; 2] = [0.70, 0.56];
 /// The view of one round curve is this many times larger than its radius.
 const ROUND_VIEW: f64 = 6.0;
+/// The part of the usual distance for a look at the curves: a menu of the window must not cover a
+/// complete curve.
+const CLOSE: f64 = 0.65;
 /// Two directions with this cosine are the same for a view.
 const SAME_DIRECTION: f64 = 0.999;
 type Space = [f64; 3];
@@ -57,6 +60,19 @@ pub(super) fn extent(entities: &[SketchEntityInfo]) -> Option<([f64; 2], f64)> {
 pub(in crate::steps::sketch) fn look_at_sketch(world: &BddWorld) {
     if let Some(area) = extent(&active_sketch_entities(world)) {
         look_at(world, area);
+    }
+}
+
+/// Look at the curves of the open sketch, without the points that no curve uses. The points of a
+/// fixture can be far from the curves, and then each curve is only some pixels long.
+///
+/// # Example
+/// `pick::look_at_curves(world)`
+pub(in crate::steps::sketch) fn look_at_curves(world: &BddWorld) {
+    let mut rows = active_sketch_entities(world);
+    rows.retain(|row| row.kind != "point");
+    if let Some((middle, size)) = extent(&rows) {
+        look_at(world, (middle, size * CLOSE));
     }
 }
 

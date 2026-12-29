@@ -71,11 +71,10 @@ fn curve_is_plain(world: &mut BddWorld) {
     equation_pick::has_selection_color(world, false);
 }
 
-/// The menu of the empty place belongs to the selected dimension.
 #[then("the dimension annotation appears blue")]
 fn dimension_is_selected(world: &mut BddWorld) {
     expect::selected(world, 1);
-    curve_format::row_is_offered(world, "Dimension Properties");
+    annotation::has_selection_color(world, SIZE, true);
 }
 
 #[when("the user selects the curve and chooses Construction from its marking menu")]

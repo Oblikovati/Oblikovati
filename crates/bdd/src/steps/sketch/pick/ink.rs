@@ -19,6 +19,7 @@ const ARM: i16 = 6;
 /// The first point of each sketch is its origin.
 const ORIGIN: u64 = 1;
 const INK_TIME: Duration = Duration::from_secs(3);
+const LOOK_TIME: Duration = Duration::from_millis(600);
 
 /// The view shows the place `at` of the sketch, in centimeters, in the color of the selection.
 /// With `chosen` false, the place has a different color. The pointer must not be on the curve,
@@ -106,8 +107,35 @@ fn around([x, y]: [i16; 2]) -> [i16; 4] {
 /// # Example
 /// `pick::pixel_has_selection_color(world, [400, 300], true)`
 pub(crate) fn pixel_has_selection_color(world: &mut BddWorld, at: [i16; 2], chosen: bool) {
+    area_has_selection_color(world, around(at), chosen);
+}
+
+/// True when the view shows the pixel `at` in the color of the selection in a short time. A step
+/// that must choose between two items uses it.
+///
+/// # Example
+/// `if !pick::pixel_is_selected(world, at) { /* choose the other item */ }`
+pub(in crate::steps::sketch) fn pixel_is_selected(world: &mut BddWorld, at: [i16; 2]) -> bool {
     let wanted = selection_color(world);
-    let place = around(at);
+    let has_it = || {
+        let seen = colors_at(world, around(at));
+        seen.iter()
+            .any(|color| is_near(*color, wanted))
+            .then_some(())
+    };
+    wait_for(LOOK_TIME, has_it).is_some()
+}
+
+/// The part `place` of the window has a pixel in the color of the selection, or it has none.
+///
+/// # Example
+/// `pick::area_has_selection_color(world, [400, 300, 40, 12], true)`
+pub(in crate::steps::sketch) fn area_has_selection_color(
+    world: &mut BddWorld,
+    place: [i16; 4],
+    chosen: bool,
+) {
+    let wanted = selection_color(world);
     let mut seen = Vec::new();
     let settled = wait_for(INK_TIME, || {
         seen = colors_at(world, place);
@@ -116,7 +144,7 @@ pub(crate) fn pixel_has_selection_color(world: &mut BddWorld, at: [i16; 2], chos
     });
     assert!(
         settled.is_some(),
-        "pixel {at:?}: expected selection color {wanted:?} = {chosen}, got {seen:?}"
+        "area {place:?}: expected selection color {wanted:?} = {chosen}, got {seen:?}"
     );
 }
 

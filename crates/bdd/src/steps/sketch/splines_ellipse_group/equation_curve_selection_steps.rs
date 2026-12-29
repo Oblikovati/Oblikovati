@@ -15,6 +15,11 @@ use cucumber::{given, then, when};
 const CROSSING: [f64; 2] = [1.0, 1.0];
 /// The ends of the crossing line, in millimeters.
 const LINE: [[f64; 2]; 2] = [[0.0, 20.0], [20.0, 0.0]];
+/// The middle of the turned rectangle, in millimeters, and its angle, in degrees.
+const MIDDLE: [f64; 2] = [0.0, -9.0];
+const TURN: f64 = 20.0;
+/// A place on a side, away from its middle, in millimeters.
+const ON_SIDE: f64 = 1.5;
 /// A place on the crossing line, away from the crossing, in centimeters.
 const ON_LINE: [f64; 2] = [0.4, 1.6];
 
@@ -130,19 +135,9 @@ fn candidates_are_two_curves(world: &mut BddWorld) {
     );
 }
 
-/// The rows have equal names. The row that gives the equation curve its color is the correct one.
 #[when("the user chooses the candidate corresponding to the equation curve")]
 fn choose_equation_curve(world: &mut BddWorld) {
-    let number = equation_curve_row(world);
-    pick::choose_candidate(world, "Curve", number);
-}
-
-/// The list has the curves in the order of the sketch, and the equation curve is the older one.
-fn equation_curve_row(world: &BddWorld) -> usize {
-    let rows = common::active_sketch_entities(world);
-    let mut curves = rows.iter().filter(|row| row.kind != "point");
-    let found = curves.position(|row| row.kind == "equationCurve");
-    found.expect("sketch: expected an equation curve")
+    equation_pick::choose_of_two(world, Target::At(CROSSING));
 }
 
 #[then("the crossing sketch line is not selected")]
@@ -160,11 +155,36 @@ fn draw_rectangle(world: &mut BddWorld) {
 #[given(
     "the user creates and edits a planar sketch containing a rectangle with geometric constraints"
 )]
+fn sketch_with_related_rectangle(world: &mut BddWorld) {
+    draw_rectangle(world);
+}
+
+/// A corner of the turned rectangle, in millimeters. A side along an axis gets a Horizontal or a
+/// Vertical relation, and then a Parallel relation is redundant.
+fn turned_corner([along, across]: [f64; 2]) -> [f64; 2] {
+    let (sin, cos) = TURN.to_radians().sin_cos();
+    let [x, y] = MIDDLE;
+    [
+        x + along * cos - across * sin,
+        y + along * sin + across * cos,
+    ]
+}
+
 #[given(
     "the user creates and edits a planar sketch containing a rectangle with a Parallel relation between opposite sides"
 )]
-fn sketch_with_related_rectangle(world: &mut BddWorld) {
-    draw_rectangle(world);
+fn sketch_with_parallel_sides(world: &mut BddWorld) {
+    let corners = [[-5.0, -3.0], [-5.0, 3.0], [5.0, 3.0], [5.0, -3.0]].map(turned_corner);
+    for side in [[0, 1], [2, 3], [1, 2], [3, 0]] {
+        common::seed_line(world, corners[side[0]], corners[side[1]]);
+    }
+    pick::look_at_sketch(world);
+    common::invoke_tool(world, "Sketch.Parallel");
+    for along in [-5.0, 5.0] {
+        let at = turned_corner([along, ON_SIDE]);
+        pick::click(world, Target::At(at.map(|size| size / 10.0)));
+    }
+    rect_tool::leave(world);
 }
 
 #[given(
@@ -192,6 +212,7 @@ fn ready_with_glyphs(world: &mut BddWorld) {
     "the user selects the equation curve using the Curve candidate at its unobstructed endpoint"
 )]
 fn select_curve_at_end(world: &mut BddWorld) {
+    pick::look_at_curves(world);
     equation_pick::choose_at_end(world, "Curve");
     equation_pick::is_only_selection(world);
 }
