@@ -43,6 +43,7 @@ pub(super) struct RuledSpec {
     pub(super) distance: f64,
     pub(super) draft_deg: f64,
     pub(super) flip: bool,
+    pub(super) automatic_edge_chain: bool,
 }
 
 /// Parse `features.add` for canonical `ruledSurface`.
@@ -57,7 +58,7 @@ pub(crate) fn wire_add_ruled_surface(
         KIND_RULED_SURFACE,
         &[("filletRadius", !args.fillet_radius.trim().is_empty())],
     )?;
-    let spec = ruled_spec(doc, &args)?;
+    let spec = ruled_spec(doc, &args, p)?;
     match args.edge_refs.as_deref().unwrap_or_default() {
         [] => ruled_from_sketch(doc, (p, &args), &spec),
         [only] => ruled_from_edge(doc, eval, only, &spec),
@@ -65,7 +66,7 @@ pub(crate) fn wire_add_ruled_surface(
     }
 }
 
-fn ruled_spec(doc: &PartDocument, args: &RuledSurface) -> Result<RuledSpec, DomainError> {
+fn ruled_spec(doc: &PartDocument, args: &RuledSurface, raw: &Value) -> Result<RuledSpec, DomainError> {
     let distance = eval_length_expr(doc, &args.distance, "ruledSurface.distance")?;
     if distance <= 0.0 {
         let subject = format!("ruledSurface.distance {:?}", args.distance);
@@ -76,6 +77,7 @@ fn ruled_spec(doc: &PartDocument, args: &RuledSurface) -> Result<RuledSpec, Doma
         distance,
         draft_deg: draft_degrees(doc, &args.draft_angle)?,
         flip: args.flip,
+        automatic_edge_chain: raw["automaticEdgeChain"].as_bool().unwrap_or(false),
     })
 }
 
@@ -225,7 +227,7 @@ fn build_ruled_surface_recipe(
         distance: spec.distance,
         angle_deg: spec.draft_deg,
         flip: spec.flip,
-        automatic_edge_chain: false,
+        automatic_edge_chain: spec.automatic_edge_chain,
         vector,
     }
 }

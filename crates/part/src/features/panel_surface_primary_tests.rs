@@ -181,6 +181,17 @@ fn a_ruled_surface_uses_all_selected_edges_of_a_solid() {
     };
     assert_eq!((ruled.edges().len(), ruled.distance()), (2, 1.0));
     assert_eq!(ruled.ruled_type(), RuledSurfaceType::Normal);
+    assert!(ruled.automatic_edge_chain());
+}
+
+#[test]
+fn edge_group_chain_collects_all_four_boundary_edges_of_a_surface_body() {
+    let mut part = fixture();
+    part.add_surface(0.0, 0.0);
+    let edge = part.edge([3.0, 6.0, 0.0]);
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let chained = evaluated.edge_group(&[edge], "Chain", [0.0; 3]).unwrap();
+    assert_eq!(chained.len(), 4, "surface boundary edge chain: {chained:?}");
 }
 
 #[test]

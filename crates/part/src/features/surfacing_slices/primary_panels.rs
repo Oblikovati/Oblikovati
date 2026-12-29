@@ -56,10 +56,11 @@ pub(super) const RULED_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         FieldBlueprint::Selector {
             id: "edges",
             label: "Edges or Profile",
-            kind: SelectorKind::AnyEntity,
+            kind: SelectorKind::Edge,
             min_count: 1,
             max_count: None,
         },
+        toggle("chain", "Automatic Edge Chain", true),
         choice("type", "Type", RULING_OPTS, "Normal"),
         quantity("distance", "Distance", Dimension::Length, "2.0 cm"),
         quantity("draftAngle", "Angle", Dimension::Angle, "0 deg"),
@@ -160,6 +161,7 @@ pub(super) fn ruled_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     args["distance"] = json!(input.expression("distance")?);
     args["draftAngle"] = json!(input.expression("draftAngle")?);
     args["flip"] = json!(input.toggle("flip")?);
+    args["automaticEdgeChain"] = json!(input.toggle("chain")?);
     Ok(PanelRequest::feature(KIND_RULED_SURFACE, args))
 }
 

@@ -76,6 +76,7 @@ impl EvaluatedPart {
         let (scope, guid) = (self.scope(), self.document_guid());
         let body = self.body_with(key)?;
         match rule {
+            "Chain" if body.is_surface() => body.boundary_edge_chain(scope, guid, key),
             "Chain" => body.tangent_edge_chain(scope, guid, key),
             "Loop" => self.nearest_loop(body, key, at),
             "Solid" => self.edges_of(body, body.face_reference_keys(scope, guid)?),
