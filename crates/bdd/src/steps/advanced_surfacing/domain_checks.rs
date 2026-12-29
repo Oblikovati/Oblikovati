@@ -82,6 +82,18 @@ pub(crate) fn assert_no_bodies(world: &BddWorld) {
     );
 }
 
+/// Assert the active document has zero surface/solid bodies (`faces > 0`) in `body.list`.
+pub(crate) fn assert_no_surface_bodies(world: &BddWorld) {
+    let surface_bodies = live_bodies(world)
+        .into_iter()
+        .filter(|b| b.faces > 0)
+        .count();
+    assert!(
+        surface_bodies == 0,
+        "expected 0 surface/solid bodies in active document, got {surface_bodies}"
+    );
+}
+
 fn latest_freeform_id(world: &BddWorld) -> u64 {
     list_model_features(world)
         .iter()
@@ -376,5 +388,92 @@ pub(crate) fn create_live_curve_fillet(
             "radius": radius_expr
         }),
         fillet_name,
+    );
+}
+
+/// Project a named curve feature onto the latest body face in `model.reference_keys` along `plane`.
+pub(crate) fn project_curve_onto_latest_face(
+    world: &mut BddWorld,
+    curve_name: &str,
+    plane: &str,
+    projected_name: &str,
+) {
+    let curve_id = list_model_features(world)
+        .iter()
+        .rev()
+        .find(|f| f.name == curve_name)
+        .unwrap_or_else(|| {
+            panic!("expected {curve_name:?} in model.tree before editCurve(project)")
+        })
+        .id;
+    let keys = cli(world)
+        .model()
+        .reference_keys()
+        .expect("model.reference_keys");
+    let face_key = keys
+        .bodies
+        .unwrap_or_default()
+        .into_iter()
+        .rev()
+        .find_map(|b| {
+            b.faces
+                .unwrap_or_default()
+                .into_iter()
+                .next()
+                .map(|f| f.key)
+        })
+        .expect("at least one face reference key in model.reference_keys");
+    add_named_feature(
+        world,
+        "editCurve",
+        json!({
+            "curve": { "featureId": curve_id },
+            "operation": "project",
+            "surface": face_key,
+            "plane": plane
+        }),
+        projected_name,
+    );
+}
+
+/// Create adjacent `networkSurface` patches `P1` and `P2` and align `P2` to `P1` at `continuity`.
+pub(crate) fn create_aligned_patch_pair(world: &mut BddWorld, continuity: &str) {
+    for (name, x0, x1) in [("P1", 0.0, 10.0), ("P2", 10.5, 20.5)] {
+        let xm = (x0 + x1) * 0.5;
+        add_named_feature(
+            world,
+            "networkSurface",
+            json!({
+                "uCurves": [
+                    [[x0, 0.0, 0.0], [xm, 0.0, 0.0], [x1, 0.0, 0.0]],
+                    [[x0, 5.0, 0.0], [xm, 5.0, 0.0], [x1, 5.0, 0.0]],
+                    [[x0, 10.0, 0.0], [xm, 10.0, 0.0], [x1, 10.0, 0.0]]
+                ]
+            }),
+            name,
+        );
+    }
+    let features = list_model_features(world);
+    let p1_id = features
+        .iter()
+        .find(|f| f.name == "P1")
+        .expect("expected P1 in model.tree")
+        .id;
+    let p2_id = features
+        .iter()
+        .find(|f| f.name == "P2")
+        .expect("expected P2 in model.tree")
+        .id;
+    add_named_feature(
+        world,
+        "alignSurface",
+        json!({
+            "masterFeatureId": p1_id,
+            "slaveFeatureId": p2_id,
+            "masterEdgeKey": "uMax",
+            "slaveEdgeKey": "uMin",
+            "continuity": continuity
+        }),
+        "AlignP2ToP1",
     );
 }

@@ -4,18 +4,20 @@
 use super::super::{
     domain_checks::{
         create_keypoint_arc, create_keypoint_line, edit_feature_scalar,
-        save_close_and_reopen_active_part,
+        project_curve_onto_latest_face, save_close_and_reopen_active_part,
     },
     eval::blackbox::{ensure_cv_curve, ensure_surface_patch},
     ops::fillet::add_live_surface_fillet,
     ops::plane_pick_trim::untrim_with_stages_last,
-    shared::{add_named_feature, ensure_part_doc, exec_cmd, list_model_features},
+    shared::{ensure_part_doc, exec_cmd, list_model_features},
+};
+use super::actions::{
+    add_untrimmed_curve_fillet, delete_round_feature, edit_align_p2_to_g0,
+    snap_free_curve_to_ref_g0,
 };
 use super::verify::{create_next_numbered_layer, quoted_literals, rename_layer_by_name};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, when};
-use oblikovati_api::wire::FeatureRefArgs;
-use serde_json::json;
 
 fn audit_edit_command(step: &str) -> &'static str {
     let low = step.to_ascii_lowercase();
@@ -89,6 +91,10 @@ fn when_audit_group_1(world: &mut BddWorld) {
     )$")]
 fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value == "I choose Edit Feature, change Continuity to G0 and accept" {
+        edit_align_p2_to_g0(world);
+        return;
+    }
     if step.value == "I choose Edit Feature, set Trim Type to Off and accept" {
         edit_feature_scalar(world, "CurveFilletTrimmed", "Radius", "5 mm");
         return;
@@ -135,43 +141,11 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
         return;
     }
     if step.value == "I create a curve fillet between them with Trim Type Off" {
-        let features = list_model_features(world);
-        let id_a = features
-            .iter()
-            .find(|f| f.name == "LineA")
-            .unwrap_or_else(|| panic!("expected LineA in model.tree before curve fillet"))
-            .id;
-        let id_b = features
-            .iter()
-            .find(|f| f.name == "LineB")
-            .unwrap_or_else(|| panic!("expected LineB in model.tree before curve fillet"))
-            .id;
-        add_named_feature(
-            world,
-            "editCurve",
-            json!({
-                "curve": { "featureId": id_a },
-                "second": { "featureId": id_b },
-                "operation": "fillet",
-                "radius": "5 mm"
-            }),
-            "CurveFilletUntrimmed",
-        );
+        add_untrimmed_curve_fillet(world);
         return;
     }
     if step.value == "I delete the round feature" {
-        let features = list_model_features(world);
-        let round = features
-            .iter()
-            .rev()
-            .find(|f| f.name == "RoundFilletAuto" || f.kind.eq_ignore_ascii_case("surfaceFillet"))
-            .unwrap_or_else(|| panic!("expected a round/fillet feature in model.tree to delete"));
-        world
-            .client()
-            .expect("wire client")
-            .features()
-            .delete(&FeatureRefArgs { id: round.id })
-            .expect("features.delete(round)");
+        delete_round_feature(world);
         return;
     }
     if step.value.starts_with("I create a line ")
@@ -284,6 +258,8 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
             serde_json::json!({ "shape": "cylinder", "radius": "5 cm", "height": "10 cm" }),
             "Cylinder1",
         );
+    } else if step.value == "I project the curve onto the patch along Z" {
+        project_curve_onto_latest_face(world, "ProjSourceCurve", "XY Plane", "ProjectedFreeCurve");
     } else if step.value.starts_with("I project ")
         || step
             .value
@@ -451,6 +427,10 @@ fn when_audit_group_9(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value == "I select the end of the first curve and then the second curve" {
+        snap_free_curve_to_ref_g0(world);
+        return;
+    }
     if step.value == "I select the four fillets and accept" {
         open_audit_properties_panel(world, &step.value);
     }

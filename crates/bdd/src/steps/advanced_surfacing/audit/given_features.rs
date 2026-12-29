@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Saved-document audit Given steps (part 1: features and options, #4405).
 
-use super::super::eval::blackbox::ensure_surface_patch;
+use super::super::{
+    eval::blackbox::ensure_surface_patch,
+    shared::{add_named_feature, create_cv_curve, ensure_part_doc},
+};
 use super::verify::{ensure_quoted_collections, ensure_quoted_layers_if_mentioned};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given};
+use serde_json::json;
 #[given(regex = "^(?:\
     Align is active with Continuity G0|\
     Apply Trim-Shrink to Output is off|\
@@ -28,6 +32,10 @@ use cucumber::{gherkin::Step, given};
     Multi-Edge Blend is active with Single surface off\
     )$")]
 fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
+    if step.value == "Align is active with Continuity G0" {
+        ensure_part_doc(world);
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf1");
     ensure_quoted_layers_if_mentioned(world, &step.value);
 }
@@ -241,6 +249,31 @@ fn given_audit_group_8(world: &mut BddWorld, step: &Step) {
     a curve projected onto a mesh along a direction vector, with history\
     )$")]
 fn given_audit_group_9(world: &mut BddWorld, step: &Step) {
+    if step.value == "a curve above a curved patch and Create set to Curves" {
+        add_named_feature(
+            world,
+            "networkSurface",
+            json!({
+                "uCurves": [
+                    [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
+                    [[0.0, 5.0, 0.0], [5.0, 5.0, 0.0], [10.0, 5.0, 0.0]],
+                    [[0.0, 10.0, 0.0], [5.0, 10.0, 0.0], [10.0, 10.0, 0.0]]
+                ]
+            }),
+            "ProjPatch",
+        );
+        create_cv_curve(
+            world,
+            "ProjSourceCurve",
+            &[
+                [2.0, 2.0, 5.0],
+                [4.0, 4.0, 5.0],
+                [6.0, 6.0, 5.0],
+                [8.0, 8.0, 5.0],
+            ],
+        );
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf9");
     ensure_quoted_layers_if_mentioned(world, &step.value);
 }
@@ -307,6 +340,29 @@ fn given_audit_group_11(world: &mut BddWorld) {
     a full keypoint ellipse with half axes 50 mm and 30 mm|\
     a gap check locator made with Check Radius 25, Samples 30 and Show Min Gap off\
     )$")]
-fn given_audit_group_12(world: &mut BddWorld) {
+fn given_audit_group_12(world: &mut BddWorld, step: &Step) {
+    if step.value == "a free curve whose end lies near the end of a second free curve" {
+        create_cv_curve(
+            world,
+            "FreeCrvRef",
+            &[
+                [10.0, 0.0, 0.0],
+                [13.0, 1.0, 0.0],
+                [16.0, 1.0, 0.0],
+                [20.0, 0.0, 0.0],
+            ],
+        );
+        create_cv_curve(
+            world,
+            "FreeCrv1",
+            &[
+                [0.0, 0.0, 0.0],
+                [3.0, 1.0, 0.0],
+                [6.0, 1.0, 0.0],
+                [9.5, 0.2, 0.0],
+            ],
+        );
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf12");
 }
