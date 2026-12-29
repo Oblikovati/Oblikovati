@@ -21,7 +21,31 @@ fn given_restart_scenario_arrange_tabbed_panels(world: &mut BddWorld) {
 )]
 fn given_restart_scenario_arrange_tabbed_panels_2(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
+    // Ensure Model Browser is the active left-dock tab on every open part (prior scenarios
+    // in the shared profile may have left a sibling left-dock tab such as Log selected).
+    let tabs = ops::list_tabs(world);
+    let active_doc = tabs.iter().find(|t| t.active).map(|t| t.document);
+    for tab in &tabs {
+        if tab.title.to_ascii_lowercase().contains("partone") {
+            ops::activate_tab_matching(world, "PartOne");
+            ensure_model_tab_selected(world);
+        }
+    }
+    if active_doc.is_some() {
+        ops::activate_tab_matching(world, "docking-visible-solid-current");
+    }
+    ensure_model_tab_selected(world);
     register_tabbed_right_browsers(world);
+}
+
+fn ensure_model_tab_selected(world: &mut BddWorld) {
+    if let Some(tab) = crate::steps::shell::live_controls::nodes(world)
+        .into_iter()
+        .find(|n| n.role == "tab" && n.name == "Model" && !n.checked && n.bounds.is_some())
+    {
+        crate::steps::shell::live_controls::click_node(world, &tab);
+        expect::browser_rows(world, &["Origin"], true);
+    }
 }
 
 #[given("the MCAD Software has saved that arrangement")]
