@@ -35,23 +35,30 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> AddedFeature {
+    let recipe = mark_recipe(doc, eval, v)?;
+    let mark = MarkDefinition::from_recipe(recipe).map_err(|e| wire_err(KIND_MARK, e))?;
+    Ok((
+        json_name(v, "Mark"),
+        PartFeatureDefinition::Mark(mark.into()),
+    ))
+}
+
+fn mark_recipe(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<MarkRecipe, DomainError> {
     let set = geometry_set(doc, v)?;
     let (method, faces) = target_faces(doc, eval, v)?;
-    let recipe = MarkRecipe {
+    Ok(MarkRecipe {
         version: 1,
         body: marked_body(doc, eval, v, &faces)?,
         geometry_sets: vec![set],
         method,
         faces,
-        automatic_face_chain: v
-            .get("automaticFaceChain")
-            .and_then(Value::as_bool)
-            .unwrap_or(false),
+        automatic_face_chain: json_bool(v, "automaticFaceChain").unwrap_or(false),
         direction: MarkDirection::default(),
-    };
-    let mark = MarkDefinition::from_recipe(recipe).map_err(|cause| wire_err(KIND_MARK, cause))?;
-    let definition = PartFeatureDefinition::Mark(Box::new(mark));
-    Ok((json_name(v, "Mark"), definition))
+    })
 }
 
 const MARK_TYPES: &[(&str, MarkType)] = &[
