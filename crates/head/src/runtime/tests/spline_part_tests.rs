@@ -13,7 +13,7 @@ use oblikovati_api::{
     types::ORTHOGRAPHIC_PROJECTION,
     wire::{METHOD_SKETCH_ADD_ENTITY, METHOD_VIEW_SET_CAMERA},
 };
-use oblikovati_gui::{GuiPickCueChoice, GuiShellAction, GuiViewportMenuRow};
+use oblikovati_gui::{GuiPickCueChoice, GuiShellAction, GuiSketchMoveAction, GuiViewportMenuRow};
 use oblikovati_viewport::ViewportPhysicalKey as Key;
 use serde_json::json;
 
@@ -160,4 +160,21 @@ fn zoom_out(rt: &mut Runtime) {
     });
     call_wire(rt, METHOD_VIEW_SET_CAMERA, view);
     frame(rt);
+}
+
+/// Spline-control-vertex-31: a control vertex is an item for Move.
+#[test]
+fn move_takes_a_control_vertex_and_changes_the_curve() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = with_spline("controlSpline");
+    rt.begin_sketch_move();
+    click(&mut rt, VERTEX);
+    assert_eq!(candidates(&rt), ["1. Point (Sketch1)"]);
+    rt.apply_sketch_move_shell_action(GuiSketchMoveAction::ChooseBase);
+    click(&mut rt, [0.0, -1.0]);
+    click(&mut rt, [0.0, -2.0]);
+    let spline = &entities(&mut rt, "controlPointSpline")[0];
+    let vertex = spline["points"][1].as_array().expect("a vertex");
+    let height = vertex[1].as_f64().expect("a height");
+    assert!((height - 1.0).abs() < 0.05, "{spline}");
 }

@@ -95,22 +95,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn pick_sketch_move_entity(&mut self, point_cm: [f64; 2], radius_cm: f64) {
-        let Some((hit_id, _)) = self.workspace.sketch_entity_near(point_cm, radius_cm) else {
+        // This list also has the control vertices and the fit points of splines.
+        let near = self.workspace.sketch_entities_near(point_cm, radius_cm);
+        let Some(hit_id) = near.first().map(|(id, _)| *id) else {
             self.status_message = "No sketch geometry at this point".into();
             return;
         };
         if !self.frame.sketch_move_picked.contains(&hit_id) {
             self.frame.sketch_move_picked.push(hit_id);
         }
-        let mut advanced_to_base = false;
-        if let Some(status) = self.frame.sketch_move.as_mut() {
-            status.selection_count = self.frame.sketch_move_picked.len();
-            if status.optimize_single && status.stage == GuiSketchMoveStage::Geometry {
-                status.stage = GuiSketchMoveStage::Base;
-                advanced_to_base = true;
-            }
-        }
-        if advanced_to_base {
+        self.advance_after_move_pick();
+    }
+
+    /// With "Optimize for Single Selection", one pick is enough.
+    fn advance_after_move_pick(&mut self) {
+        let Some(status) = self.frame.sketch_move.as_mut() else {
+            return;
+        };
+        status.selection_count = self.frame.sketch_move_picked.len();
+        if status.optimize_single && status.stage == GuiSketchMoveStage::Geometry {
+            status.stage = GuiSketchMoveStage::Base;
             self.status_message = "Select base point".into();
         }
     }
