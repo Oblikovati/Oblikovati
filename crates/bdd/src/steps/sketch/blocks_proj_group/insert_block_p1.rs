@@ -4,6 +4,7 @@
 use super::{super::pick, ops, placed_lines};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,12 +27,13 @@ fn then_both_instances_display_added_circle(world: &mut BddWorld) {
 
 #[then("the separate unlinked geometry remains unchanged")]
 fn then_unlinked_geometry_unchanged(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[then("the MCAD Software returns to the model environment")]
 fn then_returns_to_model_environment(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_absent(world, &["Finish Sketch"]);
+    expect::text_shown(world, &["3D Model"]);
 }
 
 #[when("the user open the sketch context menu and choose Edit Sketch")]
@@ -41,7 +43,7 @@ fn when_open_sketch_context_menu_and_edit_sketch(world: &mut BddWorld) {
 
 #[then("sketch editing resumes")]
 fn then_sketch_editing_resumes(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Finish Sketch"]);
 }
 
 #[given("Block1 contains a 206.514 mm line with its local origin at one endpoint")]

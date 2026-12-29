@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::curve_format;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -15,7 +17,8 @@ fn activate_show_format(world: &mut BddWorld) {
 #[then("the block rectangle and its circles display interrupted red outlines")]
 #[then("the interrupted appearance returns")]
 fn block_displays_interrupted_red(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::RED, true);
+    curve_format::line_is_broken(world, 0, true);
 }
 
 #[when("the user reopen properties")]
@@ -25,7 +28,9 @@ fn reopen_properties(world: &mut BddWorld) {
 
 #[then("Dashed and unchecked Scale with disabled 1,00 are retained")]
 fn dashed_and_unchecked_scale_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Dashed"]);
+    expect::widget_checked(world, &["Scale"], false);
+    expect::field_enabled(world, "Scale value", false);
 }
 
 #[when("the user select Default Line Type, click OK and clear selection")]
@@ -36,7 +41,8 @@ fn select_default_line_type_ok_clear(world: &mut BddWorld) {
 #[then("the block outlines display continuous red lines")]
 #[then("the continuous appearance returns")]
 fn block_displays_continuous_red(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::RED, true);
+    curve_format::line_is_broken(world, 0, false);
 }
 
 #[when("the user focus Line Weight and press Alt+Down")]

@@ -2,18 +2,23 @@
 //! Black-box 2D Sketch Cucumber steps for `project-cut-edges` (#4306).
 
 use super::ops;
-use crate::steps::sketch::assertions;
+use crate::steps::expect;
+use crate::steps::sketch::model_checks;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the flyout closes without committing a projection")]
 fn flyout_closed_without_projection(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, false);
+    trace::is_unchanged(world);
 }
 
 #[then("a Failed to project cut edges diagnostic opens")]
 fn failed_diagnostic_opens(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Failed to project cut edges"]);
 }
 
 #[when("the user expand its details")]
@@ -23,12 +28,15 @@ fn expand_diagnostic_details(world: &mut BddWorld) {
 
 #[then("it says Project Cut Edges did not produce any output geometry")]
 fn diagnostic_says_no_output(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(
+        world,
+        &["Project Cut Edges did not produce any output geometry"],
+    );
 }
 
 #[then("it identifies problems while building Sketch4")]
 fn diagnostic_identifies_sketch4(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Sketch4"]);
 }
 
 #[given("the user invokes Project Cut Edges and expands its no-output diagnostic")]
@@ -43,7 +51,8 @@ fn expanded_diagnostic_is_open(world: &mut BddWorld) {
 
 #[then("the diagnostic closes and Sketch4 returns Ready")]
 fn diagnostic_closes_and_ready(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, false);
+    expect::status(world, &["Ready"]);
 }
 
 #[given(
@@ -89,7 +98,8 @@ fn hide_solid1(world: &mut BddWorld) {
 #[then("a yellow rectangular intersection remains")]
 #[then("all four yellow contour sides remain visible")]
 fn yellow_rectangular_contour_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::sketch_has(world, "line", 4);
+    view_colors::shows(world, view_colors::YELLOW, true);
 }
 
 #[given("the user invokes Project Cut Edges on Sketch3 while the rectangular solid is visible")]
@@ -104,7 +114,7 @@ fn contour_overlaps_visible_solid(world: &mut BddWorld) {
 
 #[then("the source body is hidden")]
 fn source_body_is_hidden(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    model_checks::bodies_are_shown(world, false);
 }
 
 #[given("the user invokes Project Cut Edges and finishes Sketch3")]

@@ -3,6 +3,8 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::steps::sketch::{
     assertions,
     pick::{self, Target},
@@ -43,7 +45,7 @@ fn then_blocks_and_block1_1_appear(world: &mut BddWorld) {
 
 #[then("the four selected rectangle edges remain in their original visible positions")]
 fn then_four_edges_remain_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[then("the separate circle is excluded")]
@@ -74,7 +76,8 @@ fn when_open_create_block_and_cancel(world: &mut BddWorld) {
 
 #[then("no block is added and existing geometry is retained")]
 fn then_no_block_added_geometry_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Block1", false);
+    trace::is_unchanged(world);
 }
 
 #[given("the user creates and accepts a block from the four rectangle edges in this session")]
@@ -89,7 +92,8 @@ fn then_block_entries_disappear_and_return(world: &mut BddWorld) {
 
 #[then("undo retains the original rectangle as ungrouped curves")]
 fn then_undo_retains_ungrouped_curves(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Block1", false);
+    expect::sketch_has(world, "line", 4);
 }
 
 #[given("the sketch contains an isolated 206.514 mm horizontal line")]

@@ -4,12 +4,16 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("Geometry Properties shows Varies... color and disabled Varies... scale")]
 fn then_properties_shows_varies(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Geometry Properties"], true);
+    expect::text_shown(world, &["Varies..."]);
+    expect::field_enabled(world, "Scale value", false);
 }
 
 #[then("Line Type and Line Weight are Default and Apply is disabled")]
@@ -39,7 +43,9 @@ fn then_line_color_cyan(world: &mut BddWorld) {
 
 #[then("Scale is checked with enabled 1,00")]
 fn then_scale_checked_enabled_one(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Scale"], true);
+    panel_checks::number_is(world, "Scale value", 1.0);
+    expect::field_enabled(world, "Scale value", true);
 }
 
 #[then("the placed block is still visibly red in the parent sketch view")]
@@ -54,7 +60,8 @@ fn when_cancel_undo_reopen_properties(world: &mut BddWorld) {
 
 #[then("color and disabled scale show Varies... again")]
 fn then_color_and_scale_varies_again(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Varies..."]);
+    expect::field_enabled(world, "Scale value", false);
 }
 
 #[then("the restored mixed properties dialog closes")]
@@ -97,5 +104,6 @@ fn when_escape_and_finish(world: &mut BddWorld) {
 
 #[then("the added circle remains in the block editing result")]
 fn then_added_circle_remains_in_block(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_result(world);
+    panel_checks::browser_has(world, "Block1", true);
 }

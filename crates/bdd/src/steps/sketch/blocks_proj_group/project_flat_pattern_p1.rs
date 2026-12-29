@@ -3,7 +3,6 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,17 +19,27 @@ fn then_project_flat_pattern_disabled(world: &mut BddWorld) {
 
 #[then("Project Flat Pattern is visibly disabled")]
 fn then_project_flat_pattern_disabled_2(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_enabled(world, &["Project Flat Pattern"], false);
 }
 
 #[then("the other four recorded projection entries are available")]
 fn then_other_four_projection_entries_available(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_enabled(
+        world,
+        &[
+            "Project Geometry",
+            "Project Cut Edges",
+            "Project to 3D Sketch",
+            "Project DWG Geometry",
+        ],
+        true,
+    );
 }
 
 #[then("the dropdown closes without a projection command selection")]
 fn then_dropdown_closes_without_selection(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, false);
+    expect::status(world, &["Ready"]);
 }
 
 #[given("the user creates a 1 mm thick sheet-metal base from its 120 by 80 mm XY profile")]

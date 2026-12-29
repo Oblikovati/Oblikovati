@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::pick;
+use crate::steps::sketch::pick::Target;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,7 +16,8 @@ fn when_activate_insert_point_left(world: &mut BddWorld) {
 
 #[then("Geometry selection becomes active again")]
 fn then_geometry_selection_active_again(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Create Block"], true);
+    expect::widget_checked(world, &["Select"], true);
 }
 
 #[when("the user enable Visibility and repeat Insert Point selection at the right endpoint")]
@@ -55,14 +58,18 @@ fn then_dialog_displays_selectors(world: &mut BddWorld) {
 
 #[then("it displays insertion-point Visibility, Block Name and Description controls")]
 fn then_dialog_displays_controls(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Create Block"], true);
+    expect::text_shown(world, &["Visibility", "Block Name", "Description"]);
 }
 
 #[then(
     "Geometry Select is active, Visibility is unchecked, Block Name is Block1 and Description is empty"
 )]
 fn then_initial_dialog_defaults(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Select"], true);
+    expect::widget_checked(world, &["Visibility"], false);
+    expect::field_value(world, "Block Name", "Block1");
+    expect::field_value(world, "Description", "");
 }
 
 #[then("the dialog closes without a visible new block entry")]
@@ -83,7 +90,8 @@ fn when_edit_block_add_circle_and_finish(world: &mut BddWorld) {
 
 #[then("selecting Block1:1 highlights its rectangle and new circle together")]
 fn then_selecting_block1_highlights_both(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::selected(world, 1);
+    pick::target_has_selection_color(world, Target::CirclePerimeter, true);
 }
 
 #[then("the separate upper circle remains unselected")]

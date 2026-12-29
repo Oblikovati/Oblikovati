@@ -4,6 +4,10 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::dimensions_group::annotation;
+use crate::steps::sketch::model_checks;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,7 +18,7 @@ fn finish_source_sketch(world: &mut BddWorld) {
 
 #[then("source visibility returns to hidden")]
 fn source_visibility_returns_hidden(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    model_checks::sketch_is_shown(world, "Sketch2", false);
 }
 
 #[when("the user open Measure and select the projected line")]
@@ -71,7 +75,8 @@ fn given_edit_sketch2_d0_and_finish(world: &mut BddWorld) {
 
 #[then("source Sketch2 reopens with the 20 value retained")]
 fn sketch2_reopens_with_20(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    model_checks::edited_sketch_is(world, "Sketch2");
+    annotation::shown(world, &["20"]);
 }
 
 #[then("the source value returns to 10 and its line shortens")]
@@ -87,7 +92,8 @@ fn press_ctrl_y_twice(world: &mut BddWorld) {
 
 #[then("the source 20 value and finished isolated projection state return")]
 fn source_20_and_finished_projection_return(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_absent(world, &["Finish Sketch"]);
+    trace::came_back(world);
 }
 
 #[given("destination Sketch3 reports Fully Constrained")]
@@ -147,7 +153,7 @@ fn purple_line_and_4_dims_return(world: &mut BddWorld) {
 
 #[then("the linked state is restored for the retained fixture")]
 fn linked_state_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::YELLOW, true);
 }
 
 #[given("the linked line context menu offers Replace Reference")]

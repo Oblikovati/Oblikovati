@@ -3,13 +3,16 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::image_view;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::widget_state;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("no Resolve Link prompt for p.png appears")]
 fn no_resolve_link_prompt(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Resolve Link"], false);
+    expect::text_absent(world, &["p.png"]);
 }
 
 #[when("the user edit Sketch2")]
@@ -30,7 +33,8 @@ fn toggle_image2_visibility(world: &mut BddWorld) {
 
 #[then("its bitmap is hidden and its browser node remains")]
 fn bitmap_hidden_browser_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Image", true);
+    image_view::is_shown(world, false);
 }
 
 #[when("the user reopen the menu")]
@@ -40,7 +44,8 @@ fn reopen_browser_menu(world: &mut BddWorld) {
 
 #[then("its bitmap returns")]
 fn bitmap_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Image", true);
+    image_view::is_shown(world, true);
 }
 
 #[given("a copy of `fixtures/cad/sketch-image/sketch2-52.opd` is open with Sketch2 being edited")]
@@ -94,13 +99,16 @@ fn click_open_and_place(world: &mut BddWorld) {
 
 #[then("the checkerboard appears and the command remains ready for another placement")]
 fn checkerboard_appears_and_ready(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    image_view::is_shown(world, true);
+    widget_state::browser_count(world, "Image", 1);
+    expect::status(world, &["corner"]);
 }
 
 #[then("the image remains and the sketch returns Ready")]
 #[then("the already placed image remains and the sketch returns Ready")]
 fn image_remains_and_ready(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    image_view::is_shown(world, true);
+    expect::status(world, &["Ready"]);
 }
 
 #[when("the user open Image and cancel its file chooser")]

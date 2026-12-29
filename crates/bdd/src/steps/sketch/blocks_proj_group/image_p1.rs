@@ -3,7 +3,8 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::view_colors;
+use crate::steps::sketch::widget_state;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -33,7 +34,7 @@ fn replace_i_bmp_with_updated(world: &mut BddWorld) {
 
 #[then("the next reference already shows cyan before explicit Update")]
 fn next_reference_shows_cyan(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::CYAN, true);
 }
 
 #[when("the user invoke Image1 Update")]
@@ -70,7 +71,8 @@ fn reopen_working_native_doc(world: &mut BddWorld) {
 
 #[then("Resolve Link identifies i.bmp and its containing saved native document")]
 fn resolve_link_identifies_missing_i_bmp(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Resolve Link"], true);
+    expect::text_shown(world, &["i.bmp", ".opd"]);
 }
 
 #[when("the user click Skip")]
@@ -80,7 +82,8 @@ fn click_resolve_link_skip(world: &mut BddWorld) {
 
 #[then("the native document opens and the saved cyan image remains visible")]
 fn document_opens_saved_cyan_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Resolve Link"], false);
+    view_colors::shows(world, view_colors::CYAN, true);
 }
 
 #[given(
@@ -102,5 +105,6 @@ fn verify_bmp_available_png_withheld(world: &mut BddWorld) {
 
 #[then("it opens directly with both image renderings")]
 fn opens_directly_with_both_images(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Resolve Link"], false);
+    widget_state::browser_count(world, "Image", 2);
 }

@@ -4,6 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,12 +15,16 @@ fn when_cancel_failure_window(world: &mut BddWorld) {
 
 #[then("Create Block resets to Block3 with empty Description and no selection")]
 fn then_create_block_resets_block3(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Create Block"], true);
+    expect::field_value(world, "Block Name", "Block3");
+    expect::field_value(world, "Description", "");
+    expect::selected(world, 0);
 }
 
 #[then("OK and Apply are disabled and existing a and a:1 remain")]
 fn then_disabled_and_a_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_enabled(world, &["OK", "Apply"], false);
+    expect::browser_rows(world, &["a", "a:1"], true);
 }
 
 #[given("the user sets the separate lower-right circle color to red")]
@@ -39,12 +44,13 @@ fn when_clear_block_name(world: &mut BddWorld) {
 
 #[then("Block Name is empty and OK and Apply remain enabled")]
 fn then_name_empty_ok_apply_enabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "Block Name", "");
+    expect::widget_enabled(world, &["OK", "Apply"], true);
 }
 
 #[then("a blank-labeled definition and an instance labeled :1 appear")]
 fn then_blank_def_and_colon_1_appear(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &[":1"], true);
 }
 
 #[then("the dialog stays open proposing Block4 with cleared selection and Description")]
@@ -64,7 +70,9 @@ fn then_dialog_closes_blank_remains(world: &mut BddWorld) {
 
 #[then("those entries disappear and the parent red circle and 259 count return")]
 fn then_blank_disappears_259_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::browser_rows(world, &[":1"], false);
+    expect::dimensions_needed(world, 259);
+    view_colors::shows(world, view_colors::RED, true);
 }
 
 #[then("those entries and the blue interrupted circle and 262 count return")]
@@ -74,5 +82,5 @@ fn then_blank_returns_262(world: &mut BddWorld) {
 
 #[then("the empty-name trial is removed")]
 fn then_empty_name_trial_removed(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::browser_rows(world, &[":1"], false);
 }

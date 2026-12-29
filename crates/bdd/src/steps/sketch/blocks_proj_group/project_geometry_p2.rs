@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::image_view;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -105,7 +107,8 @@ fn exit_command_and_hide_source(world: &mut BddWorld) {
 
 #[then("no bitmap outline or bitmap content appears among the isolated yellow projections")]
 fn no_bitmap_among_projections(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    image_view::is_shown(world, false);
+    view_colors::shows(world, view_colors::YELLOW, true);
 }
 
 #[given("the user projects the arc and line into Sketch3, exits the command and hides Sketch2")]

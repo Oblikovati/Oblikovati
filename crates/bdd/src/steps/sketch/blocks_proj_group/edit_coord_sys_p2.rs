@@ -2,14 +2,16 @@
 //! Black-box 2D Sketch Cucumber steps for `edit-coordinate-system` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the rectangle corner formerly at the origin coincides with the solid circular face center")]
 #[then("the rectangle corner moves to the circular face center")]
 fn rectangle_corner_at_circular_center(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
 }
 
 #[then("the origin triad returns to its original position and axis directions")]
@@ -24,7 +26,7 @@ fn undo_and_redo_origin(world: &mut BddWorld) {
 
 #[then("undo restores the original corner position and redo restores the relocated position")]
 fn verify_redo_corner(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[when("the user press Escape before selecting a reference")]
@@ -34,7 +36,8 @@ fn press_escape_unchanged(world: &mut BddWorld) {
 
 #[then("the triad disappears without a visible placement change")]
 fn triad_disappears_unchanged(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::text_absent(world, &["Coordinate triad"]);
+    trace::is_unchanged(world);
 }
 
 #[given("the original sketch orientation has X upward and Y leftward")]
@@ -64,12 +67,13 @@ fn preview_x_right_y_up(world: &mut BddWorld) {
 
 #[then("Sketch3 rotates while the solid circular face stays stationary")]
 fn sketch_rotates_solid_stationary(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
+    expect::solid_count(world, 1);
 }
 
 #[then("the upright rectangle becomes horizontal")]
 fn rectangle_becomes_horizontal(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
 }
 
 #[given("the tracked 6 mm sketch circle has global center (0, 30, 5) mm")]

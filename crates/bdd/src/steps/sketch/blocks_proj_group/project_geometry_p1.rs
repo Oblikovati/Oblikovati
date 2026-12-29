@@ -2,7 +2,10 @@
 //! Black-box 2D Sketch Cucumber steps for `project-geometry` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::model_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -60,7 +63,7 @@ fn invoke_project_select_active_circle(world: &mut BddWorld) {
 
 #[then("no new projected result is visibly isolated in this trial")]
 fn no_new_projected_result(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::is_unchanged(world);
 }
 
 #[when("the user invoke Project Geometry without selecting a reference")]
@@ -70,7 +73,8 @@ fn invoke_project_without_selecting(world: &mut BddWorld) {
 
 #[then("the sketch returns to its prior geometry without an added visible projection")]
 fn sketch_returns_prior_without_projection(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["Ready"]);
+    trace::is_unchanged(world);
 }
 
 #[given(
@@ -92,7 +96,7 @@ fn two_undo_two_redo(world: &mut BddWorld) {
 
 #[then("the first Undo restores source visibility")]
 fn first_undo_restored_visibility(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    model_checks::bodies_are_shown(world, true);
 }
 
 #[then("the final Redo restores the isolated yellow projected circle")]

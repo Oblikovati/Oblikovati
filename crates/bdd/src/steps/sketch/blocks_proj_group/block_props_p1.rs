@@ -25,12 +25,14 @@ fn choose_select_from_line_color(world: &mut BddWorld) {
 
 #[then("the Color window shows Basic colors and Custom colors slots")]
 fn color_window_shows_slots(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Color"], true);
+    expect::text_shown(world, &["Basic colors", "Custom colors"]);
 }
 
 #[then("spectrum, luminance, RGB and Hue/Sat/Lum controls appear")]
 fn spectrum_rgb_hsl_appear(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Color"], true);
+    expect::text_shown(world, &["Red", "Green", "Blue", "Hue", "Sat", "Lum"]);
 }
 
 #[when("the user select an orange basic swatch")]
@@ -90,7 +92,8 @@ fn ok_color_and_apply_props(world: &mut BddWorld) {
 
 #[then("Geometry Properties shows an orange swatch labeled (255)(128)(64)")]
 fn props_shows_orange_swatch_label(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Geometry Properties"], true);
+    expect::text_shown(world, &["(255)(128)(64)"]);
 }
 
 #[then("Apply is disabled and the parent dialog remains open")]

@@ -4,12 +4,13 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the visible imported point markers disappear and return")]
 fn markers_disappear_and_return(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::came_back(world);
 }
 
 #[given(
@@ -52,12 +53,14 @@ fn undo_the_import(world: &mut BddWorld) {
 
 #[then("the imported markers disappear and status returns to 237")]
 fn markers_disappear_status_237(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
+    expect::dimensions_needed(world, 237);
 }
 
 #[then("the imported markers and 243 status return")]
 fn markers_and_243_return(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
+    expect::dimensions_needed(world, 243);
 }
 
 #[given(
@@ -80,7 +83,8 @@ fn user_clicks_open(world: &mut BddWorld) {
 
 #[then("a warning states that the filename is not valid")]
 fn warning_states_filename_not_valid(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["file name is not valid"]);
 }
 
 #[when("the user dismiss the warning and replace the slash with a Windows backslash")]
@@ -90,7 +94,7 @@ fn dismiss_warning_and_replace_slash(world: &mut BddWorld) {
 
 #[then("the retained workbook import proceeds in the recorded fixture")]
 fn retained_import_proceeds(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_new(world, "point", 3);
 }
 
 #[given(

@@ -4,12 +4,14 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::image_view;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the relocated image returns")]
 fn relocated_image_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[given(
@@ -51,7 +53,8 @@ fn scale_click_apply_then_done(world: &mut BddWorld) {
 
 #[then("the enlarged bitmap remains with count 263")]
 fn enlarged_bitmap_remains_263(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dimensions_needed(world, 263);
+    image_view::is_shown(world, true);
 }
 
 #[when("the user measure its right and lower boundaries separately")]
@@ -66,12 +69,12 @@ fn lengths_45_150_and_33_862(world: &mut BddWorld) {
 
 #[then("the original image size returns")]
 fn original_image_size_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[then("the enlarged image returns")]
 fn enlarged_image_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[when("the user undo again and measure the original boundaries separately")]

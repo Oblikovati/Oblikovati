@@ -3,7 +3,6 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,12 +18,12 @@ fn right_click_sketch_and_delete(world: &mut BddWorld) {
 
 #[then("the sketch is removed from the browser and the viewport")]
 fn sketch_removed_from_browser_and_viewport(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::browser_rows(world, &["Sketch2"], false);
 }
 
 #[then("Undo restores it")]
 fn undo_restores_deleted_sketch(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Sketch2"], true);
 }
 
 #[given("a part whose first extrusion consumes a sketch")]
@@ -41,12 +40,15 @@ fn delete_consumed_sketch(world: &mut BddWorld) {
     "the application states that the dependent feature will be affected and asks for confirmation"
 )]
 fn dependent_feature_confirmation_shown(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["dependent"]);
 }
 
 #[then("cancelling leaves the sketch and the feature unchanged")]
 fn cancelling_leaves_sketch_and_feature_unchanged(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, false);
+    expect::browser_rows(world, &["Sketch1", "Extrusion1"], true);
+    expect::solid_count(world, 1);
 }
 
 #[given("isolated Part3 contains a 10 mm rectangular extrusion")]
@@ -71,7 +73,7 @@ fn finish_face_sketch(world: &mut BddWorld) {
 
 #[then("Sketch2 is retained beside Extrusion1")]
 fn retained_face_sketch(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Sketch2", "Extrusion1"], true);
 }
 
 #[given(

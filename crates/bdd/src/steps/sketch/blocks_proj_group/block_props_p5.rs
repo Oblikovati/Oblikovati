@@ -4,6 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,7 +20,8 @@ fn instance_color_still_default(world: &mut BddWorld) {
 
 #[then("Dashed, 0.61 mm and Scale off remain displayed")]
 fn dashed_061_scale_off_remain(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Dashed", "0.61 mm"]);
+    expect::widget_checked(world, &["Scale"], false);
 }
 
 #[when("the user cancel and click empty canvas")]
@@ -47,7 +49,9 @@ fn props_shows_red_default_default(world: &mut BddWorld) {
 
 #[then("Scale is unchecked with its 1.00 value disabled")]
 fn scale_unchecked_100_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Scale"], false);
+    panel_checks::number_is(world, "Scale value", 1.0);
+    expect::field_enabled(world, "Scale value", false);
 }
 
 #[when("the user open the Line Color list")]
@@ -91,7 +95,9 @@ fn enter_0_and_apply(world: &mut BddWorld) {
 
 #[then("no validation message appears and Scale remains checked with 0,00")]
 fn no_warning_scale_checked_0(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Scale"], true);
+    panel_checks::number_is(world, "Scale value", 0.0);
+    expect::no_dialog_except(world, &["Geometry Properties"]);
 }
 
 #[when("the user focus Scale and select its entire value")]
@@ -106,7 +112,8 @@ fn press_minus_and_1(world: &mut BddWorld) {
 
 #[then("-1 is displayed in red")]
 fn minus_one_in_red(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Scale value", -1.0);
+    expect::red_text(world, "Scale value");
 }
 
 #[when("the user dismiss the warning with OK")]

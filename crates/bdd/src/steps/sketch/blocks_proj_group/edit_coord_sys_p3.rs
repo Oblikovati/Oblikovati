@@ -3,7 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -35,16 +35,16 @@ fn open_select_y_and_origin_y(world: &mut BddWorld) {
 
 #[then("the sketch geometry has the accepted rotated placement")]
 fn assert_rotated_slot_placement(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
 }
 
 #[then("the prior upright-slot placement returns")]
 #[then("the prior visible placement is restored")]
 fn assert_upright_slot_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[then("the rotated placement returns")]
 fn assert_rotated_slot_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }

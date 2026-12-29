@@ -2,7 +2,9 @@
 //! Black-box 2D Sketch Cucumber steps for `explode-block` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,12 +15,15 @@ fn undo_and_clear(world: &mut BddWorld) {
 
 #[then("Block1:1 and the grouped Cyan appearance return")]
 fn instance_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Block1:1"], true);
+    view_colors::shows(world, view_colors::CYAN, true);
 }
 
 #[then("the instance disappears and the purple rectangle and Red inner circle return")]
 fn members_return(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::browser_rows(world, &["Block1:1"], false);
+    expect::sketch_has(world, "line", 4);
+    view_colors::shows(world, view_colors::RED, true);
 }
 
 #[given(
@@ -35,7 +40,7 @@ fn explode_one_instance(world: &mut BddWorld) {
 
 #[then("the other instance remains in the browser")]
 fn other_instance_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Block1:2"], true);
 }
 
 #[when("the user select the other instance")]
@@ -50,5 +55,6 @@ fn other_instance_highlights_together(world: &mut BddWorld) {
 
 #[then("the exploded first instance is excluded from that highlight")]
 fn exploded_first_excluded(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Block1:1"], false);
+    expect::selected(world, 1);
 }

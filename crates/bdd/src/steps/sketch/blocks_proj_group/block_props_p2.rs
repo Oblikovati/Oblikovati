@@ -4,12 +4,14 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("surrounding independent red curves remain red")]
 fn independent_red_curves_remain_red(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::RED, true);
 }
 
 #[when("the user close with Cancel and reopen Properties for the same block instance")]
@@ -44,7 +46,8 @@ fn props_is_closed(world: &mut BddWorld) {
 
 #[then("Geometry Properties closes without a further change")]
 fn props_is_closed_2(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Geometry Properties"], false);
+    trace::is_unchanged(world);
 }
 
 #[when("the user close Geometry Properties with Cancel")]
@@ -54,7 +57,8 @@ fn close_props_cancel(world: &mut BddWorld) {
 
 #[then("the block outlines display Red")]
 fn block_outlines_display_red(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::selected(world, 0);
+    view_colors::shows(world, view_colors::RED, true);
 }
 
 #[when("the user press Ctrl+Y and click an empty canvas area")]
@@ -74,7 +78,9 @@ fn line_color_is_red(world: &mut BddWorld) {
 
 #[then("Scale is unchecked with disabled 1,00 and Apply is disabled")]
 fn scale_unchecked_100_and_apply_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Scale"], false);
+    expect::field_enabled(world, "Scale value", false);
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[given(

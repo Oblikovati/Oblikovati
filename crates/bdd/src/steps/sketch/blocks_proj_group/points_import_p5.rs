@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::curve_format;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -58,7 +60,8 @@ fn user_hides_show_format(world: &mut BddWorld) {
 
 #[then("continuous default-format connecting segments are visible")]
 fn default_format_connecting_segments_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_new(world, "line", 2);
+    curve_format::line_is_broken(world, 0, false);
 }
 
 #[then(
@@ -86,7 +89,8 @@ fn assigned_formatting_returns_status_249(world: &mut BddWorld) {
     "the imported connecting geometry disappears and the sketch returns to 243 dimensions needed"
 )]
 fn connecting_geometry_disappears_status_243(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
+    expect::dimensions_needed(world, 243);
 }
 
 #[then("the original imported point markers remain")]

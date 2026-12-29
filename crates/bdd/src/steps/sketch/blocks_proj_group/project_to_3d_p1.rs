@@ -3,7 +3,9 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::measure_tool;
+use crate::steps::sketch::model_checks;
+use crate::steps::sketch::panel_checks;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -36,7 +38,7 @@ fn when_select_project_from_sketch3(world: &mut BddWorld) {
 
 #[then("both remaining circular outlines highlight")]
 fn then_both_circular_outlines_highlight(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::selected(world, 2);
 }
 
 #[when("the user measures the outer and inner curves")]
@@ -51,12 +53,15 @@ fn then_diameters_8_and_4(world: &mut BddWorld) {
 
 #[then("both global centers are (5.000, 6.200, -9.617) mm within displayed precision")]
 fn then_global_centers_match(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["Point (5.000, 6.200, -9.617) mm"]);
 }
 
 #[then("center distance is 0.000 mm and minimum curve distance is 2.000 mm")]
 fn then_center_and_min_distance(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(
+        world,
+        &["Center Distance 0.000 mm", "Minimum Distance 2.000 mm"],
+    );
 }
 
 #[given("the user is editing 3D Sketch2")]
@@ -77,7 +82,8 @@ fn when_choose_break_link_from_context_menu(world: &mut BddWorld) {
 #[then("the child disappears and both circular curves remain visible")]
 #[then("the child disappears again while the curves remain visible")]
 fn then_child_disappears_curves_remain(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    panel_checks::browser_has(world, "Project from Sketch3", false);
+    model_checks::has_3d_curves(world, 2);
 }
 
 #[when("the user undoes the change")]
@@ -88,7 +94,7 @@ fn when_undo_change(world: &mut BddWorld) {
 #[then("the projection child returns")]
 #[then("`Project from Sketch3` is present again")]
 fn then_projection_child_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Project from Sketch3"], true);
 }
 
 #[when("the user undoes the change and expands `3D Sketch2`")]
@@ -98,5 +104,7 @@ fn when_undo_and_expand_3d_sketch2(world: &mut BddWorld) {
 
 #[then("the restored linked output remains visible with the source sketch and body hidden")]
 fn then_restored_linked_output_visible_with_sources_hidden(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    model_checks::bodies_are_shown(world, false);
+    model_checks::sketch_is_shown(world, "Sketch3", false);
+    expect::browser_rows(world, &["Project from Sketch3"], true);
 }

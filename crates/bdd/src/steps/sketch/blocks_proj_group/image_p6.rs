@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::image_view;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,7 +16,7 @@ fn click_lower_left_orientation(world: &mut BddWorld) {
 
 #[then("the checker pattern phase changes within the same apparent bounds")]
 fn checker_phase_changes_same_bounds(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    image_view::is_changed(world, true);
 }
 
 #[when("the user select Use Mask")]
@@ -26,7 +28,7 @@ fn select_use_mask(world: &mut BddWorld) {
 #[then("the mask effect remains after both dialogs close")]
 #[then("the mask effect returns")]
 fn yellow_squares_masked(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::YELLOW, false);
 }
 
 #[when("the user open Set Chroma Key and expand Define Custom Colors")]
@@ -56,7 +58,8 @@ fn close_ok_and_undo(world: &mut BddWorld) {
 
 #[then("yellow checker squares return while Image2 remains")]
 fn yellow_squares_return_image2_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::YELLOW, true);
+    expect::browser_rows(world, &["Image2"], true);
 }
 
 #[when("the user undo mask and then the preceding orientation operation separately")]
@@ -66,7 +69,7 @@ fn undo_mask_then_orientation(world: &mut BddWorld) {
 
 #[then("the original checker phase returns")]
 fn original_checker_phase_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    image_view::is_changed(world, false);
 }
 
 #[given(
@@ -83,20 +86,52 @@ fn properties_open_green_white_over_red_blue(world: &mut BddWorld) {
 
 #[then("its corners become white blue over green red and the bar is vertical")]
 fn corners_white_blue_over_green_red_vertical(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    image_view::corners_are(
+        world,
+        [
+            view_colors::WHITE,
+            view_colors::BLUE,
+            view_colors::GREEN,
+            view_colors::RED,
+        ],
+    );
 }
 
 #[then("the baseline corners and horizontal bar return")]
 fn baseline_corners_and_horizontal_bar(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    image_view::corners_are(
+        world,
+        [
+            view_colors::GREEN,
+            view_colors::WHITE,
+            view_colors::RED,
+            view_colors::BLUE,
+        ],
+    );
 }
 
 #[then("corners become red blue over green white")]
 fn corners_red_blue_over_green_white(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    image_view::corners_are(
+        world,
+        [
+            view_colors::RED,
+            view_colors::BLUE,
+            view_colors::GREEN,
+            view_colors::WHITE,
+        ],
+    );
 }
 
 #[then("corners become blue red over white green")]
 fn corners_blue_red_over_white_green(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    image_view::corners_are(
+        world,
+        [
+            view_colors::BLUE,
+            view_colors::RED,
+            view_colors::WHITE,
+            view_colors::GREEN,
+        ],
+    );
 }
