@@ -97,6 +97,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_input: sketch_tool_input::SketchToolInput,
     pub(super) sketch_preview: sketch_preview::SketchPreviewState,
     pub(super) feature_preview: super::feature_preview::FeaturePreviewState,
+    /// Part feature panel deferred while the user creates an initial 2D sketch on a chosen plane (#4432).
+    pub(super) pending_part_panel: Option<oblikovati_gui::PartPanelKind>,
     pub(super) edge_clicks: super::edge_groups::EdgeClicks,
     pub(super) face_clicks: super::edge_groups::EdgeClicks,
     pub(super) section_view: oblikovati_gui::GuiSectionViewState,
