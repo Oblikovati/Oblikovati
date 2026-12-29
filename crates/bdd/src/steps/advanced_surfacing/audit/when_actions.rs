@@ -45,8 +45,9 @@ use cucumber::{gherkin::Step, when};
     I change the construction tolerances of the document|\
     I change the default Deviation Tolerance of the tool to 1 mm and rebuild the document\
     )$")]
-fn when_audit_group_1(world: &mut BddWorld) {
+fn when_audit_group_1(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    let _ = try_when_display_layer(world, &step.value);
 }
 
 #[when(regex = "^(?:\
@@ -113,6 +114,9 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if try_when_display_layer(world, &step.value) {
+        return;
+    }
     if step.value == "I create a line from 0 0 0 to 20 0 0" {
         create_keypoint_line(world, "AuditKpLine22", [0.0, 0.0, 0.0], [20.0, 0.0, 0.0]);
         return;
@@ -462,6 +466,9 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_11(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if try_when_display_layer(world, &step.value) {
+        return;
+    }
     if step.value == "I set its degree to 7" {
         rebuild_blend_deg5_to_deg7_3spans(world);
     }
