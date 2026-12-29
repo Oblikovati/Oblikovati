@@ -366,7 +366,7 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 - Repaired Start 2D Sketch, and showed all the state that the host has in the window (#4439, #4393). Reported a refused command or shortcut at the start, and started with the other commands (#4422)
 - Repaired six live tests that failed after the merge of M50 (#4436), and built the application before the time limit of a live test started (#4406)
 - `parameters.set` changes text and Boolean parameters, and it obeys a value list (#4308)
-- A theme choice changes the new window and its sketch colors. `theme.list` and `theme.active` return the true themes with all their colors, and an unknown theme name is refused (#4308)
+- A theme choice changes the new window and its sketch colors. `theme.list` and `theme.active` return the true themes with all their colors, and an unknown theme name is refused (#4308). Ribbon panels behind a wide collapsed panel show their commands when the row has sufficient free room (#4429)
 - `workPlanes.list`, `workAxes.list`, and `workPoints.list` include the origin planes, axes, and center point, with their true visibility (#4308)
 - The command line no longer answers "Executed" for a command that has no tool (#4308)
 - Sketch tools work on the sketch that the user opened, not on the last sketch of the part (#4308)
