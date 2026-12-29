@@ -5,7 +5,8 @@ use crate::world::BddWorld;
 use oblikovati_api::{
     types::SketchFormatModes,
     wire::{
-        AddTextArgs, SetSketchPropertyArgs, SetTextFontArgs, SketchArgs, SketchFormatModesView,
+        AddConstraintArgs, AddTextArgs, SetSketchPropertyArgs, SetTextFontArgs, SketchArgs,
+        SketchFormatModesView,
     },
 };
 
@@ -116,6 +117,29 @@ pub(super) fn set_sketch_property(world: &mut BddWorld, property: &str, value: &
             value: value.into(),
         })
         .expect("sketch.setProperty");
+}
+
+/// Add a `parallel` constraint between the first and third non-construction lines of the active
+/// sketch (the opposite horizontal sides of a seeded rectangle) if none exists yet.
+pub(super) fn ensure_rectangle_parallel_constraint(world: &mut BddWorld) {
+    let idx = ensure_active_sketch(world);
+    let line_ids: Vec<u64> = active_sketch_entities(world)
+        .into_iter()
+        .filter(|e| e.kind == "line" && !e.construction)
+        .map(|e| e.id)
+        .collect();
+    if line_ids.len() >= 3 {
+        let _ = world
+            .client()
+            .expect("wire client")
+            .constrain()
+            .add(&AddConstraintArgs {
+                sketch_index: idx,
+                kind: "parallel".into(),
+                entities: Some(vec![line_ids[0], line_ids[2]]),
+                ..Default::default()
+            });
+    }
 }
 
 fn first_text_entity_id(world: &BddWorld, idx: i64) -> Option<u64> {

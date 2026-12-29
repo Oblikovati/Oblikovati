@@ -40,7 +40,7 @@ pub(super) fn oval(world: &BddWorld) -> Oval {
 }
 
 /// Look at the ellipse and make sure that no command is active and nothing is selected.
-pub(super) fn ready(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn ready(world: &mut BddWorld) {
     let oval = oval(world);
     ellipse_draw::look(world, oval);
     annotation::escape(world, 1);
@@ -59,19 +59,24 @@ fn on_axis(world: &BddWorld, part: f64) -> [f64; 2] {
     [x + reach * oval.axis[0], y + reach * oval.axis[1]]
 }
 
-pub(super) fn click_curve(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn click_curve(world: &mut BddWorld) {
     let at = on_curve(world);
     pick::click(world, at);
 }
 
-pub(super) fn right_click_curve(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn right_click_curve(world: &mut BddWorld) {
     let at = on_curve(world);
     pick::right_click(world, at);
 }
 
-pub(super) fn click_center(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn click_center(world: &mut BddWorld) {
     let at = ellipse_draw::center(world);
     pick::click(world, Target::At(at));
+}
+
+pub(in crate::steps::sketch) fn right_click_center(world: &mut BddWorld) {
+    let at = ellipse_draw::center(world);
+    pick::right_click(world, Target::At(at));
 }
 
 pub(super) fn click_inside(world: &mut BddWorld) {
@@ -91,12 +96,12 @@ pub(super) fn close_menu(world: &mut BddWorld) {
     expect::menu_open(world, false);
 }
 
-pub(super) fn click_glyph(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn click_glyph(world: &mut BddWorld) {
     let clicked = world.click_widget(GLYPH);
     clicked.unwrap_or_else(|cause| panic!("click the mark {GLYPH:?}: {cause}"));
 }
 
-pub(super) fn right_click_glyph(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn right_click_glyph(world: &mut BddWorld) {
     let clicked = world.right_click_widget(GLYPH);
     clicked.unwrap_or_else(|cause| panic!("right-click the mark {GLYPH:?}: {cause}"));
 }

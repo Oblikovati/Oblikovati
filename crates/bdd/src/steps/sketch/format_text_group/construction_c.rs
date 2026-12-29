@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch `construction` (#4306).
 
+use super::super::{
+    dimensions_group::round_tool,
+    pick::{self, Side, Target},
+};
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -9,7 +13,7 @@ use cucumber::{given, then, when};
 
 #[when("the user clicks the top edge body away from its endpoints and glyphs without a modifier")]
 fn click_top_edge_body(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    pick::click(world, Target::Edge(Side::Top));
 }
 
 #[then("the top edge is the only selected object")]
@@ -25,12 +29,14 @@ fn rectangle_remains_in_place(world: &mut BddWorld) {
 
 #[given("the user selects the top edge and applies Construction")]
 fn select_top_edge_and_apply_construction(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::click(world, Target::Edge(Side::Top));
+    expect::selected(world, 1);
+    ops::set_format_mode(world, Some(true), None, None);
 }
 
 #[when("the user right-clicks the top edge's Parallel constraint glyph")]
 fn right_click_parallel_glyph(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    pick::right_click_glyph(world, "Parallel constraint", Some(Side::Top));
 }
 
 #[then("the marking menu offers Hide and Hide All Constraints")]
@@ -40,7 +46,7 @@ fn marking_menu_offers_hide_constraints(world: &mut BddWorld) {
 
 #[when("the user right-clicks the top edge body away from its endpoints and glyphs")]
 fn right_click_top_edge_body(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    pick::right_click(world, Target::Edge(Side::Top));
 }
 
 #[then("its marking menu shows Construction checked and offers Centerline")]
@@ -50,12 +56,16 @@ fn edge_marking_menu_construction_and_centerline(world: &mut BddWorld) {
 
 #[given("the user creates a Two Point Rectangle and a linear length dimension for its top edge")]
 fn create_rectangle_with_top_dimension(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::seed_rectangle(world);
+    round_tool::leave(world);
+    pick::look_at_sketch(world);
 }
 
 #[given("the user exits the command and selects the top edge")]
 fn exit_command_and_select_top_edge(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    round_tool::leave(world);
+    pick::click(world, Target::Edge(Side::Top));
+    expect::selected(world, 1);
 }
 
 #[given("the edge body and its displayed dimension text are independently pickable")]
@@ -65,7 +75,7 @@ fn edge_and_dimension_separately_pickable(world: &mut BddWorld) {
 
 #[when("the user clicks the edge dimension text without a modifier")]
 fn click_edge_dimension_text(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    pick::click(world, Target::DimensionText);
 }
 
 #[then("the linear dimension is the only selected object")]

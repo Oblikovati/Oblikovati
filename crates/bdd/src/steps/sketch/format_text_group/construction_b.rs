@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch `construction` (#4306).
 
+use super::super::dimensions_group::round_tool;
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::{
     assertions, measure_tool,
-    pick::{self, Target},
+    pick::{self, Side, Target},
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -160,12 +161,16 @@ fn open_empty_right_sketch_writable(world: &mut BddWorld) {
 
 #[given("the user creates a Two Point Rectangle and exits the command")]
 fn create_two_point_rectangle_and_exit(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::seed_rectangle(world);
+    round_tool::leave(world);
+    pick::look_at_sketch(world);
 }
 
 #[given("the Parallel constraint glyph for its top and bottom edges is visible")]
 fn parallel_glyph_visible(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::ensure_rectangle_parallel_constraint(world);
+    ops::tap_key(world, "F8");
+    expect::constraint_glyphs(world, true);
 }
 
 #[given("the top edge body and its constraint glyph are independently pickable")]
@@ -175,7 +180,8 @@ fn top_edge_and_glyph_separately_pickable(world: &mut BddWorld) {
 
 #[given("the top edge is the only selected object")]
 fn select_top_edge(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::click(world, Target::Edge(Side::Top));
+    expect::selected(world, 1);
 }
 
 #[when("the user clicks Construction in the Sketch ribbon's Format panel")]
@@ -192,7 +198,7 @@ fn top_edge_is_construction(world: &mut BddWorld) {
 
 #[when("the user clicks the top edge's Parallel constraint glyph without a modifier")]
 fn click_parallel_glyph(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    pick::click_glyph(world, "Parallel constraint", Some(Side::Top));
 }
 
 #[then("the Parallel constraint is the only selected object")]
