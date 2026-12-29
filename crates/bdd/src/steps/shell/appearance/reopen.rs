@@ -76,7 +76,8 @@ fn no_library_row(world: &mut BddWorld) {
         let library_rows: Vec<&str> = part
             .iter()
             .skip_while(|node| node.name != "Library Appearances")
-            .filter(|node| node.role == "list item" && node.name != "Library")
+            // A row of a library has a type and a category; a row of a filter has no value.
+            .filter(|node| node.role == "list item" && !node.value.is_empty())
             .map(|node| node.name.as_str())
             .collect();
         if !library_rows.is_empty() {
