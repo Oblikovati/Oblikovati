@@ -12,11 +12,18 @@ use crate::features::{
     spec::FieldBlueprint,
 };
 use oblikovati_api::wire::featureargs;
-use oblikovati_command_core::PanelValue;
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_sketch::{DocumentSketchId, SketchEntityId};
 use serde_json::{Value, json};
+
+/// The curves that guide the loft between its sections. The words are not the names of the
+/// selection fields, because two controls with one name are not clear for a screen reader.
+const PATH: &str = "path";
+pub(crate) const RAILS: &str = "With Rails";
+const CENTER_LINE: &str = "With Center Line";
+/// A center line with one more section on it.
+const PLACED: &str = "With Placed Sections";
 
 pub(super) const CURVES: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {
@@ -25,6 +32,13 @@ pub(super) const CURVES: &[FieldBlueprint] = &[
         kind: SelectorKind::Profile,
         min_count: 2,
         max_count: None,
+    },
+    FieldBlueprint::Choice {
+        id: PATH,
+        label: "Path Mode",
+        options: &[RAILS, CENTER_LINE, PLACED],
+        default_selected: RAILS,
+        radio: true,
     },
     FieldBlueprint::Selector {
         id: "rails",
@@ -35,7 +49,7 @@ pub(super) const CURVES: &[FieldBlueprint] = &[
     },
     FieldBlueprint::Selector {
         id: "centerline",
-        label: "Centerline",
+        label: "Center Line",
         kind: SelectorKind::SketchEntity,
         min_count: 0,
         max_count: Some(1),
@@ -69,11 +83,6 @@ pub(super) const CONDITIONS: &[FieldBlueprint] = &[
         dimension: Dimension::Unitless,
         default_expr: "1.0",
     },
-    FieldBlueprint::Toggle {
-        id: "placed",
-        label: "Section on Centerline",
-        default_checked: false,
-    },
     FieldBlueprint::PositiveQuantity {
         id: "placed_position",
         label: "Section Position (0 to 1)",
@@ -88,18 +97,28 @@ pub(super) const CONDITIONS: &[FieldBlueprint] = &[
     },
 ];
 
+/// True when a field has an effect for the path mode and the condition of the first section.
+pub(crate) fn is_shown(field: &str, path: &str, start: &str) -> bool {
+    match field {
+        "rails" => path == RAILS,
+        "centerline" => path != RAILS,
+        "placed_position" | "placed_scale" => path == PLACED,
+        "takeoff_angle" | "takeoff_weight" => start == "Angle",
+        _ => true,
+    }
+}
+
 fn fill_loft_guides(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), DomainError> {
-    if !input.picks("rails")?.is_empty() {
+    if input.choice(PATH)? != RAILS {
+        let (sk, path) = input.sweep_path("centerline")?;
+        args["centerline"] = json!({ "pathSketchIndex": sk.index, "pathIndex": path });
+    } else if !input.picks("rails")?.is_empty() {
         let rails: Vec<Value> = input
             .sweep_paths("rails")?
             .into_iter()
             .map(|(sk, path)| json!({ "pathSketchIndex": sk.index, "pathIndex": path }))
             .collect();
         args["rails"] = json!(rails);
-    }
-    if !input.picks("centerline")?.is_empty() {
-        let (sk, path) = input.sweep_path("centerline")?;
-        args["centerline"] = json!({ "pathSketchIndex": sk.index, "pathIndex": path });
     }
     Ok(())
 }
@@ -112,7 +131,7 @@ fn fill_loft_modifiers(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(
             "impact": input.number("takeoff_weight")?,
         });
     }
-    if input.toggle("placed")? {
+    if input.choice(PATH)? == PLACED {
         let pos = input.number("placed_position")?;
         let scale = input.number("placed_scale")?;
         args["areaGraph"] = json!([{ "t": pos, "scale": scale }]);
@@ -128,6 +147,8 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     fill_loft_guides(input, &mut args)?;
     fill_loft_modifiers(input, &mut args)?;
     input.not_applicable(&[
+        "rails",
+        "centerline",
         "takeoff_angle",
         "takeoff_weight",
         "placed_position",
@@ -176,10 +197,18 @@ pub(super) fn shown_values(recipe: &SketchLoftRecipe, doc: &PartDocument) -> Ini
         ("rails", sel_val(rails)),
         ("centerline", sel_val(line)),
         ("output", choice_value(output)),
-        ("placed", PanelValue::Toggle(recipe.placed.is_some())),
+        (PATH, choice_value(path_mode(recipe))),
     ]);
     extend_loft_modifiers(&mut values, recipe);
     values
+}
+
+fn path_mode(recipe: &SketchLoftRecipe) -> &'static str {
+    match (&recipe.center_line, &recipe.placed) {
+        (None, _) => RAILS,
+        (Some(_), None) => CENTER_LINE,
+        (Some(_), Some(_)) => PLACED,
+    }
 }
 
 fn loft_guide_tags(recipe: &SketchLoftRecipe) -> (Vec<String>, Vec<String>) {

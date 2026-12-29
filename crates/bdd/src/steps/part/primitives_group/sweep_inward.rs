@@ -10,7 +10,10 @@ use crate::{
     steps::{
         expect,
         part::{
-            panel, patterns_work_group::ops::body_volume_cm3, preview_view, shared::undo_part_wire,
+            panel,
+            patterns_work_group::ops::{body_volume_cm3, face_keys, planar_faces},
+            preview_view,
+            shared::undo_part_wire,
             solid_pick,
         },
     },
@@ -91,20 +94,24 @@ fn cut_opening_returns_after_undo(world: &mut BddWorld) {
 fn sweep1_edited_with_cut_preview(world: &mut BddWorld) {
     reopen_solid(world);
     panel::choice_is(world, BOOLEAN, "Cut");
+    // Only the opening of the cut is outside the cylinder, and it is small in the first view.
+    let [lowest, highest] = solid_pick::body_box(world, 0);
+    let middle = |i: usize| f64::midpoint(lowest[i], highest[i]);
+    solid_pick::zoom_in_on(world, [middle(0), middle(1), highest[2]], 6);
     preview_view::shown(world);
 }
 
 #[when("the eye control is clicked")]
 #[when("the eye control is clicked again")]
 fn toggle_preview_eye(world: &mut BddWorld) {
-    panel::press(world, "Preview", "button");
+    panel::press(world, "Preview", "check box");
 }
 
 #[then("the swept-volume outline disappears while the selected inputs remain")]
 fn preview_hidden_inputs_remain(world: &mut BddWorld) {
     preview_view::absent(world);
-    expect::field_value(world, "Profile", "1/1");
-    expect::field_value(world, "Path", "1");
+    panel::field_holds(world, "Profile", "1/1");
+    panel::field_holds(world, "Path", "1");
 }
 
 #[then("the swept-volume outline returns")]
@@ -142,10 +149,25 @@ fn select_guide_orientation(world: &mut BddWorld) {
 
 #[when("the cylindrical boss face is selected as the guide")]
 fn pick_boss_face_as_guide(world: &mut BddWorld) {
-    let top = panel::top_face(world);
+    let side = highest_round_face(world);
     panel::press(world, GUIDE, "button");
-    solid_pick::click_face(world, 0, &top);
-    expect::field_value(world, GUIDE, "1/1");
+    solid_pick::click_face(world, 0, &side);
+    panel::field_holds(world, GUIDE, "1/1");
+}
+
+/// The boss is on the end of the base along Z, thus its side is the highest face that is not flat.
+fn highest_round_face(world: &BddWorld) -> String {
+    let flat: Vec<_> = planar_faces(world, 0)
+        .into_iter()
+        .map(|it| it.key)
+        .collect();
+    let round = face_keys(world, 0)
+        .into_iter()
+        .filter(|key| !flat.contains(key));
+    let height = |key: &String| solid_pick::face_middle(world, 0, key)[2];
+    round
+        .max_by(|a, b| height(a).total_cmp(&height(b)))
+        .expect("a face that is not flat")
 }
 
 #[then("Guide shows 1 Surface and OK is enabled")]

@@ -5,8 +5,10 @@ use crate::{
     steps::part::{
         panel,
         patterns_work_group::ops::{
-            assert_body_count, model_tree, select_refs, sketch_index_named,
+            assert_body_count, body_count, model_tree, planar_faces, select_refs,
+            sketch_index_named,
         },
+        preview_view,
         shared::{
             add_feature_wire, assert_text_visible, assert_widget_visible, click_part_widget,
             double_click_part_widget, execute_part_command, tap_part_key, type_part_text,
@@ -16,6 +18,10 @@ use crate::{
 };
 use cucumber::{given, then, when};
 use serde_json::json;
+
+const ENVELOPE_BODIES: &str = "Envelope Bodies";
+const ENVELOPE_TYPE: &str = "Envelope Type";
+const BOX: &str = "Orthogonal Bounding Box";
 
 #[given("the user reopens Simplify1 for editing")]
 fn reopen_simplify1_given(world: &mut BddWorld) {
@@ -102,87 +108,118 @@ fn verify_eight_solids_with_torus(world: &mut BddWorld) {
 
 #[given("the user creates Simplify1 with size-based exclusion disabled and reopens it for editing")]
 fn create_and_reopen_simplify1(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Simplify");
-    panel::choose(world, "Envelope", "All in One Envelope");
-    click_part_widget(world, "OK");
-    double_click_part_widget(world, "Simplify1");
+    panel::open(world, "Part.Simplify", "Simplify");
+    panel::accept(world, "Simplify");
+    panel::healthy(world, "Simplify1");
+    panel::reopen(world, "Simplify1", "Simplify");
 }
 
 #[given("the user reopens Simplify1 and selects the fourth Replace control")]
 fn reopen_and_select_fourth_replace(world: &mut BddWorld) {
-    reopen_simplify1_given(world);
-    click_part_widget(world, "Envelopes");
+    panel::reopen(world, "Simplify1", "Simplify");
+    panel::choose(world, "Envelope", "Selected Bodies");
 }
 
 #[given("the fourth Replace control is selected")]
 fn select_fourth_replace_control(world: &mut BddWorld) {
-    click_part_widget(world, "Envelopes");
+    panel::choose(world, "Envelope", "Selected Bodies");
+}
+
+/// The first body with this number of flat faces: a cylinder has two, and a torus has none.
+fn body_with_flat_faces(world: &BddWorld, count: usize) -> usize {
+    let mut bodies = 0..body_count(world);
+    let found = bodies.find(|body| planar_faces(world, *body).len() == count);
+    found.unwrap_or_else(|| panic!("bodies: expected one with {count} flat faces"))
+}
+
+/// Click the body in the view, and keep the preview of its envelope.
+fn pick_envelope_body(world: &mut BddWorld, flat_faces: usize) {
+    let body = body_with_flat_faces(world, flat_faces);
+    // Some parts have bodies that are far from each other.
+    execute_part_command(world, "View.ZoomAll");
+    panel::pick_bodies(world, ENVELOPE_BODIES, &[body]);
+    world.part.last_preview = Some(preview_view::shown_on_a_side(world).numbers());
 }
 
 #[given("the user selects the cylindrical body for an Orthogonal Bounding Box envelope preview")]
 #[given("the cylindrical body is selected with Orthogonal Bounding Box")]
 fn given_cylinder_selected_box(world: &mut BddWorld) {
-    select_refs(world, &["body/1"]);
+    pick_envelope_body(world, 2);
+    panel::choice_is(world, ENVELOPE_TYPE, BOX);
 }
 
 #[given("the toroidal body is selected with Orthogonal Bounding Box")]
 fn given_torus_selected_box(world: &mut BddWorld) {
-    select_refs(world, &["body/7"]);
+    pick_envelope_body(world, 0);
+    panel::choice_is(world, ENVELOPE_TYPE, BOX);
 }
 
 #[when("the user selects the cylindrical body")]
 fn when_select_cylinder(world: &mut BddWorld) {
-    select_refs(world, &["body/1"]);
+    pick_envelope_body(world, 2);
 }
 
 #[when("the user selects the visible toroidal body")]
 fn when_select_torus(world: &mut BddWorld) {
-    select_refs(world, &["body/7"]);
+    pick_envelope_body(world, 0);
 }
 
 #[then("Envelopes displays 1 Body and a bounding-box preview appears")]
 fn envelopes_displays_1_body_and_box(world: &mut BddWorld) {
-    assert_text_visible(world, "1 Body");
+    panel::field_holds(world, ENVELOPE_BODIES, "1 (min 0)");
+    panel::choice_is(world, ENVELOPE_TYPE, BOX);
+    preview_view::shown(world);
 }
 
 #[when("the user chooses Oriented Minimum Bounding Cylinder")]
 fn choose_oriented_min_cylinder(world: &mut BddWorld) {
-    click_part_widget(world, "Oriented Minimum Bounding Cylinder");
+    panel::choose(world, ENVELOPE_TYPE, "Oriented Minimum Bounding Cylinder");
 }
 
 #[then("the preview changes to a cylinder")]
 #[then("the preview changes to a cylinder.")]
 fn preview_changes_to_cylinder(world: &mut BddWorld) {
-    assert_text_visible(world, "Cylinder");
+    let of_box = world.part.last_preview.expect("the preview of the box");
+    preview_view::wait_until(world, "the preview of a cylinder", |now| {
+        now.pixels >= preview_view::FACE_PIXELS && now.numbers() != of_box
+    });
 }
 
 #[when("the user clicks the selector clear control")]
 fn click_envelope_clear(world: &mut BddWorld) {
-    click_part_widget(world, "Clear");
+    panel::clear(world, ENVELOPE_BODIES);
 }
 
 #[then("Envelopes displays Select Bodies and the envelope preview disappears.")]
 fn envelopes_displays_select_bodies(world: &mut BddWorld) {
-    assert_text_visible(world, "Select Bodies");
+    panel::field_holds(world, ENVELOPE_BODIES, "0 (min 0)");
+    preview_view::absent(world);
 }
 
 #[then("a box appears in place of the selected cylinder")]
+fn box_replaces_the_cylinder(world: &mut BddWorld) {
+    assert_body_count(world, 2);
+    let flat = [0, 1].map(|body| planar_faces(world, body).len());
+    assert_eq!(flat, [6, 6], "flat faces of the block and of the box");
+}
+
 #[then("a box appears in place of the torus")]
-fn box_appears_in_place(world: &mut BddWorld) {
+fn box_replaces_the_torus(world: &mut BddWorld) {
     assert_body_count(world, 8);
+    let flat = (0..8).map(|body| planar_faces(world, body).len());
+    assert!(flat.min() > Some(0), "expected no torus in the part");
 }
 
 #[then("reopening Simplify1 shows 1 Body and Orthogonal Bounding Box.")]
 fn reopening_shows_1_body_and_box(world: &mut BddWorld) {
-    double_click_part_widget(world, "Simplify1");
-    assert_text_visible(world, "1 Body");
-    assert_text_visible(world, "Orthogonal Bounding Box");
+    panel::reopen(world, "Simplify1", "Simplify");
+    assert_envelopes_1_body_box(world);
 }
 
 #[then("Envelopes displays 1 Body and Orthogonal Bounding Box is selected")]
 fn assert_envelopes_1_body_box(world: &mut BddWorld) {
-    assert_text_visible(world, "1 Body");
-    assert_text_visible(world, "Orthogonal Bounding Box");
+    panel::field_holds(world, ENVELOPE_BODIES, "1 (min 0)");
+    panel::choice_is(world, ENVELOPE_TYPE, BOX);
 }
 
 #[given("the Exclude selector is active")]

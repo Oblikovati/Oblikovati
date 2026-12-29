@@ -8,6 +8,7 @@ use crate::{
             panel,
             patterns_work_group::ops::assert_body_count_at_least,
             shared::{assert_panel_closed, click_part_widget, right_click_part_widget},
+            solid_pick,
         },
     },
     world::BddWorld,
@@ -25,7 +26,20 @@ fn rectangular_solid_has_selectable_vertex(world: &mut BddWorld) {
 #[when("the user starts UCS and selects the vertex")]
 fn start_ucs_and_select_vertex(world: &mut BddWorld) {
     panel::open(world, CMD, TITLE);
-    panel::pick_row(world, "Origin Point", "Center Point");
+    pick_corner(world, "Origin Point", None);
+}
+
+/// Click the corner of the box that is nearest to the viewer, or its neighbour along an axis.
+/// The view looks at the part from the positive side of each axis.
+fn pick_corner(world: &mut BddWorld, field: &str, along: Option<usize>) {
+    let [lowest, highest] = solid_pick::body_box(world, 0);
+    let mut corner = highest;
+    if let Some(axis) = along {
+        corner[axis] = lowest[axis];
+    }
+    panel::press(world, field, "button");
+    solid_pick::click_space(world, corner);
+    panel::field_holds(world, field, "1/1");
 }
 
 #[then("the MCAD Software displays a triad at the selected location")]
@@ -37,23 +51,23 @@ fn displays_triad_at_selected_location(world: &mut BddWorld) {
 
 #[then("prompts for the X-axis direction")]
 fn prompts_for_x_axis_direction(world: &mut BddWorld) {
-    expect::text_shown(world, &["Point on X Axis"]);
+    panel::field_holds(world, "Point on X Axis", "0/1");
 }
 
 #[given("UCS has been started at a solid vertex and is prompting for the X-axis direction")]
 fn ucs_started_and_prompting_x(world: &mut BddWorld) {
     start_ucs_and_select_vertex(world);
-    expect::field_value(world, "Origin Point", "1/1");
+    prompts_for_x_axis_direction(world);
 }
 
 #[when("the user chooses the displayed X direction")]
 fn choose_displayed_x_direction(world: &mut BddWorld) {
-    panel::press(world, "Point on X Axis", "button");
+    pick_corner(world, "Point on X Axis", Some(0));
 }
 
 #[then("the MCAD Software prompts for the Y-axis direction")]
 fn prompts_for_y_axis_direction(world: &mut BddWorld) {
-    expect::text_shown(world, &["Point on Y Side"]);
+    panel::field_holds(world, "Point on Y Side", "0/1");
 }
 
 #[given("UCS has been started at a solid vertex and displays its triad")]
@@ -65,13 +79,13 @@ fn ucs_started_and_displays_triad(world: &mut BddWorld) {
     "the user clicks the displayed triad handle and the MCAD Software prompts for the Y-axis direction"
 )]
 fn click_triad_handle_prompt_y(world: &mut BddWorld) {
-    panel::press(world, "Point on X Axis", "button");
-    expect::text_shown(world, &["Point on Y Side"]);
+    choose_displayed_x_direction(world);
+    prompts_for_y_axis_direction(world);
 }
 
 #[when("the user clicks near the displayed Y direction")]
 fn click_near_displayed_y_direction(world: &mut BddWorld) {
-    panel::press(world, "Point on Y Side", "button");
+    pick_corner(world, "Point on Y Side", Some(1));
     panel::accept(world, TITLE);
 }
 
@@ -79,6 +93,7 @@ fn click_near_displayed_y_direction(world: &mut BddWorld) {
 fn returns_ready_and_ucs1_in_browser(world: &mut BddWorld) {
     assert_panel_closed(world, TITLE);
     expect::browser_rows(world, &["UCS1"], true);
+    panel::healthy(world, "UCS1");
 }
 
 #[when("the user expands UCS1")]
@@ -113,7 +128,8 @@ fn user_starts_ucs_at_vertex(world: &mut BddWorld) {
     "the user selects the displayed X direction and then the displayed Y direction to create UCS1"
 )]
 fn select_x_then_y_to_create_ucs1(world: &mut BddWorld) {
-    panel::accept(world, TITLE);
+    choose_displayed_x_direction(world);
+    click_near_displayed_y_direction(world);
     expect::browser_rows(world, &["UCS1"], true);
 }
 

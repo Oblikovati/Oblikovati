@@ -2,6 +2,7 @@
 //! Vertical `FeatureSlice` for `Part.Simplify`: fewer bodies, or envelopes for them (#4424).
 mod panel;
 mod wire_add;
+pub(crate) use panel::is_shown;
 
 use crate::features::{arg_edit::edit_with_args, spec::prelude::*};
 pub(crate) use wire_add::{ARGS, wire_add};
@@ -35,7 +36,9 @@ fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelVa
         ("bodies", body_values(&shown.selected_bodies)),
         ("by_size", PanelValue::Toggle(shown.exclude_by_size)),
         ("diagonal", expr_val(shown.max_diagonal_cm, "cm")),
+        ("internal", PanelValue::Toggle(shown.remove_internal_bodies)),
         ("envelope", choice_value(shown.envelope_mode.label())),
+        ("envelope_type", choice_value(shown.envelope_type.label())),
         ("envelope_bodies", body_values(&shown.envelope_bodies)),
     ])
 }

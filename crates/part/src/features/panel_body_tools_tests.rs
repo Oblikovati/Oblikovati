@@ -180,7 +180,7 @@ fn loft_joins_two_circles_and_follows_a_center_line() {
     let placed = [
         sections.clone(),
         along,
-        ("placed", ON),
+        ("path", chosen("With Placed Sections")),
         ("placed_position", typed("0.4")),
         ("placed_scale", typed("1.2")),
     ];
@@ -202,7 +202,48 @@ fn loft_joins_two_circles_and_follows_a_center_line() {
     part.panel(Kind::Loft, &angled);
     let solid = [sections.clone(), ("start", chosen("Angle"))];
     part.assert_panel_refused(Kind::Loft, &solid, "loft");
-    part.assert_panel_refused(Kind::Loft, &[sections, ("placed", ON)], "loft");
+    let without_line = [sections, ("path", chosen("With Center Line"))];
+    part.assert_panel_refused(Kind::Loft, &without_line, "centerline");
+}
+
+#[test]
+fn a_loft_keeps_its_path_mode_and_a_surface_has_its_own_name() {
+    let (mut part, [first, last, line]) = loft_part();
+    let sections = ("sections", selected([&first, &last]));
+    let values = [
+        sections.clone(),
+        ("path", chosen("With Center Line")),
+        ("centerline", selected([&line])),
+    ];
+    part.panel(Kind::Loft, &values);
+    assert_eq!(part.shown("path"), chosen("With Center Line"));
+    let (mut part, _) = loft_part();
+    part.panel(Kind::Loft, &[sections, ("output", chosen("Surface"))]);
+    let made = part.doc.features().features().last().unwrap();
+    assert!(made.name().starts_with("LoftSrf"), "{}", made.name());
+    assert_eq!(part.shown("path"), chosen("With Rails"));
+}
+
+/// A center line and its section were in the panel of a loft that has rails (#4432).
+#[test]
+fn the_loft_panel_shows_the_fields_of_its_path_mode() {
+    use super::loft::is_shown;
+    for (field, path, start, expected) in [
+        ("rails", "With Rails", "Free", true),
+        ("rails", "With Center Line", "Free", false),
+        ("centerline", "With Rails", "Free", false),
+        ("centerline", "With Placed Sections", "Free", true),
+        ("placed_scale", "With Center Line", "Free", false),
+        ("placed_scale", "With Placed Sections", "Free", true),
+        ("takeoff_weight", "With Rails", "Free", false),
+        ("takeoff_weight", "With Rails", "Angle", true),
+    ] {
+        assert_eq!(
+            is_shown(field, path, start),
+            expected,
+            "{field} {path} {start}"
+        );
+    }
 }
 
 #[test]

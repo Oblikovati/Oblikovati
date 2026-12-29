@@ -23,6 +23,7 @@ mod extrusion_taper_b;
 mod extrusion_viewport_a;
 mod extrusion_viewport_b;
 mod finish;
+mod panel_keys;
 mod profile_selection_a;
 mod profile_selection_b;
 mod viewport_picking_a;

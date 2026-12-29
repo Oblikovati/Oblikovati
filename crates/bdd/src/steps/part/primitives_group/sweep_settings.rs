@@ -15,8 +15,11 @@ use crate::{
 use cucumber::{given, then, when};
 
 fn ensure_advanced_expanded(world: &mut BddWorld) {
+    // The open group can be below the visible part of the panel, and a click would close it.
+    panel::reveal(world, OPT_SINGLE);
     if !nodes(world).iter().any(|n| n.name == OPT_SINGLE) {
         panel::press(world, "Advanced Properties", "button");
+        panel::reveal(world, OPT_SINGLE);
     }
 }
 
