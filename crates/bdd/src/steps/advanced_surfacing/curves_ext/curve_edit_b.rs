@@ -194,10 +194,7 @@ fn when_intersect_and_detach(world: &mut BddWorld) {
         return;
     }
     if feats.iter().any(|f| f.name == "CrossTri1") {
-        for f in feats
-            .iter()
-            .filter(|f| f.name.starts_with("CrossTri"))
-        {
+        for f in feats.iter().filter(|f| f.name.starts_with("CrossTri")) {
             client
                 .features()
                 .delete(&FeatureRefArgs { id: f.id })

@@ -164,7 +164,8 @@ fn then_locator_displays_curve_distance(world: &mut BddWorld) {
         .collections
         .unwrap_or_default();
     assert!(
-        cols.iter().any(|c| c.name == "DeviationLocator01" && c.visible),
+        cols.iter()
+            .any(|c| c.name == "DeviationLocator01" && c.visible),
         "expected visible DeviationLocator01 collection, got {cols:?}"
     );
     let user_pts: Vec<Vec<f64>> = client

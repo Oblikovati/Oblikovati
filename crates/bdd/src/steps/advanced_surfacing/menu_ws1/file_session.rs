@@ -222,8 +222,8 @@ fn then_image_with_alpha_written(world: &mut BddWorld) {
         .ensure_scratch_dir()
         .expect("scenario scratch dir")
         .join("canvas_export_alpha.png");
-    let bytes = std::fs::read(&path)
-        .unwrap_or_else(|e| panic!("expected exported PNG at {path:?}: {e}"));
+    let bytes =
+        std::fs::read(&path).unwrap_or_else(|e| panic!("expected exported PNG at {path:?}: {e}"));
     assert!(
         bytes.len() >= 33 && bytes.starts_with(b"\x89PNG\r\n\x1a\n") && &bytes[12..16] == b"IHDR",
         "expected valid PNG IHDR at {path:?}, got {} bytes",

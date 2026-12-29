@@ -78,7 +78,10 @@ fn create_position_work_point(world: &mut BddWorld, coords: [f64; 3]) {
             ..Default::default()
         })
         .unwrap_or_else(|e| panic!("work_points.create({coords:?}) failed: {e}"));
-    assert!(wp.healthy, "expected healthy work point at {coords:?}: {wp:?}");
+    assert!(
+        wp.healthy,
+        "expected healthy work point at {coords:?}: {wp:?}"
+    );
 }
 
 fn list_user_work_points(world: &BddWorld) -> Vec<WorkPointInfo> {
