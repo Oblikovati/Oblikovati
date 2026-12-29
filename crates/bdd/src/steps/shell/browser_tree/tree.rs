@@ -128,6 +128,17 @@ pub(super) fn expect_chosen(world: &BddWorld, start: &str, chosen: bool) {
     });
 }
 
+/// The last row that the browser marks as chosen.
+///
+/// # Example
+/// `tree::chosen_row(world).name` is "UCS1" after a right-click on that row.
+pub(crate) fn chosen_row(world: &BddWorld) -> A11yNode {
+    eventually("chosen row", || {
+        let chosen = rows(world).into_iter().rfind(|it| it.checked);
+        chosen.ok_or_else(|| format!("expected one, got none of {:?}", names(world)))
+    })
+}
+
 pub(crate) fn choose(world: &mut BddWorld, start: &str) {
     let place = center(&row(world, start));
     world.click_at(place).expect("click the row");

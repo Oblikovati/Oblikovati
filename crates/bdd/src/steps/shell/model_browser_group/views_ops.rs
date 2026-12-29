@@ -90,10 +90,20 @@ fn inactive_unlocked_copy(world: &mut BddWorld) {
 
 #[when("the user opens the copied view representation's context menu")]
 #[when("the user reopens the copied view representation's context menu")]
-#[when("the user reopens its context menu")]
 fn copied_view_menu(world: &mut BddWorld) {
     let name = ops::copied_view_name(world);
     ops::ensure_view_branch_open(world);
+    ops::open_tree_row_menu(world, &name);
+}
+
+/// "Its" is the copied view when the scenario made one, else the row that the browser marks as
+/// chosen, because the first menu of a row chooses it.
+#[when("the user reopens its context menu")]
+fn menu_of_same_row(world: &mut BddWorld) {
+    if ops::part_views(world).iter().any(|view| !view.built_in) {
+        return copied_view_menu(world);
+    }
+    let name = tree::chosen_row(world).name;
     ops::open_tree_row_menu(world, &name);
 }
 
