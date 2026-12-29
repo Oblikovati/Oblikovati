@@ -7,7 +7,7 @@ use crate::{
     tolerances::COARSE_SOLVER_TOL,
     vec3,
 };
-use oblikovati_api::wire::METHOD_FEATURES_EDIT;
+use oblikovati_api::wire::{METHOD_ANALYSIS_CONTINUITY, METHOD_FEATURES_EDIT};
 use serde_json::{Value, json};
 
 /// Rows of points of a surface from `start`, 6 cm along X and 6 cm along `up`.
@@ -185,4 +185,33 @@ fn a_fillet_that_fails_keeps_its_accepted_shape() {
     assert_eq!(middles(&mut part, fillet), before);
     let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
     assert!(evaluated.evaluation().health().iter().all(is_healthy));
+}
+
+#[test]
+fn a_curvature_fillet_between_flat_faces_is_curvature_continuous() {
+    let args = json!({ "sectionMode": "g2Curvature", "continuity": "g2", "trimType": "auto" });
+    let (mut part, [.., fillet]) = floor_and_wall(args);
+    let points = middles(&mut part, fillet);
+    let seam = |place| {
+        let near = points
+            .iter()
+            .position(|at| vec3::dist(*at, place) < COARSE_SOLVER_TOL);
+        near.unwrap_or_else(|| panic!("{place:?} in {points:?}"))
+    };
+    let seams = [seam([3.0, 1.0, 0.0]), seam([3.0, 0.0, 1.0])];
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let body = evaluated.evaluation().body(fillet).unwrap();
+    let keys = body.edge_reference_keys(evaluated.scope(), evaluated.document_guid());
+    let keys = keys.unwrap();
+    let index = evaluated
+        .live_body_slots()
+        .iter()
+        .position(|slot| slot.0 == fillet);
+    for seam in seams {
+        let edge = crate::kernel::body_queries::hex_key(&keys[seam]);
+        let side = json!({ "bodyIndex": index, "edgeKey": edge });
+        let args = json!({ "a": side, "b": { "bodyIndex": index } });
+        let found = part.request(METHOD_ANALYSIS_CONTINUITY, &args).unwrap();
+        assert_eq!(found["achieved"], "G2", "{found}");
+    }
 }

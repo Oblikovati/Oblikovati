@@ -8,7 +8,7 @@ use crate::{
     features::{
         wire_continuity_curve::{
             CurvatureNormMode, angle_between_deg, first_xyz, resolve_edge_key,
-            sample_curve_endpoints, uniform_params, unit_or_x,
+            same_curvature_limit, sample_curve_endpoints, uniform_params, unit_or_x,
         },
         wire_ext::{decode_json, encode_json},
         wire_helpers::wire_err,
@@ -149,10 +149,11 @@ fn collect_seam_samples(
     let (params, pts_a, tans_a) =
         evaluate_edge_tangents(ctx.solid_a, ctx.evaluated, edge_a, count)?;
     let mut out = Vec::with_capacity(params.len());
+    let same_curvature = same_curvature_limit(&pts_a);
     for (i, &t) in params.iter().enumerate() {
         let pa = [pts_a[i * 3], pts_a[i * 3 + 1], pts_a[i * 3 + 2]];
         let tan = [tans_a[i * 3], tans_a[i * 3 + 1], tans_a[i * 3 + 2]];
-        out.push(eval_one_seam_sample(ctx, t, pa, tan)?);
+        out.push(eval_one_seam_sample(ctx, (t, same_curvature), pa, tan)?);
     }
     Ok(out)
 }
@@ -168,7 +169,7 @@ pub(super) fn partner_normal_sign(align_shell: bool, na: [f64; 3], nb: [f64; 3])
 
 fn eval_one_seam_sample(
     ctx: &SeamEvalCtx<'_>,
-    t: f64,
+    at: (f64, f64),
     pa: [f64; 3],
     tan: [f64; 3],
 ) -> Result<ContinuitySample, DomainError> {
@@ -176,12 +177,12 @@ fn eval_one_seam_sample(
     let pb = project_to_partner(ctx.solid_b, ctx.evaluated, edge_b, &ctx.face_b, pa)?;
     let (na, ka) = face_seam_normal_and_curv(ctx.solid_a, ctx.evaluated, &ctx.face_a, pa, tan)?;
     let (nb, kb) = face_seam_normal_and_curv(ctx.solid_b, ctx.evaluated, &ctx.face_b, pb, tan)?;
-    Ok(assemble_seam_sample(ctx, t, (pa, pb), (na, ka), (nb, kb)))
+    Ok(assemble_seam_sample(ctx, at, (pa, pb), (na, ka), (nb, kb)))
 }
 
 fn assemble_seam_sample(
     ctx: &SeamEvalCtx<'_>,
-    t: f64,
+    (t, same_curvature): (f64, f64),
     (pa, pb): ([f64; 3], [f64; 3]),
     (na, ka): ([f64; 3], f64),
     (nb, kb): ([f64; 3], f64),
@@ -194,7 +195,7 @@ fn assemble_seam_sample(
         point_b: pb,
         g0_gap: dist(pa, pb),
         g1_angle_deg: angle_between_deg(na, nb_adj),
-        g2_curv_diff: ctx.norm.diff(ka, kb * sign),
+        g2_curv_diff: ctx.norm.diff((ka, kb * sign), same_curvature),
         g3_rate_diff: 0.0,
     }
 }
