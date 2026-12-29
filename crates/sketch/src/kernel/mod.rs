@@ -102,24 +102,16 @@ impl SketchKernelService {
         query: [f64; 2],
         radius: f64,
     ) -> Vec<SketchPickWitness> {
-        let mut near = entities_near(sketch, query, radius);
-        for point in defining_points_near(sketch, query, radius) {
-            let known = |other: &SketchPickWitness| {
-                let [dx, dy] = [0, 1].map(|axis| other.position[axis] - point.position[axis]);
-                other.curve.is_none() && dx.hypot(dy) <= GEOMETRIC_COINCIDENCE_TOL
-            };
-            if !near.iter().any(known) {
-                near.push(point);
-            }
-        }
+        let near = with_defining_points(sketch, query, radius);
         let behind = vertices_behind_curve(sketch, &near);
-        near.sort_by(|a, b| {
-            let after = |found: &SketchPickWitness| behind.contains(&found.entity);
-            let covered = |found: &SketchPickWitness| found.curve.is_some() || after(found);
-            let order = covered(a).cmp(&covered(b));
-            order.then(a.distance.total_cmp(&b.distance))
-        });
-        near
+        let (mut last, mut first): (Vec<_>, Vec<_>) = near
+            .into_iter()
+            .partition(|found| behind.contains(&found.entity) || found.curve.is_some());
+        for group in [&mut first, &mut last] {
+            group.sort_by(|a, b| a.distance.total_cmp(&b.distance));
+        }
+        first.append(&mut last);
+        first
     }
 
     /// The point or, with `curves`, the curve nearest to `query` and at most `radius` away.
@@ -295,6 +287,21 @@ impl SketchKernelService {
 fn points_first(a: &SketchPickWitness, b: &SketchPickWitness) -> std::cmp::Ordering {
     let on_curve = a.curve.is_some().cmp(&b.curve.is_some());
     on_curve.then(a.distance.total_cmp(&b.distance))
+}
+
+/// The entities, and the defining points that are not at the place of a point entity.
+fn with_defining_points(sketch: &Sketch2D, query: [f64; 2], radius: f64) -> Vec<SketchPickWitness> {
+    let mut near = entities_near(sketch, query, radius);
+    for point in defining_points_near(sketch, query, radius) {
+        let known = |other: &SketchPickWitness| {
+            let [dx, dy] = [0, 1].map(|axis| other.position[axis] - point.position[axis]);
+            other.curve.is_none() && dx.hypot(dy) <= GEOMETRIC_COINCIDENCE_TOL
+        };
+        if !near.iter().any(known) {
+            near.push(point);
+        }
+    }
+    near
 }
 
 /// The control vertices that are farther than the curve of their spline. The curve does not go
