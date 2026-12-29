@@ -171,10 +171,11 @@ fn then_shared_view_link_generated(world: &mut BddWorld) {
     expect::text_shown(world, &["http"]);
 }
 
+/// The field with the destination waits for the answer, and no link of an upload is shown.
 #[then("I must confirm the destination before upload starts")]
 fn then_confirm_destination_before_upload(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
-    expect::text_shown(world, &["Destination"]);
+    expect::field_enabled(world, "Destination", true);
+    expect::text_absent(world, &["http"]);
 }
 
 #[given("a PNG with transparency")]

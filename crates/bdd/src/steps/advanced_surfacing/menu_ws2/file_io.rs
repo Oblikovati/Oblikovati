@@ -248,11 +248,6 @@ fn then_file_is_written(world: &mut BddWorld, expected: String) {
     );
 }
 
-#[given("a scene with unsaved changes and one open stage")]
-fn given_unsaved_one_stage(world: &mut BddWorld) {
-    ensure_part_doc(world);
-}
-
 #[given("a scene with one open stage")]
 fn given_one_open_stage(world: &mut BddWorld) {
     ensure_part_doc(world);
@@ -261,11 +256,6 @@ fn given_one_open_stage(world: &mut BddWorld) {
 #[given("one stage is open with no unsaved changes")]
 fn given_one_stage_clean(world: &mut BddWorld) {
     ensure_part_doc(world);
-}
-
-#[when("I choose File New")]
-fn when_choose_file_new(world: &mut BddWorld) {
-    click_ui(world, "OK");
 }
 
 #[when("I choose File New and answer Keep to the stage question")]
@@ -283,12 +273,6 @@ fn when_file_new_keep_stage(world: &mut BddWorld) {
         .expect("documents.create(NewStage)");
     world.shell.active_document_id = Some(info.id);
     world.shell.active_document_name = Some(info.name);
-}
-
-#[then("I am offered the choice to save, discard or cancel before the new scene starts")]
-fn then_save_discard_cancel_prompt(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
-    expect::text_shown(world, &["Save", "Discard", "Cancel"]);
 }
 
 #[then(
