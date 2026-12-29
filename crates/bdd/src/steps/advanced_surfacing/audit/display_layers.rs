@@ -5,6 +5,9 @@ use super::super::assertions::{assert_bodies_finite, assert_feature_healthy, liv
 use super::super::domain_checks::save_close_and_reopen_active_part;
 use super::super::shared::{add_named_feature, create_cv_curve, ensure_part_doc};
 use super::collections::{assert_collection_no_color, assert_collection_rgb};
+use super::orientation_planes::{
+    try_assert_orientation_planes, try_given_orientation_planes, try_when_orientation_planes,
+};
 use super::win_editors::{try_assert_win_editor, try_given_win_editor, try_when_win_editor};
 use crate::world::BddWorld;
 use oblikovati_api::{
@@ -127,7 +130,7 @@ fn body_key_in_x_range(world: &BddWorld, lo: f64, hi: f64, label: &str) -> Strin
 
 /// Dispatch live Given setup for display/layer/folder audit scenarios.
 pub(super) fn try_given_display_layer(world: &mut BddWorld, step: &str) -> bool {
-    if try_given_win_editor(world, step) {
+    if try_given_win_editor(world, step) || try_given_orientation_planes(world, step) {
         return true;
     }
     match step {
@@ -232,7 +235,7 @@ pub(super) fn try_given_display_layer(world: &mut BddWorld, step: &str) -> bool 
 
 /// Dispatch live When actions for display/layer/folder audit scenarios.
 pub(super) fn try_when_display_layer(world: &mut BddWorld, step: &str) -> bool {
-    if try_when_win_editor(world, step) {
+    if try_when_win_editor(world, step) || try_when_orientation_planes(world, step) {
         return true;
     }
     match step {
@@ -283,7 +286,7 @@ pub(super) fn try_when_display_layer(world: &mut BddWorld, step: &str) -> bool {
 
 /// Dispatch live Then assertions for display/layer/folder audit scenarios.
 pub(super) fn try_assert_display_layer(world: &BddWorld, step: &str) -> bool {
-    if try_assert_win_editor(world, step) {
+    if try_assert_win_editor(world, step) || try_assert_orientation_planes(world, step) {
         return true;
     }
     match step {

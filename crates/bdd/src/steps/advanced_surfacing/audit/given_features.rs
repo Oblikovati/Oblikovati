@@ -68,6 +68,9 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
     a bend rig with one target surface bent along a chain of two curves\
     )$")]
 fn given_audit_group_2(world: &mut BddWorld, step: &Step) {
+    if try_given_display_layer(world, &step.value) {
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf2");
     if step.value.contains("Symmetry Plane Align") {
         super::verify::ensure_quoted_collections(world, "\"SymmetryPlane\"");
@@ -267,6 +270,9 @@ fn given_audit_group_8(world: &mut BddWorld, step: &Step) {
     a curve projected onto a mesh along a direction vector, with history\
     )$")]
 fn given_audit_group_9(world: &mut BddWorld, step: &Step) {
+    if try_given_display_layer(world, &step.value) {
+        return;
+    }
     if step.value == "a curve above a curved patch and Create set to Curves" {
         add_named_feature(
             world,
