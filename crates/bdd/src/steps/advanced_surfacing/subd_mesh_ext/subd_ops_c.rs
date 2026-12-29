@@ -5,6 +5,7 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min,
     assert_freeform_cage_min_faces,
 };
+use crate::steps::advanced_surfacing::domain_checks::latest_freeform_cage_faces;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_subd_body, ensure_surface_patch, rebuild_live_document,
 };
@@ -55,10 +56,13 @@ fn when_convert_at_level_6(world: &mut BddWorld) {
     click_ui(world, "OK");
 }
 
+/// Each level divides a four-sided face into four, and a mesh has two triangles for each of them.
 #[then("I am asked to confirm the triangle count")]
 fn then_confirm_triangle_count(world: &mut BddWorld) {
+    let faces = latest_freeform_cage_faces(world);
+    let triangles = faces * 4_usize.pow(6) * 2;
     expect::dialog_open(world, true);
-    expect::text_shown(world, &["triangle"]);
+    expect::text_shown(world, &[&format!("{triangles} triangles")]);
 }
 
 #[given("an uncreased edge")]

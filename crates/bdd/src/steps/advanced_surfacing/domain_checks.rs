@@ -111,6 +111,15 @@ fn query_latest_freeform_cage(world: &BddWorld) -> FreeformGetCageResult {
         .expect("freeform.get_cage")
 }
 
+/// Number of faces in the cage of the latest live freeform feature.
+///
+/// # Example
+/// `let faces = latest_freeform_cage_faces(world);`
+pub(crate) fn latest_freeform_cage_faces(world: &BddWorld) -> usize {
+    let cage = query_latest_freeform_cage(world);
+    cage.faces.unwrap_or_default().len()
+}
+
 /// Apply normalized `sharpness` (0.0..=1.0) to `edge` on the latest live freeform feature.
 pub(crate) fn set_freeform_edge_crease(world: &BddWorld, edge: [i64; 2], sharpness: f64) {
     let id = latest_freeform_id(world);

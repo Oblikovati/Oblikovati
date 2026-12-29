@@ -34,11 +34,19 @@ pub(super) fn close_with(world: &mut BddWorld, button: &str) {
 /// `edit_panel::set_choice(world, "Blend1", "Parametrization", "Chord");`
 pub(super) fn set_choice(world: &mut BddWorld, name: &str, field: &str, option: &str) {
     open(world, name);
+    set_open_choice(world, field, option);
+    close_with(world, "OK");
+}
+
+/// Set the list `field` of the open panel to `option`, and leave the panel open.
+///
+/// # Example
+/// `edit_panel::set_open_choice(world, "Continuity", "G0");`
+pub(super) fn set_open_choice(world: &mut BddWorld, field: &str, option: &str) {
     for label in [field, option] {
         world
             .click_widget(label)
             .unwrap_or_else(|e| panic!("set {field:?} to {option:?}: click {label:?}: {e}"));
     }
     expect::field_value(world, field, option);
-    close_with(world, "OK");
 }
