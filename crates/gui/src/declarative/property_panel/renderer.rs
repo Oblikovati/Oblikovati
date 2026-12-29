@@ -2,7 +2,7 @@
 //! Draw the fields, the messages and the buttons of a panel.
 
 use super::{
-    CustomViewDrawer, PropertyPanelEvent, controls, diagnostics, pages, recent_values::FieldValues,
+    CustomViewDrawer, PropertyPanelEvent, controls, diagnostics, inputs::PanelHints, pages,
 };
 use imgui::Ui;
 use oblikovati_command_core::PropertyPanelSpec;
@@ -31,23 +31,23 @@ impl PropertyPanelRenderer {
         custom_drawer: Option<CustomViewDrawer<'_>>,
         events: &mut Vec<PropertyPanelEvent>,
     ) {
-        draw_with_recent(ui, spec, active_selector, (custom_drawer, None), events);
+        let extras = (custom_drawer, PanelHints::default());
+        draw_with_hints(ui, spec, active_selector, extras, events);
     }
 }
 
-/// Draw a panel, with the values that the user accepted before in the menus of its fields.
-pub(super) fn draw_with_recent(
+/// Draw a panel with the values that the user accepted before, and with the field for the keyboard.
+pub(super) fn draw_with_hints(
     ui: &Ui,
     spec: &mut PropertyPanelSpec,
     active_selector: &mut Option<String>,
-    (custom_drawer, recent): (Option<CustomViewDrawer<'_>>, Option<&FieldValues>),
+    extras: (Option<CustomViewDrawer<'_>>, PanelHints<'_>),
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let diagnostics = spec.validate();
     let (faults, hints) = diagnostics::faults_and_hints(&diagnostics);
     let footer = diagnostics::footer_height(ui, &faults);
     crate::widget_abi::scrolling_fields(ui, c"##panel-fields", footer, || {
-        let extras = (custom_drawer, recent);
         pages::draw_sections(ui, spec, active_selector, extras, events);
         diagnostics::draw_diagnostics(ui, &hints);
     });

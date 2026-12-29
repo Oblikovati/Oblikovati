@@ -97,6 +97,8 @@ pub struct GenericPropertyPanel {
     recent: recent_values::RecentValues,
     /// Whether an inline table text cell was actively being edited in the last rendered frame.
     table_cell_active: bool,
+    /// The field that gets the keyboard in the next frame.
+    pending_focus: Option<String>,
 }
 
 impl DockableWindow for GenericPropertyPanel {}
@@ -446,9 +448,12 @@ impl GenericPropertyPanel {
         };
         table::reset_frame_cell_active();
         let sel = &mut self.active_selector;
-        let extras = (custom_drawer, self.recent.of(spec));
-        renderer::draw_with_recent(ui, spec, sel, extras, events);
-        inputs::set_pending_focus(None);
+        let focus = self.pending_focus.take();
+        let hints = inputs::PanelHints {
+            recent: self.recent.of(spec),
+            focus: focus.as_deref(),
+        };
+        renderer::draw_with_hints(ui, spec, sel, (custom_drawer, hints), events);
         self.table_cell_active |= table::frame_cell_active();
         self.finish_events(events);
     }

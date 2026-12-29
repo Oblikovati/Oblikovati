@@ -43,7 +43,7 @@ pub(super) fn draw_parameter_menu(
     }
     if let Some(_popup) = ui.popup_menu(&popup) {
         draw_parameter_popup(ui, (id, label, dimension), fields.parameters, events);
-        let recent = fields.recent.and_then(|recent| recent.get(id));
+        let recent = fields.hints.recent.and_then(|recent| recent.get(id));
         draw_recent_values(ui, id, recent.map_or(&[], Vec::as_slice), events);
     }
 }
