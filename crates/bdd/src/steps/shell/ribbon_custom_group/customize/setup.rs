@@ -230,11 +230,17 @@ fn nothing_is_pending(world: &mut BddWorld) {
 
 #[given("the Tools ribbon tab is selected")]
 #[given("a part is active in the MCAD Software with the Tools ribbon visible")]
-#[given("a part is active in the MCAD Software with the full Tools ribbon visible")]
-#[given("the full Tools ribbon is visible")]
 fn tools_tab(world: &mut BddWorld) {
     ops::ensure_live_part(world);
     drive::show_ribbon_tab(world, "Tools");
+}
+
+/// The application keeps the display of the scenario before, which can be only the tabs (#4429).
+#[given("a part is active in the MCAD Software with the full Tools ribbon visible")]
+#[given("the full Tools ribbon is visible")]
+fn full_tools_ribbon(world: &mut BddWorld) {
+    ops::ensure_live_part(world);
+    crate::steps::shell::ribbon_panels::ensure_full_ribbon(world, "Tools");
 }
 
 #[given("the View ribbon tab is selected")]

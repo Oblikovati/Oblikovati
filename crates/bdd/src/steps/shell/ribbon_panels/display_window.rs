@@ -10,7 +10,7 @@ use super::{
 use crate::{
     steps::{
         expect,
-        shell::live_controls::{await_control, center, click, control, eventually},
+        shell::live_controls::{await_control, center, click, control, eventually, still_control},
     },
     world::BddWorld,
 };
@@ -91,8 +91,11 @@ fn panels_are_buttons(world: &mut BddWorld, step: &Step) {
 
 #[when("the user narrows the window until groups must compact")]
 fn some_panel_is_button(world: &mut BddWorld) {
+    // The few commands of Annotate have room in the smallest window, thus no group compacts there.
+    drive::show_tab(world, "3D Model");
     narrow_until(world, "a small panel", |view| {
-        view.panels().iter().any(|it| is_button(view, it.0))
+        let mut titles = view.panel_titles().into_iter();
+        titles.any(|(node, _)| node.role == "button")
     });
 }
 
@@ -242,6 +245,8 @@ const FREE_ROOM: i16 = 120;
 
 fn ribbon_of(world: &mut BddWorld, tab: &'static str) -> RibbonView {
     drive::show_tab(world, tab);
+    // The commands of the new tab come some frames after its title.
+    check(world, &[Claim::Display(Display::Full)]);
     let [_, _, width, _] = world.window_bounds().expect("main window");
     await_width(world, width)
 }
@@ -279,8 +284,9 @@ fn heights_are_equal(world: &mut BddWorld) {
 }
 
 fn assert_no_early_button(view: &RibbonView, tab: &str) {
-    let panels = view.panels();
-    let small = panels.iter().find(|it| is_button(view, it.0));
+    let panels = view.panel_titles();
+    let small = panels.iter().find(|it| it.0.role == "button");
+    let small = small.map(|(node, place)| (&*node.name, place));
     let ribbon = view.named("Ribbon").and_then(|it| it.bounds);
     let [x, _, width, _] = ribbon.expect("the ribbon in the window");
     let last = panels.iter().map(|(_, it)| it[0] + it[2]).max();
@@ -321,7 +327,8 @@ fn sketch_has_no_early_buttons(world: &mut BddWorld) {
 fn display_menu_has_room(world: &mut BddWorld) {
     let button = await_control(world, "button", "Ribbon Display Options");
     world.click_at(center(&button)).expect("open the menu");
-    let row = await_control(world, "list item", "Minimize to Panel Buttons");
+    // The rows get their places in the second frame of the menu.
+    let row = still_control(world, "list item", "Minimize to Panel Buttons");
     let [left, _, width, _] = world.window_bounds().expect("main window");
     let [x, _, own, _] = row.bounds.expect("place of the row");
     assert!(
