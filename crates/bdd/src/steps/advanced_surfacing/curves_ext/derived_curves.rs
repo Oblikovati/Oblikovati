@@ -133,11 +133,30 @@ fn derive_sketch_curve(world: &BddWorld, args: AddSketch3DSurfaceCurveArgs) {
         .create(&CreateSketch3DArgs::default())
         .expect("sketch3d.create");
     assert_eq!(sketch.sketch_index, 0, "expected the first 3D sketch");
-    let made = client
-        .sketch3_d()
-        .add_surface_curve(&args)
-        .unwrap_or_else(|e| panic!("sketch3d.addSurfaceCurve({args:?}): {e}"));
-    assert!(made.healthy, "expected resolved face references: {made:?}");
+    // Some scenarios expect a refusal, thus the Then step decides if this is a failure.
+    match client.sketch3_d().add_surface_curve(&args) {
+        Ok(made) => assert!(made.healthy, "expected resolved face references: {made:?}"),
+        Err(refusal) => eprintln!("sketch3d.addSurfaceCurve({}): {refusal}", args.kind),
+    }
+}
+
+/// No 3D sketch has a curve that the application derived from faces.
+///
+/// # Example
+/// `assert_no_derived_curve(world);`
+pub(crate) fn assert_no_derived_curve(world: &BddWorld) {
+    let client = world.client().expect("wire client");
+    let sketches = client.sketch3_d().list().expect("sketch3d.list").sketches;
+    for index in 0..sketches.unwrap_or_default().len() {
+        let sketch_index = i64::try_from(index).expect("sketch index");
+        let found = client
+            .sketch3_d()
+            .entities(&Sketch3DArgs { sketch_index })
+            .expect("sketch3d.entities")
+            .entities;
+        let found = found.unwrap_or_default();
+        assert!(found.is_empty(), "expected no derived curve, got {found:?}");
+    }
 }
 
 /// Points of the only curve of `kind` in the first 3D sketch.
