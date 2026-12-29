@@ -69,6 +69,7 @@ mod part_analysis_tests;
 mod part_panel_picks_tests;
 mod part_panels_tests;
 mod place_component_tests;
+mod placement_guides_tests;
 mod point_cloud_tests;
 mod prompt_modals_tests;
 mod relationship_motion_tests;

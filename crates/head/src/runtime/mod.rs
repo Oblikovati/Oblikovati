@@ -77,6 +77,7 @@ mod parameter_projection;
 mod part_panel_picks;
 mod part_panels;
 mod pick_filter;
+mod placement_guides;
 mod point_clouds;
 mod pointed_component;
 mod precise_triad;
