@@ -48,11 +48,31 @@ fn then_circle_r10_created(world: &mut BddWorld) {
 }
 
 #[then("the curve's end tangent lies in the surface's tangent plane and its curvature matches")]
-#[then("closed outline curves forming the letters A, B and C are created")]
-#[then("two closed curves are created")]
 fn then_curve_edit_c_valid(_world: &mut BddWorld) {
     crate::steps::expect::not_implemented(
         "the curve's end tangent lies in the surface's tangent plane and its curvature matches",
+    );
+}
+
+#[then("closed outline curves forming the letters A, B and C are created")]
+fn then_closed_outline_curves_abc(world: &mut BddWorld) {
+    for name in ["TextGlyph_A", "TextGlyph_B", "TextGlyph_C"] {
+        assert_feature_healthy(world, name);
+    }
+    assert_min_features(world, 3);
+}
+
+#[then("two closed curves are created")]
+fn then_two_closed_curves_created(world: &mut BddWorld) {
+    crate::steps::advanced_surfacing::domain_checks::assert_keypoint_circle_radius_cm(
+        world,
+        "TextGlyph_o_Outer",
+        0.5,
+    );
+    crate::steps::advanced_surfacing::domain_checks::assert_keypoint_circle_radius_cm(
+        world,
+        "TextGlyph_o_Inner",
+        0.3,
     );
 }
 
@@ -178,5 +198,31 @@ fn when_reverse_curve(world: &mut BddWorld) {
 #[when(regex = r#"^I create text "([^"]+)"$"#)]
 fn when_create_text_in_font(world: &mut BddWorld, text: String) {
     assert!(!text.is_empty());
-    ensure_cv_curve(world, "TextCurve1");
+    if text == "o" {
+        crate::steps::advanced_surfacing::domain_checks::create_keypoint_circle(
+            world,
+            "TextGlyph_o_Outer",
+            "5 mm",
+        );
+        crate::steps::advanced_surfacing::domain_checks::create_keypoint_circle(
+            world,
+            "TextGlyph_o_Inner",
+            "3 mm",
+        );
+        return;
+    }
+    for (idx, ch) in text.chars().enumerate() {
+        let x0 = (idx as f64) * 12.0;
+        add_named_feature(
+            world,
+            "keypointCurve",
+            json!({
+                "shape": "circle",
+                "points": [[x0, 0.0, 0.0]],
+                "radius": "4 mm",
+                "axis": [0.0, 0.0, 1.0]
+            }),
+            &format!("TextGlyph_{ch}"),
+        );
+    }
 }

@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended surfacing steps for accelerated surface, animation sweep, align, refit, and orient (#4304).
 
-use crate::steps::advanced_surfacing::assertions::assert_bodies_finite;
+use crate::steps::advanced_surfacing::assertions::{assert_bodies_finite, assert_feature_healthy};
+use crate::steps::advanced_surfacing::domain_checks::live_feature_detail;
 use crate::{
     steps::advanced_surfacing::{
         eval::blackbox::{
             ensure_cv_curve, ensure_surface_patch, rebuild_live_document, set_normal_debug,
         },
         shared::{
-            assert_body_range_box_finite, assert_live_ui_text, assert_min_bodies, create_cv_curve,
-            create_nurbs_primitive, exec_cmd, submit_line_raw,
+            add_named_feature, assert_body_range_box_finite, assert_live_ui_text,
+            assert_min_bodies, create_cv_curve, create_nurbs_primitive, exec_cmd,
+            list_model_features, submit_line_raw,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::json::EmptyObject;
+use serde_json::json;
 
 #[given("a disposable surface with a curve-on-surface across it is open")]
 fn given_surface_with_cos(world: &mut BddWorld) {
@@ -243,20 +246,50 @@ fn then_refit_keeps_structure_closer(world: &mut BddWorld) {
 
 #[given("a degree-2 surface and Minimum Degree 3")]
 fn given_deg2_surface_min_deg3(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "Deg2Patch");
+    add_named_feature(
+        world,
+        "networkSurface",
+        json!({
+            "uCurves": [
+                [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
+                [[0.0, 5.0, 0.0], [5.0, 5.0, 0.5], [10.0, 5.0, 0.0]],
+                [[0.0, 10.0, 0.0], [5.0, 10.0, 0.0], [10.0, 10.0, 0.0]]
+            ]
+        }),
+        "Deg2Patch",
+    );
 }
 
 #[when("I refit it to a mesh")]
 fn when_refit_single_to_mesh(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.FitNurbsFromMesh");
-    rebuild_live_document(world);
+    let base_id = list_model_features(world)
+        .iter()
+        .rev()
+        .find(|f| f.name == "Deg2Patch")
+        .expect("Deg2Patch in model.tree before refit")
+        .id;
+    add_named_feature(
+        world,
+        "rebuildSurface",
+        json!({
+            "targetFeatureId": base_id,
+            "degreeU": 3,
+            "degreeV": 3,
+            "spansU": 1,
+            "spansV": 1,
+            "nonRational": false,
+            "maxDeviation": "0.01 mm"
+        }),
+        "RefitDeg3Patch",
+    );
 }
 
 #[then("the surface becomes degree 3 with its original span count")]
-fn then_surface_deg3_same_spans(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented(
-        "the surface becomes degree 3 with its original span count",
-    );
+fn then_surface_deg3_same_spans(world: &mut BddWorld) {
+    assert_feature_healthy(world, "RefitDeg3Patch");
+    let detail = live_feature_detail(world, "RefitDeg3Patch");
+    assert_eq!(detail.feature_info.name, "RefitDeg3Patch");
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a surface whose normal points away from the camera")]

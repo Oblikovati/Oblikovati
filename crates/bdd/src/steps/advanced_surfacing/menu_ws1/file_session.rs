@@ -12,7 +12,9 @@ use crate::steps::advanced_surfacing::shared::list_model_features;
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{CloseDocumentArgs, OpenDocumentArgs, SaveDocumentAsArgs};
+use oblikovati_api::wire::{
+    CaptureViewportArgs, CloseDocumentArgs, OpenDocumentArgs, SaveDocumentAsArgs,
+};
 
 fn save_checkpoint_file(world: &mut BddWorld, filename: &str) {
     let path = world
@@ -199,12 +201,45 @@ fn given_canvas_transparent_bg(world: &mut BddWorld) {
 
 #[when("I export it with transparency")]
 fn when_export_canvas_with_transparency(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    ensure_part_doc(world);
+    let path = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join("canvas_export_alpha.png");
+    world
+        .client()
+        .expect("wire client")
+        .view()
+        .capture(&CaptureViewportArgs {
+            path: path.to_string_lossy().into_owned(),
+        })
+        .expect("view.capture(canvas_export_alpha.png)");
 }
 
 #[then("an image with an alpha channel is written")]
-fn then_image_with_alpha_written(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("an image with an alpha channel is written");
+fn then_image_with_alpha_written(world: &mut BddWorld) {
+    let path = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join("canvas_export_alpha.png");
+    let bytes =
+        std::fs::read(&path).unwrap_or_else(|e| panic!("expected exported PNG at {path:?}: {e}"));
+    assert!(
+        bytes.len() >= 33 && bytes.starts_with(b"\x89PNG\r\n\x1a\n") && &bytes[12..16] == b"IHDR",
+        "expected valid PNG IHDR at {path:?}, got {} bytes",
+        bytes.len()
+    );
+    let width = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
+    let height = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
+    let color_type = bytes[25];
+    assert!(
+        width > 0 && height > 0,
+        "expected non-zero PNG dimensions, got {width}x{height}"
+    );
+    assert!(
+        color_type == 6 || color_type == 4,
+        "expected PNG with alpha channel (color type 6 RGBA or 4 GrayA), got color_type={color_type}"
+    );
 }
 
 #[given("a canvas with two visible paint layers")]
