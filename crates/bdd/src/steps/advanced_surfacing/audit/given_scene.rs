@@ -12,6 +12,11 @@ use super::super::shared::create_nurbs_primitive;
 use super::actions::{
     create_adjacent_stitch_patches, create_chord_and_uniform_curves, create_dup_source_and_copy,
 };
+use super::collections::{
+    create_exclusive_hood_set, create_hood_with_panel, create_layer_a_colored_layer_b_none,
+    create_layer_a_rgb_200_40_10, create_pivot_rotated_group,
+    create_two_surfaces_on_different_layers, create_ungrouped_three_surfaces,
+};
 use super::verify::{ensure_quoted_collections, ensure_quoted_layers_if_mentioned};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given};
@@ -38,6 +43,16 @@ use cucumber::{gherkin::Step, given};
     a new blend curve with two blend points\
     )$")]
 fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
+    if step.value == "a group of three surfaces that I have ungrouped" {
+        create_ungrouped_three_surfaces(world);
+        return;
+    }
+    if step.value
+        == "a group rotated 90 degrees about Z with its rotate pivot at \"10 0 0\" containing a surface"
+    {
+        create_pivot_rotated_group(world);
+        return;
+    }
     if step.value == "a keypoint line from 0 0 0 to 20 0 0" {
         create_keypoint_line(world, "AuditKpLine20", [0.0, 0.0, 0.0], [20.0, 0.0, 0.0]);
         return;
@@ -146,6 +161,9 @@ fn given_audit_group_22(world: &mut BddWorld, step: &Step) {
     )$")]
 fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     match step.value.as_str() {
+        "a selection set named \"hood\" containing a surface named \"panel\"" => {
+            create_hood_with_panel(world);
+        }
         "a subdivision body with one creased edge that I have uncreased" => {
             create_creased_freeform_box(world, "AuditSubD", 0.0);
         }
@@ -303,6 +321,14 @@ fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
     an instance of a surface translated by \"10 0 0\"\
     )$")]
 fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
+    if step.value == "an exclusive selection set named \"hood\" containing a surface" {
+        create_exclusive_hood_set(world);
+        return;
+    }
+    if step.value == "an instance of a surface that I have expanded" {
+        create_dup_source_and_copy(world);
+        return;
+    }
     if step.value == "an accepted round with Trim Type Automatic on two surfaces" {
         add_live_surface_fillet(
             world,
@@ -369,6 +395,14 @@ fn given_audit_group_28(world: &mut BddWorld, step: &Step) {
     the rig is neither committed nor reverted\
     )$")]
 fn given_audit_group_29(world: &mut BddWorld, step: &Step) {
+    if step.value == "layer A has the colour red 200, green 40, blue 10" {
+        create_layer_a_rgb_200_40_10(world);
+        return;
+    }
+    if step.value == "layer A has a colour and layer B has none" {
+        create_layer_a_colored_layer_b_none(world);
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf29");
     ensure_quoted_collections(world, &step.value);
 }
@@ -415,6 +449,10 @@ fn given_audit_group_30(world: &mut BddWorld, step: &Step) {
     whose boundaries 2, 3 and 4 are G0 Position with Rebuild off\
     )$")]
 fn given_audit_group_31(world: &mut BddWorld, step: &Step) {
+    if step.value == "two surfaces on different layers" {
+        create_two_surfaces_on_different_layers(world);
+        return;
+    }
     if step.value == "two surfaces that meet along one sharp edge" {
         let _ = create_perpendicular_fillet_sets(world);
         return;
