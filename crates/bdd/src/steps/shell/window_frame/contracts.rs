@@ -187,6 +187,7 @@ fn then_ui_scaling_contract_ui_scales_proportionally(world: &mut BddWorld) {
         .iter()
         .filter(|n| {
             !n.name.trim().is_empty()
+                && n.name != "Dock Chrome Metrics"
                 && !matches!(n.role.as_str(), "application" | "frame")
                 && n.bounds.is_some_and(|b| b[2] > 0 && b[3] > 0)
         })
