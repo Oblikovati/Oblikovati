@@ -194,21 +194,31 @@ fn zoom_out_to(world: &mut BddWorld, name: &str) {
         height * 6 / 10,
     ];
     let is_in_view = |world: &BddWorld| point_inside_bounds(solid_place(world, name), Some(area));
-    for _ in 0..20 {
+    let shown = wait_for(PATIENCE, || {
         if is_in_view(world) {
-            return;
+            return Some(());
         }
-        // The model moves to the pointer.
-        let free = [left + width * 4 / 10, top + height * 4 / 10];
-        world
-            .scroll_at(free[0], free[1], ZOOM_OUT)
-            .expect("turn the wheel");
-        std::thread::sleep(Duration::from_millis(100));
-    }
+        zoom_out(world);
+        None
+    });
     assert!(
-        is_in_view(world),
+        shown.is_some(),
         "{name}: expected it in the view after a zoom"
     );
+}
+
+/// Turn the wheel at a free place to make the model smaller. The model moves to the pointer.
+///
+/// # Example
+/// `zoom_out(world)`
+pub(super) fn zoom_out(world: &mut BddWorld) {
+    let window = world.shell.os_window.as_ref().expect("a live window");
+    let [left, top, width, height] = window.bounds;
+    let free = [left + width * 4 / 10, top + height * 4 / 10];
+    uncover(world, free);
+    world
+        .scroll_at(free[0], free[1], ZOOM_OUT)
+        .expect("turn the wheel");
 }
 
 /// Click the visible solid of a component in the view.

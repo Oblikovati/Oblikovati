@@ -7,9 +7,11 @@ use super::viewport_pick_geom::{
 };
 use crate::{
     steps::assembly::{
-        component_copy_view::{pixel_of, uncover},
+        component_copy_view::{pixel_of, uncover, zoom_out},
+        component_copy_window::PATIENCE,
         helpers::{list_occurrences, show_document},
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use oblikovati_api::{
@@ -111,22 +113,7 @@ pub(super) fn pick_occurrence_geometry(world: &mut BddWorld, occ_index: usize, t
     let before = dialog_pick_signature(world);
     for (idx, local) in candidates.iter().enumerate() {
         let world_pt = transform_point(&chosen_occ.transform.cells, *local);
-        let mut pt = pixel_of(world, world_pt);
-        if is_outside_viewport(world, pt) {
-            for _ in 0..15 {
-                if !is_outside_viewport(world, pt) {
-                    break;
-                }
-                if let Some(win) = world.shell.os_window.as_ref() {
-                    let [left, top, width, height] = win.bounds;
-                    let scroll_pt = [left + width * 4 / 10, top + height * 4 / 10];
-                    uncover(world, scroll_pt);
-                    let _ = world.scroll_at(scroll_pt[0], scroll_pt[1], -2);
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
-                pt = pixel_of(world, world_pt);
-            }
-        }
+        let pt = pixel_in_view(world, world_pt);
         uncover(world, pt);
         world.click_at(pt).unwrap_or_else(|e| {
             panic!(
@@ -138,6 +125,19 @@ pub(super) fn pick_occurrence_geometry(world: &mut BddWorld, occ_index: usize, t
             break;
         }
     }
+}
+
+/// The pixel of a place, after the wheel made the model small enough to show it.
+fn pixel_in_view(world: &mut BddWorld, place: [f64; 3]) -> [i16; 2] {
+    let shown = wait_for(PATIENCE, || {
+        let pixel = pixel_of(world, place);
+        if !is_outside_viewport(world, pixel) {
+            return Some(pixel);
+        }
+        zoom_out(world);
+        None
+    });
+    shown.unwrap_or_else(|| panic!("place {place:?}: expected it in the view after a zoom"))
 }
 
 fn dialog_pick_signature(world: &BddWorld) -> (String, usize, bool) {

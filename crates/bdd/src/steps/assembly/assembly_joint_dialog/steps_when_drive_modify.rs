@@ -8,7 +8,12 @@ use super::{
     fast_click as click_widget_live, open_drive_joint, open_edit_joint, open_modify_joint,
     replace_field_text,
 };
-use crate::{steps::assembly::helpers::wait_for_widget, world::BddWorld};
+use crate::{
+    a11y::A11yNode,
+    steps::assembly::{component_copy_window::PATIENCE, helpers::wait_for_widget},
+    wait::wait_for,
+    world::BddWorld,
+};
 use cucumber::when;
 
 #[when(
@@ -77,22 +82,14 @@ fn when_drive_linear_forward(world: &mut BddWorld) {
 
 #[when("the user selects Angular and plays forward to its End")]
 fn when_drive_angular_forward(world: &mut BddWorld) {
-    for attempt in 0..2 {
-        click_widget_live(world, "Parameter");
-        std::thread::sleep(std::time::Duration::from_millis(60));
-        if let Ok(nodes) = world.query_widgets()
-            && let Some(pt) = nodes
-                .iter()
-                .find(|n| n.name.eq_ignore_ascii_case("Angular") && n.role.contains("list"))
-                .and_then(|n| n.center())
-        {
-            world.click_at(pt).expect("select Angular parameter");
-            break;
-        }
-        if attempt == 1 {
-            click_widget_live(world, "Angular");
-        }
-    }
+    click_widget_live(world, "Parameter");
+    let item = |node: &A11yNode| node.name == "Angular" && node.role.contains("list");
+    let place = || {
+        let nodes = world.query_widgets().ok()?;
+        nodes.iter().find(|node| item(node))?.center()
+    };
+    let place = wait_for(PATIENCE, place).expect("list of Parameter: expected Angular, found none");
+    world.click_at(place).expect("select Angular");
     click_widget_live(world, "Play Forward");
 }
 

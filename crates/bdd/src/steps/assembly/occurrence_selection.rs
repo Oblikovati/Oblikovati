@@ -11,10 +11,14 @@ use crate::{
         },
         expect,
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use std::time::Duration;
 
+/// A menu without the row is a menu of a different place, thus the wait is short.
+const MENU_TIME: Duration = Duration::from_millis(500);
 const SINGLE_OCCURRENCE_SRC: &str = "fixtures/cad/single-occurrence.oad";
 const SUPPRESSION_TWO_SRC: &str = "fixtures/cad/suppression-two-occurrences.oad";
 
@@ -227,8 +231,8 @@ fn right_click_same_viewport_location(world: &mut BddWorld) {
     ensure_assembly_document(world);
     for pt in probe_points(world) {
         world.right_click_at(pt).expect("right-click viewport");
-        std::thread::sleep(std::time::Duration::from_millis(180));
-        if world.find_widget("Select Other").is_ok() {
+        let offered = || world.find_widget("Select Other").ok();
+        if wait_for(MENU_TIME, offered).is_some() {
             return;
         }
         world.tap_key("Escape").expect("dismiss menu before retry");

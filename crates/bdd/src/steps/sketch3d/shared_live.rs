@@ -5,6 +5,7 @@
 use crate::{
     a11y::{collect_accessible_text, find_widget_by_name},
     steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
+    wait::{wait_for, wait_until_or_last},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -12,6 +13,10 @@ use oblikovati_api::wire::{
     AddSketch3DConstraintArgs, AddSketch3DEntityArgs, AddSketch3DEntityResult, CreateSketch3DArgs,
     SearchCommandsArgs, Sketch3DArgs, Sketch3DEntityInfo, Sketch3DInfo,
 };
+use std::time::Duration;
+
+/// A loaded computer needs more than one frame to show the result of an action.
+pub(crate) const CHANGE_TIME: Duration = Duration::from_secs(3);
 
 pub(crate) fn list_sketches3d(world: &BddWorld) -> Vec<Sketch3DInfo> {
     world
@@ -284,18 +289,12 @@ pub(crate) fn assert_widget_absent(world: &BddWorld, label: &str) {
 
 pub(crate) fn assert_accessible_contains(world: &BddWorld, needle: &str) {
     let lower = needle.to_lowercase();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(500);
-    loop {
-        let text = accessible_text(world);
-        if text.to_lowercase().contains(&lower) {
-            return;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected AccessKit UI text to contain {needle:?}, got {text:?}"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(25));
-    }
+    let has_needle = |text: &String| text.to_lowercase().contains(&lower);
+    let text = wait_until_or_last(CHANGE_TIME, || accessible_text(world), has_needle);
+    assert!(
+        has_needle(&text),
+        "expected AccessKit UI text to contain {needle:?}, got {text:?}"
+    );
 }
 
 pub(crate) fn assert_accessible_absent(world: &BddWorld, needle: &str) {
@@ -391,14 +390,12 @@ fn when_press_escape(world: &mut BddWorld) {
 #[then("Command Search closes")]
 fn then_command_search_closes(world: &mut BddWorld) {
     world.shell.last_search_hits.clear();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-    while world.find_widget("Command Search Results").is_ok() {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected Command Search results popup to be closed"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(25));
-    }
+    let is_closed = || world.find_widget("Command Search Results").is_err();
+    let closed = wait_for(CHANGE_TIME, || is_closed().then_some(()));
+    assert!(
+        closed.is_some(),
+        "expected Command Search results popup to be closed"
+    );
 }
 
 #[then("the active 3D sketch remains visible")]

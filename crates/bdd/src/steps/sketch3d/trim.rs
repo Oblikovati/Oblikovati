@@ -3,9 +3,11 @@
 
 use crate::{
     steps::sketch3d::shared_live::{
-        active_sketch3d_index, add_line_3d, assert_accessible_contains, click_viewport_offset,
-        create_and_edit_sketch3d, ensure_active_sketch3d, sketch3d_entities, status_text,
+        CHANGE_TIME, active_sketch3d_index, add_line_3d, assert_accessible_contains,
+        click_viewport_offset, create_and_edit_sketch3d, ensure_active_sketch3d, sketch3d_entities,
+        status_text,
     },
+    wait::wait_until_or_last,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -72,18 +74,12 @@ fn trim_command_is_active(world: &mut BddWorld) {
 
 #[then("the Trim command ends")]
 fn trim_command_ended(world: &mut BddWorld) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-    loop {
-        let text = status_text(world);
-        if !text.contains("Select portion of curve to trim") {
-            return;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected Trim command to end, status still {text:?}"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(25));
-    }
+    let has_ended = |text: &String| !text.contains("Select portion of curve to trim");
+    let text = wait_until_or_last(CHANGE_TIME, || status_text(world), has_ended);
+    assert!(
+        has_ended(&text),
+        "expected Trim command to end, status still {text:?}"
+    );
 }
 
 #[then("both straight segments remain visible")]
