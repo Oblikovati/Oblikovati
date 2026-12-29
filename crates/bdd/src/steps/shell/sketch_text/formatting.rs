@@ -3,7 +3,7 @@
 
 use super::{
     canvas,
-    content::{self, BLUE, COLOR},
+    content::{self, BLUE, BLUE_SWATCH, COLOR},
     creation::edit_named_sketch,
     editor,
 };
@@ -277,7 +277,7 @@ fn open_fill(world: &mut BddWorld) {
 #[then("Fill Color has Sheet Color checked and color controls unavailable")]
 fn fill_has_sheet_color(world: &mut BddWorld) {
     expect::widget_checked(world, &["Sheet Color"], true);
-    expect::widget_enabled(world, &[BLUE], false);
+    expect::widget_enabled(world, &[BLUE_SWATCH], false);
 }
 
 #[when("the user cancels Fill Color")]
