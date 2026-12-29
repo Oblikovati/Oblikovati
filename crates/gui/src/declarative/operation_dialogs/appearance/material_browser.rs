@@ -30,6 +30,7 @@ const LIBRARY_MENU: MenuParts = MenuParts {
     has_usage: false,
     has_kind: false,
 };
+const SEARCH_ROOM: usize = 128;
 const NO_COLOR: [u8; 3] = [128; 3];
 const LIBRARIES: [Option<GuiAssetLibrary>; 2] = [
     Some(GuiAssetLibrary::Shipped),
@@ -120,6 +121,8 @@ impl MaterialBrowserUi {
     fn search_row(&mut self, ui: &Ui) {
         let clear = text_fit::button_width(ui, "Clear");
         ui.set_next_item_width(text_fit::field_width(ui, 210., clear));
+        // The field drops the letters of one frame that have no room in the buffer.
+        self.search.reserve(SEARCH_ROOM);
         let field = ui.input_text("##search-materials", &mut self.search);
         field.hint("Search").build();
         ui.tell_field("Search Materials", &self.search);

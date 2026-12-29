@@ -146,6 +146,8 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "declarative/operation_dialogs/format_text/mod.rs",
         "modal:TITLE",
     ),
+    // The message about a fault stops the table of the model states (#4429).
+    ("declarative/model_state_table/messages.rs", "modal:TITLE"),
     // The message about a refused size or width stops that editor (#4429).
     (
         "declarative/operation_dialogs/format_text/letter_tools.rs",

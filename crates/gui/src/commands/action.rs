@@ -130,6 +130,11 @@ pub enum GuiShellAction {
         kind: GuiPartAssetKind,
         id: String,
     },
+    /// A change of the table of the model states, or a check of it.
+    ModelStateTable {
+        document: u64,
+        request: crate::GuiModelStateTableRequest,
+    },
     OpenClearBodyAppearance {
         document: u64,
     },

@@ -17,9 +17,9 @@ pub(super) fn offers(action: &Action, state: &GuiCommandState) -> Option<bool> {
         | Action::BrowserChoice { document, .. }
         | Action::SetBodyAppearance { document, .. } => takes_edits(state, *document),
         Action::UpdateBodyProperties { document, .. } => in_front(state, *document),
-        Action::AssignPartAsset { document, .. } | Action::OpenClearBodyAppearance { document } => {
-            takes_edits(state, *document) && in_part
-        }
+        Action::AssignPartAsset { document, .. }
+        | Action::ModelStateTable { document, .. }
+        | Action::OpenClearBodyAppearance { document } => takes_edits(state, *document) && in_part,
         Action::UpdatePart => is_type(state, DOCUMENT_PART) && idle,
         Action::Appearance(GuiAppearanceAction::OpenBrowser) => in_part,
         Action::Appearance(_) => state.appearance.is_some(),

@@ -19,6 +19,9 @@ pub(super) struct ValueField {
     takes_focus: bool,
 }
 
+/// Room for the letters that a user writes or pastes in one frame.
+pub(super) const FIELD_ROOM: usize = 128;
+
 impl ValueField {
     /// Draw the field; the answer is a value that the user typed.
     pub(super) fn draw(&mut self, ui: &Ui, name: &str, shown: &str) -> Option<String> {
@@ -28,6 +31,8 @@ impl ValueField {
         if std::mem::take(&mut self.takes_focus) {
             ui.set_keyboard_focus_here();
         }
+        // The field drops the letters of one frame that have no room in the buffer.
+        self.buffer.reserve(FIELD_ROOM);
         let label = format!("##format-{name}");
         ui.input_text(label, &mut self.buffer)
             .auto_select_all(true)

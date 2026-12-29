@@ -51,7 +51,7 @@ mod marking_commands;
 pub(crate) mod measure_panel;
 pub mod model_browser;
 pub(crate) mod model_pick_cue;
-pub(crate) mod model_state_table_dialog;
+pub(crate) mod model_state_table;
 pub mod operation_dialogs;
 mod overlay_colors;
 pub mod panel_presets;
@@ -104,6 +104,7 @@ pub use in_place_return::GuiInPlaceReturns;
 pub use line_choice::GuiLineChoice;
 pub use marking_commands::marking_commands;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
+pub use model_state_table::{GuiModelStateTable, GuiModelStateTableRequest};
 pub use operation_dialogs::appearance::{
     GuiAppearanceAction, GuiAppearanceBrowser, GuiAppearanceEditor, GuiAppearanceWindows,
     GuiSaveAnswer, GuiTextureEditor,

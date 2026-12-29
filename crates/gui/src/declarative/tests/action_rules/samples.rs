@@ -274,6 +274,10 @@ fn bodies() -> Vec<GuiShellAction> {
                 kind: GuiPartAssetKind::Material,
                 id: "steel".into(),
             },
+            GuiShellAction::ModelStateTable {
+                document,
+                request: crate::GuiModelStateTableRequest::Verify(Box::default()),
+            },
             GuiShellAction::OpenClearBodyAppearance { document },
             GuiShellAction::SetBodyAppearance {
                 document,

@@ -113,10 +113,12 @@ pub(super) const RULES: &str = "\
 ....#......... BrowserChoice
 .###.######### UpdateBodyProperties
 .#.#.#...#.... AssignPartAsset
+.#.#.#...#.... ModelStateTable
 .#.#.#...#.... OpenClearBodyAppearance
 .#.#.##.###.## SetBodyAppearance
 ....#......... UpdateBodyProperties
 ....#......... AssignPartAsset
+....#......... ModelStateTable
 ....#......... OpenClearBodyAppearance
 ....#......... SetBodyAppearance
 .#####...#.... Appearance

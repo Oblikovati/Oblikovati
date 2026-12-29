@@ -165,6 +165,8 @@ pub struct GuiCommandState {
     pub drawing_prompt: Option<crate::GuiDrawingPrompt>,
     /// The text of a note or of a caption that the user edits.
     pub text_editor: Option<crate::GuiTextEditor>,
+    /// The table of the model states of the part in front, with the last check of an edited table.
+    pub model_state_table: Option<std::sync::Arc<crate::GuiModelStateTable>>,
     /// The format of that text when it is a text of a sketch; a note has none.
     pub sketch_text: Option<crate::GuiSketchTextControls>,
     /// The panel of a base view waits for the file of its model.

@@ -73,6 +73,7 @@ fn assert_exhaustive(action: &Action) {
         | Action::BrowserChoice { .. }
         | Action::UpdateBodyProperties { .. }
         | Action::AssignPartAsset { .. }
+        | Action::ModelStateTable { .. }
         | Action::OpenClearBodyAppearance { .. }
         | Action::SetBodyAppearance { .. }
         | Action::OpenOffsetPlane

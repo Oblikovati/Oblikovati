@@ -76,6 +76,7 @@ impl PresetUi {
         if std::mem::take(&mut naming.takes_focus) {
             ui.set_keyboard_focus_here();
         }
+        naming.name.reserve(super::value_field::FIELD_ROOM);
         let field = ui.input_text("##preset-name", &mut naming.name);
         let entered = field.auto_select_all(true).enter_returns_true(true).build();
         ui.tell_field("Preset Name", &naming.name);
