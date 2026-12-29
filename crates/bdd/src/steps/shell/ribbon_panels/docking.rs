@@ -313,7 +313,10 @@ fn ribbon_stays_left(world: &mut BddWorld) {
 fn sketch_is_edited(world: &mut BddWorld) {
     let file = "fixtures/cad/planar-sketch-empty-xy.opd";
     crate::steps::shell::shared::open_fixture_live(world, file);
-    establish_claims(world, vec![Claim::Dock(Dock::Top)]);
+    establish_claims(
+        world,
+        vec![Claim::Dock(Dock::Top), Claim::Display(Display::Full)],
+    );
     edit_sketch(world, 0);
     assert_sketch_environment(world);
 }

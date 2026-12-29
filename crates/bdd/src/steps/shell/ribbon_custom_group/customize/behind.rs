@@ -51,7 +51,14 @@ fn sketch_goes_on(world: &mut BddWorld) {
 #[then("the sketch remains in edit mode")]
 fn sketch_is_unchanged(world: &mut BddWorld) {
     assert_sketch_unchanged(world);
-    let _ = eventually("sketch edit", || control(world, "button", "Finish Sketch"));
+    let _ = eventually("sketch edit", || {
+        control(world, "button", "Finish Sketch").or_else(|_| {
+            let tab = control(world, "tab", "Sketch")?;
+            tab.checked
+                .then_some(tab)
+                .ok_or_else(|| "expected active Sketch tab while ribbon is minimized".into())
+        })
+    });
 }
 
 #[then("no command is added to the custom panel")]

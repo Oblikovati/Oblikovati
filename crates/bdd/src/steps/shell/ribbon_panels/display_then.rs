@@ -18,7 +18,6 @@ use cucumber::{gherkin::Step, then};
 #[then("the Home workspace is displayed")]
 #[then("the Home-context Tools commands appear temporarily")]
 #[then("the Manage tab remains active")]
-#[then("the Measure panel remains open")]
 #[then("the Options commands appear in a temporary panel below the buttons")]
 #[then("the Sketch command groups appear temporarily beneath the tabs")]
 #[then("the Sketch tab is selected while the ribbon remains minimized to tabs")]
@@ -95,4 +94,9 @@ use cucumber::{gherkin::Step, then};
 #[then("the temporary command groups close")]
 fn ribbon_is(world: &mut BddWorld, step: &Step) {
     super::checks::check_step(world, step);
+}
+
+#[then("the Measure panel remains open")]
+fn measure_panel_remains_open(world: &mut BddWorld) {
+    crate::steps::expect::panel_open(world, &["Measure"], true);
 }

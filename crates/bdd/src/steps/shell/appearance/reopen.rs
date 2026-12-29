@@ -56,7 +56,37 @@ fn row_facts(world: &mut BddWorld) {
 
 #[then("the library results report no match")]
 fn no_library_row(world: &mut BddWorld) {
-    windows::control(world, BROWSER, "label", BLANK);
+    crate::steps::shell::live_controls::eventually("empty library search results", || {
+        let part = form::part_of(&nodes(world), BROWSER);
+        let has_empty_label = part.iter().any(|node| {
+            node.role == "label"
+                && (node.name == BLANK
+                    || (node.name.starts_with("Library Appearances:")
+                        && node.name.contains("not found")))
+        });
+        if !has_empty_label {
+            let labels: Vec<&str> = part
+                .iter()
+                .filter(|node| node.role == "label")
+                .map(|node| node.name.as_str())
+                .collect();
+            return Err(format!(
+                "expected empty Library Appearances status label in {BROWSER}, got {labels:?}"
+            ));
+        }
+        let library_rows: Vec<&str> = part
+            .iter()
+            .skip_while(|node| node.name != "Library Appearances")
+            .filter(|node| node.role == "list item" && node.name != "Library")
+            .map(|node| node.name.as_str())
+            .collect();
+        if !library_rows.is_empty() {
+            return Err(format!(
+                "expected no library rows under Library Appearances, got {library_rows:?}"
+            ));
+        }
+        Ok(())
+    });
 }
 
 /// The document rows are above the title of the library list.

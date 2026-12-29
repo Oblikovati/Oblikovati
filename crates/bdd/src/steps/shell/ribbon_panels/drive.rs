@@ -269,8 +269,9 @@ pub(crate) fn face_of_block(world: &BddWorld) -> [i16; 2] {
 
 /// A click in the free part of the view, away from the model and from each open list.
 pub(crate) fn click_free_space(world: &mut BddWorld) {
-    let window = world.shell.os_window.as_ref().expect("main window");
-    let [x, y, width, height] = window.bounds;
+    let [x, y, width, height] = world
+        .window_bounds()
+        .unwrap_or_else(|_| world.shell.os_window.as_ref().expect("main window").bounds);
     let free = [x + width * 9 / 10, y + height * 8 / 10];
     world
         .click_at(free)
