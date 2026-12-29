@@ -72,15 +72,17 @@ fn ruled_spec(
     raw: &Value,
 ) -> Result<RuledSpec, DomainError> {
     let distance = eval_length_expr(doc, &args.distance, "ruledSurface.distance")?;
-    if distance <= 0.0 {
+    if !distance.is_finite() || distance == 0.0 {
         let subject = format!("ruledSurface.distance {:?}", args.distance);
-        return Err(wire_err(subject, "positive finite distance"));
+        return Err(wire_err(subject, "a finite distance that is not zero"));
     }
+    // A recipe holds a length and a side: a negative distance is the length on the other side.
+    let flip = args.flip != (distance < 0.0);
     Ok(RuledSpec {
         ruling: ruling(args)?,
-        distance,
+        distance: distance.abs(),
         draft_deg: draft_degrees(doc, &args.draft_angle)?,
-        flip: args.flip,
+        flip,
         automatic_edge_chain: raw["automaticEdgeChain"].as_bool().unwrap_or(false),
     })
 }

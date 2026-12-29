@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Surfaces that read the evaluated geometry of other bodies (#4432).
-use super::test_args_fixture::{Fixture, fixture};
+use super::test_args_fixture::{Fixture, chosen, fixture, selected, typed};
 use crate::{
     feature::{FeatureEvaluationStatus, FeatureHealthRecord, FeatureId},
+    features::PartFeatureKind as Kind,
     tolerances::COARSE_SOLVER_TOL,
     vec3,
 };
@@ -97,6 +98,30 @@ fn middles(part: &mut Fixture, feature: FeatureId) -> Vec<[f64; 3]> {
         [at[0], at[1], at[2]]
     };
     keys.iter().map(middle).collect()
+}
+
+fn count_at(points: &[[f64; 3]], place: [f64; 3]) -> usize {
+    let is_there = |point: &&[f64; 3]| vec3::dist(**point, place) < COARSE_SOLVER_TOL;
+    points.iter().filter(is_there).count()
+}
+
+#[test]
+fn a_negative_ruled_distance_goes_to_the_other_side() {
+    let mut part = fixture();
+    part.add_surface(0.0, 0.0);
+    let edge = part.edge([3.0, 6.0, 0.0]);
+    let base = |distance: &str| {
+        [
+            ("edges", selected([&edge])),
+            ("type", chosen("Sweep")),
+            ("direction", selected(["origin/axis/z"])),
+            ("distance", typed(distance)),
+        ]
+    };
+    part.panel(Kind::RuledSurface, &base("-20 mm"));
+    let wall = newest(&part);
+    assert_eq!(count_at(&middles(&mut part, wall), [3.0, 6.0, -2.0]), 1);
+    part.assert_panel_refused(Kind::RuledSurface, &base("0 mm"), "not zero");
 }
 
 #[test]
