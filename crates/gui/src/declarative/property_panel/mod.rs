@@ -121,6 +121,8 @@ pub struct GenericPropertyPanel {
     list_fields: std::collections::BTreeSet<String>,
     /// Mini-toolbar option toggles (Pin Mini-toolbar Position, Auto Fade).
     toolbar_options: [bool; 2],
+    /// When true, Enter applies a field edit without emitting `Confirm` to finish the command.
+    disable_single_enter: bool,
     /// Whether an inline table text cell was actively being edited in the last rendered frame.
     table_cell_active: bool,
 }
@@ -455,6 +457,7 @@ impl GenericPropertyPanel {
             &mut self.preview,
             &mut self.presets,
             &mut self.toolbar_options,
+            &mut self.disable_single_enter,
         );
         pages::draw_panel_chrome(ui, spec, c, events);
         self.draw_spec_body(ui, custom_drawer, events);
@@ -470,13 +473,11 @@ impl GenericPropertyPanel {
             return;
         };
         table::reset_frame_cell_active();
-        PropertyPanelRenderer::draw_spec(
-            ui,
-            spec,
-            &mut self.active_selector,
-            custom_drawer,
-            events,
-        );
+        let sel = &mut self.active_selector;
+        PropertyPanelRenderer::draw_spec(ui, spec, sel, custom_drawer, events);
+        if self.disable_single_enter {
+            events.retain(|event| *event != PropertyPanelEvent::Confirm);
+        }
         inputs::set_pending_focus(None);
         self.sync_table_cell_active(ui);
     }

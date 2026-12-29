@@ -2,6 +2,10 @@
 use super::*;
 use crate::accessible_controls::AccessibleControls;
 
+fn is_datum_kind(kind: &str) -> bool {
+    matches!(kind, "Work Plane" | "Work Axis" | "Work Point" | "UCS")
+}
+
 pub(super) fn datum_visibility_menu_item(
     ui: &imgui::Ui,
     state: &crate::GuiCommandState,
@@ -9,7 +13,7 @@ pub(super) fn datum_visibility_menu_item(
     feature: &GuiBrowserFeature,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    if !matches!(feature.kind, "Work Plane" | "Work Axis" | "Work Point") {
+    if !is_datum_kind(feature.kind) {
         return;
     }
     let visible = !browser.hidden_datums.contains(&feature.id);
