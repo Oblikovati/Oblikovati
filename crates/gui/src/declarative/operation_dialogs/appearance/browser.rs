@@ -49,14 +49,17 @@ impl AppearanceBrowserUi {
         browser: &GuiAppearanceBrowser,
         has_selection: bool,
         asked: &mut Vec<Ask>,
-    ) {
+    ) -> Option<(String, String)> {
         Self::fit_dockable(ui, WINDOW, POSITION, SIZE);
         let mut is_open = true;
-        Self::dockable_window(ui, WINDOW, &mut is_open)
-            .build(|| self.draw_browser_body(ui, windows, browser, has_selection, asked));
+        let mut open_material = None;
+        Self::dockable_window(ui, WINDOW, &mut is_open).build(|| {
+            open_material = self.draw_browser_body(ui, windows, browser, has_selection, asked);
+        });
         if !is_open {
             asked.push(Ask::CloseBrowser);
         }
+        open_material
     }
 
     fn draw_browser_body(
@@ -66,12 +69,13 @@ impl AppearanceBrowserUi {
         browser: &GuiAppearanceBrowser,
         has_selection: bool,
         asked: &mut Vec<Ask>,
-    ) {
+    ) -> Option<(String, String)> {
         self.draw_search_row(ui);
         self.draw_action_row(ui, windows, asked);
         let half = ui.content_region_avail()[1] / 2.;
-        self.document_list(ui, browser, (half, has_selection), asked);
+        let open_material = self.document_list(ui, browser, (half, has_selection), asked);
         self.library_list(ui, browser, has_selection, asked);
+        open_material
     }
 
     fn draw_search_row(&mut self, ui: &Ui) {
@@ -127,19 +131,36 @@ impl AppearanceBrowserUi {
         browser: &GuiAppearanceBrowser,
         (height, has_selection): (f32, bool),
         asked: &mut Vec<Ask>,
-    ) {
+    ) -> Option<(String, String)> {
         let all_doc = merged_document_rows(&browser.document, &self.extra_document);
         let known = matching(&all_doc, &self.search);
         title(ui, "Document Appearances", &known, &self.search);
         let h = record_doc_region_height(ui, all_doc.len() <= 1, height);
-        if crate::widget_abi::scroll_region(ui, "##document-list", [0., h]).visible {
-            if self.doc_list_view {
-                ui.plain_text("Name   Type   Category");
-            }
-            for item in known {
-                draw_document_row(ui, item, item.id == browser.selected, has_selection, asked);
+        let region = crate::widget_abi::scroll_region(ui, "##document-list", [0., h]);
+        region
+            .visible
+            .then(|| self.draw_document_rows(ui, &known, &browser.selected, has_selection, asked))
+            .flatten()
+    }
+
+    fn draw_document_rows(
+        &self,
+        ui: &Ui,
+        known: &[&AppearanceRow],
+        selected_id: &str,
+        has_selection: bool,
+        asked: &mut Vec<Ask>,
+    ) -> Option<(String, String)> {
+        if self.doc_list_view {
+            ui.plain_text("Name   Type   Category");
+        }
+        let mut open_material = None;
+        for item in known {
+            if draw_document_row(ui, item, item.id == selected_id, has_selection, asked) {
+                open_material = Some((item.id.clone(), item.name.clone()));
             }
         }
+        open_material
     }
 
     /// The libraries have hundreds of rows, thus only those that show are drawn.
@@ -348,7 +369,7 @@ fn draw_document_row(
     selected: bool,
     has_selection: bool,
     asked: &mut Vec<Ask>,
-) {
+) -> bool {
     let _scope = ui.push_id(&item.id);
     match row(ui, item, selected) {
         RowPress::Menu => ui.open_popup(ROW_MENU),
@@ -356,6 +377,7 @@ fn draw_document_row(
         RowPress::Nothing => {}
     }
     row_menu(ui, item, has_selection, asked);
+    selected && super::material_editor::edit_row_button(ui)
 }
 
 fn push_choose(ui: &Ui, item: &AppearanceRow, asked: &mut Vec<Ask>) {
