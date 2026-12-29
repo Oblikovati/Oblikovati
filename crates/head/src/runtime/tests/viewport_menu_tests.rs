@@ -343,8 +343,16 @@ fn interpolation_spline_curve_and_fit_point_context_menus_expose_and_apply_splin
     let interp_labels: Vec<String> = rt.sketch_item_rows().into_iter().map(|r| r.label).collect();
     assert!(interp_labels.contains(&"Close Spline".to_owned()));
 
-    // Control Vertex Spline tool opens with the "Select first point" status prompt.
+    // Control Vertex Spline tool opens with the "Select first point" status prompt
+    // and right-click opens the creation menu with Point Snaps and checked Autoproject.
     rt.start_command("Sketch.Spline.ControlVertex")
         .expect("start CV spline");
     assert_eq!(rt.status_message(), "Select first point");
+    let create_rows = rt.spline_create_rows();
+    assert!(create_rows.iter().any(|r| r.label == "Point Snaps"));
+    assert!(
+        create_rows
+            .iter()
+            .any(|r| r.label == "Autoproject" && r.checked)
+    );
 }

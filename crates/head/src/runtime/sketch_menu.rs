@@ -22,6 +22,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.open_measure_menu(position)
             || self.open_line_menu(position)
             || self.open_trim_menu(position)
+            || self.open_spline_create_menu(position)
             || !self.marks_take_the_mouse()
         {
             return;
@@ -101,6 +102,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 row: row(label, GuiShellAction::Command("Tool.Cancel")),
             })
             .into()
+    }
+
+    pub(super) fn spline_tool_is_active(&self) -> bool {
+        matches!(
+            self.active_sketch_tool().as_deref(),
+            Some("Sketch.Spline" | "Sketch.Spline.ControlVertex")
+        )
+    }
+
+    fn open_spline_create_menu(&mut self, position: [i32; 2]) -> bool {
+        if !self.spline_tool_is_active() || self.pixel_is_over_ui(position) {
+            return false;
+        }
+        self.frame.viewport_menu.show(OpenMenu::SplineCreate, None);
+        true
+    }
+
+    pub(super) fn spline_create_rows(&self) -> Vec<GuiViewportMenuRow> {
+        let autoproject = !self.frame.sketch_input.autoproject_disabled;
+        vec![
+            row("Point Snaps", GuiShellAction::Command("Sketch.Options")),
+            GuiViewportMenuRow {
+                checked: autoproject,
+                ..row(
+                    "Autoproject",
+                    GuiShellAction::Command("Sketch.ToggleAutoProject"),
+                )
+            },
+            row("Cancel (ESC)", GuiShellAction::Command("Tool.Cancel")),
+        ]
     }
 
     pub(super) fn trim_rows(&self) -> Vec<GuiViewportMenuRow> {

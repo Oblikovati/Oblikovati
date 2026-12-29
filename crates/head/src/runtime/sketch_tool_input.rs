@@ -72,10 +72,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// A relation mark is drawn on the model, thus it does not take a click from a tool.
     fn widget_covers(&self, position: [i32; 2]) -> bool {
-        let active_tool = self.active_sketch_tool().is_some();
+        let region_pick = self.active_sketch_tool().as_deref() == Some("Sketch.RegionProperties");
         let is_mark = |bounds| {
             let mut marks = self.frame.marks.shown.iter();
-            marks.any(|mark| (active_tool || !mark.dimension) && mark.bounds == bounds)
+            marks.any(|mark| (region_pick || !mark.dimension) && mark.bounds == bounds)
         };
         let mut widgets = self.frame.accessible_widgets.iter();
         widgets.any(|widget| {
