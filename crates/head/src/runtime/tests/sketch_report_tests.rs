@@ -190,3 +190,47 @@ fn triad_reset_during_sketch_move_preserves_move_prompt() {
     assert_eq!(rt.status_message(), "Select sketch geometry to move");
     assert!(rt.sketch_triad().is_some());
 }
+
+#[test]
+fn placed_sketch_block_instances_appear_as_browser_rows() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let line = json!({
+        "sketchIndex": 0,
+        "kind": "line",
+        "points": [[0.0, 0.0], [10.0, 0.0]]
+    });
+    let added: serde_json::Value =
+        serde_json::from_slice(&rt.call_wire("sketch.addEntity", &line.to_string()).unwrap())
+            .unwrap();
+    let eid = added["id"].as_u64().unwrap();
+    let def = json!({
+        "name": "Block1",
+        "sourceSketchIndex": 0,
+        "entityRefs": [eid.to_string()]
+    });
+    rt.call_wire("sketch.createBlockDefinition", &def.to_string())
+        .unwrap();
+    for x in [0.0, 5.0] {
+        let place = json!({
+            "sketchIndex": 0,
+            "definition": "Block1",
+            "position": [x, 0.0]
+        });
+        rt.call_wire("sketch.addBlockInstance", &place.to_string())
+            .unwrap();
+    }
+    rt.sync_display_from_workspace().unwrap();
+    let names: Vec<String> = rt
+        .build_frame_commands()
+        .browser
+        .expect("browser")
+        .sketches
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
+    assert!(
+        names.iter().any(|n| n == "Block1:1") && names.iter().any(|n| n == "Block1:2"),
+        "expected Block1:1 and Block1:2 in browser sketch rows, got {names:?}"
+    );
+}
