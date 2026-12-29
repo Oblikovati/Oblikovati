@@ -100,6 +100,20 @@ pub(super) fn reports(world: &BddWorld, expected: &[&str]) {
     }
 }
 
+/// The panel must have the row `expected` `count` times, such as the same length of two curves.
+///
+/// # Example
+/// `measure_tool::reports_times(world, "Length 10.000 mm", 2)`
+pub(super) fn reports_times(world: &BddWorld, expected: &str, count: usize) {
+    let found = || rows(world).iter().filter(|row| *row == expected).count();
+    let complete = wait_for(PANEL_TIME, || (found() == count).then_some(()));
+    assert!(
+        complete.is_some(),
+        "Measure: expected {expected:?} {count} time(s), found {:?}",
+        rows(world)
+    );
+}
+
 /// Press Done, and wait until the panel is away.
 ///
 /// # Example

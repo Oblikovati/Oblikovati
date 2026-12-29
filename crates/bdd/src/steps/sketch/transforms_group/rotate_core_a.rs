@@ -1,72 +1,77 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for 2D Sketch rotate (core_steps part a) (#4306).
+//! Steps of Rotate on a circle and on a line in the live window (rotate-01 to rotate-05) (#4430).
 
-use super::ops;
-use crate::steps::expect;
-use crate::steps::sketch::assertions;
-use crate::world::BddWorld;
+use super::{ops, rotate_picks, rotate_state, rotate_tool};
+use crate::{steps::expect, world::BddWorld};
 use cucumber::{given, then, when};
 
 #[given("the circle is selected in Rotate with the sketch origin as center")]
 fn circle_selected_origin_center(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Rotate");
+    rotate_tool::open(world);
+    rotate_picks::circle_about_origin(world);
+    rotate_tool::is_at_zero(world);
 }
 
 #[when("angle digits 9 and 0 are entered separately")]
 fn enter_angle_9_0(world: &mut BddWorld) {
-    ops::run_transform(world, "rotate", [0.0, 0.0], "45 deg");
+    rotate_tool::enter_angle(world, &["9", "0"]);
 }
 
 #[then("a rotated preview is visible")]
 fn rotated_preview_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    rotate_tool::preview_is_at(world, 90.0);
 }
 
 #[when("Apply is clicked with Copy unchecked")]
 fn apply_with_copy_unchecked(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    expect::widget_checked(world, &["Copy"], false);
+    rotate_tool::apply(world);
 }
 
 #[then("the circle is visibly displaced from its prior position")]
 fn circle_displaced(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    rotate_state::is_turned(world, 90.0);
 }
 
 #[then("Angle clears while Rotate stays open")]
 fn angle_clears_rotate_open(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    rotate_tool::is_blank(world);
 }
 
 #[then("Rotate closes")]
 fn rotate_closes(world: &mut BddWorld) {
-    expect::panel_open(world, &["Rotate"], false);
+    expect::dialog_absent(world, rotate_tool::PANEL);
 }
 
 #[given("the standalone line is selected in Rotate with Copy off and the sketch origin as center")]
 fn standalone_line_selected_origin(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    rotate_tool::open(world);
+    rotate_tool::set_option(world, "Copy", false);
+    rotate_picks::source_about_origin(world);
 }
 
 #[when("angle digits 3, 6 and 0 are entered separately")]
+#[when("enter Angle digits 3, 6 and 0 separately")]
 fn enter_angle_3_6_0(world: &mut BddWorld) {
-    ops::run_transform(world, "rotate", [0.0, 0.0], "45 deg");
+    rotate_tool::enter_angle(world, &["3", "6", "0"]);
 }
 
 #[then("360 is red and Apply is disabled")]
 #[then("the final 360 text is red and Apply is disabled")]
 fn angle_360_red_apply_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "text", 1);
+    rotate_tool::refuses(world, "360");
 }
 
 #[then("clicking disabled Apply leaves the dialog in place without a popup")]
 fn clicking_disabled_apply_noop(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    ops::click_ui(world, "Apply");
+    rotate_tool::stays_without_message(world, "360");
 }
 
 #[when("the entire field is replaced with 0")]
 #[when("the user replace the entire Angle field with 0")]
 fn replace_angle_with_0(world: &mut BddWorld) {
-    ops::run_transform(world, "rotate", [0.0, 0.0], "45 deg");
+    rotate_tool::replace_angle(world, "0");
 }
 
 #[then("Apply becomes enabled")]
@@ -75,92 +80,102 @@ fn apply_becomes_enabled(world: &mut BddWorld) {
 }
 
 #[then("the value is normal and Apply is enabled")]
-fn apply_becomes_enabled_2(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+fn zero_is_normal(world: &mut BddWorld) {
+    rotate_tool::is_at_zero(world);
+    expect::normal_text(world, rotate_tool::ANGLE);
 }
 
 #[then("applying zero clears Angle without visible line displacement")]
 fn apply_zero_no_displacement(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    rotate_tool::apply(world);
+    rotate_tool::is_blank(world);
+    rotate_state::is_at(world, 0);
 }
 
 #[given(
     "the user has applied a 90-degree copy of the diagonal about the sketch origin and closed Rotate"
 )]
 fn applied_90_copy_diagonal(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    rotate_picks::copy_quarter_turn(world, false);
 }
 
 #[given("Rotate is reopened with the source diagonal and origin center selected")]
 fn rotate_reopened_source_diagonal(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Rotate");
+    rotate_tool::open(world);
+    rotate_picks::source_about_origin(world);
 }
 
 #[when("angle digits 4 and 5 are entered without clicking Apply")]
+#[when("enter 4 followed by 5 in Angle")]
 fn enter_angle_4_5(world: &mut BddWorld) {
-    ops::run_transform(world, "rotate", [0.0, 0.0], "45 deg");
+    rotate_tool::enter_angle(world, &["4", "5"]);
 }
 
 #[then("a changed rotation preview appears")]
 #[then("a distinct purple rotation preview appears")]
 fn changed_rotation_preview_appears(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    rotate_tool::preview_is_at(world, 45.0);
 }
 
 #[then("the preview disappears and the source and earlier copy retain their visible positions")]
 fn preview_disappears_source_and_copy_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    rotate_tool::preview_is_drawn(world, 45.0, false);
+    rotate_state::is_at(world, 0);
 }
 
 #[given(
     "the user rotated the circle 90 degrees about the sketch origin with Copy off, applied the change and clicked Done"
 )]
 fn rotated_circle_90_done(world: &mut BddWorld) {
-    ops::run_transform(world, "rotate", [0.0, 0.0], "90 deg");
+    rotate_tool::open(world);
+    rotate_tool::set_option(world, "Copy", false);
+    rotate_picks::circle_about_origin(world);
+    rotate_tool::enter_angle(world, &["9", "0"]);
+    rotate_tool::apply(world);
+    rotate_state::is_turned(world, 90.0);
+    rotate_tool::finish(world);
 }
 
 #[then("the circle returns to its previous visible position")]
 fn circle_returns_previous(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    rotate_state::is_at(world, 1);
 }
 
 #[then("the circle returns to its rotated visible position")]
 fn circle_returns_rotated(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    rotate_state::is_at(world, 0);
 }
 
 #[given("the sketch contains an unselected circle")]
 fn sketch_has_unselected_circle(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::assert_entity_kind_count(world, "circle", 1);
+    expect::selected(world, 0);
 }
 
 #[when("Rotate is opened with no geometry selected")]
 fn rotate_opened_no_geometry(world: &mut BddWorld) {
-    ops::run_transform(world, "rotate", [0.0, 0.0], "45 deg");
+    rotate_tool::open(world);
 }
 
 #[then("Precise Input, Copy and Optimize for Single Selection are unchecked")]
 fn rotate_three_checkboxes_unchecked(world: &mut BddWorld) {
-    expect::widget_checked(
-        world,
-        &["Precise Input", "Copy", "Optimize for Single Selection"],
-        false,
-    );
+    let options = [rotate_tool::PRECISE, "Copy", rotate_tool::OPTIMIZE];
+    expect::widget_checked(world, &options, false);
 }
 
 #[then("Angle is blank and Apply is disabled before the required selections")]
 #[then("Angle is blank and Apply is disabled")]
 fn angle_blank_apply_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    rotate_tool::is_blank(world);
 }
 
 #[when("geometry and a center are selected")]
 fn geometry_and_center_selected(world: &mut BddWorld) {
-    ops::run_transform(world, "rotate", [0.0, 0.0], "45 deg");
+    rotate_picks::circle_about_origin(world);
 }
 
 #[then("Angle shows selected zero and Apply becomes available")]
 #[then("Angle shows selected zero and Apply is enabled")]
 fn angle_shows_selected_zero_apply_enabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    rotate_tool::is_at_zero(world);
 }
