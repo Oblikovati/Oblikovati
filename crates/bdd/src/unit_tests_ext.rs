@@ -161,23 +161,31 @@ fn bdd_world_widget_helpers_fail_closed_without_process_and_validate_bounds() {
     assert!(widget_center(&missing, "Hidden").is_err());
 }
 
-/// Regression for PR #4372 review: `when_start_tool` binds supported curve tools while leaving
-/// unimplemented commands unbound (never hidden behind panicking stubs).
+/// Regression for PR #4372 review: `when_start_tool` has no panicking stub for a tool. It also
+/// binds the tools that the application does not have, because it looks for the live command and
+/// tells that the command is missing (#4405).
 #[test]
-fn surfacing_start_tool_binds_supported_curve_commands_and_leaves_stubs_unbound() {
+fn surfacing_start_tool_binds_present_and_missing_curve_commands() {
     use crate::step_bindings::evaluate_step_bindings;
     let tmp = tempfile::tempdir().unwrap();
     let ok_tools = ["New CV Curve", "New Edit Point Curve"];
-    let un_tools = ["New Sketch Curve", "Check Model", "Horizon", "Markup"];
+    let missing_tools = ["New Sketch Curve", "Check Model", "Horizon", "Markup"];
     let ok = evaluate_step_bindings(&[write_start_feature(tmp.path(), "ok.feature", &ok_tools)])
         .unwrap();
-    let un = evaluate_step_bindings(&[write_start_feature(tmp.path(), "un.feature", &un_tools)])
-        .unwrap();
+    let missing = write_start_feature(tmp.path(), "missing.feature", &missing_tools);
+    let missing = evaluate_step_bindings(&[missing]).unwrap();
     assert_eq!(
         (ok.step_count, ok.bound_steps, ok.ambiguous_steps),
         (2, 2, 0)
     );
-    assert_eq!((un.step_count, un.bound_steps), (4, 0));
+    assert_eq!(
+        (
+            missing.step_count,
+            missing.bound_steps,
+            missing.ambiguous_steps
+        ),
+        (4, 4, 0)
+    );
 }
 
 fn write_start_feature(dir: &std::path::Path, name: &str, tools: &[&str]) -> std::path::PathBuf {

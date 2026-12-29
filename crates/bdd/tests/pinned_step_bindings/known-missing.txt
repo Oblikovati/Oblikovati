@@ -136,10 +136,6 @@ Then the viewport shows the section outlines and the loft preview
 Then two section condition rows use the same 3D sketch name
 When Asymmetric is selected with distances 8 mm and 4 mm and OK is clicked
 When Cancel is clicked in the error dialog
-When I start Check Model
-When I start Horizon
-When I start Markup
-When I start New Sketch Curve
 When the output-type icon is clicked
 When the reference piston is replayed from demo/motor/scripts/sw_dump.json and demo/motor/scripts/sw_endrefs.json without depth search or volume calibration via demo/motor/scripts/build_piston.py --check
 When the user accepts the extrusion
