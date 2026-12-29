@@ -18,6 +18,8 @@ pub(super) struct ModelSelection {
     whole_document: bool,
     /// Model position of the click that selected a face.
     face_point: Option<[f64; 3]>,
+    /// Viewport pixel of the click that selected a face, for the `"1. Face"` pick cue (#4429).
+    face_pixel: Option<[i32; 2]>,
     /// The row that stays marked after a click beside the model, as the place in the browser.
     last_component: Option<String>,
 }
@@ -44,6 +46,7 @@ impl ModelSelection {
         }
         self.whole_document = false;
         self.face_point = None;
+        self.face_pixel = None;
         self.last_component = None;
     }
 
@@ -149,6 +152,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn try_offer_row_to_active_tool(&mut self, row: &str) -> Option<Result<(), String>> {
+        if let Some(handled) = self.try_complete_replace_projection_row(row) {
+            return Some(handled);
+        }
         if self.section_view_awaits_plane()
             && let Some(handled) = self.try_pick_section_plane_row(row)
         {
@@ -241,7 +247,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn select_model_item(
+    pub(super) fn select_model_item(
         &mut self,
         item: String,
         pixel: [i32; 2],
@@ -253,10 +259,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let selection = self.model_selection();
         selection.click(item, mode);
         selection.face_point = point;
+        selection.face_pixel = is_face.then_some(pixel);
         if is_face && self.section_view_awaits_plane() {
             self.pick_section_plane_from_face(point);
         }
         Ok(())
+    }
+
+    pub(super) fn has_selected_face(&self) -> bool {
+        self.selected_model_items()
+            .iter()
+            .any(|it| ModelItem::of(it).is_own_face())
+    }
+
+    pub(super) fn selected_face_pixel(&self) -> Option<[i32; 2]> {
+        let selection = &self.frame.selection;
+        let is_active = selection.document == self.workspace.active_document_id();
+        selection
+            .face_pixel
+            .filter(|_| is_active && self.has_selected_face())
     }
 
     pub(super) fn selected_face_point(&self) -> Option<[f64; 3]> {

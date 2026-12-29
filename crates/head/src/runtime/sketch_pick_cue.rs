@@ -173,7 +173,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             active,
             list_open: pick.list_open,
         });
-        commands.sketch_pick_cue = planar.or_else(|| self.spatial_pick_cue());
+        commands.sketch_pick_cue = planar
+            .or_else(|| self.spatial_pick_cue())
+            .or_else(|| self.part_face_pick_cue());
+    }
+
+    /// Pick cue (`"1. Face"`) when a solid face is selected in part modeling (#4429).
+    fn part_face_pick_cue(&self) -> Option<GuiSketchPickCue> {
+        if !self.is_active_part() || self.active_sketch().is_some() {
+            return None;
+        }
+        let pixel = self.selected_face_pixel()?;
+        Some(GuiSketchPickCue {
+            pixel,
+            candidates: vec!["1. Face".into()],
+            active: 0,
+            list_open: false,
+        })
     }
 
     pub(super) fn use_sketch_pick_cue(&mut self, choice: GuiPickCueChoice) -> Result<(), String> {

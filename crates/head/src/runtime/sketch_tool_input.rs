@@ -179,6 +179,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.note_sketch_move_pick(point, radius);
             return;
         }
+        if self.try_complete_replace_projection_pick(point, radius) {
+            return;
+        }
         let Some(command) = self.active_sketch_tool() else {
             return;
         };

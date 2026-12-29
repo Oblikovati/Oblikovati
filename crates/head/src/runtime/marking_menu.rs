@@ -195,13 +195,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut rows: Vec<_> = configured
             .map(|command| self.command_row(menu.environment, command))
             .collect();
-        if overflow == MarkingMenuOverflow::Full && menu.environment == SKETCH_ENVIRONMENT {
-            rows.extend(self.sketch_menu_rows());
-        }
-        if overflow == MarkingMenuOverflow::Full && menu.environment == SKETCH3_D_ENVIRONMENT {
-            rows.extend(self.spatial_mark_rows());
+        if overflow == MarkingMenuOverflow::Full {
+            rows.extend(self.environment_extra_rows(menu.environment));
         }
         rows
+    }
+
+    fn environment_extra_rows(&self, environment: Environment) -> Vec<GuiViewportMenuRow> {
+        match environment {
+            BASE_ENVIRONMENT if self.has_selected_face() => self.part_face_menu_rows(),
+            SKETCH_ENVIRONMENT => self.sketch_menu_rows(),
+            SKETCH3_D_ENVIRONMENT => self.spatial_mark_rows(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Context menu rows added when a solid face is selected in part modeling (#4429).
+    fn part_face_menu_rows(&self) -> Vec<GuiViewportMenuRow> {
+        vec![
+            GuiViewportMenuRow::new("New Sketch", GuiShellAction::Command("Sketch.Start2D")),
+            GuiViewportMenuRow::new("Select Other...", GuiShellAction::OpenSelectionFilter),
+            GuiViewportMenuRow::new("Select Tangencies", GuiShellAction::OpenSelectionFilter),
+            GuiViewportMenuRow::new("Properties", GuiShellAction::OpenIProperties),
+            GuiViewportMenuRow::new("Export Face As...", GuiShellAction::Command("File.Export")),
+        ]
     }
 
     /// The row of a command that the user chose; a command without work in this version is gray.
