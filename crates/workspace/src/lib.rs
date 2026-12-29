@@ -84,6 +84,7 @@ mod workspace_io;
 mod workspace_keymap;
 mod workspace_line_chain;
 mod workspace_parameters;
+mod workspace_face_chain;
 mod workspace_pick;
 mod workspace_relationship_edit;
 mod workspace_relationships;

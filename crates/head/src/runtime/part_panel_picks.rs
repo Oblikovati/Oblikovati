@@ -19,7 +19,7 @@ pub(super) struct SelectorField {
     label: String,
     pub(super) kind: SelectorKind,
     least: usize,
-    most: Option<usize>,
+    pub(super) most: Option<usize>,
     count: usize,
 }
 
@@ -216,6 +216,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// status text.
     fn toggle_items(&mut self, field: &SelectorField, clicked: Vec<String>) -> String {
         let group = match self.with_edge_chain(field, clicked.clone()) {
+            Ok(group) => group,
+            Err(reason) => return reason,
+        };
+        let group = match self.with_face_chain(field, group) {
             Ok(group) => group,
             Err(reason) => return reason,
         };

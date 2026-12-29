@@ -10,6 +10,12 @@ use oblikovati_workspace::DocumentFiles;
 
 const MODE: &str = "select";
 const CHAIN: &str = "chain";
+const FACE_CHAIN_TOGGLES: [&str; 4] = [
+    "automatic_face_chain",
+    "auto_face_chain",
+    "auto_chain",
+    "chain_faces",
+];
 
 /// The edges that the user clicked, for the selection that the runtime stored last.
 #[derive(Default)]
@@ -56,6 +62,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(items);
         }
         let chain = self.workspace.edge_group(&items, "Chain", [0.0; 3]);
+        chain.map_err(|cause| cause.to_string())
+    }
+
+    /// Add the faces that continue `items` smoothly, when the panel asks for Automatic Face Chain.
+    pub(super) fn with_face_chain(
+        &mut self,
+        field: &SelectorField,
+        items: Vec<String>,
+    ) -> Result<Vec<String>, String> {
+        if field.kind != SelectorKind::Face || field.most == Some(1) || !self.face_chain_is_on() {
+            return Ok(items);
+        }
+        let chain = self.workspace.face_chain(&items);
         chain.map_err(|cause| cause.to_string())
     }
 
@@ -117,6 +136,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             control,
             Some(PanelControlSpec::Toggle { checked: true, .. })
         )
+    }
+
+    fn face_chain_is_on(&self) -> bool {
+        FACE_CHAIN_TOGGLES.iter().any(|id| {
+            matches!(
+                self.shown_control(id),
+                Some(PanelControlSpec::Toggle { checked: true, .. })
+            )
+        })
     }
 
     fn shown_control(&self, id: &str) -> Option<&PanelControlSpec> {
