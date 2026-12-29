@@ -9,6 +9,7 @@ use crate::feature::{
     part::PartFeatureDefinition, sketch_driven_pattern::SketchDrivenPatternBasePoint,
     ucs::UcsDefinition,
 };
+use oblikovati_api::wire::METHOD_WORK_FEATURES_SET_VISIBLE;
 use oblikovati_command_core::{PanelValue, SelectorKind};
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use serde_json::{Value, json};
@@ -282,6 +283,42 @@ fn a_ucs_is_drawn() {
     };
     assert_eq!([count(4), count(2), count(1)], [3, 3, 1], "{shown:?}");
     assert!(shown.iter().any(|(_, shape)| shape == &[[1.0, 2.0, 3.0]]));
+}
+
+/// Whether the view shows the frame that has the identity `id`.
+fn frame_is_shown(part: &mut Fixture, id: u64) -> bool {
+    let shape = part.eval.evaluate(&mut part.doc).unwrap();
+    let start = format!("ucs/{id}/");
+    let shown = shape.shown_datums(&part.doc);
+    shown.iter().any(|(name, _)| name.starts_with(&start))
+}
+
+#[test]
+fn the_visibility_request_hides_and_shows_a_ucs() {
+    let mut part = fixture();
+    let id = part.add("ucs", json!({}))["id"].as_u64().unwrap();
+    assert!(frame_is_shown(&mut part, id));
+    for (reference, visible) in [(format!("ucs/{id}"), false), ("UCS1".into(), true)] {
+        let request = json!({ "ref": reference, "visible": visible });
+        part.request(METHOD_WORK_FEATURES_SET_VISIBLE, &request)
+            .unwrap();
+        assert_eq!(frame_is_shown(&mut part, id), visible, "{reference}");
+    }
+    let wrong = json!({ "ref": format!("plane/{id}"), "visible": false });
+    let error = part.request(METHOD_WORK_FEATURES_SET_VISIBLE, &wrong);
+    assert!(error.unwrap_err().contains("work-plane"));
+}
+
+/// The recipe of an old file can hide the frame with its own flag.
+#[test]
+fn a_ucs_that_its_recipe_hides_can_be_shown() {
+    let mut part = fixture();
+    let hidden = UcsDefinition::new([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], None, false);
+    let hidden = PartFeatureDefinition::Ucs(Box::new(hidden.unwrap()));
+    let id = part.doc.append_feature("Frame", hidden).unwrap();
+    assert!(!frame_is_shown(&mut part, id.0));
+    part.doc.set_datum_visible(id, true).unwrap();
+    assert!(frame_is_shown(&mut part, id.0));
 }
 
 /// A point field takes the center; a plane field and an axis field have no use for the frame.
