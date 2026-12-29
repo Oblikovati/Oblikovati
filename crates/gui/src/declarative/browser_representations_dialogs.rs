@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! UI state, submenus, and modal dialogs for Part Design View & Model State representations (#4429).
 
+use super::model_state_table_dialog::{ModelStateTableDraft, ModelStateTableStore};
 use crate::accessible_controls::AccessibleControls;
 use crate::declarative::operation_dialogs::modal_frame::ModalFrame;
-use crate::declarative::view_models::part_views::{GuiModelStateMember, GuiPartDesignView};
+use crate::declarative::view_models::part_views::{
+    GuiModelStateMember, GuiModelStateMembers, GuiPartDesignView,
+};
 use crate::{GuiBrowserChoice, GuiShellAction};
 use imgui::{InputTextFlags, Key, StyleColor, Ui};
 use oblikovati_api::types::{PART_ANNOTATION_SCALE_AUTO, PartAnnotationScale};
@@ -73,6 +76,8 @@ pub(crate) struct RepresentationUiState {
     pub annotation_scale_dialog: Option<AnnotationScaleDialog>,
     pub model_state_expansion: Option<bool>,
     pub edit_scope_all: bool,
+    pub table_store: ModelStateTableStore,
+    pub table_dialog: Option<ModelStateTableDraft>,
 }
 
 impl RepresentationUiState {
@@ -88,6 +93,7 @@ impl RepresentationUiState {
     pub(crate) fn wants_text(&self) -> bool {
         self.inline_rename.is_some()
             || self.annotation_scale_dialog.is_some()
+            || self.table_dialog.is_some()
             || self.selected_view.is_some()
             || self.selected_state.is_some()
     }
@@ -100,7 +106,12 @@ impl RepresentationUiState {
             || self.pending_new_state.is_some()
             || self.duplicate_prompt.is_some()
             || self.annotation_scale_dialog.is_some()
+            || self.table_dialog.is_some()
             || self.model_state_expansion.is_some()
+    }
+
+    pub(crate) fn open_model_state_table(&mut self, states: &GuiModelStateMembers) {
+        self.table_dialog = Some(ModelStateTableDraft::open_from(&self.table_store, states));
     }
 
     pub(crate) fn start_inline_rename(
@@ -190,6 +201,11 @@ impl RepresentationUiState {
     pub(crate) fn dialogs(&mut self, ui: &Ui) {
         self.draw_duplicate_name_dialog(ui);
         self.draw_annotation_scale_dialog(ui);
+        super::model_state_table_dialog::step_model_state_table(
+            ui,
+            &mut self.table_dialog,
+            &mut self.table_store,
+        );
     }
 
     fn draw_duplicate_name_dialog(&mut self, ui: &Ui) {

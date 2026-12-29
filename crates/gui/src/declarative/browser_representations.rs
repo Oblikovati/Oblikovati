@@ -48,33 +48,13 @@ impl<'a> RepresentationRows<'a> {
         let local = self.ui_state.model_state_expansion.take();
         let branch = self.branch_with_id(&label, "Model State", false, local);
         self.model_state_branch_menu(states, active, actions);
-        self.draw_edit_scope_control(states);
+        let scope = &mut self.ui_state.edit_scope_all;
+        super::model_state_table_dialog::draw_edit_scope_control(self.ui, states, scope);
         if let Some(_branch) = branch {
             for member in states.list() {
                 let row = state_row(member, member.id == states.active_id);
                 self.row(&row, None, &[], &[], actions);
             }
-        }
-    }
-
-    fn draw_edit_scope_control(&mut self, states: &GuiModelStateMembers) {
-        if states.list().len() < 2 {
-            return;
-        }
-        self.ui.same_line();
-        if self
-            .ui
-            .small_toggle_button("Edit Scope###edit-scope", self.ui_state.edit_scope_all)
-        {
-            self.ui_state.edit_scope_all = !self.ui_state.edit_scope_all;
-        }
-        if self.ui.is_item_hovered() {
-            let tip = if self.ui_state.edit_scope_all {
-                "Edit Scope: All Members"
-            } else {
-                "Edit Scope: Single Member"
-            };
-            self.ui.tip_text(tip);
         }
     }
 
@@ -88,10 +68,13 @@ impl<'a> RepresentationRows<'a> {
             return;
         };
         self.new_model_state_submenu(states, active_name, actions);
+        let free = !self.state.transaction_open;
+        if crate::accessibility::menu_item_enabled(self.ui, "Edit Table", free) {
+            self.ui_state.open_model_state_table(states);
+        }
         if self.ui.menu_row("Expand All Children") {
             self.ui_state.model_state_expansion = Some(true);
-        }
-        if self.ui.menu_row("Collapse All Children") {
+        } else if self.ui.menu_row("Collapse All Children") {
             self.ui_state.model_state_expansion = Some(false);
         }
     }
