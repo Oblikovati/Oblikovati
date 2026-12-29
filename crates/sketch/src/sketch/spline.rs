@@ -4,6 +4,7 @@ use oblikovati_api::types::{
     SPLINE_FIT_CHORD, SPLINE_FIT_SMOOTH, SPLINE_FIT_SWEET, SplineFitMethod,
 };
 mod dimension;
+mod handle_place;
 mod owner;
 mod storage;
 mod variables;

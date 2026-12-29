@@ -65,7 +65,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch.SplineToggleHandle" => self.toggle_selected_spline_handle().map(|()| true),
             "Sketch.SplineHandleCurvature" => self.set_spline_handle_mode(1, "Curvature"),
             "Sketch.SplineHandleFlat" => self.set_spline_handle_mode(2, "Flat"),
-            "Sketch.SplineResetHandle" => self.set_spline_handle_mode(0, "Reset Handle"),
+            "Sketch.SplineResetHandle" => self.reset_selected_spline_handle().map(|()| true),
             "Sketch.SplineInsertPoint" => {
                 self.status_message = "Select point to insert".into();
                 Ok(true)
@@ -148,6 +148,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } else {
             "Deactivated spline handle".into()
         };
+        Ok(())
+    }
+
+    fn reset_selected_spline_handle(&mut self) -> Result<(), String> {
+        self.workspace
+            .reset_selected_spline_handle()
+            .map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
+        self.status_message = "Spline handle: Reset Handle".into();
         Ok(())
     }
 

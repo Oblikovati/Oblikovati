@@ -111,7 +111,10 @@ impl Sketch2D {
         &self.spline_handles
     }
 
-    fn spline_mut(&mut self, id: SketchEntityId) -> Result<&mut SketchSpline2D, SketchError> {
+    fn spline_mut(
+        &mut self,
+        id: SketchEntityId,
+    ) -> Result<&mut SketchSpline2D, SketchError> {
         self.splines
             .iter_mut()
             .find(|spline| spline.id == id)
@@ -269,18 +272,6 @@ impl Sketch2D {
             }
         }
         None
-    }
-
-    /// Activate a new tangent handle on `(parent, fit_index)` with owned defining point `end_id`.
-    pub fn activate_spline_handle_at(
-        &mut self,
-        parent: SketchEntityId,
-        fit_index: usize,
-        end_id: SketchEntityId,
-    ) -> Result<(), SketchError> {
-        self.add_defining_point(end_id, [1.0, 0.0])?;
-        let handle = SketchSplineHandle2D::new(parent, fit_index, end_id)?;
-        self.add_spline_handle(handle)
     }
 
     /// Update an active handle's mode using its numeric code (`0` = Standard, `1` = Curvature, `2` = Flat).
