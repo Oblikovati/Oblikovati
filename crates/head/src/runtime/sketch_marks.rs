@@ -181,8 +181,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(mark.constraint)
     }
 
-    /// The entities of the relation under the cursor and of the selected relations.
+    /// The entities that the sketch shows as selected: those of the open notice about a refused
+    /// relation, of the relation under the cursor, and of the selected relations.
     pub(super) fn entities_of_marks(&self) -> Vec<u64> {
+        if self.frame.constraint_dialog.is_some() {
+            return self.frame.sketch_input.refused.clone();
+        }
         let mut marked = self.workspace.selected_sketch_constraints();
         marked.extend(self.hovered_mark());
         if marked.is_empty() {

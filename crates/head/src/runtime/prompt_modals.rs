@@ -84,6 +84,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         };
         self.frame.popup_open = false;
+        self.frame.sketch_input.refused.clear();
         if let Some(command) = self.active_sketch_tool() {
             if matches!(
                 dialog.kind,

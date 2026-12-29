@@ -40,6 +40,9 @@ pub(super) struct SketchToolInput {
     pub(super) corner_press: Option<[i32; 2]>,
     /// The press that selected an entity while no tool was active.
     pub(super) entity_press: Option<[i32; 2]>,
+    /// The entities of the last relation that the document refused. The notice of the refusal is
+    /// about them, thus they keep the selection color while it is open (parallel-08).
+    pub(super) refused: Vec<u64>,
     /// Line-command AutoProject toggle (enabled by default).
     pub(super) autoproject_disabled: bool,
     /// Selected closed region loop for `Sketch.RegionProperties`.
@@ -237,7 +240,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let step = self.workspace.pick_with_sketch_tool(point, radius);
         // The document refused the finished tool: its picks are used, and the next click must not
         // add to them.
+        self.frame.sketch_input.refused.clear();
         if !step.error.is_empty() && self.sketch_picks("").len() > picks {
+            self.frame.sketch_input.refused = self.picked_entities();
             self.restart_sketch_tool(command, Some(sizes.clone()));
         }
         self.follow_sketch_step(command, &step, Some(sizes));
@@ -255,6 +260,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             _ => None,
         });
         picks.flatten().collect()
+    }
+
+    /// The entities of all picks of the active tool; a free position has none.
+    fn picked_entities(&self) -> Vec<u64> {
+        let picks = self.sketch_picks("").into_iter();
+        let entity = |pick: String| pick.split('@').next()?.parse().ok();
+        picks.filter_map(entity).collect()
     }
 
     /// The sizes that stay for the next use of the tool, such as a fillet radius.
