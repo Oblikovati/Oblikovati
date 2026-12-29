@@ -61,7 +61,6 @@ fn then_audit_group_41(world: &mut BddWorld, step: &Step) {
     the offset curve has degree 3 and one span|\
     the offset curve is still linked to the same script and to the same sent curve|\
     the offset curve is unchanged|\
-    the offset curve lies on the same side of the original as before|\
     the offset surface carries a copy of the other curve-on-surface|\
     the offset surface does not carry a copy of the other curve-on-surface|\
     the offset surface has degree 3 in both directions and one span in both directions|\
@@ -74,9 +73,7 @@ fn then_audit_group_41(world: &mut BddWorld, step: &Step) {
     the patch has two trim stages|\
     the patch still has two trim stages|\
     the path array lists two groups of copies, one for each curve|\
-    the picked input is the same curve|\
-    the planar surface rebuilds with the changed outline|\
-    the plane has origin 1 2 3 and the same X, Y and Z axes\
+    the picked input is the same curve\
     )$")]
 fn then_audit_group_42(world: &mut BddWorld, step: &Step) {
     assert_audit_scene_state(world, &step.value);
@@ -84,8 +81,6 @@ fn then_audit_group_42(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     the plane is drawn 3 along its X axis and 2 along its Y axis|\
-    the plane is listed with Visible off and is not drawn|\
-    the plane is named \"seat datum\"|\
     the point is attached to the same curve at the middle|\
     the point is attached to the surface at u 0\\.25 and v 0\\.625|\
     the point of curve A follows it|\
@@ -164,7 +159,6 @@ fn then_audit_group_45(world: &mut BddWorld, step: &Step) {
     the second curve-on-surface is still on the patch|\
     the second layer of the reference shows the local colour|\
     the second profile shows Scale X 2, Scale Y 0\\.5 and Rotation 15 degrees|\
-    the second surface is drawn|\
     the secondary range is from 0 to 1|\
     the section at the first profile is unchanged|\
     the section at the second profile is twice as wide, half as high and turned by 15 degrees|\
@@ -173,11 +167,8 @@ fn then_audit_group_45(world: &mut BddWorld, step: &Step) {
     the set \"hood\" contains the surface \"panel_lh\"|\
     the set \"hood\" is exclusive|\
     the set \"roof\" is not exclusive|\
-    the shared edge of each face names the other face as its neighbour|\
-    the shell has the same two faces, one stitched edge and six free edges|\
     the side surface of the cylinder is non-rational|\
     the side surface of the cylinder is rational|\
-    the six remaining edges are free|\
     the slider shows 35 with a range from 0 to 100 and a step of 5|\
     the source and the three duplicates have four different object identifiers\
     )$")]
@@ -202,7 +193,6 @@ fn then_audit_group_46(world: &mut BddWorld, step: &Step) {
     the surface is closed in U and open in V|\
     the surface is not a member of \"hood\"|\
     the surface is not accepted as the primary surface|\
-    the surface is still not drawn|\
     the surface normal points to the same side as before the save|\
     the surface of the first curve grows on its original side|\
     the surface of the second curve grows on the reversed side\
@@ -238,7 +228,6 @@ fn then_audit_group_48(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     the tolerances of the combined surface are the ones it was built with|\
-    the top level contains the group \"grp2\"|\
     the translation of the group reads \"10 0 0\"|\
     the translation of the instance reads \"10 0 0\"|\
     the translation of the surface reads \"0 5 0\"|\
@@ -247,10 +236,8 @@ fn then_audit_group_48(world: &mut BddWorld, step: &Step) {
     the two curves still share one point|\
     the two input surfaces are listed as its inputs|\
     the two new surfaces have object identifiers different from those of the original two|\
-    the two surfaces are not drawn|\
     the vector reports the direction 0 0\\.6 0\\.8 and the length 5|\
     the vector reports the direction 1 0 0 and the length 4|\
-    the visible surface is drawn and the individually invisible surface is not|\
     the whole cage of the body is hidden and the limit surface is unchanged|\
     there are two keypoint arcs of radius 10 mm with the same centre, each with a sweep of 60 degrees|\
     three blend surfaces and one base surface are listed as its inputs|\

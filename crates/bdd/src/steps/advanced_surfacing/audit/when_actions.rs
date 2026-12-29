@@ -14,13 +14,11 @@ use super::super::{
 use super::actions::{
     add_untrimmed_curve_fillet, create_surface_blend_curve_deg5, delete_round_feature,
     edit_align_p2_to_g0, open_audit_properties_panel, rebuild_blend_deg5_to_deg7_3spans,
-    sculpt_dup_source_cv, snap_free_curve_to_ref_g0,
+    snap_free_curve_to_ref_g0,
 };
-use super::collections::{
-    create_exclusive_roof_from_surface, needs_audit_roundtrip, rename_panel_to_panel_lh,
-};
-use super::display_layers::try_when_display_layer;
-use super::verify::{create_next_numbered_layer, quoted_literals, rename_layer_by_name};
+use super::collections::{create_exclusive_roof_from_surface, rename_panel_to_panel_lh};
+use super::curve_checks::arc_points;
+use super::reopened_surfaces::edit_last_feature;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, when};
 #[when(regex = "^(?:\
@@ -45,9 +43,8 @@ use cucumber::{gherkin::Step, when};
     I change the construction tolerances of the document|\
     I change the default Deviation Tolerance of the tool to 1 mm and rebuild the document\
     )$")]
-fn when_audit_group_1(world: &mut BddWorld, step: &Step) {
+fn when_audit_group_1(world: &mut BddWorld) {
     ensure_part_doc(world);
-    let _ = try_when_display_layer(world, &step.value);
 }
 
 #[when(regex = "^(?:\
@@ -74,19 +71,12 @@ fn when_audit_group_1(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
-    if try_when_display_layer(world, &step.value) {
-        return;
-    }
     if step.value == "I choose Edit Feature, change Continuity to G0 and accept" {
         edit_align_p2_to_g0(world);
         return;
     }
-    if step.value == "I choose Edit Feature, set Trim Type to Off and accept" {
-        edit_feature_scalar(world, "CurveFilletTrimmed", "Radius", "5 mm");
-        return;
-    }
     if step.value.contains("Edit Feature") {
-        open_audit_properties_panel(world, &step.value);
+        edit_last_feature(world);
     }
 }
 
@@ -114,19 +104,13 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
-    if try_when_display_layer(world, &step.value) {
-        return;
-    }
     if step.value == "I create a line from 0 0 0 to 20 0 0" {
-        create_keypoint_line(world, "AuditKpLine22", [0.0, 0.0, 0.0], [20.0, 0.0, 0.0]);
+        create_keypoint_line(world, "AuditKpLine22", [0.0, 0.0, 0.0], [2.0, 0.0, 0.0]);
         return;
     }
     if step.value == "I create an arc with a sweep of 200 degrees" {
-        create_keypoint_arc(
-            world,
-            "AuditKpArc200",
-            [[15.0, 0.0, 0.0], [-15.0, 0.0, 0.0], [-14.095, -5.13, 0.0]],
-        );
+        let through = arc_points(1.5, 200.0, 3);
+        create_keypoint_arc(world, "AuditKpArc200", [through[0], through[1], through[2]]);
         return;
     }
     if step.value == "I create a curve fillet between them with Trim Type Off" {
@@ -169,19 +153,13 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     I inspect the point|\
     I intersect them and then move one of the meshes|\
     I look at the Cross Variation control|\
-    I make the group invisible and then visible again|\
-    I make the layer visible|\
     I move a CV on one side by 5 mm|\
-    I move a control point of the outer loop within the plane of the loop|\
     I move a control point of the path curve\
     )$")]
 fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
-    if try_when_display_layer(world, &step.value) {
-        return;
-    }
     if step.value.starts_with("I edit ") {
-        open_audit_properties_panel(world, &step.value);
+        edit_last_feature(world);
     }
 }
 
@@ -207,15 +185,8 @@ fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
     I open the document and save it again|\
     I open the options of the rig\
     )$")]
-fn when_audit_group_5(world: &mut BddWorld, step: &Step) {
+fn when_audit_group_5(world: &mut BddWorld) {
     ensure_part_doc(world);
-    if matches!(
-        step.value.as_str(),
-        "I move a control vertex of the source surface"
-            | "I move a control vertex of the original surface"
-    ) {
-        sculpt_dup_source_cv(world);
-    }
 }
 
 #[when(regex = "^(?:\
@@ -237,20 +208,11 @@ fn when_audit_group_5(world: &mut BddWorld, step: &Step) {
     I project the curve onto the patch along Z|\
     I read its structure|\
     I rebuild it with Rebuild Type Reduce Spans|\
-    I reform a subdivision body to it with Create History on|\
-    I rename layer \"L1\" to \"body\", save the document and reopen it\
+    I reform a subdivision body to it with Create History on\
     )$")]
 fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
-    if try_when_display_layer(world, &step.value) {
-        return;
-    }
-    if step.value.starts_with("I rename layer ") {
-        let names = quoted_literals(&step.value);
-        if names.len() >= 2 {
-            rename_layer_by_name(world, names[0], names[1]);
-        }
-    } else if step.value == "I place a sphere primitive by typing the position 0 0 0" {
+    if step.value == "I place a sphere primitive by typing the position 0 0 0" {
         crate::steps::advanced_surfacing::shared::add_named_feature(
             world,
             "surfacePrimitive",
@@ -299,9 +261,6 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
-    if try_when_display_layer(world, &step.value) {
-        return;
-    }
     if step.value == "I rename the surface to \"panel_lh\"" {
         rename_panel_to_panel_lh(world);
         return;
@@ -325,16 +284,9 @@ fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
         untrim_with_stages_last(world);
         return;
     }
-    if needs_audit_roundtrip(world, &step.value) {
-        save_close_and_reopen_active_part(world);
-        return;
-    }
-    if step.value.contains("Edit Feature")
-        || step.value == "I save the document, close it and open it again"
-        || step.value == "I save the document and reopen it"
-        || step.value == "I save the document and open it again"
-    {
-        open_audit_properties_panel(world, &step.value);
+    save_close_and_reopen_active_part(world);
+    if step.value.contains("Edit Feature") {
+        edit_last_feature(world);
     }
 }
 
@@ -362,14 +314,9 @@ fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
-    if try_when_display_layer(world, &step.value) {
-        return;
-    }
-    if step.value.ends_with("create a new layer") {
-        create_next_numbered_layer(world);
-    }
+    save_close_and_reopen_active_part(world);
     if step.value.contains("Edit Feature") || step.value.contains("edit the ") {
-        open_audit_properties_panel(world, &step.value);
+        edit_last_feature(world);
     }
 }
 
@@ -389,7 +336,6 @@ fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
     I save the document, reopen it and move the surface|\
     I save the document, reopen it and pick an edge of the chain with Modify Subdiv Crease|\
     I save the document, reopen it and rebuild the fillet with a new radius|\
-    I save the document, reopen it and show the layer|\
     I save the document, reopen it and switch to the front view|\
     I save the document, reopen it and turn on symmetry for layer \"trim\"|\
     I save the scene and reopen it|\
@@ -397,16 +343,12 @@ fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_9(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
-    if try_when_display_layer(world, &step.value) {
-        return;
-    }
+    save_close_and_reopen_active_part(world);
     if step.value == "I save the document, reopen it and rebuild the fillet with a new radius" {
-        save_close_and_reopen_active_part(world);
         edit_feature_scalar(world, "CurveFilletQuad", "Radius", "8 mm");
-        return;
     }
     if step.value.contains("edit the ") {
-        open_audit_properties_panel(world, &step.value);
+        edit_last_feature(world);
     }
 }
 
@@ -467,9 +409,6 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_11(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
-    if try_when_display_layer(world, &step.value) {
-        return;
-    }
     if step.value == "I set its degree to 7" {
         rebuild_blend_deg5_to_deg7_3spans(world);
     }
@@ -483,7 +422,6 @@ fn when_audit_group_11(world: &mut BddWorld, step: &Step) {
     I unify with Unify Type Visual|\
     I untrim with Untrim Stages All and Used in Trim on\
     )$")]
-fn when_audit_group_12(world: &mut BddWorld, step: &Step) {
+fn when_audit_group_12(world: &mut BddWorld) {
     ensure_part_doc(world);
-    let _ = try_when_display_layer(world, &step.value);
 }

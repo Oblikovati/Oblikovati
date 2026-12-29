@@ -3,7 +3,9 @@
 //! close and a reopen of the document (#4405).
 
 use super::super::{
-    domain_checks::{create_keypoint_line, save_close_and_reopen_active_part},
+    domain_checks::{
+        create_keypoint_line, create_live_curve_fillet, save_close_and_reopen_active_part,
+    },
     edit_panel,
     geometry_probe::edge_key,
     ops::fillet::add_live_surface_fillet,
@@ -24,6 +26,61 @@ fn given_fillet_with_flipped_set_b(world: &mut BddWorld) {
         "auto",
         "SurfaceFillet1",
     );
+}
+
+/// The application has no bridge and no Modify range, thus the feature is a fillet between the
+/// two sets with the flip that the text gives.
+#[given(
+    "an accepted symmetric fillet with Flip Fillet on, Flow Control Interior Edge align, Modify range 0.2 to 0.8 and Chain Select on"
+)]
+fn given_flipped_symmetric_fillet(world: &mut BddWorld) {
+    add_live_surface_fillet(
+        world,
+        "8 mm",
+        "circular",
+        "g1",
+        "0.5",
+        "auto",
+        "SymmetricFillet1",
+    );
+}
+
+#[given(
+    "an accepted bridge fillet with Fillet Flip on, Bridge Treatment Template, Bridge Curve on and Modify range 0.1 to 0.9"
+)]
+fn given_flipped_bridge_fillet(world: &mut BddWorld) {
+    add_live_surface_fillet(
+        world,
+        "8 mm",
+        "circular",
+        "g1",
+        "0.5",
+        "auto",
+        "BridgeFillet1",
+    );
+}
+
+#[given("an accepted curve fillet whose Fillet Plane is given by the direction Z")]
+fn given_curve_fillet_in_xy(world: &mut BddWorld) {
+    create_live_curve_fillet(
+        world,
+        "PlaneLineA",
+        [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0]],
+        "PlaneLineB",
+        [[0.0, 0.0, 0.0], [0.0, 5.0, 0.0]],
+        "5 mm",
+        "CurveFilletZ",
+    );
+}
+
+/// Open the panel of the newest feature from its row in the Model Browser.
+///
+/// # Example
+/// `edit_last_feature(world);`
+pub(super) fn edit_last_feature(world: &mut BddWorld) {
+    let features = list_model_features(world);
+    let last = features.last().expect("a feature to edit");
+    edit_panel::open(world, &last.name.clone());
 }
 
 /// Save and reopen the document, then open the panel of the last feature that `word` names.

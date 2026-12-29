@@ -116,6 +116,15 @@ fn edge_spline(world: &BddWorld, name: &str, index: usize) -> BSplineCurveDef {
     })
 }
 
+/// Control vertices in cm of edge `index` of the body of `name` as a B-spline.
+///
+/// # Example
+/// `let cvs = edge_poles(world, "Panel1", 0);`
+pub(crate) fn edge_poles(world: &BddWorld, name: &str, index: usize) -> Vec<Point3> {
+    let poles = edge_spline(world, name, index).poles.unwrap_or_default();
+    poles.iter().map(|pole| [pole.x, pole.y, pole.z]).collect()
+}
+
 /// Degree of edge `index` of the body of `name` as a B-spline.
 ///
 /// # Example

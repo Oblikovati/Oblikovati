@@ -8,9 +8,7 @@ use super::super::{
 use super::actions::{
     create_blend_deg5_four_points, create_blend_deg7_saved, create_blend_deg7_uniform_snapped,
 };
-use super::collections::create_blue_folder_and_uncolored_layer_a;
-use super::display_layers::try_given_display_layer;
-use super::verify::{ensure_quoted_collections, ensure_quoted_layers_if_mentioned};
+use super::curve_checks::create_reference_curve;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given};
 use serde_json::json;
@@ -42,7 +40,6 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
         return;
     }
     ensure_surface_patch(world, "AuditSrf1");
-    ensure_quoted_layers_if_mentioned(world, &step.value);
 }
 
 #[given(regex = "^(?:\
@@ -67,14 +64,8 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
     a bead object and two separate path curves|\
     a bend rig with one target surface bent along a chain of two curves\
     )$")]
-fn given_audit_group_2(world: &mut BddWorld, step: &Step) {
-    if try_given_display_layer(world, &step.value) {
-        return;
-    }
+fn given_audit_group_2(world: &mut BddWorld) {
     ensure_surface_patch(world, "AuditSrf2");
-    if step.value.contains("Symmetry Plane Align") {
-        super::verify::ensure_quoted_collections(world, "\"SymmetryPlane\"");
-    }
 }
 
 #[given(regex = "^(?:\
@@ -100,9 +91,6 @@ fn given_audit_group_2(world: &mut BddWorld, step: &Step) {
     a closest-point locator between a reference point and a surface that displays 5 mm\
     )$")]
 fn given_audit_group_3(world: &mut BddWorld, step: &Step) {
-    if try_given_display_layer(world, &step.value) {
-        return;
-    }
     match step.value.as_str() {
         "a blend curve of degree 7 with Uniform knot spacing whose first point is attached to a curve end at G2 and whose last point is free" =>
         {
@@ -167,10 +155,8 @@ fn given_audit_group_5(world: &mut BddWorld) {
     a committed path array with Position 0, 2 and 0 mm, Rotation 0, 0 and 90 degrees and Incremental Rotation 10, 0 and 0 degrees|\
     a committed path array with Specify Number and Number 7|\
     a committed path array with Specify Spacing, Spacing 20 mm, Start 0\\.1, End 0\\.9, Scale 1\\.1 and Range Fit on|\
-    a committed planar surface built from a closed outer loop|\
     a committed planar surface built from an outer loop and an inner loop|\
     a committed profile blend with Explicit Control on, degree 7, Surface Type Single surface, Bezier Surfaces on and Interior Edge Align on|\
-    a committed profile blend with Side 1 Continuity G2 Curvature and Side 2 Continuity G0 Position|\
     a committed profile blend with one edge on side 1, one edge on side 2 and two profile curves|\
     a committed profile sweep whose second profile has Scale X 2, Scale Y 0\\.5 and Rotation 15 degrees|\
     a committed profile sweep with Explicit control on, degree 3 in both directions, Rebuild on and Bezier surfaces on|\
@@ -210,10 +196,7 @@ fn given_audit_group_6(world: &mut BddWorld) {
     a committed tubular offset along a closed curve with Trim Type Automatic and Periodic on|\
     a committed tubular offset along a free curve with one intersecting surface picked after the curve\
     )$")]
-fn given_audit_group_7(world: &mut BddWorld, step: &Step) {
-    if try_given_display_layer(world, &step.value) {
-        return;
-    }
+fn given_audit_group_7(world: &mut BddWorld) {
     ensure_surface_patch(world, "AuditSrf7");
 }
 
@@ -228,9 +211,6 @@ fn given_audit_group_7(world: &mut BddWorld, step: &Step) {
     a conform rig that places a flat badge on a curved panel|\
     a conform rig whose destination is a curve on the curved panel|\
     a construction plane|\
-    a construction plane renamed to \"seat datum\"|\
-    a construction plane with Visible off|\
-    a construction plane with origin 1 2 3 that is tilted about its X axis|\
     a construction vector object and a curve above a curved patch|\
     a control vertex of the free curve is moved by 5 mm after it was added|\
     a corner lattice point is moved|\
@@ -239,12 +219,8 @@ fn given_audit_group_7(world: &mut BddWorld, step: &Step) {
     a cross-section group is applied to a surface and the document was saved and reopened|\
     a cross-section group named \"Body X\" with X sections every 10 mm from -500 mm to 500 mm, curvature scale 2 and 20 curvature samples\
     )$")]
-fn given_audit_group_8(world: &mut BddWorld, step: &Step) {
-    if try_given_display_layer(world, &step.value) {
-        return;
-    }
+fn given_audit_group_8(world: &mut BddWorld) {
     ensure_surface_patch(world, "AuditSrf8");
-    ensure_quoted_collections(world, &step.value);
 }
 
 #[given(regex = "^(?:\
@@ -265,14 +241,10 @@ fn given_audit_group_8(world: &mut BddWorld, step: &Step) {
     a curve offset by 1 mm with Curve Break Connection Circular, Curve Cutting Radius 2 mm and Curve Loop Cutting off|\
     a curve offset by 5 mm with Offset Measure Chordal Length, Both Sides on, Cut Curve Loops on and Blend G2|\
     a curve offset created with Deviation Tolerance 0\\.1 mm and Min\\. Span Length 0\\.1 mm|\
-    a curve on layer \"L1\"|\
     a curve projected normal to a mesh, with history|\
     a curve projected onto a mesh along a direction vector, with history\
     )$")]
 fn given_audit_group_9(world: &mut BddWorld, step: &Step) {
-    if try_given_display_layer(world, &step.value) {
-        return;
-    }
     if step.value == "a curve above a curved patch and Create set to Curves" {
         add_named_feature(
             world,
@@ -299,7 +271,6 @@ fn given_audit_group_9(world: &mut BddWorld, step: &Step) {
         return;
     }
     ensure_surface_patch(world, "AuditSrf9");
-    ensure_quoted_layers_if_mentioned(world, &step.value);
 }
 
 #[given(regex = "^(?:\
@@ -325,9 +296,6 @@ fn given_audit_group_9(world: &mut BddWorld, step: &Step) {
     a deviation locator whose label was dragged aside\
     )$")]
 fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
-    if try_given_display_layer(world, &step.value) {
-        return;
-    }
     if step.value == "a degree 5 blend curve with four blend points" {
         create_blend_deg5_four_points(world);
         return;
@@ -357,10 +325,7 @@ fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
     a folder that contains layers A and B, and layer C outside it|\
     a folder that contains layers A, B and C in the order B, A, C\
     )$")]
-fn given_audit_group_11(world: &mut BddWorld, step: &Step) {
-    if try_given_display_layer(world, &step.value) {
-        return;
-    }
+fn given_audit_group_11(world: &mut BddWorld) {
     ensure_surface_patch(world, "AuditSrf11");
 }
 
@@ -375,24 +340,8 @@ fn given_audit_group_11(world: &mut BddWorld, step: &Step) {
     a gap check locator made with Check Radius 25, Samples 30 and Show Min Gap off\
     )$")]
 fn given_audit_group_12(world: &mut BddWorld, step: &Step) {
-    if try_given_display_layer(world, &step.value) {
-        return;
-    }
-    if step.value == "a folder with a blue colour that contains layer A without a colour" {
-        create_blue_folder_and_uncolored_layer_a(world);
-        return;
-    }
     if step.value == "a free curve whose end lies near the end of a second free curve" {
-        create_cv_curve(
-            world,
-            "FreeCrvRef",
-            &[
-                [10.0, 0.0, 0.0],
-                [13.0, 1.0, 0.0],
-                [16.0, 1.0, 0.0],
-                [20.0, 0.0, 0.0],
-            ],
-        );
+        create_reference_curve(world);
         create_cv_curve(
             world,
             "FreeCrv1",

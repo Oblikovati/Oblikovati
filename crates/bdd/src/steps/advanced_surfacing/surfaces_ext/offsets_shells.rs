@@ -199,33 +199,26 @@ fn given_six_box_surfaces(world: &mut BddWorld) {
     ensure_subd_body(world, "BoxFaces1");
 }
 
+/// Stitch all surfaces of the part into the shell `ShellStitch21`.
+///
+/// # Example
+/// `stitch_adjacent_patches(world);`
+pub(crate) fn stitch_adjacent_patches(world: &mut BddWorld) {
+    let client = world.client().expect("wire client");
+    let listed = client.work_surfaces().list().expect("work_surfaces.list");
+    let surfaces = listed.surfaces.unwrap_or_default().into_iter();
+    let surfaces: Vec<String> = surfaces.map(|s| s.ref_).collect();
+    let args = json!({
+        "surfaces": surfaces, "tolerance": "0.1 mm", "maintainAsSurface": true
+    });
+    add_named_feature(world, "stitch", args, "ShellStitch21");
+}
+
 #[when("I shell-stitch them")]
 fn when_shell_stitch(world: &mut BddWorld) {
-    let has_pair = list_model_features(world)
-        .iter()
-        .any(|f| f.name == "StitchPatchA");
-    if has_pair {
-        let surfaces: Vec<String> = world
-            .client()
-            .expect("wire client")
-            .work_surfaces()
-            .list()
-            .expect("work_surfaces.list")
-            .surfaces
-            .unwrap_or_default()
-            .into_iter()
-            .map(|s| s.ref_)
-            .collect();
-        add_named_feature(
-            world,
-            "stitch",
-            json!({
-                "surfaces": surfaces,
-                "tolerance": "0.1 mm",
-                "maintainAsSurface": true
-            }),
-            "ShellStitch21",
-        );
+    let features = list_model_features(world);
+    if features.iter().any(|f| f.name == "StitchPatchA") {
+        stitch_adjacent_patches(world);
         return;
     }
     rebuild_live_document(world);

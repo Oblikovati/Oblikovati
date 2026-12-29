@@ -8,28 +8,22 @@ use super::super::domain_checks::{
 use super::super::eval::blackbox::ensure_surface_patch;
 use super::super::ops::fillet::{add_live_surface_fillet, create_perpendicular_fillet_sets};
 use super::super::ops::plane_pick_trim::create_double_trimmed_surface;
-use super::super::shared::create_nurbs_primitive;
-use super::actions::{
-    create_adjacent_stitch_patches, create_chord_and_uniform_curves, create_dup_source_and_copy,
-};
+use super::actions::{create_adjacent_stitch_patches, create_chord_and_uniform_curves};
+use super::checks::remember_quadrant;
 use super::collections::{
-    create_exclusive_hood_set, create_hood_with_panel, create_layer_a_colored_layer_b_none,
-    create_layer_a_rgb_200_40_10, create_pivot_rotated_group,
-    create_two_surfaces_on_different_layers, create_ungrouped_three_surfaces,
+    create_exclusive_hood_set, create_hood_with_panel, create_two_surfaces_on_different_layers,
+    create_ungrouped_three_surfaces,
 };
-use super::display_layers::try_given_display_layer;
-use super::verify::{ensure_quoted_collections, ensure_quoted_layers_if_mentioned};
+use super::curve_checks::arc_points;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given};
 #[given(regex = "^(?:\
     a gap check locator whose range was shortened with Modify Range|\
     a group of three surfaces that I have ungrouped|\
-    a group of two visible surfaces|\
     a group rotated 90 degrees about Z with its rotate pivot at \"10 0 0\" containing a surface|\
     a group translated by \"10 0 0\" containing a surface translated by \"0 5 0\"|\
     a group whose children are \"k1\" then \"k2\"|\
     a half subdivision body on a layer with symmetry on|\
-    a hidden layer that holds an individually invisible surface and a visible surface|\
     a keypoint arc of radius 10 mm with a sweep of 120 degrees|\
     a keypoint arc of radius 15 mm with a sweep of 200 degrees|\
     a keypoint circle of radius 10 mm|\
@@ -44,21 +38,12 @@ use cucumber::{gherkin::Step, given};
     a new blend curve with two blend points\
     )$")]
 fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
-    if try_given_display_layer(world, &step.value) {
-        return;
-    }
     if step.value == "a group of three surfaces that I have ungrouped" {
         create_ungrouped_three_surfaces(world);
         return;
     }
-    if step.value
-        == "a group rotated 90 degrees about Z with its rotate pivot at \"10 0 0\" containing a surface"
-    {
-        create_pivot_rotated_group(world);
-        return;
-    }
     if step.value == "a keypoint line from 0 0 0 to 20 0 0" {
-        create_keypoint_line(world, "AuditKpLine20", [0.0, 0.0, 0.0], [20.0, 0.0, 0.0]);
+        create_keypoint_line(world, "AuditKpLine20", [0.0, 0.0, 0.0], [2.0, 0.0, 0.0]);
         return;
     }
     if step.value == "a keypoint circle of radius 10 mm" {
@@ -66,26 +51,11 @@ fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
         return;
     }
     if step.value == "a keypoint arc of radius 15 mm with a sweep of 200 degrees" {
-        let r = 15.0_f64;
-        let mid_rad = 100.0_f64.to_radians();
-        let end_rad = 200.0_f64.to_radians();
-        create_keypoint_arc(
-            world,
-            "AuditKpArc15",
-            [
-                [r, 0.0, 0.0],
-                [r * mid_rad.cos(), r * mid_rad.sin(), 0.0],
-                [r * end_rad.cos(), r * end_rad.sin(), 0.0],
-            ],
-        );
+        let through = arc_points(1.5, 200.0, 3);
+        create_keypoint_arc(world, "AuditKpArc15", [through[0], through[1], through[2]]);
         return;
     }
     ensure_surface_patch(world, "AuditSrf20");
-    if step.value.contains("whose children are") {
-        for name in super::verify::quoted_literals(&step.value) {
-            create_nurbs_primitive(world, "plane", name);
-        }
-    }
 }
 
 #[given(regex = "^(?:\
@@ -136,19 +106,13 @@ fn given_audit_group_21(world: &mut BddWorld) {
     a script that offsets a sent curve was run on one curve with Create History on|\
     a second surface is added as a free modifier\
     )$")]
-fn given_audit_group_22(world: &mut BddWorld, step: &Step) {
-    if try_given_display_layer(world, &step.value) {
-        return;
-    }
+fn given_audit_group_22(world: &mut BddWorld) {
     ensure_surface_patch(world, "AuditSrf22");
-    ensure_quoted_collections(world, &step.value);
 }
 
 #[given(regex = "^(?:\
     a selection set \"hood\" with two surfaces|\
-    a selection set \"hood\" with two surfaces and Visible turned off|\
     a selection set named \"hood\" containing a surface named \"panel\"|\
-    a selection set named \"hood\" containing three surfaces|\
     a selection set named \"hood\" created with Members Exclusive|\
     a selection set named \"roof\" created with Members Multiple|\
     a shell with one face that has an outer boundary and one hole|\
@@ -181,7 +145,6 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
         }
         _ => {
             ensure_surface_patch(world, "AuditSrf23");
-            ensure_quoted_collections(world, &step.value);
         }
     }
 }
@@ -209,15 +172,8 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface with a curvature evaluation in its construction history\
     )$")]
 fn given_audit_group_24(world: &mut BddWorld, step: &Step) {
-    if try_given_display_layer(world, &step.value) {
-        return;
-    }
     if step.value == "a surface trimmed twice in sequence, which reports two trim stages" {
         create_double_trimmed_surface(world);
-        return;
-    }
-    if step.value == "a surface duplicated once with Geometry Type Copy" {
-        create_dup_source_and_copy(world);
         return;
     }
     ensure_surface_patch(world, "AuditSrf24");
@@ -245,10 +201,7 @@ fn given_audit_group_24(world: &mut BddWorld, step: &Step) {
     a twist rig with one target surface and an axis curve along it|\
     a variable surface offset of an untrimmed patch with corner distances 1, 2, 3 and 4 mm\
     )$")]
-fn given_audit_group_25(world: &mut BddWorld, step: &Step) {
-    if try_given_display_layer(world, &step.value) {
-        return;
-    }
+fn given_audit_group_25(world: &mut BddWorld) {
     ensure_surface_patch(world, "AuditSrf25");
 }
 
@@ -267,33 +220,14 @@ fn given_audit_group_25(world: &mut BddWorld, step: &Step) {
     an accepted alignment at Continuity G1 with Lock Position Row on, Blending on with 2 rows, Partial from 0\\.25 to 0\\.75 and a tangent-length manipulator dragged to 2\\.0 at the start of the edge|\
     an accepted alignment of P2 to P1 at Continuity G2|\
     an accepted bridge fillet with Bridge Curve on|\
-    an accepted bridge fillet with Fillet Flip on, Bridge Treatment Template, Bridge Curve on and Modify range 0\\.1 to 0\\.9|\
     an accepted curve fillet between two intersecting lines that trimmed both lines|\
     an accepted curve fillet built in one of the four quadrants of two crossing lines|\
-    an accepted curve fillet whose Fillet Plane is given by the direction Z|\
     an accepted freeform curve blend whose side 1 is attached at the middle of a curve|\
     an accepted freeform curve blend with Side 1 Continuity G2 Curvature, Side 2 Alignment Perpendicular, Flip 2 applied, Planar on and Lock Shape Controls off\
     )$")]
 fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
-    if try_given_display_layer(world, &step.value) {
-        return;
-    }
     if step.value == "an accepted alignment of P2 to P1 at Continuity G2" {
         create_aligned_patch_pair(world, "g2");
-        return;
-    }
-    if step.value
-        == "an accepted curve fillet between two intersecting lines that trimmed both lines"
-    {
-        create_live_curve_fillet(
-            world,
-            "FilletLineA",
-            [[0.0, 0.0, 0.0], [20.0, 0.0, 0.0]],
-            "FilletLineB",
-            [[0.0, 0.0, 0.0], [0.0, 20.0, 0.0]],
-            "5 mm",
-            "CurveFilletTrimmed",
-        );
         return;
     }
     if step.value
@@ -308,10 +242,10 @@ fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
             "5 mm",
             "CurveFilletQuad",
         );
+        remember_quadrant(world);
         return;
     }
     ensure_surface_patch(world, "AuditSrf26");
-    ensure_quoted_collections(world, &step.value);
 }
 
 #[given(regex = "^(?:\
@@ -322,7 +256,6 @@ fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
     an accepted seam with Seam Depth 1 mm|\
     an accepted surface fillet with Explicit Control on, the span rule Maximum and maximum spans 37|\
     an accepted surface fillet with Specify Both, Trim Type Curves on Surface, Modify range 0\\.125 to 0\\.875 and a minimum radius of 0\\.85 mm switched on|\
-    an accepted symmetric fillet with Flip Fillet on, Flow Control Interior Edge align, Modify range 0\\.2 to 0\\.8 and Chain Select on|\
     an angle locator created with Angle set to Projected and Show Prefix on|\
     an angle locator on three construction points that displays 90 degrees|\
     an angle locator whose label was dragged aside|\
@@ -340,10 +273,6 @@ fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
         create_exclusive_hood_set(world);
         return;
     }
-    if step.value == "an instance of a surface that I have expanded" {
-        create_dup_source_and_copy(world);
-        return;
-    }
     if step.value == "an accepted round with Trim Type Automatic on two surfaces" {
         add_live_surface_fillet(
             world,
@@ -357,18 +286,13 @@ fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
         return;
     }
     ensure_surface_patch(world, "AuditSrf27");
-    ensure_quoted_collections(world, &step.value);
 }
 
 #[given(regex = "^(?:\
-    an invisible surface and a visible surface|\
-    an invisible surface on a layer that is also invisible|\
     an object-to-plane locator between a curve and a construction plane|\
     an object-to-plane locator with Show Mean off and Show Comb off|\
-    an open curve offset by 1 mm with the side flipped by the viewport arrow|\
     an open curve, a curve closed with Preserve Shape off and a surface closed in U only|\
     an open scene into which I have imported a separate geometry file as a reference|\
-    an open shell of two faces with one stitched edge and six free edges|\
     edge 2 has the continuity G0 Position and the other edges have G1 Tangent|\
     four adjacent surfaces unified with Unify Type Visual|\
     four adjacent surfaces where two face inward, with known control point positions|\
@@ -378,24 +302,17 @@ fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
     its Sweep Mode is Parallel, its Sweep Pivot is On curve and its Fixed Curve is Gen\\.|\
     its generation curve pivot parameter is 0\\.7 and its rail pivot parameter is 0\\.5|\
     its geometric orientation was reversed with this tool|\
-    layer \"body\" is hidden and layer \"trim\" is visible|\
     layer \"body\" with a symmetry plane through 1 2 3 with normal 0 0 1|\
     layer \"body\" with symmetry on and layer \"trim\" with symmetry off\
     )$")]
-fn given_audit_group_28(world: &mut BddWorld, step: &Step) {
-    if try_given_display_layer(world, &step.value) {
-        return;
-    }
+fn given_audit_group_28(world: &mut BddWorld) {
     ensure_surface_patch(world, "AuditSrf28");
-    ensure_quoted_layers_if_mentioned(world, &step.value);
 }
 
 #[given(regex = "^(?:\
     layer \"body\" with symmetry plane normal 0 1 0 and layer \"wheel\" with symmetry plane normal 1 0 0|\
     layer \"trim\" with symmetry off and a symmetry plane through 1 2 3 with normal 0 0 1|\
-    layer A has a colour and layer B has none|\
     layer A has a red colour|\
-    layer A has the colour red 200, green 40, blue 10|\
     layer A is Pickable, layer B is Reference and layer C is Inactive|\
     layers \"L1\" and \"L2\" with \"L1\" as the current layer|\
     length stations of 10 mm at the start and 20 mm at the end|\
@@ -411,20 +328,8 @@ fn given_audit_group_28(world: &mut BddWorld, step: &Step) {
     the growth side of the second curve was reversed with its flip arrow|\
     the rig is neither committed nor reverted\
     )$")]
-fn given_audit_group_29(world: &mut BddWorld, step: &Step) {
-    if try_given_display_layer(world, &step.value) {
-        return;
-    }
-    if step.value == "layer A has the colour red 200, green 40, blue 10" {
-        create_layer_a_rgb_200_40_10(world);
-        return;
-    }
-    if step.value == "layer A has a colour and layer B has none" {
-        create_layer_a_colored_layer_b_none(world);
-        return;
-    }
+fn given_audit_group_29(world: &mut BddWorld) {
     ensure_surface_patch(world, "AuditSrf29");
-    ensure_quoted_collections(world, &step.value);
 }
 
 #[given(regex = "^(?:\
@@ -443,22 +348,16 @@ fn given_audit_group_29(world: &mut BddWorld, step: &Step) {
     two blend curves that share one blend point|\
     two blend curves through the same points, one set to Relaxed and one set to Tight|\
     two blend curves, one set to Chord and one set to Uniform knot spacing|\
-    two construction planes renamed to \"seat datum\" and \"roof datum\"|\
     two crossing surfaces intersected with Create Curves on Surface set to On First Surface|\
-    two curves named \"k1\" and \"k2\" grouped in that order under a group named \"grp2\"|\
     two meshes that cross each other|\
     two subdivision bodies, one with a hidden cage and one with a visible cage\
     )$")]
 fn given_audit_group_30(world: &mut BddWorld, step: &Step) {
-    if try_given_display_layer(world, &step.value) {
-        return;
-    }
     if step.value == "two blend curves, one set to Chord and one set to Uniform knot spacing" {
         create_chord_and_uniform_curves(world);
         return;
     }
     ensure_surface_patch(world, "AuditSrf30");
-    ensure_quoted_collections(world, &step.value);
 }
 
 #[given(regex = "^(?:\

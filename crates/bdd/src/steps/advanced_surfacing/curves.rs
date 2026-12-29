@@ -243,13 +243,15 @@ fn then_upstream_sketch_edit_rebuilds_skin_and_reapplies_cv_sculpt(world: &mut B
     assert_min_features(world, 2);
 }
 
-const FILLET_LINE_A: [[f64; 3]; 4] = [
+/// CVs in cm of the first line of a curve fillet.
+pub(super) const FILLET_LINE_A: [[f64; 3]; 4] = [
     [0.0, 0.0, 0.0],
     [3.0, 0.0, 0.0],
     [6.0, 0.0, 0.0],
     [10.0, 0.0, 0.0],
 ];
-const FILLET_LINE_B: [[f64; 3]; 4] = [
+/// CVs in cm of the second line of a curve fillet.
+pub(super) const FILLET_LINE_B: [[f64; 3]; 4] = [
     [10.0, 0.0, 0.0],
     [10.0, 3.0, 0.0],
     [10.0, 6.0, 0.0],

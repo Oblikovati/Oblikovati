@@ -140,7 +140,6 @@ fn given_group_translated_10mm(world: &mut BddWorld) {
 
 #[when("I ungroup with Preserve Position Yes")]
 fn when_ungroup_preserve_position(world: &mut BddWorld) {
-    crate::steps::advanced_surfacing::audit::collections::delete_pivot_group_if_present(world);
     select_first_body(world);
 }
 
