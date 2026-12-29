@@ -252,6 +252,7 @@ impl GuiFrameEngine {
     /// ```
     pub fn close_temporary_ribbon_group(&mut self) -> bool {
         if self.ribbon.tips.active()
+            || self.ribbon.display.side_anchor.is_none()
             || !matches!(
                 self.ribbon.display.temporary,
                 Some(crate::application::ribbon_display::TemporaryPanel::Group(_))

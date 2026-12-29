@@ -254,9 +254,14 @@ fn draw_compact_group_button(
     }
     ui.same_line();
 }
-fn push_open_button_color(ui: &Ui, open: bool) -> Option<imgui::ColorStackToken<'_>> {
-    let lit = ui.style_color(imgui::StyleColor::ButtonActive);
-    open.then(|| ui.push_style_color(imgui::StyleColor::Button, lit))
+fn push_open_button_color(ui: &Ui, open: bool) -> Option<[imgui::ColorStackToken<'_>; 2]> {
+    let lit = ui.style_color(imgui::StyleColor::NavHighlight);
+    open.then(|| {
+        [
+            ui.push_style_color(imgui::StyleColor::Button, lit),
+            ui.push_style_color(imgui::StyleColor::ButtonHovered, lit),
+        ]
+    })
 }
 /// The panels a user has not hidden, in the tab's order.
 fn shown_panels(

@@ -380,3 +380,27 @@ fn template_chooser_command_window_and_parameters_render() {
         .frame(&frame_req(state, Vec::new()))
         .expect("drawing shell");
 }
+
+#[test]
+fn close_temporary_ribbon_group_preserves_top_docked_compact_panels() {
+    use crate::application::ribbon_display::{SideAnchor, TemporaryPanel};
+    use crate::ribbon_panels::RibbonPanel;
+
+    let mut engine = GuiFrameEngine::new().expect("engine");
+    engine.ribbon.display.temporary = Some(TemporaryPanel::Group(RibbonPanel::ToolOptions));
+    engine.ribbon.display.side_anchor = None;
+    assert!(!engine.close_temporary_ribbon_group());
+    assert_eq!(
+        engine.ribbon.display.temporary,
+        Some(TemporaryPanel::Group(RibbonPanel::ToolOptions))
+    );
+
+    engine.ribbon.display.side_anchor = Some(SideAnchor {
+        x: 120.,
+        y: 80.,
+        ends_at_x: false,
+    });
+    assert!(engine.close_temporary_ribbon_group());
+    assert_eq!(engine.ribbon.display.temporary, None);
+    assert_eq!(engine.ribbon.display.side_anchor, None);
+}

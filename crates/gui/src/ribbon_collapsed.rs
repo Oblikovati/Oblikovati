@@ -181,8 +181,7 @@ pub(super) fn collapsed_button(
     open: bool,
 ) -> bool {
     let ui = context.ui;
-    let lit = ui.style_color(imgui::StyleColor::ButtonActive);
-    let _lit = open.then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
+    let _lit = push_open_button_color(ui, open);
     let (caption, stacked, pres) = collapsed_presentation(context, tab, panel, width);
     let clicked = crate::widget_abi::icon_button(ui, &format!("{caption}#{identity}"), pres);
     let role = crate::GuiAccessibleRole::Button;
