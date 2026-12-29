@@ -105,6 +105,18 @@ pub(super) fn select_first_sketch_entity(world: &mut BddWorld) {
     let _ = idx;
 }
 
+pub(super) fn open_geometry_properties(world: &mut BddWorld) {
+    if world.find_widget("Line Color").is_ok() {
+        return;
+    }
+    world
+        .right_click_widget("Sketch1")
+        .expect("right-click Sketch1 in Model Browser");
+    crate::steps::expect::text_shown(world, &["Properties"]);
+    click_ui(world, "Properties");
+    crate::steps::expect::text_shown(world, &["Line Color", "Line Type", "Line Weight"]);
+}
+
 pub(super) fn set_sketch_property(world: &mut BddWorld, property: &str, value: &str) {
     let idx = ensure_active_sketch(world);
     world
