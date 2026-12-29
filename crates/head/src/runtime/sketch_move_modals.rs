@@ -221,6 +221,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiSketchMoveAction::ChooseBase => self.advance_sketch_move_to_base(),
             GuiSketchMoveAction::Done => {
                 self.finish_sketch_move_session();
+                self.status_message = self.resting_status();
             }
             GuiSketchMoveAction::CancelRejection => {
                 self.reset_sketch_move_to_geometry();

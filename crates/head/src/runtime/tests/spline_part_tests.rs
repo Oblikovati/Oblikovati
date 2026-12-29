@@ -177,4 +177,6 @@ fn move_takes_a_control_vertex_and_changes_the_curve() {
     let vertex = spline["points"][1].as_array().expect("a vertex");
     let height = vertex[1].as_f64().expect("a height");
     assert!((height - 1.0).abs() < 0.05, "{spline}");
+    rt.apply_sketch_move_shell_action(GuiSketchMoveAction::Done);
+    assert_eq!(rt.status_message(), "Ready");
 }
