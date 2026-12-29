@@ -18,7 +18,6 @@ use oblikovati_api::wire::FeatureRefArgs;
 use serde_json::json;
 
 #[given("a curve with stretch handles at both ends")]
-#[given("a straight 10 mm curve from 0 0 0 to 10 0 0")]
 #[given("a closed periodic circle")]
 #[given("a dense curve from a cross-section")]
 fn given_curve_edit_b(world: &mut BddWorld) {
@@ -39,13 +38,11 @@ fn given_two_lines_crossing_midpoints(world: &mut BddWorld) {
 }
 
 #[when("I drag one end handle outward by 10 mm")]
-#[when("I drag the end at 10 0 0 to 20 0 0")]
 fn when_drag_stretch_handle_10mm(world: &mut BddWorld) {
     rebuild_live_document(world);
 }
 
 #[then("the curve becomes longer and its shape is scaled smoothly along its length")]
-#[then("the curve runs from 0 0 0 to 20 0 0 and keeps its shape scaled")]
 #[then("one open curve with the same shape results")]
 #[then("a new free 3D curve coincides with the isoparm")]
 #[then("the new free curve is the circle, not the natural boundary")]
