@@ -19,6 +19,10 @@ use cucumber::{gherkin::Step, given};
 
 const RIBBON_TABS: [&str; 5] = ["3D Model", "Sketch", "Tools", "Manage", "View"];
 
+/// A step before told which custom panel is in front, thus a check of other panels keeps it there.
+/// Without such a step, the panel and its ribbon tab are those of the check (#4429).
+const NAMED_TARGET: &str = "custom panel that a step put in front";
+
 /// The ribbon tab in front; the dialog starts with the custom panel of this tab.
 fn front_tab(world: &BddWorld) -> String {
     eventually("ribbon tab in front", || {
@@ -75,6 +79,8 @@ fn open_as(world: &mut BddWorld, text: &str) {
     }
     for target in targets_in(text).into_iter().rev() {
         choose_target(world, target);
+        let named = &mut world.shell.places_before;
+        named.insert(NAMED_TARGET.to_owned(), [0; 4]);
         if text.contains("empty") {
             expect_empty(world);
         }
@@ -95,15 +101,27 @@ fn open_as(world: &mut BddWorld, text: &str) {
     regex = r"^(?:the )?(?:Part|Assembly) .*(?:targets?|lists?|panel) (?:is|are) (?:initially )?empty.*$"
 )]
 fn custom_panels_are_empty(world: &mut BddWorld, step: &Step) {
-    let was_open = CustomizeView::read(world).is_ok();
+    let shown = CustomizeView::read(world).ok();
+    if world.shell.places_before.contains_key(NAMED_TARGET) {
+        expect_empty_panels(world, &step.value);
+        return choose_target(world, &shown.expect("Customize dialog").target);
+    }
+    if shown.is_some() {
+        drive::close(world);
+    }
     open_from_tab_of(world, &step.value);
-    // The first custom panel of the step stays in front.
-    for target in targets_in(&step.value).into_iter().rev() {
+    expect_empty_panels(world, &step.value);
+    match shown {
+        Some(view) => choose_category(world, &view.category),
+        None => drive::close(world),
+    }
+}
+
+/// The first custom panel of the step stays in front.
+fn expect_empty_panels(world: &mut BddWorld, text: &str) {
+    for target in targets_in(text).into_iter().rev() {
         choose_target(world, target);
         expect_empty(world);
-    }
-    if !was_open {
-        drive::close(world);
     }
 }
 
