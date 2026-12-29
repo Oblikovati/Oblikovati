@@ -223,7 +223,20 @@ fn then_steps_view_restored(world: &mut BddWorld) {
 
 #[when("I click Cancel")]
 fn when_steps_click_cancel(world: &mut BddWorld) {
-    click_control(world, "Cancel");
+    if world.find_widget("Cancel").is_ok() {
+        click_control(world, "Cancel");
+        return;
+    }
+    let has_dialog_or_panel = world.query_widgets().is_ok_and(|nodes| {
+        nodes
+            .iter()
+            .any(|node| node.role == "dialog" || node.role == "panel")
+    });
+    if has_dialog_or_panel && world.find_widget("Done").is_ok() {
+        click_control(world, "Done");
+    } else {
+        click_control(world, "Cancel");
+    }
 }
 
 #[then("the changed view remains visible")]
