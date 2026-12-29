@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Interpolation spline steps (editing part a, #4306).
 
-use super::{common, spline_draw};
+use super::{common, curve_picture, spline_draw};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
-use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -34,7 +33,7 @@ fn loop_spline_is_closed(world: &mut BddWorld) {
 #[then("the visible curve profile changes")]
 #[then("the reshaped profile returns")]
 fn curve_profile_closed(world: &mut BddWorld) {
-    trace::is_changed(world);
+    curve_picture::is_reshaped(world);
 }
 
 #[then("Close Spline is checked")]
@@ -151,6 +150,6 @@ fn open_fit_and_choose_min_energy(world: &mut BddWorld) {
 #[then("the menus close and the spline visibly reshapes")]
 fn curve_reshapes_and_ready(world: &mut BddWorld) {
     expect::menu_open(world, false);
-    // The points stay; only the curve between them changes, and the contract does not give it.
+    curve_picture::is_reshaped(world);
     expect::status(world, &["Ready"]);
 }

@@ -9,7 +9,7 @@ use super::{
         primitives_group::{rect_shape::CHANGE_TIME, rect_tool},
         shared_asserts::{active_sketch_entities, entity_points_cm},
     },
-    common,
+    common, curve_picture,
     ellipse_pick::{covered_areas, is_covered},
     spline_math::curve_at,
 };
@@ -215,7 +215,7 @@ pub(super) fn click_curve(world: &mut BddWorld) {
 
 /// Right-click the spline curve away from its fit points.
 pub(in crate::steps::sketch) fn right_click_curve(world: &mut BddWorld) {
-    pick::look_at_sketch(world);
+    curve_picture::note(world);
     let at = curve_pick_cm(world);
     pick::right_click(world, Target::At(at));
 }

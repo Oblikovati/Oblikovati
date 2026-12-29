@@ -12,9 +12,11 @@ use crate::{steps::expect, world::BddWorld};
 
 type Place = [f64; 2];
 
-/// Places on the handle line, in centimeters from its fit point. The steps make the handle
-/// parallel to the X axis, and the curve is on the other side of the point.
-const ALONG: [f64; 3] = [-0.12, -0.16, -0.2];
+/// The direction of the handle. An axis of the sketch must not cover its line.
+pub(super) const DIRECTION: Place = [0.8, -0.6];
+/// Places on the handle line, in centimeters from its fit point. The curve is on the other side
+/// of the point.
+const ALONG: [f64; 3] = [-0.35, -0.5, -0.65];
 /// The part of the places that a visible handle line covers.
 const DRAWN: f64 = 0.6;
 const MARKS: [(&str, &str); 3] = [
@@ -25,17 +27,26 @@ const MARKS: [(&str, &str); 3] = [
 
 fn on_line(world: &BddWorld) -> [Place; 3] {
     let [x, y] = spline_draw::spline_points_cm(world)[0];
-    ALONG.map(|along| [x + along, y])
+    ALONG.map(|along| [x + along * DIRECTION[0], y + along * DIRECTION[1]])
 }
 
 /// The place of the object `name`, or none for the mark of a relation.
 fn place_of(world: &BddWorld, name: &str) -> Place {
     match name {
         "spline handle" | "handle" => on_line(world)[1],
-        "spline curve" => spline_draw::curve_pick_cm(world),
+        "spline curve" => far_curve(world),
         "endpoint" => spline_draw::spline_points_cm(world)[0],
         other => panic!("object {other:?}: expected the handle, the curve or the end point"),
     }
+}
+
+/// A place on the curve between its second and third fit point. The handle bends the first part.
+fn far_curve(world: &BddWorld) -> Place {
+    let points = spline_draw::spline_points_cm(world);
+    let [first, second, third, ..] = points.as_slice() else {
+        panic!("spline: expected three fit points, got {points:?}");
+    };
+    [0, 1].map(|axis| 0.375 * third[axis] + 0.75 * second[axis] - 0.125 * first[axis])
 }
 
 /// The accessible name of the mark of a relation.
@@ -92,7 +103,7 @@ pub(super) fn is_only_selection(world: &mut BddWorld, name: &str) {
     let at = place_of(world, name);
     pick::has_selection_color(world, at, true);
     if name != "spline curve" {
-        let curve = spline_draw::curve_pick_cm(world);
+        let curve = far_curve(world);
         pick::has_selection_color(world, curve, false);
     }
 }

@@ -58,7 +58,7 @@ pub(super) fn set_spline_handle_live(world: &mut BddWorld, active: bool, weight:
             spline,
             fit_point_index: 0,
             active,
-            tangent: Some(vec![1.0, 0.0]),
+            tangent: Some(super::handle_pick::DIRECTION.to_vec()),
             weight,
         })
         .expect("sketch.setSplineHandle");

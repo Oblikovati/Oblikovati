@@ -276,6 +276,10 @@ fn center_of(shape: &Shape) -> Option<[f64; 2]> {
 /// # Example
 /// `trace::went_away(world)`
 pub(super) fn went_away(world: &BddWorld) {
+    if trace(world).before.is_none() {
+        // A shared step of another area pressed Ctrl+Z and did not note the state.
+        return is_unchanged(world);
+    }
     let before = before(world);
     settles(world, "less geometry", &before, |now| {
         now.len() < before.len()
@@ -288,6 +292,9 @@ pub(super) fn went_away(world: &BddWorld) {
 /// # Example
 /// `trace::is_reverted(world)`
 pub(super) fn is_reverted(world: &BddWorld) {
+    if trace(world).before.is_none() {
+        return is_unchanged(world);
+    }
     let before = before(world);
     let start = trace(world).start;
     settles(world, "the state before the command", &before, |now| {
@@ -302,6 +309,9 @@ pub(super) fn is_reverted(world: &BddWorld) {
 /// # Example
 /// `trace::came_back(world)`
 pub(super) fn came_back(world: &BddWorld) {
+    if trace(world).before.is_none() {
+        return is_changed(world);
+    }
     let before = before(world);
     let redone = trace(world).redone;
     settles(world, "the geometry again", &before, |now| match &redone {

@@ -3,7 +3,7 @@
 
 use super::{
     super::{pick, pick::Target},
-    common, spline_draw,
+    common, curve_picture, spline_draw,
 };
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -131,7 +131,7 @@ fn selection_is_empty_2(world: &mut BddWorld) {
 )]
 fn fit_markers_remain_handles_gone(world: &mut BddWorld) {
     expect::selected(world, 0);
-    expect::sketch_has(world, "point", 2);
+    curve_picture::has_markers(world);
     widget_state::label_count(world, "Handle", 0);
 }
 

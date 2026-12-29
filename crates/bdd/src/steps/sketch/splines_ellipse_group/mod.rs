@@ -3,6 +3,7 @@
 
 mod common;
 mod curvature_window;
+mod curve_picture;
 pub(crate) mod cv_planar;
 
 mod ellipse_alias;
