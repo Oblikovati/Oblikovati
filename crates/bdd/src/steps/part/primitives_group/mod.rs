@@ -21,6 +21,8 @@ mod revolve_steps_b;
 mod rib;
 mod slot_a;
 mod slot_b;
+mod sweep_core;
+mod sweep_inward;
 mod sweep_result;
 mod sweep_settings;
 mod sweep_steps_a;
