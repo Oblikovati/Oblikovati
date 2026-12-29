@@ -4,6 +4,10 @@
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::dimensions_group::annotation;
+use crate::steps::sketch::measure_tool;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,12 +28,13 @@ fn when_select_top_then_escape(world: &mut BddWorld) {
 
 #[then("the corner remains square")]
 fn then_corner_remains_square(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[then("two-distance mode and the values 1 and 2 are retained")]
 fn then_two_distance_1_2_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Distance", 1.0);
+    panel_checks::number_is(world, "Second distance", 2.0);
 }
 
 #[given("Chamfer is open in two-distance mode with values 1 and 2 mm")]
@@ -45,7 +50,7 @@ fn when_select_top_first_left_second(world: &mut BddWorld) {
 
 #[then("a diagonal replaces the upper-left corner immediately")]
 fn then_diagonal_replaces_upper_left(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_more(world, "line", 1);
 }
 
 #[then("the diagonal and distance annotations remain")]
@@ -70,7 +75,8 @@ fn when_select_adjacent_horizontal_in_measure(world: &mut BddWorld) {
 
 #[then("its length is 4.000 mm and the pair angle is 116.57 degrees")]
 fn then_top_len_4_angle_11657(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["4.000 mm"]);
+    measure_tool::reports_parts(world, &["116.57"]);
 }
 
 #[then("minimum distance is 0.000 mm and maximum distance is 5.385 mm")]
@@ -85,12 +91,12 @@ fn when_close_measure_undo_redo(world: &mut BddWorld) {
 
 #[then("the square and diagonal corner outlines appear respectively")]
 fn then_diagonal_restored_after_redo(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[then("the earlier upper-right fillet remains")]
 fn then_upper_right_fillet_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::sketch_has(world, "arc", 1);
 }
 
 #[when("the user open Chamfer and select the distance-and-angle method")]
@@ -111,7 +117,7 @@ fn when_select_top_then_right(world: &mut BddWorld) {
 
 #[then("a diagonal replaces the upper-right corner immediately")]
 fn then_diagonal_replaces_upper_right(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_more(world, "line", 1);
 }
 
 #[then("the Chamfer dialog remains open with distance and angle annotations visible")]
@@ -131,7 +137,8 @@ fn then_chooser_gone_dialog_visible(world: &mut BddWorld) {
 
 #[then("the square corner is restored and the new annotations disappear")]
 fn then_square_corner_and_annotations_gone(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::is_reverted(world);
+    annotation::absent(world, "1");
 }
 
 #[given("Chamfer is open in single-distance mode")]
@@ -147,7 +154,7 @@ fn when_replace_distance_0(world: &mut BddWorld) {
 
 #[then("the value is red")]
 fn then_value_is_red(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::red_text(world, "Distance");
 }
 
 #[when("the user select the left and bottom source edges")]
@@ -162,7 +169,7 @@ fn then_range_warning_shown(world: &mut BddWorld) {
 
 #[then("no new diagonal is visible")]
 fn then_no_new_diagonal(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::is_unchanged(world);
 }
 
 #[when("the user dismiss the warning")]
@@ -182,7 +189,7 @@ fn when_type_1_and_reselect(world: &mut BddWorld) {
 
 #[then("a diagonal replaces the corner")]
 fn then_diagonal_replaces_corner(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_more(world, "line", 1);
 }
 
 #[given(

@@ -15,6 +15,8 @@ use super::{
 };
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::dimensions_group::annotation;
+use crate::steps::sketch::trace;
 use crate::{wait::wait_for, world::BddWorld};
 use cucumber::{given, then, when};
 
@@ -199,7 +201,7 @@ fn given_isolated_corner_rounded_open(world: &mut BddWorld) {
 
 #[then("the square corner returns")]
 fn then_square_corner_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[given(
@@ -378,12 +380,13 @@ fn when_close_measure_and_undo(world: &mut BddWorld) {
 
 #[then("the large arc disappears and the preceding rectangle returns")]
 fn then_large_arc_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
 }
 
 #[then("the other corner's 1 mm fillet remains")]
 fn then_other_1mm_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::sketch_has(world, "arc", 1);
+    annotation::shown(world, &["1"]);
 }
 
 #[given("an editable sketch contains the observed horizontal and vertical L-shaped corner")]

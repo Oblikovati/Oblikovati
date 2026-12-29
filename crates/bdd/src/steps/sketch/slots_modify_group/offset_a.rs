@@ -4,6 +4,7 @@
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -99,7 +100,7 @@ fn offset_continues_requesting_position(world: &mut BddWorld) {
 
 #[then("Offset still requests an offset position")]
 fn offset_still_requests_position(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["offset"]);
 }
 
 #[then("no modal warning or visibly separated circle appears")]
@@ -125,12 +126,14 @@ fn invoke_offset_select_circle_enter_neg2(world: &mut BddWorld) {
 
 #[then("-2 is displayed in red")]
 fn neg2_displayed_in_red(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "Distance", "-2");
+    expect::red_text(world, "Distance");
 }
 
 #[then("the value remains red and Offset continues to request an offset position")]
 fn value_remains_red_and_requests_position(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::red_text(world, "Distance");
+    expect::status(world, &["offset"]);
 }
 
 #[when("the user replace the value with 7 mm and press Enter")]
@@ -151,7 +154,7 @@ fn status_requests_offset_position(world: &mut BddWorld) {
 
 #[then("an offset distance input appears near the pointer")]
 fn offset_distance_input_appears(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_enabled(world, "Distance", true);
 }
 
 #[when("the user types 1 into that input without accepting it")]
@@ -161,7 +164,9 @@ fn type_1_without_accepting(world: &mut BddWorld) {
 
 #[then("the typed input is canceled and the pointer-derived distance is shown again")]
 fn typed_input_canceled_pointer_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::field_enabled(world, "Distance", true);
+    expect::normal_text(world, "Distance");
+    expect::status(world, &["offset"]);
 }
 
 #[then("the sketch returns to Ready without placing an offset")]
@@ -223,7 +228,7 @@ fn original_ellipse_selected_construction(world: &mut BddWorld) {
 
 #[then("both curves remain visible")]
 fn both_curves_remain_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_result(world);
 }
 
 #[given("the user converts the ellipse to Construction and creates an outward 1 mm offset")]

@@ -12,7 +12,8 @@ use super::{
     common, slot_tool,
 };
 use crate::steps::expect;
-use crate::steps::sketch::{assertions, shared_asserts::active_sketch_entities};
+use crate::steps::sketch::shared_asserts::active_sketch_entities;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -232,7 +233,7 @@ fn starts_center_to_center_slot_and_clicks(world: &mut BddWorld) {
 #[then("the lower trial geometry disappears and the earlier arch returns with readout 39")]
 #[then("the earlier arch and readout 39 return as the final retained state")]
 fn lower_geometry_appears_with_a_changed_outline(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::is_changed(world);
 }
 
 #[then("the changed state remains and Ready reports 40 dimensions needed")]

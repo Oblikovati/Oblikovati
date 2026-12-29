@@ -3,6 +3,8 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::shared_asserts;
+use crate::steps::sketch::trace;
 use crate::steps::sketch::{
     assertions, measure_tool,
     pick::{self, Target},
@@ -14,7 +16,9 @@ use cucumber::{given, then, when};
 #[then("Mirror resets selection and disables Apply")]
 #[then("Mirror resets selection with Apply disabled")]
 fn then_mirror_resets_and_disables_apply(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Mirror"], true);
+    expect::selected(world, 0);
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[then("the reflected pair remains and Ready returns")]
@@ -29,7 +33,8 @@ fn when_undo_once(world: &mut BddWorld) {
 
 #[then("both reflected lines disappear together while the sources remain")]
 fn then_both_reflected_disappear(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
+    expect::sketch_has(world, "line", 2);
 }
 
 #[when("the user immediately redo")]
@@ -102,7 +107,8 @@ fn when_check_self_symmetric_and_apply(world: &mut BddWorld) {
 
 #[then("the diagonal is replaced visibly by an arch about the reference")]
 fn then_diagonal_replaced_by_arch(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
+    shared_asserts::assert_open_spline_present(world);
 }
 
 #[then("the dialog closes and the arch remains")]
@@ -192,7 +198,7 @@ fn when_click_done_undo_redo(world: &mut BddWorld) {
 
 #[then("the added circle disappears and returns")]
 fn then_added_circle_disappears_and_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::came_back(world);
 }
 
 #[given("the user finishes the sketch and saves the working native document")]

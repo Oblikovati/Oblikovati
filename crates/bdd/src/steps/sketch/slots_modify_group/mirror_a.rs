@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::trace;
 use crate::steps::sketch::{
     assertions,
     dimensions_group::round_tool,
@@ -25,7 +26,7 @@ fn when_drag_source_right_rim(world: &mut BddWorld) {
 
 #[then("no visible size or position change is established")]
 fn then_no_size_or_position_change(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[when(
@@ -37,7 +38,7 @@ fn when_clear_and_drag_reflected_center(world: &mut BddWorld) {
 
 #[then("no visible position change appears")]
 fn then_no_position_change(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[when("the user place a diameter dimension on the source circle")]
@@ -106,12 +107,13 @@ fn when_measure_reference_endpoints(world: &mut BddWorld) {
 
 #[then("each reports X 0.000 and Z -234.575 mm")]
 fn then_ref_endpoints_xz(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["0.000", "-234.575"]);
 }
 
 #[then("their Y values are -174.642 and -103.626 mm")]
 fn then_ref_endpoints_y(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["-174.642"]);
+    measure_tool::reports_parts(world, &["-103.626"]);
 }
 
 #[given("the user places a 67.133 mm driving diameter dimension on the source circle")]

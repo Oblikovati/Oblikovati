@@ -10,6 +10,9 @@ use super::{
 };
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::curve_format;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -56,7 +59,7 @@ fn when_reopen_radius_leader(world: &mut BddWorld) {
 #[then("the radius editor shows 1 millimeter")]
 #[then("the radius editor still shows 1 millimeter")]
 fn then_radius_editor_1mm(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Radius", 1.0);
 }
 
 #[given("the user edits d0 from 2 mm to 1 mm and accepts it in this session")]
@@ -255,7 +258,8 @@ fn when_reopen_fillet_same_session(world: &mut BddWorld) {
 
 #[then("the field shows 0.500 millimeters and the equals button is highlighted")]
 fn then_field_0_500_equals_highlighted(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Radius", 0.5);
+    expect::widget_checked(world, &["Equal"], true);
 }
 
 #[when("the user open the radius dropdown")]
@@ -265,7 +269,9 @@ fn when_open_radius_dropdown(world: &mut BddWorld) {
 
 #[then("Parameters and recent radius entries are visible")]
 fn then_params_and_recent_radii_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, true);
+    curve_format::row_is_offered(world, "Parameters");
+    curve_format::row_is_offered(world, "1 mm");
 }
 
 #[when("the user choose the recent 2.000 millimeter entry")]
@@ -275,12 +281,13 @@ fn when_choose_recent_2_000(world: &mut BddWorld) {
 
 #[then("the radius field changes to 2.000 millimeters")]
 fn then_radius_changes_to_2_000(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Radius", 2.0);
 }
 
 #[then("Fillet closes and the existing outline remains")]
 fn then_fillet_closes_existing_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Fillet"], false);
+    trace::is_unchanged(world);
 }
 
 #[given("the user opens Fillet and enters a 2 mm radius")]
@@ -300,7 +307,8 @@ fn when_open_dropdown_choose_parameters(world: &mut BddWorld) {
 
 #[then("the Parameters window opens with its model parameter table and controls visible")]
 fn then_parameters_window_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Parameters"], true);
+    expect::text_shown(world, &["Model Parameters"]);
 }
 
 #[when("the user click Done without editing values")]
@@ -310,7 +318,8 @@ fn when_click_done_no_edits(world: &mut BddWorld) {
 
 #[then("Fillet returns with radius 2.000 millimeters")]
 fn then_fillet_returns_2000(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Fillet"], true);
+    panel_checks::number_is(world, "Radius", 2.0);
 }
 
 #[then("Fillet closes")]
@@ -335,7 +344,8 @@ fn when_select_arc_then_line(world: &mut BddWorld) {
 
 #[then("a rounded transition is committed immediately and both sources are trimmed")]
 fn then_arc_line_transition_committed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_more(world, "arc", 1);
+    trace::is_changed(world);
 }
 
 #[then("Ready returns and the transition remains")]
@@ -345,10 +355,10 @@ fn then_ready_transition_remains(world: &mut BddWorld) {
 
 #[then("the earlier sharp source junction returns")]
 fn then_sharp_junction_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[then("the rounded transition and trimmed sources return")]
 fn then_rounded_transition_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }

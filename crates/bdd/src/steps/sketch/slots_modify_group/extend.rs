@@ -3,6 +3,8 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::relation_checks;
+use crate::steps::sketch::trace;
 use crate::steps::sketch::{
     assertions, measure_tool,
     pick::{self, Target},
@@ -188,18 +190,19 @@ fn line_at_nearer_boundary(world: &mut BddWorld) {
 
 #[then("the command ends and the extension remains")]
 fn command_ends_and_extension_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["Ready"]);
+    trace::is_changed(world);
 }
 
 #[then("the original gap returns")]
 #[then("the endpoint returns to its original position")]
 fn original_gap_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[then("neither endpoint visibly moves")]
 fn neither_endpoint_moves(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[then("the Extend selection prompt remains active")]
@@ -214,7 +217,8 @@ fn command_ends_line_visible(world: &mut BddWorld) {
 
 #[then("Extend is checked and the selection prompt is visible")]
 fn extend_checked_and_prompt_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Extend"], true);
+    expect::status(world, &["Select"]);
 }
 
 #[then("the sketch returns to Ready without a visible geometry change")]
@@ -229,7 +233,7 @@ fn continuation_toward_farther_boundary_visible(world: &mut BddWorld) {
 
 #[then("the continuation disappears and the nearer extension remains")]
 fn continuation_disappears_nearer_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::is_reverted(world);
 }
 
 #[then("Measure reports a length of 12.767 mm")]
@@ -240,7 +244,7 @@ fn measure_reports_12_767(world: &mut BddWorld) {
 #[then("the endpoint reaches the farther boundary")]
 #[then("the endpoint returns to the farther boundary")]
 fn line_at_farther_boundary(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
 }
 
 #[then("Measure reports a length of 17.022 mm")]
@@ -267,22 +271,25 @@ fn measure_arc_radius_and_diameter(world: &mut BddWorld) {
 
 #[then("its length is 18.087 mm within 0.001 mm and sweep is 218.15 degrees")]
 fn measure_extended_arc_length_and_sweep(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["18.087 mm"]);
+    measure_tool::reports_parts(world, &["218.15"]);
 }
 
 #[then("its length is 15.657 mm within 0.001 mm and sweep is 188.83 degrees")]
 fn measure_undone_arc_length_and_sweep(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["15.657 mm"]);
+    measure_tool::reports_parts(world, &["188.83"]);
 }
 
 #[then("its displayed radius and center match the extended state")]
 fn measure_arc_radius_and_center_match(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::keeps_radii(world);
+    trace::keeps_a_point(world);
 }
 
 #[then("the original endpoint returns")]
 fn arc_original_endpoint_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[then("the line reaches the diagonal")]
@@ -292,7 +299,8 @@ fn line_reaches_diagonal(world: &mut BddWorld) {
 
 #[then("the extension remains and the opposite-side preview disappears")]
 fn diagonal_extension_remains_preview_gone(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::status(world, &["Ready"]);
+    trace::is_changed(world);
 }
 
 #[then("the original shorter line returns")]

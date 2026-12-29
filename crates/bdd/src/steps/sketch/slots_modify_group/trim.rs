@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::trace;
 use crate::steps::sketch::{
     assertions,
     dimensions_group::line_tool,
@@ -155,7 +156,7 @@ fn escape_before_selecting_line(world: &mut BddWorld) {
 
 #[then("the upper portion disappears immediately")]
 fn upper_portion_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::is_changed(world);
 }
 
 #[then("the lower arc and crossing line remain")]
@@ -170,27 +171,30 @@ fn full_circle_then_lower_arc(world: &mut BddWorld) {
 
 #[then("Measure reports the selected curve length as 17.022 mm")]
 fn measure_reports_controlled_line_length(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["17.022 mm"]);
 }
 
 #[then("that portion disappears while both vertical boundary curves remain visible")]
 fn controlled_line_trimmed_with_boundaries(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::is_changed(world);
+    expect::sketch_has(world, "line", 2);
 }
 
 #[then("its length is 12.767 mm and its endpoint is at the nearer boundary")]
 fn retained_line_measured_at_near_boundary(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["12.767 mm"]);
 }
 
 #[then("the far endpoint and 17.022 mm length return")]
 fn far_endpoint_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
+    measure_tool::reports_parts(world, &["17.022 mm"]);
 }
 
 #[then("the near endpoint and 12.767 mm length return")]
 fn near_endpoint_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
+    measure_tool::reports_parts(world, &["12.767 mm"]);
 }
 
 #[then("the menu offers Extend, Trim and Split with Trim checked")]
@@ -200,7 +204,7 @@ fn trim_context_menu_offers_items(world: &mut BddWorld) {
 
 #[then("the curve-portion selection prompt is visible")]
 fn trim_prompt_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["curve"]);
 }
 
 #[then("the prompt returns to Ready without a visible geometry change")]

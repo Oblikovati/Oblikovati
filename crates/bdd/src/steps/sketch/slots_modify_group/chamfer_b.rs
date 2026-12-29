@@ -4,6 +4,9 @@
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::dimensions_group::annotation;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,7 +17,8 @@ fn when_inspect_d55(world: &mut BddWorld) {
 
 #[then("its editor shows 1 mm")]
 fn then_editor_shows_1mm(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Edit Dimension"], true);
+    expect::text_shown(world, &["1 mm"]);
 }
 
 #[given("Chamfer is open with distance 1 mm")]
@@ -29,7 +33,7 @@ fn when_enable_link_click_lower_corners(world: &mut BddWorld) {
 
 #[then("both lower chamfers appear")]
 fn then_both_lower_chamfers_appear(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_more(world, "line", 2);
 }
 
 #[when("the user inspect the lower-right dimensions")]
@@ -39,7 +43,7 @@ fn when_inspect_lower_right_dims(world: &mut BddWorld) {
 
 #[then("d62 contains expression d61 and d61 contains expression d59")]
 fn then_d62_d61_d59_chain(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["d62", "d61", "d59"]);
 }
 
 #[when("the user select the separate lower-left annotation confirmed as d59")]
@@ -54,7 +58,8 @@ fn when_replace_1mm_with_2_accept(world: &mut BddWorld) {
 
 #[then("both lower chamfers enlarge and dependent annotations show fx:2")]
 fn then_both_lower_enlarge_fx2(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
+    annotation::shown(world, &["fx:2"]);
 }
 
 #[given(
@@ -71,7 +76,8 @@ fn when_open_chamfer(world: &mut BddWorld) {
 
 #[then("the single-distance method shows Distance 2 mm")]
 fn then_single_distance_2mm(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Distance", 2.0);
+    expect::text_absent(world, &["Second distance", "Angle"]);
 }
 
 #[when("the user select the two-distance method")]
@@ -81,7 +87,8 @@ fn when_select_two_distance(world: &mut BddWorld) {
 
 #[then("Distance1 and Distance2 each show 2 mm")]
 fn then_two_distance_2mm(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Distance", 2.0);
+    panel_checks::number_is(world, "Second distance", 2.0);
 }
 
 #[when("the user select the distance-and-angle method")]
@@ -101,7 +108,8 @@ fn when_return_single_distance(world: &mut BddWorld) {
 
 #[then("the single Distance control is displayed")]
 fn then_single_distance_displayed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Distance"]);
+    expect::text_absent(world, &["Second distance", "Angle"]);
 }
 
 #[given("the upper-left rectangular junction is square")]
@@ -206,7 +214,7 @@ fn when_undo(world: &mut BddWorld) {
 
 #[then("the square junction and full vertical source return")]
 fn then_square_junction_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[when("the user redo the operation")]
@@ -234,7 +242,8 @@ fn when_reopen_chamfer(world: &mut BddWorld) {
 
 #[then("the distance-and-angle method shows Distance 2 mm and Angle 30 degrees")]
 fn then_distance_2_angle_30(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Distance", 2.0);
+    panel_checks::number_is(world, "Angle", 30.0);
 }
 
 #[when("the user open Chamfer and press Escape before selection")]
