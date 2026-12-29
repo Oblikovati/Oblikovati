@@ -406,11 +406,12 @@ fn choose_custom_scale(world: &mut BddWorld) {
 
 #[then("the Edit Annotation Scale dialog opens with Auto selected")]
 fn custom_scale_dialog_is_open(world: &mut BddWorld) {
-    let field = live_controls::await_control(world, "text", "Annotation Scale");
-    assert_eq!(
-        field.value, "Auto",
-        "expected Auto in Annotation Scale field"
-    );
+    live_controls::eventually("Auto in Annotation Scale field", || {
+        let field = live_controls::control(world, "text", "Annotation Scale")?;
+        (field.value == "Auto")
+            .then_some(())
+            .ok_or_else(|| format!("expected Auto in Annotation Scale field, got {field:?}"))
+    });
 }
 
 #[when(expr = "the user replaces the scale with {string}")]
