@@ -13,15 +13,20 @@ use oblikovati_workspace::DocumentFiles;
 const SKETCH_COMMAND: &str = "Sketch.";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// The row that starts the last sketch tool again, such as "Repeat Three Point Arc".
+    /// The row that starts the last sketch tool again, such as "Repeat Three Point Arc" or
+    /// "Repeat Coincident".
     pub(in crate::runtime) fn repeat_row(&self) -> Option<GuiViewportMenuRow> {
         let repl = self.workspace.repl();
         let last = repl.scrollback().last_command()?;
         let command = repl.catalog().resolve_id_or_alias(last)?;
         let is_tool = command.id.starts_with(SKETCH_COMMAND) && repl.has_tool(&command.id);
         is_tool.then(|| {
+            let label = command
+                .display_name
+                .strip_suffix(" Constraint")
+                .unwrap_or(&command.display_name);
             let again = GuiShellAction::RunCommand(command.id.clone());
-            row(&format!("Repeat {}", command.display_name), again)
+            row(&format!("Repeat {label}"), again)
         })
     }
 
@@ -38,6 +43,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         rows.extend(self.curvature_rows());
         rows.extend(self.close_loop_row());
         rows.extend(self.projection_rows());
+        let coincident = self.coincident_relations_of_selected_items();
+        if !coincident.is_empty() {
+            let remove = GuiShellAction::RemoveSketchRelations(coincident);
+            rows.push(row("Delete Coincident Constraint", remove));
+        }
         let relations = self.relations_of_selected_items();
         if !relations.is_empty() {
             let remove = GuiShellAction::RemoveSketchRelations(relations);
@@ -85,6 +95,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             rows.push(row("Setup Curvature Display", open));
         }
         rows
+    }
+
+    /// Coincident relations (`text == "C"`) attached to the selected points or curves.
+    fn coincident_relations_of_selected_items(&self) -> Vec<u64> {
+        let open = self.active_sketch().map(|sketch| sketch.0);
+        let selected = self.workspace.selected_sketch_entities_with_anchors();
+        let ids: std::collections::BTreeSet<u64> = self
+            .frame
+            .annotations
+            .iter()
+            .filter_map(|row| match row {
+                SketchAnnotation::Relation {
+                    sketch,
+                    constraint,
+                    text: "C",
+                    related,
+                    ..
+                } if Some(*sketch) == open
+                    && *constraint != 0
+                    && related.iter().any(|id| selected.contains(id)) =>
+                {
+                    Some(*constraint)
+                }
+                _ => None,
+            })
+            .collect();
+        ids.into_iter().collect()
     }
 
     /// The geometric relations of the selected points and curves; a dimension is not one of them.
