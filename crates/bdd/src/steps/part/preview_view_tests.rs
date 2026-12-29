@@ -28,6 +28,17 @@ fn a_changed_face_gives_its_area_and_a_thin_line_does_not() {
     assert_eq!((area.right - area.left, area.bottom - area.top), (20, 4));
 }
 
+/// The highlight of a selected sketch plane was a preview that did not go away (#4432).
+#[test]
+fn a_cut_has_an_area_and_a_selected_plane_does_not() {
+    const CUT: [u8; 3] = [150, 95, 92];
+    const PLANES: [[u8; 3]; 3] = [[87, 58, 30], [88, 60, 36], [88, 58, 32]];
+    assert_eq!(changed_area(8, &[CUT; 64]).pixels, 64);
+    for plane in PLANES {
+        assert_eq!(changed_area(8, &[plane; 64]), PreviewArea::default());
+    }
+}
+
 #[test]
 fn a_model_without_a_change_has_no_area() {
     let area = changed_area(8, &[GREY; 64]);
