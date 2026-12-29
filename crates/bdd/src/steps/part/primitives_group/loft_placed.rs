@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `loft` (loft_placed) Cucumber steps (#4305).
 
-use crate::steps::expect;
+use super::loft_inputs::{self, LINE, PATH, PLACED_FIELDS, SOLID, TITLE, WITH_LINE, WITH_PLACED};
 use crate::{
-    steps::part::shared::{
-        accept_part_panel, cancel_part_panel, click_part_widget, double_click_part_widget,
-        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel, type_part_text,
+    steps::{
+        expect,
+        part::{
+            panel,
+            shared::{
+                accept_part_panel, cancel_part_panel, double_click_part_widget,
+                ensure_live_solid_box, type_part_text,
+            },
+            solid_pick,
+        },
     },
     world::BddWorld,
 };
@@ -28,18 +35,25 @@ fn open_fixture_loft_with_placed_section(world: &mut BddWorld) {
 
 #[given("the user creates Loft1 from the two circular profiles and the 20 mm center line")]
 fn create_fixture_loft(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
+    loft_inputs::open_with_circles(world, 2.0);
+    panel::choose(world, PATH, WITH_LINE);
+    loft_inputs::pick_line(world);
+    panel::accept(world, TITLE);
+    panel::healthy(world, SOLID);
+    loft_inputs::is_frustum(world, 2.0);
 }
 
 #[given("Loft1 is reopened for editing with its two sections and center line selected")]
 fn reopen_with_guide(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Create.Loft", "Loft");
+    panel::reopen(world, SOLID, TITLE);
+    loft_inputs::has_both_sections(world);
+    panel::field_holds(world, LINE, "1/1");
 }
 
 #[when("the user selects placed-sections mode and clicks the center line near its midpoint")]
 fn place_one_section(world: &mut BddWorld) {
-    click_part_widget(world, "Loft");
+    panel::choose(world, PATH, WITH_PLACED);
+    solid_pick::click_space(world, [0.0, 0.0, 1.0]);
 }
 
 #[then("a Point1 entry and the Section Dimensions dialog appear")]
@@ -67,8 +81,13 @@ fn committed_section_survives_reopen(world: &mut BddWorld) {
     "the user edits Loft1, selects placed-sections mode, adds an intermediate section near the center-line midpoint and accepts it with alternate section size 1"
 )]
 fn accept_midpoint_section(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Create.Loft", "Loft");
+    panel::reopen(world, SOLID, TITLE);
+    panel::choose(world, PATH, WITH_PLACED);
+    let [position, area] = PLACED_FIELDS;
+    panel::enter(world, position, "0.5");
+    panel::enter(world, area, "1");
+    panel::accept(world, TITLE);
+    panel::healthy(world, SOLID);
 }
 
 #[when("the user edits Loft1 and double-clicks the intermediate point in the preview")]
@@ -113,13 +132,14 @@ fn section_repositions_in_the_preview(world: &mut BddWorld) {
 
 #[given("Loft1 is reopened for editing")]
 fn reopen_with_the_saved_placed_section(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Create.Loft", "Loft");
+    panel::reopen(world, SOLID, TITLE);
+    panel::choice_is(world, PATH, WITH_PLACED);
 }
 
 #[when("the user enables Closed Loop and accepts the edit")]
 fn try_closing_the_straight_guide(world: &mut BddWorld) {
-    accept_part_panel(world);
+    panel::press(world, "Closed Loop", "check box");
+    panel::press(world, "OK", "button");
 }
 
 #[then("the MCAD Software reports that the loft feature edit failed")]

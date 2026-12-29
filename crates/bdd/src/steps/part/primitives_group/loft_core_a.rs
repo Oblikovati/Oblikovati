@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `loft` (loft_core_a) Cucumber steps (#4305).
 
-use crate::steps::expect;
+use super::loft_inputs::{self, SOLID, SURFACE, TITLE};
 use crate::{
-    steps::part::shared::{
-        assert_panel_closed, assert_widget_disabled, click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_panel, select_first_body_edge,
+    steps::{
+        expect,
+        part::{
+            panel,
+            shared::{
+                assert_panel_closed, click_part_widget, ensure_live_sketch_rect,
+                ensure_live_solid_box, open_part_panel, select_first_body_edge,
+            },
+        },
     },
     world::BddWorld,
 };
@@ -61,29 +67,31 @@ fn loft_lists_both_sketch_entities(world: &mut BddWorld) {
 #[given("both circular sketches on separate parallel planes are visible")]
 #[given("the two circular sketches on separate parallel planes are visible")]
 fn independent_circles_are_visible(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
+    loft_inputs::sketches_visible(world, &["Sketch1", "Sketch2"]);
 }
 
 #[when("their circular edges are selected in a fresh Loft dialog")]
 fn pick_both_circles(world: &mut BddWorld) {
-    let _ = select_first_body_edge(world);
+    loft_inputs::open_with_circles(world, 3.0);
 }
 
 #[then("the Sections list contains both sketches and a tapered solid preview appears")]
 fn tapped_circles_display_a_frustum(world: &mut BddWorld) {
-    expect::text_shown(world, &["Sketch1", "Sketch2"]);
-    crate::steps::part::preview_view::shown_on_a_side(world);
+    loft_inputs::has_both_sections(world);
+    loft_inputs::ready(world);
 }
 
 #[when("OK is clicked with the default settings")]
 fn accept_loft(world: &mut BddWorld) {
-    click_part_widget(world, "OK");
+    panel::accept(world, TITLE);
 }
 
 #[then("Loft1 appears in the browser and the part contains one solid body")]
 fn committed_loft_owns_one_solid(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Loft1"], true);
+    expect::browser_rows(world, &[SOLID], true);
     expect::solid_count(world, 1);
+    panel::healthy(world, SOLID);
+    loft_inputs::is_frustum(world, 3.0);
 }
 
 #[given(
@@ -114,33 +122,36 @@ fn automatic_mapping_hides_point_sets(world: &mut BddWorld) {
 #[given("the two circular sections and straight sketch between their centers are visible")]
 #[given("two circular sections on parallel planes and a straight sketch between their centers")]
 fn center_line_inputs_are_visible(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
+    loft_inputs::sketches_visible(world, &["Sketch1", "Sketch2", "Sketch3"]);
 }
 
 #[when("both circular profiles are selected in Loft and Center Line mode is chosen")]
 fn draft_a_center_line_loft(world: &mut BddWorld) {
-    click_part_widget(world, "Loft");
+    loft_inputs::open_with_circles(world, 3.0);
+    panel::choose(world, loft_inputs::PATH, loft_inputs::WITH_LINE);
 }
 
 #[then("the dialog requests a center-line sketch and OK is disabled")]
 fn asks_for_the_center_line(world: &mut BddWorld) {
-    assert_widget_disabled(world, "OK");
+    panel::field_holds(world, loft_inputs::LINE, "0/1");
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("the Center Line selector is activated and Sketch3 is shown as the selected center line")]
 fn pick_the_straight_center_line(world: &mut BddWorld) {
-    click_part_widget(world, "Loft");
+    loft_inputs::pick_line(world);
 }
 
 #[then("a solid preview appears and OK is enabled")]
 fn guided_solid_preview_is_ready(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["OK"], true);
-    crate::steps::part::preview_view::shown_on_a_side(world);
+    loft_inputs::ready(world);
 }
 
 #[then("Loft1 and Solid Bodies(1) appear in the browser")]
 fn guided_loft_replays_its_authored_line(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Loft1", "Solid Bodies(1)"], true);
+    expect::browser_rows(world, &[SOLID, "Solid Bodies(1)"], true);
+    panel::healthy(world, SOLID);
+    loft_inputs::is_frustum(world, 3.0);
 }
 
 #[given("a surface Loft made from two circular sections")]
@@ -150,15 +161,17 @@ fn create_pinned_surface(world: &mut BddWorld) {
 
 #[when("LoftSrf1 is opened for editing and the alternate first-section condition is selected")]
 fn choose_angled_condition(world: &mut BddWorld) {
-    click_part_widget(world, "Loft");
+    panel::reopen(world, SURFACE, TITLE);
+    panel::choose(world, loft_inputs::START, "Angle");
 }
 
 #[then("its weight changes from zero to one")]
 fn weight_defaults_to_one(world: &mut BddWorld) {
-    expect::text_shown(world, &["1"]);
+    panel::field_holds(world, loft_inputs::WEIGHT, "1");
 }
 
 #[when("the first-section weight is replaced with 2 and OK is clicked")]
 fn save_weight_two(world: &mut BddWorld) {
-    click_part_widget(world, "OK");
+    panel::enter(world, loft_inputs::WEIGHT, "2");
+    loft_inputs::accept_surface(world);
 }

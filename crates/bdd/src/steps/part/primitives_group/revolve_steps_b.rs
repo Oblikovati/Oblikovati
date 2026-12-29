@@ -3,10 +3,8 @@
 
 use super::revolve_core::{ANGLE, DIRECTION, SOLID, cylinder_share, select_axis};
 use crate::{
-    steps::{
-        expect,
-        part::{panel, shared::tap_part_key},
-    },
+    KEYSYM_SHIFT_L,
+    steps::{expect, part::panel},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -21,7 +19,10 @@ fn sketch1_remains_without_solid(world: &mut BddWorld) {
 
 #[when("R is pressed")]
 fn press_r_shortcut(world: &mut BddWorld) {
-    tap_part_key(world, "r");
+    // The router has no key without a modifier; a capital letter is the key of the command, as for
+    // Free Move. A small letter starts an alias in the Command Window.
+    let pressed = world.key_combo(&[KEYSYM_SHIFT_L], u32::from(b'r'));
+    pressed.expect("press the capital R");
 }
 
 #[then("Revolution reopens with 1 Profile and no selected axis")]
