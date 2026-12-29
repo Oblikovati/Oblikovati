@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `coincident` (coincident_points) Cucumber steps (#4306).
 
-use super::common;
+use super::super::pick::{self, Target};
+use super::{coincident_fixtures, common};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
@@ -213,7 +214,8 @@ fn edit_sketch1_ready(world: &mut BddWorld) {
 
 #[given("the rectangle edge and two branch lines meet at the shared junction")]
 fn verify_junction_branches(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    pick::look_at_sketch(world);
+    assertions::assert_sketch_kind(world, "line", 2);
 }
 
 #[given("geometric constraint glyphs are hidden with F9")]
@@ -226,7 +228,9 @@ fn hide_constraint_glyphs_f9(world: &mut BddWorld) {
 
 #[when("the user right-clicks an unobstructed interior portion of the second branch line")]
 fn right_click_second_branch(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
+    pick::look_at_sketch(world);
+    let mid = coincident_fixtures::line_midpoint_cm(world, usize::MAX);
+    pick::right_click(world, Target::At(mid));
 }
 
 #[then("the branch line appears in the selection color")]
