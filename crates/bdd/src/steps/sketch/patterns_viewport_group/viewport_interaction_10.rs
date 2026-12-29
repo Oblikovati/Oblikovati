@@ -5,6 +5,7 @@ use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::pick::{self, Side, Target};
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -25,7 +26,7 @@ fn preview_is_removed(world: &mut BddWorld) {
 
 #[then("previously accepted geometry remains in the sketch")]
 fn accepted_line_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_result(world);
 }
 
 #[given(

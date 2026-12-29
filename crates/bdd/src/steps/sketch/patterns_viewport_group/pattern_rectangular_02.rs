@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,7 +21,8 @@ fn then_circle_returns_continuous(world: &mut BddWorld) {
 
 #[then("its dashed outline returns and the pattern browser entry remains")]
 fn then_dashed_returns_pattern_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::RED, true);
+    panel_checks::browser_has(world, "Rectangular Pattern", true);
 }
 
 #[given(
@@ -137,5 +140,5 @@ fn then_six_circles_and_annotations(world: &mut BddWorld) {
 
 #[then("the browser contains a rectangular pattern entry")]
 fn then_browser_has_pattern(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Rectangular Pattern", true);
 }

@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,7 +21,7 @@ fn preview_redistributes_about_vertex(world: &mut BddWorld) {
 
 #[then("the relocated array is retained in the sketch")]
 fn relocated_array_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
 }
 
 #[then("the previous interior-point distribution returns")]
@@ -29,7 +31,7 @@ fn previous_interior_distribution_returns(world: &mut BddWorld) {
 
 #[then("the relocated array returns")]
 fn relocated_array_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[when("count minus2 is entered one key at a time")]
@@ -39,7 +41,8 @@ fn enter_count_minus_2(world: &mut BddWorld) {
 
 #[then("the count turns red and added previews disappear")]
 fn count_red_added_previews_gone(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::red_text(world, "Count");
+    trace::is_unchanged(world);
 }
 
 #[then("an out-of-expected-range warning appears")]
@@ -77,7 +80,8 @@ fn enter_2_dot_5(world: &mut BddWorld) {
 
 #[then("the fractional configuration is accepted")]
 fn fractional_configuration_accepted(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Circular Pattern"], false);
+    panel_checks::browser_has(world, "Circular Pattern", true);
 }
 
 #[when("the editor is reopened")]
@@ -87,7 +91,8 @@ fn reopen_pattern2_editor(world: &mut BddWorld) {
 
 #[then("count2,5 ul and span 120,00 deg remain")]
 fn count_2_5_span_120_remain(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Count", 2.5);
+    panel_checks::number_is(world, "Angle", 120.0);
 }
 
 #[when("the unchanged editor is cancelled and Undo then Redo are pressed")]
@@ -97,7 +102,7 @@ fn cancel_unchanged_and_undo_redo_31(world: &mut BddWorld) {
 
 #[then("the prior six-occurrence and fractional appearances return in turn")]
 fn six_and_fractional_return_in_turn(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[given(
@@ -132,5 +137,8 @@ fn edit_saved_sketch_and_pattern(world: &mut BddWorld) {
 
 #[then("count 2.5, span 120, Symmetric and the Geometry boundary rule are retained")]
 fn count_2_5_span_120_sym_geom_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Count", 2.5);
+    panel_checks::number_is(world, "Angle", 120.0);
+    expect::widget_checked(world, &["Symmetric"], true);
+    expect::radio_chosen(world, "Include Geometry");
 }

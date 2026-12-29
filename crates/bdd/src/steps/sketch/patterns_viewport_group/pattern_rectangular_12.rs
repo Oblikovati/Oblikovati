@@ -2,13 +2,18 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 12) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("its five added circles and browser entry disappear and return")]
 fn then_five_added_disappear_and_return(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::came_back(world);
+    panel_checks::browser_has(world, "Rectangular Pattern", true);
 }
 
 #[given(
@@ -87,7 +92,7 @@ fn when_selected_boundary_clicked_again(world: &mut BddWorld) {
 
 #[then("the lower boundary remains shaded")]
 fn then_lower_remains_shaded(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::region_is_shaded(world, true);
 }
 
 #[when("Boundary is activated and the earlier upper circle outline clicked")]
@@ -119,7 +124,9 @@ fn given_assert_p3_present(world: &mut BddWorld) {
 
 #[then("Pattern3 and five additional circles disappear while the seed and boundary remain")]
 fn then_p3_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
+    panel_checks::browser_has(world, "Rectangular Pattern3", false);
+    expect::sketch_has(world, "circle", 1);
 }
 
 #[then("Pattern3 and six small circles including the seed return")]

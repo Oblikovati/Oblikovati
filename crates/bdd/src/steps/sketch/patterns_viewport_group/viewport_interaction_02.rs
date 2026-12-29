@@ -5,6 +5,7 @@ use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::pick::{self, Side, Target};
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -35,7 +36,7 @@ fn hide_top_parallel_from_menu(world: &mut BddWorld) {
 
 #[then("both glyphs for that parallel relation disappear")]
 fn parallel_glyphs_disappear(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::text_absent(world, &["Parallel constraint"]);
 }
 
 #[then("the other visible geometric constraint glyphs and the length dimension remain visible")]
@@ -91,7 +92,7 @@ fn rect_edges_unselected_check(world: &mut BddWorld) {
 
 #[then("no relation glyph is highlighted")]
 fn no_relation_glyph_highlighted(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Parallel constraint"], false);
 }
 
 #[given("the user clicks a visible glyph for that Parallel relation")]
@@ -112,13 +113,15 @@ fn press_escape_keep_pointer(world: &mut BddWorld) {
 
 #[then("the hovered glyph and associated rectangle sides retain their hover highlighting")]
 fn hovered_glyph_retains_hover(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Parallel constraint"]);
+    expect::selected(world, 1);
 }
 
 #[then("the Parallel relation and rectangle geometry remain in place")]
 #[then("the rectangle and both Parallel relations remain in place")]
 fn parallel_and_rect_in_place(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Parallel constraint"]);
+    trace::is_unchanged(world);
 }
 
 #[when("the user clicks the Parallel glyph beside the bottom horizontal side without a modifier")]
@@ -133,7 +136,8 @@ fn right_click_horizontal_parallel_glyph(world: &mut BddWorld) {
 
 #[then("the current selection contains only the Parallel relation between the horizontal sides")]
 fn horizontal_parallel_only_selected(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::selected(world, 1);
+    expect::widget_checked(world, &["Parallel constraint"], true);
 }
 
 #[then("the same horizontal-side relation remains selected")]

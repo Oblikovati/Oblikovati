@@ -3,6 +3,8 @@
 
 use super::ops;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,12 +23,14 @@ fn verify_pattern_created_and_closed(world: &mut BddWorld) {
 
 #[then("the created pattern disappears")]
 fn created_pattern_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
+    panel_checks::browser_has(world, "Circular Pattern", false);
 }
 
 #[then("the visible distribution and pattern browser entry return")]
 fn distribution_and_browser_entry_return(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
+    panel_checks::browser_has(world, "Circular Pattern", true);
 }
 
 #[when("the user retain count 6 and angle 360 degrees")]
@@ -51,7 +55,7 @@ fn undo_and_immediately_redo(world: &mut BddWorld) {
 
 #[then("the visible circular-array copies and annotations disappear and return")]
 fn copies_disappear_and_return(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::came_back(world);
 }
 
 #[when("the user set count 4 and angle 180 degrees with Associative and Fitted checked")]
@@ -81,7 +85,7 @@ fn reenable_fitted_and_reverse(world: &mut BddWorld) {
 
 #[then("four distinct positions span the opposite half-turn")]
 fn four_distinct_opposite_positions(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_new(world, "circle", 3);
 }
 
 #[when("the user accept")]
@@ -131,7 +135,7 @@ fn clear_fitted_and_ok(world: &mut BddWorld) {
 
 #[then("a circular pattern browser entry is created")]
 fn circular_pattern_entry_created(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Circular Pattern", true);
 }
 
 #[then("only the seed-side line position is visually distinguishable")]

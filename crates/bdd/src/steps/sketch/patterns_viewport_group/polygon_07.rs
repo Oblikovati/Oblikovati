@@ -4,7 +4,7 @@
 use super::super::pick::{self, Target};
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,7 +16,7 @@ fn then_dialog_closes_status_ready(world: &mut BddWorld) {
 
 #[then("the placed polygon remains visible")]
 fn then_placed_polygon_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_result(world);
 }
 
 #[given("the user opens Polygon and selects the side-count field")]

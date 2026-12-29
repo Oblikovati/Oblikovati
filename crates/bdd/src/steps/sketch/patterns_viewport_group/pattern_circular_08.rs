@@ -2,9 +2,15 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 8) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::{shared_asserts, trace};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given, then, when};
+
+/// The scenario reads coordinates with three decimals.
+const NEAR_DEGREES: f64 = 0.1;
 
 #[then("the displayed global center coordinates in millimeters are")]
 fn verify_global_centers_table(world: &mut BddWorld, step: &Step) {
@@ -17,17 +23,43 @@ fn verify_global_centers_table(world: &mut BddWorld, step: &Step) {
 
 #[then("calculations from those coordinates support four approximately 45-degree intervals")]
 fn verify_45_deg_intervals(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    let turns = center_directions(world);
+    let steps: Vec<f64> = turns.windows(2).map(|pair| pair[1] - pair[0]).collect();
+    let is_step = |step: &f64| (step - 45.0).abs() < NEAR_DEGREES;
+    assert!(
+        steps.len() == 4 && steps.iter().all(is_step),
+        "centers: expected four steps of 45 degrees, got {steps:?} between {turns:?}"
+    );
+}
+
+/// The directions of the centers of all ellipses from the origin, in degrees and in order.
+fn center_directions(world: &BddWorld) -> Vec<f64> {
+    let rows = shared_asserts::active_sketch_entities(world).into_iter();
+    let rows = rows.filter(|row| row.kind == "ellipse");
+    let direction = |[x, y]: [f64; 2]| y.atan2(x).to_degrees().rem_euclid(360.0);
+    let centers = rows.filter_map(|row| shared_asserts::entity_points_cm(&row).first().copied());
+    let mut turns: Vec<f64> = centers.map(direction).collect();
+    turns.sort_by(f64::total_cmp);
+    turns
 }
 
 #[then("the first and last center vectors are opposites about the selected origin")]
 fn verify_first_and_last_opposites(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    let turns = center_directions(world);
+    let span = turns
+        .last()
+        .zip(turns.first())
+        .map(|(last, first)| last - first);
+    assert!(
+        span.is_some_and(|span| (span - 180.0).abs() < NEAR_DEGREES),
+        "centers: expected the last one opposite to the first one, got {turns:?} degrees"
+    );
 }
 
 #[then("the circular pattern browser entry and its geometry remain present")]
 fn pattern_browser_and_geometry_remain(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Circular Pattern", true);
+    trace::has_result(world);
 }
 
 #[given(
@@ -55,7 +87,8 @@ fn six_ellipses_remain(world: &mut BddWorld) {
 
 #[then("no new circular pattern browser entry is created")]
 fn no_new_browser_entry(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::is_unchanged(world);
+    panel_checks::browser_has(world, "Circular Pattern3", false);
 }
 
 #[given(
@@ -72,17 +105,19 @@ fn verify_nonassoc_ellipses_accepted(world: &mut BddWorld) {
 
 #[then("the five added outlines and their centers disappear while the seed remains")]
 fn five_ellipses_disappear(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
+    expect::sketch_has(world, "ellipse", 1);
 }
 
 #[then("those additions return")]
 fn five_ellipses_return(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[then("the browser still contains only the two pre-existing circular pattern entries")]
 fn browser_still_has_two_entries(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Circular Pattern1", "Circular Pattern2"], true);
+    panel_checks::browser_has(world, "Circular Pattern3", false);
 }
 
 #[given(
@@ -124,7 +159,8 @@ fn farther_even_occurrence_changes_sides(world: &mut BddWorld) {
 
 #[then("span 120,00 deg and the selected symmetry control remain")]
 fn span_120_and_symmetry_remain(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Angle", 120.0);
+    expect::widget_checked(world, &["Symmetric"], true);
 }
 
 #[given(

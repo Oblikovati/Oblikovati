@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -35,7 +37,8 @@ fn when_reopen_polygon(world: &mut BddWorld) {
 
 #[then("12 appears black and 121 appears red")]
 fn then_12_black_121_red(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Sides", 121.0);
+    expect::red_text(world, "Sides");
 }
 
 #[then("the size-point prompt is reached")]
@@ -54,12 +57,14 @@ fn then_range_dialog_appears(world: &mut BddWorld) {
 #[then("the too-many-edges creation failure is displayed")]
 #[then("Create Polygon reports too many edges specified")]
 fn then_too_many_edges_displayed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["too many edges"]);
 }
 
 #[then("Create Polygon reports failure because too few edges were specified")]
 fn then_too_few_edges_displayed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["too few edges"]);
 }
 
 #[then("the polygon dialog remains open with side count 2 selected")]
@@ -70,7 +75,7 @@ fn then_dialog_open_sides_2(world: &mut BddWorld) {
 #[then("no completed two-sided polygon is visible")]
 #[then("no additional polygon is visible at the attempted location")]
 fn then_no_polygon_created(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[then("the center prompt returns and 121 is selected")]
@@ -82,17 +87,20 @@ fn then_center_prompt_and_121(world: &mut BddWorld) {
 #[then("the count is displayed black")]
 #[then("six is displayed black")]
 fn then_six_black(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Sides", 6.0);
+    expect::normal_text(world, "Sides");
 }
 
 #[then("120 is displayed black")]
 fn then_120_black(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Sides", 120.0);
+    expect::normal_text(world, "Sides");
 }
 
 #[then("a densely segmented profile appears without a range or creation failure dialog")]
 fn then_120_profile_appears(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_new(world, "line", 120);
+    expect::text_absent(world, &["edges"]);
 }
 
 #[then("the center prompt returns")]
@@ -107,17 +115,17 @@ fn then_ready_and_120_remains(world: &mut BddWorld) {
 
 #[then("it disappears")]
 fn then_120_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
 }
 
 #[then("it returns")]
 fn then_120_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[then("the side-count field retains 120 in this session")]
 fn then_retains_120(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Sides", 120.0);
 }
 
 #[then("Ready returns with the existing profile retained and no new polygon placed")]
@@ -127,10 +135,10 @@ fn then_ready_existing_120_retained(world: &mut BddWorld) {
 
 #[then("a three-sided profile is visible")]
 fn then_three_sided_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_new(world, "line", 3);
 }
 
 #[then("the three-sided profile disappears")]
 fn then_three_sided_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
 }

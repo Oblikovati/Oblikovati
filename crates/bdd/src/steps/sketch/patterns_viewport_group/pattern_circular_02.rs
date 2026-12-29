@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -52,12 +54,14 @@ fn count_6_angle_360_retained(world: &mut BddWorld) {
 
 #[then("Include Centroids and the shaded rectangle remain")]
 fn centroids_and_shaded_rectangle_remain(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::radio_chosen(world, "Include Centroids");
+    view_colors::region_is_shaded(world, true);
 }
 
 #[then("six green center markers appear")]
 fn six_center_markers_appear(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_new(world, "circle", 5);
+    expect::text_shown(world, &["Include Centroids"]);
 }
 
 #[given(
@@ -79,7 +83,7 @@ fn select_include_geometry_and_accept(world: &mut BddWorld) {
 
 #[then("both side-crossing occurrences appear red and dashed")]
 fn both_side_crossing_red_dashed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::RED, true);
 }
 
 #[then("both side circles appear continuous")]
@@ -89,7 +93,8 @@ fn both_side_circles_continuous(world: &mut BddWorld) {
 
 #[then("their red dashed appearances return")]
 fn red_dashed_appearances_return(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
+    view_colors::shows(world, view_colors::RED, true);
 }
 
 #[given(
@@ -112,7 +117,8 @@ fn select_occurrence_base_point(world: &mut BddWorld) {
 
 #[then("a reference is required and OK is disabled")]
 fn reference_required_ok_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["Select"]);
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("the original line left endpoint is selected")]

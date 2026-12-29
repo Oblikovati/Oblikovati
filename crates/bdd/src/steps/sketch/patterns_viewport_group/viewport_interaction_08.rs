@@ -4,6 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::pick::Side;
 use crate::steps::sketch::pick::{self, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -16,22 +17,24 @@ fn menu_hide_and_show_all_constraints(world: &mut BddWorld) {
 
 #[then("the chooser closes and the top edge is blue")]
 fn chooser_closes_top_blue(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::chooser_closed(world);
+    pick::target_has_selection_color(world, Target::Edge(Side::Top), true);
 }
 
 #[then("the chooser closes and the left edge is blue")]
 fn chooser_closes_left_blue(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::chooser_closed(world);
+    pick::target_has_selection_color(world, Target::Edge(Side::Left), true);
 }
 
 #[then("the left edge remains purple")]
 fn left_edge_remains_purple(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::target_has_selection_color(world, Target::Edge(Side::Left), false);
 }
 
 #[then("the top edge remains purple")]
 fn top_edge_remains_purple(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::target_has_selection_color(world, Target::Edge(Side::Top), false);
 }
 
 #[then("constraint glyphs associated with the selected edge become visible")]
@@ -46,7 +49,8 @@ fn chooser_closes_corner_point_blue(world: &mut BddWorld) {
 
 #[then("the top and left edges remain purple")]
 fn top_and_left_remain_purple(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::target_has_selection_color(world, Target::Edge(Side::Top), false);
+    pick::target_has_selection_color(world, Target::Edge(Side::Left), false);
 }
 
 #[given("Sketch2 is being edited with the saved 3D Sketch1 line visible")]

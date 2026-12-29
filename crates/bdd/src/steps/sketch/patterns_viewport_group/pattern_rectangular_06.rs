@@ -4,6 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -39,7 +40,10 @@ fn then_pattern_entry_returns(world: &mut BddWorld) {
 
 #[then("counts 4 and 2 and spacings 10 and 5 millimeters are retained")]
 fn then_4_2_10_5_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Columns", 4.0);
+    panel_checks::number_is(world, "Rows", 2.0);
+    panel_checks::number_is(world, "Column spacing", 10.0);
+    panel_checks::number_is(world, "Row spacing", 5.0);
 }
 
 #[then("Associative is checked and Fitted is unchecked")]
@@ -49,7 +53,7 @@ fn then_assoc_checked_fitted_unchecked(world: &mut BddWorld) {
 
 #[then("the restored pattern remains")]
 fn then_restored_pattern_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Rectangular Pattern", true);
 }
 
 #[given(

@@ -2,7 +2,11 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 3) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -25,7 +29,8 @@ fn when_replace_dir1_count_zero(world: &mut BddWorld) {
 
 #[then("the count text is red and additional preview circles disappear")]
 fn then_count_red_no_preview(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::red_text(world, "Columns");
+    trace::is_unchanged(world);
 }
 
 #[when("the user dismiss the modal")]
@@ -75,7 +80,10 @@ fn when_right_click_edit_pattern(world: &mut BddWorld) {
 
 #[then("the retained counts and spacing appear")]
 fn then_retained_3_2_10_5(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Columns", 3.0);
+    panel_checks::number_is(world, "Rows", 2.0);
+    panel_checks::number_is(world, "Column spacing", 10.0);
+    panel_checks::number_is(world, "Row spacing", 5.0);
 }
 
 #[when("the user change Direction 1 count to 4 and leave the field")]
@@ -90,7 +98,8 @@ fn then_six_circle_remains(world: &mut BddWorld) {
 
 #[then("the pattern entry and five copied circles disappear")]
 fn then_pattern_and_five_disappear(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
+    panel_checks::browser_has(world, "Rectangular Pattern", false);
 }
 
 #[then("the pattern entry and six circles including the seed return")]
@@ -123,7 +132,10 @@ fn then_fitted_redistributes(world: &mut BddWorld) {
 
 #[then("the entered counts and distances remain unchanged")]
 fn then_counts_distances_unchanged(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Columns", 3.0);
+    panel_checks::number_is(world, "Rows", 2.0);
+    panel_checks::number_is(world, "Column spacing", 10.0);
+    panel_checks::number_is(world, "Row spacing", 5.0);
 }
 
 #[when("the user activate Suppress and select an additional preview occurrence")]
@@ -133,5 +145,6 @@ fn when_activate_suppress_and_pick(world: &mut BddWorld) {
 
 #[then("that occurrence is represented by a suppressed outline")]
 fn then_suppressed_outline_present(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Rectangular Pattern", true);
+    view_colors::shows(world, view_colors::RED, true);
 }

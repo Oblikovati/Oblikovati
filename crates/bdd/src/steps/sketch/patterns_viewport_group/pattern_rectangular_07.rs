@@ -2,7 +2,11 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 7) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,7 +22,7 @@ fn when_click_circle_and_rect_outlines(world: &mut BddWorld) {
 
 #[then("both boundary regions are shaded")]
 fn then_both_boundaries_shaded(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::region_is_shaded(world, true);
 }
 
 #[given(
@@ -40,12 +44,13 @@ fn when_attempt_endpoint_ok_return(world: &mut BddWorld) {
 
 #[then("the panel remains open")]
 fn then_panel_remains_open(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Rectangular Pattern"], true);
 }
 
 #[then("no Pattern4 is created and the numeric seed remains")]
 fn then_no_pattern4(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Rectangular Pattern4", false);
+    trace::is_unchanged(world);
 }
 
 #[given(
@@ -67,12 +72,14 @@ fn when_select_rect_outline_default_geom(world: &mut BddWorld) {
 
 #[then("Sketch Rectangular Pattern4 appears in the browser")]
 fn then_pattern4_in_browser(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Rectangular Pattern4"], true);
 }
 
 #[then("reopening shows count 2 ul and spacing 10,000 mm")]
 fn then_reopening_shows_2_10(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Rectangular Pattern"], true);
+    panel_checks::number_is(world, "Columns", 2.0);
+    panel_checks::number_is(world, "Column spacing", 10.0);
 }
 
 #[given(
@@ -130,7 +137,8 @@ fn when_add_circle_boundary(world: &mut BddWorld) {
 
 #[then("the panel closes with Pattern4 retained")]
 fn then_closes_p4_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Rectangular Pattern"], false);
+    expect::browser_rows(world, &["Rectangular Pattern4"], true);
 }
 
 #[given(

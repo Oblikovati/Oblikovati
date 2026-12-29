@@ -3,7 +3,10 @@
 
 use super::super::dimensions_group::round_tool;
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -48,12 +51,14 @@ fn ok_then_undo_redo(world: &mut BddWorld) {
 
 #[then("the lower endpoint occurrence has a retained dashed outline")]
 fn lower_endpoint_retained_dashed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Circular Pattern", true);
+    view_colors::shows(world, view_colors::RED, true);
 }
 
 #[then("count remains 5 ul and span remains 180 degrees")]
 fn count_5_span_180_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Count", 5.0);
+    panel_checks::number_is(world, "Angle", 180.0);
 }
 
 #[given(
@@ -122,7 +127,9 @@ fn expand_options_step(world: &mut BddWorld) {
 
 #[then("the editor shows count 5 ul, angle 180 degrees, and Associative and Fitted checked")]
 fn editor_shows_5_180_assoc_fitted(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Count", 5.0);
+    panel_checks::number_is(world, "Angle", 180.0);
+    expect::widget_checked(world, &["Associative", "Fitted"], true);
 }
 
 #[then("the preview shows the restored lower endpoint occurrence with a continuous circle outline")]

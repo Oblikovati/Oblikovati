@@ -2,7 +2,10 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 1) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -35,7 +38,16 @@ fn when_large_circle_clicked(world: &mut BddWorld) {
 
 #[then("its interior is shaded and the inclusion-mode controls become available")]
 fn then_interior_shaded(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::region_is_shaded(world, true);
+    expect::widget_enabled(
+        world,
+        &[
+            "Include Geometry",
+            "Include Base Points",
+            "Include Centroids",
+        ],
+        true,
+    );
 }
 
 #[given(
@@ -62,7 +74,8 @@ fn when_select_base_points_inclusion(world: &mut BddWorld) {
 #[then("Occurrence Base Point becomes active and OK is disabled")]
 #[then("the base-point selector is required and OK is unavailable")]
 fn then_base_point_active_ok_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Occurrence Base Point"]);
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("the seed circle center is selected")]
@@ -95,7 +108,7 @@ fn then_third_col_continuous(world: &mut BddWorld) {
 
 #[then("the other outside positions remain red dashed")]
 fn then_outside_remain_red_dashed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::RED, true);
 }
 
 #[given(
@@ -121,7 +134,10 @@ fn when_ok_and_reopen_pattern(world: &mut BddWorld) {
 
 #[then("counts 4 ul and 2 ul and both spacings 10.000 mm are retained")]
 fn then_4_2_10_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Columns", 4.0);
+    panel_checks::number_is(world, "Rows", 2.0);
+    panel_checks::number_is(world, "Column spacing", 10.0);
+    panel_checks::number_is(world, "Row spacing", 10.0);
 }
 
 #[then("the circular boundary is shaded and Include Centroids remains selected")]

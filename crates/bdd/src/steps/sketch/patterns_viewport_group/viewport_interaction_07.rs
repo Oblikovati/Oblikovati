@@ -5,6 +5,7 @@ use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::pick::{self, Side, Target};
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -69,7 +70,8 @@ fn context_menu_repeat_rect_and_measure(world: &mut BddWorld) {
 
 #[then("the menus close and the selected edge remains blue")]
 fn menus_close_edge_stays_blue(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, false);
+    pick::target_has_selection_color(world, Target::Edge(Side::Top), true);
 }
 
 #[when("the user left-clicks empty sketch space")]
@@ -79,7 +81,8 @@ fn left_click_empty_space(world: &mut BddWorld) {
 
 #[then("the edge returns to purple")]
 fn edge_returns_to_purple(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::selected(world, 0);
+    pick::target_has_selection_color(world, Target::Edge(Side::Top), false);
 }
 
 #[when("the user clicks the middle of its right edge without a modifier key")]
@@ -94,13 +97,13 @@ fn right_edge_blue_with_menu(world: &mut BddWorld) {
 
 #[then("the top edge appears purple rather than selected blue")]
 fn top_edge_purple(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::target_has_selection_color(world, Target::Edge(Side::Top), false);
 }
 
 #[then("the rectangle geometry remains unchanged")]
 #[then("the rectangle geometry remains in place")]
 fn rect_geometry_unchanged(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[given("the user hides all constraint glyphs")]
@@ -126,10 +129,11 @@ fn click_ul_corner_open_chooser(world: &mut BddWorld) {
 
 #[then(r#"the chooser lists "1. Point (Sketch1)", "2. Constraint", "3. Curve (Sketch1)", and "4. Curve (Sketch1)""#)]
 fn chooser_lists_corner_four_items(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::chooser_lists(world, &["Point", "Constraint", "Curve", "Curve"]);
 }
 
 #[then("the chooser closes and the rectangle remains visible")]
 fn chooser_closes_rect_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::chooser_closed(world);
+    trace::is_unchanged(world);
 }

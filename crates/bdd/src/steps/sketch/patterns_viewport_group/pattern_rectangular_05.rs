@@ -2,7 +2,10 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 5) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,12 +27,14 @@ fn when_cancel_and_reopen(world: &mut BddWorld) {
 
 #[then("Direction 1 spacing remains 10 mm and count remains 4 ul")]
 fn then_dir1_remains_10_4(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Column spacing", 10.0);
+    panel_checks::number_is(world, "Columns", 4.0);
 }
 
 #[then("Direction 2 spacing remains 5 mm and count remains 2 ul")]
 fn then_dir2_remains_5_2(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Row spacing", 5.0);
+    panel_checks::number_is(world, "Rows", 2.0);
 }
 
 #[when("the user replace Direction 1 count with 1")]
@@ -39,7 +44,8 @@ fn when_replace_dir1_count_1(world: &mut BddWorld) {
 
 #[then("the count stays black and extra columns disappear from the preview")]
 fn then_count_1_preview(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::normal_text(world, "Columns");
+    panel_checks::number_is(world, "Columns", 1.0);
 }
 
 #[then("the dialog closes without a validation message")]
@@ -69,7 +75,8 @@ fn then_displays_4_and_2(world: &mut BddWorld) {
 
 #[then("the spacing fields remain 10 mm and 5 mm")]
 fn then_spacings_10_and_5(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Column spacing", 10.0);
+    panel_checks::number_is(world, "Row spacing", 5.0);
 }
 
 #[given(
@@ -108,12 +115,16 @@ fn then_closes_and_remains_dashed(world: &mut BddWorld) {
 
 #[then("the same location has a retained dashed outline")]
 fn then_retained_dashed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Rectangular Pattern", true);
+    view_colors::shows(world, view_colors::RED, true);
 }
 
 #[then("the counts and spacings remain unchanged")]
 fn then_counts_spacings_unchanged(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Columns", 4.0);
+    panel_checks::number_is(world, "Rows", 2.0);
+    panel_checks::number_is(world, "Column spacing", 10.0);
+    panel_checks::number_is(world, "Row spacing", 5.0);
 }
 
 #[given(

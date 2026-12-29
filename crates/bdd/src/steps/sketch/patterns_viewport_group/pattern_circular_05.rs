@@ -2,13 +2,20 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 5) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("reopening retains 6 ul and 360,00 deg with Fitted cleared")]
 fn reopening_retains_6_360_unfitted(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Circular Pattern"], true);
+    panel_checks::number_is(world, "Count", 6.0);
+    panel_checks::number_is(world, "Angle", 360.0);
+    expect::widget_checked(world, &["Fitted"], false);
 }
 
 #[given(
@@ -35,7 +42,8 @@ fn six_separated_lines(world: &mut BddWorld) {
 
 #[then("the seed-side appearance returns")]
 fn seed_side_appearance_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
+    view_colors::shows(world, view_colors::RED, false);
 }
 
 #[then("the distributed line positions return")]
@@ -104,7 +112,7 @@ fn cancel_unchanged(world: &mut BddWorld) {
 #[then("the edited pattern remains in the sketch")]
 #[then("the persisted pattern remains in the sketch")]
 fn pattern_remains_in_sketch(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Circular Pattern", true);
 }
 
 #[given(

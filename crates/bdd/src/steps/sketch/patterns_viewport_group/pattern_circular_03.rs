@@ -2,7 +2,10 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 3) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -61,7 +64,7 @@ fn three_construction_circles_and_annotation(world: &mut BddWorld) {
 
 #[then("the browser contains a circular pattern entry")]
 fn browser_has_circular_pattern(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Circular Pattern", true);
 }
 
 #[when("the user select the sketch origin as Axis center")]
@@ -81,7 +84,8 @@ fn replace_count_with_zero(world: &mut BddWorld) {
 
 #[then("the count is red and additional previews disappear")]
 fn count_red_previews_gone(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::red_text(world, "Count");
+    trace::is_unchanged(world);
 }
 
 #[then("a modal reports The expression evaluates out of the expected range")]
@@ -119,7 +123,9 @@ fn choose_edit_pattern(world: &mut BddWorld) {
 
 #[then("its retained count and angle are displayed")]
 fn retained_count_and_angle_displayed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Circular Pattern"], true);
+    panel_checks::number_is(world, "Count", 4.0);
+    panel_checks::number_is(world, "Angle", 180.0);
 }
 
 #[when("the user reverse its direction and click Cancel")]
@@ -134,5 +140,5 @@ fn committed_direction_restored(world: &mut BddWorld) {
 
 #[then("its browser entry remains")]
 fn browser_entry_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Circular Pattern", true);
 }
