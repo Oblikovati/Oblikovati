@@ -6,6 +6,12 @@ use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 
 pub(super) const DEDUP_TOL: f64 = 1e-7;
 
+/// The natural boundary of a patch in UV, counter-clockwise.
+pub(super) fn natural_uv_polygon(patch: &NurbsSurfacePatch) -> [[f64; 2]; 4] {
+    let ((u0, u1), (v0, v1)) = (patch.u_domain(), patch.v_domain());
+    [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]
+}
+
 pub(super) fn subdivide_polygon(poly: &[[f64; 2]], patch: &NurbsSurfacePatch) -> Vec<[f64; 2]> {
     let (u0, u1) = patch.u_domain();
     let (v0, v1) = patch.v_domain();

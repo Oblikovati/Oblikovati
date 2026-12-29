@@ -8,6 +8,7 @@ mod cos_intersect;
 pub mod extend;
 mod extend_helpers;
 mod extend_merge;
+mod open_cut;
 pub mod trim;
 pub mod trim_3d;
 pub mod trim_chain;
@@ -17,9 +18,13 @@ mod uv_poly;
 #[cfg(test)]
 mod cos_fit_tests;
 #[cfg(test)]
+mod open_cut_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_uv_notch;
+#[cfg(test)]
+mod trim_stage_tests;
 
 pub use cos::{CurveOnSurface2D, project_curve_onto_surface};
 pub use cos_intersect::surface_plane_section_curve;

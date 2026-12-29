@@ -98,7 +98,7 @@ fn split_polygon_against(subject: &[[f64; 2]], other: &[[f64; 2]]) -> Vec<[f64; 
     out
 }
 
-fn edge_split_params(a0: [f64; 2], a1: [f64; 2], other: &[[f64; 2]]) -> Vec<f64> {
+pub(super) fn edge_split_params(a0: [f64; 2], a1: [f64; 2], other: &[[f64; 2]]) -> Vec<f64> {
     let tol = crate::tolerances::DIRECTION_TOL;
     let inside = |t: &f64| *t > tol && *t < 1.0 - tol;
     let mut ts = vec![0.0_f64];
