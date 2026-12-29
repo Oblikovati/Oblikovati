@@ -44,11 +44,15 @@ fn is_label(node: &A11yNode, text: &str) -> bool {
 /// # Example
 /// `annotation::place(world, "(15)")`
 pub(in crate::steps::sketch) fn place(world: &BddWorld, text: &str) -> [i16; 2] {
+    pick::clear_place(world, bounds(world, text))
+}
+
+/// The left, the top, the width, and the height of the text `text` on the screen.
+fn bounds(world: &BddWorld, text: &str) -> [i16; 4] {
     let found = wait_for(LABEL_TIME, || {
         let nodes = world.query_widgets().ok()?;
         nodes.iter().find(|node| is_label(node, text))?.bounds
     });
-    let found = found.map(|bounds| pick::clear_place(world, bounds));
     found.unwrap_or_else(|| {
         let nodes = world.query_widgets().unwrap_or_default();
         let with_digit = |name: &String| name.contains(|c: char| c.is_ascii_digit());
@@ -56,6 +60,46 @@ pub(in crate::steps::sketch) fn place(world: &BddWorld, text: &str) -> [i16; 2] 
         let shown: Vec<_> = names.filter(with_digit).collect();
         panic!("dimension {text:?}: expected its text in the view, found {shown:?}")
     })
+}
+
+fn middle([x, y, width, height]: [i16; 4]) -> [i16; 2] {
+    [x + width / 2, y + height / 2]
+}
+
+/// Drag the text `moved` until its middle is on the middle of the text `below`. The text keeps
+/// its distance to the pointer, thus the path starts and ends in the middle of a text.
+///
+/// # Example
+/// `annotation::drag_onto(world, "(67.082)", "fx:60")`
+pub(in crate::steps::sketch) fn drag_onto(world: &mut BddWorld, moved: &str, below: &str) {
+    let [from, to] = [moved, below].map(|text| middle(bounds(world, text)));
+    let dragged = world.drag_between(from, to, 8);
+    dragged.expect("drag a text on a different text");
+    let settled = wait_for(LABEL_TIME, || {
+        let [first, second] = [moved, below].map(|text| bounds(world, text));
+        overlap(first, second).then_some(())
+    });
+    assert!(
+        settled.is_some(),
+        "text {moved:?}: expected it on the text {below:?}"
+    );
+}
+
+/// Each of the two areas has the middle of the other one.
+fn overlap(first: [i16; 4], second: [i16; 4]) -> bool {
+    let has = |[x, y, width, height]: [i16; 4], [at_x, at_y]: [i16; 2]| {
+        (x..=x + width).contains(&at_x) && (y..=y + height).contains(&at_y)
+    };
+    has(first, middle(second)) && has(second, middle(first))
+}
+
+/// Click the middle of the text of a dimension, where a different text can also be.
+///
+/// # Example
+/// `annotation::click_middle(world, "(67.082)")`
+pub(in crate::steps::sketch) fn click_middle(world: &mut BddWorld, text: &str) {
+    let at = middle(bounds(world, text));
+    world.click_at(at).expect("click the dimension");
 }
 
 /// The text that the view writes for the first dimension of the sketch.
