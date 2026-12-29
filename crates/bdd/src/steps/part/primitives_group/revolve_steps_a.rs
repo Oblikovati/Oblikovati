@@ -95,7 +95,7 @@ fn axis_selector_shows_one_axis(world: &mut BddWorld) {
 
 #[then("a full cylindrical preview appears")]
 fn full_cylindrical_preview_appears(world: &mut BddWorld) {
-    expect::field_value(world, ANGLE, "360 deg");
+    panel::field_holds(world, ANGLE, "360 deg");
     preview_view::shown(world);
 }
 
@@ -135,7 +135,7 @@ fn replace_with_9_then_append_0(world: &mut BddWorld) {
 
 #[then("the field shows 90")]
 fn angle_field_shows_90(world: &mut BddWorld) {
-    expect::field_value(world, ANGLE, "90");
+    panel::field_holds(world, ANGLE, "90");
 }
 
 #[then("the preview changes to a partial revolution")]
@@ -146,7 +146,7 @@ fn preview_is_partial_revolution(world: &mut BddWorld) {
 #[given("the profile and axis are selected and a 90 degree preview uses the first direction icon")]
 fn profile_axis_90_first_direction(world: &mut BddWorld) {
     profile_axis_angle_90(world);
-    expect::field_value(world, DIRECTION, "Default");
+    panel::field_holds(world, DIRECTION, "Default");
     keep_preview(world);
 }
 

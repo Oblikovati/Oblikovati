@@ -115,7 +115,7 @@ fn from_shows_sketch_plane(world: &mut BddWorld) {
 
 #[then("To requests a face")]
 fn to_requests_a_face(world: &mut BddWorld) {
-    expect::field_value(world, "To", "0/1");
+    panel::field_holds(world, "To Face", "0/1");
 }
 
 #[given(
@@ -133,13 +133,13 @@ fn create_90_solid_revolution1(world: &mut BddWorld) {
 fn reopen_revolve_and_try_to_extent(world: &mut BddWorld) {
     reopen(world, SOLID);
     select_to_extent_control(world);
-    panel::press(world, "To", "button");
+    panel::press(world, "To Face", "button");
     panel::press(world, "YZ Plane", "tree item");
 }
 
 #[given("the To reference remains unselected")]
 fn to_reference_remains_unselected(world: &mut BddWorld) {
-    expect::field_value(world, "To", "0/1");
+    panel::field_holds(world, "To Face", "0/1");
 }
 
 #[then("the accepted partial Revolution1 solid returns")]

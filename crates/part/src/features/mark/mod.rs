@@ -47,16 +47,14 @@ fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelVa
     let PartFeatureDefinition::Mark(mark) = def else {
         return InitialPanelValues::new();
     };
-    let kind = mark
-        .geometry_sets()
-        .first()
-        .map(|set| set.mark_type)
-        .unwrap_or_default();
+    let kind = mark.geometry_sets().first().map_or_default(|s| s.mark_type);
+    let chain = PanelValue::Toggle(mark.automatic_face_chain());
     panel_map([
         ("curves", sel_val(mark_curve_tags(mark))),
         ("type", choice_value(MarkType::label(kind))),
         ("method", choice_value(MarkMethod::label(mark.method()))),
         ("faces", face_values(mark.faces())),
+        ("automatic_face_chain", chain),
         ("body", body_values([mark.body()])),
     ])
 }

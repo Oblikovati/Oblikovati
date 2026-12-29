@@ -9,6 +9,10 @@ use serde_json::json;
 
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let (sketch, profile) = input.profile("profile")?;
+    if input.choice_as("extent", &[("Angle", "angle"), ("To", "to")])? == "to" {
+        return refuse_to_extent(input);
+    }
+    input.not_applicable(&["from", "to_face"]);
     let (direction, second_angle) = direction(input)?;
     let (surface, operation) = input.body_output()?;
     let args = json!({
@@ -22,6 +26,16 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "surface": surface,
     });
     Ok(PanelRequest::feature(featureargs::KIND_REVOLVE, args))
+}
+
+fn refuse_to_extent(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    input.not_applicable(&["direction", "angle", "angle2"]);
+    let _ = input.choice_as("from", &[("Sketch Plane", "sketch_plane")])?;
+    input.single_pick("to_face")?;
+    Err(input.refuse(
+        "to_face",
+        "an angle extent; face-terminated revolve is not yet available",
+    ))
 }
 
 /// The side of the turn, and the second angle that only an asymmetric turn has.

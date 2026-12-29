@@ -6,8 +6,11 @@ use crate::{
     steps::{
         expect,
         part::{
-            panel, patterns_work_group::ops::body_volume_cm3, preview_view,
+            panel,
+            patterns_work_group::ops::{body_volume_cm3, face_keys, planar_faces},
+            preview_view,
             shared::snapshot_primary_body_metrics,
+            solid_pick,
         },
     },
     world::BddWorld,
@@ -110,8 +113,11 @@ fn previous_shell_remains(world: &mut BddWorld) {
 }
 
 #[given("the user opens Shell, sets Thickness to 1 mm and enables Allow Approximation")]
-fn open_shell_1mm_allow_approximation(_world: &mut BddWorld) {
-    expect::not_implemented("the Shell feature has no approximation (Oblikovati issue 4432)");
+fn open_shell_1mm_allow_approximation(world: &mut BddWorld) {
+    panel::open(world, "Modify.Shell", "Shell");
+    panel::enter(world, "Thickness", "1 mm");
+    panel::reveal(world, "Allow Approximation");
+    panel::press(world, "Allow Approximation", "check box");
 }
 
 #[given("the first Shell Type and first Direction are selected")]
@@ -132,8 +138,13 @@ fn removes_shows_1_face(world: &mut BddWorld) {
 }
 
 #[when("the lower rounded face is clicked")]
-fn click_lower_rounded_face(_world: &mut BddWorld) {
-    expect::not_implemented("a click on a rounded face does not add its tangent faces");
+fn click_lower_rounded_face(world: &mut BddWorld) {
+    let flat: Vec<String> = planar_faces(world, 0).into_iter().map(|f| f.key).collect();
+    let rounded = face_keys(world, 0)
+        .into_iter()
+        .find(|key| !flat.contains(key))
+        .expect("a rounded face on the filleted body");
+    solid_pick::click_face(world, 0, &rounded);
 }
 
 #[then("removes shows 3 Faces")]

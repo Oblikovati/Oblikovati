@@ -8,7 +8,7 @@ use crate::{
     feature::{part::PartFeatureDefinition, work_geometry::DatumAngle},
     features::{
         body_name,
-        field::{NEW_SOLID, note, quantity},
+        field::{NEW_SOLID, choice, note, quantity},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map, sel_val,
@@ -67,6 +67,21 @@ const INPUT_FIELDS: &[FieldBlueprint] = &[
 ];
 
 const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
+    FieldBlueprint::Choice {
+        id: "extent",
+        label: "Extent",
+        options: &["Angle", "To"],
+        default_selected: "Angle",
+        radio: true,
+    },
+    choice("from", "From", &["Sketch Plane"], "Sketch Plane"),
+    FieldBlueprint::Selector {
+        id: "to_face",
+        label: "To Face",
+        kind: SelectorKind::Face,
+        min_count: 1,
+        max_count: Some(1),
+    },
     FieldBlueprint::Choice {
         id: "direction",
         label: "Direction",
@@ -181,6 +196,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     panel_map([
         ("profile", sel_val(profile)),
         ("axis", sel_val(axis)),
+        ("extent", choice_value("Angle")),
         ("direction", choice_value(panel::shown_direction(&r))),
         ("angle", angle),
         ("angle2", second),

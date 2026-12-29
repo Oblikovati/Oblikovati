@@ -8,7 +8,7 @@ use crate::{
             panel,
             patterns_work_group::ops::{assert_body_count, body_volume_cm3, circular_end_face},
             preview_view,
-            shared::open_part_fixture,
+            shared::{execute_part_command, open_part_fixture},
             solid_pick::{self, straight_length},
         },
     },
@@ -123,9 +123,14 @@ fn chamfer_dialog_returns_with_selection_and_distance(world: &mut BddWorld) {
 }
 
 #[given("I open Chamfer")]
-#[when("I open Chamfer")]
 fn open_chamfer_step(world: &mut BddWorld) {
     panel::open(world, COMMAND, TITLE);
+}
+
+#[when("I open Chamfer")]
+fn open_chamfer_default_placement(world: &mut BddWorld) {
+    execute_part_command(world, COMMAND);
+    expect::panel_open(world, &[TITLE], true);
 }
 
 #[when("I choose the second chamfer type")]
