@@ -18,7 +18,7 @@ use crate::{
     kernel::NamedSolid,
     surfacing::NurbsCurve3D,
 };
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 /// The feature that reads an edge. `None` is a feature that is not in the part yet.
 type Reader = Option<FeatureId>;
@@ -27,10 +27,14 @@ type Reader = Option<FeatureId>;
 ///
 /// A later feature can replace a body. The edges thus have their reader in the key, and each sheet
 /// is the result of the feature that made it.
+///
+/// Each checkpoint of a replay keeps the inputs of all features before it. They share the maps and
+/// the geometry, because a copy for each checkpoint made the time grow with the square of the
+/// number of features (#4432).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct LiveInputs {
-    edges: BTreeMap<(Reader, FeatureId, String), NurbsCurve3D>,
-    sheets: BTreeMap<FeatureId, BrepBodyModel>,
+    edges: Arc<BTreeMap<(Reader, FeatureId, String), NurbsCurve3D>>,
+    sheets: Arc<BTreeMap<FeatureId, Arc<BrepBodyModel>>>,
 }
 
 impl LiveInputs {
@@ -46,7 +50,7 @@ impl LiveInputs {
 
     /// The surface body that `feature` made, with NURBS faces.
     pub(crate) fn sheet(&self, feature: FeatureId) -> Option<&BrepBodyModel> {
-        self.sheets.get(&feature)
+        self.sheets.get(&feature).map(Arc::as_ref)
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -59,14 +63,14 @@ impl LiveInputs {
         (feature, key): (FeatureId, String),
         curve: NurbsCurve3D,
     ) {
-        self.edges.insert((reader, feature, key), curve);
+        Arc::make_mut(&mut self.edges).insert((reader, feature, key), curve);
     }
 
     /// Record the surface body of `feature`. The surfacing operations sample their inputs from
     /// 0 to 1, but a kernel face keeps the parameters of its construction, thus they change here.
     pub(crate) fn set_sheet(&mut self, feature: FeatureId, mut sheet: BrepBodyModel) {
         sheet.faces.iter_mut().for_each(use_unit_parameters);
-        self.sheets.insert(feature, sheet);
+        Arc::make_mut(&mut self.sheets).insert(feature, Arc::new(sheet));
     }
 }
 
