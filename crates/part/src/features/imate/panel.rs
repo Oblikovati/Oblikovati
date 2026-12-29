@@ -2,7 +2,7 @@
 //! The fields of the Create iMate panel, and its `features.add` request.
 use super::KIND_IMATE;
 use crate::features::{
-    field::{choice, note, one_pick},
+    field::{choice, note, one_pick, toggle},
     panel_input::{PanelInput, PanelRequest},
     spec::{open_section, prelude::*},
 };
@@ -43,6 +43,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[
             note("offset", "Offset"),
             note("angle", "Angle"),
             note("ratio", "Ratio"),
+            toggle("suppress", "Suppress", false),
         ],
     ),
     open_section(
@@ -79,6 +80,7 @@ pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "maximum": input.note("maximum")?,
         "minimum": input.note("minimum")?,
         "matchingList": split_matching_names(input.note("matching")?),
+        "suppress": input.toggle("suppress")?,
     });
     Ok(PanelRequest::feature(KIND_IMATE, args))
 }

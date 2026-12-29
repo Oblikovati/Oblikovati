@@ -50,6 +50,23 @@ fn an_imate_has_the_first_solution_of_its_type() {
 }
 
 #[test]
+fn an_imate_suppress_flag_round_trips_through_panel_and_edit() {
+    let (mut part, top) = block();
+    let args = json!({ "faceRef": top, "type": "Mate", "suppress": true });
+    let added = part.add("iMate", args);
+    assert!(imate(&part).suppressed);
+    let id = added["id"].as_u64().expect("feature id");
+    let edit_args = json!({
+        "id": id,
+        "args": { "faceRef": top, "type": "Mate", "suppress": true, "matchingList": ["CaptureMate"] }
+    });
+    part.request("features.edit", &edit_args).unwrap();
+    assert!(imate(&part).suppressed);
+    let detail = part.request("features.get", &json!({ "id": id })).unwrap();
+    assert_eq!(detail["feature"]["suppressed"], json!(true));
+}
+
+#[test]
 fn an_imate_names_the_argument_that_is_wrong() {
     let (mut part, top) = block();
     let base = json!({ "faceRef": top, "type": "Mate" });

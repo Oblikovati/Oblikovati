@@ -179,6 +179,7 @@ fn imate_create_edit_suppress_and_persist_v88_round_trip() {
         min_limit_enabled: false,
         min_limit: String::new(),
         matching_list: Vec::new(),
+        suppressed: false,
     };
     let definition = IMateDefinition::from_recipe(recipe.clone()).unwrap();
     let token = history.begin("Create iMate").unwrap();
@@ -283,6 +284,7 @@ fn imate_rejects_missing_face_during_martensite_replay() {
         min_limit_enabled: false,
         min_limit: String::new(),
         matching_list: Vec::new(),
+        suppressed: false,
     })
     .unwrap();
     let token = history.begin("Create invalid iMate").unwrap();

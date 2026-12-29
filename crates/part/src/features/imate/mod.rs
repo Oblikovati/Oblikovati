@@ -32,20 +32,24 @@ fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelVa
     let PartFeatureDefinition::IMate(imate) = def else {
         return InitialPanelValues::new();
     };
-    let shown = imate.recipe();
-    let text = |value: &str| PanelValue::Text(value.to_owned());
-    let limit = |enabled, value: &str| text(if enabled { value } else { "" });
-    let (_, solution) = wire_add::names_of(&shown);
+    hydrate_recipe(&imate.recipe())
+}
+
+fn hydrate_recipe(s: &crate::feature::imate::IMateRecipe) -> InitialPanelValues {
+    let text = |v: &str| PanelValue::Text(v.to_owned());
+    let limit = |on, v: &str| text(if on { v } else { "" });
+    let (_, solution) = wire_add::names_of(s);
     panel_map([
-        ("face", face_values(std::slice::from_ref(&shown.entity))),
-        ("type", choice_value(wire_add::type_label(&shown))),
+        ("face", face_values(std::slice::from_ref(&s.entity))),
+        ("type", choice_value(wire_add::type_label(s))),
         ("solution", choice_value(solution)),
-        ("offset", text(&shown.offset)),
-        ("angle", text(&shown.angle)),
-        ("ratio", text(&shown.ratio)),
-        ("maximum", limit(shown.max_limit_enabled, &shown.max_limit)),
-        ("minimum", limit(shown.min_limit_enabled, &shown.min_limit)),
-        ("matching", text(&shown.matching_list.join(", "))),
+        ("offset", text(&s.offset)),
+        ("angle", text(&s.angle)),
+        ("ratio", text(&s.ratio)),
+        ("maximum", limit(s.max_limit_enabled, &s.max_limit)),
+        ("minimum", limit(s.min_limit_enabled, &s.min_limit)),
+        ("matching", text(&s.matching_list.join(", "))),
+        ("suppress", PanelValue::Toggle(s.suppressed)),
     ])
 }
 
@@ -55,5 +59,9 @@ fn apply_edit(
     _def: &PartFeatureDefinition,
     request: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    edit_with_args(doc, eval, request, &[])
+    let edited = edit_with_args(doc, eval, request, &[])?;
+    if let PartFeatureDefinition::IMate(imate) = &edited {
+        doc.set_suppressed(crate::feature::FeatureId(request.id), imate.suppressed())?;
+    }
+    Ok(edited)
 }

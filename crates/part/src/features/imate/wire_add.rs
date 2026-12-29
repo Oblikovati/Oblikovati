@@ -18,6 +18,7 @@ pub(crate) const ARGS: ArgTable = ArgTable {
     text: &[
         "faceRef", "type", "solution", "offset", "angle", "ratio", "maximum", "minimum",
     ],
+    boolean: &["suppress"],
     list: &["matchingList"],
     ..NO_ARGS
 };
@@ -90,6 +91,7 @@ pub(crate) fn wire_add(
     let mut recipe = IMateRecipe {
         solution: solution(v, relation)?,
         matching_list: matching_list(v)?,
+        suppressed: v.get("suppress").and_then(Value::as_bool).unwrap_or(false),
         entity,
         ..sized_recipe(doc, v, relation)?
     };
@@ -168,6 +170,7 @@ fn default_imate_recipe() -> IMateRecipe {
         min_limit_enabled: false,
         min_limit: String::new(),
         matching_list: Vec::new(),
+        suppressed: false,
     }
 }
 
