@@ -4,11 +4,12 @@
 use crate::steps::expect;
 use crate::{
     steps::part::{
+        panel,
         patterns_work_group::ops::{assert_body_count, select_refs},
         preview_view,
         shared::{
             assert_text_visible, assert_widget_visible, click_part_widget, execute_part_command,
-            open_part_fixture, type_part_text,
+            open_part_fixture,
         },
     },
     world::BddWorld,
@@ -56,7 +57,7 @@ fn sg_open_moment_select_face_and_edge(world: &mut BddWorld) {
 
 #[when("the user enters 10 N mm")]
 fn sg_enter_10_n_mm(world: &mut BddWorld) {
-    type_part_text(world, "10 N mm");
+    panel::enter(world, "Magnitude", "10 N mm");
 }
 
 #[then("a circular arrow is visible and OK is enabled")]
@@ -74,7 +75,7 @@ fn sg_moment1_under_loads(world: &mut BddWorld) {
 fn sg_open_bearing_select_hole_10n(world: &mut BddWorld) {
     click_part_widget(world, "Bearing Load");
     select_refs(world, &["body/0/face/2"]);
-    type_part_text(world, "10 N");
+    panel::enter(world, "Magnitude", "10 N");
 }
 
 #[then("an arrow appears and OK is enabled")]
