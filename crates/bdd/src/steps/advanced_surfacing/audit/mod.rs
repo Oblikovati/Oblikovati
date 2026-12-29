@@ -2,7 +2,9 @@
 //! Saved-document audit Cucumber steps for Advanced Surfacing (#4405).
 
 mod actions;
+mod blend_planarize;
 mod checks;
+mod cloud_import;
 pub(super) mod collections;
 mod display_layers;
 mod given_features;
