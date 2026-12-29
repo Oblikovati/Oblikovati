@@ -142,6 +142,7 @@ fn measure_twenty_forty(world: &mut BddWorld) {
 #[when("the user undo the source edit and measure both endpoints")]
 fn undo_and_measure(world: &mut BddWorld) {
     ops::undo(world);
+    expression_tool::look(world);
     annotation::shown(world, &["20"]);
     expression_tool::measure_ends(world);
 }
@@ -157,6 +158,7 @@ fn measure_after_undo(world: &mut BddWorld) {
 fn measure_after_redo(world: &mut BddWorld) {
     measure_tool::close(world);
     ops::redo(world);
+    expression_tool::look(world);
     annotation::shown(world, &["30"]);
     expression_tool::measure_ends(world);
 }

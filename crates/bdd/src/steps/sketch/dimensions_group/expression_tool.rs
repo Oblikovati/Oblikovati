@@ -15,8 +15,18 @@ const NEAR_END: f64 = 0.85;
 /// # Example
 /// `expression_tool::open(world, "fx:40")`
 pub(super) fn open(world: &mut BddWorld, text: &str) {
-    round_tool::leave(world);
+    look(world);
     round_tool::reopen(world, text);
+}
+
+/// Leave the tool and show all of the sketch: a new size can move an end out of the view, or below
+/// a panel.
+///
+/// # Example
+/// `expression_tool::look(world)`
+pub(super) fn look(world: &mut BddWorld) {
+    round_tool::leave(world);
+    pick::look_at_sketch(world);
 }
 
 /// Write `formula` in the editor of the dimension `text`, accept it, and leave the tool.
@@ -90,7 +100,7 @@ pub(super) fn ends_measured(world: &BddWorld, [along_y, along_z, straight]: [&st
 /// # Example
 /// `expression_tool::measure_ends(world)`
 pub(super) fn measure_ends(world: &mut BddWorld) {
-    round_tool::leave(world);
+    look(world);
     let ends = line_tool::both_ends(world, 0);
     measure_tool::select(world, &ends);
 }

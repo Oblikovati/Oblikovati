@@ -2,7 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-linear` part 4 (#4306).
 
 use super::super::{measure_tool, pick, shared::open_ribbon_tool};
-use super::{annotation, line_tool, ops, round_tool};
+use super::{annotation, expression_tool, line_tool, ops, round_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -20,6 +20,8 @@ fn create_oblique_line(world: &mut BddWorld) {
 
 #[when("the user select the line, choose Horizontal and accept 20")]
 fn select_line_horizontal_20(world: &mut BddWorld) {
+    // The line can be anywhere in the view that the user had before.
+    expression_tool::look(world);
     let picks = [line_tool::curve(world, 0)];
     line_tool::place_size(world, &picks, "Horizontal");
     annotation::type_value(world, "20");
