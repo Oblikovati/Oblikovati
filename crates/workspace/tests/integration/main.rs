@@ -137,6 +137,7 @@ mod surfacing_f12_deform_host;
 mod surfacing_f13_studio_host;
 mod surfacing_p0_host;
 mod sweep_paths_and_helix;
+mod table_and_material_edits_4429;
 mod thin_revolve_and_sweep;
 mod unified_inventory;
 mod window_selection_4429;

@@ -229,6 +229,25 @@ pub(super) fn dispatch_prepared(
     Ok(reply.into_bytes())
 }
 
+/// Send a request to a copy of the active part and keep a changed copy as the undo step `label`.
+pub(crate) fn change_part(
+    ws: &mut WorkspaceState,
+    label: &str,
+    (method, request): (&str, &[u8]),
+) -> Result<Vec<u8>, Error> {
+    let id = active_part_id(ws)?;
+    let mut candidate = clone_active_part(ws, id)?;
+    let before = candidate.generation();
+    let json = request_str(request)?;
+    let service = ws.part_service_mut(id);
+    let reply = PartFeatureSlice::dispatch_wire(&mut candidate, service, method, json)
+        .map_err(|e| Error(e.to_string()))?;
+    if candidate.generation() != before {
+        commit_part_candidate(ws, id, label, candidate)?;
+    }
+    Ok(reply.into_bytes())
+}
+
 /// A body that is now on a reference layer cannot stay selected.
 fn follow_layer_content(ws: &mut WorkspaceState, id: DocumentId, method: &str) {
     if LAYER_CONTENT_METHODS.contains(&method) {

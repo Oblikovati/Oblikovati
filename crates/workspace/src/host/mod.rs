@@ -37,6 +37,7 @@ mod option_checks;
 mod params_assets;
 pub(crate) use params_assets::commit_document_assets;
 mod part_body;
+pub(crate) use part_body::change_part;
 mod pdf_import;
 mod point_clouds;
 mod reference_layer_selection;

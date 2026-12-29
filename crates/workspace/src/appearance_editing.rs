@@ -27,7 +27,8 @@ impl WorkspaceState {
         Ok((document.id(), assets.clone()))
     }
 
-    fn change_appearances<R>(
+    /// Change the assets of the active document as one undo step.
+    pub(crate) fn change_appearances<R>(
         &mut self,
         label: &str,
         change: impl FnOnce(&mut DocumentAssets) -> Result<R, String>,

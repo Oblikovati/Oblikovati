@@ -30,6 +30,8 @@ mod host;
 mod in_place_session;
 mod in_place_view;
 mod linked_documents;
+mod material_editing;
+mod model_state_editing;
 mod new_window_options;
 mod open_document;
 mod panel_body_name;
