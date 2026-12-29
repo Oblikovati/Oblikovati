@@ -182,6 +182,26 @@ fn newly_registered_part_and_shell_commands_execute_via_workspace_host() {
     }
 }
 
+/// The ribbon had these commands, but the search and the Command Window did not find them (#4453).
+#[test]
+fn shading_and_display_mode_commands_are_in_the_catalog() {
+    let (ws, _, _) = part_workspace("Part");
+    for (name, id) in [
+        ("ZEBRA", "Inspect.Zebra"),
+        ("ISOPHOTES", "Inspect.Isophotes"),
+        ("GAUSSIANCURVATURE", "Inspect.GaussianCurvature"),
+        ("MEANCURVATURE", "Inspect.MeanCurvature"),
+        ("DRAFTANGLE", "Inspect.DraftAngle"),
+        ("SHADED", "View.Shaded"),
+        ("SHADEDEDGES", "View.ShadedWithEdges"),
+        ("WIREFRAME", "View.Wireframe"),
+        ("MONOCHROME", "View.Monochrome"),
+    ] {
+        let found = ws.catalog().resolve_id_or_alias(name);
+        assert_eq!(found.map(|it| it.id.as_str()), Some(id), "{name}");
+    }
+}
+
 #[test]
 fn every_bdd_step_command_id_is_in_live_catalog_or_explicitly_unavailable() {
     let (ws, _, _) = part_workspace("Part");

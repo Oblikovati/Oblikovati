@@ -5,8 +5,9 @@ use super::DesktopRuntime;
 use oblikovati_api::{
     types::{
         DisplayModeEnum, MONOCHROME_RENDERING, POINT_LIGHT, SHADED_RENDERING,
-        SHADED_WITH_HIDDEN_EDGES_RENDERING, SPOT_LIGHT, VIEW_SPACE_LIGHT,
-        WIREFRAME_NO_HIDDEN_EDGES, WIREFRAME_RENDERING, WIREFRAME_WITH_HIDDEN_EDGES_RENDERING,
+        SHADED_WITH_EDGES_RENDERING, SHADED_WITH_HIDDEN_EDGES_RENDERING, SPOT_LIGHT,
+        VIEW_SPACE_LIGHT, WIREFRAME_NO_HIDDEN_EDGES, WIREFRAME_RENDERING,
+        WIREFRAME_WITH_HIDDEN_EDGES_RENDERING,
     },
     wire::LightInfo,
 };
@@ -57,9 +58,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// Draw the model in the display mode that a command of the view names.
+    pub(super) fn try_display_mode_command(&mut self, command_id: &str) -> bool {
+        let Some(mode) = display_mode_of(command_id) else {
+            return false;
+        };
+        self.workspace.set_display_mode(mode);
+        true
+    }
+
     pub(super) fn report_look_failure(&mut self, cause: &str) {
         self.status_message = format!("The view keeps its look: {cause}");
     }
+}
+
+/// The view has no look for the other styles of the vocabulary, such as `View.Watercolor`.
+fn display_mode_of(command_id: &str) -> Option<DisplayModeEnum> {
+    Some(match command_id {
+        "View.Shaded" => SHADED_RENDERING,
+        "View.ShadedWithEdges" => SHADED_WITH_EDGES_RENDERING,
+        "View.Wireframe" => WIREFRAME_RENDERING,
+        "View.Monochrome" => MONOCHROME_RENDERING,
+        _ => return None,
+    })
 }
 
 fn faces_and_edges(mode: DisplayModeEnum) -> (Faces, Edges) {
