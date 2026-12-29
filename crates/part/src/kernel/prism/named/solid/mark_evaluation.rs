@@ -3,7 +3,7 @@
 use super::blend::mark::{build_mark_overlay_triangles, connected_face_chain_shapes};
 use super::display_marks::inherit_display;
 use super::*;
-use crate::feature::mark::{MarkMethod, ResolvedMark};
+use crate::feature::mark::{MarkMethod, NO_VOLUME, ResolvedMark};
 use crate::kernel::prism::FaceLines;
 
 const MIN_SOLID_VOLUME_CM3: f64 = 1e-9;
@@ -129,10 +129,7 @@ fn apply_mark_overlays(
 }
 
 fn no_volume_mark_failure(feature: FeatureId) -> PartFeatureFailure<EvaluationFailure> {
-    mark_failure(
-        feature,
-        "Mark failed. The selected component has no volume.".into(),
-    )
+    mark_failure(feature, NO_VOLUME.into())
 }
 
 fn mark_failure(feature: FeatureId, message: String) -> PartFeatureFailure<EvaluationFailure> {

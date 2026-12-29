@@ -65,10 +65,9 @@ pub(crate) use prism::PreservedDerivedBody;
 pub use prism::named::{CutEdgeCurve2D, ReferenceShape};
 #[cfg(test)]
 pub use prism::{
-    AnalyticEdgeAxisKind, MarkEligibility, NamedPrismSnapshot, PrismFaceRole, PrismHistorySource,
-    PrismProbeReport, PrismSubentityRole, PrismTopologySummary, analyze_stitch_surfaces,
-    check_mark_eligibility, finish_appearance_rgba, named_part_properties,
-    named_solid_part_properties, preview_sculpt_curves, probe_planar_prism,
+    AnalyticEdgeAxisKind, NamedPrismSnapshot, PrismFaceRole, PrismHistorySource, PrismProbeReport,
+    PrismSubentityRole, PrismTopologySummary, analyze_stitch_surfaces, finish_appearance_rgba,
+    named_part_properties, named_solid_part_properties, preview_sculpt_curves, probe_planar_prism,
     retain_certified_named_sketch_prism, retain_certified_profile_prism,
     retain_certified_profile_prisms, retain_planar_prism, retain_prism_on_plane,
 };
@@ -80,6 +79,7 @@ pub use prism::{
     PrismResolutionPolicy, PrismSurfaceKind, RigidMotion, TopologySummary,
     retain_named_sketch_prism,
 };
+pub use prism::{MarkEligibility, check_mark_eligibility};
 pub use prism_types::ReleaseProbeProperties;
 pub use region_identity::{
     RegionSelectionError, equivalent_region_boundary, resolve_region_by_boundary,

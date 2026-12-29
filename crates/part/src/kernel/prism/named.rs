@@ -136,12 +136,10 @@ mod reference_shape;
 mod subentities;
 mod surface_pick;
 pub use blend::{BlendCandidate, BlendNamedTopology, RigidMotion};
-#[cfg(test)]
-pub use blend::{
-    MarkEligibility, analyze_stitch_surfaces, check_mark_eligibility, finish_appearance_rgba,
-    preview_sculpt_curves,
-};
+pub use blend::{MarkEligibility, check_mark_eligibility};
 pub(crate) use blend::{MirrorTopologySpec, PreservedDerivedBody, stitch_shapes};
+#[cfg(test)]
+pub use blend::{analyze_stitch_surfaces, finish_appearance_rgba, preview_sculpt_curves};
 pub use face_topology::{PrismFaceTopology, PrismSurfaceKind};
 pub use solid::{CertifiedNamedSolidEvaluator, NamedSolid, PartKernelEvaluator};
 #[cfg(test)]

@@ -48,7 +48,6 @@ mod void_fill;
 
 #[cfg(test)]
 pub use finish::finish_appearance_rgba;
-#[cfg(test)]
 pub use mark::{MarkEligibility, check_mark_eligibility};
 
 pub use rigid_motion::RigidMotion;
