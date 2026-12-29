@@ -145,6 +145,7 @@ fn sketch_loft_validation_evaluation_placed_section_and_conditioned_takeoff() {
         radius,
     };
     let no_guide = ResolvedSketchLoft {
+        closed: false,
         sections: [mk_c(1, [0.0, 0.0, 0.0], 2.0), mk_c(2, [0.0, 0.0, 3.0], 1.0)],
         output: SketchLoftOutput::Solid,
         center_line: None,
@@ -156,6 +157,7 @@ fn sketch_loft_validation_evaluation_placed_section_and_conditioned_takeoff() {
         EvaluationFailureKind::InvalidInput
     );
     let off_axis = ResolvedSketchLoft {
+        closed: false,
         sections: [mk_c(1, [0.0, 0.0, 0.0], 2.0), mk_c(2, [1.5, 0.0, 3.0], 1.0)],
         output: SketchLoftOutput::Surface,
         center_line: None,
@@ -167,6 +169,7 @@ fn sketch_loft_validation_evaluation_placed_section_and_conditioned_takeoff() {
         EvaluationFailureKind::Unsupported
     );
     let bad_takeoff = ResolvedSketchLoft {
+        closed: false,
         takeoff: Some(LoftTakeoffCondition::new(60.0, 1.0).unwrap()),
         ..no_guide
     };
@@ -198,6 +201,7 @@ fn sketch_loft_validation_evaluation_placed_section_and_conditioned_takeoff() {
     assert!(solid_def.resolve(&bad_snap, &datums).is_err());
 
     let guided_in = ResolvedSketchLoft {
+        closed: false,
         sections: [mk_c(1, [0.0, 0.0, 0.0], 2.0), mk_c(2, [0.0, 0.0, 4.0], 1.0)],
         output: SketchLoftOutput::Solid,
         center_line: Some(ResolvedLoftCenterLine {

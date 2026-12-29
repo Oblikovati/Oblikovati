@@ -9,6 +9,7 @@ use super::super::{
     },
     trim_extend::{CurveOnSurface2D, TrimKeepRegion, trim_surface_with_uv_loop},
 };
+use super::edge_eval::{SurfaceEdgeSide, extract_edge_curve};
 use super::fillet_solver::FilletStation;
 use super::surface_fillet::{FilletTrimType, SurfaceFilletSpec};
 use crate::feature::non_parametric_base::{
@@ -47,7 +48,7 @@ pub(crate) fn assemble_fillet_result(
     let cos_a = fit_contact_cos(&spec.surface_a, &fillet, 0.0, &uvs_a)?;
     let cos_b = fit_contact_cos(&spec.surface_b, &fillet, 1.0, &uvs_b)?;
     if spec.trim_type == FilletTrimType::Manual {
-        return Ok(untrimmed_fillet_result(fillet, Some(cos_a), Some(cos_b)));
+        return fillet_with_contact_curves(fillet, cos_a, cos_b);
     }
     build_trimmed_fillet_result(spec, fillet, stations, (&uvs_a, &uvs_b), (cos_a, cos_b))
 }
@@ -66,6 +67,38 @@ fn untrimmed_fillet_result(
         contact_cos_b,
         stitched_shell,
     }
+}
+
+/// The supports stay as they are, so the body of the fillet holds the two contact curves as free
+/// wires. A later trim of a support selects them there.
+fn fillet_with_contact_curves(
+    fillet: NurbsSurfacePatch,
+    cos_a: CurveOnSurface2D,
+    cos_b: CurveOnSurface2D,
+) -> Result<SurfaceFilletResult, String> {
+    let contacts = [SurfaceEdgeSide::VMin, SurfaceEdgeSide::VMax]
+        .map(|side| extract_edge_curve(&fillet, side).map(|curve| curve.to_brep_body_model()));
+    let mut result = untrimmed_fillet_result(fillet, Some(cos_a), Some(cos_b));
+    for contact in contacts {
+        append_free_wire(&mut result.stitched_shell, contact?);
+    }
+    Ok(result)
+}
+
+/// Add the edges of a body of one wire to `body`.
+fn append_free_wire(body: &mut BrepBodyModel, wire: BrepBodyModel) {
+    let (first_vertex, first_edge) = (body.vertices.len() as i32, body.edges.len() as i32);
+    body.vertices.extend(wire.vertices);
+    body.edges.extend(wire.edges.into_iter().map(|mut edge| {
+        edge.start_vertex += first_vertex;
+        edge.end_vertex += first_vertex;
+        edge
+    }));
+    body.lumps.extend(wire.lumps.into_iter().map(|mut lump| {
+        let edges = lump.wires.iter_mut().flat_map(|wire| &mut wire.edges);
+        edges.for_each(|edge| *edge += first_edge);
+        lump
+    }));
 }
 
 fn build_trimmed_fillet_result(

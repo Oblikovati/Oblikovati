@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Incremental geometric validation and per-face analytic volume caching for Booleans (#4217).
+use super::face_volume::FaceVolumeReference;
 use crate::kernel::ReleaseProbeProperties;
 use martensite_tkbrep::{
     brep::{BRepBuilder, BRepTool},
@@ -9,12 +10,8 @@ use martensite_tkbrep::{
 };
 use martensite_tkg3d::top_abs::{Orientation, ShapeEnum};
 use martensite_tkgeombase::gprop::GProps;
-use martensite_tkmath::gp::{Direction3, Plane3, Point3};
-use martensite_tktopalgo::{
-    brep_builder_api::BRepBuilderAPICopy,
-    brep_check::BRepCheckAnalyzer,
-    brep_gprop::{BRepGProp, VolumeGKFlags},
-};
+use martensite_tkmath::gp::Point3;
+use martensite_tktopalgo::{brep_builder_api::BRepBuilderAPICopy, brep_check::BRepCheckAnalyzer};
 use std::sync::Arc;
 
 /// Cached per-face analytic volume contribution relative to the world XY plane (z = 0).
@@ -302,8 +299,7 @@ struct IncrementalVolumeContext<'a> {
     result_faces: &'a IndexedMapOfShape,
     cached_map: &'a IndexedMapOfShape,
     cached_entries: &'a [FaceVolumeEntry],
-    xy_plane: Plane3,
-    flags: VolumeGKFlags,
+    reference: FaceVolumeReference,
     context: &'a str,
 }
 
@@ -323,19 +319,10 @@ pub(crate) fn incremental_analytic_properties(
         result_faces: &result_faces,
         cached_map: &cached_map,
         cached_entries,
-        xy_plane: world_xy_plane()?,
-        flags: volume_gk_flags(),
+        reference: FaceVolumeReference::outside(result, context)?,
         context,
     };
     accumulate_incremental_faces(&ctx)
-}
-
-fn volume_gk_flags() -> VolumeGKFlags {
-    VolumeGKFlags {
-        cg_flag: true,
-        i_flag: false,
-        ..VolumeGKFlags::default()
-    }
 }
 
 fn build_cached_face_map(
@@ -349,11 +336,6 @@ fn build_cached_face_map(
         cached_map.add(entry.shape.clone());
     }
     (cached_map, &cache.entries)
-}
-
-fn world_xy_plane() -> Result<Plane3, String> {
-    let dir = Direction3::new(0.0, 0.0, 1.0).map_err(|cause| cause.to_string())?;
-    Plane3::new(Point3::new(0.0, 0.0, 0.0), dir).map_err(|cause| cause.to_string())
 }
 
 fn accumulate_incremental_faces(
@@ -410,16 +392,7 @@ fn resolve_face_volume_props(face: &Shape, ctx: &IncrementalVolumeContext<'_>) -
     {
         return Some(entry.props);
     }
-    let mut fp = GProps::new();
-    let status = BRepGProp::volume_properties_gk_plane(
-        face,
-        &mut fp,
-        ctx.xy_plane,
-        crate::tolerances::COARSE_SOLVER_TOL,
-        false,
-        ctx.flags,
-    );
-    matches!(status, Ok(err) if err >= 0.0).then_some(fp)
+    ctx.reference.properties(face)
 }
 
 #[cfg(test)]

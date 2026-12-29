@@ -4,6 +4,7 @@ use crate::{
     feature::{
         FeatureHealthRecord, FeatureId, FeatureReplayController,
         sketch_prism::SketchPrismError,
+        surfacing_feature::LiveInputs,
         work_geometry::{WorkGeometryError, WorkGeometryEvaluation},
     },
     history::DocumentSnapshot,
@@ -82,6 +83,8 @@ pub struct PartFeatureEvaluation<Body, Failure> {
     pub(super) patterns: BTreeMap<FeatureId, super::PatternTrace>,
     /// The names of bodies in the file of an import, by the reference key of the body.
     pub(super) file_names: BTreeMap<FeatureId, BTreeMap<String, String>>,
+    /// The body geometry that surfacing features read; a later body does not change it.
+    pub(super) live_inputs: LiveInputs,
     pub(super) health: Vec<FeatureHealthRecord<PartFeatureFailure<Failure>>>,
     pub(super) perf: BTreeMap<FeatureId, super::FeaturePerfRecord>,
     pub(super) source: Option<std::sync::Arc<DocumentSnapshot>>,
@@ -116,6 +119,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             deleted: BTreeMap::new(),
             patterns: BTreeMap::new(),
             file_names: BTreeMap::new(),
+            live_inputs: LiveInputs::default(),
             health: Vec::new(),
             perf: BTreeMap::new(),
             source: None,

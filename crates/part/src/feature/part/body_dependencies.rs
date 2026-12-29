@@ -4,6 +4,8 @@ use super::{PartFeatureDefinition, PartFeatureProgramError};
 use crate::feature::{FeatureId, FeatureReadFootprint, FeatureReadKey, FeatureSequence};
 use std::collections::{BTreeMap, BTreeSet};
 
+type NamedFeatures<'a> = BTreeMap<&'a str, (FeatureId, &'a PartFeatureDefinition)>;
+
 pub(super) fn with_replacement_reads(
     mut sequence: FeatureSequence<PartFeatureDefinition>,
 ) -> Result<FeatureSequence<PartFeatureDefinition>, PartFeatureProgramError> {
@@ -32,7 +34,7 @@ fn collect_replacement_updates(
             surfacing.insert(id);
         }
         track_replacement(&mut owners, &names, &surfacing, id, feature.definition());
-        names.insert(feature.name(), id);
+        names.insert(feature.name(), (id, feature.definition()));
     }
     updates
 }
@@ -66,7 +68,7 @@ enum ReplacementEffect {
 
 fn track_replacement(
     owners: &mut BTreeMap<FeatureId, FeatureId>,
-    names: &BTreeMap<&str, FeatureId>,
+    names: &NamedFeatures<'_>,
     surfacing_ids: &BTreeSet<FeatureId>,
     id: FeatureId,
     definition: &PartFeatureDefinition,
@@ -86,7 +88,7 @@ fn track_replacement(
 
 fn replacement_effect(
     definition: &PartFeatureDefinition,
-    names: &BTreeMap<&str, FeatureId>,
+    names: &NamedFeatures<'_>,
     surfacing_ids: &BTreeSet<FeatureId>,
 ) -> ReplacementEffect {
     sketch_body_effect(definition)
@@ -152,7 +154,7 @@ fn edit_body_effect(definition: &PartFeatureDefinition) -> Option<ReplacementEff
 
 fn surface_or_pattern_effect(
     definition: &PartFeatureDefinition,
-    names: &BTreeMap<&str, FeatureId>,
+    names: &NamedFeatures<'_>,
     surfacing_ids: &BTreeSet<FeatureId>,
 ) -> Option<ReplacementEffect> {
     surface_body_effect(definition, names)
@@ -161,7 +163,7 @@ fn surface_or_pattern_effect(
 
 fn surface_body_effect(
     definition: &PartFeatureDefinition,
-    names: &BTreeMap<&str, FeatureId>,
+    names: &NamedFeatures<'_>,
 ) -> Option<ReplacementEffect> {
     new_or_copy_surface_effect(definition).or_else(|| modify_surface_effect(definition, names))
 }
@@ -185,7 +187,7 @@ fn new_or_copy_surface_effect(definition: &PartFeatureDefinition) -> Option<Repl
 
 fn modify_surface_effect(
     definition: &PartFeatureDefinition,
-    names: &BTreeMap<&str, FeatureId>,
+    names: &NamedFeatures<'_>,
 ) -> Option<ReplacementEffect> {
     use PartFeatureDefinition as D;
     use ReplacementEffect as E;
@@ -197,8 +199,9 @@ fn modify_surface_effect(
         D::ExtendSurface(e) => E::Replace(e.body_source()),
         D::Surfacing(d) => d
             .in_place_target_feature_name()
-            .and_then(|n| names.get(n).copied())
-            .map_or(E::NewBody, E::Replace),
+            .and_then(|n| names.get(n))
+            .filter(|(_, target)| d.can_replace(target))
+            .map_or(E::NewBody, |(target, _)| E::Replace(*target)),
         _ => return None,
     })
 }

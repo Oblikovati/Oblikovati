@@ -9,6 +9,7 @@ use crate::{
     features::{
         wire_ext::{decode_json, encode_json},
         wire_helpers::wire_err,
+        wire_surfacing_refs::live_sources,
     },
     surfacing::{
         ClassAContinuityTolerances, SurfaceBoundaryEdge,
@@ -32,7 +33,7 @@ pub(super) fn try_dispatch(
 ) -> Option<Result<String, DomainError>> {
     Some(match method {
         METHOD_SURFACE_CONTINUITY => handle_surface_continuity(doc, eval, json),
-        METHOD_SURFACE_WORLD_TO_UV => handle_world_to_uv(doc, json),
+        METHOD_SURFACE_WORLD_TO_UV => handle_world_to_uv(doc, eval, json),
         _ => return None,
     })
 }
@@ -69,7 +70,8 @@ struct SurfaceContRes {
 }
 
 fn resolve_patch(
-    doc: &PartDocument,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     name: &str,
     face_index: usize,
 ) -> Result<NurbsSurfacePatch, DomainError> {
@@ -77,7 +79,7 @@ fn resolve_patch(
     if trimmed.is_empty() {
         return Err(wire_err("surface body", "name must not be empty"));
     }
-    let snap = doc.to_eval_snapshot();
+    let snap = live_sources(doc, eval)?;
     let direct = SurfacingGeometryRef::surface_body(trimmed, face_index);
     if let Ok(patch) = resolve_surface_ref(&snap, &direct) {
         return Ok(patch);
@@ -127,8 +129,8 @@ fn handle_surface_continuity(
         return crate::features::wire_continuity::handle_continuity(doc, eval, json);
     }
     let args: SurfaceContReq = decode_json(METHOD_SURFACE_CONTINUITY, json)?;
-    let pa = resolve_patch(doc, &args.body_a, args.face_index_a)?;
-    let pb = resolve_patch(doc, &args.body_b, args.face_index_b)?;
+    let pa = resolve_patch(doc, eval, &args.body_a, args.face_index_a)?;
+    let pb = resolve_patch(doc, eval, &args.body_b, args.face_index_b)?;
     encode_json(&measure_surface_cont_res(&pa, &pb, &args)?)
 }
 
@@ -209,17 +211,19 @@ fn project_world_to_uv(patch: &NurbsSurfacePatch, p: [f64; 3]) -> Result<WorldTo
     })
 }
 
-fn handle_world_to_uv(doc: &PartDocument, json: &str) -> Result<String, DomainError> {
+fn handle_world_to_uv(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    json: &str,
+) -> Result<String, DomainError> {
     let args: WorldToUvReq = decode_json(METHOD_SURFACE_WORLD_TO_UV, json)?;
-    let patch = resolve_patch(doc, &args.body, args.face_index)?;
+    let patch = resolve_patch(doc, eval, &args.body, args.face_index)?;
     match (args.point, args.points) {
         (Some(pt), None) => encode_json(&project_world_to_uv(&patch, pt)?),
         (None, Some(pts)) => {
-            let results: Result<Vec<_>, _> = pts
-                .into_iter()
-                .map(|p| project_world_to_uv(&patch, p))
-                .collect();
-            encode_json(&WorldToUvBatch { results: results? })
+            let results = pts.into_iter().map(|p| project_world_to_uv(&patch, p));
+            let results = results.collect::<Result<Vec<_>, _>>()?;
+            encode_json(&WorldToUvBatch { results })
         }
         _ => Err(wire_err(
             METHOD_SURFACE_WORLD_TO_UV,

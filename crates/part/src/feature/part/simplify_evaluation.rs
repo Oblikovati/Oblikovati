@@ -5,7 +5,7 @@ use crate::feature::{
     FeatureId,
     simplify::{SimplifyBodyMode, SimplifyDefinition, SimplifyEnvelopeMode},
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 type SimplifyFailure = PartFeatureFailure<crate::kernel::EvaluationFailure>;
 type SimplifyPartition = (Vec<BodySlot>, Vec<(BodySlot, bool)>);
@@ -18,29 +18,61 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         definition: &SimplifyDefinition,
     ) -> Result<(), SimplifyFailure> {
         let resolved = definition.resolve();
-        let (excluded, mut kept) = self.partition_simplify_bodies(backend, &resolved)?;
+        let mut kept = self.remove_excluded_bodies(backend, &resolved)?;
+        let mut results = self.simplify_envelopes(backend, feature, &resolved, &kept)?;
+        if resolved.fill_internal_voids {
+            // An envelope has no void, thus only the other bodies need this.
+            kept.retain(|(slot, _)| !results.iter().any(|result| result.takes(*slot)));
+            results.extend(self.filled_bodies(backend, feature, &kept)?);
+        }
+        self.commit_simplified(feature, results)
+    }
+
+    fn remove_excluded_bodies(
+        &mut self,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
+        resolved: &crate::feature::simplify::ResolvedSimplify,
+    ) -> Result<Vec<(BodySlot, bool)>, SimplifyFailure> {
+        let (excluded, mut kept) = self.partition_simplify_bodies(backend, resolved)?;
         self.retire_slots(excluded);
         if resolved.remove_internal_bodies {
             let hidden = self.remove_hidden_bodies(backend)?;
             kept.retain(|(slot, _)| !hidden.contains(slot));
         }
-        self.apply_simplify_envelopes(backend, feature, &resolved, kept)
+        Ok(kept)
     }
 
-    fn apply_simplify_envelopes(
-        &mut self,
+    fn filled_bodies(
+        &self,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
+        feature: FeatureId,
+        kept: &[(BodySlot, bool)],
+    ) -> Result<Vec<Simplified>, SimplifyFailure> {
+        let mut filled = Vec::new();
+        for &(slot, _) in kept {
+            if let Some(body) = self.bodies.get(&slot)
+                && let Some(full) = backend.fill_body_voids(feature, body)?
+            {
+                filled.push(Simplified::Changed(slot, full));
+            }
+        }
+        Ok(filled)
+    }
+
+    fn simplify_envelopes(
+        &self,
         backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         resolved: &crate::feature::simplify::ResolvedSimplify,
-        kept: Vec<(BodySlot, bool)>,
-    ) -> Result<(), SimplifyFailure> {
+        kept: &[(BodySlot, bool)],
+    ) -> Result<Vec<Simplified>, SimplifyFailure> {
         match resolved.envelope_mode {
-            SimplifyEnvelopeMode::None => Ok(()),
+            SimplifyEnvelopeMode::None => Ok(Vec::new()),
             SimplifyEnvelopeMode::AllInOne => {
-                self.apply_all_in_one_envelope(backend, feature, resolved, kept)
+                self.all_in_one_envelope(backend, feature, resolved, kept)
             }
             SimplifyEnvelopeMode::EachTopLevel | SimplifyEnvelopeMode::SelectedBodies => {
-                self.apply_per_body_envelopes(backend, feature, resolved, kept)
+                self.per_body_envelopes(backend, feature, resolved, kept)
             }
         }
     }
@@ -66,79 +98,80 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         Ok((excluded, kept))
     }
 
-    fn apply_all_in_one_envelope(
-        &mut self,
-        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
-        feature: FeatureId,
-        resolved: &crate::feature::simplify::ResolvedSimplify,
-        mut kept: Vec<(BodySlot, bool)>,
-    ) -> Result<(), SimplifyFailure> {
-        let has_all = resolved.envelope_bodies.is_empty();
-        kept.retain(|(_, selected)| has_all || *selected);
-        let slots: Vec<BodySlot> = kept.iter().map(|(slot, _)| *slot).collect();
-        if slots.is_empty() {
-            return Ok(());
-        }
-        let refs: Vec<_> = slots.iter().filter_map(|s| self.bodies.get(s)).collect();
-        let env = backend.evaluate_simplify_envelope(feature, &refs, 0, resolved.envelope_type)?;
-        self.retire_slots(slots);
-        self.register_single_body(feature, env)
-    }
-
-    fn apply_per_body_envelopes(
-        &mut self,
-        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
-        feature: FeatureId,
-        resolved: &crate::feature::simplify::ResolvedSimplify,
-        kept: Vec<(BodySlot, bool)>,
-    ) -> Result<(), SimplifyFailure> {
-        let targets: Vec<BodySlot> = kept
-            .into_iter()
-            .filter(|(_, s)| resolved.envelope_mode == SimplifyEnvelopeMode::EachTopLevel || *s)
-            .map(|(slot, _)| slot)
-            .collect();
-        if targets.is_empty() {
-            return Ok(());
-        }
-        let (replacements, new_slots) =
-            self.build_per_body_envelopes(backend, feature, resolved.envelope_type, targets)?;
-        self.commit_per_body_envelopes(feature, replacements, new_slots)
-    }
-
-    fn build_per_body_envelopes(
+    fn all_in_one_envelope(
         &self,
         backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
-        env_type: crate::feature::simplify::SimplifyEnvelopeType,
-        targets: Vec<BodySlot>,
-    ) -> Result<EnvelopeReplacements, SimplifyFailure> {
-        let (mut reps, mut new_slots) = (Vec::with_capacity(targets.len()), BTreeSet::new());
-        for (index, slot) in targets.into_iter().enumerate() {
-            if let Some(body) = self.bodies.get(&slot) {
-                let output = envelope_output_index(index)?;
-                let env = backend.evaluate_simplify_envelope(feature, &[body], output, env_type)?;
-                let next_slot = BodySlot { feature, output };
-                new_slots.insert(next_slot);
-                reps.push((slot, next_slot, env));
-            }
+        resolved: &crate::feature::simplify::ResolvedSimplify,
+        kept: &[(BodySlot, bool)],
+    ) -> Result<Vec<Simplified>, SimplifyFailure> {
+        let has_all = resolved.envelope_bodies.is_empty();
+        let covered = kept.iter().filter(|(_, selected)| has_all || *selected);
+        let slots: Vec<BodySlot> = covered.map(|(slot, _)| *slot).collect();
+        if slots.is_empty() {
+            return Ok(Vec::new());
         }
-        Ok((reps, new_slots))
+        let refs: Vec<_> = slots.iter().filter_map(|s| self.bodies.get(s)).collect();
+        let env = backend.evaluate_simplify_envelope(feature, &refs, 0, resolved.envelope_type)?;
+        Ok(vec![Simplified::Joined(slots, env)])
     }
 
-    fn commit_per_body_envelopes(
+    fn per_body_envelopes(
+        &self,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
+        feature: FeatureId,
+        resolved: &crate::feature::simplify::ResolvedSimplify,
+        kept: &[(BodySlot, bool)],
+    ) -> Result<Vec<Simplified>, SimplifyFailure> {
+        let has_all = resolved.envelope_mode == SimplifyEnvelopeMode::EachTopLevel;
+        let mut envelopes = Vec::new();
+        for &(slot, _) in kept.iter().filter(|(_, selected)| has_all || *selected) {
+            if let Some(body) = self.bodies.get(&slot) {
+                let output = output_index(envelopes.len())?;
+                let kind = resolved.envelope_type;
+                let env = backend.evaluate_simplify_envelope(feature, &[body], output, kind)?;
+                envelopes.push(Simplified::Changed(slot, env));
+            }
+        }
+        Ok(envelopes)
+    }
+
+    /// Put each result in its own output of the feature, in the order of `results`.
+    fn commit_simplified(
         &mut self,
         feature: FeatureId,
-        replacements: Vec<(BodySlot, BodySlot, crate::kernel::NamedSolid)>,
-        new_slots: BTreeSet<BodySlot>,
+        results: Vec<Simplified>,
     ) -> Result<(), SimplifyFailure> {
-        let pairs: Vec<_> = replacements.iter().map(|(o, n, _)| (*o, *n)).collect();
-        self.body_lineage
-            .replace_many(&pairs, feature, new_slots)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        for (old_slot, new_slot, envelope) in replacements {
-            self.bodies.remove(&old_slot);
-            self.bodies.insert(new_slot, envelope);
+        let (mut pairs, mut bodies) = (Vec::new(), BTreeMap::new());
+        for (index, result) in results.into_iter().enumerate() {
+            let output = output_index(index)?;
+            let next = BodySlot { feature, output };
+            match result {
+                Simplified::Changed(slot, _) => pairs.push((slot, next)),
+                Simplified::Joined(ref slots, _) => self.retire_slots(slots.iter().copied()),
+            }
+            bodies.insert(next, result.into_body());
         }
+        self.replace_simplified(feature, &pairs, bodies)
+    }
+
+    fn replace_simplified(
+        &mut self,
+        feature: FeatureId,
+        pairs: &[(BodySlot, BodySlot)],
+        bodies: BTreeMap<BodySlot, crate::kernel::NamedSolid>,
+    ) -> Result<(), SimplifyFailure> {
+        if bodies.is_empty() {
+            return Ok(());
+        }
+        let outputs = bodies.keys().copied().collect();
+        self.body_lineage
+            .replace_many(pairs, feature, outputs)
+            .map_err(PartFeatureFailure::BodyReference)?;
+        for (old, _) in pairs {
+            self.bodies.remove(old);
+        }
+        self.bodies.extend(bodies);
         Ok(())
     }
 
@@ -196,16 +229,32 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
     }
 }
 
-type EnvelopeReplacements = (
-    Vec<(BodySlot, BodySlot, crate::kernel::NamedSolid)>,
-    BTreeSet<BodySlot>,
-);
+/// A body that the feature makes, with the bodies that it takes away.
+enum Simplified {
+    /// The new shape of one body, which keeps the references to it.
+    Changed(BodySlot, crate::kernel::NamedSolid),
+    /// One body around some others.
+    Joined(Vec<BodySlot>, crate::kernel::NamedSolid),
+}
 
-fn envelope_output_index(index: usize) -> Result<u32, SimplifyFailure> {
+impl Simplified {
+    fn into_body(self) -> crate::kernel::NamedSolid {
+        match self {
+            Self::Changed(_, body) | Self::Joined(_, body) => body,
+        }
+    }
+
+    fn takes(&self, slot: BodySlot) -> bool {
+        match self {
+            Self::Changed(source, _) => *source == slot,
+            Self::Joined(sources, _) => sources.contains(&slot),
+        }
+    }
+}
+
+fn output_index(index: usize) -> Result<u32, SimplifyFailure> {
     u32::try_from(index).map_err(|_| {
-        PartFeatureFailure::SimplifyInput(format!(
-            "simplify envelope output {index}: expected u32 index"
-        ))
+        PartFeatureFailure::SimplifyInput(format!("simplify output {index}: expected u32 index"))
     })
 }
 

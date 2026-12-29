@@ -33,20 +33,29 @@ pub(crate) fn resolve_curve_ref_before(
     r: &SurfacingGeometryRef,
     before: Option<FeatureId>,
 ) -> Result<NurbsCurve3D, String> {
-    if let Some(res) = try_resolve_sketch_curve(snap, r) {
-        return res;
+    if let Some(known) = try_resolve_known_curve(snap, r, before) {
+        return known;
     }
-    match r {
-        SurfacingGeometryRef::ModelEdge {
-            feature,
-            feature_id,
-            edge_index,
-            ..
-        } => resolve_model_edge(snap, feature, *feature_id, *edge_index, before),
-        other => Err(format!(
-            "expected sketchCurve or modelEdge reference, got {other:?}"
-        )),
-    }
+    let SurfacingGeometryRef::ModelEdge {
+        feature,
+        feature_id,
+        edge_index,
+        ..
+    } = r
+    else {
+        return Err(format!("expected a sketchCurve or modelEdge, got {r:?}"));
+    };
+    resolve_model_edge(snap, feature, *feature_id, *edge_index, before)
+}
+
+/// The curve of a sketch, or the evaluated curve that the reader `before` follows.
+fn try_resolve_known_curve(
+    snap: &DocumentSnapshot,
+    r: &SurfacingGeometryRef,
+    before: Option<FeatureId>,
+) -> Option<Result<NurbsCurve3D, String>> {
+    let live = snap.live_inputs.edge(before, r).cloned().map(Ok);
+    live.or_else(|| try_resolve_sketch_curve(snap, r))
 }
 
 fn try_resolve_sketch_curve(
@@ -269,6 +278,7 @@ pub(super) fn follow_surfacing_chain(
     let (root_id, root_name) = (init.id(), init.name());
     for later in &slice[(start_idx + 1)..] {
         if let Some(def) = surfacing_def(later)
+            && def.can_replace(init.definition())
             && targets_chain(def, (cur_rec.id(), root_id), (cur_rec.name(), root_name))
         {
             (cur_rec, cur_def) = (later, Some(def));

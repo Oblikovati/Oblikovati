@@ -216,6 +216,7 @@ pub(super) fn copy_state<Body: Clone, Failure: Clone>(
         deleted: state.deleted.clone(),
         patterns: state.patterns.clone(),
         file_names: state.file_names.clone(),
+        live_inputs: state.live_inputs.clone(),
         health: health.to_vec(),
         perf: state.perf.clone(),
         source: Some(Arc::clone(source)),

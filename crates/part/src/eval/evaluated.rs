@@ -243,30 +243,32 @@ impl EvaluatedPart {
             .map_err(|e| eval_err("physical_properties", e))
     }
 
-    /// Extract exact analytic surface geometry and trim loops for one face of solid body `index`.
+    /// Extract exact analytic surface geometry and trim loops for one face of body `index`, a solid
+    /// or a surface, in the order of `body.list`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// let face = evaluated.solid_face_geometry(0, &face_key, false)?;
+    /// ```
     pub fn solid_face_geometry(
         &self,
         index: usize,
         face_key: &str,
         as_nurbs: bool,
     ) -> Result<oblikovati_api::wire::BodyFaceGeometryResult, DomainError> {
-        let body = self.solid_body_at(index)?;
+        let body = self.ordered_body(index)?;
         let raw = body
             .body_face_geometry(&self.scope, self.document, face_key, as_nurbs)
             .map_err(|e| eval_err("body_face_geometry", e))?;
         Ok(super::face_wire::to_wire_face_geometry(&raw))
     }
 
-    fn solid_body_at(&self, index: usize) -> Result<&NamedSolid, DomainError> {
-        let solids: Vec<_> = self
-            .evaluation
-            .ordered_bodies()
-            .filter(|body| !body.is_surface())
-            .collect();
-        solids.get(index).copied().ok_or_else(|| {
+    fn ordered_body(&self, index: usize) -> Result<&NamedSolid, DomainError> {
+        let mut bodies = self.evaluation.ordered_bodies();
+        bodies.nth(index).ok_or_else(|| {
             eval_err(
                 format!("body index {index}"),
-                format!("0 <= index < {}", solids.len()),
+                format!("0 <= index < {}", self.body_count()),
             )
         })
     }

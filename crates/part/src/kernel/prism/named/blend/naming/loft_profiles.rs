@@ -26,13 +26,14 @@ impl LoftNames {
     fn faces(
         &self,
         wall: Vec<(Vec<u64>, Shape)>,
-        [(first, start), (last, end)]: [(u64, Shape); 2],
+        caps: Vec<(u64, Shape)>,
     ) -> Result<NamedShapes, String> {
         let wall = with_parts(wall).into_iter();
         let wall = wall.map(|(role, sources, face)| Ok((self.name(1, role, &sources)?, face)));
         let mut faces = wall.collect::<Result<NamedShapes, String>>()?;
-        faces.push((self.name(1, "start", &[first])?, start));
-        faces.push((self.name(1, "end", &[last])?, end));
+        for (role, (sketch, cap)) in ["start", "end"].into_iter().zip(caps) {
+            faces.push((self.name(1, role, &[sketch])?, cap));
+        }
         result_names::require_unique(&faces)?;
         Ok(faces)
     }
@@ -51,11 +52,12 @@ impl BlendNamedTopology {
         cand: ProfileLoftCandidate,
     ) -> Result<Self, String> {
         let names = LoftNames { document, feature };
-        let body = names.name(4, "body", &[cand.caps[0].0, cand.caps[1].0])?;
+        let body = names.name(4, "body", &cand.ends)?;
+        let sides = cand.wall.len();
         let mut faces = names.faces(cand.wall, cand.caps)?;
         let edges = names.edges(&cand.solid, &faces)?;
         if cand.output != SketchLoftOutput::Solid {
-            faces.truncate(faces.len() - 2);
+            faces.truncate(sides);
         }
         let ctx = (history, document, feature);
         let target =

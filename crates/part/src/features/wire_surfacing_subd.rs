@@ -7,6 +7,7 @@
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
+    eval_source::PartEvalSnapshot,
     feature::{
         FeatureId,
         freeform::{
@@ -25,7 +26,7 @@ use crate::{
     features::{
         datum_refs::plane_link,
         wire_helpers::{json_name, wire_err},
-        wire_surfacing_refs::{eval_length_expr_or, resolve_canonical_surface},
+        wire_surfacing_refs::{eval_length_expr_or, live_sources, resolve_canonical_surface},
     },
     kernel::{NamedSolid, body_queries::hex_key},
 };
@@ -278,7 +279,9 @@ fn bake_feature_body_model(
         .definition()
         .clone();
     match &def {
-        PartFeatureDefinition::Surfacing(s) => bake_surfacing_model(doc, fid, s),
+        PartFeatureDefinition::Surfacing(s) => {
+            bake_surfacing_model(&live_sources(doc, eval)?, fid, s)
+        }
         PartFeatureDefinition::Freeform(ff) => bake_freeform_model(doc, ff),
         PartFeatureDefinition::NonParametricBase(npb) => Ok(npb.body_definition().clone()),
         _ => bake_general_body_model(doc, eval, fid),
@@ -286,13 +289,12 @@ fn bake_feature_body_model(
 }
 
 fn bake_surfacing_model(
-    doc: &PartDocument,
+    sources: &PartEvalSnapshot,
     fid: FeatureId,
     s: &crate::feature::surfacing_feature::SurfacingFeatureDefinition,
 ) -> Result<BrepBodyModel, DomainError> {
-    let snap = doc.to_eval_snapshot();
     let resolved = s
-        .resolve_full_with_snapshot(&snap, Some(fid))
+        .resolve_full_with_snapshot(sources, Some(fid))
         .unwrap_or_else(|_| s.resolve());
     resolved
         .operation

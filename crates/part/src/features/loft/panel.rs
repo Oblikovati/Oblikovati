@@ -8,11 +8,12 @@ use crate::feature::sketch_loft::{SketchLoftProfile, SketchLoftSection, SketchLo
 use crate::features::panel_values::choice_value;
 use crate::features::spec::{InitialPanelValues, expr_val, panel_map, sel_val};
 use crate::features::{
+    field::toggle,
     panel_input::{PanelInput, PanelRequest, SketchPick},
     spec::FieldBlueprint,
 };
 use oblikovati_api::wire::featureargs;
-use oblikovati_command_core::SelectorKind;
+use oblikovati_command_core::{PanelValue, SelectorKind};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_sketch::{DocumentSketchId, SketchEntityId};
 use serde_json::{Value, json};
@@ -61,6 +62,7 @@ pub(super) const CURVES: &[FieldBlueprint] = &[
         default_selected: "Solid",
         radio: true,
     },
+    toggle("closed", "Closed Loop", false),
 ];
 
 pub(super) const CONDITIONS: &[FieldBlueprint] = &[
@@ -144,6 +146,9 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "sections": sections(input)?,
         "operation": input.choice_as("output", &[("Solid", "new"), ("Surface", "surface")])?,
     });
+    if input.toggle("closed")? {
+        args["closed"] = json!(true);
+    }
     fill_loft_guides(input, &mut args)?;
     fill_loft_modifiers(input, &mut args)?;
     input.not_applicable(&[
@@ -197,6 +202,7 @@ pub(super) fn shown_values(recipe: &SketchLoftRecipe, doc: &PartDocument) -> Ini
         ("rails", sel_val(rails)),
         ("centerline", sel_val(line)),
         ("output", choice_value(output)),
+        ("closed", PanelValue::Toggle(recipe.closed)),
         (PATH, choice_value(path_mode(recipe))),
     ]);
     extend_loft_modifiers(&mut values, recipe);

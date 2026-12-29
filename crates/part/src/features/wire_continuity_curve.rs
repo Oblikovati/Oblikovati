@@ -8,7 +8,7 @@ use crate::{
         NamedSolid,
         body_queries::{EDGE_EVAL_CURVATURE, EDGE_EVAL_POINT},
     },
-    tolerances::SINGULARITY_TOL,
+    tolerances::{CONFUSION_TOL, SINGULARITY_TOL},
     vec3::{dist, dot},
 };
 use oblikovati_api::wire::{
@@ -39,9 +39,11 @@ impl CurvatureNormMode {
         }
     }
 
-    pub(super) fn diff(self, ka: f64, kb: f64) -> f64 {
+    /// The difference of two curvatures, 0 when it is not more than `same`. Two flat sides
+    /// have only rounding noise, and the ratio of two noise values has no meaning (#4432).
+    pub(super) fn diff(self, (ka, kb): (f64, f64), same: f64) -> f64 {
         let num = (ka - kb).abs();
-        if ka.abs() <= SINGULARITY_TOL && kb.abs() <= SINGULARITY_TOL {
+        if num <= same.max(SINGULARITY_TOL) {
             return 0.0;
         }
         let denom = match self {
@@ -55,6 +57,18 @@ impl CurvatureNormMode {
             num / denom
         }
     }
+}
+
+/// The largest curvature difference that nobody can measure along a seam: the two sides stay
+/// in the linear tolerance of each other over the length of the seam (sagitta `k * l^2 / 8`).
+pub(super) fn same_curvature_limit(seam_points: &[f64]) -> f64 {
+    let point = |i: usize| [0, 1, 2].map(|axis| seam_points[3 * i + axis]);
+    let count = seam_points.len() / 3;
+    let length: f64 = (1..count).map(|i| dist(point(i - 1), point(i))).sum();
+    if length <= CONFUSION_TOL {
+        return 0.0;
+    }
+    8.0 * CONFUSION_TOL / (length * length)
 }
 
 pub(super) fn sample_curve_endpoints(
@@ -88,7 +102,7 @@ fn build_curve_sample(
         point_b,
         g0_gap: dist(point_a, point_b),
         g1_angle_deg: angle_between_deg(dir_a, dir_b),
-        g2_curv_diff: norm.diff(ka, kb),
+        g2_curv_diff: norm.diff((ka, kb), 0.0),
         g3_rate_diff: 0.0,
     }
 }

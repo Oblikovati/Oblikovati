@@ -22,6 +22,7 @@ pub mod inputs;
 mod inputs_face_key;
 mod inputs_resolve;
 pub mod kinds;
+mod live_inputs;
 mod network;
 mod resolve;
 mod resolve_boundary;
@@ -59,6 +60,7 @@ pub use kinds::{
     SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfacingCurveKind, SurfacingDeformKind,
     SurfacingEvalOptions, SurfacingMeshKind,
 };
+pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs};
 pub(crate) use network::join_profile;
 #[cfg(test)]
 pub use resolve::apply_parameter_expressions;

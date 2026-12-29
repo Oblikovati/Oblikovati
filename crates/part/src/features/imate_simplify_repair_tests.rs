@@ -183,6 +183,43 @@ fn a_simplify_removes_a_body_that_another_one_hides() {
     part.assert_volume(BIG + SMALL);
 }
 
+/// A block with a closed cube in it, and the key of the top face of the block.
+fn hollow_block() -> (Fixture, String) {
+    let (mut part, [big, small]) = small_box_at([1.4, 0.4, 0.5]);
+    let cut = json!({ "targetBody": big, "toolBodies": [small], "operation": "cut" });
+    part.add("combine", cut);
+    part.assert_volume(BIG - SMALL);
+    let top = part.face(TOP, UP);
+    (part, top)
+}
+
+/// Scenario "Cancel changes to advanced properties": the option was refused (#4432).
+#[test]
+fn a_simplify_fills_a_void_and_keeps_the_names_of_the_faces() {
+    let (mut part, top) = hollow_block();
+    let body = body_keys(&mut part);
+    part.panel(Kind::Simplify, &[("fill", ON)]);
+    part.assert_volume(BIG);
+    assert_eq!(part.face(TOP, UP), top);
+    assert_eq!(body_keys(&mut part), body);
+    part.edit_last(json!({ "args": { "fillVoids": false, "preset": "noSimplification" } }))
+        .unwrap();
+    part.assert_volume(BIG - SMALL);
+}
+
+/// An envelope and a filled body are two results of one feature.
+#[test]
+fn a_simplify_fills_a_void_next_to_an_envelope() {
+    let (mut part, [big, small]) = small_box_at([1.4, 0.4, 0.5]);
+    let kept = json!({ "targetBody": big, "toolBodies": [small], "operation": "cut", "keepToolBodies": true });
+    part.add("combine", kept);
+    part.assert_volume(BIG);
+    let fill = json!({ "fillVoids": true, "envelope": "selected", "envelopeBodyKeys": [small] });
+    part.add("simplify", fill);
+    part.assert_volume(BIG + SMALL);
+    assert_eq!(body_keys(&mut part).len(), 2);
+}
+
 #[test]
 fn a_simplify_has_an_envelope_type() {
     let (mut part, [_, small]) = two_bodies();
@@ -205,7 +242,7 @@ fn a_simplify_names_what_it_cannot_do() {
     let base = json!({ "bodyKeys": [small] });
     for (key, value) in [
         ("faceRefs", json!(["00ff"])),
-        ("fillVoids", json!(true)),
+        ("fillVoids", json!("yes")),
         ("bodyKeys", json!(["00ff"])),
         ("envelopeBodyKeys", json!([small])),
         ("maxDiagonal", json!("0 mm")),

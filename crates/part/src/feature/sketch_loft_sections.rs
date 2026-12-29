@@ -95,6 +95,7 @@ pub struct ResolvedProfileLoft<'a> {
     pub sections: Vec<ResolvedLoftProfile<'a>>,
     pub rails: Vec<ResolvedLoftRail<'a>>,
     pub output: SketchLoftOutput,
+    pub closed: bool,
 }
 
 /// The one builder that a Loft definition selects.
@@ -144,7 +145,31 @@ impl SketchLoftDefinition {
             sections,
             rails,
             output: self.recipe().output,
+            closed: self.recipe().closed,
         }))
+    }
+
+    /// Go from the last section back to the first one. Two circles keep the option, because
+    /// their builder tells what their center line needs.
+    ///
+    /// # Example
+    /// ```ignore
+    /// let ring = SketchLoftDefinition::from_profiles(profiles)?.with_closed_loop(true)?;
+    /// ```
+    pub fn with_closed_loop(mut self, closed: bool) -> Result<Self, String> {
+        let recipe = &mut self.0;
+        if let SketchLoftSections::Profiles(profiles) = &recipe.sections
+            && closed
+            && (profiles.len() < 3 || !recipe.rails.is_empty())
+        {
+            return Err(format!(
+                "Closed Loop with {} sections and {} rails: expected three sections or more, and no rails",
+                profiles.len(),
+                recipe.rails.len()
+            ));
+        }
+        recipe.closed = closed;
+        Ok(self)
     }
 }
 

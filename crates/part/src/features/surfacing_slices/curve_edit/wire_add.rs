@@ -78,7 +78,7 @@ pub(crate) fn add_edited_curve(
     let (kind, recipe) = recipe(doc, source, tool)?;
     let op = SurfacingOperation::Curve3D { kind, curve };
     let opts = (recipe, SurfacingEvalOptions::default());
-    finalize_from_sources(doc, KIND_EDIT_CURVE, op, refs, opts)
+    finalize_from_sources((doc, eval), KIND_EDIT_CURVE, op, refs, opts)
 }
 
 /// The surface and the plane that the tool uses.

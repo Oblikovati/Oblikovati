@@ -43,6 +43,9 @@ pub(crate) fn build_loft(
     let [first, last] = &input.sections;
     let (sep, res) = loft_separation_and_resolution(first, last, policy)?;
     require_center_line(input, res.weld)?;
+    if input.closed {
+        check_loft_guide_closure(input)?;
+    }
     if let Some(cond) = input.takeoff {
         return build_conditioned_loft(input, first, last, cond, sep, res);
     }
@@ -185,14 +188,8 @@ fn unified_loft_wall(
     Ok(first_wall)
 }
 
-/// Verify periodicity on the native guide used by a Closed Loop draft. Example: `check_loft_guide_closure(&draft)?`.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "#4308: the parity check decides the command that needs it"
-    )
-)]
+/// A Closed Loop through two circles needs a center line that comes back to its start.
+/// Example: `check_loft_guide_closure(&draft)?`.
 pub fn check_loft_guide_closure(input: &ResolvedSketchLoft) -> Result<(), EvaluationFailure> {
     let path = input.center_line.as_ref().ok_or_else(|| {
         Phase::Input.refused(

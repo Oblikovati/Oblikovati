@@ -114,7 +114,7 @@ fn build_shell_from_faces(faces: &[Shape]) -> Result<Shape, String> {
     Ok(shell.into_shape())
 }
 
-fn deletion_history_records(
+pub(super) fn deletion_history_records(
     sources: &[(Vec<u8>, Shape)],
     live: &MapOfShape,
 ) -> Vec<BlendHistoryRecord> {
@@ -273,7 +273,7 @@ fn record_retained_shapes(
     }
 }
 
-fn collect_shapes(shape: &Shape, kind: ShapeEnum) -> Result<Vec<Shape>, String> {
+pub(super) fn collect_shapes(shape: &Shape, kind: ShapeEnum) -> Result<Vec<Shape>, String> {
     let mut indexed = IndexedMapOfShape::default();
     topexp::map_shapes_of_type(shape, kind, &mut indexed).map_err(|cause| cause.to_string())?;
     (1..=indexed.extent())
@@ -286,7 +286,7 @@ fn collect_shapes(shape: &Shape, kind: ShapeEnum) -> Result<Vec<Shape>, String> 
         .collect()
 }
 
-fn collect_entity_map(shape: &Shape) -> Result<MapOfShape, String> {
+pub(super) fn collect_entity_map(shape: &Shape) -> Result<MapOfShape, String> {
     let mut map = MapOfShape::default();
     for kind in [ShapeEnum::Face, ShapeEnum::Edge, ShapeEnum::Vertex] {
         for entity in collect_shapes(shape, kind)? {

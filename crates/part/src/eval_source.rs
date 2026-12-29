@@ -41,6 +41,8 @@ pub struct PartEvalSnapshot {
     pub model_states: Option<ModelStateMembers>,
     pub ipart_factory: Option<IpartFactory>,
     pub(crate) freeform_cages: std::collections::BTreeMap<u64, crate::document::FreeformCageEdits>,
+    /// The geometry that the features of this snapshot read from evaluated bodies.
+    pub(crate) live_inputs: crate::feature::surfacing_feature::LiveInputs,
 }
 
 impl Default for PartEvalSnapshot {
@@ -52,6 +54,7 @@ impl Default for PartEvalSnapshot {
             model_states: None,
             ipart_factory: None,
             freeform_cages: std::collections::BTreeMap::new(),
+            live_inputs: Default::default(),
         }
     }
 }
@@ -78,6 +81,7 @@ pub trait PartEvalSource {
             model_states: self.model_states().cloned(),
             ipart_factory: self.ipart_factory().cloned(),
             freeform_cages: std::collections::BTreeMap::new(),
+            live_inputs: Default::default(),
         }
     }
 }

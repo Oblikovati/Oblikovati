@@ -52,6 +52,23 @@ impl CertifiedNamedSolidEvaluator<'_> {
         crate::kernel::shape_voids::is_hidden_in(&shape(inner)?, &shape(outer)?)
     }
 
+    /// The body without its closed spaces, or `None` when it has none.
+    pub(crate) fn fill_body_voids(
+        &mut self,
+        feature: FeatureId,
+        body: &NamedSolid,
+    ) -> Result<Option<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        let refused = |cause| simplify_failure(feature, cause);
+        let filled = body.void_fill_candidate(self.history, self.document);
+        let Some(candidate) = filled.map_err(refused)? else {
+            return Ok(None);
+        };
+        self.record_evaluation();
+        let named = candidate.name_topology(self.history, self.document, feature);
+        let named = NamedSolid::Derived(Box::new(named.map_err(refused)?));
+        self.verify_and_return(body, named).map(Some)
+    }
+
     pub(super) fn named_body_bounding_diagonal(&self, body: &NamedSolid) -> Result<f64, String> {
         body.bounding_diagonal(self.history, self.document)
     }

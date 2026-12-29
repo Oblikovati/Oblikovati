@@ -36,6 +36,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelVa
         ("bodies", body_values(&shown.selected_bodies)),
         ("by_size", PanelValue::Toggle(shown.exclude_by_size)),
         ("diagonal", expr_val(shown.max_diagonal_cm, "cm")),
+        ("fill", PanelValue::Toggle(shown.fill_internal_voids)),
         ("internal", PanelValue::Toggle(shown.remove_internal_bodies)),
         ("envelope", choice_value(shown.envelope_mode.label())),
         ("envelope_type", choice_value(shown.envelope_type.label())),

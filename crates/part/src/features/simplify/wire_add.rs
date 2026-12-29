@@ -35,10 +35,8 @@ pub(crate) const ARGS: ArgTable = ArgTable {
 };
 
 /// The arguments of the contract that this engine has no work for.
-const UNAVAILABLE: &[(&str, &str)] = &[
-    ("faceRefs", "the kind deleteFace, which heals the opening"),
-    ("fillVoids", "false; the engine does not fill a void"),
-];
+const UNAVAILABLE: &[(&str, &str)] =
+    &[("faceRefs", "the kind deleteFace, which heals the opening")];
 
 /// The diagonal that a recipe without a size limit keeps; it has no effect.
 const NO_LIMIT_CM: f64 = 1.0;
@@ -66,6 +64,7 @@ fn build_simplify_recipe(
     recipe.max_diagonal_cm = limit.unwrap_or(NO_LIMIT_CM);
     recipe.envelope_mode = envelope_mode(v)?;
     recipe.envelope_type = named_arg(v, "envelopeType", &SimplifyEnvelopeType::WORDS, SUBJECT)?;
+    recipe.fill_internal_voids = flag_arg(v, "fillVoids", SUBJECT)?;
     recipe.remove_internal_bodies = flag_arg(v, "removeInternal", SUBJECT)?;
     recipe.envelope_bodies = body_key_list(doc, eval, v, SUBJECT, "envelopeBodyKeys")?;
     Ok(recipe)
@@ -133,6 +132,7 @@ fn preset(recipe: &SimplifyRecipe, v: &Value) -> Result<SimplifyPreset, DomainEr
 fn has_work(recipe: &SimplifyRecipe) -> bool {
     let selects = !recipe.selected_bodies.is_empty()
         || recipe.exclude_by_size
+        || recipe.fill_internal_voids
         || recipe.remove_internal_bodies;
     let covers = match recipe.envelope_mode {
         SimplifyEnvelopeMode::None => false,

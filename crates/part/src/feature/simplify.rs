@@ -258,6 +258,8 @@ pub struct ResolvedSimplify {
     pub envelope_mode: SimplifyEnvelopeMode,
     pub envelope_type: SimplifyEnvelopeType,
     pub envelope_bodies: Vec<Vec<u8>>,
+    /// Fill the closed spaces in the bodies.
+    pub fill_internal_voids: bool,
     /// Remove the bodies that are inside other bodies.
     pub remove_internal_bodies: bool,
 }
@@ -346,6 +348,7 @@ impl SimplifyDefinition {
             envelope_mode: self.recipe.envelope_mode,
             envelope_type: self.recipe.envelope_type,
             envelope_bodies: self.recipe.envelope_bodies.clone(),
+            fill_internal_voids: self.recipe.fill_internal_voids,
             remove_internal_bodies: self.recipe.remove_internal_bodies,
         }
     }
