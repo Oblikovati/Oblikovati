@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_layers_create.rs` (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_collections_state, assert_open_documents_min,
+use super::layer_checks::{assert_layer_holds, pick_surfaces, picked_keys};
+use crate::steps::advanced_surfacing::{
+    audit::collections::add_flat_patch, eval::blackbox::ensure_part_doc, shared::start_named_tool,
 };
-use crate::steps::advanced_surfacing::eval::blackbox::{ensure_part_doc, ensure_surface_patch};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::{
@@ -15,6 +16,9 @@ use oblikovati_api::{
         CollectionsDeleteArgs, CollectionsSetPropertiesArgs,
     },
 };
+
+/// Name of the layer that a step makes from the picked surfaces.
+const LAYER_OF_PICKED: &str = "PickedLayer";
 
 pub(super) fn list_collections(world: &BddWorld) -> Vec<BodyCollectionInfo> {
     world
@@ -37,7 +41,7 @@ pub(super) fn live_body_keys(world: &BddWorld) -> Vec<String> {
         .bodies
         .unwrap_or_default()
         .into_iter()
-        .map(|b| b.name)
+        .map(|b| b.key)
         .collect()
 }
 
@@ -145,17 +149,28 @@ fn given_layers_a_b_selected(world: &mut BddWorld) {
     ensure_collection(world, "B", vec![]);
 }
 
+/// The two surfaces that a step picks, and the surface beside them that it does not pick.
+const PICKED: [&str; 2] = ["BasePatch1", "BasePatch2"];
+const NOT_PICKED: &str = "OtherPatch";
+
 #[given("two picked surfaces")]
 fn given_two_picked_surfaces(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch1");
-    ensure_surface_patch(world, "BasePatch2");
+    for (name, x) in PICKED
+        .into_iter()
+        .chain([NOT_PICKED])
+        .zip([0.0, 15.0, 30.0])
+    {
+        add_flat_patch(world, name, [x, x + 10.0], [0.0, 10.0]);
+    }
+    pick_surfaces(world, &PICKED);
 }
 
 #[given("two surfaces are picked and layer A is selected")]
 fn given_two_picked_and_layer_a_selected(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch1");
-    ensure_surface_patch(world, "BasePatch2");
-    ensure_collection(world, "A", vec![]);
+    given_two_picked_surfaces(world);
+    let keys = live_body_keys(world);
+    ensure_collection(world, "A", keys);
+    assert_layer_holds(world, "A", &["BasePatch1", "BasePatch2", NOT_PICKED]);
 }
 
 #[given("only the default layer exists")]
@@ -165,18 +180,18 @@ fn given_only_default_layer(world: &mut BddWorld) {
 
 #[when("I create a folder and move two layers into it")]
 fn when_create_folder_and_move_two(world: &mut BddWorld) {
-    create_next_collection(world, "Folder", vec![]);
+    start_named_tool(world, "New Layer Folder");
 }
 
 #[when("I create a new folder")]
 fn when_create_new_folder(world: &mut BddWorld) {
-    create_next_collection(world, "Folder", vec![]);
+    start_named_tool(world, "New Layer Folder");
 }
 
 #[when(regex = r#"^I create a new layer from selected(?: objects)?$"#)]
 fn when_new_layer_from_selected(world: &mut BddWorld) {
-    let keys = live_body_keys(world);
-    create_next_collection(world, "L", keys);
+    let keys = picked_keys(world);
+    ensure_collection(world, LAYER_OF_PICKED, keys);
 }
 
 #[when("I create a new layer")]
@@ -185,39 +200,35 @@ fn when_create_new_layer(world: &mut BddWorld) {
 }
 
 #[then("the folder contains the two layers")]
-fn then_folder_contains_two(world: &mut BddWorld) {
-    assert_collections_state(world, 0, None);
-    assert_open_documents_min(world, 1);
+fn then_folder_contains_two(_world: &mut BddWorld) {
+    expect::not_implemented("the folder contains the two layers");
 }
 
 #[then("A and B are inside the new folder")]
-fn then_a_b_inside_folder(world: &mut BddWorld) {
-    assert_collections_state(world, 0, None);
-    assert_open_documents_min(world, 1);
+fn then_a_b_inside_folder(_world: &mut BddWorld) {
+    expect::not_implemented("A and B are inside the new folder");
 }
 
 #[then("a new layer containing those surfaces is created")]
 fn then_new_layer_contains_surfaces(world: &mut BddWorld) {
-    assert_collections_state(world, 0, None);
-    assert_open_documents_min(world, 1);
+    assert_layer_holds(world, LAYER_OF_PICKED, &PICKED);
 }
 
 #[then("only the two surfaces move to the new layer")]
 fn then_only_two_move_to_new_layer(world: &mut BddWorld) {
-    assert_collections_state(world, 0, None);
-    assert_open_documents_min(world, 1);
+    assert_layer_holds(world, LAYER_OF_PICKED, &PICKED);
+    assert_layer_holds(world, "A", &[NOT_PICKED]);
 }
 
+/// The application has no active layer, thus a new collection alone does not agree with the text.
 #[then(
     "a new collection layer appears under Collections / Layers in the Model Browser and becomes active"
 )]
-fn then_new_layer_tab_current(world: &mut BddWorld) {
-    assert_collections_state(world, 0, None);
-    assert_open_documents_min(world, 1);
+fn then_new_layer_tab_current(_world: &mut BddWorld) {
+    expect::not_implemented("a new collection layer appears and becomes active");
 }
 
 #[then(regex = r#"^layer "([^"]+)" exists and is the current layer$"#)]
-fn then_named_layer_current(world: &mut BddWorld, _name: String) {
-    assert_collections_state(world, 0, None);
-    assert_open_documents_min(world, 1);
+fn then_named_layer_current(_world: &mut BddWorld, name: String) {
+    expect::not_implemented(&format!("layer {name:?} exists and is the current layer"));
 }

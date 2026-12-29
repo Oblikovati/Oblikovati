@@ -22,7 +22,7 @@ const HIDDEN: &str = "HiddenPanel";
 const SHOWN: &str = "ShownPanel";
 const LAYER: &str = "PanelLayer";
 
-fn hide_surface(world: &mut BddWorld, name: &str) {
+pub(crate) fn hide_surface(world: &mut BddWorld, name: &str) {
     let args = BodySetVisibleArgs {
         body_index: feature_body(world, name).index,
         visible: false,

@@ -7,7 +7,7 @@ use crate::world::BddWorld;
 ///
 /// # Example
 /// `remember(world, "offset-sides", &[-0.1, 0.1]);`
-pub(super) fn remember(world: &mut BddWorld, name: &str, values: &[f64]) {
+pub(crate) fn remember(world: &mut BddWorld, name: &str, values: &[f64]) {
     let text = serde_json::to_string(values).expect("serialize the note");
     world.sketch.kv.insert(format!("audit-{name}"), text);
 }
@@ -16,7 +16,7 @@ pub(super) fn remember(world: &mut BddWorld, name: &str, values: &[f64]) {
 ///
 /// # Example
 /// `let before = recall(world, "offset-sides");`
-pub(super) fn recall(world: &BddWorld, name: &str) -> Vec<f64> {
+pub(crate) fn recall(world: &BddWorld, name: &str) -> Vec<f64> {
     let text = world.sketch.kv.get(&format!("audit-{name}"));
     let text = text.unwrap_or_else(|| panic!("note {name:?}: expected an earlier step to keep it"));
     serde_json::from_str(text).unwrap_or_else(|e| panic!("{text:?}: expected numbers: {e}"))

@@ -3,17 +3,17 @@
 
 mod actions;
 mod checks;
-mod collections;
+pub(super) mod collections;
 mod curve_checks;
-mod drawn_panels;
+pub(super) mod drawn_panels;
 mod given_features;
 mod given_scene;
-mod notes;
+pub(super) mod notes;
 mod reopened_surfaces;
 mod saved_features;
 mod saved_planes;
 mod saved_sets;
-mod saved_visibility;
+pub(super) mod saved_visibility;
 mod then_features;
 mod then_locators;
 mod then_scene;

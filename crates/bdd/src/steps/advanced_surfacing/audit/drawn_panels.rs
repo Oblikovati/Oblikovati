@@ -75,7 +75,7 @@ fn differs([a, b]: [[u8; 3]; 2]) -> bool {
 ///
 /// # Example
 /// `assert_drawn(world, "HoodPanel1", false);`
-pub(super) fn assert_drawn(world: &mut BddWorld, name: &str, drawn: bool) {
+pub(crate) fn assert_drawn(world: &mut BddWorld, name: &str, drawn: bool) {
     let [low, high] = body_box(world, name);
     let centre: Point3 = std::array::from_fn(|axis| (low[axis] + high[axis]) / 2.0);
     look_down_at(world, centre);

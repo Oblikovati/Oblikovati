@@ -4,6 +4,7 @@
 mod file_bridges;
 mod file_io;
 mod file_stages;
+mod layer_checks;
 mod layers_create;
 mod layers_crud;
 mod layers_state;
