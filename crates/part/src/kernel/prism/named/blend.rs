@@ -16,6 +16,7 @@ mod draft_fallback_geom;
 mod extend_surface;
 mod extend_surface_geom;
 pub(super) mod extrusion_boolean;
+mod face_chain;
 mod face_offset;
 mod face_volume;
 mod fillet_topology;
@@ -50,6 +51,7 @@ mod void_fill;
 pub use finish::finish_appearance_rgba;
 pub use mark::{MarkEligibility, check_mark_eligibility};
 
+pub(crate) use face_chain::{FaceChain, FaceGraph};
 pub use rigid_motion::RigidMotion;
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real-kernel verification of Thicken NewSolid/Join/Cut failure and OffsetSrf surface shells (#3918).
 use super::*;
+use crate::kernel::{FaceChain, FaceGraph};
 use crate::tests::harness::oblikovati_model::feature::{
     AuthoredFeature, FeatureEvaluationStatus,
     thicken_offset::{
@@ -320,7 +321,8 @@ fn thicken_rounded_cylinder_curved_chain_automatic_blending() {
                 .is_ok_and(|t| t.surface == PrismSurfaceKind::Cylinder)
         })
         .unwrap();
-    let chain = filleted.tangent_face_chain(&h2, doc, &cyl_face).unwrap();
+    let graph = FaceGraph::of(filleted, &h2, doc).unwrap();
+    let chain = graph.chain(&cyl_face, FaceChain::TangentSameClass).unwrap();
     assert_eq!(chain.len(), 2, "expected Cylinder + Torus chain");
 
     let thicken_def = ThickenOffsetDefinition::from_recipe(ThickenOffsetRecipe {
