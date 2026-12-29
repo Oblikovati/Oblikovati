@@ -2,8 +2,8 @@
 //! Saved-document audit Given steps (part 2: scene, locators, layers, rigs, #4405).
 
 use super::super::domain_checks::{
-    create_creased_freeform_box, create_keypoint_arc, create_keypoint_circle, create_keypoint_line,
-    create_live_curve_fillet,
+    create_aligned_patch_pair, create_creased_freeform_box, create_keypoint_arc,
+    create_keypoint_circle, create_keypoint_line, create_live_curve_fillet,
 };
 use super::super::eval::blackbox::ensure_surface_patch;
 use super::super::ops::fillet::{add_live_surface_fillet, create_perpendicular_fillet_sets};
@@ -237,6 +237,10 @@ fn given_audit_group_25(world: &mut BddWorld) {
     an accepted freeform curve blend with Side 1 Continuity G2 Curvature, Side 2 Alignment Perpendicular, Flip 2 applied, Planar on and Lock Shape Controls off\
     )$")]
 fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
+    if step.value == "an accepted alignment of P2 to P1 at Continuity G2" {
+        create_aligned_patch_pair(world, "g2");
+        return;
+    }
     if step.value
         == "an accepted curve fillet between two intersecting lines that trimmed both lines"
     {

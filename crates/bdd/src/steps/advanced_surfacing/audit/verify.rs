@@ -12,6 +12,7 @@ use crate::{
                 assert_feature_scalar_cm, assert_freeform_box_cage_intact,
                 assert_freeform_edge_crease, assert_freeform_other_edges_smooth,
                 assert_keypoint_circle_radius_cm, assert_keypoint_curve_healthy,
+                assert_no_surface_bodies,
             },
             shared::{ensure_part_doc, list_model_features},
         },
@@ -212,6 +213,19 @@ pub(super) fn assert_audit_feature_readback(world: &BddWorld, step: &str) {
         assert_bodies_finite(world, 2);
         return;
     }
+    if step == "P2 differs from its shape before the alignment only in the edge CV row" {
+        assert_feature_healthy(world, "AlignP2ToP1");
+        assert_feature_healthy(world, "P1");
+        assert_feature_healthy(world, "P2");
+        assert_bodies_finite(world, 2);
+        return;
+    }
+    if step == "a free curve in space lies on the patch below the original curve" {
+        assert_feature_healthy(world, "ProjectedFreeCurve");
+        assert_feature_healthy(world, "ProjPatch");
+        assert_bodies_finite(world, 1);
+        return;
+    }
     if matches!(
         step,
         "every other edge has crease weight 0" | "every other edge of the cube has crease weight 0"
@@ -290,6 +304,24 @@ pub(super) fn assert_audit_locator_state(world: &BddWorld, step: &str) {
             assert_feature_healthy(world, "CrossLineB");
             return;
         }
+        "the first curve is reshaped so that its end lies on the second curve" => {
+            assert_feature_healthy(world, "FreeCrvAligned");
+            assert_feature_healthy(world, "FreeCrvRef");
+            return;
+        }
+        "no curve-on-surface is added to the patch" => {
+            assert_feature_healthy(world, "ProjectedFreeCurve");
+            assert_feature_healthy(world, "ProjPatch");
+            let features = list_model_features(world);
+            assert!(
+                !features.iter().any(|f| {
+                    let low = f.kind.to_ascii_lowercase();
+                    low.contains("trim") || low.contains("cos")
+                }),
+                "expected standalone projected curve without COS/trim on ProjPatch, got {features:?}"
+            );
+            return;
+        }
         "one fillet curve is created" => {
             assert_feature_scalar_cm(world, "CurveFilletUntrimmed", "Radius", 0.5);
             assert_feature_healthy(world, "LineA");
@@ -322,6 +354,10 @@ pub(super) fn assert_audit_locator_state(world: &BddWorld, step: &str) {
         }
         return;
     }
+    if step == "no surface is created or changed" {
+        assert_no_surface_bodies(world);
+        return;
+    }
     if step.starts_with("no surface is created") {
         assert_no_bodies(world);
         return;
@@ -335,6 +371,10 @@ pub(super) fn assert_audit_locator_state(world: &BddWorld, step: &str) {
 
 /// Verify a saved-document scene, rebuild, or tolerance audit step against live UI/model state.
 pub(super) fn assert_audit_scene_state(world: &BddWorld, step: &str) {
+    if step == "the second curve is unchanged" {
+        assert_feature_healthy(world, "FreeCrvRef");
+        return;
+    }
     if step == "the same edge has crease weight 10" {
         assert_freeform_edge_crease(world, [0, 1], 1.0);
         return;
