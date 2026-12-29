@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Control-vertex, control-polygon, and endpoint chooser steps for `sketch3d/spline` (#4303).
 
-use crate::steps::expect;
+use crate::steps::{expect, sketch::cv_planar};
 use crate::{
     steps::sketch3d::arc::live::{
         a11y_text, add_spline_mm, assert_a11y_absent, assert_a11y_contains, click_control,
@@ -41,6 +41,9 @@ fn given_create_and_enter_empty_3d_sketch(world: &mut BddWorld) {
     "the user creates a Control Vertex Spline with four distinct vertices and exits the command"
 )]
 fn given_create_cv_spline_four_vertices(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::create_four(world);
+    }
     create_cv_spline_entity(world);
 }
 
@@ -58,6 +61,9 @@ fn given_create_and_edit_3d_sketch_with_cv_spline(world: &mut BddWorld) {
 #[given("the dotted control polygon is visible and no sketch command is active")]
 #[given("the spline's control polygon is visible and no sketch command is active")]
 fn given_polygon_visible_and_idle(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::ready_with_polygon(world);
+    }
     tap_key_checked(world, "Escape");
     verify_frame(world, "cv-spline-polygon-visible");
 }
@@ -104,6 +110,9 @@ fn then_chosen_vertex_in_selection_color(world: &mut BddWorld) {
 
 #[then("the spline curve remains in its unselected color")]
 fn then_spline_curve_remains_unselected(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::curve_is_blue(world, false);
+    }
     assert_a11y_absent(world, "Convert to Interpolation");
     assert!(count_kind(world, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref()) >= 1);
 }
@@ -111,6 +120,9 @@ fn then_spline_curve_remains_unselected(world: &mut BddWorld) {
 #[then("the dotted control polygon remains visible")]
 #[then("the control polygon remains visible")]
 fn then_dotted_polygon_remains_visible(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::polygon_is_shown(world, true);
+    }
     assert!(count_kind(world, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref()) >= 1);
 }
 
@@ -174,6 +186,9 @@ fn then_no_vertex_or_spline_selected(world: &mut BddWorld) {
 #[when("the user dismisses the menu and clicks the spline curve away from its control points")]
 #[when("the user dismisses the menu and selects the spline curve")]
 fn when_dismiss_menu_and_click_spline_curve(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::click_curve(world);
+    }
     tap_key_checked(world, "Escape");
     crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [2.25, 0.5, 0.0]);
 }
@@ -193,6 +208,9 @@ fn then_curve_context_offers_three_actions(world: &mut BddWorld) {
 #[then("Polygon Visibility is unchecked")]
 #[then("Polygon Visibility is unchecked in the curve context menu")]
 fn then_polygon_visibility_unchecked(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::polygon_row_is_unchecked(world);
+    }
     assert_a11y_contains(world, "Polygon Visibility");
     assert_a11y_absent(world, "Polygon Visibility (Checked)");
 }
@@ -205,6 +223,9 @@ fn when_choose_polygon_visibility(world: &mut BddWorld) {
 #[then("the dotted polygon and interior vertices reappear")]
 #[then("the dotted polygon and interior control vertices reappear")]
 fn then_dotted_polygon_reappears(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::polygon_is_shown(world, true);
+    }
     assert!(count_kind(world, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref()) >= 1);
 }
 
@@ -224,6 +245,9 @@ fn then_interior_vertex_selected_spline_unselected(world: &mut BddWorld) {
 #[when("the user clicks the same endpoint and reopens the selection chooser")]
 #[when("the user clicks the same endpoint and opens the selection chooser")]
 fn when_click_endpoint_and_open_chooser(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::open_end_chooser(world);
+    }
     if world.find_widget("Clear Points").is_ok() {
         tap_key_checked(world, "Escape");
     }
@@ -234,6 +258,9 @@ fn when_click_endpoint_and_open_chooser(world: &mut BddWorld) {
 #[then("the chooser lists a Point followed by two Curve candidates for the active sketch")]
 #[then("the chooser lists a Point and two Curve candidates for the active sketch")]
 fn then_chooser_lists_point_and_two_curves(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::chooser_lists_curves(world, 2);
+    }
     let text = a11y_text(world);
     assert!(text.contains("Point"), "missing Point candidate:\n{text}");
     assert!(
@@ -244,6 +271,9 @@ fn then_chooser_lists_point_and_two_curves(world: &mut BddWorld) {
 
 #[then("the chooser lists a Point and one Curve candidate for the active sketch")]
 fn then_chooser_lists_point_and_one_curve(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::chooser_lists_curves(world, 1);
+    }
     assert_a11y_contains(world, "Point (3D Sketch");
     assert_a11y_contains(world, "Curve (3D Sketch");
     let text = a11y_text(world);
@@ -265,12 +295,18 @@ fn then_chooser_closed_endpoint_selected(world: &mut BddWorld) {
 #[when("the user chooses the first Curve candidate")]
 #[when("the user chooses that Curve candidate")]
 fn when_choose_first_curve_candidate(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::choose_candidate(world, "Curve", 0);
+    }
     click_control(world, "Curve");
 }
 
 #[then("the chooser closes and the entire spline curve is selected in blue")]
 #[then("the complete spline is selected in blue")]
 fn then_chooser_closed_spline_selected(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::only_curve_is_selected(world);
+    }
     expect::dialog_absent(world, "Select Other");
     verify_frame(world, "cv-spline-full-selected");
 }
@@ -295,6 +331,9 @@ fn when_choose_second_curve_and_hide_polygon(world: &mut BddWorld) {
 
 #[then("the context menu offers Insert Vertex and shows Polygon Visibility checked")]
 fn then_context_offers_insert_vertex_and_checked_poly(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::menu_has_insert_and_checked_polygon(world);
+    }
     assert_a11y_contains(world, "Insert Vertex");
     crate::steps::sketch3d::shared_live::assert_widget_checked(world, "Polygon Visibility");
 }
@@ -303,6 +342,9 @@ fn then_context_offers_insert_vertex_and_checked_poly(world: &mut BddWorld) {
     "the user clicks that polygon segment away from its vertices and right-clicks empty viewport space"
 )]
 fn when_click_polygon_segment_and_right_click(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::click_leg_and_open_menu(world);
+    }
     crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [0.75, 1.0, 0.0]);
     right_click_viewport(world, -140, -140);
 }
@@ -344,6 +386,9 @@ fn then_context_list_offers_curve_actions_checked(world: &mut BddWorld) {
 
 #[when("the user right-clicks the spline curve away from its control vertices")]
 fn when_right_click_spline_curve_away_from_vertices(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::right_click_curve(world);
+    }
     crate::steps::sketch3d::constraint_ops::aim_and_right_click_3d_point(world, [2.25, 0.5, 0.0]);
 }
 

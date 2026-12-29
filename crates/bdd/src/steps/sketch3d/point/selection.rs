@@ -2,6 +2,7 @@
 //! Selection, Center Point conversion, F8/F9, double-click, and menu steps for `sketch3d/point` (#4303).
 
 use crate::steps::expect;
+use crate::steps::shell::live_shell::open_pinned_in_live_window;
 use crate::{
     steps::sketch3d::arc::live::{
         add_line_mm, add_point_mm, assert_a11y_absent, assert_a11y_contains, click_control,
@@ -19,6 +20,10 @@ use oblikovati_api::{
 
 #[given("a writable copy of \"fixtures/cad/blank-metric-part.opd\" is open")]
 fn given_open_blank_metric_part_quoted(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        open_pinned_in_live_window(world, "fixtures/cad/blank-metric-part.opd");
+        return;
+    }
     open_fixture_and_enter_sketch3d(world, "fixtures/cad/blank-metric-part.opd");
 }
 

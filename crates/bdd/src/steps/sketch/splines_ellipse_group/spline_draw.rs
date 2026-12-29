@@ -9,11 +9,15 @@ use super::{
         shared_asserts::{active_sketch_entities, entity_points_cm},
     },
     common,
+    spline_math::curve_at,
 };
 use crate::{steps::expect, wait::wait_for, world::BddWorld};
 use oblikovati_api::wire::SketchEntityInfo;
 
 type Place = [f64; 2];
+
+/// The vertices of the usual open spline, in millimeters.
+pub(super) const FOUR_MM: [Place; 4] = [[0.0, 0.0], [10.0, 20.0], [30.0, 20.0], [40.0, 0.0]];
 
 /// Convert millimeters to centimeters for sketch-plane picks.
 fn mm_to_cm(pt: Place) -> Place {
@@ -102,7 +106,7 @@ pub(super) fn accept_apply(world: &mut BddWorld) {
 
 /// All spline entities (interpolation `"spline"` or control-vertex `"controlSpline"`) in the
 /// active sketch.
-pub(super) fn splines(world: &BddWorld) -> Vec<SketchEntityInfo> {
+pub(in crate::steps::sketch) fn splines(world: &BddWorld) -> Vec<SketchEntityInfo> {
     active_sketch_entities(world)
         .into_iter()
         .filter(|e| e.kind.to_ascii_lowercase().contains("spline"))
@@ -119,6 +123,13 @@ pub(super) fn assert_has_spline(world: &BddWorld, min: usize) {
     );
 }
 
+/// The active sketch has `count` splines, after the time that a change of the sketch needs.
+pub(super) fn count_is(world: &BddWorld, count: usize) {
+    let settled = || (splines(world).len() == count).then_some(());
+    wait_for(CHANGE_TIME, settled);
+    assert_eq!(splines(world).len(), count, "splines in the active sketch");
+}
+
 /// Points (in cm) of the first spline entity in the active sketch.
 pub(super) fn spline_points_cm(world: &BddWorld) -> Vec<Place> {
     let list = splines(world);
@@ -131,21 +142,17 @@ pub(super) fn spline_points_cm(world: &BddWorld) -> Vec<Place> {
 /// A pickable point on the spline curve away from its fit/control points.
 pub(super) fn curve_pick_cm(world: &BddWorld) -> Place {
     let list = splines(world);
-    let spline = list
-        .first()
-        .expect("expected at least one spline in active sketch");
+    let first = list.first();
+    curve_place(first.expect("expected at least one spline in active sketch"))
+}
+
+fn curve_place(spline: &SketchEntityInfo) -> Place {
     let pts = entity_points_cm(spline);
-    let is_cv = spline.kind.to_ascii_lowercase().contains("control");
+    if spline.kind.to_ascii_lowercase().contains("control") {
+        return curve_at(&pts, 0.5);
+    }
     match pts.as_slice() {
         [p0, p1] => [(p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5],
-        [p0, p1, p2, p3, ..] if is_cv => [
-            0.125 * p0[0] + 0.375 * p1[0] + 0.375 * p2[0] + 0.125 * p3[0],
-            0.125 * p0[1] + 0.375 * p1[1] + 0.375 * p2[1] + 0.125 * p3[1],
-        ],
-        [p0, p1, p2, ..] if is_cv => [
-            0.25 * p0[0] + 0.5 * p1[0] + 0.25 * p2[0],
-            0.25 * p0[1] + 0.5 * p1[1] + 0.25 * p2[1],
-        ],
         [p0, p1, p2, ..] => [
             // Quadratic Lagrange point at t = 0.25 through p0, p1, p2 — lies on the bowed curve.
             0.375 * p0[0] + 0.75 * p1[0] - 0.125 * p2[0],
@@ -166,16 +173,19 @@ pub(super) fn middle_point_cm(world: &BddWorld) -> Place {
     pts[pts.len() / 2]
 }
 
-/// The only selected object is the middle fit/control point of the first spline, not the curve.
-pub(super) fn middle_point_is_selected(world: &BddWorld) {
+/// The first selected object is the point at `place`, in centimeters.
+pub(super) fn point_is_selected(world: &mut BddWorld, place: Place) {
     let client = world.client().expect("wire client");
     let selection = client.model().selection().expect("model.selection");
     let refs = selection.refs.unwrap_or_default();
     let rows = active_sketch_entities(world);
-    let row = rows.iter().find(|row| refs.contains(&row.reference_key));
-    let row = row.unwrap_or_else(|| panic!("selection {refs:?}: expected an entity of the sketch"));
+    let Some(row) = rows.iter().find(|row| refs.contains(&row.reference_key)) else {
+        // The contract does not list the vertices inside a spline, but the view shows them.
+        super::cv_planar::move_pointer_away(world);
+        return pick::has_selection_color(world, place, true);
+    };
     let found = (row.kind.as_str(), entity_points_cm(row));
-    assert_eq!(found, ("point", vec![middle_point_cm(world)]));
+    assert_eq!(found, ("point", vec![place]));
 }
 
 /// First endpoint (in cm) of the first spline.
@@ -231,6 +241,15 @@ pub(super) fn choose_curve_menu(world: &mut BddWorld, label: &str) {
         right_click_curve(world);
         expect::text_shown(world, &[label]);
     }
+    common::click_ui(world, label);
+    expect::menu_open(world, false);
+}
+
+/// Choose `label` in the menu of the spline number `index`; the first one is 0.
+pub(super) fn choose_menu_of(world: &mut BddWorld, index: usize, label: &str) {
+    pick::look_at_sketch(world);
+    let at = curve_place(&splines(world)[index]);
+    pick::right_click(world, Target::At(at));
     common::click_ui(world, label);
     expect::menu_open(world, false);
 }

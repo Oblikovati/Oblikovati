@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Separate axis-relation and F8/F9 constraint visibility steps for `sketch3d/spline` (#4303).
 
-use crate::steps::expect;
+use crate::steps::{expect, sketch::cv_planar};
 use crate::{
     steps::sketch3d::arc::live::{
         add_line_mm, add_spline_mm, assert_a11y_contains, count_kind, ensure_active_sketch3d,
@@ -69,6 +69,9 @@ fn given_line_glyphs_initial_visibility(world: &mut BddWorld, vis: String) {
 
 #[given("the user selects the spline curve")]
 fn given_select_spline_curve(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::click_curve(world);
+    }
     crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [2.25, 0.5, 0.0]);
     expect::selected(world, 1);
 }
@@ -155,6 +158,9 @@ fn then_assert_sole_selected_entity(world: &mut BddWorld, expected: String) {
 
 #[then("the spline returns to its unselected color")]
 fn then_spline_returns_to_unselected_color(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return cv_planar::curve_is_blue(world, false);
+    }
     expect::selected(world, 0);
 }
 

@@ -10,7 +10,6 @@ use super::{
     },
     common, spline_draw,
 };
-use crate::steps::sketch::assertions;
 use crate::steps::{drawing::frame_probe::pictures_at, expect};
 use crate::{wait::wait_for, world::BddWorld};
 use cucumber::{given, then, when};
@@ -219,41 +218,6 @@ fn click_region_done(world: &mut BddWorld) {
 #[then("Region Properties closes and Ready returns")]
 fn region_props_closed_ready(world: &mut BddWorld) {
     expect::panel_open(world, &["Region Properties"], false);
-    expect::status(world, &["Ready"]);
-}
-
-#[given("the user zooms to show the return-to-start profile and its apparent join")]
-fn zoom_ambiguous_join(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
-}
-
-#[given("the user starts Coincident and selects the apparent join as the first element")]
-fn start_coincident_select_join(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
-}
-
-#[given("Coincident requests a second curve or point")]
-fn coincident_requests_second(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
-}
-
-#[when("the user expand the recorded chooser")]
-fn expand_ambiguous_chooser(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Spline");
-}
-
-#[then("it lists one Point Sketch1 and three Curve Sketch1 candidates")]
-fn ambiguous_chooser_lists_candidates(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "point", 1);
-}
-
-#[when("the user press the three recorded Escape keys without choosing a second endpoint")]
-fn press_three_escapes(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
-}
-
-#[then("Ready returns with no new constraint or visible shape change")]
-fn ready_no_new_constraint(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
 }
 

@@ -3,6 +3,7 @@
 
 mod common;
 mod curvature_window;
+pub(crate) mod cv_planar;
 
 mod ellipse_alias;
 mod ellipse_curvature;
@@ -25,6 +26,8 @@ mod equation_curve_polar_steps_b;
 mod equation_curve_selection_context_steps_a;
 mod equation_curve_selection_context_steps_b;
 mod equation_curve_selection_steps;
+mod spline_ambiguous_join;
+mod spline_close_loop;
 mod spline_cv_creation_a;
 mod spline_cv_creation_b;
 mod spline_cv_fixtures;
@@ -33,10 +36,12 @@ mod spline_cv_insert_vertex_b;
 mod spline_cv_menu_and_visibility_a;
 mod spline_cv_menu_and_visibility_b;
 mod spline_cv_move_steps;
+mod spline_cv_move_tool;
 mod spline_cv_region_steps;
 mod spline_cv_selection_a;
 mod spline_cv_selection_b;
 pub(super) mod spline_draw;
+mod spline_history;
 mod spline_interp_creation_a;
 mod spline_interp_creation_b;
 mod spline_interp_editing_a;
@@ -51,3 +56,6 @@ mod spline_interp_selection_a;
 mod spline_interp_selection_b;
 mod spline_interp_tension_a;
 mod spline_interp_tension_b;
+mod spline_math;
+mod spline_move;
+mod spline_polygon;
