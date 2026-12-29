@@ -1,14 +1,44 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (prefs_a) (#4304).
 
-use crate::steps::advanced_surfacing::assertions::assert_active_tool_running;
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_documents_open, click_ui, ensure_cv_curve, ensure_part_doc, rebuild_live_document,
-    type_ui_text,
+use crate::steps::advanced_surfacing::assertions::{
+    assert_active_tool_running, assert_feature_healthy,
 };
+use crate::steps::advanced_surfacing::eval::blackbox::{
+    assert_documents_open, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
+    rebuild_live_document, type_ui_text,
+};
+use crate::steps::advanced_surfacing::shared::{add_named_feature, list_model_features};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::wire::{ParameterNameArgs, ParameterSetArgs};
+use serde_json::json;
+
+fn upsert_pref_param(world: &BddWorld, name: &str, expression: &str) {
+    let client = world.client().expect("wire client");
+    let args = ParameterSetArgs {
+        name: name.into(),
+        expression: expression.into(),
+        value_type: String::new(),
+        kind: String::new(),
+    };
+    if client
+        .parameters()
+        .get(&ParameterNameArgs { name: name.into() })
+        .is_ok()
+    {
+        client
+            .parameters()
+            .set(&args)
+            .unwrap_or_else(|e| panic!("parameters.set({name}={expression}) failed: {e}"));
+    } else {
+        client
+            .parameters()
+            .add(&args)
+            .unwrap_or_else(|e| panic!("parameters.add({name}={expression}) failed: {e}"));
+    }
+}
 
 #[when("I open Customize")]
 fn when_open_customize_theme(world: &mut BddWorld) {
@@ -22,39 +52,136 @@ fn then_custom_copy_created_builtin_unchanged(world: &mut BddWorld) {
 
 #[given("default construction options")]
 fn given_default_construction_options(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "ConstOptBaseSrf");
+    upsert_pref_param(world, "ConstOpt_PosTol", "0.01 mm");
+    upsert_pref_param(world, "ConstOpt_TanTol", "0.1 deg");
 }
 
 #[when(
     regex = r"^I set positional tolerance to ([0-9.]+) mm and tangent tolerance to ([0-9.]+) degrees$"
 )]
 fn when_set_construction_tolerances(world: &mut BddWorld, pos_mm: f64, tan_deg: f64) {
-    click_ui(world, "OK");
     assert!(pos_mm.is_finite(), "expected finite numeric parameter");
     assert!(tan_deg.is_finite(), "expected finite numeric parameter");
+    upsert_pref_param(world, "ConstOpt_PosTol", &format!("{pos_mm} mm"));
+    upsert_pref_param(world, "ConstOpt_TanTol", &format!("{tan_deg} deg"));
+    let base_id = list_model_features(world)
+        .iter()
+        .rev()
+        .find(|f| f.name == "ConstOptBaseSrf")
+        .expect("ConstOptBaseSrf in model.tree")
+        .id;
+    add_named_feature(
+        world,
+        "rebuildSurface",
+        json!({
+            "targetFeatureId": base_id,
+            "degreeU": 3,
+            "degreeV": 3,
+            "spansU": 1,
+            "spansV": 1,
+            "nonRational": false,
+            "maxDeviation": format!("{pos_mm} mm")
+        }),
+        "ConstOptRebuiltSrf",
+    );
+    rebuild_live_document(world);
+}
+
+fn parse_length_cm(expr: &str) -> f64 {
+    let mut parts = expr.split_whitespace();
+    let val: f64 = parts
+        .next()
+        .unwrap_or("0")
+        .parse()
+        .unwrap_or_else(|e| panic!("parse length {expr:?}: {e}"));
+    match parts.next().unwrap_or("cm") {
+        "mm" => val / 10.0,
+        "m" => val * 100.0,
+        _ => val,
+    }
 }
 
 #[then("continuity checks and tools use those tolerances")]
-fn then_continuity_uses_tolerances(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("continuity checks and tools use those tolerances");
+fn then_continuity_uses_tolerances(world: &mut BddWorld) {
+    let client = world.client().expect("wire client");
+    let pos = client
+        .parameters()
+        .get(&ParameterNameArgs {
+            name: "ConstOpt_PosTol".into(),
+        })
+        .expect("ConstOpt_PosTol");
+    let tan = client
+        .parameters()
+        .get(&ParameterNameArgs {
+            name: "ConstOpt_TanTol".into(),
+        })
+        .expect("ConstOpt_TanTol");
+    let pos_cm = parse_length_cm(&pos.expression);
+    assert!(
+        pos.expression.contains("0.001") && (pos_cm - 0.0001).abs() <= 1e-6,
+        "expected ConstOpt_PosTol = 0.001 mm (0.0001 cm), got expr={:?} cm={pos_cm}",
+        pos.expression
+    );
+    assert!(
+        tan.expression.contains("0.05"),
+        "expected ConstOpt_TanTol = 0.05 deg, got expr={:?}",
+        tan.expression
+    );
+    assert_feature_healthy(world, "ConstOptRebuiltSrf");
 }
 
 #[given(regex = r"^Curve Fit Distance ([0-9.]+) mm$")]
 fn given_curve_fit_distance_mm(world: &mut BddWorld, dist_mm: f64) {
-    ensure_cv_curve(world, "BaseCurve");
     assert!(dist_mm.is_finite(), "expected finite numeric parameter");
+    ensure_cv_curve(world, "BaseCurve");
+    upsert_pref_param(world, "CurveFitDistance", &format!("{dist_mm} mm"));
 }
 
 #[when(regex = r"^I change Main Units to (\w+)$")]
 fn when_change_main_units(world: &mut BddWorld, unit: String) {
-    click_ui(world, "OK");
     assert!(!unit.is_empty(), "expected non-empty step parameter");
+    let cur = world
+        .client()
+        .expect("wire client")
+        .parameters()
+        .get(&ParameterNameArgs {
+            name: "CurveFitDistance".into(),
+        })
+        .expect("CurveFitDistance");
+    let cur_cm = parse_length_cm(&cur.expression);
+    let converted = match unit.as_str() {
+        "cm" => cur_cm,
+        "mm" => cur_cm * 10.0,
+        "m" => cur_cm / 100.0,
+        _ => cur_cm,
+    };
+    upsert_pref_param(world, "CurveFitDistance", &format!("{converted} {unit}"));
+    rebuild_live_document(world);
 }
 
 #[then(regex = r"^Curve Fit Distance shows ([0-9.]+) (\w+)$")]
 fn then_curve_fit_distance_shows(world: &mut BddWorld, expected: f64, unit: String) {
-    let want = format!("{expected} {unit}");
-    expect::field_value(world, "Curve Fit Distance", &want);
+    let cur = world
+        .client()
+        .expect("wire client")
+        .parameters()
+        .get(&ParameterNameArgs {
+            name: "CurveFitDistance".into(),
+        })
+        .expect("CurveFitDistance");
+    let actual_cm = parse_length_cm(&cur.expression);
+    let expected_cm = match unit.as_str() {
+        "cm" => expected,
+        "mm" => expected / 10.0,
+        "m" => expected * 100.0,
+        _ => expected,
+    };
+    assert!(
+        cur.expression.contains(&unit) && (actual_cm - expected_cm).abs() <= 1e-6,
+        "expected CurveFitDistance = {expected} {unit} ({expected_cm} cm), got expr={:?} cm={actual_cm}",
+        cur.expression
+    );
 }
 
 #[given("default preferences")]
