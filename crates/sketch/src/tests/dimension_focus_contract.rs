@@ -84,15 +84,30 @@ fn a_tool_finishes_at_its_last_pick_and_focuses_dimension_input_before_it() {
     }
 }
 
-/// Scenarios ellipse-12 and arc-center-point-10: a digit is a command alias in these tools.
+/// Scenario ellipse-12: a digit is a command alias when the active step has no typed size.
 #[test]
 fn a_step_without_a_size_leaves_the_keys_to_the_command_aliases() {
-    for kind in [SketchToolKind::Ellipse, SketchToolKind::CenterPointArc] {
-        let mut tool = start(kind);
-        let step = tool.on_viewport_pick(ToolPick::Point2D([0.0, 0.0]));
-        assert!(matches!(step, ToolStepOutcome::Continue { .. }), "{kind:?}");
-        assert!(!tool.dimension_input_focused(), "{kind:?}");
-    }
+    let mut tool = start(SketchToolKind::Ellipse);
+    let step = tool.on_viewport_pick(ToolPick::Point2D([0.0, 0.0]));
+    assert!(matches!(step, ToolStepOutcome::Continue { .. }));
+    assert!(!tool.dimension_input_focused());
+}
+
+/// Scenario arc-center-point-11: CenterPointArc focuses radius after center pick and sweep after start pick.
+#[test]
+fn center_point_arc_focuses_radius_then_sweep_hud_fields() {
+    let mut router = KeyboardRouter::new();
+    SketchToolSlice::register_bindings(&mut router).expect("register bindings");
+    let mut tool = start(SketchToolKind::CenterPointArc);
+    assert!(!tool.dimension_input_focused());
+    let step = tool.on_viewport_pick(ToolPick::Point2D([0.0, 0.0]));
+    assert!(matches!(step, ToolStepOutcome::Continue { .. }));
+    assert!(tool.dimension_input_focused());
+    assert_routes_dimension_keys(&router, tool.as_ref());
+    let step = tool.on_viewport_pick(ToolPick::Point2D([0.4, 0.0]));
+    assert!(matches!(step, ToolStepOutcome::Continue { .. }));
+    assert!(tool.dimension_input_focused());
+    assert_routes_dimension_keys(&router, tool.as_ref());
 }
 
 #[test]
