@@ -128,4 +128,7 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Shell.WindowLayoutDocking", "WINDOWLAYOUT", &[], CommandCategory::Application, CommandContext::Global, "Open the Window Layout and Docking panel.", "WINDOWLAYOUT"),
     CommandSpec::new("View.Close", "CLOSE", &[], CommandCategory::Application, CommandContext::Global, "Close the active document.", "CLOSE"),
     CommandSpec::new("Help.CommandManual", "HELP", &[], CommandCategory::Application, CommandContext::Global, "Show command reference or details for a command.", "HELP EXTRUDE"),
+    CommandSpec::new("Sketch.BreakLink", "BREAKLINK", &[], CommandCategory::Sketch2D, CommandContext::Sketch2D, "Break the associative projection link on selected sketch geometry.", "BREAKLINK"),
+    CommandSpec::new("Sketch.ReplaceReference", "REPLACEREFERENCE", &[], CommandCategory::Sketch2D, CommandContext::Sketch2D, "Replace the associative source reference of projected sketch geometry.", "REPLACEREFERENCE"),
+    CommandSpec::new("Sketch.CloseLoop", "CLOSELOOP", &[], CommandCategory::Sketch2D, CommandContext::Sketch2D, "Close an open loop of 2D sketch curves.", "CLOSELOOP"),
 ];

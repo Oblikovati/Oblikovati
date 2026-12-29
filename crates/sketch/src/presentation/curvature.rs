@@ -32,6 +32,27 @@ impl Sketch2D {
             )
         })
     }
+
+    /// True for an open curve that can participate in Close Loop (e.g. an arc or line) (#4430).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
+    /// assert!(!Sketch2D::default().is_open_curve(SketchEntityId(1)));
+    /// ```
+    pub fn is_open_curve(&self, id: SketchEntityId) -> bool {
+        let index = self.read_index();
+        index.entity(id).is_ok_and(|entity| {
+            matches!(
+                entity,
+                OwnedSketchGeometry::Line(_)
+                    | OwnedSketchGeometry::Arc(_)
+                    | OwnedSketchGeometry::Spline(_)
+                    | OwnedSketchGeometry::OffsetSpline(_)
+                    | OwnedSketchGeometry::EquationCurve(_)
+            )
+        })
+    }
 }
 
 /// The combs of the curves that this sketch still has.
