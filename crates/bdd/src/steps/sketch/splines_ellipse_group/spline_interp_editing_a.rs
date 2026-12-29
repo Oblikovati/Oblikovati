@@ -150,5 +150,6 @@ fn open_fit_and_choose_min_energy(world: &mut BddWorld) {
 #[then("the menus close and the spline visibly reshapes")]
 fn curve_reshapes_and_ready(world: &mut BddWorld) {
     expect::menu_open(world, false);
-    expect::status(world, &["Spline fit method:"]);
+    // The points stay; only the curve between them changes, and the contract does not give it.
+    expect::status(world, &["Ready"]);
 }

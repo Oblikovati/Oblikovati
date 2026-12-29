@@ -2,7 +2,7 @@
 //! Black-box 2D Sketch Interpolation spline steps (`sketch/spline-interpolation/handle_selection.rs`, #4306).
 
 use super::{
-    super::{pick, primitives_group::rect_tool},
+    super::{format_text_group::curve_format, pick, primitives_group::rect_tool},
     common, spline_draw,
 };
 use crate::steps::expect;
@@ -52,7 +52,8 @@ fn context_shows_activate_checked_and_reset(world: &mut BddWorld) {
 
 #[then("the marking menu shows Construction checked and offers Centerline")]
 fn marking_shows_construction_and_centerline(world: &mut BddWorld) {
-    expect::menu_open(world, true);
+    curve_format::row_is_checked(world, "Construction");
+    curve_format::row_is_offered(world, "Centerline");
 }
 
 #[given("the user creates a separate rectangle with a visible Parallel constraint glyph")]

@@ -7,6 +7,14 @@ use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
+/// The menu of the middle fit point has a check mark at each of `rows`. The menu closes again.
+fn middle_rows_are_checked(world: &mut BddWorld, rows: &[&str]) {
+    spline_draw::open_middle_point_menu(world);
+    expect::widget_checked(world, rows, true);
+    common::tap_key_step(world, "Escape");
+    expect::menu_open(world, false);
+}
+
 #[when("the user chooses Activate Handle from the middle-point context menu")]
 #[given("the user activates the middle fit-point handle")]
 fn activate_middle_handle(world: &mut BddWorld) {
@@ -15,7 +23,7 @@ fn activate_middle_handle(world: &mut BddWorld) {
 
 #[given("the middle-point handle is activated")]
 fn middle_handle_is_activated(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "spline", 1);
+    middle_rows_are_checked(world, &["Activate Handle"]);
 }
 
 #[given("the user activates the middle-point handle and chooses Curvature")]
@@ -32,12 +40,12 @@ fn activate_and_choose_flat(world: &mut BddWorld) {
 
 #[given("the middle point has Activate Handle and Curvature checked")]
 fn middle_has_handle_and_curvature(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "spline", 1);
+    middle_rows_are_checked(world, &["Activate Handle", "Curvature"]);
 }
 
 #[given("the middle point has Activate Handle and Flat checked")]
 fn middle_has_handle_and_flat(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "spline", 1);
+    middle_rows_are_checked(world, &["Activate Handle", "Flat"]);
 }
 
 #[given("Flat is unchecked")]
@@ -104,7 +112,6 @@ fn curve_visibly_flatter(world: &mut BddWorld) {
     assertions::assert_sketch_kind(world, "point", 1);
 }
 
-#[when("the user reopens the point menu")]
 #[when("the user reopens the point context menu")]
 fn reopen_point_menu(world: &mut BddWorld) {
     spline_draw::open_middle_point_menu(world);
