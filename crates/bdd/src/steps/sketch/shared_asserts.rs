@@ -198,7 +198,7 @@ pub(super) fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
 pub(super) fn assert_open_spline_present(world: &BddWorld) {
     let splines: Vec<Vec<[f64; 2]>> = active_sketch_entities(world)
         .iter()
-        .filter(|e| e.kind == "spline")
+        .filter(|e| e.kind.to_ascii_lowercase().contains("spline"))
         .map(entity_points_cm)
         .collect();
     let open = splines.iter().any(|pts| match (pts.first(), pts.last()) {

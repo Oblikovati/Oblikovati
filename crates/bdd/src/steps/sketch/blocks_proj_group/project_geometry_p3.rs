@@ -19,25 +19,54 @@ fn source_visibility_returns_hidden(world: &mut BddWorld) {
 
 #[when("the user open Measure and select the projected line")]
 fn open_measure_select_projected_line(world: &mut BddWorld) {
+    let line = ops::active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "line")
+        .expect("Measure: expected a projected line in active sketch");
+    let pts = line.points.unwrap_or_default();
+    let p0 = pts
+        .first()
+        .and_then(|p| p.as_deref())
+        .unwrap_or(&[0.0, 0.0]);
+    let p1 = pts.get(1).and_then(|p| p.as_deref()).unwrap_or(&[1.0, 0.0]);
+    // Pick 65% along the line away from both endpoints and the origin point (0, 0).
+    let target = [
+        p0[0] + 0.65 * (p1[0] - p0[0]),
+        p0[1] + 0.65 * (p1[1] - p0[1]),
+    ];
     crate::steps::sketch::pick::look_at_sketch(world);
-    crate::steps::sketch::measure_tool::select(world, &[crate::steps::sketch::pick::Target::Line]);
+    crate::steps::sketch::measure_tool::select(
+        world,
+        &[crate::steps::sketch::pick::Target::At(target)],
+    );
 }
 
 #[then("its length is 20.000 mm")]
 fn measured_length_20mm(world: &mut BddWorld) {
-    expect::text_shown(world, &["length", "20.000 mm"]);
+    crate::steps::sketch::measure_tool::reports(world, &["Length 20.000 mm"]);
 }
 
 #[given("the user edits Sketch2 d0 from 10 mm to 20 mm and finishes that sketch in this session")]
 fn given_edit_sketch2_d0_and_finish(world: &mut BddWorld) {
-    let _ = world.client().expect("wire client").parameters().set(
-        &oblikovati_api::wire::ParameterSetArgs {
+    let client = world.client().expect("wire client");
+    client
+        .parameters()
+        .set(&oblikovati_api::wire::ParameterSetArgs {
             name: "d0".into(),
             expression: "20 mm".into(),
             value_type: String::new(),
             kind: String::new(),
-        },
-    );
+        })
+        .expect("parameters.set(d0)");
+    let sketch2 = ops::sketch_index_named(world, "Sketch2");
+    client
+        .sketch()
+        .set_property(&oblikovati_api::wire::SetSketchPropertyArgs {
+            sketch_index: sketch2,
+            property: "visible".into(),
+            value: "false".into(),
+        })
+        .expect("sketch.setProperty(Sketch2, visible=false)");
 }
 
 #[then("source Sketch2 reopens with the 20 value retained")]
@@ -52,6 +81,7 @@ fn source_returns_to_10(world: &mut BddWorld) {
 
 #[when("the user press Ctrl+Y twice")]
 fn press_ctrl_y_twice(world: &mut BddWorld) {
+    ops::redo(world);
     ops::redo(world);
 }
 
