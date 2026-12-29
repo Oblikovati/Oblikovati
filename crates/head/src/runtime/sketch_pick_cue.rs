@@ -346,9 +346,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         open
     }
 
-    /// Escape first takes away the cue of the last insertion, and Insert Point goes on (#4430).
+    /// Escape first takes away the cue of the last insertion, and Insert Vertex goes on. Insert
+    /// Point of an interpolation spline ends at the first Escape (#4430).
     pub(super) fn dismiss_insert_cue(&mut self) -> bool {
-        let shown = self.spline_insert_is_active() && self.has_shown_sketch_pick();
+        let inserts_vertex = self.workspace.selected_cv_spline_state().is_some();
+        let shown =
+            inserts_vertex && self.spline_insert_is_active() && self.has_shown_sketch_pick();
         if shown {
             self.frame.sketch_pick = None;
         }

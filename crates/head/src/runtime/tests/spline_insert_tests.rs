@@ -115,6 +115,19 @@ fn cancel_in_the_menu_of_the_command_ends_the_command() {
     }
 }
 
+/// Spline-interpolation-32.
+#[test]
+fn the_first_escape_ends_insert_point_of_an_interpolation_spline() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = with_spline("spline");
+    rt.start_command("Sketch.SplineInsertPoint")
+        .expect("insert");
+    click(&mut rt, [1.0, 2.0]);
+    assert_eq!(point_count(&mut rt, "spline"), 5);
+    press(&mut rt, &[Key::Escape]);
+    assert_eq!((active_tool(&rt), rt.status_message()), (None, "Ready"));
+}
+
 #[test]
 fn escape_in_the_menu_after_an_insertion_ends_the_command() {
     let _lease = crate::test_context::acquire();
