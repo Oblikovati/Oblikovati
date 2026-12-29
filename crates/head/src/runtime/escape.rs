@@ -68,6 +68,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let ends_tool = self.frame.viewport_menu.ends_its_tool();
         let closed = self.close_viewport_menu();
         if ends_tool {
+            // Cancel is for the tool, thus the cue of the last click must not take it.
+            self.frame.sketch_pick = None;
             return false;
         }
         if closed && self.active_sketch().is_some() && self.frame.model_measure.is_none() {

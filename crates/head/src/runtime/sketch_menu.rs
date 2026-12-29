@@ -82,6 +82,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         }
         self.frame.viewport_menu.close();
+        self.frame.sketch_pick = None;
         self.escape_active_interaction();
         true
     }

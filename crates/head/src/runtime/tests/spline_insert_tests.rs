@@ -100,9 +100,11 @@ fn the_menu_of_the_command_offers_ok_and_cancel_and_escape_ends_both() {
 fn cancel_in_the_menu_of_the_command_ends_the_command() {
     let _lease = crate::test_context::acquire();
     for sector in [0, 1] {
-        let (mut rt, _) = with_spline("spline");
+        let (mut rt, _) = with_spline("controlSpline");
         rt.start_command("Sketch.SplineInsertPoint")
             .expect("insert");
+        click(&mut rt, [2.0, 1.5]);
+        assert!(rt.build_frame_commands().sketch_pick_cue.is_some());
         let free = pixel(&rt, [-3.0, -3.0]);
         right_click(&mut rt, free);
         rt.frame.popup_open = true;
@@ -111,6 +113,19 @@ fn cancel_in_the_menu_of_the_command_ends_the_command() {
         assert!(rt.viewport_menu().is_none());
         assert_eq!((active_tool(&rt), rt.status_message()), (None, "Ready"));
     }
+}
+
+#[test]
+fn escape_in_the_menu_after_an_insertion_ends_the_command() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = with_spline("controlSpline");
+    rt.start_command("Sketch.SplineInsertPoint")
+        .expect("insert");
+    click(&mut rt, [2.0, 1.5]);
+    let free = pixel(&rt, [-3.0, -3.0]);
+    right_click(&mut rt, free);
+    press(&mut rt, &[Key::Escape]);
+    assert_eq!((active_tool(&rt), rt.status_message()), (None, "Ready"));
 }
 
 #[test]
