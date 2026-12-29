@@ -15,7 +15,7 @@ pub(crate) use primitives_group::{
     start_line_at_junction,
 };
 pub(crate) use shared::active_sketch_index;
-pub(crate) use splines_ellipse_group::cv_planar;
+pub(crate) use splines_ellipse_group::{cv_planar, equation_planar};
 
 /// Choose the second `Curve` candidate in the open 2D sketch `Select Other` list.
 pub(crate) fn choose_second_curve_candidate(world: &mut crate::world::BddWorld) {

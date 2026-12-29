@@ -195,6 +195,9 @@ fn status_returns_ready(world: &mut BddWorld) {
 #[then("the existing sketch geometry remains visible")]
 #[then("the existing sketch segments remain visible")]
 fn existing_geometry_visible(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return crate::steps::sketch::equation_planar::is_unchanged(world);
+    }
     assert!(
         !entities(world).is_empty(),
         "expected existing sketch geometry to remain"

@@ -1,11 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box 2D Sketch Equation curve steps (`sketch/equation-curve/selection_steps.rs`, #4306).
+//! Selection of an equation curve in the live window (equation-curve-20 to -22) (#4306, #4430).
 
-use super::super::{pick, primitives_group::rect_tool};
-use super::common;
-use crate::steps::sketch::assertions;
-use crate::world::BddWorld;
+use super::super::{
+    dimensions_group::annotation,
+    format_text_group::curve_format,
+    pick::{self, Target},
+    primitives_group::rect_tool,
+};
+use super::{common, equation_pick, equation_tool};
+use crate::{steps::expect, world::BddWorld};
 use cucumber::{given, then, when};
+
+/// The middle of the diagonal curve, where the line of the scenario crosses it, in centimeters.
+const CROSSING: [f64; 2] = [1.0, 1.0];
+/// The ends of the crossing line, in millimeters.
+const LINE: [[f64; 2]; 2] = [[0.0, 20.0], [20.0, 0.0]];
+/// A place on the crossing line, away from the crossing, in centimeters.
+const ON_LINE: [f64; 2] = [0.4, 1.6];
 
 #[given(
     "the user creates a Cartesian parametric equation curve with x(t)=20*t and y(t)=20*t over t=0 to 1"
@@ -13,14 +24,20 @@ use cucumber::{given, then, when};
 #[given(
     "the user creates a separate Cartesian parametric equation curve with x(t)=20*t and y(t)=20*t over t=0 to 1"
 )]
-fn create_20t_20t_curve(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+fn create_diagonal_curve(world: &mut BddWorld) {
+    equation_tool::create_diagonal(world);
 }
 
 #[given("no sketch command is active and the Parallel glyph is visible")]
-fn verify_no_sketch_tool_and_parallel_glyph(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+fn ready_with_parallel_glyph(world: &mut BddWorld) {
+    equation_pick::ready(world);
+    show_glyphs(world);
+    expect::text_shown(world, &[equation_pick::RELATION]);
+}
+
+fn show_glyphs(world: &mut BddWorld) {
     common::tap_key_step(world, "F8");
+    expect::constraint_glyphs(world, true);
 }
 
 #[given("no sketch creation tool is active")]
@@ -30,83 +47,114 @@ fn verify_no_sketch_tool_and_parallel_glyph(world: &mut BddWorld) {
 )]
 #[given("no sketch command is active and the ordinary equation curve body is separately pickable")]
 #[given("its t=1 endpoint is unobstructed and no sketch command is active")]
-fn verify_no_sketch_tool_active(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+fn no_command_active(world: &mut BddWorld) {
+    equation_pick::ready(world);
 }
 
 #[when("the user points at an unobstructed interior portion of the equation curve")]
-fn hover_equation_curve_interior(world: &mut BddWorld) {
-    common::solve_active(world);
+fn point_at_curve(world: &mut BddWorld) {
+    let at = equation_pick::body(world);
+    pick::hover(world, at);
 }
 
+/// The view shows the curve below the pointer in the color of the selection, but nothing is
+/// selected.
 #[then("the entire equation curve is highlighted in the preselection color")]
-fn verify_curve_preselected(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+fn curve_is_preselected(world: &mut BddWorld) {
+    expect::selected(world, 0);
+    equation_pick::has_selection_color(world, true);
 }
 
 #[when("the user right-clicks the highlighted curve to open its context menu")]
-fn right_click_equation_curve_interior(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.EquationCurve");
+fn right_click_curve(world: &mut BddWorld) {
+    let at = equation_pick::body(world);
+    curve_format::open_menu(world, at);
 }
 
 #[then("the entire equation curve is shown in the selection color")]
 #[then("the equation curve is shown in the selection color")]
-fn verify_equation_curve_selected(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+fn curve_is_selected(world: &mut BddWorld) {
+    equation_pick::is_only_selection(world);
 }
 
 #[then("the context commands include Edit Equation Curve, Construction, and Display Curvature")]
-fn verify_context_eq_construction_curvature(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+fn menu_has_curve_commands(world: &mut BddWorld) {
+    for row in ["Edit Equation Curve", "Construction", "Display Curvature"] {
+        curve_format::row_is_offered(world, row);
+    }
 }
 
 #[then("the context commands include Delete and Copy")]
-fn verify_context_delete_copy(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+fn menu_has_delete_and_copy(world: &mut BddWorld) {
+    for row in ["Delete", "Copy"] {
+        curve_format::row_is_offered(world, row);
+    }
 }
 
 #[when("the user clicks the unobstructed t=1 endpoint of the equation curve")]
 #[when("the user clicks that endpoint")]
-fn click_t1_endpoint(world: &mut BddWorld) {
-    pick::look_at_sketch(world);
-    pick::click(world, pick::Target::At([2.0, 2.0]));
+fn click_end(world: &mut BddWorld) {
+    let at = equation_pick::end(world);
+    pick::click(world, at);
 }
 
 #[when("opens the selection candidate list")]
-fn open_selection_candidate_list_short(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.EquationCurve");
+fn open_candidates(world: &mut BddWorld) {
+    pick::chooser_open(world);
 }
 
 #[then("the candidate list contains Point and Curve for the active sketch")]
 #[then("the list offers Point followed by Curve in the active sketch")]
-fn verify_candidates_point_then_curve(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "point", 1);
+fn candidates_are_point_and_curve(world: &mut BddWorld) {
+    pick::chooser_lists(world, &["Point", "Curve"]);
 }
 
 #[given("a separate sketch line crosses an interior portion of that equation curve")]
-fn add_crossing_sketch_line(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
-    common::seed_line(world, [0.0, 20.0], [20.0, 0.0]);
+fn add_crossing_line(world: &mut BddWorld) {
+    common::seed_line(world, LINE[0], LINE[1]);
+    expect::sketch_has(world, "line", 1);
 }
 
 #[when("the user clicks the crossing and opens the selection candidate list")]
-fn click_crossing_open_candidates(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.EquationCurve");
+fn click_crossing(world: &mut BddWorld) {
+    pick::click(world, Target::At(CROSSING));
+    pick::chooser_open(world);
 }
 
 #[then("the candidate list contains two Curve entries for the active sketch")]
-fn verify_two_curve_candidates(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+fn candidates_are_two_curves(world: &mut BddWorld) {
+    assert_eq!(
+        pick::candidate_count(world, "Curve"),
+        2,
+        "curves in the list"
+    );
 }
 
+/// The rows have equal names. The row that gives the equation curve its color is the correct one.
 #[when("the user chooses the candidate corresponding to the equation curve")]
-fn choose_equation_curve_candidate(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.EquationCurve");
+fn choose_equation_curve(world: &mut BddWorld) {
+    let number = equation_curve_row(world);
+    pick::choose_candidate(world, "Curve", number);
+}
+
+/// The list has the curves in the order of the sketch, and the equation curve is the older one.
+fn equation_curve_row(world: &BddWorld) -> usize {
+    let rows = common::active_sketch_entities(world);
+    let mut curves = rows.iter().filter(|row| row.kind != "point");
+    let found = curves.position(|row| row.kind == "equationCurve");
+    found.expect("sketch: expected an equation curve")
 }
 
 #[then("the crossing sketch line is not selected")]
-fn verify_crossing_line_not_selected(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+fn line_is_not_selected(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    pick::has_selection_color(world, ON_LINE, false);
+}
+
+fn draw_rectangle(world: &mut BddWorld) {
+    common::ensure_active_sketch(world);
+    rect_tool::draw_typed(world, rect_tool::TWO_POINT, &["10", "6"]);
+    rect_tool::leave(world);
 }
 
 #[given(
@@ -115,38 +163,35 @@ fn verify_crossing_line_not_selected(world: &mut BddWorld) {
 #[given(
     "the user creates and edits a planar sketch containing a rectangle with a Parallel relation between opposite sides"
 )]
-fn create_sketch_with_constrained_rect(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
-    rect_tool::draw_typed(world, rect_tool::TWO_POINT, &["10", "6"]);
-    rect_tool::leave(world);
+fn sketch_with_related_rectangle(world: &mut BddWorld) {
+    draw_rectangle(world);
 }
 
 #[given(
     "the user creates and edits a planar sketch containing a rectangle with a visible linear dimension"
 )]
-fn create_sketch_with_dimensioned_rect(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
-    rect_tool::draw_typed(world, rect_tool::TWO_POINT, &["10", "6"]);
-    rect_tool::leave(world);
+fn sketch_with_dimensioned_rectangle(world: &mut BddWorld) {
+    draw_rectangle(world);
+    annotation::shown(world, &[equation_pick::SIZE]);
 }
 
 #[given(
     "the user creates and edits a planar sketch containing a Cartesian parametric equation curve with x(t)=20*t and y(t)=20*t over t=0 to 1"
 )]
-fn create_sketch_with_20t_curve(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
-    common::add_spline(world, "spline", &[[0.0, 0.0], [10.0, 10.0], [20.0, 20.0]]);
+fn sketch_with_diagonal_curve(world: &mut BddWorld) {
+    equation_tool::create_diagonal(world);
 }
 
 #[given("no sketch command is active and geometric constraint glyphs are visible")]
-fn set_glyphs_initial_visible(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
-    common::tap_key_step(world, "F8");
+fn ready_with_glyphs(world: &mut BddWorld) {
+    equation_pick::ready(world);
+    show_glyphs(world);
 }
 
 #[given(
     "the user selects the equation curve using the Curve candidate at its unobstructed endpoint"
 )]
-fn select_curve_via_endpoint_candidate(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+fn select_curve_at_end(world: &mut BddWorld) {
+    equation_pick::choose_at_end(world, "Curve");
+    equation_pick::is_only_selection(world);
 }
