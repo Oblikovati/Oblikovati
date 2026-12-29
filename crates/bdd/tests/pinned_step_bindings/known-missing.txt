@@ -4,7 +4,6 @@ Given Loft1 is expanded in the Model browser
 Given Sketch1 contains one finished open line segment
 Given Sketch3 is attached to the top planar face
 Given Work Plane1 at Z=10 mm is available as the parallel To reference
-Given `fixtures/cad/import/stage-single-solid-native.py` stages a disposable native part and its source in a new directory
 Given a copy of `fixtures/cad/extrusion/extrusion-base-circle.opd` is open with the circular profile selected in a 10 mm Extrude preview
 Given a disposable copy of `fixtures/cad/loft/three-section-constrained.opd` is open with its three closed 2D sections visible
 Given a fresh copy of `fixtures/cad/extrusion/curved-planar-target-candidate.opd` is open
@@ -13,13 +12,11 @@ Given a fresh copy of `fixtures/cad/extrusion/extrusion-base-circle.opd` is open
 Given a fresh copy of `fixtures/cad/extrusion/extrusion-rect-20mm.opd` is open with its top planar face visible
 Given a fresh copy of `fixtures/cad/extrusion/face-extension-candidate.opd` is open
 Given a fresh copy of `fixtures/cad/extrusion/open-profile-midplane-candidate.opd` is open
-Given a fresh copy of `fixtures/cad/extrusion/two-body-cut-candidate.opd` is open
 Given a new empty metric part document
 Given a writable copy of `fixtures/cad/split/short-line.opd` is open
 Given fresh writable copies of `fixtures/cad/extrusion/assembly-extrusion-candidate.oad` and its adjacent `extrusion-rect-8mm.opd` component are in the same directory
 Given its finished 3D Sketch1 contains two spatially separated closed line loops
 Given its open line lies inside the block's mid-plane section with endpoints extendable to opposite boundary edges
-Given one solid body and the imported and repaired geometry are visible
 Given red freedom arrows are visible and Ready reports 4 dimensions needed
 Given the 3D rail sketch is unshared
 Given the Primitives panel is visible
@@ -29,11 +26,9 @@ Given the block's near face completely spans the projected circle
 Given the extrusion direction is +X, perpendicular to the cylinder axis, so the profile crosses its wall twice
 Given the extrusion direction points from the sketch plane toward that solid
 Given the extrusion direction points toward the block's Z=0 face, which covers only part of the projected circle
-Given the extrusion distance is 40 mm in the -Z direction, crossing both existing solids
 Given the initial extrusion distance is 20 mm and the fillet radius is 2 mm
 Given the loft is expanded in the model browser
 Given the profile lies on the component's XY face within its footprint
-Given the staged copy of `fixtures/cad/import/single-solid-import-candidate.opd` is open
 Given the user adds a horizontal driving dimension to the upper edge of the middle section
 Given the user creates Loft1 through the three sections guided by both rails
 Given the user creates a sketch on the base face and a Flat Pattern before returning to the folded part
@@ -45,21 +40,15 @@ Given the user draws four connected straight segments and closes the chain at it
 Given the user edits Sketch3 and projects an edge of Fillet1 into it
 Given the user edits the sketch and projects both the base face and the reverse face of the long flange using Project Flat Pattern
 Given the user ends Line and finishes the 3D sketch
-Given the user enters Repair Bodies on the imported solid and finishes the repair
 Given the user finishes the 3D sketch
 Given the user makes Sketch2 visible and starts Extrude
 Given the user makes Sketch2 visible and starts Extrude with its circular profile selected
 Given the user makes Sketch2 visible and starts Extrude with its rectangular profile selected
-Given the user makes Sketch3 visible and starts Extrude with its circular profile selected
-Given the user opens Loft and selects the two circular sections
 Given the user selects New Solid and points the extrusion in the +X direction
 Given the user selects New Solid as the operation
 Given the user selects New Solid as the operation and makes Work Plane1 visible
-Given the user selects the alternate condition for the first section
 Given the user selects the cylindrical side as To and enables Alternate Solution
 Given the user starts a 3D sketch in Front view
-Given the user switches output to surface and then back to solid
-Given the user turns Automatic Mapping off and then back on
 Then Alternate Solution is hidden
 Then Automatic Mapping is checked
 Then Closed Loop and Merge Tangent Faces are unchecked
@@ -84,9 +73,6 @@ Then it offers Edit Feature, Show Dimensions, Suppress Features, Relationships, 
 Then its children include the three section sketches and one entry for the 3D rail sketch
 Then solid output is selected
 Then the Curves tab shows at least five separate section rows with the same 3D sketch name
-Then the Loft dialog reopens with the definition available
-Then the MCAD Software displays “Mark failed. The selected component has no volume.”
-Then the MCAD Software reports Create loft feature failed and offers Edit and Cancel
 Then the MCAD Software reports that editing the extrusion failed
 Then the Rails list contains two separate entries bearing the same 3D sketch name
 Then the Rails list offers "Click to add"
@@ -96,7 +82,6 @@ Then the Sections list contains one entry named "3D Sketch1" followed by "Click 
 Then the Sections list contains three separate sketch entries
 Then the Sections list contains two separate "3D Sketch1" entries and "Click to add"
 Then the arrows disappear while the rectangle and projected contours remain visible
-Then the block is cut and the cylindrical body is unchanged
 Then the browser retains Loft1 and Solid Bodies(1)
 Then the command has no valid terminator in the new direction and OK is disabled
 Then the complete chain is highlighted in the viewport
@@ -114,7 +99,6 @@ Then the loft row is selected and the solid's edges are highlighted in the viewp
 Then the lower preview displays a 6 mm dimension
 Then the option to extend the face is active
 Then the panel reports one curve and offers a surface body name
-Then the preview affects only the selected body
 Then the preview can use the extended face as its boundary
 Then the preview follows the selected side of the profile to the solid boundary
 Then the preview is not clipped to the original face boundary
@@ -138,7 +122,6 @@ When Asymmetric is selected with distances 8 mm and 4 mm and OK is clicked
 When Cancel is clicked in the error dialog
 When the output-type icon is clicked
 When the reference piston is replayed from demo/motor/scripts/sw_dump.json and demo/motor/scripts/sw_endrefs.json without depth search or volume calibration via demo/motor/scripts/build_piston.py --check
-When the user accepts the extrusion
 When the user accepts the feature
 When the user activates the Rails selector and selects each spline
 When the user cancels Loft
@@ -149,13 +132,11 @@ When the user clears Alternate Solution
 When the user clears Match Shape
 When the user confirms a valid cylindrical extrusion
 When the user dismisses the menu and double-clicks Loft1
-When the user dismisses the tip
 When the user edits the middle section and changes a profile segment's horizontal dimension to 2 mm
 When the user enables Match Shape and selects the side to keep
 When the user enables iMate in Advanced Properties where it is available
 When the user expands Loft1 in the Model browser
 When the user finishes the 2D sketch
-When the user invokes Mark
 When the user opens Loft and selects an edge of the closed chain
 When the user opens Loft and selects an edge of the first loop
 When the user opens Loft and selects the three profiles in order
@@ -167,7 +148,6 @@ When the user opens the loft for editing
 When the user opens the same context menu and chooses Share Sketch
 When the user replaces To with the block's planar face at X=30 mm
 When the user reverses direction away from the only target solid
-When the user selects Cut and chooses only the block generated by Extrude1 in Solids
 When the user selects Loft1 in the browser
 When the user selects To Next and chooses the target solid in the Terminator selector
 When the user selects an edge of the second loop
