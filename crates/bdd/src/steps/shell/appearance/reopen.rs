@@ -61,8 +61,7 @@ fn no_library_row(world: &mut BddWorld) {
         let has_empty_label = part.iter().any(|node| {
             node.role == "label"
                 && (node.name == BLANK
-                    || (node.name.starts_with("Library Appearances:")
-                        && node.name.contains("not found")))
+                    || (node.name.starts_with('"') && node.name.ends_with("not found")))
         });
         if !has_empty_label {
             let labels: Vec<&str> = part
