@@ -5,7 +5,7 @@ use super::common::*;
 use crate::steps::expect;
 use crate::steps::shell::tabs_docking_frame_group::{assert_sketch_environment, edit_sketch};
 use crate::world::BddWorld;
-use cucumber::{given, then, when};
+use cucumber::{given, then};
 
 #[given(
     "a part containing an existing sketch is active and the sketch is being edited in the MCAD Software"
@@ -74,9 +74,4 @@ fn solid_part(world: &mut BddWorld) {
 fn full_modify(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);
-}
-
-#[when("I select the expansion arrow on the Modify panel title")]
-fn open_modify(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
 }

@@ -102,11 +102,12 @@ fn create_state(world: &mut BddWorld) {
 #[then("a new model-state entry appears and is active")]
 #[then("its generated name is selected for inline editing")]
 fn generated_name_selected(world: &mut BddWorld) {
-    let field = live_controls::await_control(world, "text", "Inline Name");
-    assert!(
-        field.focused || !field.value.trim().is_empty(),
-        "expected focused inline edit field for new model state, got {field:?}"
-    );
+    // The field shows one frame before it gets the focus.
+    live_controls::eventually("inline field with the focus", || {
+        let field = live_controls::control(world, "text", "Inline Name")?;
+        let message = || format!("expected it with the focus, got {field:?}");
+        field.focused.then_some(()).ok_or_else(message)
+    });
     ops::assert_model_states_at_least(world, 2, "generated_name_selected");
 }
 

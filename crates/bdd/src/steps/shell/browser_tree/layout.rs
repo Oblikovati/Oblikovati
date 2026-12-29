@@ -6,7 +6,7 @@ use crate::{
     a11y::A11yNode,
     steps::{
         expect,
-        shell::live_controls::{await_control, center, eventually, nodes},
+        shell::live_controls::{await_control, center, control, eventually, nodes},
     },
     world::BddWorld,
 };
@@ -48,6 +48,19 @@ pub(super) fn home_tab(world: &BddWorld) -> Place {
     place(&await_control(world, "tab", "Home"))
 }
 
+/// A narrow strip scrolls to the tab of the active document, and then Home has no room.
+fn first_document_tab(world: &BddWorld) -> Place {
+    let tabs: Vec<Place> = nodes(world)
+        .into_iter()
+        .filter(|it| it.role == "tab")
+        .filter_map(|it| it.bounds)
+        .collect();
+    let has_home = control(world, "tab", "Home").is_ok();
+    let row = tabs.iter().map(|it| it[1]).max().filter(|_| !has_home);
+    let strip = tabs.into_iter().filter(|it| Some(it[1]) == row);
+    strip.min().unwrap_or_else(|| home_tab(world))
+}
+
 fn ribbon_tab(world: &BddWorld, name: &str) -> Place {
     place(&await_control(world, "tab", name))
 }
@@ -67,7 +80,7 @@ pub(super) fn ribbon_end(world: &BddWorld) -> i16 {
 /// The view is above the tabs of the documents, beside the browser when it is docked.
 pub(in crate::steps) fn view_place(world: &BddWorld) -> Place {
     let [left, _, full, _] = window(world);
-    let [x, bottom, ..] = home_tab(world);
+    let [x, bottom, ..] = first_document_tab(world);
     let top = ribbon_end(world);
     let panel = nodes(world).into_iter().find(|it| it.role == "tree item");
     let is_after = |it: &Place| it[0] > left + full / 2;

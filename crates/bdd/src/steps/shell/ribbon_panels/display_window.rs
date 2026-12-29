@@ -207,6 +207,7 @@ fn shows_view_commands(world: &mut BddWorld) {
 }
 
 #[then("the View command groups remain displayed")]
+#[then("the View ribbon groups are displayed")]
 fn view_commands_stay(world: &mut BddWorld) {
     shows_view_commands(world);
 }

@@ -38,7 +38,6 @@ use cucumber::{gherkin::Step, then};
 #[then("the View ribbon command groups are displayed")]
 #[then("the View ribbon displays compact group buttons")]
 #[then("the View ribbon displays group titles in a narrow strip")]
-#[then("the View ribbon groups are displayed")]
 #[then("the Windows panel closes")]
 #[then("the Windows panel remains open")]
 #[then("the command groups are hidden and the ribbon tabs remain visible")]
