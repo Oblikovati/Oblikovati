@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::curve_format;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -56,7 +58,8 @@ fn select_session_suppression_answer_no(world: &mut BddWorld) {
 
 #[then("the geometric question still appears with Always selected")]
 fn geom_question_appears_always(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Remove constraints", "Always show this message"]);
 }
 
 #[when("the user answer No and cancel Scale before Apply")]
@@ -78,7 +81,7 @@ fn geom_question_directly(world: &mut BddWorld) {
 
 #[then("no geometry is applied")]
 fn no_geometry_applied(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[when("the user open Tools Application Options Prompts and enter r then e then l in search")]
@@ -120,7 +123,16 @@ fn right_click_prompt_cell(world: &mut BddWorld) {
     "Always Prompt and session suppression are available while once-per-operation and permanent suppression appear grayed out"
 )]
 fn prompt_cell_options_availability(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    curve_format::row_is_offered(world, "Always Prompt");
+    curve_format::row_is_offered(world, "this session");
+    expect::widget_enabled(
+        world,
+        &[
+            "Prompt only once per operation",
+            "Do not show this message again ever",
+        ],
+        false,
+    );
 }
 
 #[then("the dimensional question reappears with Always show this message")]

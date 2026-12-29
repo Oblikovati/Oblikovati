@@ -3,7 +3,8 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::shift_precise;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,12 +20,13 @@ fn auto_fade_clicked(world: &mut BddWorld) {
 
 #[then("the Y and Angle field strip remains visible after the delay")]
 fn field_strip_remains_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_enabled(world, "Y", true);
+    expect::field_enabled(world, shift_precise::ANGLE, true);
 }
 
 #[then("the mode selector and lower controls fade")]
 fn mode_and_lower_fade(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_precise::is_faded(world, true);
 }
 
 #[when("the visible Y input is clicked")]
@@ -55,7 +57,8 @@ fn both_prefs_restored_unchecked(world: &mut BddWorld) {
 
 #[then("the settings menu and precise toolbar close")]
 fn settings_and_toolbar_close(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, false);
+    expect::panel_open(world, &["Precise Input"], false);
 }
 
 #[then("Stretch also closes and the application returns to Ready")]
@@ -65,5 +68,5 @@ fn stretch_closes_ready(world: &mut BddWorld) {
 
 #[then("no new geometry displacement is accepted")]
 fn no_new_displacement(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::is_unchanged(world);
 }

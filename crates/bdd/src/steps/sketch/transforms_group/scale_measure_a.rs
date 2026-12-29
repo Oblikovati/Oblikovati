@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::trace;
 use crate::steps::sketch::{
     assertions, measure_tool,
     pick::{self, Target},
@@ -52,7 +53,7 @@ fn done_closes_scale(world: &mut BddWorld) {
 #[then("the longer diagonal remains")]
 #[then("the longer diagonal returns")]
 fn longer_diagonal_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
 }
 
 #[when("Measure selects the diagonal curve and the horizontal reference")]
@@ -89,7 +90,7 @@ fn measure_angle_45(world: &mut BddWorld) {
 
 #[then("the angle is displayed as 45.00 degrees")]
 fn measure_angle_45_2(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["45.00"]);
 }
 
 #[when("Measure closes and Undo is invoked")]
@@ -99,7 +100,7 @@ fn measure_closes_and_undo(world: &mut BddWorld) {
 
 #[then("the shorter diagonal returns")]
 fn shorter_diagonal_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[given("the diagonal is scaled by factor 2 about its lower-left endpoint")]
@@ -131,17 +132,17 @@ fn edit_saved_sketch_and_measure(world: &mut BddWorld) {
 
 #[then("the diagonal length is displayed as 232.668 mm")]
 fn diagonal_displayed_232(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["232.668 mm"]);
 }
 
 #[then("the horizontal length is displayed as 116.334 mm")]
 fn horizontal_displayed_116(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["116.334 mm"]);
 }
 
 #[then("the displayed minimum and maximum distances match before saving")]
 fn min_max_match_before_saving(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["232.668 mm"]);
 }
 
 #[given("the user opens Scale with optimization disabled and precise input off")]
@@ -186,5 +187,5 @@ fn both_lines_shorter(world: &mut BddWorld) {
 
 #[then("connected rectangle geometry also changes")]
 fn connected_rect_changed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
 }

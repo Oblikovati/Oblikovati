@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::shift_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -40,7 +42,7 @@ fn if_no_eq_during_pending(world: &mut BddWorld) {
 
 #[then("no accepted transition or changed edge position is established")]
 fn no_accepted_transition_or_change(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[when("both policies are restored to Prompt and Escape is pressed")]
@@ -50,7 +52,8 @@ fn restore_prompt_and_escape(world: &mut BddWorld) {
 
 #[then("Stretch closes with the prior visible geometry")]
 fn stretch_closes_prior_geometry(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Stretch"], false);
+    trace::is_unchanged(world);
 }
 
 #[given("fresh Stretch has precise input off and optimization on")]
@@ -65,17 +68,19 @@ fn select_always_never_before_edge(world: &mut BddWorld) {
 
 #[then("Stretch returns to geometry selection without a question or error")]
 fn returns_geom_no_question(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_geometry(world, "Stretch");
+    expect::no_dialog_except(world, &["Stretch"]);
 }
 
 #[then("the rectangle upper edge is retained at the higher visible row")]
 fn upper_edge_higher(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
 }
 
 #[then("its sides extend upward while its bottom stays at the prior visible row")]
 fn sides_extend_bottom_stays(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
+    trace::keeps_a_point(world);
 }
 
 #[when("Done and Undo are invoked")]
@@ -86,7 +91,7 @@ fn done_and_undo(world: &mut BddWorld) {
 #[then("the prior visible rectangle returns")]
 #[then("the earlier connected rectangle returns")]
 fn prior_rect_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[given(
@@ -108,7 +113,7 @@ fn reopen_and_expand(world: &mut BddWorld) {
 
 #[then("Always and Never remain selected")]
 fn always_never_remain(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Always", "Never"]);
 }
 
 #[when("If No Equation is selected before fresh edge and base selection")]
@@ -118,7 +123,8 @@ fn if_no_eq_fresh_select(world: &mut BddWorld) {
 
 #[then("Stretch returns to geometry selection with the taller visible rectangle")]
 fn returns_geom_taller_rect(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_geometry(world, "Stretch");
+    trace::is_changed(world);
 }
 
 #[when("both Prompt choices are restored and Done and Undo are invoked")]
@@ -148,5 +154,6 @@ fn no_and_5mm_above(world: &mut BddWorld) {
 
 #[then("geometry selection resumes with the upper edge higher and side boundaries extended")]
 fn geom_resumes_higher_extended(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_geometry(world, "Stretch");
+    trace::is_changed(world);
 }

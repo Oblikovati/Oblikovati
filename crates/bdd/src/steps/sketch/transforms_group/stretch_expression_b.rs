@@ -2,7 +2,11 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (expression_steps part b) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::dimensions_group::annotation;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::shift_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,7 +17,7 @@ fn both_move_up_fx80(world: &mut BddWorld) {
 
 #[then("no dimensional question appears")]
 fn no_dim_q_appears(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::no_dialog_except(world, &["Stretch"]);
 }
 
 #[when("Done and Ctrl+Z are invoked")]
@@ -23,7 +27,7 @@ fn done_and_ctrl_z(world: &mut BddWorld) {
 
 #[then("the baseline dependency fixture rows return")]
 fn baseline_dep_rows_return(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[when(
@@ -50,7 +54,8 @@ fn restore_prompt_done(world: &mut BddWorld) {
 
 #[then("the editor displays numeric 111.032 mm")]
 fn editor_displays_111(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Edit Dimension"], true);
+    expect::text_shown(world, &["111.032 mm"]);
 }
 
 #[when("Escape then Ctrl+Z are invoked and d150 reopened")]
@@ -60,7 +65,9 @@ fn escape_ctrl_z_reopen_d150(world: &mut BddWorld) {
 
 #[then("the baseline rows and fx:80 return and the editor retains d129")]
 fn baseline_rows_fx80_d129(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
+    annotation::shown(world, &["fx:80"]);
+    expect::text_shown(world, &["d129"]);
 }
 
 #[when("X and Y coordinate mode and Absolute reference are selected")]
@@ -85,17 +92,19 @@ fn diag_preview_at_origin(world: &mut BddWorld) {
 
 #[then("Stretch returns to geometry selection with the relocated diagonal")]
 fn returns_geom_relocated_diag(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_geometry(world, "Stretch");
+    trace::is_changed(world);
 }
 
 #[then("the accepted placement remains")]
 fn accepted_placement_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Stretch"], false);
+    trace::is_changed(world);
 }
 
 #[then("the isolated dependency pair remains at fx:80")]
 fn isolated_pair_remains_fx80(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    annotation::shown(world, &["fx:80"]);
 }
 
 #[given("the user opens Stretch, enables Precise Input and selects Cartesian Absolute reference")]
@@ -125,10 +134,11 @@ fn precise_disabled_escape(world: &mut BddWorld) {
 
 #[then("Stretch closes with the diagonal at its baseline")]
 fn stretch_closes_diag_baseline(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Stretch"], false);
+    trace::is_unchanged(world);
 }
 
 #[then("no base or endpoint was accepted in this sequence")]
 fn no_base_or_endpoint_accepted(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }

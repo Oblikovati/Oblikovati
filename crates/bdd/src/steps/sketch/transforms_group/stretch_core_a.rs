@@ -2,7 +2,11 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (core_steps part a) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::rotate_tool;
+use crate::steps::sketch::transforms_group::shift_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -33,17 +37,19 @@ fn click_5mm_right_of_base(world: &mut BddWorld) {
 
 #[then("geometry selection returns with the vertical boundary farther right")]
 fn geom_returns_right_boundary_farther(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_geometry(world, "Stretch");
+    trace::is_changed(world);
 }
 
 #[then("the connected horizontal segment is visibly longer")]
 fn connected_horiz_longer(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
 }
 
 #[then("the accepted geometry remains")]
 fn accepted_geometry_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Stretch"], false);
+    trace::is_changed(world);
 }
 
 #[given("Stretch is selecting geometry with Precise Input enabled")]
@@ -53,7 +59,8 @@ fn stretch_selecting_precise(world: &mut BddWorld) {
 
 #[then("coordinate fields are not yet displayed")]
 fn coord_fields_not_displayed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_absent(world, &["X", "Y"]);
+    shift_tool::asks_for_geometry(world, "Stretch");
 }
 
 #[when("the standalone diagonal and its lower-left endpoint as base are selected")]
@@ -96,7 +103,8 @@ fn stretch_reopens(world: &mut BddWorld) {
 
 #[then("Precise Input is retained checked and optimization unchecked")]
 fn precise_retained_opt_unchecked(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    rotate_tool::options_are(world, &["Precise Input"], true);
+    expect::widget_checked(world, &["Optimize for Single Selection"], false);
 }
 
 #[when(
@@ -118,7 +126,8 @@ fn stretch_returns_displaced(world: &mut BddWorld) {
 
 #[then("the accepted displacement remains")]
 fn accepted_displacement_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Stretch"], false);
+    trace::is_changed(world);
 }
 
 #[when("Undo and immediate Redo are invoked")]
@@ -128,7 +137,7 @@ fn undo_and_immediate_redo(world: &mut BddWorld) {
 
 #[then("the lower and upper positions respectively return")]
 fn lower_and_upper_return(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[given("Stretch is open with Precise Input and Optimize for Single Selection unchecked")]

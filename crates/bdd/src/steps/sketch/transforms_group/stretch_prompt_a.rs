@@ -4,6 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -41,7 +42,7 @@ fn displayed_spacing_remains_98(world: &mut BddWorld) {
 #[then("the original fixture rows return")]
 #[then("the original fixture rows and spacing return")]
 fn original_fixture_rows_return(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[given("a fixed point marks the upward target at 129.034 mm from the lower line")]
@@ -109,7 +110,15 @@ fn pref_dropdown_opened(world: &mut BddWorld) {
 #[then("Always, once per operation, this session and ever choices are listed")]
 #[then("once per operation and ever appear gray")]
 fn prompt_choices_inventory(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(
+        world,
+        &[
+            "Always show this message",
+            "once per operation",
+            "this session",
+            "Do not show this message again",
+        ],
+    );
 }
 
 #[when("Always show this message is retained and the first operation answered and undone")]

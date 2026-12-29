@@ -4,6 +4,10 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::curve_format;
+use crate::steps::sketch::dimensions_group::annotation;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::shift_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,7 +18,7 @@ fn open_settings_relocated(world: &mut BddWorld) {
 
 #[then("Pin Mini-Toolbar Position is visibly unchecked")]
 fn pin_visibly_unchecked(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    curve_format::row_is_unchecked(world, "Pin Mini-Toolbar Position");
 }
 
 #[given("the user zooms out to show the upper-right diagonal and the separate fx:80 pair")]
@@ -62,22 +66,24 @@ fn remembered_lies_over_viewport(world: &mut BddWorld) {
 
 #[then("Stretch returns to geometry selection with the diagonal displaced")]
 fn returns_geom_diag_displaced(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_geometry(world, "Stretch");
+    trace::is_changed(world);
 }
 
 #[then("the command closes and the accepted displacement remains")]
 fn cmd_closes_disp_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Stretch"], false);
+    trace::is_changed(world);
 }
 
 #[then("the diagonal returns to its earlier upper-right position")]
 fn diag_returns_upper_right(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[then("the fx:80 isolated pair remains visible")]
 fn fx80_pair_remains_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    annotation::shown(world, &["fx:80"]);
 }
 
 #[when(
@@ -123,7 +129,7 @@ fn stretch_reopened_base_entered(world: &mut BddWorld) {
 
 #[then("the toolbar is visible at the second dragged location")]
 fn toolbar_visible_at_second_loc(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Precise Input"], true);
 }
 
 #[when("Pin is clicked and settings reopened")]

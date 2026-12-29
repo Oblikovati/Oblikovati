@@ -4,12 +4,16 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::curve_format;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::shift_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the marking menu and Select All entry are visible")]
 fn marking_menu_select_all_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, true);
+    curve_format::row_is_offered(world, "Select All");
 }
 
 #[when("Select All is clicked")]
@@ -34,7 +38,7 @@ fn stretch_closes_highlights_clear(world: &mut BddWorld) {
 
 #[then("the baseline geometry remains visibly in place")]
 fn baseline_geom_in_place(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[when("the whole curve is enclosed by a right-to-left drag")]
@@ -44,7 +48,7 @@ fn whole_curve_rtl_drag(world: &mut BddWorld) {
 
 #[then("no blue selected highlight is visible")]
 fn no_blue_highlight(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::selected(world, 0);
 }
 
 #[when("Stretch is opened")]
@@ -54,7 +58,7 @@ fn stretch_is_opened(world: &mut BddWorld) {
 
 #[then("geometry selection is active")]
 fn geom_selection_active(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_geometry(world, "Stretch");
 }
 
 #[given("the isolated fx80 dependency pair")]
@@ -74,7 +78,8 @@ fn upper_line_and_left_base_selected(world: &mut BddWorld) {
 
 #[then("endpoint input is active without a constraint question")]
 fn endpoint_input_active_no_q(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_end(world, "Stretch");
+    expect::no_dialog_except(world, &["Stretch", "Precise Input"]);
 }
 
 #[when("the upward target is clicked")]
@@ -84,7 +89,7 @@ fn upward_target_clicked(world: &mut BddWorld) {
 
 #[then("no visible displacement is accepted")]
 fn no_visible_disp_accepted(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[then("endpoint input remains active")]

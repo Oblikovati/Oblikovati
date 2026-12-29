@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch scale (policy_steps part b) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -13,7 +14,8 @@ fn user_answer_no(world: &mut BddWorld) {
 
 #[then("a second question asks whether constraints to other geometry should be removed")]
 fn geom_question_appears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Remove constraints"]);
 }
 
 #[when("the user answer No and replace the selected factor with 2")]
@@ -60,7 +62,15 @@ fn choose_left_base_open_dim_dropdown(world: &mut BddWorld) {
 )]
 #[then("the same four alternatives are visible")]
 fn four_alternatives_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(
+        world,
+        &[
+            "Always show this message",
+            "once per operation",
+            "this session",
+            "Do not show this message again",
+        ],
+    );
 }
 
 #[when("the user keep Always show this message and answer No to dimensional relaxation")]

@@ -2,7 +2,10 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (triad_steps part a) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::shift_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -29,7 +32,8 @@ fn triad_still_at_earlier_loc(world: &mut BddWorld) {
 #[then("Stretch and its toolbar close without a visible geometry displacement")]
 #[then("the command closes without visible geometry displacement")]
 fn closes_without_displacement(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Stretch", "Precise Input"], false);
+    trace::is_unchanged(world);
 }
 
 #[given("the diagonal is selected and its lower-left endpoint is set as base")]
@@ -89,7 +93,8 @@ fn returns_selection_displaced_remains(world: &mut BddWorld) {
 
 #[then("the command closes with the displacement retained")]
 fn cmd_closes_disp_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Stretch"], false);
+    trace::is_changed(world);
 }
 
 #[given("Stretch is open with Precise Input disabled")]
@@ -104,7 +109,7 @@ fn rtl_box_around_diag_lower(world: &mut BddWorld) {
 
 #[then("no selected curve highlight is visible")]
 fn no_selected_curve_highlight(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::selected(world, 0);
 }
 
 #[when("Base Point is clicked")]
@@ -114,7 +119,7 @@ fn base_point_clicked(world: &mut BddWorld) {
 
 #[then("the prompt permits a base point")]
 fn prompt_permits_base_point(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_base(world, "Stretch");
 }
 
 #[when("the endpoint is clicked")]
@@ -134,7 +139,8 @@ fn click_two_empty_corners(world: &mut BddWorld) {
 
 #[then("Stretch closes without a visible geometry change")]
 fn stretch_closes_no_change(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Stretch"], false);
+    trace::is_unchanged(world);
 }
 
 #[given("Stretch is open in selection mode")]

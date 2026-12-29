@@ -4,6 +4,9 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::shift_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,12 +22,15 @@ fn enable_opt_and_select_ellipse(world: &mut BddWorld) {
 
 #[then("Scale advances to Base Point and displays its precise X/Y toolbar")]
 fn advances_to_base_point_and_precise(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_base(world, "Scale");
+    expect::panel_open(world, &["Precise Input"], true);
+    expect::text_shown(world, &["X", "Y"]);
 }
 
 #[then("Scale Factor stays blank and Apply stays disabled")]
 fn factor_blank_apply_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "Factor", "");
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[when("Escape is pressed before accepting a base point")]
@@ -69,12 +75,14 @@ fn ellipse_preview_original(world: &mut BddWorld) {
 
 #[then("no question or error appears")]
 fn no_question_or_error(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::no_dialog_except(world, &["Scale", "Precise Input"]);
 }
 
 #[then("the factor clears and Apply becomes disabled while Scale stays open")]
 fn factor_clears_apply_disabled_scale_open(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Scale"], true);
+    expect::field_value(world, "Factor", "");
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[then("Ready returns with the ellipse visible")]
@@ -94,7 +102,9 @@ fn minus_and_1_separately(world: &mut BddWorld) {
 
 #[then("Scale Factor shows red negative one and Apply is disabled")]
 fn factor_red_neg_one_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Factor", -1.0);
+    expect::red_text(world, "Factor");
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[then("the original ellipse outline remains visible")]
@@ -109,7 +119,9 @@ fn disabled_apply_clicked(world: &mut BddWorld) {
 
 #[then("the red field remains without a popup or visible commit")]
 fn red_field_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::red_text(world, "Factor");
+    expect::no_dialog_except(world, &["Scale", "Precise Input"]);
+    trace::is_unchanged(world);
 }
 
 #[then("Scale closes and Ready returns")]

@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -78,7 +80,9 @@ fn one_accepted_checked(world: &mut BddWorld) {
 
 #[then("negative one appears red with Apply disabled")]
 fn negative_one_red_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Factor", -1.0);
+    expect::red_text(world, "Factor");
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[given("Scale is open without selected geometry")]
@@ -88,7 +92,8 @@ fn scale_open_without_selection(world: &mut BddWorld) {
 
 #[then("Scale closes without an applied scale")]
 fn scale_closes_without_applied_scale(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Scale"], false);
+    trace::is_unchanged(world);
 }
 
 #[given(
@@ -120,7 +125,12 @@ fn scale_opens_initial_circle(world: &mut BddWorld) {
 
 #[then("Precise Input and optimization are unchecked and Apply is disabled")]
 fn initial_controls_unchecked_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(
+        world,
+        &["Precise Input", "Optimize for Single Selection"],
+        false,
+    );
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[when("the circle and its center are selected")]
@@ -130,7 +140,8 @@ fn select_circle_and_center(world: &mut BddWorld) {
 
 #[then("the factor field shows selected zero and Apply is available")]
 fn factor_selected_zero_apply_available(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Factor", 0.0);
+    expect::widget_enabled(world, &["Apply"], true);
 }
 
 #[given("the baseline circle is visible")]

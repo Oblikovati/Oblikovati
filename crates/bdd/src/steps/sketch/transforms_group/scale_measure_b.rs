@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::rotate_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,7 +16,7 @@ fn undo_and_redo_invoked(world: &mut BddWorld) {
 
 #[then("the longer and shorter visible results return together respectively")]
 fn longer_and_shorter_returned(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[when("Undo is invoked again")]
@@ -24,7 +26,7 @@ fn undo_invoked_again(world: &mut BddWorld) {
 
 #[then("the saved visible geometry returns")]
 fn saved_visible_geometry_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[given("Scale has precise input enabled and the diagonal selected")]
@@ -100,7 +102,8 @@ fn settings_menu_items_listed(world: &mut BddWorld) {
 
 #[then("the toolbar hides and Precise Input becomes unchecked")]
 fn toolbar_hides_precise_unchecked(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Precise Input"], false);
+    rotate_tool::options_are(world, &["Precise Input"], false);
 }
 
 #[when("optimization is enabled and Escape is pressed")]
@@ -110,5 +113,6 @@ fn opt_enabled_and_escape(world: &mut BddWorld) {
 
 #[then("Scale closes without Apply")]
 fn scale_closes_without_apply(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Scale"], false);
+    trace::is_unchanged(world);
 }

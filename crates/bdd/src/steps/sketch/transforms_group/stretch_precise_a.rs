@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::rotate_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -60,7 +62,7 @@ fn displaced_line_remains(world: &mut BddWorld) {
 #[then("the diagonal returns to its baseline position")]
 #[then("the baseline diagonal position returns")]
 fn diagonal_returns_baseline(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[given("Precise Input is enabled")]
@@ -85,7 +87,7 @@ fn tab_angle_45(world: &mut BddWorld) {
 
 #[then("the diagonal has no clearly visible displacement in this view")]
 fn diag_no_clearly_visible_disp(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[then("Stretch closes")]
@@ -155,7 +157,11 @@ fn open_settings_step(world: &mut BddWorld) {
 
 #[then("both preferences are unchecked")]
 fn both_prefs_unchecked(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    rotate_tool::options_are(
+        world,
+        &["Precise Input", "Optimize for Single Selection"],
+        false,
+    );
 }
 
 #[then("Pin and Auto Fade are unchecked")]

@@ -3,6 +3,8 @@
 
 use super::ops;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::shift_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -47,12 +49,14 @@ fn click_50px_right(world: &mut BddWorld) {
 
 #[then("geometry selection returns with both curves displaced right")]
 fn both_curves_displaced_right(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_geometry(world, "Stretch");
+    trace::is_changed(world);
 }
 
 #[then("the rectangle right boundary moves right while its left stays visibly fixed")]
 fn rect_right_moves_left_fixed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
+    trace::keeps_a_point(world);
 }
 
 #[when("Done, Undo, Redo and Undo are invoked")]
@@ -62,5 +66,5 @@ fn done_undo_redo_undo(world: &mut BddWorld) {
 
 #[then("accepted and baseline states alternate")]
 fn accepted_and_baseline_alternate(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }

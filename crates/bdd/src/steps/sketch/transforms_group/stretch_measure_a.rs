@@ -3,6 +3,8 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::shift_tool;
 use crate::steps::sketch::{
     assertions, measure_tool,
     pick::{self, Target},
@@ -156,12 +158,12 @@ fn stretch_returns_longer_horiz(world: &mut BddWorld) {
 
 #[then("its left endpoint stays at the same visible location")]
 fn left_endpoint_unchanged(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::keeps_a_point(world);
 }
 
 #[then("linked rectangle geometry widens")]
 fn linked_rect_widens(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
 }
 
 #[when("Done closes Stretch and Measure selects the line as Curve")]
@@ -183,12 +185,12 @@ fn measure_close_undo_redo(world: &mut BddWorld) {
 
 #[then("the shorter and longer visible results return respectively")]
 fn shorter_and_longer_return(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[then("Finish and Save retain the longer result")]
 fn finish_and_save_retain(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
 }
 
 #[given(
@@ -248,12 +250,15 @@ fn focus_x_enter_q(world: &mut BddWorld) {
 
 #[then("X is displayed red")]
 fn x_displayed_red(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::red_text(world, "X");
 }
 
 #[then("Stretch stays at endpoint entry with red q and the toolbar open")]
 fn stays_at_endpoint_with_red_q(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_end(world, "Stretch");
+    expect::field_value(world, "X", "q");
+    expect::red_text(world, "X");
+    expect::panel_open(world, &["Precise Input"], true);
 }
 
 #[then("no acceptance transition or error dialog appears")]

@@ -3,6 +3,9 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::shared_asserts;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::shift_tool;
 use crate::steps::sketch::{
     assertions, measure_tool,
     pick::{self, Target},
@@ -32,7 +35,8 @@ fn repeat_center_scale_factor_2_apply(world: &mut BddWorld) {
 
 #[then("the factor field clears and Scale remains open")]
 fn factor_clears_scale_open(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Scale"], true);
+    expect::field_value(world, "Factor", "");
 }
 
 #[then("the enlarged circle remains")]
@@ -67,7 +71,7 @@ fn measure_circle_circ_and_angle(world: &mut BddWorld) {
 
 #[then("its displayed center matches the pre-Scale center")]
 fn measure_circle_center_matches(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::keeps_a_point(world);
 }
 
 #[then("the smaller and larger circle outlines appear respectively")]
@@ -97,13 +101,14 @@ fn type_0_and_apply(world: &mut BddWorld) {
 
 #[then("the factor field clears and source selection resumes")]
 fn factor_clears_source_resumes(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "Factor", "");
+    shift_tool::asks_for_geometry(world, "Scale");
 }
 
 #[then("the circle outline remains absent")]
 #[then("the circle outline disappears again")]
 fn circle_outline_absent(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    shared_asserts::assert_entity_kind_count(world, "circle", 0);
 }
 
 #[then("the enlarged circle outline returns")]

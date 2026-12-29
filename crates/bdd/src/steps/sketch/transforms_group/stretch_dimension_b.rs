@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::dimensions_group::annotation;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::wire::AddDimensionArgs;
@@ -45,7 +47,9 @@ fn reaches_endpoint_no_dim_q(world: &mut BddWorld) {
 
 #[then("Stretch closes and the original visible diagonal and d150 remain")]
 fn stretch_closes_diag_d150_remain(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Stretch"], false);
+    trace::is_unchanged(world);
+    annotation::shown(world, &["98.766"]);
 }
 
 #[given(
@@ -94,7 +98,7 @@ fn four_undos(world: &mut BddWorld) {
 
 #[then("d151 and d150 annotations disappear on the second and fourth Undo respectively")]
 fn d151_d150_disappear(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    annotation::absent(world, "98.766");
 }
 
 #[then(
