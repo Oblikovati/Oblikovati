@@ -69,6 +69,18 @@ impl GuiConstraintDialogKind {
             Self::FailedToCreate => &["Failed to create constraint"],
         }
     }
+    fn help_text(self) -> &'static str {
+        use GuiConstraintDialogKind as K;
+        match self {
+            K::FixedOrReference => "Fixed or reference geometry cannot take more constraints.",
+            K::OverConstrained => "Remove a conflicting constraint before applying this one.",
+            K::OverConstrainedDimension(_) => "Accept places a driven dimension; Cancel aborts.",
+            K::AlreadyExists => "The selected geometry already has this constraint applied.",
+            K::DimensionExists(_) => "The selected geometry already has this dimension applied.",
+            K::DimensionStaysDriven => "Relax a conflicting constraint to make it driving.",
+            K::FailedToCreate => "Select compatible sketch geometry and retry.",
+        }
+    }
 }
 
 /// Owner-published state for the Create Constraint modal dialog.
@@ -82,6 +94,7 @@ pub struct GuiConstraintDialogState {
 pub(crate) struct ConstraintDialogUi {
     open: bool,
     prompts_open: bool,
+    pub(super) show_help: bool,
     pub(super) staged_frequency: PromptFrequency,
 }
 
@@ -92,14 +105,69 @@ impl ConstraintDialogUi {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        draw_dialog(
-            ui,
-            state,
-            actions,
-            &mut self.open,
-            &mut self.prompts_open,
-            &mut self.staged_frequency,
-        );
+        let Some(dialog) = state.constraint_dialog else {
+            (self.open, self.prompts_open, self.show_help) = (false, false, false);
+            return;
+        };
+        let prompt = prompt_for_dialog(dialog.kind);
+        self.sync_open(ui, state, dialog.kind, prompt);
+        if let Some(_modal) = begin_constraint_modal(ui, dialog.kind.title()) {
+            self.draw_body(ui, dialog.kind, prompt.is_some());
+            self.draw_actions(ui, state, dialog.kind, prompt, actions);
+        }
+    }
+
+    fn sync_open(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        kind: GuiConstraintDialogKind,
+        prompt: Option<ApplicationPrompt>,
+    ) {
+        if !self.open {
+            self.staged_frequency =
+                prompt.map_or(PromptFrequency::AlwaysShow, |p| state.prompts.frequency(p));
+            self.prompts_open = false;
+            self.show_help = false;
+            ui.open_popup(kind.title());
+            self.open = true;
+        }
+    }
+
+    fn draw_body(&mut self, ui: &Ui, kind: GuiConstraintDialogKind, has_prompt: bool) {
+        crate::declarative::accessible_values::record_modal(ui, kind.title());
+        for line in kind.text() {
+            ui.plain_text(line);
+        }
+        if self.show_help {
+            ui.spacing();
+            ui.plain_text(kind.help_text());
+        }
+        if kind == GuiConstraintDialogKind::DimensionStaysDriven {
+            draw_style_errors(ui);
+        }
+        if has_prompt {
+            draw_prompt_frequency_selector(ui, &mut self.prompts_open, &mut self.staged_frequency);
+        }
+    }
+
+    fn draw_actions(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        kind: GuiConstraintDialogKind,
+        prompt: Option<ApplicationPrompt>,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        ui.spacing();
+        if let Some(prompt) = prompt {
+            draw_prompt_ok_button(ui, state, prompt, self.staged_frequency, actions);
+            ui.same_line();
+        }
+        if matches!(kind, GuiConstraintDialogKind::OverConstrainedDimension(_)) {
+            draw_accept_driven_button(ui, actions);
+        }
+        draw_cancel_and_help(ui, &mut self.show_help, actions);
     }
 }
 
@@ -110,66 +178,10 @@ pub(crate) fn draw_tool_aids(ui: &Ui, request: &GuiFrameRequest) {
     }
 }
 
-/// Draw the Create Constraint modal dialog when the owner reports a constraint warning.
-pub(crate) fn draw_dialog(
-    ui: &Ui,
-    state: &GuiCommandState,
-    actions: &mut Vec<GuiShellAction>,
-    open: &mut bool,
-    prompts_open: &mut bool,
-    staged_frequency: &mut PromptFrequency,
-) {
-    let Some(dialog) = state.constraint_dialog else {
-        (*open, *prompts_open) = (false, false);
-        return;
-    };
-    let prompt = prompt_for_dialog(dialog.kind);
-    let flags = (&mut *open, &mut *prompts_open, &mut *staged_frequency);
-    sync_dialog_open(ui, state, dialog.kind, prompt, flags);
-    if let Some(_modal) = begin_constraint_modal(ui, dialog.kind.title()) {
-        draw_dialog_body(ui, dialog.kind, prompt, prompts_open, staged_frequency);
-        draw_dialog_actions(ui, state, dialog.kind, (prompt, *staged_frequency), actions);
-    }
-}
-
 fn begin_constraint_modal<'ui>(ui: &'ui Ui, title: &str) -> Option<imgui::PopupToken<'ui>> {
     ui.modal_popup_config(title)
         .always_auto_resize(true)
         .begin_popup()
-}
-
-fn sync_dialog_open(
-    ui: &Ui,
-    state: &GuiCommandState,
-    kind: GuiConstraintDialogKind,
-    prompt: Option<ApplicationPrompt>,
-    (open, prompts_open, staged): (&mut bool, &mut bool, &mut PromptFrequency),
-) {
-    if !*open {
-        *staged = prompt.map_or(PromptFrequency::AlwaysShow, |p| state.prompts.frequency(p));
-        *prompts_open = false;
-        ui.open_popup(kind.title());
-        *open = true;
-    }
-}
-
-fn draw_dialog_body(
-    ui: &Ui,
-    kind: GuiConstraintDialogKind,
-    prompt: Option<ApplicationPrompt>,
-    prompts_open: &mut bool,
-    staged: &mut PromptFrequency,
-) {
-    crate::declarative::accessible_values::record_modal(ui, kind.title());
-    for line in kind.text() {
-        ui.plain_text(line);
-    }
-    if kind == GuiConstraintDialogKind::DimensionStaysDriven {
-        draw_style_errors(ui);
-    }
-    if prompt.is_some() {
-        draw_prompt_frequency_selector(ui, prompts_open, staged);
-    }
 }
 
 fn draw_prompt_frequency_selector(ui: &Ui, prompts_open: &mut bool, staged: &mut PromptFrequency) {
@@ -188,24 +200,14 @@ fn draw_prompt_frequency_selector(ui: &Ui, prompts_open: &mut bool, staged: &mut
     }
 }
 
-fn draw_dialog_actions(
-    ui: &Ui,
-    state: &GuiCommandState,
-    kind: GuiConstraintDialogKind,
-    (prompt, staged): (Option<ApplicationPrompt>, PromptFrequency),
-    actions: &mut Vec<GuiShellAction>,
-) {
-    ui.spacing();
-    if let Some(prompt) = prompt {
-        draw_prompt_ok_button(ui, state, prompt, staged, actions);
-        ui.same_line();
-    }
-    if matches!(kind, GuiConstraintDialogKind::OverConstrainedDimension(_)) {
-        draw_accept_driven_button(ui, actions);
-    }
+fn draw_cancel_and_help(ui: &Ui, show_help: &mut bool, actions: &mut Vec<GuiShellAction>) {
     if crate::widget_abi::button(ui, "Cancel", [0.0; 2]) {
         ui.close_current_popup();
         actions.push(GuiShellAction::DismissConstraintDialog);
+    }
+    ui.same_line();
+    if crate::widget_abi::button(ui, "Help", [0.0; 2]) {
+        *show_help = !*show_help;
     }
 }
 
@@ -302,3 +304,7 @@ fn draw_badge_glyph(list: &imgui::DrawListMut<'_>, at: [f32; 2], size: [f32; 2],
         .thickness(2.0)
         .build();
 }
+
+#[cfg(test)]
+#[path = "constraint_dialog_tests.rs"]
+mod constraint_dialog_tests;
