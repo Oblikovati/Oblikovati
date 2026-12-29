@@ -10,7 +10,7 @@ use oblikovati_api::{
     },
     wire::*,
 };
-use oblikovati_gui::GuiBrowserChoice;
+use oblikovati_gui::{GuiBrowserChoice, GuiPartViewOption};
 use oblikovati_viewport::ViewportCamera;
 use oblikovati_workspace::DocumentFiles;
 
@@ -193,6 +193,7 @@ fn design_view_request(choice: &GuiBrowserChoice) -> Option<Result<WireRequest, 
         C::CopyPartView(source_id) => copy_view_req(*source_id),
         C::RenamePartView { id, name } => rename_view_req(*id, name),
         C::LockPartView { id, locked } => lock_view_req(*id, *locked),
+        C::SetPartViewOption { id, option } => view_option_req(*id, option),
         _ => return None,
     })
 }
@@ -223,6 +224,20 @@ fn lock_view_req(id: u64, locked: bool) -> Result<WireRequest, String> {
         locked: Some(Box::new(locked)),
         ..Default::default()
     };
+    WireRequest::new(METHOD_PART_DESIGN_VIEWS_SET_OPTIONS, &args)
+}
+
+fn view_option_req(id: u64, option: &GuiPartViewOption) -> Result<WireRequest, String> {
+    use GuiPartViewOption as O;
+    let mut args = SetPartDesignViewOptionsArgs {
+        id,
+        ..Default::default()
+    };
+    match *option {
+        O::Published(on) => args.published = Some(Box::new(on)),
+        O::AutosaveCamera(on) => args.autosave_camera = Some(Box::new(on)),
+        O::AnnotationScale(scale) => args.annotation_scale = Some(Box::new(scale.into())),
+    }
     WireRequest::new(METHOD_PART_DESIGN_VIEWS_SET_OPTIONS, &args)
 }
 
