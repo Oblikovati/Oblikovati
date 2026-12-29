@@ -39,14 +39,66 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sync_display_from_workspace().map(|_| ())
     }
 
+    /// Record body visibility in the active unlocked part design view (#4429).
+    pub(super) fn record_body_visibility_in_active_view(
+        &mut self,
+        key: &str,
+        visible: bool,
+    ) -> Result<(), String> {
+        let Some((id, locked)) = self.active_part_design_view()? else {
+            return Ok(());
+        };
+        if locked {
+            return Ok(());
+        }
+        let args = SetPartDesignViewBodyVisibilityArgs {
+            id,
+            body_keys: Some(vec![key.to_owned()]),
+            visible,
+        };
+        let req = WireRequest::new(METHOD_PART_DESIGN_VIEWS_SET_BODY_VISIBILITY, &args)?;
+        self.request_reply(&req).map(|_| ())
+    }
+
+    fn active_part_design_view(&mut self) -> Result<Option<(u64, bool)>, String> {
+        if !self.is_active_part() {
+            return Ok(None);
+        }
+        let method = METHOD_PART_DESIGN_VIEWS_LIST;
+        let reply = self.request_reply(&WireRequest::without_arguments(method))?;
+        let reply: PartDesignViewsResult = serde_json::from_slice(&reply)
+            .map_err(|cause| format!("{method} reply: expected its API result: {cause}"))?;
+        let active = reply
+            .views
+            .unwrap_or_default()
+            .into_iter()
+            .find(|v| v.active);
+        Ok(active.map(|view| (view.id, view.locked)))
+    }
+
     /// An active view shows the model from its saved camera, or from its standard side.
     fn show_design_view(&mut self, id: u64) -> Result<(), String> {
         let method = METHOD_PART_DESIGN_VIEWS_ACTIVATE;
         let reply = self.request_reply(&WireRequest::new(method, &PartDesignViewRef { id })?)?;
         let reply: PartDesignViewResult = serde_json::from_slice(&reply)
             .map_err(|cause| format!("{method} reply: expected its API result: {cause}"))?;
+        self.sync_design_view_bodies(reply.view.hidden_body_keys.as_deref().unwrap_or(&[]))?;
         self.sync_display_from_workspace()?;
         self.apply_design_view_camera(reply.view.camera, reply.view.standard_orientation)
+    }
+
+    fn sync_design_view_bodies(&mut self, hidden: &[String]) -> Result<(), String> {
+        for body in self.active_body_rows()? {
+            let visible = !hidden.iter().any(|k| k.eq_ignore_ascii_case(&body.key));
+            if body.visible != visible {
+                let args = BodySetVisibleArgs {
+                    body_index: body.index,
+                    visible,
+                };
+                self.request_reply(&WireRequest::new(METHOD_BODY_SET_VISIBLE, &args)?)?;
+            }
+        }
+        Ok(())
     }
 
     fn apply_design_view_camera(

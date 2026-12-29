@@ -151,6 +151,65 @@ fn a_design_view_shows_the_model_from_its_side_or_from_its_saved_camera() {
 }
 
 #[test]
+fn body_visibility_persists_per_unlocked_view_and_restores_on_locked_view() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_part();
+    let body_key = browser(&mut rt).bodies[0].key.clone();
+    choose(&mut rt, GuiBrowserChoice::CopyPartView(1));
+    let copy = browser(&mut rt)
+        .part_design_views
+        .unwrap()
+        .list()
+        .iter()
+        .find(|v| !v.built_in)
+        .unwrap()
+        .id;
+
+    // Unlocked view: hiding persists when switching away and back.
+    choose(&mut rt, GuiBrowserChoice::ActivatePartView(copy));
+    choose(
+        &mut rt,
+        GuiBrowserChoice::BodyVisible {
+            key: body_key.clone(),
+            visible: false,
+        },
+    );
+    assert!(!browser(&mut rt).bodies[0].visible);
+    choose(&mut rt, GuiBrowserChoice::ActivatePartView(1));
+    assert!(browser(&mut rt).bodies[0].visible);
+    choose(&mut rt, GuiBrowserChoice::ActivatePartView(copy));
+    assert!(!browser(&mut rt).bodies[0].visible);
+
+    // Show body again, lock the view, hide temporarily, then restore.
+    choose(
+        &mut rt,
+        GuiBrowserChoice::BodyVisible {
+            key: body_key.clone(),
+            visible: true,
+        },
+    );
+    choose(
+        &mut rt,
+        GuiBrowserChoice::LockPartView {
+            id: copy,
+            locked: true,
+        },
+    );
+    choose(
+        &mut rt,
+        GuiBrowserChoice::BodyVisible {
+            key: body_key,
+            visible: false,
+        },
+    );
+    assert!(!browser(&mut rt).bodies[0].visible);
+    choose(&mut rt, GuiBrowserChoice::ActivatePartView(1));
+    assert!(browser(&mut rt).bodies[0].visible);
+    choose(&mut rt, GuiBrowserChoice::ActivatePartView(copy));
+    assert!(browser(&mut rt).bodies[0].visible);
+}
+
+#[test]
 fn a_component_can_be_hidden_disabled_freed_and_suppressed() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_with_part();
