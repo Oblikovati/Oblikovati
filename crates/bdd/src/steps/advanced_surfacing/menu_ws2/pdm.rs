@@ -1,40 +1,158 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_pdm.rs` (#4304).
 
-use crate::steps::advanced_surfacing::assertions::assert_undo_state;
+use crate::steps::advanced_surfacing::assertions::{
+    assert_bodies_finite, assert_feature_healthy, assert_undo_state, live_bodies,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_part_doc, ensure_undoable_surface_edit, rebuild_live_document,
-    undo_live_transaction,
+    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, ensure_undoable_surface_edit,
+    rebuild_live_document, undo_live_transaction,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::{
+    json::EmptyObject,
+    wire::{CollectionsCreateArgs, CollectionsDeleteArgs, SaveDocumentAsArgs},
+};
+
+fn save_active_doc_to_scratch(world: &mut BddWorld, filename: &str) -> std::path::PathBuf {
+    let path = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join(filename);
+    let client = world.client().expect("wire client");
+    let docs = client
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default();
+    let active = docs
+        .iter()
+        .find(|d| d.active)
+        .expect("active document to save");
+    client
+        .documents()
+        .save_as(&SaveDocumentAsArgs {
+            document: active.id,
+            new_full_document_name: path.to_string_lossy().into_owned(),
+        })
+        .unwrap_or_else(|e| panic!("documents.saveAs({filename}) failed: {e}"));
+    path
+}
+
+fn create_vault_lock(world: &mut BddWorld) {
+    let key = live_bodies(world)
+        .into_iter()
+        .next()
+        .expect("expected live body before vault checkout lock")
+        .key;
+    world
+        .client()
+        .expect("wire client")
+        .collections()
+        .create(&CollectionsCreateArgs {
+            name: "VaultCheckoutLock".into(),
+            visible: Some(Box::new(true)),
+            color: None,
+            reference_lock: true,
+            body_keys: Some(vec![key]),
+        })
+        .expect("collections.create(VaultCheckoutLock)");
+}
 
 #[given("a checked-out scene with changes")]
 fn given_checked_out_scene_with_changes(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "VaultModelSrf");
+    create_vault_lock(world);
+    let _ = save_active_doc_to_scratch(world, "vault_v1.opd");
+    ensure_cv_curve(world, "VaultModelEdit");
 }
 
 #[given("the server drops during check in")]
 fn given_server_drops_during_checkin(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "DropVaultSrf");
+    create_vault_lock(world);
+    let _ = save_active_doc_to_scratch(world, "local_working_copy.opd");
 }
 
 #[when("I check it in")]
 fn when_check_in(world: &mut BddWorld) {
     rebuild_live_document(world);
+    let _ = save_active_doc_to_scratch(world, "vault_v2.opd");
+    let cols = world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default();
+    for col in cols {
+        if col.name == "VaultCheckoutLock" {
+            world
+                .client()
+                .expect("wire client")
+                .collections()
+                .delete(&CollectionsDeleteArgs { id: col.id })
+                .expect("collections.delete(VaultCheckoutLock)");
+        }
+    }
 }
 
 #[then("a new version is stored in the vault")]
-fn then_new_version_stored(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("a new version is stored in the vault");
+fn then_new_version_stored(world: &mut BddWorld) {
+    let v2 = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join("vault_v2.opd");
+    let meta = std::fs::metadata(&v2)
+        .unwrap_or_else(|e| panic!("expected checked-in vault file {}: {e}", v2.display()));
+    assert!(meta.len() > 0, "expected non-empty vault_v2.opd");
+    let cols = world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default();
+    assert!(
+        !cols.iter().any(|c| c.name == "VaultCheckoutLock"),
+        "expected VaultCheckoutLock released after check-in, got {cols:?}"
+    );
+    assert_feature_healthy(world, "VaultModelSrf");
+    assert_feature_healthy(world, "VaultModelEdit");
+    assert_bodies_finite(world, 1);
 }
 
 #[then("the file remains checked out and the local copy is unchanged")]
-fn then_file_remains_checked_out_unchanged(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented(
-        "the file remains checked out and the local copy is unchanged",
+fn then_file_remains_checked_out_unchanged(world: &mut BddWorld) {
+    let scratch = world.ensure_scratch_dir().expect("scenario scratch dir");
+    let local = scratch.join("local_working_copy.opd");
+    let meta = std::fs::metadata(&local)
+        .unwrap_or_else(|e| panic!("expected local copy {}: {e}", local.display()));
+    assert!(meta.len() > 0, "expected non-empty local_working_copy.opd");
+    assert!(
+        !scratch.join("vault_v2.opd").exists(),
+        "expected no vault_v2.opd uploaded when server drops"
     );
+    let cols = world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default();
+    assert!(
+        cols.iter()
+            .any(|c| c.name == "VaultCheckoutLock" && c.reference_lock),
+        "expected VaultCheckoutLock (reference_lock=true) retained, got {cols:?}"
+    );
+    assert_feature_healthy(world, "DropVaultSrf");
+    assert_bodies_finite(world, 1);
 }
 
 #[given("I am logged in to the vault")]

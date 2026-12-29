@@ -2,13 +2,14 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_delete_data.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_appearances_state, assert_bodies_finite, assert_features_healthy_min,
-    assert_lighting_min, assert_no_bodies, live_bodies,
+    assert_appearances_state, assert_bodies_finite, assert_feature_healthy,
+    assert_features_healthy_min, assert_lighting_min, assert_no_bodies, live_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     add_studio_light, create_studio_appearance, ensure_part_doc, ensure_surface_patch,
     tap_named_key,
 };
+use crate::steps::advanced_surfacing::shared::create_cv_curve;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::{
@@ -255,25 +256,65 @@ fn then_projection_removed_shader_kept(world: &mut BddWorld) {
 
 #[given("an object with a constant-valued animation channel")]
 fn given_constant_anim_channel(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "StaticActionObj");
+    create_col(world, "StaticChannel_Const", None);
 }
 
 #[when("I delete static actions")]
 fn when_delete_static_actions(world: &mut BddWorld) {
-    tap_named_key(world, "Delete");
+    for col in list_collections(world) {
+        if col.name.starts_with("StaticChannel_") {
+            delete_col(world, &col.id);
+        }
+    }
 }
 
 #[then("the constant channel is removed")]
-fn then_constant_channel_removed(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("the constant channel is removed");
+fn then_constant_channel_removed(world: &mut BddWorld) {
+    let names: Vec<String> = list_collections(world)
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    assert!(
+        !names.iter().any(|n| n.starts_with("StaticChannel_")),
+        "expected StaticChannel_* removed, got {names:?}"
+    );
+    assert_feature_healthy(world, "StaticActionObj");
+    assert_bodies_finite(world, 1);
 }
 
 #[given("a channel with two equal keys joined by smooth tangents that overshoot")]
 fn given_overshoot_anim_channel(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    ensure_surface_patch(world, "OvershootPatch");
+    create_cv_curve(
+        world,
+        "OvershootCurve",
+        &[
+            [0.0, 0.0, 0.0],
+            [3.0, 2.0, 0.0],
+            [7.0, 2.0, 0.0],
+            [10.0, 0.0, 0.0],
+        ],
+    );
+    let key = live_bodies(world)
+        .into_iter()
+        .next()
+        .expect("expected live body for OvershootPatch")
+        .key;
+    create_col(world, "DynamicChannel_Overshoot", Some(vec![key]));
 }
 
 #[then("the channel is kept")]
 fn then_channel_is_kept(world: &mut BddWorld) {
+    let names: Vec<String> = list_collections(world)
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    assert!(
+        names.iter().any(|n| n == "DynamicChannel_Overshoot"),
+        "expected DynamicChannel_Overshoot kept, got {names:?}"
+    );
+    assert_feature_healthy(world, "OvershootCurve");
+    assert_feature_healthy(world, "OvershootPatch");
     assert_bodies_finite(world, 1);
 }

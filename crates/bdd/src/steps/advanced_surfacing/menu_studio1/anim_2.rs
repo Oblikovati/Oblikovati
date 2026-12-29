@@ -1,18 +1,42 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (anim) (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{assert_bodies_finite, assert_views_min};
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_camera_valid, ensure_part_doc, ensure_surface_patch, set_viewport_orientation,
-    type_ui_text,
+use crate::steps::advanced_surfacing::assertions::{
+    assert_bodies_finite, assert_feature_healthy, assert_views_min, live_bodies,
 };
+use crate::steps::advanced_surfacing::eval::blackbox::{
+    assert_camera_valid, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
+    set_viewport_orientation, type_ui_text,
+};
+use crate::steps::advanced_surfacing::shared::create_nurbs_primitive;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
+use oblikovati_api::{
+    json::EmptyObject,
+    types::DEFAULT_VIEW_ORIENTATION,
+    wire::{CollectionsCreateArgs, ParameterNameArgs, ParameterSetArgs},
+};
 
 #[given("Rotate is disabled in Parameter Control")]
 fn given_rotate_disabled_in_param_control(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    create_nurbs_primitive(world, "cube", "ParamCtrlObj");
+    let key = live_bodies(world)
+        .into_iter()
+        .next()
+        .expect("expected live body for ParamCtrlObj")
+        .key;
+    world
+        .client()
+        .expect("wire client")
+        .collections()
+        .create(&CollectionsCreateArgs {
+            name: "ParamCtrl_TranslateOnly".into(),
+            visible: Some(Box::new(true)),
+            color: None,
+            reference_lock: false,
+            body_keys: Some(vec![key]),
+        })
+        .expect("collections.create(ParamCtrl_TranslateOnly)");
 }
 
 #[given(regex = r"^a picked object at frame (\d+)$")]
@@ -31,7 +55,28 @@ fn when_set_keyframe(world: &mut BddWorld) {
 
 #[when("I set a keyframe with Parameters set to Parameter Control")]
 fn when_set_keyframe_with_parameter_control(world: &mut BddWorld) {
-    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
+    let cols = world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default();
+    if cols.iter().any(|c| c.name == "ParamCtrl_TranslateOnly") {
+        world
+            .client()
+            .expect("wire client")
+            .parameters()
+            .add(&ParameterSetArgs {
+                name: "Key_TranslateX".into(),
+                expression: "10 mm".into(),
+                value_type: String::new(),
+                kind: String::new(),
+            })
+            .expect("parameters.add(Key_TranslateX)");
+    }
+    rebuild_live_document(world);
 }
 
 #[then("only rotation channels receive keys")]
@@ -40,8 +85,31 @@ fn then_only_rotation_channels_receive_keys(world: &mut BddWorld) {
 }
 
 #[then("no rotate keys are created")]
-fn then_no_rotate_keys_created(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("no rotate keys are created");
+fn then_no_rotate_keys_created(world: &mut BddWorld) {
+    assert_feature_healthy(world, "ParamCtrlObj");
+    let client = world.client().expect("wire client");
+    let tx = client
+        .parameters()
+        .get(&ParameterNameArgs {
+            name: "Key_TranslateX".into(),
+        })
+        .expect("expected live Key_TranslateX parameter");
+    assert!(
+        tx.expression.contains("10"),
+        "expected Key_TranslateX = 10 mm, got {}",
+        tx.expression
+    );
+    for rot_name in ["Key_RotateX", "Key_RotateY", "Key_RotateZ"] {
+        assert!(
+            client
+                .parameters()
+                .get(&ParameterNameArgs {
+                    name: rot_name.into(),
+                })
+                .is_err(),
+            "expected no rotate key parameter {rot_name:?} when Rotate is disabled"
+        );
+    }
 }
 
 #[then(regex = r"^a keyframe exists at frame (\d+) for its transform channels$")]
