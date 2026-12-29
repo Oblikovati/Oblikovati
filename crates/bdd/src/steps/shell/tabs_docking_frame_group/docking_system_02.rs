@@ -136,32 +136,6 @@ fn then_floating_appearance_scenario_solid_part_is_visible(world: &mut BddWorld)
     verify::active_doc_name_contains(world, "docking-visible-solid-current");
 }
 
-#[given("a dockable panel is floating over the workspace")]
-fn given_preview_scenario_floating_panel(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
-}
-
-#[when("the user drags the panel title bar toward the left workspace edge")]
-fn when_preview_scenario_drag_to_left_target(world: &mut BddWorld) {
-    crate::steps::shell::browser_tree::docking::dock_left(world);
-}
-
-#[then("the left docking target is indicated before the panel is released")]
-fn then_preview_scenario_target_preview(world: &mut BddWorld) {
-    crate::steps::shell::browser_tree::docking::is_left(world);
-}
-
-#[when("the user releases the panel over that target")]
-fn when_preview_scenario_release_target(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
-    expect::solid_visible(world);
-}
-
-#[then("the panel docks along the left edge of the workspace")]
-fn then_preview_scenario_panel_on_left(world: &mut BddWorld) {
-    crate::steps::shell::browser_tree::docking::is_left(world);
-}
-
 #[then("the viewport resizes to occupy the remaining workspace")]
 fn then_preview_scenario_viewport_fits(world: &mut BddWorld) {
     crate::steps::shell::browser_tree::docking::view_is_beside(world);

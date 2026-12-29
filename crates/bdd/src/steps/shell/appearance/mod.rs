@@ -28,4 +28,5 @@ mod windows;
 mod words;
 
 pub(crate) use memory::AppearanceMemory;
+pub(in crate::steps::shell) use pictures::Picture;
 pub(crate) use windows::{CHOOSER, await_closed, await_window, open_browser};
