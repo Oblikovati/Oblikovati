@@ -27,4 +27,4 @@ mod windows;
 mod words;
 
 pub(crate) use memory::AppearanceMemory;
-pub(crate) use windows::{CHOOSER, open_browser};
+pub(crate) use windows::{CHOOSER, browser_controls, dock_browser, narrow_browser, open_browser};
