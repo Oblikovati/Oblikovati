@@ -121,37 +121,41 @@ fn context_list_offers_display_curvature(world: &mut BddWorld) {
     "a writable copy of `fixtures/cad/ellipse/rotated-measured.opd` is open with Sketch1 being edited"
 )]
 fn open_rotated_ellipse_writable(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/ellipse/rotated-measured.opd");
+    ellipse_fixture::open(world, "rotated-measured");
 }
 
 #[given("the user selects the ellipse, enables Construction and clears the selection")]
 fn select_ellipse_construction_and_clear(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ellipse_pick::ready(world);
+    ellipse_pick::click_curve(world);
+    expect::selected(world, 1);
+    ops::set_format_mode(world, Some(true), None, None);
+    ops::tap_key(world, "Escape");
 }
 
 #[when("the user starts General Dimension")]
 fn start_general_dimension(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    super::super::dimensions_group::round_tool::press_d(world);
 }
 
 #[when("the user clicks the ellipse perimeter")]
 fn click_ellipse_perimeter_for_dimension(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    ellipse_pick::click_curve(world);
 }
 
 #[then("the construction ellipse is accepted as a dimension target")]
 fn construction_ellipse_accepted_as_dimension_target(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    expect::status(world, &["Click the place of the text"]);
 }
 
 #[then("a temporary dimension guide and value appear at the pointer")]
 fn temporary_dimension_guide_appears(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    expect::status(world, &["Click the place of the text"]);
 }
 
 #[when("the user presses Escape before placing the dimension")]
 fn escape_before_placing_dimension(world: &mut BddWorld) {
-    ops::tap_key(world, "Escape");
+    super::super::dimensions_group::round_tool::leave(world);
 }
 
 #[then("the temporary dimension guide disappears and the sketch returns to Ready")]
@@ -161,7 +165,9 @@ fn dimension_guide_disappears_and_ready(world: &mut BddWorld) {
 
 #[then("no new dimension is placed")]
 fn no_new_dimension_placed(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    let sid = ops::active_sketch_index(world);
+    let count = assertions::sketch_dimensions(world, sid).len();
+    assert_eq!(count, 0, "expected no new dimension placed, got {count}");
 }
 
 #[then("Diameter is 12,000 mm and Radius is 6,000 mm")]
