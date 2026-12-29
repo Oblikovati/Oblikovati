@@ -11,6 +11,8 @@ use oblikovati_workspace::DocumentFiles;
 /// The tool that adds a fit point or a control vertex at each click on a spline.
 pub(in crate::runtime) const SPLINE_INSERT: &str = "Sketch.Spline.InsertPoint";
 
+const POLYGON_VISIBILITY: &str = "Polygon Visibility";
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Spline curve or fit-point rows for the 2D sketch viewport menu.
     pub(in crate::runtime) fn spline_item_rows(&self) -> Vec<GuiViewportMenuRow> {
@@ -18,7 +20,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return fit_spline_curve_rows(closed, method);
         }
         if let Some((_, polygon_visible)) = self.workspace.selected_cv_spline_state() {
-            return cv_spline_curve_rows(polygon_visible);
+            let rows = cv_spline_curve_rows(polygon_visible);
+            // The other rows change the curve, and only a vertex of it is selected.
+            let of_vertex = self.workspace.only_points_are_selected();
+            let keeps = |row: &GuiViewportMenuRow| !of_vertex || row.label == POLYGON_VISIBILITY;
+            return rows.into_iter().filter(keeps).collect();
         }
         if let Some((_, _, mode)) = self.workspace.selected_fit_point_handle_state() {
             return fit_point_handle_rows(mode);
@@ -168,7 +174,7 @@ fn cv_spline_curve_rows(polygon_visible: bool) -> Vec<GuiViewportMenuRow> {
         ),
         row("Close Loop", "Sketch.SplineCloseLoop", false),
         row(
-            "Polygon Visibility",
+            POLYGON_VISIBILITY,
             "Sketch.SplinePolygonVisibility",
             polygon_visible,
         ),

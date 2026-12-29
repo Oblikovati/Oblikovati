@@ -9,6 +9,7 @@ use crate::{
     types::WorkspaceError,
     workspace::Workspace,
     workspace_sketch_commit::{edited_sketch, tool_session},
+    workspace_sketch_spline_part::SplinePart,
 };
 use oblikovati_api::{types::SketchEntityKind, wire::CommandLineResult};
 use oblikovati_command_core::{SketchOverlaySampler, SketchRenderPlane, ToolPick};
@@ -90,6 +91,31 @@ impl<F: DocumentFiles> Workspace<F> {
         points.next().map(|found| found.position)
     }
 
+    /// The line in the open sketch whose midpoint is within `radius` (cm) of `point`, nearest first.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert_eq!(
+    ///     Workspace::new(MemoryDocumentFiles::default()).sketch_midpoint_entity_near([0.0, 0.0], 0.1),
+    ///     None
+    /// );
+    /// ```
+    pub fn sketch_midpoint_entity_near(&self, point: [f64; 2], radius: f64) -> Option<u64> {
+        let sketch = self.edited_geometry()?;
+        sketch
+            .lines()
+            .iter()
+            .filter_map(|line| {
+                let a = sketch.point(line.endpoints[0]).ok()?.position;
+                let b = sketch.point(line.endpoints[1]).ok()?.position;
+                let dist = (point[0] - (a[0] + b[0]) * 0.5).hypot(point[1] - (a[1] + b[1]) * 0.5);
+                (dist <= radius).then_some((dist, line.id.0))
+            })
+            .min_by(|(d1, _), (d2, _)| d1.total_cmp(d2))
+            .map(|(_, id)| id)
+    }
+
     /// Give a click on the sketch plane to the active sketch tool. A tool that has all its picks
     /// changes the sketch as one undo step.
     ///
@@ -142,25 +168,17 @@ impl<F: DocumentFiles> Workspace<F> {
         let tool = self.state.repl.active_tool();
         let values = tool.map(|t| t.commit_values()).unwrap_or_default();
         let cmd = tool.map(|t| (t.command_id(), &values));
-        let (pick, strong, rels) = self.preview_click_inputs(sketch, cursor, marked);
+        let pick = cursor.map(|(point, radius)| self.sketch_pick_at(point, radius));
+        let strong = self.marked_sketch_entities(sketch, marked);
+        let relations = self.selected_sketch_constraints();
+        let parts = self.selected_spline_parts();
         let meta = ((sketch, plane), params, (&session, sketch_id.0));
         Some(run_preview_click(
             cmd,
             pick.as_ref(),
-            (&strong, &rels),
+            (&strong, &relations, &parts),
             meta,
         ))
-    }
-
-    fn preview_click_inputs(
-        &self,
-        sketch: &Sketch2D,
-        cursor: Option<([f64; 2], f64)>,
-        marked: &[u64],
-    ) -> (Option<ToolPick>, Vec<u64>, Vec<u64>) {
-        let pick = cursor.map(|(pt, r)| self.sketch_pick_at(pt, r));
-        let strong = self.marked_sketch_entities(sketch, marked);
-        (pick, strong, self.selected_sketch_constraints())
     }
 }
 
@@ -176,7 +194,7 @@ fn run_preview_click(
         &std::collections::BTreeMap<String, oblikovati_command_core::PanelValue>,
     )>,
     pick: Option<&ToolPick>,
-    selected: (&[u64], &[u64]),
+    selected: (&[u64], &[u64], &[SplinePart]),
     (sketch_plane, params, session): PreviewMeta<'_>,
 ) -> Arc<dyn SketchOverlaySampler> {
     SketchKernelService::preview_click(cmd, pick, selected, sketch_plane, params, session)

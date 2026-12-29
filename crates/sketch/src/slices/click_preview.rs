@@ -25,6 +25,9 @@ use oblikovati_foundation::{DomainError, RecipeIdAllocator, SketchConstraintId};
 use oblikovati_parameters::ParameterSheet;
 use std::{collections::BTreeMap, sync::Arc};
 
+/// The entities, the relations, and the polygon segments and handles of splines that the user
+/// selected.
+type SelectedItems<'a> = (&'a [u64], &'a [u64], &'a [(SketchEntityId, usize)]);
 type PanelValues = BTreeMap<String, PanelValue>;
 type Shape = (Sketch2D, Vec<SketchEntityId>);
 
@@ -42,7 +45,7 @@ impl SketchKernelService {
     /// use oblikovati_sketch::{Sketch2D, SketchKernelService};
     /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
     /// let strokes = SketchKernelService::preview_click(
-    ///     None, None, (&[], &[]), (&Sketch2D::default(), SketchRenderPlane::XY), &sheet,
+    ///     None, None, (&[], &[], &[]), (&Sketch2D::default(), SketchRenderPlane::XY), &sheet,
     ///     (&Default::default(), 1),
     /// );
     /// assert!(strokes.sample(0.1, &Default::default()).unwrap().items.is_empty());
@@ -50,23 +53,38 @@ impl SketchKernelService {
     pub fn preview_click(
         command: Option<(&str, &PanelValues)>,
         pick: Option<&ToolPick>,
-        (selected, relations): (&[u64], &[u64]),
+        (selected, relations, parts): SelectedItems<'_>,
         (sketch, plane): (&Sketch2D, SketchRenderPlane),
         parameters: &ParameterSheet,
         (session, sketch_id): (&SketchWireSession, u64),
     ) -> Arc<dyn SketchOverlaySampler> {
         let result = preview_result(command, pick, sketch, parameters, session, sketch_id);
         let used = (sketch.clone(), used_preview_entities(command, pick, sketch));
-        let selected = selected.iter().copied().map(SketchEntityId).collect();
-        let axes = held_axes(sketch, relations);
+        let selected = selected.iter().copied().map(SketchEntityId);
+        let selected = selected.collect();
+        let mut lines = held_axes(sketch, relations);
+        lines.extend(
+            parts
+                .iter()
+                .filter_map(|part| sketch.spline_part_line(*part)),
+        );
         Arc::new(SketchClickStrokes {
             plane,
             result,
             used,
             selected,
-            axes,
+            lines,
+            handle_ends: handle_ends(sketch, parts),
         })
     }
+}
+
+/// A handle has a marker at its two ends, and the segment of a polygon ends at vertices.
+fn handle_ends(sketch: &Sketch2D, parts: &[(SketchEntityId, usize)]) -> Vec<[f64; 2]> {
+    let is_handle = |(spline, _): &&(_, _)| sketch.fit_spline_info(*spline).is_some();
+    let handles = parts.iter().filter(is_handle);
+    let lines = handles.filter_map(|part| sketch.spline_part_line(*part));
+    lines.flatten().collect()
 }
 
 fn held_axes(sketch: &Sketch2D, relations: &[u64]) -> Vec<[[f64; 2]; 2]> {

@@ -23,7 +23,7 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
-    /// Selected 2D interpolation spline fit point `(spline_id, fit_index, active_handle_mode)`.
+    /// Selected fit point or handle of a 2D interpolation spline `(spline_id, fit_index, active_handle_mode)`.
     ///
     /// Mode codes: `None` = inactive, `Some(0)` = Standard, `Some(1)` = Curvature, `Some(2)` = Flat.
     ///
@@ -37,7 +37,13 @@ impl<F: DocumentFiles> Workspace<F> {
             return None;
         }
         let sketch = self.edited_geometry()?;
-        self.selected_sketch_entities().into_iter().find_map(|id| {
+        let handles = self.selected_spline_parts().into_iter();
+        let handles = handles.filter_map(|(spline, index)| {
+            let fit_points = sketch.spline(spline).ok()?.points();
+            fit_points.get(index).map(|point| point.0)
+        });
+        let points = self.selected_sketch_entities().into_iter();
+        points.chain(handles).find_map(|id| {
             let (spline_id, fit_index, mode) = sketch.fit_point_handle_info(SketchEntityId(id))?;
             Some((spline_id.0, fit_index, mode))
         })
@@ -117,8 +123,8 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
-    /// Selected 2D control-vertex spline `(spline_id, polygon_visible)`, if a CV spline or one of
-    /// its control vertices is selected.
+    /// Selected 2D control-vertex spline `(spline_id, polygon_visible)`, if a CV spline, one of its
+    /// control vertices, or a segment of its polygon is selected.
     ///
     /// # Example
     /// ```
@@ -127,10 +133,27 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn selected_cv_spline_state(&self) -> Option<(u64, bool)> {
         let sketch = self.edited_geometry()?;
-        self.selected_sketch_entities().into_iter().find_map(|id| {
-            let (spline_id, visible) = sketch.cv_spline_info(SketchEntityId(id))?;
+        let segments = self.selected_spline_parts().into_iter();
+        let entities = self.selected_sketch_entities().into_iter();
+        let mut items = entities
+            .map(SketchEntityId)
+            .chain(segments.map(|(spline, _)| spline));
+        items.find_map(|id| {
+            let (spline_id, visible) = sketch.cv_spline_info(id)?;
             Some((spline_id.0, visible))
         })
+    }
+
+    /// True when a point of the open sketch is selected, and no curve and no part of a spline.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(!Workspace::new(MemoryDocumentFiles::default()).only_points_are_selected());
+    /// ```
+    pub fn only_points_are_selected(&self) -> bool {
+        let [points, curves] = self.selected_points_and_curves();
+        points > 0 && curves == 0 && self.selected_spline_parts().is_empty()
     }
 
     /// Toggle control-polygon visibility on the selected 2D CV spline as one undo step.

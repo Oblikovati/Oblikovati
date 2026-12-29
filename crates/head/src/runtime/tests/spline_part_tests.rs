@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+//! The segments of a control polygon and the handles of a spline are items that a click selects
+//! (#4430).
+
+use super::{
+    sketch_tool_input_tests::{Runtime, click, frame, pixel},
+    spline_insert_tests::with_spline,
+    viewport_menu_tests::{right_click, rows},
+};
+use oblikovati_gui::{GuiPickCueChoice, GuiShellAction, GuiViewportMenuRow};
+
+const END: [f64; 2] = [0.0, 0.0];
+const VERTEX: [f64; 2] = [1.0, 2.0];
+const ON_SEGMENT: [f64; 2] = [2.0, 2.0];
+const FREE: [f64; 2] = [2.0, -1.0];
+
+fn candidates(rt: &Runtime) -> Vec<String> {
+    let cue = rt.build_frame_commands().sketch_pick_cue;
+    cue.map(|cue| cue.candidates).unwrap_or_default()
+}
+
+fn choose(rt: &mut Runtime, index: usize) {
+    let choice = GuiPickCueChoice::Choose(index);
+    rt.handle_shell_action(&GuiShellAction::SketchPickCue(choice));
+    frame(rt);
+}
+
+fn menu_at(rt: &mut Runtime, at: [f64; 2]) -> Vec<GuiViewportMenuRow> {
+    let at = pixel(rt, at);
+    right_click(rt, at);
+    rows(rt)
+}
+
+fn row<'a>(rows: &'a [GuiViewportMenuRow], label: &str) -> Option<&'a GuiViewportMenuRow> {
+    rows.iter().find(|row| row.label == label)
+}
+
+fn is_checked(rows: &[GuiViewportMenuRow], label: &str) -> bool {
+    row(rows, label)
+        .unwrap_or_else(|| panic!("a row {label:?}"))
+        .checked
+}
+
+#[test]
+fn an_end_of_a_control_spline_offers_its_curve_and_its_polygon() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, spline) = with_spline("controlSpline");
+    click(&mut rt, END);
+    let curve = |number| format!("{number}. Curve (Sketch1)");
+    assert_eq!(
+        candidates(&rt),
+        ["1. Point (Sketch1)".to_owned(), curve(2), curve(3)]
+    );
+    choose(&mut rt, 1);
+    assert_eq!(rt.workspace().selected_sketch_entities(), [spline]);
+    choose(&mut rt, 2);
+    assert!(rt.workspace().selected_sketch_entities().is_empty());
+    assert_eq!(rt.workspace().selected_spline_parts().len(), 1);
+    let rows = menu_at(&mut rt, FREE);
+    assert!(is_checked(&rows, "Construction") && is_checked(&rows, "Polygon Visibility"));
+    assert!(!is_checked(&rows, "Centerline") && !is_checked(&rows, "Insert Vertex"));
+    assert!(!row(&rows, "Delete").expect("a row Delete").enabled);
+}
+
+#[test]
+fn a_hidden_polygon_is_no_candidate_and_loses_the_selection() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = with_spline("controlSpline");
+    click(&mut rt, ON_SEGMENT);
+    assert_eq!(rt.workspace().selected_spline_parts().len(), 1);
+    rt.start_command("Sketch.SplinePolygonVisibility")
+        .expect("hide");
+    assert!(rt.workspace().selected_spline_parts().is_empty());
+    click(&mut rt, END);
+    assert_eq!(candidates(&rt).len(), 2);
+}
+
+#[test]
+fn the_menu_of_a_vertex_has_no_command_for_the_curve() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = with_spline("controlSpline");
+    let rows = menu_at(&mut rt, VERTEX);
+    assert!(is_checked(&rows, "Polygon Visibility") && !is_checked(&rows, "Center Point"));
+    for label in ["Insert Vertex", "Convert to Interpolation", "Close Loop"] {
+        assert_eq!(row(&rows, label), None);
+    }
+}
+
+#[test]
+fn an_end_of_an_interpolation_spline_offers_its_handle() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = with_spline("spline");
+    click(&mut rt, END);
+    assert_eq!(candidates(&rt)[2], "3. Spline (Sketch1)");
+    choose(&mut rt, 2);
+    let rows = menu_at(&mut rt, FREE);
+    for label in ["Activate Handle", "Curvature", "Flat"] {
+        assert!(!is_checked(&rows, label), "{label}");
+    }
+    assert_eq!(row(&rows, "Spline Tension"), None);
+}
+
+#[test]
+fn a_polygon_does_not_take_the_format_of_a_curve() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = with_spline("controlSpline");
+    let rows = menu_at(&mut rt, ON_SEGMENT);
+    let action = row(&rows, "Centerline").expect("a row").action.clone();
+    rt.handle_shell_action(&action);
+    let status = rt.status_message();
+    assert!(status.contains("always construction geometry"), "{status}");
+}

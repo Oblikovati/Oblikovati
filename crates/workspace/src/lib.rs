@@ -108,6 +108,7 @@ mod workspace_sketch_reports;
 mod workspace_sketch_selection;
 mod workspace_sketch_snap;
 mod workspace_sketch_spline;
+mod workspace_sketch_spline_part;
 mod workspace_sketch_steps;
 mod workspace_state;
 mod workspace_templates;

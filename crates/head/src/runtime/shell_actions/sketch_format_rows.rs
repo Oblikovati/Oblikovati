@@ -21,6 +21,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .chain(centerline)
                 .collect();
         }
+        if !self.workspace.selected_spline_parts().is_empty() {
+            return vec![
+                format_row(Construction, true),
+                format_row(Centerline, false),
+            ];
+        }
         let [points, _] = self.workspace.selected_points_and_curves();
         let center = GuiShellAction::ToggleCenterPointFormat;
         let row = (points > 0).then(|| GuiViewportMenuRow::new("Center Point", center));

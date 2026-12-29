@@ -19,7 +19,7 @@ const PROMPT: &str = "Select point to insert: a position on the spline for more 
 const TOOL: &str = "Sketch.Spline.InsertPoint";
 
 /// An open sketch with a selected spline of this kind. Its middle is at (2, 1.5) or (2, 2).
-fn with_spline(kind: &str) -> (Runtime, u64) {
+pub(super) fn with_spline(kind: &str) -> (Runtime, u64) {
     let mut rt = open_sketch();
     let spline = json!({
         "sketchIndex": 0, "kind": kind,

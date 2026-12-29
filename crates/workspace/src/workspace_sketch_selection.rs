@@ -67,10 +67,12 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn select_sketch_entity_for_menu(&mut self, point: [f64; 2], radius: f64) {
         let near = self.sketch_entities_near(point, radius);
-        let entity = near.first().map(|(id, _)| *id);
-        let selected = self.selected_sketch_entities();
-        if entity.is_some_and(|entity| !selected.contains(&entity)) {
-            self.select_sketch_entity_at(point, radius, false);
+        let Some((entity, _)) = near.first() else {
+            self.select_spline_part_for_menu(point, radius);
+            return;
+        };
+        if !self.selected_sketch_entities().contains(entity) {
+            self.select_sketch_entity(*entity, false);
         }
     }
 
@@ -105,7 +107,8 @@ impl<F: DocumentFiles> Workspace<F> {
         let Some((document, sketch)) = self.open_sketch() else {
             return false;
         };
-        self.choose_sketch_item(document, entity_prefix(sketch), entity, extend);
+        let key = format!("{}{entity}", entity_prefix(sketch));
+        self.choose_sketch_item(document, key, extend);
         true
     }
 
@@ -126,7 +129,8 @@ impl<F: DocumentFiles> Workspace<F> {
         let Some((document, sketch)) = self.open_sketch() else {
             return false;
         };
-        self.choose_sketch_item(document, constraint_prefix(sketch), constraint, extend);
+        let key = format!("{}{constraint}", constraint_prefix(sketch));
+        self.choose_sketch_item(document, key, extend);
         true
     }
 
@@ -163,12 +167,17 @@ impl<F: DocumentFiles> Workspace<F> {
     /// Add a placed block of the open sketch to the selection; an entity test does not know it.
     pub(crate) fn select_placed_block(&mut self, instance: u64) {
         if let Some((document, sketch)) = self.open_sketch() {
-            self.choose_sketch_item(document, entity_prefix(sketch), instance, true);
+            let key = format!("{}{instance}", entity_prefix(sketch));
+            self.choose_sketch_item(document, key, true);
         }
     }
 
-    fn choose_sketch_item(&mut self, document: DocumentId, prefix: String, id: u64, extend: bool) {
-        let reference_key = format!("{prefix}{id}");
+    pub(crate) fn choose_sketch_item(
+        &mut self,
+        document: DocumentId,
+        reference_key: String,
+        extend: bool,
+    ) {
         let item = SelectionItem {
             document,
             kind: SelectionKind::SketchEntity,
@@ -408,31 +417,6 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
-    /// The line in the open sketch whose midpoint is within `radius` (cm) of `point`, nearest first.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// assert_eq!(
-    ///     Workspace::new(MemoryDocumentFiles::default()).sketch_midpoint_entity_near([0.0, 0.0], 0.1),
-    ///     None
-    /// );
-    /// ```
-    pub fn sketch_midpoint_entity_near(&self, point: [f64; 2], radius: f64) -> Option<u64> {
-        let sketch = self.edited_geometry()?;
-        sketch
-            .lines()
-            .iter()
-            .filter_map(|line| {
-                let a = sketch.point(line.endpoints[0]).ok()?.position;
-                let b = sketch.point(line.endpoints[1]).ok()?.position;
-                let dist = (point[0] - (a[0] + b[0]) * 0.5).hypot(point[1] - (a[1] + b[1]) * 0.5);
-                (dist <= radius).then_some((dist, line.id.0))
-            })
-            .min_by(|(d1, _), (d2, _)| d1.total_cmp(d2))
-            .map(|(_, id)| id)
-    }
-
     /// A new shape is construction geometry while the construction format is on.
     ///
     /// # Example
@@ -480,13 +464,17 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
+pub(crate) fn sketch_prefix(sketch: DocumentSketchId) -> String {
+    format!("sketch:{}/", sketch.0)
+}
+
 pub(crate) fn entity_prefix(sketch: DocumentSketchId) -> String {
-    format!("sketch:{}/entity/", sketch.0)
+    format!("{}entity/", sketch_prefix(sketch))
 }
 
 /// Dimensions and relations have one number range in a sketch.
 fn constraint_prefix(sketch: DocumentSketchId) -> String {
-    format!("sketch:{}/constraint/", sketch.0)
+    format!("{}constraint/", sketch_prefix(sketch))
 }
 
 fn has_constraint(sketch: &Sketch2D, id: u64) -> bool {

@@ -7,6 +7,7 @@ mod dimension;
 mod handle_place;
 mod insertion;
 mod owner;
+mod part;
 mod polygon;
 mod storage;
 mod variables;

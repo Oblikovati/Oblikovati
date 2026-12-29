@@ -6,7 +6,7 @@
 use super::{DesktopRuntime, part_panels::bounds_contain};
 use oblikovati_api::types::SketchEntityKind;
 use oblikovati_command_core::PanelValue;
-use oblikovati_foundation::DocumentId;
+use oblikovati_foundation::{DocumentId, SketchLocalEntityId as SketchEntityId};
 use oblikovati_gui::{
     GuiCommandState, GuiConstraintGlyph, GuiPickCueChoice, GuiShellAction, GuiSketchPickCue,
     GuiViewportMenuRow,
@@ -21,6 +21,8 @@ enum PickedItem {
     Entity(u64),
     /// A dimension or a relation.
     Constraint(u64),
+    /// A segment of a control polygon or a tangent handle, as its spline and its number.
+    SplinePart((SketchEntityId, usize)),
 }
 
 pub(super) struct SketchPick {
@@ -47,7 +49,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         midpoint: Option<u64>,
         entities: &NearEntities,
     ) {
-        let items = self.collect_sketch_pick_items(pixel, midpoint, entities);
+        let mut items = self.collect_sketch_pick_items(pixel, midpoint, entities);
+        items.extend(self.spline_part_items(pixel));
         self.frame.sketch_pick = self.document_state().map(|state| SketchPick {
             state,
             pixel,
@@ -60,7 +63,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// menu is then for the selection that is already there.
     pub(super) fn note_menu_pick(&mut self, pixel: [i32; 2], point: [f64; 2], radius: f64) {
         let near = self.workspace.sketch_entities_near(point, radius);
-        if !near.is_empty() {
+        let parts = self.workspace.spline_parts_near(point, radius);
+        if !near.is_empty() || !parts.is_empty() {
             self.note_sketch_pick(pixel, &near);
         }
     }
@@ -103,6 +107,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         items.extend(beside);
         items.extend(curves.map(entity));
         items
+    }
+
+    /// The segments and the handles come last, because they are only helps for their curve. A tool
+    /// cannot use them.
+    fn spline_part_items(&mut self, pixel: [i32; 2]) -> Vec<(PickedItem, String)> {
+        let place = match self.active_sketch_tool() {
+            Some(_) => None,
+            None => self.sketch_position(pixel).ok(),
+        };
+        let Some((point, radius)) = place else {
+            return Vec::new();
+        };
+        let sketch = self.open_sketch_name();
+        let parts = self.workspace.spline_parts_near(point, radius).into_iter();
+        let row = |part: (SketchEntityId, usize)| {
+            let word = match self.workspace.is_spline_handle(part) {
+                true => "Spline",
+                false => "Curve",
+            };
+            (PickedItem::SplinePart(part), format!("{word} ({sketch})"))
+        };
+        parts.map(row).collect()
     }
 
     /// The labels and marks that cover `pixel`, and the marks of the points at `pixel`.
@@ -160,9 +186,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn selected_candidate(&self, pick: &SketchPick) -> Option<usize> {
         let entities = self.workspace.selected_sketch_entities();
         let constraints = self.workspace.selected_sketch_constraints();
-        let selected = match (entities.as_slice(), constraints.as_slice()) {
-            ([entity], []) => PickedItem::Entity(*entity),
-            ([], [constraint]) => PickedItem::Constraint(*constraint),
+        let parts = self.workspace.selected_spline_parts();
+        let selected = match (&entities[..], &constraints[..], &parts[..]) {
+            ([entity], [], []) => PickedItem::Entity(*entity),
+            ([], [constraint], []) => PickedItem::Constraint(*constraint),
+            ([], [], [part]) => PickedItem::SplinePart(*part),
             _ => return None,
         };
         pick.items.iter().position(|(item, _)| *item == selected)
@@ -245,6 +273,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match item {
             PickedItem::Entity(id) => self.workspace.select_sketch_entity(id, false),
             PickedItem::Constraint(id) => self.workspace.select_sketch_constraint(id, false),
+            PickedItem::SplinePart(part) => self.workspace.select_spline_part(part, false),
         };
         self.set_pick_list_open(false);
         self.report_sketch_selection();
@@ -331,7 +360,6 @@ fn entity_word(kind: &SketchEntityKind) -> &'static str {
         "ellipse" | "ellipticalArc" => "Ellipse",
         "text" => "Text",
         "image" => "Image",
-        other if other.to_ascii_lowercase().contains("spline") => "Spline",
         _ => "Curve",
     }
 }
