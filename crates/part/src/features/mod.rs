@@ -143,6 +143,8 @@ mod extrude_direction_tests;
 #[cfg(test)]
 mod extrude_ends_tests;
 #[cfg(test)]
+mod extrude_scope_tests;
+#[cfg(test)]
 mod extrude_side_tests;
 #[cfg(test)]
 mod finish_mark_tests;
