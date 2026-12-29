@@ -8,7 +8,8 @@ mod pick;
 mod shared;
 mod shared_asserts;
 
-pub(crate) use format_text_group::typed_point_returned;
+pub(crate) use format_text_group::{curve_format, typed_point_returned};
+pub(crate) use pick::pixel_has_selection_color;
 pub(crate) use primitives_group::{
     point_2d_clear_selection, point_2d_right_click_center_point, point_2d_select_center_point,
     start_line_at_junction,
@@ -19,6 +20,12 @@ pub(crate) use splines_ellipse_group::cv_planar;
 /// Choose the second `Curve` candidate in the open 2D sketch `Select Other` list.
 pub(crate) fn choose_second_curve_candidate(world: &mut crate::world::BddWorld) {
     pick::choose_candidate(world, "Curve", 1);
+}
+
+/// An open menu, or the cue of the last click, covers the pixel `at` of the window.
+pub(crate) fn menu_covers(world: &crate::world::BddWorld, at: [i16; 2]) -> bool {
+    use splines_ellipse_group::ellipse_pick::{covered_areas, is_covered};
+    is_covered(&covered_areas(world), at)
 }
 
 /// Right-click a free place of the 2D sketch: below its spline, if it has one.

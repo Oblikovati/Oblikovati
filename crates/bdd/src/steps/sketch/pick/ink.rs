@@ -23,8 +23,17 @@ pub(in crate::steps::sketch) fn has_selection_color(
     at: [f64; 2],
     chosen: bool,
 ) {
+    let pixel = pixel_at(world, at);
+    pixel_has_selection_color(world, pixel, chosen);
+}
+
+/// The view shows the pixel `at` of the window in the color of the selection, or in another one.
+///
+/// # Example
+/// `pick::pixel_has_selection_color(world, [400, 300], true)`
+pub(crate) fn pixel_has_selection_color(world: &mut BddWorld, at: [i16; 2], chosen: bool) {
     let wanted = selection_color(world);
-    let [x, y] = pixel_at(world, at);
+    let [x, y] = at;
     let place = [x - REACH, y - REACH, 2 * REACH + 1, 2 * REACH + 1];
     let mut seen = Vec::new();
     let settled = wait_for(INK_TIME, || {
@@ -34,7 +43,7 @@ pub(in crate::steps::sketch) fn has_selection_color(
     });
     assert!(
         settled.is_some(),
-        "place {at:?}: expected selection color {wanted:?} = {chosen}, got {seen:?}"
+        "pixel {at:?}: expected selection color {wanted:?} = {chosen}, got {seen:?}"
     );
 }
 

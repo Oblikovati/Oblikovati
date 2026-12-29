@@ -26,6 +26,7 @@ pub(super) use glyph::{
     click_same_glyph, hide_glyph, right_click_glyph,
 };
 pub(super) use ink::has_selection_color;
+pub(crate) use ink::pixel_has_selection_color;
 pub(super) use seed::{
     seed_crossed_rectangle, seed_dimensioned_arc, seed_rectangle, seed_rectangle_and_circle,
     seed_separate_line,

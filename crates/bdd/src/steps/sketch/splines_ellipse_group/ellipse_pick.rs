@@ -140,7 +140,7 @@ pub(super) fn curve_is_blue(world: &mut BddWorld, blue: bool) {
 
 /// The areas of an open menu and of the cue of the last click. The picture does not show the curves
 /// there.
-pub(super) fn covered_areas(world: &BddWorld) -> Vec<[i16; 4]> {
+pub(in crate::steps::sketch) fn covered_areas(world: &BddWorld) -> Vec<[i16; 4]> {
     let nodes = world.query_widgets().expect("query widgets");
     let covers = nodes.iter().filter(|node| covers_curves(node));
     covers.filter_map(|node| node.bounds).collect()
