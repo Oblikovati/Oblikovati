@@ -63,6 +63,32 @@ impl SketchTangentArc {
     }
 }
 
+/// True when `point` is (or coincides with) an endpoint of a line or arc in `sketch`.
+pub(crate) fn has_tangent_arc_start(sketch: &Sketch2D, point: SketchEntityId) -> bool {
+    curve_that_ends_at(sketch, point).is_ok()
+}
+
+/// True when `start` and `end` define a non-degenerate tangent arc continuing a curve in `sketch`.
+pub(crate) fn can_commit_tangent_arc(
+    sketch: &Sketch2D,
+    start: SketchEntityId,
+    end: SketchPointInput,
+) -> bool {
+    let Ok((source, start_id)) = curve_that_ends_at(sketch, start) else {
+        return false;
+    };
+    let Ok(start_pos) = sketch.point(start_id).map(|p| p.position) else {
+        return false;
+    };
+    let Ok(end_pos) = resolve_point_input(sketch, end) else {
+        return false;
+    };
+    let Ok(along) = leaving_direction(sketch, source, start_id) else {
+        return false;
+    };
+    tangent_circle(start_pos, along, end_pos).is_ok()
+}
+
 fn resolve_point_input(
     sketch: &Sketch2D,
     input: SketchPointInput,

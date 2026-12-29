@@ -273,3 +273,54 @@ fn horizontal_and_vertical_point_pair_anchor_second_point_and_preserve_undo_dist
         ));
     }
 }
+
+#[test]
+fn tangent_arc_snaps_to_endpoints_and_refuses_invalid_picks() {
+    let slice = SketchToolSlice::new(SketchToolKind::TangentArc);
+    assert!(slice.draws_geometry());
+    assert!(SketchToolSlice::new(SketchToolKind::Spline).draws_geometry());
+    assert!(SketchToolSlice::new(SketchToolKind::SplineControlVertex).draws_geometry());
+
+    let (sketch, _) = corner_sketch();
+    let sheet = ParameterSheet::new(Default::default());
+    let empty = BTreeMap::new();
+
+    // Empty canvas pick is refused as step 0 (must be a curve endpoint).
+    assert_eq!(
+        slice.check_pick(&empty, &ToolPick::Point2D([5.0, 5.0]), &sketch, &sheet),
+        SketchPickCheck::Refused {
+            field: None,
+            reason: None,
+        }
+    );
+    // Curve endpoint #2 fits as step 0.
+    let start_pick = ToolPick::Entity {
+        id: "2@2 cm,0 cm".into(),
+        role: "point".into(),
+    };
+    assert_eq!(
+        slice.check_pick(&empty, &start_pick, &sketch, &sheet),
+        SketchPickCheck::Fits
+    );
+
+    // Same-point or collinear end pick is refused as step 1; off-axis end fits.
+    let with_start = BTreeMap::from([("points".into(), PanelValue::Selection(vec!["#2".into()]))]);
+    assert_eq!(
+        slice.check_pick(&with_start, &start_pick, &sketch, &sheet),
+        SketchPickCheck::Refused {
+            field: None,
+            reason: None,
+        }
+    );
+    assert_eq!(
+        slice.check_pick(&with_start, &ToolPick::Point2D([3.0, 0.0]), &sketch, &sheet),
+        SketchPickCheck::Refused {
+            field: None,
+            reason: None,
+        }
+    );
+    assert_eq!(
+        slice.check_pick(&with_start, &ToolPick::Point2D([3.0, 1.0]), &sketch, &sheet),
+        SketchPickCheck::Fits
+    );
+}
