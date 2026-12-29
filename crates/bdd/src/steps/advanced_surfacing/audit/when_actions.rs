@@ -364,6 +364,9 @@ fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if try_when_display_layer(world, &step.value) {
+        return;
+    }
     if step.value.ends_with("create a new layer") {
         create_next_numbered_layer(world);
     }

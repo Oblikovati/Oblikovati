@@ -213,7 +213,10 @@ fn given_audit_group_6(world: &mut BddWorld) {
     a committed tubular offset along a closed curve with Trim Type Automatic and Periodic on|\
     a committed tubular offset along a free curve with one intersecting surface picked after the curve\
     )$")]
-fn given_audit_group_7(world: &mut BddWorld) {
+fn given_audit_group_7(world: &mut BddWorld, step: &Step) {
+    if try_given_display_layer(world, &step.value) {
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf7");
 }
 
