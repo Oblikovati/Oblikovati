@@ -348,11 +348,40 @@ fn interpolation_spline_curve_and_fit_point_context_menus_expose_and_apply_splin
     rt.start_command("Sketch.Spline.ControlVertex")
         .expect("start CV spline");
     assert_eq!(rt.status_message(), "Select first point");
-    let create_rows = rt.spline_create_rows();
+    let create_rows = rt.snap_control_rows();
     assert!(create_rows.iter().any(|r| r.label == "Point Snaps"));
     assert!(
         create_rows
             .iter()
             .any(|r| r.label == "Autoproject" && r.checked)
+    );
+}
+
+/// Insert-block-06: the menu of the placement has the snap controls, and the placement goes on.
+#[test]
+fn place_block_has_the_menu_with_the_snap_controls() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.PlaceBlock").expect("place block");
+    let at = pixel(&rt, [1.0, 1.0]);
+    right_click(&mut rt, at);
+    let shown = rows(&rt);
+    let row = |label: &str| shown.iter().find(|row| row.label == label);
+    assert!(
+        row("Point Snaps").is_some_and(|row| row.enabled),
+        "{shown:?}"
+    );
+    assert!(
+        row("Autoproject").is_some_and(|row| row.checked),
+        "{shown:?}"
+    );
+    choose(&mut rt, "Autoproject");
+    right_click(&mut rt, at);
+    let after = rows(&rt);
+    let autoproject = after.iter().find(|row| row.label == "Autoproject");
+    assert!(autoproject.is_some_and(|row| !row.checked), "{after:?}");
+    assert_eq!(
+        rt.active_sketch_tool().as_deref(),
+        Some("Sketch.PlaceBlock")
     );
 }

@@ -4,6 +4,7 @@
 
 use super::{
     DesktopRuntime, marking_menu::OpenMenu, shell_actions::sketch_spline_menu::SPLINE_INSERT,
+    spline_notice::draws_spline,
 };
 use oblikovati_api::types::SKETCH_ENVIRONMENT;
 use oblikovati_api::wire::{
@@ -24,7 +25,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.open_measure_menu(position)
             || self.open_line_menu(position)
             || self.open_trim_menu(position)
-            || self.open_spline_create_menu(position)
+            || self.open_snap_menu(position)
             || self.open_spline_insert_menu(position)
             || !self.marks_take_the_mouse()
         {
@@ -112,22 +113,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    pub(super) fn spline_tool_is_active(&self) -> bool {
-        matches!(
-            self.active_sketch_tool().as_deref(),
-            Some("Sketch.Spline" | "Sketch.Spline.ControlVertex")
-        )
+    /// The active command places geometry with snaps, and its menu controls them.
+    pub(super) fn has_snap_menu(&self) -> bool {
+        let tool = self.active_sketch_tool();
+        tool.is_some_and(|tool| draws_spline(&tool) || tool == "Sketch.PlaceBlock")
     }
 
-    fn open_spline_create_menu(&mut self, position: [i32; 2]) -> bool {
-        if !self.spline_tool_is_active() || self.pixel_is_over_ui(position) {
+    fn open_snap_menu(&mut self, position: [i32; 2]) -> bool {
+        if !self.has_snap_menu() || self.pixel_is_over_ui(position) {
             return false;
         }
-        self.frame.viewport_menu.show(OpenMenu::SplineCreate, None);
+        self.frame.viewport_menu.show(OpenMenu::SnapControls, None);
         true
     }
 
-    pub(super) fn spline_create_rows(&self) -> Vec<GuiViewportMenuRow> {
+    pub(super) fn snap_control_rows(&self) -> Vec<GuiViewportMenuRow> {
         let autoproject = !self.frame.sketch_input.autoproject_disabled;
         vec![
             row("Point Snaps", GuiShellAction::Command("Sketch.Options")),

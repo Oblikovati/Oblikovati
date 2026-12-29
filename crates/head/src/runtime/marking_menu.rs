@@ -30,8 +30,8 @@ pub(super) enum OpenMenu {
     Line,
     /// The controls of the active Trim, Extend, or Split command.
     Trim,
-    /// The controls of the active 2D Spline creation command.
-    SplineCreate,
+    /// The snap controls of an active command that places geometry: a 2D spline or a block.
+    SnapControls,
     /// The controls of the command that adds points to a spline.
     SplineInsert,
     Assembly,
@@ -132,8 +132,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             OpenMenu::Trim if self.trim_tool_is_active() => {
                 Some(self.menu_of(cancel_sectors("Cancel (ESC)"), self.trim_rows()))
             }
-            OpenMenu::SplineCreate if self.spline_tool_is_active() => {
-                Some(self.menu_of(cancel_sectors("Cancel (ESC)"), self.spline_create_rows()))
+            OpenMenu::SnapControls if self.has_snap_menu() => {
+                Some(self.menu_of(cancel_sectors("Cancel (ESC)"), self.snap_control_rows()))
             }
             OpenMenu::SplineInsert if self.spline_insert_is_active() => {
                 Some(self.menu_of(cancel_sectors("Cancel Esc"), Vec::new()))
