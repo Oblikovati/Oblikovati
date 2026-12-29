@@ -117,6 +117,7 @@ pub(super) fn needs_audit_roundtrip(world: &BddWorld, step: &str) -> bool {
                     | "HiddenCPlane23"
                     | "TranslatedGroup22"
                     | "InstancePair21"
+                    | "BlendPtsVis21"
             )
         });
     }
