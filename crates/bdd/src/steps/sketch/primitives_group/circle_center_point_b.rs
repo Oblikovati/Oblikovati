@@ -65,7 +65,37 @@ fn circles_unselected(world: &mut BddWorld) {
 
 #[then("both circle perimeters remain in their unselected color")]
 fn both_perimeters_unselected(world: &mut BddWorld) {
-    arc_pick::no_curve_is_selected(world);
+    pick::chooser_closed(world);
+    let circle_ids: Vec<u64> = active_sketch_entities(world)
+        .into_iter()
+        .filter(|row| row.kind == "circle")
+        .map(|row| row.id)
+        .collect();
+    assert!(
+        circle_ids.len() >= 2,
+        "expected at least 2 circles in sketch, got {circle_ids:?}"
+    );
+    let selected_ids: Vec<u64> = world
+        .client()
+        .expect("wire client")
+        .model()
+        .selection()
+        .expect("model.selection")
+        .refs
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|key| {
+            key.rsplit(|c: char| !c.is_ascii_digit())
+                .next()
+                .and_then(|digits| digits.parse().ok())
+        })
+        .collect();
+    for cid in &circle_ids {
+        assert!(
+            !selected_ids.contains(cid),
+            "circle {cid} should remain unselected, got selected {selected_ids:?}"
+        );
+    }
 }
 
 #[when("the user clicks the circle perimeter and right-clicks empty sketch space")]
