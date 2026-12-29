@@ -2,16 +2,18 @@
 //! Rebuild and smooth surface steps (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_features_healthy_min, assert_undo_state,
+    assert_bodies_finite, assert_feature_healthy, assert_features_healthy_min, assert_undo_state,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    ensure_part_doc, ensure_surface_patch, ensure_undoable_surface_edit, rebuild_live_document,
+    ensure_surface_patch, ensure_undoable_surface_edit, rebuild_live_document,
     set_viewport_orientation, undo_live_transaction,
 };
+use crate::steps::advanced_surfacing::shared::{add_named_feature, list_model_features};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
+use serde_json::json;
 
 #[given("Rebuild Surface is active with Rebuild Type Rebuild")]
 fn given_rebuild_surface_active(world: &mut BddWorld) {
@@ -52,19 +54,47 @@ fn then_all_control_point_weights_equal_1(world: &mut BddWorld) {
 
 #[given("Reduce Spans with Tolerance 0.01")]
 fn given_reduce_spans_tol_001(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "RebuildBase");
 }
 
 #[when("I rebuild a surface")]
 fn when_rebuild_a_surface(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    let base_id = list_model_features(world)
+        .iter()
+        .rev()
+        .find(|f| f.name == "RebuildBase")
+        .unwrap_or_else(|| panic!("expected RebuildBase in model.tree before rebuildSurface"))
+        .id;
+    add_named_feature(
+        world,
+        "rebuildSurface",
+        json!({
+            "targetFeatureId": base_id,
+            "degreeU": 3,
+            "degreeV": 3,
+            "spansU": 2,
+            "spansV": 2,
+            "nonRational": false,
+            "maxDeviation": "0.01 mm"
+        }),
+        "RebuildTol001",
+    );
+    world
+        .right_click_widget("RebuildTol001")
+        .expect("right-click RebuildTol001 in Model Browser");
+    world
+        .click_widget("Edit Feature")
+        .expect("click Edit Feature on RebuildTol001");
 }
 
 #[then("a Max Deviation value of at most 0.01 mm is shown")]
 fn then_max_deviation_at_most_001_mm(world: &mut BddWorld) {
+    assert_feature_healthy(world, "RebuildTol001");
+    assert_bodies_finite(world, 1);
+    let shown_mm = expect::number_in_field(world, "Maximum Deviation (0 = No Limit)");
     assert!(
-        expect::number_in_field(world, "Max Deviation") <= 0.01,
-        "expected Max Deviation <= 0.01 mm"
+        shown_mm <= 0.01 + 1e-6,
+        "expected Maximum Deviation <= 0.01 mm, got {shown_mm} mm"
     );
 }
 
