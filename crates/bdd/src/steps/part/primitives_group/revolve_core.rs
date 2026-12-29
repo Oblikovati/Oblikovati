@@ -4,12 +4,14 @@
 use crate::{
     steps::{
         camera_view::Space,
+        drawing::frame_probe::red_pixels_of_widget,
         expect,
         part::{panel, preview_view, solid_pick},
     },
+    wait::wait_for,
     world::BddWorld,
 };
-use std::f64::consts::PI;
+use std::{f64::consts::PI, time::Duration};
 
 pub(super) const COMMAND: &str = "Create.Revolve";
 pub(super) const TITLE: &str = "Revolve";
@@ -78,7 +80,14 @@ pub(super) fn preview_changed(world: &mut BddWorld) {
 /// The panel names the angle that it cannot use, and does not accept it.
 pub(super) fn angle_refused(world: &mut BddWorld) {
     expect::text_shown(world, &["Out of Range"]);
-    expect::red_text(world, ANGLE);
+    panel::reveal(world, ANGLE);
+    let red = wait_for(Duration::from_secs(5), || {
+        (red_pixels_of_widget(world, ANGLE) > 0).then_some(())
+    });
+    assert!(
+        red.is_some(),
+        "field {ANGLE:?}: expected red text, got no red pixel"
+    );
     expect::widget_enabled(world, &["OK"], false);
 }
 

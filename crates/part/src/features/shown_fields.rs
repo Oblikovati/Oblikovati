@@ -173,8 +173,13 @@ fn emboss_shows(field: &str, shown: Shown<'_>) -> bool {
 }
 
 fn swept_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
+    let to_extent = command == revolve::COMMAND && shown.choice("extent", "Angle") == "To";
     match (command, field) {
-        (revolve::COMMAND, "angle2") => shown.choice("direction", "") == revolve::ASYMMETRIC,
+        (revolve::COMMAND, "from" | "to_face") => to_extent,
+        (revolve::COMMAND, "direction" | "angle" | "full") => !to_extent,
+        (revolve::COMMAND, "angle2") => {
+            !to_extent && shown.choice("direction", "") == revolve::ASYMMETRIC
+        }
         (sweep::COMMAND, "taper" | "twist") => shown.choice("orientation", "") != sweep::FIXED,
         (_, "boolean") => !shown.is_on("surface"),
         _ => true,
@@ -223,6 +228,7 @@ pub(crate) fn refusal(
         "Modify.CopyObject" => copy_object_refusal(field, values),
         "Surface.Extend" => extend_refusal(field, values),
         "Surface.RuledSurface" => ruled_refusal(field, values),
+        revolve::COMMAND => revolve_refusal(field, values),
         thicken_offset::COMMAND => thicken_refusal(field, values),
         _ => None,
     }
@@ -258,6 +264,12 @@ fn ruled_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
     let sweep = Shown(values).choice("type", "Normal") == "Sweep";
     (field == "direction" && sweep && missing_selection("direction", values))
         .then(|| "select a sweep direction".into())
+}
+
+fn revolve_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
+    let to_extent = Shown(values).choice("extent", "Angle") == "To";
+    (field == "to_face" && to_extent && missing_selection("to_face", values))
+        .then(|| "select a termination face".into())
 }
 
 /// A line with a computed size, and the field above it.

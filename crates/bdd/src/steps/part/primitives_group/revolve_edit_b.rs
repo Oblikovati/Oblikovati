@@ -105,8 +105,8 @@ fn asymmetric_and_angles_retained(world: &mut BddWorld) {
 
 #[then("4 Curves and 1 Axis remain selected")]
 fn four_curves_and_one_axis_remain(world: &mut BddWorld) {
-    expect::field_value(world, "Profile", "1/1");
-    expect::field_value(world, "Axis", "1/1");
+    panel::field_holds(world, "Profile", "1/1");
+    panel::field_holds(world, "Axis", "1/1");
 }
 
 /// The application has no separate switch for a full turn: the user types another angle.

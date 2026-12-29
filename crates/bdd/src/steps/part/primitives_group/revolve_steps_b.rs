@@ -39,7 +39,7 @@ fn full_360_and_first_direction_shown(world: &mut BddWorld) {
 #[given("the rectangular profile and its long edge at Y=0 are selected with the full-turn setting")]
 fn profile_and_axis_full_turn(world: &mut BddWorld) {
     select_axis(world);
-    expect::field_value(world, ANGLE, "360 deg");
+    panel::field_holds(world, ANGLE, "360 deg");
 }
 
 #[then("Revolution1 and Solid Bodies(1) appear with a cylinder")]
