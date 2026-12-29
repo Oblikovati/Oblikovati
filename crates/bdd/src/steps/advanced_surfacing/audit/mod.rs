@@ -15,7 +15,6 @@ mod surfacing_eval;
 mod then_features;
 mod then_locators;
 mod then_scene;
-mod unsupported;
 mod verify;
 mod when_actions;
 mod win_editors;

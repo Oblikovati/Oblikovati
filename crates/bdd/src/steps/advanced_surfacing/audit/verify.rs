@@ -11,13 +11,11 @@ use super::collections::{
     assert_surface_membership, assert_surfaces_kept_layers, assert_three_surfaces_no_group,
 };
 use super::display_layers::try_assert_display_layer;
-use super::unsupported::refuse_unsupported;
 use crate::{
     steps::{
         advanced_surfacing::{
             assertions::{
-                assert_bodies_finite, assert_collections_state, assert_feature_healthy,
-                assert_no_bodies, assert_views_min,
+                assert_bodies_finite, assert_feature_healthy, assert_no_bodies,
             },
             domain_checks::{
                 assert_feature_scalar_cm, assert_freeform_box_cage_intact,
@@ -159,25 +157,8 @@ pub(super) fn create_next_numbered_layer(world: &mut BddWorld) {
         .expect("collections.create(next numbered layer)");
 }
 
-fn all_quoted_present_in_model_or_collections(world: &BddWorld, quoted: &[&str]) -> bool {
-    let cols = world
-        .client()
-        .expect("wire client")
-        .collections()
-        .list(&EmptyObject::default())
-        .expect("collections.list")
-        .collections
-        .unwrap_or_default();
-    let feats = list_model_features(world);
-    quoted.iter().all(|q| {
-        cols.iter().any(|c| c.name.eq_ignore_ascii_case(q))
-            || feats.iter().any(|f| f.name.eq_ignore_ascii_case(q))
-    })
-}
-
 /// Verify a saved-document feature option or Edit Feature readback step against live UI/model state.
 pub(super) fn assert_audit_feature_readback(world: &mut BddWorld, step: &str) {
-    refuse_unsupported(step);
     if try_assert_display_layer(world, step) {
         return;
     }
@@ -267,23 +248,11 @@ pub(super) fn assert_audit_feature_readback(world: &mut BddWorld, step: &str) {
         assert_freeform_other_edges_smooth(world, [0, 1]);
         return;
     }
-    let quoted = quoted_literals(step);
-    if !quoted.is_empty() {
-        if !all_quoted_present_in_model_or_collections(world, &quoted) {
-            expect::text_shown(world, &quoted);
-        }
-        return;
-    }
-    if step.contains("Edit Feature") || step.contains(" shows ") {
-        expect::dialog_open(world, true);
-        return;
-    }
     expect::not_implemented(step);
 }
 
 /// Verify a saved-document locator, curve, or folder audit step against live UI/model state.
 pub(super) fn assert_audit_locator_state(world: &mut BddWorld, step: &str) {
-    refuse_unsupported(step);
     if try_assert_display_layer(world, step) {
         return;
     }
@@ -418,13 +387,6 @@ pub(super) fn assert_audit_locator_state(world: &mut BddWorld, step: &str) {
         }
         _ => {}
     }
-    let quoted = quoted_literals(step);
-    if !quoted.is_empty() {
-        if !all_quoted_present_in_model_or_collections(world, &quoted) {
-            expect::text_shown(world, &quoted);
-        }
-        return;
-    }
     if step == "no surface is created or changed" {
         assert_no_surface_bodies(world);
         return;
@@ -433,16 +395,11 @@ pub(super) fn assert_audit_locator_state(world: &mut BddWorld, step: &str) {
         assert_no_bodies(world);
         return;
     }
-    if step.contains("symmetry plane") {
-        assert_collections_state(world, 1, None);
-        return;
-    }
     expect::not_implemented(step);
 }
 
 /// Verify a saved-document scene, rebuild, or tolerance audit step against live UI/model state.
 pub(super) fn assert_audit_scene_state(world: &BddWorld, step: &str) {
-    refuse_unsupported(step);
     if try_assert_display_layer(world, step) {
         return;
     }
@@ -466,15 +423,7 @@ pub(super) fn assert_audit_scene_state(world: &BddWorld, step: &str) {
         assert_hood_contains_panel_lh(world);
         return;
     }
-    let quoted = quoted_literals(step);
-    if !quoted.is_empty() {
-        if !all_quoted_present_in_model_or_collections(world, &quoted) {
-            expect::text_shown(world, &quoted);
-        }
-        return;
-    }
-    assert_views_min(world, 1);
-    assert_bodies_finite(world, 1);
+    expect::not_implemented(step);
 }
 
 #[cfg(test)]
