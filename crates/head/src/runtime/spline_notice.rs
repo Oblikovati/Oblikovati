@@ -34,6 +34,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.restart_sketch_tool(command, Some(self.kept_sizes()));
         self.shell.close_property_panel();
+        self.status_message = self.resting_status();
         self.frame.scene_dirty = true;
         self.frame.sheet_notice = Some(GuiSheetNotice {
             title: "Create Spline",

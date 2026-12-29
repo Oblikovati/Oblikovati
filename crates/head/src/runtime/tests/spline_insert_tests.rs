@@ -133,6 +133,7 @@ fn enter_after_one_point_tells_the_cause_and_asks_for_the_first_point_again() {
         let notice = rt.frame.sheet_notice.as_ref().expect("message");
         assert_eq!((notice.title, notice.answer), ("Create Spline", "Cancel"));
         assert!(notice.text.contains("at least two points"));
+        assert_eq!(rt.status_message(), "Select first point", "{command}");
         rt.handle_shell_action(&GuiShellAction::CloseSheetNotice);
         assert_eq!(rt.status_message(), "Select first point", "{command}");
         assert!(rt.sketch_picks("points").is_empty(), "{command}");
