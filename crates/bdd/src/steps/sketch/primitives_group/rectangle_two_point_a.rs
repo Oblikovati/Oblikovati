@@ -128,7 +128,7 @@ fn rectangle_and_both_annotations_return(world: &mut BddWorld) {
 
 #[when("the user open Measure and select its vertical edge away from endpoints")]
 fn open_measure_and_select_its_vertical_edge(world: &mut BddWorld) {
-    rect_measure::measure_vertical(world);
+    rect_measure::measure_axis(world, 1);
 }
 
 #[then("Selection 1 is a Curve with Length 10.000 mm")]
@@ -139,7 +139,7 @@ fn selection_1_is_a_curve_with_length(world: &mut BddWorld) {
 #[when("the user click empty canvas and select its horizontal edge away from endpoints")]
 fn click_empty_canvas_and_select_its_horizontal(world: &mut BddWorld) {
     rect_measure::clear_with_canvas(world);
-    rect_measure::measure_horizontal(world);
+    rect_measure::measure_axis(world, 0);
 }
 
 #[then("Selection 1 is a Curve with Length 6.000 mm")]
