@@ -225,11 +225,27 @@ fn shown_mode_inputs(kind: &DirectEditOperationKind) -> InitialPanelValues {
             panel_map([("axis", axis), ("distance", distance)])
         }
         K::Size { offset, .. } => panel_map([("distance", expr_val(*offset, "cm"))]),
-        K::Rotate { coordinate, origin, axis, angle_deg, .. } => {
-            shown_rotate_inputs(*coordinate, *origin, *axis, *angle_deg)
-        }
-        K::Scale { mode, uniform, factors, .. } => shown_scale_inputs(*mode, *uniform, *factors),
+        K::Rotate { .. } | K::Scale { .. } => shown_rotate_or_scale(kind),
         K::Delete { .. } => InitialPanelValues::new(),
+    }
+}
+
+fn shown_rotate_or_scale(kind: &DirectEditOperationKind) -> InitialPanelValues {
+    match kind {
+        DirectEditOperationKind::Rotate {
+            coordinate,
+            origin,
+            axis,
+            angle_deg,
+            ..
+        } => shown_rotate_inputs(*coordinate, *origin, *axis, *angle_deg),
+        DirectEditOperationKind::Scale {
+            mode,
+            uniform,
+            factors,
+            ..
+        } => shown_scale_inputs(*mode, *uniform, *factors),
+        _ => InitialPanelValues::new(),
     }
 }
 

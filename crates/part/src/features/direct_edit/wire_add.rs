@@ -9,6 +9,7 @@ use crate::{
         DirectEditOperationKind, DirectEditScaleMode, DirectEditSelectionFilter,
     },
     features::{
+        arg_schema::{ArgTable, NO_ARGS},
         feature_args::{contract_args, require_unused, vector_arg},
         selection::face_selection,
         spec::prelude::*,
@@ -20,6 +21,26 @@ use crate::{
 use oblikovati_api::wire::featureargs::DirectEdit;
 
 type Faces = Vec<Vec<u8>>;
+
+pub(crate) const ARGS: ArgTable = ArgTable {
+    integer: &["bodyIndex"],
+    number: &["scale", "scaleX", "scaleY", "scaleZ"],
+    text: &["distance", "angle", "bodyKey"],
+    list: &[
+        "faceRefs",
+        "translation",
+        "direction",
+        "axisPoint",
+        "axisDir",
+        "base",
+    ],
+    choice: &[
+        ("operation", &["move", "size", "rotate", "delete", "scale"]),
+        ("scaleMode", &["uniform", "non-uniform"]),
+        ("coordinate", &["local", "world"]),
+    ],
+    ..NO_ARGS
+};
 
 /// The value arguments, and the operations that use each.
 const VALUES: &[(&str, &[&str])] = &[
@@ -95,6 +116,21 @@ fn size_by(
     Ok(DirectEditOperationKind::Size { faces, offset })
 }
 
+fn check_face_count(mode: &str, count: usize) -> Result<(), DomainError> {
+    let subj = format!("directEdit {mode} with {count} faces");
+    let uses_faces = matches!(mode, "delete" | "move" | "size" | "rotate");
+    if uses_faces && count == 0 && !matches!(mode, "move" | "rotate") {
+        return Err(wire_err(subj, "at least one face"));
+    }
+    if !uses_faces && count > 0 {
+        return Err(wire_err(
+            subj,
+            "no faces; only move, size, rotate, and delete use faces",
+        ));
+    }
+    Ok(())
+}
+
 fn target(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -102,18 +138,11 @@ fn target(
     args: &DirectEdit,
 ) -> Result<(Vec<u8>, Faces), DomainError> {
     let faces = decode_wire_refs(args.face_refs.as_deref(), "directEdit faceRefs")?;
-    let mode = args.operation.trim();
-    let subj = format!("directEdit {mode} with {} faces", faces.len());
-    match (matches!(mode, "delete" | "move" | "size" | "rotate"), faces.is_empty()) {
-        (true, true) if !matches!(mode, "move" | "rotate") => Err(wire_err(subj, "at least one face")),
-        (true, false) => face_selection(&eval.evaluate(doc)?, faces, None, "directEdit")
-            .map(|p| (p.body, p.keys)),
-        (_, true) => resolve_solid_target_body(doc, eval, v, "directEdit body").map(|b| (b, faces)),
-        (false, false) => Err(wire_err(
-            subj,
-            "no faces; only move, size, rotate, and delete use faces",
-        )),
+    check_face_count(args.operation.trim(), faces.len())?;
+    if faces.is_empty() {
+        return resolve_solid_target_body(doc, eval, v, "directEdit body").map(|b| (b, faces));
     }
+    face_selection(&eval.evaluate(doc)?, faces, None, "directEdit").map(|p| (p.body, p.keys))
 }
 
 fn move_by(
@@ -174,6 +203,13 @@ fn coordinate_mode(v: &Value) -> DirectEditCoordinateMode {
     }
 }
 
+fn selection_filter(faces: &[Vec<u8>]) -> DirectEditSelectionFilter {
+    match faces.is_empty() {
+        true => DirectEditSelectionFilter::Solids,
+        false => DirectEditSelectionFilter::Faces,
+    }
+}
+
 fn rotate(
     doc: &PartDocument,
     v: &Value,
@@ -185,11 +221,14 @@ fn rotate(
     let angle_deg = json_opt_angle_rad(doc, v, "angle")?
         .ok_or_else(|| wire_err("directEdit angle", "an angle"))?
         .to_degrees();
-    let filter = [DirectEditSelectionFilter::Faces, DirectEditSelectionFilter::Solids]
-        [usize::from(faces.is_empty())];
-    let axis = unit(args.axis_dir, "directEdit axisDir")?;
-    let coordinate = coordinate_mode(v);
-    Ok(DirectEditOperationKind::Rotate { filter, faces, coordinate, origin, axis, angle_deg })
+    Ok(DirectEditOperationKind::Rotate {
+        filter: selection_filter(&faces),
+        faces,
+        coordinate: coordinate_mode(v),
+        origin,
+        axis: unit(args.axis_dir, "directEdit axisDir")?,
+        angle_deg,
+    })
 }
 
 fn scale_axis(v: &Value, key: &str, fallback: f64) -> Result<f64, DomainError> {
@@ -218,16 +257,28 @@ fn scale_factors(
     }
 }
 
+fn parse_scale_mode(v: &Value) -> DirectEditScaleMode {
+    match v.get("scaleMode").and_then(Value::as_str) {
+        Some("non-uniform") => DirectEditScaleMode::NonUniform,
+        _ => DirectEditScaleMode::Uniform,
+    }
+}
+
 fn scale(v: &Value, args: DirectEdit) -> Result<DirectEditOperationKind, DomainError> {
     let factor = args.scale;
     if !(factor.is_finite() && factor > 0.0) {
-        return Err(wire_err(format!("directEdit scale {factor}"), "a factor of more than zero"));
+        return Err(wire_err(
+            format!("directEdit scale {factor}"),
+            "a factor of more than zero",
+        ));
     }
-    let mode = match v.get("scaleMode").and_then(Value::as_str) {
-        Some("non-uniform") => DirectEditScaleMode::NonUniform,
-        _ => DirectEditScaleMode::Uniform,
-    };
+    let mode = parse_scale_mode(v);
     let factors = scale_factors(v, mode, factor)?;
     let base = Some(vector_arg(args.base, "directEdit base")?.unwrap_or_default());
-    Ok(DirectEditOperationKind::Scale { mode, uniform: factor, factors, base })
+    Ok(DirectEditOperationKind::Scale {
+        mode,
+        uniform: factor,
+        factors,
+        base,
+    })
 }
