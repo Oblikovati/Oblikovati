@@ -71,8 +71,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn try_sketch_spline_handle_command(&mut self, command_id: &str) -> Result<bool, String> {
         match command_id {
             "Sketch.SplineToggleHandle" => self.toggle_selected_spline_handle().map(|()| true),
-            "Sketch.SplineHandleCurvature" => self.set_spline_handle_mode(1, "Curvature"),
-            "Sketch.SplineHandleFlat" => self.set_spline_handle_mode(2, "Flat"),
+            "Sketch.SplineHandleCurvature" => self.set_spline_handle_mode("Curvature"),
+            "Sketch.SplineHandleFlat" => self.set_spline_handle_mode("Flat"),
             "Sketch.SplineResetHandle" => self.reset_selected_spline_handle().map(|()| true),
             "Sketch.SplineTension" => {
                 self.status_message = "Spline Tension".into();
@@ -156,12 +156,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn set_spline_handle_mode(&mut self, mode: u8, label: &str) -> Result<bool, String> {
+    fn set_spline_handle_mode(&mut self, mode: &str) -> Result<bool, String> {
         self.workspace
             .set_selected_spline_handle_mode(mode)
             .map_err(|cause| cause.to_string())?;
         self.sync_display_from_workspace()?;
-        self.status_message = format!("Spline handle: {label}");
+        self.status_message = format!("Spline handle: {mode}");
         Ok(true)
     }
 }
@@ -220,15 +220,19 @@ fn fit_method_rows(method: SplineFitMethod) -> Vec<GuiViewportMenuRow> {
     ]
 }
 
-fn fit_point_handle_rows(mode: Option<u8>) -> Vec<GuiViewportMenuRow> {
+fn fit_point_handle_rows(mode: Option<&str>) -> Vec<GuiViewportMenuRow> {
     let mut rows = vec![
         row(
             "Activate Handle",
             "Sketch.SplineToggleHandle",
             mode.is_some(),
         ),
-        row("Curvature", "Sketch.SplineHandleCurvature", mode == Some(1)),
-        row("Flat", "Sketch.SplineHandleFlat", mode == Some(2)),
+        row(
+            "Curvature",
+            "Sketch.SplineHandleCurvature",
+            mode == Some("Curvature"),
+        ),
+        row("Flat", "Sketch.SplineHandleFlat", mode == Some("Flat")),
     ];
     if mode.is_some() {
         rows.push(row("Reset Handle", "Sketch.SplineResetHandle", false));

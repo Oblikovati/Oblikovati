@@ -25,14 +25,14 @@ impl<F: DocumentFiles> Workspace<F> {
 
     /// Selected fit point or handle of a 2D interpolation spline `(spline_id, fit_index, active_handle_mode)`.
     ///
-    /// Mode codes: `None` = inactive, `Some(0)` = Standard, `Some(1)` = Curvature, `Some(2)` = Flat.
+    /// The mode is `Standard`, `Curvature` or `Flat`, and `None` for a point without a handle.
     ///
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// assert_eq!(Workspace::new(MemoryDocumentFiles::default()).selected_fit_point_handle_state(), None);
     /// ```
-    pub fn selected_fit_point_handle_state(&self) -> Option<(u64, usize, Option<u8>)> {
+    pub fn selected_fit_point_handle_state(&self) -> Option<(u64, usize, Option<&'static str>)> {
         if self.selected_fit_spline_state().is_some() {
             return None;
         }
@@ -45,7 +45,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let points = self.selected_sketch_entities().into_iter();
         points.chain(handles).find_map(|id| {
             let (spline_id, fit_index, mode) = sketch.fit_point_handle_info(SketchEntityId(id))?;
-            Some((spline_id.0, fit_index, mode))
+            Some((spline_id.0, fit_index, mode.map(|mode| mode.name())))
         })
     }
 
@@ -249,18 +249,18 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(activate)
     }
 
-    /// Set the handle curvature mode (`0` = Standard, `1` = Curvature, `2` = Flat) on the
+    /// Set the handle curvature mode (`Standard`, `Curvature` or `Flat`) on the
     /// selected 2D spline fit point, activating the handle if needed.
     ///
     /// # Errors
-    /// Refuses when no open sketch or no interpolation spline fit point is selected.
+    /// Refuses another mode, and when no open sketch or no interpolation spline fit point is selected.
     ///
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// assert!(Workspace::new(MemoryDocumentFiles::default()).set_selected_spline_handle_mode(2).is_err());
+    /// assert!(Workspace::new(MemoryDocumentFiles::default()).set_selected_spline_handle_mode("Flat").is_err());
     /// ```
-    pub fn set_selected_spline_handle_mode(&mut self, mode: u8) -> Result<(), WorkspaceError> {
+    pub fn set_selected_spline_handle_mode(&mut self, mode: &str) -> Result<(), WorkspaceError> {
         let (spline_id, fit_index, active) =
             self.selected_fit_point_handle_state().ok_or_else(|| {
                 WorkspaceError::Invalid("Spline Handle: select a spline fit point first".into())
@@ -271,7 +271,8 @@ impl<F: DocumentFiles> Workspace<F> {
             if active.is_none() {
                 toggle_handle_in_geom(&mut geom, allocator, parent, fit_index, true)?;
             }
-            geom.set_spline_handle_mode_code(parent, fit_index, mode)
+            let mode = mode.parse().map_err(domain_err("Spline Handle"))?;
+            geom.set_spline_handle_mode(parent, fit_index, mode)
                 .map_err(domain_err("Spline Handle"))?;
             replace_sketch(sketches, sketch, geom)
         })

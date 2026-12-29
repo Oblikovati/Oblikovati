@@ -133,6 +133,41 @@ pub enum SketchSplineHandleMode {
     Curvature,
     Flat,
 }
+
+impl SketchSplineHandleMode {
+    const ALL: [Self; 3] = [Self::Standard, Self::Curvature, Self::Flat];
+
+    /// The name that the menu of a handle shows.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
+    /// let info = Sketch2D::default().fit_point_handle_info(SketchEntityId(1));
+    /// assert_eq!(info.and_then(|(_, _, mode)| mode).map(|mode| mode.name()), None);
+    /// ```
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Standard => "Standard",
+            Self::Curvature => "Curvature",
+            Self::Flat => "Flat",
+        }
+    }
+}
+
+/// Reads the name of a mode; example: `"Flat".parse::<SketchSplineHandleMode>()`.
+impl std::str::FromStr for SketchSplineHandleMode {
+    type Err = SketchError;
+
+    fn from_str(name: &str) -> Result<Self, SketchError> {
+        let mode = Self::ALL.into_iter().find(|mode| mode.name() == name);
+        mode.ok_or_else(|| {
+            SketchError::Definition(format!(
+                "spline handle mode {name:?}: expected Standard, Curvature or Flat"
+            ))
+        })
+    }
+}
+
 fn is_standard_handle_mode(mode: &SketchSplineHandleMode) -> bool {
     *mode == SketchSplineHandleMode::Standard
 }
