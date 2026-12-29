@@ -132,12 +132,18 @@ fn right_click_nearby_horizontal_and_delete(world: &mut BddWorld) {
 #[then("the Horizontal glyph disappears while the ellipse remains aligned")]
 fn verify_horizontal_removed_ellipse_aligned(world: &mut BddWorld) {
     let sid = common::active_sketch_index(world);
-    let count = assertions::sketch_constraints(world, sid)
-        .iter()
-        .filter(|c| c.kind.to_ascii_lowercase().contains("horizontal"))
-        .count();
-    assert_eq!(
-        count, 0,
+    let remaining = || {
+        assertions::sketch_constraints(world, sid)
+            .iter()
+            .filter(|c| c.kind.to_ascii_lowercase().contains("horizontal"))
+            .count()
+    };
+    let cleared = crate::wait::wait_for(std::time::Duration::from_secs(2), || {
+        (remaining() == 0).then_some(())
+    });
+    let count = remaining();
+    assert!(
+        cleared.is_some(),
         "expected Horizontal constraint removed, found {count}"
     );
 }
