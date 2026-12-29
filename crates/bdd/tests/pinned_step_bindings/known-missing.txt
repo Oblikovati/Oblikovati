@@ -3,7 +3,6 @@ Given Fillet1 is on a long top edge with radius driven by the extrusion distance
 Given Loft1 is expanded in the Model browser
 Given Sketch1 contains one finished open line segment
 Given Sketch3 is attached to the top planar face
-Given Sweep1 is edited with a valid Cut preview
 Given Work Plane1 at Z=10 mm is available as the parallel To reference
 Given `fixtures/cad/import/stage-single-solid-native.py` stages a disposable native part and its source in a new directory
 Given a copy of `fixtures/cad/extrusion/extrusion-base-circle.opd` is open with the circular profile selected in a 10 mm Extrude preview
@@ -27,24 +26,16 @@ Given the Primitives panel is visible
 Given the assembly copy is open with Sketch1 visible and its rectangular profile selected
 Given the block's Z=0 face is laterally offset from the projected profile
 Given the block's near face completely spans the projected circle
-Given the boss uses the 6 mm radius profile in Sketch2 and the 10 mm outward path in Sketch3
-Given the cylindrical solid has a smaller circular profile on its top and a straight inward path
 Given the extrusion direction is +X, perpendicular to the cylinder axis, so the profile crosses its wall twice
 Given the extrusion direction points from the sketch plane toward that solid
 Given the extrusion direction points toward the block's Z=0 face, which covers only part of the projected circle
 Given the extrusion distance is 40 mm in the -Z direction, crossing both existing solids
 Given the initial extrusion distance is 20 mm and the fillet radius is 2 mm
 Given the loft is expanded in the model browser
-Given the part contains a joined cylindrical boss and surface SweepSrf1
-Given the part has no available visible coil profile
 Given the profile lies on the component's XY face within its footprint
 Given the staged copy of `fixtures/cad/import/single-solid-import-candidate.opd` is open
-Given the surface uses the reconstructed 2.5 mm radius profile in Sketch4 and the 10 mm inward path in Sketch5
 Given the user adds a horizontal driving dimension to the upper edge of the middle section
-Given the user creates Coil1 as a new solid about the origin Y axis using Pitch and Revolution with 15 mm pitch and 2.5 revolutions
 Given the user creates Loft1 through the three sections guided by both rails
-Given the user creates Sweep1 as a Cut along the smaller circular profile and inward path
-Given the user creates a 2.5 mm radius circular profile centered at (-20, -12.5) mm on the XY base face
 Given the user creates a sketch on the base face and a Flat Pattern before returning to the folded part
 Given the user creates a solid loft in-session using the five section loops in 3D Sketch1
 Given the user creates a solid loft through the three sections guided by both rails
@@ -61,7 +52,6 @@ Given the user makes Sketch2 visible and starts Extrude with its circular profil
 Given the user makes Sketch2 visible and starts Extrude with its rectangular profile selected
 Given the user makes Sketch3 visible and starts Extrude with its circular profile selected
 Given the user opens Loft and selects the two circular sections
-Given the user reopens SweepSrf1 for editing
 Given the user selects New Solid and points the extrusion in the +X direction
 Given the user selects New Solid as the operation
 Given the user selects New Solid as the operation and makes Work Plane1 visible
@@ -75,24 +65,19 @@ Then Automatic Mapping is checked
 Then Closed Loop and Merge Tangent Faces are unchecked
 Then Cut is available and surface output is unavailable
 Then ExtrusionSrf1 and Surface Bodies(1) appear beside Solid Bodies(1)
-Then Guide shows 1 Surface and OK is enabled
 Then Join, Intersect and To Next are unavailable
 Then Match Shape is available
-Then Sweep1 appears and a circular opening is visible in the cylindrical solid
 Then Unshare replaces Share Sketch and Visibility is checked
 Then a mating reference is added for an eligible circular boundary of the extrusion
 Then a separate entry for the 3D sketch appears before Loft1 in the browser
-Then a small cylindrical solid remains in the swept region
 Then a solid preview spans the three profiles and OK is enabled
 Then a surface body is present and no solid body is added
 Then all 35 replayed extrude, cut, mirror, and revolve features report healthy
 Then all three section entries and both rail entries remain listed
-Then an Edit Sweep Feature failure is displayed
 Then any feature failure or per-feature volume delta regression fails the scenario
 Then both selected loops are highlighted in the viewport
 Then each displayed row shows an angle of 90 degrees and a weight of 0
 Then every feature's volume delta matches its recorded baseline in demo/motor/scripts/piston_volume_baseline.json (see demo/motor/piston-volume-regression.feature)
-Then expanded details report that the Sweep could not be built
 Then input shows 1 Curve and Body Name shows Srf1
 Then it offers Edit 3D Sketch, Share Sketch and Visibility
 Then it offers Edit Feature, Show Dimensions, Suppress Features, Relationships, Expand All Children and Collapse All Children
@@ -121,7 +106,6 @@ Then the expanded loft still has a child entry for that sketch
 Then the expanded update details list Fillet1 and Sketch3 problems
 Then the extrusion Properties panel offers solid output and distance controls
 Then the face boundary supplies the profile
-Then the failed edit is dismissed
 Then the final part volume is within 1 percent of 128.189 cm^3 (126.91 to 129.47 cm^3)
 Then the loft definition opens with three section rows and two rail rows
 Then the loft dialog closes and the 3D sketch remains visible
@@ -146,29 +130,16 @@ Then the solid loft recomputes with a visibly narrower middle section
 Then the solid preview remains visible and OK is enabled
 Then the surface disappears then returns
 Then the surface output control is unavailable
-Then the surrounding body and circular Cut opening return
-Then the surrounding body is no longer visible
-Then the swept-volume outline disappears while the selected inputs remain
-Then the swept-volume outline returns
 Then the two spatial curves and their points are visible on the solid
 Then the viewport displays the resulting solid
 Then the viewport shows the section outlines and the loft preview
 Then two section condition rows use the same 3D sketch name
 When Asymmetric is selected with distances 8 mm and 4 mm and OK is clicked
 When Cancel is clicked in the error dialog
-When Coil is opened and the base face coincident with the XY origin plane is selected
-When Guide orientation is selected
 When I start Check Model
 When I start Horizon
 When I start Markup
 When I start New Sketch Curve
-When Sweep is invoked with Cut and accepted
-When Sweep1 is edited to Intersect and accepted
-When a circle with center (-20, -12.5) mm and radius 2.5 mm is drawn on that face and the sketch is finished
-When the cylindrical boss face is selected as the guide
-When the edit is undone
-When the eye control is clicked
-When the eye control is clicked again
 When the output-type icon is clicked
 When the reference piston is replayed from demo/motor/scripts/sw_dump.json and demo/motor/scripts/sw_endrefs.json without depth search or volume calibration via demo/motor/scripts/build_piston.py --check
 When the user accepts the extrusion

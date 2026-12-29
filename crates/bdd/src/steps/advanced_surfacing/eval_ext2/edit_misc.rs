@@ -3,37 +3,22 @@
 
 use crate::steps::advanced_surfacing::assertions::assert_bodies_finite;
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_model_has_features, assert_model_healthy, click_ui, ensure_cv_curve, ensure_subd_body,
+    assert_model_has_features, assert_model_healthy, click_ui, ensure_subd_body,
     ensure_surface_patch, rebuild_live_document, tap_named_key, type_ui_text,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-#[given("a curve with object editor handles displayed")]
-fn given_curve_with_handles(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
-}
-
 #[given("a surface with Initial boundary constraint Position And Tangent")]
 fn given_surface_tangent_boundary(world: &mut BddWorld) {
     ensure_surface_patch(world, "BasePatch");
-}
-
-#[when("I drag a handle")]
-fn when_drag_curve_handle(world: &mut BddWorld) {
-    rebuild_live_document(world);
 }
 
 #[when(regex = r#"^I drag an interior handle (\d+(?:\.\d+)?) mm$"#)]
 fn when_drag_interior_handle(world: &mut BddWorld, dz: f64) {
     rebuild_live_document(world);
     assert!(dz.is_finite(), "expected finite numeric parameter");
-}
-
-#[then("the curve reshapes according to the handle's motion")]
-fn then_curve_reshapes(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("the curve reshapes according to the handle's motion");
 }
 
 #[then("the surface edges keep their position and tangent")]

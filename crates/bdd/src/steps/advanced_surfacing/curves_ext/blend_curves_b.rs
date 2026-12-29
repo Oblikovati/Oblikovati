@@ -71,8 +71,6 @@ fn create_planar_blend_curve(world: &mut BddWorld, name: &str) -> u64 {
         .id
 }
 
-#[given("a blend curve with uniform knot spacing")]
-#[given("a blend curve with four unevenly spaced points")]
 #[given("a blend curve with a sharp direction change")]
 #[given("the same blend constraints")]
 fn given_blend_curve_variant(world: &mut BddWorld) {
@@ -128,16 +126,6 @@ fn given_planar_locked_blend_curve(world: &mut BddWorld) {
             body_keys: None,
         })
         .expect("collections.create(PlanarLock)");
-}
-
-#[when("I choose chord knot spacing")]
-fn when_choose_chord_knot_spacing(world: &mut BddWorld) {
-    rebuild_live_document(world);
-}
-
-#[when("I set Uniform knot spacing")]
-fn when_set_uniform_knot_spacing(world: &mut BddWorld) {
-    rebuild_live_document(world);
 }
 
 #[when("I planarize the blend curve to the plane")]
@@ -265,14 +253,12 @@ fn then_planar_lock_removed(world: &mut BddWorld) {
     );
 }
 
-#[then("the curve's edit-point parameters equal cumulative chord lengths")]
-#[then("the edit point parameters are 0, 1/3, 2/3 and 1")]
 #[then(
     "the curve takes a shorter path between the points and kinks near the inflection are reduced"
 )]
 #[then("the Tight curve arc length is less than or equal to the Relaxed one")]
 fn then_blend_curve_variant_valid(_world: &mut BddWorld) {
     crate::steps::expect::not_implemented(
-        "the curve's edit-point parameters equal cumulative chord lengths",
+        "the Tight curve is shorter than the Relaxed one and has smaller kinks",
     );
 }

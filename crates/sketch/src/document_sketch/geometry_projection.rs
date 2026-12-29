@@ -106,6 +106,35 @@ impl PlacedSketch {
     }
 }
 
+impl PlacedSketch {
+    fn link_projection_to(
+        &mut self,
+        position: usize,
+        source: SketchProjectionSource,
+    ) -> Result<(), SketchError> {
+        if !matches!(source, SketchProjectionSource::SketchEntity { .. }) {
+            self.release_projected_geometry(position)?;
+        }
+        self.geometry_projections[position].source = source;
+        self.evaluation = None;
+        Ok(())
+    }
+
+    /// Let the geometry of one projection record move: remove its ground constraint and its held
+    /// points. The points of a record without a ground constraint are anchors of the solve.
+    fn release_projected_geometry(&mut self, position: usize) -> Result<(), SketchError> {
+        let record = &mut self.geometry_projections[position];
+        record.points.clear();
+        let ground = record.ground_constraint.take();
+        // The user can delete the ground constraint as a relation before the link changes.
+        let is_owned = |id| self.geometry.constraints().iter().any(|row| row.id == id);
+        if let Some(ground) = ground.filter(|id| is_owned(*id)) {
+            self.geometry.remove_geometric_constraint(ground)?;
+        }
+        Ok(())
+    }
+}
+
 impl DocumentSketches {
     /// Replace the projected geometry records for one sketch.
     pub fn set_geometry_projections(
@@ -171,14 +200,17 @@ impl DocumentSketches {
         else {
             return Ok(false);
         };
-        if let Some(cid) = sketch.geometry_projections.remove(pos).ground_constraint {
-            let _ = sketch.geometry.remove_geometric_constraint(cid);
-        }
+        sketch.release_projected_geometry(pos)?;
+        sketch.geometry_projections.remove(pos);
         sketch.evaluation = None;
         Ok(true)
     }
 
     /// Replace the associative source reference of an existing projected 2D entity.
+    ///
+    /// The curve stays at its recorded place. Only a sketch entity can move it to the new source,
+    /// thus each other source releases its ground, and the curve gets its natural DOF
+    /// (scenario project-geometry-15).
     ///
     /// # Examples
     /// ```no_run
@@ -194,13 +226,12 @@ impl DocumentSketches {
     ) -> Result<bool, SketchError> {
         let idx = self.index(id)?;
         let sketch = &mut self.sketches[idx];
-        let projs = sketch.geometry_projections.iter_mut();
-        let Some(proj) = projs.into_iter().find(|p| p.entity == entity) else {
+        let mut projections = sketch.geometry_projections.iter();
+        let Some(pos) = projections.position(|p| p.entity == entity) else {
             return Ok(false);
         };
-        if proj.source != source {
-            proj.source = source;
-            sketch.evaluation = None;
+        if sketch.geometry_projections[pos].source != source {
+            sketch.link_projection_to(pos, source)?;
         }
         Ok(true)
     }

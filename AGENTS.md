@@ -177,6 +177,9 @@ The Go reference is `../Oblikovati` on `go-legacy`.
 - Integrate authorized work on the working branch. Fetch and merge upstream
   before a PR. Run the complete gate before the first push and before each
   batch PR; do not treat a skipped check as a pass.
+- Keep the main local checkout up to date: after each push to its branch, run
+  `git pull --ff-only` there. If it has local changes, report them; do not
+  discard or stash them.
 - Keep unfinished work and its history. Delete only merged branches and stale
   worktrees after checking commits, local changes, and active processes.
 

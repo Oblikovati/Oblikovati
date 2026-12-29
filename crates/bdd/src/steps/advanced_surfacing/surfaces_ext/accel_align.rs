@@ -82,22 +82,6 @@ fn then_far_edge_below(_world: &mut BddWorld, _depth_mm: f64) {
     );
 }
 
-#[given("a curve-on-surface across the middle of a flat surface is picked")]
-fn given_cos_middle_picked(world: &mut BddWorld) {
-    ensure_surface_patch(world, "MidCosSrf");
-    exec_cmd(world, "Surface.ProjectCos");
-}
-
-#[when("I click the flip arrow")]
-fn when_click_flip_arrow(world: &mut BddWorld) {
-    rebuild_live_document(world);
-}
-
-#[then("the new surface grows on the other side of the curve")]
-fn then_grows_other_side(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("the new surface grows on the other side of the curve");
-}
-
 #[given("Explicit Control is on with degree 5")]
 fn given_explicit_control_deg5(world: &mut BddWorld) {
     ensure_surface_patch(world, "ExplicitDeg5");

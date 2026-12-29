@@ -4,6 +4,8 @@
 pub(crate) mod assertions;
 mod audit;
 mod domain_checks;
+mod edit_panel;
+mod geometry_probe;
 pub(crate) mod shared;
 mod shared_steps;
 
