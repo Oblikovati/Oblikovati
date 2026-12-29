@@ -17,6 +17,7 @@ use crate::{
 use cucumber::{given, then, when};
 
 const BY_SIZE: &str = "Exclude Bodies by Size";
+const ADVANCED: [&str; 2] = ["Fill Internal Voids", "Remove Internal Bodies"];
 
 #[given("the part is displayed in 3D Model")]
 fn part_displayed_in_3d_model(world: &mut BddWorld) {
@@ -206,26 +207,40 @@ fn tunnel_displays_none(world: &mut BddWorld) {
 
 #[given("the user checks Fill internal voids and Remove internal bodies and accepts the edit")]
 fn check_advanced_and_accept(world: &mut BddWorld) {
-    simplify1_open_for_editing(world);
-    click_part_widget(world, "Fill internal voids");
-    click_part_widget(world, "Remove internal bodies");
-    click_part_widget(world, "OK");
+    panel::reopen(world, "Simplify1", "Simplify");
+    press_advanced(world);
+    advanced_checked(world, true);
+    panel::accept(world, "Simplify");
+    panel::healthy(world, "Simplify1");
+}
+
+fn press_advanced(world: &mut BddWorld) {
+    for option in ADVANCED {
+        panel::press(world, option, "check box");
+    }
+}
+
+fn advanced_checked(world: &mut BddWorld, checked: bool) {
+    for option in ADVANCED {
+        panel::reveal(world, option);
+        expect::widget_checked(world, &[option], checked);
+    }
 }
 
 #[when("the user clears both options and clicks Cancel")]
 fn clear_advanced_and_cancel(world: &mut BddWorld) {
-    click_part_widget(world, "Fill internal voids");
-    click_part_widget(world, "Remove internal bodies");
-    click_part_widget(world, "Cancel");
+    advanced_checked(world, true);
+    press_advanced(world);
+    advanced_checked(world, false);
+    panel::cancel(world, "Simplify");
 }
 
 #[when("the user reopens Simplify1")]
 fn reopen_simplify1_when(world: &mut BddWorld) {
-    double_click_part_widget(world, "Simplify1");
+    panel::reopen(world, "Simplify1", "Simplify");
 }
 
 #[then("both options are checked.")]
 fn both_advanced_checked(world: &mut BddWorld) {
-    assert_text_visible(world, "Fill internal voids");
-    assert_text_visible(world, "Remove internal bodies");
+    advanced_checked(world, true);
 }
