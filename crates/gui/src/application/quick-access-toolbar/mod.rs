@@ -3,6 +3,7 @@
 mod catalog_entries;
 mod clear_appearance;
 mod materials;
+mod row_room;
 mod standard_buttons;
 mod standard_commands;
 mod tip_activation;
@@ -35,6 +36,15 @@ enum AddedEntry {
     Command(String),
     Separator,
 }
+impl AddedEntry {
+    /// The label of the command; a separator has none.
+    fn command(&self) -> Option<&str> {
+        match self {
+            Self::Command(label) => Some(label),
+            Self::Separator => None,
+        }
+    }
+}
 /// What one document kind shows; every document of the kind shares it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct KindSelection {
@@ -45,6 +55,10 @@ struct KindSelection {
 impl KindSelection {
     fn shows(&self, command: StandardCommand) -> bool {
         command.default_shown() != self.toggled.contains(&command)
+    }
+    /// The standard commands of the row, in their order.
+    fn standard(&self) -> impl Iterator<Item = StandardCommand> + '_ {
+        STANDARD.into_iter().filter(|command| self.shows(*command))
     }
     fn toggle(&mut self, command: StandardCommand) {
         match self.toggled.iter().position(|known| *known == command) {
@@ -85,6 +99,7 @@ pub(crate) struct QuickAccessToolbar {
     open_selection: bool,
     open_materials: bool,
     requests: QuickAccessRequests,
+    room: row_room::RowRoom,
     /// A right press landed on a command with its own menu, not on the ribbon behind it.
     pub command_took_right_click: bool,
 }
@@ -101,7 +116,7 @@ fn draw_undo_history_items(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<G
     ui.dummy([0., 2.]);
 }
 
-type AddedRowCtx<'a> = (
+type RowContext<'a> = (
     &'a crate::icons::GuiRibbonIcons,
     &'a CommandCatalog,
     &'a GuiCommandState,
@@ -126,8 +141,13 @@ impl QuickAccessToolbar {
         tips: &crate::ribbon_key_tips::RibbonKeyTips,
     ) {
         let sel = self.selection(state).clone();
-        let shown = self.draw_standard_row(ui, &sel, (icons, state, tips), actions);
-        self.draw_added_row(ui, &sel, (icons, catalog, state, tips), shown, actions);
+        // The entries need the toolbar, thus the room leaves it during the row.
+        let mut room = std::mem::take(&mut self.room);
+        room.start();
+        let context = (icons, catalog, state, tips);
+        self.draw_standard_row(ui, &sel, context, &mut room, actions);
+        self.draw_added_row(ui, &sel, context, &mut room, actions);
+        self.room = room;
         self.shortcut_menu(ui, state);
         self.customize_control(ui, state);
     }
@@ -135,38 +155,35 @@ impl QuickAccessToolbar {
         &mut self,
         ui: &Ui,
         selection: &KindSelection,
-        (icons, state, tips): (
-            &crate::icons::GuiRibbonIcons,
-            &GuiCommandState,
-            &crate::ribbon_key_tips::RibbonKeyTips,
-        ),
+        (icons, _, state, tips): RowContext<'_>,
+        room: &mut row_room::RowRoom,
         actions: &mut Vec<GuiShellAction>,
-    ) -> usize {
-        let mut count = 0;
-        for command in STANDARD.into_iter().filter(|c| selection.shows(*c)) {
-            self.standard_button(ui, command, icons, state, actions);
-            count += 1;
-            draw_qat_tip_badge(ui, tips, count);
-            ui.same_line();
+    ) {
+        for (index, command) in selection.standard().enumerate() {
+            room.draw(ui, command.label(), || {
+                self.standard_button(ui, command, icons, state, actions);
+                draw_qat_tip_badge(ui, tips, index + 1);
+            });
         }
-        count
     }
     fn draw_added_row(
         &mut self,
         ui: &Ui,
         selection: &KindSelection,
-        ctx: AddedRowCtx<'_>,
-        mut index: usize,
+        (icons, catalog, state, tips): RowContext<'_>,
+        room: &mut row_room::RowRoom,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let (icons, catalog, state, tips) = ctx;
+        let mut index = selection.standard().count();
         for entry in &selection.added {
-            self.added_entry(ui, icons, entry, catalog, state, actions);
-            if matches!(entry, AddedEntry::Command(_)) {
-                index += 1;
-                draw_qat_tip_badge(ui, tips, index);
-            }
-            ui.same_line();
+            let command = entry.command();
+            index += usize::from(command.is_some());
+            room.draw(ui, command.unwrap_or("##separator"), || {
+                self.added_entry(ui, icons, entry, catalog, state, actions);
+                if command.is_some() {
+                    draw_qat_tip_badge(ui, tips, index);
+                }
+            });
         }
     }
     /// Right-click on Undo reads what it would undo, latest first.
@@ -299,10 +316,7 @@ impl QuickAccessToolbar {
     ) -> Vec<crate::declarative::QatEntry> {
         let default = KindSelection::default();
         let selection = self.kinds.get(&document_type).unwrap_or(&default);
-        let standard_count = STANDARD
-            .into_iter()
-            .filter(|cmd| selection.shows(*cmd))
-            .count();
+        let standard_count = selection.standard().count();
         catalog_entries::pinned_qat_entries(selection, standard_count, catalog)
     }
     pub(crate) fn has_ribbon_command(&mut self, state: &GuiCommandState, label: &str) -> bool {
