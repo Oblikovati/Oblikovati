@@ -14,6 +14,7 @@ mod diff;
 mod dimension_placement;
 mod dimension_settings;
 mod drafting;
+mod edited_distance;
 mod entity_format;
 mod entity_infos;
 mod health;
