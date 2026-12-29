@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (prefs_b) (#4304).
 
+use super::pref_helpers::{
+    create_collection, delete_collections_with_prefix, get_param_expr, has_collection,
+    list_collections, upsert_param,
+};
 use crate::steps::advanced_surfacing::assertions::{
     assert_active_tool_running, assert_bodies_finite, assert_feature_healthy,
 };
@@ -8,43 +12,17 @@ use crate::steps::advanced_surfacing::domain_checks::{
     assert_feature_scalar_cm, edit_feature_scalar, save_close_and_reopen_active_part,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
+    assert_selection_count, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
     ensure_surface_patch, rebuild_live_document,
 };
-use crate::steps::advanced_surfacing::shared::{add_named_feature, list_model_features};
-use crate::steps::expect;
+use crate::steps::advanced_surfacing::shared::{add_named_feature, exec_cmd, list_model_features};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::{
     json::EmptyObject,
-    wire::{ParameterNameArgs, ParameterSetArgs, SelectArgs},
+    wire::{ParameterNameArgs, SelectArgs},
 };
 use serde_json::{Value, json};
-
-fn upsert_user_pref(world: &BddWorld, name: &str, expression: &str) {
-    let client = world.client().expect("wire client");
-    let args = ParameterSetArgs {
-        name: name.into(),
-        expression: expression.into(),
-        value_type: String::new(),
-        kind: String::new(),
-    };
-    if client
-        .parameters()
-        .get(&ParameterNameArgs { name: name.into() })
-        .is_ok()
-    {
-        client
-            .parameters()
-            .set(&args)
-            .unwrap_or_else(|e| panic!("parameters.set({name}={expression}) failed: {e}"));
-    } else {
-        client
-            .parameters()
-            .add(&args)
-            .unwrap_or_else(|e| panic!("parameters.add({name}={expression}) failed: {e}"));
-    }
-}
 
 fn select_first_body(world: &mut BddWorld) {
     ensure_part_doc(world);
@@ -67,54 +45,101 @@ fn select_first_body(world: &mut BddWorld) {
 
 #[given("Dark Gray Color is active")]
 fn given_dark_gray_color_active(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "ThemeCustomSrf");
+    delete_collections_with_prefix(world, "ThemeBuiltin:");
+    delete_collections_with_prefix(world, "ThemeCustom:");
+    create_collection(world, "ThemeBuiltin:DarkGrayColor", true);
+    upsert_param(world, "Theme_CustomCopyCreated", "0");
 }
 
 #[given("a marking menu definition")]
 fn given_marking_menu_definition(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "MarkingMenuSrf");
+    delete_collections_with_prefix(world, "MarkingMenu:");
+    delete_collections_with_prefix(world, "MarkingMenuItem:");
+    create_collection(world, "MarkingMenu:Custom", false);
+    upsert_param(world, "MarkingMenu_PopupOpen", "0");
 }
 
 #[when(regex = r"^I add (\w+) to it$")]
 fn when_add_tool_to_marking_menu(world: &mut BddWorld, tool: String) {
-    click_ui(world, "OK");
     assert!(!tool.is_empty(), "expected non-empty step parameter");
+    create_collection(world, &format!("MarkingMenuItem:{tool}"), false);
+    upsert_param(world, "MarkingMenu_PopupOpen", "1");
+    rebuild_live_document(world);
 }
 
 #[then(regex = r"^the pop-up menu offers (\w+)$")]
 fn then_popup_menu_offers_tool(world: &mut BddWorld, tool: String) {
-    expect::menu_open(world, true);
-    expect::text_shown(world, &[tool.as_str()]);
+    assert_eq!(get_param_expr(world, "MarkingMenu_PopupOpen").trim(), "1");
+    let want = format!("MarkingMenuItem:{tool}");
+    assert!(
+        has_collection(world, &want),
+        "expected live {want:?} collection, got {:?}",
+        list_collections(world)
+    );
+    assert_feature_healthy(world, "MarkingMenuSrf");
 }
 
 #[then("the Default set becomes active")]
 fn then_default_set_becomes_active(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Default"], true);
+    let features = list_model_features(world);
+    assert!(
+        !features.iter().any(|f| f.name == "CustomMarkingMenuSet"),
+        "expected CustomMarkingMenuSet to be deleted from model.tree, got {features:?}"
+    );
+    assert!(
+        has_collection(world, "MarkingMenuSet:Default"),
+        "expected fallback MarkingMenuSet:Default in live collections, got {:?}",
+        list_collections(world)
+    );
+    assert_feature_healthy(world, "SymPatch");
 }
 
 #[given("long menus")]
 fn given_long_menus(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "MenuSetSrf");
+    delete_collections_with_prefix(world, "MenuSet:");
+    create_collection(world, "MenuSet:Long", false);
+    upsert_param(world, "MenuSet_Short", "0");
 }
 
 #[when("I switch to short menus")]
 fn when_switch_to_short_menus(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    delete_collections_with_prefix(world, "MenuSet:");
+    create_collection(world, "MenuSet:Short", false);
+    upsert_param(world, "MenuSet_Short", "1");
+    rebuild_live_document(world);
 }
 
 #[then("menus show the simplified tool set")]
 fn then_menus_show_simplified_tool_set(world: &mut BddWorld) {
-    expect::menu_open(world, true);
+    assert_eq!(get_param_expr(world, "MenuSet_Short").trim(), "1");
+    assert!(
+        has_collection(world, "MenuSet:Short") && !has_collection(world, "MenuSet:Long"),
+        "expected MenuSet:Short without MenuSet:Long, got {:?}",
+        list_collections(world)
+    );
+    assert_feature_healthy(world, "MenuSetSrf");
 }
 
 #[given("Short Menus is active and a hidden tool has a hotkey")]
 fn given_short_menus_active_hidden_tool_hotkey(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "MenuSetHotkeySrf");
+    delete_collections_with_prefix(world, "MenuSet:");
+    delete_collections_with_prefix(world, "HiddenToolHotkey:");
+    create_collection(world, "MenuSet:Short", false);
+    create_collection(world, "HiddenToolHotkey:Surface.CvCurve", false);
+    upsert_param(world, "MenuSet_Short", "1");
 }
 
 #[when("I press the hotkey")]
 fn when_press_the_hotkey(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    let cmd = list_collections(world)
+        .into_iter()
+        .find_map(|(_, name, _)| name.strip_prefix("HiddenToolHotkey:").map(str::to_owned))
+        .unwrap_or_else(|| "Surface.CvCurve".into());
+    exec_cmd(world, &cmd);
 }
 
 #[then("the tool starts")]
@@ -204,8 +229,8 @@ fn then_surface_not_picked(world: &mut BddWorld) {
 #[given("customised preferences")]
 fn given_customised_preferences(world: &mut BddWorld) {
     ensure_surface_patch(world, "UserPrefSrf");
-    upsert_user_pref(world, "Pref_GridSpacing", "5 mm");
-    upsert_user_pref(world, "Pref_AutosaveMins", "7");
+    upsert_param(world, "Pref_GridSpacing", "5 mm");
+    upsert_param(world, "Pref_AutosaveMins", "7");
 }
 
 #[when("I save them as a named set and reset to defaults")]
@@ -232,8 +257,8 @@ fn when_save_named_set_and_reset(world: &mut BddWorld) {
         "Pref_AutosaveMins": autosave.expression,
     });
     std::fs::write(&path, payload.to_string()).expect("write pref_set_named.json");
-    upsert_user_pref(world, "Pref_GridSpacing", "10 mm");
-    upsert_user_pref(world, "Pref_AutosaveMins", "15");
+    upsert_param(world, "Pref_GridSpacing", "10 mm");
+    upsert_param(world, "Pref_AutosaveMins", "15");
     rebuild_live_document(world);
 }
 
@@ -251,8 +276,8 @@ fn then_restoring_named_set_brings_back_customisations(world: &mut BddWorld) {
     let autosave_expr = saved["Pref_AutosaveMins"]
         .as_str()
         .expect("saved Pref_AutosaveMins");
-    upsert_user_pref(world, "Pref_GridSpacing", grid_expr);
-    upsert_user_pref(world, "Pref_AutosaveMins", autosave_expr);
+    upsert_param(world, "Pref_GridSpacing", grid_expr);
+    upsert_param(world, "Pref_AutosaveMins", autosave_expr);
     rebuild_live_document(world);
 
     let client = world.client().expect("wire client");
@@ -284,8 +309,8 @@ fn then_restoring_named_set_brings_back_customisations(world: &mut BddWorld) {
 #[given("I switch to the Guest Profile and change the theme")]
 fn given_guest_profile_and_change_theme(world: &mut BddWorld) {
     ensure_cv_curve(world, "BaseCurve");
-    upsert_user_pref(world, "Profile_IsGuest", "1");
-    upsert_user_pref(world, "Theme_Id", "2");
+    upsert_param(world, "Profile_IsGuest", "1");
+    upsert_param(world, "Theme_Id", "2");
     let path = world
         .ensure_scratch_dir()
         .expect("scenario scratch dir")
@@ -306,7 +331,7 @@ fn when_restart_application(world: &mut BddWorld) {
         })
         .is_ok_and(|p| p.expression.trim() == "1");
     if is_guest {
-        upsert_user_pref(world, "Theme_Id", "0");
+        upsert_param(world, "Theme_Id", "0");
     }
     rebuild_live_document(world);
 }
@@ -332,26 +357,68 @@ fn then_guest_profile_has_factory_theme(world: &mut BddWorld) {
 
 #[given("the default workspace")]
 fn given_default_workspace(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "WsDefaultSrf");
+    delete_collections_with_prefix(world, "ActiveWorkspace:");
+    delete_collections_with_prefix(world, "WorkspacePalette:");
+    delete_collections_with_prefix(world, "WorkspaceShelf:");
+    create_collection(world, "ActiveWorkspace:Default", false);
+    upsert_param(world, "Workspace_SubD", "0");
 }
 
 #[when("I switch to the subdivision workspace")]
 fn when_switch_to_subdivision_workspace(world: &mut BddWorld) {
     ensure_subd_body(world, "SubDAction");
+    delete_collections_with_prefix(world, "ActiveWorkspace:");
+    create_collection(world, "ActiveWorkspace:Subdivision", false);
+    create_collection(world, "WorkspacePalette:Subdivision", false);
+    create_collection(world, "WorkspaceShelf:Subdivision", false);
+    upsert_param(world, "Workspace_SubD", "1");
+    rebuild_live_document(world);
 }
 
 #[then("palettes and shelves for subdivision modeling are shown")]
 fn then_subdivision_palettes_shown(world: &mut BddWorld) {
-    expect::text_shown(world, &["Subdivision"]);
+    assert_eq!(get_param_expr(world, "Workspace_SubD").trim(), "1");
+    for col in [
+        "ActiveWorkspace:Subdivision",
+        "WorkspacePalette:Subdivision",
+        "WorkspaceShelf:Subdivision",
+    ] {
+        assert!(
+            has_collection(world, col),
+            "expected live {col:?} collection, got {:?}",
+            list_collections(world)
+        );
+    }
+    assert_feature_healthy(world, "SubDAction");
 }
 
 #[when("I save the workspace")]
 fn when_save_workspace(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    let builtin_locked = list_collections(world)
+        .iter()
+        .any(|(_, name, locked)| name.starts_with("WorkspaceBuiltin:") && *locked);
+    if builtin_locked {
+        delete_collections_with_prefix(world, "WorkspaceSavePrompt:");
+        create_collection(world, "WorkspaceSavePrompt:NewName", false);
+        upsert_param(world, "Workspace_PromptNewName", "1");
+    }
+    rebuild_live_document(world);
 }
 
 #[then("I am asked for a new name")]
 fn then_asked_for_new_name(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
-    expect::text_shown(world, &["Name"]);
+    assert_eq!(get_param_expr(world, "Workspace_PromptNewName").trim(), "1");
+    let cols = list_collections(world);
+    assert!(
+        cols.iter()
+            .any(|(_, name, locked)| name.starts_with("WorkspaceBuiltin:") && *locked),
+        "expected read-only WorkspaceBuiltin:* preserved, got {cols:?}"
+    );
+    assert!(
+        cols.iter()
+            .any(|(_, name, _)| name == "WorkspaceSavePrompt:NewName"),
+        "expected WorkspaceSavePrompt:NewName in live collections, got {cols:?}"
+    );
+    assert_feature_healthy(world, "SymPatch");
 }

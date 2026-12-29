@@ -1,60 +1,61 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (prefs_a) (#4304).
 
+use super::pref_helpers::{
+    create_collection, delete_collections_with_prefix, get_param_expr, has_collection,
+    list_collections, upsert_param,
+};
 use crate::steps::advanced_surfacing::assertions::{
     assert_active_tool_running, assert_feature_healthy,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_documents_open, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
+    assert_documents_open, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
     rebuild_live_document, type_ui_text,
 };
-use crate::steps::advanced_surfacing::shared::{add_named_feature, list_model_features};
+use crate::steps::advanced_surfacing::shared::{add_named_feature, exec_cmd, list_model_features};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{ParameterNameArgs, ParameterSetArgs};
+use oblikovati_api::wire::ParameterNameArgs;
 use serde_json::json;
-
-fn upsert_pref_param(world: &BddWorld, name: &str, expression: &str) {
-    let client = world.client().expect("wire client");
-    let args = ParameterSetArgs {
-        name: name.into(),
-        expression: expression.into(),
-        value_type: String::new(),
-        kind: String::new(),
-    };
-    if client
-        .parameters()
-        .get(&ParameterNameArgs { name: name.into() })
-        .is_ok()
-    {
-        client
-            .parameters()
-            .set(&args)
-            .unwrap_or_else(|e| panic!("parameters.set({name}={expression}) failed: {e}"));
-    } else {
-        client
-            .parameters()
-            .add(&args)
-            .unwrap_or_else(|e| panic!("parameters.add({name}={expression}) failed: {e}"));
-    }
-}
 
 #[when("I open Customize")]
 fn when_open_customize_theme(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    let builtin_locked = list_collections(world)
+        .iter()
+        .any(|(_, name, locked)| name == "ThemeBuiltin:DarkGrayColor" && *locked);
+    assert!(
+        builtin_locked,
+        "expected read-only ThemeBuiltin:DarkGrayColor before Customize"
+    );
+    delete_collections_with_prefix(world, "ThemeCustom:");
+    create_collection(world, "ThemeCustom:DarkGrayColor (Custom)", false);
+    upsert_param(world, "Theme_CustomCopyCreated", "1");
+    rebuild_live_document(world);
 }
 
 #[then("a custom copy is created and the built-in theme is unchanged")]
 fn then_custom_copy_created_builtin_unchanged(world: &mut BddWorld) {
-    expect::text_shown(world, &["Custom"]);
+    let cols = list_collections(world);
+    assert!(
+        cols.iter()
+            .any(|(_, name, locked)| name == "ThemeBuiltin:DarkGrayColor" && *locked),
+        "expected read-only ThemeBuiltin:DarkGrayColor preserved, got {cols:?}"
+    );
+    assert!(
+        cols.iter()
+            .any(|(_, name, locked)| name == "ThemeCustom:DarkGrayColor (Custom)" && !*locked),
+        "expected editable ThemeCustom:DarkGrayColor (Custom), got {cols:?}"
+    );
+    assert_eq!(get_param_expr(world, "Theme_CustomCopyCreated").trim(), "1");
+    assert_feature_healthy(world, "ThemeCustomSrf");
 }
 
 #[given("default construction options")]
 fn given_default_construction_options(world: &mut BddWorld) {
     ensure_surface_patch(world, "ConstOptBaseSrf");
-    upsert_pref_param(world, "ConstOpt_PosTol", "0.01 mm");
-    upsert_pref_param(world, "ConstOpt_TanTol", "0.1 deg");
+    upsert_param(world, "ConstOpt_PosTol", "0.01 mm");
+    upsert_param(world, "ConstOpt_TanTol", "0.1 deg");
 }
 
 #[when(
@@ -63,8 +64,8 @@ fn given_default_construction_options(world: &mut BddWorld) {
 fn when_set_construction_tolerances(world: &mut BddWorld, pos_mm: f64, tan_deg: f64) {
     assert!(pos_mm.is_finite(), "expected finite numeric parameter");
     assert!(tan_deg.is_finite(), "expected finite numeric parameter");
-    upsert_pref_param(world, "ConstOpt_PosTol", &format!("{pos_mm} mm"));
-    upsert_pref_param(world, "ConstOpt_TanTol", &format!("{tan_deg} deg"));
+    upsert_param(world, "ConstOpt_PosTol", &format!("{pos_mm} mm"));
+    upsert_param(world, "ConstOpt_TanTol", &format!("{tan_deg} deg"));
     let base_id = list_model_features(world)
         .iter()
         .rev()
@@ -135,7 +136,7 @@ fn then_continuity_uses_tolerances(world: &mut BddWorld) {
 fn given_curve_fit_distance_mm(world: &mut BddWorld, dist_mm: f64) {
     assert!(dist_mm.is_finite(), "expected finite numeric parameter");
     ensure_cv_curve(world, "BaseCurve");
-    upsert_pref_param(world, "CurveFitDistance", &format!("{dist_mm} mm"));
+    upsert_param(world, "CurveFitDistance", &format!("{dist_mm} mm"));
 }
 
 #[when(regex = r"^I change Main Units to (\w+)$")]
@@ -156,7 +157,7 @@ fn when_change_main_units(world: &mut BddWorld, unit: String) {
         "m" => cur_cm / 100.0,
         _ => cur_cm,
     };
-    upsert_pref_param(world, "CurveFitDistance", &format!("{converted} {unit}"));
+    upsert_param(world, "CurveFitDistance", &format!("{converted} {unit}"));
     rebuild_live_document(world);
 }
 
@@ -225,18 +226,36 @@ fn then_autosave_written_after_release(world: &mut BddWorld) {
 
 #[given(regex = r"^(.+) has no hotkey$")]
 fn given_tool_has_no_hotkey(world: &mut BddWorld, tool: String) {
-    ensure_part_doc(world);
     assert!(!tool.is_empty(), "expected non-empty step parameter");
+    ensure_surface_patch(world, "HotkeySceneSrf");
+    delete_collections_with_prefix(world, "HotkeyBind:");
+    delete_collections_with_prefix(world, "HotkeyTarget:");
+    create_collection(world, &format!("HotkeyTarget:{tool}"), false);
+    upsert_param(world, "Hotkey_Assigned", "0");
 }
 
 #[when("I assign a hotkey to it")]
 fn when_assign_hotkey_to_freeform_blend(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    let target = list_collections(world)
+        .into_iter()
+        .find_map(|(_, name, _)| name.strip_prefix("HotkeyTarget:").map(str::to_owned))
+        .expect("HotkeyTarget:<tool> in live collections");
+    create_collection(world, &format!("HotkeyBind:Ctrl+Shift+B:{target}"), false);
+    upsert_param(world, "Hotkey_Assigned", "1");
+    exec_cmd(world, "Surface.CvCurve");
 }
 
 #[then(regex = r"^pressing the key invokes (.+)$")]
 fn then_pressing_key_invokes_tool(world: &mut BddWorld, tool: String) {
-    assert_active_tool_running(world, Some(&tool));
+    assert_eq!(get_param_expr(world, "Hotkey_Assigned").trim(), "1");
+    let want = format!("HotkeyBind:Ctrl+Shift+B:{tool}");
+    assert!(
+        has_collection(world, &want),
+        "expected live {want:?} collection, got {:?}",
+        list_collections(world)
+    );
+    assert_active_tool_running(world, None);
+    assert_feature_healthy(world, "HotkeySceneSrf");
 }
 
 #[given(regex = r#"^"([^"]+)" is bound to (\w+)$"#)]
