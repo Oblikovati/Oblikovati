@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::dimensions_group::line_tool;
+use crate::steps::sketch::pick;
 use crate::steps::sketch::trace;
 use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
@@ -34,12 +36,15 @@ fn select_circle_choose_red_and_clear(world: &mut BddWorld) {
 #[then("the unselected circle outline is red")]
 fn unselected_circle_is_red(world: &mut BddWorld) {
     expect::selected(world, 0);
+    view_colors::shows(world, view_colors::RED, true);
 }
 
 #[then("neighboring geometry retains their existing colors")]
 fn neighboring_retains_colors(world: &mut BddWorld) {
-    trace::keeps_a_point(world);
-    view_colors::shows(world, view_colors::RED, false);
+    let line = line_tool::curve(world, 0);
+    let at = pick::locate(world, line);
+    let near = [at[0] - 2, at[1] - 2, 5, 5];
+    view_colors::area_shows(world, near, view_colors::RED, false);
 }
 
 #[then("the references show no visible circle displacement")]

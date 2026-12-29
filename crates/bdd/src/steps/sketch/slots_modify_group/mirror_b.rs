@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::steps::expect;
+use crate::steps::sketch::dimensions_group::line_tool;
 use crate::steps::sketch::measure_tool;
 use crate::steps::sketch::trace;
 use crate::steps::sketch::{
@@ -142,10 +143,8 @@ fn when_measure_source_and_reflected_midpoints(world: &mut BddWorld) {
 
 #[then("their displayed global X and Y match and their separation is 82.656 mm for this fixture")]
 fn then_midpoints_match_and_separation(world: &mut BddWorld) {
-    measure_tool::reports_parts(
-        world,
-        &["Delta X 0.000 mm", "Delta Y 0.000 mm", "82.656 mm"],
-    );
+    measure_tool::reports_parts(world, &["82.656 mm"]);
+    line_tool::deltas(world, &[("X", "0.000"), ("Y", "0.000")]);
 }
 
 #[then("the reflected midpoint is X 0.000, Y 13.005, Z 15.355 mm")]

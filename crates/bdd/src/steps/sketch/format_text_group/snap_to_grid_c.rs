@@ -4,6 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -28,12 +29,12 @@ fn open_tools_application_options_sketch(world: &mut BddWorld) {
 
 #[then("Snap to grid and Grid lines are unchecked")]
 fn snap_and_grid_unchecked(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    expect::widget_checked(world, &["Snap to grid", "Grid lines"], false);
 }
 
 #[then("Minor grid lines and Axes are checked")]
 fn minor_grid_and_axes_checked(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    expect::widget_checked(world, &["Minor grid lines", "Axes"], true);
 }
 
 #[when("the user closes Application Options and open Document Settings Sketch")]
@@ -48,7 +49,9 @@ fn snap_spacing_displays_1mm(world: &mut BddWorld) {
 
 #[then("Grid Display shows 2 snaps per minor and 10 minor lines per major")]
 fn grid_display_shows_2_and_10(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    expect::text_shown(world, &["Snaps per minor", "Minor lines per major"]);
+    panel_checks::number_is(world, "Snaps per minor", 2.0);
+    panel_checks::number_is(world, "Minor lines per major", 10.0);
 }
 
 #[when("the user clicks Cancel without typing into a field")]

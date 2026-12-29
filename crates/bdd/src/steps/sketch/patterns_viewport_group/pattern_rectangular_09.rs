@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 9) (#4306).
 
 use super::ops;
+use crate::steps::sketch::dimensions_group::line_tool;
 use crate::steps::sketch::{
     assertions, measure_tool,
     pick::{self, Target},
@@ -171,10 +172,7 @@ fn then_min_dist_50(world: &mut BddWorld) {
 
 #[then("displayed delta magnitudes are X 0.000, Y 0.000 and Z 50.000 mm")]
 fn then_delta_z_50(world: &mut BddWorld) {
-    measure_tool::reports_parts(
-        world,
-        &["Delta X 0.000 mm", "Delta Y 0.000 mm", "Delta Z 50.000 mm"],
-    );
+    line_tool::deltas(world, &[("X", "0.000"), ("Y", "0.000"), ("Z", "50.000")]);
 }
 
 #[then("both point positions have Y -14.895 mm")]

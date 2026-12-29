@@ -55,6 +55,14 @@ pub(super) fn middle(world: &BddWorld) -> [i16; 4] {
 /// `view_colors::shows(world, view_colors::YELLOW, true)`
 pub(super) fn shows(world: &mut BddWorld, color: Color, shown: bool) {
     let place = middle(world);
+    area_shows(world, place, color, shown);
+}
+
+/// The part `place` of the window shows `color`, or it does not show it.
+///
+/// # Example
+/// `view_colors::area_shows(world, [400, 300, 5, 5], view_colors::RED, false)`
+pub(super) fn area_shows(world: &mut BddWorld, place: [i16; 4], color: Color, shown: bool) {
     let settled = wait_for(PICTURE_TIME, || {
         let colors = colors_at(world, place);
         let has_it = colors.iter().any(|seen| is_near(*seen, color));
