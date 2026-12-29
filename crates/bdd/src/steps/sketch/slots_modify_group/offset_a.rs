@@ -238,10 +238,19 @@ fn exit_offset_restore_original_ordinary(world: &mut BddWorld) {
 
 #[when("the user clicks the original ellipse center and opens the nearby pick chooser")]
 fn click_original_ellipse_center_open_chooser(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Offset");
+    let center = common::active_sketch_entities(world)
+        .into_iter()
+        .find(|e| e.kind == "ellipse")
+        .and_then(|e| common::entity_points_cm(&e).into_iter().next())
+        .expect("ellipse center in active sketch");
+    crate::steps::sketch::pick::look_at_area(world, center, 20.0);
+    common::tap_key_step(world, "F8");
+    expect::constraint_glyphs(world, true);
+    crate::steps::sketch::pick::click(world, crate::steps::sketch::pick::Target::At(center));
+    crate::steps::sketch::pick::chooser_open(world);
 }
 
 #[then("the chooser lists \"1. Point (Sketch1)\" followed by \"2. Constraint\"")]
 fn chooser_lists_point_then_constraint(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    crate::steps::sketch::pick::chooser_lists(world, &["Point", "Constraint"]);
 }
