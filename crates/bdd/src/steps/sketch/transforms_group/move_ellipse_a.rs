@@ -55,41 +55,45 @@ fn setup_move_11(world: &mut BddWorld) {
 )]
 fn setup_move_12(world: &mut BddWorld) {
     ops::invoke_command(world, "Sketch.Move");
+    ops::ensure_optimize_single(world);
+    ops::pick_ellipse_perimeter(world);
 }
 
 #[given("the ellipse is selected with optimization on and Copy and Precise Input off")]
 fn move_12_selected(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::status(world, &["Select base point"]);
 }
 
 #[when("the user chooses a canvas location as base point")]
 fn move_12_base(world: &mut BddWorld) {
-    ops::run_transform(world, "move", [10.0, 0.0], "");
+    let center = ops::ellipse_center_cm(world);
+    super::super::pick::click(world, super::super::pick::Target::At(center));
 }
 
 #[when("the user chooses the same location again as endpoint")]
 fn move_12_same_endpoint(world: &mut BddWorld) {
-    ops::run_transform(world, "move", [10.0, 0.0], "");
+    let center = ops::ellipse_center_cm(world);
+    super::super::pick::click(world, super::super::pick::Target::At(center));
 }
 
 #[then("Move reports that the selected geometry could not be moved")]
 fn move_12_reports_failure(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["The selected geometry could not be moved"]);
 }
 
 #[then("the message refers to Constraint Settings for Sketch Edit Tools")]
 fn move_12_refers_constraint_settings(world: &mut BddWorld) {
-    assertions::assert_sketch_constraints(world, 1);
+    expect::text_shown(world, &["Constraint Settings for Sketch Edit Tools"]);
 }
 
 #[when("the user expands options")]
 fn move_12_expand_options(world: &mut BddWorld) {
-    ops::run_transform(world, "move", [10.0, 0.0], "");
+    ops::click_ui(world, "Constraint Policies");
 }
 
 #[then("both constraint policies show Prompt")]
 fn move_12_both_prompt(world: &mut BddWorld) {
-    assertions::assert_sketch_constraints(world, 1);
+    expect::text_shown(world, &["Prompt"]);
 }
 
 #[then("the ellipse has no visible displacement")]
