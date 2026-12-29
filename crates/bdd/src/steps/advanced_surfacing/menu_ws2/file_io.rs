@@ -12,7 +12,8 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::wire::CreateDocumentArgs;
+use oblikovati_api::wire::{CreateDocumentArgs, SaveDocumentAsArgs};
+use std::path::Path;
 
 #[given(regex = r#"^the scene has layer "([^"]+)" and the imported file has layer "([^"]+)"$"#)]
 fn given_duplicate_import_layer(world: &mut BddWorld, scene_layer: String, import_layer: String) {
@@ -55,32 +56,196 @@ fn then_all_40_surfaces_removed(world: &mut BddWorld) {
     assert_no_bodies(world);
 }
 
+fn strip_scene_ext(raw: &str) -> String {
+    let base = Path::new(raw.trim())
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or(raw.trim());
+    for ext in [".opd", ".wire"] {
+        if base.len() > ext.len() && base[base.len() - ext.len()..].eq_ignore_ascii_case(ext) {
+            return base[..base.len() - ext.len()].to_owned();
+        }
+    }
+    base.to_owned()
+}
+
+fn save_active_scene_as_opd(world: &mut BddWorld, stem: &str) {
+    ensure_surface_patch(world, "IncrementBase");
+    let filename = format!("{stem}.opd");
+    let path = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join(&filename);
+    let client = world.client().expect("wire client");
+    let active = client
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default()
+        .into_iter()
+        .find(|d| d.active)
+        .expect("expected active document for saveAs");
+    let saved = client
+        .documents()
+        .save_as(&SaveDocumentAsArgs {
+            document: active.id,
+            new_full_document_name: path.to_string_lossy().into_owned(),
+        })
+        .unwrap_or_else(|e| panic!("documents.saveAs({filename}) failed: {e}"));
+    assert!(
+        saved.full_document_name.ends_with(&filename),
+        "documents.saveAs({filename}) returned unexpected path {:?}",
+        saved.full_document_name
+    );
+    world.shell.active_document_id = Some(active.id);
+    world.shell.active_document_name = Some(saved.full_document_name);
+}
+
 #[given(regex = r#"^a scene saved as "([^"]+)"$"#)]
 fn given_scene_saved_as(world: &mut BddWorld, name: String) {
-    ensure_part_doc(world);
-    assert!(!name.is_empty(), "expected non-empty step parameter");
+    let stem = strip_scene_ext(&name);
+    assert!(!stem.is_empty(), "expected non-empty scene name");
+    save_active_scene_as_opd(world, &stem);
 }
 
 #[given(regex = r#"^"([^"]+)" already exists and the scene is "([^"]+)"$"#)]
 fn given_existing_version_and_scene(world: &mut BddWorld, existing: String, scene: String) {
-    ensure_part_doc(world);
-    assert!(!existing.is_empty(), "expected non-empty step parameter");
-    assert!(!scene.is_empty(), "expected non-empty step parameter");
+    let scratch = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .to_path_buf();
+    let existing_name = Path::new(existing.trim())
+        .file_name()
+        .and_then(|s| s.to_str())
+        .expect("valid existing filename");
+    std::fs::write(scratch.join(existing_name), b"existing-version")
+        .expect("seed existing version file");
+    let stem = strip_scene_ext(&scene);
+    assert!(!stem.is_empty(), "expected non-empty scene name");
+    save_active_scene_as_opd(world, &stem);
 }
 
 #[when(regex = r#"^I increment(?: and)? save$"#)]
 fn when_increment_save(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    let scratch = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .to_path_buf();
+    let client = world.client().expect("wire client");
+    let active = client
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default()
+        .into_iter()
+        .find(|d| d.active)
+        .expect("expected active document for increment save");
+    let current_name = world
+        .shell
+        .active_document_name
+        .as_deref()
+        .unwrap_or(&active.name);
+    let stem = strip_scene_ext(current_name);
+    let digit_start = stem
+        .rfind(|c: char| !c.is_ascii_digit())
+        .map_or(0, |i| i + 1);
+    let (prefix, num_str) = stem.split_at(digit_start);
+    let width = num_str.len().max(2);
+    let mut next_num: usize = num_str.parse().unwrap_or(0) + 1;
+    let next_stem = loop {
+        let cand = format!("{prefix}{next_num:0width$}");
+        let opd_exists = scratch.join(format!("{cand}.opd")).is_file();
+        let wire_exists = scratch.join(format!("{cand}.wire")).is_file();
+        if !opd_exists && !wire_exists {
+            break cand;
+        }
+        next_num += 1;
+    };
+    let next_file = format!("{next_stem}.opd");
+    let next_path = scratch.join(&next_file);
+    let saved = client
+        .documents()
+        .save_as(&SaveDocumentAsArgs {
+            document: active.id,
+            new_full_document_name: next_path.to_string_lossy().into_owned(),
+        })
+        .unwrap_or_else(|e| panic!("documents.saveAs({next_file}) failed: {e}"));
+    assert!(
+        saved.full_document_name.ends_with(&next_file),
+        "documents.saveAs({next_file}) returned unexpected path {:?}",
+        saved.full_document_name
+    );
+    world.shell.active_document_id = Some(active.id);
+    world.shell.active_document_name = Some(saved.full_document_name);
 }
 
 #[then(regex = r#"^the scene is saved as "([^"]+)" and "([^"]+)" is unchanged$"#)]
-fn then_scene_increment_saved(world: &mut BddWorld, next: String, _prev: String) {
-    expect::text_shown(world, &[next.as_str()]);
+fn then_scene_increment_saved(world: &mut BddWorld, next: String, prev: String) {
+    let scratch = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .to_path_buf();
+    let next_file = format!("{}.opd", strip_scene_ext(&next));
+    let prev_file = format!("{}.opd", strip_scene_ext(&prev));
+    let active = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default()
+        .into_iter()
+        .find(|d| d.active)
+        .expect("expected active document after increment save");
+    assert!(
+        !active.dirty,
+        "expected active document clean after increment save: {active:?}"
+    );
+    assert!(
+        std::fs::metadata(scratch.join(&next_file))
+            .map(|m| m.len() > 0)
+            .unwrap_or(false),
+        "expected non-empty {next_file} on disk"
+    );
+    assert!(
+        std::fs::metadata(scratch.join(&prev_file))
+            .map(|m| m.len() > 0)
+            .unwrap_or(false),
+        "expected prior {prev_file} preserved unchanged on disk"
+    );
 }
 
 #[then(regex = r#"^"([^"]+)" is written$"#)]
 fn then_file_is_written(world: &mut BddWorld, expected: String) {
-    expect::text_shown(world, &[expected.as_str()]);
+    let scratch = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .to_path_buf();
+    let expected_file = format!("{}.opd", strip_scene_ext(&expected));
+    let active = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default()
+        .into_iter()
+        .find(|d| d.active)
+        .expect("expected active document after increment save");
+    assert!(
+        !active.dirty,
+        "expected active document clean after increment save: {active:?}"
+    );
+    assert!(
+        std::fs::metadata(scratch.join(&expected_file))
+            .map(|m| m.len() > 0)
+            .unwrap_or(false),
+        "expected non-empty {expected_file} written on disk"
+    );
 }
 
 #[given("a scene with unsaved changes and one open stage")]

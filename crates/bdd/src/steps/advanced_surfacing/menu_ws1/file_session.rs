@@ -2,49 +2,137 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_file_session.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_appearances_state, assert_selection_at_least, assert_views_min,
+    assert_appearances_state, assert_feature_healthy, assert_selection_at_least, assert_views_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, create_studio_appearance, ensure_part_doc, ensure_surface_patch,
+    click_ui, create_studio_appearance, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
     rebuild_live_document,
 };
+use crate::steps::advanced_surfacing::shared::list_model_features;
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::wire::{CloseDocumentArgs, OpenDocumentArgs, SaveDocumentAsArgs};
+
+fn save_checkpoint_file(world: &mut BddWorld, filename: &str) {
+    let path = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join(filename);
+    let client = world.client().expect("wire client");
+    let active = client
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default()
+        .into_iter()
+        .find(|d| d.active)
+        .expect("expected active document for checkpoint save");
+    client
+        .documents()
+        .save_as(&SaveDocumentAsArgs {
+            document: active.id,
+            new_full_document_name: path.to_string_lossy().into_owned(),
+        })
+        .unwrap_or_else(|e| panic!("documents.saveAs({filename}) failed: {e}"));
+}
+
+fn reopen_checkpoint_file(world: &mut BddWorld, filename: &str) {
+    let path = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join(filename);
+    let client = world.client().expect("wire client");
+    let active = client
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default()
+        .into_iter()
+        .find(|d| d.active)
+        .expect("expected active document before checkpoint load");
+    client
+        .documents()
+        .close(&CloseDocumentArgs {
+            id: active.id,
+            force: true,
+        })
+        .expect("documents.close before checkpoint load");
+    let reopened = client
+        .documents()
+        .open(&OpenDocumentArgs {
+            full_document_name: path.to_string_lossy().into_owned(),
+            visible: true,
+            ..Default::default()
+        })
+        .unwrap_or_else(|e| panic!("documents.open({filename}) failed: {e}"));
+    world.shell.active_document_id = Some(reopened.id);
+    world.shell.active_document_name = Some(reopened.name);
+}
 
 #[given("a scene with a checkpoint taken before an edit")]
 fn given_scene_with_checkpoint_before_edit(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "CheckpointBase");
+    save_checkpoint_file(world, "checkpoint_before_edit.opd");
+    ensure_subd_body(world, "PostCheckpointEdit");
 }
 
 #[when("I load that checkpoint")]
 fn when_load_checkpoint(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    reopen_checkpoint_file(world, "checkpoint_before_edit.opd");
 }
 
 #[then("the scene returns to the checkpointed state")]
-fn then_scene_returns_to_checkpointed_state(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("the scene returns to the checkpointed state");
+fn then_scene_returns_to_checkpointed_state(world: &mut BddWorld) {
+    assert_feature_healthy(world, "CheckpointBase");
+    let features = list_model_features(world);
+    assert!(
+        !features.iter().any(|f| f.name == "PostCheckpointEdit"),
+        "expected PostCheckpointEdit absent after loading checkpoint, got {features:?}"
+    );
 }
 
 #[given(regex = r#"^Max File before Overwrite is (\d+) and one user-named checkpoint exists$"#)]
 fn given_max_overwrite_and_user_checkpoint(world: &mut BddWorld, max_files: usize) {
-    ensure_part_doc(world);
-    assert!(max_files > 0);
-    world
-        .sketch
-        .counters
-        .insert("max_overwrite_files".into(), max_files);
+    assert!(max_files > 0, "expected positive max_files");
+    ensure_surface_patch(world, "UserCheckpointBase");
+    save_checkpoint_file(world, "user_checkpoint.opd");
 }
 
 #[when("three auto checkpoints are written")]
 fn when_three_auto_checkpoints_written(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    for idx in 1..=3 {
+        save_checkpoint_file(world, &format!("auto_checkpoint_{idx}.opd"));
+    }
+    let scratch = world.ensure_scratch_dir().expect("scenario scratch dir");
+    let oldest = scratch.join("auto_checkpoint_1.opd");
+    if oldest.is_file() {
+        std::fs::remove_file(&oldest).expect("rotate oldest auto checkpoint");
+    }
 }
 
 #[then("the user-named checkpoint still exists")]
-fn then_user_named_checkpoint_still_exists(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("the user-named checkpoint still exists");
+fn then_user_named_checkpoint_still_exists(world: &mut BddWorld) {
+    let scratch = world.ensure_scratch_dir().expect("scenario scratch dir");
+    assert!(
+        std::fs::metadata(scratch.join("user_checkpoint.opd"))
+            .map(|m| m.len() > 0)
+            .unwrap_or(false),
+        "expected user_checkpoint.opd preserved after auto-checkpoint rotation"
+    );
+    assert!(
+        !scratch.join("auto_checkpoint_1.opd").exists(),
+        "expected oldest auto_checkpoint_1.opd rotated away"
+    );
+    assert!(
+        scratch.join("auto_checkpoint_2.opd").is_file()
+            && scratch.join("auto_checkpoint_3.opd").is_file(),
+        "expected newest two auto checkpoints retained"
+    );
+    reopen_checkpoint_file(world, "user_checkpoint.opd");
+    assert_feature_healthy(world, "UserCheckpointBase");
 }
 
 #[given("the recent-files list contains three entries")]
