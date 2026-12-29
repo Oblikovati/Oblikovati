@@ -107,7 +107,11 @@ fn coupled_deformation_visible(world: &mut BddWorld) {
 }
 
 #[then("the deformation remains and Ready returns")]
-#[then("the initial control polygon and curve return")]
-fn deformation_or_initial_ready(world: &mut BddWorld) {
+fn deformation_ready(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
+}
+
+#[then("the initial control polygon and curve return")]
+fn initial_polygon_and_curve_return(world: &mut BddWorld) {
+    super::spline_draw::assert_has_spline(world, 1);
 }

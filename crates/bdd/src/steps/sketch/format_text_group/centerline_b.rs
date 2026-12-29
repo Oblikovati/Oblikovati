@@ -150,6 +150,15 @@ fn construction_circle_is_selected(world: &mut BddWorld) {
 
 #[when("the user open its context menu")]
 fn open_circle_context_menu(world: &mut BddWorld) {
+    let entities = ops::active_sketch_entities(world);
+    let has_circle = entities.iter().any(|e| e.kind == "circle");
+    let has_spline = entities
+        .iter()
+        .any(|e| e.kind.to_ascii_lowercase().contains("spline"));
+    if has_spline && !has_circle {
+        super::super::splines_ellipse_group::spline_draw::right_click_curve(world);
+        return;
+    }
     ops::set_format_mode(world, None, Some(true), None);
 }
 

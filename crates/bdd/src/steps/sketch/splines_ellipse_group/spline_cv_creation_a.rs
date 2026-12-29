@@ -121,7 +121,9 @@ fn place_two_vertices(world: &mut BddWorld) {
 #[when("the user open and dismiss the creation menu")]
 fn open_and_dismiss_creation_menu(world: &mut BddWorld) {
     spline_draw::right_click_empty(world);
+    crate::steps::expect::menu_open(world, true);
     common::tap_key_step(world, "Escape");
+    crate::steps::expect::menu_open(world, false);
 }
 
 #[when("the user right-click before placing a vertex")]
