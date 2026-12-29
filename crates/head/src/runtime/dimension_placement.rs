@@ -89,7 +89,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let [only] = picks.as_slice() else {
             return false;
         };
-        let Some(id) = only.split('@').next().and_then(|raw| raw.parse::<u64>().ok()) else {
+        let Some(id) = only
+            .split('@')
+            .next()
+            .and_then(|raw| raw.parse::<u64>().ok())
+        else {
             return false;
         };
         self.workspace.sketch_entity_is_point(id)

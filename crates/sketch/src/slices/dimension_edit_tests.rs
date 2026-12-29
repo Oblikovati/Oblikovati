@@ -403,11 +403,17 @@ fn line_endpoint_and_non_parallel_line_resolve_as_angle_while_free_point_stays_o
         .contract_request(0, &pick(&[1, STEEP_LINE]), &sketch)
         .expect("endpoint + non-parallel line");
     assert_eq!(angle_body["kind"], "angle");
-    assert_eq!(angle_body["entities"], serde_json::json!([FLAT_LINE, STEEP_LINE]));
+    assert_eq!(
+        angle_body["entities"],
+        serde_json::json!([FLAT_LINE, STEEP_LINE])
+    );
 
     let (_, offset_body) = slice
         .contract_request(0, &pick(&[FREE_POINT, STEEP_LINE]), &sketch)
         .expect("standalone point + line");
     assert_eq!(offset_body["kind"], "offsetDim");
-    assert_eq!(offset_body["entities"], serde_json::json!([FREE_POINT, STEEP_LINE]));
+    assert_eq!(
+        offset_body["entities"],
+        serde_json::json!([FREE_POINT, STEEP_LINE])
+    );
 }

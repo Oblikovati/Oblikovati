@@ -141,25 +141,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let base = self.frame.sketch_move_base.unwrap_or([0.0, 0.0]);
         let delta_cm = [point_cm[0] - base[0], point_cm[1] - base[1]];
         if delta_cm[0].hypot(delta_cm[1]) <= 1e-6 {
-            if let Some(status) = self.frame.sketch_move.as_mut() {
-                status.stage = GuiSketchMoveStage::ZeroDisplacement;
-            }
-            self.status_message =
-                "The selected geometry could not be moved. Check Constraint Settings for Sketch Edit Tools."
-                    .into();
+            self.reject_sketch_move(
+                GuiSketchMoveStage::ZeroDisplacement,
+                "The selected geometry could not be moved. Check Constraint Settings for Sketch Edit Tools.".into(),
+            );
             return;
         }
-        let approve_geom = self.frame.sketch_move_approved_geom
+        let approve = self.frame.sketch_move_approved_geom
             || self.is_prompt_suppressed(ApplicationPrompt::RemoveSketchConstraintsOnMove);
-        match self.execute_sketch_move_plan_and_commit(sk, delta_cm, approve_geom) {
+        match self.execute_sketch_move_plan_and_commit(sk, delta_cm, approve) {
             Ok(()) => self.reset_sketch_move_to_geometry(),
-            Err(err) => {
-                if let Some(status) = self.frame.sketch_move.as_mut() {
-                    status.stage = GuiSketchMoveStage::ConstrainedRejection;
-                }
-                self.status_message = err;
-            }
+            Err(err) => self.reject_sketch_move(GuiSketchMoveStage::ConstrainedRejection, err),
         }
+    }
+
+    fn reject_sketch_move(&mut self, stage: GuiSketchMoveStage, message: String) {
+        if let Some(status) = self.frame.sketch_move.as_mut() {
+            status.stage = stage;
+        }
+        self.status_message = message;
     }
 
     pub(super) fn picked_entities_have_constraints(&mut self) -> bool {
@@ -259,16 +259,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         sk: i64,
         delta_cm: [f64; 2],
-        approve_geom: bool,
+        approve_geometric: bool,
     ) -> Result<(), String> {
         let entities = self.resolve_move_entities()?;
         if self.moves_a_copy() {
             return self.commit_sketch_move_copy(sk, entities, delta_cm);
         }
         let token = self.plan_sketch_move_token(sk, entities, delta_cm)?;
+        self.commit_planned_move(token, approve_geometric)
+    }
+
+    fn commit_planned_move(
+        &mut self,
+        token: String,
+        approve_geometric: bool,
+    ) -> Result<(), String> {
+        self.require_move_plan_changed(&token)?;
+        let args = CommitSketchMoveArgs {
+            token,
+            approve_dimensions: true,
+            approve_geometric,
+        };
+        self.call_move_method(METHOD_SKETCH_COMMIT_MOVE, &args)?;
+        self.frame.scene_dirty = true;
+        Ok(())
+    }
+
+    fn require_move_plan_changed(&self, token: &str) -> Result<(), String> {
         if self
             .workspace
-            .preview_pending_sketch_move(&token)
+            .preview_pending_sketch_move(token)
             .is_some_and(|preview| !preview.changed)
         {
             return Err(
@@ -276,13 +296,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     .into(),
             );
         }
-        let commit_args = CommitSketchMoveArgs {
-            token,
-            approve_dimensions: true,
-            approve_geometric: approve_geom,
-        };
-        let _ = self.call_move_method(METHOD_SKETCH_COMMIT_MOVE, &commit_args)?;
-        self.frame.scene_dirty = true;
         Ok(())
     }
 

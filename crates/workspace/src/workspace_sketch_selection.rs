@@ -405,24 +405,17 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn sketch_midpoint_entity_near(&self, point: [f64; 2], radius: f64) -> Option<u64> {
         let sketch = self.edited_geometry()?;
-        let mut best: Option<(f64, u64)> = None;
-        for line in sketch.lines() {
-            let Ok(a) = sketch.point(line.endpoints[0]) else {
-                continue;
-            };
-            let Ok(b) = sketch.point(line.endpoints[1]) else {
-                continue;
-            };
-            let mid = [
-                (a.position[0] + b.position[0]) * 0.5,
-                (a.position[1] + b.position[1]) * 0.5,
-            ];
-            let dist = (point[0] - mid[0]).hypot(point[1] - mid[1]);
-            if dist <= radius && best.is_none_or(|(d, _)| dist < d) {
-                best = Some((dist, line.id.0));
-            }
-        }
-        best.map(|(_, id)| id)
+        sketch
+            .lines()
+            .iter()
+            .filter_map(|line| {
+                let a = sketch.point(line.endpoints[0]).ok()?.position;
+                let b = sketch.point(line.endpoints[1]).ok()?.position;
+                let dist = (point[0] - (a[0] + b[0]) * 0.5).hypot(point[1] - (a[1] + b[1]) * 0.5);
+                (dist <= radius).then_some((dist, line.id.0))
+            })
+            .min_by(|(d1, _), (d2, _)| d1.total_cmp(d2))
+            .map(|(_, id)| id)
     }
 
     /// A new shape is construction geometry while the construction format is on.
