@@ -95,24 +95,49 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn pick_sketch_move_entity(&mut self, point_cm: [f64; 2], radius_cm: f64) {
-        let Some((hit_id, _)) = self.workspace.sketch_entity_near(point_cm, radius_cm) else {
+        // This list also has the control vertices and the fit points of splines.
+        let near = self.workspace.sketch_entities_near(point_cm, radius_cm);
+        let Some(hit_id) = near.first().map(|(id, _)| *id) else {
             self.status_message = "No sketch geometry at this point".into();
             return;
         };
         if !self.frame.sketch_move_picked.contains(&hit_id) {
             self.frame.sketch_move_picked.push(hit_id);
         }
-        let mut advanced_to_base = false;
-        if let Some(status) = self.frame.sketch_move.as_mut() {
-            status.selection_count = self.frame.sketch_move_picked.len();
-            if status.optimize_single && status.stage == GuiSketchMoveStage::Geometry {
-                status.stage = GuiSketchMoveStage::Base;
-                advanced_to_base = true;
-            }
-        }
-        if advanced_to_base {
+        self.advance_after_move_pick();
+    }
+
+    /// With "Optimize for Single Selection", one pick is enough.
+    fn advance_after_move_pick(&mut self) {
+        let Some(status) = self.frame.sketch_move.as_mut() else {
+            return;
+        };
+        status.selection_count = self.frame.sketch_move_picked.len();
+        if status.optimize_single && status.stage == GuiSketchMoveStage::Geometry {
+            status.stage = GuiSketchMoveStage::Base;
             self.status_message = "Select base point".into();
         }
+    }
+
+    /// The item that the last click gave to Move. A base point has no item, thus the cue goes away
+    /// when the user selects it.
+    pub(super) fn last_move_pick(&self) -> Option<u64> {
+        let waits_for_base = self.frame.sketch_move_base.is_none();
+        let last = self.frame.sketch_move_picked.last().copied();
+        last.filter(|_| waits_for_base)
+    }
+
+    /// Take the other item at the place of the last click in its place (#4430).
+    pub(super) fn replace_last_move_pick(&mut self, entity: u64) {
+        let picked = &mut self.frame.sketch_move_picked;
+        picked.pop();
+        if !picked.contains(&entity) {
+            picked.push(entity);
+        }
+        if let Some(status) = self.frame.sketch_move.as_mut() {
+            status.selection_count = picked.len();
+        }
+        self.frame.scene_dirty = true;
     }
 
     fn pick_sketch_move_base(&mut self, point_cm: [f64; 2]) {
@@ -196,6 +221,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiSketchMoveAction::ChooseBase => self.advance_sketch_move_to_base(),
             GuiSketchMoveAction::Done => {
                 self.finish_sketch_move_session();
+                self.status_message = self.resting_status();
             }
             GuiSketchMoveAction::CancelRejection => {
                 self.reset_sketch_move_to_geometry();

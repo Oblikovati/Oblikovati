@@ -63,8 +63,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The result of the last command must not stay after the menu in the sketch closes (#4430).
+    /// Cancel in the menu of a tool also ends the tool, thus the work goes on after that menu.
     fn escape_viewport_menu(&mut self) -> bool {
+        let ends_tool = self.frame.viewport_menu.ends_its_tool();
         let closed = self.close_viewport_menu();
+        if ends_tool {
+            // Cancel is for the tool, thus the cue of the last click must not take it.
+            self.frame.sketch_pick = None;
+            return false;
+        }
         if closed && self.active_sketch().is_some() && self.frame.model_measure.is_none() {
             self.status_message = self.resting_status();
         }
@@ -101,6 +108,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.end_sheet_drag()
             || self.dismiss_active_domain_panel()
             || self.end_sheet_command()
+            || self.dismiss_insert_cue()
             || self.stop_triad()
             || self.clear_typed_size()
             || self.clear_selection_without_tool()

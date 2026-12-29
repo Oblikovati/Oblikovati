@@ -62,7 +62,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// A center point is a part of its curve, thus the user must delete the curve.
     pub(in crate::runtime) fn selection_can_be_deleted(&self) -> bool {
-        self.has_sketch_selection() && !self.workspace.only_curve_centers_are_selected()
+        self.has_deletable_items() && !self.workspace.only_curve_centers_are_selected()
     }
 
     /// The comb of the selected curves, and its settings while it is visible. A line and a point

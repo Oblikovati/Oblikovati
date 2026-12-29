@@ -12,10 +12,10 @@ use super::{
     },
 };
 use oblikovati_api::wire::{
-    AddSketch3DConstraintArgs, AddSketch3DDimensionArgs, AddSketch3DEntityArgs,
-    IncludeSketch3DArgs, METHOD_SKETCH3_D_ADD_CONSTRAINT, METHOD_SKETCH3_D_ADD_DIMENSION,
-    METHOD_SKETCH3_D_ADD_ENTITY, METHOD_SKETCH3_D_ADD_SURFACE_CURVE, METHOD_SKETCH3_D_INCLUDE,
-    METHOD_SKETCH3_D_TRANSFORM, Transform3DArgs,
+    AddSketch3DConstraintArgs, AddSketch3DEntityArgs, IncludeSketch3DArgs,
+    METHOD_SKETCH3_D_ADD_CONSTRAINT, METHOD_SKETCH3_D_ADD_ENTITY,
+    METHOD_SKETCH3_D_ADD_SURFACE_CURVE, METHOD_SKETCH3_D_INCLUDE, METHOD_SKETCH3_D_TRANSFORM,
+    Transform3DArgs,
 };
 use oblikovati_command_core::{
     PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind, ToolLaunchMode, ToolPick,
@@ -37,14 +37,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<String, String> {
         self.ensure_part_for_sketch3d(kind)?;
         let spec = self.active_sketch3d_spec_or_default(kind);
+        match kind {
+            Sketch3DPanelKind::Dimension => self.commit_spatial_dimension(&spec, picks),
+            _ => self.commit_panel_batch(kind, &spec, picks, triad_delta),
+        }
+    }
+
+    fn commit_panel_batch(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        spec: &PropertyPanelSpec,
+        picks: &Sketch3DPicks<'_>,
+        triad_delta: [f64; 3],
+    ) -> Result<String, String> {
         let label = format!("Commit {}", kind.title());
+        let build = |sid| {
+            build_sketch3d_panel_commands((sid, kind), spec, picks, triad_delta)
+                .map_err(WorkspaceError::Invalid)
+        };
+        let needs_host = needs_host_context_for(kind);
         let replies = self
             .workspace
-            .commit_sketch3d_batch(&label, needs_host_context_for(kind), |sid| {
-                build_sketch3d_panel_commands((sid, kind), &spec, picks, triad_delta)
-                    .map_err(WorkspaceError::Invalid)
-            })
-            .map_err(|e| e.to_string())?;
+            .commit_sketch3d_batch(&label, needs_host, build);
+        let replies = replies.map_err(|e| e.to_string())?;
         self.maybe_infer_line_coincident(kind, picks, &replies);
         Ok(commit_text(kind, &replies))
     }
@@ -72,7 +87,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 /// A reply is not healthy when the command did not find one of its references.
-fn commit_text(kind: Sketch3DPanelKind, replies: &[Vec<u8>]) -> String {
+pub(super) fn commit_text(kind: Sketch3DPanelKind, replies: &[Vec<u8>]) -> String {
     let is_lost = |reply: &&Vec<u8>| {
         let reply: serde_json::Value = serde_json::from_slice(reply).unwrap_or_default();
         reply["healthy"] == false
@@ -193,7 +208,6 @@ fn build_relation_or_transform_batch(
     match kind {
         Sketch3DPanelKind::SmoothG2 => build_smooth_batch(sid, picks),
         Sketch3DPanelKind::IncludeGeometry => build_include_batch(sid, picks),
-        Sketch3DPanelKind::Dimension => build_dimension_batch(sid, spec, picks),
         _ => build_transform_batch(sid, spec, picks, triad_delta),
     }
 }
@@ -230,25 +244,6 @@ fn build_include_batch(sid: i64, picks: &Sketch3DPicks<'_>) -> Result<WireBatch,
         refs: Some(refs),
     };
     Ok(vec![encode_wire_cmd(METHOD_SKETCH3_D_INCLUDE, &args)?])
-}
-
-fn build_dimension_batch(
-    sid: i64,
-    spec: &PropertyPanelSpec,
-    picks: &Sketch3DPicks<'_>,
-) -> Result<WireBatch, String> {
-    let ids = picked_entity_ids(picks.for_selector("entities"), "General Dimension", 1)?;
-    let args = AddSketch3DDimensionArgs {
-        sketch_index: sid,
-        kind: super::sketch3d_panels::routing::dimension_wire_kind(spec).into(),
-        entities: Some(ids),
-        expression: super::sketch3d_panels::routing::dimension_wire_expression(spec),
-        ..Default::default()
-    };
-    Ok(vec![encode_wire_cmd(
-        METHOD_SKETCH3_D_ADD_DIMENSION,
-        &args,
-    )?])
 }
 
 fn build_transform_batch(

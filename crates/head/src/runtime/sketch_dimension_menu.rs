@@ -14,6 +14,8 @@ use oblikovati_gui::{
 use oblikovati_workspace::DocumentFiles;
 
 const SKETCH_DIMENSION: &str = "Sketch.Dimension";
+/// The row that decides if the value editor opens for a new dimension.
+const TOGGLE_EDIT: &str = "Sketch.ToggleEditDimension";
 /// The command that opens the menu of the selection priority.
 const PRIORITY_COMMAND: &str = "Sketch.SelectionPriority";
 const PRIORITIES: [(&str, GuiSketchSelectionPriority); 2] = [
@@ -110,7 +112,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 GuiDimensionAction::SetMeasure(measure.into()),
             )
         };
-        measures.map(row).collect()
+        measures.map(row).chain(self.edit_dimension_row()).collect()
+    }
+
+    fn edit_dimension_row(&self) -> Option<GuiViewportMenuRow> {
+        let settings = self.active_sketch_settings()?;
+        let toggle = GuiShellAction::Command(TOGGLE_EDIT);
+        Some(GuiViewportMenuRow {
+            checked: settings.edit_dimensions_when_created,
+            ..GuiViewportMenuRow::new("Edit Dimension", toggle)
+        })
+    }
+
+    /// The menu row changes the document setting that Sketch Options also shows. The tool keeps its
+    /// picks.
+    pub(super) fn try_toggle_dimension_edit(&mut self, command: &str) -> Result<bool, String> {
+        if command != TOGGLE_EDIT {
+            return Ok(false);
+        }
+        let settings = self.active_sketch_settings();
+        let mut settings = settings.ok_or("Edit Dimension: expected an active document")?;
+        settings.edit_dimensions_when_created = !settings.edit_dimensions_when_created;
+        self.store_sketch_settings(settings)?;
+        self.show_sketch_tool_panel();
+        Ok(true)
     }
 
     fn set_dimension_measure(&mut self, measure: &str) -> Result<(), String> {

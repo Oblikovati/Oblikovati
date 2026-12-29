@@ -104,6 +104,7 @@ mod spatial_mark_tests;
 mod spatial_relation_tests;
 mod spatial_sketch_tests;
 mod spline_insert_tests;
+mod spline_part_tests;
 mod surface_shading_tests;
 mod template_catalog_tests;
 mod theme_files_tests;

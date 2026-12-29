@@ -30,11 +30,25 @@ pub struct SketchMeasureItem {
 
 impl SketchMeasureItem {
     /// The placed block of the item; `None` for an entity of the sketch itself.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn is_of_a_block(item: oblikovati_sketch::SketchMeasureItem) -> bool {
+    ///     item.block_instance().is_some()
+    /// }
+    /// ```
     pub fn block_instance(self) -> Option<SketchEntityId> {
         self.instance
     }
 
-    /// The entity of the sketch or of the block definition; example: the line of its middle point.
+    /// The entity of the sketch or of the block definition: for a middle point, its line.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn id_of(item: oblikovati_sketch::SketchMeasureItem) -> u64 {
+    ///     item.entity().0
+    /// }
+    /// ```
     pub fn entity(self) -> SketchEntityId {
         self.pick.entity()
     }

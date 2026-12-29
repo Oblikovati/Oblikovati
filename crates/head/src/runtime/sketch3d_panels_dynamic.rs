@@ -8,44 +8,57 @@ use crate::runtime::{
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_gui::{Sketch3DPanelKind, Sketch3DTriadDrag, Sketch3DViewportAction};
 use oblikovati_workspace::DocumentFiles;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 const VEC3_NORM_TOL: f64 = 1e-12;
 
-static SPATIAL_SNAP_OBJECT: AtomicBool = AtomicBool::new(true);
-static SPATIAL_INFER_CONSTRAINTS: AtomicBool = AtomicBool::new(true);
-static SPATIAL_ARC_CENTER_MODE: AtomicBool = AtomicBool::new(false);
-static LAST_POINT_VERTEX_ID: AtomicU64 = AtomicU64::new(0);
+/// The choices of the user for the 3D sketch tools. Each window has its own.
+pub(in crate::runtime) struct SpatialToolState {
+    snap_object: bool,
+    infer_constraints: bool,
+    arc_center_mode: bool,
+    /// The point that the Point tool made last, for the cue after the tool ends.
+    last_point_vertex: Option<u64>,
+}
+
+impl Default for SpatialToolState {
+    fn default() -> Self {
+        Self {
+            snap_object: true,
+            infer_constraints: true,
+            arc_center_mode: false,
+            last_point_vertex: None,
+        }
+    }
+}
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(in crate::runtime) fn spatial_snap_object(&self) -> bool {
-        SPATIAL_SNAP_OBJECT.load(Ordering::Relaxed)
+        self.frame.spatial_tools.snap_object
     }
 
     pub(in crate::runtime) fn spatial_infer_constraints(&self) -> bool {
-        SPATIAL_INFER_CONSTRAINTS.load(Ordering::Relaxed)
+        self.frame.spatial_tools.infer_constraints
     }
 
     pub(in crate::runtime) fn spatial_arc_center_mode(&self) -> bool {
-        SPATIAL_ARC_CENTER_MODE.load(Ordering::Relaxed)
+        self.frame.spatial_tools.arc_center_mode
     }
 
-    pub(in crate::runtime) fn set_spatial_arc_center_mode(&self, center: bool) {
-        SPATIAL_ARC_CENTER_MODE.store(center, Ordering::Relaxed);
+    pub(in crate::runtime) fn set_spatial_arc_center_mode(&mut self, center: bool) {
+        self.frame.spatial_tools.arc_center_mode = center;
     }
 
-    pub(in crate::runtime) fn set_last_point_vertex_id(&self, id: u64) {
-        LAST_POINT_VERTEX_ID.store(id, Ordering::Relaxed);
+    pub(in crate::runtime) fn set_last_point_vertex_id(&mut self, id: u64) {
+        self.frame.spatial_tools.last_point_vertex = (id != 0).then_some(id);
     }
 
-    pub(in crate::runtime) fn take_last_point_vertex_id(&self) -> Option<u64> {
-        let id = LAST_POINT_VERTEX_ID.swap(0, Ordering::Relaxed);
-        (id != 0).then_some(id)
+    pub(in crate::runtime) fn take_last_point_vertex_id(&mut self) -> Option<u64> {
+        self.frame.spatial_tools.last_point_vertex.take()
     }
 
     pub(in crate::runtime) fn toggle_spatial_snap_object(&mut self) {
         let next = !self.spatial_snap_object();
-        SPATIAL_SNAP_OBJECT.store(next, Ordering::Relaxed);
+        self.frame.spatial_tools.snap_object = next;
         self.status_message = if next {
             "Snap Object enabled".into()
         } else {
@@ -55,7 +68,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(in crate::runtime) fn toggle_spatial_infer_constraints(&mut self) {
         let next = !self.spatial_infer_constraints();
-        SPATIAL_INFER_CONSTRAINTS.store(next, Ordering::Relaxed);
+        self.frame.spatial_tools.infer_constraints = next;
         self.status_message = if next {
             "Infer Constraints enabled".into()
         } else {
@@ -204,7 +217,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(in crate::runtime) fn note_point_or_line_vertex_pick(
-        &self,
+        &mut self,
         kind: Sketch3DPanelKind,
         entity: &str,
     ) {

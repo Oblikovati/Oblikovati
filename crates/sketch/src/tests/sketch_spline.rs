@@ -293,3 +293,20 @@ fn spline_edit_helpers_toggle_close_fit_method_handles_and_cv_conversion() {
 
 #[path = "sketch_spline/dimension.rs"]
 mod dimension;
+
+#[test]
+fn the_name_of_a_handle_mode_reads_back_and_another_name_is_refused() {
+    for mode in [
+        SketchSplineHandleMode::Standard,
+        SketchSplineHandleMode::Curvature,
+        SketchSplineHandleMode::Flat,
+    ] {
+        assert_eq!(mode.name().parse(), Ok(mode));
+    }
+    let refused = "flat".parse::<SketchSplineHandleMode>().unwrap_err();
+    let refused = refused.to_string();
+    assert!(
+        refused.contains("\"flat\": expected Standard, Curvature or Flat"),
+        "{refused}"
+    );
+}

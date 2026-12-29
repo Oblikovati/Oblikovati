@@ -102,6 +102,12 @@ impl PlacedSketch {
         });
     }
 
+    /// The parameters of the driving dimensions that changed after the last solve.
+    pub(super) fn edited_parameters(&self, parameters: &ParameterCollection<u64>) -> Vec<u64> {
+        let last = self.evaluation.as_ref();
+        last.map_or_else(Vec::new, |last| changed_inputs(&last.inputs, parameters))
+    }
+
     fn capture_parameter_inputs(
         &self,
         parameters: &ParameterCollection<u64>,

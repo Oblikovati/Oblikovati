@@ -198,3 +198,29 @@ fn escape_after_placing_sketch_point_emits_point_pick_cue_and_cancel_without_poi
     rt.escape_active_interaction();
     assert_eq!(cue(&rt), None, "second escape clears selection and cue");
 }
+
+/// Spline-control-vertex-31: Move names what the click took, and the list changes it.
+#[test]
+fn move_offers_the_items_at_the_last_click_until_the_base_point() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = dimensioned_line();
+    rt.begin_sketch_move();
+    click(&mut rt, [4.0, 1.0]);
+    let shown = cue(&rt).expect("a cue beside the click");
+    assert_eq!(
+        shown.candidates,
+        ["1. Point (Sketch1)", "2. Curve (Sketch1)"]
+    );
+    let mut taken = Vec::new();
+    for index in [0, 1] {
+        give(&mut rt, GuiPickCueChoice::Choose(index));
+        assert_eq!(cue(&rt).expect("cue").active, index);
+        taken.extend(rt.last_move_pick());
+    }
+    assert_ne!(taken[0], taken[1]);
+    let moved = rt.build_frame_commands().sketch_move.expect("Move");
+    assert_eq!(moved.selection_count, 1);
+    rt.apply_sketch_move_shell_action(oblikovati_gui::GuiSketchMoveAction::ChooseBase);
+    click(&mut rt, [6.0, 3.0]);
+    assert_eq!(cue(&rt), None);
+}

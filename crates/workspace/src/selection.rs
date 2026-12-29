@@ -110,8 +110,13 @@ impl SelectionEngine {
 
     /// Remove all selection entries belonging to `document` (e.g., on document close).
     pub(crate) fn remove_document(&mut self, document: DocumentId) -> bool {
+        self.remove_matching(|item| item.document == document)
+    }
+
+    /// Remove the entries that `is_gone` finds; returns `true` if the selection changed.
+    pub(crate) fn remove_matching(&mut self, is_gone: impl Fn(&SelectionItem) -> bool) -> bool {
         let before = self.items.len();
-        self.items.retain(|item| item.document != document);
+        self.items.retain(|item| !is_gone(item));
         self.items.len() != before
     }
 }

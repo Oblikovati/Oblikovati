@@ -15,11 +15,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         use GuiSketchCurveFormat::{Centerline, Construction};
         if let Some(on) = self.workspace.selected_curves_are_construction() {
             let axes = self.workspace.selected_lines_are_centerlines();
-            let centerline = axes.map(|on| format_row(Centerline, on));
-            return [format_row(Construction, on)]
-                .into_iter()
-                .chain(centerline)
-                .collect();
+            let mut rows = vec![format_row(Construction, on)];
+            rows.extend(axes.map(|on| format_row(Centerline, on)));
+            return rows;
+        }
+        if !self.workspace.selected_spline_parts().is_empty() {
+            return vec![
+                format_row(Construction, true),
+                format_row(Centerline, false),
+            ];
         }
         let [points, _] = self.workspace.selected_points_and_curves();
         let center = GuiShellAction::ToggleCenterPointFormat;

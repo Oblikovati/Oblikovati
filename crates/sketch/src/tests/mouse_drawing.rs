@@ -4,8 +4,10 @@
 use super::shape_fixture::no_parameters;
 use crate::sketch::{
     LineRelation, PlanarConstraint, Sketch2D, SketchConstraintId, SketchEntityId as Id,
+    SketchSpline2D, SketchSplineKind,
 };
 use crate::{SketchKernelService, SketchToolKind as Kind, SketchToolSlice, SketchWireSession};
+use oblikovati_api::types::SPLINE_FIT_SMOOTH;
 use oblikovati_command_core::{
     CommandSlice, PanelValue, SketchRenderBatch, SketchRenderPlane, SketchRenderPrimitive, ToolPick,
 };
@@ -215,7 +217,7 @@ fn preview(kind: Kind, values: &Values, pick: ToolPick, sketch: &Sketch2D) -> Sk
     let strokes = SketchKernelService::preview_click(
         Some((id.as_str(), values)),
         Some(&pick),
-        (&[], &[]),
+        (&[], &[], &[]),
         (sketch, SketchRenderPlane::XY),
         &no_parameters(),
         (&session, 1),
@@ -327,7 +329,7 @@ fn the_cursor_shows_the_entity_and_the_selection_without_a_command() {
     let strokes = SketchKernelService::preview_click(
         None,
         Some(&pick),
-        (&[5], &[]),
+        (&[5], &[], &[]),
         (&sketch, SketchRenderPlane::XY),
         &no_parameters(),
         (&SketchWireSession::default(), 1),
@@ -359,12 +361,42 @@ fn a_selected_relation_of_an_ellipse_shows_its_axis() {
         let strokes = SketchKernelService::preview_click(
             None,
             None,
-            (&[], &chosen),
+            (&[], &chosen, &[]),
             (&sketch, SketchRenderPlane::XY),
             &no_parameters(),
             (&SketchWireSession::default(), 1),
         );
         let batch = strokes.sample(0.01, &Default::default()).expect("strokes");
         assert_eq!(paths(&batch), expected);
+    }
+}
+
+/// A selected handle has its line and a marker at each end; a segment of a polygon has only its
+/// line, because the vertices are there already (#4430).
+#[test]
+fn a_selected_part_of_a_spline_shows_without_its_curve() {
+    let fit = SketchSplineKind::Fit {
+        method: SPLINE_FIT_SMOOTH,
+    };
+    for (kind, marks) in [(SketchSplineKind::Control, 0), (fit, 2)] {
+        let mut sketch = Sketch2D::default();
+        for (id, at) in [(1, [0., 0.]), (2, [2., 2.]), (3, [4., 0.])] {
+            sketch.add_defining_point(Id(id), at).unwrap();
+        }
+        let points = vec![Id(1), Id(2), Id(3)];
+        let spline = SketchSpline2D::new(Id(9), points, false, kind).unwrap();
+        sketch.add_spline(spline).unwrap();
+        let line = sketch.spline_part_line((Id(9), 0)).expect("a line");
+        let strokes = SketchKernelService::preview_click(
+            None,
+            None,
+            (&[], &[], &[(Id(9), 0)]),
+            (&sketch, SketchRenderPlane::XY),
+            &no_parameters(),
+            (&SketchWireSession::default(), 1),
+        );
+        let batch = strokes.sample(0.01, &Default::default()).expect("strokes");
+        assert_eq!(paths(&batch), [line.to_vec()]);
+        assert_eq!(batch.items.len(), 1 + marks);
     }
 }

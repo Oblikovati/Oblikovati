@@ -26,8 +26,10 @@ pub(crate) struct SketchClickStrokes {
     /// The sketch now, and the entities that the tool uses.
     pub used: (Sketch2D, Vec<SketchEntityId>),
     pub selected: Vec<SketchEntityId>,
-    /// The ends of the ellipse axes that the selected relations hold.
-    pub axes: Vec<[[f64; 2]; 2]>,
+    /// The ellipse axes that the selected relations hold, and the selected parts of splines.
+    pub lines: Vec<[[f64; 2]; 2]>,
+    /// The markers at the ends of the selected spline handles.
+    pub handle_ends: Vec<[f64; 2]>,
 }
 
 impl SketchOverlaySampler for SketchClickStrokes {
@@ -43,14 +45,22 @@ impl SketchOverlaySampler for SketchClickStrokes {
         };
         let mut batch = SketchRenderBatch::default();
         self.append_groups(&mut batch, options, palette)?;
+        let marks = self.selected_marks();
         batch
             .items
-            .extend(self.axes.iter().map(|axis| self.axis(axis, palette)));
+            .extend(marks.map(|mark| self.selected_mark(mark, palette)));
         Ok(batch)
     }
 }
 
 impl SketchClickStrokes {
+    fn selected_marks(&self) -> impl Iterator<Item = SketchDisplayPrimitive> + '_ {
+        let lines = self.lines.iter();
+        let lines = lines.map(|line| SketchDisplayPrimitive::Curve(line.to_vec()));
+        let ends = self.handle_ends.iter().copied();
+        lines.chain(ends.map(SketchDisplayPrimitive::Point))
+    }
+
     fn append_groups(
         &self,
         batch: &mut SketchRenderBatch,
@@ -71,10 +81,15 @@ impl SketchClickStrokes {
         }
         Ok(())
     }
-    fn axis(&self, ends: &[[f64; 2]; 2], palette: &SketchOverlayPalette) -> SketchRenderItem {
+
+    fn selected_mark(
+        &self,
+        primitive: SketchDisplayPrimitive,
+        palette: &SketchOverlayPalette,
+    ) -> SketchRenderItem {
         let member = PlacementPreviewMember {
             member_index: 0,
-            primitive: SketchDisplayPrimitive::Curve(ends.to_vec()),
+            primitive,
             construction: false,
             centerline: false,
             center_point: false,

@@ -18,6 +18,8 @@ pub use constraints::{
 mod dimension;
 #[path = "spatial_sketch_dimension_preview.rs"]
 mod dimension_preview;
+#[path = "spatial_sketch_dimension_request.rs"]
+mod dimension_request;
 #[path = "spatial_sketch_helix_panel.rs"]
 mod helix_panel;
 #[cfg(test)]

@@ -266,9 +266,12 @@ fn solve_placed_geometry(
     poll: &mut impl FnMut() -> bool,
 ) -> Result<SketchSolveOutcome, SketchError> {
     let anchors = projections.as_ref().map_err(Clone::clone)?;
-    placed
+    let solved = placed
         .geometry
-        .solve_with_grounded_points(parameters, anchors, options, poll)
+        .solve_with_grounded_points(parameters, anchors, options, &mut *poll)?;
+    Ok(super::edited_distance::keep_measured_starts(
+        placed, parameters, anchors, options, solved, poll,
+    ))
 }
 
 fn finish_batch(

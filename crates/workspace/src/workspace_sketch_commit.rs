@@ -12,7 +12,10 @@ use crate::{
 };
 use oblikovati_api::{
     types::{OVER_CONSTRAINED_PROMPT, OverConstrainedDimensionBehavior},
-    wire::{AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT, METHOD_SKETCH_ADD_DIMENSION},
+    wire::{
+        AddConstraintArgs, AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT,
+        METHOD_SKETCH_ADD_DIMENSION,
+    },
 };
 use oblikovati_command_core::{CommandSlice, PanelValue, SketchDimensionLabel};
 use oblikovati_foundation::{DocumentId, DomainError};
@@ -259,7 +262,7 @@ fn add_new_relation(
     let (method, body) = slice.contract_request(index, values, placed.geometry())?;
     match method {
         METHOD_SKETCH_ADD_CONSTRAINT => {
-            part.add_new_sketch_constraint(sketch, &decode(method, &body)?)?;
+            add_new_constraint(part, sketch, &decode(method, &body)?)?;
         }
         METHOD_SKETCH_ADD_DIMENSION => {
             add_new_dimension(part, sketch, &body, values, over_constrained)?;
@@ -268,6 +271,30 @@ fn add_new_relation(
     }
     Ok(())
 }
+
+/// Add the constraint. The refusal tells when fixed geometry is the cause, because then the user
+/// must select other geometry.
+fn add_new_constraint(
+    part: &mut PartDocument,
+    sketch: DocumentSketchId,
+    request: &AddConstraintArgs,
+) -> Result<(), DomainError> {
+    let entities = request.entities.clone().unwrap_or_default();
+    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
+    let is_fixed = placed.has_only_fixed_geometry(&entities);
+    let added = part.add_new_sketch_constraint(sketch, request);
+    added.map(drop).map_err(|cause| {
+        let repeats = cause.to_string().contains("already exists");
+        if repeats || !is_fixed {
+            return cause;
+        }
+        let subject = format!("sketch constraint {:?} of {entities:?}", request.kind);
+        crate::workspace_tool_commit::domain_err(&subject, FIXED_GEOMETRY)
+    })
+}
+
+const FIXED_GEOMETRY: &str =
+    "free geometry; a constraint cannot change reference or fixed geometry";
 
 fn add_new_dimension(
     part: &mut PartDocument,
