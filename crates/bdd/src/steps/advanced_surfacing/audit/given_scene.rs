@@ -209,6 +209,9 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface with a curvature evaluation in its construction history\
     )$")]
 fn given_audit_group_24(world: &mut BddWorld, step: &Step) {
+    if try_given_display_layer(world, &step.value) {
+        return;
+    }
     if step.value == "a surface trimmed twice in sequence, which reports two trim stages" {
         create_double_trimmed_surface(world);
         return;
@@ -272,6 +275,9 @@ fn given_audit_group_25(world: &mut BddWorld, step: &Step) {
     an accepted freeform curve blend with Side 1 Continuity G2 Curvature, Side 2 Alignment Perpendicular, Flip 2 applied, Planar on and Lock Shape Controls off\
     )$")]
 fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
+    if try_given_display_layer(world, &step.value) {
+        return;
+    }
     if step.value == "an accepted alignment of P2 to P1 at Continuity G2" {
         create_aligned_patch_pair(world, "g2");
         return;
@@ -446,6 +452,9 @@ fn given_audit_group_29(world: &mut BddWorld, step: &Step) {
     two subdivision bodies, one with a hidden cage and one with a visible cage\
     )$")]
 fn given_audit_group_30(world: &mut BddWorld, step: &Step) {
+    if try_given_display_layer(world, &step.value) {
+        return;
+    }
     if step.value == "two blend curves, one set to Chord and one set to Uniform knot spacing" {
         create_chord_and_uniform_curves(world);
         return;

@@ -5,6 +5,7 @@ use super::super::assertions::{assert_bodies_finite, assert_feature_healthy, liv
 use super::super::domain_checks::save_close_and_reopen_active_part;
 use super::super::shared::{add_named_feature, create_cv_curve, ensure_part_doc};
 use super::collections::{assert_collection_no_color, assert_collection_rgb};
+use super::win_editors::{try_assert_win_editor, try_given_win_editor, try_when_win_editor};
 use crate::world::BddWorld;
 use oblikovati_api::{
     json::EmptyObject,
@@ -126,6 +127,9 @@ fn body_key_in_x_range(world: &BddWorld, lo: f64, hi: f64, label: &str) -> Strin
 
 /// Dispatch live Given setup for display/layer/folder audit scenarios.
 pub(super) fn try_given_display_layer(world: &mut BddWorld, step: &str) -> bool {
+    if try_given_win_editor(world, step) {
+        return true;
+    }
     match step {
         "layer A has a red colour" => {
             create_col(world, "LayerA", true, Some(rgb(220, 30, 30)), false, None);
@@ -228,6 +232,9 @@ pub(super) fn try_given_display_layer(world: &mut BddWorld, step: &str) -> bool 
 
 /// Dispatch live When actions for display/layer/folder audit scenarios.
 pub(super) fn try_when_display_layer(world: &mut BddWorld, step: &str) -> bool {
+    if try_when_win_editor(world, step) {
+        return true;
+    }
     match step {
         "I clear the layer colours, save the document and reopen it" => {
             let cols = list_collections(world);
@@ -276,6 +283,9 @@ pub(super) fn try_when_display_layer(world: &mut BddWorld, step: &str) -> bool {
 
 /// Dispatch live Then assertions for display/layer/folder audit scenarios.
 pub(super) fn try_assert_display_layer(world: &BddWorld, step: &str) -> bool {
+    if try_assert_win_editor(world, step) {
+        return true;
+    }
     match step {
         "layer A has the colour red 200, green 40, blue 10" => {
             assert_collection_rgb(world, "LayerA", 200, 40, 10);

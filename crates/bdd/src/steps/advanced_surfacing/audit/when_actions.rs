@@ -9,12 +9,12 @@ use super::super::{
     eval::blackbox::{ensure_cv_curve, ensure_surface_patch},
     ops::fillet::add_live_surface_fillet,
     ops::plane_pick_trim::untrim_with_stages_last,
-    shared::{ensure_part_doc, exec_cmd},
+    shared::ensure_part_doc,
 };
 use super::actions::{
     add_untrimmed_curve_fillet, create_surface_blend_curve_deg5, delete_round_feature,
-    edit_align_p2_to_g0, rebuild_blend_deg5_to_deg7_3spans, sculpt_dup_source_cv,
-    snap_free_curve_to_ref_g0,
+    edit_align_p2_to_g0, open_audit_properties_panel, rebuild_blend_deg5_to_deg7_3spans,
+    sculpt_dup_source_cv, snap_free_curve_to_ref_g0,
 };
 use super::collections::{
     create_exclusive_roof_from_surface, needs_audit_roundtrip, rename_panel_to_panel_lh,
@@ -23,29 +23,6 @@ use super::display_layers::try_when_display_layer;
 use super::verify::{create_next_numbered_layer, quoted_literals, rename_layer_by_name};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, when};
-
-fn audit_edit_command(step: &str) -> &'static str {
-    let low = step.to_ascii_lowercase();
-    if low.contains("offset") || low.contains("tubular") {
-        "Surface.Offset"
-    } else if low.contains("rail") || low.contains("profile sweep") {
-        "Surface.Rail"
-    } else if low.contains("skin") || low.contains("blend") {
-        "Surface.Skin"
-    } else if low.contains("square") {
-        "Surface.Square"
-    } else if low.contains("revolve") {
-        "Surface.Revolve"
-    } else if low.contains("align") {
-        "Surface.Align"
-    } else {
-        "Surface.Fillet"
-    }
-}
-
-fn open_audit_properties_panel(world: &mut BddWorld, step: &str) {
-    exec_cmd(world, audit_edit_command(step));
-}
 #[when(regex = "^(?:\
     I accept the fillet flange|\
     I add a highlight evaluation to the same surface|\
@@ -261,6 +238,9 @@ fn when_audit_group_5(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if try_when_display_layer(world, &step.value) {
+        return;
+    }
     if step.value.starts_with("I rename layer ") {
         let names = quoted_literals(&step.value);
         if names.len() >= 2 {
@@ -317,6 +297,9 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if try_when_display_layer(world, &step.value) {
+        return;
+    }
     if step.value == "I rename the surface to \"panel_lh\"" {
         rename_panel_to_panel_lh(world);
         return;
@@ -492,6 +475,7 @@ fn when_audit_group_11(world: &mut BddWorld, step: &Step) {
     I unify with Unify Type Visual|\
     I untrim with Untrim Stages All and Used in Trim on\
     )$")]
-fn when_audit_group_12(world: &mut BddWorld) {
+fn when_audit_group_12(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    let _ = try_when_display_layer(world, &step.value);
 }

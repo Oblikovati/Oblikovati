@@ -12,3 +12,4 @@ mod then_locators;
 mod then_scene;
 mod verify;
 mod when_actions;
+mod win_editors;
