@@ -132,6 +132,20 @@ fn a_visible_axis_and_a_visible_center_point_are_selected() {
     );
 }
 
+/// The selected row of a UCS gave the error "expected existing body" in the status bar (#4432).
+#[test]
+fn the_row_of_a_coordinate_system_has_its_axes_as_outline() {
+    let mut part = fixture();
+    part.add_box();
+    let origin = [1.0, 2.0, 3.0];
+    part.add("ucs", serde_json::json!({ "origin": origin }));
+    let id = part.doc.features().features().last().unwrap().id().0;
+    let axes = outline(&mut part, &format!("feature:{id}")).unwrap();
+    assert_eq!(axes.len(), 3, "{axes:?}");
+    assert!(axes.iter().all(|[start, _]| *start == origin), "{axes:?}");
+    assert!(outline(&mut part, "feature:9999").is_err());
+}
+
 #[test]
 fn a_browser_row_becomes_the_item_that_a_field_takes() {
     let mut part = fixture();

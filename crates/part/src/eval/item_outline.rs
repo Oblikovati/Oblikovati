@@ -2,6 +2,7 @@
 //! The lines that show which items a panel has in its selection (#4308).
 
 use super::{
+    datum_shapes::UCS_REFERENCE,
     default_part_policy,
     evaluated::{EvaluatedPart, eval_err},
 };
@@ -37,6 +38,9 @@ impl EvaluatedPart {
     pub fn item_outline(&self, part: &PartDocument, item: &str) -> Result<Segments, DomainError> {
         if let Some(shape) = self.datum_outline(part, item) {
             return Ok(shape);
+        }
+        if let Some(axes) = self.coordinate_system_outline(part, item) {
+            return Ok(axes);
         }
         if let Some(lines) = spatial_item_outline(part, item)? {
             return Ok(lines);
@@ -75,6 +79,19 @@ impl EvaluatedPart {
                 .map(|i| [ring[i], ring[(i + 1) % ring.len()]])
                 .collect(),
         })
+    }
+
+    /// The three axes of a coordinate system. Its browser row is a feature that makes no body, and
+    /// the search for a body gave an error in the status bar while the row was selected (#4432).
+    fn coordinate_system_outline(&self, part: &PartDocument, item: &str) -> Option<Segments> {
+        let feature = item.strip_prefix("feature:")?;
+        let axes = format!("{UCS_REFERENCE}{feature}/axis/");
+        let shapes = self.datum_shapes(part).into_iter();
+        let ends = shapes.filter(|(reference, _, _)| reference.starts_with(&axes));
+        let lines: Segments = ends
+            .filter_map(|(_, _, shape)| shape.try_into().ok())
+            .collect();
+        (!lines.is_empty()).then_some(lines)
     }
 
     /// A key does not tell its body, thus each body gets the question.
