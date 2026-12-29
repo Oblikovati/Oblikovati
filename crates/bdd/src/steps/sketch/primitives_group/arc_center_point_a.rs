@@ -163,8 +163,12 @@ fn create_origin_arc_5_90(world: &mut BddWorld) {
     start_center_arc(world);
     pick::click(world, Target::At([0.0, 0.0]));
     expect::status(world, &["Select start point"]);
+    world.type_text("5").expect("type 5");
+    common::tap_key_step(world, "Tab");
     pick::click(world, Target::At([0.5, 0.0]));
     expect::status(world, &["Select end point"]);
+    world.type_text("90").expect("type 90");
+    common::tap_key_step(world, "Tab");
     pick::click(world, Target::At([0.0, 0.5]));
     round_tool::leave(world);
 }

@@ -10,7 +10,7 @@ use super::{
     },
     common,
 };
-use crate::{wait::wait_for, world::BddWorld};
+use crate::{steps::expect, wait::wait_for, world::BddWorld};
 use oblikovati_api::wire::SketchEntityInfo;
 
 type Place = [f64; 2];
@@ -204,6 +204,57 @@ pub(super) fn right_click_middle_point(world: &mut BddWorld) {
 /// Right-click empty viewport space (preserving current selection).
 pub(super) fn right_click_empty(world: &mut BddWorld) {
     pick::right_click(world, Target::Empty);
+}
+
+fn has_widget(world: &BddWorld, label: &str) -> bool {
+    world
+        .query_widgets()
+        .map(|nodes| nodes.iter().any(|n| n.name == label))
+        .unwrap_or(false)
+}
+
+/// Right-click the spline curve and click `label` from its live context menu.
+pub(super) fn choose_curve_menu(world: &mut BddWorld, label: &str) {
+    if !has_widget(world, label) {
+        right_click_curve(world);
+        expect::text_shown(world, &[label]);
+    }
+    common::click_ui(world, label);
+    expect::menu_open(world, false);
+}
+
+/// Right-click the spline curve and open the `Fit Method` submenu.
+pub(super) fn open_fit_method_submenu(world: &mut BddWorld) {
+    if !has_widget(world, "Fit Method") {
+        right_click_curve(world);
+        expect::text_shown(world, &["Fit Method"]);
+    }
+    world.click_widget("Fit Method").expect("click Fit Method");
+    expect::text_shown(world, &["Standard", "AutoCAD", "Minimum Energy"]);
+}
+
+/// Open the `Fit Method` submenu (if not already open) and click `label`.
+pub(super) fn choose_fit_method(world: &mut BddWorld, label: &str) {
+    if !has_widget(world, "AutoCAD") {
+        open_fit_method_submenu(world);
+    }
+    common::click_ui(world, label);
+    expect::menu_open(world, false);
+}
+
+/// Right-click the middle fit point and wait for its handle context menu.
+pub(super) fn open_middle_point_menu(world: &mut BddWorld) {
+    right_click_middle_point(world);
+    expect::text_shown(world, &["Activate Handle"]);
+}
+
+/// Open the middle fit-point context menu (if `label` is not already visible) and click `label`.
+pub(super) fn choose_middle_point_menu(world: &mut BddWorld, label: &str) {
+    if !has_widget(world, label) {
+        open_middle_point_menu(world);
+    }
+    common::click_ui(world, label);
+    expect::menu_open(world, false);
 }
 
 /// Open Measure and click the spline curve.

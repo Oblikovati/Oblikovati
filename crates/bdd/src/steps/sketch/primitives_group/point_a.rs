@@ -25,6 +25,7 @@ fn edit_sketch2_on_top_face(world: &mut BddWorld) {
         .sketch()
         .edit(&SketchArgs { sketch_index: idx })
         .expect("sketch.edit(Sketch2)");
+    world.sketch.active_sketch_index = Some(idx);
 }
 
 #[given("the saved 3D sketch point at (-20, -12.5, 20) mm on that face is visible")]

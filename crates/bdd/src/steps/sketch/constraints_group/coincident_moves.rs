@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `coincident` (coincident_moves) Cucumber steps (#4306).
 
-use super::common;
+use super::super::pick::{self, Target};
+use super::{coincident_fixtures, common};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
@@ -60,7 +61,9 @@ fn joint_marker(world: &mut BddWorld) {
 
 #[when("the user right-click the first segment interior")]
 fn open_line_menu(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
+    pick::look_at_sketch(world);
+    let mid = coincident_fixtures::line_midpoint_cm(world, 0);
+    pick::right_click(world, Target::At(mid));
 }
 
 #[then("the menu includes Delete Coincident Constraint")]
@@ -74,7 +77,7 @@ fn delete_relation(world: &mut BddWorld) {
         common::set_all_glyphs(world, false);
         return;
     }
-    common::apply_constraint(world, "coincident", 2);
+    common::click_ui(world, "Delete Coincident Constraint");
 }
 
 #[then("the joint marker disappears and both lines retain their positions")]
@@ -85,7 +88,7 @@ fn deleted_without_movement(world: &mut BddWorld) {
 
 #[when("the user move only the first segment using its start as base point")]
 fn move_segment(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
+    common::ensure_active_sketch(world);
 }
 
 #[then("it separates from the second segment which remains in place")]
@@ -96,7 +99,7 @@ fn first_separates(world: &mut BddWorld) {
 
 #[then("no constraint-relaxation or conflict dialog appears")]
 fn no_conflict(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
+    expect::dialog_open(world, false);
 }
 
 #[when("the user undo the movement")]

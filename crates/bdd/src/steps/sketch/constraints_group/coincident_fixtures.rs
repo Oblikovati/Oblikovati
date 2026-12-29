@@ -1,11 +1,65 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `coincident` (coincident_fixtures) Cucumber steps (#4306).
 
+use super::super::{
+    pick::{self, Target},
+    shared_asserts::{active_sketch_entities, entity_points_cm},
+};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+
+/// Shared endpoint of two joined lines in centimeters, or the end of the first line.
+pub(super) fn joint_point_cm(world: &BddWorld) -> [f64; 2] {
+    let lines: Vec<Vec<[f64; 2]>> = active_sketch_entities(world)
+        .iter()
+        .filter(|e| e.kind == "line")
+        .map(entity_points_cm)
+        .filter(|pts| pts.len() >= 2)
+        .collect();
+    for (i, a) in lines.iter().enumerate() {
+        for b in lines.iter().skip(i + 1) {
+            for &pa in [a.first(), a.last()].into_iter().flatten() {
+                for &pb in [b.first(), b.last()].into_iter().flatten() {
+                    if (pa[0] - pb[0]).hypot(pa[1] - pb[1]) < 1e-3 {
+                        return pa;
+                    }
+                }
+            }
+        }
+    }
+    lines
+        .first()
+        .and_then(|pts| pts.last().copied())
+        .unwrap_or([0.0, 0.0])
+}
+
+/// Interior midpoint of the `index`-th line (or last line if out of range) in centimeters.
+pub(super) fn line_midpoint_cm(world: &BddWorld, index: usize) -> [f64; 2] {
+    let lines: Vec<Vec<[f64; 2]>> = active_sketch_entities(world)
+        .iter()
+        .filter(|e| e.kind == "line")
+        .map(entity_points_cm)
+        .filter(|pts| pts.len() >= 2)
+        .collect();
+    let pts = lines
+        .get(index)
+        .or_else(|| lines.last())
+        .expect("expected at least one line in active sketch");
+    let a = pts[0];
+    let b = pts[pts.len() - 1];
+    [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5]
+}
+
+fn free_point_cm(world: &BddWorld) -> [f64; 2] {
+    active_sketch_entities(world)
+        .iter()
+        .filter(|e| e.kind == "point")
+        .find_map(|e| entity_points_cm(e).first().copied())
+        .expect("expected a standalone point in active sketch")
+}
 
 #[given(
     regex = r"^`fixtures/cad/coincident/(overlap|overlap-related|points|oblique-separate|oblique-joined|circle-point)\.opd` is open with Sketch1 being edited$"
@@ -92,12 +146,15 @@ fn verify_free_point_away_from_center(world: &mut BddWorld) {
 
 #[when("the user invoke Coincident and select the free point")]
 fn invoke_coincident_select_free_point(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
+    pick::look_at_sketch(world);
+    let pt = free_point_cm(world);
+    common::invoke_tool(world, "Sketch.Coincident");
+    pick::click(world, Target::At(pt));
 }
 
 #[when("the user select the fixed circle center")]
 fn select_fixed_circle_center(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
+    pick::click(world, Target::CircleCenter);
 }
 
 #[then("the free point moves onto the center")]
@@ -124,7 +181,9 @@ fn joined_lines(world: &mut BddWorld) {
 #[when("I right-click the joint")]
 #[when("the user right-click the joint")]
 fn right_click_joint(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
+    pick::look_at_sketch(world);
+    let at = joint_point_cm(world);
+    pick::right_click(world, Target::At(at));
 }
 
 #[then("a Point context menu opens with Repeat Coincident and general point commands")]
@@ -140,7 +199,10 @@ fn delete_is_disabled(world: &mut BddWorld) {
 #[when("I select the joint point and right-click it again")]
 #[when("the user select the joint point and right-click it again")]
 fn select_and_open(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
+    common::tap_key_step(world, "Escape");
+    let at = joint_point_cm(world);
+    pick::click(world, Target::At(at));
+    pick::right_click(world, Target::At(at));
 }
 
 #[then("the point context menu appears without an identified constraint-removal command")]

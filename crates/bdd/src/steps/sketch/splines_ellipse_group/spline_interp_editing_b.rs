@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Interpolation spline steps (editing part b, #4306).
 
-use super::common;
+use super::{common, spline_draw};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
@@ -35,26 +35,29 @@ fn standard_and_second_unchecked(world: &mut BddWorld) {
 #[when("the user presses Ctrl+Z and inspect Fit Method")]
 fn undo_and_inspect_fit_method(world: &mut BddWorld) {
     common::undo_step(world);
+    spline_draw::open_fit_method_submenu(world);
 }
 
 #[then("the second Fit Method option is checked and its earlier visible curve shape returns")]
 fn second_checked_shape_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["AutoCAD"], true);
 }
 
 #[when("the user dismisses the menus and press Ctrl+Y")]
 fn dismiss_menus_and_redo(world: &mut BddWorld) {
+    common::tap_key_step(world, "Escape");
     common::redo_step(world);
 }
 
 #[then("Minimum Energy is checked and its visible curve shape returns")]
 fn min_energy_checked_shape_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Minimum Energy"], true);
 }
 
 #[then("Standard is checked and the other two methods are unchecked")]
 fn standard_checked_others_unchecked(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Standard"], true);
+    expect::widget_checked(world, &["AutoCAD", "Minimum Energy"], false);
 }
 
 #[given("the user opens Move with Copy, Precise Input and Optimize for Single Selection unchecked")]

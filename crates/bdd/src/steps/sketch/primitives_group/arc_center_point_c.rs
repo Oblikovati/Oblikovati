@@ -124,7 +124,7 @@ fn recorded_numeric_arc(world: &mut BddWorld) {
 
 #[when("the user open the sweep dimension")]
 fn open_sweep(world: &mut BddWorld) {
-    round_tool::reopen(world, "90");
+    round_tool::reopen(world, "90.00");
 }
 
 #[when("the user press 1, then 2, then 0")]
@@ -134,7 +134,7 @@ fn type_sweep_digits(world: &mut BddWorld) {
 
 #[when("the user open the sweep dimension and enter 120 degrees")]
 fn enter_sweep(world: &mut BddWorld) {
-    round_tool::reopen(world, "90");
+    round_tool::reopen(world, "90.00");
     round_tool::type_keys(world, "120");
 }
 
@@ -164,10 +164,10 @@ fn arc_extends_upper_left(world: &mut BddWorld) {
 
 #[then("the displayed sweep returns to 90 degrees")]
 fn sweep_ninety_back(world: &mut BddWorld) {
-    annotation::shown(world, &["90"]);
+    annotation::shown(world, &["90.00"]);
 }
 
 #[then("the displayed sweep returns to 120 degrees")]
 fn sweep_back(world: &mut BddWorld) {
-    annotation::shown(world, &["120"]);
+    annotation::shown(world, &["120.00"]);
 }
