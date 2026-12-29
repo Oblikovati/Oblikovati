@@ -82,13 +82,31 @@ fn choose(world: &mut BddWorld, list: &str, row: &str) {
     if choice_row(world, list, row).is_err() {
         open_list(world, list);
     }
-    let choice = eventually("row of the open list", || choice_row(world, list, row));
+    let choice = still_row(world, list, row);
+    world.scroll_into_view(choice).expect("show the row");
+    let choice = still_row(world, list, row);
     click_node(world, &choice);
     // The next step must not find the rows of this list and take it for open.
     eventually("closed list", || match choice_row(world, list, row) {
         Ok(open) => Err(format!("list {list:?}: expected it closed, got {open:?}")),
         Err(_) => Ok(()),
     });
+}
+
+/// An open list scrolls to its selected row in its first frames, thus a row has its place only when
+/// two readings agree. A click on the first place selected the row that came there (#4429).
+fn still_row(world: &BddWorld, list: &str, row: &str) -> A11yNode {
+    let mut before = None;
+    eventually("row at rest in the open list", || {
+        let node = choice_row(world, list, row)?;
+        let last = before.replace(node.bounds);
+        let is_still = last == Some(node.bounds);
+        let message = format!(
+            "row {row:?}: expected it at {last:?}, got {:?}",
+            node.bounds
+        );
+        is_still.then_some(node).ok_or(message)
+    })
 }
 
 pub(super) fn open_list(world: &mut BddWorld, list: &str) {
