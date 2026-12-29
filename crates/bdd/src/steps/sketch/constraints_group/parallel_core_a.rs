@@ -120,11 +120,12 @@ fn both_original_segment_slopes_unchanged(world: &mut BddWorld) {
 
 #[when("the user invoke Parallel again and select the upper then lower segment")]
 fn parallel_again_select_upper_then_lower(world: &mut BddWorld) {
+    // The view of the glyphs is a step of Undo: set it before the relation that Undo must remove.
+    common::set_all_glyphs(world, true);
     common::invoke_tool(world, "Sketch.Parallel");
     let lines = angle_tool::both_lines(world);
     pick::click(world, lines[0]);
     pick::click(world, lines[1]);
-    common::set_all_glyphs(world, true);
 }
 
 #[then("the first segment rotates to match the second and Parallel glyphs appear")]

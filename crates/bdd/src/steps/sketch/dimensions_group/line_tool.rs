@@ -16,8 +16,12 @@ type Place = [f64; 2];
 const SOLVE_TIME: Duration = Duration::from_millis(3000);
 /// Sizes in the steps have three decimals, in millimeters.
 const ROUNDED_MM: f64 = 0.0006;
-/// Part of a line from its first end to a click on its curve: its middle is a pick of its own.
-const INSIDE_PART: f64 = 0.27;
+/// Parts of a line from its first end to a click on its curve, the usual one first: its middle is a
+/// pick of its own.
+const INSIDE_PARTS: [f64; 7] = [0.27, 0.73, 0.35, 0.65, 0.18, 0.82, 0.9];
+/// Space between a click on a curve and each point or other line, for each centimeter of the line:
+/// a click in reach of one of these selects it in place of the curve.
+const POINT_SPACE: f64 = 0.06;
 /// Space between a line and a place below it, in centimeters for each centimeter of the line.
 const BELOW_PART: f64 = 0.25;
 
@@ -47,12 +51,47 @@ pub(in crate::steps::sketch) fn both_ends(world: &BddWorld, number: usize) -> [T
     ends(world, number).map(Target::At)
 }
 
-/// The curve of the line `number`, away from its ends and its middle.
+/// The curve of the line `number`, away from its middle, from each point and from the other lines.
 ///
 /// # Example
 /// `pick::click(world, line_tool::curve(world, 1))`
 pub(in crate::steps::sketch) fn curve(world: &BddWorld, number: usize) -> Target {
-    along(ends(world, number), INSIDE_PART)
+    let rows = active_sketch_entities(world);
+    let of_kind = |kind: &'static str| rows.iter().filter(move |row| row.kind == kind);
+    let points = of_kind("point").flat_map(places).chain([[0.0; 2]]);
+    let mut obstacles: Vec<[Place; 2]> = points.map(|at| [at, at]).collect();
+    let others = (0..of_kind("line").count()).filter(|other| *other != number);
+    obstacles.extend(others.map(|other| ends(world, other)));
+    Target::At(clear_place(ends(world, number), &obstacles))
+}
+
+/// The first place on the line that has space to all `obstacles`, else the one with the most space.
+/// A point is an obstacle with two equal ends.
+fn clear_place(line: [Place; 2], obstacles: &[[Place; 2]]) -> Place {
+    let space = |at: Place| {
+        let gaps = obstacles.iter().map(|obstacle| gap_to(at, *obstacle));
+        gaps.fold(f64::INFINITY, f64::min)
+    };
+    let places = INSIDE_PARTS.map(|part| place_along(line, part));
+    let wanted = length_of(line) * POINT_SPACE;
+    let clear = places.into_iter().find(|at| space(*at) >= wanted);
+    let by_space = |a: &Place, b: &Place| space(*a).total_cmp(&space(*b));
+    let most = || places.into_iter().max_by(by_space);
+    clear.or_else(most).unwrap_or(places[0])
+}
+
+/// The distance from `at` to the nearest place of the straight piece `line`.
+fn gap_to(at: Place, line: [Place; 2]) -> f64 {
+    let [from, to] = line;
+    let along = [to[0] - from[0], to[1] - from[1]];
+    let square = along[0].powi(2) + along[1].powi(2);
+    let reach = (at[0] - from[0]) * along[0] + (at[1] - from[1]) * along[1];
+    let part = if square > 0.0 {
+        (reach / square).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    length_of([at, place_along(line, part)])
 }
 
 /// The middle of the line `number`.
@@ -63,8 +102,12 @@ pub(in crate::steps::sketch) fn middle(world: &BddWorld, number: usize) -> Targe
     along(ends(world, number), 0.5)
 }
 
-fn along([from, to]: [Place; 2], part: f64) -> Target {
-    Target::At([0, 1].map(|axis| from[axis] + (to[axis] - from[axis]) * part))
+fn along(line: [Place; 2], part: f64) -> Target {
+    Target::At(place_along(line, part))
+}
+
+fn place_along([from, to]: [Place; 2], part: f64) -> Place {
+    [0, 1].map(|axis| from[axis] + (to[axis] - from[axis]) * part)
 }
 
 /// A place straight below the middle of the line `number`.
@@ -232,4 +275,33 @@ pub(in crate::steps::sketch) fn deltas(world: &BddWorld, expected: &[(&str, &str
 /// `line_tool::two_points_measured(world)`
 pub(in crate::steps::sketch) fn two_points_measured(world: &BddWorld) {
     measure_tool::reports(world, &["Selection 1: Point", "Selection 2: Point"]);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clear_place;
+
+    const LINE: [[f64; 2]; 2] = [[0.0, 0.0], [10.0, 0.0]];
+
+    #[test]
+    fn the_usual_place_stays_when_no_point_is_near() {
+        assert_eq!(clear_place(LINE, &LINE.map(|at| [at; 2])), [2.7, 0.0]);
+    }
+
+    #[test]
+    fn a_point_near_the_usual_place_moves_the_click() {
+        assert_eq!(clear_place(LINE, &[[[2.738, 0.0]; 2]]), [7.3, 0.0]);
+    }
+
+    #[test]
+    fn a_line_on_top_moves_the_click_to_the_free_part() {
+        let on_top = [[-5.0, 0.0], [5.0, 0.0]];
+        assert_eq!(clear_place(LINE, &[on_top]), [7.3, 0.0]);
+    }
+
+    #[test]
+    fn without_a_clear_place_the_widest_space_is_used() {
+        let points = [1.8, 2.7, 3.5, 6.5, 7.3, 8.2, 8.6].map(|x| [[x, 0.0]; 2]);
+        assert_eq!(clear_place(LINE, &points), [9.0, 0.0]);
+    }
 }

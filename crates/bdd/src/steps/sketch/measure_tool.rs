@@ -40,8 +40,12 @@ pub(super) fn select(world: &mut BddWorld, targets: &[Target]) {
                 .then_some(())
         };
         let found = wait_for(PANEL_TIME, is_there);
-        found
-            .unwrap_or_else(|| panic!("Measure: expected {title:?} after the click on {target:?}"));
+        found.unwrap_or_else(|| {
+            panic!(
+                "Measure: expected {title:?} after the click on {target:?} of {targets:?}, got {:?}",
+                rows(world)
+            )
+        });
     }
 }
 

@@ -24,6 +24,7 @@ mod horizontal_points;
 mod horizontal_targets_a;
 mod horizontal_targets_b;
 mod inference_scope;
+mod overlapped_lines;
 mod parallel_core_a;
 mod parallel_core_b;
 mod parallel_ellipse;
