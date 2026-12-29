@@ -2,7 +2,9 @@
 //! The typed fields of a property panel: a value, a refused value, or the value of an empty field.
 
 use super::PropertyPanelEvent;
-use super::{diagnostics::error_text, parameter_menu::draw_parameter_menu};
+use super::{
+    diagnostics::error_text, parameter_menu::draw_parameter_menu, recent_values::FieldValues,
+};
 use crate::{GuiAccessibleRole, widget_abi::StyleColorGuard};
 use imgui::{StyleColor, Ui};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
@@ -38,6 +40,8 @@ pub(super) struct FieldStates<'a> {
     live: &'a BTreeMap<String, String>,
     pub(super) parameters: &'a [(String, Dimension, String)],
     pub(super) lists: &'a BTreeSet<String>,
+    /// The values that the user accepted before in this panel.
+    pub(super) recent: Option<&'a FieldValues>,
 }
 
 impl<'a> FieldStates<'a> {
@@ -49,6 +53,7 @@ impl<'a> FieldStates<'a> {
             live: &spec.live_values,
             parameters: &spec.parameters,
             lists: &spec.list_fields,
+            recent: None,
         }
     }
 
@@ -213,7 +218,7 @@ fn render_quantity_input(
     }
     push_confirm(ui, events);
     if parameter_menu {
-        draw_parameter_menu(ui, (id, label, dimension), fields.parameters, events);
+        draw_parameter_menu(ui, (id, label, dimension), fields, events);
     }
 }
 

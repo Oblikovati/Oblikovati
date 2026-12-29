@@ -5,6 +5,7 @@ use super::{
     CustomViewDrawer, PropertyPanelEvent,
     controls::{draw_controls, draw_section},
     inputs::FieldStates,
+    recent_values::FieldValues,
 };
 use crate::accessible_controls::AccessibleControls as _;
 use imgui::Ui;
@@ -14,11 +15,12 @@ pub(super) fn draw_sections(
     ui: &Ui,
     spec: &mut PropertyPanelSpec,
     selector: &mut Option<String>,
-    mut drawer: Option<CustomViewDrawer<'_>>,
+    (mut drawer, recent): (Option<CustomViewDrawer<'_>>, Option<&FieldValues>),
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let mut sections = std::mem::take(&mut spec.sections);
-    let fields = FieldStates::of(spec);
+    let mut fields = FieldStates::of(spec);
+    fields.recent = recent;
     if spec.has_pages {
         draw_pages(ui, &mut sections, &fields, selector, &mut drawer, events);
     } else {
