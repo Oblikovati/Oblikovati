@@ -5,6 +5,9 @@ use super::super::{
     eval::blackbox::ensure_surface_patch,
     shared::{add_named_feature, create_cv_curve, ensure_part_doc},
 };
+use super::actions::{
+    create_blend_deg5_four_points, create_blend_deg7_saved, create_blend_deg7_uniform_snapped,
+};
 use super::verify::{ensure_quoted_collections, ensure_quoted_layers_if_mentioned};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given};
@@ -91,8 +94,15 @@ fn given_audit_group_2(world: &mut BddWorld, step: &Step) {
     a closed shell made of six faces|\
     a closest-point locator between a reference point and a surface that displays 5 mm\
     )$")]
-fn given_audit_group_3(world: &mut BddWorld) {
-    ensure_surface_patch(world, "AuditSrf3");
+fn given_audit_group_3(world: &mut BddWorld, step: &Step) {
+    match step.value.as_str() {
+        "a blend curve of degree 7 with Uniform knot spacing whose first point is attached to a curve end at G2 and whose last point is free" =>
+        {
+            create_blend_deg7_uniform_snapped(world);
+        }
+        "a blend curve whose degree was set to 7" => create_blend_deg7_saved(world),
+        _ => ensure_surface_patch(world, "AuditSrf3"),
+    }
 }
 
 #[given(regex = "^(?:\
@@ -300,7 +310,11 @@ fn given_audit_group_9(world: &mut BddWorld, step: &Step) {
     a deviation locator placed at the middle of a curve|\
     a deviation locator whose label was dragged aside\
     )$")]
-fn given_audit_group_10(world: &mut BddWorld) {
+fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
+    if step.value == "a degree 5 blend curve with four blend points" {
+        create_blend_deg5_four_points(world);
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf10");
 }
 

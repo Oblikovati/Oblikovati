@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Live-state verification helpers for saved-document audit Then steps (#4405).
 
+use super::checks::{
+    assert_copy_unchanged_after_source_sculpt, assert_curve_edit_degree,
+    assert_curve_edit_degree_and_param, assert_curve_edit_degree_and_spans,
+    assert_curve_edit_param, assert_snapped_blend_pair_healthy, assert_two_face_stitched_shell,
+};
 use crate::{
     steps::{
         advanced_surfacing::{
@@ -165,7 +170,7 @@ fn all_quoted_present_in_model_or_collections(world: &BddWorld, quoted: &[&str])
 }
 
 /// Verify a saved-document feature option or Edit Feature readback step against live UI/model state.
-pub(super) fn assert_audit_feature_readback(world: &BddWorld, step: &str) {
+pub(super) fn assert_audit_feature_readback(world: &mut BddWorld, step: &str) {
     if step == "Edit Feature is not offered for the sphere" {
         assert_feature_healthy(world, "Sphere1");
         expect::dialog_open(world, false);
@@ -220,6 +225,17 @@ pub(super) fn assert_audit_feature_readback(world: &BddWorld, step: &str) {
         assert_bodies_finite(world, 2);
         return;
     }
+    if step == "a blend curve of degree 5 with one span is created" {
+        assert_curve_edit_degree(world, "SurfBlendCurve5", "5");
+        return;
+    }
+    if step
+        == "each of its two points is attached to the surface at the position where it was placed"
+    {
+        assert_feature_healthy(world, "SurfBlendCurve5");
+        assert_bodies_finite(world, 1);
+        return;
+    }
     if step == "a free curve in space lies on the patch below the original curve" {
         assert_feature_healthy(world, "ProjectedFreeCurve");
         assert_feature_healthy(world, "ProjPatch");
@@ -248,7 +264,7 @@ pub(super) fn assert_audit_feature_readback(world: &BddWorld, step: &str) {
 }
 
 /// Verify a saved-document locator, curve, or folder audit step against live UI/model state.
-pub(super) fn assert_audit_locator_state(world: &BddWorld, step: &str) {
+pub(super) fn assert_audit_locator_state(world: &mut BddWorld, step: &str) {
     match step {
         "the body has the same cage vertices at the same positions and the same faces" => {
             assert_freeform_box_cage_intact(world);
@@ -331,6 +347,35 @@ pub(super) fn assert_audit_locator_state(world: &BddWorld, step: &str) {
         "one fillet surface is created along the edge" => {
             assert_feature_healthy(world, "RoundFillet1");
             assert_bodies_finite(world, 1);
+            return;
+        }
+        "the blend curve has degree 7 and Uniform knot spacing" => {
+            assert_curve_edit_degree_and_param(world, "BlendDeg7Uniform22", "7", "Uniform");
+            return;
+        }
+        "its first point is attached to the same curve end at G2 and its last point is free" => {
+            assert_snapped_blend_pair_healthy(world);
+            return;
+        }
+        "the blend curve has degree 7" => {
+            assert_curve_edit_degree(world, "BlendDeg7Saved", "7");
+            return;
+        }
+        "the curve has degree 7 and three spans" => {
+            assert_curve_edit_degree_and_spans(world, "BlendDeg7Spans3", "7", "3");
+            return;
+        }
+        "the first curve reports Chord and the second reports Uniform knot spacing" => {
+            assert_curve_edit_param(world, "BlendChord22", "Chord");
+            assert_curve_edit_param(world, "BlendUniform22", "Uniform");
+            return;
+        }
+        "one shell with two faces is created" => {
+            assert_two_face_stitched_shell(world, "ShellStitch21");
+            return;
+        }
+        "the copy is unchanged" => {
+            assert_copy_unchanged_after_source_sculpt(world);
             return;
         }
         "no corner blend surface is created at either end of the edge" => {

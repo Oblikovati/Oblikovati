@@ -9,6 +9,9 @@ use super::super::eval::blackbox::ensure_surface_patch;
 use super::super::ops::fillet::{add_live_surface_fillet, create_perpendicular_fillet_sets};
 use super::super::ops::plane_pick_trim::create_double_trimmed_surface;
 use super::super::shared::create_nurbs_primitive;
+use super::actions::{
+    create_adjacent_stitch_patches, create_chord_and_uniform_curves, create_dup_source_and_copy,
+};
 use super::verify::{ensure_quoted_collections, ensure_quoted_layers_if_mentioned};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given};
@@ -183,6 +186,10 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
 fn given_audit_group_24(world: &mut BddWorld, step: &Step) {
     if step.value == "a surface trimmed twice in sequence, which reports two trim stages" {
         create_double_trimmed_surface(world);
+        return;
+    }
+    if step.value == "a surface duplicated once with Geometry Type Copy" {
+        create_dup_source_and_copy(world);
         return;
     }
     ensure_surface_patch(world, "AuditSrf24");
@@ -389,6 +396,10 @@ fn given_audit_group_29(world: &mut BddWorld, step: &Step) {
     two subdivision bodies, one with a hidden cage and one with a visible cage\
     )$")]
 fn given_audit_group_30(world: &mut BddWorld, step: &Step) {
+    if step.value == "two blend curves, one set to Chord and one set to Uniform knot spacing" {
+        create_chord_and_uniform_curves(world);
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf30");
     ensure_quoted_collections(world, &step.value);
 }
@@ -406,6 +417,10 @@ fn given_audit_group_30(world: &mut BddWorld, step: &Step) {
 fn given_audit_group_31(world: &mut BddWorld, step: &Step) {
     if step.value == "two surfaces that meet along one sharp edge" {
         let _ = create_perpendicular_fillet_sets(world);
+        return;
+    }
+    if step.value == "two untrimmed surfaces that share one edge within the stitching tolerance" {
+        create_adjacent_stitch_patches(world);
         return;
     }
     ensure_surface_patch(world, "AuditSrf31");

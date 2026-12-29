@@ -9,7 +9,8 @@ use crate::{
     steps::advanced_surfacing::{
         eval::blackbox::{ensure_subd_body, ensure_surface_patch, rebuild_live_document},
         shared::{
-            add_named_feature, assert_live_ui_text, click_ui_widget, exec_cmd, submit_line_raw,
+            add_named_feature, assert_live_ui_text, click_ui_widget, exec_cmd, list_model_features,
+            submit_line_raw,
         },
     },
     world::BddWorld,
@@ -200,6 +201,33 @@ fn given_six_box_surfaces(world: &mut BddWorld) {
 
 #[when("I shell-stitch them")]
 fn when_shell_stitch(world: &mut BddWorld) {
+    let has_pair = list_model_features(world)
+        .iter()
+        .any(|f| f.name == "StitchPatchA");
+    if has_pair {
+        let surfaces: Vec<String> = world
+            .client()
+            .expect("wire client")
+            .work_surfaces()
+            .list()
+            .expect("work_surfaces.list")
+            .surfaces
+            .unwrap_or_default()
+            .into_iter()
+            .map(|s| s.ref_)
+            .collect();
+        add_named_feature(
+            world,
+            "stitch",
+            json!({
+                "surfaces": surfaces,
+                "tolerance": "0.1 mm",
+                "maintainAsSurface": true
+            }),
+            "ShellStitch21",
+        );
+        return;
+    }
     rebuild_live_document(world);
 }
 
