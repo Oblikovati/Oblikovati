@@ -7,6 +7,7 @@ mod assembly_panels_tests;
 mod assembly_simplify_tests;
 mod asset_panel_tests;
 mod bom_window_tests;
+mod browser_representations_tests;
 mod browser_rows_tests;
 mod chrome_tests;
 mod command_help_tests;

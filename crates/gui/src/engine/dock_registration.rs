@@ -64,6 +64,7 @@ impl GuiFrameEngine {
     pub(super) fn dock_editor_consumed_escape(&self) -> bool {
         self.frame_state.dimension_value_editor.had_keyboard()
             || self.declarative.command_window.had_keyboard()
+            || self.workspace.browser_has_inline_rename()
     }
 
     pub(super) fn prepare_dock_owners(

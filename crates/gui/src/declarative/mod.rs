@@ -23,6 +23,7 @@ pub(crate) mod browser_edited_in;
 mod browser_relationship_rows;
 pub(crate) mod browser_relationship_types;
 pub(crate) mod browser_representations;
+pub(crate) mod browser_representations_dialogs;
 pub(crate) mod browser_scans;
 pub mod catalog_chrome;
 pub mod catalog_search;
