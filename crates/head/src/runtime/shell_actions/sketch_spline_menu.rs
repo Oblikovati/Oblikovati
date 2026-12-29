@@ -182,6 +182,7 @@ fn cv_spline_curve_rows(polygon_visible: bool) -> Vec<GuiViewportMenuRow> {
             "Sketch.SplinePolygonVisibility",
             polygon_visible,
         ),
+        region_properties_row(),
     ]
 }
 
@@ -192,7 +193,13 @@ fn fit_spline_curve_rows(closed: bool, method: SplineFitMethod) -> Vec<GuiViewpo
         row("Insert Point", "Sketch.SplineInsertPoint", false),
         row("Close Spline", "Sketch.SplineToggleClose", closed),
         row("Spline Tension", "Sketch.SplineTension", false),
+        region_properties_row(),
     ]
+}
+
+/// A spline can go around a region, thus its menu starts the measure of one.
+fn region_properties_row() -> GuiViewportMenuRow {
+    row("Region Properties", "Sketch.RegionProperties", false)
 }
 
 fn fit_method_rows(method: SplineFitMethod) -> Vec<GuiViewportMenuRow> {

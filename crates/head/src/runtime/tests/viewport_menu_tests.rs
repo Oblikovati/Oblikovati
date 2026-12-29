@@ -233,6 +233,7 @@ fn interpolation_spline_curve_and_fit_point_context_menus_expose_and_apply_splin
         "Insert Point",
         "Close Spline",
         "Spline Tension",
+        "Region Properties",
     ] {
         assert!(
             labels.contains(&expected),
@@ -315,6 +316,7 @@ fn interpolation_spline_curve_and_fit_point_context_menus_expose_and_apply_splin
         "Convert to Interpolation",
         "Close Loop",
         "Polygon Visibility",
+        "Region Properties",
     ] {
         assert!(
             cv_labels.contains(&expected),
