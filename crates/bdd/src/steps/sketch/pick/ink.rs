@@ -83,7 +83,15 @@ pub(in crate::steps::sketch) fn newest_point_is_cross(world: &mut BddWorld, cros
         .rev()
         .find(|row| row.kind == "point" && row.id != ORIGIN);
     let at = point.and_then(|row| entity_points_cm(row).first().copied());
-    let [x, y] = pixel_at(world, at.expect("a point in the sketch"));
+    point_is_cross(world, at.expect("a point in the sketch"), cross);
+}
+
+/// The view shows the point at `at`, in centimeters, as a cross, or as a dot.
+///
+/// # Example
+/// `pick::point_is_cross(world, [1.0, 2.0], true)`
+pub(in crate::steps::sketch) fn point_is_cross(world: &mut BddWorld, at: [f64; 2], cross: bool) {
+    let [x, y] = pixel_at(world, at);
     super::hover(world, Target::Empty);
     let arms = [[x - ARM, y], [x + ARM, y], [x, y - ARM], [x, y + ARM]];
     let mut drawn = 0.0;

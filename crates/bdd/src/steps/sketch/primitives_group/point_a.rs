@@ -2,7 +2,7 @@
 //! Black-box 2D Sketch `point` (point_a) Cucumber steps (#4306).
 
 use super::super::pick::{self, Target};
-use super::common;
+use super::{common, point_tool};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::curve_format;
@@ -235,10 +235,11 @@ fn open_xy_fixture_ready(world: &mut BddWorld, relative: String) {
 
 #[given("Center Point is enabled in Format")]
 fn center_point_enabled_in_format(world: &mut BddWorld) {
-    common::add_point(world, [0.0, 0.0]);
+    point_tool::set_format(world, true);
 }
 
 #[given("the user enables Center Point and starts Point in center-point mode")]
 fn enable_center_point_and_start(world: &mut BddWorld) {
-    common::add_point(world, [0.0, 0.0]);
+    point_tool::set_format(world, true);
+    point_tool::start(world);
 }

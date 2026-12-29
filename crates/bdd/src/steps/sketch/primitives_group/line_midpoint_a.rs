@@ -38,10 +38,7 @@ fn coordinates_twelve(world: &mut BddWorld) {
 
 #[then("their displayed coordinate differences are (0.000, 10.392, 6.000) mm")]
 fn differences_twelve(world: &mut BddWorld) {
-    measure_tool::reports_parts(
-        world,
-        &["Delta X 0.000 mm", "Delta Y 10.392 mm", "Delta Z 6.000 mm"],
-    );
+    line_tool::deltas(world, &[("X", "0.000"), ("Y", "10.392"), ("Z", "6.000")]);
 }
 
 #[when("the user close Measure and undo the accepted edit")]
@@ -105,10 +102,7 @@ fn endpoint_coordinates(world: &mut BddWorld) {
 
 #[then("their displayed coordinate differences are (0.000, 8.660, 5.000) mm")]
 fn endpoint_differences(world: &mut BddWorld) {
-    measure_tool::reports_parts(
-        world,
-        &["Delta X 0.000 mm", "Delta Y 8.660 mm", "Delta Z 5.000 mm"],
-    );
+    line_tool::deltas(world, &[("X", "0.000"), ("Y", "8.660"), ("Z", "5.000")]);
 }
 
 #[then("their average equals the chosen origin within displayed precision")]

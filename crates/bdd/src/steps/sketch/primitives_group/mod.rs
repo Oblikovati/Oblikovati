@@ -46,6 +46,7 @@ mod line_midpoint_b;
 mod point_a;
 mod point_b;
 mod point_c;
+mod point_tool;
 pub(super) mod rect_measure;
 pub(super) mod rect_shape;
 pub(super) mod rect_tool;
