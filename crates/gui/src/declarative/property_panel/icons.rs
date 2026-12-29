@@ -48,6 +48,14 @@ const FIXED: Icon = &[
     body([0.35, 0.45, 0.65, 0.55]),
     body([0.65, 0.15, 0.95, 0.25]),
 ];
+// A path below, and the rail beside it that turns the section.
+const GUIDE: Icon = &[
+    body([0.05, 0.85, 0.95, 0.95]),
+    body([0.05, 0.35, 0.35, 0.45]),
+    body([0.35, 0.2, 0.65, 0.3]),
+    body([0.65, 0.05, 0.95, 0.15]),
+    outline([0.4, 0.45, 0.6, 0.75]),
+];
 
 // A hole, seen from the side.
 const BORE: Icon = &[level(0.12, 0.05, 0.95)];
@@ -90,6 +98,7 @@ pub(super) fn icon(option: &str) -> Option<Icon> {
         "Asymmetric" => ASYMMETRIC,
         "Follow Path" => FOLLOW_PATH,
         "Fixed" => FIXED,
+        "Guide" => GUIDE,
         _ => return hole_icon(option),
     })
 }
@@ -121,3 +130,7 @@ pub(super) fn draw_icon(ui: &Ui, boxes: &[IconBox]) {
         shape.filled(is_filled).build();
     }
 }
+
+#[cfg(test)]
+#[path = "icons_tests.rs"]
+mod tests;
