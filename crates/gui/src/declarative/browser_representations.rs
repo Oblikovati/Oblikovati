@@ -48,11 +48,33 @@ impl<'a> RepresentationRows<'a> {
         let local = self.ui_state.model_state_expansion.take();
         let branch = self.branch_with_id(&label, "Model State", false, local);
         self.model_state_branch_menu(states, active, actions);
+        self.draw_edit_scope_control(states);
         if let Some(_branch) = branch {
             for member in states.list() {
                 let row = state_row(member, member.id == states.active_id);
                 self.row(&row, None, &[], &[], actions);
             }
+        }
+    }
+
+    fn draw_edit_scope_control(&mut self, states: &GuiModelStateMembers) {
+        if states.list().len() < 2 {
+            return;
+        }
+        self.ui.same_line();
+        if self
+            .ui
+            .small_toggle_button("Edit Scope###edit-scope", self.ui_state.edit_scope_all)
+        {
+            self.ui_state.edit_scope_all = !self.ui_state.edit_scope_all;
+        }
+        if self.ui.is_item_hovered() {
+            let tip = if self.ui_state.edit_scope_all {
+                "Edit Scope: All Members"
+            } else {
+                "Edit Scope: Single Member"
+            };
+            self.ui.tip_text(tip);
         }
     }
 
@@ -288,6 +310,8 @@ impl<'a> RepresentationRows<'a> {
         };
         if std::mem::take(&mut rename.focus_next) {
             self.ui.set_keyboard_focus_here();
+        } else {
+            rename.settle_frames = rename.settle_frames.saturating_sub(1);
         }
         let flags = InputTextFlags::AUTO_SELECT_ALL | InputTextFlags::ENTER_RETURNS_TRUE;
         let entered = self

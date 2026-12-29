@@ -27,7 +27,7 @@ pub(crate) fn root_row(
     if !browser.has_origin {
         return draw_non_origin_root(ui, state, browser, glyph, view, actions);
     }
-    let caption = root_caption(state, browser);
+    let caption = root_caption(state, browser, view.representations.edit_scope_all);
     let chosen = draw_selectable_root(ui, browser, glyph, &caption, view);
     select_root_on_click(ui, state, view, chosen, actions);
     root_menu(ui, state, browser, view, actions);
@@ -84,18 +84,19 @@ fn draw_non_origin_root(
     crate::accessibility::record_last_item(ui, role, &browser.name, true);
 }
 
-fn root_caption(state: &GuiCommandState, browser: &GuiModelBrowser) -> String {
+fn root_caption(state: &GuiCommandState, browser: &GuiModelBrowser, scope_all: bool) -> String {
     use crate::declarative::view_models::part_views::GuiModelStateEditScope::AllMembers;
     let ms = state
         .document
         .and_then(|id| state.document_model_states.get(&id));
     let mut caption =
         crate::application::document_tabs::windows::document_caption(&browser.name, ms);
-    if browser
-        .model_states
-        .as_ref()
-        .is_some_and(|m| m.edit_scope() == AllMembers)
-    {
+    let all = scope_all
+        || browser
+            .model_states
+            .as_ref()
+            .is_some_and(|m| m.edit_scope() == AllMembers);
+    if all {
         caption.push_str(" (All)");
     }
     caption

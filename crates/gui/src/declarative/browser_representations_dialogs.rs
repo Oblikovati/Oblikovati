@@ -26,6 +26,7 @@ pub(crate) struct InlineRename {
     pub original: String,
     pub buffer: String,
     pub focus_next: bool,
+    pub settle_frames: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,6 +72,7 @@ pub(crate) struct RepresentationUiState {
     pub duplicate_prompt: Option<DuplicateNamePrompt>,
     pub annotation_scale_dialog: Option<AnnotationScaleDialog>,
     pub model_state_expansion: Option<bool>,
+    pub edit_scope_all: bool,
 }
 
 impl RepresentationUiState {
@@ -91,7 +93,9 @@ impl RepresentationUiState {
     }
 
     pub(crate) fn needs_frame(&self) -> bool {
-        self.inline_rename.as_ref().is_some_and(|r| r.focus_next)
+        self.inline_rename
+            .as_ref()
+            .is_some_and(|r| r.focus_next || r.settle_frames > 0)
             || self.pending_new_view_ids.is_some()
             || self.pending_new_state.is_some()
             || self.duplicate_prompt.is_some()
@@ -113,6 +117,7 @@ impl RepresentationUiState {
             original: current_name.to_owned(),
             buffer,
             focus_next: true,
+            settle_frames: 2,
         });
     }
 
@@ -217,6 +222,7 @@ impl RepresentationUiState {
                 original: prompt.original,
                 buffer,
                 focus_next: true,
+                settle_frames: 2,
             });
         } else {
             self.inline_rename = None;
