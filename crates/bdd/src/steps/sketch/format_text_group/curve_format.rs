@@ -89,7 +89,7 @@ pub(super) fn choose_row(world: &mut BddWorld, name: &str) {
 ///
 /// # Example
 /// `curve_format::row_is_checked(world, "Centerline")`
-pub(super) fn row_is_checked(world: &BddWorld, name: &str) {
+pub(in crate::steps::sketch) fn row_is_checked(world: &BddWorld, name: &str) {
     let row = menu_row(world, name);
     assert!(
         row.checked,
@@ -101,7 +101,7 @@ pub(super) fn row_is_checked(world: &BddWorld, name: &str) {
 ///
 /// # Example
 /// `curve_format::row_is_offered(world, "Remove Fix Constraints")`
-pub(super) fn row_is_offered(world: &BddWorld, name: &str) {
+pub(in crate::steps::sketch) fn row_is_offered(world: &BddWorld, name: &str) {
     let row = menu_row(world, name);
     assert!(
         row.enabled,

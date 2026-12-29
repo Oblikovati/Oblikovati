@@ -37,6 +37,7 @@ mod new_sketch_p2;
 mod new_sketch_p3;
 mod new_sketch_p4;
 mod ops;
+mod placed_lines;
 mod points_import_p1;
 mod points_import_p2;
 mod points_import_p3;
