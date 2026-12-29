@@ -154,6 +154,17 @@ fn a_ruled_surface_from_a_free_line_is_a_source_for_other_surfaces() {
     );
 }
 
+#[test]
+fn the_geometry_of_a_face_of_a_surface_body_is_available() {
+    let (mut part, [_, wall, _]) = floor_and_wall(json!({}));
+    let key = face_of(&mut part, wall);
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let geometry = evaluated.solid_face_geometry(1, &key, false).unwrap();
+    assert!(!geometry.surface.kind.is_empty());
+    let missing = evaluated.solid_face_geometry(9, &key, false).unwrap_err();
+    assert!(missing.to_string().contains('9'), "{missing}");
+}
+
 fn is_healthy<Failure>(record: &FeatureHealthRecord<Failure>) -> bool {
     matches!(record.status, FeatureEvaluationStatus::Healthy)
 }
