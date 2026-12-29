@@ -41,6 +41,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }];
         rows.extend(self.format_row());
         rows.extend(self.curvature_rows());
+        rows.extend(self.spline_item_rows());
         rows.extend(self.close_loop_row());
         rows.extend(self.projection_rows());
         rows.extend(self.relation_rows());

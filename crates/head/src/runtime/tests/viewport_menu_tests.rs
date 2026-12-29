@@ -209,3 +209,96 @@ fn the_user_makes_a_refused_dimension_driven_or_makes_none() {
     rt.handle_shell_action(&GuiShellAction::DismissConstraintDialog);
     assert_eq!(dimension_count(&mut rt), 1);
 }
+
+#[test]
+fn interpolation_spline_curve_and_fit_point_context_menus_expose_and_apply_spline_controls() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let spline = json!({
+        "sketchIndex": 0,
+        "kind": "spline",
+        "points": [[0.0, 0.0], [2.0, 1.0], [4.0, 0.0]]
+    });
+    let spline_id = call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, spline)["entityId"]
+        .as_u64()
+        .expect("spline id");
+    frame(&mut rt);
+
+    rt.workspace_mut().select_sketch_entity(spline_id, false);
+    let curve_rows = rt.sketch_item_rows();
+    let labels: Vec<&str> = curve_rows.iter().map(|r| r.label.as_str()).collect();
+    for expected in [
+        "Convert to CV Spline",
+        "Fit Method",
+        "Insert Point",
+        "Close Spline",
+        "Spline Tension",
+    ] {
+        assert!(labels.contains(&expected), "missing {expected} in {labels:?}");
+    }
+    let fit_group = curve_rows
+        .iter()
+        .find(|r| r.label == "Fit Method")
+        .expect("Fit Method group");
+    let fit_labels: Vec<&str> = fit_group.rows.iter().map(|r| r.label.as_str()).collect();
+    assert_eq!(fit_labels, ["Standard", "AutoCAD", "Minimum Energy"]);
+
+    rt.start_command("Sketch.SplineToggleClose")
+        .expect("toggle close");
+    let closed_row = rt
+        .sketch_item_rows()
+        .into_iter()
+        .find(|r| r.label == "Close Spline")
+        .expect("Close Spline");
+    assert!(closed_row.checked, "Close Spline should be checked");
+
+    rt.start_command("Sketch.SplineFitMinimumEnergy")
+        .expect("minimum energy");
+    let fit_after = rt
+        .sketch_item_rows()
+        .into_iter()
+        .find(|r| r.label == "Fit Method")
+        .expect("Fit Method");
+    let min_energy = fit_after
+        .rows
+        .iter()
+        .find(|r| r.label == "Minimum Energy")
+        .expect("Minimum Energy");
+    assert!(min_energy.checked, "Minimum Energy should be checked");
+
+    // Select a fit point of the spline: Activate Handle, Curvature, Flat shown; curve-only items absent.
+    let entities = call_wire(&mut rt, METHOD_SKETCH_ENTITIES, json!({"sketchIndex": 0}));
+    let pt_id = entities["entities"]
+        .as_array()
+        .expect("entities")
+        .iter()
+        .find(|e| e["kind"] == "point")
+        .and_then(|e| e["id"].as_u64())
+        .expect("fit point id");
+    rt.workspace_mut().select_sketch_entity(pt_id, false);
+    let pt_rows = rt.sketch_item_rows();
+    let pt_labels: Vec<&str> = pt_rows.iter().map(|r| r.label.as_str()).collect();
+    for expected in ["Activate Handle", "Curvature", "Flat"] {
+        assert!(pt_labels.contains(&expected), "missing {expected} in {pt_labels:?}");
+    }
+    assert!(!pt_labels.contains(&"Reset Handle"), "absent before activation");
+    assert!(!pt_labels.contains(&"Convert to CV Spline"));
+    assert!(!pt_labels.contains(&"Spline Tension"));
+
+    rt.start_command("Sketch.SplineToggleHandle")
+        .expect("activate handle");
+    let pt_rows_active = rt.sketch_item_rows();
+    assert!(
+        pt_rows_active
+            .iter()
+            .any(|r| r.label == "Activate Handle" && r.checked)
+    );
+    assert!(pt_rows_active.iter().any(|r| r.label == "Reset Handle"));
+
+    // Converting to CV removes interpolation-only Close Spline from curve menu.
+    rt.workspace_mut().select_sketch_entity(spline_id, false);
+    rt.start_command("Sketch.SplineConvertToCV")
+        .expect("convert to CV");
+    let cv_labels: Vec<String> = rt.sketch_item_rows().into_iter().map(|r| r.label).collect();
+    assert!(!cv_labels.contains(&"Close Spline".to_owned()));
+}

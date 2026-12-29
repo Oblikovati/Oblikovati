@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! 2D interpolation spline context-menu rows and commands (#4430).
+
+use crate::runtime::DesktopRuntime;
+use oblikovati_api::types::{SPLINE_FIT_CHORD, SPLINE_FIT_SMOOTH, SPLINE_FIT_SWEET, SplineFitMethod};
+use oblikovati_gui::{GuiShellAction, GuiViewportMenuRow};
+use oblikovati_workspace::DocumentFiles;
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Spline curve or fit-point rows for the 2D sketch viewport menu.
+    pub(in crate::runtime) fn spline_item_rows(&self) -> Vec<GuiViewportMenuRow> {
+        if let Some((_, closed, method)) = self.workspace.selected_fit_spline_state() {
+            return fit_spline_curve_rows(closed, method);
+        }
+        if let Some((_, _, mode)) = self.workspace.selected_fit_point_handle_state() {
+            return fit_point_handle_rows(mode);
+        }
+        Vec::new()
+    }
+
+    /// Built-in 2D interpolation spline context-menu commands.
+    pub(in crate::runtime) fn try_sketch_spline_command(
+        &mut self,
+        command_id: &str,
+    ) -> Result<bool, String> {
+        match command_id {
+            "Sketch.SplineToggleClose" => self.toggle_selected_spline_closed().map(|()| true),
+            "Sketch.SplineFitStandard" => self.set_spline_fit_method(SPLINE_FIT_SMOOTH, "Standard"),
+            "Sketch.SplineFitAutoCAD" => self.set_spline_fit_method(SPLINE_FIT_CHORD, "AutoCAD"),
+            "Sketch.SplineFitMinimumEnergy" => {
+                self.set_spline_fit_method(SPLINE_FIT_SWEET, "Minimum Energy")
+            }
+            "Sketch.SplineConvertToCV" => self.convert_selected_spline_to_cv().map(|()| true),
+            _ => self.try_sketch_spline_handle_command(command_id),
+        }
+    }
+
+    fn try_sketch_spline_handle_command(&mut self, command_id: &str) -> Result<bool, String> {
+        match command_id {
+            "Sketch.SplineToggleHandle" => self.toggle_selected_spline_handle().map(|()| true),
+            "Sketch.SplineHandleCurvature" => self.set_spline_handle_mode(1, "Curvature"),
+            "Sketch.SplineHandleFlat" => self.set_spline_handle_mode(2, "Flat"),
+            "Sketch.SplineResetHandle" => self.set_spline_handle_mode(0, "Reset Handle"),
+            "Sketch.SplineInsertPoint" => {
+                self.status_message = "Select point to insert".into();
+                Ok(true)
+            }
+            "Sketch.SplineTension" => {
+                self.status_message = "Spline Tension".into();
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
+    }
+
+    fn toggle_selected_spline_closed(&mut self) -> Result<(), String> {
+        let closed = self
+            .workspace
+            .toggle_selected_spline_closed()
+            .map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
+        self.status_message = if closed {
+            "Closed spline".into()
+        } else {
+            "Opened spline".into()
+        };
+        Ok(())
+    }
+
+    fn set_spline_fit_method(
+        &mut self,
+        method: SplineFitMethod,
+        label: &str,
+    ) -> Result<bool, String> {
+        self.workspace
+            .set_selected_spline_fit_method(method)
+            .map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
+        self.status_message = format!("Spline fit method: {label}");
+        Ok(true)
+    }
+
+    fn convert_selected_spline_to_cv(&mut self) -> Result<(), String> {
+        self.workspace
+            .convert_selected_spline_to_cv()
+            .map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
+        self.status_message = "Converted spline to CV spline".into();
+        Ok(())
+    }
+
+    fn toggle_selected_spline_handle(&mut self) -> Result<(), String> {
+        let active = self
+            .workspace
+            .toggle_selected_spline_handle()
+            .map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
+        self.status_message = if active {
+            "Activated spline handle".into()
+        } else {
+            "Deactivated spline handle".into()
+        };
+        Ok(())
+    }
+
+    fn set_spline_handle_mode(&mut self, mode: u8, label: &str) -> Result<bool, String> {
+        self.workspace
+            .set_selected_spline_handle_mode(mode)
+            .map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
+        self.status_message = format!("Spline handle: {label}");
+        Ok(true)
+    }
+}
+
+fn fit_spline_curve_rows(closed: bool, method: SplineFitMethod) -> Vec<GuiViewportMenuRow> {
+    vec![
+        row("Convert to CV Spline", "Sketch.SplineConvertToCV", false),
+        GuiViewportMenuRow::group("Fit Method", fit_method_rows(method)),
+        row("Insert Point", "Sketch.SplineInsertPoint", false),
+        row("Close Spline", "Sketch.SplineToggleClose", closed),
+        row("Spline Tension", "Sketch.SplineTension", false),
+    ]
+}
+
+fn fit_method_rows(method: SplineFitMethod) -> Vec<GuiViewportMenuRow> {
+    vec![
+        row(
+            "Standard",
+            "Sketch.SplineFitStandard",
+            method == SPLINE_FIT_SMOOTH,
+        ),
+        row(
+            "AutoCAD",
+            "Sketch.SplineFitAutoCAD",
+            method == SPLINE_FIT_CHORD,
+        ),
+        row(
+            "Minimum Energy",
+            "Sketch.SplineFitMinimumEnergy",
+            method == SPLINE_FIT_SWEET,
+        ),
+    ]
+}
+
+fn fit_point_handle_rows(mode: Option<u8>) -> Vec<GuiViewportMenuRow> {
+    let mut rows = vec![
+        row(
+            "Activate Handle",
+            "Sketch.SplineToggleHandle",
+            mode.is_some(),
+        ),
+        row("Curvature", "Sketch.SplineHandleCurvature", mode == Some(1)),
+        row("Flat", "Sketch.SplineHandleFlat", mode == Some(2)),
+    ];
+    if mode.is_some() {
+        rows.push(row("Reset Handle", "Sketch.SplineResetHandle", false));
+    }
+    rows
+}
+
+fn row(label: &str, command: &'static str, checked: bool) -> GuiViewportMenuRow {
+    GuiViewportMenuRow {
+        checked,
+        ..GuiViewportMenuRow::new(label, GuiShellAction::Command(command))
+    }
+}

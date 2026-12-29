@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! 2D interpolation spline selection queries and undoable edits for the viewport menu (#4430).
+
+use crate::{types::WorkspaceError, workspace::Workspace};
+use oblikovati_api::types::SplineFitMethod;
+use oblikovati_foundation::{DomainError, RecipeIdAllocator};
+use oblikovati_sketch::{DocumentSketchId, DocumentSketches, Sketch2D, SketchEntityId};
+use oblikovati_storage::DocumentFiles;
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// Selected 2D interpolation spline `(entity_id, closed, fit_method)`, if one is selected.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert_eq!(Workspace::new(MemoryDocumentFiles::default()).selected_fit_spline_state(), None);
+    /// ```
+    pub fn selected_fit_spline_state(&self) -> Option<(u64, bool, SplineFitMethod)> {
+        let sketch = self.edited_geometry()?;
+        self.selected_sketch_entities().into_iter().find_map(|id| {
+            let (closed, method) = sketch.fit_spline_info(SketchEntityId(id))?;
+            Some((id, closed, method))
+        })
+    }
+
+    /// Selected 2D interpolation spline fit point `(spline_id, fit_index, active_handle_mode)`.
+    ///
+    /// Mode codes: `None` = inactive, `Some(0)` = Standard, `Some(1)` = Curvature, `Some(2)` = Flat.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert_eq!(Workspace::new(MemoryDocumentFiles::default()).selected_fit_point_handle_state(), None);
+    /// ```
+    pub fn selected_fit_point_handle_state(&self) -> Option<(u64, usize, Option<u8>)> {
+        if self.selected_fit_spline_state().is_some() {
+            return None;
+        }
+        let sketch = self.edited_geometry()?;
+        self.selected_sketch_entities().into_iter().find_map(|id| {
+            let (spline_id, fit_index, mode) = sketch.fit_point_handle_info(SketchEntityId(id))?;
+            Some((spline_id.0, fit_index, mode))
+        })
+    }
+
+    /// Toggle the open/closed state of the selected 2D interpolation spline as one undo step.
+    ///
+    /// # Errors
+    /// Refuses when no open sketch or no interpolation spline is selected.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(Workspace::new(MemoryDocumentFiles::default()).toggle_selected_spline_closed().is_err());
+    /// ```
+    pub fn toggle_selected_spline_closed(&mut self) -> Result<bool, WorkspaceError> {
+        let (spline_id, closed, _) = self.selected_fit_spline_state().ok_or_else(|| {
+            WorkspaceError::Invalid("Close Spline: select an interpolation spline first".into())
+        })?;
+        let next = !closed;
+        self.edit_open_spline("Close Spline", |sketches, sketch, _| {
+            let mut geom = clone_sketch(sketches, sketch)?;
+            geom.set_spline_closed(SketchEntityId(spline_id), next)
+                .map_err(domain_err("Close Spline"))?;
+            replace_sketch(sketches, sketch, geom)
+        })?;
+        Ok(next)
+    }
+
+    /// Change the fit method of the selected 2D interpolation spline as one undo step.
+    ///
+    /// # Errors
+    /// Refuses when no open sketch or no interpolation spline is selected.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_api::types::SPLINE_FIT_SWEET;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(Workspace::new(MemoryDocumentFiles::default()).set_selected_spline_fit_method(SPLINE_FIT_SWEET).is_err());
+    /// ```
+    pub fn set_selected_spline_fit_method(
+        &mut self,
+        method: SplineFitMethod,
+    ) -> Result<(), WorkspaceError> {
+        let (spline_id, _, _) = self.selected_fit_spline_state().ok_or_else(|| {
+            WorkspaceError::Invalid("Fit Method: select an interpolation spline first".into())
+        })?;
+        self.edit_open_spline("Spline Fit Method", |sketches, sketch, _| {
+            let mut geom = clone_sketch(sketches, sketch)?;
+            geom.set_spline_fit_method(SketchEntityId(spline_id), method)
+                .map_err(domain_err("Fit Method"))?;
+            replace_sketch(sketches, sketch, geom)
+        })
+    }
+
+    /// Convert the selected 2D interpolation spline to a CV spline as one undo step.
+    ///
+    /// # Errors
+    /// Refuses when no open sketch or no interpolation spline is selected.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(Workspace::new(MemoryDocumentFiles::default()).convert_selected_spline_to_cv().is_err());
+    /// ```
+    pub fn convert_selected_spline_to_cv(&mut self) -> Result<(), WorkspaceError> {
+        let (spline_id, _, _) = self.selected_fit_spline_state().ok_or_else(|| {
+            WorkspaceError::Invalid(
+                "Convert to CV Spline: select an interpolation spline first".into(),
+            )
+        })?;
+        self.edit_open_spline("Convert to CV Spline", |sketches, sketch, _| {
+            let mut geom = clone_sketch(sketches, sketch)?;
+            geom.convert_spline_to_cv(SketchEntityId(spline_id))
+                .map_err(domain_err("Convert to CV Spline"))?;
+            replace_sketch(sketches, sketch, geom)
+        })
+    }
+
+    /// Activate or deactivate the tangent handle on the selected 2D spline fit point.
+    ///
+    /// # Errors
+    /// Refuses when no open sketch or no interpolation spline fit point is selected.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(Workspace::new(MemoryDocumentFiles::default()).toggle_selected_spline_handle().is_err());
+    /// ```
+    pub fn toggle_selected_spline_handle(&mut self) -> Result<bool, WorkspaceError> {
+        let (spline_id, fit_index, active) = self.selected_fit_point_handle_state().ok_or_else(
+            || WorkspaceError::Invalid("Activate Handle: select a spline fit point first".into()),
+        )?;
+        let activate = active.is_none();
+        self.edit_open_spline("Activate Handle", |sketches, sketch, allocator| {
+            let mut geom = clone_sketch(sketches, sketch)?;
+            toggle_handle_in_geom(
+                &mut geom,
+                allocator,
+                SketchEntityId(spline_id),
+                fit_index,
+                activate,
+            )?;
+            replace_sketch(sketches, sketch, geom)
+        })?;
+        Ok(activate)
+    }
+
+    /// Set the handle curvature mode (`0` = Standard, `1` = Curvature, `2` = Flat) on the
+    /// selected 2D spline fit point, activating the handle if needed.
+    ///
+    /// # Errors
+    /// Refuses when no open sketch or no interpolation spline fit point is selected.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(Workspace::new(MemoryDocumentFiles::default()).set_selected_spline_handle_mode(2).is_err());
+    /// ```
+    pub fn set_selected_spline_handle_mode(&mut self, mode: u8) -> Result<(), WorkspaceError> {
+        let (spline_id, fit_index, active) = self.selected_fit_point_handle_state().ok_or_else(
+            || WorkspaceError::Invalid("Spline Handle: select a spline fit point first".into()),
+        )?;
+        self.edit_open_spline("Spline Handle Mode", |sketches, sketch, allocator| {
+            let mut geom = clone_sketch(sketches, sketch)?;
+            let parent = SketchEntityId(spline_id);
+            if active.is_none() {
+                toggle_handle_in_geom(&mut geom, allocator, parent, fit_index, true)?;
+            }
+            geom.set_spline_handle_mode_code(parent, fit_index, mode)
+                .map_err(domain_err("Spline Handle"))?;
+            replace_sketch(sketches, sketch, geom)
+        })
+    }
+
+    fn edit_open_spline<E>(&mut self, label: &str, edit: E) -> Result<(), WorkspaceError>
+    where
+        E: FnOnce(
+            &mut DocumentSketches,
+            DocumentSketchId,
+            &mut RecipeIdAllocator,
+        ) -> Result<(), DomainError>,
+    {
+        let (document, sketch) = self.open_sketch().ok_or_else(|| {
+            WorkspaceError::Invalid(format!("{label}: expected an open 2D sketch"))
+        })?;
+        self.state.edit_sketch_owner(document, label, |part| {
+            part.edit_sketches(|sketches, allocator, _| edit(sketches, sketch, allocator))
+        })
+    }
+}
+
+fn toggle_handle_in_geom(
+    geom: &mut Sketch2D,
+    allocator: &mut RecipeIdAllocator,
+    parent: SketchEntityId,
+    fit_index: usize,
+    activate: bool,
+) -> Result<(), DomainError> {
+    if !activate {
+        geom.remove_spline_handle(parent, fit_index)
+            .map_err(domain_err("Activate Handle"))?;
+        return Ok(());
+    }
+    let end_id = SketchEntityId(allocator.allocate().map_err(|e| DomainError::Validation {
+        subject: "Activate Handle".into(),
+        expected: e.to_string(),
+    })?);
+    geom.activate_spline_handle_at(parent, fit_index, end_id)
+        .map_err(domain_err("Activate Handle"))
+}
+
+fn clone_sketch(
+    sketches: &DocumentSketches,
+    sketch: DocumentSketchId,
+) -> Result<Sketch2D, DomainError> {
+    Ok(sketches
+        .get(sketch)
+        .map_err(domain_err("Spline"))?
+        .geometry()
+        .clone())
+}
+
+fn replace_sketch(
+    sketches: &mut DocumentSketches,
+    sketch: DocumentSketchId,
+    geom: Sketch2D,
+) -> Result<(), DomainError> {
+    sketches
+        .replace_geometry(sketch, geom)
+        .map_err(domain_err("Spline"))
+}
+
+fn domain_err(subject: &'static str) -> impl FnOnce(oblikovati_sketch::SketchError) -> DomainError {
+    move |e| DomainError::Validation {
+        subject: subject.into(),
+        expected: e.to_string(),
+    }
+}
