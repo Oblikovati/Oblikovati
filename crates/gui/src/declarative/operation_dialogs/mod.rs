@@ -120,7 +120,10 @@ impl OperationDialogs {
     pub(crate) fn open(&self, window: OperationWindow) {
         match window {
             OperationWindow::InferenceScope => self.inference_scope.open(),
-            OperationWindow::PreciseInput => self.precise_input.open(),
+            OperationWindow::PreciseInput => {
+                self.precise_input.open();
+                self.sketch_move.set_precise_input(true);
+            }
         }
     }
 
@@ -160,10 +163,18 @@ impl OperationDialogs {
         self.curvature.draw(ui, state, actions);
         self.drawing_prompt.draw(ui, state, actions);
         self.format_text.draw(ui, state, actions);
-        self.sketch_move.draw(ui, state, actions);
+        self.apply_precise_toggle(self.sketch_move.draw(ui, state, actions));
         self.viewport_menu.draw(ui, state, look, actions);
         self.inference_scope.draw(ui, state, actions);
         self.precise_input.draw(ui, request, look.icons, actions);
+    }
+
+    fn apply_precise_toggle(&self, toggled: Option<bool>) {
+        match toggled {
+            Some(true) => self.precise_input.open(),
+            Some(false) => self.precise_input.close(),
+            None => {}
+        }
     }
 
     fn draw_assembly_and_drawing_dialogs(

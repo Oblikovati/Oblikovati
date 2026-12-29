@@ -129,7 +129,9 @@ fn typed_input(action: &Action, state: &GuiCommandState) -> Option<bool> {
         Action::OpenInferenceScope => ready && state.sketch_inference_scope.is_some(),
         Action::SetInferenceScope(_) => ready,
         // A typed position needs a tool that takes it (#4429).
-        Action::OpenPreciseInput => is_open && !state.sketch_at_ready,
+        Action::OpenPreciseInput => {
+            is_open && (!state.sketch_at_ready || state.sketch_move.is_some())
+        }
         Action::Line(_) | Action::EnterPrecisePoint(_) | Action::PreciseTriad(_) => is_open,
         Action::EditDimensionValue(_) => {
             (state.sketch_at_ready || state.dimension_tool_active) && idle
