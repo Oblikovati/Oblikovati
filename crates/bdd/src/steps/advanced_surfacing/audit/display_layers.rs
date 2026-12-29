@@ -4,6 +4,10 @@
 use super::super::assertions::{assert_bodies_finite, assert_feature_healthy, live_bodies};
 use super::super::domain_checks::save_close_and_reopen_active_part;
 use super::super::shared::{add_named_feature, create_cv_curve, ensure_part_doc};
+use super::blend_planarize::{
+    try_assert_blend_planarize, try_given_blend_planarize, try_when_blend_planarize,
+};
+use super::cloud_import::{try_assert_cloud_import, try_given_cloud_import, try_when_cloud_import};
 use super::collections::{assert_collection_no_color, assert_collection_rgb};
 use super::orientation_planes::{
     try_assert_orientation_planes, try_given_orientation_planes, try_when_orientation_planes,
@@ -136,6 +140,8 @@ pub(super) fn try_given_display_layer(world: &mut BddWorld, step: &str) -> bool 
     if try_given_win_editor(world, step)
         || try_given_orientation_planes(world, step)
         || try_given_surfacing_eval(world, step)
+        || try_given_blend_planarize(world, step)
+        || try_given_cloud_import(world, step)
     {
         return true;
     }
@@ -244,6 +250,8 @@ pub(super) fn try_when_display_layer(world: &mut BddWorld, step: &str) -> bool {
     if try_when_win_editor(world, step)
         || try_when_orientation_planes(world, step)
         || try_when_surfacing_eval(world, step)
+        || try_when_blend_planarize(world, step)
+        || try_when_cloud_import(world, step)
     {
         return true;
     }
@@ -298,6 +306,8 @@ pub(super) fn try_assert_display_layer(world: &BddWorld, step: &str) -> bool {
     if try_assert_win_editor(world, step)
         || try_assert_orientation_planes(world, step)
         || try_assert_surfacing_eval(world, step)
+        || try_assert_blend_planarize(world, step)
+        || try_assert_cloud_import(world, step)
     {
         return true;
     }

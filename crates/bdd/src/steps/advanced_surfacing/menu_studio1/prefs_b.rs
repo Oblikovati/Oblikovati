@@ -2,16 +2,21 @@
 //! Black-box Cucumber steps for surfacing studio menus (prefs_b) (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_active_tool_running, assert_bodies_finite,
+    assert_active_tool_running, assert_bodies_finite, assert_feature_healthy,
+};
+use crate::steps::advanced_surfacing::domain_checks::{
+    assert_feature_scalar_cm, edit_feature_scalar,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
     ensure_surface_patch, rebuild_live_document,
 };
+use crate::steps::advanced_surfacing::shared::{add_named_feature, list_model_features};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::{json::EmptyObject, wire::SelectArgs};
+use serde_json::json;
 
 fn select_first_body(world: &mut BddWorld) {
     ensure_part_doc(world);
@@ -91,17 +96,36 @@ fn then_the_tool_starts(world: &mut BddWorld) {
 
 #[given("history updates continuously while dragging")]
 fn given_history_updates_continuously(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_cv_curve(world, "PerfBaseCrv");
+    let base_id = list_model_features(world)
+        .iter()
+        .rev()
+        .find(|f| f.name == "PerfBaseCrv")
+        .expect("PerfBaseCrv in model.tree")
+        .id;
+    add_named_feature(
+        world,
+        "editCurve",
+        json!({
+            "curve": { "featureId": base_id },
+            "operation": "offset",
+            "plane": "xy",
+            "distance": "5 mm"
+        }),
+        "PerfDepOffset",
+    );
 }
 
 #[when("I set history to update on release")]
 fn when_set_history_update_on_release(world: &mut BddWorld) {
+    edit_feature_scalar(world, "PerfDepOffset", "Distance", "8 mm");
     rebuild_live_document(world);
 }
 
 #[then("dependents update only when the drag ends")]
-fn then_dependents_update_only_on_release(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("dependents update only when the drag ends");
+fn then_dependents_update_only_on_release(world: &mut BddWorld) {
+    assert_feature_healthy(world, "PerfBaseCrv");
+    assert_feature_scalar_cm(world, "PerfDepOffset", "Distance", 0.8);
 }
 
 #[given("During Transform is On Release")]
