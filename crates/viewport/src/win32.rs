@@ -388,9 +388,10 @@ fn handle_dpi_changed(events: &WindowEvents, hwnd: HWND, lparam: LPARAM) {
 
 fn handle_min_max_info(hwnd: HWND, lparam: LPARAM) -> LRESULT {
     if let Some(info) = unsafe { (lparam as *mut MINMAXINFO).as_mut() } {
-        let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96);
-        info.ptMinTrackSize.x = ((640 * dpi + 48) / 96) as i32;
-        info.ptMinTrackSize.y = ((480 * dpi + 48) / 96) as i32;
+        let dpi = unsafe { GetDpiForWindow(hwnd) };
+        let [width, height] = crate::window_frame::least_window_pixels(dpi);
+        info.ptMinTrackSize.x = width;
+        info.ptMinTrackSize.y = height;
     }
     0
 }

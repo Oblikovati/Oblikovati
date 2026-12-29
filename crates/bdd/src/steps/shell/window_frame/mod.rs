@@ -6,3 +6,5 @@ mod contracts;
 mod edges;
 mod frame;
 mod states;
+
+pub(super) use edges::LEAST;

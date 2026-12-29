@@ -4,7 +4,7 @@ mod background;
 pub use background::ViewportBackground;
 mod clipboard;
 mod window_frame;
-pub use window_frame::ViewportWindowAction;
+pub use window_frame::{LEAST_WINDOW_SIZE, ViewportWindowAction};
 mod input;
 pub mod win32_frame_math;
 pub use clipboard::ViewportClipboard;

@@ -10,14 +10,17 @@ use super::{
 use crate::{
     steps::{
         expect,
-        shell::live_controls::{await_control, center, click, control, eventually, still_control},
+        shell::{
+            live_controls::{await_control, center, click, control, eventually, still_control},
+            window_frame::LEAST,
+        },
     },
     world::BddWorld,
 };
 use cucumber::{gherkin::Step, given, then, when};
 
 /// The window refuses a smaller size.
-const LEAST_WIDTH: i16 = 640;
+const LEAST_WIDTH: i16 = LEAST[0];
 const NOTCH: i16 = 60;
 const ROUNDING: i16 = 4;
 /// The button behind the last tab that has room.
@@ -78,7 +81,6 @@ fn panels_in(step: &Step) -> Vec<&'static str> {
 }
 
 #[given("the narrow window shows Appearance and Windows as compact panel buttons")]
-#[given("the narrow window shows Windows as a compact panel button")]
 #[given("the narrow window shows Options as a compact panel button")]
 #[given("the narrow window shows Modify as a compact panel button")]
 #[when("the user narrows the application window until Insert becomes a compact panel button")]
@@ -86,6 +88,15 @@ fn panels_are_buttons(world: &mut BddWorld, step: &Step) {
     let panels = panels_in(step);
     narrow_until(world, "small panels", |view| {
         panels.iter().all(|it| is_button(view, it))
+    });
+}
+
+/// The scenario takes View from the list of the tabs without room, and its panels have more room
+/// than its tab, thus the window must be narrow enough for both.
+#[given("the narrow window shows Windows as a compact panel button")]
+fn windows_and_its_tab_have_no_room(world: &mut BddWorld) {
+    narrow_until(world, "a small panel and a hidden tab", |view| {
+        is_button(view, "Windows") && !has_tab(view, HIDDEN_TAB)
     });
 }
 

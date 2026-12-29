@@ -21,7 +21,7 @@ use cucumber::{given, then, when};
 const IN_EDGE: i16 = 2;
 const GROWTH: i16 = 60;
 /// The smallest size that the application gives to the window manager.
-const LEAST: [i16; 2] = [640, 480];
+pub(in crate::steps::shell) const LEAST: [i16; 2] = [480, 480];
 const FAR_IN: i16 = 700;
 
 /// The side that a handle moves: -1 for left or top, 1 for right or bottom, else 0.
