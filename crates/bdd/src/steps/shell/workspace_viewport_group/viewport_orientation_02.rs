@@ -336,19 +336,12 @@ fn when_behaviour_select_a_face(world: &mut BddWorld) {
         [px - 40, py + 30],
         [px + 40, py + 20],
     ];
-    for pt in points {
-        let _ = world.click_at(pt);
-        std::thread::sleep(std::time::Duration::from_millis(120));
-        if world
-            .client()
-            .expect("wire client")
-            .model()
-            .selection()
-            .is_ok_and(|s| s.count > 0)
-        {
-            return;
-        }
-    }
+    live_controls::click_until(
+        world,
+        "selected face",
+        &points,
+        live_controls::has_selection,
+    );
 }
 
 #[then("Lock to Current Selection is available")]

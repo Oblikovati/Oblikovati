@@ -6,14 +6,14 @@ use crate::accessible_controls::AccessibleControls;
 use imgui::{MouseButton, SelectableFlags, Ui};
 use oblikovati_command_core::AppearanceRow;
 
-const THUMBNAIL: f32 = 24.;
-const TEXT_LEFT: f32 = 36.;
+/// The room between the picture and the name.
+const GAP: f32 = 12.;
 
-pub(super) fn title(ui: &Ui, title: &str, known: &[&AppearanceRow], search: &str) {
+pub(super) fn title(ui: &Ui, title: &str, count: usize, search: &str) {
     ui.separator();
     ui.plain_text(title);
     let query = search.trim();
-    let state = match known.len() {
+    let state = match count {
         0 if query.is_empty() => "No results".to_owned(),
         0 => not_found(ui, query),
         count => format!("({count})"),
@@ -55,22 +55,36 @@ fn caption(ui: &Ui, text: &str) {
 }
 
 /// One row: the picture, the name, and the facts. The choice has the name, thus its text is clear.
-pub(super) fn row(ui: &Ui, item: &AppearanceRow, is_selected: bool) -> RowPress {
+pub(super) fn row(ui: &Ui, item: &AppearanceRow, (side, is_selected): (f32, bool)) -> RowPress {
+    let height = side.max(ui.text_line_height());
     let origin = ui.cursor_pos();
+    let facts = format!("{}, {}", item.kind, item.category);
+    let press = row_choice(ui, item, &facts, (height, is_selected));
+    let next = ui.cursor_pos();
+    ui.set_cursor_pos(origin);
+    if side > 0. {
+        picture::draw(ui, &item.picture, [side; 2]);
+    }
+    let middle = 0.5 * (height - ui.text_line_height());
+    ui.set_cursor_pos([origin[0] + side + GAP, origin[1] + middle]);
+    caption(ui, &format!("{}  ({facts})", item.name));
+    ui.set_cursor_pos(next);
+    press
+}
+
+fn row_choice(
+    ui: &Ui,
+    item: &AppearanceRow,
+    facts: &str,
+    (height, is_selected): (f32, bool),
+) -> RowPress {
     let choice = ui.choice_row_config(format!("{}##row", item.name));
     let choice = choice.flags(SelectableFlags::ALLOW_DOUBLE_CLICK);
-    let choice = choice.selected(is_selected).size([0., THUMBNAIL]);
+    let choice = choice.selected(is_selected).size([0., height]);
     let clear = ui.push_style_color(imgui::StyleColor::Text, [0.; 4]);
     let press = press_of(ui, choice.build());
     drop(clear);
-    let facts = format!("{}, {}", item.kind, item.category);
     let role = crate::GuiAccessibleRole::ListItem;
-    crate::declarative::accessible_values::record_last_value(ui, role, &item.name, &facts, true);
-    let next = ui.cursor_pos();
-    ui.set_cursor_pos(origin);
-    picture::draw(ui, &item.picture, [THUMBNAIL; 2]);
-    ui.set_cursor_pos([origin[0] + TEXT_LEFT, origin[1] + 4.]);
-    caption(ui, &format!("{}  ({facts})", item.name));
-    ui.set_cursor_pos(next);
+    crate::declarative::accessible_values::record_last_value(ui, role, &item.name, facts, true);
     press
 }

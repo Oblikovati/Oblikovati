@@ -211,13 +211,9 @@ fn when_steps_all_then_zoom(world: &mut BddWorld) {
 fn given_steps_select_face(world: &mut BddWorld) {
     ensure_live_part(world);
     expect::solid_visible(world);
-    for _ in 0..3 {
-        if live_controls::control(world, "button", "Zoom").is_ok_and(|n| !n.checked) {
-            break;
-        }
-        tap_live_key(world, "Escape");
-        std::thread::sleep(std::time::Duration::from_millis(80));
-    }
+    live_controls::escape_until(world, |world| {
+        live_controls::control(world, "button", "Zoom").is_ok_and(|n| !n.checked)
+    });
     set_view_orientation(world, oblikovati_api::types::FRONT_VIEW_ORIENTATION);
     let [wx, wy, ww, wh] = world
         .window_bounds()
@@ -239,31 +235,23 @@ fn given_steps_select_face(world: &mut BddWorld) {
         [win_center[0] - 40, win_center[1] + 40],
         viewport_center_point(world),
     ];
-    let mut idx = 0usize;
-    live_controls::eventually("select visible planar face", || {
-        let pt = candidates[idx % candidates.len()];
-        idx += 1;
-        if idx % 2 == 1 {
-            click_viewport(world, f64::from(pt[0] - wx), f64::from(pt[1] - wy));
-        } else {
-            world.click_at(pt).map_err(|e| e.to_string())?;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(160));
-        let sel = world
-            .client()
-            .map_err(|e| format!("{e:?}"))?
-            .model()
-            .selection()
-            .map_err(|e| format!("model.selection: {e:?}"))?;
-        let is_face = sel
-            .refs
-            .as_deref()
-            .is_some_and(|refs| refs.iter().any(|r| r.contains("face")));
-        (sel.count >= 1 && is_face)
-            .then_some(())
-            .ok_or_else(|| format!("expected 1 selected face at {pt:?}, got {sel:?}"))
-    });
+    live_controls::click_until(
+        world,
+        "selected planar face",
+        &candidates,
+        has_selected_face,
+    );
     assert_camera_valid(world);
+}
+
+fn has_selected_face(world: &BddWorld) -> Result<(), String> {
+    let client = world.client()?;
+    let selection = client.model().selection();
+    let selection = selection.map_err(|cause| format!("model.selection: {cause:?}"))?;
+    let refs = selection.refs.as_deref().unwrap_or_default();
+    let is_face = refs.iter().any(|it| it.contains("face"));
+    let message = || format!("expected a selected face, got {selection:?}");
+    is_face.then_some(()).ok_or_else(message)
 }
 
 #[when("I choose Zoom Selected from the navigation bar Zoom menu")]

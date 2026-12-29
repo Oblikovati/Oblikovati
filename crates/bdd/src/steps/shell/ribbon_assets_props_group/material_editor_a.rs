@@ -10,7 +10,7 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 const MATERIAL_EDITOR: &str = "Material Editor";
-const BROWSER: &str = "Appearance Browser";
+const BROWSER: &str = crate::steps::shell::appearance::asset_windows::MATERIALS;
 
 fn await_material_editor(world: &BddWorld, expected_name: Option<&str>) {
     live_controls::eventually("Material Editor open", || {
@@ -50,7 +50,7 @@ fn select_generic_document_row(world: &mut BddWorld) {
 }
 
 fn open_generic_material_editor(world: &mut BddWorld) {
-    crate::steps::shell::appearance::open_browser(world);
+    crate::steps::shell::appearance::asset_windows::open(world, BROWSER);
     let already_open = live_controls::nodes(world)
         .iter()
         .any(|n| n.role == "dialog" && n.name.starts_with(MATERIAL_EDITOR));
@@ -257,7 +257,7 @@ fn document_material_assigned(world: &mut BddWorld, name: String) {
 
 #[given("the user opens the Material Browser")]
 fn user_opens_material_browser(world: &mut BddWorld) {
-    crate::steps::shell::appearance::open_browser(world);
+    crate::steps::shell::appearance::asset_windows::open(world, BROWSER);
 }
 
 #[when("I select a document material row")]
@@ -477,7 +477,7 @@ fn editor_closed_browser_open(world: &mut BddWorld) {
             .iter()
             .any(|n| n.role == "dialog" && n.name.starts_with(BROWSER));
         open.then_some(())
-            .ok_or_else(|| "expected Appearance/Material Browser to remain open".to_owned())
+            .ok_or_else(|| "expected the Material Browser to remain open".to_owned())
     });
 }
 

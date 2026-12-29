@@ -2,7 +2,10 @@
 //! Black-box Application / Shell Cucumber steps for `application/file-menu` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::verify};
+use crate::steps::{
+    expect,
+    shell::{live_controls::escape_until, verify},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -59,13 +62,7 @@ fn saved_part_current_named_saved_part(world: &mut BddWorld) {
 #[given("Home is active with at least one recent document visible")]
 fn saved_part_home_with_recent_part(world: &mut BddWorld) {
     ops::ensure_app_running(world);
-    for _ in 0..3 {
-        if world.find_widget("Save As").is_err() {
-            break;
-        }
-        ops::tap_key(world, "Escape");
-        std::thread::sleep(std::time::Duration::from_millis(80));
-    }
+    escape_until(world, |world| world.find_widget("Save As").is_err());
     crate::steps::shell::live_controls::click(world, "tab", "Home");
     expect::text_shown(world, &["Recent"]);
 }
@@ -228,13 +225,7 @@ fn steps_pointer_over_new_location(world: &mut BddWorld) {
     }
     let row = crate::steps::shell::live_controls::await_menu_row(world, "New");
     let target = crate::steps::shell::live_controls::center(&row);
-    for _ in 0..3 {
-        if world.find_widget("Save As").is_err() {
-            break;
-        }
-        ops::tap_key(world, "Escape");
-        std::thread::sleep(std::time::Duration::from_millis(80));
-    }
+    escape_until(world, |world| world.find_widget("Save As").is_err());
     expect::menu_open(world, false);
     world
         .hover_at(target)

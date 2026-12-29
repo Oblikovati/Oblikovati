@@ -55,7 +55,7 @@ fn given_tabbed_document_scenario_model_and_log_share_left_dock(world: &mut BddW
     ops::click_control(world, "Open dockable windows");
     ops::click_control(world, "Log Panel");
     ops::tap_key(world, "Escape");
-    then_tabs_scenario_tab_insertion_preview(world);
+    super::panel_drag::await_regions(world, false);
 }
 
 #[given("the user selects the second panel in `PartOne.opd`")]
@@ -106,7 +106,7 @@ fn when_tabbed_document_scenario_switch_to_solid(world: &mut BddWorld) {
 
 #[then("both panels remain available in the same left dock")]
 fn then_tabbed_document_scenario_shared_left_dock(world: &mut BddWorld) {
-    then_tabs_scenario_tab_insertion_preview(world);
+    super::panel_drag::await_regions(world, false);
 }
 
 #[then("the Model Browser is active and shows the current document")]
@@ -147,37 +147,6 @@ fn then_tabbed_document_scenario_log_is_active(world: &mut BddWorld) {
 fn then_tabbed_document_scenario_part_one_shown(world: &mut BddWorld) {
     let _ = verify::camera_distance_valid(world);
     verify::active_doc_name_contains(world, "PartOne");
-}
-
-#[given("two dockable panels are open in separate workspace regions")]
-fn given_tabs_scenario_separate_panels(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
-    ops::click_control(world, "Open dockable windows");
-    ops::click_control(world, "Log Panel");
-}
-
-#[when("the user drags one panel onto the center of the other panel's dock region")]
-fn when_tabs_scenario_drag_to_panel(world: &mut BddWorld) {
-    ops::tap_key(world, "Return");
-}
-
-#[then("the destination region indicates a tab insertion target")]
-fn then_tabs_scenario_tab_insertion_preview(world: &mut BddWorld) {
-    let model = ops::live_controls::await_control(world, "tab", "Model");
-    let log = ops::live_controls::await_control(world, "tab", "Log");
-    let (mb, lb) = (
-        model.bounds.expect("Model tab bounds"),
-        log.bounds.expect("Log tab bounds"),
-    );
-    assert!(
-        mb[1].abs_diff(lb[1]) <= 14,
-        "expected Model and Log tabs in the same dock tab bar, got {mb:?} vs {lb:?}"
-    );
-}
-
-#[then("both panels occupy the same dock region as tabs")]
-fn then_tabs_scenario_panels_share_node(world: &mut BddWorld) {
-    then_tabs_scenario_tab_insertion_preview(world);
 }
 
 #[then("one panel is active while the other remains available")]

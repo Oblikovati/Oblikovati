@@ -208,9 +208,41 @@ fn shows_as_body(world: &mut BddWorld) {
     expect::text_shown(world, &["As Body"]);
 }
 
+/// The numbers beside the model. Only a dimension writes a number into this part of the view.
+fn annotations(world: &BddWorld) -> Vec<String> {
+    let [x, y] = crate::steps::part::part_viewport_center(world);
+    let is_near = |[left, top, width, height]: [i16; 4]| {
+        let [across, down] = [left + width / 2 - x, top + height / 2 - y];
+        across.abs() < 330 && down.abs() < 230
+    };
+    let mut labels = live_controls::nodes(world);
+    labels.retain(|it| it.role == "label" && it.bounds.is_some_and(is_near));
+    let is_number = |name: &String| {
+        name.trim_start_matches('(')
+            .starts_with(|c: char| c.is_ascii_digit())
+    };
+    labels
+        .into_iter()
+        .map(|it| it.name)
+        .filter(is_number)
+        .collect()
+}
+
+fn expect_annotations(world: &BddWorld, shown: bool) {
+    live_controls::eventually("dimensions in the view", || {
+        let found = annotations(world);
+        let message = || format!("expected shown = {shown}, got {found:?}");
+        (found.is_empty() != shown)
+            .then_some(())
+            .ok_or_else(message)
+    });
+}
+
 #[given("the feature dimensions are not displayed")]
 fn no_annotations(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
+    // A visible sketch shows its own dimensions, and the fixture opens with one.
+    sketch_hidden(world);
+    expect_annotations(world, false);
 }
 
 #[when("I choose Show Dimensions from the extrusion row context menu")]
@@ -222,22 +254,12 @@ fn show_dimensions(world: &mut BddWorld) {
 #[then("dimension annotations appear around the block")]
 #[then("the selection highlight clears and the dimensions remain displayed")]
 fn annotations_up(world: &mut BddWorld) {
-    live_controls::eventually("dimension annotations visible", || {
-        let nodes = live_controls::nodes(world);
-        let has_dim = nodes.iter().any(|n| {
-            n.role == "static text"
-                && !n.name.is_empty()
-                && n.value.chars().any(|c| c.is_ascii_digit())
-                && n.bounds.is_some_and(|[_, _, w, h]| w > 0 && h > 0)
-        });
-        has_dim.then_some(()).ok_or_else(|| {
-            "expected at least one numeric dimension annotation around the block".to_owned()
-        })
-    });
+    expect_annotations(world, true);
 }
 
 #[then("the dimensions disappear and the extrusion context menu opens")]
 fn annotations_gone_menu_up(world: &mut BddWorld) {
+    expect_annotations(world, false);
     expect::menu_open(world, true);
 }
 
@@ -281,8 +303,7 @@ fn visibility_from_menu(world: &mut BddWorld) {
 #[then("the dimension annotations remain visible")]
 #[then("the dimension annotations reappear")]
 fn dimensions_shown(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect_annotations(world, true);
 }
 
 #[when("I reopen the sketch context menu")]
@@ -307,8 +328,11 @@ fn choose_dimension_visibility(world: &mut BddWorld) {
 
 #[then("the dimension annotations disappear while the sketch remains visible")]
 fn dimensions_gone(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect_annotations(world, false);
+    tree::open_menu(world, "Sketch");
+    live_controls::expect_mark(world, "Visibility", true);
+    ops::tap_key(world, "Escape");
+    live_controls::await_absent(world, "menu", "Menu");
 }
 
 #[then("Visibility is checked and Dimension Visibility is unchecked")]

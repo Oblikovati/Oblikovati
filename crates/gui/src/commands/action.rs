@@ -130,6 +130,11 @@ pub enum GuiShellAction {
         kind: GuiPartAssetKind,
         id: String,
     },
+    /// A change of the table of the model states, or a check of it.
+    ModelStateTable {
+        document: u64,
+        request: crate::GuiModelStateTableRequest,
+    },
     OpenClearBodyAppearance {
         document: u64,
     },
@@ -233,6 +238,7 @@ pub enum GuiShellAction {
     Relationship(crate::GuiRelationshipAction),
     /// The Appearance Browser and the editors that it opens.
     Appearance(crate::GuiAppearanceAction),
+    Material(crate::GuiMaterialAction),
     /// Drive and Modify of a relationship.
     Motion(crate::GuiMotionAction),
     /// Relationship Conflict Analysis.

@@ -103,10 +103,12 @@ impl NativeWindow {
     pub fn window_action(&self, action: crate::ViewportWindowAction) -> Result<(), String> {
         use crate::ViewportWindowAction as Action;
         match action {
+            // SAFETY: `self` owns the window until `Drop`, thus the handle is valid here.
             Action::Minimize => unsafe {
                 ShowWindow(self.hwnd, SW_MINIMIZE);
             },
             Action::ToggleMaximize => frame::toggle_maximize(self.hwnd),
+            // SAFETY: `self` owns the window, and the message has no pointer in its parameters.
             Action::Move => unsafe {
                 windows_sys::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture();
                 SendMessageW(self.hwnd, WM_NCLBUTTONDOWN, HTCAPTION as usize, 0);
@@ -189,6 +191,7 @@ impl NativeWindow {
     fn pump_one_message(&self) -> bool {
         let mut msg = MSG::default();
         // Pump thread input as well as window messages, since IME uses helper windows.
+        // SAFETY: `msg` is a live, writable `MSG`, and a null window means all of this thread.
         if unsafe { PeekMessageW(&mut msg, ptr::null_mut(), 0, 0, PM_REMOVE) } == 0 {
             return false;
         }
@@ -196,6 +199,7 @@ impl NativeWindow {
             self.events.push(ViewportEvent::CloseRequested);
             return false;
         }
+        // SAFETY: `PeekMessageW` filled `msg`, and both calls only read it.
         unsafe {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
@@ -378,6 +382,7 @@ fn dispatch_custom_frame(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -
 fn handle_dpi_changed(events: &WindowEvents, hwnd: HWND, lparam: LPARAM) {
     frame::apply_dpi_rect(hwnd, lparam);
     let mut client = RECT::default();
+    // SAFETY: `hwnd` is the window that gets this message, and `client` is a live, writable `RECT`.
     if unsafe { GetClientRect(hwnd, &mut client) } != 0 && client.right > 0 && client.bottom > 0 {
         events.push(ViewportEvent::Resized([
             client.right as u32,
@@ -387,7 +392,10 @@ fn handle_dpi_changed(events: &WindowEvents, hwnd: HWND, lparam: LPARAM) {
 }
 
 fn handle_min_max_info(hwnd: HWND, lparam: LPARAM) -> LRESULT {
+    // SAFETY: `WM_GETMINMAXINFO` gives a pointer to a `MINMAXINFO` that only this call uses until
+    // it returns; `as_mut` refuses a null pointer.
     if let Some(info) = unsafe { (lparam as *mut MINMAXINFO).as_mut() } {
+        // SAFETY: `hwnd` is the window that gets this message.
         let dpi = unsafe { GetDpiForWindow(hwnd) };
         let [width, height] = crate::window_frame::least_window_pixels(dpi);
         info.ptMinTrackSize.x = width;

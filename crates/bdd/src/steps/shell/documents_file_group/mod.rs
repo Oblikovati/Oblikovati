@@ -26,3 +26,4 @@ mod ops;
 mod project_dialog_01;
 mod project_dialog_02;
 mod project_dialog_03;
+mod template_icons;

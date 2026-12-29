@@ -68,7 +68,10 @@ fn a_check_row_asks_only_when_it_changes_the_window() {
 
 #[test]
 fn browser_category_tree_deduplicates_and_filters_rows() {
-    use super::browser::{distinct_categories, matching_category};
+    use super::{
+        asset_display::{RowOrder, counted},
+        browser::{matching_category, sort},
+    };
     use oblikovati_command_core::AppearanceRow;
     let row = |id: &str, name: &str, category: &str| AppearanceRow {
         id: id.into(),
@@ -83,78 +86,18 @@ fn browser_category_tree_deduplicates_and_filters_rows() {
         row("b", "Brass Satin", "Brass"),
         row("c", "Aluminum 6061", "Aluminum"),
     ];
-    assert_eq!(distinct_categories(&rows), vec!["Brass", "Aluminum"]);
+    let mut all: Vec<_> = rows.iter().rev().collect();
+    let groups = counted(all.iter().map(|row| row.category.as_str()));
+    assert_eq!(
+        groups,
+        [("Aluminum".to_owned(), 1), ("Brass".to_owned(), 2)]
+    );
+    sort(&mut all, RowOrder::Category);
+    let ids: Vec<_> = all.iter().map(|row| row.id.as_str()).collect();
+    assert_eq!(ids, ["c", "a", "b"]);
     assert_eq!(matching_category(&rows, "brass", "").len(), 2);
     assert_eq!(matching_category(&rows, "", "Aluminum").len(), 1);
     assert_eq!(matching_category(&rows, "brass", "Aluminum").len(), 0);
-}
-
-#[test]
-fn material_editor_tracks_dirty_state_and_renders_all_tabs() {
-    use super::material_editor::{MaterialEditorUi, MaterialTab, PhysicalBehavior};
-
-    let mut editor = MaterialEditorUi::default();
-    assert!(!editor.is_open());
-    editor.open("generic", "Generic");
-    assert!(editor.is_open());
-    assert!(!editor.is_dirty());
-
-    let mut ctx = crate::test_context::create();
-    ctx.set_ini_filename(None);
-    ctx.io_mut().display_size = [1280., 720.];
-    ctx.fonts().build_rgba32_texture();
-
-    for tab in MaterialTab::ALL {
-        editor.tab = tab;
-        let guard = crate::accessibility::begin_frame_capture();
-        let ui = ctx.frame();
-        editor.draw(ui);
-        ctx.render();
-        let widgets = crate::accessibility::finish_frame_capture(guard, [1.0, 1.0]);
-        assert!(
-            widgets.iter().any(|w| w.label == tab.label()),
-            "expected tab {:?} in widgets",
-            tab.label()
-        );
-    }
-
-    if let Some(draft) = editor.draft.as_mut() {
-        draft.comments = "Fixture comment".to_owned();
-        draft.physical.behavior = PhysicalBehavior::Orthotropic;
-    }
-    assert!(editor.is_dirty());
-
-    editor.tab = MaterialTab::Identity;
-    let guard = crate::accessibility::begin_frame_capture();
-    let ui = ctx.frame();
-    editor.draw(ui);
-    ctx.render();
-    let widgets = crate::accessibility::finish_frame_capture(guard, [1.0, 1.0]);
-    for expected in ["Name", "Comments", "Keywords", "OK", "Cancel", "Apply"] {
-        assert!(
-            widgets.iter().any(|w| w.label == expected),
-            "expected Identity widget {expected:?} in {:?}",
-            widgets.iter().map(|w| &w.label).collect::<Vec<_>>()
-        );
-    }
-
-    editor.tab = MaterialTab::Physical;
-    let guard = crate::accessibility::begin_frame_capture();
-    let ui = ctx.frame();
-    editor.draw(ui);
-    ctx.render();
-    let widgets = crate::accessibility::finish_frame_capture(guard, [1.0, 1.0]);
-    for expected in [
-        "Thermal Conductivity X",
-        "Thermal Conductivity Y",
-        "Thermal Expansion Z",
-        "OK",
-    ] {
-        assert!(
-            widgets.iter().any(|w| w.label == expected),
-            "expected Physical widget {expected:?}"
-        );
-    }
 }
 
 /// Draw the body of the browser in a panel of this width; the result has the ends of the controls.
@@ -173,7 +116,7 @@ fn control_ends(width: f32) -> Vec<(String, [f32; 4])> {
     panel
         .size([width, 600.], imgui::Condition::Always)
         .build(|| {
-            browser.draw_browser_body(ui, &windows, &shown, false, &mut Vec::new());
+            browser.draw_browser_body(ui, &windows, &shown, Default::default(), &mut Vec::new());
         });
     ctx.render();
     let widgets = crate::accessibility::finish_frame_capture(guard, [1.0, 1.0]);
@@ -199,6 +142,8 @@ fn a_narrow_browser_keeps_its_controls_inside_and_the_categories_above_the_rows(
         let controls = control_ends(width);
         for name in [
             "Clear search",
+            "Document Display",
+            "Library Display",
             "Create Appearance",
             "Close Browser",
             "Library",

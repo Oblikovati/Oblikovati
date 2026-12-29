@@ -162,17 +162,6 @@ fn gallery_views_details_identify_assembly(world: &mut BddWorld) {
     expect::text_shown(world, &["Document type: Assembly", "mm"]);
 }
 
-#[when("I choose Medium icons in the template display menu")]
-#[when("the user chooses Medium icons in the template display menu")]
-fn gallery_views_choose_medium_view(world: &mut BddWorld) {
-    ops::choose_template_display(world, "Medium Icons");
-}
-
-#[then("the gallery displays medium-sized template icons")]
-fn gallery_views_medium_tiles(world: &mut BddWorld) {
-    expect::text_shown(world, &["Standard"]);
-}
-
 #[when("I choose Back in the chooser navigation bar")]
 #[when("the user chooses Back in the chooser navigation bar")]
 fn gallery_views_chooser_back(world: &mut BddWorld) {

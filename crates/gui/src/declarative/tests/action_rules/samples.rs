@@ -274,6 +274,10 @@ fn bodies() -> Vec<GuiShellAction> {
                 kind: GuiPartAssetKind::Material,
                 id: "steel".into(),
             },
+            GuiShellAction::ModelStateTable {
+                document,
+                request: crate::GuiModelStateTableRequest::Verify(Box::default()),
+            },
             GuiShellAction::OpenClearBodyAppearance { document },
             GuiShellAction::SetBodyAppearance {
                 document,
@@ -285,6 +289,8 @@ fn bodies() -> Vec<GuiShellAction> {
     all.extend([
         GuiShellAction::Appearance(GuiAppearanceAction::OpenBrowser),
         GuiShellAction::Appearance(GuiAppearanceAction::CloseBrowser),
+        GuiShellAction::Material(crate::GuiMaterialAction::Open("steel".into())),
+        GuiShellAction::Material(crate::GuiMaterialAction::Close),
     ]);
     all
 }

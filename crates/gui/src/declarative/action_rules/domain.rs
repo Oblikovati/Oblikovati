@@ -178,9 +178,11 @@ fn is_part_browser_action(action: &Action) -> bool {
             | Action::BrowserChoice { .. }
             | Action::UpdateBodyProperties { .. }
             | Action::AssignPartAsset { .. }
+            | Action::ModelStateTable { .. }
             | Action::OpenClearBodyAppearance { .. }
             | Action::SetBodyAppearance { .. }
             | Action::Appearance(_)
+            | Action::Material(_)
             | Action::UpdatePart
     )
 }

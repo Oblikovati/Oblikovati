@@ -194,7 +194,7 @@ fn drag_left(world: &mut BddWorld) {
 #[given("the model browser is docked to the left of the viewport")]
 #[given("the model browser is docked at the left")]
 #[given("the model browser is visible")]
-fn browser_starts_left(world: &mut BddWorld) {
+pub(in crate::steps::shell) fn browser_starts_left(world: &mut BddWorld) {
     start_shown(world);
     // A log panel that a scenario before added keeps the dock open without the browser (#4429).
     if control(world, "tab", LOG).is_ok() {
@@ -230,7 +230,7 @@ fn log_is_available(world: &mut BddWorld) {
 
 #[when("the user adds the log panel from the plus menu")]
 #[when("I add the log panel from the plus menu")]
-fn add_log(world: &mut BddWorld) {
+pub(in crate::steps::shell) fn add_log(world: &mut BddWorld) {
     open_panel_menu(world);
     click_menu_row(world, "Log Panel");
 }
