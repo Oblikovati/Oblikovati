@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `insert-block` (#4306).
 
-use super::ops;
+use super::{super::measure_tool, ops};
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("minimum spacing is 101.698 mm and angle is 0.00 degrees")]
 fn then_spacing_and_angle(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports(world, &["Minimum Distance 101.698 mm", "Angle 0.00 deg"]);
 }
 
 #[given(

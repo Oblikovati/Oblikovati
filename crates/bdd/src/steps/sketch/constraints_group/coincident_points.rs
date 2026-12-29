@@ -100,69 +100,6 @@ fn then_solve_does_not_stall(world: &mut BddWorld) {
     assertions::assert_sketch_entities(world, 1);
 }
 
-#[given("the sketch contains one free point and two overlapping collinear segments")]
-fn verify_overlap_fixture(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
-}
-
-#[when("the user invoke Coincident and select only the point")]
-fn invoke_coincident_select_overlap_point(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Coincident");
-}
-
-#[then("the command requests a second curve or point")]
-fn command_requests_second(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
-}
-
-#[then("Ready returns without visible point movement")]
-fn ready_without_point_movement(world: &mut BddWorld) {
-    expect::status(world, &["Ready"]);
-}
-
-#[when("the user invoke Coincident, select the point, then select a line interior in the overlap")]
-fn constrain_point_to_overlap_line(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
-    common::invoke_tool(world, "Sketch.Coincident");
-}
-
-#[then("the point lies on the supporting line and a Coincident marker appears")]
-#[then("the constrained position returns")]
-fn point_on_supporting_line(world: &mut BddWorld) {
-    assertions::assert_sketch_constraint_kind(world, "coincident", 1);
-}
-
-#[when("the user press Escape then Ctrl+Z")]
-fn escape_then_undo(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
-    common::undo_step(world);
-}
-
-#[then("the original visible point position returns")]
-fn original_point_position_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "point", 1);
-}
-
-#[when("the user measure the point and the 17.120 mm segment")]
-fn measure_point_and_short_segment(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
-}
-
-#[then("Measure identifies a Point and a Curve of length 17.120 mm")]
-fn measure_identifies_point_and_short_curve(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "point", 1);
-}
-
-#[then("the minimum distance is 0.000 mm at displayed precision")]
-fn minimum_distance_zero(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
-}
-
-#[then("the maximum distance is 23.939 mm")]
-fn maximum_distance_recorded(world: &mut BddWorld) {
-    expect::text_shown(world, &["23.939 mm"]);
-}
-
 #[given("the point-to-line Coincident relation is retained")]
 fn verify_retained_point_on_line(world: &mut BddWorld) {
     common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);

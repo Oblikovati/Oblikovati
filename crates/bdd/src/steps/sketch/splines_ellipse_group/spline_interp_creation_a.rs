@@ -2,7 +2,10 @@
 //! Black-box 2D Sketch Interpolation spline steps (creation part a, #4306).
 
 use super::{super::primitives_group::rect_tool, common, spline_draw};
-use crate::world::BddWorld;
+use crate::{
+    steps::{expect, sketch::assertions},
+    world::BddWorld,
+};
 use cucumber::{given, when};
 
 #[given("Spline Interpolation is active")]
@@ -110,7 +113,10 @@ fn click_loop_three_points(world: &mut BddWorld) {
 #[when("inspects and dismisses the active context menu")]
 fn inspect_and_dismiss_active_context(world: &mut BddWorld) {
     spline_draw::right_click_empty(world);
+    expect::menu_open(world, true);
     common::tap_key_step(world, "Escape");
+    expect::menu_open(world, false);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("clicks the initial fit-point location at (0, 0) mm")]

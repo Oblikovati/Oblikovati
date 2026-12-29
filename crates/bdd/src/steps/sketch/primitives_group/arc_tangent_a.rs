@@ -51,8 +51,8 @@ fn newest_arc_point(world: &BddWorld) -> [f64; 2] {
 #[when("the user selects Tangent Arc and selects the source arc's right endpoint")]
 fn select_major_source_arc_endpoint(world: &mut BddWorld) {
     note_arcs(world);
-    pick::look_at_area(world, [-0.4, -0.7], 3.5);
     common::invoke_tool(world, "Sketch.Arc.Tangent");
+    pick::look_at_area(world, [-0.4, -0.7], 3.5);
     let end = source_arc_right_end(world);
     pick::click(world, Target::At(end));
 }

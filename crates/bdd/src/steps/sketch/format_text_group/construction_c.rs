@@ -4,8 +4,11 @@
 use super::super::{
     dimensions_group::round_tool,
     pick::{self, Side, Target},
+    primitives_group::line_draw,
+    shared::{click_ui, open_folded_tool, open_ribbon_tool},
 };
-use super::ops;
+use super::construction_a::CONSTRUCTION;
+use super::{curve_format, ops};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
@@ -85,134 +88,148 @@ fn linear_dimension_only_selected(world: &mut BddWorld) {
 
 #[given("the regular circle is selected")]
 fn regular_circle_selected(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    curve_format::circle_is_broken(world, false);
+    pick::click(world, Target::CirclePerimeter);
+    expect::selected(world, 1);
 }
 
 #[when("the user choose Construction from its context menu and clear selection")]
 fn choose_construction_from_menu_and_clear(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    curve_format::open_menu(world, Target::CirclePerimeter);
+    curve_format::choose_row(world, CONSTRUCTION);
+    curve_format::clear_selection(world);
 }
 
 #[then("the circle uses a broken construction outline")]
 #[then("the circle uses a broken outline")]
 fn circle_uses_broken_outline(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    curve_format::circle_is_broken(world, true);
 }
 
 #[given("no geometry is selected and Construction is off")]
 fn no_selection_and_construction_off(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::selected(world, 0);
+    round_tool::leave(world);
 }
 
 #[when("the user enable Construction and create a line")]
 fn enable_construction_and_create_line(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
-    let idx = ops::ensure_active_sketch(world);
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .add_entity(&oblikovati_api::wire::AddSketchEntityArgs {
-            sketch_index: idx,
-            kind: "line".into(),
-            points: Some(vec![
-                crate::mm_point([0.0, 0.0]),
-                crate::mm_point([20.0, 0.0]),
-            ]),
-            ..Default::default()
-        })
-        .expect("sketch.addEntity(line)");
+    open_folded_tool(world, "Format", CONSTRUCTION);
+    line_draw::start_at_first(world);
+    line_draw::click_end(world);
+    line_draw::added(world, 1);
+    round_tool::leave(world);
 }
 
 #[then("the new line uses construction geometry")]
 fn new_line_is_construction(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    let newest = line_draw::newest(world);
+    curve_format::line_is_broken(world, newest, true);
 }
 
 #[then("pre-existing regular curves remain regular")]
 fn preexisting_curves_remain_regular(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    curve_format::circle_is_broken(world, false);
 }
 
 #[given("the circle has been converted to Construction and is selected")]
 fn circle_converted_and_selected(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    curve_format::apply_and_clear(world, Target::CirclePerimeter, CONSTRUCTION);
+    curve_format::circle_is_broken(world, true);
+    pick::click(world, Target::CirclePerimeter);
+    expect::selected(world, 1);
 }
 
 #[when("the user toggle Construction and clear selection")]
 fn toggle_construction_and_clear(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    curve_format::apply_and_clear(world, Target::CirclePerimeter, CONSTRUCTION);
 }
 
 #[then("the curve returns to regular sketch geometry")]
 #[then("the circle returns to a continuous regular outline")]
 fn circle_returns_to_regular(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    curve_format::circle_is_broken(world, false);
 }
 
 #[given("the user converts the circle to Construction in this session as the last committed edit")]
 fn convert_circle_as_last_edit(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    curve_format::apply_and_clear(world, Target::CirclePerimeter, CONSTRUCTION);
+    curve_format::circle_is_broken(world, true);
 }
 
 #[when("the user undo and redo the conversion")]
 fn undo_and_redo_conversion(world: &mut BddWorld) {
     ops::undo(world);
+    curve_format::circle_is_broken(world, false);
+    ops::redo(world);
 }
 
 #[then("regular and construction appearances are restored respectively")]
 fn regular_and_construction_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    curve_format::circle_is_broken(world, true);
 }
 
 #[given("the circle is regular sketch geometry")]
 fn circle_is_regular(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    curve_format::circle_is_broken(world, false);
 }
 
 #[when("the user finish the sketch, return to Ready and start Extrude")]
 #[when("finish the sketch, return to Ready and start Extrude again")]
 fn finish_sketch_and_start_extrude(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    curve_format::clear_selection(world);
+    open_ribbon_tool(world, "Sketch", "Finish Sketch");
+    expect::status(world, &["Ready"]);
+    open_ribbon_tool(world, "3D Model", "Extrude");
+    expect::panel_open(world, &["Extrude"], true);
 }
 
 #[when("click the circle interior")]
 #[when("click the same interior location")]
 fn click_circle_interior(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    pick::click(world, Target::CircleCenter);
 }
 
 #[when("the user sets the extrusion distance to 10 mm")]
 fn set_extrusion_distance_10mm(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    crate::steps::part::replace_part_field_text(world, "Distance", "10 mm");
 }
 
 #[then("1 Profile from 1 Sketch Plane is selected with a 10 mm cylindrical preview and OK enabled")]
 fn extrude_profile_selected_and_preview_active(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    expect::text_shown(world, &["1 Profile"]);
+    expect::field_value(world, "Distance", "10 mm");
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[when("the user cancel Extrude, edit the sketch and convert that circle to Construction")]
 fn cancel_extrude_and_convert_circle(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    cancel_extrude_and_edit_sketch(world);
+    curve_format::apply_and_clear(world, Target::CirclePerimeter, CONSTRUCTION);
+    curve_format::circle_is_broken(world, true);
 }
 
 #[then("Select Profiles remains unchanged with no solid preview and OK disabled")]
 fn extrude_no_profile_and_ok_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    expect::text_absent(world, &["1 Profile"]);
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("the user cancel Extrude and edit the sketch")]
 fn cancel_extrude_and_edit_sketch(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    click_ui(world, "Cancel");
+    expect::panel_open(world, &["Extrude"], false);
+    ops::ensure_active_sketch(world);
 }
 
 #[then("the circle context menu shows Construction checked")]
 fn circle_menu_shows_construction_checked(world: &mut BddWorld) {
-    expect::menu_open(world, true);
+    curve_format::open_menu(world, Target::CirclePerimeter);
+    curve_format::row_is_checked(world, CONSTRUCTION);
 }
 
 #[when("the user toggle Construction off")]
 fn toggle_construction_off(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    curve_format::choose_row(world, CONSTRUCTION);
+    curve_format::clear_selection(world);
 }

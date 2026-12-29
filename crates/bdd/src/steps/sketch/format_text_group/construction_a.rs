@@ -2,11 +2,14 @@
 //! Black-box Cucumber steps for 2D Sketch `construction` (#4306).
 
 use super::super::splines_ellipse_group::{ellipse_fixture, ellipse_pick};
-use super::ops;
+use super::{curve_format, ops};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{assertions, measure_tool, pick::Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+
+/// The name of the format in the ribbon and in the menu.
+pub(super) const CONSTRUCTION: &str = "Construction";
 
 #[given(
     "a writable copy of `fixtures/cad/ellipse/horizontal-selection-candidate.opd` is open with Sketch1 being edited"
@@ -172,35 +175,38 @@ fn no_new_dimension_placed(world: &mut BddWorld) {
 
 #[then("Diameter is 12,000 mm and Radius is 6,000 mm")]
 fn expect_12mm_diameter_and_radius(world: &mut BddWorld) {
-    expect::text_shown(world, &["Diameter", "12.000 mm", "Radius", "6.000 mm"]);
+    measure_tool::reports(world, &["Diameter 12.000 mm", "Radius 6.000 mm"]);
 }
 
 #[then("Length is 37,699 mm and Angle is 360,00 deg")]
 fn expect_12mm_length_and_angle(world: &mut BddWorld) {
-    expect::text_shown(world, &["Length", "37.699 mm", "Angle", "360.00"]);
+    measure_tool::reports(world, &["Length 37.699 mm", "Angle 360.00 deg"]);
 }
 
 #[when("the user close Measure and open the circle context menu away from constraint glyphs")]
 fn close_measure_and_open_circle_menu(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    measure_tool::close(world);
+    curve_format::open_menu(world, Target::CirclePerimeter);
 }
 
 #[when("choose Construction")]
 fn choose_construction_menu_item(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    curve_format::choose_row(world, CONSTRUCTION);
 }
 
 #[when("the user press M with that curve selected")]
 fn press_m_with_curve_selected(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    measure_tool::select(world, &[Target::CirclePerimeter]);
 }
 
 #[then("Measure displays the same Diameter, Radius, Length and Angle")]
 fn measure_matches_baseline_12mm(world: &mut BddWorld) {
-    expect::text_shown(world, &["Diameter", "Radius", "Length", "Angle"]);
+    expect_12mm_diameter_and_radius(world);
+    expect_12mm_length_and_angle(world);
 }
 
 #[when("the user close Measure and undo the conversion")]
 fn close_measure_and_undo(world: &mut BddWorld) {
+    measure_tool::close(world);
     ops::undo(world);
 }

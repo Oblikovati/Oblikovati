@@ -10,6 +10,7 @@ mod centerline_c;
 mod construction_a;
 mod construction_b;
 mod construction_c;
+pub(super) mod curve_format;
 mod geometry_format_a;
 mod geometry_format_b;
 mod geometry_format_c;

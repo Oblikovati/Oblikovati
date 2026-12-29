@@ -10,17 +10,17 @@ use cucumber::{given, then, when};
 
 #[then("their inter-line angle is 0.00 degrees")]
 fn verify_inter_line_angle_zero(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    measure_tool::reports(world, &["Angle 0.00 deg"]);
 }
 
 #[then("both lengths remain 16.570 mm and 17.120 mm")]
 fn verify_both_lengths_remain(world: &mut BddWorld) {
-    expect::text_shown(world, &["16.570 mm", "17.120 mm"]);
+    measure_tool::reports(world, &["Length 16.570 mm", "Length 17.120 mm"]);
 }
 
 #[then("both lengths remain unchanged")]
 fn verify_both_lengths_remain_2(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports(world, &["Length 16.570 mm", "Length 17.120 mm"]);
 }
 
 #[when("the user close Measure and undo Parallel once")]
@@ -36,7 +36,7 @@ fn reopen_measure_and_select_two_curves(world: &mut BddWorld) {
 
 #[then("Measure reports the original nonzero angle of 18.71 degrees")]
 fn verify_original_nonzero_angle(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports(world, &["Angle 18.71 deg"]);
 }
 
 #[when("the user close Measure and redo Parallel once")]
@@ -47,7 +47,7 @@ fn close_measure_and_redo_parallel(world: &mut BddWorld) {
 
 #[then("Measure reports 0.00 degrees again")]
 fn verify_angle_zero_again(world: &mut BddWorld) {
-    expect::text_shown(world, &["0.00"]);
+    measure_tool::reports(world, &["Angle 0.00 deg"]);
 }
 
 #[when("the user invoke Parallel and select both related segments again")]

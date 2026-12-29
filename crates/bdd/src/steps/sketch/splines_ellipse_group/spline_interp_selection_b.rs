@@ -46,19 +46,26 @@ fn right_click_spline_curve(world: &mut BddWorld) {
 #[when("the user clicks the spline endpoint and expands the nearby pick chooser")]
 #[when("the user dismisses the menu, clicks the same endpoint, and expands its pick chooser")]
 fn click_endpoint_and_expand_chooser(world: &mut BddWorld) {
+    let nodes = world.query_widgets().expect("query widgets");
+    if nodes.iter().any(|node| node.role == "menu") {
+        common::tap_key_step(world, "Escape");
+        expect::menu_open(world, false);
+    }
     pick::look_at_sketch(world);
     let end = spline_draw::endpoint_cm(world);
     pick::click(world, Target::At(end));
+    pick::chooser_open(world);
 }
 
 #[then("the chooser lists Point, Curve, and Spline in that order")]
 fn chooser_lists_point_curve_spline(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "spline", 1);
+    pick::chooser_lists(world, &["Point", "Curve", "Spline"]);
 }
 
 #[when("the user chooses the Spline candidate and right-clicks empty viewport space")]
 fn choose_spline_candidate_and_right_click(world: &mut BddWorld) {
-    spline_draw::click_curve(world);
+    pick::choose_candidate(world, "Spline", 0);
+    pick::chooser_closed(world);
     spline_draw::right_click_empty(world);
 }
 
@@ -69,7 +76,8 @@ fn endpoint_handle_highlighted_blue(world: &mut BddWorld) {
 
 #[then("the rest of the spline curve remains in its ordinary color")]
 fn rest_of_spline_unselected(world: &mut BddWorld) {
-    expect::selected(world, 0);
+    let at = spline_draw::curve_pick_cm(world);
+    pick::has_selection_color(world, at, false);
 }
 
 #[then("the entire spline is blue and the marking menu offers Construction and Display Curvature")]

@@ -5,6 +5,7 @@ mod common;
 
 mod coincident_fixtures;
 mod coincident_moves;
+mod coincident_overlap;
 mod coincident_points;
 mod collinear_core;
 mod collinear_ellipse;
@@ -23,6 +24,7 @@ mod horizontal_points;
 mod horizontal_targets_a;
 mod horizontal_targets_b;
 mod inference_scope;
+mod overlapped_lines;
 mod parallel_core_a;
 mod parallel_core_b;
 mod parallel_ellipse;

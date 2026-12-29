@@ -166,6 +166,18 @@ pub(super) fn middle_point_cm(world: &BddWorld) -> Place {
     pts[pts.len() / 2]
 }
 
+/// The only selected object is the middle fit/control point of the first spline, not the curve.
+pub(super) fn middle_point_is_selected(world: &BddWorld) {
+    let client = world.client().expect("wire client");
+    let selection = client.model().selection().expect("model.selection");
+    let refs = selection.refs.unwrap_or_default();
+    let rows = active_sketch_entities(world);
+    let row = rows.iter().find(|row| refs.contains(&row.reference_key));
+    let row = row.unwrap_or_else(|| panic!("selection {refs:?}: expected an entity of the sketch"));
+    let found = (row.kind.as_str(), entity_points_cm(row));
+    assert_eq!(found, ("point", vec![middle_point_cm(world)]));
+}
+
 /// First endpoint (in cm) of the first spline.
 pub(super) fn endpoint_cm(world: &BddWorld) -> Place {
     let pts = spline_points_cm(world);

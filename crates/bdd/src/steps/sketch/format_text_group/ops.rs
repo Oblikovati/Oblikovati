@@ -13,6 +13,22 @@ use oblikovati_api::{
 pub(super) use super::super::shared::*;
 pub(super) use super::super::shared_asserts::*;
 
+/// The dimensions of the active sketch.
+///
+/// # Example
+/// `fetch_dimensions(world)[0].linear_diameter`
+pub(super) fn fetch_dimensions(world: &BddWorld) -> Vec<oblikovati_api::wire::DimensionInfo> {
+    let args = SketchArgs {
+        sketch_index: active_sketch_index(world),
+    };
+    let client = world.client().expect("wire client");
+    let listed = client.sketch().dimensions(&args);
+    listed
+        .expect("sketch.dimensions")
+        .dimensions
+        .unwrap_or_default()
+}
+
 pub(super) fn set_format_mode(
     world: &mut BddWorld,
     construction: Option<bool>,

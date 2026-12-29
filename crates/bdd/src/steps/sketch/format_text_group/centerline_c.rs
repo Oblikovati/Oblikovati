@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch `centerline` (#4306).
 
-use super::super::pick::{self, Side, Target};
-use super::ops;
+use super::super::{
+    dimensions_group::{annotation, line_tool},
+    pick::{self, Side, Target},
+    primitives_group::{line_draw, rect_tool},
+    shared::open_folded_tool,
+};
+use super::centerline_b::{CENTERLINE, UPPER, size_is_diameter};
+use super::{curve_format, ops};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
@@ -141,86 +147,91 @@ fn open_saved_diameter_fixed_circle(world: &mut BddWorld) {
 
 #[given("the upper regular line is selected")]
 fn upper_regular_line_selected(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    annotation::note_shape(world);
+    curve_format::line_is_broken(world, UPPER, false);
+    let upper = line_tool::curve(world, UPPER);
+    pick::click(world, upper);
+    expect::selected(world, 1);
 }
 
 #[when("the user apply Centerline and clear selection")]
 fn apply_centerline_and_clear(world: &mut BddWorld) {
-    ops::set_format_mode(world, None, Some(true), None);
+    let upper = line_tool::curve(world, UPPER);
+    curve_format::apply_and_clear(world, upper, CENTERLINE);
 }
 
 #[then("the line uses a long-short dashed appearance")]
 #[then("the converted line has a long-short dashed appearance")]
 fn upper_line_is_centerline(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    curve_format::line_is_broken(world, UPPER, true);
 }
 
 #[then("its endpoints appear unchanged")]
 fn upper_line_endpoints_unchanged(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    annotation::shape_unmoved(world);
 }
 
 #[given("Centerline is off and no geometry is selected")]
 fn centerline_off_and_no_selection(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::selected(world, 0);
+    rect_tool::leave(world);
 }
 
 #[when("the user enable Centerline and create a line")]
 fn enable_centerline_and_create_line(world: &mut BddWorld) {
-    ops::set_format_mode(world, None, Some(true), None);
-    let idx = ops::ensure_active_sketch(world);
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .add_entity(&oblikovati_api::wire::AddSketchEntityArgs {
-            sketch_index: idx,
-            kind: "line".into(),
-            points: Some(vec![
-                crate::mm_point([0.0, 0.0]),
-                crate::mm_point([20.0, 0.0]),
-            ]),
-            ..Default::default()
-        })
-        .expect("sketch.addEntity(line)");
+    open_folded_tool(world, "Format", CENTERLINE);
+    rect_tool::click_first(world);
+    rect_tool::click_second(world);
+    rect_tool::leave(world);
 }
 
 #[then("the new line uses centerline geometry")]
 fn new_line_uses_centerline(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    let newest = line_draw::newest(world);
+    curve_format::line_is_broken(world, newest, true);
 }
 
 #[given("the upper centerline referenced by d0 is selected")]
 fn upper_centerline_d0_selected(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    curve_format::line_is_broken(world, UPPER, true);
+    let upper = line_tool::curve(world, UPPER);
+    pick::click(world, upper);
+    expect::selected(world, 1);
 }
 
 #[when("the user toggle Centerline and clear selection")]
 fn toggle_centerline_and_clear(world: &mut BddWorld) {
-    ops::set_format_mode(world, None, Some(true), None);
+    let upper = line_tool::curve(world, UPPER);
+    curve_format::apply_and_clear(world, upper, CENTERLINE);
 }
 
 #[then("the line returns to a regular geometry appearance")]
 fn line_returns_to_regular(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    curve_format::line_is_broken(world, UPPER, false);
 }
 
 #[then("an existing diameter-style dimension retains its annotation")]
 fn existing_diameter_dimension_retains_annotation(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    annotation::shown(world, &["8"]);
+    size_is_diameter(world);
 }
 
 #[given("the user converts the upper line to Centerline in this edit session")]
 fn convert_upper_line_to_centerline(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    curve_format::line_is_broken(world, UPPER, false);
+    let upper = line_tool::curve(world, UPPER);
+    curve_format::apply_and_clear(world, upper, CENTERLINE);
+    curve_format::line_is_broken(world, UPPER, true);
 }
 
 #[when("the user undo and redo it")]
 fn undo_and_redo_conversion(world: &mut BddWorld) {
     ops::undo(world);
+    curve_format::line_is_broken(world, UPPER, false);
+    ops::redo(world);
 }
 
 #[then("the prior and centerline states are restored respectively")]
 fn prior_and_centerline_states_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    curve_format::line_is_broken(world, UPPER, true);
 }

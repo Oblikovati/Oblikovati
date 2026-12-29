@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `insert-block` (#4306).
 
-use super::ops;
+use super::{super::pick, ops, placed_lines};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
@@ -46,37 +46,38 @@ fn then_sketch_editing_resumes(world: &mut BddWorld) {
 
 #[given("Block1 contains a 206.514 mm line with its local origin at one endpoint")]
 fn given_block1_line_206_514(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    placed_lines::has_only_definition(world);
 }
 
 #[given("a separate placement target is 101.698 mm above the sketch origin")]
 fn given_placement_target_101_698(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    placed_lines::target(world);
 }
 
 #[when("the user invoke Place Block and click the sketch origin")]
 fn when_invoke_place_block_and_click_origin(world: &mut BddWorld) {
-    ops::place_block(world, "Block1");
+    placed_lines::place_first(world);
 }
 
 #[then("Block1:1 appears")]
 fn then_block1_1_appears(world: &mut BddWorld) {
-    expect::text_shown(world, &["Block1:1"]);
+    expect::browser_rows(world, &["Block1:1"], true);
 }
 
 #[when("the user open its placement context menu")]
 fn when_open_placement_context_menu(world: &mut BddWorld) {
-    ops::place_block(world, "Block1");
+    pick::right_click(world, pick::Target::Empty);
+    expect::menu_open(world, true);
 }
 
 #[then("Point Snaps and checked Autoproject are visible")]
 fn then_point_snaps_and_checked_autoproject(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "point", 1);
+    placed_lines::menu_has_snaps(world);
 }
 
 #[when("the user dismiss the menu and place the second instance at the separate placement target")]
 fn when_dismiss_menu_and_place_second_at_target(world: &mut BddWorld) {
-    ops::place_block(world, "Block1");
+    placed_lines::dismiss_and_place_second(world);
 }
 
 #[when("press Escape")]
@@ -91,10 +92,10 @@ fn then_block1_1_and_2_remain(world: &mut BddWorld) {
 
 #[when("the user measure their curves")]
 fn when_measure_their_curves(world: &mut BddWorld) {
-    ops::place_block(world, "Block1");
+    placed_lines::measure_both(world);
 }
 
 #[then("each length is 206.514 mm")]
 fn then_each_length_is_206_514(world: &mut BddWorld) {
-    expect::text_shown(world, &["length", "206.514 mm"]);
+    placed_lines::both_have(world, "Length 206.514 mm");
 }

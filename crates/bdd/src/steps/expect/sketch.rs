@@ -35,21 +35,24 @@ pub(crate) fn dimensions_needed(world: &BddWorld, count: i64) {
     });
 }
 
-/// The active sketch has at least `minimum` entities of the wire kind `kind`.
+/// The active sketch gets at least `minimum` entities of the wire kind `kind`: a click commits its
+/// curve in a later frame.
 ///
 /// # Example
 /// `expect::sketch_has(world, "circle", 2)`
 pub(crate) fn sketch_has(world: &BddWorld, kind: &str, minimum: usize) {
     let sketch_index = active_sketch_index(world);
     let client = world.client().expect("wire client");
-    let listed = client.sketch().entities(&SketchArgs { sketch_index });
-    let entities = listed
-        .expect("sketch.entities")
-        .entities
-        .unwrap_or_default();
-    let count = entities.iter().filter(|e| e.kind == kind).count();
+    let mut count = 0;
+    let reached = wait_for(SETTLE_TIME, || {
+        let listed = client.sketch().entities(&SketchArgs { sketch_index });
+        let entities = listed.expect("sketch.entities").entities;
+        let entities = entities.unwrap_or_default();
+        count = entities.iter().filter(|e| e.kind == kind).count();
+        (count >= minimum).then_some(())
+    });
     assert!(
-        count >= minimum,
+        reached.is_some(),
         "sketch {sketch_index}: expected at least {minimum} of {kind:?}, got {count}"
     );
 }

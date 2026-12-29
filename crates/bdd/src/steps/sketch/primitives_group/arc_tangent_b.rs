@@ -65,8 +65,9 @@ fn precise_input_displayed(world: &mut BddWorld) {
 )]
 fn started_tangent_arc_at_origin(world: &mut BddWorld) {
     note_arcs(world);
-    pick::look_at_area(world, [0.0, 0.2], 3.0);
     common::invoke_tool(world, "Sketch.Arc.Tangent");
+    // The start of a tool frames the sketch again, and the end of the arc is outside that view.
+    pick::look_at_area(world, [0.0, 0.2], 3.0);
     pick::click(world, Target::At([0.0, 0.0]));
     expect::status(world, &["Select end of arc"]);
 }

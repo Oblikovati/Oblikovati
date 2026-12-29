@@ -5,7 +5,7 @@ use super::super::{
     dimensions_group::{angle_tool, line_tool},
     measure_tool, pick,
 };
-use super::common;
+use super::{common, overlapped_lines};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
@@ -76,11 +76,12 @@ fn verify_original_slopes_and_separation(world: &mut BddWorld) {
 
 #[when("the user invoke Collinear again and select the upper then lower line")]
 fn invoke_collinear_again_upper_then_lower(world: &mut BddWorld) {
+    // The view of the glyphs is a step of Undo: set it before the relation that Undo must remove.
+    common::set_all_glyphs(world, true);
     common::invoke_tool(world, "Sketch.Collinear");
     let lines = angle_tool::both_lines(world);
     pick::click(world, lines[0]);
     pick::click(world, lines[1]);
-    common::set_all_glyphs(world, true);
 }
 
 #[then("the first segment moves onto the second supporting line and Collinear glyphs appear")]
@@ -91,18 +92,18 @@ fn verify_first_moves_with_collinear_glyphs(world: &mut BddWorld) {
 #[when("the user press Escape and measure distinct portions of both curves")]
 fn escape_and_measure_both_curves(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
-    measure_tool::select(world, &angle_tool::both_lines(world));
+    overlapped_lines::measure(world);
 }
 
 #[then("their inter-line angle is 0.00 degrees and minimum distance is 0.000 mm")]
 #[then("Measure reports 0.00 degrees and minimum distance 0.000 mm")]
 fn verify_measure_zero_angle_and_distance(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    measure_tool::reports(world, &["Angle 0.00 deg", "Minimum Distance 0.000 mm"]);
 }
 
 #[then("the two lengths remain unchanged")]
 fn verify_both_lengths_preserved(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports(world, &["Length 16.570 mm", "Length 17.120 mm"]);
 }
 
 #[when("the user close Measure and undo Collinear once")]
@@ -113,7 +114,7 @@ fn close_measure_and_undo_collinear(world: &mut BddWorld) {
 
 #[when("the user reopen Measure and select distinct portions of both curves")]
 fn reopen_measure_and_select_both_curves(world: &mut BddWorld) {
-    measure_tool::select(world, &angle_tool::both_lines(world));
+    overlapped_lines::measure(world);
 }
 
 #[when("the user close Measure and redo Collinear once")]
