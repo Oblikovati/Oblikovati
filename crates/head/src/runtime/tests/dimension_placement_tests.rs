@@ -206,6 +206,30 @@ fn escape_after_refused_dimension_edit_keeps_tool_at_geometry_prompt_then_exits(
 }
 
 #[test]
+fn escape_after_accepted_dimension_edit_keeps_tool_at_geometry_prompt_then_exits() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = sloping_line();
+    place(&mut rt);
+    let label = rt.newest_dimension().expect("dimension");
+    let accepted = GuiDimensionValue {
+        sketch: label.sketch,
+        constraint: label.constraint,
+        expression: "25 mm".into(),
+    };
+    rt.handle_shell_action(&GuiShellAction::EditDimensionValue(accepted));
+    rt.escape_active_interaction();
+    assert_eq!(rt.active_sketch_tool().as_deref(), Some("Sketch.Dimension"));
+    assert!(
+        rt.status_message.contains("Select an entity"),
+        "{}",
+        rt.status_message
+    );
+    rt.escape_active_interaction();
+    assert_eq!(rt.active_sketch_tool(), None);
+    assert_eq!(rt.status_message, "Ready");
+}
+
+#[test]
 fn endpoint_of_line_plus_non_parallel_line_shows_angular_preview() {
     let _lease = crate::test_context::acquire();
     let mut rt = sloping_line();

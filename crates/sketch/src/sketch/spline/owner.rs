@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
-    SketchOffsetSpline2D, SketchSpline2D, SketchSplineHandle2D, SketchSplineKind,
-    require_spline_definition,
+    SketchOffsetSpline2D, SketchSpline2D, SketchSplineHandle2D, SketchSplineHandleMode,
+    SketchSplineKind, require_spline_definition, require_spline_intent,
 };
 use crate::sketch::{Sketch2D, SketchEntityId, SketchError};
+use oblikovati_api::types::SplineFitMethod;
 impl Sketch2D {
     /// Adopt a parent after resolving every shared point; example: `sketch.add_spline(parent)?`.
     pub fn add_spline(&mut self, spline: SketchSpline2D) -> Result<(), SketchError> {
@@ -108,5 +109,156 @@ impl Sketch2D {
     /// Inspect active handles in insertion order; example: `sketch.spline_handles()`.
     pub fn spline_handles(&self) -> &[SketchSplineHandle2D] {
         &self.spline_handles
+    }
+
+    fn spline_mut(&mut self, id: SketchEntityId) -> Result<&mut SketchSpline2D, SketchError> {
+        self.splines
+            .iter_mut()
+            .find(|spline| spline.id == id)
+            .ok_or_else(|| {
+                SketchError::Definition(format!(
+                    "sketch spline {id:?}: expected an owned parent spline"
+                ))
+            })
+    }
+
+    /// Update the open/closed state of an existing 2D spline; example: `sketch.set_spline_closed(id, true)?`.
+    pub fn set_spline_closed(
+        &mut self,
+        id: SketchEntityId,
+        closed: bool,
+    ) -> Result<bool, SketchError> {
+        let spline = self.spline_mut(id)?;
+        let changed = spline.closed != closed;
+        spline.closed = closed;
+        Ok(changed)
+    }
+
+    /// Update the fit method of an interpolation 2D spline; example: `sketch.set_spline_fit_method(id, SPLINE_FIT_SWEET)?`.
+    pub fn set_spline_fit_method(
+        &mut self,
+        id: SketchEntityId,
+        method: SplineFitMethod,
+    ) -> Result<bool, SketchError> {
+        let count = self.spline(id)?.points.len();
+        let kind = SketchSplineKind::Fit { method };
+        require_spline_intent(count, kind)?;
+        let spline = self.spline_mut(id)?;
+        if !matches!(spline.kind, SketchSplineKind::Fit { .. }) {
+            return Err(SketchError::Definition(format!(
+                "sketch spline {id:?}: expected an interpolation spline for fit method"
+            )));
+        }
+        let changed = spline.kind != kind;
+        spline.kind = kind;
+        Ok(changed)
+    }
+
+    /// Convert an interpolation 2D spline to a control-vertex spline; example: `sketch.convert_spline_to_cv(id)?`.
+    pub fn convert_spline_to_cv(&mut self, id: SketchEntityId) -> Result<bool, SketchError> {
+        let spline = self.spline_mut(id)?;
+        let changed = spline.kind != SketchSplineKind::Control;
+        spline.kind = SketchSplineKind::Control;
+        self.spline_handles.retain(|handle| handle.parent() != id);
+        Ok(changed)
+    }
+
+    /// Deactivate an active handle at `(parent, fit_index)`; example: `sketch.remove_spline_handle(parent, 1)?`.
+    pub fn remove_spline_handle(
+        &mut self,
+        parent: SketchEntityId,
+        fit_index: usize,
+    ) -> Result<bool, SketchError> {
+        let _ = self.spline(parent)?;
+        let before = self.spline_handles.len();
+        self.spline_handles
+            .retain(|h| !(h.parent() == parent && h.fit_index() == fit_index));
+        Ok(self.spline_handles.len() != before)
+    }
+
+    /// Update the curvature mode of an active handle; example: `sketch.set_spline_handle_mode(parent, 1, SketchSplineHandleMode::Flat)?`.
+    pub fn set_spline_handle_mode(
+        &mut self,
+        parent: SketchEntityId,
+        fit_index: usize,
+        mode: SketchSplineHandleMode,
+    ) -> Result<bool, SketchError> {
+        let handle = self
+            .spline_handles
+            .iter_mut()
+            .find(|h| h.parent() == parent && h.fit_index() == fit_index)
+            .ok_or_else(|| {
+                SketchError::Definition(format!(
+                    "spline handle parent {parent:?} fit point {fit_index}: expected an active handle"
+                ))
+            })?;
+        let changed = handle.mode() != mode;
+        handle.set_mode(mode);
+        Ok(changed)
+    }
+
+    /// Return `(closed, fit_method)` when `id` is an interpolation 2D spline.
+    pub fn fit_spline_info(&self, id: SketchEntityId) -> Option<(bool, SplineFitMethod)> {
+        let spline = self.spline(id).ok()?;
+        match spline.kind() {
+            SketchSplineKind::Fit { method } => Some((spline.closed(), method)),
+            SketchSplineKind::Control => None,
+        }
+    }
+
+    /// Return `(spline_id, fit_index, mode_code)` when `point` is a fit point of an interpolation
+    /// spline (`None` = handle inactive, `Some(0)` = Standard, `Some(1)` = Curvature, `Some(2)` = Flat).
+    pub fn fit_point_handle_info(
+        &self,
+        point: SketchEntityId,
+    ) -> Option<(SketchEntityId, usize, Option<u8>)> {
+        for spline in &self.splines {
+            if !matches!(spline.kind(), SketchSplineKind::Fit { .. }) {
+                continue;
+            }
+            if let Some(index) = spline.points().iter().position(|&p| p == point) {
+                let mode = self
+                    .spline_handle(spline.id(), index)
+                    .ok()
+                    .map(|h| handle_mode_code(h.mode()));
+                return Some((spline.id(), index, mode));
+            }
+        }
+        None
+    }
+
+    /// Activate a new tangent handle on `(parent, fit_index)` with owned defining point `end_id`.
+    pub fn activate_spline_handle_at(
+        &mut self,
+        parent: SketchEntityId,
+        fit_index: usize,
+        end_id: SketchEntityId,
+    ) -> Result<(), SketchError> {
+        self.add_defining_point(end_id, [1.0, 0.0])?;
+        let handle = SketchSplineHandle2D::new(parent, fit_index, end_id)?;
+        self.add_spline_handle(handle)
+    }
+
+    /// Update an active handle's mode using its numeric code (`0` = Standard, `1` = Curvature, `2` = Flat).
+    pub fn set_spline_handle_mode_code(
+        &mut self,
+        parent: SketchEntityId,
+        fit_index: usize,
+        mode_code: u8,
+    ) -> Result<bool, SketchError> {
+        let mode = match mode_code {
+            1 => SketchSplineHandleMode::Curvature,
+            2 => SketchSplineHandleMode::Flat,
+            _ => SketchSplineHandleMode::Standard,
+        };
+        self.set_spline_handle_mode(parent, fit_index, mode)
+    }
+}
+
+fn handle_mode_code(mode: SketchSplineHandleMode) -> u8 {
+    match mode {
+        SketchSplineHandleMode::Standard => 0,
+        SketchSplineHandleMode::Curvature => 1,
+        SketchSplineHandleMode::Flat => 2,
     }
 }

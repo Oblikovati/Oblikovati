@@ -27,6 +27,7 @@ pub(in crate::runtime) mod sheet_tools;
 mod sketch_item_menu;
 mod sketch_measure;
 mod sketch_selection;
+mod sketch_spline_menu;
 pub(in crate::runtime) mod spatial_edit;
 mod spatial_mark_menu;
 pub(in crate::runtime) mod spatial_marks;
@@ -177,7 +178,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         value: &oblikovati_gui::GuiDimensionValue,
     ) -> Result<(), String> {
         let edited = self.edit_dimension_value(value);
-        self.frame.dimension_edit_rejected = edited.is_err();
+        self.frame.dimension_edit_stage = self.dimension_tool_is_active();
         // The editor closed when it sent the value; the user corrects the text there.
         let shown = edited.inspect_err(|cause| self.shell.reject_dimension_edit(value, cause));
         self.prompt_after_refused_size(shown)

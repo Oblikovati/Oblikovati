@@ -2,7 +2,7 @@
 use crate::tests::model_compat::{parameter::ParameterCollection, sketch::*};
 use oblikovati_api::types::{
     MOVEABLE_FIXED, MOVEABLE_FREE, SKETCH_ENTITY_CONTROL_POINT_SPLINE, SKETCH_ENTITY_OFFSET_SPLINE,
-    SKETCH_ENTITY_SPLINE, SPLINE_FIT_SMOOTH,
+    SKETCH_ENTITY_SPLINE, SPLINE_FIT_CHORD, SPLINE_FIT_SMOOTH, SPLINE_FIT_SWEET,
 };
 fn id(value: u64) -> SketchEntityId {
     SketchEntityId(value)
@@ -236,6 +236,59 @@ fn assert_missing_owners(sketch: &mut Sketch2D) {
         let offset = SketchOffsetSpline2D::new(id(6), parent, 1.0).unwrap();
         assert!(sketch.add_offset_spline(offset).is_err());
     }
+}
+
+#[test]
+fn spline_edit_helpers_toggle_close_fit_method_handles_and_cv_conversion() {
+    let mut sketch = owned(
+        SketchSplineKind::Fit {
+            method: SPLINE_FIT_SMOOTH,
+        },
+        1.0,
+    );
+    assert!(sketch.set_spline_closed(id(4), true).unwrap());
+    assert!(sketch.spline(id(4)).unwrap().closed());
+    assert!(
+        sketch
+            .set_spline_fit_method(id(4), SPLINE_FIT_SWEET)
+            .unwrap()
+    );
+    assert_eq!(
+        sketch.spline(id(4)).unwrap().kind(),
+        SketchSplineKind::Fit {
+            method: SPLINE_FIT_SWEET
+        }
+    );
+    assert!(
+        sketch
+            .set_spline_fit_method(id(4), SPLINE_FIT_CHORD)
+            .unwrap()
+    );
+    sketch.add_defining_point(id(6), [2.0, 0.0]).unwrap();
+    sketch
+        .add_spline_handle(SketchSplineHandle2D::new(id(4), 1, id(6)).unwrap())
+        .unwrap();
+    assert!(
+        sketch
+            .set_spline_handle_mode(id(4), 1, SketchSplineHandleMode::Flat)
+            .unwrap()
+    );
+    assert_eq!(
+        sketch.spline_handle(id(4), 1).unwrap().mode(),
+        SketchSplineHandleMode::Flat
+    );
+    assert!(sketch.remove_spline_handle(id(4), 1).unwrap());
+    assert!(sketch.spline_handle(id(4), 1).is_err());
+    assert!(sketch.convert_spline_to_cv(id(4)).unwrap());
+    assert_eq!(
+        sketch.spline(id(4)).unwrap().kind(),
+        SketchSplineKind::Control
+    );
+    assert!(
+        sketch
+            .set_spline_fit_method(id(4), SPLINE_FIT_SMOOTH)
+            .is_err()
+    );
 }
 
 #[path = "sketch_spline/dimension.rs"]

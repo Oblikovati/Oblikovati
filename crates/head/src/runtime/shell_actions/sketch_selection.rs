@@ -177,6 +177,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if command == SKETCH_TEXT {
             self.reload_sketch_text_fields();
         }
+        self.frame.point_tool_start_generation = (command == "Sketch.Point")
+            .then(|| self.document_state())
+            .flatten();
         self.workspace.apply_sketch_format_to_tool();
         if let Some(step) = self.workspace.pick_selection_with_sketch_tool() {
             self.follow_sketch_step(command, &step, None);

@@ -241,6 +241,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.set_pick_list_open(false);
         open
     }
+
+    /// Show `"1. Point (<Sketch>)"` after Escape exits `Sketch.Point` when a point was placed.
+    pub(super) fn note_placed_point_pick_cue(&mut self) {
+        let Some(start) = self.frame.point_tool_start_generation.take() else {
+            return;
+        };
+        if self.document_state() == Some(start) {
+            return;
+        }
+        let Some(id) = self.workspace.newest_sketch_point_id() else {
+            return;
+        };
+        self.workspace.select_sketch_entity(id, false);
+        self.note_sketch_pick(
+            [400, 300],
+            &[(id, oblikovati_api::types::SKETCH_ENTITY_POINT)],
+        );
+    }
 }
 
 fn mark_pick_item(id: u64, dimension: bool) -> (PickedItem, String) {

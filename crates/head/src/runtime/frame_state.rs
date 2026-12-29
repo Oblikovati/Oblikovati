@@ -153,13 +153,15 @@ pub(super) struct RuntimeFrameState {
     pub(super) waiting_files: super::document_loading::WaitingFiles,
     pub(super) marks: sketch_marks::SketchMarkState,
     pub(super) sketch_pick: Option<super::sketch_pick_cue::SketchPick>,
+    /// Document state when `Sketch.Point` started; used to emit a pick cue only if a point was placed.
+    pub(super) point_tool_start_generation: Option<(oblikovati_foundation::DocumentId, u64)>,
     /// The report of the running Measure command.
     pub(super) measure_rows: Vec<String>,
     pub(super) model_measure: Option<shell_actions::model_measure::ModelMeasure>,
     pub(super) dimension_value_request: Option<oblikovati_gui::GuiDimensionValueRequest>,
-    /// True after a dimension edit value was refused; the next Escape after closing the editor
-    /// keeps General Dimension at its geometry-selection prompt.
-    pub(super) dimension_edit_rejected: bool,
+    /// True after a dimension edit value completes (accepted or refused) while General Dimension
+    /// is active; the next Escape keeps General Dimension at its geometry-selection prompt.
+    pub(super) dimension_edit_stage: bool,
     pub(super) viewport_menu: marking_menu::ViewportMenuState,
     pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,
     pub(super) sheet_tool: shell_actions::sheet_tools::SheetToolState,

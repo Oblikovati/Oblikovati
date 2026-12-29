@@ -97,6 +97,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn give_sketch_click(&mut self, position: [i32; 2]) {
+        self.frame.dimension_edit_stage = false;
         match self.sketch_position(position) {
             Ok((point, radius)) => {
                 let near = self.workspace.sketch_entities_near(point, radius);
