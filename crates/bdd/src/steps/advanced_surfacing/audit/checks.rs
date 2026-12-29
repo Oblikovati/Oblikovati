@@ -6,8 +6,8 @@ use super::super::{
     domain_checks::assert_feature_scalar_cm,
     edit_panel,
     geometry_probe::{
-        Point3, SAME_POINT_CM, distance, edge_degree, edge_samples, edge_spans, eval_edge,
-        feature_body, surface_poles,
+        Point3, SAME_POINT_CM, distance, edge_degree, edge_poles, edge_samples, edge_spans,
+        eval_edge, feature_body, surface_at,
     },
     ops::fillet_checks::{MADE_SETS, assert_circular_sections},
 };
@@ -173,19 +173,28 @@ pub(super) fn assert_snapped_blend_start(world: &BddWorld) {
 
 /// The alignment to position moved only the CV row of the edge of P2, onto the edge of P1.
 ///
+/// P2 was flat from x = 10.5 cm to x = 20.5 cm, with three CVs in each direction. The edges give
+/// the outer CVs, and the point in the middle shows that the CV in the middle did not move.
+///
 /// # Example
 /// `assert_only_edge_row_moved(world);`
 pub(super) fn assert_only_edge_row_moved(world: &BddWorld) {
-    let poles = surface_poles(world, "AlignP2ToP1");
-    let grid = |xs: &[f64]| -> Vec<Point3> {
-        let row = |x: &f64| [0.0, 5.0, 10.0].map(|y| [*x, y, 0.0]);
-        xs.iter().flat_map(row).collect()
-    };
-    let wanted = grid(&[10.0, 15.5, 20.5]);
-    let has = |cv: &Point3| poles.iter().any(|p| distance(*p, *cv) <= SAME_POINT_CM);
+    let body = feature_body(world, "AlignP2ToP1");
+    assert_eq!((body.faces, body.edges), (1, 4), "{body:?}");
+    let outer = (0..4).flat_map(|index| edge_poles(world, "AlignP2ToP1", index));
+    let outer: Vec<Point3> = outer.collect();
+    let is_at = |a: Point3, b: Point3| distance(a, b) <= SAME_POINT_CM;
+    let sides = [0.0, 10.0].map(|y| [10.0, 15.5, 20.5].map(|x| [x, y, 0.0]));
+    let ends = [[10.0, 5.0, 0.0], [20.5, 5.0, 0.0]];
+    let wanted = [sides.concat(), ends.to_vec()].concat();
     assert!(
-        poles.len() == wanted.len() && wanted.iter().all(has),
-        "expected the CVs {wanted:?}, got {poles:?}"
+        outer.iter().all(|cv| wanted.iter().any(|w| is_at(*w, *cv)))
+            && wanted.iter().all(|w| outer.iter().any(|cv| is_at(*w, *cv))),
+        "expected the outer CVs {wanted:?}, got {outer:?}"
     );
-    assert_eq!(feature_body(world, "AlignP2ToP1").faces, 1);
+    let (middle, _) = surface_at(world, "AlignP2ToP1", [0.5, 0.5]);
+    assert!(
+        is_at(middle, [15.375, 5.0, 0.0]),
+        "the middle is at {middle:?}"
+    );
 }
