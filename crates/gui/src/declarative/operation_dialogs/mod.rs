@@ -128,6 +128,11 @@ impl OperationDialogs {
         }
     }
 
+    /// Open or close the Material Browser, as the host says.
+    pub(crate) fn show_materials(&mut self, is_open: bool) {
+        self.appearance.show_materials(is_open);
+    }
+
     /// The menu of the view was on the screen in the last frame.
     pub(crate) fn viewport_menu_shown(&self) -> bool {
         self.viewport_menu.is_shown()

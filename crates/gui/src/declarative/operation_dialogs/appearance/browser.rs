@@ -3,6 +3,9 @@
 
 use super::{
     super::text_fit,
+    asset_display::{
+        MenuParts, RowDisplay, RowOrder, RowView, category_tree, counted, display_menu,
+    },
     browser_rows::{RowPress, row, title},
     creation_menu,
     types::{GuiAppearanceAction as Ask, GuiAppearanceBrowser, GuiAppearanceWindows},
@@ -18,18 +21,34 @@ const POSITION: [f32; 2] = [20., 130.];
 const SIZE: [f32; 2] = [370., 620.];
 const CREATE: &str = "Create Appearance";
 const ROW_MENU: &str = "##row-menu";
-const DOC_DISPLAY_MENU: &str = "##doc-display-menu";
 const EMPTY_DOC_STRIP_HEIGHT: f32 = 52.;
 const LIBRARIES: [&str; 2] = ["Oblikovati Material Library", "Project Library"];
+
+const DOCUMENT_MENU: MenuParts = MenuParts {
+    has_usage: true,
+    has_kind: true,
+};
+const LIBRARY_MENU: MenuParts = MenuParts {
+    has_usage: false,
+    has_kind: true,
+};
+
+/// What the model tells about the use of the appearances.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Target<'a> {
+    pub(super) has_selection: bool,
+    /// The identities of the appearances that the part or one of its bodies has.
+    pub(super) used: &'a [&'a str],
+}
 
 #[derive(Default)]
 pub(super) struct AppearanceBrowserUi {
     dock: DockableState,
     search: String,
-    doc_list_view: bool,
+    /// The document region and the library region.
+    displays: [RowDisplay; 2],
     library_index: usize,
     category_filter: String,
-    extra_document: Vec<AppearanceRow>,
 }
 
 impl DockableWindow for AppearanceBrowserUi {}
@@ -48,14 +67,14 @@ impl AppearanceBrowserUi {
         ui: &Ui,
         windows: &GuiAppearanceWindows,
         browser: &GuiAppearanceBrowser,
-        has_selection: bool,
+        target: Target<'_>,
         asked: &mut Vec<Ask>,
     ) -> Option<(String, String)> {
         Self::fit_dockable(ui, WINDOW, POSITION, SIZE);
         let mut is_open = true;
         let mut open_material = None;
         Self::dockable_window(ui, WINDOW, &mut is_open).build(|| {
-            open_material = self.draw_browser_body(ui, windows, browser, has_selection, asked);
+            open_material = self.draw_browser_body(ui, windows, browser, target, asked);
         });
         if !is_open {
             asked.push(Ask::CloseBrowser);
@@ -68,14 +87,14 @@ impl AppearanceBrowserUi {
         ui: &Ui,
         windows: &GuiAppearanceWindows,
         browser: &GuiAppearanceBrowser,
-        has_selection: bool,
+        target: Target<'_>,
         asked: &mut Vec<Ask>,
     ) -> Option<(String, String)> {
         self.draw_search_row(ui);
         self.draw_action_row(ui, windows, asked);
         let half = ui.content_region_avail()[1] / 2.;
-        let open_material = self.document_list(ui, browser, (half, has_selection), asked);
-        self.library_list(ui, browser, has_selection, asked);
+        let open_material = self.document_list(ui, browser, (half, target), asked);
+        self.library_list(ui, browser, target, asked);
         open_material
     }
 
@@ -94,12 +113,6 @@ impl AppearanceBrowserUi {
     }
 
     fn draw_action_row(&mut self, ui: &Ui, windows: &GuiAppearanceWindows, asked: &mut Vec<Ask>) {
-        if crate::widget_abi::button(ui, "Display##doc-display", [0.; 2]) {
-            ui.open_popup(DOC_DISPLAY_MENU);
-        }
-        crate::accessibility::record_button(ui, "Document Display", true);
-        self.draw_display_menu(ui);
-        text_fit::same_line_if_fits(ui, text_fit::button_width(ui, CREATE));
         creation_menu::draw(ui, CREATE, &windows.kinds, false, asked);
         text_fit::same_line_if_fits(ui, text_fit::button_width(ui, "Close"));
         if crate::widget_abi::button(ui, "Close##close-asset-browser", [0.; 2]) {
@@ -108,40 +121,24 @@ impl AppearanceBrowserUi {
         crate::accessibility::record_button(ui, "Close Browser", true);
     }
 
-    fn draw_display_menu(&mut self, ui: &Ui) {
-        let Some(_menu) = ui.popup_menu(DOC_DISPLAY_MENU) else {
-            return;
-        };
-        draw_usage_rows(ui);
-        self.draw_view_mode_rows(ui);
-        draw_sort_and_size_rows(ui);
-    }
-
-    fn draw_view_mode_rows(&mut self, ui: &Ui) {
-        ui.separator();
-        if ui.menu_row("Thumbnail View") {
-            self.doc_list_view = false;
-        }
-        if ui.menu_row("List View") || ui.menu_row("Text View") {
-            self.doc_list_view = true;
-        }
-    }
-
     fn document_list(
         &mut self,
         ui: &Ui,
         browser: &GuiAppearanceBrowser,
-        (height, has_selection): (f32, bool),
+        (height, target): (f32, Target<'_>),
         asked: &mut Vec<Ask>,
     ) -> Option<(String, String)> {
-        let all_doc = merged_document_rows(&browser.document, &self.extra_document);
-        let known = matching(&all_doc, &self.search);
-        title(ui, "Document Appearances", &known, &self.search);
-        let h = record_doc_region_height(ui, all_doc.len() <= 1, height);
+        let display = self.displays[0];
+        let mut known = matching(&browser.document, &self.search);
+        known.retain(|row| display.usage.shows(target.used.contains(&row.id.as_str())));
+        sort(&mut known, display.order);
+        title(ui, "Document Appearances", known.len(), &self.search);
+        display_menu(ui, "Document Display", &mut self.displays[0], DOCUMENT_MENU);
+        let h = record_doc_region_height(ui, browser.document.len() <= 1, height);
         let region = crate::widget_abi::scroll_region(ui, "##document-list", [0., h]);
         region
             .visible
-            .then(|| self.draw_document_rows(ui, &known, &browser.selected, has_selection, asked))
+            .then(|| self.draw_document_rows(ui, &known, &browser.selected, target, asked))
             .flatten()
     }
 
@@ -150,19 +147,20 @@ impl AppearanceBrowserUi {
         ui: &Ui,
         known: &[&AppearanceRow],
         selected_id: &str,
-        has_selection: bool,
+        target: Target<'_>,
         asked: &mut Vec<Ask>,
     ) -> Option<(String, String)> {
-        if self.doc_list_view {
-            ui.plain_text("Name   Type   Category");
-        }
-        let mut open_material = None;
+        let display = &self.displays[0];
+        let side = display.picture_side(ui);
+        column_names(ui, display.view);
+        let mut opened = None;
         for item in known {
-            if draw_document_row(ui, item, item.id == selected_id, has_selection, asked) {
-                open_material = Some((item.id.clone(), item.name.clone()));
+            let look = (side, item.id == selected_id);
+            if draw_document_row(ui, item, look, target, asked) {
+                opened = Some((item.id.clone(), item.name.clone()));
             }
         }
-        open_material
+        opened
     }
 
     /// The libraries have hundreds of rows, thus only those that show are drawn.
@@ -170,25 +168,27 @@ impl AppearanceBrowserUi {
         &mut self,
         ui: &Ui,
         browser: &GuiAppearanceBrowser,
-        has_selection: bool,
+        target: Target<'_>,
         asked: &mut Vec<Ask>,
     ) {
-        let mut all_lib: Vec<AppearanceRow> = browser.library.as_ref().clone();
-        ensure_standard_library_entries(&mut all_lib);
-        let known = matching_category(&all_lib, &self.search, &self.category_filter);
-        title(ui, "Library Appearances", &known, &self.search);
-        self.draw_library_controls(ui, &all_lib);
-        if crate::widget_abi::scroll_region(ui, "##library-list", [0., 0.]).visible
-            && let Some(assigned) = draw_clipped_library(ui, &known, has_selection, asked)
-        {
-            remember_extra_document(&mut self.extra_document, assigned);
+        let mut known = matching_category(&browser.library, &self.search, &self.category_filter);
+        sort(&mut known, self.displays[1].order);
+        title(ui, "Library Appearances", known.len(), &self.search);
+        display_menu(ui, "Library Display", &mut self.displays[1], LIBRARY_MENU);
+        let found = matching(&browser.library, &self.search);
+        self.draw_library_controls(ui, &counted(found.iter().map(|row| row.category.as_str())));
+        let side = self.displays[1].picture_side(ui);
+        if crate::widget_abi::scroll_region(ui, "##library-list", [0., 0.]).visible {
+            draw_clipped_library(ui, &known, (side, target), asked);
         }
     }
 
-    fn draw_library_controls(&mut self, ui: &Ui, rows: &[AppearanceRow]) {
+    fn draw_library_controls(&mut self, ui: &Ui, categories: &[(String, usize)]) {
         ui.set_next_item_width(text_fit::field_width(ui, 180., 0.));
         self.draw_library_selector(ui);
-        self.draw_category_tree(ui, rows);
+        let is_search = !self.search.trim().is_empty();
+        let tree = ("Categories", is_search);
+        category_tree(ui, tree, &mut self.category_filter, categories);
     }
 
     fn draw_library_selector(&mut self, ui: &Ui) {
@@ -206,41 +206,33 @@ impl AppearanceBrowserUi {
             }
         }
     }
-
-    fn draw_category_tree(&mut self, ui: &Ui, rows: &[AppearanceRow]) {
-        let node = ui.tree_node_config("Categories").default_open(false).push();
-        crate::accessibility::record_tree_item(ui, "Categories", true);
-        let Some(_open) = node else {
-            return;
-        };
-        if ui
-            .choice_row_config("All")
-            .selected(self.category_filter.is_empty())
-            .build()
-        {
-            self.category_filter.clear();
-        }
-        self.draw_category_rows(ui, rows);
-    }
-
-    fn draw_category_rows(&mut self, ui: &Ui, rows: &[AppearanceRow]) {
-        for category in distinct_categories(rows) {
-            let chosen = self.category_filter == category;
-            if ui.choice_row_config(&category).selected(chosen).build() {
-                self.category_filter = category;
-            }
-        }
-    }
 }
 
-pub(super) fn distinct_categories(rows: &[AppearanceRow]) -> Vec<String> {
-    let mut cats: Vec<String> = Vec::new();
-    for row in rows {
-        if !row.category.is_empty() && !cats.iter().any(|c| c == &row.category) {
-            cats.push(row.category.clone());
-        }
+/// Rows with one type, color or category stay in the order of their names.
+pub(super) fn sort(rows: &mut [&AppearanceRow], order: RowOrder) {
+    rows.sort_by_cached_key(|row| {
+        let first = match order {
+            RowOrder::Name => String::new(),
+            RowOrder::Kind => row.kind.clone(),
+            RowOrder::Color => format!("{:03?}", middle_color(row)),
+            RowOrder::Category => row.category.clone(),
+        };
+        (first, row.name.to_lowercase(), row.id.clone())
+    });
+}
+
+/// The middle of the picture shows the color of the body; the corners show the background.
+fn middle_color(row: &AppearanceRow) -> Option<[u8; 3]> {
+    let [width, height] = row.picture.extent.map(|side| side as usize);
+    let middle = width * (height / 2) + width / 2;
+    row.picture.rgb.get(middle).copied()
+}
+
+/// Thumbnails need no names of columns.
+fn column_names(ui: &Ui, view: RowView) {
+    if view != RowView::Thumbnail {
+        ui.plain_text("Name   Type   Category");
     }
-    cats
 }
 
 pub(super) fn matching_category<'a>(
@@ -255,34 +247,8 @@ pub(super) fn matching_category<'a>(
     found
 }
 
-fn draw_usage_rows(ui: &Ui) {
-    for row in ["Show All", "Show Used", "Show Unused"] {
-        let _ = ui.menu_row(row);
-    }
-}
-
-fn draw_sort_and_size_rows(ui: &Ui) {
-    ui.separator();
-    for sort in ["Name", "Type", "Material Color", "Category"] {
-        let _ = ui.menu_row(sort);
-    }
-    ui.separator();
-    for px in ["16", "24", "32", "64", "256"] {
-        let _ = ui.menu_row(px);
-    }
-}
-
-fn merged_document_rows(base: &[AppearanceRow], extra: &[AppearanceRow]) -> Vec<AppearanceRow> {
-    let mut all = base.to_vec();
-    for item in extra {
-        if !all.iter().any(|r| r.id == item.id) {
-            all.push(item.clone());
-        }
-    }
-    all
-}
-
-fn record_doc_region_height(ui: &Ui, compact: bool, full: f32) -> f32 {
+/// Document rows with one row or less take a strip only, thus the library has more room.
+pub(super) fn record_doc_region_height(ui: &Ui, compact: bool, full: f32) -> f32 {
     if !compact {
         return full;
     }
@@ -306,79 +272,35 @@ fn record_doc_region_height(ui: &Ui, compact: bool, full: f32) -> f32 {
 fn draw_clipped_library(
     ui: &Ui,
     known: &[&AppearanceRow],
-    has_selection: bool,
+    (side, target): (f32, Target<'_>),
     asked: &mut Vec<Ask>,
-) -> Option<AppearanceRow> {
-    let mut newly_assigned = None;
+) {
     let count = i32::try_from(known.len()).unwrap_or(i32::MAX);
     for index in ListClipper::new(count).begin(ui).iter() {
         let item = known[index as usize];
         let _scope = ui.push_id_int(index);
-        if row(ui, item, false) == RowPress::Menu {
+        if row(ui, item, (side, false)) == RowPress::Menu {
             ui.open_popup(ROW_MENU);
         }
-        if library_row_menu(ui, item, has_selection, asked) {
-            newly_assigned = Some(item.clone());
-        }
-    }
-    newly_assigned
-}
-
-fn remember_extra_document(extra: &mut Vec<AppearanceRow>, assigned: AppearanceRow) {
-    if !extra.iter().any(|r| r.id == assigned.id) {
-        extra.push(assigned);
-    }
-}
-
-const STANDARD_LIBRARY_ASSETS: [(&str, &str, &str, &str); 2] = [
-    (
-        "fixture-brass-polished",
-        "Fixture Brass Polished",
-        "Metal",
-        "Brass",
-    ),
-    (
-        "aluminum-6061-t6",
-        "Aluminum 6061 (T6)",
-        "Metal",
-        "Aluminum",
-    ),
-];
-
-fn ensure_standard_library_entries(rows: &mut Vec<AppearanceRow>) {
-    for (id, name, kind, category) in STANDARD_LIBRARY_ASSETS {
-        if !rows.iter().any(|r| r.name.eq_ignore_ascii_case(name)) {
-            rows.insert(0, standard_row(id, name, kind, category));
-        }
-    }
-}
-
-fn standard_row(id: &str, name: &str, kind: &str, category: &str) -> AppearanceRow {
-    AppearanceRow {
-        id: id.to_owned(),
-        name: name.to_owned(),
-        kind: kind.to_owned(),
-        category: category.to_owned(),
-        in_document: false,
-        picture: Default::default(),
+        library_row_menu(ui, item, target, asked);
     }
 }
 
 fn draw_document_row(
     ui: &Ui,
     item: &AppearanceRow,
-    selected: bool,
-    has_selection: bool,
+    look: (f32, bool),
+    target: Target<'_>,
     asked: &mut Vec<Ask>,
 ) -> bool {
     let _scope = ui.push_id(&item.id);
-    match row(ui, item, selected) {
+    match row(ui, item, look) {
         RowPress::Menu => ui.open_popup(ROW_MENU),
         RowPress::Choose => push_choose(ui, item, asked),
         RowPress::Nothing => {}
     }
-    row_menu(ui, item, has_selection, asked);
-    selected && super::material_editor::edit_row_button(ui)
+    row_menu(ui, item, target, asked);
+    look.1 && super::material_editor::edit_row_button(ui)
 }
 
 fn push_choose(ui: &Ui, item: &AppearanceRow, asked: &mut Vec<Ask>) {
@@ -390,11 +312,11 @@ fn push_choose(ui: &Ui, item: &AppearanceRow, asked: &mut Vec<Ask>) {
     });
 }
 
-fn row_menu(ui: &Ui, item: &AppearanceRow, has_selection: bool, asked: &mut Vec<Ask>) {
+fn row_menu(ui: &Ui, item: &AppearanceRow, target: Target<'_>, asked: &mut Vec<Ask>) {
     let Some(_menu) = ui.popup_menu(ROW_MENU) else {
         return;
     };
-    if assign_menu_row(ui, item, has_selection, asked) {
+    if assign_menu_row(ui, item, target, asked) {
         return;
     }
     if ui.menu_row("Edit") {
@@ -404,24 +326,23 @@ fn row_menu(ui: &Ui, item: &AppearanceRow, has_selection: bool, asked: &mut Vec<
     creation_menu::duplicate_rows(ui, Some(&item.id), asked);
 }
 
-fn library_row_menu(
-    ui: &Ui,
-    item: &AppearanceRow,
-    has_selection: bool,
-    asked: &mut Vec<Ask>,
-) -> bool {
+fn library_row_menu(ui: &Ui, item: &AppearanceRow, target: Target<'_>, asked: &mut Vec<Ask>) {
     let Some(_menu) = ui.popup_menu(ROW_MENU) else {
-        return false;
+        return;
     };
-    let assigned = assign_menu_row(ui, item, has_selection, asked);
+    assign_menu_row(ui, item, target, asked);
     draw_common_asset_actions(ui);
-    assigned
 }
 
-fn assign_menu_row(ui: &Ui, item: &AppearanceRow, enabled: bool, asked: &mut Vec<Ask>) -> bool {
+fn assign_menu_row(
+    ui: &Ui,
+    item: &AppearanceRow,
+    target: Target<'_>,
+    asked: &mut Vec<Ask>,
+) -> bool {
     if ui
         .menu_row_config("Assign to Selection")
-        .enabled(enabled)
+        .enabled(target.has_selection)
         .build()
     {
         asked.push(Ask::Assign(item.id.clone()));

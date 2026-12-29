@@ -88,6 +88,11 @@ impl EngineDeclarativeDocks {
         events
     }
 
+    /// The Material Browser is a window of its own, not a panel with fields (#4429).
+    pub(crate) fn shows_materials(&self) -> bool {
+        self.shell_panels.active_panel() == Some(super::ShellPanelKind::MaterialAppearanceBrowser)
+    }
+
     /// Render active M50/M51 declarative surfaces inside the canonical `GuiFrameEngine` ImGui frame.
     pub(crate) fn draw_embedded_surfaces(
         &mut self,
@@ -97,7 +102,9 @@ impl EngineDeclarativeDocks {
     ) {
         events.append(&mut self.pending_events);
         let mut panel_events = Vec::new();
-        self.property_panel.draw(ui, None, &mut panel_events);
+        if !self.shows_materials() {
+            self.property_panel.draw(ui, None, &mut panel_events);
+        }
         self.sync_shell_panel_events(&panel_events);
         if !self.property_panel.is_open() {
             self.active_panels.part = None;

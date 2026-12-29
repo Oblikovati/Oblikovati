@@ -68,7 +68,10 @@ fn a_check_row_asks_only_when_it_changes_the_window() {
 
 #[test]
 fn browser_category_tree_deduplicates_and_filters_rows() {
-    use super::browser::{distinct_categories, matching_category};
+    use super::{
+        asset_display::{RowOrder, counted},
+        browser::{matching_category, sort},
+    };
     use oblikovati_command_core::AppearanceRow;
     let row = |id: &str, name: &str, category: &str| AppearanceRow {
         id: id.into(),
@@ -83,7 +86,15 @@ fn browser_category_tree_deduplicates_and_filters_rows() {
         row("b", "Brass Satin", "Brass"),
         row("c", "Aluminum 6061", "Aluminum"),
     ];
-    assert_eq!(distinct_categories(&rows), vec!["Brass", "Aluminum"]);
+    let mut all: Vec<_> = rows.iter().rev().collect();
+    let groups = counted(all.iter().map(|row| row.category.as_str()));
+    assert_eq!(
+        groups,
+        [("Aluminum".to_owned(), 1), ("Brass".to_owned(), 2)]
+    );
+    sort(&mut all, RowOrder::Category);
+    let ids: Vec<_> = all.iter().map(|row| row.id.as_str()).collect();
+    assert_eq!(ids, ["c", "a", "b"]);
     assert_eq!(matching_category(&rows, "brass", "").len(), 2);
     assert_eq!(matching_category(&rows, "", "Aluminum").len(), 1);
     assert_eq!(matching_category(&rows, "brass", "Aluminum").len(), 0);
@@ -173,7 +184,7 @@ fn control_ends(width: f32) -> Vec<(String, [f32; 4])> {
     panel
         .size([width, 600.], imgui::Condition::Always)
         .build(|| {
-            browser.draw_browser_body(ui, &windows, &shown, false, &mut Vec::new());
+            browser.draw_browser_body(ui, &windows, &shown, Default::default(), &mut Vec::new());
         });
     ctx.render();
     let widgets = crate::accessibility::finish_frame_capture(guard, [1.0, 1.0]);
@@ -199,6 +210,8 @@ fn a_narrow_browser_keeps_its_controls_inside_and_the_categories_above_the_rows(
         let controls = control_ends(width);
         for name in [
             "Clear search",
+            "Document Display",
+            "Library Display",
             "Create Appearance",
             "Close Browser",
             "Library",
