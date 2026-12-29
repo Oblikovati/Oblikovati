@@ -61,7 +61,11 @@ fn click_main_tab(world: &mut BddWorld, tab: &OpenTab) {
 
 fn find_window(world: &BddWorld, title: impl Fn(&str) -> bool) -> Result<OsWindowInfo, String> {
     let shown = windows(world)?;
-    let found = shown.iter().find(|window| title(&window.title)).cloned();
+    let found = shown
+        .iter()
+        .filter(|window| title(&window.title))
+        .max_by_key(|window| window.window_id)
+        .cloned();
     found.ok_or_else(|| format!("expected a different window, got {shown:?}"))
 }
 
@@ -105,11 +109,30 @@ fn tab_in_own_window(world: &BddWorld) -> A11yNode {
 }
 
 fn detach_drawing(world: &mut BddWorld) {
-    let from = tabs::center(&tabs::tab_node(world, &drawing(world)));
+    let target = drawing(world);
+    let before: Vec<u32> = windows(world)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|window| window.window_id)
+        .collect();
+    let from = tabs::center(&tabs::tab_node(world, &target));
     let to = main_window(world).center();
     world
         .drag_between(from, to, DRAG_STEPS)
         .expect("drag the tab into the workspace");
+    tabs::eventually("new detached drawing window", || {
+        let shown = windows(world)?;
+        shown
+            .iter()
+            .find(|window| window.title == target.name && !before.contains(&window.window_id))
+            .cloned()
+            .ok_or_else(|| {
+                format!(
+                    "expected a new {:?} window outside {before:?}, got {shown:?}",
+                    target.name
+                )
+            })
+    });
     let _ = tab_in_own_window(world);
 }
 
