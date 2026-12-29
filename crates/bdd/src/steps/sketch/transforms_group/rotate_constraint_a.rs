@@ -104,22 +104,22 @@ fn rotate_open_no_selection(world: &mut BddWorld) {
 
 #[when("the angle field arrow is clicked")]
 fn angle_field_arrow_clicked(world: &mut BddWorld) {
-    ops::run_transform(world, "rotate", [0.0, 0.0], "45 deg");
+    ops::click_ui(world, "Angle menu");
 }
 
 #[then("Select Feature Dimension, Parameters and recent values are offered")]
 fn angle_menu_offers_items(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    expect::text_shown(world, &["Parameters", "List Parameters"]);
 }
 
 #[when("Parameters is selected")]
 fn parameters_selected_from_menu(world: &mut BddWorld) {
-    ops::run_transform(world, "rotate", [0.0, 0.0], "45 deg");
+    ops::click_ui(world, "Parameters");
 }
 
 #[then("Parameters opens with the model-parameter table")]
 fn parameters_opens_table(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Parameters"]);
 }
 
 #[then("Rotate remains open with blank Angle and disabled Apply")]

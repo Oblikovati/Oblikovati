@@ -11,7 +11,20 @@ use oblikovati_api::wire::{SelectArgs, SketchArgs};
 
 #[given("Sketch2 is being edited on a fixed plane coincident with the top planar face")]
 fn edit_sketch2_on_top_face(world: &mut BddWorld) {
-    common::add_point(world, [0.0, 0.0]);
+    let client = world.client().expect("wire client");
+    let listed = client.sketch().list().expect("sketch.list");
+    let idx = listed
+        .sketches
+        .as_deref()
+        .unwrap_or_default()
+        .iter()
+        .find(|s| s.name == "Sketch2")
+        .map(|s| s.index)
+        .expect("Sketch2 in document");
+    client
+        .sketch()
+        .edit(&SketchArgs { sketch_index: idx })
+        .expect("sketch.edit(Sketch2)");
 }
 
 #[given("the saved 3D sketch point at (-20, -12.5, 20) mm on that face is visible")]

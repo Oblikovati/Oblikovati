@@ -111,21 +111,84 @@ fn verify_glyph_inside_arc(world: &mut BddWorld) {
     assertions::assert_sketch_kind(world, "arc", 1);
 }
 
+fn set_panel_field(world: &mut BddWorld, label: &str, value: &str) {
+    const NON_INPUT: &[&str] = &[
+        "button",
+        "label",
+        "dialog",
+        "frame",
+        "application",
+        "panel",
+        "menu",
+    ];
+    let nodes = world.query_widgets().expect("query widgets");
+    let field = nodes
+        .iter()
+        .find(|n| {
+            n.name.eq_ignore_ascii_case(label)
+                && !NON_INPUT.contains(&n.role.as_str())
+                && n.bounds.is_some()
+        })
+        .unwrap_or_else(|| panic!("Sketch.Text: expected {label} input field on screen"));
+    let b = field.bounds.expect("field bounds");
+    let x = b[0] + 16_i16.min(b[2] / 2);
+    world.click_at([x, b[1] + b[3] / 2]).expect("click field");
+    ops::press_ctrl(world, 'a');
+    ops::type_value(world, value);
+    ops::tap_key(world, "Tab");
+}
+
+fn click_panel_button(world: &mut BddWorld, label: &str) {
+    let nodes = world.query_widgets().expect("query widgets");
+    let button = nodes
+        .iter()
+        .rev()
+        .find(|n| {
+            n.name.eq_ignore_ascii_case(label)
+                && n.role.eq_ignore_ascii_case("button")
+                && n.bounds.is_some()
+        })
+        .unwrap_or_else(|| panic!("Sketch.Text: expected {label} button on screen"));
+    let b = button.bounds.expect("button bounds");
+    world
+        .click_at([b[0] + b[2] / 2, b[1] + b[3] / 2])
+        .expect("click panel button");
+}
+
 #[given(
     "the user starts Geometry Text on the upper arc, enters a, sets Start Angle to 30, leaves Stretch at 100, and clicks Update"
 )]
 fn setup_arc_angle30_stretch100_pos2(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    crate::steps::sketch::pick::look_at_sketch(world);
+    ops::invoke_command(world, "Sketch.Text");
+    set_panel_field(world, "Text", "a");
+    set_panel_field(world, "Start Angle", "30 deg");
+    crate::steps::sketch::pick::click(world, crate::steps::sketch::pick::Target::Empty);
+    click_panel_button(world, "Update");
+    crate::wait::wait_for(std::time::Duration::from_secs(3), || {
+        ops::active_sketch_entities(world)
+            .iter()
+            .any(|e| e.kind == "text")
+            .then_some(())
+    })
+    .expect("Sketch.Text Update should create a text entity");
 }
 
 #[given("the arc text is applied with angle 30 and Stretch 100")]
 fn verify_arc_angle30_stretch100(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    assertions::assert_sketch_kind(world, "text", 1);
 }
 
 #[when("the user replace Stretch with zero and press Tab")]
 fn replace_stretch_with_zero_and_tab(world: &mut BddWorld) {
-    ops::tap_key(world, "Tab");
+    if world
+        .query_widgets()
+        .is_ok_and(|nodes| crate::a11y::find_widget_by_name(&nodes, "Stretch").is_some())
+    {
+        set_panel_field(world, "Stretch", "0");
+    } else {
+        ops::tap_key(world, "Tab");
+    }
 }
 
 #[then("a warning states that the expression evaluates out of the expected range")]
@@ -135,17 +198,23 @@ fn verify_stretch_warning_modal(world: &mut BddWorld) {
 
 #[when("the user acknowledge the warning and correct the selected zero to 1")]
 fn acknowledge_stretch_warning_and_type_1(world: &mut BddWorld) {
-    ops::add_text(world, "Label", "5 mm");
+    if world
+        .query_widgets()
+        .is_ok_and(|nodes| crate::a11y::find_widget_by_name(&nodes, "Stretch").is_some())
+    {
+        set_panel_field(world, "Stretch", "1");
+    }
 }
 
 #[when("the user Cancel without Update")]
 fn cancel_without_update(world: &mut BddWorld) {
-    ops::add_text(world, "Label", "5 mm");
+    ops::close_text_panel(world);
 }
 
 #[when("the user reopen the arc text")]
 fn reopen_arc_text(world: &mut BddWorld) {
-    ops::add_text(world, "Label", "5 mm");
+    ops::select_first_sketch_entity(world);
+    ops::invoke_command(world, "Sketch.Text");
 }
 
 #[then("Start Angle displays 30.00 degrees and Stretch displays 100")]
