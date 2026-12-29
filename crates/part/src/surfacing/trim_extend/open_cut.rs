@@ -138,17 +138,15 @@ fn snap_to_uv_boundary(
     let tol = crate::tolerances::SINGULARITY_TOL;
     let (du, dv) = ((u1 - u0).max(tol), (v1 - v0).max(tol));
     let (u, v) = (pt[0].clamp(u0, u1), pt[1].clamp(v0, v1));
-    let candidates = [
+    let [bottom, others @ ..] = [
         ((v - v0).abs(), [u, v0], (u - u0) / du),
         ((u1 - u).abs(), [u1, v], 1.0 + (v - v0) / dv),
         ((v1 - v).abs(), [u, v1], 2.0 + (u1 - u) / du),
         ((u - u0).abs(), [u0, v], 3.0 + (v1 - v) / dv),
     ];
-    let best = candidates
-        .into_iter()
-        .reduce(|a, b| if b.0 < a.0 { b } else { a })
-        .expect("4");
-    (best.1, best.2.rem_euclid(4.0))
+    let nearest = |a: (f64, _, _), b: (f64, _, _)| if b.0 < a.0 { b } else { a };
+    let (_, place, along) = others.into_iter().fold(bottom, nearest);
+    (place, along.rem_euclid(4.0))
 }
 
 /// Append all rectangle corners encountered while walking CCW along the UV boundary strictly

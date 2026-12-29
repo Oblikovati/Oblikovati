@@ -99,8 +99,11 @@ pub(crate) fn clip_uv_polygon_to_domain(
     out
 }
 
-fn pop_closing_dup(out: &mut Vec<[f64; 2]>) {
-    if out.len() >= 2 && hypot2(out[0], *out.last().expect("non-empty")) <= DEDUP_TOL {
+/// Remove the last vertex of a polygon when it repeats the first one.
+pub(super) fn pop_closing_dup(out: &mut Vec<[f64; 2]>) {
+    if let [first, .., last] = out.as_slice()
+        && hypot2(*first, *last) <= DEDUP_TOL
+    {
         out.pop();
     }
 }
@@ -224,7 +227,7 @@ pub(super) fn is_closed_uv_curve(pts: &[[f64; 2]], patch: &NurbsSurfacePatch) ->
         .hypot(v1 - v0)
         .max(crate::tolerances::DIRECTION_TOL);
     let tol = (1e-3 * diag).max(1e-4);
-    pts.len() >= 4 && hypot2(pts[0], *pts.last().expect("non-empty")) <= tol
+    matches!(pts, [first, _, .., _, last] if hypot2(*first, *last) <= tol)
 }
 
 fn nearest_idx(pts: &[[f64; 2]], target: [f64; 2]) -> usize {

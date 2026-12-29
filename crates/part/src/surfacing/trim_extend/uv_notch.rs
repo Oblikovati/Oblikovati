@@ -3,7 +3,7 @@
 
 use super::cos::hypot2;
 use super::trim::signed_area_2d;
-use super::uv_poly::{DEDUP_TOL, point_in_polygon, push_dedup};
+use super::uv_poly::{point_in_polygon, pop_closing_dup, push_dedup};
 
 const ON_SEG_TOL: f64 = 1e-7;
 const SNAP_TOL: f64 = 1e-6;
@@ -92,9 +92,7 @@ fn split_polygon_against(subject: &[[f64; 2]], other: &[[f64; 2]]) -> Vec<[f64; 
             );
         }
     }
-    if out.len() >= 2 && hypot2(out[0], *out.last().expect("non-empty")) <= DEDUP_TOL {
-        out.pop();
-    }
+    pop_closing_dup(&mut out);
     out
 }
 
@@ -238,14 +236,8 @@ fn trace_single_ccw_loop(
         };
         curr_e = ne;
     }
-    trim_closing_vertex(&mut poly);
+    pop_closing_dup(&mut poly);
     (poly.len() >= 3 && signed_area_2d(&poly) > AREA_TOL).then_some(poly)
-}
-
-fn trim_closing_vertex(poly: &mut Vec<[f64; 2]>) {
-    if poly.len() >= 2 && hypot2(poly[0], *poly.last().expect("non-empty")) <= DEDUP_TOL {
-        poly.pop();
-    }
 }
 
 fn pick_next_ccw_edge(

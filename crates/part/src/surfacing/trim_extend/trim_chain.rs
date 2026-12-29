@@ -13,8 +13,8 @@ use super::trim_3d::{trim_surface_by_3d_curve, trim_surface_by_plane};
 use super::uv_notch::{is_polygon_strictly_inside, subtract_notch_from_outer};
 use super::uv_poly::{
     DEDUP_TOL, bisect_crossing, clip_polygon_convex_or_bbox, filter_holes_inside,
-    insert_cos_bridge, is_closed_uv_curve, is_convex_ccw, natural_uv_polygon, push_dedup,
-    sample_cos_uv, subdivide_polygon,
+    insert_cos_bridge, is_closed_uv_curve, is_convex_ccw, natural_uv_polygon, pop_closing_dup,
+    push_dedup, sample_cos_uv, subdivide_polygon,
 };
 use crate::feature::non_parametric_base::{
     BrepBodyModel, BrepFaceModel, BrepLoopModel, BrepLumpModel, BrepShellModel, BrepSurfaceModel,
@@ -295,9 +295,7 @@ fn extract_loop_uv_polygon(lp: &BrepLoopModel) -> Option<Vec<[f64; 2]>> {
             pts.push(pt);
         }
     }
-    if pts.len() >= 2 && hypot2(pts[0], *pts.last().expect("non-empty")) <= DEDUP_TOL {
-        pts.pop();
-    }
+    pop_closing_dup(&mut pts);
     (pts.len() >= 3).then_some(pts)
 }
 
@@ -392,9 +390,7 @@ fn finish_halfspace_clip(
     {
         insert_cos_bridge(clipped, exit_pt, first_pt, outer, cos_pts);
     }
-    if clipped.len() >= 2 && hypot2(clipped[0], *clipped.last().expect("non-empty")) <= DEDUP_TOL {
-        clipped.pop();
-    }
+    pop_closing_dup(clipped);
 }
 
 fn record_halfspace_crossing<F: Fn([f64; 2]) -> f64>(
