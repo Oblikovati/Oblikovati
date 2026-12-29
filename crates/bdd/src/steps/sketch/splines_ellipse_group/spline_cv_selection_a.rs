@@ -48,11 +48,11 @@ fn select_interior_cv_vertex(world: &mut BddWorld) {
 )]
 fn open_spline_horizontal_ellipse_fixture(world: &mut BddWorld) {
     ellipse_fixture::open(world, "horizontal-selection-candidate");
-    spline_draw::start_cv_and_click(
+    common::add_spline(
         world,
+        "controlSpline",
         &[[-30.0, -30.0], [-20.0, -15.0], [0.0, -15.0], [10.0, -30.0]],
     );
-    spline_draw::accept_ok(world);
     rect_tool::leave(world);
     pick::look_at_sketch(world);
 }

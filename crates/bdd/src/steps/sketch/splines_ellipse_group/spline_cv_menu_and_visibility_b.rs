@@ -14,7 +14,8 @@ fn polygon_and_markers_return(world: &mut BddWorld) {
 
 #[then("Geometry Properties opens with Default line color, type and weight")]
 fn geom_props_defaults(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Default"]);
 }
 
 #[then("Scale is unchecked with its 1.00 field disabled")]

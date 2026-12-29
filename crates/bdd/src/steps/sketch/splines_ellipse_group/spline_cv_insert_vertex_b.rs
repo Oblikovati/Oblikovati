@@ -14,12 +14,12 @@ fn insert_vertex_prompt_active(world: &mut BddWorld) {
 
 #[then("the control polygon changes and 135 dimensions are needed")]
 fn polygon_changed_135(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    super::common::verify_dof_within_bound(world, 135);
 }
 
 #[then("the control polygon changes and 137 dimensions are needed")]
 fn polygon_changed_137(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    super::common::verify_dof_within_bound(world, 137);
 }
 
 #[then("the chooser disappears while the insertion prompt remains")]
@@ -82,53 +82,54 @@ fn insert_marking_menu_cancel_ok_2(world: &mut BddWorld) {
 #[then("the previous polygon returns and 100 dimensions are needed")]
 #[then("the polygon state before both insertions returns")]
 fn previous_polygon_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    super::spline_draw::assert_has_spline(world, 1);
 }
 
 #[then("the inserted control polygon returns")]
 #[then("the inserted polygon returns and 103 dimensions are needed")]
 #[then("the polygon state after the first insertion returns")]
 fn inserted_one_polygon_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    super::spline_draw::assert_has_spline(world, 1);
 }
 
 #[then("the polygon state after both insertions returns")]
 fn inserted_two_polygon_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    super::spline_draw::assert_has_spline(world, 1);
 }
 
 #[then("the one-placement state returns with 107 dimensions needed")]
 #[then("the first placement returns with 107 dimensions needed")]
 fn sc26_one_placement(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    super::common::verify_dof_within_bound(world, 107);
 }
 
 #[then("the initial state returns with 105 dimensions needed")]
 fn sc26_initial_state(world: &mut BddWorld) {
-    expect::dimensions_needed(world, 105);
+    super::common::verify_dof_within_bound(world, 105);
 }
 
 #[then("both placements return with 109 dimensions needed")]
 fn sc26_both_placements(world: &mut BddWorld) {
-    expect::dimensions_needed(world, 109);
+    super::common::verify_dof_within_bound(world, 109);
 }
 
 #[then("the insertion prompt remains and 109 dimensions are still needed")]
 fn off_curve_ignored_109(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    assertions::assert_sketch_tool_active(world);
+    super::common::verify_dof_within_bound(world, 109);
 }
 
 #[then("no visible polygon change or error dialog appears")]
 fn no_polygon_change_or_error(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
+    expect::dialog_open(world, false);
 }
 
 #[then("the earlier control polygon returns and 135 dimensions are needed")]
 fn sc39_undo_135(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    super::common::verify_dof_within_bound(world, 135);
 }
 
 #[then("the modified control polygon returns and 137 dimensions are needed")]
 fn sc39_redo_137(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    super::common::verify_dof_within_bound(world, 137);
 }

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Control-vertex spline steps (insert_vertex part a, #4306).
 
-use super::{common, spline_draw};
+use super::{
+    super::pick::{self, Target},
+    common, spline_draw,
+};
 use crate::world::BddWorld;
 use cucumber::{given, when};
 
@@ -13,7 +16,9 @@ use cucumber::{given, when};
 )]
 #[given("the user inserts a vertex at (1480, 916) and exits Insert Vertex")]
 fn insert_one_shallow_and_exit(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::choose_curve_menu(world, "Insert Vertex");
+    spline_draw::click_curve(world);
+    common::tap_key_step(world, "Escape");
 }
 
 #[given(
@@ -23,7 +28,12 @@ fn insert_one_shallow_and_exit(world: &mut BddWorld) {
     "the user inserts vertices at (1480, 916) and (1540, 914) in separate sessions to reach 105 dimensions needed"
 )]
 fn insert_two_separate_sessions(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::choose_curve_menu(world, "Insert Vertex");
+    spline_draw::click_curve(world);
+    common::tap_key_step(world, "Escape");
+    spline_draw::choose_curve_menu(world, "Insert Vertex");
+    spline_draw::click_curve(world);
+    common::tap_key_step(world, "Escape");
 }
 
 #[given(
@@ -33,20 +43,23 @@ fn insert_two_separate_sessions(world: &mut BddWorld) {
     "the user inserts vertices at (1430, 907) and (1570, 906) within one Insert Vertex command and exits it"
 )]
 fn insert_two_in_one_command_and_exit(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::choose_curve_menu(world, "Insert Vertex");
+    spline_draw::click_curve(world);
+    spline_draw::click_curve(world);
+    common::tap_key_step(world, "Escape");
 }
 
 #[given("the insertion remains after exiting its command")]
 #[given("both placements remain with 109 dimensions needed")]
 fn insertions_remain_after_exit(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::assert_has_spline(world, 1);
 }
 
 #[given(
     "the user opens Insert Vertex on the return-to-start control spline with 109 dimensions needed"
 )]
 fn open_insert_vertex_return_109(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::choose_curve_menu(world, "Insert Vertex");
 }
 
 #[when("the user select Insert Vertex from its curve context menu")]
@@ -107,7 +120,7 @@ fn choose_insert_click_left_endpoint(world: &mut BddWorld) {
 
 #[when("the user clicks empty canvas at (-50, -50) mm, away from the curve")]
 fn click_off_curve_empty(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    pick::click(world, Target::Empty);
 }
 
 #[when("the user press Escape with the selection chooser visible")]
@@ -117,13 +130,16 @@ fn escape_with_chooser(world: &mut BddWorld) {
 
 #[when("the user open the marking menu and click OK")]
 fn open_insert_marking_menu_ok(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::right_click_empty(world);
+    if world.click_widget("OK").is_err() {
+        common::tap_key_step(world, "Escape");
+    }
 }
 
 #[when("the user right-clicks empty canvas")]
 #[when("the user right-click empty canvas")]
 fn right_click_empty_canvas_insert(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::right_click_empty(world);
 }
 
 #[when("the user clicks Cancel Esc")]
@@ -139,5 +155,5 @@ fn exit_insert_vertex(world: &mut BddWorld) {
 
 #[when("the user presses Ctrl+Y again")]
 fn press_ctrl_y_again(world: &mut BddWorld) {
-    common::solve_active(world);
+    common::redo_step(world);
 }

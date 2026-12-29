@@ -21,6 +21,7 @@ fn point_sketch1_selected(world: &mut BddWorld) {
 #[when("the user drags from (309, 243) to (320, 180) and releases")]
 fn drag_interior_vertex_no_displacement(world: &mut BddWorld) {
     super::spline_draw::click_middle_point(world);
+    common::tap_key_step(world, "Escape");
 }
 
 #[then("the post-release view does not establish visible vertex displacement or curve reshaping")]
@@ -42,7 +43,7 @@ fn ready_shows_dimensions_needed(world: &mut BddWorld, count: i64) {
 
 #[when("the user right-click the recorded off-curve vertex region")]
 fn right_click_off_curve_vertex(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    super::spline_draw::right_click_middle_point(world);
 }
 
 #[then("a point-style menu shows Center Point and checked Polygon Visibility")]

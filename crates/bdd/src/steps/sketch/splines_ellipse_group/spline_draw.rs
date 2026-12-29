@@ -135,7 +135,7 @@ pub(super) fn curve_pick_cm(world: &BddWorld) -> Place {
         .first()
         .expect("expected at least one spline in active sketch");
     let pts = entity_points_cm(spline);
-    let is_cv = spline.kind.eq_ignore_ascii_case("controlSpline");
+    let is_cv = spline.kind.to_ascii_lowercase().contains("control");
     match pts.as_slice() {
         [p0, p1] => [(p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5],
         [p0, p1, p2, p3, ..] if is_cv => [
