@@ -152,7 +152,7 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         primary_word: "CVSPLINE",
         aliases: &["SPLCV"],
         syntax: "CVSPLINE <p1> <p2> [p3 ...] [Close | Done]",
-        prompt: "Specify spline control vertex",
+        prompt: "Select first point",
         options: &["Close", "Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_ENTITY,

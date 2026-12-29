@@ -11,7 +11,10 @@ use super::{
     tool_recipe::{SketchToolRecipe, ToolPoint},
     tool_request::uses_contract,
 };
-use crate::{sketch::Sketch2D, tolerances::DIRECTION_TOL};
+use crate::{
+    sketch::{Sketch2D, SketchPointInput, can_commit_tangent_arc, has_tangent_arc_start},
+    tolerances::DIRECTION_TOL,
+};
 use oblikovati_command_core::SketchPickCheck;
 use oblikovati_foundation::{Dimension, DomainError, Quantity};
 use oblikovati_parameters::ParameterSheet;
@@ -156,13 +159,47 @@ pub(super) fn check_pick(
     if let Some(check) = check_typed_radius(after, sketch, sheet) {
         return check;
     }
-    if repeats_curve(before, after) || has_no_circle(after, sketch, sheet) {
+    if repeats_curve(before, after)
+        || has_no_circle(after, sketch, sheet)
+        || invalid_tangent_arc_pick(after, sketch, sheet)
+    {
         return SketchPickCheck::Refused {
             field: None,
             reason: None,
         };
     }
     check_sizes(before, after, sketch, sheet)
+}
+
+/// True when a `TangentArc` pick is not a valid curve endpoint (step 0) or cannot form a valid
+/// tangent continuation arc (step 1).
+fn invalid_tangent_arc_pick(
+    after: &SketchToolRecipe,
+    sketch: &Sketch2D,
+    sheet: &ParameterSheet,
+) -> bool {
+    if after.kind != SketchToolKind::TangentArc {
+        return false;
+    }
+    let Ok(points) = after.resolve_points(sketch, sheet) else {
+        return true;
+    };
+    !valid_tangent_arc_points(sketch, &points)
+}
+
+fn valid_tangent_arc_points(sketch: &Sketch2D, points: &[ToolPoint]) -> bool {
+    match points {
+        [first] => first
+            .owned
+            .is_some_and(|start| has_tangent_arc_start(sketch, start)),
+        [first, second] => first.owned.is_some_and(|start| {
+            let end = second
+                .owned
+                .map_or(SketchPointInput::New(second.at), SketchPointInput::Owned);
+            can_commit_tangent_arc(sketch, start, end)
+        }),
+        _ => true,
+    }
 }
 
 /// True when the pick is a curve that the tool has already, and the tool needs different curves.

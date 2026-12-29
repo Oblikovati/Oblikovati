@@ -14,13 +14,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some((_, closed, method)) = self.workspace.selected_fit_spline_state() {
             return fit_spline_curve_rows(closed, method);
         }
+        if let Some((_, polygon_visible)) = self.workspace.selected_cv_spline_state() {
+            return cv_spline_curve_rows(polygon_visible);
+        }
         if let Some((_, _, mode)) = self.workspace.selected_fit_point_handle_state() {
             return fit_point_handle_rows(mode);
         }
         Vec::new()
     }
 
-    /// Built-in 2D interpolation spline context-menu commands.
+    /// Built-in 2D interpolation and control-vertex spline context-menu commands.
     pub(in crate::runtime) fn try_sketch_spline_command(
         &mut self,
         command_id: &str,
@@ -33,6 +36,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.set_spline_fit_method(SPLINE_FIT_SWEET, "Minimum Energy")
             }
             "Sketch.SplineConvertToCV" => self.convert_selected_spline_to_cv().map(|()| true),
+            _ => self.try_sketch_cv_spline_command(command_id),
+        }
+    }
+
+    fn try_sketch_cv_spline_command(&mut self, command_id: &str) -> Result<bool, String> {
+        match command_id {
+            "Sketch.SplineConvertToInterpolation" => self
+                .convert_selected_spline_to_interpolation()
+                .map(|()| true),
+            "Sketch.SplinePolygonVisibility" => self
+                .toggle_selected_cv_spline_polygon_visibility()
+                .map(|()| true),
+            "Sketch.SplineInsertVertex" => {
+                self.status_message = "Select position on spline to insert vertex".into();
+                Ok(true)
+            }
+            "Sketch.SplineCloseLoop" => {
+                self.status_message = "Select sketch geometry to close loop".into();
+                Ok(true)
+            }
             _ => self.try_sketch_spline_handle_command(command_id),
         }
     }
@@ -91,6 +114,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
+    fn convert_selected_spline_to_interpolation(&mut self) -> Result<(), String> {
+        self.workspace
+            .convert_selected_spline_to_interpolation()
+            .map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
+        self.status_message = "Converted spline to interpolation spline".into();
+        Ok(())
+    }
+
+    fn toggle_selected_cv_spline_polygon_visibility(&mut self) -> Result<(), String> {
+        let visible = self
+            .workspace
+            .toggle_selected_cv_spline_polygon_visibility()
+            .map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
+        self.status_message = if visible {
+            "Polygon visibility on".into()
+        } else {
+            "Polygon visibility off".into()
+        };
+        Ok(())
+    }
+
     fn toggle_selected_spline_handle(&mut self) -> Result<(), String> {
         let active = self
             .workspace
@@ -113,6 +159,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = format!("Spline handle: {label}");
         Ok(true)
     }
+}
+
+fn cv_spline_curve_rows(polygon_visible: bool) -> Vec<GuiViewportMenuRow> {
+    vec![
+        row("Insert Vertex", "Sketch.SplineInsertVertex", false),
+        row(
+            "Convert to Interpolation",
+            "Sketch.SplineConvertToInterpolation",
+            false,
+        ),
+        row("Close Loop", "Sketch.SplineCloseLoop", false),
+        row(
+            "Polygon Visibility",
+            "Sketch.SplinePolygonVisibility",
+            polygon_visible,
+        ),
+    ]
 }
 
 fn fit_spline_curve_rows(closed: bool, method: SplineFitMethod) -> Vec<GuiViewportMenuRow> {

@@ -97,3 +97,83 @@ fn a_finished_sketch_that_is_selected_in_the_browser_gets_the_new_frame() {
     let status = rt.status_message();
     assert_eq!(frame["origin"], json!([1.0, 0.0, 0.0]), "{status}");
 }
+
+#[test]
+fn line_context_menu_checks_line_and_autoproject_and_toggles_autoproject() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Line").expect("start Line");
+    let rows = rt.line_rows();
+    let line = rows.iter().find(|r| r.label == "Line").expect("Line row");
+    assert!(line.checked);
+    let auto = rows
+        .iter()
+        .find(|r| r.label == "AutoProject")
+        .expect("AutoProject row");
+    assert!(auto.checked);
+    let close = rows.iter().find(|r| r.label == "Close").expect("Close row");
+    assert!(!close.enabled);
+
+    rt.handle_shell_action(&GuiShellAction::Command("Sketch.ToggleAutoProject"));
+    let rows = rt.line_rows();
+    let auto = rows
+        .iter()
+        .find(|r| r.label == "AutoProject")
+        .expect("AutoProject row");
+    assert!(!auto.checked);
+}
+
+#[test]
+fn region_properties_picks_loop_and_calculates_area() {
+    use super::sketch_tool_input_tests::click;
+    use oblikovati_command_core::PanelControlSpec;
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    for pts in [
+        [[0.0, 0.0], [0.4, 0.0]],
+        [[0.4, 0.0], [0.4, 0.40565]],
+        [[0.4, 0.40565], [0.0, 0.0]],
+    ] {
+        let line = json!({"sketchIndex": 0, "kind": "line", "points": pts});
+        call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
+    }
+    rt.handle_shell_action(&GuiShellAction::Command("Sketch.RegionProperties"));
+    click(&mut rt, [0.3, 0.1]);
+    let spec = rt.active_tool_panel_spec().expect("region panel");
+    let controls: Vec<&PanelControlSpec> = spec.sections.iter().flat_map(|s| &s.controls).collect();
+    assert!(
+        controls
+            .iter()
+            .any(|c| matches!(c, PanelControlSpec::Note { text, .. } if text == "Sketch Loop1")),
+        "expected Sketch Loop1 note in {controls:?}"
+    );
+    assert!(
+        controls.iter().any(|c| matches!(
+            c,
+            PanelControlSpec::Button {
+                id,
+                label,
+                enabled: true
+            } if id == "calculate" && label == "Calculate"
+        )),
+        "expected enabled Calculate button in {controls:?}"
+    );
+    rt.apply_panel_field_change("calculate", PanelValue::Toggle(true));
+    assert!(
+        rt.status_message().contains("8.113"),
+        "expected 8.113 in {}",
+        rt.status_message()
+    );
+}
+
+#[test]
+fn sketch_triad_is_available_during_sketch_move_session() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    assert!(rt.sketch_triad().is_none());
+    rt.handle_shell_action(&GuiShellAction::Command("Sketch.Move"));
+    assert!(
+        rt.sketch_triad().is_some(),
+        "expected coordinate triad during Sketch.Move"
+    );
+}

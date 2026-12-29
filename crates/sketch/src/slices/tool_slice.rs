@@ -115,7 +115,14 @@ impl SketchToolSlice {
     /// ```
     pub fn draws_geometry(&self) -> bool {
         let empty = SketchToolRecipe::from_values(self.kind, &BTreeMap::new());
-        !uses_contract(self.kind) && draws_shape(&empty)
+        !uses_contract(self.kind)
+            && (draws_shape(&empty)
+                || matches!(
+                    self.kind,
+                    SketchToolKind::Spline
+                        | SketchToolKind::SplineControlVertex
+                        | SketchToolKind::TangentArc
+                ))
     }
 
     /// True when a contract method does the work of this tool; see [`Self::contract_request`].

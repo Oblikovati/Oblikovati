@@ -29,6 +29,8 @@ pub(super) enum OpenMenu {
     Line,
     /// The controls of the active Trim, Extend, or Split command.
     Trim,
+    /// The controls of the active 2D Spline creation command.
+    SplineCreate,
     Assembly,
     /// The controls of the component that follows the cursor.
     Placement,
@@ -104,24 +106,37 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn viewport_menu(&self) -> Option<GuiViewportMenu> {
-        let rows = match self.frame.viewport_menu.open? {
+        let open = self.frame.viewport_menu.open?;
+        if let Some(menu) = self.active_tool_menu(open) {
+            return Some(menu);
+        }
+        let rows = match open {
             OpenMenu::Environment(environment) => return self.environment_menu(environment),
             OpenMenu::Measure => self.measure_rows(),
             OpenMenu::Priority if self.marks_take_the_mouse() => self.priority_rows(),
-            OpenMenu::Line if self.line_is_active() => {
-                return Some(self.menu_of(self.line_sectors(), self.line_rows()));
-            }
-            OpenMenu::Trim if self.trim_tool_is_active() => {
-                return Some(self.menu_of(self.trim_sectors(), self.trim_rows()));
-            }
             OpenMenu::Assembly => return self.assembly_menu(),
-            OpenMenu::Placement if self.places_component() => {
-                return Some(self.menu_of(self.placement_sectors(), self.placement_rows()));
-            }
             OpenMenu::Sheet => return self.sheet_menu(),
             _ => Vec::new(),
         };
         (!rows.is_empty()).then(|| self.menu_of(Vec::new(), rows))
+    }
+
+    fn active_tool_menu(&self, open: OpenMenu) -> Option<GuiViewportMenu> {
+        match open {
+            OpenMenu::Line if self.line_is_active() => {
+                Some(self.menu_of(self.line_sectors(), self.line_rows()))
+            }
+            OpenMenu::Trim if self.trim_tool_is_active() => {
+                Some(self.menu_of(self.trim_sectors(), self.trim_rows()))
+            }
+            OpenMenu::SplineCreate if self.spline_tool_is_active() => {
+                Some(self.menu_of(self.trim_sectors(), self.spline_create_rows()))
+            }
+            OpenMenu::Placement if self.places_component() => {
+                Some(self.menu_of(self.placement_sectors(), self.placement_rows()))
+            }
+            _ => None,
+        }
     }
 
     fn sheet_menu(&self) -> Option<GuiViewportMenu> {

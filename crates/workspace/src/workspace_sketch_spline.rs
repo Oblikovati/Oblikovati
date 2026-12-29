@@ -117,6 +117,72 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
+    /// Selected 2D control-vertex spline `(spline_id, polygon_visible)`, if a CV spline or one of
+    /// its control vertices is selected.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert_eq!(Workspace::new(MemoryDocumentFiles::default()).selected_cv_spline_state(), None);
+    /// ```
+    pub fn selected_cv_spline_state(&self) -> Option<(u64, bool)> {
+        let sketch = self.edited_geometry()?;
+        self.selected_sketch_entities().into_iter().find_map(|id| {
+            let (spline_id, visible) = sketch.cv_spline_info(SketchEntityId(id))?;
+            Some((spline_id.0, visible))
+        })
+    }
+
+    /// Toggle control-polygon visibility on the selected 2D CV spline as one undo step.
+    ///
+    /// # Errors
+    /// Refuses when no open sketch or no control-vertex spline is selected.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(Workspace::new(MemoryDocumentFiles::default()).toggle_selected_cv_spline_polygon_visibility().is_err());
+    /// ```
+    pub fn toggle_selected_cv_spline_polygon_visibility(&mut self) -> Result<bool, WorkspaceError> {
+        let (spline_id, visible) = self.selected_cv_spline_state().ok_or_else(|| {
+            WorkspaceError::Invalid(
+                "Polygon Visibility: select a control-vertex spline first".into(),
+            )
+        })?;
+        let next = !visible;
+        self.edit_open_spline("Polygon Visibility", |sketches, sketch, _| {
+            let mut geom = clone_sketch(sketches, sketch)?;
+            geom.set_spline_polygon_visible(SketchEntityId(spline_id), next)
+                .map_err(domain_err("Polygon Visibility"))?;
+            replace_sketch(sketches, sketch, geom)
+        })?;
+        Ok(next)
+    }
+
+    /// Convert the selected 2D control-vertex spline to an interpolation spline as one undo step.
+    ///
+    /// # Errors
+    /// Refuses when no open sketch or no control-vertex spline is selected.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(Workspace::new(MemoryDocumentFiles::default()).convert_selected_spline_to_interpolation().is_err());
+    /// ```
+    pub fn convert_selected_spline_to_interpolation(&mut self) -> Result<(), WorkspaceError> {
+        let (spline_id, _) = self.selected_cv_spline_state().ok_or_else(|| {
+            WorkspaceError::Invalid(
+                "Convert to Interpolation: select a control-vertex spline first".into(),
+            )
+        })?;
+        self.edit_open_spline("Convert to Interpolation", |sketches, sketch, _| {
+            let mut geom = clone_sketch(sketches, sketch)?;
+            geom.convert_spline_to_interpolation(SketchEntityId(spline_id))
+                .map_err(domain_err("Convert to Interpolation"))?;
+            replace_sketch(sketches, sketch, geom)
+        })
+    }
+
     /// Activate or deactivate the tangent handle on the selected 2D spline fit point.
     ///
     /// # Errors

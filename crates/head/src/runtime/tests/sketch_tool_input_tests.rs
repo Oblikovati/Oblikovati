@@ -382,3 +382,22 @@ fn printable_keys_without_a_tool_start_command_window_typing() {
     press(&mut rt, &[ViewportPhysicalKey::L]);
     assert_eq!(rt.shell().command_window().input(), "l");
 }
+
+#[test]
+fn tangent_arc_clicks_commit_arc_and_tangent_constraint() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[-1.0, 0.0], [0.0, 0.0]]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
+    rt.start_command("Sketch.Arc.Tangent").expect("tangent arc");
+    click(&mut rt, [0.0, 0.0]);
+    assert_eq!(rt.status_message(), "Select end of arc");
+    click(&mut rt, [0.8937, 0.4595]);
+    assert_eq!(
+        entities(&mut rt, "arc").len(),
+        1,
+        "status={} active={:?}",
+        rt.status_message(),
+        active_tool(&rt)
+    );
+}
