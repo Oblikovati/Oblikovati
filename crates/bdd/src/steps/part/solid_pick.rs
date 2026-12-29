@@ -80,11 +80,25 @@ pub(super) fn zoom_in_on(world: &mut BddWorld, place: Space, notches: i16) {
 
 /// The pixel of a place that is in the view and not below a widget.
 fn free_pixel(world: &BddWorld, place: Space) -> [i16; 2] {
+    first_free(world, &[place])
+}
+
+/// Click the first of the places that no panel hides, for example one of the corners of a block.
+///
+/// # Example
+/// `solid_pick::click_first_free(world, &[[0.0; 3], [1.0, 0.0, 0.0]])`
+pub(super) fn click_first_free(world: &mut BddWorld, places: &[Space]) {
+    let at = first_free(world, places);
+    world.click_at(at).expect("click the place");
+}
+
+fn first_free(world: &BddWorld, places: &[Space]) -> [i16; 2] {
     let covered = covered_areas(world);
-    let pixel = view_camera(world).pixel(place);
-    let free = pixel.filter(|at| is_free(*at, &covered));
-    let at = free.unwrap_or_else(|| {
-        panic!("place {place:?} at {pixel:?}: expected in the view and free of widgets")
+    let camera = view_camera(world);
+    let pixels: Vec<_> = places.iter().map(|place| camera.pixel(*place)).collect();
+    let mut seen = pixels.iter().flatten();
+    let at = seen.find(|at| is_free(**at, &covered)).unwrap_or_else(|| {
+        panic!("places {places:?} at {pixels:?}: expected one in the view and free of widgets")
     });
     at.map(|value| value.round() as i16)
 }
@@ -266,6 +280,18 @@ fn middle(places: &[Space]) -> Space {
 /// `solid_pick::face_middle(world, 0, &disc.key)[1]`
 pub(super) fn face_middle(world: &BddWorld, body: usize, key: &str) -> Space {
     middle(&face_places(world, body, key))
+}
+
+/// The lowest and the highest Z (cm) of a face.
+///
+/// # Example
+/// `let [apex, _] = solid_pick::face_heights(world, 0, &cone);`
+pub(super) fn face_heights(world: &BddWorld, body: usize, key: &str) -> [f64; 2] {
+    let triangles = face_triangles(world, body, key);
+    let heights = triangles.iter().flatten().map(|corner| corner[2]);
+    heights.fold([f64::MAX, f64::MIN], |[low, high], z| {
+        [low.min(z), high.max(z)]
+    })
 }
 
 /// The area of a face (cm2) from its triangles; an open surface has no other measure in the API.

@@ -5,10 +5,11 @@ use crate::{
     steps::{
         expect,
         part::{
-            panel,
-            patterns_work_group::ops::{PlanarFace, model_tree, planar_faces},
+            drawn_part, panel,
+            patterns_work_group::ops::{PlanarFace, body_volume_cm3, model_tree, planar_faces},
             preview_view,
             shared::open_part_fixture,
+            solid_pick,
         },
     },
     world::BddWorld,
@@ -65,6 +66,47 @@ pub(super) fn open_circle_on_block(world: &mut BddWorld) {
     open_part_fixture(world, "fixtures/cad/extrusion/extrusion-base-circle.opd");
     expect::solid_count(world, 1);
     open_with_profile(world);
+}
+
+/// Open Extrude with the only profile of the sketch that the scenario drew last.
+pub(super) fn open_drawn(world: &mut BddWorld) {
+    let sketch = world.sketch.active_sketch_index.expect("a drawn sketch");
+    let name = drawn_part::sketch_info(world, sketch).name;
+    open_with_sketch(world, &name);
+}
+
+/// Click a planar or curved face of the first body for a selection field.
+pub(super) fn pick_face(world: &mut BddWorld, field: &str, key: &str) {
+    panel::press(world, field, "button");
+    solid_pick::click_face(world, 0, key);
+    panel::field_holds(world, field, "1/1");
+}
+
+/// Accept the panel; the part then has one more feature, and each feature is healthy.
+pub(super) fn accept_new(world: &mut BddWorld) {
+    let before = model_tree(world).features.unwrap_or_default().len();
+    panel::accept(world, TITLE);
+    let features = model_tree(world).features.unwrap_or_default();
+    assert_eq!(features.len(), before + 1, "features after the acceptance");
+    all_healthy(world);
+}
+
+/// No feature of the part has a fault.
+pub(super) fn all_healthy(world: &BddWorld) {
+    let features = model_tree(world).features.unwrap_or_default();
+    let is_sick = |health: &str| !matches!(health, "" | "ok");
+    let mut sick = features.iter().filter(|feature| is_sick(&feature.health));
+    let first = sick.next().map(|feature| (&feature.name, &feature.health));
+    assert_eq!(first, None, "features with a fault");
+}
+
+/// The volume of the first body that the last step kept (cm3).
+pub(super) fn volume_before(world: &BddWorld) -> f64 {
+    world.part.last_volume_cm3.expect("the volume before")
+}
+
+pub(super) fn keep_volume(world: &mut BddWorld) {
+    world.part.last_volume_cm3 = Some(body_volume_cm3(world, 0));
 }
 
 pub(super) fn accept(world: &mut BddWorld, feature: &str) {

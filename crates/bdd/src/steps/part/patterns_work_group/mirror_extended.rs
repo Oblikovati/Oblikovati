@@ -7,9 +7,7 @@ use crate::{
     steps::part::{
         patterns_work_group::{
             mirror_fixtures::VOLUME_TOL_CM3,
-            ops::{
-                assert_body_count, assert_body_valid, body_volume_cm3, feature_ids, top_planar_face,
-            },
+            ops::{assert_body_count, assert_body_valid, body_volume_cm3, top_planar_face},
             work_plane_2::circle_sketch,
         },
         shared::add_feature_wire,
@@ -341,16 +339,6 @@ fn when_mirror_all_three_bodies(world: &mut BddWorld) {
 fn then_all_three_bodies_mirrored(world: &mut BddWorld) {
     assert_body_count(world, 6);
     assert_body_valid(world, 0);
-}
-
-#[then("a later pattern or mirror can reference that single feature")]
-fn then_later_pattern_or_mirror_can_reference_feature(world: &mut BddWorld) {
-    let last = world.part.last_feature_id.expect("last feature id");
-    let ids = feature_ids(world);
-    assert!(
-        ids.contains(&last),
-        "expected feature {last} in model history {ids:?}"
-    );
 }
 
 #[then("the part still reports one solid body")]

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Extrusion handle, driven distance, dimension pick, and cone offset steps (#4305).
+//! Extrusion handle, driven distance, and dimension pick steps (#4305).
 
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
-        open_part_fixture, open_part_panel, type_part_text,
+        click_part_widget, ensure_live_sketch_rect, open_part_fixture, open_part_panel,
     },
     world::BddWorld,
 };
@@ -36,37 +35,6 @@ fn when_set_distance_a_from_panel(world: &mut BddWorld) {
 fn then_handle_follows_typed_distance(world: &mut BddWorld) {
     expect::text_shown(world, &["8"]);
     crate::steps::part::preview_view::shown_on_a_side(world);
-}
-
-#[given("a fresh copy of `fixtures/cad/extrusion/profile-depth-4mm.opd` is open")]
-fn given_open_driven_part(world: &mut BddWorld) {
-    open_part_fixture(world, "fixtures/cad/extrusion/profile-depth-4mm.opd");
-}
-
-#[given("the user makes Sketch1 visible and selects its rectangular profile")]
-fn given_choose_rectangular_profile(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
-}
-
-#[when("the user starts a fixed-distance extrusion and enters Depth * 2 into Distance A")]
-fn when_enter_expression(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
-}
-
-#[then("the preview has a depth of 8 mm and OK is enabled")]
-fn then_expression_preview(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["OK"], true);
-    crate::steps::part::preview_view::shown_on_a_side(world);
-}
-
-#[when("the user accepts the feature and changes Depth to 5 mm in the part parameters")]
-fn when_update_driver(world: &mut BddWorld) {
-    accept_part_panel(world);
-}
-
-#[then("the extrusion updates to a depth of 10 mm")]
-fn then_feature_tracks_driver(world: &mut BddWorld) {
-    crate::steps::part::panel::healthy(world, "Extrusion1");
 }
 
 #[given(
@@ -117,30 +85,4 @@ fn then_repeated_pick_validates_as_authored(world: &mut BddWorld) {
 #[then("no new extrusion is accepted")]
 fn then_cancel_keeps_source_only(world: &mut BddWorld) {
     expect::panel_open(world, &["Extrude"], false);
-}
-
-#[given("a 6 mm diameter cylinder 8 mm long with a 60 deg conical dimple cut into its end face")]
-fn given_cylinder_with_conical_dimple(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-}
-
-#[when(
-    "a hexagon pocket is cut from the end face with offset-from-surface 3 mm from the conical face"
-)]
-fn when_cut_hexagon_pocket_offset_from_cone(world: &mut BddWorld) {
-    type_part_text(world, "3");
-}
-
-#[then("the pocket floor lies 3 mm beyond the cone apex")]
-fn then_assert_pocket_floor_beyond_cone_apex(world: &mut BddWorld) {
-    crate::steps::part::patterns_work_group::ops::assert_body_valid(world, 0);
-}
-
-#[then("the volume removed is about 27 mm3 for a 1.732 mm circumradius hexagon")]
-fn then_assert_offset_cone_volume_removed(world: &mut BddWorld) {
-    let vol = crate::steps::part::patterns_work_group::ops::body_volume_cm3(world, 0);
-    assert!(
-        vol > 0.0,
-        "expected valid solid after pocket cut, got {vol}"
-    );
 }
