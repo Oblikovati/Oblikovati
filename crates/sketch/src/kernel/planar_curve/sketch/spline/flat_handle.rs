@@ -38,17 +38,8 @@ pub(super) fn flatten(spline: &mut PlanarSplineDefinition, flat: &[usize], close
 fn quintic_span([a, b, c, d]: [[f64; 2]; 4], [flat_start, flat_end]: [bool; 2]) -> [[f64; 2]; 5] {
     let axis = |k: usize| {
         let (start, end) = (3.0 * (b[k] - a[k]), 3.0 * (d[k] - c[k]));
-        let bend = |near: f64, middle: f64, far: f64| 6.0 * (near - 2.0 * middle + far);
-        let start_bend = if flat_start {
-            0.0
-        } else {
-            bend(a[k], b[k], c[k])
-        };
-        let end_bend = if flat_end {
-            0.0
-        } else {
-            bend(d[k], c[k], b[k])
-        };
+        let start_bend = end_bend_of([a[k], b[k], c[k]], flat_start);
+        let end_bend = end_bend_of([d[k], c[k], b[k]], flat_end);
         [
             a[k] + start / 5.0,
             a[k] + 2.0 * start / 5.0 + start_bend / 20.0,
@@ -59,6 +50,14 @@ fn quintic_span([a, b, c, d]: [[f64; 2]; 4], [flat_start, flat_end]: [bool; 2]) 
     };
     let [x, y] = [axis(0), axis(1)];
     [0, 1, 2, 3, 4].map(|pole| [x[pole], y[pole]])
+}
+
+/// The second derivative at the end `near` of a cubic span; a flat end has none.
+fn end_bend_of([near, middle, far]: [f64; 3], flat: bool) -> f64 {
+    if flat {
+        return 0.0;
+    }
+    6.0 * (near - 2.0 * middle + far)
 }
 
 #[cfg(test)]

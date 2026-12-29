@@ -37,17 +37,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<String, String> {
         self.ensure_part_for_sketch3d(kind)?;
         let spec = self.active_sketch3d_spec_or_default(kind);
-        if kind == Sketch3DPanelKind::Dimension {
-            return self.commit_spatial_dimension(&spec, picks);
+        match kind {
+            Sketch3DPanelKind::Dimension => self.commit_spatial_dimension(&spec, picks),
+            _ => self.commit_panel_batch(kind, &spec, picks, triad_delta),
         }
+    }
+
+    fn commit_panel_batch(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        spec: &PropertyPanelSpec,
+        picks: &Sketch3DPicks<'_>,
+        triad_delta: [f64; 3],
+    ) -> Result<String, String> {
         let label = format!("Commit {}", kind.title());
+        let build = |sid| {
+            build_sketch3d_panel_commands((sid, kind), spec, picks, triad_delta)
+                .map_err(WorkspaceError::Invalid)
+        };
+        let needs_host = needs_host_context_for(kind);
         let replies = self
             .workspace
-            .commit_sketch3d_batch(&label, needs_host_context_for(kind), |sid| {
-                build_sketch3d_panel_commands((sid, kind), &spec, picks, triad_delta)
-                    .map_err(WorkspaceError::Invalid)
-            })
-            .map_err(|e| e.to_string())?;
+            .commit_sketch3d_batch(&label, needs_host, build);
+        let replies = replies.map_err(|e| e.to_string())?;
         self.maybe_infer_line_coincident(kind, picks, &replies);
         Ok(commit_text(kind, &replies))
     }

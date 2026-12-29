@@ -225,10 +225,15 @@ pub(super) fn dispatch_prepared(
     if is_mutating_part_method(method) {
         commit_part_candidate(ws, id, method, candidate)?;
     }
+    follow_layer_content(ws, id, method);
+    Ok(reply.into_bytes())
+}
+
+/// A body that is now on a reference layer cannot stay selected.
+fn follow_layer_content(ws: &mut WorkspaceState, id: DocumentId, method: &str) {
     if LAYER_CONTENT_METHODS.contains(&method) {
         deselect_reference_bodies(ws, id);
     }
-    Ok(reply.into_bytes())
 }
 
 /// Add the bodies of an exchange file to a copy of the part; a refusal leaves the part as it was.

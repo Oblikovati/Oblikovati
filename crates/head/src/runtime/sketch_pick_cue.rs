@@ -279,13 +279,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn choose_candidate(&mut self, index: usize) -> Result<(), String> {
-        let pick = self.shown_pick().map(|(pick, _)| &pick.items);
-        let count = pick.map_or(0, Vec::len);
-        let item = pick
-            .and_then(|items| items.get(index))
-            .map(|(item, _)| *item);
-        let item = item
-            .ok_or_else(|| format!("sketch candidate {index}: expected a number below {count}"))?;
+        let item = self.candidate_at(index)?;
         if self.spline_insert_is_active() {
             // The point is in the sketch already, thus the list only tells what is there.
             self.set_pick_list_open(false);
@@ -304,6 +298,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
+    fn candidate_at(&self, index: usize) -> Result<PickedItem, String> {
+        let pick = self.shown_pick().map(|(pick, _)| &pick.items);
+        let count = pick.map_or(0, Vec::len);
+        let item = pick.and_then(|items| items.get(index));
+        item.map(|(item, _)| *item)
+            .ok_or_else(|| format!("sketch candidate {index}: expected a number below {count}"))
+    }
+
     /// Put the candidate in the place of the last pick of the active tool.
     fn give_tool_candidate(&mut self, item: PickedItem) -> Result<(), String> {
         let PickedItem::Entity(id) = item else {
@@ -316,17 +318,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.set_pick_list_open(false);
             return Ok(());
         }
+        self.replace_last_tool_pick(id)?;
+        self.set_pick_list_open(false);
+        self.show_sketch_tool_panel();
+        Ok(())
+    }
+
+    fn replace_last_tool_pick(&mut self, id: u64) -> Result<(), String> {
         let mut picks = self.sketch_picks("entities");
         picks.pop();
         picks.push(id.to_string());
         let changed = PanelValue::Selection(picks);
         let step = self.workspace.edit_active_tool_field("entities", changed);
-        if !step.error.is_empty() {
-            return Err(step.error);
-        }
-        self.set_pick_list_open(false);
-        self.show_sketch_tool_panel();
-        Ok(())
+        step.error.is_empty().then_some(()).ok_or(step.error)
     }
 
     fn set_pick_list_open(&mut self, open: bool) {

@@ -32,7 +32,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         match self.sketch_position(position) {
-            Ok((point, radius)) => self.apply_sketch_click(position, point, radius, extend),
+            Ok(place) => self.apply_sketch_click(position, place, extend),
             Err(reason) => self.status_message = reason,
         }
         true
@@ -41,8 +41,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn apply_sketch_click(
         &mut self,
         position: [i32; 2],
-        point: [f64; 2],
-        radius: f64,
+        (point, radius): ([f64; 2], f64),
         extend: bool,
     ) {
         let near = self.workspace.sketch_entities_near(point, radius);

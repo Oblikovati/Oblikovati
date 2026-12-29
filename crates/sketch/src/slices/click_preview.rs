@@ -60,23 +60,29 @@ impl SketchKernelService {
     ) -> Arc<dyn SketchOverlaySampler> {
         let result = preview_result(command, pick, sketch, parameters, session, sketch_id);
         let used = (sketch.clone(), used_preview_entities(command, pick, sketch));
-        let selected = selected.iter().copied().map(SketchEntityId);
-        let selected = selected.collect();
-        let mut lines = held_axes(sketch, relations);
-        lines.extend(
-            parts
-                .iter()
-                .filter_map(|part| sketch.spline_part_line(*part)),
-        );
         Arc::new(SketchClickStrokes {
             plane,
             result,
             used,
-            selected,
-            lines,
+            selected: selected.iter().copied().map(SketchEntityId).collect(),
+            lines: selected_lines(sketch, relations, parts),
             handle_ends: handle_ends(sketch, parts),
         })
     }
+}
+
+/// The axes that the relations hold, and the segments and handles of splines.
+fn selected_lines(
+    sketch: &Sketch2D,
+    relations: &[u64],
+    parts: &[(SketchEntityId, usize)],
+) -> Vec<[[f64; 2]; 2]> {
+    let parts = parts.iter();
+    let parts = parts.filter_map(|part| sketch.spline_part_line(*part));
+    held_axes(sketch, relations)
+        .into_iter()
+        .chain(parts)
+        .collect()
 }
 
 /// A handle has a marker at its two ends, and the segment of a polygon ends at vertices.

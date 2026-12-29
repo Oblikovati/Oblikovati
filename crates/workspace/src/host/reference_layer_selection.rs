@@ -45,10 +45,7 @@ fn selection_texts(
     let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
     let keys = evaluated.live_body_keys();
     let keys = keys.map_err(|cause| Error(cause.to_string()))?;
-    let reply = dispatch_prepared(ws, METHOD_MODEL_REFERENCE_KEYS, b"{}", |_| ())?;
-    let topology: ReferenceKeysResult =
-        serde_json::from_slice(&reply).map_err(|cause| Error(cause.to_string()))?;
-    let bodies = topology.bodies.unwrap_or_default();
+    let bodies = body_topology(ws)?;
     let mut texts = BTreeSet::new();
     for (index, (key, body)) in keys.iter().zip(&bodies).enumerate() {
         let key = hex_key(key).to_ascii_lowercase();
@@ -58,6 +55,13 @@ fn selection_texts(
         }
     }
     Ok(texts)
+}
+
+fn body_topology(ws: &mut WorkspaceState) -> Result<Vec<BodyTopology>, Error> {
+    let reply = dispatch_prepared(ws, METHOD_MODEL_REFERENCE_KEYS, b"{}", |_| ())?;
+    let topology: ReferenceKeysResult =
+        serde_json::from_slice(&reply).map_err(|cause| Error(cause.to_string()))?;
+    Ok(topology.bodies.unwrap_or_default())
 }
 
 fn boundary_texts(body: &BodyTopology) -> impl Iterator<Item = String> + '_ {

@@ -171,16 +171,14 @@ impl<F: DocumentFiles> Workspace<F> {
         let pick = cursor.map(|(point, radius)| self.sketch_pick_at(point, radius));
         let strong = self.marked_sketch_entities(sketch, marked);
         let relations = self.selected_sketch_constraints();
-        let parts = self.selected_spline_parts();
+        let selected: SelectedItems<'_> = (&strong, &relations, &self.selected_spline_parts());
         let meta = ((sketch, plane), params, (&session, sketch_id.0));
-        Some(run_preview_click(
-            cmd,
-            pick.as_ref(),
-            (&strong, &relations, &parts),
-            meta,
-        ))
+        Some(run_preview_click(cmd, pick.as_ref(), selected, meta))
     }
 }
+
+/// The entities, the relations and the parts of splines that are selected.
+type SelectedItems<'a> = (&'a [u64], &'a [u64], &'a [SplinePart]);
 
 type PreviewMeta<'a> = (
     (&'a Sketch2D, SketchRenderPlane),
@@ -194,7 +192,7 @@ fn run_preview_click(
         &std::collections::BTreeMap<String, oblikovati_command_core::PanelValue>,
     )>,
     pick: Option<&ToolPick>,
-    selected: (&[u64], &[u64], &[SplinePart]),
+    selected: SelectedItems<'_>,
     (sketch_plane, params, session): PreviewMeta<'_>,
 ) -> Arc<dyn SketchOverlaySampler> {
     SketchKernelService::preview_click(cmd, pick, selected, sketch_plane, params, session)

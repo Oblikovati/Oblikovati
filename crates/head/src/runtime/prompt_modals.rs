@@ -342,15 +342,11 @@ pub(super) fn constraint_dialog_kind_for_error(message: &str) -> Option<GuiConst
     if is_smooth_constraint_failure(&lower) || is_slot_creation_failure(&lower) {
         return Some(GuiConstraintDialogKind::FailedToCreate);
     }
-    if lower.contains("already exists")
-        || (lower.contains("duplicate") && lower.contains("constraint"))
-    {
+    let tells = |cause: &str| lower.contains(cause) && lower.contains("constraint");
+    if lower.contains("already exists") || tells("duplicate") {
         return Some(GuiConstraintDialogKind::AlreadyExists);
     }
-    if lower.contains("over-constrain")
-        || lower.contains("overconstrain")
-        || (lower.contains("conflict") && lower.contains("constraint"))
-    {
+    if lower.contains("over-constrain") || lower.contains("overconstrain") || tells("conflict") {
         return Some(GuiConstraintDialogKind::OverConstrained);
     }
     None

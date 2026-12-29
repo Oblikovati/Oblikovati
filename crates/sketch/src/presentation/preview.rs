@@ -45,10 +45,7 @@ impl SketchOverlaySampler for SketchClickStrokes {
         };
         let mut batch = SketchRenderBatch::default();
         self.append_groups(&mut batch, options, palette)?;
-        let lines = self.lines.iter();
-        let lines = lines.map(|line| SketchDisplayPrimitive::Curve(line.to_vec()));
-        let ends = self.handle_ends.iter().copied();
-        let marks = lines.chain(ends.map(SketchDisplayPrimitive::Point));
+        let marks = self.selected_marks();
         batch
             .items
             .extend(marks.map(|mark| self.selected_mark(mark, palette)));
@@ -57,6 +54,13 @@ impl SketchOverlaySampler for SketchClickStrokes {
 }
 
 impl SketchClickStrokes {
+    fn selected_marks(&self) -> impl Iterator<Item = SketchDisplayPrimitive> + '_ {
+        let lines = self.lines.iter();
+        let lines = lines.map(|line| SketchDisplayPrimitive::Curve(line.to_vec()));
+        let ends = self.handle_ends.iter().copied();
+        lines.chain(ends.map(SketchDisplayPrimitive::Point))
+    }
+
     fn append_groups(
         &self,
         batch: &mut SketchRenderBatch,
