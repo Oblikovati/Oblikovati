@@ -2,9 +2,9 @@
 //! Unit tests for Model State and Design View representation browser rows (#4429).
 
 use super::browser_rows_tests::{Probe, open_branch};
-use crate::declarative::browser_representations_dialogs::{
-    PendingNewState, RepresentationUiState, ScaleInputStatus, classify_scale_input,
-    format_annotation_scale,
+use crate::declarative::browser_representations_dialogs::{PendingNewState, RepresentationUiState};
+use crate::declarative::browser_view_options::{
+    ScaleInputStatus, classify_scale_input, format_annotation_scale,
 };
 use crate::declarative::view_models::part_views::{
     GuiModelStateMember, GuiModelStateMembers, GuiPartDesignView, GuiPartDesignViews,
@@ -172,4 +172,54 @@ fn pending_view_and_state_arm_inline_rename_and_optional_activation() {
         ui.inline_rename.as_ref().map(|r| (r.id, r.buffer.as_str())),
         Some((2, "Model State1"))
     );
+}
+
+fn view_option(option: GuiPartViewOption) -> GuiBrowserChoice {
+    GuiBrowserChoice::SetPartViewOption { id: 1, option }
+}
+
+/// Open a menu below the menu of the Primary view, and press one of its rows.
+fn choose_below(probe: &mut Probe, menu: &str, item: &str) -> Vec<GuiShellAction> {
+    probe.choose("Primary", menu);
+    probe.press(item, GuiPointerButton::Left)
+}
+
+/// The rows had a mark, but a press on them asked for nothing (#4429).
+#[test]
+fn the_option_rows_of_a_view_ask_for_the_other_value() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = part_probe();
+    open_branch(&mut probe, "View: Primary");
+    let actions = probe.choose("Primary", "Publish");
+    let hidden = view_option(GuiPartViewOption::Published(false));
+    assert!(asks(&actions, &hidden), "{actions:?}");
+    let actions = choose_below(&mut probe, "Camera View", "Autosave Camera");
+    let kept = view_option(GuiPartViewOption::AutosaveCamera(false));
+    assert!(asks(&actions, &kept), "{actions:?}");
+}
+
+#[test]
+fn a_fixed_annotation_scale_asks_for_its_ratio() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = part_probe();
+    open_branch(&mut probe, "View: Primary");
+    let actions = choose_below(&mut probe, "Annotation Scale", "1:2");
+    let scale = GuiAnnotationScale::Fixed([1, 2]);
+    let wanted = view_option(GuiPartViewOption::AnnotationScale(scale));
+    assert!(asks(&actions, &wanted), "{actions:?}");
+}
+
+#[test]
+fn a_custom_annotation_scale_asks_for_its_ratio_after_ok() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = part_probe();
+    open_branch(&mut probe, "View: Primary");
+    choose_below(&mut probe, "Annotation Scale", "Custom");
+    // The field gets the focus, with its text selected, in the first frames of the dialog.
+    probe.labels();
+    probe.frame(vec![GuiInputEvent::Text("3:2".into())]);
+    let actions = probe.press("OK", GuiPointerButton::Left);
+    let scale = GuiAnnotationScale::Custom([3, 2]);
+    let wanted = view_option(GuiPartViewOption::AnnotationScale(scale));
+    assert!(asks(&actions, &wanted), "{actions:?}");
 }
