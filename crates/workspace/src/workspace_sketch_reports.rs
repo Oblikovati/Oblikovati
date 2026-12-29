@@ -4,13 +4,15 @@
 use crate::{
     selection::{SelectionItem, SelectionKind},
     types::WorkspaceError,
+    workspace::Workspace,
     workspace_sketch_commit::{PanelValues, edited_sketch, sketch_error},
     workspace_sketch_selection::entity_prefix,
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::wire::RegionPropertiesResult;
 use oblikovati_foundation::{Dimension, DocumentId, Quantity, UnitsOfMeasure};
-use oblikovati_sketch::{DocumentSketchId, SketchToolKind, SketchToolSlice};
+use oblikovati_sketch::{DocumentSketchId, SketchKernelService, SketchToolKind, SketchToolSlice};
+use oblikovati_storage::DocumentFiles;
 
 /// The open sketch; `Sketch.EditCoordinateSystem` changes a finished sketch that the user names.
 pub(crate) fn target_sketch(
@@ -69,6 +71,36 @@ pub(crate) fn region_report(
     let unit = units.preferred_name(Dimension::Length);
     let scale = units.to_preferred(Quantity::new(1.0, Dimension::Length));
     Ok(format_region_report(&region, unit, scale))
+}
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// Pick the smallest closed 2D profile region containing or within `radius` (cm) of `point`
+    /// in the edited sketch, and format its region properties report in the document's units.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert_eq!(Workspace::new(MemoryDocumentFiles::default()).pick_sketch_region_report([0.0, 0.0], 0.1), None);
+    /// ```
+    pub fn pick_sketch_region_report(&self, point: [f64; 2], radius: f64) -> Option<String> {
+        let document = self.state.active_document_id()?;
+        let part = self.state.require_part(document).ok()?.document();
+        let sketch = self.edited_geometry()?;
+        let pick = SketchKernelService::pick_profile_at(sketch, point, radius)
+            .ok()
+            .flatten()?;
+        let units = part.parameters().units();
+        let unit = units.preferred_name(Dimension::Length);
+        let scale = units.to_preferred(Quantity::new(1.0, Dimension::Length));
+        let region = RegionPropertiesResult {
+            area: pick.measure.area,
+            perimeter: pick.measure.perimeter,
+            centroid: Some(vec![pick.measure.centroid[0], pick.measure.centroid[1]]),
+            moments_of_inertia: Some(pick.inertia.to_vec()),
+            ..RegionPropertiesResult::default()
+        };
+        Some(format_region_report(&region, unit, scale))
+    }
 }
 
 fn format_region_report(region: &RegionPropertiesResult, unit: &str, scale: f64) -> String {

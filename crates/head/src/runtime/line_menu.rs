@@ -72,10 +72,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn line_rows(&self) -> Vec<GuiViewportMenuRow> {
         let corners = self.sketch_picks("chain").len();
         let has_start = !self.sketch_picks("points").is_empty();
+        let autoproject = !self.frame.sketch_input.autoproject_disabled;
         vec![
+            checked_command_row("Line", LINE, true),
+            checked_command_row("AutoProject", "Sketch.ToggleAutoProject", autoproject),
             row("Restart", GuiLineChoice::Restart, has_start),
             row("Close", GuiLineChoice::Close, has_start && corners > 2),
         ]
+    }
+
+    pub(super) fn try_line_menu_command(&mut self, command_id: &str) -> bool {
+        if command_id != "Sketch.ToggleAutoProject" {
+            return false;
+        }
+        self.frame.sketch_input.autoproject_disabled =
+            !self.frame.sketch_input.autoproject_disabled;
+        let state = if self.frame.sketch_input.autoproject_disabled {
+            "off"
+        } else {
+            "on"
+        };
+        self.status_message = format!("AutoProject {state}");
+        true
     }
 
     pub(super) fn line_choice(&mut self, choice: GuiLineChoice) -> Result<(), String> {
@@ -116,5 +134,12 @@ fn row(label: &str, choice: GuiLineChoice, enabled: bool) -> GuiViewportMenuRow 
     GuiViewportMenuRow {
         enabled,
         ..GuiViewportMenuRow::new(label, GuiShellAction::Line(choice))
+    }
+}
+
+fn checked_command_row(label: &str, command: &'static str, checked: bool) -> GuiViewportMenuRow {
+    GuiViewportMenuRow {
+        checked,
+        ..GuiViewportMenuRow::new(label, GuiShellAction::Command(command))
     }
 }

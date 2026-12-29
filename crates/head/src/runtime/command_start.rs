@@ -108,6 +108,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         };
         self.restart_table_panel();
+        let spec = self.active_tool_panel_spec().unwrap_or(spec);
         self.activate_repl_panel(spec);
         self.start_with_presets();
         self.prepare_sketch_tool(command_id);
@@ -120,7 +121,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err(res.error);
         }
         self.dismiss_all_domain_panels(false);
-        if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+        if let Some(spec) = self.active_tool_panel_spec() {
             self.open_tool_panel(spec);
         } else {
             self.shell.close_property_panel();
