@@ -70,7 +70,6 @@ fn then_audit_group_41(world: &mut BddWorld, step: &Step) {
     the output is the same offset curve|\
     the panel shows the same sections|\
     the parameter of its first blend point is 0 and the parameter of its last blend point is 1|\
-    the patch has two trim stages|\
     the patch still has two trim stages|\
     the path array lists two groups of copies, one for each curve|\
     the picked input is the same curve\
@@ -121,7 +120,6 @@ fn then_audit_group_43(world: &mut BddWorld, step: &Step) {
     the result has no closeout surface|\
     the result is a curve-on-surface on the same patch|\
     the result is one group that holds the projected curves|\
-    the result of the first stage is kept with the patch|\
     the result still runs from the start of the original to the new crossing|\
     the retopo feature lists no projection target\
     )$")]
@@ -203,7 +201,6 @@ fn then_audit_group_47(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     the surface reports an identity transform|\
-    the surface reports one trim stage|\
     the surface still has no construction history|\
     the surface still shows its reversed visual orientation|\
     the surface still shows the contour line of that plane|\

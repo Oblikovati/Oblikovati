@@ -7,7 +7,6 @@ use super::super::domain_checks::{
 };
 use super::super::eval::blackbox::ensure_surface_patch;
 use super::super::ops::fillet::{add_live_surface_fillet, create_perpendicular_fillet_sets};
-use super::super::ops::plane_pick_trim::create_double_trimmed_surface;
 use super::actions::{create_adjacent_stitch_patches, create_chord_and_uniform_curves};
 use super::checks::remember_quadrant;
 use super::collections::{
@@ -65,7 +64,6 @@ fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
     a panel gap built with the primary range from 0\\.2 to 0\\.8 and the secondary range from 0 to 1|\
     a patch trimmed along one curve-on-surface that also carries a second curve-on-surface no trim uses|\
     a patch trimmed in two stages with one region pin in each stage|\
-    a patch trimmed once along a curve-on-surface|\
     a patch with a closed curve-on-surface that no trim uses|\
     a patch with a closed curve-on-surface, trimmed by a region pin placed inside the curve|\
     a patch with one hidden curve-on-surface and one curve-on-surface used by a trim|\
@@ -163,7 +161,6 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface offset by 5 mm with Offset Mode Explicit, Edge Accuracy on, Both Sides on and Keep Continuity G2|\
     a surface rebuilt with Rebuild Type Non-rational, Tolerance 0\\.5, Continuity Angle 0\\.2 and Max Deviation on, with history|\
     a surface that has been rotated and scaled|\
-    a surface trimmed twice in sequence, which reports two trim stages|\
     a surface whose geometric orientation was reversed with this tool|\
     a surface whose local-axis angles are \"10 20 30\"|\
     a surface whose rotate pivot is at \"7 8 9\" and whose scale pivot is at \"11 12 13\"|\
@@ -171,11 +168,7 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface with a Contour evaluation whose plane origin is 50 40 15 mm and whose plane normal is 0 0 1|\
     a surface with a curvature evaluation in its construction history\
     )$")]
-fn given_audit_group_24(world: &mut BddWorld, step: &Step) {
-    if step.value == "a surface trimmed twice in sequence, which reports two trim stages" {
-        create_double_trimmed_surface(world);
-        return;
-    }
+fn given_audit_group_24(world: &mut BddWorld) {
     ensure_surface_patch(world, "AuditSrf24");
 }
 

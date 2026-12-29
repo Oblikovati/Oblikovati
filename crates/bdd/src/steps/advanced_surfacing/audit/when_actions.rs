@@ -8,7 +8,7 @@ use super::super::{
     },
     eval::blackbox::{ensure_cv_curve, ensure_surface_patch},
     ops::fillet::add_live_surface_fillet,
-    ops::plane_pick_trim::untrim_with_stages_last,
+    ops::trim_stages::when_untrim_with_stages_last,
     shared::ensure_part_doc,
 };
 use super::actions::{
@@ -281,7 +281,7 @@ fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
         == "I save the document, close it, open it again and untrim with Untrim Stages Last"
     {
         save_close_and_reopen_active_part(world);
-        untrim_with_stages_last(world);
+        when_untrim_with_stages_last(world);
         return;
     }
     save_close_and_reopen_active_part(world);
@@ -398,7 +398,6 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     I switch the chordal mode from Chordal distance to Tangent length|\
     I template it and then make it normal again|\
     I tick Lock Tangent CV Row|\
-    I trim it again along a second curve-on-surface|\
     I trim the body along those curves with the divide choice|\
     I trim the curve by the cutting curve and keep the part from its start to the crossing|\
     I trim the patch along that curve|\

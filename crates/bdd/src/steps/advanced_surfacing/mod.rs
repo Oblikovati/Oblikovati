@@ -27,3 +27,4 @@ mod subd_mesh;
 mod subd_mesh_ext;
 mod surfaces_ext;
 mod transform;
+mod visible_region;
