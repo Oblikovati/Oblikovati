@@ -100,6 +100,7 @@ mod sketch_report_tests;
 pub(super) mod sketch_tool_input_tests;
 mod sketch_typed_size_tests;
 mod slow_frame_click_tests;
+mod spatial_delete_tests;
 mod spatial_mark_tests;
 mod spatial_relation_tests;
 mod spatial_sketch_tests;

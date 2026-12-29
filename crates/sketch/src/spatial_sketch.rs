@@ -105,6 +105,9 @@ mod split;
 #[path = "spatial_sketch_remove_relations.rs"]
 mod remove_relations;
 
+#[path = "spatial_sketch_delete_entities.rs"]
+pub(crate) mod delete_entities;
+
 #[path = "spatial_sketch_trim.rs"]
 mod trim;
 

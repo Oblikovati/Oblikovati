@@ -3,7 +3,9 @@
 
 use super::*;
 use crate::{
-    spatial_sketch::{SpatialSketchLine, SpatialSketchPoint, SpatialSketchRecipe},
+    spatial_sketch::{
+        SpatialSketchLine, SpatialSketchPoint, SpatialSketchRecipe, delete_entities::drop_entities,
+    },
     tolerances::PARAMETRIC_TOL,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -56,7 +58,8 @@ fn run_copy_op(
 }
 
 fn run_delete_op(recipe: &mut SpatialSketchRecipe, selection: &[u64]) -> Result<Vec<u64>, Error> {
-    delete_selection(recipe, selection);
+    let gone = selection.iter().copied().map(SketchEntityId).collect();
+    drop_entities(recipe, &gone);
     Ok(Vec::new())
 }
 
@@ -307,78 +310,6 @@ fn rodrigues_rotate(p: [f64; 3], c: [f64; 3], k: [f64; 3], theta: f64) -> [f64; 
         c[1] + v[1] * ct + cross[1] * st + k[1] * dot * (1.0 - ct),
         c[2] + v[2] * ct + cross[2] * st + k[2] * dot * (1.0 - ct),
     ]
-}
-
-fn delete_selection(recipe: &mut SpatialSketchRecipe, selection: &[u64]) {
-    let sel: BTreeSet<SketchEntityId> = selection.iter().map(|&id| SketchEntityId(id)).collect();
-    recipe.lines.retain(|l| {
-        !sel.contains(&l.id) && !sel.contains(&l.endpoints[0]) && !sel.contains(&l.endpoints[1])
-    });
-    recipe.arcs.retain(|a| {
-        !sel.contains(&a.id)
-            && !sel.contains(&a.center)
-            && !sel.contains(&a.start)
-            && !sel.contains(&a.end)
-    });
-    recipe
-        .splines
-        .retain(|s| !sel.contains(&s.id) && !s.control_vertices.iter().any(|v| sel.contains(v)));
-    recipe.circles.retain(|c| !sel.contains(&c.id));
-    recipe.helices.retain(|h| !sel.contains(&h.id));
-    recipe.equation_curves.retain(|e| !sel.contains(&e.id));
-    recipe.points.retain(|p| !sel.contains(&p.id));
-    retain_valid_constraints(recipe, &sel);
-}
-
-fn retain_valid_constraints(recipe: &mut SpatialSketchRecipe, sel: &BTreeSet<SketchEntityId>) {
-    retain_basic_constraints(recipe, sel);
-    retain_pair_constraints(recipe, sel);
-    retain_valid_dimensions(recipe, sel);
-}
-
-fn retain_valid_dimensions(recipe: &mut SpatialSketchRecipe, sel: &BTreeSet<SketchEntityId>) {
-    use crate::spatial_sketch::SpatialSketchDimensionKind as K;
-    recipe.dimensions.retain(|d| match d.kind {
-        K::Length { line } => !sel.contains(&line),
-        K::Radius { arc } => !sel.contains(&arc),
-        K::Angle {
-            first_line,
-            second_line,
-        } => !sel.contains(&first_line) && !sel.contains(&second_line),
-    });
-}
-
-fn retain_basic_constraints(recipe: &mut SpatialSketchRecipe, sel: &BTreeSet<SketchEntityId>) {
-    recipe
-        .constraints
-        .retain(|c| !sel.contains(&c.point) && !sel.contains(&c.curve));
-    recipe.axis_constraints.retain(|c| !sel.contains(&c.line));
-    recipe.fix_constraints.retain(|c| !sel.contains(&c.entity));
-    recipe
-        .colinear_constraints
-        .retain(|c| !sel.contains(&c.first_line) && !sel.contains(&c.second_line));
-    recipe
-        .equal_constraints
-        .retain(|c| !sel.contains(&c.first_entity) && !sel.contains(&c.second_entity));
-}
-
-fn retain_pair_constraints(recipe: &mut SpatialSketchRecipe, sel: &BTreeSet<SketchEntityId>) {
-    recipe
-        .parallel_constraints
-        .retain(|c| !sel.contains(&c.first_line) && !sel.contains(&c.second_line));
-    recipe
-        .perpendicular_constraints
-        .retain(|c| !sel.contains(&c.first_line) && !sel.contains(&c.second_line));
-    recipe
-        .tangent_constraints
-        .retain(|c| !sel.contains(&c.spline) && !sel.contains(&c.connected_curve));
-    recipe
-        .smooth_constraints
-        .retain(|c| !sel.contains(&c.spline) && !sel.contains(&c.connected_curve));
-    recipe
-        .on_face_constraints
-        .retain(|c| !sel.contains(&c.point));
-    recipe.spline_handles.retain(|h| !sel.contains(&h.spline));
 }
 
 fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {

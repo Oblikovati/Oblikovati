@@ -107,7 +107,7 @@ impl<F: DocumentFiles> Workspace<F> {
         sketches
             .visible_planar_curves_at(line, |at| ray_aperture_distance(line, aperture, at))
             .into_iter()
-            .map(|(sid, name, eid)| (format!("sketch:{}:entity:{eid}", sid.0), name))
+            .map(|(sid, name, eid)| (format!("sketch:{}/entity/{eid}", sid.0), name))
             .collect()
     }
 
