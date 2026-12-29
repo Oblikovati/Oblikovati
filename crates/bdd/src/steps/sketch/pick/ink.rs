@@ -43,7 +43,7 @@ fn is_near(color: [u8; 3], wanted: [u8; 3]) -> bool {
 }
 
 /// The color of the active theme for selected sketch geometry.
-fn selection_color(world: &BddWorld) -> [u8; 3] {
+pub(super) fn selection_color(world: &BddWorld) -> [u8; 3] {
     let client = world.client().expect("wire client");
     let theme = client.theme().active().expect("theme.active");
     let colors = theme.colors.unwrap_or_default();

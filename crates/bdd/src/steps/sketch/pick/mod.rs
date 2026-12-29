@@ -14,9 +14,12 @@ mod seed;
 mod shapes;
 #[cfg(test)]
 mod tests;
+mod tint;
 mod view;
 
-pub(super) use chooser::{choose_candidate, chooser_closed, chooser_lists, chooser_open};
+pub(super) use chooser::{
+    candidate_count, choose_candidate, chooser_closed, chooser_lists, chooser_open, cue_is_shown,
+};
 pub(super) use framing::{from_view, look_at_area, look_at_sketch, to_view};
 pub(super) use glyph::{
     click_former_lower_glyph, click_glyph, click_other_horizontal_glyph, click_other_top_glyph,
@@ -28,6 +31,7 @@ pub(super) use seed::{
     seed_separate_line,
 };
 pub(super) use shapes::Side;
+pub(super) use tint::{has_selection_tint, note_background};
 
 use super::{shared::active_sketch_index, shared_asserts::active_sketch_entities};
 use crate::{a11y::A11yNode, world::BddWorld};

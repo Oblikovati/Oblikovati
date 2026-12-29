@@ -1,12 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `parallel` (parallel_core_b) Cucumber steps (#4306).
 
-use super::super::{dimensions_group::angle_tool, measure_tool, pick};
-use super::common;
+use super::super::{
+    dimensions_group::{angle_tool, annotation, line_tool},
+    measure_tool, pick,
+};
+use super::{common, parallel_core_a::requests_first_line};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::splines_ellipse_group::ellipse_pick::is_covered;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+
+/// The choices of the application for the notice, in the order of the list.
+const FREQUENCIES: [&str; 4] = [
+    "Always show this message",
+    "Show once per operation",
+    "Suppress for this session",
+    "Suppress permanently",
+];
 
 #[then("their inter-line angle is 0.00 degrees")]
 fn verify_inter_line_angle_zero(world: &mut BddWorld) {
@@ -61,24 +73,20 @@ fn parallel_select_both_related_again(world: &mut BddWorld) {
 
 #[then("the Create Constraint dialog reports that the sketch constraint already exists")]
 fn verify_already_exists_dialog(world: &mut BddWorld) {
-    assertions::assert_sketch_constraints(world, 1);
+    expect::text_shown(
+        world,
+        &["Create Constraint", "Sketch constraint already exists"],
+    );
 }
 
 #[when("the user expand Prompts")]
 fn expand_prompts_in_constraint_dialog(world: &mut BddWorld) {
-    let has_prompts = world
-        .query_widgets()
-        .unwrap_or_default()
-        .iter()
-        .any(|n| n.name == "Prompts >>");
-    if has_prompts {
-        common::click_ui(world, "Prompts >>");
-    }
+    common::click_ui(world, "Prompts >>");
 }
 
 #[then("four message-frequency options are visible")]
 fn four_prompt_options_visible(world: &mut BddWorld) {
-    expect::text_shown(world, &["Always show this message"]);
+    expect::text_shown(world, &FREQUENCIES);
 }
 
 #[then("Always show this message is selected")]
@@ -90,7 +98,7 @@ fn always_show_selected(world: &mut BddWorld) {
     "the other options offer once per operation, suppress for this session and suppress permanently"
 )]
 fn other_prompt_options_offered(world: &mut BddWorld) {
-    expect::text_shown(world, &["Always show this message"]);
+    expect::text_shown(world, &FREQUENCIES[1..]);
 }
 
 #[when("the user leave that option unchanged and click Cancel")]
@@ -100,8 +108,7 @@ fn leave_prompt_unchanged_and_cancel(world: &mut BddWorld) {
 
 #[then("the dialog closes and Parallel requests its first line again")]
 fn dialog_closes_and_parallel_first_prompt(world: &mut BddWorld) {
-    expect::text_absent(world, &["Create Constraint"]);
-    assertions::assert_sketch_tool_active(world);
+    requests_first_line(world);
 }
 
 #[then("the command exits and the existing geometry remains visible")]
@@ -117,20 +124,42 @@ fn open_fixed_lines(world: &mut BddWorld) {
 #[given("both independent nonparallel lines have Fix relations")]
 fn verify_both_lines_fixed(world: &mut BddWorld) {
     common::ensure_fix_on_lines(world);
+    annotation::note_shape(world);
+    let [from, _] = line_tool::ends(world, 0);
+    pick::note_background(world, from);
+}
+
+/// A place on the line `number` that the notice does not cover. It is not in the middle, because
+/// the last click left the pointer and its cue there.
+fn clear_place(world: &BddWorld, number: usize) -> [f64; 2] {
+    let nodes = world.query_widgets().expect("query widgets");
+    let notices = nodes.iter().filter(|node| node.role.contains("dialog"));
+    let areas: Vec<_> = notices.filter_map(|node| node.bounds).collect();
+    let [from, to] = line_tool::ends(world, number);
+    let places = [0.2, 0.8, 0.1, 0.9]
+        .map(|part| [0, 1].map(|axis| from[axis] + (to[axis] - from[axis]) * part));
+    let mut free = places
+        .into_iter()
+        .filter(|at| !is_covered(&areas, pick::pixel_at(world, *at)));
+    free.next()
+        .unwrap_or_else(|| panic!("line {number}: the notices {areas:?} cover {places:?}"))
 }
 
 #[then("both selected lines are highlighted blue")]
 fn both_selected_lines_highlighted_blue(world: &mut BddWorld) {
-    expect::text_shown(world, &["Create Constraint", "Cancel"]);
-    assertions::assert_sketch_kind(world, "line", 2);
+    for number in [0, 1] {
+        let place = clear_place(world, number);
+        pick::has_selection_tint(world, place);
+    }
 }
 
 #[then("Parallel requests its first line or ellipse axis again")]
 fn parallel_requests_first_line_or_ellipse_axis(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    requests_first_line(world);
 }
 
 #[then("Ready returns and the fixed lines remain unmoved")]
 fn ready_and_fixed_lines_unmoved(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
+    annotation::shape_unmoved(world);
 }

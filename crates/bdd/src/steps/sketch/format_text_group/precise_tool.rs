@@ -147,11 +147,13 @@ pub(super) fn choose_reference(world: &mut BddWorld, from: &str, to: &str) {
 }
 
 /// Type the two values and press Enter. The field `first` gets the click.
-pub(super) fn enter(world: &mut BddWorld, first: &str, values: [&str; 2]) {
+pub(in crate::steps::sketch) fn enter(world: &mut BddWorld, first: &str, values: [&str; 2]) {
     click_ui(world, first);
     press_ctrl(world, 'a');
     type_value(world, values[0]);
     tap_key(world, "Tab");
+    // The window takes the first value when its field loses the focus.
+    expect::field_value(world, first, values[0]);
     type_value(world, values[1]);
     tap_key(world, "Return");
 }

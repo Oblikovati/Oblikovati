@@ -5,7 +5,7 @@ use super::super::{
     measure_tool,
     pick::{self, Target},
 };
-use super::{annotation, line_tool, ops, round_tool};
+use super::{annotation, expression_tool, line_tool, ops, round_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -128,9 +128,7 @@ fn curve_length_10(world: &mut BddWorld) {
 #[when("the user measure its endpoints")]
 #[when("the user measure its endpoints again")]
 fn user_measure_endpoints(world: &mut BddWorld) {
-    let picks = line_tool::both_ends(world, 0);
-    round_tool::leave(world);
-    measure_tool::select(world, &picks);
+    expression_tool::measure_ends(world);
 }
 
 #[then("its displayed endpoint Delta Y is 20.000 mm")]
@@ -141,6 +139,7 @@ fn displayed_delta_y_20(world: &mut BddWorld) {
 #[when("the user close Measure, select the line, choose Vertical and accept 50")]
 fn close_measure_vertical_50(world: &mut BddWorld) {
     measure_tool::close(world);
+    expression_tool::look(world);
     let picks = [line_tool::curve(world, 0)];
     line_tool::place_size(world, &picks, "Vertical");
     annotation::type_value(world, "50");

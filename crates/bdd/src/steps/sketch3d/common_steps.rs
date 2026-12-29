@@ -41,6 +41,9 @@ pub(crate) fn given_no_sketch_command_and_glyphs_shown(world: &mut BddWorld) {
 #[when("the user right-clicks empty viewport space")]
 #[given("the user right-clicks empty viewport space")]
 fn when_right_click_empty_viewport_space(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return crate::steps::sketch::right_click_free_place(world);
+    }
     super::shared_live::right_click_viewport_offset(world, 140, 80);
 }
 

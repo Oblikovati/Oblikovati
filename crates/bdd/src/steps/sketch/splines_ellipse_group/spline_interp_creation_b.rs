@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Interpolation spline steps (creation part b, #4306).
 
-use super::{super::measure_tool, spline_draw};
+use super::{super::measure_tool, spline_draw, spline_end_drag};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
@@ -15,18 +15,20 @@ fn curved_spline_remains(world: &mut BddWorld) {
 
 #[then("Create Spline reports that at least two points were not defined")]
 fn create_spline_reports_min_points(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["at least two points"]);
 }
 
 #[then("the first-point prompt returns without retaining that pending input")]
 fn first_point_prompt_returns_clean(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    expect::status(world, &["Select first point"]);
+    spline_draw::count_is(world, 0);
 }
 
 #[then("the pending preview disappears and Ready returns")]
 fn preview_disappears_ready(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
-    assertions::assert_sketch_editing(world, 0);
+    spline_draw::count_is(world, 0);
 }
 
 #[then("the new spline disappears")]
@@ -48,7 +50,8 @@ fn spline_returns(world: &mut BddWorld) {
 #[then("a straight continuation is retained and the first-point prompt returns")]
 #[then("the new curved spline remains and the first-point prompt repeats")]
 fn curve_committed_and_restarts(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    expect::status(world, &["Select first point"]);
+    spline_draw::assert_has_spline(world, 1);
 }
 
 #[then("Ready returns with the committed curve retained")]
@@ -56,6 +59,7 @@ fn curve_committed_and_restarts(world: &mut BddWorld) {
 #[then("Ready appears with the continuation retained")]
 fn ready_with_curve_retained(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
+    spline_draw::assert_has_spline(world, 1);
 }
 
 #[then("a straight-looking preview and completion mini-toolbar appear")]
@@ -65,7 +69,7 @@ fn straight_preview_and_mini_toolbar(world: &mut BddWorld) {
 
 #[then("a loop-shaped preview appears while the next-point prompt remains")]
 fn loop_preview_and_next_prompt(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    spline_end_drag::asks_for_next_point(world);
 }
 
 #[then("Ready appears with 68 dimensions needed")]
@@ -75,7 +79,7 @@ fn ready_68_dof(world: &mut BddWorld) {
 
 #[then("the curve remains beside the earlier two-point result")]
 fn two_splines_remain(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "point", 1);
+    spline_draw::count_is(world, 2);
 }
 
 #[then("the result remains at Ready with 76 dimensions needed")]

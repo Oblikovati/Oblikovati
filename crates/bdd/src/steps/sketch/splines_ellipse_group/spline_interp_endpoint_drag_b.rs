@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Interpolation spline steps (endpoint_drag part b, #4306).
 
-use super::common;
+use super::{common, spline_draw, spline_end_drag};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
@@ -69,19 +69,23 @@ fn new_spline_returns(world: &mut BddWorld) {
 
 #[when("the user drags 60 screen pixels right and 55 pixels down from that endpoint")]
 fn drag_comparison_endpoint(world: &mut BddWorld) {
-    common::solve_active(world);
+    let end = spline_end_drag::right_end(world);
+    spline_end_drag::drag(world, end, [60, 55]);
 }
 
 #[when(
     "the user places fit points 140 pixels right and 40 pixels up, then 310 pixels right and 20 pixels up from that endpoint"
 )]
 fn place_points_43(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    for offset in [[140, -40], [310, -20]] {
+        spline_end_drag::click(world, offset);
+    }
 }
 
 #[then("a new curve remains at the earlier endpoint screen location and Ready returns")]
 fn new_curve_at_endpoint_ready(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
+    spline_draw::assert_has_spline(world, 2);
 }
 
 #[then("a visible corner and differently directed handles remain at the join")]

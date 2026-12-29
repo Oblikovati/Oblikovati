@@ -127,7 +127,10 @@ pub(super) fn glyph_is_away(world: &mut BddWorld) {
 pub(super) fn curve_is_blue(world: &mut BddWorld, blue: bool) {
     let oval = oval(world);
     let around = AROUND.map(|angle| ellipse_draw::place_on_curve(world, oval, angle));
-    let free = around.into_iter().filter(|at| !is_below_menu(world, *at));
+    let areas = covered_areas(world);
+    let free = around
+        .into_iter()
+        .filter(|at| !is_covered(&areas, pick::pixel_at(world, *at)));
     let free: Vec<[f64; 2]> = free.collect();
     assert!(!free.is_empty(), "the menu covers all of {around:?}");
     for at in free {
@@ -135,20 +138,21 @@ pub(super) fn curve_is_blue(world: &mut BddWorld, blue: bool) {
     }
 }
 
-/// An open menu can cover a part of the curve, and there the picture shows the menu.
-fn is_below_menu(world: &BddWorld, at: [f64; 2]) -> bool {
-    let [x, y] = pick::pixel_at(world, at);
+/// The areas of an open menu and of the cue of the last click. The picture does not show the curves
+/// there.
+pub(super) fn covered_areas(world: &BddWorld) -> Vec<[i16; 4]> {
     let nodes = world.query_widgets().expect("query widgets");
-    let mut menus = nodes.iter().filter(|node| covers_curves(node));
-    menus.any(|node| {
-        let Some([left, top, width, height]) = node.bounds else {
-            return false;
-        };
-        let inside = |at: i16, from: i16, size: i16| {
-            at >= from.saturating_sub(BORDER) && at <= from.saturating_add(size + BORDER)
-        };
-        inside(x, left, width) && inside(y, top, height)
-    })
+    let covers = nodes.iter().filter(|node| covers_curves(node));
+    covers.filter_map(|node| node.bounds).collect()
+}
+
+/// True when one of `areas`, with its border, holds the pixel.
+pub(in crate::steps::sketch) fn is_covered(areas: &[[i16; 4]], [x, y]: [i16; 2]) -> bool {
+    let inside = |at: i16, from: i16, size: i16| {
+        at >= from.saturating_sub(BORDER) && at <= from.saturating_add(size + BORDER)
+    };
+    let mut areas = areas.iter();
+    areas.any(|[left, top, width, height]| inside(x, *left, *width) && inside(y, *top, *height))
 }
 
 /// The menu, and the cue of the last click, which names the sketch.
@@ -175,4 +179,16 @@ pub(super) fn remains(world: &mut BddWorld) {
         close_menu(world);
     }
     ellipse_draw::has_shape(world, oval);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BORDER, is_covered};
+
+    #[test]
+    fn a_menu_covers_its_area_and_its_border() {
+        let areas = [[100, 50, 80, 40]];
+        assert!(is_covered(&areas, [100 - BORDER, 50]) && is_covered(&areas, [150, 70]));
+        assert!(!is_covered(&areas, [100 - BORDER - 1, 50]) && !is_covered(&areas, [150, 200]));
+    }
 }

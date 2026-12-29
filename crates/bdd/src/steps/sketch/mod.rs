@@ -14,10 +14,20 @@ pub(crate) use primitives_group::{
     start_line_at_junction,
 };
 pub(crate) use shared::active_sketch_index;
+pub(crate) use splines_ellipse_group::cv_planar;
 
 /// Choose the second `Curve` candidate in the open 2D sketch `Select Other` list.
 pub(crate) fn choose_second_curve_candidate(world: &mut crate::world::BddWorld) {
     pick::choose_candidate(world, "Curve", 1);
+}
+
+/// Right-click a free place of the 2D sketch: below its spline, if it has one.
+pub(crate) fn right_click_free_place(world: &mut crate::world::BddWorld) {
+    if splines_ellipse_group::spline_draw::splines(world).is_empty() {
+        pick::right_click(world, pick::Target::Empty);
+    } else {
+        cv_planar::open_menu_beside(world);
+    }
 }
 
 mod blocks_proj_group;

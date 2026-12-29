@@ -68,7 +68,7 @@ pub(super) fn clear_selection(world: &mut BddWorld) {
 ///
 /// # Example
 /// `curve_format::open_menu(world, Target::CirclePerimeter)`
-pub(super) fn open_menu(world: &mut BddWorld, target: Target) {
+pub(in crate::steps::sketch) fn open_menu(world: &mut BddWorld, target: Target) {
     pick::right_click(world, target);
     expect::menu_open(world, true);
 }
@@ -77,7 +77,7 @@ pub(super) fn open_menu(world: &mut BddWorld, target: Target) {
 ///
 /// # Example
 /// `curve_format::choose_row(world, "Construction")`
-pub(super) fn choose_row(world: &mut BddWorld, name: &str) {
+pub(in crate::steps::sketch) fn choose_row(world: &mut BddWorld, name: &str) {
     let at = menu_row(world, name).center();
     world
         .click_at(at.expect("bounds of the row"))
@@ -97,6 +97,18 @@ pub(in crate::steps::sketch) fn row_is_checked(world: &BddWorld, name: &str) {
     );
 }
 
+/// The open menu has the row `name` without a check mark.
+///
+/// # Example
+/// `curve_format::row_is_unchecked(world, "Polygon Visibility")`
+pub(in crate::steps::sketch) fn row_is_unchecked(world: &BddWorld, name: &str) {
+    let row = menu_row(world, name);
+    assert!(
+        !row.checked,
+        "menu row {name:?}: expected no check mark, got {row:?}"
+    );
+}
+
 /// The open menu offers the row `name`.
 ///
 /// # Example
@@ -113,7 +125,7 @@ pub(in crate::steps::sketch) fn row_is_offered(world: &BddWorld, name: &str) {
 ///
 /// # Example
 /// `curve_format::row_is_absent(world, "Centerline")`
-pub(super) fn row_is_absent(world: &BddWorld, name: &str) {
+pub(in crate::steps::sketch) fn row_is_absent(world: &BddWorld, name: &str) {
     let names: Vec<String> = menu_rows(world).into_iter().map(|row| row.name).collect();
     assert!(!names.is_empty(), "menu: expected it open");
     assert!(
@@ -207,7 +219,10 @@ fn is_broken(world: &mut BddWorld, places: &[Place], broken: bool) {
 }
 
 /// The part of the places `pixels` that has a color.
-fn drawn_share(world: &mut BddWorld, pixels: &[[i16; 2]]) -> f64 {
+///
+/// # Example
+/// `curve_format::drawn_share(world, &pixels) >= 0.95` for a continuous curve.
+pub(in crate::steps::sketch) fn drawn_share(world: &mut BddWorld, pixels: &[[i16; 2]]) -> f64 {
     let areas: Vec<[i16; 4]> = pixels.iter().map(|[x, y]| [x - 1, y - 1, 3, 3]).collect();
     let pictures = pictures_at(world, &areas, PROBES);
     let drawn = pictures.iter().filter(|near| near.iter().any(is_colored));

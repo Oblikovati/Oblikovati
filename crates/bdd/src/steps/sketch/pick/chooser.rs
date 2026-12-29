@@ -64,6 +64,34 @@ pub(in crate::steps::sketch) fn choose_candidate(world: &mut BddWorld, kind: &st
     world.click_at(row).expect("click the candidate");
 }
 
+/// The cue of the last click names an item of the kind `kind` of a sketch.
+///
+/// # Example
+/// `pick::cue_is_shown(world, "Point")`
+pub(in crate::steps::sketch) fn cue_is_shown(world: &BddWorld, kind: &str) {
+    let wanted = format!("{kind} (Sketch");
+    let find = || {
+        let nodes = world.query_widgets().ok()?;
+        let mut names = nodes.iter().map(|node| node.name.as_str());
+        names.any(|name| name.contains(&wanted)).then_some(())
+    };
+    assert!(
+        wait_for(CHOOSER_TIME, find).is_some(),
+        "cue at the pointer: expected {wanted:?} in the view"
+    );
+}
+
+/// The number of candidates of `kind` in the open list.
+///
+/// # Example
+/// `pick::candidate_count(world, "Curve") == 2` at the end of a spline with a polygon.
+pub(in crate::steps::sketch) fn candidate_count(world: &BddWorld, kind: &str) -> usize {
+    let nodes = world.query_widgets().expect("query widgets");
+    (0..)
+        .take_while(|nth| candidate(&nodes, kind, *nth).is_some())
+        .count()
+}
+
 /// The rows of the list come after its title in the accessibility tree.
 pub(super) fn candidate<'a>(nodes: &'a [A11yNode], kind: &str, nth: usize) -> Option<&'a A11yNode> {
     let title = nodes.iter().position(|node| node.name == CHOOSER)?;

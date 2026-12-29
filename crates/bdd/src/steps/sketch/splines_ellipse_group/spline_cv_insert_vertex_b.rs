@@ -1,43 +1,55 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box 2D Sketch Control-vertex spline steps (insert_vertex part b, #4306).
+//! Checks of Insert Vertex on a planar control-vertex spline (#4306, #4430).
 
-use crate::steps::expect;
-use crate::steps::sketch::assertions;
-use crate::world::BddWorld;
+use super::{super::pick, spline_history};
+use crate::{steps::expect, world::BddWorld};
 use cucumber::then;
 
 #[then("the prompt requests a position on the spline for more control")]
 #[then("the insertion command remains active")]
 fn insert_vertex_prompt_active(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    spline_history::asks_for_place(world);
 }
 
-#[then("the control polygon changes and 135 dimensions are needed")]
-fn polygon_changed_135(world: &mut BddWorld) {
-    super::common::verify_dof_within_bound(world, 135);
+#[then(regex = r"^the (?:control )?polygon changes(?: again)? and (\d+) dimensions are needed$")]
+fn polygon_changed_with_count(world: &mut BddWorld, count: i64) {
+    spline_history::added_one(world);
+    expect::dimensions_needed(world, count);
 }
 
-#[then("the control polygon changes and 137 dimensions are needed")]
-fn polygon_changed_137(world: &mut BddWorld) {
-    super::common::verify_dof_within_bound(world, 137);
+#[then("the control polygon changes and the insertion command remains active")]
+#[then("the control polygon changes and the insertion prompt remains active")]
+#[then("the control polygon changes again")]
+fn polygon_changed_insert_active(world: &mut BddWorld) {
+    spline_history::added_one(world);
+    spline_history::asks_for_place(world);
 }
 
 #[then("the chooser disappears while the insertion prompt remains")]
 #[then("the chooser closes while the insertion prompt remains")]
 fn chooser_gone_prompt_remains(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
+    expect::text_absent(world, &["Show candidates"]);
+    spline_history::asks_for_place(world);
 }
 
 #[then("Ready is restored and the insertion remains")]
 #[then("Ready returns and the insertion remains")]
 #[then("Ready returns retaining the modified control polygon")]
-#[then("Ready returns with the insertion retained and 103 dimensions needed")]
-#[then("Ready returns and the insertion remains with 105 dimensions needed")]
 #[then("Ready returns and both inserted vertices remain")]
 #[then("Ready returns and both insertions remain")]
 #[then("Ready returns with both placements retained")]
 fn ready_with_insertions_retained(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
+    spline_history::added_one(world);
+    spline_history::is_at(world, 0);
+}
+
+#[then(
+    regex = r"^Ready returns (?:with|and) the insertion (?:retained and|remains with) (\d+) dimensions needed$"
+)]
+fn ready_with_insertion_and_count(world: &mut BddWorld, count: i64) {
+    ready_with_insertions_retained(world);
+    expect::dimensions_needed(world, count);
 }
 
 #[then("the sketch still shows 135 dimensions needed")]
@@ -50,86 +62,72 @@ fn sc10_after_redo(world: &mut BddWorld) {
     expect::dimensions_needed(world, 135);
 }
 
-#[then("the control polygon changes and 103 dimensions are needed")]
-#[then("the control polygon changes and 105 dimensions are needed")]
-#[then("the polygon changes and 107 dimensions are needed")]
-#[then("the polygon changes again and 109 dimensions are needed")]
-#[then("the control polygon changes and the insertion command remains active")]
-#[then("the control polygon changes and the insertion prompt remains active")]
-#[then("the control polygon changes again")]
-fn polygon_changed_insert_active(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
-}
-
 #[then("the command remains active with a Curve chooser visible")]
 #[then("a Curve chooser is visible")]
 #[then("a Curve Sketch1 chooser is visible")]
 fn curve_chooser_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    spline_history::asks_for_place(world);
+    pick::cue_is_shown(world, "Curve");
 }
 
 #[then("the active marking menu offers Cancel Esc and OK")]
+#[then("Cancel Esc and OK are visible in the active marking menu")]
 fn insert_marking_menu_cancel_ok(world: &mut BddWorld) {
+    expect::menu_open(world, true);
     expect::text_shown(world, &["Cancel Esc", "OK"]);
 }
 
-#[then("Cancel Esc and OK are visible in the active marking menu")]
-fn insert_marking_menu_cancel_ok_2(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+#[then("the previous control polygon returns")]
+#[then("the polygon state after the first insertion returns")]
+fn polygon_of_one_step_returns(world: &mut BddWorld) {
+    spline_history::is_at(world, 1);
 }
 
-#[then("the previous control polygon returns")]
-#[then("the previous polygon returns and 100 dimensions are needed")]
 #[then("the polygon state before both insertions returns")]
-fn previous_polygon_returns(world: &mut BddWorld) {
-    super::spline_draw::assert_has_spline(world, 1);
+fn polygon_before_both_returns(world: &mut BddWorld) {
+    spline_history::is_at(world, 2);
 }
 
 #[then("the inserted control polygon returns")]
-#[then("the inserted polygon returns and 103 dimensions are needed")]
-#[then("the polygon state after the first insertion returns")]
-fn inserted_one_polygon_returns(world: &mut BddWorld) {
-    super::spline_draw::assert_has_spline(world, 1);
-}
-
 #[then("the polygon state after both insertions returns")]
-fn inserted_two_polygon_returns(world: &mut BddWorld) {
-    super::spline_draw::assert_has_spline(world, 1);
+fn inserted_polygon_returns(world: &mut BddWorld) {
+    spline_history::is_at(world, 0);
 }
 
-#[then("the one-placement state returns with 107 dimensions needed")]
-#[then("the first placement returns with 107 dimensions needed")]
-fn sc26_one_placement(world: &mut BddWorld) {
-    super::common::verify_dof_within_bound(world, 107);
+#[then(
+    regex = r"^the (?:previous|earlier control) polygon returns and (\d+) dimensions are needed$"
+)]
+#[then(
+    regex = r"^the (?:one-placement state|first placement) returns with (\d+) dimensions needed$"
+)]
+fn polygon_and_count_of_one_step_return(world: &mut BddWorld, count: i64) {
+    spline_history::is_at(world, 1);
+    expect::dimensions_needed(world, count);
 }
 
 #[then("the initial state returns with 105 dimensions needed")]
 fn sc26_initial_state(world: &mut BddWorld) {
-    super::common::verify_dof_within_bound(world, 105);
+    spline_history::is_at(world, 2);
+    expect::dimensions_needed(world, 105);
 }
 
-#[then("both placements return with 109 dimensions needed")]
-fn sc26_both_placements(world: &mut BddWorld) {
-    super::common::verify_dof_within_bound(world, 109);
+#[then(
+    regex = r"^the (?:inserted|modified control) polygon returns and (\d+) dimensions are needed$"
+)]
+#[then(regex = r"^both placements return with (\d+) dimensions needed$")]
+fn last_polygon_and_count_return(world: &mut BddWorld, count: i64) {
+    spline_history::is_at(world, 0);
+    expect::dimensions_needed(world, count);
 }
 
 #[then("the insertion prompt remains and 109 dimensions are still needed")]
 fn off_curve_ignored_109(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
-    super::common::verify_dof_within_bound(world, 109);
+    spline_history::asks_for_place(world);
+    expect::dimensions_needed(world, 109);
 }
 
 #[then("no visible polygon change or error dialog appears")]
 fn no_polygon_change_or_error(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
-}
-
-#[then("the earlier control polygon returns and 135 dimensions are needed")]
-fn sc39_undo_135(world: &mut BddWorld) {
-    super::common::verify_dof_within_bound(world, 135);
-}
-
-#[then("the modified control polygon returns and 137 dimensions are needed")]
-fn sc39_redo_137(world: &mut BddWorld) {
-    super::common::verify_dof_within_bound(world, 137);
+    spline_history::is_at(world, 0);
+    expect::no_dialog_except(world, &["Insert Spline Point"]);
 }
