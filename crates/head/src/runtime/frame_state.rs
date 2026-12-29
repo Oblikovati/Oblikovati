@@ -35,6 +35,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) places_dimension_only: bool,
     /// Dynamic dimension input fields are enabled while sketching in 3D.
     pub(super) spatial_dynamic_dimension: bool,
+    pub(super) spatial_tools: super::sketch3d_panels::dynamic::SpatialToolState,
     pub(super) popup_open: bool,
     /// A chosen row of the browser follows the arrow keys.
     pub(super) browser_has_arrows: bool,

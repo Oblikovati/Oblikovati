@@ -162,3 +162,30 @@ fn spline_snapped_planar_points_infer_external_coincident_constraints() {
     assert_eq!(constraints[2].curve.0, 30);
     assert_eq!(constraints[2].external_sketch.map(|s| s.0), Some(3));
 }
+
+/// The choices were global, thus a second runtime started with those of the first one (review of
+/// #4453). The process can have only one window context, so the runtimes come one after the other.
+#[test]
+fn a_second_runtime_does_not_take_the_choices_of_the_first_one() {
+    let _guard = super::lock_gui_runtime();
+    let choices = |rt: &DesktopRuntime<MemoryDocumentFiles>| {
+        [
+            rt.spatial_snap_object(),
+            rt.spatial_infer_constraints(),
+            rt.spatial_arc_center_mode(),
+        ]
+    };
+    let mut first = part_runtime("FirstPart");
+    first.toggle_spatial_snap_object();
+    first.toggle_spatial_infer_constraints();
+    first.set_spatial_arc_center_mode(true);
+    first.set_last_point_vertex_id(7);
+    assert_eq!(choices(&first), [false, false, true]);
+    drop(first);
+    let mut second = part_runtime("SecondPart");
+    assert_eq!(choices(&second), [true, true, false]);
+    assert_eq!(second.take_last_point_vertex_id(), None);
+    second.set_last_point_vertex_id(9);
+    assert_eq!(second.take_last_point_vertex_id(), Some(9));
+    assert_eq!(second.take_last_point_vertex_id(), None);
+}
