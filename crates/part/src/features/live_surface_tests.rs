@@ -2,7 +2,11 @@
 //! Surfaces that read the evaluated geometry of other bodies (#4432).
 use super::test_args_fixture::{Fixture, chosen, fixture, selected, typed};
 use crate::{
-    feature::{FeatureEvaluationStatus, FeatureHealthRecord, FeatureId},
+    feature::{
+        FeatureEvaluationStatus, FeatureHealthRecord, FeatureId,
+        part::PartFeatureDefinition,
+        surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},
+    },
     features::PartFeatureKind as Kind,
     tolerances::COARSE_SOLVER_TOL,
     vec3,
@@ -82,6 +86,13 @@ fn set_height(part: &mut Fixture, wall: FeatureId, height: &str) {
     let scalars = json!([{ "index": 0, "value": height }]);
     let request = json!({ "id": wall.0, "scalars": scalars });
     part.request(METHOD_FEATURES_EDIT, &request).unwrap();
+}
+
+fn surfacing(part: &Fixture) -> &SurfacingFeatureDefinition {
+    match part.last() {
+        PartFeatureDefinition::Surfacing(surface) => surface,
+        other => panic!("{other:?}"),
+    }
 }
 
 /// The middle points of the edges of one body.
@@ -185,6 +196,18 @@ fn a_fillet_that_fails_keeps_its_accepted_shape() {
     assert_eq!(middles(&mut part, fillet), before);
     let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
     assert!(evaluated.evaluation().health().iter().all(is_healthy));
+}
+
+#[test]
+fn a_fillet_without_trim_keeps_its_contact_curves_in_its_body() {
+    let (mut part, [.., fillet]) = floor_and_wall(json!({ "trimType": "curvesOnSurface" }));
+    let points = middles(&mut part, fillet);
+    // The side of the fillet strip, and the free contact curve on the support.
+    assert_eq!(count_at(&points, [3.0, 1.0, 0.0]), 2, "{points:?}");
+    assert_eq!(count_at(&points, [3.0, 0.0, 1.0]), 2, "{points:?}");
+    let shape = surfacing(&part).operation();
+    assert!(matches!(shape, SurfacingOperation::SurfaceFillet { .. }));
+    part.assert_panel_shows_all_inputs();
 }
 
 #[test]

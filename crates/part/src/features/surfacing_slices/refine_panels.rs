@@ -37,7 +37,11 @@ pub(super) const SECTION_MODE_OPTS: &[&str] = &[
     "G1Tangent",
     "Chamfer",
 ];
-const TRIM_TYPES: &[(&str, &str)] = &[("Off", "off"), ("Automatic", "auto")];
+const TRIM_TYPES: &[(&str, &str)] = &[
+    ("Off", "off"),
+    ("Automatic", "auto"),
+    ("Curves on Surface", "curvesOnSurface"),
+];
 const MODIFY_MODES: &[(&str, &str)] = &[("Edge", "edge"), ("Project", "project")];
 const SIDES: &[&str] = &["UMin", "UMax", "VMin", "VMax"];
 
@@ -50,7 +54,12 @@ pub(super) const FILLET_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         quantity("radius", "Radius or Chord", Dimension::Length, "1.0 cm"),
         choice("sectionMode", "Section Mode", SECTION_MODE_OPTS, "Circular"),
         quantity("formFactor", "Form Factor", Dimension::Unitless, "1.0"),
-        choice("trimType", "Trim Surfaces", &["Off", "Automatic"], "Off"),
+        choice(
+            "trimType",
+            "Trim Surfaces",
+            &["Off", "Automatic", "Curves on Surface"],
+            "Off",
+        ),
         toggle("flipNormalA", "Flip Side A", false),
         toggle("flipNormalB", "Flip Side B", false),
     ],
@@ -199,10 +208,10 @@ pub(super) fn hydrate_fillet(def: &PartFeatureDefinition, _: &PartDocument) -> I
     let Some(SurfacingOperation::SurfaceFillet { spec }) = operation(def) else {
         return InitialPanelValues::new();
     };
-    let trim = if matches!(spec.trim_type, FilletTrimType::Automatic) {
-        "auto"
-    } else {
-        "off"
+    let trim = match spec.trim_type {
+        FilletTrimType::Automatic => "auto",
+        FilletTrimType::Manual => "curvesOnSurface",
+        FilletTrimType::None => "off",
     };
     let mode = shown_choice(SECTION_MODES, fillet_mode_wire(spec.mode));
     panel_map([
