@@ -129,7 +129,9 @@ pub use operation_dialogs::dimension_properties::{
 };
 pub use operation_dialogs::drawing_prompt::GuiDrawingPrompt;
 pub use operation_dialogs::format_text::{
-    GuiRichText, GuiTextChoice, GuiTextEdit, GuiTextEditor, GuiTextEmphasis, GuiTextRun,
+    GuiNewTextPreset, GuiRichText, GuiSketchTextChoice, GuiSketchTextControls, GuiTextChoice,
+    GuiTextEdit, GuiTextEditor, GuiTextEmphasis, GuiTextField, GuiTextPresetOrder, GuiTextPresets,
+    GuiTextRun,
 };
 pub use operation_dialogs::motion_windows::*;
 pub use operation_dialogs::pattern_window::*;

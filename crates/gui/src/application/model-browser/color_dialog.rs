@@ -4,10 +4,13 @@
 mod color_hsl;
 use crate::accessible_controls::AccessibleControls;
 use crate::widget_abi;
+pub(crate) use color_hsl::color_name;
 use color_hsl::{HLS_MAX, HUE_MAX, RGB_MAX, hsl_of_rgb, rgb_of_hsl};
 use imgui::{ImColor32, StyleColor, StyleVar, Ui};
 
 pub(crate) const TITLE: &str = "Color";
+/// The same dialog for the background of a text (#4429).
+pub(crate) const FILL_TITLE: &str = "Fill Color";
 const BASIC_SIZE: [f32; 2] = [300., 360.];
 const DEFINING_WIDTH: f32 = 640.;
 const CHANNEL_AND_ACTION_ROWS: f32 = 8.;
@@ -133,12 +136,35 @@ impl ColorDialog {
 
     /// A frame's worth of the dialog, once its popup has been asked for.
     pub(crate) fn panel(&mut self, ui: &Ui) -> Option<ColorAnswer> {
+        self.framed(ui, TITLE, Self::contents)
+    }
+
+    /// As [`Self::panel`], with the box `automatic` that makes the colors unavailable.
+    pub(crate) fn fill_panel(
+        &mut self,
+        ui: &Ui,
+        automatic: &str,
+        is_automatic: &mut bool,
+    ) -> Option<ColorAnswer> {
+        self.framed(ui, FILL_TITLE, |dialog, ui| {
+            ui.check_row(automatic, is_automatic);
+            let _disabled = ui.begin_disabled(*is_automatic);
+            dialog.contents(ui);
+        })
+    }
+
+    fn framed(
+        &mut self,
+        ui: &Ui,
+        title: &str,
+        contents: impl FnOnce(&mut Self, &Ui),
+    ) -> Option<ColorAnswer> {
         let size = self.fitted_size(ui);
         let [width, height] = ui.io().display_size;
         let centered = [(width - size[0]) / 2., (height - size[1]) / 2.];
         widget_abi::window_geometry(ui, centered, size, imgui::Condition::Always);
-        let _dialog = ui.modal_dialog(TITLE)?;
-        self.contents(ui);
+        let _dialog = ui.modal_dialog(title)?;
+        contents(self, ui);
         let answer = answer_buttons(ui, self.color);
         if answer.is_some() {
             ui.close_current_popup();
