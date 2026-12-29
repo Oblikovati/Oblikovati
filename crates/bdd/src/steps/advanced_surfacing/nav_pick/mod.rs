@@ -11,3 +11,4 @@ mod view_camera;
 mod view_camera_tests;
 mod view_display;
 mod view_framing;
+pub(super) mod view_pick;

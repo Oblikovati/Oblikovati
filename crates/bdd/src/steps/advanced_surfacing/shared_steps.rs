@@ -5,6 +5,7 @@ use super::shared::{
     add_feature, assert_live_ui_text, assert_min_bodies, assert_widget_present, click_ui_widget,
     create_nurbs_primitive, ensure_part_doc, exec_cmd, list_model_features, start_named_tool,
 };
+use super::{audit::drawn_panels::click_panel, nav_pick::view_pick::assert_reported};
 use crate::{
     a11y::{collect_accessible_text, find_widget_by_name},
     world::BddWorld,
@@ -62,16 +63,8 @@ fn given_patch_with_hulls(world: &mut BddWorld) {
 #[given("a picked surface")]
 fn given_picked_surface(world: &mut BddWorld) {
     create_nurbs_primitive(world, "plane", "Srf1");
-    let args = SelectArgs {
-        refs: Some(vec!["Srf1".into()]),
-        mode: "replace".into(),
-    };
-    world
-        .client()
-        .expect("wire client")
-        .model()
-        .select(&args)
-        .expect("model.select(Srf1)");
+    click_panel(world, "Srf1");
+    assert_reported(world, &["Srf1"]);
 }
 
 #[given("a shaded model")]
@@ -98,8 +91,9 @@ fn given_subdivision_body(world: &mut BddWorld) {
 }
 
 #[given("a templated surface")]
-fn given_templated_surface(world: &mut BddWorld) {
+pub(super) fn given_templated_surface(world: &mut BddWorld) {
     create_nurbs_primitive(world, "plane", "TemplatedSrf1");
+    let keys = super::audit::collections::body_keys(world, &["TemplatedSrf1"]);
     world
         .client()
         .expect("wire client")
@@ -109,7 +103,7 @@ fn given_templated_surface(world: &mut BddWorld) {
             visible: Some(Box::new(true)),
             color: None,
             reference_lock: true,
-            body_keys: Some(vec!["TemplatedSrf1".into()]),
+            body_keys: Some(keys),
         })
         .expect("collections.create(TemplateRef)");
 }

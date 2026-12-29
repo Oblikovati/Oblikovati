@@ -53,7 +53,10 @@ fn create_plane(world: &mut BddWorld, origin: Point3, [x, y]: [Point3; 2], visib
 }
 
 /// Make a level plane at `height` cm, and rename its feature.
-fn create_named_plane(world: &mut BddWorld, name: &str, height: f64) {
+///
+/// # Example
+/// `create_named_plane(world, "roof datum", 4.0);`
+pub(crate) fn create_named_plane(world: &mut BddWorld, name: &str, height: f64) {
     let level = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
     create_plane(world, [0.0, 0.0, height], level, true);
     let features = list_model_features(world);
