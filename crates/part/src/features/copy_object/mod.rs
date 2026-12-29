@@ -35,16 +35,23 @@ fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelVa
     let PartFeatureDefinition::CopyObject(copy) = def else {
         return InitialPanelValues::new();
     };
+    let is_composite = copy.output() == CopyObjectOutput::Composite;
     let output = match (copy.method(), copy.output()) {
         (CopyObjectMethod::JoinExisting, _) => panel::JOIN,
         (_, CopyObjectOutput::Composite) => panel::COMPOSITE,
         _ => panel::SURFACE,
     };
+    let bodies = if is_composite {
+        body_values(std::iter::empty::<&Vec<u8>>())
+    } else {
+        body_values(copy.source_bodies())
+    };
+    let delete = is_composite || copy.delete_original();
     panel_map([
-        ("bodies", body_values(copy.source_bodies())),
+        ("bodies", bodies),
         ("output", choice_value(output)),
         ("target", body_values(copy.existing_target())),
-        ("delete", PanelValue::Toggle(copy.delete_original())),
+        ("delete", PanelValue::Toggle(delete)),
     ])
 }
 

@@ -178,6 +178,6 @@ fn redefine_selected_from_context_menu(world: &mut BddWorld) {
 
 #[then("a Composite1 panel displays an empty Bodies selector and checked Delete Original")]
 fn composite1_panel_displays_empty_bodies_and_checked_delete(world: &mut BddWorld) {
-    assert_text_visible(world, "Bodies");
-    assert_text_visible(world, "Delete Original");
+    expect::field_value(world, "Bodies", "0 (min 1)");
+    expect::widget_checked(world, &["Delete Original"], true);
 }

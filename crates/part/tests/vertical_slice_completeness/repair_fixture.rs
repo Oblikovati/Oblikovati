@@ -55,7 +55,7 @@ impl PartFixture {
             PartFeatureKind::Simplify => json!({ "envelope": "allInOne" }),
             PartFeatureKind::RepairBodies => json!({ "operation": "stitch" }),
             PartFeatureKind::FitMeshFace => json!({ "tolerance": "0.2 mm" }),
-            PartFeatureKind::CopyObject => json!({ "output": "composite" }),
+            PartFeatureKind::CopyObject => json!({ "deleteOriginal": true }),
             PartFeatureKind::DerivedPart => json!({ "scale": 2.0 }),
             PartFeatureKind::FreeformCylinder
             | PartFeatureKind::FreeformSphere
