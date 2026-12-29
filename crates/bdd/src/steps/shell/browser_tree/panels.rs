@@ -196,6 +196,12 @@ fn drag_left(world: &mut BddWorld) {
 #[given("the model browser is visible")]
 fn browser_starts_left(world: &mut BddWorld) {
     start_shown(world);
+    // A log panel that a scenario before added keeps the dock open without the browser (#4429).
+    if control(world, "tab", LOG).is_ok() {
+        close_tab(world, LOG);
+        await_absent(world, "tab", LOG);
+        start_shown(world);
+    }
     // The application keeps the place of the browser from the scenario before.
     if !docking::starts_left(world) {
         docking::dock_left(world);
