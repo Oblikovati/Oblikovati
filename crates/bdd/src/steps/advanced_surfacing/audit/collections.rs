@@ -101,9 +101,20 @@ pub(super) fn needs_audit_roundtrip(world: &BddWorld, step: &str) -> bool {
                         | "DupSourcePatch"
                         | "UngroupSrf1"
                 )
-        }) || list_collections(world)
-            .iter()
-            .any(|c| matches!(c.name.as_str(), "LayerA" | "Folder1"));
+        }) || list_collections(world).iter().any(|c| {
+            matches!(
+                c.name.as_str(),
+                "LayerA"
+                    | "Folder1"
+                    | "FolderRef"
+                    | "FolderAB"
+                    | "FolderBAC"
+                    | "EmptyFolder23"
+                    | "InvisCol21"
+                    | "TmplCol21"
+                    | "RefLayerHidden"
+            )
+        });
     }
     step == "I save the document, close it and open it again"
         && feats.iter().any(|f| {

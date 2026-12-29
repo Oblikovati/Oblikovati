@@ -9,6 +9,7 @@ use super::actions::{
     create_blend_deg5_four_points, create_blend_deg7_saved, create_blend_deg7_uniform_snapped,
 };
 use super::collections::create_blue_folder_and_uncolored_layer_a;
+use super::display_layers::try_given_display_layer;
 use super::verify::{ensure_quoted_collections, ensure_quoted_layers_if_mentioned};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given};
@@ -312,6 +313,9 @@ fn given_audit_group_9(world: &mut BddWorld, step: &Step) {
     a deviation locator whose label was dragged aside\
     )$")]
 fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
+    if try_given_display_layer(world, &step.value) {
+        return;
+    }
     if step.value == "a degree 5 blend curve with four blend points" {
         create_blend_deg5_four_points(world);
         return;
@@ -341,7 +345,10 @@ fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
     a folder that contains layers A and B, and layer C outside it|\
     a folder that contains layers A, B and C in the order B, A, C\
     )$")]
-fn given_audit_group_11(world: &mut BddWorld) {
+fn given_audit_group_11(world: &mut BddWorld, step: &Step) {
+    if try_given_display_layer(world, &step.value) {
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf11");
 }
 
@@ -356,6 +363,9 @@ fn given_audit_group_11(world: &mut BddWorld) {
     a gap check locator made with Check Radius 25, Samples 30 and Show Min Gap off\
     )$")]
 fn given_audit_group_12(world: &mut BddWorld, step: &Step) {
+    if try_given_display_layer(world, &step.value) {
+        return;
+    }
     if step.value == "a folder with a blue colour that contains layer A without a colour" {
         create_blue_folder_and_uncolored_layer_a(world);
         return;

@@ -7,10 +7,10 @@ use super::checks::{
     assert_curve_edit_param, assert_snapped_blend_pair_healthy, assert_two_face_stitched_shell,
 };
 use super::collections::{
-    assert_collection_no_color, assert_collection_rgb, assert_hood_contains_panel_lh,
-    assert_pivot_surface_world_position_preserved, assert_surface_membership,
-    assert_surfaces_kept_layers, assert_three_surfaces_no_group,
+    assert_hood_contains_panel_lh, assert_pivot_surface_world_position_preserved,
+    assert_surface_membership, assert_surfaces_kept_layers, assert_three_surfaces_no_group,
 };
+use super::display_layers::try_assert_display_layer;
 use crate::{
     steps::{
         advanced_surfacing::{
@@ -176,6 +176,9 @@ fn all_quoted_present_in_model_or_collections(world: &BddWorld, quoted: &[&str])
 
 /// Verify a saved-document feature option or Edit Feature readback step against live UI/model state.
 pub(super) fn assert_audit_feature_readback(world: &mut BddWorld, step: &str) {
+    if try_assert_display_layer(world, step) {
+        return;
+    }
     if step == "Edit Feature is not offered for the sphere" {
         assert_feature_healthy(world, "Sphere1");
         expect::dialog_open(world, false);
@@ -278,6 +281,9 @@ pub(super) fn assert_audit_feature_readback(world: &mut BddWorld, step: &str) {
 
 /// Verify a saved-document locator, curve, or folder audit step against live UI/model state.
 pub(super) fn assert_audit_locator_state(world: &mut BddWorld, step: &str) {
+    if try_assert_display_layer(world, step) {
+        return;
+    }
     match step {
         "the body has the same cage vertices at the same positions and the same faces" => {
             assert_freeform_box_cage_intact(world);
@@ -395,20 +401,6 @@ pub(super) fn assert_audit_locator_state(world: &mut BddWorld, step: &str) {
             assert_three_surfaces_no_group(world);
             return;
         }
-        "layer A has the colour red 200, green 40, blue 10" => {
-            assert_collection_rgb(world, "LayerA", 200, 40, 10);
-            return;
-        }
-        "layer A has its colour and layer B has no colour" => {
-            assert_collection_rgb(world, "LayerA", 200, 40, 10);
-            assert_collection_no_color(world, "LayerB");
-            return;
-        }
-        "the folder has the blue colour and layer A has no colour of its own" => {
-            assert_collection_rgb(world, "Folder1", 0, 0, 255);
-            assert_collection_no_color(world, "LayerA");
-            return;
-        }
         "no corner blend surface is created at either end of the edge" => {
             assert_feature_healthy(world, "RoundFillet1");
             let features = list_model_features(world);
@@ -447,6 +439,9 @@ pub(super) fn assert_audit_locator_state(world: &mut BddWorld, step: &str) {
 
 /// Verify a saved-document scene, rebuild, or tolerance audit step against live UI/model state.
 pub(super) fn assert_audit_scene_state(world: &BddWorld, step: &str) {
+    if try_assert_display_layer(world, step) {
+        return;
+    }
     if step == "the second curve is unchanged" {
         assert_feature_healthy(world, "FreeCrvRef");
         return;
