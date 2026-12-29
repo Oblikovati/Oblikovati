@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared black-box Part helpers and deduplicated cross-suite Solid-Model steps (#4305).
 
-use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
+use crate::{
+    steps::shell::capture_and_verify_vulkan_frame, wait::wait_until_or_last, world::BddWorld,
+};
 use cucumber::then;
 use oblikovati_api::{
     json::{EmptyObject, JsonValue},
@@ -11,6 +13,7 @@ use oblikovati_api::{
     },
 };
 use serde_json::Value;
+use std::time::Duration;
 
 pub(super) use super::part_viewport::{assert_widget_checked, click_part_viewport_center};
 pub(super) use super::shared_fixtures::{
@@ -19,6 +22,9 @@ pub(super) use super::shared_fixtures::{
 };
 pub(super) use super::widget_wait::{assert_text_visible, wait_for_widgets};
 pub(super) use crate::steps::live_checks::assert_model_healthy;
+
+/// The time in which a widget gets its enabled state after an input.
+const ENABLED_TIME: Duration = Duration::from_secs(1);
 
 #[then("accepting reduces the part volume")]
 fn then_accepting_reduces_part_volume(world: &mut BddWorld) {
@@ -140,25 +146,13 @@ pub(super) fn assert_widget_visible(world: &BddWorld, label: &str) {
 
 /// Assert an accessible widget is visible and currently disabled in live AccessKit.
 pub(super) fn assert_widget_disabled(world: &BddWorld, label: &str) {
-    let last = poll_widget_enabled(world, label, false);
+    let read = || world.find_widget(label).ok().map(|node| node.enabled);
+    let last = wait_until_or_last(ENABLED_TIME, read, |now| *now == Some(false));
     assert_eq!(
         last,
         Some(false),
-        "expected widget {label:?} to be disabled within 1s (last enabled={last:?})"
+        "expected widget {label:?} to be disabled within {ENABLED_TIME:?} (last enabled={last:?})"
     );
-}
-
-fn poll_widget_enabled(world: &BddWorld, label: &str, expected: bool) -> Option<bool> {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1000);
-    let mut last = None;
-    while std::time::Instant::now() < deadline {
-        last = world.find_widget(label).ok().map(|n| n.enabled).or(last);
-        if last == Some(expected) {
-            return last;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(25));
-    }
-    world.find_widget(label).ok().map(|n| n.enabled).or(last)
 }
 
 /// Assert an accessible dialog or panel title is no longer present in live AccessKit.
