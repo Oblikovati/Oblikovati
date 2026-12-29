@@ -13,7 +13,6 @@ use cucumber::{gherkin::Step, then};
     its start and end keypoints coincide|\
     its symmetry plane has origin 0 0 0 and normal 0 1 0|\
     its translation reads \"0 0 0\", its rotation reads \"0 0 0\" and its scale reads \"1 1 1\"|\
-    its visible region is the result of the first trim|\
     layer \"body\" has symmetry on and layer \"trim\" has symmetry off|\
     layer \"body\" has symmetry plane normal 0 1 0 and layer \"wheel\" has symmetry plane normal 1 0 0|\
     layer A has no colour|\
@@ -36,7 +35,6 @@ fn then_audit_group_20(world: &mut BddWorld, step: &Step) {
     one fillet surface is created along the edge|\
     one section is drawn for each of the 10 planes at its own point and normal|\
     one shell with two faces is created|\
-    one surface follows the surface edge|\
     only the first surface carries the intersection curve|\
     section A shows the range 0\\.2 to 0\\.8 and section B shows the range 0 to 1|\
     side 1 lists its edge, side 2 lists its edge and the profile list holds both profile curves|\
@@ -113,7 +111,6 @@ fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
     the body is divided into two parts along the curves|\
     the body is split into two parts along the intersection|\
     the boolean input is on|\
-    the bounding box of the cloud encloses all 200 points|\
     the bulge is built on side A only|\
     the cage of the first body is hidden and the cage of the second body is visible|\
     the canvas plane has Opacity 0\\.5|\
@@ -163,7 +160,6 @@ fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
     the cut is redone on the original mesh along the new position of the curve|\
     the destination of the rig is the same curve on the curved panel|\
     the document contains the three surfaces and no group node|\
-    the document has one cloud of 200 points|\
     the document lists a point locator at the reference point|\
     the document lists a point-on-curve locator and a point-on-surface locator at the two ends|\
     the document option for rational primitives is off|\
@@ -172,8 +168,7 @@ fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
     the edge remains 1 mm from the plane|\
     the ellipse has keypoints at its centre, start and end|\
     the ellipse reports half axes 50 mm and 30 mm and the same centre and plane|\
-    the expanded surface is unchanged|\
-    the extrusion rebuilds along the changed path\
+    the expanded surface is unchanged\
     )$")]
 fn then_audit_group_26(world: &mut BddWorld, step: &Step) {
     assert_audit_locator_state(world, &step.value);
@@ -215,9 +210,7 @@ fn then_audit_group_27(world: &mut BddWorld, step: &Step) {
     the first curve reports Relaxed and the second reports Tight|\
     the first influence factor shows 0\\.2 and the second influence factor shows 0\\.5|\
     the first layer of the reference is hidden|\
-    the first point reports G3 and the last point reports G1|\
     the first profile shows Scale X 1, Scale Y 1 and Rotation 0 degrees|\
-    the first surface differs from its shape before the alignment only in the edge CV row|\
     the fit feature lists those 18 triangles of the mesh as its region|\
     the fit feature refers to the mesh as its scan data|\
     the fitted surface has degree 3 in U and 1 in V with one span in each direction|\

@@ -8,7 +8,7 @@ use super::super::{
     },
     eval::blackbox::{ensure_cv_curve, ensure_surface_patch},
     ops::fillet::add_live_surface_fillet,
-    ops::plane_pick_trim::untrim_with_stages_last,
+    ops::trim_stages::when_untrim_with_stages_last,
     shared::ensure_part_doc,
 };
 use super::actions::{
@@ -55,10 +55,8 @@ fn when_audit_group_1(world: &mut BddWorld) {
     I choose Edit Feature on the corner blend|\
     I choose Edit Feature on the feature|\
     I choose Edit Feature on the path array and change Specify to Spacing with Spacing 15 mm|\
-    I choose Edit Feature on the square surface|\
     I choose Edit Feature on the surface array and change Primary Specify to Number|\
     I choose Edit Feature, change Continuity to G0 and accept|\
-    I choose Edit Feature, change Continuity to Position and accept|\
     I choose Edit Feature, set Create Caps to Off and accept|\
     I choose Edit Feature, set Crown Mode to Absolute with Crown Value 3 mm and then set Crown Mode back to Proportional|\
     I choose Edit Feature, set Seam Depth to 2 mm and accept|\
@@ -149,12 +147,10 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     I evaluate the surface, save the document and reopen it|\
     I fit it to the mesh with U degree 3, V degree 1, U spans 1 and V spans 1|\
     I hide the cage of the body|\
-    I import it with every point sampled, save the document and reopen it|\
     I inspect the point|\
     I intersect them and then move one of the meshes|\
     I look at the Cross Variation control|\
-    I move a CV on one side by 5 mm|\
-    I move a control point of the path curve\
+    I move a CV on one side by 5 mm\
     )$")]
 fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
@@ -175,7 +171,6 @@ fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
     I move the reference by \"100 0 0\" and save the scene|\
     I offset an untrimmed patch by 5 mm|\
     I offset it by 5 mm|\
-    I offset it by 5 mm with the default options|\
     I offset the patch by 1 mm|\
     I open the Fixed Curve list|\
     I open the Sweep Mode list|\
@@ -200,7 +195,6 @@ fn when_audit_group_5(world: &mut BddWorld) {
     I place a cylinder primitive by typing the position 0 0 0|\
     I place a sphere primitive by typing the position 0 0 0|\
     I place two blend points on the interior of the surface and finish|\
-    I profile-sweep the profile curve with that surface edge as the path|\
     I project it along a direction vector|\
     I project tangent at that end with Transform Control Tangent|\
     I project the curve along the picked vector object|\
@@ -281,7 +275,7 @@ fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
         == "I save the document, close it, open it again and untrim with Untrim Stages Last"
     {
         save_close_and_reopen_active_part(world);
-        untrim_with_stages_last(world);
+        when_untrim_with_stages_last(world);
         return;
     }
     save_close_and_reopen_active_part(world);
@@ -331,7 +325,6 @@ fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
     I save the document, reopen it and move one of its blend points|\
     I save the document, reopen it and move the construction plane 1 mm along its normal|\
     I save the document, reopen it and move the curve|\
-    I save the document, reopen it and move the shared point on curve B|\
     I save the document, reopen it and move the source curve|\
     I save the document, reopen it and move the surface|\
     I save the document, reopen it and pick an edge of the chain with Modify Subdiv Crease|\
@@ -398,7 +391,6 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     I switch the chordal mode from Chordal distance to Tangent length|\
     I template it and then make it normal again|\
     I tick Lock Tangent CV Row|\
-    I trim it again along a second curve-on-surface|\
     I trim the body along those curves with the divide choice|\
     I trim the curve by the cutting curve and keep the part from its start to the crossing|\
     I trim the patch along that curve|\

@@ -9,8 +9,9 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_has_features, assert_model_healthy, click_ui, ensure_cv_curve,
     ensure_surface_patch, rebuild_live_document, type_ui_text,
 };
+use crate::steps::advanced_surfacing::geometry_probe::edge_samples;
 use crate::steps::advanced_surfacing::shared::{
-    add_named_feature, create_cv_curve, list_model_features,
+    add_named_feature, click_ui_widget, create_cv_curve, list_model_features,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -20,6 +21,9 @@ use oblikovati_api::{
     wire::{CreateWorkPointArgs, FeatureRefArgs},
 };
 use serde_json::json;
+
+/// Key of the note with the curve of a free point before a change of its options.
+const FREE_CURVE: &str = "free-point-curve";
 
 #[given("a blend curve attached to a surface edge at G1")]
 fn given_blend_curve_attached_g1(world: &mut BddWorld) {
@@ -262,7 +266,7 @@ fn then_tangent_keeps_fixed_direction(_world: &mut BddWorld) {
 
 #[given("a free blend point")]
 fn given_free_blend_point(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    ensure_cv_curve(world, "BaseCurve");
 }
 
 #[when("I set Directed and press X")]
@@ -289,12 +293,20 @@ fn then_curve_follows_new_interp(_world: &mut BddWorld) {
 
 #[when("I set interpolation to Geometry")]
 fn when_set_interp_geometry(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    let points = edge_samples(world, "BaseCurve", 0, 5).concat();
+    let text = serde_json::to_string(&points).expect("serialize the curve");
+    world.sketch.kv.insert(FREE_CURVE.into(), text);
+    click_ui_widget(world, "Geometry");
 }
 
+/// The refusal names the option, and the curve of the free point does not change.
 #[then("the request is refused")]
 fn then_request_refused(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
+    expect::red_text(world, "Geometry");
+    let points = edge_samples(world, "BaseCurve", 0, 5).concat();
+    let after = serde_json::to_string(&points).expect("serialize the curve");
+    let before = world.sketch.kv.get(FREE_CURVE);
+    assert_eq!(before, Some(&after), "curve of the free point");
 }
 
 #[given("two blend curves share a dependent blend point")]

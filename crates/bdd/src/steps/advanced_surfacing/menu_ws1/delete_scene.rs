@@ -2,22 +2,29 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_delete_scene.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_appearances_state, assert_bodies_finite, assert_collections_state,
-    assert_feature_healthy, assert_features_healthy_min, assert_no_bodies, assert_work_planes_min,
-    live_bodies,
+    assert_bodies_finite, assert_feature_healthy, assert_features_healthy_min, assert_no_bodies,
+    assert_work_planes_min, live_bodies,
 };
+use crate::steps::advanced_surfacing::domain_checks::create_keypoint_line;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     create_studio_appearance, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, tap_named_key,
 };
-use crate::steps::advanced_surfacing::shared::list_model_features;
+use crate::steps::advanced_surfacing::shared::{
+    click_ui_widget, list_model_features, start_named_tool,
+};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::{
     json::EmptyObject,
     types::WORK_POINT_POSITION,
-    wire::{BodyCollectionInfo, CollectionsCreateArgs, CollectionsDeleteArgs, CreateWorkPointArgs},
+    wire::{
+        BodyCollectionInfo, CollectionsCreateArgs, CollectionsDeleteArgs, CreateWorkPointArgs,
+        SelectArgs,
+    },
 };
+
+const UNUSED_SHADER: &str = "StudioShader";
 
 fn list_scene_collections(world: &BddWorld) -> Vec<BodyCollectionInfo> {
     world
@@ -55,31 +62,26 @@ fn delete_scene_col(world: &BddWorld, id: &str) {
         .expect("collections.delete");
 }
 
-fn delete_empty_collections(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    let cols = world
-        .client()
-        .expect("wire client")
-        .collections()
-        .list(&EmptyObject::default())
-        .expect("collections.list")
-        .collections
-        .unwrap_or_default();
-    for col in cols {
-        if col.body_keys.as_deref().unwrap_or_default().is_empty() {
-            world
-                .client()
-                .expect("wire client")
-                .collections()
-                .delete(&CollectionsDeleteArgs { id: col.id })
-                .expect("collections.delete(empty)");
-        }
-    }
-}
-
 #[given("five picked curves")]
 fn given_five_picked_curves(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
+    for index in 0..5 {
+        let y = 2.0 * f64::from(index);
+        create_keypoint_line(
+            world,
+            &format!("Picked{index}"),
+            [0.0, y, 0.0],
+            [5.0, y, 0.0],
+        );
+    }
+    let keys: Vec<String> = live_bodies(world).into_iter().map(|b| b.key).collect();
+    assert_eq!(keys.len(), 5, "expected the bodies of five curves");
+    let args = SelectArgs {
+        refs: Some(keys),
+        mode: "replace".into(),
+    };
+    let client = world.client().expect("wire client");
+    let picked = client.model().select(&args).expect("model.select");
+    assert_eq!(picked.count, 5, "expected five picked curves: {picked:?}");
 }
 
 #[when("I choose Delete Active")]
@@ -87,14 +89,18 @@ fn when_choose_delete_active(world: &mut BddWorld) {
     tap_named_key(world, "Delete");
 }
 
+/// The question is in the dialog, and the curves stay until the user answers it.
 #[then(regex = r#"^a confirmation asks "([^"]+)"$"#)]
 fn then_confirmation_asks(world: &mut BddWorld, expected: String) {
     expect::dialog_open(world, true);
-    expect::text_shown(world, &[expected.as_str()]);
+    expect::label_shown(world, &expected);
+    assert_eq!(live_bodies(world).len(), 5, "curves before the answer");
 }
 
 #[then("confirming removes the five curves")]
 fn then_confirming_removes_five_curves(world: &mut BddWorld) {
+    click_ui_widget(world, "OK");
+    expect::dialog_open(world, false);
     assert_no_bodies(world);
 }
 
@@ -242,33 +248,42 @@ fn then_construction_plane_remains_without_image_data(world: &mut BddWorld) {
 
 #[given("a scene with an empty layer and an unused shader")]
 fn given_scene_empty_layer_unused_shader(world: &mut BddWorld) {
-    create_studio_appearance(world, "StudioShader");
+    create_studio_appearance(world, UNUSED_SHADER);
+    create_scene_col(world, "EmptyLayer", None);
 }
 
 #[when("I clean up with those categories selected")]
-fn when_clean_up_selected(world: &mut BddWorld) {
-    delete_empty_collections(world);
+#[when("I run Clean Up with all categories on")]
+fn when_clean_up(world: &mut BddWorld) {
+    start_named_tool(world, "Clean Up");
 }
 
 #[then("the empty layer and the unused shader are removed")]
 fn then_empty_layer_and_shader_removed(world: &mut BddWorld) {
-    assert_appearances_state(world, 0, None);
-    assert_collections_state(world, 0, None);
+    assert_no_collection(world);
+    let client = world.client().expect("wire client");
+    let shaders = client.appearances().list().expect("appearances.list");
+    let shaders = shaders.appearances.unwrap_or_default();
+    let found = shaders.iter().any(|a| a.display_name == UNUSED_SHADER);
+    assert!(!found, "expected no {UNUSED_SHADER:?}, got {shaders:?}");
+}
+
+fn assert_no_collection(world: &BddWorld) {
+    let layers = list_scene_collections(world);
+    assert!(layers.is_empty(), "expected no layer, got {layers:?}");
 }
 
 #[given("a group whose only child is an unused curve-on-surface on its own layer")]
 fn given_group_with_unused_cos_on_own_layer(world: &mut BddWorld) {
     ensure_cv_curve(world, "BaseCurve");
-}
-
-#[when("I run Clean Up with all categories on")]
-fn when_run_clean_up_all(world: &mut BddWorld) {
-    delete_empty_collections(world);
+    let keys = live_bodies(world).into_iter().map(|b| b.key).collect();
+    create_scene_col(world, "CurveLayer", Some(keys));
 }
 
 #[then("the curve-on-surface, the group and the layer are all removed")]
 fn then_cos_group_layer_removed(world: &mut BddWorld) {
-    assert_collections_state(world, 0, None);
+    assert_no_collection(world);
+    assert_no_bodies(world);
 }
 
 #[given("a scene with guidelines")]

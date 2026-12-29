@@ -7,7 +7,6 @@ use super::super::domain_checks::{
 };
 use super::super::eval::blackbox::ensure_surface_patch;
 use super::super::ops::fillet::{add_live_surface_fillet, create_perpendicular_fillet_sets};
-use super::super::ops::plane_pick_trim::create_double_trimmed_surface;
 use super::actions::{create_adjacent_stitch_patches, create_chord_and_uniform_curves};
 use super::checks::remember_quadrant;
 use super::collections::{
@@ -34,8 +33,7 @@ use cucumber::{gherkin::Step, given};
     a mesh cut along a closed curve with Keep intersection history on|\
     a mesh with normals per vertex that was repaired|\
     a mesh-to-surface locator made with Show Min on, Show Max on and Show Comb off|\
-    a minimum and maximum deviation locator between two curves|\
-    a new blend curve with two blend points\
+    a minimum and maximum deviation locator between two curves\
     )$")]
 fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
     if step.value == "a group of three surfaces that I have ungrouped" {
@@ -65,7 +63,6 @@ fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
     a panel gap built with the primary range from 0\\.2 to 0\\.8 and the secondary range from 0 to 1|\
     a patch trimmed along one curve-on-surface that also carries a second curve-on-surface no trim uses|\
     a patch trimmed in two stages with one region pin in each stage|\
-    a patch trimmed once along a curve-on-surface|\
     a patch with a closed curve-on-surface that no trim uses|\
     a patch with a closed curve-on-surface, trimmed by a region pin placed inside the curve|\
     a patch with one hidden curve-on-surface and one curve-on-surface used by a trim|\
@@ -155,7 +152,6 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface duplicated once with Geometry Type Copy|\
     a surface duplicated once with Geometry Type Instance|\
     a surface duplicated once with Geometry Type Instance and Translation X 10|\
-    a surface duplicated with Number 3|\
     a surface fillet preview with Construction Type Arc \\(Chord\\)|\
     a surface fillet preview with Section Type G0 Chamfer|\
     a surface fillet preview with Variable Fillets on|\
@@ -163,7 +159,6 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface offset by 5 mm with Offset Mode Explicit, Edge Accuracy on, Both Sides on and Keep Continuity G2|\
     a surface rebuilt with Rebuild Type Non-rational, Tolerance 0\\.5, Continuity Angle 0\\.2 and Max Deviation on, with history|\
     a surface that has been rotated and scaled|\
-    a surface trimmed twice in sequence, which reports two trim stages|\
     a surface whose geometric orientation was reversed with this tool|\
     a surface whose local-axis angles are \"10 20 30\"|\
     a surface whose rotate pivot is at \"7 8 9\" and whose scale pivot is at \"11 12 13\"|\
@@ -171,11 +166,7 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface with a Contour evaluation whose plane origin is 50 40 15 mm and whose plane normal is 0 0 1|\
     a surface with a curvature evaluation in its construction history\
     )$")]
-fn given_audit_group_24(world: &mut BddWorld, step: &Step) {
-    if step.value == "a surface trimmed twice in sequence, which reports two trim stages" {
-        create_double_trimmed_surface(world);
-        return;
-    }
+fn given_audit_group_24(world: &mut BddWorld) {
     ensure_surface_patch(world, "AuditSrf24");
 }
 
@@ -190,12 +181,10 @@ fn given_audit_group_24(world: &mut BddWorld, step: &Step) {
     a surface-to-surface locator with Show Mean on and Show Comb off|\
     a template surface near a scan mesh|\
     a templated curve and a normal curve|\
-    a text file of 200 points|\
     a transformer rig with one target surface|\
     a transformer rig with one target surface and a free curve|\
     a trimmed patch that also carries a curve-on-surface no trim uses, and Copy curves on surfaces off|\
     a trimmed patch that also carries a visible curve-on-surface no trim uses, and Copy curves on surfaces on|\
-    a trimmed patch whose trim boundary is its natural boundary|\
     a tube flange preview with Variable Radius and a radius station of 4 mm at the middle of the curve|\
     a twist rig with a handle of 0 degrees at the start of the axis and a handle of 90 degrees at the end|\
     a twist rig with one target surface and an axis curve along it|\
@@ -215,7 +204,6 @@ fn given_audit_group_25(world: &mut BddWorld) {
     an Align 2008 preview between two surfaces with Continuity Curvature and Modify Both|\
     an Align 2008 preview between two surfaces with Continuity Tangent|\
     an Align 2008 preview between two surfaces with Partial Joins General|\
-    an accepted Align 2008 feature that moved the first surface to Continuity Curvature|\
     an accepted Align 2008 feature with Modify Second, Continuity Curvature, Alignment Type Colinear and Lock Position CV Row ticked|\
     an accepted alignment at Continuity G1 with Lock Position Row on, Blending on with 2 rows, Partial from 0\\.25 to 0\\.75 and a tangent-length manipulator dragged to 2\\.0 at the start of the edge|\
     an accepted alignment of P2 to P1 at Continuity G2|\
@@ -343,7 +331,6 @@ fn given_audit_group_29(world: &mut BddWorld) {
     three fillets that meet in a corner and a surface none of whose edges lies on an edge of a fillet|\
     three small bead surfaces are picked|\
     two adjacent surfaces whose combined outline has four sides|\
-    two blend curves sharing a point where curve B was made master|\
     two blend curves sharing a point, curve A with G2 and curve B with G1 at that point|\
     two blend curves that share one blend point|\
     two blend curves through the same points, one set to Relaxed and one set to Tight|\

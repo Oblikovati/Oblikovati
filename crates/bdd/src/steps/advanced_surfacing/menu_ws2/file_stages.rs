@@ -40,11 +40,6 @@ fn given_saved_native_scene(world: &mut BddWorld) {
     ensure_part_doc(world);
 }
 
-#[given("the scene has unsaved changes")]
-fn given_scene_unsaved_changes(world: &mut BddWorld) {
-    ensure_part_doc(world);
-}
-
 fn open_second_stage_doc(world: &mut BddWorld) {
     ensure_part_doc(world);
     world
@@ -85,12 +80,6 @@ fn then_geometry_layers_views_restored(world: &mut BddWorld) {
     assert_views_present(world);
 }
 
-#[then("I am asked to save changes before the file browser opens")]
-fn then_asked_to_save_before_open(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
-    expect::text_shown(world, &["Save"]);
-}
-
 fn save_active_part_as(world: &mut BddWorld, filename: &str) {
     ensure_part_doc(world);
     let path = world
@@ -129,24 +118,8 @@ fn given_saved_scene(world: &mut BddWorld) {
     save_active_part_as(world, "saved_scene_initial.opd");
 }
 
-#[given(regex = r#"^"([^"]+)" exists$"#)]
-fn given_file_exists(world: &mut BddWorld, path: String) {
-    ensure_part_doc(world);
-    assert!(!path.is_empty(), "expected non-empty step parameter");
-}
-
 #[given("two open stages")]
 fn given_two_open_stages(world: &mut BddWorld) {
-    ensure_part_doc(world);
-}
-
-#[given("two stages where one is untitled")]
-fn given_two_stages_one_untitled(world: &mut BddWorld) {
-    ensure_part_doc(world);
-}
-
-#[given("a new unsaved scene with geometry")]
-fn given_new_unsaved_scene(world: &mut BddWorld) {
     ensure_part_doc(world);
 }
 
@@ -163,12 +136,6 @@ fn when_save_as_new_name(world: &mut BddWorld) {
     save_active_part_as(world, "saved_scene_renamed.opd");
 }
 
-#[when(regex = r#"^I save as "([^"]+)"$"#)]
-fn when_save_as_specific(world: &mut BddWorld, path: String) {
-    click_ui(world, "OK");
-    assert!(!path.is_empty(), "expected non-empty step parameter");
-}
-
 #[when("I save them as a stage set")]
 fn when_save_stage_set(world: &mut BddWorld) {
     click_ui(world, "OK");
@@ -178,11 +145,6 @@ fn when_save_stage_set(world: &mut BddWorld) {
 fn when_save_stage_set_as(world: &mut BddWorld, path: String) {
     click_ui(world, "OK");
     assert!(!path.is_empty(), "expected non-empty step parameter");
-}
-
-#[when("I save it")]
-fn when_save_it(world: &mut BddWorld) {
-    click_ui(world, "OK");
 }
 
 #[when("I choose Save")]
@@ -256,26 +218,9 @@ fn then_new_file_written_and_current(world: &mut BddWorld) {
     );
 }
 
-#[then("I am asked to confirm overwriting")]
-fn then_asked_confirm_overwrite(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
-    expect::text_shown(world, &["Overwrite"]);
-}
-
 #[then("a stage set referencing both files is saved")]
 fn then_stage_set_saved(world: &mut BddWorld) {
     assert_multiple_documents_open(world, 2);
-}
-
-#[then("I am asked to save the untitled stage first")]
-fn then_asked_save_untitled_first(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
-    expect::text_shown(world, &["Save"]);
-}
-
-#[then("a file browser asks for a name and the scene is written to the chosen file")]
-fn then_file_browser_and_written(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
 }
 
 #[then(regex = r#"^"([^"]+)" is overwritten without a dialog and the unsaved marker clears$"#)]

@@ -75,7 +75,7 @@ fn differs([a, b]: [[u8; 3]; 2]) -> bool {
 ///
 /// # Example
 /// `assert_drawn(world, "HoodPanel1", false);`
-pub(super) fn assert_drawn(world: &mut BddWorld, name: &str, drawn: bool) {
+pub(crate) fn assert_drawn(world: &mut BddWorld, name: &str, drawn: bool) {
     let [low, high] = body_box(world, name);
     let centre: Point3 = std::array::from_fn(|axis| (low[axis] + high[axis]) / 2.0);
     look_down_at(world, centre);
@@ -92,6 +92,22 @@ pub(super) fn assert_drawn(world: &mut BddWorld, name: &str, drawn: bool) {
         agrees.is_some(),
         "{name:?}: expected drawn = {drawn}, got the colours {read:?}"
     );
+}
+
+/// Click the centre of the flat panel `name` in the view.
+///
+/// # Example
+/// `click_panel(world, "HoodPanel1");`
+pub(crate) fn click_panel(world: &mut BddWorld, name: &str) {
+    let [low, high] = body_box(world, name);
+    let centre: Point3 = std::array::from_fn(|axis| (low[axis] + high[axis]) / 2.0);
+    look_down_at(world, centre);
+    let [x, y, ..] = area_at(world, centre);
+    let place = [x + AREA / 2, y + AREA / 2];
+    let clicked = world.click_at(place);
+    clicked.unwrap_or_else(|e| panic!("click {name:?} at {place:?}: {e}"));
+    // The application reads the click in a later frame.
+    std::thread::sleep(Duration::from_millis(500));
 }
 
 #[cfg(test)]

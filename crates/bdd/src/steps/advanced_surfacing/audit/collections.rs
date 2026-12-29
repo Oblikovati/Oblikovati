@@ -19,7 +19,7 @@ use serde_json::json;
 ///
 /// # Example
 /// `add_flat_patch(world, "HoodPanel1", [0.0, 10.0], [0.0, 10.0]);`
-pub(super) fn add_flat_patch(
+pub(crate) fn add_flat_patch(
     world: &mut BddWorld,
     name: &str,
     [x0, x1]: [f64; 2],
@@ -56,7 +56,7 @@ fn list_collections(world: &BddWorld) -> Vec<BodyCollectionInfo> {
 ///
 /// # Example
 /// `let hood = find_collection(world, "hood");`
-pub(super) fn find_collection(world: &BddWorld, name: &str) -> BodyCollectionInfo {
+pub(crate) fn find_collection(world: &BddWorld, name: &str) -> BodyCollectionInfo {
     let listed = list_collections(world);
     let found = listed.iter().find(|c| c.name == name).cloned();
     found.unwrap_or_else(|| panic!("expected collection {name:?} in {listed:?}"))
@@ -66,7 +66,7 @@ pub(super) fn find_collection(world: &BddWorld, name: &str) -> BodyCollectionInf
 ///
 /// # Example
 /// `set_collection_visible(world, "hood", false);`
-pub(super) fn set_collection_visible(world: &BddWorld, name: &str, visible: bool) {
+pub(crate) fn set_collection_visible(world: &BddWorld, name: &str, visible: bool) {
     let args = CollectionsSetPropertiesArgs {
         id: find_collection(world, name).id,
         visible: Some(Box::new(visible)),
@@ -95,7 +95,7 @@ pub(super) fn rename_collection(world: &BddWorld, old: &str, new: &str) {
 ///
 /// # Example
 /// `let keys = body_keys(world, &["k1", "k2"]);`
-pub(super) fn body_keys(world: &BddWorld, features: &[&str]) -> Vec<String> {
+pub(crate) fn body_keys(world: &BddWorld, features: &[&str]) -> Vec<String> {
     let key = |name: &&str| feature_body(world, name).key;
     features.iter().map(key).collect()
 }
@@ -104,7 +104,7 @@ pub(super) fn body_keys(world: &BddWorld, features: &[&str]) -> Vec<String> {
 ///
 /// # Example
 /// `create_set_of_panels(world, "hood", &["HoodPanel1", "HoodPanel2"]);`
-pub(super) fn create_set_of_panels(world: &mut BddWorld, set: &str, panels: &[&str]) {
+pub(crate) fn create_set_of_panels(world: &mut BddWorld, set: &str, panels: &[&str]) {
     for (index, panel) in panels.iter().enumerate() {
         let start = 15.0 * index as f64;
         add_flat_patch(world, panel, [start, start + 10.0], [0.0, 10.0]);
@@ -117,7 +117,7 @@ pub(super) fn create_set_of_panels(world: &mut BddWorld, set: &str, panels: &[&s
 ///
 /// # Example
 /// `create_collection(world, "hood", None, Some(keys));`
-pub(super) fn create_collection(
+pub(crate) fn create_collection(
     world: &mut BddWorld,
     name: &str,
     color: Option<Color>,
@@ -157,7 +157,7 @@ pub(super) fn rgb(r: u8, g: u8, b: u8) -> Color {
 ///
 /// # Example
 /// `let [low, high] = body_box(world, "HoodPanel1");`
-pub(super) fn body_box(world: &BddWorld, feature: &str) -> [[f64; 3]; 2] {
+pub(crate) fn body_box(world: &BddWorld, feature: &str) -> [[f64; 3]; 2] {
     let args = BodyRangeBoxArgs {
         body_key: feature_body(world, feature).key,
         ..Default::default()

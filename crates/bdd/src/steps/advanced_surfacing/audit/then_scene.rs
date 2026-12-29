@@ -64,13 +64,10 @@ fn then_audit_group_41(world: &mut BddWorld, step: &Step) {
     the offset surface carries a copy of the other curve-on-surface|\
     the offset surface does not carry a copy of the other curve-on-surface|\
     the offset surface has degree 3 in both directions and one span in both directions|\
-    the offset surface is an untrimmed surface|\
     the offset surface is trimmed like the original|\
     the outer loop and the inner loop are listed as its boundary curves in the picked order|\
     the output is the same offset curve|\
     the panel shows the same sections|\
-    the parameter of its first blend point is 0 and the parameter of its last blend point is 1|\
-    the patch has two trim stages|\
     the patch still has two trim stages|\
     the path array lists two groups of copies, one for each curve|\
     the picked input is the same curve\
@@ -81,9 +78,7 @@ fn then_audit_group_42(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     the plane is drawn 3 along its X axis and 2 along its Y axis|\
-    the point is attached to the same curve at the middle|\
     the point is attached to the surface at u 0\\.25 and v 0\\.625|\
-    the point of curve A follows it|\
     the point of the largest deviation between the result and the input surfaces is marked with its value|\
     the point reports Directed and the tangent at that point is parallel to world X|\
     the primary range is from 0\\.2 to 0\\.8|\
@@ -121,7 +116,6 @@ fn then_audit_group_43(world: &mut BddWorld, step: &Step) {
     the result has no closeout surface|\
     the result is a curve-on-surface on the same patch|\
     the result is one group that holds the projected curves|\
-    the result of the first stage is kept with the patch|\
     the result still runs from the start of the original to the new crossing|\
     the retopo feature lists no projection target\
     )$")]
@@ -169,8 +163,7 @@ fn then_audit_group_45(world: &mut BddWorld, step: &Step) {
     the set \"roof\" is not exclusive|\
     the side surface of the cylinder is non-rational|\
     the side surface of the cylinder is rational|\
-    the slider shows 35 with a range from 0 to 100 and a step of 5|\
-    the source and the three duplicates have four different object identifiers\
+    the slider shows 35 with a range from 0 to 100 and a step of 5\
     )$")]
 fn then_audit_group_46(world: &mut BddWorld, step: &Step) {
     assert_audit_scene_state(world, &step.value);
@@ -203,7 +196,6 @@ fn then_audit_group_47(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     the surface reports an identity transform|\
-    the surface reports one trim stage|\
     the surface still has no construction history|\
     the surface still shows its reversed visual orientation|\
     the surface still shows the contour line of that plane|\

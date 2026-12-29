@@ -2,13 +2,15 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_file_import.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_appearances_state, assert_collections_state, assert_freeform_cage_min_faces,
-    assert_reference_keys_min, assert_work_planes_min,
+    assert_appearances_state, assert_freeform_cage_min_faces, assert_reference_keys_min,
+    assert_work_planes_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_healthy, assert_model_tree_active, click_ui, create_studio_appearance,
     ensure_part_doc, ensure_subd_body, rebuild_live_document, tap_named_key,
 };
+use crate::steps::advanced_surfacing::shared::start_named_tool;
+use crate::steps::advanced_surfacing::tree_rows::assert_child_count;
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -31,12 +33,21 @@ fn given_two_textures_same_name_diff_folders(world: &mut BddWorld, fname: String
 
 #[when(regex = r#"^I extract image references(?: to a folder)?$"#)]
 fn when_extract_image_references(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    start_named_tool(world, "Extract Image References");
 }
 
+/// The step with the scene embeds no image yet, because the application stores no texture.
 #[then("the texture images are written to the folder")]
 fn then_texture_images_written(world: &mut BddWorld) {
-    assert_appearances_state(world, 0, None);
+    let folder = world.ensure_scratch_dir().expect("scenario scratch dir");
+    let files = std::fs::read_dir(folder)
+        .expect("read the folder")
+        .flatten();
+    let mut names = files.map(|file| file.file_name().to_string_lossy().into_owned());
+    assert!(
+        names.any(|name| name.ends_with(".png")),
+        "expected a PNG file in {folder:?}"
+    );
 }
 
 #[then(regex = r#"^"([^"]+)" and "([^"]+)" are written$"#)]
@@ -87,6 +98,9 @@ fn then_sketch_canvas_created(world: &mut BddWorld) {
     assert_work_planes_min(world, 1);
 }
 
+/// Row of the canvas in the Model Browser: the name of the image without its extension.
+const PAINTED_CANVAS: &str = "painted";
+
 #[given("a PSD with three layers")]
 fn given_psd_with_three_layers(world: &mut BddWorld) {
     ensure_part_doc(world);
@@ -94,7 +108,7 @@ fn given_psd_with_three_layers(world: &mut BddWorld) {
 
 #[then("the canvas has three paint layers")]
 fn then_canvas_has_three_paint_layers(world: &mut BddWorld) {
-    assert_collections_state(world, 3, None);
+    assert_child_count(world, PAINTED_CANVAS, 3);
 }
 
 #[given("a large point-cloud file")]

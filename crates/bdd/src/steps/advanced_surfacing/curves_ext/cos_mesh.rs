@@ -43,7 +43,6 @@ fn then_locator_reports_min_max(world: &mut BddWorld) {
 
 #[given("a 3 x 2 span surface")]
 #[given("a 3 x 2 span surface and default options")]
-#[given("a curved patch")]
 fn given_3x2_span_surface(world: &mut BddWorld) {
     create_nurbs_primitive(world, "plane", "SpanSrf1");
 }
