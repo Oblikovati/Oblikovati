@@ -294,3 +294,63 @@ fn reopening_sketch_text_reloads_saved_start_angle_font_and_stretch() {
         Some(&oblikovati_command_core::PanelValue::Text("100".into()))
     );
 }
+
+#[test]
+fn coincident_joint_and_line_offer_delete_coincident_and_repeat_coincident() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let first = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 0.0], [2.0, 0.0]]});
+    let second = json!({"sketchIndex": 0, "kind": "line", "points": [[2.2, 0.0], [2.2, 2.0]]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, first);
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, second);
+    frame(&mut rt);
+    click(&mut rt, [2.0, 0.0]);
+    let end_a = *rt
+        .workspace()
+        .selected_sketch_entities()
+        .first()
+        .expect("line 0 end point");
+    click(&mut rt, [2.2, 0.0]);
+    let start_b = *rt
+        .workspace()
+        .selected_sketch_entities()
+        .first()
+        .expect("line 1 start point");
+    call_wire(
+        &mut rt,
+        METHOD_SKETCH_ADD_CONSTRAINT,
+        json!({"sketchIndex": 0, "kind": "coincident", "entities": [end_a, start_b]}),
+    );
+    rt.start_command("Sketch.Coincident").expect("coincident");
+    press(&mut rt, &[Key::Escape]);
+    frame(&mut rt);
+
+    // Selecting the first segment interior offers both Repeat Coincident and Delete Coincident Constraint.
+    let line_menu = menu_of(&mut rt, [1.0, 0.0]);
+    assert!(
+        has(&line_menu, "Repeat Coincident"),
+        "expected Repeat Coincident, got: {:?}",
+        line_menu.iter().map(|r| &r.label).collect::<Vec<_>>()
+    );
+    assert!(
+        has(&line_menu, "Delete Coincident Constraint"),
+        "expected Delete Coincident Constraint on segment"
+    );
+
+    // Selecting the joint point also offers Delete Coincident Constraint and removing it deletes the relation.
+    let point_menu = menu_of(&mut rt, [2.1, 0.0]);
+    assert!(has(&point_menu, "Repeat Coincident"));
+    assert!(has(&point_menu, "Delete Coincident Constraint"));
+    choose(&mut rt, "Delete Coincident Constraint");
+    assert_eq!(rt.status_message(), "Deleted 1 constraint");
+    let after = menu_of(&mut rt, [1.0, 0.0]);
+    assert!(
+        !has(&after, "Delete Coincident Constraint"),
+        "coincident constraint should be gone"
+    );
+    choose(&mut rt, "Repeat Coincident");
+    assert_eq!(
+        rt.workspace().repl().active_tool().map(|t| t.command_id()),
+        Some("Sketch.Coincident")
+    );
+}

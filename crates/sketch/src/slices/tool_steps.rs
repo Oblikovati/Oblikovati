@@ -24,6 +24,7 @@ pub(super) fn aimed_share(kind: SketchToolKind) -> Option<f64> {
         K::MidpointLine | K::ThreePointCenterRectangle => Some(0.5),
         K::ThreePointRectangle
         | K::ThreePointArc
+        | K::CenterPointArc
         | K::StraightSlot
         | K::SlotOverall
         | K::SlotCenterPoint => Some(1.0),
@@ -38,6 +39,7 @@ fn picks_before_width(kind: SketchToolKind) -> Option<usize> {
         K::ThreePointRectangle
         | K::ThreePointCenterRectangle
         | K::ThreePointArc
+        | K::CenterPointArc
         | K::StraightSlot
         | K::SlotOverall
         | K::SlotCenterPoint => Some(2),
@@ -49,7 +51,10 @@ fn picks_before_width(kind: SketchToolKind) -> Option<usize> {
 /// True when a typed width replaces the last pick of the tool. An arc with a typed radius still
 /// needs a pick for its side.
 pub(super) fn has_typed_width(recipe: &SketchToolRecipe) -> bool {
-    let needs_side = recipe.kind == SketchToolKind::ThreePointArc;
+    let needs_side = matches!(
+        recipe.kind,
+        SketchToolKind::ThreePointArc | SketchToolKind::CenterPointArc
+    );
     !needs_side && picks_before_width(recipe.kind).is_some() && !recipe.text("secondary").is_empty()
 }
 
@@ -76,6 +81,7 @@ pub(super) fn picked_sizes(kind: SketchToolKind, points: &[ToolPoint]) -> Vec<(&
         (K::Circle | K::Polygon | K::Ellipse, ..) => vec![aimed_sizes(base, 1.0)[0]],
         (K::Line, ..) => aimed_sizes(base, 1.0).into(),
         (K::ThreePointArc, _, Some(on_arc)) => vec![("secondary", radius_through(base, on_arc))],
+        (K::CenterPointArc, _, Some(end)) => vec![("secondary", sweep_angle(base, end))],
         (_, Some(_), Some(side)) => vec![("secondary", width_at(kind, base, side))],
         (_, Some(share), None) => aimed_sizes(base, share).into(),
         _ => Vec::new(),
@@ -94,6 +100,18 @@ fn sized_picks(kind: SketchToolKind, points: &[ToolPoint]) -> &[ToolPoint] {
 fn side_sizes([start, end]: [[f64; 2]; 2], share: f64) -> Vec<(&'static str, f64)> {
     let [width, height] = [end[0] - start[0], end[1] - start[1]].map(|side| side.abs() * share);
     vec![("primary", width), ("secondary", height)]
+}
+
+/// The shorter angular sweep (radians) from `start` to `end` around `center`.
+fn sweep_angle([center, start]: [[f64; 2]; 2], end: [f64; 2]) -> f64 {
+    let a_start = (start[1] - center[1]).atan2(start[0] - center[0]);
+    let a_end = (end[1] - center[1]).atan2(end[0] - center[0]);
+    let ccw = (a_end - a_start).rem_euclid(std::f64::consts::TAU);
+    if ccw <= std::f64::consts::PI {
+        ccw
+    } else {
+        std::f64::consts::TAU - ccw
+    }
 }
 
 /// The length and the direction between two picks, which show only `share` of the length.
@@ -258,21 +276,21 @@ fn check_typed_sizes(recipe: &SketchToolRecipe, sheet: &ParameterSheet) -> Sketc
 
 fn check_one_typed_size(
     recipe: &SketchToolRecipe,
-    (field_id, dimension): (&'static str, Dimension),
+    (field_id, dim): (&'static str, Dimension),
     is_rect: bool,
     sheet: &ParameterSheet,
 ) -> SketchPickCheck {
-    let is_length = dimension == Dimension::Length;
+    let is_len = dim == Dimension::Length;
+    let must_pos =
+        is_len || (recipe.kind == SketchToolKind::CenterPointArc && field_id == "secondary");
+    let refused = |reason| SketchPickCheck::Refused {
+        field: Some(field_id),
+        reason,
+    };
     match recipe.optional(field_id, sheet) {
-        Err(cause) if is_length || dimension == Dimension::Angle => SketchPickCheck::Refused {
-            field: Some(field_id),
-            reason: Some(cause.to_string()),
-        },
-        Ok(Some(size)) if is_length && size == 0.0 && is_rect => SketchPickCheck::DrawsNothing,
-        Ok(Some(size)) if is_length && size <= 0.0 => SketchPickCheck::Refused {
-            field: Some(field_id),
-            reason: None,
-        },
+        Err(cause) if is_len || dim == Dimension::Angle => refused(Some(cause.to_string())),
+        Ok(Some(0.0)) if is_len && is_rect => SketchPickCheck::DrawsNothing,
+        Ok(Some(size)) if must_pos && size <= 0.0 => refused(None),
         _ => SketchPickCheck::Fits,
     }
 }

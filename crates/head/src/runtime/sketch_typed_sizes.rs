@@ -26,6 +26,8 @@ pub(super) struct SizeTyping {
     replaces: bool,
     /// The field with a size that the tool refused.
     refused: Option<&'static str>,
+    /// True after a zero-radius / degenerate pick without a field error so digits pass to aliases.
+    pub(super) alias_passthrough: bool,
 }
 
 /// One field of the tool panel that takes typed text.
@@ -208,6 +210,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let typing = &mut self.frame.sketch_input.typing;
         typing.refused = field;
         typing.replaces = true;
+        if field.is_none() && reason.is_none() {
+            typing.alias_passthrough = true;
+        }
         self.show_sketch_tool_panel();
         if let Some(reason) = reason {
             self.status_message = reason;

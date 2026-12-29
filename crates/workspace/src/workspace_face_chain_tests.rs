@@ -46,8 +46,86 @@ fn tangent_curved_faces_chain_while_orthogonal_or_planar_do_not() {
     let meshes = [cyl, fillet, cap];
     let is_planar = [false, false, true];
     let vertices: Vec<_> = meshes.iter().map(face_sample_vertices).collect();
-    let chain = bfs_tangent_chain(&meshes, &is_planar, &vertices, 0);
+    let chain = bfs_face_chain(
+        &meshes,
+        &is_planar,
+        &vertices,
+        (0, FaceChainMode::TangentSameClass),
+    );
     assert_eq!(chain, vec![vec![1], vec![2]]);
+}
+
+#[test]
+fn shell_tangent_expands_curved_seed_to_tangent_planes_but_keeps_planar_seed_single() {
+    // A cylindrical fillet smoothly bridging two orthogonal planar faces, plus an orthogonal cap.
+    let plane_x = quad_face(
+        1,
+        [
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [1.0, 1.0, 2.0],
+            [1.0, 0.0, 2.0],
+        ],
+        [1.0, 0.0, 0.0],
+    );
+    let fillet = NamedFaceMesh {
+        key: vec![2],
+        triangles: vec![
+            [[1.0, 0.0, 2.0], [1.0, 1.0, 2.0], [0.8, 1.0, 2.2]],
+            [[1.0, 0.0, 2.0], [0.8, 1.0, 2.2], [0.8, 0.0, 2.2]],
+        ],
+        normals: vec![
+            [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+            [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
+        ],
+    };
+    let plane_z = quad_face(
+        3,
+        [
+            [0.8, 0.0, 2.2],
+            [0.8, 1.0, 2.2],
+            [0.0, 1.0, 2.2],
+            [0.0, 0.0, 2.2],
+        ],
+        [0.0, 0.0, 1.0],
+    );
+    let end_cap = quad_face(
+        4,
+        [
+            [1.0, 0.0, 0.0],
+            [1.0, 0.0, 2.0],
+            [0.8, 0.0, 2.2],
+            [0.0, 0.0, 0.0],
+        ],
+        [0.0, -1.0, 0.0],
+    );
+    let meshes = [plane_x, fillet, plane_z, end_cap];
+    let is_planar = [true, false, true, true];
+    let vertices: Vec<_> = meshes.iter().map(face_sample_vertices).collect();
+
+    let from_fillet = bfs_face_chain(
+        &meshes,
+        &is_planar,
+        &vertices,
+        (1, FaceChainMode::ShellTangent),
+    );
+    assert_eq!(from_fillet, vec![vec![2], vec![1], vec![3]]);
+
+    let from_plane = bfs_face_chain(
+        &meshes,
+        &is_planar,
+        &vertices,
+        (0, FaceChainMode::ShellTangent),
+    );
+    assert_eq!(from_plane, vec![vec![1]]);
+
+    let connected = bfs_face_chain(
+        &meshes,
+        &is_planar,
+        &vertices,
+        (0, FaceChainMode::Connected),
+    );
+    assert_eq!(connected, vec![vec![1], vec![2], vec![4], vec![3]]);
 }
 
 #[test]

@@ -192,3 +192,28 @@ fn a_typed_radius_without_a_side_asks_for_the_end_again() {
     assert_eq!(shown.live_values["primary"], "0.000 mm");
     assert!(entities(&mut rt, "arc").is_empty());
 }
+
+/// Scenario arc-center-point-11: typed radius + Tab, start pick, typed sweep + Tab, end pick.
+#[test]
+fn center_point_arc_honors_typed_radius_and_sweep_and_creates_dimensions() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Arc.CenterPoint")
+        .expect("center-point arc");
+    click(&mut rt, [0.0, 0.0]);
+    assert_eq!(rt.status_message(), "Select start point");
+    press(&mut rt, &[Key::Alpha4, Key::Tab]);
+    assert!(panel(&rt).locked_fields.contains("primary"));
+    click(&mut rt, [0.8, 0.0]);
+    assert_eq!(rt.status_message(), "Select end point");
+    press(&mut rt, &[Key::Alpha9, Key::Alpha0, Key::Tab]);
+    assert!(panel(&rt).locked_fields.contains("secondary"));
+    click(&mut rt, [0.0, 0.8]);
+    let arcs = entities(&mut rt, "arc");
+    assert_eq!(arcs.len(), 1, "{arcs:?}");
+    let radius = arcs[0]["radius"].as_f64().expect("arc radius");
+    assert!(
+        (radius - 0.4).abs() < 1e-6,
+        "expected 4 mm (0.4 cm), got {radius}"
+    ); // tol:test
+}

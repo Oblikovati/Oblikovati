@@ -169,6 +169,44 @@ impl<F: DocumentFiles> Workspace<F> {
                 })
             })
     }
+
+    /// Selected sketch entities plus the endpoint/center point IDs owned by any selected curves.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.selected_sketch_entities_with_anchors().is_empty());
+    /// ```
+    pub fn selected_sketch_entities_with_anchors(&self) -> Vec<u64> {
+        let mut ids = self.selected_sketch_entities();
+        let Some(sketch) = self.edited_geometry() else {
+            return ids;
+        };
+        let extra: Vec<u64> = ids
+            .iter()
+            .flat_map(|&id| entity_anchor_ids(sketch, SketchEntityId(id)))
+            .collect();
+        for id in extra {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        ids
+    }
+}
+
+fn entity_anchor_ids(sketch: &Sketch2D, eid: SketchEntityId) -> Vec<u64> {
+    if let Ok(line) = sketch.line(eid) {
+        return line.endpoints.iter().map(|p| p.0).collect();
+    }
+    if let Ok(arc) = sketch.arc(eid) {
+        return vec![arc.center.0, arc.start.0, arc.end.0];
+    }
+    if let Ok(circle) = sketch.circle(eid) {
+        return vec![circle.center.0];
+    }
+    Vec::new()
 }
 
 fn break_links_in_sketch(

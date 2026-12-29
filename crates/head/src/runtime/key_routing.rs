@@ -88,6 +88,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(tool) = self.workspace.repl().active_tool() {
             ctx = ctx.with_active_tool(tool);
         }
+        if self.frame.sketch_input.typing.alias_passthrough {
+            ctx.in_canvas_dimension_focus = false;
+        }
         ctx
     }
 

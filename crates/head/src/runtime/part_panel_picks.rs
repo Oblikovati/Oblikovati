@@ -174,6 +174,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         fields.find(|field| field.kind == SelectorKind::Edge)
     }
 
+    pub(super) fn face_field(&self) -> Option<SelectorField> {
+        let spec = self.shell.property_panel().active_spec()?;
+        let mut fields = selector_fields(spec).into_iter();
+        fields.find(|field| field.kind == SelectorKind::Face)
+    }
+
     /// The view line at a pixel, and the pick radius at its start with the growth per centimeter.
     pub(super) fn pick_sight(&self, at: [i32; 2]) -> Result<(ViewLine, [f64; 2]), String> {
         let seen = self.view_line_at(at)?;
@@ -222,9 +228,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let before = self.selected_items(&field.id);
         let mut items = before.clone();
         let verb = toggle_item_group(&mut items, group, field.most);
-        if field.kind == SelectorKind::Edge {
-            self.note_clicked_edges(&before, &clicked, &items);
-        }
+        self.note_clicked_items(field.kind, &before, &clicked, &items);
         let count = items.len();
         if let Err(reason) = self.store_items(&field.id, items) {
             return reason;
@@ -232,6 +236,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.activate_next_selector(&field.id);
         let wanted = self.wanted_item(field.kind);
         format!("{}: {wanted} {verb}, {count} in the selection", field.label)
+    }
+
+    fn note_clicked_items(
+        &mut self,
+        kind: SelectorKind,
+        before: &[String],
+        clicked: &[String],
+        now: &[String],
+    ) {
+        if kind == SelectorKind::Edge {
+            self.note_clicked_edges(before, clicked, now);
+        } else if kind == SelectorKind::Face {
+            self.note_clicked_faces(before, clicked, now);
+        }
     }
 
     fn expand_clicked_group(

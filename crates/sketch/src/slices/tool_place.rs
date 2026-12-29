@@ -349,24 +349,63 @@ impl Drawing<'_> {
         Ok((center, [start, end], ccw))
     }
 
-    /// The picks are the center, the start, and the direction of the end. The arc is the short way.
+    /// The picks are the center, the start, and the direction of the end. Typed radius, start
+    /// angle, and sweep override the corresponding pick distances/angles.
     fn arc_from_center(&self) -> Result<PlacedArc, DomainError> {
-        let [center, start, end] = self.three_points()?;
-        let (radius, reach) = (distance(center, start), distance(center, end));
+        let [center, start_pick, end_pick] = self.three_points()?;
+        let start = self.arc_start_from_center(center, start_pick)?;
+        let (radius, reach) = (distance(center, start), distance(center, end_pick));
         if radius <= DIRECTION_TOL || reach <= DIRECTION_TOL {
-            let expected = "a start and an end that are not at the arc center";
-            return Err(self.recipe.refused(expected));
+            return Err(self
+                .recipe
+                .refused("a start and an end that are not at the arc center"));
         }
-        // A picked end that is already on the circle must keep its exact position to connect.
-        let on_circle = (reach - radius).abs() <= DIRECTION_TOL;
-        let end = if on_circle {
-            end
-        } else {
-            toward(center, end, radius / reach)
+        let sweep = self
+            .secondary
+            .filter(|_| self.recipe.kind == SketchToolKind::CenterPointArc);
+        let (end, ccw) = match sweep {
+            Some(s) => self.arc_end_with_sweep(center, start, end_pick, radius, s)?,
+            None => arc_end_free(center, start, end_pick, radius, reach),
         };
-        let angle = |p: [f64; 2]| (p[1] - center[1]).atan2(p[0] - center[0]);
-        let ccw = (angle(end) - angle(start)).rem_euclid(2.0 * PI) <= PI;
         Ok((center, [start, end], ccw))
+    }
+
+    fn arc_end_with_sweep(
+        &self,
+        center: [f64; 2],
+        start: [f64; 2],
+        end_pick: [f64; 2],
+        radius: f64,
+        sweep: f64,
+    ) -> Result<([f64; 2], bool), DomainError> {
+        if sweep <= DIRECTION_TOL {
+            return Err(self.recipe.refused("a positive arc sweep angle"));
+        }
+        let start_angle = (start[1] - center[1]).atan2(start[0] - center[0]);
+        let ccw = side_of([center, start], end_pick) >= 0.0;
+        let end_angle = if ccw {
+            start_angle + sweep
+        } else {
+            start_angle - sweep
+        };
+        Ok((polar(center, radius, end_angle), ccw))
+    }
+
+    fn arc_start_from_center(
+        &self,
+        center: [f64; 2],
+        start_pick: [f64; 2],
+    ) -> Result<[f64; 2], DomainError> {
+        let d = distance(center, start_pick);
+        match (self.primary, self.angle) {
+            (Some(r), Some(a)) => Ok(polar(center, r, a)),
+            (Some(r), None) if d > DIRECTION_TOL => Ok(toward(center, start_pick, r / d)),
+            (None, Some(a)) if d > DIRECTION_TOL => Ok(polar(center, d, a)),
+            (None, None) => Ok(start_pick),
+            _ => Err(self
+                .recipe
+                .refused("a start direction away from the center")),
+        }
     }
 
     /// The point on the side of the shape. A typed width keeps the side that the user picked.
@@ -417,6 +456,31 @@ impl Drawing<'_> {
 
 fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
     (b[0] - a[0]).hypot(b[1] - a[1])
+}
+
+fn polar(center: [f64; 2], radius: f64, angle: f64) -> [f64; 2] {
+    [
+        center[0] + radius * angle.cos(),
+        center[1] + radius * angle.sin(),
+    ]
+}
+
+fn arc_end_free(
+    center: [f64; 2],
+    start: [f64; 2],
+    end_pick: [f64; 2],
+    radius: f64,
+    reach: f64,
+) -> ([f64; 2], bool) {
+    let on_circle = (reach - radius).abs() <= DIRECTION_TOL;
+    let end = if on_circle {
+        end_pick
+    } else {
+        toward(center, end_pick, radius / reach)
+    };
+    let a0 = (start[1] - center[1]).atan2(start[0] - center[0]);
+    let a1 = (end[1] - center[1]).atan2(end[0] - center[0]);
+    (end, (a1 - a0).rem_euclid(2.0 * PI) <= PI)
 }
 
 /// The point at `share` of the way from `start` to `end`.
