@@ -20,6 +20,7 @@ use crate::{
 pub(crate) const ARGS: ArgTable = ArgTable {
     integer: &["sketchIndex"],
     text: &["bodyKey"],
+    boolean: &["automaticFaceChain"],
     list: &["entities", "faceRefs"],
     choice: &[
         ("type", &["surface", "through"]),
@@ -42,7 +43,10 @@ pub(crate) fn wire_add(
         geometry_sets: vec![set],
         method,
         faces,
-        automatic_face_chain: false,
+        automatic_face_chain: v
+            .get("automaticFaceChain")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
         direction: MarkDirection::default(),
     };
     let mark = MarkDefinition::from_recipe(recipe).map_err(|cause| wire_err(KIND_MARK, cause))?;

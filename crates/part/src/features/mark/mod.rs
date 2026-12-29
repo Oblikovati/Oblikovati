@@ -57,6 +57,10 @@ fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelVa
         ("type", choice_value(MarkType::label(kind))),
         ("method", choice_value(MarkMethod::label(mark.method()))),
         ("faces", face_values(mark.faces())),
+        (
+            "automatic_face_chain",
+            PanelValue::Toggle(mark.automatic_face_chain()),
+        ),
         ("body", body_values([mark.body()])),
     ])
 }

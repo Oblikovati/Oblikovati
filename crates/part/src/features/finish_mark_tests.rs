@@ -170,6 +170,7 @@ fn the_mark_panel_makes_and_edits_the_feature() {
         ("curves", selected([&format!("sketch:{sketch}")])),
         ("method", chosen("Wrap to Face")),
         ("faces", selected([&format!("face:{top}")])),
+        ("automatic_face_chain", PanelValue::Toggle(true)),
     ];
     part.panel(Kind::Mark, &values);
     let both = mark_triangles(&mut part);
@@ -180,6 +181,7 @@ fn the_mark_panel_makes_and_edits_the_feature() {
         panic!("{:?}", part.last());
     };
     assert_eq!(mark.method(), MarkMethod::WrapToFace);
+    assert!(mark.automatic_face_chain());
 }
 
 /// Each cosmetic feature makes a new body, and it must not remove what the earlier ones show.

@@ -3,7 +3,7 @@
 use super::KIND_MARK;
 use crate::{
     features::{
-        field::{choice, picks},
+        field::{choice, picks, toggle},
         panel_input::{PanelInput, PanelRequest, SketchPick},
         spec::{open_section, prelude::*},
     },
@@ -35,6 +35,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
             "Project to Closest Face",
         ),
         picks("faces", "Faces", SelectorKind::Face, 0, None),
+        toggle("automatic_face_chain", "Automatic Face Chain", false),
         picks("body", "Body", SelectorKind::Body, 0, Some(1)),
     ],
 )];
@@ -52,6 +53,7 @@ pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "entities": entities(input, &curves)?,
         "type": input.choice_as("type", MARK_TYPES)?,
         "method": input.choice_as("method", MARK_METHODS)?,
+        "automaticFaceChain": input.toggle("automatic_face_chain")?,
     });
     if !input.picks("faces")?.is_empty() {
         args["faceRefs"] = json!(input.faces("faces")?);

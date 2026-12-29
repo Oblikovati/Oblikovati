@@ -5,9 +5,9 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         panel,
+        patterns_work_group::ops::{face_keys, planar_faces},
         shared::{
-            assert_panel_closed, assert_widget_disabled, click_part_widget, ensure_live_solid_box,
-            open_part_panel, select_first_body_face,
+            assert_panel_closed, assert_widget_disabled, ensure_live_solid_box, open_part_panel,
         },
     },
     world::BddWorld,
@@ -66,33 +66,39 @@ fn another_selection_row_appears(world: &mut BddWorld) {
 
 #[given("the candidate single-solid prism has 45 faces")]
 fn candidate_prism_has_45_faces(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    let count = face_keys(world, 0).len();
+    assert_eq!(count, 45, "expected 45 faces on candidate prism");
 }
 
 #[given("the user opens Mark and selects the second Method option")]
 fn open_mark_and_select_second_method(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Modify.Mark", "Mark");
+    panel::open(world, "Modify.Mark", "Mark");
+    panel::choose(world, "Method", "Wrap to Face");
 }
 
 #[when("the user selects the planar face")]
 fn user_selects_planar_face(world: &mut BddWorld) {
-    let _ = select_first_body_face(world);
+    let face = planar_faces(world, 0)
+        .into_iter()
+        .next()
+        .expect("a planar face on the 45-face prism");
+    panel::pick_faces(world, "Faces", &[face.key]);
 }
 
 #[then("the Face selector shows 1 Face.")]
 fn face_selector_shows_1_face(world: &mut BddWorld) {
-    expect::text_shown(world, &["1 Face"]);
+    expect::field_value(world, "Faces", "1 (min 0)");
 }
 
 #[when("the user enables Automatic Face Chain")]
 fn user_enables_automatic_face_chain(world: &mut BddWorld) {
-    click_part_widget(world, "Face");
+    panel::reveal(world, "Automatic Face Chain");
+    panel::press(world, "Automatic Face Chain", "check box");
 }
 
 #[then("the selector shows 45 Faces on this part.")]
 fn selector_shows_45_faces(world: &mut BddWorld) {
-    expect::text_shown(world, &["45 Faces"]);
+    expect::field_value(world, "Faces", "45 (min 0)");
 }
 
 #[given("Mark is open and no sketch geometry has been selected")]
