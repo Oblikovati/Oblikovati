@@ -12,3 +12,4 @@ mod prefs_a_1;
 mod prefs_a_2;
 mod prefs_b;
 mod util;
+mod util_plugins;
