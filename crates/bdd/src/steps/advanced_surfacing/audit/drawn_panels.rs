@@ -27,7 +27,10 @@ const AREA: i16 = 8;
 const CONTRAST: u8 = 12;
 
 /// Look straight down at the place `at` of the XY plane.
-fn look_down_at(world: &BddWorld, [x, y, z]: Point3) {
+///
+/// # Example
+/// `look_down_at(world, [5.0, 5.0, 0.0]);`
+pub(crate) fn look_down_at(world: &BddWorld, [x, y, z]: Point3) {
     let client = world.client().expect("wire client");
     let camera = SetCameraArgs {
         eye: Point {
@@ -102,10 +105,18 @@ pub(crate) fn click_panel(world: &mut BddWorld, name: &str) {
     let [low, high] = body_box(world, name);
     let centre: Point3 = std::array::from_fn(|axis| (low[axis] + high[axis]) / 2.0);
     look_down_at(world, centre);
-    let [x, y, ..] = area_at(world, centre);
+    click_place(world, centre);
+}
+
+/// Click the place `at` of the model, as the camera shows it now.
+///
+/// # Example
+/// `click_place(world, [4.0, 3.0, 0.0]);`
+pub(crate) fn click_place(world: &mut BddWorld, at: Point3) {
+    let [x, y, ..] = area_at(world, at);
     let place = [x + AREA / 2, y + AREA / 2];
     let clicked = world.click_at(place);
-    clicked.unwrap_or_else(|e| panic!("click {name:?} at {place:?}: {e}"));
+    clicked.unwrap_or_else(|e| panic!("click {at:?} cm at {place:?}: {e}"));
     // The application reads the click in a later frame.
     std::thread::sleep(Duration::from_millis(500));
 }
