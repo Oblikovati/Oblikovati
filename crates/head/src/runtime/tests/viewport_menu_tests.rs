@@ -401,4 +401,10 @@ fn a_command_from_the_ribbon_closes_the_open_menu() {
     let _ = rt.workspace_mut().escape_command_line();
     assert_eq!(rt.active_sketch_tool(), None);
     assert!(rows(&rt).is_empty(), "{:?}", rows(&rt));
+
+    right_click(&mut rt, at);
+    assert!(!rows(&rt).is_empty());
+    rt.start_command("Inspect.Measure").expect("measure");
+    assert!(rt.workspace_mut().end_sketch_measure());
+    assert!(rows(&rt).is_empty(), "{:?}", rows(&rt));
 }
