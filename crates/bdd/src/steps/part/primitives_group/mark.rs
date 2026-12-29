@@ -16,7 +16,7 @@ use cucumber::{given, then, when};
 
 #[given("the part has two solid bodies")]
 fn part_has_two_solid_bodies(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    expect::solid_count(world, 2);
 }
 
 #[when("the user opens Mark")]
@@ -28,7 +28,8 @@ fn user_opens_mark(world: &mut BddWorld) {
     "the MCAD Software displays a tip that Mark is not supported when multiple solid bodies exist."
 )]
 fn displays_multi_body_mark_tip(world: &mut BddWorld) {
-    expect::text_shown(world, &["Mark"]);
+    // The title of the panel has the word "Mark" too, thus the reason must be in the text.
+    expect::text_shown(world, &["not supported", "multiple solid bodies"]);
 }
 
 #[given("the single-solid part has a visible open-line sketch")]
