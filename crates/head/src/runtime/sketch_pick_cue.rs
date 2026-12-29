@@ -99,9 +99,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let points = entities.iter().take_while(|(_, kind)| is_point(kind));
         let curves = entities.iter().skip_while(|(_, kind)| is_point(kind));
         // A tool cannot use a mark, thus the marks are no candidates for it.
-        let [mut items, beside] = match self.active_sketch_tool() {
-            Some(_) => Default::default(),
-            None => self.marks_around(pixel),
+        let [mut items, beside] = match self.takes_only_entities() {
+            true => Default::default(),
+            false => self.marks_around(pixel),
         };
         items.extend(points.map(entity));
         items.extend(beside);
@@ -109,12 +109,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         items
     }
 
+    /// True while a tool or Move uses the clicks.
+    fn takes_only_entities(&self) -> bool {
+        self.active_sketch_tool().is_some() || self.frame.sketch_move.is_some()
+    }
+
     /// The segments and the handles come last, because they are only helps for their curve. A tool
     /// cannot use them.
     fn spline_part_items(&mut self, pixel: [i32; 2]) -> Vec<(PickedItem, String)> {
-        let place = match self.active_sketch_tool() {
-            Some(_) => None,
-            None => self.sketch_position(pixel).ok(),
+        let place = match self.takes_only_entities() {
+            true => None,
+            false => self.sketch_position(pixel).ok(),
         };
         let Some((point, radius)) = place else {
             return Vec::new();
@@ -220,6 +225,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let active = if self.spline_insert_is_active() {
             self.inserted_candidate(pick)?
+        } else if self.frame.sketch_move.is_some() {
+            let taken = PickedItem::Entity(self.last_move_pick()?);
+            pick.items.iter().position(|(item, _)| *item == taken)?
         } else if self.active_sketch_tool().is_some() {
             self.tool_candidate(pick)?
         } else {
@@ -283,7 +291,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.set_pick_list_open(false);
             return Ok(());
         }
-        if self.active_sketch_tool().is_some() {
+        if self.takes_only_entities() {
             return self.give_tool_candidate(item);
         }
         match item {
@@ -303,6 +311,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 "sketch candidate {item:?}: expected an entity for a tool"
             ));
         };
+        if self.frame.sketch_move.is_some() {
+            self.replace_last_move_pick(id);
+            self.set_pick_list_open(false);
+            return Ok(());
+        }
         let mut picks = self.sketch_picks("entities");
         picks.pop();
         picks.push(id.to_string());

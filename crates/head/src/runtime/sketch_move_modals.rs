@@ -115,6 +115,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// The item that the last click gave to Move. A base point has no item, thus the cue goes away
+    /// when the user selects it.
+    pub(super) fn last_move_pick(&self) -> Option<u64> {
+        let waits_for_base = self.frame.sketch_move_base.is_none();
+        let last = self.frame.sketch_move_picked.last().copied();
+        last.filter(|_| waits_for_base)
+    }
+
+    /// Take the other item at the place of the last click in its place (#4430).
+    pub(super) fn replace_last_move_pick(&mut self, entity: u64) {
+        let picked = &mut self.frame.sketch_move_picked;
+        picked.pop();
+        if !picked.contains(&entity) {
+            picked.push(entity);
+        }
+        if let Some(status) = self.frame.sketch_move.as_mut() {
+            status.selection_count = picked.len();
+        }
+        self.frame.scene_dirty = true;
+    }
+
     fn pick_sketch_move_base(&mut self, point_cm: [f64; 2]) {
         self.frame.sketch_move_base = Some(point_cm);
         // A copy leaves the picked geometry and its constraints as they are.
