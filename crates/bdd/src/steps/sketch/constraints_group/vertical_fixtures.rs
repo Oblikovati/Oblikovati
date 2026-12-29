@@ -51,7 +51,7 @@ fn vertical_select_target_interior(world: &mut BddWorld) {
 
 #[then("Create Constraint reports Cannot constrain or dimension reference or fixed geometry")]
 fn vertical_fixed_geometry_dialog(world: &mut BddWorld) {
-    assertions::assert_sketch_constraint_kind(world, "fix", 1);
+    super::parallel_core_a::fixed_geometry_is_refused(world);
 }
 
 #[then("the first-selection prompt precedes Ready and the fixed line remains visibly in place")]

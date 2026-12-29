@@ -14,6 +14,7 @@ mod seed;
 mod shapes;
 #[cfg(test)]
 mod tests;
+mod tint;
 mod view;
 
 pub(super) use chooser::{choose_candidate, chooser_closed, chooser_lists, chooser_open};
@@ -28,6 +29,7 @@ pub(super) use seed::{
     seed_separate_line,
 };
 pub(super) use shapes::Side;
+pub(super) use tint::{has_selection_tint, note_background};
 
 use super::{shared::active_sketch_index, shared_asserts::active_sketch_entities};
 use crate::{a11y::A11yNode, world::BddWorld};

@@ -16,12 +16,14 @@ fn open_fixed_oblique_line(world: &mut BddWorld) {
 
 #[given("the independent oblique line has both endpoints fixed")]
 fn verify_fixed_oblique_line(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_fix_on_lines(world);
 }
 
 #[when("the user invoke Horizontal and select the line interior away from its midpoint")]
 fn horizontal_select_fixed_interior(world: &mut BddWorld) {
-    common::apply_constraint(world, "ground", 1);
+    common::invoke_tool(world, "Sketch.Horizontal");
+    let line = super::super::dimensions_group::line_tool::curve(world, 0);
+    super::super::pick::click(world, line);
 }
 
 #[then(
@@ -31,7 +33,7 @@ fn horizontal_select_fixed_interior(world: &mut BddWorld) {
     "the settled Create Constraint dialog reports Cannot constrain or dimension reference or fixed geometry"
 )]
 fn fixed_geometry_dialog_shown(world: &mut BddWorld) {
-    assertions::assert_sketch_constraint_kind(world, "fix", 1);
+    super::parallel_core_a::fixed_geometry_is_refused(world);
 }
 
 #[when("Horizontal selects near its midpoint")]
