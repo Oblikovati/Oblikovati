@@ -4,8 +4,8 @@
 use crate::{
     a11y::A11yNode,
     steps::shell::live_controls::{
-        await_absent, await_control, await_menu_row, center, click, click_menu_row, eventually,
-        menu_row, nodes,
+        await_absent, await_control, await_menu_row, center, click, click_menu_row, escape_until,
+        eventually, menu_row, nodes,
     },
     world::BddWorld,
 };
@@ -185,12 +185,8 @@ pub(super) fn choose_preference(world: &mut BddWorld, name: &str) {
 
 /// Close the menu of the browser, if a step before left it open.
 pub(super) fn close_menus(world: &mut BddWorld) {
-    for _ in 0..3 {
-        if !nodes(world).iter().any(|it| it.role == "menu") {
-            return;
-        }
-        world.tap_key("Escape").expect("close a menu");
-        std::thread::sleep(std::time::Duration::from_millis(120));
-    }
+    escape_until(world, |world| {
+        !nodes(world).iter().any(|it| it.role == "menu")
+    });
     await_absent(world, "menu", "Menu");
 }

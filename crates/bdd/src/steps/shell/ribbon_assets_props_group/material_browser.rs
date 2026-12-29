@@ -6,7 +6,7 @@ use crate::steps::{
     expect,
     shell::{
         appearance::{asset_windows as assets, await_window},
-        live_controls::{await_menu_row, click, eventually, nodes},
+        live_controls::{await_menu_row, click, click_until, eventually, has_selection, nodes},
     },
 };
 use crate::world::BddWorld;
@@ -111,23 +111,12 @@ fn search_results(world: &mut BddWorld) {
 fn select_part(world: &mut BddWorld) {
     ensure_live_part(world);
     let [px, py] = crate::steps::part::part_viewport_center(world);
-    for pt in [
+    let places = [
         crate::steps::shell::ribbon_panels::face_of_block(world),
         [px, py],
         [px - 30, py - 30],
-    ] {
-        let _ = world.click_at(pt);
-        std::thread::sleep(std::time::Duration::from_millis(100));
-        if world
-            .client()
-            .expect("wire client")
-            .model()
-            .selection()
-            .is_ok_and(|s| s.count > 0)
-        {
-            return;
-        }
-    }
+    ];
+    click_until(world, "selected part", &places, has_selection);
 }
 
 #[when("I open that library material's context menu")]

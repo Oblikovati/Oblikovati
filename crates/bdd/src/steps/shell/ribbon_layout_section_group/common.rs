@@ -7,7 +7,7 @@ pub(crate) use crate::steps::shell::shared::{
     tap_live_key, type_live_text,
 };
 use crate::{
-    steps::shell::live_controls::{click_menu_row, control},
+    steps::shell::live_controls::{click_menu_row, click_until, control},
     world::BddWorld,
 };
 
@@ -41,13 +41,12 @@ pub(crate) fn click_solid_planar_face(world: &mut BddWorld) {
         [px, py - 50],
         [px, py + 50],
     ];
-    for pt in points {
-        world.click_at(pt).expect("click planar face on solid");
-        std::thread::sleep(std::time::Duration::from_millis(120));
-        if section_clipping_active(world) {
-            return;
-        }
-    }
+    click_until(world, "section at a face", &points, |world| {
+        let is_cut = section_clipping_active(world);
+        is_cut
+            .then_some(())
+            .ok_or_else(|| "expected a clipping plane, got none".to_owned())
+    });
 }
 
 fn section_clipping_active(world: &BddWorld) -> bool {
