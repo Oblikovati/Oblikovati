@@ -3,7 +3,7 @@
 //! 9 2D Sketch BDD step groups (#4306).
 
 use crate::{
-    KEYSYM_CONTROL_L, KEYSYM_SHIFT_L, mm_point,
+    mm_point,
     steps::{
         expect,
         shell::{open_document_wire, open_pinned_in_live_window},
@@ -20,8 +20,11 @@ use oblikovati_api::{
     },
 };
 
-/// Time for the window to use one shortcut before the next key.
-const KEY_TIME: std::time::Duration = std::time::Duration::from_millis(150);
+pub(super) use super::shared_keys::{
+    press_ctrl, press_shift_f10, redo, redo_step, undo, undo_step,
+};
+use super::trace;
+
 /// A menu of the ribbon opens in this time.
 const MENU_TIME: std::time::Duration = std::time::Duration::from_millis(500);
 /// Time to write a small document to its file.
@@ -48,6 +51,7 @@ pub(super) fn open_fixture(world: &mut BddWorld, relative: &str) {
     world.sketch.active_sketch_index = None;
     let idx = resolve_or_create_sketch(world);
     edit_and_sync(world, idx);
+    trace::note_start(world);
 }
 
 /// Finish the sketch with the ribbon, and save the document with Ctrl+S.
@@ -106,6 +110,7 @@ pub(super) fn open_fixture_on_sketch(world: &mut BddWorld, relative: &str, sketc
     world.sketch.active_sketch_index = None;
     let idx = sketch_index_named(world, sketch);
     edit_and_sync(world, idx);
+    trace::note_start(world);
     idx
 }
 
@@ -122,6 +127,7 @@ pub(super) fn open_fixture_saved_as(world: &mut BddWorld, relative: &str, target
     let _ = open_document_wire(world, &target);
     let idx = resolve_or_create_sketch(world);
     edit_and_sync(world, idx);
+    trace::note_start(world);
 }
 
 fn save_document_copy(world: &mut BddWorld, doc: u64, target: &std::path::Path, target_name: &str) {
@@ -324,6 +330,15 @@ pub(super) fn sync_sketch_metrics(world: &mut BddWorld, idx: i64) {
 
 pub(super) fn invoke_command(world: &mut BddWorld, id: &str) {
     ensure_active_sketch(world);
+    trace::note_start(world);
+    restart_command(world, id);
+}
+
+/// Start the command again after a step that had to stop it. The trace keeps its first start.
+///
+/// # Example
+/// `restart_command(world, "Sketch.Scale")`
+pub(super) fn restart_command(world: &mut BddWorld, id: &str) {
     world
         .client()
         .expect("wire client")
@@ -341,6 +356,7 @@ pub(super) fn invoke_tool(world: &mut BddWorld, command_id: &str) {
 /// # Example
 /// `open_ribbon_tool(world, "Constrain", "Dimension")`
 pub(super) fn open_ribbon_tool(world: &mut BddWorld, tab: &str, button: &str) {
+    trace::note_start(world);
     expect::text_shown(world, &[tab]);
     click_ui(world, tab);
     expect::text_shown(world, &[button]);
@@ -353,6 +369,7 @@ pub(super) fn open_ribbon_tool(world: &mut BddWorld, tab: &str, button: &str) {
 /// # Example
 /// `open_folded_tool(world, "Format", "Region Properties")`
 pub(super) fn open_folded_tool(world: &mut BddWorld, panel: &str, button: &str) {
+    trace::note_start(world);
     click_ui(world, "Sketch");
     for opener in [panel, &format!("More {panel} commands")] {
         if !is_on_screen(world, button) && is_on_screen(world, opener) {
@@ -389,51 +406,6 @@ pub(super) fn type_value(world: &mut BddWorld, text: &str) {
     world
         .type_text(text)
         .unwrap_or_else(|e| panic!("type_text({text:?}) failed: {e}"));
-}
-
-/// Press Ctrl+Z in the live window.
-///
-/// # Example
-/// `undo(world)`
-pub(super) fn undo(world: &mut BddWorld) {
-    press_ctrl(world, 'z');
-}
-
-/// Press Shift+F10 in the live window.
-///
-/// # Example
-/// `press_shift_f10(world)`
-pub(super) fn press_shift_f10(world: &mut BddWorld) {
-    let f10 = crate::named_key_keysym("F10").expect("F10");
-    let pressed = world.key_combo(&[KEYSYM_SHIFT_L], f10);
-    pressed.expect("press Shift+F10");
-}
-
-/// Press Ctrl and the letter `key`.
-///
-/// # Example
-/// `press_ctrl(world, 'a')`
-pub(super) fn press_ctrl(world: &mut BddWorld, key: char) {
-    world
-        .key_combo(&[KEYSYM_CONTROL_L], key as u32)
-        .unwrap_or_else(|cause| panic!("press Ctrl+{key}: {cause}"));
-    std::thread::sleep(KEY_TIME);
-}
-
-pub(super) fn undo_step(world: &mut BddWorld) {
-    undo(world);
-}
-
-/// Press Ctrl+Y in the live window.
-///
-/// # Example
-/// `redo(world)`
-pub(super) fn redo(world: &mut BddWorld) {
-    press_ctrl(world, 'y');
-}
-
-pub(super) fn redo_step(world: &mut BddWorld) {
-    redo(world);
 }
 
 pub(super) fn solve_active(world: &mut BddWorld) {

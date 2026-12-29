@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The color of a place of the sketch in the picture of the window (#4430).
 
-use super::pixel_at;
+use super::super::{
+    format_text_group::curve_format::drawn_share,
+    shared_asserts::{active_sketch_entities, entity_points_cm},
+};
+use super::{Target, locate, pixel_at};
 use crate::{steps::drawing::frame_probe::colors_at, wait::wait_for, world::BddWorld};
 use oblikovati_api::types::TOKEN_SKETCH_SELECTED;
 use std::time::Duration;
@@ -10,6 +14,10 @@ use std::time::Duration;
 const REACH: i16 = 2;
 /// The edge of a line is a mix with the background, thus its color is only near the full one.
 const SAME: i32 = 40;
+/// The arms of a cross are longer than this, and a dot is smaller, in pixels.
+const ARM: i16 = 6;
+/// The first point of each sketch is its origin.
+const ORIGIN: u64 = 1;
 const INK_TIME: Duration = Duration::from_secs(3);
 
 /// The view shows the place `at` of the sketch, in centimeters, in the color of the selection.
@@ -27,14 +35,79 @@ pub(in crate::steps::sketch) fn has_selection_color(
     pixel_has_selection_color(world, pixel, chosen);
 }
 
+/// The view shows the curve or the point `target` in the color of the selection, or in another one.
+/// The pointer goes to an empty place first, because it changes the color below it.
+///
+/// # Example
+/// `pick::target_has_selection_color(world, Target::Edge(Side::Top), true)`
+pub(in crate::steps::sketch) fn target_has_selection_color(
+    world: &mut BddWorld,
+    target: Target,
+    chosen: bool,
+) {
+    let at = locate(world, target);
+    super::hover(world, Target::Empty);
+    pixel_has_selection_color(world, at, chosen);
+}
+
+/// The view shows the curve `target` in green. The pointer stays, because it makes this color.
+///
+/// # Example
+/// `pick::target_is_green(world, Target::Edge(Side::Top))`
+pub(in crate::steps::sketch) fn target_is_green(world: &mut BddWorld, target: Target) {
+    let place = around(locate(world, target));
+    let mut seen = Vec::new();
+    let settled = wait_for(INK_TIME, || {
+        seen = colors_at(world, place);
+        seen.iter().any(|color| is_green(*color)).then_some(())
+    });
+    assert!(
+        settled.is_some(),
+        "{target:?}: expected green, got {seen:?}"
+    );
+}
+
+fn is_green([red, green, blue]: [u8; 3]) -> bool {
+    i32::from(green) - i32::from(red.max(blue)) > SAME
+}
+
+/// The view shows the last point of the sketch as a cross, or as a dot.
+///
+/// # Example
+/// `pick::newest_point_is_cross(world, true)`
+pub(in crate::steps::sketch) fn newest_point_is_cross(world: &mut BddWorld, cross: bool) {
+    let rows = active_sketch_entities(world);
+    let point = rows
+        .iter()
+        .rev()
+        .find(|row| row.kind == "point" && row.id != ORIGIN);
+    let at = point.and_then(|row| entity_points_cm(row).first().copied());
+    let [x, y] = pixel_at(world, at.expect("a point in the sketch"));
+    super::hover(world, Target::Empty);
+    let arms = [[x - ARM, y], [x + ARM, y], [x, y - ARM], [x, y + ARM]];
+    let mut drawn = 0.0;
+    let settled = wait_for(INK_TIME, || {
+        drawn = drawn_share(world, &arms);
+        // A curve can go through one arm of a dot.
+        ((drawn > 0.9) == cross && (cross || drawn < 0.6)).then_some(())
+    });
+    assert!(
+        settled.is_some(),
+        "point at {at:?}: expected a cross = {cross}, but {drawn:.2} of the arms are drawn"
+    );
+}
+
+fn around([x, y]: [i16; 2]) -> [i16; 4] {
+    [x - REACH, y - REACH, 2 * REACH + 1, 2 * REACH + 1]
+}
+
 /// The view shows the pixel `at` of the window in the color of the selection, or in another one.
 ///
 /// # Example
 /// `pick::pixel_has_selection_color(world, [400, 300], true)`
 pub(crate) fn pixel_has_selection_color(world: &mut BddWorld, at: [i16; 2], chosen: bool) {
     let wanted = selection_color(world);
-    let [x, y] = at;
-    let place = [x - REACH, y - REACH, 2 * REACH + 1, 2 * REACH + 1];
+    let place = around(at);
     let mut seen = Vec::new();
     let settled = wait_for(INK_TIME, || {
         seen = colors_at(world, place);

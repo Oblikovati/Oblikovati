@@ -31,7 +31,7 @@ mod circle_tangent_b;
 mod circle_tangent_c;
 mod circle_tangent_draw;
 mod line_a;
-mod line_arc_history;
+pub(super) mod line_arc_history;
 mod line_b;
 mod line_c;
 mod line_d;

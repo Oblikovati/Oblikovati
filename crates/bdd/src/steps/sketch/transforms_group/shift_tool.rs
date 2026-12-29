@@ -117,7 +117,13 @@ pub(super) fn center_of(world: &BddWorld, kind: &str) -> Place {
 /// # Example
 /// `shift_tool::asks_for_geometry(world, shift_tool::MOVE)`
 pub(super) fn asks_for_geometry(world: &BddWorld, panel: &str) {
-    waits_for(world, panel, "geometry");
+    // Stretch asks for the ends of the geometry.
+    let word = if panel == "Stretch" {
+        "stretch"
+    } else {
+        "geometry"
+    };
+    waits_for(world, panel, word);
 }
 
 /// The panel waits for the base point, and no message is open.

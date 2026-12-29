@@ -100,6 +100,22 @@ pub(super) fn reports(world: &BddWorld, expected: &[&str]) {
     }
 }
 
+/// Each of `parts` is in a row of the panel, such as "0.000, 13.005, 15.355" of a position.
+///
+/// # Example
+/// `measure_tool::reports_parts(world, &["17.120 mm"])`
+pub(super) fn reports_parts(world: &BddWorld, parts: &[&str]) {
+    let has = |part: &str| rows(world).iter().any(|row| row.contains(part));
+    let complete = wait_for(PANEL_TIME, || {
+        parts.iter().all(|part| has(part)).then_some(())
+    });
+    assert!(
+        complete.is_some(),
+        "Measure: expected rows with {parts:?}, found {:?}",
+        rows(world)
+    );
+}
+
 /// The panel must have the row `expected` `count` times, such as the same length of two curves.
 ///
 /// # Example

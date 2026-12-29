@@ -106,7 +106,7 @@ fn run_on_all_geometry(world: &mut BddWorld, line: &str) {
     assert_eq!(reply.error, "", "{}", line.line);
     assert!(!reply.awaiting, "{}: {}", line.line, reply.prompt);
     if let Some(cmd) = prev_cmd {
-        invoke_command(world, &cmd);
+        restart_command(world, &cmd);
     }
     super::super::pick::look_at_sketch(world);
 }
@@ -178,7 +178,7 @@ pub(super) fn scale_single_entity(
     assert_eq!(reply.error, "", "{line}");
     assert!(!reply.awaiting, "{line}: {}", reply.prompt);
     if let Some(cmd) = prev_cmd {
-        invoke_command(world, &cmd);
+        restart_command(world, &cmd);
     }
     super::super::pick::look_at_sketch(world);
 }
