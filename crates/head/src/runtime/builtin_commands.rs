@@ -66,6 +66,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn try_sketch_and_view_builtin(&mut self, command_id: &str) -> Result<bool, String> {
         Ok(self.try_view_command(command_id)
+            || self.try_display_mode_command(command_id)
             || self.try_visibility_command(command_id)?
             || self.try_toggle_sketch_marks(command_id)?
             || self.try_toggle_dimension_edit(command_id)?
