@@ -23,6 +23,7 @@ mod ribbon_assets_props_group;
 mod ribbon_custom_group;
 mod ribbon_layout_section_group;
 mod ribbon_panels;
+mod sketch_text;
 mod tabs_docking_frame_group;
 mod window_frame;
 pub(crate) mod workspace_viewport_group;

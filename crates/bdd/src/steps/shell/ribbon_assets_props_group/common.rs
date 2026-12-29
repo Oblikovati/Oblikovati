@@ -3,9 +3,8 @@
 //! [`crate::steps::shell::shared`].
 
 pub(crate) use crate::steps::shell::shared::{
-    assert_a11y_contains, assert_ribbon_populated, capture_viewport_frame, click_control,
-    ensure_live_part, open_fixture_live as open_fixture, right_click_control, tap_live_key,
-    type_live_text,
+    assert_ribbon_populated, capture_viewport_frame, click_control, ensure_live_part,
+    open_fixture_live as open_fixture, right_click_control, tap_live_key, type_live_text,
 };
 use crate::{a11y::collect_accessible_text, world::BddWorld};
 use oblikovati_api::{json::EmptyObject, wire::BodyPhysicalPropertiesArgs};
