@@ -184,8 +184,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn show_body(&mut self, key: &str, visible: bool) -> Result<(), String> {
+        let body_index = self.body_index(key)?;
+        self.record_body_visibility_in_active_view(key, visible)?;
         let args = BodySetVisibleArgs {
-            body_index: self.body_index(key)?,
+            body_index,
             visible,
         };
         self.run_request(&WireRequest::new(METHOD_BODY_SET_VISIBLE, &args)?)

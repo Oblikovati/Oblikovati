@@ -216,3 +216,81 @@ fn projected_curve_offers_break_link_and_replace_reference() {
         Some("Sketch.ProjectGeometry")
     );
 }
+
+#[test]
+fn an_arc_offers_close_loop_but_its_endpoints_and_center_do_not() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let arc = json!({
+        "sketchIndex": 0,
+        "kind": "arc",
+        "variant": "threePoint",
+        "points": [[0.0, 0.0], [2.0, 2.0], [4.0, 0.0]],
+    });
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, arc);
+    frame(&mut rt);
+
+    let curve_menu = menu_of(&mut rt, [2.0, 2.0]);
+    assert!(
+        has(&curve_menu, "Close Loop"),
+        "expected Close Loop on selected arc"
+    );
+    assert!(
+        has(&curve_menu, "Display Curvature"),
+        "expected Display Curvature on selected arc"
+    );
+
+    let endpoint_menu = menu_of(&mut rt, [0.0, 0.0]);
+    assert!(
+        !has(&endpoint_menu, "Close Loop"),
+        "endpoint must not offer Close Loop"
+    );
+    assert!(
+        !has(&endpoint_menu, "Display Curvature"),
+        "endpoint must not offer Display Curvature"
+    );
+
+    let center_menu = menu_of(&mut rt, [2.0, 0.0]);
+    assert!(
+        !has(&center_menu, "Close Loop"),
+        "center point must not offer Close Loop"
+    );
+}
+
+#[test]
+fn reopening_sketch_text_reloads_saved_start_angle_font_and_stretch() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let add = json!({
+        "sketchIndex": 0,
+        "anchor": [1.0, 1.0],
+        "text": "a",
+        "height": "3.05 mm",
+        "font": "Arial",
+        "rotation": "30 deg",
+    });
+    call_wire(&mut rt, METHOD_SKETCH_ADD_TEXT, add);
+    frame(&mut rt);
+
+    rt.start_command("Sketch.Text").expect("reopen Sketch.Text");
+    let values = rt
+        .workspace()
+        .repl()
+        .active_tool()
+        .expect("active Sketch.Text tool")
+        .commit_values();
+    assert_eq!(
+        values.get("start_angle"),
+        Some(&oblikovati_command_core::PanelValue::Text(
+            "30.00 deg".into()
+        ))
+    );
+    assert_eq!(
+        values.get("font"),
+        Some(&oblikovati_command_core::PanelValue::Text("Arial".into()))
+    );
+    assert_eq!(
+        values.get("stretch"),
+        Some(&oblikovati_command_core::PanelValue::Text("100".into()))
+    );
+}

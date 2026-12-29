@@ -36,6 +36,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }];
         rows.extend(self.format_row());
         rows.extend(self.curvature_rows());
+        rows.extend(self.close_loop_row());
         rows.extend(self.projection_rows());
         let relations = self.relations_of_selected_items();
         if !relations.is_empty() {
@@ -107,6 +108,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         ids.into_iter().collect()
     }
 
+    /// Open curves (such as an arc or line) offer Close Loop in their context menu (#4430).
+    fn close_loop_row(&self) -> Option<GuiViewportMenuRow> {
+        self.workspace
+            .selected_curves_can_close_loop()
+            .then(|| row("Close Loop", GuiShellAction::Command("Sketch.CloseLoop")))
+    }
+
     /// Projected curves offer Break Link and Replace Reference in their context menu.
     fn projection_rows(&self) -> Vec<GuiViewportMenuRow> {
         if self.workspace.selected_projected_entities().is_empty() {
@@ -121,7 +129,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         ]
     }
 
-    /// Built-in 2D sketch projection commands (`Sketch.BreakLink`, `Sketch.ReplaceReference`).
+    /// Built-in 2D sketch projection and loop commands (`Sketch.BreakLink`, `Sketch.ReplaceReference`, `Sketch.CloseLoop`).
     pub(in crate::runtime) fn try_sketch_projection_command(
         &mut self,
         command_id: &str,
@@ -129,8 +137,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match command_id {
             "Sketch.BreakLink" => self.break_selected_projection_links().map(|()| true),
             "Sketch.ReplaceReference" => self.start_replace_projection_reference().map(|()| true),
+            "Sketch.CloseLoop" => self.start_close_loop().map(|()| true),
             _ => Ok(false),
         }
+    }
+
+    fn start_close_loop(&mut self) -> Result<(), String> {
+        if !self.workspace.selected_curves_can_close_loop() {
+            return Err("Close Loop: select an open sketch curve first".into());
+        }
+        let _ = self.try_start_repl_tool("Sketch.Line");
+        self.status_message = "Select curves to close the loop".into();
+        Ok(())
     }
 
     fn break_selected_projection_links(&mut self) -> Result<(), String> {

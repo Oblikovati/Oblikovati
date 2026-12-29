@@ -16,6 +16,7 @@ use oblikovati_gui::{
 use oblikovati_workspace::DocumentFiles;
 
 const EDIT_COORDINATE_SYSTEM: &str = "Sketch.EditCoordinateSystem";
+const SKETCH_TEXT: &str = "Sketch.Text";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// A click in an open sketch without an active tool selects. `extend` keeps the selection.
@@ -173,10 +174,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.name_sketch_of_frame();
             return;
         }
+        if command == SKETCH_TEXT {
+            self.reload_sketch_text_fields();
+        }
         self.workspace.apply_sketch_format_to_tool();
         if let Some(step) = self.workspace.pick_selection_with_sketch_tool() {
             self.follow_sketch_step(command, &step, None);
         }
+    }
+
+    fn reload_sketch_text_fields(&mut self) {
+        let Some((start_angle, font, stretch)) = self.workspace.sketch_text_saved_fields() else {
+            return;
+        };
+        self.workspace
+            .edit_active_tool_field("start_angle", PanelValue::Expression(start_angle));
+        if !font.is_empty() {
+            self.workspace
+                .edit_active_tool_field("font", PanelValue::Choice(font));
+        }
+        self.workspace
+            .edit_active_tool_field("stretch", PanelValue::Expression(stretch));
+        self.show_sketch_tool_panel();
     }
 
     /// The sketch that is selected in the browser is the one that gets the new frame.

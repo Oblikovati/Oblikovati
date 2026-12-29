@@ -119,6 +119,40 @@ impl<F: DocumentFiles> Workspace<F> {
         Some(curves.iter().all(|id| combs.contains(id)))
     }
 
+    /// True when the active sketch selection contains only open curves (e.g. arcs or lines) (#4430).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(!ws.selected_curves_can_close_loop());
+    /// ```
+    pub fn selected_curves_can_close_loop(&self) -> bool {
+        let Some(document) = self.state.active_document_id() else {
+            return false;
+        };
+        let Some(geometry) = self.edited_geometry() else {
+            return false;
+        };
+        let curves = self.selected_curves(document);
+        !curves.is_empty() && curves.iter().all(|id| geometry.is_open_curve(*id))
+    }
+
+    /// Saved `(start_angle, font, stretch)` fields of the selected or most recent sketch text (#4430).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(ws.sketch_text_saved_fields(), None);
+    /// ```
+    pub fn sketch_text_saved_fields(&self) -> Option<(String, String, String)> {
+        let document = self.state.active_document_id()?;
+        let geometry = self.edited_geometry()?;
+        let selected = self.selected_curves(document);
+        geometry.saved_text_fields(&selected)
+    }
+
     fn selected_curves(&self, document: oblikovati_foundation::DocumentId) -> Vec<SketchEntityId> {
         let items = self.state.selection.items().iter();
         let items = items

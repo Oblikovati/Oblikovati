@@ -54,6 +54,37 @@ pub fn sketch_text_width_factor(percent: f64) -> Option<f32> {
     (factor.is_finite() && factor > 0.).then_some(factor)
 }
 
+fn format_saved_text_fields(text: &SketchText2D) -> (String, String, String) {
+    let angle_rad = text
+        .geometry_path
+        .as_ref()
+        .map_or(text.style.rotation, |layout| layout.start_angle_rad);
+    let start_angle = format!("{:.2} deg", angle_rad.to_degrees());
+    let font = text.style.family.clone();
+    let stretch = format_stretch_percent(saved_text_stretch_percent(text));
+    (start_angle, font, stretch)
+}
+
+fn saved_text_stretch_percent(text: &SketchText2D) -> f64 {
+    text.geometry_path
+        .as_ref()
+        .map(|layout| layout.stretch_percent)
+        .or_else(|| {
+            let runs = text.style.formatting_runs.as_deref().unwrap_or(&[]);
+            uniform_sketch_text_width(&text.style.content, runs)
+        })
+        .unwrap_or(100.0)
+}
+
+fn format_stretch_percent(pct: f64) -> String {
+    let hundredths = (pct * 100.0).round() as i64;
+    if hundredths % 100 == 0 {
+        format!("{}", hundredths / 100)
+    } else {
+        format!("{pct:.2}")
+    }
+}
+
 #[cfg(test)]
 #[path = "text_width_tests.rs"]
 mod width_tests;
@@ -106,6 +137,24 @@ impl Sketch2D {
                 "sketch text {id:?}: expected an existing text entity"
             ))
         })
+    }
+
+    /// Saved `(start_angle, font, stretch)` fields for the first selected text, or the latest text (#4430).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::Sketch2D;
+    /// assert_eq!(Sketch2D::default().saved_text_fields(&[]), None);
+    /// ```
+    pub fn saved_text_fields(
+        &self,
+        selected: &[SketchEntityId],
+    ) -> Option<(String, String, String)> {
+        let text = selected
+            .iter()
+            .find_map(|id| self.text(*id).ok())
+            .or_else(|| self.texts.last())?;
+        Some(format_saved_text_fields(text))
     }
 
     /// Add an authored text entity after its anchor, for example `sketch.add_text(text)?`.
