@@ -7,6 +7,7 @@ use super::browser::record_doc_region_height;
 use super::browser_rows::title;
 use super::material_editor::edit_row_button;
 use super::material_rows::{MaterialRow, library_name, of_document, of_library};
+use super::material_types::GuiMaterialAction;
 use crate::accessible_controls::AccessibleControls;
 use crate::declarative::accessible_values::record_last_value;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
@@ -43,7 +44,7 @@ pub(super) enum MaterialRequest {
     Close,
     Assign(String),
     /// Edit the material with this identity and this name.
-    Edit(String, String),
+    Edit(String),
 }
 
 #[derive(Default)]
@@ -76,33 +77,33 @@ impl MaterialBrowserUi {
         ui: &Ui,
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
-    ) -> Option<(String, String)> {
+    ) {
         if !self.is_open {
-            return None;
+            return;
         }
         Self::fit_dockable(ui, WINDOW, POSITION, SIZE);
         let (mut stays, mut asked) = (true, None);
         Self::dockable_window(ui, WINDOW, &mut stays).build(|| asked = self.body(ui, state));
-        let asked = asked.or((!stays).then_some(MaterialRequest::Close))?;
-        self.answer(state, asked, actions)
+        let asked = asked.or((!stays).then_some(MaterialRequest::Close));
+        actions.extend(asked.and_then(|asked| self.answer(state, asked)));
     }
 
-    /// Send a request to the host; the answer is a material to edit.
+    /// The action of the host for a request of the window.
     fn answer(
         &mut self,
         state: &GuiCommandState,
         asked: MaterialRequest,
-        actions: &mut Vec<GuiShellAction>,
-    ) -> Option<(String, String)> {
+    ) -> Option<GuiShellAction> {
         match asked {
-            MaterialRequest::Edit(id, name) => return Some((id, name)),
+            MaterialRequest::Edit(id) => {
+                Some(GuiShellAction::Material(GuiMaterialAction::Open(id)))
+            }
             MaterialRequest::Close => {
                 self.set_open(false);
-                actions.push(GuiShellAction::RunCommand("Tool.Cancel".into()));
+                Some(GuiShellAction::RunCommand("Tool.Cancel".into()))
             }
-            MaterialRequest::Assign(id) => actions.extend(assignment(state, id)),
+            MaterialRequest::Assign(id) => assignment(state, id),
         }
-        None
     }
 
     fn body(&mut self, ui: &Ui, state: &GuiCommandState) -> Option<MaterialRequest> {
@@ -216,7 +217,7 @@ impl MaterialBrowserUi {
 }
 
 fn edit_of(row: &MaterialRow<'_>) -> MaterialRequest {
-    MaterialRequest::Edit(row.choice.id.clone(), row.choice.name.clone())
+    MaterialRequest::Edit(row.choice.id.clone())
 }
 
 fn assignment(state: &GuiCommandState, id: String) -> Option<GuiShellAction> {

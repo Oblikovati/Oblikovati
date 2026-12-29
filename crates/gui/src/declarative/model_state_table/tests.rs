@@ -6,8 +6,10 @@ use super::*;
 use crate::declarative::view_models::part_views::GuiModelStateMember;
 use crate::{GuiAccessibleRole as Role, GuiAccessibleWidget, GuiInputEvent, GuiKey};
 use crate::{GuiModifiers, GuiPointerButton};
+use oblikovati_api::types::ModelStatePropertyKey;
 use oblikovati_api::wire::{
     ModelStateTableDiagnostic, ModelStateTableFeatureChoice, ModelStateTableParameterChoice,
+    ModelStateTablePropertyChoice,
 };
 
 const EXTRUSION: ColumnKey = ColumnKey::Suppression(1);
@@ -53,7 +55,7 @@ fn view() -> ModelStateTableView {
             unit: "in".into(),
             base_expression: "1 in".into(),
         }]),
-        ..local_view(None, &states())
+        ..names_of(&states())
     }
 }
 
@@ -375,21 +377,42 @@ fn the_menu_of_a_column_removes_it() {
 }
 
 #[test]
-fn without_a_table_of_the_host_the_properties_stay_in_the_window() {
-    let mut host = FakeTableHost::new(None);
+fn a_property_of_a_member_goes_to_the_host() {
+    let property = ModelStatePropertyKey {
+        set: "Summary Information".into(),
+        name: "Category".into(),
+    };
+    let choice = ModelStateTablePropertyChoice {
+        property,
+        base: None,
+    };
+    let mut host = FakeTableHost::new(Some(ModelStateTableView {
+        available_properties: Some(vec![choice]),
+        ..view()
+    }));
     host.add("Properties", "Category");
     host.write("Copy State Category:", "Prototype");
     host.click(Role::Button, "OK");
-    for text in ["Discarded", "Discarded too"] {
-        host.window.open(&host.state, &states());
-        host.write("Copy State Category: Prototype", text);
-        host.click(Role::Button, "Cancel");
+    let columns = host
+        .applied
+        .pop()
+        .and_then(|table| table.properties)
+        .unwrap_or_default();
+    let cells = columns[0].cells.iter().flatten();
+    let own: Vec<_> = cells.filter(|it| it.row == member(3)).collect();
+    assert_eq!((columns.len(), own.len()), (1, 1), "{columns:?}");
+}
+
+#[test]
+fn without_a_table_of_the_host_the_dialog_does_not_take_a_change() {
+    let mut host = FakeTableHost::new(None);
+    assert!(host.find(Role::StaticText, NO_TABLE).is_some());
+    for name in ["OK", "Verify"] {
+        assert!(!host.widget(Role::Button, name).enabled, "{name}");
     }
-    host.window.open(&host.state, &states());
-    assert!(
-        host.find(Role::ListItem, "Copy State Category: Prototype")
-            .is_some()
-    );
     host.press(Role::ListItem, "Row 2", GuiPointerButton::Right, 1);
     assert!(!host.widget(Role::ListItem, "Insert Row").enabled);
+    host.key(GuiKey::Escape);
+    host.click(Role::Button, "Cancel");
+    assert!(!host.window.is_open());
 }

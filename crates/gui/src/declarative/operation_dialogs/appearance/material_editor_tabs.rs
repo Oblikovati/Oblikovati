@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Tab contents for the Material Editor: Identity, Appearance, and Physical properties.
 
-use super::material_editor::{
-    AppearanceDraft, MATERIAL_TYPES, MaterialDraft, PhysicalBehavior, PhysicalDraft,
+use super::material_types::{
+    GuiMaterial, GuiMaterialAppearance, GuiMaterialBehavior, GuiMaterialPhysics, MATERIAL_TYPES,
 };
 use crate::GuiAccessibleRole as Role;
 use crate::accessible_controls::AccessibleControls;
@@ -15,7 +15,7 @@ const HIGHLIGHTS: [&str; 2] = ["Non-Metallic", "Metallic"];
 
 pub(super) fn draw_identity(
     ui: &Ui,
-    draft: &mut MaterialDraft,
+    draft: &mut GuiMaterial,
     comments_expanded: &mut bool,
     footer: f32,
 ) {
@@ -28,7 +28,7 @@ pub(super) fn draw_identity(
     }
 }
 
-fn draw_identity_basic(ui: &Ui, draft: &mut MaterialDraft, comments_expanded: &mut bool) {
+fn draw_identity_basic(ui: &Ui, draft: &mut GuiMaterial, comments_expanded: &mut bool) {
     text_row(ui, "Name", "##mat-name", &mut draft.name);
     text_row(ui, "Description", "##mat-desc", &mut draft.description);
     type_dropdown(ui, &mut draft.material_type);
@@ -36,7 +36,7 @@ fn draw_identity_basic(ui: &Ui, draft: &mut MaterialDraft, comments_expanded: &m
     text_row(ui, "Keywords", "##mat-keywords", &mut draft.keywords);
 }
 
-fn draw_identity_product(ui: &Ui, draft: &mut MaterialDraft) {
+fn draw_identity_product(ui: &Ui, draft: &mut GuiMaterial) {
     ui.separator();
     ui.plain_text("Product Information");
     text_row(ui, "Manufacturer", "##mat-mfr", &mut draft.manufacturer);
@@ -45,7 +45,7 @@ fn draw_identity_product(ui: &Ui, draft: &mut MaterialDraft) {
     text_row(ui, "URL", "##mat-url", &mut draft.url);
 }
 
-fn draw_identity_annotation(ui: &Ui, draft: &mut MaterialDraft) {
+fn draw_identity_annotation(ui: &Ui, draft: &mut GuiMaterial) {
     ui.separator();
     ui.plain_text("Annotation");
     text_row(ui, "Keynote", "##mat-keynote", &mut draft.keynote);
@@ -99,7 +99,7 @@ fn comments_field(ui: &Ui, comments: &mut String, expanded: &mut bool) {
     *expanded = ui.is_item_active() || ui.is_item_focused();
 }
 
-pub(super) fn draw_appearance(ui: &Ui, draft: &mut MaterialDraft, footer: f32) {
+pub(super) fn draw_appearance(ui: &Ui, draft: &mut GuiMaterial, footer: f32) {
     let height = (ui.content_region_avail()[1] - footer).max(120.);
     let region = scroll_region(ui, "##mat-appearance-scroll", [0., height]);
     if region.visible {
@@ -110,7 +110,7 @@ pub(super) fn draw_appearance(ui: &Ui, draft: &mut MaterialDraft, footer: f32) {
     }
 }
 
-fn draw_generic_appearance(ui: &Ui, app: &mut AppearanceDraft) {
+fn draw_generic_appearance(ui: &Ui, app: &mut GuiMaterialAppearance) {
     if let Some(_generic) = ui.tree_node_config("Generic").default_open(true).push() {
         text_row(ui, "Color", "##mat-color", &mut app.color);
         text_row(ui, "Image", "##mat-image", &mut app.image);
@@ -120,7 +120,7 @@ fn draw_generic_appearance(ui: &Ui, app: &mut AppearanceDraft) {
     }
 }
 
-fn draw_effect_sections(ui: &Ui, app: &mut AppearanceDraft) {
+fn draw_effect_sections(ui: &Ui, app: &mut GuiMaterialAppearance) {
     effect_section(ui, "Reflectivity", &mut app.reflectivity_enabled);
     effect_section(ui, "Transparency", &mut app.transparency_enabled);
     effect_section(ui, "Cutouts", &mut app.cutouts_enabled);
@@ -129,7 +129,7 @@ fn draw_effect_sections(ui: &Ui, app: &mut AppearanceDraft) {
     effect_section(ui, "Tint", &mut app.tint_enabled);
 }
 
-fn draw_preview_header(ui: &Ui, app: &AppearanceDraft) {
+fn draw_preview_header(ui: &Ui, app: &GuiMaterialAppearance) {
     draw_preview_swatch(ui, &app.color);
     ui.same_line();
     if button(ui, "Preview Options", [0.; 2]) {
@@ -173,7 +173,7 @@ fn effect_section(ui: &Ui, label: &str, enabled: &mut bool) {
     }
 }
 
-pub(super) fn draw_physical(ui: &Ui, draft: &mut MaterialDraft, footer: f32) {
+pub(super) fn draw_physical(ui: &Ui, draft: &mut GuiMaterial, footer: f32) {
     behavior_dropdown(ui, &mut draft.physical.behavior);
     ui.separator();
     let height = (ui.content_region_avail()[1] - footer).max(120.);
@@ -185,14 +185,14 @@ pub(super) fn draw_physical(ui: &Ui, draft: &mut MaterialDraft, footer: f32) {
     }
 }
 
-fn behavior_dropdown(ui: &Ui, behavior: &mut PhysicalBehavior) {
+fn behavior_dropdown(ui: &Ui, behavior: &mut GuiMaterialBehavior) {
     ui.plain_text("Behavior");
     ui.same_line_with_pos(120.);
     ui.set_next_item_width(-1.);
     let Some(_list) = ui.drop_list("Behavior", behavior.label()).open() else {
         return;
     };
-    for option in PhysicalBehavior::ALL {
+    for option in GuiMaterialBehavior::ALL {
         if ui
             .choice_row_config(option.label())
             .selected(*behavior == option)
@@ -203,7 +203,7 @@ fn behavior_dropdown(ui: &Ui, behavior: &mut PhysicalBehavior) {
     }
 }
 
-fn draw_basic_thermal(ui: &Ui, phys: &mut PhysicalDraft) {
+fn draw_basic_thermal(ui: &Ui, phys: &mut GuiMaterialPhysics) {
     let node = ui
         .tree_node_config("Basic Thermal")
         .default_open(true)
@@ -212,14 +212,14 @@ fn draw_basic_thermal(ui: &Ui, phys: &mut PhysicalDraft) {
     let Some(_open) = node else {
         return;
     };
-    if phys.behavior == PhysicalBehavior::Orthotropic {
+    if phys.behavior == GuiMaterialBehavior::Orthotropic {
         draw_orthotropic_thermal(ui, phys);
     } else {
         draw_isotropic_thermal(ui, phys);
     }
 }
 
-fn draw_orthotropic_thermal(ui: &Ui, phys: &mut PhysicalDraft) {
+fn draw_orthotropic_thermal(ui: &Ui, phys: &mut GuiMaterialPhysics) {
     let cond = &mut phys.thermal_conductivity;
     stepper_row(ui, "Thermal Conductivity X", "W/(m*K)", &mut cond[0], 0.5);
     stepper_row(ui, "Thermal Conductivity Y", "W/(m*K)", &mut cond[1], 0.5);
@@ -237,7 +237,7 @@ fn draw_orthotropic_thermal(ui: &Ui, phys: &mut PhysicalDraft) {
     stepper_row(ui, "Thermal Expansion Z", "ul/C", &mut exp[2], 0.5);
 }
 
-fn draw_isotropic_thermal(ui: &Ui, phys: &mut PhysicalDraft) {
+fn draw_isotropic_thermal(ui: &Ui, phys: &mut GuiMaterialPhysics) {
     let cond = &mut phys.thermal_conductivity[0];
     let exp = &mut phys.thermal_expansion[0];
     stepper_row(ui, "Thermal Conductivity", "W/(m*K)", cond, 0.5);
@@ -251,13 +251,13 @@ fn draw_isotropic_thermal(ui: &Ui, phys: &mut PhysicalDraft) {
     stepper_row(ui, "Thermal Expansion", "ul/C", exp, 0.5);
 }
 
-fn draw_mechanical(ui: &Ui, phys: &mut PhysicalDraft) {
+fn draw_mechanical(ui: &Ui, phys: &mut GuiMaterialPhysics) {
     let node = ui.tree_node_config("Mechanical").default_open(false).push();
     crate::accessibility::record_tree_item(ui, "Mechanical", true);
     let Some(_open) = node else {
         return;
     };
-    if phys.behavior == PhysicalBehavior::Orthotropic {
+    if phys.behavior == GuiMaterialBehavior::Orthotropic {
         draw_orthotropic_mechanical(ui, phys);
     } else {
         draw_isotropic_mechanical(ui, phys);
@@ -272,7 +272,7 @@ fn draw_mechanical(ui: &Ui, phys: &mut PhysicalDraft) {
     );
 }
 
-fn draw_orthotropic_mechanical(ui: &Ui, phys: &mut PhysicalDraft) {
+fn draw_orthotropic_mechanical(ui: &Ui, phys: &mut GuiMaterialPhysics) {
     let ym = &mut phys.youngs_modulus;
     stepper_row(ui, "Young's Modulus X", "GPa", &mut ym[0], 1.0);
     stepper_row(ui, "Young's Modulus Y", "GPa", &mut ym[1], 1.0);
@@ -287,7 +287,7 @@ fn draw_orthotropic_mechanical(ui: &Ui, phys: &mut PhysicalDraft) {
     stepper_row(ui, "Shear Modulus XZ", "GPa", &mut sm[2], 1.0);
 }
 
-fn draw_isotropic_mechanical(ui: &Ui, phys: &mut PhysicalDraft) {
+fn draw_isotropic_mechanical(ui: &Ui, phys: &mut GuiMaterialPhysics) {
     stepper_row(
         ui,
         "Young's Modulus",
@@ -299,7 +299,7 @@ fn draw_isotropic_mechanical(ui: &Ui, phys: &mut PhysicalDraft) {
     stepper_row(ui, "Shear Modulus", "GPa", &mut phys.shear_modulus[0], 1.0);
 }
 
-fn draw_strength(ui: &Ui, phys: &mut PhysicalDraft) {
+fn draw_strength(ui: &Ui, phys: &mut GuiMaterialPhysics) {
     let node = ui.tree_node_config("Strength").default_open(false).push();
     crate::accessibility::record_tree_item(ui, "Strength", true);
     let Some(_open) = node else {

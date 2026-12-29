@@ -238,6 +238,7 @@ pub enum GuiShellAction {
     Relationship(crate::GuiRelationshipAction),
     /// The Appearance Browser and the editors that it opens.
     Appearance(crate::GuiAppearanceAction),
+    Material(crate::GuiMaterialAction),
     /// Drive and Modify of a relationship.
     Motion(crate::GuiMotionAction),
     /// Relationship Conflict Analysis.

@@ -123,6 +123,8 @@ pub(super) const RULES: &str = "\
 ....#......... SetBodyAppearance
 .#####...#.... Appearance
 .#########.... Appearance
+.#####...#.... Material
+.#########.... Material
 .#.#.##.###.## EditFeature
 ....#......... EditFeature
 .#.##....#.... OpenOffsetPlane

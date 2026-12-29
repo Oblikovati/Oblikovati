@@ -97,6 +97,7 @@ fn part() -> GuiCommandState {
         document_sketch_settings: Some(Default::default()),
         extrude_available: true,
         appearance: Some(Default::default()),
+        material_editor: Some(Default::default()),
         ..document(types::DOCUMENT_PART)
     }
 }

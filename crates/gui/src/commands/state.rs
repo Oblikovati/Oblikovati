@@ -109,6 +109,8 @@ pub struct GuiCommandState {
     pub relationship_window: Option<crate::GuiRelationshipWindow>,
     /// The Appearance Browser, the Appearance Editor, or its Texture Editor is open.
     pub appearance: Option<std::sync::Arc<crate::GuiAppearanceWindows>>,
+    /// The Material Editor is open.
+    pub material_editor: Option<std::sync::Arc<crate::GuiMaterialEditor>>,
     /// The Drive or the Modify window of a relationship is open.
     pub motion_window: Option<crate::GuiMotionWindow>,
     /// Relationship Conflict Analysis is open.

@@ -69,17 +69,15 @@ impl AppearanceBrowserUi {
         browser: &GuiAppearanceBrowser,
         target: Target<'_>,
         asked: &mut Vec<Ask>,
-    ) -> Option<(String, String)> {
+    ) {
         Self::fit_dockable(ui, WINDOW, POSITION, SIZE);
         let mut is_open = true;
-        let mut open_material = None;
         Self::dockable_window(ui, WINDOW, &mut is_open).build(|| {
-            open_material = self.draw_browser_body(ui, windows, browser, target, asked);
+            self.draw_browser_body(ui, windows, browser, target, asked);
         });
         if !is_open {
             asked.push(Ask::CloseBrowser);
         }
-        open_material
     }
 
     pub(super) fn draw_browser_body(
@@ -89,13 +87,12 @@ impl AppearanceBrowserUi {
         browser: &GuiAppearanceBrowser,
         target: Target<'_>,
         asked: &mut Vec<Ask>,
-    ) -> Option<(String, String)> {
+    ) {
         self.draw_search_row(ui);
         self.draw_action_row(ui, windows, asked);
         let half = ui.content_region_avail()[1] / 2.;
-        let open_material = self.document_list(ui, browser, (half, target), asked);
+        self.document_list(ui, browser, (half, target), asked);
         self.library_list(ui, browser, target, asked);
-        open_material
     }
 
     fn draw_search_row(&mut self, ui: &Ui) {
@@ -127,7 +124,7 @@ impl AppearanceBrowserUi {
         browser: &GuiAppearanceBrowser,
         (height, target): (f32, Target<'_>),
         asked: &mut Vec<Ask>,
-    ) -> Option<(String, String)> {
+    ) {
         let display = self.displays[0];
         let mut known = matching(&browser.document, &self.search);
         known.retain(|row| display.usage.shows(target.used.contains(&row.id.as_str())));
@@ -136,10 +133,9 @@ impl AppearanceBrowserUi {
         display_menu(ui, "Document Display", &mut self.displays[0], DOCUMENT_MENU);
         let h = record_doc_region_height(ui, browser.document.len() <= 1, height);
         let region = crate::widget_abi::scroll_region(ui, "##document-list", [0., h]);
-        region
-            .visible
-            .then(|| self.draw_document_rows(ui, &known, &browser.selected, target, asked))
-            .flatten()
+        if region.visible {
+            self.draw_document_rows(ui, &known, &browser.selected, target, asked);
+        }
     }
 
     fn draw_document_rows(
@@ -149,18 +145,14 @@ impl AppearanceBrowserUi {
         selected_id: &str,
         target: Target<'_>,
         asked: &mut Vec<Ask>,
-    ) -> Option<(String, String)> {
+    ) {
         let display = &self.displays[0];
         let side = display.picture_side(ui);
         column_names(ui, display.view);
-        let mut opened = None;
         for item in known {
             let look = (side, item.id == selected_id);
-            if draw_document_row(ui, item, look, target, asked) {
-                opened = Some((item.id.clone(), item.name.clone()));
-            }
+            draw_document_row(ui, item, look, target, asked);
         }
-        opened
     }
 
     /// The libraries have hundreds of rows, thus only those that show are drawn.
@@ -292,7 +284,7 @@ fn draw_document_row(
     look: (f32, bool),
     target: Target<'_>,
     asked: &mut Vec<Ask>,
-) -> bool {
+) {
     let _scope = ui.push_id(&item.id);
     match row(ui, item, look) {
         RowPress::Menu => ui.open_popup(ROW_MENU),
@@ -300,7 +292,6 @@ fn draw_document_row(
         RowPress::Nothing => {}
     }
     row_menu(ui, item, target, asked);
-    look.1 && super::material_editor::edit_row_button(ui)
 }
 
 fn push_choose(ui: &Ui, item: &AppearanceRow, asked: &mut Vec<Ask>) {

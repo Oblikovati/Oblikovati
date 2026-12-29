@@ -289,6 +289,8 @@ fn bodies() -> Vec<GuiShellAction> {
     all.extend([
         GuiShellAction::Appearance(GuiAppearanceAction::OpenBrowser),
         GuiShellAction::Appearance(GuiAppearanceAction::CloseBrowser),
+        GuiShellAction::Material(crate::GuiMaterialAction::Open("steel".into())),
+        GuiShellAction::Material(crate::GuiMaterialAction::Close),
     ]);
     all
 }

@@ -182,6 +182,7 @@ fn is_part_browser_action(action: &Action) -> bool {
             | Action::OpenClearBodyAppearance { .. }
             | Action::SetBodyAppearance { .. }
             | Action::Appearance(_)
+            | Action::Material(_)
             | Action::UpdatePart
     )
 }

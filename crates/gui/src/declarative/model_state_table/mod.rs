@@ -19,17 +19,15 @@ use columns::ColumnKey;
 use draft::TableDraft;
 use imgui::{Key, Ui};
 use messages::{Message, MessageAnswer};
-use oblikovati_api::types::ModelStatePropertyKey;
 use oblikovati_api::wire::{
-    ModelStateTablePropertyChoice, ModelStateTableRow, ModelStateTableRowRef,
-    ModelStateTableVerification, ModelStateTableView, SetModelStateTableArgs,
+    ModelStateTableRow, ModelStateTableRowRef, ModelStateTableVerification, ModelStateTableView,
+    SetModelStateTableArgs,
 };
 
 const TITLE: &str = "Model State Table";
 const DIALOG_SIZE: [f32; 2] = [760., 480.];
 const DIALOG_BUTTON: [f32; 2] = [80., 0.];
-const SUMMARY: &str = "Summary Information";
-const SUMMARY_PROPERTIES: [&str; 4] = ["Category", "Comments", "Title", "Author"];
+const NO_TABLE: &str = "The features and parameters of the model states are not available.";
 
 /// The table that the host shows, and its answer to the last [`GuiModelStateTableRequest::Verify`].
 ///
@@ -82,7 +80,7 @@ enum TableTab {
 #[derive(Clone, Debug, Default, PartialEq)]
 struct OpenTable {
     is_new: bool,
-    /// The host sent the table, thus a changed row can go to the document.
+    /// The host sent the table, thus a change can go to the document.
     has_document_rows: bool,
     tab: TableTab,
     draft: TableDraft,
@@ -97,11 +95,10 @@ struct OpenTable {
     needs_check: bool,
 }
 
-/// The dialog, and the table that stays here when the host sends none.
+/// The dialog; an edit is in its draft until the host accepts it.
 #[derive(Debug, Default)]
 pub(crate) struct ModelStateTableUi {
     open: Option<OpenTable>,
-    local: Option<ModelStateTableView>,
 }
 
 impl ModelStateTableUi {
@@ -113,7 +110,7 @@ impl ModelStateTableUi {
         let shared = state.model_state_table.as_deref();
         let view = match shared {
             Some(table) => table.view.clone(),
-            None => local_view(self.local.clone(), states),
+            None => names_of(states),
         };
         self.open = Some(OpenTable {
             is_new: true,
@@ -139,18 +136,9 @@ impl ModelStateTableUi {
         let document = state.document.filter(|_| open.has_document_rows);
         let action = |(document, request)| GuiShellAction::ModelStateTable { document, request };
         actions.extend(document.zip(request).map(action));
-        self.finish(is_accepted);
-    }
-}
-
-impl ModelStateTableUi {
-    fn finish(&mut self, is_accepted: Option<bool>) {
-        if is_accepted.is_none() {
-            return;
+        if is_accepted.is_some() {
+            self.open = None;
         }
-        let closed = self.open.take();
-        let own = closed.filter(|it| is_accepted == Some(true) && !it.has_document_rows);
-        self.local = own.map(|it| it.draft.table).or(self.local.take());
     }
 }
 
@@ -167,7 +155,11 @@ impl OpenTable {
 
     fn body(&mut self, ui: &Ui, check: Option<&ModelStateTableVerification>) -> Option<bool> {
         let had_menu = std::mem::take(&mut self.had_menu);
-        self.panes(ui);
+        if self.has_document_rows {
+            self.panes(ui);
+        } else {
+            ui.muted_text(NO_TABLE);
+        }
         ui.separator();
         self.grid(ui, check);
         ui.separator();
@@ -181,12 +173,12 @@ impl OpenTable {
         check: Option<&ModelStateTableVerification>,
         had_menu: bool,
     ) -> Option<bool> {
-        if crate::widget_abi::button(ui, "Verify", DIALOG_BUTTON) {
+        if self.host_button(ui, "Verify") {
             self.commit_edit();
             self.needs_check = true;
         }
         ui.same_line();
-        if crate::widget_abi::button(ui, "OK", DIALOG_BUTTON) {
+        if self.host_button(ui, "OK") {
             return self.accept(ui, check);
         }
         ui.same_line();
@@ -194,6 +186,11 @@ impl OpenTable {
         let is_free = self.editing.is_none() && self.message.is_none() && !had_menu;
         let is_escape = is_free && ui.is_key_pressed_no_repeat(Key::Escape);
         (is_cancel || is_escape).then_some(false)
+    }
+
+    /// A button that needs the table of the host.
+    fn host_button(&self, ui: &Ui, name: &str) -> bool {
+        panes::gated_button(ui, name, DIALOG_BUTTON, self.has_document_rows)
     }
 
     /// A table with a fault stays open with a message.
@@ -249,17 +246,14 @@ impl OpenTable {
     }
 }
 
-/// The properties of the members stay in the window until the host sends the table of the document.
-fn local_view(
-    last: Option<ModelStateTableView>,
-    states: &GuiModelStateMembers,
-) -> ModelStateTableView {
-    let mut view = last.unwrap_or_default();
+/// The names of the members, for a dialog without the table of the host.
+fn names_of(states: &GuiModelStateMembers) -> ModelStateTableView {
     let rows = states.list().iter();
-    view.rows = Some(rows.map(|it| member_row(it.id, &it.name)).collect());
-    view.active_member_id = states.active_id;
-    view.available_properties = Some(SUMMARY_PROPERTIES.map(summary_choice).to_vec());
-    view
+    ModelStateTableView {
+        rows: Some(rows.map(|it| member_row(it.id, &it.name)).collect()),
+        active_member_id: states.active_id,
+        ..Default::default()
+    }
 }
 
 fn member_row(id: u64, name: &str) -> ModelStateTableRow {
@@ -270,16 +264,6 @@ fn member_row(id: u64, name: &str) -> ModelStateTableRow {
         },
         name: name.to_owned(),
         source: None,
-    }
-}
-
-fn summary_choice(name: &str) -> ModelStateTablePropertyChoice {
-    ModelStateTablePropertyChoice {
-        property: ModelStatePropertyKey {
-            set: SUMMARY.to_owned(),
-            name: name.to_owned(),
-        },
-        base: None,
     }
 }
 

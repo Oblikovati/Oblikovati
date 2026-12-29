@@ -108,7 +108,8 @@ pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use model_state_table::{GuiModelStateTable, GuiModelStateTableRequest};
 pub use operation_dialogs::appearance::{
     GuiAppearanceAction, GuiAppearanceBrowser, GuiAppearanceEditor, GuiAppearanceWindows,
-    GuiSaveAnswer, GuiTextureEditor,
+    GuiMaterial, GuiMaterialAction, GuiMaterialAppearance, GuiMaterialBehavior, GuiMaterialEditor,
+    GuiMaterialPhysics, GuiSaveAnswer, GuiTextureEditor,
 };
 pub use operation_dialogs::bom_window::{
     GuiBillAction, GuiBillExport, GuiBillExportOptions, GuiBillFormat, GuiBillNotice, GuiBillWindow,

@@ -84,6 +84,7 @@ fn assert_exhaustive(action: &Action) {
         | Action::OpenChamfer
         | Action::OpenFeatureEdit(_)
         | Action::Appearance(_)
+        | Action::Material(_)
         | Action::UpdatePart
         | Action::OpenInferenceScope
         | Action::OpenPreciseInput

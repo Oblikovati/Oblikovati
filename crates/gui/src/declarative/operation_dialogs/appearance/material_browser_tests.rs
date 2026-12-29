@@ -4,6 +4,7 @@
 use super::asset_display::{RowDisplay, RowOrder, Usage, counted};
 use super::material_browser::MaterialBrowserUi;
 use super::material_rows::{of_document, of_library};
+use super::material_types::GuiMaterialAction;
 use crate::{GuiAccessibleRole as Role, GuiAccessibleWidget, GuiAssetChoice, GuiAssetLibrary};
 use crate::{GuiCommandState, GuiInputEvent, GuiModelBrowser, GuiPartAssetKind};
 use crate::{GuiPointerButton, GuiShellAction};
@@ -84,7 +85,6 @@ struct FakeMaterialHost {
     window: MaterialBrowserUi,
     state: GuiCommandState,
     actions: Vec<GuiShellAction>,
-    edited: Option<(String, String)>,
 }
 
 impl FakeMaterialHost {
@@ -106,7 +106,6 @@ impl FakeMaterialHost {
             window,
             state,
             actions: Vec::new(),
-            edited: None,
         }
     }
 
@@ -116,8 +115,7 @@ impl FakeMaterialHost {
         }
         let guard = crate::accessibility::begin_frame_capture();
         let ui = self.context.frame();
-        let edited = self.window.draw(ui, &self.state, &mut self.actions);
-        self.edited = edited.or(self.edited.take());
+        self.window.draw(ui, &self.state, &mut self.actions);
         self.context.render();
         crate::accessibility::finish_frame_capture(guard, [1.; 2])
     }
@@ -188,8 +186,8 @@ fn a_selected_row_of_the_document_opens_its_editor() {
     let mut host = FakeMaterialHost::new();
     host.click(Role::ListItem, "Steel");
     host.click(Role::Button, "Edit Material");
-    assert_eq!(host.edited, Some(("steel".into(), "Steel".into())));
-    assert_eq!(host.actions, []);
+    let open = GuiMaterialAction::Open("steel".into());
+    assert_eq!(host.actions, [GuiShellAction::Material(open)]);
 }
 
 #[test]

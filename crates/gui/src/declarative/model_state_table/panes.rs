@@ -142,14 +142,14 @@ impl OpenTable {
     fn transfer_buttons(&mut self, ui: &Ui) {
         let columns = self.draft.columns();
         let new = self.available.clone().filter(|key| !columns.contains(key));
-        if transfer_button(ui, "Add >>", new.is_some())
+        if gated_button(ui, "Add >>", TRANSFER_BUTTON, new.is_some())
             && let Some(key) = new
         {
             self.draft.add_column(&key);
             self.available = None;
         }
         let is_chosen = self.chosen.is_some();
-        if transfer_button(ui, "<< Remove", is_chosen)
+        if gated_button(ui, "<< Remove", TRANSFER_BUTTON, is_chosen)
             && let Some(key) = self.chosen.take()
         {
             self.draft.remove_column(&key);
@@ -170,10 +170,11 @@ impl OpenTable {
     }
 }
 
-fn transfer_button(ui: &Ui, label: &str, enabled: bool) -> bool {
+/// A button that a screen reader also knows as not available.
+pub(super) fn gated_button(ui: &Ui, label: &str, size: [f32; 2], enabled: bool) -> bool {
     let pressed = {
         let _disabled = ui.begin_disabled(!enabled);
-        crate::widget_abi::button(ui, label, TRANSFER_BUTTON)
+        crate::widget_abi::button(ui, label, size)
     };
     crate::accessibility::record_last_item(ui, Role::Button, label, enabled);
     pressed && enabled
