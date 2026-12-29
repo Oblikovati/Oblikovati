@@ -95,7 +95,7 @@ fn the_menu_of_the_command_offers_ok_and_cancel_and_escape_ends_both() {
 fn escape_from_the_sketch_menu_takes_away_the_last_result() {
     let _lease = crate::test_context::acquire();
     let (mut rt, _) = with_spline("spline");
-    rt.start_command("Sketch.SplineFitAutoCAD").expect("fit");
+    rt.start_command("Sketch.SplineToggleClose").expect("close");
     assert_ne!(rt.status_message(), "Ready");
     let free = pixel(&rt, [-3.0, -3.0]);
     right_click(&mut rt, free);

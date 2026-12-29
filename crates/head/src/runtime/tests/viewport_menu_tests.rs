@@ -258,6 +258,7 @@ fn interpolation_spline_curve_and_fit_point_context_menus_expose_and_apply_splin
 
     rt.start_command("Sketch.SplineFitMinimumEnergy")
         .expect("minimum energy");
+    assert_eq!(rt.status_message(), "Ready");
     let fit_after = rt
         .sketch_item_rows()
         .into_iter()
@@ -332,6 +333,7 @@ fn interpolation_spline_curve_and_fit_point_context_menus_expose_and_apply_splin
     // Toggling Polygon Visibility unchecks the menu item and is undoable.
     rt.start_command("Sketch.SplinePolygonVisibility")
         .expect("toggle polygon visibility");
+    assert_eq!(rt.status_message(), "Ready");
     let cv_rows_hidden = rt.sketch_item_rows();
     assert!(
         cv_rows_hidden
