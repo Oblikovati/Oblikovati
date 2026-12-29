@@ -11,6 +11,7 @@ use super::collections::{
     assert_surface_membership, assert_surfaces_kept_layers, assert_three_surfaces_no_group,
 };
 use super::display_layers::try_assert_display_layer;
+use super::unsupported::refuse_unsupported;
 use crate::{
     steps::{
         advanced_surfacing::{
@@ -176,6 +177,7 @@ fn all_quoted_present_in_model_or_collections(world: &BddWorld, quoted: &[&str])
 
 /// Verify a saved-document feature option or Edit Feature readback step against live UI/model state.
 pub(super) fn assert_audit_feature_readback(world: &mut BddWorld, step: &str) {
+    refuse_unsupported(step);
     if try_assert_display_layer(world, step) {
         return;
     }
@@ -281,6 +283,7 @@ pub(super) fn assert_audit_feature_readback(world: &mut BddWorld, step: &str) {
 
 /// Verify a saved-document locator, curve, or folder audit step against live UI/model state.
 pub(super) fn assert_audit_locator_state(world: &mut BddWorld, step: &str) {
+    refuse_unsupported(step);
     if try_assert_display_layer(world, step) {
         return;
     }
@@ -439,6 +442,7 @@ pub(super) fn assert_audit_locator_state(world: &mut BddWorld, step: &str) {
 
 /// Verify a saved-document scene, rebuild, or tolerance audit step against live UI/model state.
 pub(super) fn assert_audit_scene_state(world: &BddWorld, step: &str) {
+    refuse_unsupported(step);
     if try_assert_display_layer(world, step) {
         return;
     }

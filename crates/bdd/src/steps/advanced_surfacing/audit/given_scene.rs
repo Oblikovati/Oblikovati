@@ -320,7 +320,6 @@ fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
     an accepted round with Trim Type Automatic on two surfaces|\
     an accepted seam with Flip Seam Side on, Modify Range 0\\.2 to 0\\.8, Stitch Length 8 mm, Stitch Spacing 2 mm and Add Jitter on|\
     an accepted seam with Seam Depth 1 mm|\
-    an accepted surface fillet whose set B normal arrow was flipped before Build|\
     an accepted surface fillet with Explicit Control on, the span rule Maximum and maximum spans 37|\
     an accepted surface fillet with Specify Both, Trim Type Curves on Surface, Modify range 0\\.125 to 0\\.875 and a minimum radius of 0\\.85 mm switched on|\
     an accepted symmetric fillet with Flip Fillet on, Flow Control Interior Edge align, Modify range 0\\.2 to 0\\.8 and Chain Select on|\
@@ -404,7 +403,6 @@ fn given_audit_group_28(world: &mut BddWorld, step: &Step) {
     one lattice edge is split|\
     selection sets \"hood\" and \"roof\" where \"hood\" is exclusive|\
     symmetry align is on for the body with Welding Tolerance 1|\
-    the U direction of its result surface was reversed|\
     the active CV is moved by 10 mm|\
     the badge is moved, rotated by 30 degrees and scaled by 0\\.5 on the panel|\
     the document option for rational primitives is off|\

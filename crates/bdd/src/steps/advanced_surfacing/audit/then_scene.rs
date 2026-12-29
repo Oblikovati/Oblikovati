@@ -173,7 +173,6 @@ fn then_audit_group_45(world: &mut BddWorld, step: &Step) {
     the set \"hood\" contains the surface \"panel_lh\"|\
     the set \"hood\" is exclusive|\
     the set \"roof\" is not exclusive|\
-    the set B normal arrow is shown flipped and the set A arrow is not|\
     the shared edge of each face names the other face as its neighbour|\
     the shell has the same two faces, one stitched edge and six free edges|\
     the side surface of the cylinder is non-rational|\
@@ -213,7 +212,6 @@ fn then_audit_group_47(world: &mut BddWorld, step: &Step) {
 }
 
 #[then(regex = "^(?:\
-    the surface rebuilds|\
     the surface reports an identity transform|\
     the surface reports one trim stage|\
     the surface still has no construction history|\
