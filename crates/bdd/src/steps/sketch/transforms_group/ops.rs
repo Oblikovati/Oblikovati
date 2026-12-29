@@ -177,10 +177,28 @@ pub(super) fn ensure_precise_input_open(world: &mut BddWorld) {
     }
 }
 
+pub(super) fn ensure_move_precise_input(world: &mut BddWorld) {
+    let is_panel_open = world
+        .query_widgets()
+        .map(|nodes| nodes.iter().any(|n| n.name == "Reposition Triad"))
+        .unwrap_or(false);
+    if !is_panel_open {
+        if world
+            .find_widget("Precise Input")
+            .is_ok_and(|node| node.checked)
+        {
+            click_ui(world, "Precise Input");
+            crate::steps::expect::widget_checked(world, &["Precise Input"], false);
+        }
+        click_ui(world, "Precise Input");
+    }
+    crate::steps::expect::panel_open(world, &["Precise Input"], true);
+}
+
 pub(super) fn pick_ellipse_for_move_precise(world: &mut BddWorld) {
     invoke_command(world, "Sketch.Move");
     pick_ellipse_perimeter(world);
-    super::super::format_text_group::precise_tool::open(world);
+    ensure_move_precise_input(world);
 }
 
 pub(super) fn scale_single_entity(

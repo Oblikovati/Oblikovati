@@ -26,7 +26,7 @@ fn pick_line_arc_end(world: &mut BddWorld) {
 
 #[then("a connected arc appears at the shared endpoint")]
 fn connected_arc_at_origin(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "arc", 1);
+    expect::sketch_has(world, "arc", 1);
 }
 
 #[then("a tangent glyph appears at the shared endpoint")]

@@ -181,7 +181,7 @@ pub(super) fn click_curve(world: &mut BddWorld) {
 }
 
 /// Right-click the spline curve away from its fit points.
-pub(super) fn right_click_curve(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn right_click_curve(world: &mut BddWorld) {
     pick::look_at_sketch(world);
     let at = curve_pick_cm(world);
     pick::right_click(world, Target::At(at));

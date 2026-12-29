@@ -107,14 +107,21 @@ fn open_geometry_properties_start(world: &mut BddWorld) {
 #[when("the user expand Format and open the first Default selector")]
 fn expand_format_and_open_first_selector(world: &mut BddWorld) {
     ops::invoke_command(world, "Sketch.Format");
+    expect::text_shown(world, &["Line type"]);
+    ops::click_ui(world, "Line type");
 }
 
 #[then("a scrollable list shows line-pattern names and samples")]
 fn scrollable_line_pattern_list(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    expect::text_shown(world, &["Default", "Continuous", "Dashed"]);
 }
 
 #[when("the user press Escape and open the bottom Default selector")]
 fn escape_and_open_bottom_selector(world: &mut BddWorld) {
     ops::tap_key(world, "Escape");
+    if world.find_widget("Line type").is_err() {
+        ops::invoke_command(world, "Sketch.Format");
+        expect::text_shown(world, &["Line type"]);
+    }
+    ops::click_ui(world, "Line type");
 }

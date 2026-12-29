@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Control-vertex spline steps (insert_vertex part a, #4306).
 
-use super::common;
+use super::{common, spline_draw};
 use crate::world::BddWorld;
 use cucumber::{given, when};
 
@@ -52,22 +52,23 @@ fn open_insert_vertex_return_109(world: &mut BddWorld) {
 #[when("the user select Insert Vertex from its curve context menu")]
 #[when("the user chooses Insert Vertex on the shallow spline")]
 fn select_insert_vertex(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::choose_curve_menu(world, "Insert Vertex");
 }
 
 #[when("the user clicks a visible left-side portion of the spline")]
 fn click_left_side_spline(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::click_curve(world);
 }
 
 #[when("the user clicks the shallow curve approximately 40 percent of the way from its left end")]
 fn click_shallow_40_pct(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::click_curve(world);
 }
 
 #[when("the user chooses Insert Vertex and clicks (1480, 916)")]
 fn choose_insert_and_click_40(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::choose_curve_menu(world, "Insert Vertex");
+    spline_draw::click_curve(world);
 }
 
 #[when(
@@ -75,7 +76,8 @@ fn choose_insert_and_click_40(world: &mut BddWorld) {
 )]
 #[when("the user opens Insert Vertex and clicks (1540, 914)")]
 fn open_insert_and_click_60(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::choose_curve_menu(world, "Insert Vertex");
+    spline_draw::click_curve(world);
 }
 
 #[when(
@@ -83,7 +85,8 @@ fn open_insert_and_click_60(world: &mut BddWorld) {
 )]
 #[when("the user starts Insert Vertex and clicks (1430, 907)")]
 fn start_insert_and_click_30(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::choose_curve_menu(world, "Insert Vertex");
+    spline_draw::click_curve(world);
 }
 
 #[when(
@@ -91,14 +94,15 @@ fn start_insert_and_click_30(world: &mut BddWorld) {
 )]
 #[when("the user clicks (1570, 906) without leaving the command")]
 fn insert_second_at_70(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::click_curve(world);
 }
 
 #[when(
     "the user choose Insert Vertex and click the recorded left endpoint screen location (758, 371)"
 )]
 fn choose_insert_click_left_endpoint(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    spline_draw::choose_curve_menu(world, "Insert Vertex");
+    spline_draw::click_curve(world);
 }
 
 #[when("the user clicks empty canvas at (-50, -50) mm, away from the curve")]
@@ -130,7 +134,7 @@ fn click_cancel_esc(world: &mut BddWorld) {
 
 #[when("the user exits Insert Vertex")]
 fn exit_insert_vertex(world: &mut BddWorld) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    common::tap_key_step(world, "Escape");
 }
 
 #[when("the user presses Ctrl+Y again")]
