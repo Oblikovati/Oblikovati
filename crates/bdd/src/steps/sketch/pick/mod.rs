@@ -86,6 +86,19 @@ pub(super) fn pixel_at(world: &BddWorld, at: [f64; 2]) -> [i16; 2] {
         .map(|part| part.round() as i16)
 }
 
+/// The pixels of many places on the sketch plane, in centimeters. It reads the view only one time.
+///
+/// # Example
+/// `pick::pixels_at(world, &[[0.0; 2], [1.0, 0.0]])`
+pub(super) fn pixels_at(world: &BddWorld, places: &[[f64; 2]]) -> Vec<[i16; 2]> {
+    let view = screen_sketch(world).1;
+    let pixel = |at: &[f64; 2]| {
+        let pixel = view.pixel(*at);
+        rounded(pixel.unwrap_or_else(|| panic!("place {at:?}: expected in the view")))
+    };
+    places.iter().map(pixel).collect()
+}
+
 /// The places on the screen of the four sides of the rectangle, in the order of [`Side`]: the height
 /// of a level side, and the distance from the left for an upright side.
 ///
