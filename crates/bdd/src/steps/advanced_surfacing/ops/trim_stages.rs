@@ -4,16 +4,20 @@
 
 use crate::{
     steps::advanced_surfacing::{
-        audit::collections::{add_flat_patch, body_box},
+        audit::{
+            collections::{add_flat_patch, body_box},
+            drawn_panels::{click_place, look_down_at},
+        },
         domain_checks::create_keypoint_line,
-        geometry_probe::{edge_key, face_key, feature_body, gaps, largest},
-        shared::{add_named_feature, list_model_features},
+        geometry_probe::{Point3, edge_key, face_key, feature_body, feature_id, gaps, largest},
+        shared::{add_named_feature, exec_cmd, list_model_features},
         visible_region::{Place, assert_drawn_at, drawn_triangles},
     },
+    steps::expect,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::{json::JsonValue, wire::AddFeatureArgs};
+use oblikovati_api::wire::FeatureRefArgs;
 use serde_json::json;
 
 /// The patch covers 0 to 10 cm along X and Y.
@@ -130,20 +134,24 @@ fn given_open_cos_not_reaching_edge(world: &mut BddWorld) {
     create_keypoint_line(world, "OpenLine", [4.0, -1.0, 0.0], [4.0, 6.0, 0.0]);
 }
 
-/// Ask for the trim with the wire, and keep no error: the check after it reads the model.
+/// The application has no region pin: the Surface Trim panel takes the surface that the user clicks
+/// and the choice in Keep Region. The refusal does not depend on that choice.
 #[when("I place a region pin")]
 fn when_place_region_pin(world: &mut BddWorld) {
-    let args = json!({
-        "targetFaceKey": face_key(world, PATCH),
-        "toolRef": edge_key(world, "OpenLine", 0),
-        "trimMode": "keepInside"
-    });
-    let args = JsonValue::parse(&args.to_string()).expect("valid feature args JSON");
-    let client = world.client().expect("wire client");
-    let _refusal = client.features().add(&AddFeatureArgs {
-        kind: "trim".into(),
-        args,
-    });
+    exec_cmd(world, "Surface.Trim");
+    expect::dialog_open(world, true);
+    // The open panel covers the left part of the view, thus the patch must be in the right part.
+    look_down_at(world, [-5.0, 5.0, 0.0]);
+    pick_in_view(world, "Target Surface", [2.0, 3.0, 0.0]);
+    pick_in_view(world, "Cutting Plane, Edge, or Curve", [4.0, -0.5, 0.0]);
+}
+
+/// Make the selection `field` of the open panel active, and click `at` for its one item.
+fn pick_in_view(world: &mut BddWorld, field: &str, at: Point3) {
+    let pressed = world.click_widget_with_role(field, "button");
+    pressed.unwrap_or_else(|e| panic!("press {field:?}: {e}"));
+    click_place(world, at);
+    expect::field_value(world, field, "1/1");
 }
 
 #[then("no trim is performed")]
@@ -232,8 +240,13 @@ fn then_only_second_trim_removed(world: &mut BddWorld) {
     assert_first_result(world, "UntrimLast1");
 }
 
+/// One more untrim must give the full patch. It uses up the surface, thus it is deleted again.
 #[then("the surface reports one trim stage")]
 fn then_one_stage_is_left(world: &mut BddWorld) {
     untrim(world, "UntrimLast1", "last", "UntrimLast2");
     assert_full_patch(world, "UntrimLast2");
+    let id = feature_id(world, "UntrimLast2");
+    let client = world.client().expect("wire client");
+    let deleted = client.features().delete(&FeatureRefArgs { id });
+    deleted.unwrap_or_else(|e| panic!("delete UntrimLast2: {e}"));
 }

@@ -171,7 +171,6 @@ fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
     I move the reference by \"100 0 0\" and save the scene|\
     I offset an untrimmed patch by 5 mm|\
     I offset it by 5 mm|\
-    I offset the patch by 1 mm|\
     I open the Fixed Curve list|\
     I open the Sweep Mode list|\
     I open the Sweep Pivot list|\

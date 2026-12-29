@@ -183,8 +183,6 @@ fn given_audit_group_24(world: &mut BddWorld) {
     a templated curve and a normal curve|\
     a transformer rig with one target surface|\
     a transformer rig with one target surface and a free curve|\
-    a trimmed patch that also carries a curve-on-surface no trim uses, and Copy curves on surfaces off|\
-    a trimmed patch that also carries a visible curve-on-surface no trim uses, and Copy curves on surfaces on|\
     a tube flange preview with Variable Radius and a radius station of 4 mm at the middle of the curve|\
     a twist rig with a handle of 0 degrees at the start of the axis and a handle of 90 degrees at the end|\
     a twist rig with one target surface and an axis curve along it|\

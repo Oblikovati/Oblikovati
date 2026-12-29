@@ -5,10 +5,14 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_camera_pose_valid, assert_viewport_display_mode,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_model_healthy, assert_model_tree_active, assert_selection_count, ensure_cv_curve,
-    ensure_part_doc, ensure_subd_body, ensure_surface_patch, set_viewport_display_mode,
+    assert_selection_count, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
+    ensure_surface_patch, set_viewport_display_mode,
 };
-use crate::steps::advanced_surfacing::shared::list_model_features;
+use crate::steps::advanced_surfacing::shared::{
+    click_ui_widget, list_model_features, start_named_tool,
+};
+use crate::steps::advanced_surfacing::tool_windows::open_tool;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::{
@@ -217,45 +221,34 @@ fn given_shaded_model_jagged(world: &mut BddWorld) {
 
 #[when("I toggle shaded anti-alias on")]
 fn when_toggle_shaded_aa_on(world: &mut BddWorld) {
-    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
+    start_named_tool(world, "Shaded Anti-Alias");
 }
 
 #[then("shaded edges are smoothed")]
 fn then_shaded_edges_smoothed(world: &mut BddWorld) {
-    assert_viewport_display_mode(world, None);
-    assert_camera_pose_valid(world);
+    expect::widget_checked(world, &["Shaded Anti-Alias"], true);
 }
 
 #[given(regex = r"^the GPU supports at most (\d+) samples$")]
 fn given_gpu_max_samples(world: &mut BddWorld, max_samples: u32) {
-    ensure_part_doc(world);
-    world
-        .sketch
-        .counters
-        .insert("gpu_max_samples".into(), max_samples as usize);
+    open_tool(world, "Display Preferences");
+    expect::text_shown(world, &[&format!("Maximum samples {max_samples}")]);
 }
 
 #[when(regex = r"^I choose (\d+) samples$")]
 fn when_choose_aa_samples(world: &mut BddWorld, requested: u32) {
-    let cap = world
-        .sketch
-        .counters
-        .get("gpu_max_samples")
-        .copied()
-        .unwrap_or(requested as usize);
-    world
-        .sketch
-        .counters
-        .insert("effective_aa_samples".into(), (requested as usize).min(cap));
-    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
+    for label in ["Samples", &requested.to_string()] {
+        click_ui_widget(world, label);
+    }
+    click_ui_widget(world, "Apply");
 }
 
 #[then(regex = r"^(\d+) samples are used and a warning is shown once$")]
 fn then_samples_used_and_warning_once(world: &mut BddWorld, expected: u32) {
-    assert_eq!(
-        world.sketch.counters.get("effective_aa_samples").copied(),
-        Some(expected as usize)
-    );
-    assert_model_tree_active(world);
-    assert_model_healthy(&world.client().expect("wire client"));
+    expect::field_value(world, "Samples", &expected.to_string());
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let warnings = nodes
+        .iter()
+        .filter(|node| node.name.contains("samples are not available"));
+    assert_eq!(warnings.count(), 1, "warnings about the samples");
 }

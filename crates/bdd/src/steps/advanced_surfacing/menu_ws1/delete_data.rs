@@ -9,13 +9,18 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     add_studio_light, create_studio_appearance, ensure_part_doc, ensure_surface_patch,
     tap_named_key,
 };
-use crate::steps::advanced_surfacing::shared::create_cv_curve;
+use crate::steps::advanced_surfacing::{
+    edit_panel::set_open_choice,
+    shared::{click_ui_widget, start_named_tool},
+    tool_windows::{assert_channels, enter, fill_tool, open_tool},
+};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::{
     json::EmptyObject,
     types::DIRECTIONAL_LIGHT,
-    wire::{BodyCollectionInfo, CollectionsCreateArgs, CollectionsDeleteArgs},
+    wire::{BodyCollectionInfo, CollectionsCreateArgs},
 };
 
 fn list_collections(world: &BddWorld) -> Vec<BodyCollectionInfo> {
@@ -45,13 +50,10 @@ fn create_col(world: &mut BddWorld, name: &str, body_keys: Option<Vec<String>>) 
         .unwrap_or_else(|e| panic!("collections.create({name:?}) failed: {e}"));
 }
 
-fn delete_col(world: &BddWorld, id: &str) {
-    world
-        .client()
-        .expect("wire client")
-        .collections()
-        .delete(&CollectionsDeleteArgs { id: id.to_owned() })
-        .expect("collections.delete");
+/// Pick the object `name` and set a key of its channels at `frame`.
+fn set_key_at(world: &mut BddWorld, name: &str, frame: &str) {
+    click_ui_widget(world, name);
+    fill_tool(world, "Set Keyframe At", &[("Frames", frame)]);
 }
 
 #[given(
@@ -59,56 +61,38 @@ fn delete_col(world: &BddWorld, id: &str) {
 )]
 fn given_distance_and_annotation_locators(world: &mut BddWorld) {
     ensure_surface_patch(world, "LocatorSceneSrf");
-    create_col(world, "DistanceLocator1", None);
-    create_col(world, "AnnotationLocator1", None);
+    for locator in ["Distance Locator", "Annotation Locator"] {
+        start_named_tool(world, locator);
+        click_ui_widget(world, "LocatorSceneSrf");
+    }
+    expect::browser_rows(world, &["Distance Locator", "Annotation Locator"], true);
 }
 
 #[when("I delete locators")]
 fn when_delete_all_locators(world: &mut BddWorld) {
-    for col in list_collections(world) {
-        if col.name.ends_with("Locator1") {
-            delete_col(world, &col.id);
-        }
-    }
+    start_named_tool(world, "Delete Locators");
 }
 
 #[then("the locators are removed and geometry is unchanged")]
 fn then_locators_removed_geometry_unchanged(world: &mut BddWorld) {
-    let names: Vec<String> = list_collections(world)
-        .into_iter()
-        .map(|c| c.name)
-        .collect();
-    assert!(
-        !names.iter().any(|n| n.ends_with("Locator1")),
-        "expected all locators removed, got {names:?}"
-    );
+    expect::browser_rows(world, &["Distance Locator", "Annotation Locator"], false);
+    assert_feature_healthy(world, "LocatorSceneSrf");
     assert_bodies_finite(world, 1);
 }
 
 #[when("I delete locators with only Distance checked")]
 fn when_delete_only_distance_locators(world: &mut BddWorld) {
-    for col in list_collections(world) {
-        if col.name.starts_with("DistanceLocator") {
-            delete_col(world, &col.id);
-        }
-    }
+    open_tool(world, "Delete Locators");
+    click_ui_widget(world, "Annotation");
+    expect::widget_checked(world, &["Distance"], true);
+    expect::widget_checked(world, &["Annotation"], false);
+    click_ui_widget(world, "OK");
 }
 
 #[then("only the distance locators are removed")]
 fn then_only_distance_locators_removed(world: &mut BddWorld) {
-    let names: Vec<String> = list_collections(world)
-        .into_iter()
-        .map(|c| c.name)
-        .collect();
-    assert!(
-        !names.iter().any(|n| n.starts_with("DistanceLocator")),
-        "expected DistanceLocator removed, got {names:?}"
-    );
-    assert!(
-        names.iter().any(|n| n == "AnnotationLocator1"),
-        "expected AnnotationLocator1 kept, got {names:?}"
-    );
-    assert_bodies_finite(world, 1);
+    expect::browser_rows(world, &["Distance Locator"], false);
+    expect::browser_rows(world, &["Annotation Locator"], true);
 }
 
 #[given("a surface created with metadata")]
@@ -180,11 +164,7 @@ fn given_hierarchy_two_empty_nodes(world: &mut BddWorld) {
 
 #[when("I delete null nodes")]
 fn when_delete_null_nodes(world: &mut BddWorld) {
-    for col in list_collections(world) {
-        if col.body_keys.as_deref().unwrap_or_default().is_empty() {
-            delete_col(world, &col.id);
-        }
-    }
+    start_named_tool(world, "Delete Null Nodes");
 }
 
 #[then("the empty nodes are removed")]
@@ -257,64 +237,34 @@ fn then_projection_removed_shader_kept(world: &mut BddWorld) {
 #[given("an object with a constant-valued animation channel")]
 fn given_constant_anim_channel(world: &mut BddWorld) {
     ensure_surface_patch(world, "StaticActionObj");
-    create_col(world, "StaticChannel_Const", None);
+    for frame in ["1", "10"] {
+        set_key_at(world, "StaticActionObj", frame);
+    }
 }
 
 #[when("I delete static actions")]
 fn when_delete_static_actions(world: &mut BddWorld) {
-    for col in list_collections(world) {
-        if col.name.starts_with("StaticChannel_") {
-            delete_col(world, &col.id);
-        }
-    }
+    start_named_tool(world, "Delete Static Actions");
 }
 
 #[then("the constant channel is removed")]
 fn then_constant_channel_removed(world: &mut BddWorld) {
-    let names: Vec<String> = list_collections(world)
-        .into_iter()
-        .map(|c| c.name)
-        .collect();
-    assert!(
-        !names.iter().any(|n| n.starts_with("StaticChannel_")),
-        "expected StaticChannel_* removed, got {names:?}"
-    );
+    assert_channels(world, &[], &["StaticActionObj"]);
     assert_feature_healthy(world, "StaticActionObj");
-    assert_bodies_finite(world, 1);
 }
 
 #[given("a channel with two equal keys joined by smooth tangents that overshoot")]
 fn given_overshoot_anim_channel(world: &mut BddWorld) {
     ensure_surface_patch(world, "OvershootPatch");
-    create_cv_curve(
-        world,
-        "OvershootCurve",
-        &[
-            [0.0, 0.0, 0.0],
-            [3.0, 2.0, 0.0],
-            [7.0, 2.0, 0.0],
-            [10.0, 0.0, 0.0],
-        ],
-    );
-    let key = live_bodies(world)
-        .into_iter()
-        .next()
-        .expect("expected live body for OvershootPatch")
-        .key;
-    create_col(world, "DynamicChannel_Overshoot", Some(vec![key]));
+    for frame in ["1", "10"] {
+        set_key_at(world, "OvershootPatch", frame);
+    }
+    open_tool(world, "Animation Editor");
+    set_open_choice(world, "Tangents", "Smooth");
+    enter(world, "Tangent Angle", "45");
 }
 
 #[then("the channel is kept")]
 fn then_channel_is_kept(world: &mut BddWorld) {
-    let names: Vec<String> = list_collections(world)
-        .into_iter()
-        .map(|c| c.name)
-        .collect();
-    assert!(
-        names.iter().any(|n| n == "DynamicChannel_Overshoot"),
-        "expected DynamicChannel_Overshoot kept, got {names:?}"
-    );
-    assert_feature_healthy(world, "OvershootCurve");
-    assert_feature_healthy(world, "OvershootPatch");
-    assert_bodies_finite(world, 1);
+    assert_channels(world, &["OvershootPatch"], &[]);
 }

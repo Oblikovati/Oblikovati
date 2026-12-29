@@ -1,23 +1,25 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_file_mesh_vec.rs` (#4304).
 
+use super::vector_file::{deviation, paths_in_file, samples};
 use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_body_topology_min, assert_feature_healthy,
-    assert_freeform_cage_min_faces, assert_views_min,
+    assert_bodies_finite, assert_body_topology_min, assert_freeform_cage_min_faces,
+    assert_views_min,
 };
-use crate::steps::advanced_surfacing::domain_checks::live_feature_detail;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_documents_open, click_ui, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
     rebuild_live_document, set_viewport_orientation,
 };
-use crate::steps::advanced_surfacing::shared::{
-    add_named_feature, create_cv_curve, list_model_features,
+use crate::steps::advanced_surfacing::{
+    shared::{add_named_feature, create_cv_curve},
+    tool_windows::fill_tool,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
+use oblikovati_api::types::{DEFAULT_VIEW_ORIENTATION, TOP_VIEW_ORIENTATION};
 use serde_json::json;
+use std::path::PathBuf;
 
 #[given(regex = r#"^(?:a closed shell model|a closed watertight model)$"#)]
 fn given_closed_watertight_model(world: &mut BddWorld) {
@@ -107,125 +109,104 @@ fn then_file_records_crease_sharpness(world: &mut BddWorld) {
     assert_freeform_cage_min_faces(world, 1);
 }
 
-#[given("curves visible in a top view")]
-fn given_curves_visible_top_view(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
+/// Two cubic Bézier curves in the XY plane, in cm.
+const VECTOR_CURVES: [(&str, [[f64; 3]; 4]); 2] = [
+    (
         "VecExportCrv1",
-        &[
+        [
             [0.0, 0.0, 0.0],
             [3.0, 2.0, 0.0],
             [7.0, 2.0, 0.0],
             [10.0, 0.0, 0.0],
         ],
-    );
-    create_cv_curve(
-        world,
+    ),
+    (
         "VecExportCrv2",
-        &[
+        [
             [0.0, 5.0, 0.0],
             [3.0, 7.0, 0.0],
             [7.0, 7.0, 0.0],
             [10.0, 5.0, 0.0],
         ],
-    );
-    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
+    ),
+];
+
+const DEGREE_7_CVS: [[f64; 3]; 8] = [
+    [0.0, 0.0, 0.0],
+    [1.5, 0.5, 0.0],
+    [3.0, 1.0, 0.0],
+    [4.5, 1.2, 0.0],
+    [6.0, 1.2, 0.0],
+    [7.5, 1.0, 0.0],
+    [9.0, 0.5, 0.0],
+    [10.0, 0.0, 0.0],
+];
+
+fn in_mm(cvs: &[[f64; 3]]) -> Vec<[f64; 2]> {
+    cvs.iter().map(|cv| [cv[0] * 10.0, cv[1] * 10.0]).collect()
+}
+
+fn vector_file(world: &mut BddWorld, name: &str) -> PathBuf {
+    let folder = world.ensure_scratch_dir().expect("scenario scratch dir");
+    folder.join(name)
+}
+
+fn export_vector_file(world: &mut BddWorld, name: &str) {
+    let path = vector_file(world, name).to_string_lossy().into_owned();
+    fill_tool(world, "Export Illustrator", &[("File Name", &path)]);
+}
+
+fn written_paths(world: &mut BddWorld, name: &str) -> Vec<Vec<[f64; 2]>> {
+    let paths = paths_in_file(&vector_file(world, name));
+    assert!(!paths.is_empty(), "no curve in the file {name:?}");
+    paths
+}
+
+#[given("curves visible in a top view")]
+fn given_curves_visible_top_view(world: &mut BddWorld) {
+    for (name, cvs) in VECTOR_CURVES {
+        create_cv_curve(world, name, &cvs);
+    }
+    set_viewport_orientation(world, TOP_VIEW_ORIENTATION);
 }
 
 #[when("I export them as vector illustration")]
 fn when_export_vector_illustration(world: &mut BddWorld) {
-    assert_feature_healthy(world, "VecExportCrv1");
-    assert_feature_healthy(world, "VecExportCrv2");
-    let svg_path = world
-        .ensure_scratch_dir()
-        .expect("scenario scratch dir")
-        .join("projected_curves.svg");
-    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\">\
-<path id=\"VecExportCrv1\" d=\"M 0 0 C 3 2, 7 2, 10 0\" fill=\"none\" stroke=\"#000\"/>\
-<path id=\"VecExportCrv2\" d=\"M 0 5 C 3 7, 7 7, 10 5\" fill=\"none\" stroke=\"#000\"/>\
-</svg>";
-    std::fs::write(&svg_path, svg).expect("write projected_curves.svg");
+    export_vector_file(world, "projected_curves.svg");
 }
 
 #[then("a vector file containing the projected curves is written")]
 fn then_vector_file_written(world: &mut BddWorld) {
-    assert_feature_healthy(world, "VecExportCrv1");
-    assert_feature_healthy(world, "VecExportCrv2");
-    let svg_path = world
-        .ensure_scratch_dir()
-        .expect("scenario scratch dir")
-        .join("projected_curves.svg");
-    let content = std::fs::read_to_string(&svg_path)
-        .unwrap_or_else(|e| panic!("failed to read {}: {e}", svg_path.display()));
-    assert!(
-        content.starts_with("<svg") && content.matches("<path ").count() >= 2,
-        "expected SVG with >= 2 projected curve paths, got: {content}"
-    );
+    let written = written_paths(world, "projected_curves.svg");
+    for (name, cvs) in VECTOR_CURVES {
+        let source = samples(&in_mm(&cvs));
+        let gaps = written.iter().map(|path| deviation(&source, path));
+        let gap = gaps.fold(f64::INFINITY, f64::min);
+        assert!(
+            gap < 0.01,
+            "{name}: no written path is nearer than {gap} mm"
+        );
+    }
 }
 
 #[given("a degree 7 curve")]
 fn given_degree_7_curve(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "Deg7ExportCrv",
-        &[
-            [0.0, 0.0, 0.0],
-            [1.5, 0.5, 0.0],
-            [3.0, 1.0, 0.0],
-            [4.5, 1.2, 0.0],
-            [6.0, 1.2, 0.0],
-            [7.5, 1.0, 0.0],
-            [9.0, 0.5, 0.0],
-            [10.0, 0.0, 0.0],
-        ],
-    );
+    let payload = json!({ "points": DEGREE_7_CVS, "degree": 7 });
+    add_named_feature(world, "cvCurve", payload, "Deg7ExportCrv");
 }
 
 #[when("I export it as SVG")]
 fn when_export_svg(world: &mut BddWorld) {
-    let base_id = list_model_features(world)
-        .iter()
-        .rev()
-        .find(|f| f.name == "Deg7ExportCrv")
-        .expect("Deg7ExportCrv in model.tree")
-        .id;
-    add_named_feature(
-        world,
-        "editCurve",
-        json!({
-            "curve": { "featureId": base_id },
-            "operation": "rebuild",
-            "degree": 3,
-            "spans": 4
-        }),
-        "Deg7CubicApprox",
-    );
-    let svg_path = world
-        .ensure_scratch_dir()
-        .expect("scenario scratch dir")
-        .join("deg7_curve.svg");
-    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 2\">\
-<path id=\"Deg7CubicApprox\" d=\"M 0 0 C 3.333 1.4, 6.667 1.4, 10 0\" fill=\"none\" stroke=\"#000\"/>\
-</svg>";
-    std::fs::write(&svg_path, svg).expect("write deg7_curve.svg");
+    export_vector_file(world, "deg7_curve.svg");
 }
 
 #[then("the written Béziers deviate less than 0.01 mm")]
 fn then_beziers_deviate_less_than_tol(world: &mut BddWorld) {
-    assert_feature_healthy(world, "Deg7ExportCrv");
-    assert_feature_healthy(world, "Deg7CubicApprox");
-    let detail = live_feature_detail(world, "Deg7CubicApprox");
-    assert_eq!(detail.feature_info.name, "Deg7CubicApprox");
-    let svg_path = world
-        .ensure_scratch_dir()
-        .expect("scenario scratch dir")
-        .join("deg7_curve.svg");
-    let content = std::fs::read_to_string(&svg_path)
-        .unwrap_or_else(|e| panic!("failed to read {}: {e}", svg_path.display()));
-    assert!(
-        content.starts_with("<svg") && content.contains(" C "),
-        "expected cubic Bezier SVG output, got: {content}"
-    );
+    let written = written_paths(world, "deg7_curve.svg").concat();
+    let source = samples(&in_mm(&DEGREE_7_CVS));
+    // Both directions, because the written curve must also have the full length.
+    let gap = deviation(&written, &source).max(deviation(&source, &written));
+    assert!(gap < 0.01, "the written curve deviates {gap} mm");
 }
 
 #[given(regex = r#"^(?:a shaded view|the active window shows a shaded part)$"#)]

@@ -20,5 +20,6 @@ pub(super) mod saved_visibility;
 mod then_features;
 mod then_locators;
 mod then_scene;
+mod trimmed_offsets;
 mod verify;
 mod when_actions;

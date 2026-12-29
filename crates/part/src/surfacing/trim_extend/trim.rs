@@ -85,6 +85,7 @@ fn bspline_face_with_loops(
             ..Default::default()
         },
         loops,
+        trim_stages: BrepFaceModel::default().stages_after_trim(),
         ..Default::default()
     }
 }
@@ -118,16 +119,30 @@ pub enum UntrimStages {
     All,
 }
 
-/// Restore the full untrimmed natural domain of face `face_index` in an ADR-0044 `BrepBodyModel`
-/// by removing its UV trim loops while preserving the underlying NURBS surface.
+/// Untrim face `face_index` according to `stages`, and keep its NURBS surface: `UntrimStages::All`
+/// restores the full natural domain, and `UntrimStages::Last` restores the boundary before the
+/// newest trim (`untrim-20`). A face without a record of its trims refuses `Last`.
 ///
-/// Untrim face `face_index` according to `stages`: `UntrimStages::All` removes all trim loops,
-/// while `UntrimStages::Last` pops only the most recent trim stage (`untrim-20`).
+/// Example: `untrim_surface_stages(&body, 0, UntrimStages::Last)?;`
 pub fn untrim_surface_stages(
     body: &BrepBodyModel,
     face_index: usize,
     stages: UntrimStages,
 ) -> Result<BrepBodyModel, TrimExtendError> {
+    require_nurbs_face(body, face_index)?;
+    let mut restored = body.clone();
+    let face = &mut restored.faces[face_index];
+    match stages {
+        UntrimStages::Last => restore_last_stage(face, face_index)?,
+        UntrimStages::All => {
+            face.loops.clear();
+            face.trim_stages.clear();
+        }
+    }
+    Ok(restored)
+}
+
+fn require_nurbs_face(body: &BrepBodyModel, face_index: usize) -> Result<(), TrimExtendError> {
     let face = body.faces.get(face_index).ok_or_else(|| {
         let len = body.faces.len();
         TrimExtendError::InvalidInput(format!("face_index {face_index} out of range 0..{len}"))
@@ -139,17 +154,19 @@ pub fn untrim_surface_stages(
         );
         return Err(TrimExtendError::InvalidInput(msg));
     }
-    let mut restored = body.clone();
-    apply_untrim_stages(&mut restored.faces[face_index].loops, stages);
-    Ok(restored)
+    Ok(())
 }
 
-fn apply_untrim_stages(loops: &mut Vec<BrepLoopModel>, stages: UntrimStages) {
-    if matches!(stages, UntrimStages::Last) && loops.len() > 2 {
-        loops.pop();
-    } else {
-        loops.clear();
-    }
+fn restore_last_stage(face: &mut BrepFaceModel, face_index: usize) -> Result<(), TrimExtendError> {
+    let count = face.loops.len();
+    let before = face.trim_stages.pop().ok_or_else(|| {
+        TrimExtendError::InvalidInput(format!(
+            "face[{face_index}] has {count} trim loops and no record of its trims, expected one \
+             trim stage or more: remove all trims"
+        ))
+    })?;
+    face.loops = before.loops;
+    Ok(())
 }
 
 pub(super) fn validate_and_normalize_uv_loop(

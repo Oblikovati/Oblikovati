@@ -2,23 +2,27 @@
 //! Extended blend curve continuity and handle black-box steps (#4304).
 
 use crate::{
-    steps::advanced_surfacing::{
-        assertions::assert_feature_healthy,
-        eval::blackbox::{ensure_cv_curve, rebuild_live_document},
-        shared::{
-            add_named_feature, create_cv_curve, ensure_part_doc, exec_cmd, list_model_features,
+    steps::{
+        advanced_surfacing::{
+            assertions::assert_feature_healthy,
+            audit::{
+                collections::body_box,
+                notes::{recall, remember},
+            },
+            domain_checks::create_keypoint_line,
+            eval::blackbox::{ensure_cv_curve, rebuild_live_document},
+            geometry_probe::{edit_arguments, feature_id},
+            shared::{
+                add_named_feature, click_ui_widget, create_cv_curve, ensure_part_doc, exec_cmd,
+                list_model_features, start_named_tool,
+            },
         },
+        expect,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::{
-    json::EmptyObject,
-    types::WORK_POINT_POSITION,
-    wire::{
-        CollectionsCreateArgs, CollectionsDeleteArgs, CreateWorkPlaneArgs, CreateWorkPointArgs,
-    },
-};
+use oblikovati_api::wire::CreateWorkPlaneArgs;
 use serde_json::json;
 
 const PLANAR_A: [[f64; 3]; 4] = [
@@ -27,16 +31,11 @@ const PLANAR_A: [[f64; 3]; 4] = [
     [4.0, 0.0, 0.0],
     [6.0, 0.0, 0.0],
 ];
-const PLANAR_B: [[f64; 3]; 4] = [
-    [12.0, 0.0, 0.0],
-    [14.0, 1.0, 0.0],
-    [16.0, 2.0, 0.0],
-    [18.0, 3.0, 0.0],
-];
+const PLANAR_B: [[f64; 3]; 2] = [[12.0, 0.0, 0.0], [18.0, 3.0, 0.0]];
 
 fn create_planar_blend_curve(world: &mut BddWorld, name: &str) -> u64 {
     create_cv_curve(world, "BlendPlanarA", &PLANAR_A);
-    create_cv_curve(world, "BlendPlanarB", &PLANAR_B);
+    create_keypoint_line(world, "BlendPlanarB", PLANAR_B[0], PLANAR_B[1]);
     let feats = list_model_features(world);
     let id_a = feats
         .iter()
@@ -71,6 +70,27 @@ fn create_planar_blend_curve(world: &mut BddWorld, name: &str) -> u64 {
         .id
 }
 
+fn planarize_blend_curve(world: &mut BddWorld) {
+    let id = feature_id(world, "BlendPlanar1");
+    let payload = json!({
+        "curve": { "featureId": id },
+        "operation": "planarize",
+        "plane": "xy"
+    });
+    add_named_feature(world, "editCurve", payload, "BlendPlanarLocked");
+}
+
+/// The blend curve lies in the plane z = 0 from end to end.
+fn assert_blend_curve_flat(world: &BddWorld) {
+    let [low, high] = body_box(world, "BlendPlanarLocked");
+    assert!(
+        low[2].abs() <= 1e-4 && high[2].abs() <= 1e-4,
+        "expected the curve on the plane z = 0, got z from {} to {}",
+        low[2],
+        high[2]
+    );
+}
+
 #[given("a blend curve with a sharp direction change")]
 #[given("the same blend constraints")]
 fn given_blend_curve_variant(world: &mut BddWorld) {
@@ -103,88 +123,22 @@ fn given_blend_curve_and_cplane(world: &mut BddWorld) {
 #[given("a planar-locked blend curve")]
 fn given_planar_locked_blend_curve(world: &mut BddWorld) {
     ensure_part_doc(world);
-    let id = create_planar_blend_curve(world, "BlendPlanar1");
-    add_named_feature(
-        world,
-        "editCurve",
-        json!({
-            "curve": { "featureId": id },
-            "operation": "planarize",
-            "plane": "xy"
-        }),
-        "BlendPlanarLocked",
-    );
-    world
-        .client()
-        .expect("wire client")
-        .collections()
-        .create(&CollectionsCreateArgs {
-            name: "PlanarLock".into(),
-            visible: Some(Box::new(true)),
-            color: None,
-            reference_lock: true,
-            body_keys: None,
-        })
-        .expect("collections.create(PlanarLock)");
+    let _ = create_planar_blend_curve(world, "BlendPlanar1");
+    planarize_blend_curve(world);
+    let corners = body_box(world, "BlendPlanarLocked").concat();
+    remember(world, "locked-box", &corners);
 }
 
 #[when("I planarize the blend curve to the plane")]
 fn when_planarize_blend_to_plane(world: &mut BddWorld) {
-    let id = list_model_features(world)
-        .iter()
-        .rev()
-        .find(|f| f.name == "BlendPlanar1")
-        .expect("BlendPlanar1 in model.tree")
-        .id;
-    add_named_feature(
-        world,
-        "editCurve",
-        json!({
-            "curve": { "featureId": id },
-            "operation": "planarize",
-            "plane": "xy"
-        }),
-        "BlendPlanarLocked",
-    );
-    let client = world.client().expect("wire client");
-    for coords in [[6.0, 0.0, 0.0], [12.0, 0.0, 0.0]] {
-        let wp = client
-            .work_points()
-            .create(&CreateWorkPointArgs {
-                kind: WORK_POINT_POSITION.0.into(),
-                at: Some(coords.to_vec()),
-                ..Default::default()
-            })
-            .expect("work_points.create(blend point)");
-        assert!(wp.healthy, "expected healthy blend work point: {wp:?}");
-    }
-    client
-        .collections()
-        .create(&CollectionsCreateArgs {
-            name: "PlanarLock".into(),
-            visible: Some(Box::new(true)),
-            color: None,
-            reference_lock: true,
-            body_keys: None,
-        })
-        .expect("collections.create(PlanarLock)");
+    planarize_blend_curve(world);
 }
 
 #[when("I apply planar again")]
 fn when_apply_planar_again(world: &mut BddWorld) {
-    let client = world.client().expect("wire client");
-    let cols = client
-        .collections()
-        .list(&EmptyObject::default())
-        .expect("collections.list")
-        .collections
-        .unwrap_or_default();
-    for col in cols.into_iter().filter(|c| c.name == "PlanarLock") {
-        client
-            .collections()
-            .delete(&CollectionsDeleteArgs { id: col.id })
-            .expect("collections.delete(PlanarLock)");
-    }
+    start_named_tool(world, "Blend Curve Planarize");
+    click_ui_widget(world, "BlendPlanarLocked");
+    click_ui_widget(world, "OK");
 }
 
 #[when("I set the shape type to Tight")]
@@ -196,61 +150,24 @@ fn when_set_shape_type_tight(world: &mut BddWorld) {
 #[then("all its blend points lie on the plane and stay there when moved")]
 fn then_blend_points_lie_on_plane(world: &mut BddWorld) {
     assert_feature_healthy(world, "BlendPlanarLocked");
-    let client = world.client().expect("wire client");
-    let planes = client
-        .work_planes()
-        .list()
-        .expect("work_planes.list")
-        .planes
-        .unwrap_or_default();
+    assert_blend_curve_flat(world);
+    // The source line moves its blend point 1 cm in the plane and 2 cm out of it. The curve must
+    // follow the point in the plane only.
+    let moved = PLANAR_B.map(|[x, y, _]| [x, y + 1.0, 2.0]);
+    edit_arguments(world, "BlendPlanarB", &json!({ "points": moved }));
+    let [_, high] = body_box(world, "BlendPlanarLocked");
     assert!(
-        planes
-            .iter()
-            .any(|p| p.ref_.starts_with("plane/") && p.healthy),
-        "expected healthy user construction plane, got {planes:?}"
+        high[1] > 0.99,
+        "expected the end of the curve at y = 1, got {high:?}"
     );
-    let cols = client
-        .collections()
-        .list(&EmptyObject::default())
-        .expect("collections.list")
-        .collections
-        .unwrap_or_default();
-    assert!(
-        cols.iter()
-            .any(|c| c.name == "PlanarLock" && c.reference_lock),
-        "expected active PlanarLock collection, got {cols:?}"
-    );
-    let pts: Vec<Vec<f64>> = client
-        .work_points()
-        .list()
-        .expect("work_points.list")
-        .points
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|p| p.ref_.starts_with("point/") && p.healthy)
-        .filter_map(|p| p.position)
-        .collect();
-    assert!(
-        pts.len() >= 2 && pts.iter().all(|p| p.len() == 3 && p[2].abs() <= 1e-4),
-        "expected >= 2 blend WorkPoints on z=0 plane, got {pts:?}"
-    );
+    assert_blend_curve_flat(world);
 }
 
 #[then("the lock is removed and the shape is unchanged")]
 fn then_planar_lock_removed(world: &mut BddWorld) {
-    assert_feature_healthy(world, "BlendPlanarLocked");
-    let cols = world
-        .client()
-        .expect("wire client")
-        .collections()
-        .list(&EmptyObject::default())
-        .expect("collections.list")
-        .collections
-        .unwrap_or_default();
-    assert!(
-        !cols.iter().any(|c| c.name == "PlanarLock"),
-        "expected PlanarLock removed after second planar toggle, got {cols:?}"
-    );
+    let corners = body_box(world, "BlendPlanar1").concat();
+    assert_eq!(corners, recall(world, "locked-box"), "corners of the curve");
+    expect::browser_rows(world, &["BlendPlanarLocked"], false);
 }
 
 #[then(

@@ -60,6 +60,7 @@ pub(super) fn eval_dressup(
     match op {
         SurfacingOperation::SurfaceOffset {
             base_surface,
+            base_body: None,
             distance,
         } => offset_surface(base_surface, *distance).map_err(PrimarySurfaceError::InvalidInput),
         SurfacingOperation::FreeformBlend { spec } => {

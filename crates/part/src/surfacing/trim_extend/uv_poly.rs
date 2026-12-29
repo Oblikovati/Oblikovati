@@ -6,6 +6,12 @@ use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 
 pub(super) const DEDUP_TOL: f64 = 1e-7;
 
+/// The natural boundary of a patch in UV, counter-clockwise.
+pub(super) fn natural_uv_polygon(patch: &NurbsSurfacePatch) -> [[f64; 2]; 4] {
+    let ((u0, u1), (v0, v1)) = (patch.u_domain(), patch.v_domain());
+    [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]
+}
+
 pub(super) fn subdivide_polygon(poly: &[[f64; 2]], patch: &NurbsSurfacePatch) -> Vec<[f64; 2]> {
     let (u0, u1) = patch.u_domain();
     let (v0, v1) = patch.v_domain();
@@ -93,8 +99,11 @@ pub(crate) fn clip_uv_polygon_to_domain(
     out
 }
 
-fn pop_closing_dup(out: &mut Vec<[f64; 2]>) {
-    if out.len() >= 2 && hypot2(out[0], *out.last().expect("non-empty")) <= DEDUP_TOL {
+/// Remove the last vertex of a polygon when it repeats the first one.
+pub(super) fn pop_closing_dup(out: &mut Vec<[f64; 2]>) {
+    if let [first, .., last] = out.as_slice()
+        && hypot2(*first, *last) <= DEDUP_TOL
+    {
         out.pop();
     }
 }
@@ -218,7 +227,7 @@ pub(super) fn is_closed_uv_curve(pts: &[[f64; 2]], patch: &NurbsSurfacePatch) ->
         .hypot(v1 - v0)
         .max(crate::tolerances::DIRECTION_TOL);
     let tol = (1e-3 * diag).max(1e-4);
-    pts.len() >= 4 && hypot2(pts[0], *pts.last().expect("non-empty")) <= tol
+    matches!(pts, [first, _, .., _, last] if hypot2(*first, *last) <= tol)
 }
 
 fn nearest_idx(pts: &[[f64; 2]], target: [f64; 2]) -> usize {

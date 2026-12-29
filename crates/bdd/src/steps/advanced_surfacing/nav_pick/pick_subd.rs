@@ -3,70 +3,62 @@
 
 use super::pick_objects::select_live_entities;
 use crate::steps::advanced_surfacing::assertions::{
-    assert_selection_at_least, assert_surface_health_and_bodies,
+    assert_selection_at_least, assert_selection_exact, assert_surface_health_and_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_selection_count, clear_live_selection, ensure_cv_curve, ensure_subd_body,
-    ensure_surface_patch,
+    assert_selection_count, ensure_cv_curve, ensure_subd_body, ensure_surface_patch,
 };
+use crate::steps::advanced_surfacing::shared::{create_nurbs_primitive, start_named_tool};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("one CV in the middle of a patch is picked")]
 fn given_one_cv_middle_picked(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
+    ensure_surface_patch(world, "CvBlockPatch");
+    start_named_tool(world, "Pick CV");
 }
 
 #[given("a CV on the seam of a periodic surface is picked")]
 fn given_cv_on_periodic_seam(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
+    create_nurbs_primitive(world, "cylinder", "PeriodicSrf");
+    start_named_tool(world, "Pick CV");
 }
 
 #[given("a 3 x 3 block of CVs is picked")]
 fn given_3x3_cv_block(world: &mut BddWorld) {
     ensure_surface_patch(world, "CvBlockPatch");
-    world.sketch.counters.insert("cv_block_size".into(), 3);
+    start_named_tool(world, "Pick CV");
 }
 
 #[given("a 2x2 block of CVs is picked")]
 fn given_2x2_cv_block(world: &mut BddWorld) {
     ensure_surface_patch(world, "CvBlockPatch");
-    world.sketch.counters.insert("cv_block_size".into(), 2);
+    start_named_tool(world, "Pick CV");
 }
 
 #[when("I grow the selection")]
 fn when_grow_selection(world: &mut BddWorld) {
-    select_live_entities(world, 1);
+    start_named_tool(world, "Grow Current Selection");
 }
 
 #[when("I shrink the selection")]
 fn when_shrink_selection(world: &mut BddWorld) {
-    let block = world
-        .sketch
-        .counters
-        .get("cv_block_size")
-        .copied()
-        .unwrap_or(3);
-    if block <= 2 {
-        clear_live_selection(world);
-    } else {
-        select_live_entities(world, 1);
-    }
+    start_named_tool(world, "Shrink Current Selection");
 }
 
 #[then("the eight neighbouring CVs are added to the selection")]
 fn then_eight_neighbors_added(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_selection_exact(world, 9);
 }
 
 #[then("CVs on both sides of the seam are picked")]
 fn then_cvs_both_sides_seam(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_selection_exact(world, 9);
 }
 
 #[then("only the centre CV remains picked")]
 fn then_only_centre_cv_remains(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_selection_exact(world, 1);
 }
 
 #[given("one CV of a hull segment is picked")]

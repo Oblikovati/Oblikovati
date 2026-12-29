@@ -5,15 +5,26 @@ use crate::{
     steps::advanced_surfacing::{
         assertions::assert_feature_healthy,
         eval::blackbox::{ensure_cv_curve, ensure_surface_patch, rebuild_live_document},
+        geometry_probe::{distance, edge_poles},
         shared::{
             add_named_feature, assert_live_ui_text, assert_min_features, exec_cmd,
             list_model_features, submit_line_raw,
         },
+        tool_windows::fill_tool,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use serde_json::json;
+
+fn closed_curve_count(world: &BddWorld) -> usize {
+    let is_closed = |name: &str| {
+        let poles = edge_poles(world, name, 0);
+        distance(poles[0], poles[poles.len() - 1]) < 1e-6
+    };
+    let features = list_model_features(world);
+    features.iter().filter(|f| is_closed(&f.name)).count()
+}
 
 fn edit_curve_c_id(world: &BddWorld) -> u64 {
     let features = list_model_features(world);
@@ -56,24 +67,13 @@ fn then_curve_edit_c_valid(_world: &mut BddWorld) {
 
 #[then("closed outline curves forming the letters A, B and C are created")]
 fn then_closed_outline_curves_abc(world: &mut BddWorld) {
-    for name in ["TextGlyph_A", "TextGlyph_B", "TextGlyph_C"] {
-        assert_feature_healthy(world, name);
-    }
-    assert_min_features(world, 3);
+    // A has one inner contour, B has two, and C has none.
+    assert_eq!(closed_curve_count(world), 6, "closed curves of the text");
 }
 
 #[then("two closed curves are created")]
 fn then_two_closed_curves_created(world: &mut BddWorld) {
-    crate::steps::advanced_surfacing::domain_checks::assert_keypoint_circle_radius_cm(
-        world,
-        "TextGlyph_o_Outer",
-        0.5,
-    );
-    crate::steps::advanced_surfacing::domain_checks::assert_keypoint_circle_radius_cm(
-        world,
-        "TextGlyph_o_Inner",
-        0.3,
-    );
+    assert_eq!(closed_curve_count(world), 2, "closed curves of the text");
 }
 
 #[then("a new curve lies 5 mm outside the original everywhere")]
@@ -197,32 +197,5 @@ fn when_reverse_curve(world: &mut BddWorld) {
 #[when(regex = r#"^I create the text "([^"]+)" in a chosen system font$"#)]
 #[when(regex = r#"^I create text "([^"]+)"$"#)]
 fn when_create_text_in_font(world: &mut BddWorld, text: String) {
-    assert!(!text.is_empty());
-    if text == "o" {
-        crate::steps::advanced_surfacing::domain_checks::create_keypoint_circle(
-            world,
-            "TextGlyph_o_Outer",
-            "5 mm",
-        );
-        crate::steps::advanced_surfacing::domain_checks::create_keypoint_circle(
-            world,
-            "TextGlyph_o_Inner",
-            "3 mm",
-        );
-        return;
-    }
-    for (idx, ch) in text.chars().enumerate() {
-        let x0 = (idx as f64) * 12.0;
-        add_named_feature(
-            world,
-            "keypointCurve",
-            json!({
-                "shape": "circle",
-                "points": [[x0, 0.0, 0.0]],
-                "radius": "4 mm",
-                "axis": [0.0, 0.0, 1.0]
-            }),
-            &format!("TextGlyph_{ch}"),
-        );
-    }
+    fill_tool(world, "Text", &[("Text", &text)]);
 }

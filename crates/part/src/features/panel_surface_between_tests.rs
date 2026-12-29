@@ -29,6 +29,7 @@ fn an_offset_uses_the_selected_surface_and_not_the_newest() {
     let SurfacingOperation::SurfaceOffset {
         base_surface,
         distance,
+        ..
     } = surfacing(&part).operation()
     else {
         panic!("{:?}", part.last());
