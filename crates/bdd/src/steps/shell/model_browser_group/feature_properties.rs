@@ -240,7 +240,8 @@ fn expect_annotations(world: &BddWorld, shown: bool) {
 
 #[given("the feature dimensions are not displayed")]
 fn no_annotations(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
+    // A visible sketch shows its own dimensions, and the fixture opens with one.
+    sketch_hidden(world);
     expect_annotations(world, false);
 }
 
