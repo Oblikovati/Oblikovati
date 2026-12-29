@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `vertical` (vertical_fixtures) Cucumber steps (#4306).
 
+use super::super::dimensions_group::line_tool;
 use super::common;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
@@ -76,7 +77,11 @@ fn no_vertical_glyph_added(world: &mut BddWorld) {
 
 #[given("the user invokes Vertical and selects one endpoint of its unconstrained line")]
 fn vertical_select_one_endpoint(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    super::super::pick::look_at_sketch(world);
+    let [_, end] = line_tool::both_ends(world, 0);
+    common::invoke_tool(world, "Sketch.Vertical");
+    super::super::pick::click(world, end);
+    super::point_pair::asks_for_second(world);
 }
 
 #[when("the user presses Escape before selecting a second point")]
