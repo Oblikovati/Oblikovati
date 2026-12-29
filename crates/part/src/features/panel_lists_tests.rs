@@ -290,3 +290,31 @@ fn partial_chamfer_driven_dimension_roundtrips_through_panel_edit() {
     );
     part.assert_volume(2.0 - 0.004);
 }
+
+#[test]
+fn chamfer_panel_retains_edge_chain_and_setback_choices() {
+    let mut part = box_part();
+    let values = [
+        ("edges", selected([&long_edge(&mut part)])),
+        ("distance", typed("1 mm")),
+        ("edge_chain", chosen("Single")),
+        ("setback", chosen("No Setback")),
+    ];
+    part.panel(Kind::Chamfer, &values);
+    let feature = part.doc.features().features().last().expect("Chamfer");
+    let PartFeatureDefinition::Chamfer(chamfer) = feature.definition() else {
+        panic!("expected Chamfer feature");
+    };
+    let recipe = chamfer.recipe();
+    assert!(recipe.options.edge_chain_second);
+    assert!(recipe.options.setback_second);
+    let hydrated = super::PartFeatureSlice::edit_tool(
+        &part.doc,
+        oblikovati_foundation::FeatureId::new(feature.id().0).expect("feature id"),
+    )
+    .expect("hydrate Chamfer");
+    let spec = hydrated.panel_spec();
+    let controls: Vec<_> = spec.sections.iter().flat_map(|s| &s.controls).collect();
+    assert!(controls.iter().any(|c| c.id() == "edge_chain"));
+    assert!(controls.iter().any(|c| c.id() == "setback"));
+}
