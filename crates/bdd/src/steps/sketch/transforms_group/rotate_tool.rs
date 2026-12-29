@@ -49,7 +49,8 @@ pub(super) fn open(world: &mut BddWorld) {
 /// `rotate_tool::set_option(world, "Copy", false)`
 pub(super) fn set_option(world: &mut BddWorld, name: &str, on: bool) {
     let option = world.find_widget(name);
-    let option = option.unwrap_or_else(|cause| panic!("option of {PANEL}: {cause}"));
+    let option =
+        option.unwrap_or_else(|cause| panic!("check box {name:?} of the open panel: {cause}"));
     if option.checked != on {
         click_ui(world, name);
     }
