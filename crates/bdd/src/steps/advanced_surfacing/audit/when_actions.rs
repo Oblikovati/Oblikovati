@@ -12,7 +12,8 @@ use super::super::{
     shared::{ensure_part_doc, exec_cmd, list_model_features},
 };
 use super::actions::{
-    add_untrimmed_curve_fillet, delete_round_feature, edit_align_p2_to_g0,
+    add_untrimmed_curve_fillet, create_surface_blend_curve_deg5, delete_round_feature,
+    edit_align_p2_to_g0, rebuild_blend_deg5_to_deg7_3spans, sculpt_dup_source_cv,
     snap_free_curve_to_ref_g0,
 };
 use super::verify::{create_next_numbered_layer, quoted_literals, rename_layer_by_name};
@@ -211,8 +212,11 @@ fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
     I open the document and save it again|\
     I open the options of the rig\
     )$")]
-fn when_audit_group_5(world: &mut BddWorld) {
+fn when_audit_group_5(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value == "I move a control vertex of the source surface" {
+        sculpt_dup_source_cv(world);
+    }
 }
 
 #[when(regex = "^(?:\
@@ -258,6 +262,8 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
             serde_json::json!({ "shape": "cylinder", "radius": "5 cm", "height": "10 cm" }),
             "Cylinder1",
         );
+    } else if step.value == "I place two blend points on the interior of the surface and finish" {
+        create_surface_blend_curve_deg5(world);
     } else if step.value == "I project the curve onto the patch along Z" {
         project_curve_onto_latest_face(world, "ProjSourceCurve", "XY Plane", "ProjectedFreeCurve");
     } else if step.value.starts_with("I project ")
@@ -314,9 +320,13 @@ fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     }
     let features = list_model_features(world);
     let is_roundtrip = (step.value == "I save the document and reopen it"
-        && features
-            .iter()
-            .any(|f| f.kind.to_ascii_lowercase().contains("freeform")))
+        && features.iter().any(|f| {
+            f.kind.to_ascii_lowercase().contains("freeform")
+                || matches!(
+                    f.name.as_str(),
+                    "BlendDeg7Uniform22" | "BlendDeg7Saved" | "BlendChord22"
+                )
+        }))
         || (step.value == "I save the document, close it and open it again"
             && features.iter().any(|f| {
                 matches!(
@@ -458,8 +468,11 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     I turn automatic range off and set start -500 mm and end 500 mm|\
     I turn bulge off for side B and leave it on for side A\
     )$")]
-fn when_audit_group_11(world: &mut BddWorld) {
+fn when_audit_group_11(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if step.value == "I set its degree to 7" {
+        rebuild_blend_deg5_to_deg7_3spans(world);
+    }
 }
 
 #[when(regex = "^(?:\
