@@ -96,6 +96,13 @@ impl Fixture {
         reply
     }
 
+    /// The value that the panel of the newest feature shows in a field.
+    pub(super) fn shown(&self, field: &str) -> PanelValue {
+        let id = self.doc.features().features().last().unwrap().id();
+        let (_, shown) = shown_values(&self.doc, id).unwrap();
+        shown[field].clone()
+    }
+
     /// The panel of the newest feature makes the same feature again (#4308).
     pub(super) fn assert_panel_shows_all_inputs(&mut self) {
         let id = self.doc.features().features().last().unwrap().id();
