@@ -9,6 +9,67 @@ use oblikovati_sketch::{Sketch2D, SketchEntityId};
 use oblikovati_storage::DocumentFiles;
 
 impl<F: DocumentFiles> Workspace<F> {
+    /// True when all selected curves of the open sketch are construction geometry; `None` without a
+    /// selected curve.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(ws.selected_curves_are_construction(), None);
+    /// ```
+    pub fn selected_curves_are_construction(&self) -> Option<bool> {
+        let (sketch, curves) = self.curves_of_selection()?;
+        let is_construction = |id| sketch.is_explicit_construction(id).unwrap_or(false);
+        Some(curves.into_iter().all(is_construction))
+    }
+
+    /// True when all selected curves are centerlines. Only lines can be centerlines, thus the
+    /// result is `None` when one of the curves is not a line.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(ws.selected_lines_are_centerlines(), None);
+    /// ```
+    pub fn selected_lines_are_centerlines(&self) -> Option<bool> {
+        let (sketch, curves) = self.curves_of_selection()?;
+        let mut axes = curves.into_iter().map(|id| sketch.is_centerline(id).ok());
+        axes.try_fold(true, |all, axis| Some(all && axis?))
+    }
+
+    /// The open sketch and its selected curves; `None` without a curve.
+    fn curves_of_selection(&self) -> Option<(&Sketch2D, Vec<SketchEntityId>)> {
+        let sketch = self.edited_geometry()?;
+        let selected = self.selected_sketch_entities().into_iter();
+        let mut curves: Vec<_> = selected.map(SketchEntityId).collect();
+        curves.retain(|id| sketch.point(*id).is_err() && sketch.entity_kind(*id).is_ok());
+        (!curves.is_empty()).then_some((sketch, curves))
+    }
+
+    /// The Fix relations of the selected items and of the points that define them, such as the
+    /// center of a circle. A projected curve is held by its link, thus it has no Fix.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.selected_fix_relations().is_empty());
+    /// ```
+    pub fn selected_fix_relations(&self) -> Vec<u64> {
+        let Some(sketch) = self.edited_geometry() else {
+            return Vec::new();
+        };
+        if !self.selected_projected_entities().is_empty() {
+            return Vec::new();
+        }
+        let items = self.selected_sketch_entities_with_anchors().into_iter();
+        let items: Vec<_> = items.map(SketchEntityId).collect();
+        let fixes = sketch.fixes_on(&items).into_iter();
+        fixes.map(|relation| relation.0).collect()
+    }
+
     /// How many points and how many curves of the open sketch are selected.
     ///
     /// # Example

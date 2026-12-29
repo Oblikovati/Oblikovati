@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The rows of the 2D sketch menu for the line format and the Fix constraints of the selection
+//! (#4430).
+
+use crate::runtime::DesktopRuntime;
+use oblikovati_gui::{
+    GuiShellAction, GuiViewportMenuRow, declarative::view_models::sketch::GuiSketchCurveFormat,
+};
+use oblikovati_workspace::DocumentFiles;
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Points can become center points, curves can become construction geometry, and lines can
+    /// become centerlines. A check mark tells the format that the selection has.
+    pub(super) fn format_rows(&self) -> Vec<GuiViewportMenuRow> {
+        use GuiSketchCurveFormat::{Centerline, Construction};
+        if let Some(on) = self.workspace.selected_curves_are_construction() {
+            let axes = self.workspace.selected_lines_are_centerlines();
+            let centerline = axes.map(|on| format_row(Centerline, on));
+            return [format_row(Construction, on)]
+                .into_iter()
+                .chain(centerline)
+                .collect();
+        }
+        let [points, _] = self.workspace.selected_points_and_curves();
+        let center = GuiShellAction::ToggleCenterPointFormat;
+        let row = (points > 0).then(|| GuiViewportMenuRow::new("Center Point", center));
+        row.into_iter().collect()
+    }
+
+    /// The row that frees the fixed items of the selection. A curve is also held by its fixed
+    /// points, such as the center of a circle.
+    pub(super) fn remove_fix_row(&self) -> Option<GuiViewportMenuRow> {
+        let fixes = self.workspace.selected_fix_relations();
+        (!fixes.is_empty()).then(|| {
+            let remove = GuiShellAction::RemoveSketchRelations(fixes);
+            GuiViewportMenuRow::new("Remove Fix Constraints", remove)
+        })
+    }
+}
+
+fn format_row(format: GuiSketchCurveFormat, checked: bool) -> GuiViewportMenuRow {
+    GuiViewportMenuRow {
+        checked,
+        ..GuiViewportMenuRow::new(format.label(), GuiShellAction::ToggleSketchFormat(format))
+    }
+}

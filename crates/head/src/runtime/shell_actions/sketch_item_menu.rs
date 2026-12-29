@@ -3,10 +3,7 @@
 
 use crate::runtime::{DesktopRuntime, surface_shading::CURVATURE_COMB};
 use oblikovati_command_core::SketchAnnotation;
-use oblikovati_gui::{
-    GuiCurvatureChange, GuiShellAction, GuiViewportMenuRow,
-    declarative::view_models::sketch::GuiSketchCurveFormat,
-};
+use oblikovati_gui::{GuiCurvatureChange, GuiShellAction, GuiViewportMenuRow};
 use oblikovati_workspace::DocumentFiles;
 
 /// The commands of the 2D sketch have identities with this start.
@@ -39,7 +36,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             enabled: self.selection_can_be_deleted(),
             ..row("Delete", GuiShellAction::DeleteSketchSelection)
         }];
-        rows.extend(self.format_row());
+        rows.extend(self.format_rows());
         rows.extend(self.curvature_rows());
         rows.extend(self.spline_item_rows());
         rows.extend(self.close_loop_row());
@@ -49,7 +46,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn relation_rows(&self) -> Vec<GuiViewportMenuRow> {
-        let mut rows = Vec::new();
+        let mut rows: Vec<_> = self.remove_fix_row().into_iter().collect();
         let coincident = self.coincident_relations_of_selected_items();
         if !coincident.is_empty() {
             let remove = GuiShellAction::RemoveSketchRelations(coincident);
@@ -66,22 +63,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// A center point is a part of its curve, thus the user must delete the curve.
     pub(in crate::runtime) fn selection_can_be_deleted(&self) -> bool {
         self.has_sketch_selection() && !self.workspace.only_curve_centers_are_selected()
-    }
-
-    /// Points can become center points, and curves can become construction geometry.
-    fn format_row(&self) -> Option<GuiViewportMenuRow> {
-        let [points, curves] = self.workspace.selected_points_and_curves();
-        match (points, curves) {
-            (0, 0) => None,
-            (_, 0) => Some(row("Center Point", GuiShellAction::ToggleCenterPointFormat)),
-            _ => {
-                let format = GuiSketchCurveFormat::Construction;
-                Some(row(
-                    "Construction",
-                    GuiShellAction::ToggleSketchFormat(format),
-                ))
-            }
-        }
     }
 
     /// The comb of the selected curves, and its settings while it is visible. A line and a point
