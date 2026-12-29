@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! UI state, submenus, and modal dialogs for Part Design View & Model State representations (#4429).
 
+use super::browser_view_options::AnnotationScaleDialog;
 use super::model_state_table_dialog::{ModelStateTableDraft, ModelStateTableStore};
 use crate::accessible_controls::AccessibleControls;
 use crate::declarative::operation_dialogs::modal_frame::ModalFrame;
@@ -8,14 +9,9 @@ use crate::declarative::view_models::part_views::{
     GuiModelStateMember, GuiModelStateMembers, GuiPartDesignView,
 };
 use crate::{GuiBrowserChoice, GuiShellAction};
-use imgui::{InputTextFlags, Key, StyleColor, Ui};
-use oblikovati_api::types::{PART_ANNOTATION_SCALE_AUTO, PartAnnotationScale};
+use imgui::{Key, Ui};
 
-const INVALID_TEXT_COLOR: [f32; 4] = [0.92, 0.24, 0.24, 1.0];
-const DIALOG_BUTTON: [f32; 2] = [80., 0.];
-const FIXED_ANNOTATION_SCALES: [(&str, u32, u32); 3] =
-    [("1:1", 1, 1), ("1:2", 1, 2), ("2:1", 2, 1)];
-
+pub(super) const DIALOG_BUTTON: [f32; 2] = [80., 0.];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RepresentationKind {
     PartView,
@@ -45,21 +41,6 @@ pub(crate) struct DuplicateNamePrompt {
     pub original: String,
     pub attempted: String,
     pub is_new: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct AnnotationScaleDialog {
-    pub view_id: u64,
-    pub input: String,
-    pub focus_next: bool,
-    pub is_new: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ScaleInputStatus {
-    Auto,
-    ValidCustom,
-    Invalid,
 }
 
 /// Browser-owned transient state for design views and model states.
@@ -187,20 +168,9 @@ impl RepresentationUiState {
         Some(out)
     }
 
-    pub(crate) fn open_annotation_scale_dialog(&mut self, view: &GuiPartDesignView) {
-        let mut input = String::with_capacity(64);
-        input.push_str(&format_annotation_scale(&view.annotation_scale));
-        self.annotation_scale_dialog = Some(AnnotationScaleDialog {
-            view_id: view.id,
-            input,
-            focus_next: true,
-            is_new: true,
-        });
-    }
-
-    pub(crate) fn dialogs(&mut self, ui: &Ui) {
+    pub(crate) fn dialogs(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
         self.draw_duplicate_name_dialog(ui);
-        self.draw_annotation_scale_dialog(ui);
+        self.draw_annotation_scale_dialog(ui, actions);
         super::model_state_table_dialog::step_model_state_table(
             ui,
             &mut self.table_dialog,
@@ -244,22 +214,6 @@ impl RepresentationUiState {
             self.inline_rename = None;
         }
     }
-
-    fn draw_annotation_scale_dialog(&mut self, ui: &Ui) {
-        let Some(dialog) = self.annotation_scale_dialog.as_mut() else {
-            return;
-        };
-        let is_new = std::mem::take(&mut dialog.is_new);
-        let closed = ModalFrame {
-            title: "Edit Annotation Scale",
-            size: [320., 140.],
-            is_new,
-        }
-        .draw(ui, || draw_annotation_scale_body(ui, dialog));
-        if closed.is_some() {
-            self.annotation_scale_dialog = None;
-        }
-    }
 }
 
 fn draw_duplicate_body(ui: &Ui, attempted: &str) -> Option<bool> {
@@ -274,168 +228,8 @@ fn draw_duplicate_body(ui: &Ui, attempted: &str) -> Option<bool> {
     cancel.then_some(false)
 }
 
-fn draw_annotation_scale_body(ui: &Ui, dialog: &mut AnnotationScaleDialog) -> Option<bool> {
-    let status = classify_scale_input(&dialog.input);
-    let can_confirm = status == ScaleInputStatus::ValidCustom;
-    let entered = draw_annotation_scale_input(ui, dialog, status == ScaleInputStatus::Invalid);
-    ui.separator();
-    let pressed = {
-        let _disabled = ui.begin_disabled(!can_confirm);
-        crate::widget_abi::button(ui, "OK", DIALOG_BUTTON)
-    };
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::Button, "OK", can_confirm);
-    if (pressed || entered) && can_confirm {
-        return Some(true);
-    }
-    ui.same_line();
-    let cancel = crate::widget_abi::button(ui, "Cancel", DIALOG_BUTTON)
-        || ui.is_key_pressed_no_repeat(Key::Escape);
-    cancel.then_some(false)
-}
-
-fn draw_annotation_scale_input(ui: &Ui, dialog: &mut AnnotationScaleDialog, invalid: bool) -> bool {
-    ui.plain_text("Annotation Scale:");
-    if std::mem::take(&mut dialog.focus_next) {
-        ui.set_keyboard_focus_here();
-    }
-    let _red = invalid.then(|| ui.push_style_color(StyleColor::Text, INVALID_TEXT_COLOR));
-    let flags = InputTextFlags::AUTO_SELECT_ALL | InputTextFlags::ENTER_RETURNS_TRUE;
-    let entered = ui
-        .input_text("##annotation-scale-input", &mut dialog.input)
-        .flags(flags)
-        .build();
-    drop(_red);
-    record_scale_accessibility(ui, &dialog.input, invalid);
-    entered
-}
-
-fn record_scale_accessibility(ui: &Ui, input: &str, invalid: bool) {
-    let (min, max) = (ui.item_rect_min(), ui.item_rect_max());
-    crate::accessibility::record_input(ui, "Annotation Scale", input, true);
-    let state = if invalid { "Invalid" } else { "Valid" };
-    let bounds = [min[0], min[1], max[0], max[1]];
-    crate::declarative::accessible_values::record_annotation(
-        "Annotation Scale Validation",
-        state,
-        bounds,
-        None,
-    );
-}
-
-pub(crate) fn draw_camera_view_submenu(
-    ui: &Ui,
-    doc: u64,
-    view: &GuiPartDesignView,
-    free: bool,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let Some(_sub) = ui.sub_menu_enabled("Camera View", free) else {
-        return;
-    };
-    camera_submenu_items(ui, doc, view, free, actions);
-}
-
-fn camera_submenu_items(
-    ui: &Ui,
-    doc: u64,
-    view: &GuiPartDesignView,
-    free: bool,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let mut push = |c| actions.push(choice_action(doc, c));
-    let save = free && view.active && !view.locked;
-    if crate::accessibility::menu_item_enabled(ui, "Save Current Camera", save) {
-        push(GuiBrowserChoice::SavePartViewCamera(view.id));
-    }
-    if crate::accessibility::menu_item_enabled(ui, "Restore Saved Camera", free) {
-        push(GuiBrowserChoice::ActivatePartView(view.id));
-    }
-    let row = ui.menu_row_config("Autosave Camera");
-    row.selected(view.autosave_camera).enabled(free).build();
-}
-
-pub(crate) fn draw_annotation_scale_submenu(
-    ui: &Ui,
-    view: &GuiPartDesignView,
-    free: bool,
-    ui_state: &mut RepresentationUiState,
-) {
-    if let Some(_sub) = ui.sub_menu_enabled("Annotation Scale", free) {
-        let is_auto = view.annotation_scale.mode == PART_ANNOTATION_SCALE_AUTO;
-        draw_scale_ratio_items(ui, &view.annotation_scale, is_auto, free);
-        let custom = is_custom_scale(&view.annotation_scale, is_auto);
-        if ui
-            .menu_row_config("Custom")
-            .selected(custom)
-            .enabled(free)
-            .build()
-        {
-            ui_state.open_annotation_scale_dialog(view);
-        }
-    }
-}
-
-fn is_custom_scale(scale: &PartAnnotationScale, is_auto: bool) -> bool {
-    !is_auto
-        && !FIXED_ANNOTATION_SCALES
-            .iter()
-            .any(|&(_, n, d)| scale_matches(scale, n, d))
-}
-
-fn draw_scale_ratio_items(ui: &Ui, scale: &PartAnnotationScale, is_auto: bool, free: bool) {
-    ui.menu_row_config("Auto")
-        .selected(is_auto)
-        .enabled(free)
-        .build();
-    for (label, num, den) in FIXED_ANNOTATION_SCALES {
-        let selected = !is_auto && scale_matches(scale, num, den);
-        ui.menu_row_config(label)
-            .selected(selected)
-            .enabled(free)
-            .build();
-    }
-}
-
-fn choice_action(document: u64, choice: GuiBrowserChoice) -> GuiShellAction {
+pub(super) fn choice_action(document: u64, choice: GuiBrowserChoice) -> GuiShellAction {
     GuiShellAction::BrowserChoice { document, choice }
-}
-
-fn scale_matches(scale: &PartAnnotationScale, num: u32, den: u32) -> bool {
-    scale.numerator == num && scale.denominator == den
-}
-
-pub(crate) fn classify_scale_input(raw: &str) -> ScaleInputStatus {
-    let trimmed = raw.trim();
-    if trimmed.eq_ignore_ascii_case("Auto") {
-        return ScaleInputStatus::Auto;
-    }
-    if parse_positive_scale_ratio(trimmed).is_some() {
-        ScaleInputStatus::ValidCustom
-    } else {
-        ScaleInputStatus::Invalid
-    }
-}
-
-pub(crate) fn parse_positive_scale_ratio(raw: &str) -> Option<f64> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    if let Some((left, right)) = trimmed.split_once(':') {
-        let num: f64 = left.trim().parse().ok()?;
-        let den: f64 = right.trim().parse().ok()?;
-        return (num.is_finite() && den.is_finite() && num > 0.0 && den > 0.0).then_some(num / den);
-    }
-    let val: f64 = trimmed.parse().ok()?;
-    (val.is_finite() && val > 0.0).then_some(val)
-}
-
-pub(crate) fn format_annotation_scale(scale: &PartAnnotationScale) -> String {
-    if scale.mode == PART_ANNOTATION_SCALE_AUTO || scale.numerator == 0 || scale.denominator == 0 {
-        "Auto".into()
-    } else {
-        format!("{}:{}", scale.numerator, scale.denominator)
-    }
 }
 
 /// What one representation row shows and what its commands ask for.

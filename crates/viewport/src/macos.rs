@@ -29,8 +29,6 @@ pub use clipboard::MacosClipboard;
 /// The address of the `NSView` that a setup gets before the window is visible.
 pub type WindowHandle = usize;
 
-const MIN_WINDOW_LOGICAL_SIZE: [f64; 2] = [640.0, 480.0];
-
 #[derive(Default)]
 pub(super) struct WindowEvents {
     queue: RefCell<VecDeque<ViewportEvent>>,
@@ -283,10 +281,8 @@ fn configure_ns_window(
     let ns_window = ns_window_for(cocoa)?;
     ns_window.setDelegate(Some(ProtocolObject::from_ref(&*win_delegate)));
     ns_window.setAcceptsMouseMovedEvents(true);
-    ns_window.setContentMinSize(NSSize::new(
-        MIN_WINDOW_LOGICAL_SIZE[0],
-        MIN_WINDOW_LOGICAL_SIZE[1],
-    ));
+    let [width, height] = crate::LEAST_WINDOW_SIZE.map(f64::from);
+    ns_window.setContentMinSize(NSSize::new(width, height));
     Ok(win_delegate)
 }
 

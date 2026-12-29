@@ -1,4 +1,56 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use oblikovati_api::types::{
+    PART_ANNOTATION_SCALE_AUTO, PART_ANNOTATION_SCALE_CUSTOM, PART_ANNOTATION_SCALE_FIXED,
+    PartAnnotationScale,
+};
+
+/// The size of annotations in a part view: automatic, or a ratio of whole numbers.
+///
+/// ```
+/// use oblikovati_gui::GuiAnnotationScale;
+/// let scale = oblikovati_api::types::PartAnnotationScale::from(GuiAnnotationScale::Custom([3, 2]));
+/// assert_eq!([scale.numerator, scale.denominator], [3, 2]);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiAnnotationScale {
+    Auto,
+    /// A ratio that has its own row in the menu.
+    Fixed([u32; 2]),
+    Custom([u32; 2]),
+}
+
+impl From<GuiAnnotationScale> for PartAnnotationScale {
+    fn from(scale: GuiAnnotationScale) -> Self {
+        let (mode, [numerator, denominator]) = match scale {
+            GuiAnnotationScale::Auto => (PART_ANNOTATION_SCALE_AUTO, [0, 0]),
+            GuiAnnotationScale::Fixed(ratio) => (PART_ANNOTATION_SCALE_FIXED, ratio),
+            GuiAnnotationScale::Custom(ratio) => (PART_ANNOTATION_SCALE_CUSTOM, ratio),
+        };
+        Self {
+            mode,
+            numerator,
+            denominator,
+        }
+    }
+}
+
+/// A stored option of a part design view, with its new value.
+///
+/// ```
+/// use oblikovati_gui::{GuiBrowserChoice, GuiPartViewOption};
+/// let option = GuiPartViewOption::Published(false);
+/// let choice = GuiBrowserChoice::SetPartViewOption { id: 3, option };
+/// assert!(matches!(choice, GuiBrowserChoice::SetPartViewOption { id: 3, .. }));
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GuiPartViewOption {
+    /// An assembly that places the part can use the view.
+    Published(bool),
+    /// The active view keeps each change of the camera.
+    AutosaveCamera(bool),
+    AnnotationScale(GuiAnnotationScale),
+}
+
 /// What a press on a browser row other than a feature or sketch asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuiBrowserChoice {
@@ -25,6 +77,11 @@ pub enum GuiBrowserChoice {
     LockPartView {
         id: u64,
         locked: bool,
+    },
+    /// Change one stored option of a part view.
+    SetPartViewOption {
+        id: u64,
+        option: GuiPartViewOption,
     },
     /// Store the current camera in the active part view.
     SavePartViewCamera(u64),

@@ -59,9 +59,16 @@ pub(crate) fn dock_left(world: &mut BddWorld) {
 #[when("the user drags its header to the right edge of the workspace")]
 #[when("I drag its header to the right edge of the workspace")]
 pub(crate) fn dock_right(world: &mut BddWorld) {
+    drag_tab_to(world, right_target(world));
+}
+
+/// The drop target that docks a panel at the right side of the workspace.
+///
+/// # Example
+/// `world.drag_between(title, right_target(world), 24)`
+pub(in crate::steps::shell) fn right_target(world: &BddWorld) -> [i16; 2] {
     let [left, _, width, _] = window(world);
-    let to = [left + width - IN_TARGET, middle_row(world)];
-    drag_tab_to(world, to);
+    [left + width - IN_TARGET, middle_row(world)]
 }
 
 pub(crate) fn dock_top(world: &mut BddWorld) {

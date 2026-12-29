@@ -2,7 +2,15 @@
 //! Black-box Application / Shell Cucumber steps for `asset_browser` (#4307).
 
 use super::common::*;
-use crate::steps::{expect, shell::verify};
+use crate::a11y::A11yNode;
+use crate::steps::{
+    expect,
+    shell::{
+        appearance,
+        live_controls::{click, eventually},
+        verify,
+    },
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -179,7 +187,8 @@ fn browser_closed(world: &mut BddWorld) {
     regex = r#"^the user opens the (Material Browser|Appearance Browser) and docks it in a side pane$"#
 )]
 fn open_and_dock_browser(world: &mut BddWorld, _browser: String) {
-    crate::steps::shell::appearance::open_browser(world);
+    appearance::open_browser(world);
+    appearance::dock_browser(world);
 }
 
 #[given("the part document has zero local document assets")]
@@ -206,23 +215,57 @@ fn swatches_render_shading(world: &mut BddWorld) {
     let _ = verify::active_doc(world);
 }
 
+/// The scenario asks for less than 260 points.
+const NARROW_DOCK: i16 = 250;
+
 #[when("the side dock narrows below 260px width")]
 fn narrow_side_dock(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
+    appearance::narrow_browser(world, NARROW_DOCK);
 }
 
 #[then(
     "the Category Tree stacks cleanly above the Asset Swatch Grid regardless of whether a search query is active"
 )]
 fn category_tree_stacks_above_grid(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect_tree_above_rows(world);
+    click(world, "text", "Search Appearances");
+    type_live_text(world, "brass");
+    expect_tree_above_rows(world);
+}
+
+/// The tree has its own line between the list of libraries and the first row of a library.
+fn expect_tree_above_rows(world: &BddWorld) {
+    eventually("tree above the rows", || {
+        let controls = appearance::browser_controls(world);
+        let place = |name: &str| {
+            let node = controls.iter().find(|it| it.name == name);
+            let found = node.and_then(|it| it.bounds);
+            found.ok_or_else(|| format!("{name}: expected a place in {controls:?}"))
+        };
+        let (library, tree) = (place("Library")?, place("Categories")?);
+        let rows = controls.iter().filter(|it| it.role == "list item");
+        let tops = rows.filter_map(|it| it.bounds).map(|it| it[1]);
+        let first = tops.filter(|top| *top > library[1]).min();
+        let is_stacked =
+            tree[1] >= library[1] + library[3] && first.is_some_and(|top| top >= tree[1] + tree[3]);
+        let message = || format!("expected {library:?}, {tree:?}, then rows, got {first:?}");
+        is_stacked.then_some(()).ok_or_else(message)
+    });
 }
 
 #[then(
     "view controls, category labels, swatch captions, and footer buttons truncate with clean ellipsis rather than clipping mid-character"
 )]
 fn controls_truncate_cleanly(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
     expect::text_shown(world, &["Library Appearances"]);
+    let [left, _, full, _] = world.window_bounds().expect("main window");
+    let ends = |it: &A11yNode| it.bounds.map(|place| place[0] + place[2]);
+    let cut: Vec<A11yNode> = appearance::browser_controls(world)
+        .into_iter()
+        .filter(|it| ends(it).is_some_and(|end| end > left + full))
+        .collect();
+    assert!(
+        cut.is_empty(),
+        "expected each control in the dock, got {cut:?}"
+    );
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The table of the shown view: one selectable cell for each value.
 
+use super::super::text_fit::elided;
 use super::GuiBillAction;
 use super::dialogs::Dialog;
 use super::widths::ColumnWidths;
@@ -277,18 +278,6 @@ fn head(ui: &Ui, name: &str, width: f32) {
         let role = crate::GuiAccessibleRole::ListItem;
         crate::accessibility::record_last_item(ui, role, name, true);
     }
-}
-
-/// The text that fits in a width; three dots show that the end is not there.
-fn elided(ui: &Ui, text: &str, width: f32) -> String {
-    let fits = |text: &str| ui.calc_text_size(text)[0] <= width + 0.5;
-    if fits(text) {
-        return text.to_owned();
-    }
-    let ends: Vec<usize> = text.char_indices().map(|(index, _)| index).collect();
-    let short = |end: usize| format!("{}...", text[..end].trim_end());
-    let count = ends.partition_point(|&end| fits(&short(end)));
-    short(count.checked_sub(1).map_or(0, |last| ends[last]))
 }
 
 fn cell_selectable(ui: &Ui, raw: &str, selected: bool) -> bool {

@@ -25,6 +25,7 @@ pub(crate) mod browser_relationship_types;
 pub(crate) mod browser_representations;
 pub(crate) mod browser_representations_dialogs;
 pub(crate) mod browser_scans;
+mod browser_view_options;
 pub mod catalog_chrome;
 pub mod catalog_search;
 pub(crate) mod command_help;

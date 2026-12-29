@@ -64,7 +64,7 @@ impl NativeWindow {
             .check()
             .map_err(|e| e.to_string())?;
         let mut size = x11rb::properties::WmSizeHints::new();
-        size.min_size = Some((640, 480));
+        size.min_size = Some(crate::LEAST_WINDOW_SIZE.map(|points| points as i32).into());
         size.set_normal_hints(&connection, win)
             .map_err(|e| e.to_string())?
             .check()

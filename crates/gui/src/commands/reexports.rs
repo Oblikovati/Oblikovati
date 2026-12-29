@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public command request and state types re-exported from `crate::commands`.
 pub use super::asset_kind::GuiPartAssetKind;
-pub use super::browser_choice::GuiBrowserChoice;
+pub use super::browser_choice::{GuiAnnotationScale, GuiBrowserChoice, GuiPartViewOption};
 #[path = "drawing_sheets.rs"]
 pub mod drawing_sheets;
 pub use self::drawing_sheets::{

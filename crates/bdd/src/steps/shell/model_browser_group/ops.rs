@@ -19,6 +19,17 @@ use oblikovati_api::{
 
 const BLOCK_FIXTURE: &str = "fixtures/cad/extrusion/extrusion-rect-8mm.opd";
 
+/// A new entry has its generated name in the field, ready for the keyboard. The field shows for one
+/// frame before it has the name and the focus.
+pub(super) fn expect_name_in_edit(world: &BddWorld) {
+    live_controls::eventually("generated name in the inline field", || {
+        let field = live_controls::control(world, "text", "Inline Name")?;
+        let is_ready = field.focused && !field.value.trim().is_empty();
+        let message = || format!("expected the focus and a name, got {field:?}");
+        is_ready.then_some(()).ok_or_else(message)
+    });
+}
+
 pub(super) fn ensure_part_with_browser(world: &mut BddWorld) {
     ensure_app_running(world);
     if list_documents(world).is_empty() {

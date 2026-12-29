@@ -3,8 +3,10 @@
 
 use super::browser_representations_dialogs::{
     PendingNewState, RepresentationKind, RepresentationRow as Row, RepresentationUiState,
-    draw_annotation_scale_submenu, draw_camera_view_submenu, is_duplicate_view_name,
-    record_lock_annotation, state_row, view_row,
+    is_duplicate_view_name, record_lock_annotation, state_row, view_row,
+};
+use super::browser_view_options::{
+    draw_annotation_scale_submenu, draw_camera_view_submenu, draw_publish_row,
 };
 use super::view_models::part_views::{GuiModelStateMembers, GuiPartDesignView};
 use crate::accessible_controls::AccessibleControls;
@@ -427,7 +429,7 @@ impl<'a> RepresentationRows<'a> {
             actions.push(self.action(GuiBrowserChoice::SavePartViewCamera(view.id)));
         }
         draw_camera_view_submenu(self.ui, document, view, free, actions);
-        draw_annotation_scale_submenu(self.ui, view, free, self.ui_state);
+        draw_annotation_scale_submenu(self.ui, view, free, self.ui_state, actions);
         self.view_option_items(view, free, actions);
         self.view_bulk_visibility_items(view, bodies, free, actions);
     }
@@ -445,11 +447,8 @@ impl<'a> RepresentationRows<'a> {
                 locked: !view.locked,
             }));
         }
-        self.ui
-            .menu_row_config("Publish")
-            .selected(view.published)
-            .enabled(free)
-            .build();
+        let document = self.state.document.unwrap_or(0);
+        draw_publish_row(self.ui, document, view, free, actions);
     }
 
     fn view_bulk_visibility_items(

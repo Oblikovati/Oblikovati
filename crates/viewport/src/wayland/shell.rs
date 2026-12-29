@@ -168,7 +168,7 @@ fn bind_window_parts(
 fn configure_new_shell(shell: &Window, title: &str, system_frame: bool) {
     shell.set_title(title);
     shell.set_app_id("org.oblikovati.Oblikovati");
-    shell.set_min_size((!system_frame).then_some((640, 480)));
+    shell.set_min_size((!system_frame).then_some(crate::LEAST_WINDOW_SIZE.into()));
     shell.commit();
 }
 
