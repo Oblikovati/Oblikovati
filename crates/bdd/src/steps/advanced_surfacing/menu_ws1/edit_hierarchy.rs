@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_edit_hierarchy.rs` (#4304).
 
+use crate::input_actions::KEYSYM_CONTROL_L;
 use crate::steps::advanced_surfacing::assertions::{
     assert_active_tool_running, assert_bodies_finite, assert_feature_healthy,
     assert_features_healthy_min, assert_open_documents_min, assert_undo_state,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_redo_disabled, assert_selection_count, assert_transaction_and_status_live, click_ui,
-    ensure_cv_curve, ensure_part_doc, ensure_redoable_surface_edit, ensure_surface_patch,
-    ensure_undoable_surface_edit, redo_live_transaction, set_viewport_orientation,
-    undo_live_transaction,
+    assert_redo_disabled, assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc,
+    ensure_redoable_surface_edit, ensure_surface_patch, ensure_undoable_surface_edit,
+    redo_live_transaction, set_viewport_orientation, undo_live_transaction,
+};
+use crate::steps::advanced_surfacing::{
+    audit::collections::body_box,
+    shared::{click_ui_widget, list_model_features},
+    tool_windows::fill_tool,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -148,38 +153,49 @@ fn then_surface_baked_transform_10mm(world: &mut BddWorld) {
     assert_bodies_finite(world, 1);
 }
 
+fn press_with_control(world: &mut BddWorld, key: u8) {
+    let pressed = world.key_combo(&[KEYSYM_CONTROL_L], u32::from(key));
+    pressed.unwrap_or_else(|e| panic!("press Ctrl+{:?}: {e}", char::from(key)));
+}
+
+fn copy_object(world: &mut BddWorld, name: &str) {
+    click_ui_widget(world, name);
+    press_with_control(world, b'c');
+}
+
 #[given("a copied surface")]
 fn given_copied_surface(world: &mut BddWorld) {
     ensure_surface_patch(world, "BasePatch");
+    copy_object(world, "BasePatch");
 }
 
 #[when("I paste")]
 fn when_paste(world: &mut BddWorld) {
-    ensure_surface_patch(world, "PastedPatch");
+    press_with_control(world, b'v');
 }
 
 #[then("a new surface identical to the copied one is added")]
 fn then_new_surface_identical_added(world: &mut BddWorld) {
-    assert_bodies_finite(world, 2);
+    let features = list_model_features(world);
+    assert_eq!(
+        features.len(),
+        2,
+        "expected the surface and its copy: {features:?}"
+    );
+    let [first, second] = [0, 1].map(|index| body_box(world, &features[index].name));
+    assert_eq!(first, second, "corners of the surface and of its copy");
 }
 
 #[given(regex = r#"^a curve named "([^"]+)" is on the clipboard$"#)]
 fn given_named_curve_on_clipboard(world: &mut BddWorld, name: String) {
-    assert!(!name.is_empty(), "expected non-empty step parameter");
     ensure_cv_curve(world, &name);
-    world.sketch.kv.insert("clipboard_curve".into(), name);
+    copy_object(world, &name);
 }
 
 #[when("I paste twice")]
 fn when_paste_twice(world: &mut BddWorld) {
-    let base = world
-        .sketch
-        .kv
-        .get("clipboard_curve")
-        .cloned()
-        .unwrap_or_else(|| "c1".into());
-    ensure_cv_curve(world, &format!("{base}#2"));
-    ensure_cv_curve(world, &format!("{base}#3"));
+    press_with_control(world, b'v');
+    press_with_control(world, b'v');
 }
 
 #[then(regex = r#"^curves "([^"]+)" and "([^"]+)" exist$"#)]
@@ -231,26 +247,37 @@ fn then_redo_disabled(world: &mut BddWorld) {
     assert_redo_disabled(world);
 }
 
+fn set_undo_depth(world: &mut BddWorld, depth: usize) {
+    let depth = depth.to_string();
+    fill_tool(world, "General Preferences", &[("Undo Depth", &depth)]);
+}
+
 #[given(regex = r#"^(\d+) undo entries and Undo Depth (\d+)$"#)]
 fn given_undo_entries_and_depth(world: &mut BddWorld, entries: usize, depth: usize) {
-    ensure_undoable_surface_edit(world);
-    world.sketch.counters.insert("undo_entries".into(), entries);
-    world.sketch.counters.insert("undo_depth".into(), depth);
+    set_undo_depth(world, depth);
+    for index in 0..entries {
+        ensure_cv_curve(world, &format!("UndoEntry{index}"));
+    }
 }
 
 #[when(regex = r#"^I set Undo Depth to (\d+)$"#)]
 fn when_set_undo_depth(world: &mut BddWorld, new_depth: usize) {
-    world.sketch.counters.insert("undo_depth".into(), new_depth);
-    undo_live_transaction(world);
+    set_undo_depth(world, new_depth);
 }
 
 #[then(regex = r#"^only the (\d+) most recent entries remain undoable$"#)]
 fn then_only_n_most_recent_undoable(world: &mut BddWorld, expected: usize) {
-    assert_eq!(
-        world.sketch.counters.get("undo_depth").copied(),
-        Some(expected)
-    );
-    assert_transaction_and_status_live(world);
+    let can_undo = |world: &BddWorld| {
+        let client = world.client().expect("wire client");
+        let state = client.transactions().state().expect("transactions.state");
+        state.can_undo
+    };
+    let mut undone = 0;
+    while undone <= expected && can_undo(world) {
+        undo_live_transaction(world);
+        undone += 1;
+    }
+    assert_eq!(undone, expected, "steps that the application can undo");
 }
 
 #[given("the last command was Duplicate Object")]

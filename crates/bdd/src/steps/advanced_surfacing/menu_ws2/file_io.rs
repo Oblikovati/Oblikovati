@@ -9,6 +9,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_part_doc, ensure_surface_patch, ensure_undoable_surface_edit,
     undo_live_transaction,
 };
+use crate::steps::advanced_surfacing::shared::start_named_tool;
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -129,57 +130,7 @@ fn given_existing_version_and_scene(world: &mut BddWorld, existing: String, scen
 
 #[when(regex = r#"^I increment(?: and)? save$"#)]
 fn when_increment_save(world: &mut BddWorld) {
-    let scratch = world
-        .ensure_scratch_dir()
-        .expect("scenario scratch dir")
-        .to_path_buf();
-    let client = world.client().expect("wire client");
-    let active = client
-        .documents()
-        .list()
-        .expect("documents.list")
-        .documents
-        .unwrap_or_default()
-        .into_iter()
-        .find(|d| d.active)
-        .expect("expected active document for increment save");
-    let current_name = world
-        .shell
-        .active_document_name
-        .as_deref()
-        .unwrap_or(&active.name);
-    let stem = strip_scene_ext(current_name);
-    let digit_start = stem
-        .rfind(|c: char| !c.is_ascii_digit())
-        .map_or(0, |i| i + 1);
-    let (prefix, num_str) = stem.split_at(digit_start);
-    let width = num_str.len().max(2);
-    let mut next_num: usize = num_str.parse().unwrap_or(0) + 1;
-    let next_stem = loop {
-        let cand = format!("{prefix}{next_num:0width$}");
-        let opd_exists = scratch.join(format!("{cand}.opd")).is_file();
-        let wire_exists = scratch.join(format!("{cand}.wire")).is_file();
-        if !opd_exists && !wire_exists {
-            break cand;
-        }
-        next_num += 1;
-    };
-    let next_file = format!("{next_stem}.opd");
-    let next_path = scratch.join(&next_file);
-    let saved = client
-        .documents()
-        .save_as(&SaveDocumentAsArgs {
-            document: active.id,
-            new_full_document_name: next_path.to_string_lossy().into_owned(),
-        })
-        .unwrap_or_else(|e| panic!("documents.saveAs({next_file}) failed: {e}"));
-    assert!(
-        saved.full_document_name.ends_with(&next_file),
-        "documents.saveAs({next_file}) returned unexpected path {:?}",
-        saved.full_document_name
-    );
-    world.shell.active_document_id = Some(active.id);
-    world.shell.active_document_name = Some(saved.full_document_name);
+    start_named_tool(world, "Increment and Save");
 }
 
 #[then(regex = r#"^the scene is saved as "([^"]+)" and "([^"]+)" is unchanged$"#)]

@@ -240,7 +240,7 @@ pub(crate) fn start_named_tool(world: &mut BddWorld, tool: &str) {
     exec_cmd(world, cmd_id);
 }
 
-fn explicit_surfacing_command_id(tool: &str) -> Option<&'static str> {
+pub(crate) fn explicit_surfacing_command_id(tool: &str) -> Option<&'static str> {
     match tool {
         "New CV Curve" => Some("Surface.CvCurve"),
         "New Edit Point Curve" => Some("Surface.EditPointCurve"),
@@ -258,7 +258,7 @@ fn explicit_surfacing_command_id(tool: &str) -> Option<&'static str> {
     }
 }
 
-fn search_live_commands(world: &mut BddWorld, query: &str) -> Vec<CommandInfo> {
+pub(crate) fn search_live_commands(world: &mut BddWorld, query: &str) -> Vec<CommandInfo> {
     world
         .client()
         .expect("wire client")

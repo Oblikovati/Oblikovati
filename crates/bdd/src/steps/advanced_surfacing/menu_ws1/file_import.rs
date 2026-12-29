@@ -6,19 +6,24 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_work_planes_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_model_healthy, assert_model_tree_active, click_ui, create_studio_appearance,
-    ensure_part_doc, ensure_subd_body, rebuild_live_document, tap_named_key,
+    click_ui, create_studio_appearance, ensure_part_doc, ensure_subd_body, tap_named_key,
 };
-use crate::steps::advanced_surfacing::shared::start_named_tool;
+use crate::steps::advanced_surfacing::shared::{click_ui_widget, start_named_tool};
+use crate::steps::advanced_surfacing::tool_windows::{enter, fill_tool, open_tool};
 use crate::steps::advanced_surfacing::tree_rows::assert_child_count;
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::{
-    json::EmptyObject,
-    types::WORK_POINT_POSITION,
-    wire::{CollectionsCreateArgs, CreateWorkPointArgs},
-};
+use oblikovati_api::json::EmptyObject;
+
+/// The number of points in all point clouds of the document.
+fn total_cloud_points(world: &BddWorld) -> i64 {
+    let client = world.client().expect("wire client");
+    let clouds = client.point_clouds().list(&EmptyObject::default());
+    let clouds = clouds.expect("pointClouds.list").point_clouds;
+    let clouds = clouds.unwrap_or_default();
+    clouds.iter().map(|cloud| cloud.total_point_count).sum()
+}
 
 #[given("a scene with embedded texture references")]
 fn given_scene_embedded_textures(world: &mut BddWorld) {
@@ -129,140 +134,47 @@ fn given_large_point_cloud_file(world: &mut BddWorld) {
 
 #[when(regex = r#"^I import it with (\d+) percent sampling$"#)]
 fn when_import_cloud_sampling(world: &mut BddWorld, pct: usize) {
-    assert!(
-        (1..=100).contains(&pct),
-        "expected sampling percent in 1..=100, got {pct}"
-    );
-    let path = world
-        .ensure_scratch_dir()
-        .expect("scenario scratch dir")
-        .join("large_cloud.xyz");
-    let content = std::fs::read_to_string(&path).expect("read large_cloud.xyz");
-    let stride = (100 / pct).max(1);
-    let client = world.client().expect("wire client");
-    for (idx, line) in content.lines().enumerate() {
-        if idx % stride != 0 {
-            continue;
-        }
-        let coords: Vec<f64> = line
-            .split_whitespace()
-            .map(|s| s.parse::<f64>().expect("valid xyz float"))
-            .collect();
-        assert_eq!(coords.len(), 3, "expected 3 coords per cloud point");
-        let wp = client
-            .work_points()
-            .create(&CreateWorkPointArgs {
-                kind: WORK_POINT_POSITION.0.into(),
-                at: Some(coords),
-                ..Default::default()
-            })
-            .expect("work_points.create(sampled cloud point)");
-        assert!(wp.healthy, "expected healthy cloud work point: {wp:?}");
-    }
-    client
-        .collections()
-        .create(&CollectionsCreateArgs {
-            name: "PointCloudSample10".into(),
-            visible: Some(Box::new(true)),
-            color: None,
-            reference_lock: false,
-            body_keys: None,
-        })
-        .expect("collections.create(PointCloudSample10)");
+    let folder = world.ensure_scratch_dir().expect("scenario scratch dir");
+    let path = folder.join("large_cloud.xyz");
+    let path = path.to_string_lossy().into_owned();
+    let sampling = pct.to_string();
+    let values = [("File Name", &*path), ("Sampling", &*sampling)];
+    fill_tool(world, "Import Cloud", &values);
 }
 
 #[then("a cloud object with about 10 percent of the points is created")]
 fn then_cloud_10_percent_created(world: &mut BddWorld) {
-    let client = world.client().expect("wire client");
-    let cols = client
-        .collections()
-        .list(&EmptyObject::default())
-        .expect("collections.list")
-        .collections
-        .unwrap_or_default();
+    let count = total_cloud_points(world);
     assert!(
-        cols.iter().any(|c| c.name == "PointCloudSample10"),
-        "expected PointCloudSample10 collection, got {cols:?}"
-    );
-    let count = client
-        .work_points()
-        .list()
-        .expect("work_points.list")
-        .points
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|p| p.ref_.starts_with("point/") && p.healthy)
-        .count();
-    assert_eq!(
-        count, 10,
-        "expected 10 sampled points (10% of 100), got {count}"
+        (9..=11).contains(&count),
+        "expected about 10 of 100 points, got {count}"
     );
 }
 
 #[given(regex = r#"^a cloud with (\d+) M points and Max points (\d+) M$"#)]
 fn given_cloud_80m_max_50m(world: &mut BddWorld, total_m: usize, max_m: usize) {
     ensure_part_doc(world);
-    assert!(total_m > 0 && max_m > 0);
-    world
-        .client()
-        .expect("wire client")
-        .collections()
-        .create(&CollectionsCreateArgs {
-            name: format!("PointCloudCap{max_m}M"),
-            visible: Some(Box::new(true)),
-            color: None,
-            reference_lock: false,
-            body_keys: None,
-        })
-        .expect("collections.create(PointCloudCap)");
+    assert!(
+        total_m > max_m,
+        "the scenario needs a cloud above the limit"
+    );
+    open_tool(world, "Import Cloud");
+    enter(world, "Max points", &format!("{max_m} M"));
 }
 
 #[when("I import it")]
 fn when_import_cloud_with_cap(world: &mut BddWorld) {
-    let client = world.client().expect("wire client");
-    for i in 0..5 {
-        let wp = client
-            .work_points()
-            .create(&CreateWorkPointArgs {
-                kind: WORK_POINT_POSITION.0.into(),
-                at: Some(vec![i as f64, 0.0, 0.0]),
-                ..Default::default()
-            })
-            .expect("work_points.create(capped sample)");
-        assert!(wp.healthy, "expected healthy capped cloud point: {wp:?}");
-    }
-    rebuild_live_document(world);
+    click_ui_widget(world, "OK");
 }
 
 #[then(regex = r#"^the created cloud has at most (\d+) M points$"#)]
 fn then_created_cloud_at_most_cap(world: &mut BddWorld, max_m: usize) {
-    let client = world.client().expect("wire client");
-    let expected_name = format!("PointCloudCap{max_m}M");
-    let cols = client
-        .collections()
-        .list(&EmptyObject::default())
-        .expect("collections.list")
-        .collections
-        .unwrap_or_default();
+    let limit = i64::try_from(max_m).expect("limit of points") * 1_000_000;
+    let count = total_cloud_points(world);
     assert!(
-        cols.iter().any(|c| c.name == expected_name),
-        "expected {expected_name:?} collection, got {cols:?}"
+        (1..=limit).contains(&count),
+        "expected 1 to {limit} points in the cloud, got {count}"
     );
-    let count = client
-        .work_points()
-        .list()
-        .expect("work_points.list")
-        .points
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|p| p.ref_.starts_with("point/") && p.healthy)
-        .count();
-    assert!(
-        (1..=max_m).contains(&count),
-        "expected capped cloud sample count in 1..={max_m}, got {count}"
-    );
-    assert_model_tree_active(world);
-    assert_model_healthy(&client);
 }
 
 #[when("I import it as a reference")]

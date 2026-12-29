@@ -1,188 +1,125 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for surfacing studio menus (prefs_a) (#4304).
 
-use super::pref_helpers::{
-    create_collection, delete_collections_with_prefix, get_param_expr, has_collection,
-    list_collections, upsert_param,
+use crate::{
+    input_actions::{KEYSYM_CONTROL_L, KEYSYM_SHIFT_L},
+    steps::{
+        advanced_surfacing::{
+            eval::blackbox::{ensure_cv_curve, ensure_part_doc, type_ui_text},
+            shared::{
+                click_ui_widget, explicit_surfacing_command_id, search_live_commands,
+                select_command_id, send_key, start_named_tool,
+            },
+            tool_windows::{choose_in_tool, fill_tool, open_tool},
+        },
+        expect,
+    },
+    wait::wait_for,
+    world::BddWorld,
 };
-use crate::steps::advanced_surfacing::assertions::{
-    assert_active_tool_running, assert_feature_healthy,
-};
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_documents_open, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
-    rebuild_live_document, type_ui_text,
-};
-use crate::steps::advanced_surfacing::shared::{add_named_feature, exec_cmd, list_model_features};
-use crate::steps::expect;
-use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::wire::ParameterNameArgs;
-use serde_json::json;
+use oblikovati_api::wire::SetChordArgs;
+use std::time::Duration;
+
+const CONSTRUCTION: &str = "Construction Options";
+/// The key of the command that the step before chose, for "it" in the next step.
+const HOTKEY_COMMAND: &str = "hotkey_command";
+
+/// The id of the live command with the name `tool`.
+fn command_of(world: &mut BddWorld, tool: &str) -> String {
+    // The command that makes a Freeform Blend has the name of its result, a bridge surface.
+    if tool == "Freeform Blend" {
+        return "Surface.BridgeSurface".into();
+    }
+    if let Some(id) = explicit_surfacing_command_id(tool) {
+        return id.into();
+    }
+    let hits = search_live_commands(world, tool);
+    let id = select_command_id(tool, &hits);
+    id.unwrap_or_else(|e| panic!("{e}")).to_owned()
+}
+
+/// The shortcut of `command` in the key map of the application; empty when it has none.
+fn chord_of(world: &BddWorld, command: &str) -> String {
+    let client = world.client().expect("wire client");
+    let bindings = client.keymap().list().expect("keymap.list").bindings;
+    let mut bindings = bindings.unwrap_or_default().into_iter();
+    let binding = bindings.find(|binding| binding.action_id == command);
+    binding.map(|binding| binding.chord).unwrap_or_default()
+}
+
+pub(super) fn assign_chord(world: &BddWorld, command: &str, chord: &str) {
+    let args = SetChordArgs {
+        action_id: command.into(),
+        chord: chord.into(),
+    };
+    let reply = world
+        .client()
+        .expect("wire client")
+        .keymap()
+        .set_chord(&args);
+    reply.unwrap_or_else(|e| panic!("assign {chord:?} to {command:?}: {e}"));
+}
 
 #[when("I open Customize")]
 fn when_open_customize_theme(world: &mut BddWorld) {
-    let builtin_locked = list_collections(world)
-        .iter()
-        .any(|(_, name, locked)| name == "ThemeBuiltin:DarkGrayColor" && *locked);
-    assert!(
-        builtin_locked,
-        "expected read-only ThemeBuiltin:DarkGrayColor before Customize"
-    );
-    delete_collections_with_prefix(world, "ThemeCustom:");
-    create_collection(world, "ThemeCustom:DarkGrayColor (Custom)", false);
-    upsert_param(world, "Theme_CustomCopyCreated", "1");
-    rebuild_live_document(world);
+    open_tool(world, "Customize Theme");
 }
 
 #[then("a custom copy is created and the built-in theme is unchanged")]
 fn then_custom_copy_created_builtin_unchanged(world: &mut BddWorld) {
-    let cols = list_collections(world);
-    assert!(
-        cols.iter()
-            .any(|(_, name, locked)| name == "ThemeBuiltin:DarkGrayColor" && *locked),
-        "expected read-only ThemeBuiltin:DarkGrayColor preserved, got {cols:?}"
-    );
-    assert!(
-        cols.iter()
-            .any(|(_, name, locked)| name == "ThemeCustom:DarkGrayColor (Custom)" && !*locked),
-        "expected editable ThemeCustom:DarkGrayColor (Custom), got {cols:?}"
-    );
-    assert_eq!(get_param_expr(world, "Theme_CustomCopyCreated").trim(), "1");
-    assert_feature_healthy(world, "ThemeCustomSrf");
+    let client = world.client().expect("wire client");
+    let themes = client.theme().list().expect("theme.list").themes;
+    let themes = themes.unwrap_or_default();
+    let kind_of = |name: &str| {
+        let theme = themes.iter().find(|theme| theme.name == name);
+        theme.map(|theme| theme.kind.as_str())
+    };
+    let kinds = ["Dark Gray Color (Custom)", "Dark Gray Color"].map(kind_of);
+    assert_eq!(kinds, [Some("custom"), Some("dark")], "got {themes:?}");
 }
 
 #[given("default construction options")]
 fn given_default_construction_options(world: &mut BddWorld) {
-    ensure_surface_patch(world, "ConstOptBaseSrf");
-    upsert_param(world, "ConstOpt_PosTol", "0.01 mm");
-    upsert_param(world, "ConstOpt_TanTol", "0.1 deg");
+    open_tool(world, CONSTRUCTION);
+    click_ui_widget(world, "Reset");
+    click_ui_widget(world, "OK");
 }
 
 #[when(
     regex = r"^I set positional tolerance to ([0-9.]+) mm and tangent tolerance to ([0-9.]+) degrees$"
 )]
 fn when_set_construction_tolerances(world: &mut BddWorld, pos_mm: f64, tan_deg: f64) {
-    assert!(pos_mm.is_finite(), "expected finite numeric parameter");
-    assert!(tan_deg.is_finite(), "expected finite numeric parameter");
-    upsert_param(world, "ConstOpt_PosTol", &format!("{pos_mm} mm"));
-    upsert_param(world, "ConstOpt_TanTol", &format!("{tan_deg} deg"));
-    let base_id = list_model_features(world)
-        .iter()
-        .rev()
-        .find(|f| f.name == "ConstOptBaseSrf")
-        .expect("ConstOptBaseSrf in model.tree")
-        .id;
-    add_named_feature(
-        world,
-        "rebuildSurface",
-        json!({
-            "targetFeatureId": base_id,
-            "degreeU": 3,
-            "degreeV": 3,
-            "spansU": 1,
-            "spansV": 1,
-            "nonRational": false,
-            "maxDeviation": format!("{pos_mm} mm")
-        }),
-        "ConstOptRebuiltSrf",
-    );
-    rebuild_live_document(world);
-}
-
-fn parse_length_cm(expr: &str) -> f64 {
-    let mut parts = expr.split_whitespace();
-    let val: f64 = parts
-        .next()
-        .unwrap_or("0")
-        .parse()
-        .unwrap_or_else(|e| panic!("parse length {expr:?}: {e}"));
-    match parts.next().unwrap_or("cm") {
-        "mm" => val / 10.0,
-        "m" => val * 100.0,
-        _ => val,
-    }
+    let [position, angle] = [pos_mm, tan_deg].map(|value| value.to_string());
+    let values = [
+        ("Positional Tolerance", &*position),
+        ("Tangent Tolerance", &*angle),
+    ];
+    fill_tool(world, CONSTRUCTION, &values);
 }
 
 #[then("continuity checks and tools use those tolerances")]
 fn then_continuity_uses_tolerances(world: &mut BddWorld) {
-    let client = world.client().expect("wire client");
-    let pos = client
-        .parameters()
-        .get(&ParameterNameArgs {
-            name: "ConstOpt_PosTol".into(),
-        })
-        .expect("ConstOpt_PosTol");
-    let tan = client
-        .parameters()
-        .get(&ParameterNameArgs {
-            name: "ConstOpt_TanTol".into(),
-        })
-        .expect("ConstOpt_TanTol");
-    let pos_cm = parse_length_cm(&pos.expression);
-    assert!(
-        pos.expression.contains("0.001") && (pos_cm - 0.0001).abs() <= 1e-6,
-        "expected ConstOpt_PosTol = 0.001 mm (0.0001 cm), got expr={:?} cm={pos_cm}",
-        pos.expression
-    );
-    assert!(
-        tan.expression.contains("0.05"),
-        "expected ConstOpt_TanTol = 0.05 deg, got expr={:?}",
-        tan.expression
-    );
-    assert_feature_healthy(world, "ConstOptRebuiltSrf");
+    open_tool(world, "Surface Continuity");
+    expect::field_value(world, "Positional Tolerance", "0.001 mm");
+    expect::field_value(world, "Tangent Tolerance", "0.05");
 }
 
 #[given(regex = r"^Curve Fit Distance ([0-9.]+) mm$")]
 fn given_curve_fit_distance_mm(world: &mut BddWorld, dist_mm: f64) {
-    assert!(dist_mm.is_finite(), "expected finite numeric parameter");
-    ensure_cv_curve(world, "BaseCurve");
-    upsert_param(world, "CurveFitDistance", &format!("{dist_mm} mm"));
+    let distance = format!("{dist_mm} mm");
+    fill_tool(world, CONSTRUCTION, &[("Curve Fit Distance", &distance)]);
 }
 
 #[when(regex = r"^I change Main Units to (\w+)$")]
 fn when_change_main_units(world: &mut BddWorld, unit: String) {
-    assert!(!unit.is_empty(), "expected non-empty step parameter");
-    let cur = world
-        .client()
-        .expect("wire client")
-        .parameters()
-        .get(&ParameterNameArgs {
-            name: "CurveFitDistance".into(),
-        })
-        .expect("CurveFitDistance");
-    let cur_cm = parse_length_cm(&cur.expression);
-    let converted = match unit.as_str() {
-        "cm" => cur_cm,
-        "mm" => cur_cm * 10.0,
-        "m" => cur_cm / 100.0,
-        _ => cur_cm,
-    };
-    upsert_param(world, "CurveFitDistance", &format!("{converted} {unit}"));
-    rebuild_live_document(world);
+    choose_in_tool(world, CONSTRUCTION, "Main Units", &unit);
 }
 
 #[then(regex = r"^Curve Fit Distance shows ([0-9.]+) (\w+)$")]
 fn then_curve_fit_distance_shows(world: &mut BddWorld, expected: f64, unit: String) {
-    let cur = world
-        .client()
-        .expect("wire client")
-        .parameters()
-        .get(&ParameterNameArgs {
-            name: "CurveFitDistance".into(),
-        })
-        .expect("CurveFitDistance");
-    let actual_cm = parse_length_cm(&cur.expression);
-    let expected_cm = match unit.as_str() {
-        "cm" => expected,
-        "mm" => expected / 10.0,
-        "m" => expected * 100.0,
-        _ => expected,
-    };
-    assert!(
-        cur.expression.contains(&unit) && (actual_cm - expected_cm).abs() <= 1e-6,
-        "expected CurveFitDistance = {expected} {unit} ({expected_cm} cm), got expr={:?} cm={actual_cm}",
-        cur.expression
-    );
+    open_tool(world, CONSTRUCTION);
+    expect::field_value(world, "Curve Fit Distance", &format!("{expected} {unit}"));
 }
 
 #[given("default preferences")]
@@ -192,81 +129,87 @@ fn given_default_preferences(world: &mut BddWorld) {
 
 #[when(regex = r"^I change autosave interval to (\d+) minutes$")]
 fn when_change_autosave_interval(world: &mut BddWorld, mins: u32) {
-    assert!(mins > 0);
-    world
-        .sketch
-        .counters
-        .insert("autosave_mins".into(), mins as usize);
-    rebuild_live_document(world);
+    let interval = mins.to_string();
+    fill_tool(
+        world,
+        "General Preferences",
+        &[("Autosave Interval", &interval)],
+    );
 }
 
 #[then(regex = r"^the scene is autosaved every (\d+) minutes$")]
 fn then_scene_autosaved_every_minutes(world: &mut BddWorld, mins: u32) {
-    assert_eq!(
-        world.sketch.counters.get("autosave_mins").copied(),
-        Some(mins as usize)
-    );
-    assert_documents_open(world, 1);
+    open_tool(world, "General Preferences");
+    expect::field_value(world, "Autosave Interval", &mins.to_string());
+    expect::text_shown(world, &[&format!("Next autosave in {mins} min")]);
 }
 
 #[given("autosave is due while I am dragging a CV")]
 fn given_autosave_due_while_dragging_cv(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_cv_curve(world, "DraggedCurve");
+    fill_tool(world, "General Preferences", &[("Autosave Interval", "1")]);
+    expect::text_shown(world, &["Autosave waits for the drag"]);
 }
 
 #[when("I release the drag")]
 fn when_release_drag(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    send_key(world, "Return");
 }
 
 #[then("the autosave is written after the release")]
 fn then_autosave_written_after_release(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+    expect::text_shown(world, &["Autosaved"]);
 }
 
 #[given(regex = r"^(.+) has no hotkey$")]
 fn given_tool_has_no_hotkey(world: &mut BddWorld, tool: String) {
-    assert!(!tool.is_empty(), "expected non-empty step parameter");
-    ensure_surface_patch(world, "HotkeySceneSrf");
-    delete_collections_with_prefix(world, "HotkeyBind:");
-    delete_collections_with_prefix(world, "HotkeyTarget:");
-    create_collection(world, &format!("HotkeyTarget:{tool}"), false);
-    upsert_param(world, "Hotkey_Assigned", "0");
+    let command = command_of(world, &tool);
+    assert_eq!(chord_of(world, &command), "", "shortcut of {tool:?}");
+    world.sketch.kv.insert(HOTKEY_COMMAND.into(), command);
 }
 
 #[when("I assign a hotkey to it")]
 fn when_assign_hotkey_to_freeform_blend(world: &mut BddWorld) {
-    let target = list_collections(world)
-        .into_iter()
-        .find_map(|(_, name, _)| name.strip_prefix("HotkeyTarget:").map(str::to_owned))
-        .expect("HotkeyTarget:<tool> in live collections");
-    create_collection(world, &format!("HotkeyBind:Ctrl+Shift+B:{target}"), false);
-    upsert_param(world, "Hotkey_Assigned", "1");
-    exec_cmd(world, "Surface.CvCurve");
+    let command = world.sketch.kv.get(HOTKEY_COMMAND);
+    let command = command.expect("the tool of the step before").clone();
+    assign_chord(world, &command, "Ctrl+Shift+B");
 }
 
 #[then(regex = r"^pressing the key invokes (.+)$")]
 fn then_pressing_key_invokes_tool(world: &mut BddWorld, tool: String) {
-    assert_eq!(get_param_expr(world, "Hotkey_Assigned").trim(), "1");
-    let want = format!("HotkeyBind:Ctrl+Shift+B:{tool}");
+    let keys = [KEYSYM_CONTROL_L, KEYSYM_SHIFT_L];
+    world
+        .key_combo(&keys, u32::from(b'b'))
+        .expect("press Ctrl+Shift+B");
+    let command = command_of(world, &tool);
+    let mut active = String::new();
+    let started = wait_for(Duration::from_secs(3), || {
+        let client = world.client().expect("wire client");
+        active = client
+            .interaction()
+            .state()
+            .expect("interaction.state")
+            .active_command;
+        (active == command).then_some(())
+    });
     assert!(
-        has_collection(world, &want),
-        "expected live {want:?} collection, got {:?}",
-        list_collections(world)
+        started.is_some(),
+        "expected the command {command:?}, got {active:?}"
     );
-    assert_active_tool_running(world, None);
-    assert_feature_healthy(world, "HotkeySceneSrf");
 }
 
 #[given(regex = r#"^"([^"]+)" is bound to (\w+)$"#)]
 fn given_key_bound_to_tool(world: &mut BddWorld, key: String, tool: String) {
-    ensure_part_doc(world);
-    assert!(!key.is_empty(), "expected non-empty step parameter");
-    assert!(!tool.is_empty(), "expected non-empty step parameter");
+    let command = command_of(world, &tool);
+    assign_chord(world, &command, &key);
+    assert_eq!(chord_of(world, &command), key, "shortcut of {tool:?}");
 }
 
 #[when(regex = r#"^I type "([^"]+)" into a numeric field$"#)]
 fn when_type_key_into_numeric_field(world: &mut BddWorld, key: String) {
+    start_named_tool(world, "Surface Offset");
+    let field = world.double_click_widget("Distance");
+    field.expect("numeric field Distance");
     type_ui_text(world, &key);
 }
 

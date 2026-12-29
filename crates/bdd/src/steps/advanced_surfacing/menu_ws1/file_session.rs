@@ -8,7 +8,8 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, create_studio_appearance, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
     rebuild_live_document,
 };
-use crate::steps::advanced_surfacing::shared::list_model_features;
+use crate::steps::advanced_surfacing::shared::{list_model_features, start_named_tool};
+use crate::steps::advanced_surfacing::tool_windows::{fill_tool, open_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -98,43 +99,26 @@ fn then_scene_returns_to_checkpointed_state(world: &mut BddWorld) {
 
 #[given(regex = r#"^Max File before Overwrite is (\d+) and one user-named checkpoint exists$"#)]
 fn given_max_overwrite_and_user_checkpoint(world: &mut BddWorld, max_files: usize) {
-    assert!(max_files > 0, "expected positive max_files");
     ensure_surface_patch(world, "UserCheckpointBase");
-    save_checkpoint_file(world, "user_checkpoint.opd");
+    let limit = max_files.to_string();
+    let entries = [
+        ("Max File before Overwrite", &*limit),
+        ("Name", "UserCheckpoint"),
+    ];
+    fill_tool(world, "Checkpoint", &entries);
 }
 
 #[when("three auto checkpoints are written")]
 fn when_three_auto_checkpoints_written(world: &mut BddWorld) {
-    for idx in 1..=3 {
-        save_checkpoint_file(world, &format!("auto_checkpoint_{idx}.opd"));
-    }
-    let scratch = world.ensure_scratch_dir().expect("scenario scratch dir");
-    let oldest = scratch.join("auto_checkpoint_1.opd");
-    if oldest.is_file() {
-        std::fs::remove_file(&oldest).expect("rotate oldest auto checkpoint");
+    for _ in 0..3 {
+        start_named_tool(world, "Auto Checkpoint");
     }
 }
 
 #[then("the user-named checkpoint still exists")]
 fn then_user_named_checkpoint_still_exists(world: &mut BddWorld) {
-    let scratch = world.ensure_scratch_dir().expect("scenario scratch dir");
-    assert!(
-        std::fs::metadata(scratch.join("user_checkpoint.opd"))
-            .map(|m| m.len() > 0)
-            .unwrap_or(false),
-        "expected user_checkpoint.opd preserved after auto-checkpoint rotation"
-    );
-    assert!(
-        !scratch.join("auto_checkpoint_1.opd").exists(),
-        "expected oldest auto_checkpoint_1.opd rotated away"
-    );
-    assert!(
-        scratch.join("auto_checkpoint_2.opd").is_file()
-            && scratch.join("auto_checkpoint_3.opd").is_file(),
-        "expected newest two auto checkpoints retained"
-    );
-    reopen_checkpoint_file(world, "user_checkpoint.opd");
-    assert_feature_healthy(world, "UserCheckpointBase");
+    open_tool(world, "Checkpoint");
+    expect::text_shown(world, &["UserCheckpoint"]);
 }
 
 #[given("the recent-files list contains three entries")]

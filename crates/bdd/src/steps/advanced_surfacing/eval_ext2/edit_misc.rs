@@ -3,8 +3,14 @@
 
 use crate::steps::advanced_surfacing::assertions::assert_bodies_finite;
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_model_has_features, assert_model_healthy, click_ui, ensure_subd_body,
-    ensure_surface_patch, rebuild_live_document, tap_named_key, type_ui_text,
+    click_ui, ensure_surface_patch, rebuild_live_document, tap_named_key, type_ui_text,
+};
+use crate::steps::advanced_surfacing::{
+    audit::{
+        collections::body_box,
+        notes::{recall, remember},
+    },
+    shared::{click_ui_widget, start_named_tool},
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -26,58 +32,52 @@ fn then_surface_edges_keep_pos_tangent(world: &mut BddWorld) {
     assert_bodies_finite(world, 1);
 }
 
+/// Answer the prompt of the Patch Precision tool for the surface "BasePatch".
+fn enter_patch_precision(world: &mut BddWorld, entry: &str) {
+    start_named_tool(world, "Patch Precision");
+    click_ui_widget(world, "BasePatch");
+    type_ui_text(world, entry);
+    tap_named_key(world, "Return");
+}
+
 #[given("a surface showing one isoparm per span")]
 fn given_surface_one_isoparm(world: &mut BddWorld) {
     ensure_surface_patch(world, "BasePatch");
+    enter_patch_precision(world, "1");
+    let corners = body_box(world, "BasePatch").concat();
+    remember(world, "patch-box", &corners);
 }
 
 #[given(regex = r#"^a surface with patch precision (\d+)$"#)]
 fn given_surface_patch_precision(world: &mut BddWorld, n: u8) {
     ensure_surface_patch(world, "BasePatch");
-    world
-        .sketch
-        .counters
-        .insert("patch_precision".into(), usize::from(n));
+    enter_patch_precision(world, &n.to_string());
 }
 
 #[when(regex = r#"^I increase its patch precision to (\d+)$"#)]
 fn when_increase_patch_precision(world: &mut BddWorld, n: u8) {
-    ensure_subd_body(world, "SubDAction");
-    world
-        .sketch
-        .counters
-        .insert("patch_precision".into(), usize::from(n));
+    enter_patch_precision(world, &n.to_string());
 }
 
 #[when(regex = r#"^I enter REL (\d+)$"#)]
 fn when_enter_rel_precision(world: &mut BddWorld, delta: u8) {
-    let cur = world
-        .sketch
-        .counters
-        .get("patch_precision")
-        .copied()
-        .unwrap_or(1);
-    world
-        .sketch
-        .counters
-        .insert("patch_precision".into(), cur + usize::from(delta));
-    type_ui_text(world, &format!("REL {delta}"));
-    tap_named_key(world, "Return");
+    enter_patch_precision(world, &format!("REL {delta}"));
 }
 
 #[then("four isoparms are drawn per span and the surface geometry is unchanged")]
 fn then_four_isoparms_unchanged(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
+    expect::text_shown(world, &["4 isoparms per span"]);
+    let corners = body_box(world, "BasePatch").concat();
+    assert_eq!(
+        corners,
+        recall(world, "patch-box"),
+        "corners of the surface"
+    );
 }
 
 #[then(regex = r#"^the surface shows (\d+) isoparms per span$"#)]
 fn then_surface_shows_n_isoparms(world: &mut BddWorld, expected: u8) {
-    assert_eq!(
-        world.sketch.counters.get("patch_precision").copied(),
-        Some(usize::from(expected))
-    );
-    assert_model_has_features(world, 1);
-    assert_model_healthy(&world.client().expect("wire client"));
+    expect::text_shown(world, &[&format!("{expected} isoparms per span")]);
 }
 
 #[given("a skin surface committed in the Model Browser")]

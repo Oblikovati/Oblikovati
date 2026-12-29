@@ -2,18 +2,17 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_file_bridges.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_feature_healthy, assert_views_min, live_bodies,
+    assert_bodies_finite, assert_views_min, live_bodies,
 };
-use crate::steps::advanced_surfacing::domain_checks::save_close_and_reopen_active_part;
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, set_viewport_orientation,
+    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
+use crate::steps::advanced_surfacing::tool_windows::fill_tool;
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::{
-    json::EmptyObject, types::DEFAULT_VIEW_ORIENTATION, wire::CollectionsCreateArgs,
-};
+use oblikovati_api::wire::CollectionsCreateArgs;
+use std::path::PathBuf;
 
 #[given("a view of curves")]
 fn given_view_of_curves(world: &mut BddWorld) {
@@ -101,53 +100,31 @@ fn given_two_variant_sets(world: &mut BddWorld) {
     }
 }
 
+fn transfer_file(world: &mut BddWorld) -> PathBuf {
+    let folder = world.ensure_scratch_dir().expect("scenario scratch dir");
+    folder.join("visualization_transfer")
+}
+
 #[when(regex = r#"^I send (?:the scene|to the visualization application)$"#)]
 fn when_send_to_viz_app(world: &mut BddWorld) {
-    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
-    let has_variants = world
-        .client()
-        .expect("wire client")
-        .collections()
-        .list(&EmptyObject::default())
-        .expect("collections.list")
-        .collections
-        .unwrap_or_default()
-        .iter()
-        .any(|c| c.name == "VariantSetA");
-    if has_variants {
-        save_close_and_reopen_active_part(world);
-    }
+    let path = transfer_file(world).to_string_lossy().into_owned();
+    let tool = "Send to Visualization Application";
+    fill_tool(world, tool, &[("Transfer File", &path)]);
 }
 
 #[then("the scene opens in the external application")]
 fn then_scene_opens_in_viz_app(world: &mut BddWorld) {
-    assert_views_min(world, 1);
+    expect::text_shown(world, &["opened in the visualization application"]);
 }
 
 #[then("the transferred file contains both variant sets")]
 fn then_transferred_contains_variants(world: &mut BddWorld) {
-    assert_feature_healthy(world, "VariantPatchA");
-    assert_feature_healthy(world, "VariantPatchB");
-    let transfer_path = world
-        .ensure_scratch_dir()
-        .expect("scenario scratch dir")
-        .join("audit_roundtrip.opd");
-    let meta = std::fs::metadata(&transfer_path)
-        .unwrap_or_else(|e| panic!("expected transferred file {}: {e}", transfer_path.display()));
-    assert!(meta.len() > 0, "expected non-empty transferred .opd file");
-    let cols = world
-        .client()
-        .expect("wire client")
-        .collections()
-        .list(&EmptyObject::default())
-        .expect("collections.list")
-        .collections
-        .unwrap_or_default();
-    for expected in ["VariantSetA", "VariantSetB"] {
-        assert!(
-            cols.iter().any(|c| c.name == expected),
-            "expected transferred variant set {expected:?}, got {cols:?}"
-        );
+    let path = transfer_file(world);
+    let bytes = std::fs::read(&path);
+    let bytes = bytes.unwrap_or_else(|e| panic!("transferred file {}: {e}", path.display()));
+    let text = String::from_utf8_lossy(&bytes);
+    for variant in ["VariantSetA", "VariantSetB"] {
+        assert!(text.contains(variant), "the file does not have {variant:?}");
     }
 }
 
