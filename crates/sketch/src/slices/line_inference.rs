@@ -20,7 +20,8 @@ use crate::{
 };
 use oblikovati_api::types::{
     INFER_HORIZONTAL, INFER_PARALLEL, INFER_PERPENDICULAR, INFER_VERTICAL,
-    INFERENCE_SCOPE_ALL_GEOMETRY, SKETCH_INFER_COINCIDENT, SketchSettings,
+    INFERENCE_SCOPE_ALL_GEOMETRY, INFERENCE_SCOPE_CURRENT_COMMAND, SKETCH_INFER_COINCIDENT,
+    SketchSettings,
 };
 use oblikovati_foundation::{RecipeIdAllocator, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
@@ -62,7 +63,7 @@ impl LineInference {
                 let entities: Vec<_> = entities.iter().copied().map(SketchEntityId).collect();
                 SketchInferenceCandidates::new(mode.clone(), &entities)?
             }
-            None => SketchInferenceCandidates::new(INFERENCE_SCOPE_ALL_GEOMETRY, &[])?,
+            None => SketchInferenceCandidates::new(INFERENCE_SCOPE_CURRENT_COMMAND, &[])?,
         };
         Ok(Some(Self { settings, scope }))
     }
@@ -87,7 +88,11 @@ impl LineInference {
             snap_distance_working: reach,
             ..SketchInferencePolicy::for_units(&UnitsOfMeasure::default())
         };
-        let scope = self.scope.existing_in(sketch);
+        let scope = if *self.scope.mode() == INFERENCE_SCOPE_CURRENT_COMMAND {
+            SketchInferenceCandidates::new(INFERENCE_SCOPE_ALL_GEOMETRY, &[])?
+        } else {
+            self.scope.existing_in(sketch)
+        };
         sketch.infer_point_coincidence_scoped(at, &[], &self.settings, policy, &scope, &[])
     }
 

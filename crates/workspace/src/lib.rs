@@ -76,6 +76,7 @@ mod workspace_drawing_tables;
 mod workspace_edits;
 mod workspace_express;
 mod workspace_express_save;
+mod workspace_face_chain;
 mod workspace_face_mesh;
 mod workspace_feature_preview;
 mod workspace_gizmos;

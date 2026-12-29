@@ -2,7 +2,7 @@
 //! The value editor of a dimension that the user placed with a click (#4430).
 
 use super::DesktopRuntime;
-use oblikovati_command_core::{SketchAnnotation, SketchDimensionLabel};
+use oblikovati_command_core::{PanelValue, SketchAnnotation, SketchDimensionLabel};
 use oblikovati_gui::GuiDimensionValueRequest;
 use oblikovati_workspace::DocumentFiles;
 
@@ -56,5 +56,46 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             sketch,
             constraint,
         });
+    }
+
+    /// Escape in General Dimension dismisses a post-refusal editor stage or a single-point
+    /// selection label before exiting the tool.
+    pub(super) fn cancel_dimension_stage(&mut self) -> bool {
+        if !self.dimension_tool_is_active() {
+            self.frame.dimension_edit_rejected = false;
+            return false;
+        }
+        if self.frame.dimension_edit_rejected {
+            self.frame.dimension_edit_rejected = false;
+            self.show_sketch_tool_panel();
+            return true;
+        }
+        if self.has_dimension_point_pick_label() {
+            self.frame.sketch_pick = None;
+            let _ = self
+                .workspace
+                .edit_active_tool_field("entities", PanelValue::Selection(Vec::new()));
+            self.show_sketch_tool_panel();
+            return true;
+        }
+        false
+    }
+
+    fn has_dimension_point_pick_label(&self) -> bool {
+        if !self.has_shown_sketch_pick() {
+            return false;
+        }
+        let picks = self.sketch_picks("entities");
+        let [only] = picks.as_slice() else {
+            return false;
+        };
+        let Some(id) = only
+            .split('@')
+            .next()
+            .and_then(|raw| raw.parse::<u64>().ok())
+        else {
+            return false;
+        };
+        self.workspace.sketch_entity_is_point(id)
     }
 }

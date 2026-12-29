@@ -180,3 +180,49 @@ fn the_place_of_the_text_chooses_the_radius_of_an_ellipse() {
         assert!(editor_is_open(&mut rt), "{kind}: {}", rt.status_message);
     }
 }
+
+#[test]
+fn escape_after_refused_dimension_edit_keeps_tool_at_geometry_prompt_then_exits() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = sloping_line();
+    place(&mut rt);
+    let label = rt.newest_dimension().expect("dimension");
+    let bad = GuiDimensionValue {
+        sketch: label.sketch,
+        constraint: label.constraint,
+        expression: "/".into(),
+    };
+    rt.handle_shell_action(&GuiShellAction::EditDimensionValue(bad));
+    rt.escape_active_interaction();
+    assert_eq!(rt.active_sketch_tool().as_deref(), Some("Sketch.Dimension"));
+    assert!(
+        rt.status_message.contains("Select an entity"),
+        "{}",
+        rt.status_message
+    );
+    rt.escape_active_interaction();
+    assert_eq!(rt.active_sketch_tool(), None);
+    assert_eq!(rt.status_message, "Ready");
+}
+
+#[test]
+fn endpoint_of_line_plus_non_parallel_line_shows_angular_preview() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = sloping_line();
+    let horiz = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 3.0], [4.0, 3.0]]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, horiz);
+    frame(&mut rt);
+    rt.start_command("Sketch.Dimension").expect("dimension");
+    frame(&mut rt);
+    click(&mut rt, [0.0, 0.0]);
+    click(&mut rt, [1.0, 3.0]);
+    let labels = rt.build_frame_commands().dimension_labels;
+    let preview = labels
+        .iter()
+        .find(|label| label.role == GuiDimensionLabelRole::Preview);
+    assert_eq!(
+        preview.and_then(|label| label.unit.as_deref()),
+        Some("\u{00B0}"),
+        "{labels:?}"
+    );
+}

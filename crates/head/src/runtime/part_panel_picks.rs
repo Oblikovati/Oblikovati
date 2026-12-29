@@ -19,7 +19,7 @@ pub(super) struct SelectorField {
     label: String,
     pub(super) kind: SelectorKind,
     least: usize,
-    most: Option<usize>,
+    pub(super) most: Option<usize>,
     count: usize,
 }
 
@@ -215,7 +215,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Select the group, or remove it when all of it is selected already. The answer is the
     /// status text.
     fn toggle_items(&mut self, field: &SelectorField, clicked: Vec<String>) -> String {
-        let group = match self.with_edge_chain(field, clicked.clone()) {
+        let group = match self.expand_clicked_group(field, clicked.clone()) {
             Ok(group) => group,
             Err(reason) => return reason,
         };
@@ -232,6 +232,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.activate_next_selector(&field.id);
         let wanted = self.wanted_item(field.kind);
         format!("{}: {wanted} {verb}, {count} in the selection", field.label)
+    }
+
+    fn expand_clicked_group(
+        &mut self,
+        field: &SelectorField,
+        clicked: Vec<String>,
+    ) -> Result<Vec<String>, String> {
+        let group = self.with_edge_chain(field, clicked)?;
+        self.with_face_chain(field, group)
     }
 
     pub(super) fn store_items(&mut self, field: &str, items: Vec<String>) -> Result<(), String> {

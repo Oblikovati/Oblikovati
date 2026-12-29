@@ -9,7 +9,7 @@ use crate::{
     workspace_sketch_commit::{edited_sketch, sketch_error},
 };
 use oblikovati_api::{
-    types::{INFERENCE_SCOPE_ALL_GEOMETRY, SketchFormatModes},
+    types::{INFERENCE_SCOPE_CURRENT_COMMAND, SketchFormatModes},
     wire::{CommandLineResult, SketchInferenceScopeView},
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue, ToolPick};
@@ -361,7 +361,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// let scope = Workspace::new(MemoryDocumentFiles::default()).sketch_inference_scope(1);
-    /// assert_eq!(scope.scope, oblikovati_api::types::INFERENCE_SCOPE_ALL_GEOMETRY);
+    /// assert_eq!(scope.scope, oblikovati_api::types::INFERENCE_SCOPE_CURRENT_COMMAND);
     /// ```
     pub fn sketch_inference_scope(&self, sketch: u64) -> SketchInferenceScopeView {
         let document = self.state.active_document_id();
@@ -370,12 +370,52 @@ impl<F: DocumentFiles> Workspace<F> {
         let stored = session.and_then(|session| session.inference_scope(sketch));
         let (scope, entities) = stored
             .cloned()
-            .unwrap_or((INFERENCE_SCOPE_ALL_GEOMETRY, Vec::new()));
+            .unwrap_or((INFERENCE_SCOPE_CURRENT_COMMAND, Vec::new()));
         SketchInferenceScopeView {
             sketch_index: self.sketch_wire_index(sketch).unwrap_or_default(),
             scope,
             entities: Some(entities),
         }
+    }
+
+    /// True when `entity` is a point entity in the open sketch.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(!Workspace::new(MemoryDocumentFiles::default()).sketch_entity_is_point(1));
+    /// ```
+    pub fn sketch_entity_is_point(&self, entity: u64) -> bool {
+        self.edited_geometry().is_some_and(|sketch| {
+            sketch
+                .entity_kind(SketchEntityId(entity))
+                .is_ok_and(|kind| kind == oblikovati_api::types::SKETCH_ENTITY_POINT)
+        })
+    }
+
+    /// The line in the open sketch whose midpoint is within `radius` (cm) of `point`, nearest first.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert_eq!(
+    ///     Workspace::new(MemoryDocumentFiles::default()).sketch_midpoint_entity_near([0.0, 0.0], 0.1),
+    ///     None
+    /// );
+    /// ```
+    pub fn sketch_midpoint_entity_near(&self, point: [f64; 2], radius: f64) -> Option<u64> {
+        let sketch = self.edited_geometry()?;
+        sketch
+            .lines()
+            .iter()
+            .filter_map(|line| {
+                let a = sketch.point(line.endpoints[0]).ok()?.position;
+                let b = sketch.point(line.endpoints[1]).ok()?.position;
+                let dist = (point[0] - (a[0] + b[0]) * 0.5).hypot(point[1] - (a[1] + b[1]) * 0.5);
+                (dist <= radius).then_some((dist, line.id.0))
+            })
+            .min_by(|(d1, _), (d2, _)| d1.total_cmp(d2))
+            .map(|(_, id)| id)
     }
 
     /// A new shape is construction geometry while the construction format is on.
