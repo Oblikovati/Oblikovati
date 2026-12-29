@@ -56,10 +56,13 @@ fn move_bodies_is_open(world: &mut BddWorld) {
 fn dialog_displays_body_offsets_and_move_list(world: &mut BddWorld) {
     expect::field_value(world, "Bodies", "0 (min 1)");
     expect::field_value(world, "Move Type", "FreeDrag");
-    expect::label_shown(world, "X Offset");
-    expect::label_shown(world, "Y Offset");
-    expect::label_shown(world, "Z Offset");
     expect::text_shown(world, &["FreeDrag", "10 mm, 0 mm, 0 mm", "Add Move"]);
+    panel::reveal(world, "X Offset");
+    expect::label_shown(world, "X Offset");
+    panel::reveal(world, "Y Offset");
+    expect::label_shown(world, "Y Offset");
+    panel::reveal(world, "Z Offset");
+    expect::label_shown(world, "Z Offset");
 }
 
 #[then("OK and Apply are disabled before selection.")]
