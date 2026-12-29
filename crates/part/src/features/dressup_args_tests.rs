@@ -431,3 +431,21 @@ fn a_direct_edit_moves_one_face_and_keeps_the_others() {
     );
     part.assert_volume(2.5);
 }
+
+#[test]
+fn direct_edit_supports_non_uniform_scale_and_rotate_coordinate_mode() {
+    let mut part = box_part();
+    let base = json!({ "operation": "scale", "scale": 2.0, "scaleMode": "non-uniform", "scaleX": 1.0, "scaleY": 2.0, "scaleZ": 2.0 });
+    let added = part.add("directEdit", base);
+    assert_eq!(added["name"], "Direct Edit1");
+    part.assert_volume(8.0);
+    let rot = json!({
+        "operation": "rotate",
+        "axisPoint": [0.0, 0.0, 0.0],
+        "axisDir": [0.0, 0.0, 1.0],
+        "angle": "45 deg",
+        "coordinate": "local"
+    });
+    part.add("directEdit", rot);
+    part.assert_volume(8.0);
+}
