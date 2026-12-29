@@ -52,6 +52,7 @@ type PanelChrome<'a> = (
     &'a mut Option<bool>,
     &'a mut super::preset_row::PresetControls,
     &'a mut [bool; 2],
+    &'a mut bool,
 );
 
 pub(super) fn draw_panel_chrome(
@@ -60,7 +61,7 @@ pub(super) fn draw_panel_chrome(
     chrome: PanelChrome<'_>,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    let (preview, presets, toolbar_options) = chrome;
+    let (preview, presets, toolbar_options, disable_single_enter) = chrome;
     if !spec.has_pages {
         draw_properties_tab_strip(ui, &spec.title);
     }
@@ -69,7 +70,7 @@ pub(super) fn draw_panel_chrome(
     }
     if let Some(shown) = preview {
         super::controls::draw_preview_switch(ui, shown);
-        presets.draw_advanced_menu(ui, events);
+        presets.draw_advanced_menu(ui, disable_single_enter, events);
         presets.draw(ui, spec.title.trim_start_matches("Edit "), events);
     }
 }

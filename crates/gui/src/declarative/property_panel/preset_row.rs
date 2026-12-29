@@ -37,8 +37,13 @@ impl super::GenericPropertyPanel {
 }
 
 impl PresetControls {
-    /// The menu of the panel itself; it brings a hidden row back.
-    pub(super) fn draw_advanced_menu(&self, ui: &Ui, events: &mut Vec<PropertyPanelEvent>) {
+    /// The menu of the panel itself; it brings a hidden row back and toggles single-Enter commit.
+    pub(super) fn draw_advanced_menu(
+        &self,
+        ui: &Ui,
+        disable_single_enter: &mut bool,
+        events: &mut Vec<PropertyPanelEvent>,
+    ) {
         let Some(row) = &self.row else {
             return;
         };
@@ -46,15 +51,8 @@ impl PresetControls {
         if ui.small_sign_button("=##panel-advanced-button", "Advanced Settings") {
             ui.open_popup(ADVANCED);
         }
-        let Some(_popup) = ui.popup_menu(ADVANCED) else {
-            return;
-        };
-        if ui
-            .menu_row_config("Hide Presets")
-            .selected(row.is_hidden)
-            .build()
-        {
-            push(events, PresetAction::Hide(!row.is_hidden));
+        if let Some(_popup) = ui.popup_menu(ADVANCED) {
+            draw_advanced_items(ui, row.is_hidden, disable_single_enter, events);
         }
     }
 
@@ -89,6 +87,27 @@ impl PresetControls {
             self.new_name = None;
         }
         true
+    }
+}
+
+fn draw_advanced_items(
+    ui: &Ui,
+    is_hidden: bool,
+    disable_single_enter: &mut bool,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    if ui
+        .menu_row_config("Hide Presets")
+        .selected(is_hidden)
+        .build()
+    {
+        push(events, PresetAction::Hide(!is_hidden));
+    }
+    let finish = ui
+        .menu_row_config("Single ENTER to finish command")
+        .selected(!*disable_single_enter);
+    if finish.build() {
+        *disable_single_enter = !*disable_single_enter;
     }
 }
 
