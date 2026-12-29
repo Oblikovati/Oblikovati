@@ -6,6 +6,6 @@ mod bevel_extrude;
 mod blends_ext;
 mod corners_bridge;
 mod eval_flanges;
-mod offsets_shells;
+pub(super) mod offsets_shells;
 mod surface_edit;
 mod surface_results;

@@ -3,10 +3,20 @@
 
 use super::super::{
     assertions::{assert_bodies_finite, assert_feature_healthy, live_bodies},
+    domain_checks::assert_feature_scalar_cm,
     edit_panel,
+    geometry_probe::{
+        Point3, SAME_POINT_CM, distance, edge_degree, edge_samples, edge_spans, eval_edge,
+        feature_body, surface_poles,
+    },
+    ops::fillet_checks::{MADE_SETS, assert_circular_sections},
+};
+use super::{
+    curve_checks::quadrant,
+    notes::{recall, remember},
 };
 use crate::{steps::expect, world::BddWorld};
-use oblikovati_api::wire::BodyRangeBoxArgs;
+use oblikovati_api::wire::EDGE_EVAL_CURVATURE;
 
 /// Verify a curve feature is healthy and its live Edit Feature panel shows `degree`.
 pub(super) fn assert_curve_edit_degree(world: &mut BddWorld, name: &str, degree: &str) {
@@ -56,12 +66,6 @@ pub(super) fn assert_curve_edit_param(world: &mut BddWorld, name: &str, param: &
     edit_panel::close_with(world, "Cancel");
 }
 
-/// Verify both `BlendDeg7Uniform22` and `BlendRefCurve22` survived `.opd` round-trip healthy.
-pub(super) fn assert_snapped_blend_pair_healthy(world: &BddWorld) {
-    assert_feature_healthy(world, "BlendDeg7Uniform22");
-    assert_feature_healthy(world, "BlendRefCurve22");
-}
-
 /// Verify `ShellStitch21` created a single stitched shell body with 2 faces and >= 7 edges.
 pub(super) fn assert_two_face_stitched_shell(world: &BddWorld, feature_name: &str) {
     assert_feature_healthy(world, feature_name);
@@ -79,47 +83,109 @@ pub(super) fn assert_two_face_stitched_shell(world: &BddWorld, feature_name: &st
     assert_bodies_finite(world, 1);
 }
 
-fn body_range_boxes(world: &BddWorld) -> Vec<(Vec<f64>, Vec<f64>)> {
-    let cli = world.client().expect("wire client");
-    live_bodies(world)
-        .into_iter()
-        .map(|b| {
-            let r = cli
-                .body()
-                .range_box(&BodyRangeBoxArgs {
-                    body_key: b.key,
-                    ..Default::default()
-                })
-                .expect("body.range_box");
-            (r.min.unwrap_or_default(), r.max.unwrap_or_default())
-        })
-        .collect()
+/// The context menu of the sphere in the Model Browser has no Edit Feature command.
+///
+/// # Example
+/// `assert_primitive_not_editable(world);`
+pub(super) fn assert_primitive_not_editable(world: &mut BddWorld) {
+    world
+        .right_click_widget("Sphere1")
+        .unwrap_or_else(|e| panic!("right-click \"Sphere1\" in Model Browser: {e}"));
+    expect::menu_open(world, true);
+    expect::text_absent(world, &["Edit Feature"]);
 }
 
-/// Verify `DupSourcePatch` moved in Z under `SourceCvMove` while `DupCopyPatch` stayed flat.
-pub(super) fn assert_copy_unchanged_after_source_sculpt(world: &BddWorld) {
-    assert_feature_healthy(world, "DupSourcePatch");
-    assert_feature_healthy(world, "DupCopyPatch");
-    assert_feature_healthy(world, "SourceCvMove");
-    let boxes = body_range_boxes(world);
-    assert_eq!(
-        boxes.len(),
-        2,
-        "expected 2 bodies (source + copy), got {boxes:?}"
-    );
-    let deformed = boxes
+/// Keep the quadrant in which the curve fillet was made.
+///
+/// # Example
+/// `remember_quadrant(world);`
+pub(super) fn remember_quadrant(world: &mut BddWorld) {
+    let signs =
+        quadrant(world, "CurveFilletQuad").map(|positive| if positive { 1.0 } else { -1.0 });
+    remember(world, "quadrant", &signs);
+}
+
+/// The curve fillet has its new radius and is in the quadrant in which it was made.
+///
+/// # Example
+/// `assert_same_quadrant(world);`
+pub(super) fn assert_same_quadrant(world: &BddWorld) {
+    assert_feature_scalar_cm(world, "CurveFilletQuad", "Radius", 0.8);
+    let before = recall(world, "quadrant");
+    let after = quadrant(world, "CurveFilletQuad");
+    let same = before
         .iter()
-        .any(|(_, max)| max.get(2).copied().unwrap_or(0.0) > 0.5);
-    let copy_flat = boxes.iter().any(|(min, max)| {
-        min.len() >= 3
-            && max.len() >= 3
-            && min[0] >= 19.0
-            && max[0] <= 31.0
-            && min[2].abs() < 1e-4
-            && max[2].abs() < 1e-4
-    });
-    assert!(
-        deformed && copy_flat,
-        "expected source deformed in Z and copy flat at x in [20,30], got {boxes:?}"
+        .zip(after)
+        .all(|(sign, positive)| (*sign > 0.0) == positive);
+    assert!(same, "expected the quadrant {before:?}, got {after:?}");
+}
+
+/// The round is one circular surface of 1 mm between the two sets, without a corner surface.
+///
+/// # Example
+/// `assert_edge_fillet(world);`
+pub(super) fn assert_edge_fillet(world: &BddWorld) {
+    assert_circular_sections(world, "RoundFillet1", MADE_SETS, 0.1);
+    let round = feature_body(world, "RoundFillet1");
+    assert_eq!(
+        round.faces, 3,
+        "expected two trimmed sets and one fillet surface: {round:?}"
     );
+}
+
+/// The blend curve is one span of degree 5.
+///
+/// # Example
+/// `assert_one_span_blend(world);`
+pub(super) fn assert_one_span_blend(world: &BddWorld) {
+    let name = "SurfBlendCurve5";
+    let shape = (edge_degree(world, name, 0), edge_spans(world, name, 0));
+    assert_eq!(shape, (5, 1), "{name}: expected degree 5 and one span");
+}
+
+/// The blend curve starts at the end of the straight reference curve, in its direction and
+/// without curvature, and ends at the free point that it was made with.
+///
+/// # Example
+/// `assert_snapped_blend_start(world);`
+pub(super) fn assert_snapped_blend_start(world: &BddWorld) {
+    let name = "BlendDeg7Uniform22";
+    let ends = edge_samples(world, name, 0, 2);
+    let joined = edge_samples(world, "BlendRefCurve22", 0, 2)[1];
+    assert!(
+        distance(ends[0], joined) <= SAME_POINT_CM,
+        "{name}: {ends:?}, not {joined:?}"
+    );
+    assert!(
+        distance(ends[1], [13.0, 2.5, 0.0]) <= SAME_POINT_CM,
+        "{name}: {ends:?}"
+    );
+    let start = eval_edge(world, name, 0, EDGE_EVAL_CURVATURE, vec![]).param_range[0];
+    let bend = eval_edge(world, name, 0, EDGE_EVAL_CURVATURE, vec![start]);
+    let (tangent, curvature) = (bend.tangents.unwrap_or_default(), bend.curvatures);
+    let slant = tangent[1].hypot(tangent[2]) / tangent[0].abs();
+    let curvature = curvature.unwrap_or_default()[0];
+    assert!(
+        slant <= 1e-3 && curvature.abs() <= 1e-3,
+        "{name}: expected G2 to a line along X, got {tangent:?} and {curvature} 1/cm"
+    );
+}
+
+/// The alignment to position moved only the CV row of the edge of P2, onto the edge of P1.
+///
+/// # Example
+/// `assert_only_edge_row_moved(world);`
+pub(super) fn assert_only_edge_row_moved(world: &BddWorld) {
+    let poles = surface_poles(world, "AlignP2ToP1");
+    let grid = |xs: &[f64]| -> Vec<Point3> {
+        let row = |x: &f64| [0.0, 5.0, 10.0].map(|y| [*x, y, 0.0]);
+        xs.iter().flat_map(row).collect()
+    };
+    let wanted = grid(&[10.0, 15.5, 20.5]);
+    let has = |cv: &Point3| poles.iter().any(|p| distance(*p, *cv) <= SAME_POINT_CM);
+    assert!(
+        poles.len() == wanted.len() && wanted.iter().all(has),
+        "expected the CVs {wanted:?}, got {poles:?}"
+    );
+    assert_eq!(feature_body(world, "AlignP2ToP1").faces, 1);
 }

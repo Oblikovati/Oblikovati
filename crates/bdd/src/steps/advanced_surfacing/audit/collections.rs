@@ -2,6 +2,7 @@
 //! Live wire RPC setup, actions, and verification for collection/group/layer audit steps (#4405).
 
 use super::super::assertions::{assert_bodies_finite, assert_feature_healthy, live_bodies};
+use super::super::geometry_probe::feature_body;
 use super::super::shared::{add_named_feature, ensure_part_doc, list_model_features};
 use crate::world::BddWorld;
 use oblikovati_api::{
@@ -9,12 +10,21 @@ use oblikovati_api::{
     types::Color,
     wire::{
         BodyCollectionInfo, BodyRangeBoxArgs, CollectionsCreateArgs, CollectionsDeleteArgs,
-        RenameFeatureArgs,
+        CollectionsRenameArgs, CollectionsSetPropertiesArgs, RenameFeatureArgs,
     },
 };
 use serde_json::json;
 
-fn add_flat_patch(world: &mut BddWorld, name: &str, x0: f64, x1: f64, y0: f64, y1: f64) {
+/// Add a flat surface at z = 0 over the ranges `x` and `y` in cm.
+///
+/// # Example
+/// `add_flat_patch(world, "HoodPanel1", [0.0, 10.0], [0.0, 10.0]);`
+pub(super) fn add_flat_patch(
+    world: &mut BddWorld,
+    name: &str,
+    [x0, x1]: [f64; 2],
+    [y0, y1]: [f64; 2],
+) {
     let xm = (x0 + x1) * 0.5;
     let ym = (y0 + y1) * 0.5;
     add_named_feature(
@@ -42,7 +52,72 @@ fn list_collections(world: &BddWorld) -> Vec<BodyCollectionInfo> {
         .unwrap_or_default()
 }
 
-fn create_collection(
+/// The collection `name`. A layer, a group and a selection set are collections.
+///
+/// # Example
+/// `let hood = find_collection(world, "hood");`
+pub(super) fn find_collection(world: &BddWorld, name: &str) -> BodyCollectionInfo {
+    let listed = list_collections(world);
+    let found = listed.iter().find(|c| c.name == name).cloned();
+    found.unwrap_or_else(|| panic!("expected collection {name:?} in {listed:?}"))
+}
+
+/// Show or hide the collection `name` through `collections.setProperties`.
+///
+/// # Example
+/// `set_collection_visible(world, "hood", false);`
+pub(super) fn set_collection_visible(world: &BddWorld, name: &str, visible: bool) {
+    let args = CollectionsSetPropertiesArgs {
+        id: find_collection(world, name).id,
+        visible: Some(Box::new(visible)),
+        ..Default::default()
+    };
+    let client = world.client().expect("wire client");
+    let reply = client.collections().set_properties(&args);
+    reply.unwrap_or_else(|e| panic!("collections.setProperties({args:?}): {e}"));
+}
+
+/// Rename the collection `old` to `new` through `collections.rename`.
+///
+/// # Example
+/// `rename_collection(world, "L1", "body");`
+pub(super) fn rename_collection(world: &BddWorld, old: &str, new: &str) {
+    let args = CollectionsRenameArgs {
+        id: find_collection(world, old).id,
+        name: new.to_owned(),
+    };
+    let client = world.client().expect("wire client");
+    let reply = client.collections().rename(&args);
+    reply.unwrap_or_else(|e| panic!("collections.rename({args:?}): {e}"));
+}
+
+/// Reference keys of the bodies that the `features` made, in the same order.
+///
+/// # Example
+/// `let keys = body_keys(world, &["k1", "k2"]);`
+pub(super) fn body_keys(world: &BddWorld, features: &[&str]) -> Vec<String> {
+    let key = |name: &&str| feature_body(world, name).key;
+    features.iter().map(key).collect()
+}
+
+/// Make one flat surface for each name, side by side, and put them in the collection `set`.
+///
+/// # Example
+/// `create_set_of_panels(world, "hood", &["HoodPanel1", "HoodPanel2"]);`
+pub(super) fn create_set_of_panels(world: &mut BddWorld, set: &str, panels: &[&str]) {
+    for (index, panel) in panels.iter().enumerate() {
+        let start = 15.0 * index as f64;
+        add_flat_patch(world, panel, [start, start + 10.0], [0.0, 10.0]);
+    }
+    let keys = body_keys(world, panels);
+    create_collection(world, set, None, Some(keys));
+}
+
+/// Add a collection of the bodies `body_keys`.
+///
+/// # Example
+/// `create_collection(world, "hood", None, Some(keys));`
+pub(super) fn create_collection(
     world: &mut BddWorld,
     name: &str,
     color: Option<Color>,
@@ -64,7 +139,11 @@ fn create_collection(
         .collection
 }
 
-fn rgb(r: u8, g: u8, b: u8) -> Color {
+/// An opaque colour.
+///
+/// # Example
+/// `let red = rgb(255, 0, 0);`
+pub(super) fn rgb(r: u8, g: u8, b: u8) -> Color {
     Color {
         r,
         g,
@@ -74,68 +153,29 @@ fn rgb(r: u8, g: u8, b: u8) -> Color {
     }
 }
 
-fn body_x_min(world: &BddWorld, body_key: &str) -> f64 {
-    let r = world
-        .client()
-        .expect("wire client")
-        .body()
-        .range_box(&BodyRangeBoxArgs {
-            body_key: body_key.to_owned(),
-            ..Default::default()
-        })
-        .expect("body.range_box");
-    r.min.and_then(|v| v.first().copied()).unwrap_or(f64::NAN)
-}
-
-/// Return true if the active document and step require a live `.opd` save/close/reopen round-trip.
-pub(super) fn needs_audit_roundtrip(world: &BddWorld, step: &str) -> bool {
-    let feats = list_model_features(world);
-    if step == "I save the document and reopen it" {
-        return feats.iter().any(|f| {
-            f.kind.to_ascii_lowercase().contains("freeform")
-                || matches!(
-                    f.name.as_str(),
-                    "BlendDeg7Uniform22"
-                        | "BlendDeg7Saved"
-                        | "BlendChord22"
-                        | "DupSourcePatch"
-                        | "UngroupSrf1"
-                )
-        }) || list_collections(world).iter().any(|c| {
-            matches!(
-                c.name.as_str(),
-                "LayerA"
-                    | "Folder1"
-                    | "FolderRef"
-                    | "FolderAB"
-                    | "FolderBAC"
-                    | "EmptyFolder23"
-                    | "InvisCol21"
-                    | "TmplCol21"
-                    | "RefLayerHidden"
-                    | "CanvasPlane22"
-                    | "HiddenCPlane23"
-                    | "TranslatedGroup22"
-                    | "InstancePair21"
-                    | "BlendPtsVis21"
-                    | "DevLocatorLabel22"
-            )
-        });
-    }
-    step == "I save the document, close it and open it again"
-        && feats.iter().any(|f| {
-            matches!(
-                f.name.as_str(),
-                "AuditKpLine20" | "AuditKpCircle10" | "AuditKpArc15"
-            )
-        })
+/// Lowest and highest corner in cm of the box around the body that `feature` made.
+///
+/// # Example
+/// `let [low, high] = body_box(world, "HoodPanel1");`
+pub(super) fn body_box(world: &BddWorld, feature: &str) -> [[f64; 3]; 2] {
+    let args = BodyRangeBoxArgs {
+        body_key: feature_body(world, feature).key,
+        ..Default::default()
+    };
+    let client = world.client().expect("wire client");
+    let range = client.body().range_box(&args);
+    let range = range.unwrap_or_else(|e| panic!("body.rangeBox({feature:?}): {e}"));
+    [range.min, range.max].map(|corner| {
+        let corner = corner.unwrap_or_default();
+        <[f64; 3]>::try_from(corner).unwrap_or_else(|c| panic!("{c:?}: expected 3 coordinates"))
+    })
 }
 
 /// Create 3 patches, group them in `UngroupedGroup`, then ungroup via `collections.delete` (`menu-edit-ungroup-23`).
 pub(super) fn create_ungrouped_three_surfaces(world: &mut BddWorld) {
-    add_flat_patch(world, "UngroupSrf1", 0.0, 10.0, 0.0, 10.0);
-    add_flat_patch(world, "UngroupSrf2", 12.0, 22.0, 0.0, 10.0);
-    add_flat_patch(world, "UngroupSrf3", 24.0, 34.0, 0.0, 10.0);
+    add_flat_patch(world, "UngroupSrf1", [0.0, 10.0], [0.0, 10.0]);
+    add_flat_patch(world, "UngroupSrf2", [12.0, 22.0], [0.0, 10.0]);
+    add_flat_patch(world, "UngroupSrf3", [24.0, 34.0], [0.0, 10.0]);
     let keys: Vec<String> = live_bodies(world).into_iter().map(|b| b.key).collect();
     assert_eq!(keys.len(), 3, "expected 3 live surface bodies");
     let group = create_collection(world, "UngroupedGroup", None, Some(keys));
@@ -162,115 +202,31 @@ pub(super) fn assert_three_surfaces_no_group(world: &BddWorld) {
     );
 }
 
-/// Create a patch at 90 deg CCW about Z around `(10, 0, 0)` inside `PivotGroup` (`menu-edit-ungroup-21`).
-pub(super) fn create_pivot_rotated_group(world: &mut BddWorld) {
-    add_flat_patch(world, "UngroupPivotSrf", 0.0, 10.0, -10.0, 0.0);
-    let keys: Vec<String> = live_bodies(world).into_iter().map(|b| b.key).collect();
-    assert_eq!(keys.len(), 1, "expected 1 live surface body");
-    create_collection(world, "PivotGroup", None, Some(keys));
-}
-
-/// Delete `PivotGroup` if present when ungrouping with Preserve Position Yes (`menu-edit-ungroup-21`).
-pub(crate) fn delete_pivot_group_if_present(world: &BddWorld) {
-    let cols = list_collections(world);
-    if let Some(group) = cols.into_iter().find(|c| c.name == "PivotGroup") {
-        world
-            .client()
-            .expect("wire client")
-            .collections()
-            .delete(&CollectionsDeleteArgs { id: group.id })
-            .expect("collections.delete(PivotGroup)");
-    }
-}
-
-/// Verify `UngroupPivotSrf` kept its exact world-space bounds after `PivotGroup` was deleted (`menu-edit-ungroup-21`).
-pub(super) fn assert_pivot_surface_world_position_preserved(world: &BddWorld) {
-    assert_feature_healthy(world, "UngroupPivotSrf");
-    let cols = list_collections(world);
-    assert!(
-        !cols.iter().any(|c| c.name == "PivotGroup"),
-        "expected PivotGroup deleted after ungroup, got {cols:?}"
-    );
-    let bodies = live_bodies(world);
-    assert_eq!(bodies.len(), 1, "expected 1 live body, got {bodies:?}");
-    let r = world
-        .client()
-        .expect("wire client")
-        .body()
-        .range_box(&BodyRangeBoxArgs {
-            body_key: bodies[0].key.clone(),
-            ..Default::default()
-        })
-        .expect("body.range_box");
-    let min = r.min.unwrap_or_default();
-    let max = r.max.unwrap_or_default();
-    assert!(
-        min.len() >= 3
-            && max.len() >= 3
-            && (min[0] - 0.0).abs() < 1e-3
-            && (max[0] - 10.0).abs() < 1e-3
-            && (min[1] - -10.0).abs() < 1e-3
-            && (max[1] - 0.0).abs() < 1e-3
-            && min[2].abs() < 1e-3
-            && max[2].abs() < 1e-3,
-        "expected world-space bounds [0..10, -10..0, 0..0], got min={min:?} max={max:?}"
-    );
-}
+/// Layers of `menu-edit-group-23`, each with the surface on it.
+const LAYERED_SURFACES: [(&str, &str); 2] = [("LayerA", "LayerSrfA"), ("LayerB", "LayerSrfB")];
 
 /// Create 2 patches on separate layers `LayerA` and `LayerB` (`menu-edit-group-23`).
 pub(super) fn create_two_surfaces_on_different_layers(world: &mut BddWorld) {
-    add_flat_patch(world, "LayerSrfA", 0.0, 10.0, 0.0, 10.0);
-    add_flat_patch(world, "LayerSrfB", 15.0, 25.0, 0.0, 10.0);
-    let bodies = live_bodies(world);
-    let key_a = bodies
-        .iter()
-        .find(|b| body_x_min(world, &b.key) < 5.0)
-        .expect("LayerSrfA body")
-        .key
-        .clone();
-    let key_b = bodies
-        .iter()
-        .find(|b| body_x_min(world, &b.key) > 10.0)
-        .expect("LayerSrfB body")
-        .key
-        .clone();
-    create_collection(world, "LayerA", None, Some(vec![key_a]));
-    create_collection(world, "LayerB", None, Some(vec![key_b]));
+    add_flat_patch(world, "LayerSrfA", [0.0, 10.0], [0.0, 10.0]);
+    add_flat_patch(world, "LayerSrfB", [15.0, 25.0], [0.0, 10.0]);
+    for (layer, surface) in LAYERED_SURFACES {
+        let keys = body_keys(world, &[surface]);
+        create_collection(world, layer, None, Some(keys));
+    }
 }
 
 /// Verify `LayerSrfA` is still on `LayerA` and `LayerSrfB` is still on `LayerB` (`menu-edit-group-23`).
 pub(super) fn assert_surfaces_kept_layers(world: &BddWorld) {
-    assert_feature_healthy(world, "LayerSrfA");
-    assert_feature_healthy(world, "LayerSrfB");
-    let bodies = live_bodies(world);
-    let key_a = bodies
-        .iter()
-        .find(|b| body_x_min(world, &b.key) < 5.0)
-        .expect("LayerSrfA body")
-        .key
-        .clone();
-    let key_b = bodies
-        .iter()
-        .find(|b| body_x_min(world, &b.key) > 10.0)
-        .expect("LayerSrfB body")
-        .key
-        .clone();
-    let cols = list_collections(world);
-    let la = cols
-        .iter()
-        .find(|c| c.name == "LayerA")
-        .expect("LayerA collection");
-    let lb = cols
-        .iter()
-        .find(|c| c.name == "LayerB")
-        .expect("LayerB collection");
-    assert_eq!(la.body_keys.as_deref(), Some(&[key_a][..]));
-    assert_eq!(lb.body_keys.as_deref(), Some(&[key_b][..]));
+    for (layer, surface) in LAYERED_SURFACES {
+        let found = find_collection(world, layer);
+        let keys = body_keys(world, &[surface]);
+        assert_eq!(found.body_keys, Some(keys), "{surface:?} on {layer:?}");
+    }
 }
 
 /// Create `SelSetSrf23` assigned to exclusive collection `"hood"` (`menu-edit-create-selection-set-23`).
 pub(super) fn create_exclusive_hood_set(world: &mut BddWorld) {
-    add_flat_patch(world, "SelSetSrf23", 0.0, 10.0, 0.0, 10.0);
+    add_flat_patch(world, "SelSetSrf23", [0.0, 10.0], [0.0, 10.0]);
     let key = live_bodies(world)
         .into_iter()
         .next()
@@ -313,7 +269,7 @@ pub(super) fn assert_surface_membership(world: &BddWorld, name: &str, expected: 
 
 /// Create surface `"panel"` inside collection `"hood"` (`menu-edit-create-selection-set-24`).
 pub(super) fn create_hood_with_panel(world: &mut BddWorld) {
-    add_flat_patch(world, "panel", 0.0, 10.0, 0.0, 10.0);
+    add_flat_patch(world, "panel", [0.0, 10.0], [0.0, 10.0]);
     let key = live_bodies(world)
         .into_iter()
         .next()
@@ -347,23 +303,6 @@ pub(super) fn assert_hood_contains_panel_lh(world: &BddWorld) {
         "expected old feature name 'panel' to be renamed"
     );
     assert_surface_membership(world, "hood", true);
-}
-
-/// Create `LayerA` with exact RGB `(200, 40, 10)` (`menu-layers-set-colors-21`).
-pub(super) fn create_layer_a_rgb_200_40_10(world: &mut BddWorld) {
-    create_collection(world, "LayerA", Some(rgb(200, 40, 10)), None);
-}
-
-/// Create `LayerA` with a colour and `LayerB` with no colour (`menu-layers-set-colors-22`).
-pub(super) fn create_layer_a_colored_layer_b_none(world: &mut BddWorld) {
-    create_collection(world, "LayerA", Some(rgb(200, 40, 10)), None);
-    create_collection(world, "LayerB", None, None);
-}
-
-/// Create `Folder1` with blue colour and `LayerA` with no colour (`menu-layers-set-colors-24`).
-pub(super) fn create_blue_folder_and_uncolored_layer_a(world: &mut BddWorld) {
-    create_collection(world, "Folder1", Some(rgb(0, 0, 255)), None);
-    create_collection(world, "LayerA", None, None);
 }
 
 /// Assert collection `name` has exact RGB `(r, g, b)` in live `collections.list`.

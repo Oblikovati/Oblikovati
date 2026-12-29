@@ -138,7 +138,6 @@ fn then_audit_group_5(world: &mut BddWorld, step: &Step) {
     Secondary shows Direction Perpendicular, Side Both and Number Per Side 4|\
     Sharpness is 3 and Bias is 0\\.5|\
     Show Wall is on and Auto Trim is on|\
-    Side 1 Continuity shows G2 Curvature and Side 2 Continuity shows G0 Position|\
     Side 1 Continuity, Side 2 Alignment, the flipped state of side 2, Planar and Lock Shape Controls show the values I set|\
     Side 1 Shape shows 2\\.0 and Side 2 Shape shows 0\\.5|\
     Specify shows Spacing, Spacing shows 20 mm, Start shows 0\\.1, End shows 0\\.9 and Scale shows 1\\.1|\
@@ -193,7 +192,6 @@ fn then_audit_group_7(world: &mut BddWorld, step: &Step) {
     a free curve in space lies on the patch below the original curve|\
     a passive CV that is farther along the hull moves by less than a nearer one|\
     a seam follows the shared edge across both surfaces|\
-    a selection set \"hood\" containing the same three surfaces exists|\
     a subdivision body is created from the region|\
     a text label that shows 1000 is displayed with the impact curve|\
     all four face the same side|\
@@ -202,7 +200,6 @@ fn then_audit_group_7(world: &mut BddWorld, step: &Step) {
     both input surfaces have the boundaries they had before the round|\
     both lines have the end points they had before the fillet|\
     both lines have the same end points as before|\
-    both surfaces are drawn|\
     both surfaces are listed together under the feature|\
     boundaries 2, 3 and 4 show G0 Position with Rebuild off|\
     boundary 1 shows G1 Tangent with Rebuild on\

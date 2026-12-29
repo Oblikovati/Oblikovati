@@ -16,10 +16,7 @@ use cucumber::{gherkin::Step, then};
     its visible region is the result of the first trim|\
     layer \"body\" has symmetry on and layer \"trim\" has symmetry off|\
     layer \"body\" has symmetry plane normal 0 1 0 and layer \"wheel\" has symmetry plane normal 1 0 0|\
-    layer \"body\" is hidden and layer \"trim\" is visible|\
-    layer A has its colour and layer B has no colour|\
     layer A has no colour|\
-    layer A has the colour red 200, green 40, blue 10|\
     layer A is Pickable, layer B is Reference and layer C is Inactive|\
     moving one of the points updates the displayed angle|\
     no Z sections are drawn|\
@@ -63,7 +60,6 @@ fn then_audit_group_21(world: &mut BddWorld, step: &Step) {
     the Alternatives pane lists \"Alt A\"|\
     the U direction of the result surface is still reversed|\
     the Variant Lister shows the group \"Review\" containing the variant \"Trim off\"|\
-    the Visible checkbox of \"hood\" is off|\
     the alignment definition records Alignment Type Directional with the vector option View|\
     the alignment definition records Alignment Type Directional with the vector option X|\
     the alignment definition records Alignment Type Directional with the vector option Z|\
@@ -121,7 +117,6 @@ fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
     the bulge is built on side A only|\
     the cage of the first body is hidden and the cage of the second body is visible|\
     the canvas plane has Opacity 0\\.5|\
-    the children of \"grp2\" are \"k1\" then \"k2\"|\
     the chordal length value is kept and the fillet is rebuilt from the tangent length|\
     the circle has a keypoint at its centre and at its start point|\
     the circle reports radius 10 mm, a sweep of 360 degrees and the same centre and plane|\
@@ -153,7 +148,6 @@ fn then_audit_group_24(world: &mut BddWorld, step: &Step) {
     the curve has the symmetry plane alignment in its history|\
     the curve is drawn as reference and is still templated|\
     the curve is listed as the path and the surface is listed as an intersecting surface|\
-    the curve is on layer \"body\"|\
     the curve is periodic with 12 spans and 12 different CVs\
     )$")]
 fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
@@ -176,7 +170,6 @@ fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
     the document option for rational primitives is on|\
     the duplicate is still an instance of the source|\
     the edge remains 1 mm from the plane|\
-    the editor lists the planes \"seat datum\" and \"roof datum\"|\
     the ellipse has keypoints at its centre, start and end|\
     the ellipse reports half axes 50 mm and 30 mm and the same centre and plane|\
     the expanded surface is unchanged|\
@@ -225,7 +218,6 @@ fn then_audit_group_27(world: &mut BddWorld, step: &Step) {
     the first point reports G3 and the last point reports G1|\
     the first profile shows Scale X 1, Scale Y 1 and Rotation 0 degrees|\
     the first surface differs from its shape before the alignment only in the edge CV row|\
-    the first surface is not drawn|\
     the fit feature lists those 18 triangles of the mesh as its region|\
     the fit feature refers to the mesh as its scan data|\
     the fitted surface has degree 3 in U and 1 in V with one span in each direction|\

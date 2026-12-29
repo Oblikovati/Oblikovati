@@ -8,10 +8,10 @@ use oblikovati_api::{
     json::JsonValue,
     types::BSplineCurveDef,
     wire::{
-        BodyEdgeEvaluateArgs, BodyEdgeEvaluateResult, BodyEdgeGeometryArgs, BodyInfo,
-        EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_POINT, EditFeatureArgs, FACE_EVAL_CLOSEST_POINT,
-        FACE_EVAL_NORMAL_AT_PARAM, FACE_EVAL_POINT_AT_PARAM, FaceEvaluateArgs, FaceEvaluateResult,
-        ScalarEdit,
+        BodyEdgeEvaluateArgs, BodyEdgeEvaluateResult, BodyEdgeGeometryArgs, BodyFaceGeometryArgs,
+        BodyInfo, EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_POINT, EditFeatureArgs,
+        FACE_EVAL_CLOSEST_POINT, FACE_EVAL_NORMAL_AT_PARAM, FACE_EVAL_POINT_AT_PARAM,
+        FaceEvaluateArgs, FaceEvaluateResult, ScalarEdit,
     },
 };
 use serde_json::Value;
@@ -185,6 +185,26 @@ pub(crate) fn nearest_on_edge(
         params: params.iter().map(|p| (p - start) / (end - start)).collect(),
         distances: gaps(&points(hit.points), targets),
     }
+}
+
+/// Control vertices in cm of the first face of the feature `name`.
+///
+/// # Example
+/// `let cvs = surface_poles(world, "Panel1");`
+pub(crate) fn surface_poles(world: &BddWorld, name: &str) -> Vec<Point3> {
+    let args = BodyFaceGeometryArgs {
+        body_key: feature_body(world, name).key,
+        face_key: face_key(world, name),
+        as_nurbs: true,
+        ..Default::default()
+    };
+    let client = world.client().expect("wire client");
+    let face = client.body().face_geometry(&args);
+    let face = face.unwrap_or_else(|e| panic!("body.faceGeometry({name:?}): {e}"));
+    let spline = face.surface.b_spline;
+    let spline = spline.unwrap_or_else(|| panic!("face of {name:?}: expected a B-spline surface"));
+    let poles = spline.poles.unwrap_or_default();
+    poles.iter().map(|pole| [pole.x, pole.y, pole.z]).collect()
 }
 
 fn eval_face(world: &BddWorld, name: &str, mode: &str, inputs: Vec<f64>) -> FaceEvaluateResult {
