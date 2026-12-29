@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A new placed sketch, and its identity, name, and geometry.
 use super::{DocumentSketchId, PlacedSketch, SketchDrafting, SketchLineStyle, SketchPlacement};
-use crate::sketch::{Sketch2D, SketchError};
+use crate::sketch::{Sketch2D, SketchEntityId, SketchError};
 use oblikovati_parameters::ParameterCollection;
 use oblikovati_solve::diagnostics::ConstraintStructure;
 
@@ -62,6 +62,23 @@ impl PlacedSketch {
             .map(|id| geometry.point(id).copied())
             .collect::<Result<Vec<_>, _>>()?;
         geometry.analyze_with_grounded_points(parameters, &anchors, rank_tolerance)
+    }
+
+    /// True when no entity of `entities` can move, because each one is a reference or fixed.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # fn show(sketch: &oblikovati_sketch::PlacedSketch) {
+    /// let refused = sketch.has_only_fixed_geometry(&[4, 7]);
+    /// # }
+    /// ```
+    pub fn has_only_fixed_geometry(&self, entities: &[u64]) -> bool {
+        let anchors = self.point_projections.iter().map(|it| it.anchor);
+        let projections = self.geometry_projections.iter();
+        let curves = projections.flat_map(|it| it.points.iter().copied().chain([it.entity]));
+        let references = anchors.chain(curves).collect();
+        let entities: Vec<_> = entities.iter().copied().map(SketchEntityId).collect();
+        self.geometry.has_only_fixed(&entities, &references)
     }
 
     fn unconstrained_anchor_ids(&self) -> Vec<crate::sketch::SketchEntityId> {

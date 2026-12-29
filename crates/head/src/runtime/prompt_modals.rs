@@ -336,6 +336,9 @@ fn noticed_dimension(refusal: &str) -> GuiNoticedDimension {
 
 pub(super) fn constraint_dialog_kind_for_error(message: &str) -> Option<GuiConstraintDialogKind> {
     let lower = message.to_ascii_lowercase();
+    if lower.contains("reference or fixed geometry") {
+        return Some(GuiConstraintDialogKind::FixedOrReference);
+    }
     if is_smooth_constraint_failure(&lower) || is_slot_creation_failure(&lower) {
         return Some(GuiConstraintDialogKind::FailedToCreate);
     }
