@@ -174,7 +174,7 @@ fn given_pinned_intersection_for_measure(world: &mut BddWorld) {
 #[when("its top face and cylindrical face are selected in Measure")]
 fn when_measure_intersection_faces(world: &mut BddWorld) {
     panel::open(world, "Inspect.Measure", "Measure");
-    solid_pick::click_face(world, 0, &panel::top_face(world));
+    solid_pick::click_face(world, 0, &panel::face_toward(world, [0.0, 0.0, 1.0]));
 }
 
 #[then("the top face area is 7.069 square mm")]

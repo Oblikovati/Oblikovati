@@ -59,8 +59,9 @@ fn when_start_extrude_with_profile(world: &mut BddWorld) {
 #[when("the user chooses the offset-from-reference termination and selects the cylinder base face")]
 fn when_choose_offset_from_surface_and_pick_base(world: &mut BddWorld) {
     change_boolean(world, "Join");
-    panel::choose(world, DIRECTION, "Flipped");
     panel::choose(world, "Extent", "Offset From Face");
+    // A new extent finds the direction again, thus the direction comes after it.
+    panel::choose(world, DIRECTION, "Flipped");
     let base = panel::face_toward(world, [0.0, 0.0, -1.0]);
     pick_face(world, "End Face", &base);
 }
@@ -70,6 +71,8 @@ fn when_enter_offset_55mm(world: &mut BddWorld) {
     panel::enter(world, "Offset", "55 mm");
     // The offset goes back to the sketch until the user reverses it.
     panel::press(world, "Reverse Offset", "check box");
+    expect::widget_checked(world, &["Reverse Offset"], true);
+    panel::choice_is(world, DIRECTION, "Flipped");
 }
 
 #[then(

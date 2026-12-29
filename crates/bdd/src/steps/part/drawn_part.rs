@@ -4,7 +4,7 @@
 
 use super::{
     patterns_work_group::{
-        ops::{add_work_plane, face_keys},
+        ops::face_keys,
         pattern_extended::{add_rect, create_sketch},
     },
     shared::add_feature_wire,
@@ -12,7 +12,7 @@ use super::{
 use crate::{mm_point, world::BddWorld};
 use oblikovati_api::wire::{
     AddConstraintArgs, AddSketchEntityArgs, BodyFaceGeometryArgs, CreateSketchArgs,
-    CreateWorkPlaneArgs, ProfileInfo, SketchArgs, SketchInfo,
+    CreateWorkPlaneArgs, ProfileInfo, SetWorkFeatureVisibleArgs, SketchArgs, SketchInfo,
 };
 use serde_json::{Value, json};
 
@@ -57,13 +57,22 @@ pub(super) fn sketch_on(world: &BddWorld, origin: [f64; 3], x: [f64; 3], y: [f64
         y_axis: Some(y.to_vec()),
         ..Default::default()
     };
+    let client = world.client().expect("wire client");
+    let plane = client.work_planes().create(&plane);
+    let plane = plane.expect("workPlanes.create");
     let args = CreateSketchArgs {
-        work_plane_index: Some(Box::new(add_work_plane(world, &plane))),
+        work_plane_index: Some(Box::new(plane.index)),
         ..Default::default()
     };
-    let client = world.client().expect("wire client");
     let made = client.sketch().create(&args);
     let made = made.expect("sketch.create on a work plane");
+    // A visible plane is in front of the faces behind it, and it would get the clicks for them.
+    let hidden = SetWorkFeatureVisibleArgs {
+        ref_: plane.ref_,
+        visible: false,
+    };
+    let reply = client.work_features().set_visible(&hidden);
+    reply.expect("workFeatures.setVisible");
     left(world, made.sketch_index)
 }
 

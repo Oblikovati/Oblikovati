@@ -126,7 +126,6 @@ fn cut_hexagon_beyond_cone(world: &mut BddWorld) {
         "extent": "offset-from-surface",
         "toFace": cone,
         "offset": format!("{OFFSET_MM} mm"),
-        "reverseOffset": true,
         "operation": "cut",
         "direction": "negative",
     });
@@ -151,8 +150,13 @@ fn when_cut_hexagon_pocket_offset_from_cone(world: &mut BddWorld) {
 #[then("the pocket floor lies 3 mm beyond the cone apex")]
 fn then_assert_pocket_floor_beyond_cone_apex(world: &mut BddWorld) {
     all_healthy(world);
-    let floor = cone_face(world);
-    let [low, _] = solid_pick::face_heights(world, 0, &floor);
+    // The pocket is narrower than the dimple, thus a ring of the first cone stays around it.
+    let cones = faces_of_kind(world, 0, "cone");
+    assert_eq!(cones.len(), 2, "the floor and the rest of the dimple");
+    let heights = cones
+        .iter()
+        .map(|key| solid_pick::face_heights(world, 0, key));
+    let low = heights.map(|[low, _]| low).fold(f64::MAX, f64::min);
     let along_axis = OFFSET_MM / TAPER_DEG.to_radians().sin();
     let expected = apex_depth(DIMPLE_MM) + along_axis;
     let depth = LENGTH_MM - low * 10.0;

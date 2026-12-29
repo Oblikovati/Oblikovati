@@ -170,7 +170,8 @@ fn given_solid_cylindrical_outer_face(world: &mut BddWorld) {
     extrude(world, round, json!({ "distance": "20 mm" }));
     let profile = sketch_on(world, [FAR_CM * 10.0, 0.0, 10.0], Z, Y);
     let [wide, high] = HALF_PROFILE_CM.map(|size| size * 10.0);
-    rectangle(world, profile, [-wide, -high, wide, high]);
+    // The first axis of the sketch is the axis of the cylinder.
+    rectangle(world, profile, [-high, -wide, high, wide]);
     world.sketch.active_sketch_index = Some(profile);
     keep_volume(world);
 }
