@@ -92,5 +92,5 @@ fn new_curve_at_endpoint_ready(world: &mut BddWorld) {
 
 #[then("a visible corner and differently directed handles remain at the join")]
 fn visible_corner_at_join(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    spline_end_drag::has_corner(world);
 }

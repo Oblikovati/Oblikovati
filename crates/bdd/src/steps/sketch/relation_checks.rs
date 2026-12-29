@@ -3,10 +3,12 @@
 
 use super::{
     pick::{self, Side, Target},
+    shared::active_sketch_index,
     shared_asserts::{active_sketch_entities, distance, entity_points_cm},
     trace,
 };
 use crate::{steps::expect, wait::wait_for, world::BddWorld};
+use oblikovati_api::wire::SketchArgs;
 use std::time::Duration;
 
 type Place = [f64; 2];
@@ -203,6 +205,20 @@ pub(super) fn has_construction_and_reference(world: &BddWorld) {
         rows.iter().any(|row| row.reference),
     ];
     assert_eq!(kinds, [true; 2], "construction and projected geometry");
+}
+
+/// No relation or dimension of the sketch is redundant, thus no geometry is over-constrained.
+///
+/// # Example
+/// `relation_checks::has_no_redundant_relation(world)`
+pub(super) fn has_no_redundant_relation(world: &BddWorld) {
+    let sketch_index = active_sketch_index(world);
+    let client = world.client().expect("wire client");
+    let status = client
+        .sketch()
+        .constraint_status(&SketchArgs { sketch_index });
+    let status = status.expect("sketch.constraintStatus");
+    assert_eq!(status.redundant, 0, "redundant relations of the sketch");
 }
 
 /// Two free points are symmetric about a line of the sketch.
