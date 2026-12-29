@@ -83,7 +83,7 @@ impl FolderBrowser {
                     | imgui::WindowFlags::NO_SCROLL_WITH_MOUSE,
             )
             .build(|| {
-                if details_heading(ui) {
+                if details_heading(ui, self.size_order_descending) {
                     self.toggle_size_order();
                 }
             });

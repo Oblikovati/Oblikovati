@@ -212,6 +212,22 @@ pub(super) fn click_apply(world: &mut BddWorld) {
 #[then("the editor remains open")]
 #[then("the Table editor remains open")]
 fn editor_remains_open(world: &mut BddWorld) {
+    if !crate::steps::assembly::shared_dialog::active_document_is_drawing(world) {
+        crate::steps::shell::live_controls::eventually("editor remains open", || {
+            let nodes = crate::steps::shell::live_controls::nodes(world);
+            let open = nodes.iter().any(|node| {
+                node.role == "dialog"
+                    && (node.name.starts_with("Material Editor")
+                        || node.name.starts_with("Appearance Editor"))
+            });
+            if open {
+                Ok(())
+            } else {
+                Err("expected Material Editor or Appearance Editor to remain open".to_owned())
+            }
+        });
+        return;
+    }
     let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
 }
 

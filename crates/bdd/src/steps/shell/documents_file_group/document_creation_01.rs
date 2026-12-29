@@ -77,7 +77,7 @@ fn chooser_details_click_size(world: &mut BddWorld) {
         let nodes = crate::steps::shell::live_controls::nodes(world);
         nodes
             .into_iter()
-            .find(|n| matches!(n.name.as_str(), "Size" | "Size ^" | "Size v"))
+            .rfind(|n| matches!(n.name.as_str(), "Size" | "Size ^" | "Size v"))
             .ok_or_else(|| "Size column header not found in chooser details view".to_owned())
     });
     crate::steps::shell::live_controls::click_node(world, &header);

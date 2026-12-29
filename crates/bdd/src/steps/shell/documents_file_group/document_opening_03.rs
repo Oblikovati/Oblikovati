@@ -70,8 +70,21 @@ fn lists_published_sort_sizes(world: &mut BddWorld) {
     }
     world.shell.staged_document_path = Some(dir.clone());
     ops::navigate_dialog_folder(world, "Look in", &dir);
-    // First click on Size sorts descending; then select OpenSortLarge.opd.
-    ops::click_control(world, "Size");
+    // Ensure decreasing size sort ("Size v"), then select OpenSortLarge.opd.
+    let click_size = |world: &mut BddWorld| {
+        let header = crate::steps::shell::live_controls::eventually("Size column header", || {
+            let nodes = crate::steps::shell::live_controls::nodes(world);
+            nodes
+                .into_iter()
+                .rfind(|n| matches!(n.name.as_str(), "Size" | "Size ^" | "Size v"))
+                .ok_or_else(|| "Size column header not found".to_owned())
+        });
+        crate::steps::shell::live_controls::click_node(world, &header);
+    };
+    if crate::steps::shell::live_controls::control(world, "button", "Size v").is_err() {
+        click_size(world);
+    }
+    crate::steps::shell::live_controls::await_control(world, "button", "Size v");
     crate::steps::shell::live_controls::click(world, "list item", "OpenSortLarge.opd");
 }
 
