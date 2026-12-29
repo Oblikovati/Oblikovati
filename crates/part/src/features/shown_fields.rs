@@ -68,6 +68,8 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
 fn modify_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
     match command {
         "Modify.MoveBodies" => move_shows(field, shown),
+        // A selected axis has its own place, thus the coordinate system has no effect.
+        "Modify.DirectEdit" => field != "coordinate" || missing_selection("axis", shown.0),
         "Modify.Sculpt" => field != "solid" || shown.choice("operation", "Fill") != NEW_SOLID,
         "Modify.Thread" => !matches!(field, "length" | "offset") || shown.is_off("full_length"),
         "Pattern.SketchDriven" => {

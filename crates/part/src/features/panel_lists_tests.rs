@@ -292,6 +292,86 @@ fn partial_chamfer_driven_dimension_roundtrips_through_panel_edit() {
 }
 
 #[test]
+fn a_single_edge_chain_takes_only_the_selected_edges() {
+    let mut part = box_part();
+    let corner = long_edge(&mut part);
+    part.panel(
+        Kind::Fillet,
+        &[("edges", selected([&corner])), ("radius", typed("2 mm"))],
+    );
+    let ends = part.edges();
+    // The edge that the round makes shorter, thus the one that continues in its arc.
+    let top =
+        |at: &[f64; 3]| (at[2] - 2.0).abs() < 1e-9 && (0.05..0.2).contains(&(at[1] - 0.5).abs());
+    let (straight, _) = ends.into_iter().find(|(_, at)| top(at)).unwrap();
+    let before = part.clone_of();
+    let edges_of = |chain: &str| {
+        let mut part = before.clone_of();
+        let values = [
+            ("edges", selected([&straight])),
+            ("distance", typed("1 mm")),
+            ("edge_chain", chosen(chain)),
+        ];
+        part.panel(Kind::Chamfer, &values);
+        let PartFeatureDefinition::Chamfer(chamfer) = part.last() else {
+            panic!("{:?}", part.last());
+        };
+        chamfer.recipe().edges.len()
+    };
+    assert_eq!(edges_of("Single"), 1);
+    assert_eq!(edges_of("Tangent"), 3);
+}
+
+/// Three chamfers of 1 mm at one corner of the box: the flat corner takes away more than the
+/// point where the three planes meet.
+#[test]
+fn a_corner_of_three_chamfers_has_a_setback_and_refuses_to_be_without_it() {
+    let mut part = box_part();
+    let at = |middle: &[f64; 3]| {
+        let own = |axis: usize, end: f64| (middle[axis] - end).abs() < 1e-9;
+        [own(0, 2.0), own(1, 1.0), own(2, 2.0)]
+            .iter()
+            .filter(|it| **it)
+            .count()
+            == 2
+    };
+    let edges = part.edges();
+    let edges: Vec<_> = edges.into_iter().filter(|(_, middle)| at(middle)).collect();
+    let [first, second, third] = &edges[..] else {
+        panic!("{edges:?}");
+    };
+    let mut values = vec![
+        ("edges", selected([&first.0, &second.0, &third.0])),
+        ("distance", typed("1 mm")),
+        ("setback", chosen("No Setback")),
+    ];
+    part.assert_panel_refused(Kind::Chamfer, &values, "setbackSecond");
+    values.pop();
+    part.panel(Kind::Chamfer, &values);
+    let distance = 0.1_f64;
+    // The bevels alone, less the volume that they have in common.
+    let sharp = distance.powi(2) / 2.0 * 4.0 - distance.powi(3) * (1.0 - 1.0 / 4.0);
+    // The pyramid between the three planes and the flat corner.
+    let setback = distance.powi(3) / 12.0;
+    part.assert_volume(2.0 - sharp - setback);
+
+    // A file from before the refusal can have the option. It opens and keeps its body.
+    let feature = part.doc.features().features().last().unwrap();
+    let (id, PartFeatureDefinition::Chamfer(made)) = (feature.id(), feature.definition()) else {
+        panic!("{:?}", feature.definition());
+    };
+    let mut recipe = made.recipe();
+    recipe.version = 2;
+    recipe.options.setback_second = true;
+    let text = serde_json::to_string(&recipe).unwrap();
+    let recipe = serde_json::from_str(&text).unwrap();
+    let old = crate::feature::chamfer::ChamferDefinition::from_recipe(&recipe).unwrap();
+    let old = PartFeatureDefinition::Chamfer(Box::new(old));
+    part.doc.replace_feature(id, old).unwrap();
+    part.assert_volume(2.0 - sharp - setback);
+}
+
+#[test]
 fn chamfer_panel_retains_edge_chain_and_setback_choices() {
     let mut part = box_part();
     let values = [

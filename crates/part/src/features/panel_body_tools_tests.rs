@@ -86,6 +86,64 @@ fn direct_edit_refuses_inputs_that_it_cannot_use() {
     part.assert_panel_refused(Kind::DirectEdit, &[], "target");
 }
 
+/// Without a selected axis the body turns about Z: at its center in the local system, and at the
+/// origin of the part in the world system.
+#[test]
+fn a_direct_edit_turns_about_the_origin_of_its_coordinate_system() {
+    let turn = |system| {
+        [
+            ("target", selected([BOX])),
+            ("mode", chosen("Rotate")),
+            ("angle", typed("90 deg")),
+            ("coordinate", chosen(system)),
+        ]
+    };
+    let mut part = box_part();
+    part.panel(Kind::DirectEdit, &turn("Local"));
+    part.face([2.0, 0.5, 1.0], [1.0, 0.0, 0.0]);
+    let mut part = box_part();
+    part.panel(Kind::DirectEdit, &turn("World"));
+    part.face([-0.5, 2.0, 1.0], [0.0, 1.0, 0.0]);
+}
+
+/// `local` had no effect before, thus a recipe that has it keeps its axis in the part.
+#[test]
+fn an_older_local_rotation_keeps_its_place() {
+    let mut part = box_part();
+    let turn = [
+        ("target", selected([BOX])),
+        ("mode", chosen("Rotate")),
+        ("angle", typed("90 deg")),
+        ("coordinate", chosen("World")),
+    ];
+    part.panel(Kind::DirectEdit, &turn);
+    let Definition::DirectEdit(made) = part.last() else {
+        panic!("{:?}", part.last());
+    };
+    let text = serde_json::to_string(&made.recipe()).unwrap();
+    let text = text.replace("\"World\"", "\"Local\"");
+    assert!(text.contains("\"Local\""), "{text}");
+    let recipe = serde_json::from_str(&text).unwrap();
+    let old = crate::feature::direct_edit::DirectEditDefinition::from_recipe(recipe).unwrap();
+    let id = part.doc.features().features().last().unwrap().id();
+    part.doc
+        .replace_feature(id, Definition::DirectEdit(Box::new(old)))
+        .unwrap();
+    part.face([-0.5, 2.0, 1.0], [0.0, 1.0, 0.0]);
+}
+
+#[test]
+fn direct_edit_refuses_a_snap_reference_with_its_name() {
+    let mut part = box_part();
+    let side = part.face([2.0, 0.5, 1.0], [1.0, 0.0, 0.0]);
+    let turn = [
+        ("target", selected([BOX])),
+        ("mode", chosen("Rotate")),
+        ("snap_parallel", selected([&side])),
+    ];
+    part.assert_panel_refused(Kind::DirectEdit, &turn, "enter the angle");
+}
+
 #[test]
 fn direct_edit_size_offsets_selected_face() {
     let mut part = box_part();
