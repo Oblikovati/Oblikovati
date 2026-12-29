@@ -6,6 +6,8 @@ mod browser;
 mod creation_menu;
 mod editor;
 mod form;
+mod material_editor;
+mod material_editor_tabs;
 mod number;
 mod number_field;
 mod picture;
@@ -25,11 +27,12 @@ use crate::dockable_lifecycle::DockRegistry;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 
-/// The widget state of the three windows and of their questions.
+/// The widget state of the appearance/material windows and of their questions.
 #[derive(Default)]
 pub(crate) struct AppearanceUi {
     browser: browser::AppearanceBrowserUi,
     editor: editor::AppearanceEditorUi,
+    material_editor: material_editor::MaterialEditorUi,
     texture: texture::TextureEditorUi,
     chooser: picture_chooser::PictureChooser,
     question: question::SaveQuestion,
@@ -39,6 +42,7 @@ impl AppearanceUi {
     pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
         self.browser.register_dockable(registry)?;
         self.editor.register_dockable(registry)?;
+        self.material_editor.register_dockable(registry)?;
         self.texture.register_dockable(registry)
     }
 
@@ -48,6 +52,7 @@ impl AppearanceUi {
         let browser = windows.and_then(|windows| windows.browser.as_ref());
         self.browser.set_open(browser.is_some());
         self.editor.set_open(editor.is_some());
+        self.material_editor.sync_dock_open();
         let texture = editor.and_then(|editor| editor.texture.as_ref());
         self.texture.set_open(texture.is_some());
     }
@@ -66,7 +71,9 @@ impl AppearanceUi {
         self.draw_windows(ui, windows, has_sel, &mut asked);
         let wants = windows.editor.as_ref().is_some_and(|it| it.wants_picture);
         self.chooser.draw(ui, wants, &mut asked);
-        self.question.draw(ui, &windows.question, &mut asked);
+        if !self.material_editor.has_save_prompt() {
+            self.question.draw(ui, &windows.question, &mut asked);
+        }
         actions.extend(asked.into_iter().map(GuiShellAction::Appearance));
     }
 
@@ -77,15 +84,29 @@ impl AppearanceUi {
         has_selection: bool,
         asked: &mut Vec<crate::GuiAppearanceAction>,
     ) {
-        if let Some(browser) = &windows.browser {
-            self.browser
-                .draw(ui, windows, browser, has_selection, asked);
-        }
+        self.draw_browser(ui, windows, has_selection, asked);
         if let Some(editor) = &windows.editor {
             self.editor.draw(ui, windows, editor, asked);
             if let Some(texture) = &editor.texture {
                 self.texture.draw(ui, texture, asked);
             }
+        }
+        self.material_editor.draw(ui);
+    }
+
+    fn draw_browser(
+        &mut self,
+        ui: &Ui,
+        windows: &crate::GuiAppearanceWindows,
+        has_selection: bool,
+        asked: &mut Vec<crate::GuiAppearanceAction>,
+    ) {
+        if let Some(browser) = &windows.browser
+            && let Some((id, name)) = self
+                .browser
+                .draw(ui, windows, browser, has_selection, asked)
+        {
+            self.material_editor.open(&id, &name);
         }
     }
 }

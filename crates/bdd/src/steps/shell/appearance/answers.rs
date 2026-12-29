@@ -60,8 +60,9 @@ fn changes_wait(world: &mut BddWorld) {
 #[when("I choose Apply")]
 #[when("I choose Apply in the Appearance Editor")]
 fn choose_apply(world: &mut BddWorld) {
+    let editor = windows::active_editor(world);
     world.shell.appearance.edited = Some(windows::edited_name(world));
-    windows::press(world, EDITOR, "Apply");
+    windows::press(world, editor, "Apply");
 }
 
 #[when("I dismiss the menu and click Apply")]

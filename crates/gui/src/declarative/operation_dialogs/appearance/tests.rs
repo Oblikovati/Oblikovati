@@ -88,3 +88,71 @@ fn browser_category_tree_deduplicates_and_filters_rows() {
     assert_eq!(matching_category(&rows, "", "Aluminum").len(), 1);
     assert_eq!(matching_category(&rows, "brass", "Aluminum").len(), 0);
 }
+
+#[test]
+fn material_editor_tracks_dirty_state_and_renders_all_tabs() {
+    use super::material_editor::{MaterialEditorUi, MaterialTab, PhysicalBehavior};
+
+    let mut editor = MaterialEditorUi::default();
+    assert!(!editor.is_open());
+    editor.open("generic", "Generic");
+    assert!(editor.is_open());
+    assert!(!editor.is_dirty());
+
+    let mut ctx = crate::test_context::create();
+    ctx.set_ini_filename(None);
+    ctx.io_mut().display_size = [1280., 720.];
+    ctx.fonts().build_rgba32_texture();
+
+    for tab in MaterialTab::ALL {
+        editor.tab = tab;
+        let guard = crate::accessibility::begin_frame_capture();
+        let ui = ctx.frame();
+        editor.draw(ui);
+        ctx.render();
+        let widgets = crate::accessibility::finish_frame_capture(guard, [1.0, 1.0]);
+        assert!(
+            widgets.iter().any(|w| w.label == tab.label()),
+            "expected tab {:?} in widgets",
+            tab.label()
+        );
+    }
+
+    if let Some(draft) = editor.draft.as_mut() {
+        draft.comments = "Fixture comment".to_owned();
+        draft.physical.behavior = PhysicalBehavior::Orthotropic;
+    }
+    assert!(editor.is_dirty());
+
+    editor.tab = MaterialTab::Identity;
+    let guard = crate::accessibility::begin_frame_capture();
+    let ui = ctx.frame();
+    editor.draw(ui);
+    ctx.render();
+    let widgets = crate::accessibility::finish_frame_capture(guard, [1.0, 1.0]);
+    for expected in ["Name", "Comments", "Keywords", "OK", "Cancel", "Apply"] {
+        assert!(
+            widgets.iter().any(|w| w.label == expected),
+            "expected Identity widget {expected:?} in {:?}",
+            widgets.iter().map(|w| &w.label).collect::<Vec<_>>()
+        );
+    }
+
+    editor.tab = MaterialTab::Physical;
+    let guard = crate::accessibility::begin_frame_capture();
+    let ui = ctx.frame();
+    editor.draw(ui);
+    ctx.render();
+    let widgets = crate::accessibility::finish_frame_capture(guard, [1.0, 1.0]);
+    for expected in [
+        "Thermal Conductivity X",
+        "Thermal Conductivity Y",
+        "Thermal Expansion Z",
+        "OK",
+    ] {
+        assert!(
+            widgets.iter().any(|w| w.label == expected),
+            "expected Physical widget {expected:?}"
+        );
+    }
+}

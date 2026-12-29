@@ -21,7 +21,7 @@ type Field<Number> = (
     fn(&mut SketchSettings) -> &mut Number,
 );
 
-const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 7] = [
+const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 8] = [
     ("grid_visible", "Show Grid", |options| {
         &mut options.grid_visible
     }),
@@ -41,6 +41,11 @@ const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 7] = [
         "create_dimensions",
         "Create Dimensions From Typed Sizes",
         |options| &mut options.create_dimensions_on_value_input,
+    ),
+    (
+        "auto_scale_on_initial_dimension",
+        "Auto scale sketch geometries on initial dimension",
+        |options| &mut options.auto_scale_on_initial_dimension,
     ),
     (
         "constraints_of_selection",

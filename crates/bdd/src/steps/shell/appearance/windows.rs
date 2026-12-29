@@ -13,6 +13,7 @@ use crate::{
 
 pub(super) const BROWSER: &str = "Appearance Browser";
 pub(super) const EDITOR: &str = "Appearance Editor";
+pub(crate) const MATERIAL_EDITOR: &str = "Material Editor";
 pub(super) const TEXTURE: &str = "Texture Editor";
 pub(crate) const CHOOSER: &str = "Select Image File";
 pub(super) const QUESTION: &str = "Save Edits";
@@ -131,10 +132,19 @@ fn choose_new(world: &mut BddWorld, kind: &str) {
     world.shell.appearance.edited = Some(format!("Default {kind}"));
 }
 
+pub(super) fn active_editor(world: &BddWorld) -> &'static str {
+    if window(world, MATERIAL_EDITOR).is_some() {
+        MATERIAL_EDITOR
+    } else {
+        EDITOR
+    }
+}
+
 pub(super) fn answer_is_enabled(world: &BddWorld, enabled: bool) {
+    let editor = active_editor(world);
     eventually("OK and Apply", || {
         for name in ["OK", "Apply"] {
-            let node = control(world, EDITOR, "button", name);
+            let node = control(world, editor, "button", name);
             if node.enabled != enabled {
                 return Err(format!("{name}: expected enabled = {enabled}"));
             }
@@ -145,9 +155,10 @@ pub(super) fn answer_is_enabled(world: &BddWorld, enabled: bool) {
 
 /// The name in the title bar of the editor.
 pub(super) fn edited_name(world: &BddWorld) -> String {
-    let title = await_window(world, EDITOR).name;
+    let editor = active_editor(world);
+    let title = await_window(world, editor).name;
     let name = title.split_once(": ").map(|(_, name)| name.to_owned());
-    name.unwrap_or_else(|| panic!("title {title:?}: expected \"{EDITOR}: name\""))
+    name.unwrap_or_else(|| panic!("title {title:?}: expected \"{editor}: name\""))
 }
 
 /// The row of the browser that the user sees.

@@ -3,27 +3,12 @@
 //! [`crate::steps::shell::shared`].
 
 pub(crate) use crate::steps::shell::shared::{
-    assert_a11y_active, assert_a11y_contains, assert_ribbon_populated, capture_viewport_frame,
-    click_control, ensure_live_part, open_fixture_live as open_fixture, right_click_control,
-    tap_live_key, type_live_text,
+    assert_a11y_contains, assert_ribbon_populated, capture_viewport_frame, click_control,
+    ensure_live_part, open_fixture_live as open_fixture, right_click_control, tap_live_key,
+    type_live_text,
 };
 use crate::{a11y::collect_accessible_text, world::BddWorld};
-use oblikovati_api::{
-    json::EmptyObject,
-    wire::{BodyPhysicalPropertiesArgs, ExecuteCommandArgs},
-};
-
-pub(crate) fn open_panel(world: &mut BddWorld, command_id: &str) {
-    ensure_live_part(world);
-    world
-        .client()
-        .expect("wire client")
-        .commands()
-        .execute(&ExecuteCommandArgs {
-            id: command_id.to_owned(),
-        })
-        .expect("commands.execute should open shell panel");
-}
+use oblikovati_api::{json::EmptyObject, wire::BodyPhysicalPropertiesArgs};
 
 pub(crate) fn assert_appearances_listed(world: &BddWorld) {
     let result = world
