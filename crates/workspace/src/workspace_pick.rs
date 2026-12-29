@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pick what the active Part shows under a view line.
 
-use crate::{DocumentFiles, Workspace, WorkspaceError, workspace_component_pick::ViewSight};
+use crate::{
+    DocumentFiles, Workspace, WorkspaceError, workspace_component_pick::ViewSight,
+    workspace_reference_layers::pickable_part,
+};
 use oblikovati_api::wire::ViewportPickedEvent;
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::DocumentId;
@@ -15,7 +18,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// An Assembly gives the face of a component: the point and the normal are in the frame of the
     /// assembly, the UV stays that of the face, and each key names the component first, as in
-    /// `occurrence/2/face:<key>` (#4378).
+    /// `occurrence/2/face:<key>` (#4378). A body on a reference layer is not picked (#4430).
     ///
     /// # Example
     /// ```
@@ -34,7 +37,7 @@ impl<F: DocumentFiles> Workspace<F> {
         }
         let id = self.active_part("a Part or an Assembly")?;
         let (evaluated, part) = self.part_with_result(id)?;
-        Ok(evaluated.pick_surface(part, line, spans)?)
+        Ok(evaluated.pick_surface(&pickable_part(part), line, spans)?)
     }
 
     /// Return the item of `kind` that the active Part shows at the cursor, in the text that a
@@ -103,7 +106,7 @@ impl<F: DocumentFiles> Workspace<F> {
         }
         let id = self.picked_part()?;
         let (evaluated, part) = self.part_with_result(id)?;
-        Ok(evaluated.pick_item(part, kind, line, spans, aperture)?)
+        Ok(evaluated.pick_item(&pickable_part(part), kind, line, spans, aperture)?)
     }
 
     /// Return the item of `kind` at the cursor for a 3D sketch tool, and the position where the

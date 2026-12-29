@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Part feature, datum, B-Rep, work-surface, and body wire routing for [`crate::WorkspaceHost`].
 
-use super::{decode_wire_arguments, encode_wire_reply, mass_properties};
+use super::{
+    decode_wire_arguments, encode_wire_reply, mass_properties,
+    reference_layer_selection::deselect_reference_bodies,
+};
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::DocumentId;
@@ -204,6 +207,9 @@ pub(super) fn dispatch_prepared(
     if is_mutating_part_method(method) {
         commit_part_candidate(ws, id, method, candidate)?;
     }
+    if LAYER_CONTENT_METHODS.contains(&method) {
+        deselect_reference_bodies(ws, id);
+    }
     Ok(reply.into_bytes())
 }
 
@@ -295,6 +301,13 @@ const MUTATING_PART_METHODS: &[&str] = &[
     METHOD_COLLECTIONS_SET_PROPERTIES,
     METHOD_SKETCH_PROJECT_CUT_EDGES,
     METHOD_SKETCH_SET_COORDINATE_FRAME,
+];
+
+/// These put a body on a reference layer.
+const LAYER_CONTENT_METHODS: [&str; 3] = [
+    METHOD_COLLECTIONS_CREATE,
+    METHOD_COLLECTIONS_ASSIGN_BODIES,
+    METHOD_COLLECTIONS_SET_PROPERTIES,
 ];
 
 fn is_mutating_part_method(method: &str) -> bool {
