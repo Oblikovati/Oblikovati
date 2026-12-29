@@ -179,7 +179,17 @@ fn additional_occurrences_in_preview(world: &mut BddWorld) {
 
 #[when("the user accepts and reopens the pattern")]
 fn accept_and_reopen_pattern(world: &mut BddWorld) {
-    PANEL.accept_and_reopen(world, PATTERN);
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let is_sketch_driven = nodes
+        .iter()
+        .any(|n| n.name == "Sketch Driven Pattern" || n.name == "Edit Sketch Driven Pattern");
+    if is_sketch_driven {
+        panel::accept(world, "Sketch Driven Pattern");
+        panel::healthy(world, "Sketch Driven Pattern1");
+        panel::reopen(world, "Sketch Driven Pattern1", "Sketch Driven Pattern");
+    } else {
+        PANEL.accept_and_reopen(world, PATTERN);
+    }
 }
 
 #[then("Direction B shows the X axis, two occurrences and 5 mm")]

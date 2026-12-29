@@ -101,7 +101,7 @@ fn build_partial_wedge_solid(
     let (p0, u, len, mid) = straight_edge_frame(edge)?;
     let (t1, t2) = edge_inward_tangents(body, edge, mid, u)?;
     let eps = 1.0e-3_f64.min(d1 * 0.1).min(d2 * 0.1);
-    let (s_start, span) = partial_extrusion_span(len, eps, partial)?;
+    let (s_start, span) = partial_extrusion_span(len, partial)?;
     let tri = wedge_triangle(add3(p0, scale3(u, s_start)), (t1, t2), (d1, d2), eps);
     extrude_triangle_prism(tri, u, span)
 }
@@ -141,19 +141,15 @@ fn edge_inward_tangents(
     ))
 }
 
-fn partial_extrusion_span(
-    len: f64,
-    eps: f64,
-    partial: ChamferPartialSpec,
-) -> Result<(f64, f64), String> {
+fn partial_extrusion_span(len: f64, partial: ChamferPartialSpec) -> Result<(f64, f64), String> {
     let tol = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
     let s_start = match partial.to_start_cm <= tol {
-        true => -eps,
+        true => 0.0,
         false => partial.to_start_cm,
     };
     let s_end_raw = partial.to_start_cm + partial.chamfer_length_cm;
     let s_end = match s_end_raw >= len - tol {
-        true => len + eps,
+        true => len,
         false => s_end_raw,
     };
     let span = s_end - s_start;

@@ -43,7 +43,12 @@ fn given_edit_pattern1_add_dir_b(world: &mut BddWorld) {
 #[given("Rectangular Pattern1 is open for editing with no Extents boundary")]
 #[when("the user reopens the pattern")]
 fn user_reopens_pattern(world: &mut BddWorld) {
-    given_pattern1_open_for_editing(world);
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    if nodes.iter().any(|n| n.name == "Sketch Driven Pattern1") {
+        panel::reopen(world, "Sketch Driven Pattern1", "Sketch Driven Pattern");
+    } else {
+        given_pattern1_open_for_editing(world);
+    }
 }
 
 #[when("the user adds an irregular distance under Direction B and selects a preview occurrence")]

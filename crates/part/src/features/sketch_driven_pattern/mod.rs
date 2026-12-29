@@ -47,18 +47,19 @@ fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelVa
     let PartFeatureDefinition::SketchDrivenPattern(pattern) = def else {
         return InitialPanelValues::new();
     };
-    let recipe = pattern.recipe();
-    let sketch = recipe.point_sketch.0;
-    let points = recipe.points.iter();
-    let points = points.map(|point| format!("sketch:{sketch}/entity/{}", point.0));
+    let r = pattern.recipe();
+    let sk = r.point_sketch.0;
+    let pts = r
+        .points
+        .iter()
+        .map(|p| format!("sketch:{sk}/entity/{}", p.0));
     panel_map([
-        ("sources", feature_values(&recipe.sources)),
-        ("points", sel_val(points.collect())),
-        (
-            "reference_face",
-            face_values(recipe.reference_face.as_slice()),
-        ),
-        ("base_point", shown_base_point(recipe.base_point.as_ref())),
+        ("sources", feature_values(&r.sources)),
+        ("points", sel_val(pts.collect())),
+        ("orientation", choice_value(r.orientation.label())),
+        ("reference_face", face_values(r.reference_face.as_slice())),
+        ("base_point", shown_base_point(r.base_point.as_ref())),
+        ("compute_method", choice_value(r.compute_method.label())),
     ])
 }
 
