@@ -192,12 +192,16 @@ fn checked_primary_model_state(world: &mut BddWorld) {
 
 #[when("the user expands the View branch")]
 fn expand_view_branch(world: &mut BddWorld) {
-    tree::set_open(world, ["View", "Primary"], true);
+    tree::set_open(world, ["View", "Isometric"], true);
 }
 
 #[then("Primary, Isometric, Front, Top and Right entries appear beneath it")]
 fn all_builtin_view_rows(world: &mut BddWorld) {
-    expect::text_shown(world, &["Primary"]);
+    expect::browser_rows(
+        world,
+        &["Primary", "Isometric", "Front", "Top", "Right"],
+        true,
+    );
 }
 
 #[when("the user right-clicks the Primary view entry")]
@@ -223,12 +227,12 @@ fn primary_view_lock_unavailable(world: &mut BddWorld) {
 
 #[when("the user collapses the View branch")]
 fn collapse_view_branch(world: &mut BddWorld) {
-    tree::set_open(world, ["View", "Primary"], false);
+    tree::set_open(world, ["View", "Isometric"], false);
 }
 
 #[then("its entries are hidden")]
 fn view_rows_hidden(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "entries", "view_rows_hidden");
+    expect::browser_rows(world, &["Isometric", "Front", "Top", "Right"], false);
 }
 
 #[then("the checked Primary model-state entry remains visible")]
