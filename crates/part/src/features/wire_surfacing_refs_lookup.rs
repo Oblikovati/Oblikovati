@@ -271,7 +271,9 @@ fn parent_target_feature(doc: &PartDocument, id: FeatureId) -> Option<FeatureId>
     let PartFeatureDefinition::Surfacing(def) = feat.definition() else {
         return None;
     };
-    def.in_place_target_feature_id()
+    let target = def.in_place_target_feature_id()?;
+    let source = doc.features().get(target).ok()?;
+    def.can_replace(source.definition()).then_some(target)
 }
 
 /// Evaluate a required unitless scalar expression string against `doc.parameters()`.

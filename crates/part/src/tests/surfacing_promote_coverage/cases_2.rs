@@ -314,21 +314,12 @@ fn promote_prism_revolve_loft_sweep_boundary_patch_ruled_and_stitch() {
         "RuledNeg",
         PartFeatureDefinition::RuledSurface(Box::new(mk_ruled(true))),
     );
-    let (rp, _) = promote_feature_face(
-        &snap,
-        snap.work_geometry.get(ru_pos).unwrap(),
-        0,
-        Some(ru_pos),
-    )
-    .unwrap();
-    let (rn, _) = promote_feature_face(
-        &snap,
-        snap.work_geometry.get(ru_neg).unwrap(),
-        0,
-        Some(ru_neg),
-    )
-    .unwrap();
-    assert!(rp.eval(0.5, 1.0)[2] * rn.eval(0.5, 1.0)[2] < 0.0);
+    // Only the evaluation knows the geometry of a ruled surface (#4432).
+    for ruled in [ru_pos, ru_neg] {
+        let record = snap.work_geometry.get(ruled).unwrap();
+        let refused = promote_feature_face(&snap, record, 0, Some(ruled)).unwrap_err();
+        assert!(refused.contains("expected a computed body"), "{refused}");
+    }
 
     let ff_id = append_feat(
         &mut snap,

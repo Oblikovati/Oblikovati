@@ -245,6 +245,7 @@ impl PartDocument {
             model_states: Some(self.extras.model_states.clone()),
             ipart_factory: self.extras.ipart_factory.clone(),
             freeform_cages: self.extras.freeform_cages.clone(),
+            live_inputs: Default::default(),
         }
     }
 

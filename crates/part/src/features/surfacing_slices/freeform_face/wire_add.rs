@@ -48,14 +48,14 @@ fn cage(vertices: Vec<[f64; 3]>, faces: Vec<Vec<usize>>) -> SurfacingOperation {
 /// Make a cage with one face from its four corners.
 pub(crate) fn add_face(
     doc: &mut PartDocument,
-    _: &mut PartEvaluationService,
+    eval: &mut PartEvaluationService,
     args: &Value,
 ) -> AddedFeature {
     let corners = parse_face_corners(args)?;
     let operation = cage(corners.to_vec(), vec![vec![0, 1, 2, 3]]);
     let settings = (None, SurfacingEvalOptions::default());
     let refs = SurfacingInputRefs::default();
-    finalize_from_sources(doc, KIND_FACE, operation, refs, settings)
+    finalize_from_sources((doc, eval), KIND_FACE, operation, refs, settings)
 }
 
 fn parse_face_corners(args: &Value) -> Result<[[f64; 3]; 4], DomainError> {
@@ -107,11 +107,10 @@ pub(crate) fn add_converted(
     let surface = resolve_untrimmed_surface(doc, eval, &source, &label)?;
     let (verts, cage_faces) = grid_cage(&surface.patch, faces).map_err(|e| wire_err(&label, e))?;
     let refs = single_body_refs(surface.geom_ref);
-    let opts = (
-        Some(CurveEditRecipe::FreeformGrid { faces }),
-        SurfacingEvalOptions::default(),
-    );
-    finalize_from_sources(doc, KIND_CONVERT, cage(verts, cage_faces), refs, opts)
+    let recipe = Some(CurveEditRecipe::FreeformGrid { faces });
+    let opts = (recipe, SurfacingEvalOptions::default());
+    let cage = cage(verts, cage_faces);
+    finalize_from_sources((doc, eval), KIND_CONVERT, cage, refs, opts)
 }
 
 fn resolve_untrimmed_surface(

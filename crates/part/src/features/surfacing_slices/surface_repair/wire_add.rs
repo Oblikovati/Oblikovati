@@ -17,8 +17,8 @@ use crate::{
         arg_schema::{ArgTable, NO_ARGS},
         spec::prelude::*,
         wire_surfacing_refs::{
-            ResolvedSurfaceInput, finalize_with_mesh_options, resolve_canonical_surface,
-            single_body_refs, surface_reference,
+            ResolvedSurfaceInput, finalize_with_mesh_options, live_sources,
+            resolve_canonical_surface, single_body_refs, surface_reference,
         },
     },
 };
@@ -80,7 +80,7 @@ pub(crate) fn add_untrim(
     let refs = single_body_refs(surface.geom_ref.clone());
     let op = untrim_operation(surface, source, last_only)?;
     let opts = (None, SurfacingEvalOptions::default());
-    finalize_from_sources(doc, KIND_UNTRIM, op, refs, opts)
+    finalize_from_sources((doc, eval), KIND_UNTRIM, op, refs, opts)
 }
 
 /// The body and the place of the selected face, when the face has a trim.
@@ -127,7 +127,8 @@ fn resolve_mesh_target(
     };
     let label = source.label("surface");
     let surface = surface_reference(doc, eval, &selector, &label)?;
-    let mesh = mesh_of_body(&doc.to_eval_snapshot(), &surface, doc.first_rolled_back())
+    let sources = live_sources(doc, eval)?;
+    let mesh = mesh_of_body(&sources, &surface, doc.first_rolled_back())
         .map_err(|cause| wire_err(label, cause))?;
     Ok((surface, mesh))
 }

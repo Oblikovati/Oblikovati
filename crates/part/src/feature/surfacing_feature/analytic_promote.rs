@@ -8,18 +8,19 @@
 pub(crate) use super::analytic_promote_sketch::extrude_curve_to_nurbs_patch;
 use super::analytic_promote_sketch::{
     promote_sketch_loft_face, promote_sketch_prism_face, promote_sketch_revolve_face,
-    promote_sketch_sweep_face, shift_curve,
+    promote_sketch_sweep_face,
 };
 use super::freeform_promote::{first_bspline_patch, promote_brep_body_face, promote_freeform_face};
 use super::inputs::SurfacingGeometryRef;
-use super::inputs_face_key::{resolve_body_face_index, resolve_prism_face_index};
+use super::inputs_face_key::{
+    resolve_body_face_index, resolve_prism_face_index, resolve_tagged_face_index,
+};
 use super::inputs_resolve::resolve_surface_body_ref_before;
 use super::sketch_curves::extract_sketch2d_entity_curve;
 use crate::feature::{
     AuthoredFeature, FeatureId,
     boundary_patch::BoundaryPatchDefinition,
     non_parametric_base::BrepBodyModel,
-    ruled_surface::RuledSurfaceDefinition,
     sketch_prism::SketchPrismDefinition,
     stitch::StitchDefinition,
     thicken_offset::{ThickenDirection, ThickenOffsetDefinition},
@@ -31,7 +32,9 @@ use crate::surfacing::{
     advanced_ops::{offset_surface, set_planar},
     primary_surfaces::{NurbsSurfacePatch, skin_surface, square_coons_patch},
 };
-use crate::vec3;
+
+/// The name that the evaluated body of a ruled surface gives to its faces.
+const RULED_TAGS: &[&str] = &["ruled-surface"];
 
 /// Promote `face_index` of any non-`Surfacing` surface/solid Part feature into an exact NURBS patch.
 #[cfg(test)]
@@ -61,6 +64,7 @@ pub(crate) fn promote_feature_face_by_ref(
         }
         Def::SketchPrism(d) => promote_prism_by_ref(snap, d, (face_index, ref_key), (id, n)),
         Def::Freeform(d) => promote_freeform_face(snap, d, (face_index, ref_key), (id, n)),
+        Def::RuledSurface(_) => promote_ruled_surface_face(snap, (face_index, ref_key), (id, n)),
         _ => promote_other_analytic_face(snap, rec, face_index, before),
     }
 }
@@ -97,7 +101,6 @@ fn promote_other_analytic_face(
         Def::SketchLoft(d) => promote_sketch_loft_face(snap, d, n).map(|p| (p, None)),
         Def::SketchSweep(d) => promote_sketch_sweep_face(snap, d, fi, n).map(|p| (p, None)),
         Def::BoundaryPatch(d) => promote_boundary_patch_face(snap, d, n),
-        Def::RuledSurface(d) => promote_ruled_surface_face(snap, d, before, n).map(|p| (p, None)),
         Def::Stitch(d) => promote_stitch_face(snap, d, fi, before, n),
         Def::ThickenOffset(d) => promote_thicken_offset_face(snap, d, fi, before, n),
         _ => Err(format!("referenced feature {n:?} has no promotable face")),
@@ -173,32 +176,18 @@ fn surface_body_ref_by_id(id: FeatureId, face_index: usize) -> SurfacingGeometry
     }
 }
 
+/// The edges, the type, and the direction of a ruled surface have their result only on the live
+/// source body, thus the evaluated faces are the only correct answer.
 fn promote_ruled_surface_face(
     snapshot: &DocumentSnapshot,
-    def: &RuledSurfaceDefinition,
-    before_feature: Option<FeatureId>,
-    name: &str,
-) -> Result<NurbsSurfacePatch, String> {
-    let src_ref = surface_body_ref_by_id(def.body_source(), 0);
-    let (base, _) = resolve_surface_body_ref_before(snapshot, &src_ref, before_feature)?;
-    let (edge, dir) = ruled_base_edge_and_dir(&base)?;
-    let dist = if def.recipe().flip {
-        -def.recipe().distance
-    } else {
-        def.recipe().distance
-    };
-    let shifted = shift_curve(&edge, vec3::scale(dir, dist));
-    skin_surface(&[edge, shifted]).map_err(|e| format!("ruledSurface {name:?}: {e}"))
-}
-
-fn ruled_base_edge_and_dir(base: &NurbsSurfacePatch) -> Result<(NurbsCurve3D, [f64; 3]), String> {
-    let ((u0, u1), (v0, _)) = (base.u_domain(), base.v_domain());
-    let pts: Vec<_> = (0..=4)
-        .map(|i| base.eval(u0 + (u1 - u0) * (i as f64 / 4.0), v0))
-        .collect();
-    let edge = NurbsCurve3D::from_cvs(3.min(pts.len() - 1), pts, None)?;
-    let dir = base.normal(0.5 * (u0 + u1), v0).unwrap_or([0.0, 0.0, 1.0]);
-    Ok((edge, dir))
+    (face_index, ref_key): (usize, Option<&str>),
+    (id, name): (FeatureId, &str),
+) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
+    let sheet = snapshot.live_inputs.sheet(id);
+    let sheet = sheet.ok_or_else(|| format!("ruledSurface {name:?}: expected a computed body"))?;
+    let faces = sheet.faces.len();
+    let face = resolve_tagged_face_index(faces, RULED_TAGS, name, face_index, ref_key, id)?;
+    promote_brep_body_face(sheet, face, name)
 }
 
 fn promote_stitch_face(

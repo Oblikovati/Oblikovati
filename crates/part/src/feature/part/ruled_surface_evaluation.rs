@@ -22,6 +22,10 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         let (dir, edge) = self.resolve_ruled_vector(definition)?;
         let resolved = definition.resolve_with_direction(dir, edge);
         let result = backend.evaluate_ruled_surface(feature, target, resolved)?;
+        let sheet = result
+            .body_to_definition(backend.history, backend.document, true)
+            .map_err(PartFeatureFailure::RuledSurfaceInput)?;
+        self.live_inputs.set_sheet(feature, sheet);
         self.register_single_body(feature, result)
     }
 

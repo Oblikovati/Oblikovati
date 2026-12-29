@@ -129,6 +129,8 @@ mod bend_pattern_ucs_tests;
 #[cfg(test)]
 mod dressup_args_tests;
 #[cfg(test)]
+mod edge_curve_tests;
+#[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
 mod emboss_wrap_tests;
@@ -156,6 +158,8 @@ mod item_outline_tests;
 mod item_pick_tests;
 #[cfg(test)]
 mod linked_args_tests;
+#[cfg(test)]
+mod live_surface_tests;
 #[cfg(test)]
 mod mirror_options_tests;
 #[cfg(test)]

@@ -2,6 +2,8 @@
 //! Arguments of the tools that make a curve or a mesh from selected sources, which it follows.
 use crate::{
     document::PartDocument,
+    eval::PartEvaluationService,
+    eval_source::PartEvalSnapshot,
     feature::{
         part::PartFeatureDefinition,
         surfacing_feature::{
@@ -15,7 +17,7 @@ use crate::{
         feature_args::{optional_index_arg, vector_arg},
         wire_helpers::{dto::eval_length_expr_cm, wire_err},
         wire_plane_ref::resolve_origin_or_work_plane,
-        wire_surfacing_refs::finalize_surfacing_def,
+        wire_surfacing_refs::{finalize_surfacing_def, live_snapshot},
         wire_surfacing_trim::plane_reference,
     },
 };
@@ -111,6 +113,7 @@ impl<'a> SourceArgs<'a> {
 
 fn resolve_surfacing_source(
     doc: &PartDocument,
+    sources: &PartEvalSnapshot,
     kind: &str,
     source: (String, PartFeatureDefinition),
 ) -> Result<SurfacingOperation, DomainError> {
@@ -118,7 +121,7 @@ fn resolve_surfacing_source(
         return Err(wire_err(kind, "a surfacing feature"));
     };
     source
-        .resolve_with_snapshot(&doc.to_eval_snapshot(), doc.first_rolled_back())
+        .resolve_with_snapshot(sources, doc.first_rolled_back())
         .map_err(|cause| wire_err(kind, cause))
 }
 
@@ -127,13 +130,15 @@ fn resolve_surfacing_source(
 /// `operation` holds the sources; the recompute path makes the result from them. Thus a new
 /// feature and a later recompute always use the same calculation.
 pub(super) fn finalize_from_sources(
-    doc: &PartDocument,
+    (doc, eval): (&mut PartDocument, &mut PartEvaluationService),
     kind: &str,
     op: SurfacingOperation,
     refs: SurfacingInputRefs,
     (recipe, opts): (Option<CurveEditRecipe>, SurfacingEvalOptions),
 ) -> AddedFeature {
     let src = finalize_surfacing_def(doc, kind, op, refs.clone(), recipe.clone(), opts.clone())?;
-    let made = resolve_surfacing_source(doc, kind, src)?;
+    let evaluated = eval.evaluate(doc)?;
+    let sources = live_snapshot(doc, &evaluated, &refs.sketch_curve_refs);
+    let made = resolve_surfacing_source(doc, &sources, kind, src)?;
     finalize_surfacing_def(doc, kind, made, refs, recipe, opts)
 }

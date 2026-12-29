@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Surfaces that read the evaluated geometry of other bodies (#4432).
+use super::test_args_fixture::{Fixture, fixture};
+use crate::{
+    feature::{FeatureEvaluationStatus, FeatureHealthRecord, FeatureId},
+    tolerances::COARSE_SOLVER_TOL,
+    vec3,
+};
+use oblikovati_api::wire::METHOD_FEATURES_EDIT;
+use serde_json::{Value, json};
+
+/// Rows of points of a surface from `start`, 6 cm along X and 6 cm along `up`.
+fn rows(start: [f64; 3], up: [f64; 3]) -> Value {
+    let point = |along: i32, high: i32| {
+        let base = vec3::add(start, vec3::scale(up, 2.0 * f64::from(high)));
+        vec3::add(base, [2.0 * f64::from(along), 0.0, 0.0])
+    };
+    let row = |high| (0..4).map(|along| point(along, high)).collect::<Vec<_>>();
+    json!({ "uCurves": (0..4).map(row).collect::<Vec<_>>() })
+}
+
+fn newest(part: &Fixture) -> FeatureId {
+    part.doc.features().features().last().unwrap().id()
+}
+
+/// The key of the first face of the body of `feature`.
+fn face_of(part: &mut Fixture, feature: FeatureId) -> String {
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let keys = evaluated.face_reference_keys(feature).unwrap();
+    crate::kernel::body_queries::hex_key(&keys[0])
+}
+
+/// The key of the first edge of the body of `feature`.
+fn edge_of(part: &mut Fixture, feature: FeatureId) -> String {
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let body = evaluated.evaluation().body(feature).unwrap();
+    let keys = body.edge_reference_keys(evaluated.scope(), evaluated.document_guid());
+    crate::kernel::body_queries::hex_key(&keys.unwrap()[0])
+}
+
+/// A floor at z = 0 and a wall at y = 0, with a fillet of 10 mm between them.
+fn floor_and_wall(fillet: Value) -> (Fixture, [FeatureId; 3]) {
+    let mut part = fixture();
+    part.add("networkSurface", rows([0.0; 3], [0.0, 1.0, 0.0]));
+    let floor = newest(&part);
+    part.add("networkSurface", rows([0.0; 3], [0.0, 0.0, 1.0]));
+    let wall = newest(&part);
+    add_fillet(&mut part, [floor, wall], fillet);
+    let fillet = newest(&part);
+    (part, [floor, wall, fillet])
+}
+
+fn add_fillet(part: &mut Fixture, sides: [FeatureId; 2], mut args: Value) {
+    let keys = sides.map(|side| face_of(part, side));
+    args["setA"] = json!([{ "referenceKey": keys[0] }]);
+    args["setB"] = json!([{ "referenceKey": keys[1] }]);
+    if args["flipNormalB"].is_null() {
+        args["flipNormalB"] = json!(true);
+    }
+    args["radius"] = json!("10 mm");
+    part.add("surfaceFillet", args);
+}
+
+/// The same floor with a wall of an editable height, and a fillet of 10 mm.
+fn floor_and_ruled_wall() -> (Fixture, FeatureId) {
+    let mut part = fixture();
+    part.add("networkSurface", rows([0.0; 3], [0.0, 1.0, 0.0]));
+    let floor = newest(&part);
+    let line = json!({ "shape": "line", "points": [[0, 0, 0], [6, 0, 0]] });
+    part.add("keypointCurve", line);
+    let line = newest(&part);
+    let edge = edge_of(&mut part, line);
+    let up = json!({ "edgeRefs": [edge], "direction": [0, 0, 1], "distance": "60 mm" });
+    part.add("ruledSurface", up);
+    let wall = newest(&part);
+    add_fillet(&mut part, [floor, wall], json!({ "flipNormalB": false }));
+    (part, wall)
+}
+
+fn set_height(part: &mut Fixture, wall: FeatureId, height: &str) {
+    let scalars = json!([{ "index": 0, "value": height }]);
+    let request = json!({ "id": wall.0, "scalars": scalars });
+    part.request(METHOD_FEATURES_EDIT, &request).unwrap();
+}
+
+/// The middle points of the edges of one body.
+fn middles(part: &mut Fixture, feature: FeatureId) -> Vec<[f64; 3]> {
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let body = evaluated.evaluation().body(feature).unwrap();
+    let place = (evaluated.scope(), evaluated.document_guid());
+    let keys = body.edge_reference_keys(place.0, place.1).unwrap();
+    let middle = |key: &Vec<u8>| {
+        let key = crate::kernel::body_queries::hex_key(key);
+        let kind = oblikovati_api::wire::EDGE_EVAL_POINT;
+        let at = body.body_edge_evaluate(place.0, place.1, &key, kind, &[]);
+        let at = at.unwrap().points.unwrap();
+        [at[0], at[1], at[2]]
+    };
+    keys.iter().map(middle).collect()
+}
+
+#[test]
+fn a_ruled_surface_from_a_free_line_is_a_source_for_other_surfaces() {
+    let mut part = fixture();
+    let line = json!({ "shape": "line", "points": [[0, 0, 0], [6, 0, 0]] });
+    part.add("keypointCurve", line);
+    let edge = part.edge([3.0, 0.0, 0.0]);
+    let along = json!({ "edgeRefs": [edge], "direction": [0, 0, 1], "distance": "20 mm" });
+    part.add("ruledSurface", along);
+    let ruled = newest(&part);
+    let key = face_of(&mut part, ruled);
+    part.add(
+        "surfaceOffset",
+        json!({ "surfaceKeys": [key], "distance": "5 mm" }),
+    );
+    let offset = newest(&part);
+    let moved = middles(&mut part, offset);
+    assert!(
+        moved
+            .iter()
+            .all(|at| (at[1].abs() - 0.5).abs() < COARSE_SOLVER_TOL),
+        "{moved:?}"
+    );
+    assert!(
+        moved
+            .iter()
+            .any(|at| (at[2] - 2.0).abs() < COARSE_SOLVER_TOL),
+        "{moved:?}"
+    );
+}
+
+fn is_healthy<Failure>(record: &FeatureHealthRecord<Failure>) -> bool {
+    matches!(record.status, FeatureEvaluationStatus::Healthy)
+}
+
+#[test]
+fn a_fillet_that_fails_keeps_its_accepted_shape() {
+    let (mut part, wall) = floor_and_ruled_wall();
+    let fillet = newest(&part);
+    let before = middles(&mut part, fillet);
+    set_height(&mut part, wall, "1 mm");
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let health = evaluated.evaluation().health().iter();
+    let failed: Vec<_> = health.filter(|record| !is_healthy(record)).collect();
+    assert_eq!(failed.len(), 1, "{failed:?}");
+    assert_eq!(failed[0].feature, fillet);
+    assert_eq!(middles(&mut part, fillet), before);
+    set_height(&mut part, wall, "60 mm");
+    assert_eq!(middles(&mut part, fillet), before);
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    assert!(evaluated.evaluation().health().iter().all(is_healthy));
+}
