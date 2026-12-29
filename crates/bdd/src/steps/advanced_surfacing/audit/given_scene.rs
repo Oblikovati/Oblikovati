@@ -33,8 +33,7 @@ use cucumber::{gherkin::Step, given};
     a mesh cut along a closed curve with Keep intersection history on|\
     a mesh with normals per vertex that was repaired|\
     a mesh-to-surface locator made with Show Min on, Show Max on and Show Comb off|\
-    a minimum and maximum deviation locator between two curves|\
-    a new blend curve with two blend points\
+    a minimum and maximum deviation locator between two curves\
     )$")]
 fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
     if step.value == "a group of three surfaces that I have ungrouped" {
@@ -183,7 +182,6 @@ fn given_audit_group_24(world: &mut BddWorld) {
     a surface-to-surface locator with Show Mean on and Show Comb off|\
     a template surface near a scan mesh|\
     a templated curve and a normal curve|\
-    a text file of 200 points|\
     a transformer rig with one target surface|\
     a transformer rig with one target surface and a free curve|\
     a trimmed patch that also carries a curve-on-surface no trim uses, and Copy curves on surfaces off|\
@@ -336,7 +334,6 @@ fn given_audit_group_29(world: &mut BddWorld) {
     three fillets that meet in a corner and a surface none of whose edges lies on an edge of a fillet|\
     three small bead surfaces are picked|\
     two adjacent surfaces whose combined outline has four sides|\
-    two blend curves sharing a point where curve B was made master|\
     two blend curves sharing a point, curve A with G2 and curve B with G1 at that point|\
     two blend curves that share one blend point|\
     two blend curves through the same points, one set to Relaxed and one set to Tight|\

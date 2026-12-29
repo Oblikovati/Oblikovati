@@ -69,7 +69,6 @@ fn then_audit_group_41(world: &mut BddWorld, step: &Step) {
     the outer loop and the inner loop are listed as its boundary curves in the picked order|\
     the output is the same offset curve|\
     the panel shows the same sections|\
-    the parameter of its first blend point is 0 and the parameter of its last blend point is 1|\
     the patch still has two trim stages|\
     the path array lists two groups of copies, one for each curve|\
     the picked input is the same curve\
@@ -80,9 +79,7 @@ fn then_audit_group_42(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     the plane is drawn 3 along its X axis and 2 along its Y axis|\
-    the point is attached to the same curve at the middle|\
     the point is attached to the surface at u 0\\.25 and v 0\\.625|\
-    the point of curve A follows it|\
     the point of the largest deviation between the result and the input surfaces is marked with its value|\
     the point reports Directed and the tangent at that point is parallel to world X|\
     the primary range is from 0\\.2 to 0\\.8|\

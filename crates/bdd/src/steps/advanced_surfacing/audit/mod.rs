@@ -2,6 +2,7 @@
 //! Saved-document audit Cucumber steps for Advanced Surfacing (#4405).
 
 mod actions;
+mod blend_points;
 mod checks;
 pub(super) mod collections;
 mod curve_checks;
@@ -10,6 +11,7 @@ mod given_features;
 mod given_scene;
 pub(super) mod notes;
 mod reopened_surfaces;
+mod saved_clouds;
 mod saved_features;
 mod saved_planes;
 mod saved_sets;

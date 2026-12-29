@@ -73,14 +73,12 @@ fn given_audit_group_2(world: &mut BddWorld) {
     a blend curve planarized to a construction plane|\
     a blend curve whose blend points are hidden|\
     a blend curve whose degree was set to 7|\
-    a blend curve whose first point is attached to a surface edge at G3 and whose last point is attached to a curve at G1|\
     a blend curve whose middle blend point has an edited tangent direction and a tangent length of twice its initial value|\
     a blend curve with a G2 constraint set to parametric curvature|\
     a blend curve with a blend point attached to a curve and set to interpolation Direction|\
     a blend curve with a blend point attached to a curve and set to interpolation Geometry|\
     a blend curve with a blend point attached to a curve and set to interpolation Location|\
     a blend curve with three blend points and a fourth point inserted between the first and the second|\
-    a blend point attached to a curve that was slid to the middle of that curve|\
     a blend point set to Directed along world X|\
     a blend point that was attached to a surface and then detached|\
     a border row of 4 cage CVs aligned to a NURBS patch with Projection direction Closest, with history|\

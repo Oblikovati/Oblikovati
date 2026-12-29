@@ -149,7 +149,6 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     I evaluate the surface, save the document and reopen it|\
     I fit it to the mesh with U degree 3, V degree 1, U spans 1 and V spans 1|\
     I hide the cage of the body|\
-    I import it with every point sampled, save the document and reopen it|\
     I inspect the point|\
     I intersect them and then move one of the meshes|\
     I look at the Cross Variation control|\
@@ -331,7 +330,6 @@ fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
     I save the document, reopen it and move one of its blend points|\
     I save the document, reopen it and move the construction plane 1 mm along its normal|\
     I save the document, reopen it and move the curve|\
-    I save the document, reopen it and move the shared point on curve B|\
     I save the document, reopen it and move the source curve|\
     I save the document, reopen it and move the surface|\
     I save the document, reopen it and pick an edge of the chain with Modify Subdiv Crease|\

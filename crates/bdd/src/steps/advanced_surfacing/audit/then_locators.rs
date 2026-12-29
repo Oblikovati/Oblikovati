@@ -112,7 +112,6 @@ fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
     the body is divided into two parts along the curves|\
     the body is split into two parts along the intersection|\
     the boolean input is on|\
-    the bounding box of the cloud encloses all 200 points|\
     the bulge is built on side A only|\
     the cage of the first body is hidden and the cage of the second body is visible|\
     the canvas plane has Opacity 0\\.5|\
@@ -162,7 +161,6 @@ fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
     the cut is redone on the original mesh along the new position of the curve|\
     the destination of the rig is the same curve on the curved panel|\
     the document contains the three surfaces and no group node|\
-    the document has one cloud of 200 points|\
     the document lists a point locator at the reference point|\
     the document lists a point-on-curve locator and a point-on-surface locator at the two ends|\
     the document option for rational primitives is off|\
@@ -214,7 +212,6 @@ fn then_audit_group_27(world: &mut BddWorld, step: &Step) {
     the first curve reports Relaxed and the second reports Tight|\
     the first influence factor shows 0\\.2 and the second influence factor shows 0\\.5|\
     the first layer of the reference is hidden|\
-    the first point reports G3 and the last point reports G1|\
     the first profile shows Scale X 1, Scale Y 1 and Rotation 0 degrees|\
     the first surface differs from its shape before the alignment only in the edge CV row|\
     the fit feature lists those 18 triangles of the mesh as its region|\
