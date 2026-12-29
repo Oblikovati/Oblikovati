@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_file_bridges.rs` (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{assert_bodies_finite, assert_views_min};
+use crate::steps::advanced_surfacing::assertions::{
+    assert_bodies_finite, assert_feature_healthy, assert_views_min, live_bodies,
+};
+use crate::steps::advanced_surfacing::domain_checks::save_close_and_reopen_active_part;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, set_viewport_orientation,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
+use oblikovati_api::{
+    json::EmptyObject, types::DEFAULT_VIEW_ORIENTATION, wire::CollectionsCreateArgs,
+};
 
 #[given("a view of curves")]
 fn given_view_of_curves(world: &mut BddWorld) {
@@ -77,12 +82,41 @@ fn given_viz_app_installed(world: &mut BddWorld) {
 
 #[given("the scene has two variant sets")]
 fn given_two_variant_sets(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    ensure_surface_patch(world, "VariantPatchA");
+    ensure_surface_patch(world, "VariantPatchB");
+    let keys: Vec<String> = live_bodies(world).into_iter().map(|b| b.key).collect();
+    let client = world.client().expect("wire client");
+    for (idx, name) in ["VariantSetA", "VariantSetB"].into_iter().enumerate() {
+        let body_keys = keys.get(idx).cloned().map(|k| vec![k]);
+        client
+            .collections()
+            .create(&CollectionsCreateArgs {
+                name: name.into(),
+                visible: Some(Box::new(true)),
+                color: None,
+                reference_lock: false,
+                body_keys,
+            })
+            .expect("collections.create(variant set)");
+    }
 }
 
 #[when(regex = r#"^I send (?:the scene|to the visualization application)$"#)]
 fn when_send_to_viz_app(world: &mut BddWorld) {
     set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
+    let has_variants = world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default()
+        .iter()
+        .any(|c| c.name == "VariantSetA");
+    if has_variants {
+        save_close_and_reopen_active_part(world);
+    }
 }
 
 #[then("the scene opens in the external application")]
@@ -91,8 +125,30 @@ fn then_scene_opens_in_viz_app(world: &mut BddWorld) {
 }
 
 #[then("the transferred file contains both variant sets")]
-fn then_transferred_contains_variants(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("the transferred file contains both variant sets");
+fn then_transferred_contains_variants(world: &mut BddWorld) {
+    assert_feature_healthy(world, "VariantPatchA");
+    assert_feature_healthy(world, "VariantPatchB");
+    let transfer_path = world
+        .ensure_scratch_dir()
+        .expect("scenario scratch dir")
+        .join("audit_roundtrip.opd");
+    let meta = std::fs::metadata(&transfer_path)
+        .unwrap_or_else(|e| panic!("expected transferred file {}: {e}", transfer_path.display()));
+    assert!(meta.len() > 0, "expected non-empty transferred .opd file");
+    let cols = world
+        .client()
+        .expect("wire client")
+        .collections()
+        .list(&EmptyObject::default())
+        .expect("collections.list")
+        .collections
+        .unwrap_or_default();
+    for expected in ["VariantSetA", "VariantSetB"] {
+        assert!(
+            cols.iter().any(|c| c.name == expected),
+            "expected transferred variant set {expected:?}, got {cols:?}"
+        );
+    }
 }
 
 #[given("a shaded model and a signed-in account")]
