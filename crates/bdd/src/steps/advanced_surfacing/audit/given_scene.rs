@@ -17,6 +17,7 @@ use super::collections::{
     create_layer_a_rgb_200_40_10, create_pivot_rotated_group,
     create_two_surfaces_on_different_layers, create_ungrouped_three_surfaces,
 };
+use super::display_layers::try_given_display_layer;
 use super::verify::{ensure_quoted_collections, ensure_quoted_layers_if_mentioned};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given};
@@ -43,6 +44,9 @@ use cucumber::{gherkin::Step, given};
     a new blend curve with two blend points\
     )$")]
 fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
+    if try_given_display_layer(world, &step.value) {
+        return;
+    }
     if step.value == "a group of three surfaces that I have ungrouped" {
         create_ungrouped_three_surfaces(world);
         return;
@@ -133,6 +137,9 @@ fn given_audit_group_21(world: &mut BddWorld) {
     a second surface is added as a free modifier\
     )$")]
 fn given_audit_group_22(world: &mut BddWorld, step: &Step) {
+    if try_given_display_layer(world, &step.value) {
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf22");
     ensure_quoted_collections(world, &step.value);
 }
@@ -235,7 +242,10 @@ fn given_audit_group_24(world: &mut BddWorld, step: &Step) {
     a twist rig with one target surface and an axis curve along it|\
     a variable surface offset of an untrimmed patch with corner distances 1, 2, 3 and 4 mm\
     )$")]
-fn given_audit_group_25(world: &mut BddWorld) {
+fn given_audit_group_25(world: &mut BddWorld, step: &Step) {
+    if try_given_display_layer(world, &step.value) {
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf25");
 }
 
@@ -368,6 +378,9 @@ fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
     layer \"body\" with symmetry on and layer \"trim\" with symmetry off\
     )$")]
 fn given_audit_group_28(world: &mut BddWorld, step: &Step) {
+    if try_given_display_layer(world, &step.value) {
+        return;
+    }
     ensure_surface_patch(world, "AuditSrf28");
     ensure_quoted_layers_if_mentioned(world, &step.value);
 }
@@ -395,6 +408,9 @@ fn given_audit_group_28(world: &mut BddWorld, step: &Step) {
     the rig is neither committed nor reverted\
     )$")]
 fn given_audit_group_29(world: &mut BddWorld, step: &Step) {
+    if try_given_display_layer(world, &step.value) {
+        return;
+    }
     if step.value == "layer A has the colour red 200, green 40, blue 10" {
         create_layer_a_rgb_200_40_10(world);
         return;

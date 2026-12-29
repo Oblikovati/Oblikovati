@@ -19,6 +19,7 @@ use super::actions::{
 use super::collections::{
     create_exclusive_roof_from_surface, needs_audit_roundtrip, rename_panel_to_panel_lh,
 };
+use super::display_layers::try_when_display_layer;
 use super::verify::{create_next_numbered_layer, quoted_literals, rename_layer_by_name};
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, when};
@@ -95,6 +96,9 @@ fn when_audit_group_1(world: &mut BddWorld) {
     )$")]
 fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if try_when_display_layer(world, &step.value) {
+        return;
+    }
     if step.value == "I choose Edit Feature, change Continuity to G0 and accept" {
         edit_align_p2_to_g0(world);
         return;
@@ -192,6 +196,9 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if try_when_display_layer(world, &step.value) {
+        return;
+    }
     if step.value.starts_with("I edit ") {
         open_audit_properties_panel(world, &step.value);
     }
@@ -402,6 +409,9 @@ fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_9(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
+    if try_when_display_layer(world, &step.value) {
+        return;
+    }
     if step.value == "I save the document, reopen it and rebuild the fillet with a new radius" {
         save_close_and_reopen_active_part(world);
         edit_feature_scalar(world, "CurveFilletQuad", "Radius", "8 mm");

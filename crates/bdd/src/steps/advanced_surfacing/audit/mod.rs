@@ -4,6 +4,7 @@
 mod actions;
 mod checks;
 pub(super) mod collections;
+mod display_layers;
 mod given_features;
 mod given_scene;
 mod then_features;
