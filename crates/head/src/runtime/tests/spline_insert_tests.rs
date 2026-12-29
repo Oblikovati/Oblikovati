@@ -48,7 +48,11 @@ fn each_click_on_the_curve_adds_a_control_vertex_and_is_one_step_of_undo() {
     assert_eq!(point_count(&mut rt, "controlPointSpline"), 5);
     click(&mut rt, [0.0, 0.0]);
     assert_eq!(point_count(&mut rt, "controlPointSpline"), 6);
+    assert!(rt.build_frame_commands().sketch_pick_cue.is_some());
+    press(&mut rt, &[Key::Escape]);
+    assert_eq!(rt.build_frame_commands().sketch_pick_cue, None);
     assert_eq!(active_tool(&rt).as_deref(), Some(TOOL));
+    assert_eq!(rt.status_message(), PROMPT);
     press(&mut rt, &[Key::Escape]);
     assert_eq!((active_tool(&rt), rt.status_message()), (None, "Ready"));
     rt.start_command("Edit.Undo").expect("undo");
@@ -89,6 +93,24 @@ fn the_menu_of_the_command_offers_ok_and_cancel_and_escape_ends_both() {
     press(&mut rt, &[Key::Escape]);
     assert!(rt.viewport_menu().is_none());
     assert_eq!((active_tool(&rt), rt.status_message()), (None, "Ready"));
+}
+
+/// Spline-control-vertex-24a: the window still reports the menu when its row acts.
+#[test]
+fn cancel_in_the_menu_of_the_command_ends_the_command() {
+    let _lease = crate::test_context::acquire();
+    for sector in [0, 1] {
+        let (mut rt, _) = with_spline("spline");
+        rt.start_command("Sketch.SplineInsertPoint")
+            .expect("insert");
+        let free = pixel(&rt, [-3.0, -3.0]);
+        right_click(&mut rt, free);
+        rt.frame.popup_open = true;
+        let menu = rt.viewport_menu().expect("menu of the command");
+        rt.handle_shell_action(&menu.sectors[sector].row.action);
+        assert!(rt.viewport_menu().is_none());
+        assert_eq!((active_tool(&rt), rt.status_message()), (None, "Ready"));
+    }
 }
 
 #[test]
@@ -174,4 +196,11 @@ fn escape_closes_the_message_of_a_short_spline_and_not_the_tool() {
     press(&mut rt, &[Key::Escape]);
     assert!(rt.frame.sheet_notice.is_none());
     assert_eq!(active_tool(&rt).as_deref(), Some("Sketch.Spline"));
+    // The window reports the message until its popup is gone.
+    for _ in 0..5 {
+        frame(&mut rt);
+    }
+    assert!(!rt.frame.popup_open);
+    press(&mut rt, &[Key::Escape]);
+    assert_eq!((active_tool(&rt), rt.status_message()), (None, "Ready"));
 }

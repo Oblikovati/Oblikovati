@@ -56,6 +56,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .toggle_selected_cv_spline_polygon_visibility()
                 .map(|()| true),
             "Sketch.SplineInsertVertex" | "Sketch.SplineInsertPoint" => {
+                // The cue of the menu click must not look like that of an insertion.
+                self.frame.sketch_pick = None;
                 Ok(self.try_start_repl_tool(SPLINE_INSERT))
             }
             "Sketch.SplineCloseLoop" => {

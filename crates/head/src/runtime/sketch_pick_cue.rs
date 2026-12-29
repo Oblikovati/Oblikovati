@@ -204,12 +204,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         pick.items.iter().position(is_taken)
     }
 
+    /// The spline that got a point from the last click. Insert Point starts again after each click,
+    /// thus the tool has no pick that tells it.
+    fn inserted_candidate(&self, pick: &SketchPick) -> Option<usize> {
+        pick.items.iter().position(|(item, _)| match item {
+            PickedItem::Entity(id) => self.workspace.is_sketch_spline(*id),
+            _ => false,
+        })
+    }
+
     fn shown_pick(&self) -> Option<(&SketchPick, usize)> {
         let pick = self.frame.sketch_pick.as_ref()?;
         if Some(pick.state) != self.document_state() {
             return None;
         }
-        let active = if self.active_sketch_tool().is_some() {
+        let active = if self.spline_insert_is_active() {
+            self.inserted_candidate(pick)?
+        } else if self.active_sketch_tool().is_some() {
             self.tool_candidate(pick)?
         } else {
             let free = self.marks_take_the_mouse();
@@ -267,6 +278,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map(|(item, _)| *item);
         let item = item
             .ok_or_else(|| format!("sketch candidate {index}: expected a number below {count}"))?;
+        if self.spline_insert_is_active() {
+            // The point is in the sketch already, thus the list only tells what is there.
+            self.set_pick_list_open(false);
+            return Ok(());
+        }
         if self.active_sketch_tool().is_some() {
             return self.give_tool_candidate(item);
         }
@@ -311,6 +327,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let open = self.shown_pick().is_some_and(|(pick, _)| pick.list_open);
         self.set_pick_list_open(false);
         open
+    }
+
+    /// Escape first takes away the cue of the last insertion, and Insert Point goes on (#4430).
+    pub(super) fn dismiss_insert_cue(&mut self) -> bool {
+        let shown = self.spline_insert_is_active() && self.has_shown_sketch_pick();
+        if shown {
+            self.frame.sketch_pick = None;
+        }
+        shown
     }
 
     /// Show `"1. Point (<Sketch>)"` after Escape exits `Sketch.Point` when a point was placed.

@@ -42,6 +42,18 @@ impl<F: DocumentFiles> Workspace<F> {
         sketch.is_some_and(|sketch| sketch.fit_spline_info(spline).is_some())
     }
 
+    /// True when the entity of the open sketch is a spline.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(!Workspace::new(MemoryDocumentFiles::default()).is_sketch_spline(4));
+    /// ```
+    pub fn is_sketch_spline(&self, entity: u64) -> bool {
+        let sketch = self.edited_geometry();
+        sketch.is_some_and(|sketch| sketch.spline(SketchEntityId(entity)).is_ok())
+    }
+
     /// Select the polygon segment or the handle at `point` for a menu. A selected one keeps the
     /// full selection. False when there is none.
     ///
