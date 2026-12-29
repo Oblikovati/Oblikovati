@@ -14,12 +14,12 @@ fn precise_move(world: &mut BddWorld) {
 
 #[when("the user opens its right menu")]
 fn open_menu(world: &mut BddWorld) {
-    ops::run_transform(world, "move", [10.0, 0.0], "");
+    ops::click_ui(world, "Options");
 }
 
 #[then("Pin Mini-Toolbar Position, Auto Fade and closes are listed")]
 fn menu_items(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Pin Mini-Toolbar Position", "Auto Fade", "Close"]);
 }
 
 #[then("the toolbar and triad disappear while Move remains open")]

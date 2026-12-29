@@ -162,5 +162,5 @@ fn move_15_original(world: &mut BddWorld) {
     "the user opens Move, enables Precise Input and selects the ellipse to show the Base Point toolbar"
 )]
 fn setup_move_17(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Move");
+    ops::pick_ellipse_for_move_precise(world);
 }

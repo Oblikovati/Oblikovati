@@ -76,7 +76,10 @@ fn spline_policies_never_setup(world: &mut BddWorld) {
 #[given("both Move constraint policies are Never and precise input is off")]
 fn spline_policies_never(world: &mut BddWorld) {
     ops::invoke_command(world, "Sketch.Move");
-    ops::click_ui(world, "Constraint Policies");
+    if world.find_widget("Relax Dimensions").is_err() {
+        ops::click_ui(world, "Constraint Policies");
+        crate::steps::expect::text_shown(world, &["Relax Dimensions"]);
+    }
     ops::click_ui(world, "Relax Dimensions");
     ops::click_ui(world, "Never");
     ops::click_ui(world, "Break Constraints");

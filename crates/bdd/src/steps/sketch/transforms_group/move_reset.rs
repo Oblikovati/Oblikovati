@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch move (reset) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -29,7 +30,8 @@ fn reset_triad(world: &mut BddWorld) {
 
 #[then("the visible triad moves to the sketch axes intersection")]
 fn triad_at_origin(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    expect::panel_open(world, &["Move", "Precise Input"], true);
+    expect::text_shown(world, &["Coordinate triad"]);
 }
 
 #[then("the selected ellipse remains at its original position")]
