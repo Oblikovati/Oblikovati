@@ -7,6 +7,8 @@ mod constraint_session;
 mod constraint_slice;
 mod curve_picks;
 #[cfg(test)]
+mod dimension_axis_tests;
+#[cfg(test)]
 mod dimension_edit_tests;
 mod dimension_measure;
 mod dimension_operands;
