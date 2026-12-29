@@ -2,7 +2,7 @@
 //! Black-box 2D Sketch `line` (line_b) Cucumber steps (#4306).
 
 use super::super::{measure_tool, shared::close_and_reopen};
-use super::{common, line_draw, line_fixture, rect_tool};
+use super::{common, line_arc_history, line_draw, line_fixture, rect_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given, then, when};
@@ -14,7 +14,8 @@ fn then_arc_rows_commas(world: &mut BddWorld) {
 
 #[when("the user closes Measure and opens Undo history")]
 fn close_measure_for_undo_history(world: &mut BddWorld) {
-    common::undo_step(world);
+    measure_tool::close(world);
+    line_arc_history::open_history(world);
 }
 
 #[given(

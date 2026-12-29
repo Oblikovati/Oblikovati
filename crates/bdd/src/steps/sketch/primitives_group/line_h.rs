@@ -2,16 +2,18 @@
 //! Black-box 2D Sketch `line` (line_h) Cucumber steps (#4306).
 
 use super::super::pick::{self, Target};
-use super::{common, line_draw, line_fixture, rect_tool};
+use super::{common, line_arc_history, line_draw, line_fixture, rect_tool};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
-use cucumber::{gherkin::Step, given, then, when};
+use cucumber::{given, then, when};
 
 #[then("geometry and the 28-dimension count remain")]
 #[then("constraint glyphs disappear while geometry and the 28-dimension count remain")]
 fn count_stays(world: &mut BddWorld) {
     expect::constraint_glyphs(world, false);
+    line_arc_history::has(world, 1, 2);
+    expect::dimensions_needed(world, 28);
 }
 
 #[when("the user press Undo again")]
@@ -22,11 +24,13 @@ fn undo_step(world: &mut BddWorld) {
 
 #[then("the following line disappears and the count becomes 26")]
 fn following_line_undone(world: &mut BddWorld) {
+    line_arc_history::has(world, 1, 1);
     expect::dimensions_needed(world, 26);
 }
 
 #[then("the arc disappears and the count becomes 24")]
 fn arc_undone(world: &mut BddWorld) {
+    line_arc_history::has(world, 0, 1);
     expect::dimensions_needed(world, 24);
 }
 
@@ -52,7 +56,8 @@ fn count_back(world: &mut BddWorld) {
 
 #[then("the history lists Create Line, Create Tangent Arc, Create Line latest first")]
 fn history_order(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "arc", 1);
+    let labels = ["Create Line", "Create Tangent Arc", "Create Line"];
+    line_arc_history::lists(world, &labels);
 }
 
 #[given("the measured arc fixture is finished and saved")]
@@ -82,8 +87,9 @@ fn hud_enabled(world: &mut BddWorld) {
 }
 
 #[when("HUD is temporarily disabled and Line acquires the original source endpoint")]
-fn hud_off(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn hud_off(world: &mut BddWorld) {
+    line_arc_history::set_hud(world, false);
+    line_draw::start_at_line(world, 0);
 }
 
 #[when("a drag from 1232,355 to 1400,500 is released")]
@@ -108,8 +114,9 @@ fn retained_twenty_eight(world: &mut BddWorld) {
 }
 
 #[when("HUD is restored and Application Options reopened")]
-fn hud_restored(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn hud_restored(world: &mut BddWorld) {
+    line_arc_history::set_hud(world, true);
+    line_arc_history::open_hud_page(world);
 }
 
 #[then("HUD is checked again")]

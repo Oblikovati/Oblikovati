@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `line` (line_a) Cucumber steps (#4306).
 
-use super::super::{dimensions_group::line_tool, format_text_group::precise_tool};
-use super::{common, line_draw, line_fixture, rect_tool};
+use super::super::{dimensions_group::line_tool, format_text_group::precise_tool, measure_tool};
+use super::{common, line_arc_history, line_draw, line_fixture, rect_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given, then, when};
@@ -201,8 +201,8 @@ fn initial_24_dims(world: &mut BddWorld) {
 #[given(
     "the source line, tangent arc and following line have been retained in the current session with their creation history"
 )]
-fn retain_arc_chain_in_session(_world: &mut BddWorld, step: &Step) {
-    expect::not_implemented(&step.value);
+fn retain_arc_chain_in_session(world: &mut BddWorld) {
+    line_arc_history::add_chain(world);
 }
 
 #[given(
@@ -225,16 +225,21 @@ fn verify_arc_center_commas_2(world: &mut BddWorld) {
 
 #[given("the user closes Measure and shows the constraints on the chain")]
 fn close_measure_show_constraints(world: &mut BddWorld) {
-    common::add_line(world, [0.0, 0.0], [10.0, 0.0]);
+    measure_tool::close(world);
+    common::tap_key_step(world, "F8");
+    expect::constraint_glyphs(world, true);
 }
 
 #[when("the arc creation and then the following line creation are redone")]
 fn redo_arc_and_following(world: &mut BddWorld) {
     common::redo_step(world);
+    line_arc_history::has(world, 1, 1);
+    common::redo_step(world);
 }
 
 #[then("the count returns to 28")]
 fn count_returns_28(world: &mut BddWorld) {
+    line_arc_history::has(world, 1, 2);
     expect::dimensions_needed(world, 28);
 }
 
