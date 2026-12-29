@@ -51,6 +51,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn activate_repl_panel(&mut self, spec: oblikovati_command_core::PropertyPanelSpec) {
         self.dismiss_all_domain_panels(false);
+        // A menu that was open would come back when the tool ends (centerline-11).
+        self.frame.viewport_menu.close();
         self.status_message = self.active_tool_prompt_or(&spec.title);
         self.open_tool_panel(spec);
     }

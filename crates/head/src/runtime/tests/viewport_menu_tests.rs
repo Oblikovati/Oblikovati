@@ -387,3 +387,18 @@ fn place_block_has_the_menu_with_the_snap_controls() {
         Some("Sketch.PlaceBlock")
     );
 }
+
+/// Centerline-11: the menu of the selection came back when Measure ended, and took the next keys.
+#[test]
+fn a_command_from_the_ribbon_closes_the_open_menu() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let at = pixel(&rt, [1.0, 1.0]);
+    right_click(&mut rt, at);
+    assert!(!rows(&rt).is_empty());
+    rt.start_command("Sketch.Circle").expect("circle tool");
+    // Escape would close the menu too, thus the tool ends here without a key.
+    let _ = rt.workspace_mut().escape_command_line();
+    assert_eq!(rt.active_sketch_tool(), None);
+    assert!(rows(&rt).is_empty(), "{:?}", rows(&rt));
+}
