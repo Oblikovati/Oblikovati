@@ -189,9 +189,15 @@ pub(super) fn click_triad_then(world: &mut BddWorld, from: Place, to: Place) {
 pub(super) fn open_settings(world: &mut BddWorld) {
     let nodes = world.query_widgets().expect("query widgets");
     if !nodes.iter().any(|node| node.name == PIN) {
-        click_ui(world, SETTINGS);
+        click_settings(world);
     }
     expect::text_shown(world, &[PIN, FADE, "Close"]);
+}
+
+/// The ribbon has a control with a similar name, thus the name and the role must be exact.
+fn click_settings(world: &mut BddWorld) {
+    let clicked = world.click_widget_with_role(SETTINGS, "button");
+    clicked.unwrap_or_else(|cause| panic!("settings of Precise Input: {cause}"));
 }
 
 /// Close the open settings, and keep the window.
@@ -201,7 +207,7 @@ pub(super) fn open_settings(world: &mut BddWorld) {
 pub(super) fn close_settings(world: &mut BddWorld) {
     let nodes = world.query_widgets().expect("query widgets");
     if nodes.iter().any(|node| node.name == PIN) {
-        click_ui(world, SETTINGS);
+        click_settings(world);
     }
     expect::text_absent(world, &[PIN]);
 }
