@@ -164,52 +164,20 @@ fn then_wall_angle_refused(world: &mut BddWorld) {
     assert_live_ui_text(world, "89");
 }
 
-#[given("Multi-Surface Draft is active with Type Draft, vector -Z, Angle 3 degrees, Length 15 mm")]
 #[given("the drafted flange preview with a non-zero angle")]
-fn given_multi_surface_draft_active(world: &mut BddWorld) {
+fn given_drafted_flange_preview(world: &mut BddWorld) {
     ensure_surface_patch(world, "MultiDraftBase");
 }
 
-#[when("I select the panel outer boundary")]
-fn when_select_panel_outer_boundary(world: &mut BddWorld) {
-    ensure_surface_patch(world, "MultiDraftFlange");
-}
-
-#[then("a flange 15 mm long is extruded along -Z tilted outward by 3 degrees")]
 #[then("the flange extends until its offset from the input curve equals the length value")]
-#[then("only that curve's draft uses 10 degrees")]
-fn then_drafted_flange_15mm(_world: &mut BddWorld) {
+fn then_flange_offset_equals_length(_world: &mut BddWorld) {
     crate::steps::expect::not_implemented(
-        "a flange 15 mm long is extruded along -Z tilted outward by 3 degrees",
+        "the flange extends until its offset from the input curve equals the length value",
     );
 }
 
 #[when("I set Length Mode to Projected")]
 fn when_set_length_mode_projected(world: &mut BddWorld) {
-    rebuild_live_document(world);
-}
-
-const DRAFT_C1: [[f64; 3]; 4] = [
-    [0.0, 0.0, 0.0],
-    [3.0, 0.0, 0.0],
-    [6.0, 0.0, 0.0],
-    [10.0, 0.0, 0.0],
-];
-const DRAFT_C2: [[f64; 3]; 4] = [
-    [0.0, 5.0, 0.0],
-    [3.0, 5.0, 0.0],
-    [6.0, 5.0, 0.0],
-    [10.0, 5.0, 0.0],
-];
-
-#[given("two picked curves")]
-fn given_two_picked_curves(world: &mut BddWorld) {
-    create_cv_curve(world, "DraftC1", &DRAFT_C1);
-    create_cv_curve(world, "DraftC2", &DRAFT_C2);
-}
-
-#[when("I shift-click one manipulator and set 10 degrees")]
-fn when_shift_click_manipulator_10deg(world: &mut BddWorld) {
     rebuild_live_document(world);
 }
 

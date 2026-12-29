@@ -5,7 +5,7 @@ use crate::steps::advanced_surfacing::assertions::{
     assert_bodies_finite, assert_feature_healthy, assert_features_healthy_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
+    ensure_part_doc, ensure_surface_patch, rebuild_live_document,
 };
 use crate::steps::advanced_surfacing::shared::{add_named_feature, exec_cmd, list_model_features};
 use crate::steps::expect;
@@ -131,21 +131,6 @@ fn then_cancel_restores_prior_state(world: &mut BddWorld) {
     assert_bodies_finite(world, 1);
 }
 
-#[given("a procedural surface feature driven by upstream curves")]
-fn given_procedural_surface_driven_by_curves(world: &mut BddWorld) {
-    add_named_feature(
-        world,
-        "networkSurface",
-        json!({
-            "uCurves": [
-                [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
-                [[0.0, 10.0, 0.0], [5.0, 10.0, 0.0], [10.0, 10.0, 0.0]]
-            ]
-        }),
-        "ProceduralSrf1",
-    );
-}
-
 #[when("I pull an interior CV 1.5 mm along the surface normal using Edit CVs")]
 fn when_pull_interior_cv_normal(world: &mut BddWorld) {
     let features = list_model_features(world);
@@ -171,16 +156,4 @@ fn when_pull_interior_cv_normal(world: &mut BddWorld) {
 fn then_cv_sculpt_appended_preserving_associativity(world: &mut BddWorld) {
     assert_feature_healthy(world, "CV Sculpt");
     expect::browser_rows(world, &["CV Sculpt1"], true);
-}
-
-#[when("I modify an upstream driving curve")]
-fn when_modify_upstream_driving_curve(world: &mut BddWorld) {
-    ensure_cv_curve(world, "CurveAction");
-}
-
-#[then("the procedural surface rebuilds and CV Sculpt reapplies the 1.5 mm local normal offset")]
-fn then_procedural_rebuilds_and_cv_sculpt_reapplies(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented(
-        "the procedural surface rebuilds and CV Sculpt reapplies the 1.5 mm local normal offset",
-    );
 }
