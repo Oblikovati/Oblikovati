@@ -39,7 +39,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn cancel_popup_escape(&mut self) -> bool {
-        self.cancel_trim_menu() || self.dismiss_constraint_dialog()
+        self.cancel_trim_menu()
+            || self.dismiss_constraint_dialog()
+            || self.cancel_part_panel_from_preferences_menu()
+    }
+
+    /// Pressing Escape while the property panel's Advanced Settings menu is open cancels
+    /// the uncommitted Part feature panel and its preview (#4432, `revolve-07`).
+    fn cancel_part_panel_from_preferences_menu(&mut self) -> bool {
+        let preferences_open = self.frame.popup_open
+            && self
+                .frame
+                .accessible_widgets
+                .iter()
+                .any(|widget| widget.label == "Hide Presets");
+        if !preferences_open || self.active_part_panel().is_none() {
+            return false;
+        }
+        self.frame.popup_open = false;
+        let _ = self.cancel_part_panel();
+        true
     }
 
     /// Enter is OK for the open tool panel. A sketch tool has its own Enter for a typed size, and
