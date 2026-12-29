@@ -152,7 +152,6 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface duplicated once with Geometry Type Copy|\
     a surface duplicated once with Geometry Type Instance|\
     a surface duplicated once with Geometry Type Instance and Translation X 10|\
-    a surface duplicated with Number 3|\
     a surface fillet preview with Construction Type Arc \\(Chord\\)|\
     a surface fillet preview with Section Type G0 Chamfer|\
     a surface fillet preview with Variable Fillets on|\
@@ -186,7 +185,6 @@ fn given_audit_group_24(world: &mut BddWorld) {
     a transformer rig with one target surface and a free curve|\
     a trimmed patch that also carries a curve-on-surface no trim uses, and Copy curves on surfaces off|\
     a trimmed patch that also carries a visible curve-on-surface no trim uses, and Copy curves on surfaces on|\
-    a trimmed patch whose trim boundary is its natural boundary|\
     a tube flange preview with Variable Radius and a radius station of 4 mm at the middle of the curve|\
     a twist rig with a handle of 0 degrees at the start of the axis and a handle of 90 degrees at the end|\
     a twist rig with one target surface and an axis curve along it|\
@@ -206,7 +204,6 @@ fn given_audit_group_25(world: &mut BddWorld) {
     an Align 2008 preview between two surfaces with Continuity Curvature and Modify Both|\
     an Align 2008 preview between two surfaces with Continuity Tangent|\
     an Align 2008 preview between two surfaces with Partial Joins General|\
-    an accepted Align 2008 feature that moved the first surface to Continuity Curvature|\
     an accepted Align 2008 feature with Modify Second, Continuity Curvature, Alignment Type Colinear and Lock Position CV Row ticked|\
     an accepted alignment at Continuity G1 with Lock Position Row on, Blending on with 2 rows, Partial from 0\\.25 to 0\\.75 and a tangent-length manipulator dragged to 2\\.0 at the start of the edge|\
     an accepted alignment of P2 to P1 at Continuity G2|\

@@ -64,7 +64,6 @@ fn then_audit_group_41(world: &mut BddWorld, step: &Step) {
     the offset surface carries a copy of the other curve-on-surface|\
     the offset surface does not carry a copy of the other curve-on-surface|\
     the offset surface has degree 3 in both directions and one span in both directions|\
-    the offset surface is an untrimmed surface|\
     the offset surface is trimmed like the original|\
     the outer loop and the inner loop are listed as its boundary curves in the picked order|\
     the output is the same offset curve|\
@@ -164,8 +163,7 @@ fn then_audit_group_45(world: &mut BddWorld, step: &Step) {
     the set \"roof\" is not exclusive|\
     the side surface of the cylinder is non-rational|\
     the side surface of the cylinder is rational|\
-    the slider shows 35 with a range from 0 to 100 and a step of 5|\
-    the source and the three duplicates have four different object identifiers\
+    the slider shows 35 with a range from 0 to 100 and a step of 5\
     )$")]
 fn then_audit_group_46(world: &mut BddWorld, step: &Step) {
     assert_audit_scene_state(world, &step.value);

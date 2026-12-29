@@ -152,11 +152,6 @@ fn when_click_mirrored_half(world: &mut BddWorld) {
     exec_cmd(world, "Surface.Symmetry");
 }
 
-#[when("I convert it to a mesh")]
-fn when_convert_to_mesh(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.NurbsToMesh");
-}
-
 #[when("I delete it")]
 fn when_delete_it(world: &mut BddWorld) {
     let features = list_model_features(world);

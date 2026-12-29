@@ -55,10 +55,8 @@ fn when_audit_group_1(world: &mut BddWorld) {
     I choose Edit Feature on the corner blend|\
     I choose Edit Feature on the feature|\
     I choose Edit Feature on the path array and change Specify to Spacing with Spacing 15 mm|\
-    I choose Edit Feature on the square surface|\
     I choose Edit Feature on the surface array and change Primary Specify to Number|\
     I choose Edit Feature, change Continuity to G0 and accept|\
-    I choose Edit Feature, change Continuity to Position and accept|\
     I choose Edit Feature, set Create Caps to Off and accept|\
     I choose Edit Feature, set Crown Mode to Absolute with Crown Value 3 mm and then set Crown Mode back to Proportional|\
     I choose Edit Feature, set Seam Depth to 2 mm and accept|\
@@ -152,8 +150,7 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     I inspect the point|\
     I intersect them and then move one of the meshes|\
     I look at the Cross Variation control|\
-    I move a CV on one side by 5 mm|\
-    I move a control point of the path curve\
+    I move a CV on one side by 5 mm\
     )$")]
 fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
@@ -174,7 +171,6 @@ fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
     I move the reference by \"100 0 0\" and save the scene|\
     I offset an untrimmed patch by 5 mm|\
     I offset it by 5 mm|\
-    I offset it by 5 mm with the default options|\
     I offset the patch by 1 mm|\
     I open the Fixed Curve list|\
     I open the Sweep Mode list|\
@@ -199,7 +195,6 @@ fn when_audit_group_5(world: &mut BddWorld) {
     I place a cylinder primitive by typing the position 0 0 0|\
     I place a sphere primitive by typing the position 0 0 0|\
     I place two blend points on the interior of the surface and finish|\
-    I profile-sweep the profile curve with that surface edge as the path|\
     I project it along a direction vector|\
     I project tangent at that end with Transform Control Tangent|\
     I project the curve along the picked vector object|\

@@ -240,10 +240,8 @@ fn then_audit_group_9(world: &mut BddWorld, step: &Step) {
     editing the sections shows direction X, step 10 mm and the range -500 to 500 mm|\
     every control vertex of the surface has the same world position as before|\
     every edge of each of the six surfaces is a free edge|\
-    every face of the mesh is a triangle|\
     every other edge has crease weight 0|\
     every other edge of the cube has crease weight 0|\
-    four boundary rows are listed|\
     four surfaces fill the loop and meet at a star point|\
     it has a keypoint at a quarter turn and at a half turn from its start|\
     it has a keypoint at a quarter turn from its start|\

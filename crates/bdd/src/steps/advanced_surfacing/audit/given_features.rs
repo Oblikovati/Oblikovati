@@ -129,7 +129,6 @@ fn given_audit_group_4(world: &mut BddWorld) {
     a committed draft flange with Crown Mode Proportional, a crown value of 0\\.2 and Crown Flip on|\
     a committed draft flange with Double Sided on and Intersect Flanges on|\
     a committed draft flange with Type Draft, Draft Angle 3 degrees, Length 15 mm, Length Mode Projected, Radial on and Flip Surface on|\
-    a committed extrusion of a circle profile along a path curve|\
     a committed extrusion of a closed planar profile with Create Caps Cap Both|\
     a committed extrusion of a closed planar profile with Style Flat, Create Caps Cap Start and Extrude Pivot Component|\
     a committed fillet flange with Modify Range on, start 0\\.1 and end 0\\.8|\
@@ -178,7 +177,6 @@ fn given_audit_group_6(world: &mut BddWorld) {
     a committed revolve whose start angle is 30 degrees and whose end angle is 120 degrees|\
     a committed revolve with Sweep Angle 180, Segments 2, Degree 3 and Pitch 5 mm|\
     a committed revolve with Sweep Angle 360, Pitch 0 and Periodic on|\
-    a committed square surface|\
     a committed square surface whose boundary 1 is G1 Tangent with Rebuild on|\
     a committed square surface with Blend Type Cubic and the influence factors 0\\.2 and 0\\.5|\
     a committed square surface with Blend Type Cubic, 1-3 Boundary Blend 0\\.3 and 2-4 Boundary Blend 0\\.7|\
@@ -303,7 +301,6 @@ fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
 
 #[given(regex = "^(?:\
     a diameter locator on a circle of radius 10 mm|\
-    a disposable scene contains a surface patch and a profile curve that touches a free edge of the patch|\
     a disposable surface patch is open|\
     a distance locator between two construction points 50 mm apart|\
     a distance locator created with Length set to Projected and Show Prefix on|\

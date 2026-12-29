@@ -3,6 +3,7 @@
 
 mod actions;
 mod blend_points;
+mod built_surfaces;
 mod checks;
 pub(super) mod collections;
 mod curve_checks;

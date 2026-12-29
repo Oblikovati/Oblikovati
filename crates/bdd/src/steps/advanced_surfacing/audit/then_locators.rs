@@ -35,7 +35,6 @@ fn then_audit_group_20(world: &mut BddWorld, step: &Step) {
     one fillet surface is created along the edge|\
     one section is drawn for each of the 10 planes at its own point and normal|\
     one shell with two faces is created|\
-    one surface follows the surface edge|\
     only the first surface carries the intersection curve|\
     section A shows the range 0\\.2 to 0\\.8 and section B shows the range 0 to 1|\
     side 1 lists its edge, side 2 lists its edge and the profile list holds both profile curves|\
@@ -169,8 +168,7 @@ fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
     the edge remains 1 mm from the plane|\
     the ellipse has keypoints at its centre, start and end|\
     the ellipse reports half axes 50 mm and 30 mm and the same centre and plane|\
-    the expanded surface is unchanged|\
-    the extrusion rebuilds along the changed path\
+    the expanded surface is unchanged\
     )$")]
 fn then_audit_group_26(world: &mut BddWorld, step: &Step) {
     assert_audit_locator_state(world, &step.value);
@@ -213,7 +211,6 @@ fn then_audit_group_27(world: &mut BddWorld, step: &Step) {
     the first influence factor shows 0\\.2 and the second influence factor shows 0\\.5|\
     the first layer of the reference is hidden|\
     the first profile shows Scale X 1, Scale Y 1 and Rotation 0 degrees|\
-    the first surface differs from its shape before the alignment only in the edge CV row|\
     the fit feature lists those 18 triangles of the mesh as its region|\
     the fit feature refers to the mesh as its scan data|\
     the fitted surface has degree 3 in U and 1 in V with one span in each direction|\
