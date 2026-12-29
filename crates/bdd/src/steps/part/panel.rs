@@ -288,19 +288,25 @@ pub(super) fn choose(world: &mut BddWorld, field: &str, option: &str) {
         press(world, field, "list item");
         pick_option(world, option);
         if option != field {
-            let closed = || {
-                let nodes = world.query_widgets().expect("query AccessKit widgets");
-                (!nodes
-                    .iter()
-                    .any(|n| n.role == "list item" && n.name == option))
-                .then_some(())
-            };
-            let _ = wait_for(CONTROL_TIME, closed);
+            let _ = wait_for(CONTROL_TIME, || (!is_list(world, option)).then_some(()));
         }
+        field_holds(world, field, option);
     } else {
         press(world, option, "radio button");
+        expect::radio_chosen(world, option);
     }
-    field_holds(world, field, option);
+}
+
+/// Assert that choice field `field` currently selects `option`, whether rendered as a dropdown
+/// list or as radio buttons.
+pub(super) fn choice_is(world: &mut BddWorld, field: &str, option: &str) {
+    reveal(world, field);
+    if is_list(world, field) {
+        field_holds(world, field, option);
+    } else {
+        reveal(world, option);
+        expect::radio_chosen(world, option);
+    }
 }
 
 /// Wait until a choice field is a list ("Dropdown") or a row of icons ("Icons").

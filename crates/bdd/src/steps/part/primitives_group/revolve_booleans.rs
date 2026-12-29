@@ -11,7 +11,7 @@ use crate::{
             panel,
             patterns_work_group::ops::{assert_solids, body_count, body_volume_cm3},
             preview_view,
-            shared::open_part_fixture,
+            shared::{execute_part_command, open_part_fixture},
         },
         shell::workspace_viewport_group::common::set_view_orientation,
     },
@@ -165,8 +165,7 @@ fn edit_revolve_to_cut_and_accept(world: &mut BddWorld) {
 #[given("I reopen Revolution1, change Cut to Intersect, accept it and reopen it for editing")]
 fn edit_cut_to_intersect_and_reopen(world: &mut BddWorld) {
     reopen(world, SOLID);
-    panel::reveal(world, "Cut");
-    expect::radio_chosen(world, "Cut");
+    panel::choice_is(world, "Boolean", "Cut");
     select_intersect_and_accept(world);
     reopen(world, SOLID);
 }
@@ -212,7 +211,8 @@ fn preview_removes_revolved_volume(world: &mut BddWorld) {
 
 #[when("I open Revolve")]
 fn open_revolve_panel(world: &mut BddWorld) {
-    panel::open(world, COMMAND, TITLE);
+    execute_part_command(world, COMMAND);
+    expect::panel_open(world, &[TITLE], true);
 }
 
 #[then(
