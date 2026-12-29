@@ -19,6 +19,7 @@ use super::{
     SurfacingMeshKind, SurfacingOperation,
 };
 use crate::feature::non_parametric_base::BrepBodyModel;
+use crate::surfacing::advanced_ops::offset_trimmed_sheet;
 use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError};
 use crate::surfacing::trim_extend::{
     TrimKeepRegion, UntrimStages, trim_body_by_3d_curve, trim_body_by_plane,
@@ -196,6 +197,7 @@ impl SurfacingOperation {
         mesh_options: Option<MeshFeatureOptions>,
     ) -> Option<Result<BrepBodyModel, String>> {
         self.try_eval_trim_or_untrim_body()
+            .or_else(|| self.try_eval_trimmed_offset_body())
             .or_else(|| self.try_eval_subd_body())
             .or_else(|| self.try_eval_curve_or_faceted_mesh_body(mesh_options))
     }
@@ -213,6 +215,17 @@ impl SurfacingOperation {
                 face_index,
                 last_only,
             } => Some(eval_untrim_body(body, *face_index, *last_only)),
+            _ => None,
+        }
+    }
+
+    fn try_eval_trimmed_offset_body(&self) -> Option<Result<BrepBodyModel, String>> {
+        match self {
+            Self::SurfaceOffset {
+                base_body: Some(sheet),
+                distance,
+                ..
+            } => Some(offset_trimmed_sheet(sheet, *distance)),
             _ => None,
         }
     }

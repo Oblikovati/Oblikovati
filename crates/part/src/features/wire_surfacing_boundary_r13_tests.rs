@@ -90,6 +90,7 @@ fn bowed_front_wing(z_bow: f64) -> NurbsSurfacePatch {
 fn add_patch_feature(doc: &mut PartDocument, name: &str, patch: NurbsSurfacePatch) -> FeatureId {
     let op = SurfacingOperation::SurfaceOffset {
         base_surface: patch,
+        base_body: None,
         distance: 0.0,
     };
     let def = SurfacingFeatureDefinition::new(op).unwrap();
@@ -100,6 +101,7 @@ fn add_patch_feature(doc: &mut PartDocument, name: &str, patch: NurbsSurfacePatc
 fn replace_patch_feature(doc: &mut PartDocument, fid: FeatureId, patch: NurbsSurfacePatch) {
     let op = SurfacingOperation::SurfaceOffset {
         base_surface: patch,
+        base_body: None,
         distance: 0.0,
     };
     let def = SurfacingFeatureDefinition::new(op).unwrap();

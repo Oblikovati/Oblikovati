@@ -144,6 +144,7 @@ fn recipe_round_trips_for_all_primary_operations() {
         },
         SurfacingOperation::SurfaceOffset {
             base_surface: base_plane(),
+            base_body: None,
             distance: 1.25,
         },
         SurfacingOperation::FreeformBlend {

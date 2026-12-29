@@ -11,7 +11,8 @@ use crate::{
         part::PartFeatureDefinition,
         surfacing_feature::{
             MeshFeatureOptions, SquareBoundaryOptions, SurfacingEvalOptions, SurfacingGeometryRef,
-            SurfacingInputRefs, SurfacingMeshKind, SurfacingOperation, patch_to_triangle_mesh,
+            SurfacingInputRefs, SurfacingMeshKind, SurfacingOperation, offset_operation,
+            patch_to_triangle_mesh,
         },
     },
     features::{
@@ -20,8 +21,8 @@ use crate::{
         wire_surfacing_refs::{
             AdjacentSurface, ResolvedSurfaceInput, collect_refs, eval_length_expr,
             finalize_with_eval_options, finalize_with_mesh_options, finalize_with_refs,
-            locate_named_body_feature, parse_continuity_str, resolve_canonical_surface,
-            single_body_refs,
+            live_sources, locate_named_body_feature, parse_continuity_str,
+            resolve_canonical_surface, single_body_refs,
         },
         wire_surfacing_selected::selected_surfaces,
     },
@@ -475,11 +476,16 @@ pub(crate) fn wire_add_surface_offset(
     let args: SurfaceOffset =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_SURFACE_OFFSET, e))?;
     let distance = eval_length_expr(doc, &args.distance, "surfaceOffset.distance")?;
-    let resolved = selected_surfaces(doc, eval, p, 1, KIND_SURFACE_OFFSET)?.remove(0);
-    let op = SurfacingOperation::SurfaceOffset {
-        base_surface: resolved.patch,
-        distance,
-    };
-    let refs = single_body_refs(resolved.geom_ref);
-    finalize_with_refs(doc, KIND_SURFACE_OFFSET, op, refs)
+    let source = selected_surfaces(doc, eval, p, 1, KIND_SURFACE_OFFSET)?
+        .remove(0)
+        .geom_ref;
+    let source = source.ok_or_else(|| wire_err(KIND_SURFACE_OFFSET, "a referenced surface"))?;
+    let (snap, before) = (live_sources(doc, eval)?, doc.first_rolled_back());
+    let op = offset_operation(&snap, &source, before, distance);
+    let op = op.map_err(|e| wire_err(KIND_SURFACE_OFFSET, e))?;
+    finalize_with_refs(doc, KIND_SURFACE_OFFSET, op, single_body_refs(Some(source)))
 }
+
+#[cfg(test)]
+#[path = "surface_offset_tests.rs"]
+mod offset_tests;
