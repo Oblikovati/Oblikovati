@@ -69,6 +69,8 @@ fn chamfer_options(
 ) -> Result<ChamferOptions, DomainError> {
     let mut options = mode_options(doc, part, v, args)?;
     options.automatic_edge_chain = tangent_propagation(v, "chamfer")?;
+    options.edge_chain_second = v["edgeChainSecond"].as_bool().unwrap_or(false);
+    options.setback_second = v["setbackSecond"].as_bool().unwrap_or(false);
     options.partial = partial_span(doc, part, v, picked)?;
     Ok(options)
 }

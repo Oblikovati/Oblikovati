@@ -307,7 +307,7 @@ pub(crate) const CHAMFER: ArgTable = ArgTable {
         "partialStart",
         "partialLength",
     ],
-    boolean: &["tangentPropagation"],
+    boolean: &["tangentPropagation", "edgeChainSecond", "setbackSecond"],
     list: &["edgeRefs", "edgesGeom", "faceRefs", "facesGeom"],
     object: &["referenceFaceGeom"],
     choice: &[

@@ -38,8 +38,19 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "distance": input.expression("distance")?,
         "chamferType": mode,
         "tangentPropagation": input.toggle("chain")?,
+        "edgeChainSecond": input.choice("edge_chain")? == "Single",
+        "setbackSecond": input.choice("setback")? == "No Setback",
     });
     fill_chamfer_mode_args(mode, input, &mut args)?;
+    fill_partial_args(input, &mut args)?;
+    input.not_applicable(OPTIONAL_FIELDS);
+    Ok(PanelRequest::feature(featureargs::KIND_CHAMFER, args))
+}
+
+fn fill_partial_args(
+    input: &mut PanelInput<'_>,
+    args: &mut serde_json::Value,
+) -> Result<(), DomainError> {
     if input.toggle("partial")? {
         let edges = input.edges("edges")?;
         let [start, length, driven] = partial_span(input, &edges)?;
@@ -47,8 +58,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         args["partialLength"] = json!(length);
         args["partialDriven"] = json!(driven);
     }
-    input.not_applicable(OPTIONAL_FIELDS);
-    Ok(PanelRequest::feature(featureargs::KIND_CHAMFER, args))
+    Ok(())
 }
 
 fn fill_chamfer_mode_args(

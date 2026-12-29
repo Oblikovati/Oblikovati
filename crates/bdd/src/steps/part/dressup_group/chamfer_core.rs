@@ -96,7 +96,7 @@ fn verify_two_body_fillet_history(world: &mut BddWorld) {
 fn select_rounded_cylinder_circular_edge_2mm(world: &mut BddWorld) {
     let (_, cylinders) = panel::block_and_cylinders(world);
     let rounded = *cylinders.first().expect("the rounded cylinder");
-    let edge = solid_pick::edge_toward(world, rounded, TO_CAMERA);
+    let edge = solid_pick::edge_toward(world, rounded, [0.0, 0.0, 1.0]);
     solid_pick::look_at_edge(world, rounded, &edge);
     panel::open(world, COMMAND, TITLE);
     panel::press(world, "Edges", "button");
@@ -301,8 +301,11 @@ fn open_chamfer_select_unmodified_edge(world: &mut BddWorld) {
 )]
 fn select_second_edge_chain_and_setback_1mm(world: &mut BddWorld) {
     panel::enter(world, "Distance", "1 mm");
-    preview_view::shown(world);
-    expect::not_implemented("the Chamfer panel has no Edge Chain and Setback options (#4425)");
+    panel::reveal(world, "Edge Chain");
+    panel::choose(world, "Edge Chain", "Single");
+    panel::reveal(world, "Setback");
+    panel::choose(world, "Setback", "No Setback");
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("Chamfer2 appears in the browser and the dialog remains open for another selection")]

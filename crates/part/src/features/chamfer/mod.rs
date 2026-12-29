@@ -113,6 +113,13 @@ const FIELDS: &[FieldBlueprint] = &[
     quantity(EDGE_LENGTH, "Edge Length", Dimension::Length, "0 mm"),
     choice("select", "Selection Mode", EDGE_SELECT_MODES, "Edge"),
     toggle("chain", "Automatic Edge Chain", true),
+    choice(
+        "edge_chain",
+        "Edge Chain",
+        &["Tangent", "Single"],
+        "Tangent",
+    ),
+    choice("setback", "Setback", &["Setback", "No Setback"], "Setback"),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
@@ -163,18 +170,36 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     };
     let r = d.recipe();
     let second = r.options.distance2.as_ref().unwrap_or(&r.distance);
-    let ref_face = face_values(r.options.reference_face.as_slice());
     let mut values = panel_map([
-        ("chain", PanelValue::Toggle(r.options.automatic_edge_chain)),
         ("edges", edge_values(&r.edges)),
         ("distance", length_value(&r.distance, doc)),
         ("mode", choice_value(chamfer_mode_label(r.options.mode))),
-        ("reference_face", ref_face),
         ("distance2", length_value(second, doc)),
         ("angle", expr_val(r.options.angle_deg, "deg")),
     ]);
+    values.extend(option_values(&r.options));
     values.extend(partial_values(r.options.partial.as_ref()));
     values
+}
+
+fn option_values(o: &crate::feature::chamfer_options::ChamferOptions) -> InitialPanelValues {
+    let ref_face = face_values(o.reference_face.as_slice());
+    let chain = if o.edge_chain_second {
+        "Single"
+    } else {
+        "Tangent"
+    };
+    let setback = if o.setback_second {
+        "No Setback"
+    } else {
+        "Setback"
+    };
+    panel_map([
+        ("chain", PanelValue::Toggle(o.automatic_edge_chain)),
+        ("edge_chain", choice_value(chain)),
+        ("setback", choice_value(setback)),
+        ("reference_face", ref_face),
+    ])
 }
 
 fn partial_values(partial: Option<&ChamferPartialSpec>) -> InitialPanelValues {
