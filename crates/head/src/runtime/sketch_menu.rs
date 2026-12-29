@@ -53,6 +53,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             None => {
                 if let Ok((point, radius)) = self.sketch_position(position) {
                     self.workspace.select_sketch_entity_for_menu(point, radius);
+                    self.note_menu_pick(position, point, radius);
                 }
             }
         }
@@ -161,6 +162,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn sketch_menu_rows(&self) -> Vec<GuiViewportMenuRow> {
         let mut rows: Vec<_> = self.repeat_row().into_iter().collect();
+        rows.extend(self.select_other_group());
         rows.extend(self.sketch_item_rows());
         rows.extend(self.driven_row());
         rows.extend(self.properties_row());
