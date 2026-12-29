@@ -162,6 +162,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = message;
     }
 
+    pub(super) fn sketch_move_stage_prompt(&self) -> Option<&'static str> {
+        let stage = self.frame.sketch_move?.stage;
+        Some(match stage {
+            GuiSketchMoveStage::Geometry => "Select sketch geometry to move",
+            GuiSketchMoveStage::Base => "Select base point",
+            GuiSketchMoveStage::Target => "Select endpoint for Move",
+            GuiSketchMoveStage::ConfirmConstraintRemoval | GuiSketchMoveStage::ConfirmDimRelax => {
+                "Confirm constraint removal for Move"
+            }
+            GuiSketchMoveStage::ZeroDisplacement | GuiSketchMoveStage::ConstrainedRejection => {
+                "The selected geometry could not be moved. Check Constraint Settings for Sketch Edit Tools."
+            }
+        })
+    }
+
     pub(super) fn picked_entities_have_constraints(&mut self) -> bool {
         let Some(sk) = self.active_sketch_index() else {
             return false;

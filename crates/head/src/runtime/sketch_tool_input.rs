@@ -342,7 +342,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let Some((mut spec, prompt)) = self.active_tool_panel_spec().zip(prompt) else {
             self.shell.close_property_panel();
-            self.status_message = "Ready".into();
+            self.status_message = self.sketch_move_stage_prompt().unwrap_or("Ready").into();
             return;
         };
         self.status_message = prompt;

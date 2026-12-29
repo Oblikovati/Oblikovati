@@ -177,3 +177,16 @@ fn sketch_triad_is_available_during_sketch_move_session() {
         "expected coordinate triad during Sketch.Move"
     );
 }
+
+#[test]
+fn triad_reset_during_sketch_move_preserves_move_prompt() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.handle_shell_action(&GuiShellAction::Command("Sketch.Move"));
+    assert_eq!(rt.status_message(), "Select sketch geometry to move");
+    rt.handle_shell_action(&GuiShellAction::PreciseTriad(
+        oblikovati_gui::GuiTriadStep::Reset,
+    ));
+    assert_eq!(rt.status_message(), "Select sketch geometry to move");
+    assert!(rt.sketch_triad().is_some());
+}
