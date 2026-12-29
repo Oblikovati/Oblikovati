@@ -355,31 +355,6 @@ pub(crate) fn assert_appearances_state(world: &BddWorld, min: usize, needle: Opt
     }
 }
 
-/// Assert `collections.list` has at least `min` layers/collections (and contains `needle` when `Some`).
-pub(crate) fn assert_collections_state(world: &BddWorld, min: usize, needle: Option<&str>) {
-    let items = cli(world)
-        .collections()
-        .list(&EmptyObject::default())
-        .expect("collections.list")
-        .collections
-        .unwrap_or_default();
-    assert!(
-        items.len() >= min,
-        "expected >= {min} collections/layers, got {}",
-        items.len()
-    );
-    if let Some(name) = needle {
-        let low = name.to_ascii_lowercase();
-        assert!(
-            items
-                .iter()
-                .any(|c| c.name.to_ascii_lowercase().contains(&low)),
-            "expected collection matching {name:?}, got {:?}",
-            items.iter().map(|c| &c.name).collect::<Vec<_>>()
-        );
-    }
-}
-
 /// Assert `documents.list` reports at least `min` open documents with an active document.
 pub(crate) fn assert_open_documents_min(world: &BddWorld, min: usize) {
     let docs = cli(world)

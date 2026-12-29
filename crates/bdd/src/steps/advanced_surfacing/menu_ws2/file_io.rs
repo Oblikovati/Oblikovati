@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_file_io.rs` (#4304).
 
+use super::layer_checks::surfaces_on;
 use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_collections_state, assert_multiple_documents_open,
-    assert_no_bodies,
+    assert_bodies_finite, assert_multiple_documents_open, assert_no_bodies,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_part_doc, ensure_surface_patch, ensure_undoable_surface_edit,
@@ -48,7 +48,8 @@ fn then_import_geometry_added(world: &mut BddWorld) {
 
 #[then(regex = r#"^the imported layer is named "([^"]+)"$"#)]
 fn then_imported_layer_named(world: &mut BddWorld, expected: String) {
-    assert_collections_state(world, 1, Some(&expected));
+    let surfaces = surfaces_on(world, &expected);
+    assert!(!surfaces.is_empty(), "expected surfaces on {expected:?}");
 }
 
 #[then("all 40 surfaces are removed")]

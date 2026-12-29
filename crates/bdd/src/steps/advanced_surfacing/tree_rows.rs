@@ -95,6 +95,23 @@ pub(super) fn assert_in_one_folder(world: &BddWorld, inside: &[&str], outside: &
     });
 }
 
+/// The row `parent` of the Model Browser has `count` direct children.
+///
+/// # Example
+/// `assert_child_count(world, "painted", 3);`
+pub(super) fn assert_child_count(world: &BddWorld, parent: &str, count: usize) {
+    eventually("children of a row", || {
+        let rows = shown_rows(world);
+        let at = rows.iter().position(|row| row.name == parent);
+        let read = at.map(|at| children(&rows, at).len());
+        let message = || {
+            let shown = described(&rows);
+            format!("expected {count} rows below {parent:?}, got {read:?} in {shown:?}")
+        };
+        (read == Some(count)).then_some(()).ok_or_else(message)
+    });
+}
+
 /// The row `top` has a direct child, which has the direct children `members`.
 fn has_group_below(rows: &[TreeRow], top: &str, members: &[&str]) -> bool {
     let is_top = |at: usize| rows[at].name == top;
