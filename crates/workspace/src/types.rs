@@ -57,6 +57,7 @@ pub(crate) struct WorkspaceAuxState {
     /// The drawing as it was at Copy Sheet, with the index of the sheet.
     pub(crate) copied_sheet: Option<(oblikovati_drawing::DrawingDocument, usize)>,
     pub(crate) veiled: crate::workspace_simplify::VeiledComponents,
+    pub(crate) pickable: Option<crate::workspace_reference_layers::PickablePart>,
 }
 
 /// Auxiliary sketch session maps held inside [`WorkspaceSessionScalars`].

@@ -213,12 +213,26 @@ impl WorkspaceState {
         &mut self,
         id: DocumentId,
     ) -> Result<Arc<EvaluatedPart>, WorkspaceError> {
+        // Each pick reads the result, and the copy of a large part costs more than the pick (#4430).
+        if self.require_part(id)?.has_evaluated_content()
+            && let Some(kept) = self.dependencies.part_snapshot(id)
+        {
+            return Ok(Arc::clone(kept));
+        }
         let mut copy = self.require_part(id)?.document().clone();
         let snapshot = self.dependencies.evaluate_part(id, &mut copy)?;
         if let Some(OpenDocument::Part(session)) = self.documents.get_mut(&id) {
-            session.mark_evaluated();
+            session.keep_evaluated_content();
         }
         Ok(snapshot)
+    }
+
+    /// Remove the kept results of a part, thus the next evaluation builds each feature again.
+    pub(crate) fn forget_part_evaluation(&mut self, id: DocumentId) {
+        self.dependencies.part_service_mut(id).clear();
+        if let Some(OpenDocument::Part(session)) = self.documents.get_mut(&id) {
+            session.drop_evaluated_content();
+        }
     }
 
     pub(crate) fn evaluate_assembly(

@@ -3,7 +3,6 @@
 
 use crate::{
     DocumentFiles, Workspace, WorkspaceError, workspace_component_pick::ViewSight,
-    workspace_reference_layers::pickable_part,
 };
 use oblikovati_api::wire::ViewportPickedEvent;
 use oblikovati_command_core::SelectorKind;
@@ -36,8 +35,8 @@ impl<F: DocumentFiles> Workspace<F> {
             return self.pick_component_surface(line, spans);
         }
         let id = self.active_part("a Part or an Assembly")?;
-        let (evaluated, part) = self.part_with_result(id)?;
-        Ok(evaluated.pick_surface(&pickable_part(part), line, spans)?)
+        let (evaluated, part) = self.state.pickable_part(id)?;
+        Ok(evaluated.pick_surface(part, line, spans)?)
     }
 
     /// Return the item of `kind` that the active Part shows at the cursor, in the text that a
@@ -105,8 +104,8 @@ impl<F: DocumentFiles> Workspace<F> {
             return self.pick_occurrence(line, spans);
         }
         let id = self.picked_part()?;
-        let (evaluated, part) = self.part_with_result(id)?;
-        Ok(evaluated.pick_item(&pickable_part(part), kind, line, spans, aperture)?)
+        let (evaluated, part) = self.state.pickable_part(id)?;
+        Ok(evaluated.pick_item(part, kind, line, spans, aperture)?)
     }
 
     /// Return the item of `kind` at the cursor for a 3D sketch tool, and the position where the

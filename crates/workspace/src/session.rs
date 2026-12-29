@@ -127,6 +127,10 @@ pub struct DocumentSession<D: Document> {
     redo_labels: Vec<HistoryLabel>,
     next_tx_id: u64,
     evaluated_generation: Option<u64>,
+    /// Counts each access that can change the content. The generation cannot tell this, because a
+    /// change in an open transaction and a derived change do not make it larger.
+    content_changes: u64,
+    evaluated_content: Option<u64>,
 }
 
 impl<D: Document> DocumentSession<D> {
@@ -149,6 +153,8 @@ impl<D: Document> DocumentSession<D> {
             redo_labels: Vec::new(),
             next_tx_id: 1,
             evaluated_generation: None,
+            content_changes: 0,
+            evaluated_content: None,
         }
     }
 
@@ -189,6 +195,7 @@ impl<D: Document> DocumentSession<D> {
 
     /// Update the document display name in a committed history step.
     pub fn set_display_name(&mut self, name: impl Into<String>) {
+        self.content_changes += 1;
         if let Ok(doc) = self.history.begin_transaction() {
             doc.base_mut().metadata_mut().display_name = name.into();
             let _ = self.history.commit();
@@ -229,6 +236,22 @@ impl<D: Document> DocumentSession<D> {
         self.evaluated_generation = Some(self.history.generation());
     }
 
+    /// Return `true` when nothing changed the content after [`Self::keep_evaluated_content`].
+    pub(crate) fn has_evaluated_content(&self) -> bool {
+        self.evaluated_content == Some(self.content_changes)
+    }
+
+    /// Mark the current content as evaluated, thus the kept result is the result of this content.
+    pub(crate) fn keep_evaluated_content(&mut self) {
+        self.mark_evaluated();
+        self.evaluated_content = Some(self.content_changes);
+    }
+
+    /// The kept result is not valid, although the content is the same.
+    pub(crate) fn drop_evaluated_content(&mut self) {
+        self.evaluated_content = None;
+    }
+
     /// Return `true` while an explicit transaction is open on this session.
     pub fn in_transaction(&self) -> bool {
         self.open_tx_name.is_some()
@@ -264,6 +287,7 @@ impl<D: Document> DocumentSession<D> {
 
     /// Begin an explicit named transaction, returning mutable access to the document aggregate.
     pub fn begin_transaction(&mut self, name: impl Into<String>) -> Result<&mut D, DomainError> {
+        self.content_changes += 1;
         let doc = self.history.begin_transaction()?;
         self.open_tx_name = Some(name.into());
         Ok(doc)
@@ -271,6 +295,7 @@ impl<D: Document> DocumentSession<D> {
 
     /// Commit the open transaction, recording its undo entry and returning the new generation.
     pub fn commit(&mut self) -> Result<u64, DomainError> {
+        self.content_changes += 1;
         let generation = self.history.commit()?;
         let name = self.open_tx_name.take().unwrap_or_else(|| "Edit".into());
         let id = self.next_tx_id;
@@ -286,6 +311,7 @@ impl<D: Document> DocumentSession<D> {
 
     /// Roll back the open transaction without advancing generation.
     pub fn rollback(&mut self) -> Result<(), DomainError> {
+        self.content_changes += 1;
         self.history.rollback()?;
         self.open_tx_name = None;
         Ok(())
@@ -301,6 +327,7 @@ impl<D: Document> DocumentSession<D> {
         if self.in_transaction() {
             let mut staged = self.history.current().clone();
             let result = f(&mut staged)?;
+            self.content_changes += 1;
             *self.history.active_transaction_mut()? = staged;
             return Ok((result, None));
         }
@@ -317,17 +344,19 @@ impl<D: Document> DocumentSession<D> {
     /// Apply an evaluation-derived update in place without pushing an undo record,
     /// clearing redo history, or marking a clean document dirty.
     pub(crate) fn sync_derived_in_place(&mut self, f: impl FnOnce(&mut D)) {
+        self.content_changes += 1;
         self.history.sync_derived_in_place(f);
     }
 
     /// Take a change of another document. The result must be evaluated again.
     pub(crate) fn sync_from_source(&mut self, f: impl FnOnce(&mut D)) {
-        self.history.sync_derived_in_place(f);
+        self.sync_derived_in_place(f);
         self.evaluated_generation = None;
     }
 
     /// Undo the latest committed transaction and return the updated generation.
     pub fn undo(&mut self) -> Result<u64, DomainError> {
+        self.content_changes += 1;
         let generation = self.history.undo()?;
         if let Some(label) = self.undo_labels.pop() {
             self.redo_labels.push(label);
@@ -337,6 +366,7 @@ impl<D: Document> DocumentSession<D> {
 
     /// Redo the latest undone transaction and return the updated generation.
     pub fn redo(&mut self) -> Result<u64, DomainError> {
+        self.content_changes += 1;
         let generation = self.history.redo()?;
         if let Some(label) = self.redo_labels.pop() {
             self.undo_labels.push(label);
