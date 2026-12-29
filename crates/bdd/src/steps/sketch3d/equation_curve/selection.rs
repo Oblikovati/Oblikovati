@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Selection, candidate disambiguation, F8/F9 constraint visibility, and construction steps for Equation Curve (#4303).
 
+use super::body;
+use crate::a11y::A11yNode;
 use crate::mm_point;
 use crate::steps::expect;
+use crate::steps::sketch::curve_format;
 use crate::{
     steps::sketch3d::{
         arc::live::{
-            a11y_text, add_line_mm, assert_a11y_contains, click_control, click_viewport,
-            count_kind, ensure_active_sketch3d, entities, record_entity_baseline, sketch_index,
-            tap_key_checked, verify_frame,
+            add_line_mm, click_control, click_viewport, count_kind, ensure_active_sketch3d,
+            entities, record_entity_baseline, sketch_index, tap_key_checked,
         },
         constraint_ops::set_camera_view,
         equation_curve::steps::click_field_and_type,
+        shared_live::hover_viewport_offset,
     },
     world::BddWorld,
 };
@@ -65,46 +68,46 @@ fn equation_curve_body_separately_pickable(world: &mut BddWorld) {
     );
 }
 
-fn eq_curve_targets(world: &BddWorld) -> ([f64; 3], [f64; 3]) {
-    let ent = entities(world)
-        .into_iter()
-        .find(|e| e.kind == SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref())
-        .expect("committed equation curve entity");
-    let pts = ent.points.as_deref().unwrap_or(&[]);
-    let p0 = pts
-        .first()
-        .and_then(Option::as_deref)
-        .unwrap_or(&[0.0, 0.0, 0.0]);
-    let p1 = pts
-        .get(1)
-        .and_then(Option::as_deref)
-        .unwrap_or(&[2.0, 0.0, 2.0]);
-    let mid = [
-        (p0[0] + p1[0]) * 0.5,
-        (p0[1] + p1[1]) * 0.5,
-        (p0[2] + p1[2]) * 0.5,
-    ];
-    (mid, [p1[0], p1[1], p1[2]])
-}
+/// The edge of the rectangle that the curve crosses on the screen, in centimeters.
+const CROSSED_EDGE: [[f64; 3]; 2] = [[0.0, 0.0, 0.0], [4.0, 0.0, 0.0]];
+/// The eye is so near that the menu of a click at the middle does not cover all of the curve.
+const NEAR_EYE_CM: f64 = 3.0;
+const FAR_EYE_CM: f64 = 15.0;
 
 fn aim_eq_interior(world: &mut BddWorld) {
-    let (mid, _) = eq_curve_targets(world);
-    set_camera_view(
-        world,
-        [mid[0], mid[1], mid[2] + 15.0],
-        mid,
-        "aim-eq-interior",
-    );
+    let [start, end] = body::ends(world);
+    let mid = [0, 1, 2].map(|axis| (start[axis] + end[axis]) * 0.5);
+    let eye = [mid[0], mid[1], mid[2] + NEAR_EYE_CM];
+    set_camera_view(world, eye, mid, "aim-eq-interior");
 }
 
 fn aim_eq_endpoint(world: &mut BddWorld) {
-    let (_, end) = eq_curve_targets(world);
-    set_camera_view(
-        world,
-        [end[0], end[1], end[2] + 15.0],
-        end,
-        "aim-eq-endpoint",
-    );
+    let [_, end] = body::ends(world);
+    let eye = [end[0], end[1], end[2] + FAR_EYE_CM];
+    set_camera_view(world, eye, end, "aim-eq-endpoint");
+}
+
+/// From the front, the curve and the edge of the rectangle are on one line. This view from above
+/// shows them apart.
+fn look_aside(world: &mut BddWorld) {
+    let [start, end] = body::ends(world);
+    let mid = [0, 1, 2].map(|axis| (start[axis] + end[axis]) * 0.5);
+    let eye = [mid[0], mid[1] + FAR_EYE_CM, mid[2] + FAR_EYE_CM];
+    set_camera_view(world, eye, mid, "eq-curve-from-above");
+}
+
+/// The item below the pointer has a highlight too. An open menu keeps the pointer.
+fn move_pointer_away(world: &mut BddWorld) {
+    let nodes = world.query_widgets().expect("query widgets");
+    if !nodes.iter().any(|node| node.role == "menu") {
+        hover_viewport_offset(world, 200, 220);
+    }
+}
+
+fn menu_offers(world: &BddWorld, rows: &[&str]) {
+    for row in rows {
+        curve_format::row_is_offered(world, row);
+    }
 }
 
 fn camera_center_pos(world: &BddWorld) -> [i16; 2] {
@@ -135,41 +138,38 @@ fn right_click_interior_equation_curve(world: &mut BddWorld) {
 #[then("the entire curve appears in the selection color")]
 fn full_equation_curve_in_selection_color(world: &mut BddWorld) {
     expect::selected(world, 1);
+    move_pointer_away(world);
+    body::has_selection_color(world, true);
 }
 
 #[then("the marking menu offers Edit Equation Curve, Construction, and Delete")]
 fn marking_menu_offers_edit_construction_delete(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Edit Equation Curve");
-    assert_a11y_contains(world, "Construction");
-    assert_a11y_contains(world, "Delete");
+    menu_offers(world, &["Edit Equation Curve", "Construction", "Delete"]);
 }
 
 #[then("the marking menu offers Edit Equation Curve and Construction")]
 fn marking_menu_offers_edit_and_construction(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Edit Equation Curve");
-    assert_a11y_contains(world, "Construction");
+    menu_offers(world, &["Edit Equation Curve", "Construction"]);
 }
 
 #[then("the context menu offers Copy, Display Curvature, and Export Object")]
 fn context_menu_offers_copy_curvature_export(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Copy");
-    assert_a11y_contains(world, "Display Curvature");
-    assert_a11y_contains(world, "Export Object");
+    menu_offers(world, &["Copy", "Display Curvature", "Export Object"]);
 }
 
-fn has_candidate_button(world: &BddWorld) -> bool {
-    world.query_widgets().is_ok_and(|nodes| {
-        nodes
-            .iter()
-            .any(|n| n.role == "list item" && n.name.contains("Curve ("))
-    })
+/// The number of rows in the open candidate list whose names start with `start`, after the number
+/// of the row.
+fn candidates(world: &BddWorld, start: &str) -> usize {
+    let nodes = world.query_widgets().expect("query candidate list widgets");
+    let is_row = |node: &&A11yNode| node.role == "list item" && node.name.contains(start);
+    nodes.iter().filter(is_row).count()
 }
 
 fn pick_and_open_select_other(world: &mut BddWorld) {
     click_aimed_center(world);
     click_control(world, "Show candidates");
     let opened = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
-        has_candidate_button(world).then_some(())
+        (candidates(world, "Curve (") > 0).then_some(())
     });
     assert!(
         opened.is_some(),
@@ -185,9 +185,8 @@ fn click_endpoint_and_open_candidates(world: &mut BddWorld) {
 
 #[then("the list includes Point and Curve entries for 3D Sketch1")]
 fn candidate_list_includes_point_and_curve(world: &mut BddWorld) {
-    let text = a11y_text(world);
-    assert!(text.contains("Point"), "missing Point entry:\n{text}");
-    assert!(text.contains("Curve"), "missing Curve entry:\n{text}");
+    let found = ["Point (3D Sketch", "Curve (3D Sketch"].map(|start| candidates(world, start));
+    assert_eq!(found, [1, 1], "points and curves of 3D Sketch1 in the list");
 }
 
 #[when("the user chooses the Curve entry")]
@@ -207,24 +206,18 @@ fn select_endpoint_via_point_candidate(world: &mut BddWorld) {
 #[then("the endpoint remains selected and the full curve is not selected")]
 fn endpoint_selected_and_curve_unselected(world: &mut BddWorld) {
     expect::selected(world, 1);
-}
-
-fn assert_menu_item_absent(world: &BddWorld, label: &str) {
-    let nodes = world.query_widgets().expect("query context menu widgets");
-    let present = nodes.iter().any(|n| {
-        matches!(n.role.as_str(), "list item" | "check box") && n.name.eq_ignore_ascii_case(label)
-    });
-    assert!(!present, "expected menu item {label:?} to be absent");
+    move_pointer_away(world);
+    body::has_selection_color(world, false);
 }
 
 #[then("the marking menu does not offer Edit Equation Curve")]
 fn marking_menu_does_not_offer_edit_equation_curve(world: &mut BddWorld) {
-    assert_menu_item_absent(world, "Edit Equation Curve");
+    curve_format::row_is_absent(world, "Edit Equation Curve");
 }
 
 #[then("the marking menu does not offer Center Point")]
 fn marking_menu_does_not_offer_center_point(world: &mut BddWorld) {
-    assert_menu_item_absent(world, "Center Point");
+    curve_format::row_is_absent(world, "Center Point");
 }
 
 #[given("the user creates a separate 3D line with a Parallel to X Axis constraint in 3D Sketch1")]
@@ -265,11 +258,9 @@ fn press_f8_or_f9_for_constraint_visibility(world: &mut BddWorld, key: String) {
 
 #[then("the equation curve loses its selection highlight but remains in place")]
 fn equation_curve_loses_selection_remains_in_place(world: &mut BddWorld) {
-    verify_frame(world, "eq-curve-unselected-after-f8-f9");
-    assert_eq!(
-        count_kind(world, SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref()),
-        1
-    );
+    expect::selected(world, 0);
+    move_pointer_away(world);
+    body::has_selection_color(world, false);
 }
 
 #[then(regex = r"^the separate line's geometric constraint glyph is (visible|hidden)$")]
@@ -369,10 +360,11 @@ fn click_visible_crossing_and_open_candidates(world: &mut BddWorld) {
 
 #[then("the list includes a Curve entry for 3D Sketch1 and a Curve entry for the planar sketch")]
 fn candidate_list_has_3d_and_planar_curves(world: &mut BddWorld) {
-    let text = a11y_text(world);
-    assert!(
-        text.matches("Curve").count() >= 2,
-        "expected >= 2 Curve entries (3D and planar):\n{text}"
+    let found = ["Curve (3D Sketch", "Curve (Sketch"].map(|start| candidates(world, start));
+    assert_eq!(
+        found,
+        [1, 1],
+        "curves of the 3D sketch and of the planar sketch in the list"
     );
 }
 
@@ -393,15 +385,14 @@ fn choose_planar_sketch_curve_entry(world: &mut BddWorld) {
 #[then("the rectangle edge appears in the selection color")]
 fn rectangle_edge_appears_in_selection_color(world: &mut BddWorld) {
     expect::selected(world, 1);
+    look_aside(world);
+    move_pointer_away(world);
+    body::line_has_selection_color(world, CROSSED_EDGE);
 }
 
 #[then("the spatial equation curve remains in its unselected color")]
 fn equation_curve_remains_unselected_color(world: &mut BddWorld) {
-    expect::selected(world, 1);
-    assert_eq!(
-        count_kind(world, SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref()),
-        1
-    );
+    body::has_selection_color(world, false);
 }
 
 #[when("the user selects the equation curve body and clicks Construction in the Format panel")]
@@ -440,13 +431,15 @@ fn click_empty_then_click_construction_curve(world: &mut BddWorld) {
 #[then("the equation curve is the only selected object and remains in construction format")]
 fn equation_curve_only_selected_and_construction(world: &mut BddWorld) {
     selected_curve_changes_to_construction(world);
-    verify_frame(world, "eq-construction-selected");
+    expect::selected(world, 1);
+    move_pointer_away(world);
+    body::has_selection_color(world, true);
 }
 
 #[then("the marking menu shows Construction checked and offers Edit Equation Curve")]
 fn marking_menu_shows_construction_checked_and_edit(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Construction");
-    assert_a11y_contains(world, "Edit Equation Curve");
+    menu_offers(world, &["Edit Equation Curve"]);
+    curve_format::row_is_checked(world, "Construction");
 }
 
 #[when("the user chooses Construction from the marking menu")]

@@ -66,9 +66,7 @@ fn height_is_changed(world: &mut BddWorld) {
     "the user positions the d78 and d64 annotations so their labels overlap while a separate segment of the d64 dimension line remains accessible"
 )]
 fn labels_overlap(world: &mut BddWorld) {
-    let [moved, below] = ["(67.082)", "fx:60"].map(|text| annotation::place(world, text));
-    let dragged = world.drag_between(moved, below, 8);
-    dragged.expect("drag the text of d78 on the text of d64");
+    annotation::drag_onto(world, "(67.082)", "fx:60");
 }
 
 #[given("the line has source 30, dependent fx:60 and driven length (67.082)")]
@@ -80,7 +78,7 @@ fn overlapping_dimensions(world: &mut BddWorld) {
 #[when("the user click the overlapping annotation while General Dimension is active")]
 fn click_overlapping_annotation(world: &mut BddWorld) {
     round_tool::press_d(world);
-    annotation::click(world, "(67.082)");
+    annotation::click_middle(world, "(67.082)");
     annotation::choose_starting_with(world, "d78: ");
 }
 

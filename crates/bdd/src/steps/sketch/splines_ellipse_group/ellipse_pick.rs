@@ -106,10 +106,21 @@ pub(in crate::steps::sketch) fn right_click_glyph(world: &mut BddWorld) {
     clicked.unwrap_or_else(|cause| panic!("right-click the mark {GLYPH:?}: {cause}"));
 }
 
+/// The mark is selected, and it has the red color of a selected mark. The menu of a right-click
+/// opens on the mark; the accessible state is then the only one that the window shows.
 pub(super) fn glyph_is_red(world: &mut BddWorld) {
     expect::widget_checked(world, &[GLYPH], true);
+    if glyph_is_covered(world) {
+        return;
+    }
     let red = red_pixels_of_widget(world, GLYPH);
     assert!(red > 0, "mark {GLYPH:?}: expected red, got no red pixel");
+}
+
+fn glyph_is_covered(world: &BddWorld) -> bool {
+    let mark = world.find_widget(GLYPH).expect("the mark in the view");
+    let middle = mark.center().expect("bounds of the mark");
+    is_covered(&covered_areas(world), middle)
 }
 
 /// The mark is visible, and it does not have the red color of a selected mark.
@@ -140,7 +151,7 @@ pub(super) fn curve_is_blue(world: &mut BddWorld, blue: bool) {
 
 /// The areas of an open menu and of the cue of the last click. The picture does not show the curves
 /// there.
-pub(super) fn covered_areas(world: &BddWorld) -> Vec<[i16; 4]> {
+pub(in crate::steps::sketch) fn covered_areas(world: &BddWorld) -> Vec<[i16; 4]> {
     let nodes = world.query_widgets().expect("query widgets");
     let covers = nodes.iter().filter(|node| covers_curves(node));
     covers.filter_map(|node| node.bounds).collect()

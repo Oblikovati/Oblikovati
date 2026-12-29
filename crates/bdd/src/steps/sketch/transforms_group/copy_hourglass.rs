@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch copy (hourglass_steps) (#4306).
 
-use super::ops;
+use super::{done_button, ops, rotate_tool};
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -139,7 +139,9 @@ fn source_remains_and_new_nearby_line(world: &mut BddWorld) {
 
 #[when("precise input is disabled and optimization enabled and Done clicked")]
 fn disable_precise_enable_opt_and_done(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    rotate_tool::set_option(world, rotate_tool::PRECISE, false);
+    rotate_tool::set_option(world, rotate_tool::OPTIMIZE, true);
+    done_button::click(world);
 }
 
 #[then("the temporary new line disappears and the saved source-pair fixture remains")]

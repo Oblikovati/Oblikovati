@@ -89,7 +89,7 @@ pub(in crate::steps::sketch) fn choose_row(world: &mut BddWorld, name: &str) {
 ///
 /// # Example
 /// `curve_format::row_is_checked(world, "Centerline")`
-pub(in crate::steps::sketch) fn row_is_checked(world: &BddWorld, name: &str) {
+pub(crate) fn row_is_checked(world: &BddWorld, name: &str) {
     let row = menu_row(world, name);
     assert!(
         row.checked,
@@ -113,7 +113,7 @@ pub(in crate::steps::sketch) fn row_is_unchecked(world: &BddWorld, name: &str) {
 ///
 /// # Example
 /// `curve_format::row_is_offered(world, "Remove Fix Constraints")`
-pub(in crate::steps::sketch) fn row_is_offered(world: &BddWorld, name: &str) {
+pub(crate) fn row_is_offered(world: &BddWorld, name: &str) {
     let row = menu_row(world, name);
     assert!(
         row.enabled,
@@ -125,7 +125,7 @@ pub(in crate::steps::sketch) fn row_is_offered(world: &BddWorld, name: &str) {
 ///
 /// # Example
 /// `curve_format::row_is_absent(world, "Centerline")`
-pub(in crate::steps::sketch) fn row_is_absent(world: &BddWorld, name: &str) {
+pub(crate) fn row_is_absent(world: &BddWorld, name: &str) {
     let names: Vec<String> = menu_rows(world).into_iter().map(|row| row.name).collect();
     assert!(!names.is_empty(), "menu: expected it open");
     assert!(
@@ -229,7 +229,7 @@ pub(in crate::steps::sketch) fn drawn_share(world: &mut BddWorld, pixels: &[[i16
     drawn.count() as f64 / pixels.len() as f64
 }
 
-fn is_colored(color: &Color) -> bool {
+pub(in crate::steps::sketch) fn is_colored(color: &Color) -> bool {
     let [low, high] = [color.iter().min(), color.iter().max()].map(|part| part.copied());
     high.zip(low)
         .is_some_and(|(high, low)| high - low >= COLORED)

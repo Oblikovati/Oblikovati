@@ -1,28 +1,38 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Core placement, triad, ortho mode, and lifecycle steps for 3D Sketch -> Line (#4303).
 
+use super::guides;
 use crate::{
     KEYSYM_CONTROL_L, KEYSYM_SHIFT_L,
+    steps::expect,
     steps::sketch3d::arc::live::{
-        add_line_mm, assert_a11y_contains, assert_widget_absent, click_control, click_viewport,
+        add_line_mm, assert_widget_absent, assert_widget_visible, click_control, click_viewport,
         count_kind, create_named_sketch3d, ensure_active_sketch3d, entities,
-        record_entity_baseline, sketch_index, tap_key_checked, verify_frame,
+        record_entity_baseline, sketch_index, tap_key_checked,
     },
+    steps::sketch3d::constraint_ops::set_camera_view,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::{types::SKETCH3_D_ENTITY_LINE, wire::Sketch3DArgs};
 
+/// In front of the origin, on the Z axis, at the usual distance of the 3D sketch steps.
+const FRONT_EYE_CM: [f64; 3] = [0.0, 0.0, 15.0];
+
 fn start_line_tool(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
     record_entity_baseline(world);
+    guides::note_without(world);
     click_control(world, "Line");
-    crate::steps::sketch3d::arc::live::assert_widget_visible(world, "3D Line");
+    assert_widget_visible(world, "3D Line");
+    guides::note_initial(world);
 }
 
 #[given("the user creates and enters an empty 3D Sketch1 in Front view")]
 fn create_empty_3d_sketch_front(world: &mut BddWorld) {
     create_named_sketch3d(world, "3D Sketch1");
+    set_camera_view(world, FRONT_EYE_CM, [0.0; 3], "line-front");
+    expect::standard_view(world, "front");
     record_entity_baseline(world);
 }
 
@@ -48,6 +58,7 @@ fn create_one_and_clear(world: &mut BddWorld) {
 #[given("the user creates two connected 3D line segments, exits Line and selects one segment")]
 fn create_two_and_select_one(world: &mut BddWorld) {
     create_two_connected_and_exit(world);
+    guides::note_without(world);
     crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
         world,
         SKETCH3_D_ENTITY_LINE.0.as_ref(),
@@ -58,7 +69,7 @@ fn create_two_and_select_one(world: &mut BddWorld) {
 #[given("the user starts Line and the initial triad and guide orientation is visible")]
 fn start_line_initial_triad(world: &mut BddWorld) {
     start_line_tool(world);
-    verify_frame(world, "line-initial-triad");
+    guides::triad_is_drawn(world);
 }
 
 #[given("Line is active")]
@@ -82,17 +93,16 @@ fn start_line_and_select_first(world: &mut BddWorld) {
 #[given("the user starts Line with Ortho guides visible")]
 fn start_line_ortho_visible(world: &mut BddWorld) {
     start_line_tool(world);
-    verify_frame(world, "line-ortho-visible");
+    guides::triad_is_drawn(world);
 }
 
 #[given(expr = "the user starts Line and sets Ortho Mode guide lines to {word}")]
 fn start_line_set_ortho(world: &mut BddWorld, visibility: String) {
     start_line_tool(world);
-    if visibility != "visible" {
-        world
-            .key_combo(&[KEYSYM_CONTROL_L], b'r' as u32)
-            .expect("Ctrl+R toggle ortho");
+    if !is_visible(&visibility) {
+        press_ctrl_r(world);
     }
+    guides::note_initial(world);
 }
 
 #[when("the user presses Escape before clicking a first point")]
@@ -104,6 +114,7 @@ fn press_escape_spatial(world: &mut BddWorld) {
 #[when("the user presses Shift+Space")]
 #[when("the user presses Shift+Space again")]
 fn press_shift_space(world: &mut BddWorld) {
+    guides::note_before_key(world);
     world
         .key_combo(&[KEYSYM_SHIFT_L], b' ' as u32)
         .expect("Shift+Space switch plane");
@@ -118,6 +129,7 @@ fn press_shift_space_twice(world: &mut BddWorld) {
 #[when("the user presses Ctrl+R")]
 #[when("the user presses Ctrl+R again")]
 fn press_ctrl_r(world: &mut BddWorld) {
+    guides::note_before_key(world);
     world
         .key_combo(&[KEYSYM_CONTROL_L], b'r' as u32)
         .expect("Ctrl+R toggle ortho");
@@ -141,21 +153,26 @@ fn click_third_point(world: &mut BddWorld) {
 }
 
 #[then("a 3D coordinate triad appears in the viewport")]
+fn triad_appears(world: &mut BddWorld) {
+    guides::triad_is_drawn(world);
+}
+
 #[then("translucent plane markers appear around the triad")]
 #[then("the 3D coordinate triad and translucent plane markers appear in the viewport")]
 fn triad_and_planes_visible(world: &mut BddWorld) {
-    crate::steps::sketch3d::assertions::assert_sketch3d_tool_active(world);
+    guides::triad_is_drawn(world);
+    guides::plane_markers_are_drawn(world);
 }
 
 #[then("no dynamic length input is visible before a point is clicked")]
 fn no_dynamic_input_before_first_point(world: &mut BddWorld) {
-    assert_widget_absent(world, "Dynamic Length Input");
+    assert_widget_absent(world, "Length");
 }
 
 #[then("the coordinate triad and plane markers disappear")]
 #[then("the triad and plane markers disappear")]
 fn triad_and_planes_gone(world: &mut BddWorld) {
-    assert_widget_absent(world, "3D Coordinate Triad");
+    guides::are_away(world);
 }
 
 #[then("the 3D sketch remains active")]
@@ -172,7 +189,7 @@ fn spatial_sketch_remains_active(world: &mut BddWorld) {
 
 #[then("the status bar returns to Ready")]
 fn status_returns_ready(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Ready");
+    expect::status(world, &["Ready"]);
 }
 
 #[then("the existing sketch geometry remains visible")]
@@ -196,18 +213,25 @@ fn no_new_segment_added(world: &mut BddWorld) {
 }
 
 #[then("the guide orientation changes")]
-#[then("one translucent plane marker changes to amber")]
 #[then("the guide orientation changes to another configuration")]
-#[then("the initial guide orientation and plane-marker appearance return")]
 fn guide_orientation_changed(world: &mut BddWorld) {
-    crate::steps::sketch3d::assertions::assert_sketch3d_tool_active(world);
+    guides::have_changed(world);
+}
+
+#[then("one translucent plane marker changes to amber")]
+fn plane_marker_is_amber(world: &mut BddWorld) {
+    guides::marker_is_amber(world);
+}
+
+#[then("the initial guide orientation and plane-marker appearance return")]
+fn initial_guides_return(world: &mut BddWorld) {
+    guides::are_initial(world);
 }
 
 #[then("a dynamic length input is visible")]
 #[then("the dynamic length input is displayed")]
 fn dynamic_length_input_visible(world: &mut BddWorld) {
-    crate::steps::sketch3d::assertions::assert_sketch3d_tool_active(world);
-    assert_a11y_contains(world, "mm");
+    assert_widget_visible(world, "Length");
 }
 
 #[then("the status hint includes Ctrl+R for Ortho Mode and Shift+Space to switch sketch plane")]
@@ -234,23 +258,23 @@ fn straight_segment_visible(world: &mut BddWorld) {
 #[then("Line remains active for another placement")]
 #[then("Line remains active for another segment")]
 fn line_remains_active(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Line");
+    assert_widget_visible(world, "3D Line");
 }
 
 #[then("Line ends and the status returns to Ready")]
 fn line_ends_status_ready(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Ready");
+    expect::status(world, &["Ready"]);
 }
 
 #[then("Line ends and the accepted segment remains visible")]
 fn line_ends_segment_visible(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Ready");
+    expect::status(world, &["Ready"]);
     assert!(count_kind(world, SKETCH3_D_ENTITY_LINE.0.as_ref()) > 0);
 }
 
 #[then("the Line command ends")]
 fn line_command_ends(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Ready");
+    expect::status(world, &["Ready"]);
 }
 
 #[then("the accepted straight segment remains visible")]
@@ -261,7 +285,7 @@ fn accepted_segment_visible(world: &mut BddWorld) {
 
 #[then("no dynamic length field is visible in the captured interface state")]
 fn no_dynamic_length_field_hidden(world: &mut BddWorld) {
-    assert_widget_absent(world, "Dynamic Length Input");
+    assert_widget_absent(world, "Length");
 }
 
 #[then("the temporary straight segment is removed")]
@@ -276,7 +300,7 @@ fn temporary_segment_removed(world: &mut BddWorld) {
 
 #[then("the dynamic placement input closes")]
 fn dynamic_placement_closes(world: &mut BddWorld) {
-    assert_widget_absent(world, "Dynamic Length Input");
+    assert_widget_absent(world, "Length");
 }
 
 #[then("the pending segment is canceled")]
@@ -289,18 +313,42 @@ fn pending_segment_canceled(world: &mut BddWorld) {
 }
 
 #[then(expr = "the guide lines are {word}")]
-#[then(expr = "the guide lines return to {word}")]
 fn guide_lines_visibility(world: &mut BddWorld, visibility: String) {
-    assert!(!visibility.is_empty(), "expected guide visibility state");
-    crate::steps::sketch3d::assertions::assert_sketch3d_tool_active(world);
+    guides::lines_are_shown(world, is_visible(&visibility));
+}
+
+#[then(expr = "the guide lines return to {word}")]
+fn guide_lines_return(world: &mut BddWorld, visibility: String) {
+    guides::lines_are_shown(world, is_visible(&visibility));
+    guides::are_initial(world);
+}
+
+fn is_visible(state: &str) -> bool {
+    match state {
+        "visible" => true,
+        "hidden" => false,
+        _ => panic!("guide lines: expected \"visible\" or \"hidden\", got {state:?}"),
+    }
 }
 
 #[then("the Ortho guide lines disappear")]
+fn ortho_guides_disappear(world: &mut BddWorld) {
+    guides::lines_are_shown(world, false);
+}
+
 #[then("the triad vertical axis appears dashed")]
+fn vertical_axis_is_dashed(world: &mut BddWorld) {
+    guides::vertical_axis_is_dashed(world);
+}
+
 #[then("the Ortho guide lines reappear")]
+fn ortho_guides_reappear(world: &mut BddWorld) {
+    guides::lines_are_shown(world, true);
+}
+
 #[then("the triad returns to its initial crosshair appearance")]
-fn ortho_guides_state(world: &mut BddWorld) {
-    crate::steps::sketch3d::assertions::assert_sketch3d_tool_active(world);
+fn triad_is_initial(world: &mut BddWorld) {
+    guides::are_initial(world);
 }
 
 #[then("two connected straight segments remain visible in the sketch")]
