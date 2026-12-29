@@ -39,7 +39,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn cancel_popup_escape(&mut self) -> bool {
-        self.cancel_trim_menu()
+        self.cancel_menu_and_tool()
             || self.dismiss_constraint_dialog()
             || self.cancel_part_panel_from_preferences_menu()
     }

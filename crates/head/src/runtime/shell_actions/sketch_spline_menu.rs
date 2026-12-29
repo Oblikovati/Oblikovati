@@ -8,6 +8,9 @@ use oblikovati_api::types::{
 use oblikovati_gui::{GuiShellAction, GuiViewportMenuRow};
 use oblikovati_workspace::DocumentFiles;
 
+/// The tool that adds a fit point or a control vertex at each click on a spline.
+pub(in crate::runtime) const SPLINE_INSERT: &str = "Sketch.Spline.InsertPoint";
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Spline curve or fit-point rows for the 2D sketch viewport menu.
     pub(in crate::runtime) fn spline_item_rows(&self) -> Vec<GuiViewportMenuRow> {
@@ -48,9 +51,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch.SplinePolygonVisibility" => self
                 .toggle_selected_cv_spline_polygon_visibility()
                 .map(|()| true),
-            "Sketch.SplineInsertVertex" => {
-                self.status_message = "Select position on spline to insert vertex".into();
-                Ok(true)
+            "Sketch.SplineInsertVertex" | "Sketch.SplineInsertPoint" => {
+                Ok(self.try_start_repl_tool(SPLINE_INSERT))
             }
             "Sketch.SplineCloseLoop" => {
                 self.status_message = "Select sketch geometry to close loop".into();
@@ -66,10 +68,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch.SplineHandleCurvature" => self.set_spline_handle_mode(1, "Curvature"),
             "Sketch.SplineHandleFlat" => self.set_spline_handle_mode(2, "Flat"),
             "Sketch.SplineResetHandle" => self.reset_selected_spline_handle().map(|()| true),
-            "Sketch.SplineInsertPoint" => {
-                self.status_message = "Select point to insert".into();
-                Ok(true)
-            }
             "Sketch.SplineTension" => {
                 self.status_message = "Spline Tension".into();
                 Ok(true)

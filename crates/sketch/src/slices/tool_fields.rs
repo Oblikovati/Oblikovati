@@ -331,7 +331,7 @@ fn modify_picks(kind: SketchToolKind) -> ToolPicks {
     let (entities, points, finishes) = match kind {
         K::Fillet | K::Chamfer | K::BridgeCurve => (2, 0, true),
         K::TangentCircle => (3, 0, true),
-        K::Trim | K::Extend | K::Split | K::ExplodeBlock => (1, 0, true),
+        K::Trim | K::Extend | K::Split | K::SplineInsertPoint | K::ExplodeBlock => (1, 0, true),
         K::Move | K::Copy | K::Stretch => (1, 2, true),
         K::Rotate | K::Scale | K::CircularPattern => (1, 1, kind != K::CircularPattern),
         K::Mirror => (2, 0, false),

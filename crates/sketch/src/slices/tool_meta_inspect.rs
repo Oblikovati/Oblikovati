@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Metadata of the tools that format, measure, and check a sketch, and of the sketch frame (#4395).
+//! Metadata of the tools that format, measure, and check a sketch, of the sketch frame (#4395), and
+//! of the tool that adds a point to a spline (#4430).
 
 use super::tool_meta::ToolMeta;
 use oblikovati_api::wire::*;
 
-pub(crate) const INSPECT_TOOL_META: [ToolMeta; 4] = [
+pub(crate) const INSPECT_TOOL_META: [ToolMeta; 5] = [
     ToolMeta {
         command_id: "Sketch.Format",
         label: "Geometry Format",
@@ -59,6 +60,20 @@ pub(crate) const INSPECT_TOOL_META: [ToolMeta; 4] = [
         default_chord: None,
         wire_method: METHOD_SKETCH_SET_COORDINATE_FRAME,
         wire_desc: "Change the coordinate frame of a finished sketch",
+        supports_dim_input: false,
+    },
+    ToolMeta {
+        command_id: "Sketch.Spline.InsertPoint",
+        label: "Insert Spline Point",
+        category: "Modify",
+        primary_word: "SPLINEINSERT",
+        aliases: &["INSERTVERTEX"],
+        syntax: "SPLINEINSERT <spline>",
+        prompt: "Select point to insert: a position on the spline for more control",
+        options: &["Done", "Undo"],
+        default_chord: None,
+        wire_method: METHOD_SKETCH_ADD_ENTITY,
+        wire_desc: "Add a fit point or a control vertex to a spline",
         supports_dim_input: false,
     },
 ];

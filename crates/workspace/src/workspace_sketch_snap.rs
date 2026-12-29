@@ -5,7 +5,8 @@
 use crate::{
     workspace::Workspace,
     workspace_sketch_commit::{constraint_of, tool_of},
-    workspace_sketch_pick::entity_pick,
+    workspace_sketch_pick::{EntityOrder, entity_pick},
+    workspace_sketch_selection::SPLINE_INSERT_TOOL,
 };
 use oblikovati_command_core::{SketchApplicationOptions, ToolPick};
 use oblikovati_storage::DocumentFiles;
@@ -42,19 +43,26 @@ impl<F: DocumentFiles> Workspace<F> {
     pub(crate) fn sketch_pick_at(&self, point: [f64; 2], radius: f64) -> ToolPick {
         let sketch = self.edited_geometry().filter(|_| self.tool_uses_entities());
         sketch
-            .and_then(|sketch| entity_pick(sketch, (point, radius), self.tool_takes_points()))
+            .and_then(|sketch| entity_pick(sketch, (point, radius), self.tool_entity_order()))
             .unwrap_or_else(|| ToolPick::Point2D(self.on_sketch_grid(point)))
     }
 
-    /// True when the tool can use the end or the center of a curve. A tool that changes a curve,
-    /// such as Trim, needs the curve also when the click is near its end.
-    fn tool_takes_points(&self) -> bool {
+    /// A tool that draws or relates can use the end or the center of a curve. A tool that changes a
+    /// curve, such as Trim, needs the curve also when the click is near its end.
+    fn tool_entity_order(&self) -> EntityOrder {
         let Some(tool) = self.state.repl.active_tool() else {
-            return false;
+            return EntityOrder::Nearest;
         };
         let id = tool.command_id();
+        if id == SPLINE_INSERT_TOOL {
+            return EntityOrder::Spline;
+        }
         let draws = tool_of(id).is_some_and(|tool| tool.draws_geometry());
-        draws || constraint_of(id).is_some_and(|relation| relation.relates_points())
+        if draws || constraint_of(id).is_some_and(|relation| relation.relates_points()) {
+            EntityOrder::PointsFirst
+        } else {
+            EntityOrder::Nearest
+        }
     }
 
     /// A tool that draws uses the points of the sketch only when the user has point snap on. The

@@ -111,7 +111,7 @@ impl Sketch2D {
         &self.spline_handles
     }
 
-    fn spline_mut(
+    pub(super) fn spline_mut(
         &mut self,
         id: SketchEntityId,
     ) -> Result<&mut SketchSpline2D, SketchError> {

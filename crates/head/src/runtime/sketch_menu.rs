@@ -2,7 +2,9 @@
 
 //! The menu of the right mouse button in the open sketch, and the Sketch Options panel (#4308).
 
-use super::{DesktopRuntime, marking_menu::OpenMenu};
+use super::{
+    DesktopRuntime, marking_menu::OpenMenu, shell_actions::sketch_spline_menu::SPLINE_INSERT,
+};
 use oblikovati_api::types::SKETCH_ENVIRONMENT;
 use oblikovati_api::wire::{
     AllConstraintGlyphsVisibilityArgs, ConstraintGlyphVisibilityArgs,
@@ -23,6 +25,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.open_line_menu(position)
             || self.open_trim_menu(position)
             || self.open_spline_create_menu(position)
+            || self.open_spline_insert_menu(position)
             || !self.marks_take_the_mouse()
         {
             return;
@@ -70,9 +73,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.viewport_menu.take_open().is_some() && self.frame.popup_open
     }
 
-    /// Escape while the Trim/Extend/Split context menu is open cancels both the menu and the tool.
-    pub(super) fn cancel_trim_menu(&mut self) -> bool {
-        if !self.frame.viewport_menu.is_trim() {
+    /// Escape while the menu of Trim, Extend, Split, or Insert Point is open cancels both the menu
+    /// and the tool.
+    pub(super) fn cancel_menu_and_tool(&mut self) -> bool {
+        if !self.frame.viewport_menu.ends_its_tool() {
             return false;
         }
         self.frame.viewport_menu.close();
@@ -95,13 +99,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    pub(super) fn trim_sectors(&self) -> Vec<GuiMarkingSector> {
-        [(0, "OK"), (4, "Cancel (ESC)")]
-            .map(|(quadrant, label)| GuiMarkingSector {
-                quadrant,
-                row: row(label, GuiShellAction::Command("Tool.Cancel")),
-            })
-            .into()
+    pub(super) fn spline_insert_is_active(&self) -> bool {
+        self.active_sketch_tool().as_deref() == Some(SPLINE_INSERT)
+    }
+
+    fn open_spline_insert_menu(&mut self, position: [i32; 2]) -> bool {
+        if !self.spline_insert_is_active() || self.pixel_is_over_ui(position) {
+            return false;
+        }
+        self.frame.viewport_menu.show(OpenMenu::SplineInsert, None);
+        true
     }
 
     pub(super) fn spline_tool_is_active(&self) -> bool {
@@ -270,6 +277,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.run_action(&GuiShellAction::SetSketchOptions(options))?;
         Ok("Applied Sketch Options".into())
     }
+}
+
+/// OK and Cancel of a command whose clicks change the sketch at once; the two only end it.
+pub(super) fn cancel_sectors(cancel: &str) -> Vec<GuiMarkingSector> {
+    [(0, "OK"), (4, cancel)]
+        .map(|(quadrant, label)| GuiMarkingSector {
+            quadrant,
+            row: row(label, GuiShellAction::Command("Tool.Cancel")),
+        })
+        .into()
 }
 
 fn row(label: &str, action: GuiShellAction) -> GuiViewportMenuRow {

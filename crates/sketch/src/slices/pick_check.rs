@@ -2,8 +2,8 @@
 //! What the host asks a drawing tool about the position of the pointer (#4430).
 
 use super::{
-    SketchToolSlice,
-    click_preview::recipe_after,
+    SketchToolKind, SketchToolSlice,
+    click_preview::{picked_entity, recipe_after},
     tool_fields::fields_for,
     tool_recipe::SketchToolRecipe,
     tool_steps::{check_pick, shown_sizes},
@@ -36,6 +36,9 @@ impl SketchToolSlice {
         sketch: &Sketch2D,
         parameters: &ParameterSheet,
     ) -> SketchPickCheck {
+        if self.kind() == SketchToolKind::SplineInsertPoint && !picks_spline(pick, sketch) {
+            return SketchPickCheck::DrawsNothing;
+        }
         let before = SketchToolRecipe::from_values(self.kind(), values);
         let after = recipe_after(self.kind(), values, pick);
         check_pick(&before, &after, sketch, parameters)
@@ -79,4 +82,11 @@ impl SketchToolSlice {
         let after = recipe_after(self.kind(), values, pick);
         shown_sizes(&after, sketch, parameters)
     }
+}
+
+fn picks_spline(pick: &ToolPick, sketch: &Sketch2D) -> bool {
+    let ToolPick::Entity { id, .. } = pick else {
+        return false;
+    };
+    picked_entity(id).is_some_and(|entity| sketch.spline(entity).is_ok())
 }
