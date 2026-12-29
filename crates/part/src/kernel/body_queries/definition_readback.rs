@@ -77,6 +77,7 @@ pub(super) fn read_face(
         surface: extract_face_surface(&face, as_nurbs)?,
         param_reversed: (face_shape.orientation() == Orientation::Reversed) != turn.mirrored,
         loops,
+        trim_stages: Vec::new(),
         curves_on_surface: Vec::new(),
         associative_id: 0,
     })

@@ -3,8 +3,8 @@
 
 use super::ObjectPivot;
 use crate::feature::non_parametric_base::{
-    BrepBodyModel, BrepCurveModel, BrepFaceModel, BrepSurfaceModel, BsplineCurve2dModel,
-    BsplineCurveModel, BsplinePoint3, BsplineSurfaceModel,
+    BrepBodyModel, BrepCurveModel, BrepFaceModel, BrepLoopModel, BrepSurfaceModel,
+    BsplineCurve2dModel, BsplineCurveModel, BsplinePoint3, BsplineSurfaceModel,
 };
 use crate::vec3;
 use serde::{Deserialize, Serialize};
@@ -237,12 +237,19 @@ fn reflect_bspline_face_trims(face: &mut BrepFaceModel, u_bounds: Option<(f64, f
     if let Some((u_min, u_max)) = u_bounds {
         remap_face_uv_for_reversed_u(face, u_min, u_max);
     }
-    for lp in &mut face.loops {
+    for lp in all_trim_loops(face) {
         lp.uses.reverse();
         for edge_use in &mut lp.uses {
             edge_use.opposed = !edge_use.opposed;
         }
     }
+}
+
+/// The loops of the face and of its trim stages: an untrim uses the stages on the same surface.
+fn all_trim_loops(face: &mut BrepFaceModel) -> impl Iterator<Item = &mut BrepLoopModel> {
+    let stages = face.trim_stages.iter_mut();
+    let earlier = stages.flat_map(|stage| &mut stage.loops);
+    face.loops.iter_mut().chain(earlier)
 }
 
 fn validate_rotate(axis: [f64; 3], angle_rad: f64) -> Result<(), String> {
@@ -372,12 +379,9 @@ fn swap_surface_u_rows(surf: &mut BsplineSurfaceModel, pu: usize, pv: usize) {
 
 fn remap_face_uv_for_reversed_u(face: &mut BrepFaceModel, u_min: f64, u_max: f64) {
     let sum = u_min + u_max;
-    for lp in &mut face.loops {
-        for edge_use in &mut lp.uses {
-            if let Some(pc) = &mut edge_use.pcurve {
-                remap_pcurve_u(pc, sum);
-            }
-        }
+    let uses = all_trim_loops(face).flat_map(|lp| &mut lp.uses);
+    for pcurve in uses.filter_map(|edge_use| edge_use.pcurve.as_mut()) {
+        remap_pcurve_u(pcurve, sum);
     }
     for cos in &mut face.curves_on_surface {
         remap_pcurve_u(cos, sum);

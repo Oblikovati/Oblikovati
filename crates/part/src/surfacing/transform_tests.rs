@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::feature::non_parametric_base::BsplinePoint2;
+use crate::feature::non_parametric_base::{BrepEdgeUseModel, BsplinePoint2};
 use std::f64::consts::FRAC_PI_2;
 
 fn p3(x: f64, y: f64, z: f64) -> BsplinePoint3 {
@@ -119,4 +119,49 @@ fn mirror_brep_body_remaps_cos_u_coordinates() {
     let cos = &mirrored.faces[0].curves_on_surface[0];
     assert!((cos.poles[0].x - 0.8).abs() < 1e-12);
     assert!((cos.poles[1].x - 0.3).abs() < 1e-12);
+}
+
+/// An untrim puts the loops of a stage back on the mirrored surface.
+#[test]
+fn mirror_changes_the_trim_stages_with_the_loops() {
+    let side = BrepEdgeUseModel {
+        edge: 3,
+        opposed: false,
+        pcurve: Some(BsplineCurve2dModel {
+            degree: 1,
+            poles: vec![
+                BsplinePoint2 { x: 0.2, y: 0.3 },
+                BsplinePoint2 { x: 0.7, y: 0.8 },
+            ],
+            weights: None,
+            knots: vec![0.0, 0.0, 1.0, 1.0],
+            periodic: false,
+        }),
+    };
+    let mut face = BrepFaceModel {
+        surface: BrepSurfaceModel {
+            kind: "bspline".into(),
+            bspline: Some(unit_patch()),
+            ..Default::default()
+        },
+        loops: vec![BrepLoopModel { uses: vec![side] }],
+        ..Default::default()
+    };
+    face.trim_stages = face.stages_after_trim();
+    let body = BrepBodyModel {
+        faces: vec![face],
+        ..Default::default()
+    };
+    let mirror = SurfacingTransform::MirrorPlane {
+        origin: [0.0; 3],
+        normal: [0.0, 1.0, 0.0],
+    };
+    let mirrored = transform_brep_body(&body, &ObjectPivot::default(), mirror).unwrap();
+    let [face] = &mirrored.faces[..] else {
+        panic!("one face, got {}", mirrored.faces.len());
+    };
+    let moved = &face.loops[0].uses[0];
+    assert!((moved.pcurve.as_ref().unwrap().poles[0].x - 0.8).abs() < 1e-12);
+    assert!(moved.opposed && moved.edge == 3, "{moved:?}");
+    assert_eq!(face.trim_stages[0].loops, face.loops);
 }
