@@ -4,6 +4,7 @@
 use super::{common, spline_draw};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -33,7 +34,7 @@ fn loop_spline_is_closed(world: &mut BddWorld) {
 #[then("the visible curve profile changes")]
 #[then("the reshaped profile returns")]
 fn curve_profile_closed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
 }
 
 #[then("Close Spline is checked")]

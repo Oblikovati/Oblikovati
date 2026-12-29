@@ -4,6 +4,7 @@
 use super::{common, spline_draw, spline_end_drag};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -59,7 +60,8 @@ fn glyphs_gone_spline_remains(world: &mut BddWorld) {
 
 #[then("the new spline disappears while the projected fixture and bridge remain")]
 fn new_spline_gone_fixture_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
+    expect::sketch_has(world, "spline", 1);
 }
 
 #[then("the new spline returns")]

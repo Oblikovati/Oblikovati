@@ -3,18 +3,22 @@
 
 use super::{common, spline_draw};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::curve_format;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::widget_state;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the second Fit Method option is checked and Standard is unchecked")]
 fn second_checked_standard_unchecked(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, true);
+    widget_state::fit_method_row(world, 1);
 }
 
 #[then("the menus close with the changed curve retained")]
 fn menus_close_changed_curve(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, false);
+    trace::is_changed(world);
 }
 
 #[given("Minimum Energy is checked after Redo")]
@@ -29,7 +33,9 @@ fn min_energy_checked_2(world: &mut BddWorld) {
 
 #[then("Standard and the second Fit Method option are unchecked")]
 fn standard_and_second_unchecked(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, true);
+    curve_format::row_is_unchecked(world, "Standard");
+    curve_format::row_is_unchecked(world, "AutoCAD");
 }
 
 #[when("the user presses Ctrl+Z and inspect Fit Method")]
