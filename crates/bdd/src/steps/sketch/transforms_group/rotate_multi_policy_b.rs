@@ -76,7 +76,7 @@ fn toolbar_gone_angle_exposed(world: &mut BddWorld) {
 
 #[then("Precise Input remains checked in this reference")]
 fn precise_input_remains_checked(world: &mut BddWorld) {
-    expect::widget_checked(world, &[rotate_tool::PRECISE], true);
+    rotate_tool::options_are(world, &[rotate_tool::PRECISE], true);
 }
 
 #[given("the user enters X 0 and Y 0, presses Return and closes the mini-toolbar")]

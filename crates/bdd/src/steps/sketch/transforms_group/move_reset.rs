@@ -1,26 +1,33 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for 2D Sketch move (reset) (#4306).
+//! Move steps that move the triad and set it back (move-14) (#4306, #4430).
 
-use super::ops;
+use super::{
+    move_setup, ops, rotate_state,
+    shift_precise::{self, DISTANCE_ANGLE},
+    shift_tool,
+};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
+/// A place away from the ellipse and the origin, in centimeters.
+const REMOTE: [f64; 2] = [0.5, -0.8];
+
 #[given("the ellipse is selected in precise Base Point mode")]
 fn select_precise_ellipse(world: &mut BddWorld) {
-    ops::pick_ellipse_for_move_precise(world);
+    shift_tool::move_has(world, move_setup::PRECISE);
+    shift_precise::choose_mode(world, DISTANCE_ANGLE);
 }
 
-#[given("the triad remains at its prior visible position")]
 #[when("the user uses Reposition Triad to place the triad away from the sketch origin")]
 fn reposition_triad(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    let center = shift_tool::center_of(world, "ellipse");
+    shift_precise::reposition(world, center, REMOTE);
 }
 
 #[then("the triad is visible away from the sketch origin")]
 fn triad_away_from_origin(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    shift_precise::triad_is_at(world, REMOTE);
 }
 
 #[when("the user clicks Reset to Origin")]
@@ -29,22 +36,20 @@ fn reset_triad(world: &mut BddWorld) {
 }
 
 #[then("the visible triad moves to the sketch axes intersection")]
+#[then("the visible triad is at the sketch axes intersection")]
+#[then("the triad remains at the axes intersection")]
 fn triad_at_origin(world: &mut BddWorld) {
-    expect::panel_open(world, &["Move", "Precise Input"], true);
-    expect::text_shown(world, &["Coordinate triad"]);
+    shift_precise::triad_is_at(world, [0.0; 2]);
 }
 
 #[then("the selected ellipse remains at its original position")]
+#[then("the selected ellipse retains its recorded position")]
 fn ellipse_unchanged(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "ellipse", 1);
+    expect::selected(world, 1);
+    rotate_state::is_at(world, 0);
 }
 
 #[then("the Distance and Angle fields appear blank")]
 fn blank_fields(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
-}
-
-#[then("Move and its toolbar close without an accepted endpoint")]
-fn cancel_without_placement(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_precise::is_blank(world, DISTANCE_ANGLE);
 }

@@ -104,7 +104,7 @@ fn user_reopen_rotate(world: &mut BddWorld) {
 #[then("Copy is unchecked and Precise Input is checked")]
 fn copy_unchecked_precise_checked(world: &mut BddWorld) {
     expect::widget_checked(world, &["Copy"], false);
-    expect::widget_checked(world, &[rotate_tool::PRECISE], true);
+    rotate_tool::options_are(world, &[rotate_tool::PRECISE], true);
 }
 
 #[when("the user select the original diagonal and recorded origin region as center")]

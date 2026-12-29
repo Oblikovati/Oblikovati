@@ -134,71 +134,11 @@ pub(super) fn plan_and_commit_move(world: &mut BddWorld, vector: [f64; 2], appro
     }
 }
 
-pub(super) fn ensure_optimize_single(world: &mut BddWorld) {
-    if world
-        .find_widget("Optimize for Single Selection")
-        .is_ok_and(|node| !node.checked)
-    {
-        click_ui(world, "Optimize for Single Selection");
-    }
-}
-
-pub(super) fn ellipse_center_cm(world: &BddWorld) -> [f64; 2] {
-    active_sketch_entities(world)
-        .into_iter()
-        .find(|e| e.kind == "ellipse")
-        .and_then(|e| entity_points_cm(&e).into_iter().next())
-        .expect("ellipse center in active sketch")
-}
-
-pub(super) fn pick_ellipse_perimeter(world: &mut BddWorld) {
-    let Some(ellipse) = active_sketch_entities(world)
-        .into_iter()
-        .find(|e| e.kind == "ellipse")
-    else {
-        return;
-    };
-    let Some(center) = entity_points_cm(&ellipse).into_iter().next() else {
-        return;
-    };
-    let radius = if ellipse.radius > 0.0 {
-        ellipse.radius
-    } else {
-        0.8
-    };
-    super::super::pick::look_at_area(world, center, radius * 4.0);
-    super::super::pick::click(world, Target::At([center[0] + radius, center[1]]));
-}
-
 pub(super) fn ensure_precise_input_open(world: &mut BddWorld) {
     let nodes = world.query_widgets().unwrap_or_default();
     if !nodes.iter().any(|n| n.name == "Options") {
         super::super::format_text_group::precise_tool::open(world);
     }
-}
-
-pub(super) fn ensure_move_precise_input(world: &mut BddWorld) {
-    let is_panel_open = world
-        .query_widgets()
-        .map(|nodes| nodes.iter().any(|n| n.name == "Reposition Triad"))
-        .unwrap_or(false);
-    if !is_panel_open {
-        if world
-            .find_widget("Precise Input")
-            .is_ok_and(|node| node.checked)
-        {
-            click_ui(world, "Precise Input");
-            crate::steps::expect::widget_checked(world, &["Precise Input"], false);
-        }
-        click_ui(world, "Precise Input");
-    }
-    crate::steps::expect::panel_open(world, &["Precise Input"], true);
-}
-
-pub(super) fn pick_ellipse_for_move_precise(world: &mut BddWorld) {
-    invoke_command(world, "Sketch.Move");
-    pick_ellipse_perimeter(world);
-    ensure_move_precise_input(world);
 }
 
 pub(super) fn scale_single_entity(

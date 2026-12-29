@@ -1,59 +1,55 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for 2D Sketch copy (circle_steps part a) (#4306).
+//! Black-box Cucumber steps for 2D Sketch copy (circle_steps part a) (#4306, #4430).
 
-use super::ops;
+use super::{
+    ops, rotate_state,
+    rotate_tool::{OPTIMIZE, PRECISE},
+    shift_precise,
+    shift_tool::{self, CLIPBOARD, COPY},
+};
 use crate::steps::expect;
 use crate::steps::sketch::{assertions, measure_tool, shared::active_sketch_index};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::wire::SketchEntityInfo;
 
+const CIRCLE: &str = "circle";
+/// The displacements of the first and of the second copy, in centimeters.
+const FIRST: [f64; 2] = [1.5, 0.0];
+const SECOND: [f64; 2] = [0.0, 1.5];
+
 fn active_circles(world: &BddWorld) -> Vec<SketchEntityInfo> {
     let sid = active_sketch_index(world);
     assertions::sketch_entities(world, sid)
         .into_iter()
-        .filter(|e| e.kind == "circle")
+        .filter(|e| e.kind == CIRCLE)
         .collect()
 }
 
-fn circle_center_cm(circle: &SketchEntityInfo) -> Option<[f64; 2]> {
-    circle
-        .points
-        .as_deref()?
-        .first()?
-        .as_deref()
-        .filter(|p| p.len() >= 2)
-        .map(|p| [p[0], p[1]])
+/// Place the first copy with the pointer, and see it.
+fn copy_once(world: &mut BddWorld) {
+    shift_tool::open(world, COPY);
+    shift_tool::place_round(world, COPY, CIRCLE, FIRST);
+    shift_tool::is_copied(world);
 }
 
 #[given("Copy is open with the source circle selected and the recorded options unchecked")]
 fn copy_open_circle_selected(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Copy");
+    let off = [CLIPBOARD, PRECISE, OPTIMIZE].map(|name| (name, false));
+    shift_tool::open_with(world, COPY, &off);
+    shift_tool::pick_round(world, CIRCLE);
 }
 
 #[when("its center is chosen as base point and the first endpoint is clicked")]
 fn choose_center_and_first_endpoint(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    let center = shift_tool::center_of(world, CIRCLE);
+    shift_tool::pick_base(world, COPY, center);
+    shift_tool::pick_end(world, FIRST);
 }
 
 #[then("a displaced circle appears while the original remains")]
 fn displaced_circle_and_original(world: &mut BddWorld) {
-    let circles = active_circles(world);
-    assert!(
-        circles.len() >= 2,
-        "expected >= 2 circles (original and displaced copy), got {}",
-        circles.len()
-    );
-    let centers: Vec<[f64; 2]> = circles.iter().filter_map(circle_center_cm).collect();
-    let displaced = centers.iter().enumerate().any(|(i, a)| {
-        centers[i + 1..]
-            .iter()
-            .any(|b| (a[0] - b[0]).hypot(a[1] - b[1]) > 1e-4)
-    });
-    assert!(
-        displaced,
-        "expected circles at distinct centers, got {centers:?}"
-    );
+    shift_tool::is_copied(world);
 }
 
 #[then("Copy continues to request another endpoint")]
@@ -63,37 +59,45 @@ fn displaced_circle_and_original(world: &mut BddWorld) {
 #[then("Copy remains active for another endpoint without an error or question")]
 #[then("Copy remains at endpoint selection without a question or error")]
 fn copy_requests_another_endpoint(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    shift_tool::asks_for_end(world, COPY);
 }
 
 #[given("the user makes two canvas Copy placements of the circle and clicks Done in this session")]
 fn two_circle_placements(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    copy_once(world);
+    shift_tool::asks_for_end(world, COPY);
+    shift_tool::pick_end(world, SECOND);
+    shift_tool::is_copied(world);
+    shift_tool::finish(world);
 }
 
 #[then("only the second copied circle disappears")]
 fn only_second_circle_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    rotate_state::is_at(world, 1);
 }
 
 #[then("the second copied circle returns while the first and source remain")]
 fn second_circle_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    rotate_state::is_at(world, 0);
 }
 
 #[given("Copy has been opened without selecting source geometry")]
 fn copy_open_no_selection(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Copy");
+    shift_tool::open(world, COPY);
+    shift_tool::asks_for_geometry(world, COPY);
 }
 
 #[then("the dialog closes without a displaced copy")]
+#[then("the Copy dialog closes")]
+#[then("the dialog closes and the original circle remains")]
 fn dialog_closes_without_copy(world: &mut BddWorld) {
-    ops::assert_widget_closed(world, "Cancel");
+    shift_tool::ended_unchanged(world, COPY);
 }
 
 #[given("the user copies the source circle to a separate location in this session")]
 fn copy_circle_separate_location(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [20.0, 0.0], "");
+    copy_once(world);
+    shift_tool::finish(world);
 }
 
 #[when("they are measured as separate Curves")]
@@ -161,8 +165,10 @@ fn both_show_circumference_and_angle_2(world: &mut BddWorld) {
 
 #[given("Copy is open with the circle selected at Base Point and Precise Input checked")]
 fn copy_open_circle_base_precise(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Copy");
-    super::super::format_text_group::precise_tool::open(world);
+    shift_tool::open(world, COPY);
+    shift_tool::pick_round(world, CIRCLE);
+    shift_tool::request_base(world, COPY);
+    shift_precise::switch_on(world, COPY);
 }
 
 #[when("the coordinate mode dropdown is opened")]
@@ -171,67 +177,46 @@ fn open_coord_mode_dropdown(world: &mut BddWorld) {
 }
 
 #[then("X/Y, X/angle, Y/angle and Distance/angle choices are visible")]
-fn four_coordinate_modes_visible(world: &mut BddWorld) {
-    expect::text_shown(
-        world,
-        &[
-            "X and Y coordinate",
-            "X coordinate and X axis angle",
-            "Y coordinate and X axis angle",
-            "Distance and X axis angle",
-        ],
-    );
-}
-
 #[then("the coordinate-mode menu offers the four coordinate modes")]
-fn four_coordinate_modes_visible_2(world: &mut BddWorld) {
-    expect::text_shown(
-        world,
-        &[
-            "X and Y coordinate",
-            "X coordinate and X axis angle",
-            "Y coordinate and X axis angle",
-            "Distance and X axis angle",
-        ],
-    );
+fn four_coordinate_modes_visible(world: &mut BddWorld) {
+    shift_precise::offers_modes(world);
 }
 
 #[when("X/Y is chosen")]
 #[when("the user select X and Y coordinate")]
 fn choose_xy_mode(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    ops::click_ui(world, shift_precise::XY);
 }
 
 #[then("separate X and Y fields appear")]
 #[then("separate X and Y fields are shown")]
 fn separate_xy_fields_shown(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    for field in ["X", "Y"] {
+        expect::field_enabled(world, field, true);
+    }
 }
 
 #[when("the user open Copy and press Escape before selecting geometry")]
 fn open_copy_and_escape_immediately(world: &mut BddWorld) {
+    shift_tool::open(world, COPY);
     ops::tap_key(world, "Escape");
-}
-
-#[then("the Copy dialog closes")]
-fn copy_dialog_closes(world: &mut BddWorld) {
-    ops::assert_widget_closed(world, "Cancel");
 }
 
 #[when("the user reopen Copy and select the source circle")]
 fn reopen_copy_and_select_circle(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Copy");
-    ops::select_first_kind(world, "circle");
+    shift_tool::open(world, COPY);
+    shift_tool::pick_round(world, CIRCLE);
 }
 
 #[when("the user activate Base Point and choose its center")]
 fn activate_base_and_choose_center(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    let center = shift_tool::center_of(world, CIRCLE);
+    shift_tool::pick_base(world, COPY, center);
 }
 
 #[then("the prompt requests an end point for copy")]
 fn prompt_requests_endpoint(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    shift_tool::asks_for_end(world, COPY);
 }
 
 #[when("the user press Escape without accepting an endpoint")]
@@ -239,22 +224,26 @@ fn escape_without_endpoint(world: &mut BddWorld) {
     ops::tap_key(world, "Escape");
 }
 
-#[then("the dialog closes and the original circle remains")]
-fn dialog_closes_original_circle_remains(world: &mut BddWorld) {
-    ops::assert_widget_closed(world, "Cancel");
-}
-
 #[then("no displaced circle appears")]
 fn no_displaced_circle(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    rotate_state::is_at(world, 0);
+    expect::sketch_has(world, CIRCLE, 1);
 }
 
 #[given("Copy is open with its options unchecked")]
 fn copy_open_options_unchecked(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Copy");
+    let off = [CLIPBOARD, PRECISE, OPTIMIZE].map(|name| (name, false));
+    shift_tool::open_with(world, COPY, &off);
 }
 
 #[when("the user select the source and its center base point")]
 fn select_source_and_center_base(world: &mut BddWorld) {
-    ops::run_transform(world, "copy", [10.0, 0.0], "");
+    shift_tool::pick_round(world, CIRCLE);
+    activate_base_and_choose_center(world);
+}
+
+#[when("the user accept a displaced endpoint")]
+fn accept_displaced_endpoint(world: &mut BddWorld) {
+    shift_tool::pick_end(world, FIRST);
+    shift_tool::is_copied(world);
 }
