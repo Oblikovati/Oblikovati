@@ -356,46 +356,39 @@ impl Drawing<'_> {
         let start = self.arc_start_from_center(center, start_pick)?;
         let (radius, reach) = (distance(center, start), distance(center, end_pick));
         if radius <= DIRECTION_TOL || reach <= DIRECTION_TOL {
-            let expected = "a start and an end that are not at the arc center";
-            return Err(self.recipe.refused(expected));
+            return Err(self
+                .recipe
+                .refused("a start and an end that are not at the arc center"));
         }
-        let start_angle = (start[1] - center[1]).atan2(start[0] - center[0]);
         let sweep = self
             .secondary
             .filter(|_| self.recipe.kind == SketchToolKind::CenterPointArc);
         let (end, ccw) = match sweep {
-            Some(sweep) => {
-                if sweep <= DIRECTION_TOL {
-                    return Err(self.recipe.refused("a positive arc sweep angle"));
-                }
-                let ccw = side_of([center, start], end_pick) >= 0.0;
-                let end_angle = if ccw {
-                    start_angle + sweep
-                } else {
-                    start_angle - sweep
-                };
-                (
-                    [
-                        center[0] + radius * end_angle.cos(),
-                        center[1] + radius * end_angle.sin(),
-                    ],
-                    ccw,
-                )
-            }
-            None => {
-                // A picked end that is already on the circle must keep its exact position to connect.
-                let on_circle = (reach - radius).abs() <= DIRECTION_TOL;
-                let end = if on_circle {
-                    end_pick
-                } else {
-                    toward(center, end_pick, radius / reach)
-                };
-                let end_angle = (end[1] - center[1]).atan2(end[0] - center[0]);
-                let ccw = (end_angle - start_angle).rem_euclid(2.0 * PI) <= PI;
-                (end, ccw)
-            }
+            Some(s) => self.arc_end_with_sweep(center, start, end_pick, radius, s)?,
+            None => arc_end_free(center, start, end_pick, radius, reach),
         };
         Ok((center, [start, end], ccw))
+    }
+
+    fn arc_end_with_sweep(
+        &self,
+        center: [f64; 2],
+        start: [f64; 2],
+        end_pick: [f64; 2],
+        radius: f64,
+        sweep: f64,
+    ) -> Result<([f64; 2], bool), DomainError> {
+        if sweep <= DIRECTION_TOL {
+            return Err(self.recipe.refused("a positive arc sweep angle"));
+        }
+        let start_angle = (start[1] - center[1]).atan2(start[0] - center[0]);
+        let ccw = side_of([center, start], end_pick) >= 0.0;
+        let end_angle = if ccw {
+            start_angle + sweep
+        } else {
+            start_angle - sweep
+        };
+        Ok((polar(center, radius, end_angle), ccw))
     }
 
     fn arc_start_from_center(
@@ -403,23 +396,15 @@ impl Drawing<'_> {
         center: [f64; 2],
         start_pick: [f64; 2],
     ) -> Result<[f64; 2], DomainError> {
+        let d = distance(center, start_pick);
         match (self.primary, self.angle) {
-            (Some(r), Some(a)) => Ok([center[0] + r * a.cos(), center[1] + r * a.sin()]),
-            (Some(r), None) => {
-                let d = distance(center, start_pick);
-                if d <= DIRECTION_TOL {
-                    return Err(self.recipe.refused("a start direction away from the center"));
-                }
-                Ok(toward(center, start_pick, r / d))
-            }
-            (None, Some(a)) => {
-                let r = distance(center, start_pick);
-                if r <= DIRECTION_TOL {
-                    return Err(self.recipe.refused("a start point away from the center"));
-                }
-                Ok([center[0] + r * a.cos(), center[1] + r * a.sin()])
-            }
+            (Some(r), Some(a)) => Ok(polar(center, r, a)),
+            (Some(r), None) if d > DIRECTION_TOL => Ok(toward(center, start_pick, r / d)),
+            (None, Some(a)) if d > DIRECTION_TOL => Ok(polar(center, d, a)),
             (None, None) => Ok(start_pick),
+            _ => Err(self
+                .recipe
+                .refused("a start direction away from the center")),
         }
     }
 
@@ -471,6 +456,31 @@ impl Drawing<'_> {
 
 fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
     (b[0] - a[0]).hypot(b[1] - a[1])
+}
+
+fn polar(center: [f64; 2], radius: f64, angle: f64) -> [f64; 2] {
+    [
+        center[0] + radius * angle.cos(),
+        center[1] + radius * angle.sin(),
+    ]
+}
+
+fn arc_end_free(
+    center: [f64; 2],
+    start: [f64; 2],
+    end_pick: [f64; 2],
+    radius: f64,
+    reach: f64,
+) -> ([f64; 2], bool) {
+    let on_circle = (reach - radius).abs() <= DIRECTION_TOL;
+    let end = if on_circle {
+        end_pick
+    } else {
+        toward(center, end_pick, radius / reach)
+    };
+    let a0 = (start[1] - center[1]).atan2(start[0] - center[0]);
+    let a1 = (end[1] - center[1]).atan2(end[0] - center[0]);
+    (end, (a1 - a0).rem_euclid(2.0 * PI) <= PI)
 }
 
 /// The point at `share` of the way from `start` to `end`.

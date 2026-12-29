@@ -166,7 +166,6 @@ pub use session::OpenDocument;
 pub use workspace::{CameraState, Workspace, WorkspaceError};
 pub use workspace_addin_panels::AddInPanelRevision;
 pub use workspace_desktop::WorkspaceDisplaySnapshot;
-pub use workspace_face_chain::FaceChainMode;
 pub use workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh};
 pub use workspace_templates::{TemplateFile, TemplateFolder, TemplateMaterial};
 pub use workspace_windows::DocumentWindow;

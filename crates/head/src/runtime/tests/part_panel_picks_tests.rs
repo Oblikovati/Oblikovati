@@ -340,7 +340,10 @@ fn shell_remove_faces_chains_curved_fillet_to_three_tangent_faces_and_keeps_plan
         .expect("filleted box must have a cylindrical fillet face");
     let curved_item = format!(
         "face:{}",
-        curved.iter().map(|b| format!("{b:02x}")).collect::<String>()
+        curved
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
     );
     let planar = keys
         .iter()
@@ -348,7 +351,10 @@ fn shell_remove_faces_chains_curved_fillet_to_three_tangent_faces_and_keeps_plan
         .expect("filleted box must have a planar face");
     let planar_item = format!(
         "face:{}",
-        planar.iter().map(|b| format!("{b:02x}")).collect::<String>()
+        planar
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
     );
 
     start(&mut rt, "Modify.Shell");

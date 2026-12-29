@@ -212,5 +212,8 @@ fn center_point_arc_honors_typed_radius_and_sweep_and_creates_dimensions() {
     let arcs = entities(&mut rt, "arc");
     assert_eq!(arcs.len(), 1, "{arcs:?}");
     let radius = arcs[0]["radius"].as_f64().expect("arc radius");
-    assert!((radius - 0.4).abs() < 1e-6, "expected 4 mm (0.4 cm), got {radius}"); // tol:test
+    assert!(
+        (radius - 0.4).abs() < 1e-6,
+        "expected 4 mm (0.4 cm), got {radius}"
+    ); // tol:test
 }

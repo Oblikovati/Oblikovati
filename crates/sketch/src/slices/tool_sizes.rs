@@ -232,19 +232,26 @@ fn special_size_of(
     match (recipe.kind, id) {
         (K::Ellipse, "secondary") => Some(curve_dim(minor, placed, 0, typed)),
         (K::ThreePointArc, "primary") => Some(point_pair_dim(placed, [1, 2], "aligned", typed)),
-        (K::CenterPointArc, "primary") => Some(curve_dim(&DIM_CONSTRAINT_RADIUS, placed, 0, typed)),
-        (K::CenterPointArc, "secondary") => {
-            let points = [placed.points[0], placed.points[1], placed.points[2]];
-            Some(dimension(
-                &DIM_CONSTRAINT_THREE_POINT_ANGLE,
-                &points,
-                "",
-                typed,
-            ))
-        }
+        (K::CenterPointArc, _) => center_arc_size(id, placed, typed),
         (K::Polygon, "primary") if recipe.circumscribed => {
             let entities = [*placed.points.last()?, placed.members[0]];
             Some(dimension(&DIM_CONSTRAINT_OFFSET, &entities, "", typed))
+        }
+        _ => None,
+    }
+}
+
+fn center_arc_size(id: &str, placed: &PlacedShape, typed: &str) -> Option<AddDimensionArgs> {
+    match id {
+        "primary" => Some(curve_dim(&DIM_CONSTRAINT_RADIUS, placed, 0, typed)),
+        "secondary" => {
+            let pts = [placed.points[0], placed.points[1], placed.points[2]];
+            Some(dimension(
+                &DIM_CONSTRAINT_THREE_POINT_ANGLE,
+                &pts,
+                "",
+                typed,
+            ))
         }
         _ => None,
     }

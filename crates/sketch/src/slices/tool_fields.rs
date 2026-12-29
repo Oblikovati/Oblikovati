@@ -256,9 +256,6 @@ pub(crate) fn fields_for(kind: SketchToolKind) -> &'static [ToolField] {
         | K::SlotCenterPoint => AIMED_WIDTH_FIELDS,
         K::ThreePointArc => AIMED_ARC_FIELDS,
         K::CenterPointArc => CENTER_ARC_FIELDS,
-        K::ArcSlot | K::SlotCenterPointArc => ARC_SLOT_FIELDS,
-        K::Text => TEXT_FIELDS,
-        K::EquationCurve => EQUATION_FIELDS,
         _ => modify_fields(kind),
     }
 }
@@ -266,6 +263,9 @@ pub(crate) fn fields_for(kind: SketchToolKind) -> &'static [ToolField] {
 fn modify_fields(kind: SketchToolKind) -> &'static [ToolField] {
     use SketchToolKind as K;
     match kind {
+        K::ArcSlot | K::SlotCenterPointArc => ARC_SLOT_FIELDS,
+        K::Text => TEXT_FIELDS,
+        K::EquationCurve => EQUATION_FIELDS,
         K::Fillet => FILLET_FIELDS,
         K::Chamfer => CHAMFER_FIELDS,
         K::Offset => OFFSET_FIELDS,

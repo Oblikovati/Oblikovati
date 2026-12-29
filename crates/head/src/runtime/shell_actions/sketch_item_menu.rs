@@ -43,6 +43,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         rows.extend(self.curvature_rows());
         rows.extend(self.close_loop_row());
         rows.extend(self.projection_rows());
+        rows.extend(self.relation_rows());
+        rows
+    }
+
+    fn relation_rows(&self) -> Vec<GuiViewportMenuRow> {
+        let mut rows = Vec::new();
         let coincident = self.coincident_relations_of_selected_items();
         if !coincident.is_empty() {
             let remove = GuiShellAction::RemoveSketchRelations(coincident);
@@ -105,21 +111,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .frame
             .annotations
             .iter()
-            .filter_map(|row| match row {
-                SketchAnnotation::Relation {
-                    sketch,
-                    constraint,
-                    text: "C",
-                    related,
-                    ..
-                } if Some(*sketch) == open
-                    && *constraint != 0
-                    && related.iter().any(|id| selected.contains(id)) =>
-                {
-                    Some(*constraint)
-                }
-                _ => None,
-            })
+            .filter_map(|ann| coincident_id(ann, open, &selected))
             .collect();
         ids.into_iter().collect()
     }
@@ -251,6 +243,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             count => format!("Deleted {count} constraints"),
         };
         Ok(())
+    }
+}
+
+fn coincident_id(ann: &SketchAnnotation, open: Option<u64>, selected: &[u64]) -> Option<u64> {
+    match ann {
+        SketchAnnotation::Relation {
+            sketch,
+            constraint,
+            text: "C",
+            related,
+            ..
+        } if Some(*sketch) == open
+            && *constraint != 0
+            && related.iter().any(|id| selected.contains(id)) =>
+        {
+            Some(*constraint)
+        }
+        _ => None,
     }
 }
 

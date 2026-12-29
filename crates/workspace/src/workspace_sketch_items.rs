@@ -183,17 +183,10 @@ impl<F: DocumentFiles> Workspace<F> {
         let Some(sketch) = self.edited_geometry() else {
             return ids;
         };
-        let mut extra = Vec::new();
-        for &id in &ids {
-            let eid = SketchEntityId(id);
-            if let Ok(line) = sketch.line(eid) {
-                extra.extend(line.endpoints.iter().map(|p| p.0));
-            } else if let Ok(arc) = sketch.arc(eid) {
-                extra.extend([arc.center.0, arc.start.0, arc.end.0]);
-            } else if let Ok(circle) = sketch.circle(eid) {
-                extra.push(circle.center.0);
-            }
-        }
+        let extra: Vec<u64> = ids
+            .iter()
+            .flat_map(|&id| entity_anchor_ids(sketch, SketchEntityId(id)))
+            .collect();
         for id in extra {
             if !ids.contains(&id) {
                 ids.push(id);
@@ -201,6 +194,19 @@ impl<F: DocumentFiles> Workspace<F> {
         }
         ids
     }
+}
+
+fn entity_anchor_ids(sketch: &Sketch2D, eid: SketchEntityId) -> Vec<u64> {
+    if let Ok(line) = sketch.line(eid) {
+        return line.endpoints.iter().map(|p| p.0).collect();
+    }
+    if let Ok(arc) = sketch.arc(eid) {
+        return vec![arc.center.0, arc.start.0, arc.end.0];
+    }
+    if let Ok(circle) = sketch.circle(eid) {
+        return vec![circle.center.0];
+    }
+    Vec::new()
 }
 
 fn break_links_in_sketch(

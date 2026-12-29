@@ -50,8 +50,7 @@ fn tangent_curved_faces_chain_while_orthogonal_or_planar_do_not() {
         &meshes,
         &is_planar,
         &vertices,
-        0,
-        FaceChainMode::TangentSameClass,
+        (0, FaceChainMode::TangentSameClass),
     );
     assert_eq!(chain, vec![vec![1], vec![2]]);
 }
@@ -108,8 +107,7 @@ fn shell_tangent_expands_curved_seed_to_tangent_planes_but_keeps_planar_seed_sin
         &meshes,
         &is_planar,
         &vertices,
-        1,
-        FaceChainMode::ShellTangent,
+        (1, FaceChainMode::ShellTangent),
     );
     assert_eq!(from_fillet, vec![vec![2], vec![1], vec![3]]);
 
@@ -117,12 +115,16 @@ fn shell_tangent_expands_curved_seed_to_tangent_planes_but_keeps_planar_seed_sin
         &meshes,
         &is_planar,
         &vertices,
-        0,
-        FaceChainMode::ShellTangent,
+        (0, FaceChainMode::ShellTangent),
     );
     assert_eq!(from_plane, vec![vec![1]]);
 
-    let connected = bfs_face_chain(&meshes, &is_planar, &vertices, 0, FaceChainMode::Connected);
+    let connected = bfs_face_chain(
+        &meshes,
+        &is_planar,
+        &vertices,
+        (0, FaceChainMode::Connected),
+    );
     assert_eq!(connected, vec![vec![1], vec![2], vec![4], vec![3]]);
 }
 

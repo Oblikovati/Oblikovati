@@ -276,22 +276,21 @@ fn check_typed_sizes(recipe: &SketchToolRecipe, sheet: &ParameterSheet) -> Sketc
 
 fn check_one_typed_size(
     recipe: &SketchToolRecipe,
-    (field_id, dimension): (&'static str, Dimension),
+    (field_id, dim): (&'static str, Dimension),
     is_rect: bool,
     sheet: &ParameterSheet,
 ) -> SketchPickCheck {
-    let is_length = dimension == Dimension::Length;
-    let is_sweep = recipe.kind == SketchToolKind::CenterPointArc && field_id == "secondary";
+    let is_len = dim == Dimension::Length;
+    let must_pos =
+        is_len || (recipe.kind == SketchToolKind::CenterPointArc && field_id == "secondary");
+    let refused = |reason| SketchPickCheck::Refused {
+        field: Some(field_id),
+        reason,
+    };
     match recipe.optional(field_id, sheet) {
-        Err(cause) if is_length || dimension == Dimension::Angle => SketchPickCheck::Refused {
-            field: Some(field_id),
-            reason: Some(cause.to_string()),
-        },
-        Ok(Some(size)) if is_length && size == 0.0 && is_rect => SketchPickCheck::DrawsNothing,
-        Ok(Some(size)) if (is_length || is_sweep) && size <= 0.0 => SketchPickCheck::Refused {
-            field: Some(field_id),
-            reason: None,
-        },
+        Err(cause) if is_len || dim == Dimension::Angle => refused(Some(cause.to_string())),
+        Ok(Some(0.0)) if is_len && is_rect => SketchPickCheck::DrawsNothing,
+        Ok(Some(size)) if must_pos && size <= 0.0 => refused(None),
         _ => SketchPickCheck::Fits,
     }
 }

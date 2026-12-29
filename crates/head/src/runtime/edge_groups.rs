@@ -6,7 +6,14 @@
 
 use super::{DesktopRuntime, part_panel_picks::SelectorField};
 use oblikovati_command_core::{PanelControlSpec, SelectorKind};
-use oblikovati_workspace::{DocumentFiles, FaceChainMode};
+use oblikovati_workspace::DocumentFiles;
+
+#[derive(Clone, Copy)]
+enum PanelFaceChain {
+    TangentSameClass,
+    ShellTangent,
+    Connected,
+}
 
 const MODE: &str = "select";
 const CHAIN: &str = "chain";
@@ -76,12 +83,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(mode) = self.face_chain_mode(field) else {
             return Ok(items);
         };
-        let chain = self.workspace.face_chain_with_mode(&items, mode);
+        let chain = match mode {
+            PanelFaceChain::TangentSameClass => self.workspace.face_chain(&items),
+            PanelFaceChain::ShellTangent => self.workspace.face_chain_shell(&items),
+            PanelFaceChain::Connected => self.workspace.face_chain_connected(&items),
+        };
         chain.map_err(|cause| cause.to_string())
     }
 
     /// Face-chain expansion mode for `field`, or `None` when chaining is inactive for it.
-    fn face_chain_mode(&self, field: &SelectorField) -> Option<FaceChainMode> {
+    fn face_chain_mode(&self, field: &SelectorField) -> Option<PanelFaceChain> {
         if field.kind != SelectorKind::Face {
             return None;
         }
@@ -91,15 +102,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .active_spec()
             .map(|spec| spec.command_id.as_str());
         if command == Some(SHELL_COMMAND) && field.id == "remove_faces" {
-            return Some(FaceChainMode::ShellTangent);
+            return Some(PanelFaceChain::ShellTangent);
         }
         if !self.face_chain_is_on() {
             return None;
         }
         if command.is_some_and(|id| CONNECTED_CHAIN_COMMANDS.contains(&id)) {
-            return Some(FaceChainMode::Connected);
+            return Some(PanelFaceChain::Connected);
         }
-        (field.most != Some(1)).then_some(FaceChainMode::TangentSameClass)
+        (field.most != Some(1)).then_some(PanelFaceChain::TangentSameClass)
     }
 
     /// Keep the edges that the user clicked apart from the edges that the chain added.
