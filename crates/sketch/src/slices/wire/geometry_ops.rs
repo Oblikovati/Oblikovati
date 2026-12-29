@@ -210,7 +210,11 @@ fn set_spline_handle(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<
     let args: SetSplineHandleArgs = decode_args(METHOD_SKETCH_SET_SPLINE_HANDLE, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     let mut geom = clone_geom(ctx, sk_id)?;
-    let info = attach_spline_handle(ctx.allocator, &mut geom, &args)?;
+    let info = if args.active {
+        attach_spline_handle(ctx.allocator, &mut geom, &args)?
+    } else {
+        detach_spline_handle(&mut geom, &args)?
+    };
     ctx.sketches
         .replace_geometry(sk_id, geom)
         .map_err(|e| Error(e.to_string()))?;
@@ -237,6 +241,17 @@ fn attach_spline_handle(
     })
 }
 
+/// An inactive handle has no identity, thus the reply is empty, as for a 3D sketch.
+fn detach_spline_handle(
+    geom: &mut Sketch2D,
+    args: &SetSplineHandleArgs,
+) -> Result<SplineHandleInfo, Error> {
+    let parent = SketchEntityId(args.spline);
+    geom.remove_spline_handle(parent, args.fit_point_index.max(0) as usize)
+        .map_err(|e| Error(e.to_string()))?;
+    Ok(SplineHandleInfo::default())
+}
+
 fn insert_handle_record(
     geom: &mut Sketch2D,
     parent: SketchEntityId,
@@ -246,12 +261,7 @@ fn insert_handle_record(
     let mut handle =
         SketchSplineHandle2D::new(parent, args.fit_point_index.max(0) as usize, end_id)
             .map_err(|e| Error(e.to_string()))?;
-    let mode = if args.active {
-        SketchSplineHandleMode::Curvature
-    } else {
-        SketchSplineHandleMode::Standard
-    };
-    handle.set_mode(mode);
+    handle.set_mode(SketchSplineHandleMode::Curvature);
     geom.add_spline_handle(handle)
         .map_err(|e| Error(e.to_string()))
 }
