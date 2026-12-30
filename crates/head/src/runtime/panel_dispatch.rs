@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Declarative bounded-context panel and shell-action dispatch for [`DesktopRuntime`].
 
-use super::{DesktopRuntime, shell_actions::spatial_delete::DELETE_IN_SPATIAL_SKETCH};
+use super::{
+    DesktopRuntime, shell_actions::spatial_delete::DELETE_IN_SPATIAL_SKETCH,
+    sketch_transform_session::PASTE,
+};
 use oblikovati_command_core::{ModelItem, SelectorKind, ToolLaunchMode};
 use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::{DrawingPanelKind, GuiOriginPlaneKind, GuiShellAction};
@@ -18,7 +21,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if command_id == DELETE_IN_SPATIAL_SKETCH {
             return self.delete_spatial_selection().map(|()| true);
         }
-        self.try_sketch_or_shading_command(command_id)
+        Ok(self.try_sketch_command(command_id)? || self.try_shading_command(command_id)?)
+    }
+
+    fn try_sketch_command(&mut self, command_id: &str) -> Result<bool, String> {
+        match command_id {
+            SKETCH_MOVE => self.begin_sketch_move(),
+            PASTE => self.paste_sketch_geometry()?,
+            _ => return Ok(false),
+        }
+        Ok(true)
     }
 
     fn try_open_doc_or_part_panel(&mut self, command_id: &str) -> bool {
@@ -41,11 +53,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         false
     }
 
-    fn try_sketch_or_shading_command(&mut self, command_id: &str) -> Result<bool, String> {
-        if command_id == SKETCH_MOVE {
-            self.begin_sketch_move();
-            return Ok(true);
-        }
+    fn try_shading_command(&mut self, command_id: &str) -> Result<bool, String> {
         if let Some(kind) = self.resolve_sketch3d_panel_kind(command_id) {
             self.open_sketch3d_panel_from_command(kind);
             return Ok(true);

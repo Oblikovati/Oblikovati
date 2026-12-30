@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended surfacing steps for evaluation, SubD conversion, flanges, and seams (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_feature_healthy, assert_features_healthy_min,
-};
+use crate::steps::advanced_surfacing::assertions::{assert_bodies_finite, assert_feature_healthy};
 use crate::{
-    steps::advanced_surfacing::{
-        eval::blackbox::{ensure_surface_patch, rebuild_live_document},
-        shared::{
-            add_feature, assert_live_ui_text, assert_min_bodies, create_cv_curve,
-            create_nurbs_primitive, exec_cmd, list_model_features, submit_line, submit_line_raw,
-        },
+    steps::advanced_surfacing::shared::{
+        add_feature, assert_live_ui_text, assert_min_bodies, create_cv_curve,
+        create_nurbs_primitive, exec_cmd, list_model_features, submit_line, submit_line_raw,
     },
     world::BddWorld,
 };
@@ -127,98 +122,6 @@ fn when_add_s2s_locator(world: &mut BddWorld) {
 #[then("the maximum deviation shows 1")]
 fn then_s2s_reports_min_max(world: &mut BddWorld) {
     assert_live_ui_text(world, "1");
-}
-
-#[given("Fillet Flange is active with Wall Type Draft along the view direction")]
-#[given("a fillet flange preview")]
-#[given("the fillet flange panel")]
-fn given_fillet_flange_active(world: &mut BddWorld) {
-    ensure_surface_patch(world, "FilletFlangeBase");
-}
-
-#[when("I select the panel boundary edge and set fillet radius 3 mm")]
-fn when_select_panel_boundary_r3(world: &mut BddWorld) {
-    ensure_surface_patch(world, "FilletFlangeR3");
-}
-
-#[then("a rolled fillet is built inside the boundary")]
-#[then("the outline seen along the draft vector is unchanged")]
-#[then("a flange surface continues from the fillet's free edge")]
-fn then_rolled_fillet_built(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
-    assert_features_healthy_min(world, 1);
-}
-
-#[when("I enable the flange with length 10 mm")]
-fn when_enable_flange_10mm(world: &mut BddWorld) {
-    rebuild_live_document(world);
-}
-
-#[when(regex = r"^I enter a Wall Angle of (-?\d+) degrees$")]
-fn when_enter_wall_angle(world: &mut BddWorld, angle: f64) {
-    let _ = submit_line_raw(world, &format!("WALLANGLE {angle}"));
-}
-
-#[then("the value is refused because the range is -89 to 89 degrees")]
-fn then_wall_angle_refused(world: &mut BddWorld) {
-    assert_live_ui_text(world, "89");
-}
-
-#[given("the drafted flange preview with a non-zero angle")]
-fn given_drafted_flange_preview(world: &mut BddWorld) {
-    ensure_surface_patch(world, "MultiDraftBase");
-}
-
-#[then("the flange extends until its offset from the input curve equals the length value")]
-fn then_flange_offset_equals_length(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented(
-        "the flange extends until its offset from the input curve equals the length value",
-    );
-}
-
-#[when("I set Length Mode to Projected")]
-fn when_set_length_mode_projected(world: &mut BddWorld) {
-    rebuild_live_document(world);
-}
-
-#[given("Panel Gap is active with Gap Position Centre line and Gap distance 4 mm")]
-#[given("a panel gap preview with both flanges enabled")]
-#[given("a panel gap preview")]
-fn given_panel_gap_active(world: &mut BddWorld) {
-    ensure_surface_patch(world, "PanelGapBase");
-}
-
-#[given("Tubular Offset is active with Surface None and Radius 1.5 mm with trimming")]
-fn given_tubular_offset_active(world: &mut BddWorld) {
-    ensure_surface_patch(world, "TubularOffsetBase");
-}
-
-#[when("I select the split curve-on-surface")]
-fn when_select_split_cos(world: &mut BddWorld) {
-    ensure_surface_patch(world, "PanelGapFlange");
-}
-
-#[then("rolled edges are built on both sides with a 4 mm minimum gap centred on the curve")]
-#[then("a ruled surface joins the bottom edges of the two flanges")]
-fn then_rolled_edges_4mm_gap(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented(
-        "rolled edges are built on both sides with a 4 mm minimum gap centred on the curve",
-    );
-}
-
-#[when("I enable Closeout Flanges")]
-fn when_enable_closeout_flanges(world: &mut BddWorld) {
-    rebuild_live_document(world);
-}
-
-#[when(regex = r"^I enter a section Radius of ([0-9.]+) mm$")]
-fn when_enter_section_radius(world: &mut BddWorld, r: f64) {
-    let _ = submit_line_raw(world, &format!("SECTIONRADIUS {r}"));
-}
-
-#[then("the value is refused because the range is 0.1 to 100 mm")]
-fn then_section_radius_refused(world: &mut BddWorld) {
-    assert_live_ui_text(world, "100");
 }
 
 #[given("a disposable curved panel with a curve-on-surface is open")]

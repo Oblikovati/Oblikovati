@@ -27,6 +27,7 @@ mod input_platform_scripts;
 mod input_wayland;
 #[cfg(target_os = "linux")]
 mod input_windows;
+mod machine_slots;
 mod made_fixtures;
 mod missing_fixtures;
 #[cfg(target_os = "linux")]
@@ -34,6 +35,7 @@ mod nested_weston;
 mod process_pool;
 pub mod report;
 mod run_folder;
+mod scenario_queue;
 mod scroll_into_view;
 mod sketch_points;
 pub mod snapshot;
@@ -55,12 +57,16 @@ mod binary_locator_tests;
 mod display_guard_tests;
 #[cfg(test)]
 mod fixture_tests;
+#[cfg(test)]
+mod machine_slots_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod nested_weston_tests;
 #[cfg(test)]
 mod report_tests;
 #[cfg(test)]
 mod run_folder_tests;
+#[cfg(test)]
+mod scenario_queue_tests;
 #[cfg(test)]
 mod unit_tests;
 #[cfg(test)]
@@ -89,6 +95,7 @@ pub use report::{
     BddRunReport, BddRunReportInput, CheckoutRevisionState, inspect_checkout_revision,
     read_pinned_snapshot_commit, write_bdd_run_report, write_source_revision,
 };
+pub use scenario_queue::run_queued_scenarios;
 pub use sketch_points::mm_point;
 pub use snapshot::{is_strict_pinned, resolve_verified_root};
 pub use step_bindings::{StepBindingSummary, evaluate_step_bindings};
@@ -97,7 +104,7 @@ pub use world::{
     AssemblyBddState, BddWorld, DrawingBddState, PartBddState, ShellBddState, SketchBddState,
 };
 
-use cucumber_runner::{run_cucumber_scenarios, validate_cucumber_outcome};
+use cucumber_runner::{ScenarioChoice, run_cucumber_scenarios, validate_cucumber_outcome};
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
@@ -203,20 +210,17 @@ fn run_area_scenarios_for(
 ) -> Result<(), String> {
     let checkout_root = snapshot::resolve_verified_root()?;
     let before = inspect_checkout_revision(&checkout_root);
-    let scenario_filter = std::env::var("OBK_BDD_SCENARIO").ok();
+    let choice = ScenarioChoice {
+        text: std::env::var("OBK_BDD_SCENARIO").ok(),
+        shard,
+        line: None,
+    };
     let report_dir = std::env::var_os("OBK_BDD_REPORTS").map(PathBuf::from);
     let area_dir = resolve_feature_path(&checkout_root, area, feature_filter);
     require_known_feature(&checkout_root, area, feature_filter, &area_dir)?;
     let missing = report_missing_fixtures(area, &checkout_root, &area_dir)?;
     let bin = resolve_oblikovati_binary().unwrap_or_default();
-    let run = execute_area_run(
-        area,
-        &area_dir,
-        scenario_filter.as_deref(),
-        shard,
-        report_dir.as_deref(),
-        &bin,
-    )?;
+    let run = execute_area_run(area, &area_dir, &choice, report_dir.as_deref(), &bin)?;
     let after = inspect_checkout_revision(&checkout_root);
     finalize_area_reports(report_dir.as_deref(), &run.report, &before, &after)?;
     run.error.map_or(Ok(()), |error| match missing {
@@ -301,13 +305,6 @@ fn features_present(area: BddArea, dir: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(features)
 }
 
-/// The lower-case text that the name of a scenario must contain; example: `Some(" Loft ")`.
-fn scenario_needle(filter: Option<&str>) -> Option<String> {
-    filter
-        .map(|text| text.trim().to_ascii_lowercase())
-        .filter(|text| !text.is_empty())
-}
-
 struct AreaRunResult {
     report: BddRunReport,
     error: Option<String>,
@@ -316,8 +313,7 @@ struct AreaRunResult {
 fn execute_area_run(
     area: BddArea,
     area_dir: &Path,
-    scenario_filter: Option<&str>,
-    shard: Option<(usize, usize)>,
+    choice: &ScenarioChoice,
     report_dir: Option<&Path>,
     binary_path: &Path,
 ) -> Result<AreaRunResult, String> {
@@ -325,8 +321,7 @@ fn execute_area_run(
     let recorded_provenance = Arc::new(Mutex::new(Vec::new()));
     let stats = run_cucumber_scenarios(
         area_dir,
-        scenario_needle(scenario_filter),
-        shard,
+        choice,
         report_dir,
         &provenance_err,
         &recorded_provenance,
@@ -338,7 +333,7 @@ fn execute_area_run(
     let report = BddRunReport::new(BddRunReportInput {
         area,
         feature_path: area_dir,
-        scenario_filter,
+        scenario_filter: choice.text.as_deref(),
         passed_steps: stats.passed_steps,
         failed_steps: stats.failed_steps,
         skipped_steps: stats.skipped_steps,

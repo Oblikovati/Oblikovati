@@ -5,7 +5,7 @@
 
 use super::{DesktopRuntime, part_panels::bounds_contain};
 use oblikovati_api::types::SketchEntityKind;
-use oblikovati_command_core::PanelValue;
+use oblikovati_command_core::{GeometryKind, ModelItem, PanelValue};
 use oblikovati_foundation::{DocumentId, SketchLocalEntityId as SketchEntityId};
 use oblikovati_gui::{
     GuiCommandState, GuiConstraintGlyph, GuiPickCueChoice, GuiShellAction, GuiSketchPickCue,
@@ -249,21 +249,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         });
         commands.sketch_pick_cue = planar
             .or_else(|| self.spatial_pick_cue())
-            .or_else(|| self.part_face_pick_cue());
+            .or_else(|| self.part_item_pick_cue());
     }
 
-    /// Pick cue (`"1. Face"`) when a solid face is selected in part modeling (#4429).
-    fn part_face_pick_cue(&self) -> Option<GuiSketchPickCue> {
+    /// Pick cue (`"1. Face"` or `"1. Edge"`) of the selected item in part modeling (#4429, #4432).
+    fn part_item_pick_cue(&self) -> Option<GuiSketchPickCue> {
         if !self.is_active_part() || self.active_sketch().is_some() {
             return None;
         }
-        let pixel = self.selected_face_pixel()?;
+        let face = self.selected_face_pixel().map(|pixel| (pixel, "1. Face"));
+        let edge = || Some((self.selected_edge_pixel()?, "1. Edge"));
+        let (pixel, label) = face.or_else(edge)?;
         Some(GuiSketchPickCue {
             pixel,
-            candidates: vec!["1. Face".into()],
+            candidates: vec![label.into()],
             active: 0,
             list_open: false,
         })
+    }
+
+    /// Where the user clicked the selected edge. The panel of a command shows its own items.
+    fn selected_edge_pixel(&self) -> Option<[i32; 2]> {
+        let (item, pixel) = self.frame.last_model_pick.as_ref()?;
+        let read = ModelItem::of(item);
+        let is_edge = matches!(read, ModelItem::Geometry(part) if part.kind == GeometryKind::Edge);
+        (is_edge && self.selected_model_items().contains(item)).then_some(*pixel)
     }
 
     pub(super) fn use_sketch_pick_cue(&mut self, choice: GuiPickCueChoice) -> Result<(), String> {

@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_delete_data.rs` (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_appearances_state, assert_bodies_finite, assert_feature_healthy,
-    assert_features_healthy_min, assert_lighting_min, assert_no_bodies, live_bodies,
-};
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    add_studio_light, create_studio_appearance, ensure_part_doc, ensure_surface_patch,
-    tap_named_key,
-};
 use crate::steps::advanced_surfacing::{
+    assertions::{
+        assert_appearances_state, assert_bodies_finite, assert_feature_healthy, assert_no_bodies,
+        live_bodies,
+    },
+    audit::{
+        collections::add_flat_patch,
+        drawn_panels::click_panel,
+        notes::{recall, remember},
+    },
     edit_panel::set_open_choice,
+    eval::blackbox::{
+        add_studio_light, create_studio_appearance, ensure_part_doc, ensure_surface_patch,
+    },
     shared::{click_ui_widget, start_named_tool},
+    surfaces_ext::surface_results::{
+        assert_follows_boundary, create_surface_from_boundaries, lift_first_side,
+    },
     tool_windows::{assert_channels, enter, fill_tool, open_tool},
 };
 use crate::steps::expect;
@@ -20,8 +27,14 @@ use cucumber::{given, then, when};
 use oblikovati_api::{
     json::EmptyObject,
     types::DIRECTIONAL_LIGHT,
-    wire::{BodyCollectionInfo, CollectionsCreateArgs},
+    wire::{BodyCollectionInfo, CollectionsCreateArgs, ListViewsArgs},
 };
+
+const METADATA: &str = "Construction Metadata";
+const TAGGED: &str = "TaggedSrf";
+const KEPT_SHADER: &str = "KeptShader";
+const PROJECTION: &str = "Projection";
+const DELETE_PROJECTIONS: &str = "Delete Projective Textures";
 
 fn list_collections(world: &BddWorld) -> Vec<BodyCollectionInfo> {
     world
@@ -95,58 +108,88 @@ fn then_only_distance_locators_removed(world: &mut BddWorld) {
     expect::browser_rows(world, &["Annotation Locator"], true);
 }
 
+/// Set a comment and a source on a new surface, because a surface has no metadata of its own.
 #[given("a surface created with metadata")]
+#[given("a surface with metadata and live history")]
 fn given_surface_with_metadata(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    create_surface_from_boundaries(world, TAGGED);
+    click_panel(world, TAGGED);
+    fill_tool(world, METADATA, &[("Created By", "Tester")]);
+    expect_metadata(world, "Tester");
+}
+
+/// The window with the metadata of the picked surface shows the author `author`.
+fn expect_metadata(world: &mut BddWorld, author: &str) {
+    open_tool(world, METADATA);
+    expect::field_value(world, "Created By", author);
+    click_ui_widget(world, "Close");
 }
 
 #[when("I delete its metadata")]
 fn when_delete_metadata(world: &mut BddWorld) {
-    tap_named_key(world, "Delete");
+    start_named_tool(world, "Delete Construction Metadata");
+    click_panel(world, TAGGED);
 }
 
 #[then("the surface no longer carries construction metadata")]
 fn then_surface_no_metadata(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
-    assert_features_healthy_min(world, 1);
-}
-
-#[given("a surface with metadata and live history")]
-fn given_surface_metadata_and_history(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    expect_metadata(world, "");
+    assert_feature_healthy(world, TAGGED);
 }
 
 #[then("editing an input still updates the surface")]
 fn then_editing_input_still_updates_surface(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
-    assert_features_healthy_min(world, 1);
+    expect_metadata(world, "");
+    lift_first_side(world);
+    assert_follows_boundary(world, TAGGED);
 }
 
+/// The surface has the shader, thus the shader is in use.
 #[given("a scene with geometry, a light and a shader")]
+#[given("a scene with surfaces, a camera and a light")]
 fn given_scene_geometry_light_shader(world: &mut BddWorld) {
+    ensure_surface_patch(world, "ModelSrf");
+    create_studio_appearance(world, KEPT_SHADER);
     add_studio_light(world, DIRECTIONAL_LIGHT);
+    let counts = [lights(world), named_views(world)].map(|count| count as f64);
+    remember(world, "scene", &counts);
+}
+
+fn lights(world: &BddWorld) -> usize {
+    let client = world.client().expect("wire client");
+    let listed = client.lighting().lights().expect("lighting.lights");
+    listed.lights.unwrap_or_default().len()
+}
+
+fn named_views(world: &BddWorld) -> usize {
+    let client = world.client().expect("wire client");
+    let listed = client.views().list(&ListViewsArgs::default());
+    listed.expect("views.list").views.unwrap_or_default().len()
 }
 
 #[when(regex = r#"^I delete the model(?: and confirm)?$"#)]
 fn when_delete_model(world: &mut BddWorld) {
-    tap_named_key(world, "Delete");
+    start_named_tool(world, "Delete Model");
+    expect::dialog_open(world, true);
+    click_ui_widget(world, "OK");
+}
+
+/// No body is left, and the scene has its lights and its cameras.
+fn assert_only_scene_left(world: &BddWorld) {
+    assert_no_bodies(world);
+    let counts = [lights(world), named_views(world)].map(|count| count as f64);
+    assert_eq!(recall(world, "scene"), counts, "lights and cameras");
 }
 
 #[then("the geometry is removed and the light and shader remain")]
 fn then_geometry_removed_light_shader_remain(world: &mut BddWorld) {
-    assert_no_bodies(world);
-    assert_lighting_min(world, 1);
-}
-
-#[given("a scene with surfaces, a camera and a light")]
-fn given_scene_surfaces_camera_light(world: &mut BddWorld) {
-    add_studio_light(world, DIRECTIONAL_LIGHT);
+    assert_only_scene_left(world);
+    assert_appearances_state(world, 1, Some(KEPT_SHADER));
 }
 
 #[then("only the camera and the light remain")]
 fn then_only_camera_and_light_remain(world: &mut BddWorld) {
-    assert_no_bodies(world);
-    assert_lighting_min(world, 1);
+    assert_only_scene_left(world);
 }
 
 #[given("a hierarchy with two empty nodes")]
@@ -204,34 +247,69 @@ fn then_both_groups_removed(world: &mut BddWorld) {
     assert_no_bodies(world);
 }
 
+/// Put a texture on the surface `name` with a projection. The browser shows the projection.
+fn project_texture(world: &mut BddWorld, name: &str) {
+    ensure_surface_patch(world, name);
+    create_studio_appearance(world, KEPT_SHADER);
+    start_named_tool(world, "Projective Texture");
+    click_ui_widget(world, name);
+    click_ui_widget(world, KEPT_SHADER);
+    expect::browser_rows(world, &[PROJECTION], true);
+}
+
 #[given("a surface with a projected texture")]
 fn given_surface_projected_texture(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    project_texture(world, "TexturedSrf");
 }
 
 #[when("I delete projective textures")]
 fn when_delete_projective_textures(world: &mut BddWorld) {
-    tap_named_key(world, "Delete");
+    start_named_tool(world, DELETE_PROJECTIONS);
+    click_ui_widget(world, "OK");
 }
 
 #[then("the projection object is removed")]
 fn then_projection_removed(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
+    expect::browser_rows(world, &[PROJECTION], false);
+    assert_feature_healthy(world, "TexturedSrf");
 }
 
 #[given("a projection whose parent shader is also used by another surface")]
 fn given_projection_shared_shader(world: &mut BddWorld) {
-    create_studio_appearance(world, "StudioShader");
+    project_texture(world, "TexturedSrf");
+    add_flat_patch(world, "OtherSrf", [20.0, 30.0], [0.0, 10.0]);
+    click_ui_widget(world, "OtherSrf");
+    click_ui_widget(world, KEPT_SHADER);
 }
 
 #[when("I delete it with Delete Parent Shader on and Delete Shaders with Connections off")]
 fn when_delete_projection_keep_connected_shader(world: &mut BddWorld) {
-    create_studio_appearance(world, "AppliedShader");
+    open_tool(world, DELETE_PROJECTIONS);
+    let wanted = [
+        ("Delete Parent Shader", true),
+        ("Delete Shaders with Connections", false),
+    ];
+    for (option, is_on) in wanted {
+        set_checked(world, option, is_on);
+    }
+    click_ui_widget(world, "OK");
+}
+
+/// Click the check box `option` if it has the other state.
+fn set_checked(world: &mut BddWorld, option: &str, is_on: bool) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let found = nodes.iter().find(|node| node.name == option);
+    let found = found.unwrap_or_else(|| panic!("expected the check box {option:?}"));
+    if found.checked != is_on {
+        click_ui_widget(world, option);
+    }
+    expect::widget_checked(world, &[option], is_on);
 }
 
 #[then("the projection is removed and the shader is kept")]
 fn then_projection_removed_shader_kept(world: &mut BddWorld) {
-    assert_appearances_state(world, 1, None);
+    expect::browser_rows(world, &[PROJECTION], false);
+    assert_appearances_state(world, 1, Some(KEPT_SHADER));
 }
 
 #[given("an object with a constant-valued animation channel")]

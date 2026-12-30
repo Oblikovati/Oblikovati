@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Model Browser Cucumber steps: `model_states_features` (#4307, #4429).
 
+use super::model_state_table_params::{activate_member, expect_saved_states};
 use super::ops;
 use crate::steps::{expect, shell::live_controls};
 use crate::world::BddWorld;
@@ -22,7 +23,7 @@ fn first_tree_item(world: &BddWorld, name: &str) -> Result<crate::a11y::A11yNode
         .ok_or_else(|| format!("expected tree item {name:?}"))
 }
 
-fn assert_extrusion_suppressed(world: &BddWorld, suppressed: bool) {
+pub(super) fn assert_extrusion_suppressed(world: &BddWorld, suppressed: bool) {
     live_controls::eventually("extrusion suppression row state", || {
         let nodes = live_controls::nodes(world);
         let row = nodes
@@ -54,7 +55,7 @@ fn copy_single_scope(world: &mut BddWorld) {
 
 #[when("the user creates a rectangular sketch and extrudes it as a solid")]
 fn create_sketch_extrusion(world: &mut BddWorld) {
-    ops::click_control(world, "Sketch");
+    super::block_fixture::extrude_rectangle(world);
 }
 
 #[then("the extrusion is computed in Copy State")]
@@ -64,7 +65,15 @@ fn extrusion_computed(world: &mut BddWorld) {
 
 #[then("its model-state indicator lists the extrusion as suppressed in Primary and Capture State")]
 fn other_members_suppressed(world: &mut BddWorld) {
-    expect::text_shown(world, &["Primary", "Capture State"]);
+    live_controls::click(world, "button", "States");
+    let states = [
+        "Primary: Suppressed",
+        "Capture State: Suppressed",
+        "Copy State: Computed",
+    ];
+    expect::text_shown(world, &states);
+    ops::tap_key(world, "Escape");
+    live_controls::await_absent(world, "label", states[0]);
 }
 
 #[when("the user shows the solid using All Visible on the active view representation")]
@@ -76,17 +85,12 @@ fn show_solid(world: &mut BddWorld) {
 
 #[when("activates Primary")]
 fn activate_primary(world: &mut BddWorld) {
-    ops::ensure_model_state_branch_open(world);
-    let node = live_controls::eventually("Primary state row", || first_tree_item(world, "Primary"));
-    world
-        .double_click_at(live_controls::center(&node))
-        .expect("double-click Primary");
+    activate_member(world, "Primary");
 }
 
 #[when("the user reactivates Copy State")]
 fn reactivate_copy(world: &mut BddWorld) {
-    ops::ensure_model_state_branch_open(world);
-    ops::double_click_tree_row(world, "Copy State");
+    activate_member(world, "Copy State");
 }
 
 #[then("the solid is absent and the extrusion row is dimmed and struck through")]
@@ -109,7 +113,7 @@ fn states_with_extrusion(world: &mut BddWorld) {
 
 #[given("the extrusion is suppressed in Primary and computed in Copy State")]
 fn set_primary_suppression(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
+    expect_saved_states(world, &[("Primary", true), ("Copy State", false)]);
 }
 
 #[given("Copy State is active and its solid body is visible")]
@@ -121,11 +125,7 @@ fn activate_copy_fixture(world: &mut BddWorld) {
 
 #[when("the user activates the Primary model state")]
 fn model_state_suppression_activate_primary(world: &mut BddWorld) {
-    ops::ensure_model_state_branch_open(world);
-    let node = live_controls::eventually("Primary state row", || first_tree_item(world, "Primary"));
-    world
-        .double_click_at(live_controls::center(&node))
-        .expect("double-click Primary");
+    activate_member(world, "Primary");
 }
 
 #[given("the user activates Copy State")]
@@ -136,8 +136,7 @@ fn given_activate_copy(world: &mut BddWorld) {
 
 #[when("the user activates Copy State")]
 fn when_activate_copy(world: &mut BddWorld) {
-    ops::ensure_model_state_branch_open(world);
-    ops::double_click_tree_row(world, "Copy State");
+    activate_member(world, "Copy State");
 }
 
 #[then("the Primary model state is marked active")]

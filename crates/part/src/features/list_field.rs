@@ -243,6 +243,22 @@ impl StepSpec {
         Ok(())
     }
 
+    /// Put the fields of the panel into the active step of the list.
+    pub(crate) fn store_active(&self, id: &str, values: &mut InitialPanelValues) {
+        let list = self.steps(id, values);
+        self.show(id, values, &list);
+    }
+
+    /// Put the active step of the list into the fields of the panel.
+    pub(crate) fn show_stored(&self, id: &str, values: &mut InitialPanelValues) {
+        let Some(PanelValue::Text(text)) = values.get(id) else {
+            return;
+        };
+        if let Some(list) = read_steps(text) {
+            self.show(id, values, &list);
+        }
+    }
+
     /// Put the active step into the fields, and all steps into the value of the list.
     pub(crate) fn show(&self, id: &str, values: &mut InitialPanelValues, list: &Steps) {
         values.retain(|field, _| !self.fields.contains(&field.as_str()));

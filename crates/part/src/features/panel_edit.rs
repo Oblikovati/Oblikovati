@@ -6,8 +6,9 @@
 use super::{
     PartFeatureKind, PartFeatureSlice, body_name,
     field::FieldBlueprint,
-    linked_args::{adopt_parameters, remove_parameters},
+    linked_args::{SizeLinks, adopt_parameters, remove_parameters},
     list_field::change_sizes,
+    own_sizes::OwnSizes,
     spec::InitialPanelValues,
     spec_for,
     wire_helpers::wire_err,
@@ -19,6 +20,7 @@ use crate::{
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Dimension, DomainError, Quantity, UnitsOfMeasure};
+use std::collections::BTreeSet;
 
 /// The relative difference that a unit conversion of twelve digits can make.
 const SAME_NUMBER: f64 = 1e-10; // tol:display digits of a panel value
@@ -45,7 +47,8 @@ impl PartFeatureSlice {
         id: FeatureId,
         values: &InitialPanelValues,
     ) -> Result<bool, DomainError> {
-        let (slice, shown) = shown_values(doc, id)?;
+        let (slice, linked) = linked_values(doc, id)?;
+        let shown = OwnSizes::of(doc, id).shown(&linked);
         let command = spec_for(slice.kind()).meta.command_id;
         let named = with_shown(&shown, values);
         let mut merged = named.clone();
@@ -53,7 +56,7 @@ impl PartFeatureSlice {
         if merged == shown {
             return body_name::store(doc, eval, (command, id), &named);
         }
-        slice.apply_panel_replacement(doc, eval, id, &shown, &merged)?;
+        slice.apply_panel_replacement(doc, eval, id, &linked, merged)?;
         body_name::store(doc, eval, (command, id), &named)?;
         Ok(true)
     }
@@ -63,14 +66,17 @@ impl PartFeatureSlice {
         doc: &mut PartDocument,
         eval: &mut PartEvaluationService,
         id: FeatureId,
-        shown: &InitialPanelValues,
-        merged: &InitialPanelValues,
+        linked: &InitialPanelValues,
+        mut edited: InitialPanelValues,
     ) -> Result<(), DomainError> {
         if require_result(doc, eval, id).is_ok() {
-            self.require_complete(doc, eval, id, shown)?;
+            self.require_complete(doc, eval, id, linked)?;
         }
-        let (copy, changed) = self.rebuild(doc, eval, id, merged)?;
-        replace_checked(doc, eval, id, &copy, changed)
+        let sizes = OwnSizes::of(doc, id);
+        let mut copy = part_before(doc, id)?;
+        sizes.take_values(&mut copy, self.kind(), linked, &mut edited)?;
+        let changed = self.rebuild(&mut copy, eval, &edited, SizeLinks::Make)?;
+        replace_checked(doc, eval, id, (&copy, &sizes), changed)
     }
 
     /// Refuse a feature that is not the same after its panel values make it again.
@@ -84,9 +90,9 @@ impl PartFeatureSlice {
         let command = spec_for(self.kind()).meta.command_id;
         let subject = format!("{command} edit of feature {}", id.0);
         let expected = "a feature whose inputs are all in its panel; use the API for this one";
-        let again = self.rebuild(doc, eval, id, shown);
+        let mut before = part_before(doc, id)?;
+        let again = self.rebuild(&mut before, eval, shown, SizeLinks::Keep);
         let again = again.map_err(|cause| wire_err(&subject, format!("{expected} ({cause})")))?;
-        let (_, again) = again;
         let current = definition(doc, id)?;
         match same_definition(current, &again) {
             true => Ok(()),
@@ -94,21 +100,24 @@ impl PartFeatureSlice {
         }
     }
 
-    /// Make the feature again in a copy of the part that stops before it, and give both.
+    /// Make the feature again in `before`, a copy of the part that stops before it.
     pub(super) fn rebuild(
         &self,
-        doc: &PartDocument,
+        before: &mut PartDocument,
         eval: &mut PartEvaluationService,
-        id: FeatureId,
         values: &InitialPanelValues,
-    ) -> Result<(PartDocument, PartFeatureDefinition), DomainError> {
-        let mut before = part_before(doc, id)?;
-        self.create_from_panel(&mut before, eval, values)?;
+        links: SizeLinks,
+    ) -> Result<PartFeatureDefinition, DomainError> {
+        let known = |part: &PartDocument| -> BTreeSet<FeatureId> {
+            let features = part.features().features().iter();
+            features.map(|feature| feature.id()).collect()
+        };
+        let old = known(before);
+        self.make_from_panel(before, eval, values, links)?;
         let mut made = before.features().features().iter();
-        let made = made.find(|feature| doc.features().get(feature.id()).is_err());
+        let made = made.find(|feature| !old.contains(&feature.id()));
         let made = made.ok_or_else(|| wire_err("panel edit", "a request that makes a feature"))?;
-        let definition = made.definition().clone();
-        Ok((before, definition))
+        Ok(made.definition().clone())
     }
 }
 
@@ -123,18 +132,40 @@ fn replace_checked(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     id: FeatureId,
-    copy: &PartDocument,
+    (copy, sizes): (&PartDocument, &OwnSizes),
     changed: PartFeatureDefinition,
 ) -> Result<(), DomainError> {
     let before = definition(doc, id)?.clone();
     let added = adopt_parameters(doc, copy, &changed)?;
     let suppressed = authored_suppressed(&changed);
-    doc.replace_feature(id, changed)?;
-    if let Err(cause) = require_result(doc, eval, id) {
+    if let Err(cause) = replace_with_sizes(doc, eval, id, (copy, sizes), changed) {
         doc.replace_feature(id, before)?;
+        sizes.restore(doc)?;
         remove_parameters(doc, &added)?;
         return Err(cause);
     }
+    finish_replacement(doc, id, sizes, suppressed)
+}
+
+fn replace_with_sizes(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    id: FeatureId,
+    (copy, sizes): (&PartDocument, &OwnSizes),
+    changed: PartFeatureDefinition,
+) -> Result<(), DomainError> {
+    sizes.follow(doc, copy)?;
+    doc.replace_feature(id, changed)?;
+    require_result(doc, eval, id)
+}
+
+fn finish_replacement(
+    doc: &mut PartDocument,
+    id: FeatureId,
+    sizes: &OwnSizes,
+    suppressed: Option<bool>,
+) -> Result<(), DomainError> {
+    doc.remove_unread_parameters(&sizes.identities())?;
     suppressed.map_or(Ok(()), |flag| doc.set_suppressed(id, flag))
 }
 
@@ -149,6 +180,15 @@ pub(crate) fn part_before(doc: &PartDocument, id: FeatureId) -> Result<PartDocum
 
 /// The slice of a feature, and the values that its panel shows before the user changes them.
 pub(crate) fn shown_values(
+    doc: &PartDocument,
+    id: FeatureId,
+) -> Result<(PartFeatureSlice, InitialPanelValues), DomainError> {
+    let (slice, linked) = linked_values(doc, id)?;
+    Ok((slice, OwnSizes::of(doc, id).shown(&linked)))
+}
+
+/// The slice of a feature, and the values that make it. A size with a parameter has its name.
+pub(crate) fn linked_values(
     doc: &PartDocument,
     id: FeatureId,
 ) -> Result<(PartFeatureSlice, InitialPanelValues), DomainError> {
@@ -237,9 +277,14 @@ fn same_text(left: &str, right: &str) -> bool {
     left.clone().count() == right.clone().count() && left.zip(right).all(|(a, b)| same_word(a, b))
 }
 
+/// Two numbers that differ only in the last digits of a unit conversion.
+pub(crate) fn same_number(a: f64, b: f64) -> bool {
+    (a - b).abs() <= SAME_NUMBER * a.abs().max(b.abs()).max(1.0)
+}
+
 fn same_word(left: &str, right: &str) -> bool {
     match (left.parse::<f64>(), right.parse::<f64>()) {
-        (Ok(a), Ok(b)) => (a - b).abs() <= SAME_NUMBER * a.abs().max(b.abs()).max(1.0),
+        (Ok(a), Ok(b)) => same_number(a, b),
         _ => left == right,
     }
 }

@@ -199,16 +199,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         false
     }
 
-    pub(super) fn edge_field(&self) -> Option<SelectorField> {
+    /// The first field of the open panel that takes items of `kind`.
+    pub(super) fn field_of_kind(&self, kind: SelectorKind) -> Option<SelectorField> {
         let spec = self.shell.property_panel().active_spec()?;
         let mut fields = selector_fields(spec).into_iter();
-        fields.find(|field| field.kind == SelectorKind::Edge)
-    }
-
-    pub(super) fn face_field(&self) -> Option<SelectorField> {
-        let spec = self.shell.property_panel().active_spec()?;
-        let mut fields = selector_fields(spec).into_iter();
-        fields.find(|field| field.kind == SelectorKind::Face)
+        fields.find(|field| field.kind == kind)
     }
 
     /// The view line at a pixel, and the pick radius at its start with the growth per centimeter.
@@ -276,10 +271,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         clicked: &[String],
         now: &[String],
     ) {
-        if kind == SelectorKind::Edge {
-            self.note_clicked_edges(before, clicked, now);
-        } else if kind == SelectorKind::Face {
-            self.note_clicked_faces(before, clicked, now);
+        match kind {
+            SelectorKind::Edge | SelectorKind::AnyEntity => {
+                self.note_clicked_edges(before, clicked, now);
+            }
+            SelectorKind::Face => self.note_clicked_faces(before, clicked, now),
+            _ => {}
         }
     }
 

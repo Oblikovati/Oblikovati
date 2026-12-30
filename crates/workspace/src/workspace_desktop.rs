@@ -8,7 +8,6 @@ mod helpers;
 
 use crate::workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh};
 use crate::{
-    project_file::decode_project,
     types::{CameraState, WorkspaceError},
     workspace::Workspace,
     workspace_catalog::start_slice_tool,
@@ -28,7 +27,7 @@ use oblikovati_command_core::{
 use oblikovati_foundation::{DocumentId, DocumentKind, FeatureId};
 use oblikovati_part::PartFeatureSlice;
 use oblikovati_storage::DocumentFiles;
-use std::{path::Path, sync::Arc};
+use std::sync::Arc;
 
 type SketchStrokes = Option<Arc<dyn SketchOverlaySampler>>;
 type DisplaySnapshotPayload = (
@@ -97,6 +96,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// let _ = ws.escape_command_line();
     /// ```
     pub fn escape_command_line(&mut self) -> CommandLineResult {
+        self.leave_fillet();
         let ended = self.state.repl.escape();
         self.commit_finished_tool(ended)
     }
@@ -214,19 +214,6 @@ impl<F: DocumentFiles> Workspace<F> {
         shown.camera = camera;
         shown.display_mode = display_mode;
         Ok(shown)
-    }
-
-    /// Load a `.opj` design project file from `self.files` and make it active on the workspace.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
-    /// let _ = ws.load_project_file(std::path::Path::new("project.opj"));
-    /// ```
-    pub fn load_project_file(&mut self, path: &Path) -> Result<(), WorkspaceError> {
-        let (canonical, bytes) = self.read_canonical(path)?;
-        self.state.project = decode_project(&canonical, &bytes)?;
-        Ok(())
     }
 
     /// Create or activate `state_name` on the active Part document and optionally suppress its latest feature.

@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! What the active sketch tool needs from the user now (#4430).
+
+use crate::{
+    workspace::Workspace,
+    workspace_sketch_commit::{PanelValues, tool_of},
+};
+use oblikovati_parameters::ParameterSheet;
+use oblikovati_sketch::{Sketch2D, SketchToolSlice};
+use oblikovati_storage::DocumentFiles;
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// The places of the picks of the active sketch tool, in centimeters.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.sketch_tool_places().is_empty());
+    /// ```
+    pub fn sketch_tool_places(&self) -> Vec<[f64; 2]> {
+        let places = self.with_active_tool(|tool, values, (sketch, parameters)| {
+            tool.picked_places(values, sketch, parameters)
+        });
+        places.unwrap_or_default()
+    }
+
+    /// The field of the active sketch tool with a value that the tool cannot use.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(ws.refused_sketch_tool_field(), None);
+    /// ```
+    pub fn refused_sketch_tool_field(&self) -> Option<&'static str> {
+        self.with_active_tool(|tool, values, (_, parameters)| {
+            tool.refused_field(values, parameters)
+        })?
+    }
+
+    /// True when the active sketch tool needs an answer about the relations of its geometry.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(!ws.sketch_tool_asks_about_relations());
+    /// ```
+    pub fn sketch_tool_asks_about_relations(&self) -> bool {
+        let asks = self.with_active_tool(|tool, values, (sketch, _)| {
+            tool.asks_about_relations(values, sketch)
+        });
+        asks == Some(true)
+    }
+
+    fn with_active_tool<R>(
+        &self,
+        read: impl FnOnce(&SketchToolSlice, &PanelValues, (&Sketch2D, &ParameterSheet)) -> R,
+    ) -> Option<R> {
+        let active = self.state.repl.active_tool()?;
+        let tool = tool_of(active.command_id())?;
+        let part = self.state.require_part(self.state.active_document_id()?);
+        let parameters = part.ok()?.document().parameters();
+        let geometry = (self.edited_geometry()?, parameters);
+        Some(read(&tool, &active.commit_values(), geometry))
+    }
+
+    /// True when `refusal` tells that a relation or a dimension stopped a rotation.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(!Workspace::<MemoryDocumentFiles>::is_held_rotation("no open sketch"));
+    /// ```
+    pub fn is_held_rotation(refusal: &str) -> bool {
+        SketchToolSlice::is_held_rotation(refusal)
+    }
+}

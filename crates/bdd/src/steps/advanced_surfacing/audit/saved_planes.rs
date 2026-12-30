@@ -36,7 +36,16 @@ fn made_planes(world: &BddWorld) -> Vec<WorkPlaneInfo> {
         .collect()
 }
 
-fn create_plane(world: &mut BddWorld, origin: Point3, [x, y]: [Point3; 2], visible: bool) {
+/// Make a fixed plane at `origin` in cm with the given X and Y axis.
+///
+/// # Example
+/// `create_plane(world, [5.0, 0.0, 0.0], [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], true);`
+pub(crate) fn create_plane(
+    world: &mut BddWorld,
+    origin: Point3,
+    [x, y]: [Point3; 2],
+    visible: bool,
+) {
     ensure_part_doc(world);
     let args = CreateWorkPlaneArgs {
         kind: "fixed-frame".into(),

@@ -12,6 +12,8 @@ use windows_sys::Win32::{
 };
 
 pub(super) fn toggle_maximize(hwnd: HWND) {
+    // SAFETY: the caller gives its live window, and both calls have only numbers as other
+    // parameters.
     unsafe {
         let cmd = if IsZoomed(hwnd) != 0 {
             SW_RESTORE
@@ -31,6 +33,8 @@ pub(super) type WindowCreateSpec<'a> = (
 );
 
 pub(super) fn create_window_ex((class, title, style, r, inst): WindowCreateSpec<'_>) -> HWND {
+    // SAFETY: the caller registered `class`, and `title` and `r` stay live during the call. The
+    // null parameters mean no parent, no menu, and no creation data.
     unsafe {
         CreateWindowExW(
             0,
@@ -50,7 +54,11 @@ pub(super) fn create_window_ex((class, title, style, r, inst): WindowCreateSpec<
 }
 
 pub(super) fn apply_dpi_rect(hwnd: HWND, lparam: LPARAM) {
+    // SAFETY: `WM_DPICHANGED` gives a pointer to a `RECT` that is valid until the message returns;
+    // `as_ref` refuses a null pointer.
     if let Some(r) = unsafe { (lparam as *const RECT).as_ref() } {
+        // SAFETY: `hwnd` is the window that gets this message, and `SWP_NOZORDER` permits a null
+        // second window.
         unsafe {
             SetWindowPos(
                 hwnd,
@@ -67,6 +75,7 @@ pub(super) fn apply_dpi_rect(hwnd: HWND, lparam: LPARAM) {
 
 pub(super) fn apply_custom_frame(hwnd: HWND) {
     // Force Windows to recompute WM_NCCALCSIZE now that GWLP_USERDATA is installed.
+    // SAFETY: the caller gives its live window, and `SWP_NOZORDER` permits a null second window.
     unsafe {
         SetWindowPos(
             hwnd,
@@ -82,9 +91,12 @@ pub(super) fn apply_custom_frame(hwnd: HWND) {
 
 pub(super) fn handle_nc_calc_size(hwnd: HWND, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if wparam != 0
+        // SAFETY: with a nonzero `wparam`, `WM_NCCALCSIZE` gives a pointer to `NCCALCSIZE_PARAMS`
+        // that only this call uses until it returns; `as_mut` refuses a null pointer.
         && let Some(params) = unsafe { (lparam as *mut NCCALCSIZE_PARAMS).as_mut() }
     {
         let proposed = to_frame_rect(params.rgrc[0]);
+        // SAFETY: `hwnd` is the window that gets this message.
         let maximized = unsafe { IsZoomed(hwnd) != 0 };
         let work_area = if maximized {
             monitor_work_area(hwnd)
@@ -99,11 +111,12 @@ pub(super) fn handle_nc_calc_size(hwnd: HWND, wparam: WPARAM, lparam: LPARAM) ->
 
 pub(super) fn handle_nc_hit_test(hwnd: HWND, lparam: LPARAM) -> LRESULT {
     let mut rect = RECT::default();
+    // SAFETY: `hwnd` is the window that gets this message, and `rect` is a live, writable `RECT`.
     if unsafe { GetWindowRect(hwnd, &mut rect) } == 0 {
         return HTCLIENT as LRESULT;
     }
     let cursor = [lparam as i16 as i32, (lparam >> 16) as i16 as i32];
-    let maximized = unsafe { IsZoomed(hwnd) != 0 };
+    let maximized = unsafe { IsZoomed(hwnd) != 0 }; // SAFETY: `hwnd` is live, as above.
     match custom_hit_test(to_frame_rect(rect), cursor, frame_inset(hwnd), maximized) {
         CustomHitTest::Client => HTCLIENT as LRESULT,
         CustomHitTest::Left => HTLEFT as LRESULT,
@@ -123,14 +136,20 @@ pub(super) fn handle_nc_activate() -> LRESULT {
 }
 
 fn frame_inset(hwnd: HWND) -> [i32; 2] {
+    // SAFETY: the call only reads a value of the window, and the callers give a live window.
     let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96);
+    // SAFETY: both parameters are numbers, and the call only reads a value of the system.
     let pad = unsafe { GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi) };
+    // SAFETY: both parameters are numbers, as above.
     let x = unsafe { GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) } + pad;
+    // SAFETY: both parameters are numbers, as above.
     let y = unsafe { GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) } + pad;
     [x.max(4), y.max(4)]
 }
 
 fn monitor_work_area(hwnd: HWND) -> Option<FrameRect> {
+    // SAFETY: the callers give a live window, and the result is only a handle to compare and to
+    // read.
     let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
     if monitor.is_null() {
         return None;
@@ -139,6 +158,7 @@ fn monitor_work_area(hwnd: HWND) -> Option<FrameRect> {
         cbSize: size_of::<MONITORINFO>() as u32,
         ..MONITORINFO::default()
     };
+    // SAFETY: `info` is live and writable, and `cbSize` tells its true size.
     if unsafe { GetMonitorInfoW(monitor, &mut info) } == 0 {
         return None;
     }
@@ -175,9 +195,11 @@ mod tests {
             NativeWindow::create_with_setup("custom frame check", [800, 600], false, |_| {})
                 .expect("create custom-chrome window");
         let mut win_rect = RECT::default();
+        // SAFETY: `native` owns the window, and `win_rect` is a live, writable `RECT`.
         assert_ne!(unsafe { GetWindowRect(native.hwnd, &mut win_rect) }, 0);
         let mut client_origin = POINT { x: 0, y: 0 };
         assert_ne!(
+            // SAFETY: `native` owns the window, and `client_origin` is a live, writable `POINT`.
             unsafe { ClientToScreen(native.hwnd, &mut client_origin) },
             0
         );
@@ -186,9 +208,11 @@ mod tests {
             "restored custom-chrome window must have 0px top non-client strip"
         );
 
+        // SAFETY: `native` owns the window until the end of the test.
         unsafe { ShowWindow(native.hwnd, SW_MAXIMIZE) };
         let work = monitor_work_area(native.hwnd).expect("monitor work area");
         let mut max_origin = POINT { x: 0, y: 0 };
+        // SAFETY: `native` owns the window, and `max_origin` is a live, writable `POINT`.
         assert_ne!(unsafe { ClientToScreen(native.hwnd, &mut max_origin) }, 0);
         assert_eq!(
             max_origin.y, work.top,

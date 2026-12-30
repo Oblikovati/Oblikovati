@@ -21,6 +21,7 @@ use serde_json::{Map, Value, json};
 const SKETCH_PLANE: &str = "Sketch Plane";
 const REFERENCE: &str = "Reference";
 const TO_BODY: &str = "To Body";
+const TO_NEXT: &str = "To Next";
 
 pub(super) const START: FieldBlueprint =
     choice("start", "From", &[SKETCH_PLANE, REFERENCE], SKETCH_PLANE);
@@ -37,7 +38,7 @@ pub(super) const EXTENT: FieldBlueprint = choice(
     &[
         "Distance",
         "Through All",
-        "To Next",
+        TO_NEXT,
         "To Face",
         "Offset From Face",
         TO_BODY,
@@ -56,7 +57,7 @@ pub(super) const REVERSE_OFFSET: FieldBlueprint = toggle("reverse_offset", "Reve
 pub(super) const SECOND_EXTENT: FieldBlueprint = choice(
     "extent2",
     "Extent B",
-    &["Distance", "Through All", "To Next", "To Face", TO_BODY],
+    &["Distance", "Through All", TO_NEXT, "To Face", TO_BODY],
     "Distance",
 );
 pub(super) const SECOND_FACE: FieldBlueprint =
@@ -96,7 +97,7 @@ const SECOND: Side = Side {
 const ENDS: &[(&str, &str)] = &[
     ("Distance", "distance"),
     ("Through All", "through-all"),
-    ("To Next", "to-next"),
+    (TO_NEXT, "to-next"),
     ("To Face", "to-face"),
     ("Offset From Face", "offset-from-surface"),
     (TO_BODY, "to-body"),
@@ -128,15 +129,24 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
         "direction" => !is_between(values),
         "distance" => first == "Distance",
         "to_face" => matches!(first, "To Face" | "Offset From Face"),
-        "to_body" => first == TO_BODY,
+        "to_body" => matches!(first, TO_BODY | TO_NEXT),
         "offset" | "reverse_offset" => first == "Offset From Face",
         "extent2" | "taper2" | "swap_sides" => is_asymmetric(values),
         "distance2" => is_asymmetric(values) && second == "Distance",
         "to_face2" => is_asymmetric(values) && second == "To Face",
-        "to_body2" => is_asymmetric(values) && second == TO_BODY,
+        "to_body2" => is_asymmetric(values) && matches!(second, TO_BODY | TO_NEXT),
         "flip_side" => chosen(values, "boolean", "") == "Cut",
         "solids" => chosen(values, "boolean", "") != NEW_SOLID,
         _ => true,
+    }
+}
+
+/// To Next finds the next body itself when the user does not select one.
+fn has_optional_body(field: &str, values: &InitialPanelValues) -> bool {
+    match field {
+        "to_body" => chosen(values, "extent", "") == TO_NEXT,
+        "to_body2" => chosen(values, "extent2", "") == TO_NEXT,
+        _ => false,
     }
 }
 
@@ -152,7 +162,8 @@ pub(crate) fn missing_face(field: &str, values: &InitialPanelValues) -> Option<S
         "to_body2" => ("End Body B", "Select Body"),
         _ => return None,
     };
-    let is_missing = is_shown(field, values) && missing_selection(field, values);
+    let is_needed = is_shown(field, values) && !has_optional_body(field, values);
+    let is_missing = is_needed && missing_selection(field, values);
     is_missing.then(|| format!("{label}: {expected}, got 0 of 1"))
 }
 
@@ -242,18 +253,32 @@ fn end_field(
 ) -> Result<(&'static str, Map<String, Value>), DomainError> {
     let [_, distance, _, _, body] = side.args;
     let argument = |name: &str, value| Map::from_iter([(name.to_owned(), json!(value))]);
+    let field = side.distance;
     Ok(match extent {
-        "distance" => {
-            let value = input.expression(side.distance)?;
-            (side.distance, argument(distance, value))
-        }
+        "distance" => (field, argument(distance, input.expression(field)?)),
         "to-body" => {
             let key = hex_key(&input.single_body(side.body)?);
             (side.body, argument(body, key))
         }
+        "to-next" => (side.body, selected_next_body(input, side)?),
         "to-face" | "offset-from-surface" => (side.face, target(input, side)?),
         _ => ("", Map::new()),
     })
+}
+
+/// To Next with a selected body ends at the first face of that body (#4432).
+fn selected_next_body(
+    input: &mut PanelInput<'_>,
+    side: &Side,
+) -> Result<Map<String, Value>, DomainError> {
+    let [extent, _, _, _, body] = side.args;
+    let Some(key) = input.body_keys(side.body)?.into_iter().next() else {
+        return Ok(Map::new());
+    };
+    Ok(Map::from_iter([
+        (extent.to_owned(), json!("to-body")),
+        (body.to_owned(), json!(key)),
+    ]))
 }
 
 /// An end reads one of the three fields of its side at most.

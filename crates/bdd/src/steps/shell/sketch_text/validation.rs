@@ -79,10 +79,10 @@ fn type_zero_width(world: &mut BddWorld) {
     editor::type_in(world, "Width", "0");
 }
 
-/// The text of a message window that is open in front of Format Text.
+/// A message window is open in front of Format Text, and its text has these words.
 fn expect_message(world: &BddWorld, words: &str) {
+    expect::panel_open(world, &["Text Value"], true);
     expect::text_shown(world, &[words]);
-    expect::label_shown(world, words);
 }
 
 #[then("a separate out-of-expected-range warning appears")]

@@ -10,7 +10,10 @@ use cucumber::{
 use std::{
     fs::File,
     path::Path,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
 std::thread_local! {
@@ -19,6 +22,34 @@ std::thread_local! {
 
 pub(crate) fn current_active_bdd_area() -> Option<BddArea> {
     ACTIVE_BDD_AREA.with(std::cell::Cell::get)
+}
+
+/// The scenarios of the source files that a run takes. An empty choice takes all of them.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ScenarioChoice {
+    /// The text of the user that the name must contain, in upper or lower case.
+    pub text: Option<String>,
+    /// Take each scenario whose number divided by the second value leaves the first value.
+    pub shard: Option<(usize, usize)>,
+    /// The source line of one scenario; each example of an outline has its own line.
+    pub line: Option<usize>,
+}
+
+impl ScenarioChoice {
+    fn accepts(&self, scenario: &Scenario, seq: &AtomicUsize) -> bool {
+        self.accepts_name(&scenario.name)
+            && self.line.is_none_or(|line| line == scenario.position.line)
+            && self
+                .shard
+                .is_none_or(|(index, total)| seq.fetch_add(1, Ordering::Relaxed) % total == index)
+    }
+
+    /// `text: Some(" Loft ")` accepts "Make a loft".
+    pub(crate) fn accepts_name(&self, name: &str) -> bool {
+        let text = self.text.as_deref().unwrap_or_default().trim();
+        let name = name.to_ascii_lowercase();
+        name.contains(&text.to_ascii_lowercase())
+    }
 }
 
 pub(crate) struct CucumberRunStats {
@@ -43,8 +74,7 @@ impl CucumberRunStats {
 
 pub(crate) fn run_cucumber_scenarios(
     feature_root: &Path,
-    needle: Option<String>,
-    shard: Option<(usize, usize)>,
+    choice: &ScenarioChoice,
     report_dir: Option<&Path>,
     provenance_err: &Arc<Mutex<Option<String>>>,
     recorded_provenance: &Arc<Mutex<Vec<RecordedInput>>>,
@@ -54,8 +84,7 @@ pub(crate) fn run_cucumber_scenarios(
         return run_cucumber_with_report_files(
             feature_root,
             dir,
-            needle,
-            shard,
+            choice,
             provenance_err,
             recorded_provenance,
         );
@@ -63,8 +92,7 @@ pub(crate) fn run_cucumber_scenarios(
     let writer = writer::Basic::stdout().summarized().normalized();
     Ok(run_cucumber_with_writer(
         feature_root,
-        needle,
-        shard,
+        choice,
         writer,
         provenance_err,
         recorded_provenance,
@@ -74,8 +102,7 @@ pub(crate) fn run_cucumber_scenarios(
 fn run_cucumber_with_report_files(
     feature_root: &Path,
     report_dir: &Path,
-    needle: Option<String>,
-    shard: Option<(usize, usize)>,
+    choice: &ScenarioChoice,
     provenance_err: &Arc<Mutex<Option<String>>>,
     recorded_provenance: &Arc<Mutex<Vec<RecordedInput>>>,
 ) -> Result<CucumberRunStats, String> {
@@ -91,8 +118,7 @@ fn run_cucumber_with_report_files(
         .normalized();
     let stats = run_cucumber_with_writer(
         feature_root,
-        needle,
-        shard,
+        choice,
         writer,
         provenance_err,
         recorded_provenance,
@@ -104,8 +130,7 @@ fn run_cucumber_with_report_files(
 
 fn run_cucumber_with_writer<W>(
     feature_root: &Path,
-    needle: Option<String>,
-    shard: Option<(usize, usize)>,
+    choice: &ScenarioChoice,
     writer: W,
     provenance_err: &Arc<Mutex<Option<String>>>,
     recorded_provenance: &Arc<Mutex<Vec<RecordedInput>>>,
@@ -141,13 +166,10 @@ where
             );
             finalize_world_fut(world, Arc::clone(&err_slot), Arc::clone(&prov_slot), meta)
         });
-    let seq = std::sync::atomic::AtomicUsize::new(0);
-    let result = futures::executor::block_on(runner.filter_run(feature_root, move |_, _, sc| {
-        has_needle(needle.as_deref(), sc)
-            && shard.is_none_or(|(idx, total)| {
-                seq.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % total == idx
-            })
-    }));
+    let seq = AtomicUsize::new(0);
+    let choice = choice.clone();
+    let selected = move |_: &_, _: Option<&_>, sc: &Scenario| choice.accepts(sc, &seq);
+    let result = futures::executor::block_on(runner.filter_run(feature_root, selected));
     CucumberRunStats::from_writer(&result)
 }
 
@@ -168,10 +190,6 @@ fn infer_area_from_path(path: &Path) -> Option<BddArea> {
 
 fn create_report_file(path: &Path) -> Result<File, String> {
     File::create(path).map_err(|e| format!("create report file {}: {e}", path.display()))
-}
-
-fn has_needle(needle: Option<&str>, sc: &Scenario) -> bool {
-    needle.is_none_or(|text| sc.name.to_ascii_lowercase().contains(text))
 }
 
 fn finalize_world_fut(
@@ -202,6 +220,8 @@ fn finalize_world(
         *guard = Some(err);
     }
     w.recycle_app();
+    // A failed step keeps the world for the report, and the next scenario needs the slot.
+    w.machine_slot = None;
 }
 
 pub(crate) fn validate_cucumber_outcome(

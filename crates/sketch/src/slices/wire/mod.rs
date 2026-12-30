@@ -108,6 +108,8 @@ pub struct SketchWireSession {
     pub(super) shared_sketches: BTreeSet<u64>,
     pub(super) deferred_sketches: BTreeSet<u64>,
     #[serde(skip)]
+    pub(super) fillets: BTreeMap<u64, super::fillet_memory::FilletMemory>,
+    #[serde(skip)]
     transient: SketchWireTransient,
 }
 
@@ -131,6 +133,7 @@ impl Default for SketchWireSession {
             inference_scopes: BTreeMap::new(),
             shared_sketches: BTreeSet::new(),
             deferred_sketches: BTreeSet::new(),
+            fillets: BTreeMap::new(),
             transient: SketchWireTransient::default(),
         }
     }

@@ -89,6 +89,7 @@ pub mod scene_upload;
 mod script_run;
 mod section_view_modals;
 mod section_view_picking;
+mod selected_item_menu;
 mod selection_presentation;
 pub(crate) mod shell_actions;
 mod shell_panel_apply;
@@ -107,10 +108,13 @@ mod sketch_grid;
 mod sketch_marks;
 mod sketch_menu;
 mod sketch_move_modals;
+mod sketch_move_question;
 mod sketch_overlay;
 mod sketch_pick_cue;
 mod sketch_preview;
 mod sketch_tool_input;
+mod sketch_transform_pages;
+mod sketch_transform_session;
 mod sketch_typed_sizes;
 mod spline_notice;
 mod surface_shading;
@@ -275,6 +279,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn prepare_frame_inputs(&mut self) -> Result<Vec<oblikovati_gui::GuiInputEvent>, String> {
         let raw_events = events::take_frame_events(&mut self.frame.pending_events);
+        let raw_events = self.take_sketch_text_presses(raw_events);
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();
         self.note_option_input(&raw_events);
@@ -319,6 +324,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn refresh_shell_views(&mut self) {
         self.refresh_document_projection();
         self.refresh_appearance_windows();
+        self.refresh_material_editor();
         self.refresh_template_catalog();
         self.refresh_shown_sheets();
         self.refresh_theme();

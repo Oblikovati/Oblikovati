@@ -66,6 +66,7 @@ impl ModifyWindowUi {
         accept: &str,
         asked: &mut Vec<GuiMotionAction>,
     ) -> bool {
+        self.options.follow_pointer(ui);
         crate::accessibility::record_dialog(ui, title);
         ui.plain_text(&window.name);
         modify_fields(ui, window, asked);

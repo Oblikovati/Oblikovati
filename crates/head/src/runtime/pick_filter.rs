@@ -106,9 +106,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(Ok(()))
     }
 
-    /// The first item at the pixel of a kind that is on. The filter is for parts; a click in an
-    /// assembly selects a component.
+    /// The first item at the pixel of a kind that is on. The cue of the selected item keeps the
+    /// pixel.
     pub(super) fn filtered_item_at(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
+        let item = self.item_in_filter(at)?;
+        // A right click on nothing keeps the selection, thus it also keeps the cue.
+        if let Some(item) = &item {
+            self.frame.last_model_pick = Some((item.clone(), at));
+        }
+        Ok(item)
+    }
+
+    /// The filter is for parts; a click in an assembly selects a component.
+    fn item_in_filter(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
         if !self.is_active_part() {
             return self.item_at(SelectorKind::AnyEntity, at);
         }

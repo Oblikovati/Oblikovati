@@ -46,7 +46,7 @@ impl TemplateChooser {
         }
         self.contents(ui, state, icons);
         self.buttons(ui, state, actions);
-        let _ = self.projects_dialog.draw(ui, state);
+        let _ = self.projects_dialog.draw(ui, state, actions);
     }
 
     fn open_requested_chooser(

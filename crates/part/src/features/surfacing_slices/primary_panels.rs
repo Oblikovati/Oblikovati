@@ -3,6 +3,7 @@
 use super::{
     panel_parts::{choice, continuity, number, operation, quantity, toggle},
     primary_values::RULINGS,
+    sketch_loop::sketch_loop,
 };
 use crate::{
     feature::{
@@ -116,10 +117,11 @@ pub(super) const FIT_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
 }];
 
 fn boundary_edges_args(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
+    let chained = input.toggle("automaticEdgeChain")?;
+    if let Some(profile) = sketch_loop(input, "edges", chained)? {
+        return Ok(profile);
+    }
     match input.sketch_profile("edges")? {
-        Some(profile) if profile.get("curve").is_some() => {
-            Err(input.refuse("edges", "edges, or a closed profile of a sketch"))
-        }
         Some(profile) => Ok(profile),
         None => Ok(json!({
             "sketchIndex": 0,
@@ -131,7 +133,6 @@ fn boundary_edges_args(input: &mut PanelInput<'_>) -> Result<Value, DomainError>
 
 pub(super) fn boundary_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let mut args = boundary_edges_args(input)?;
-    let _auto_chain = input.toggle("automaticEdgeChain")?;
     let rails = match input.picks("guideRails")?.is_empty() {
         true => Vec::new(),
         false => input.edges("guideRails")?,

@@ -381,8 +381,8 @@ pub(super) fn refused(world: &BddWorld, title: &str) {
     let reason = wait_for(FEATURE_TIME, || {
         let [left, top, width, height] = panel_bounds(world, title)?;
         let nodes = world.query_widgets().expect("query AccessKit widgets");
-        shown = collect_accessible_text(&nodes);
         let status = &nodes.iter().find(|node| node.role == "status bar")?.name;
+        shown = format!("status bar {status:?}, {}", collect_accessible_text(&nodes));
         let inside = |[x, y]: [i16; 2]| {
             (left..left + width).contains(&x) && (top..top + height).contains(&y)
         };

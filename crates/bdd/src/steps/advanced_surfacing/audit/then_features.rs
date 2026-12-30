@@ -22,7 +22,6 @@ use cucumber::{gherkin::Step, then};
     Center radius is 5 mm and Form factor is 0\\.5 on both sides|\
     Closeout Flanges is on|\
     Crown Mode shows Proportional, Crown Value shows 0\\.5, Crown Shape shows 2 and Crown Flip is on|\
-    Crown Mode shows Proportional, the crown value shows 0\\.2 and Crown Flip is on|\
     Crown Value shows 0\\.5|\
     Curve Segments is on\
     )$")]
@@ -31,7 +30,6 @@ fn then_audit_group_1(world: &mut BddWorld, step: &Step) {
 }
 
 #[then(regex = "^(?:\
-    Double Sided is on and Intersect Flanges is on|\
     Edge Shape 1 to 4 show 1\\.0, 0\\.8, 1\\.2 and 0\\.9|\
     Edit Feature is not offered for the sphere|\
     Edit Feature on the corner blend lists four blend surfaces and no base surface|\
@@ -118,7 +116,6 @@ fn then_audit_group_4(world: &mut BddWorld, step: &Step) {
     Project For Position is off|\
     Projection direction, Proximity limit, Match Surface, both degrees and both span counts have the same values|\
     Proportionality Method is Diffusion|\
-    Radial is on and Flip Surface is on|\
     Radius shows 2 mm, tube Flip is on, Type shows Sweep angle, Sweep Angle shows 60 degrees, flange Flip is on and Length shows 8 mm|\
     Radius shows 3 mm, fillet Flip is on, Sweep Angle shows 60 degrees and Length shows 12 mm|\
     Range Fit is on|\
@@ -165,7 +162,6 @@ fn then_audit_group_6(world: &mut BddWorld, step: &Step) {
     Trim Type is Automatic|\
     Trim Type shows Automatic and Periodic is on|\
     Type is SmoothStep|\
-    Type shows Draft, Draft Angle shows 3 degrees, Length shows 15 mm and Length Mode shows Projected|\
     U Degree and V Degree show 3 and U Spans and V Spans show 3|\
     U Degree is 3, V Degree is 3, Smooth is off and Smooth factor is 0\\.2|\
     U Degree shows 5, V Spans shows 6, CV Guide Edge shows Edge 1, U Smooth shows 0\\.3 and Extend U - Edge 1 shows 4 mm|\

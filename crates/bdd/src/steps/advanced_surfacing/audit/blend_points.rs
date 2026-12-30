@@ -17,10 +17,10 @@ use cucumber::{given, then, when};
 use oblikovati_api::wire::EDGE_EVAL_POINT;
 use serde_json::{Value, json};
 
-const TARGET: &str = "AttachLine";
-const BLEND: &str = "AttachedBlend";
-const CURVE_A: &str = "BlendA";
-const CURVE_B: &str = "BlendB";
+pub(crate) const TARGET: &str = "AttachLine";
+pub(crate) const BLEND: &str = "AttachedBlend";
+pub(crate) const CURVE_A: &str = "BlendA";
+pub(crate) const CURVE_B: &str = "BlendB";
 const PICKED: [Point3; 2] = [[0.0, 0.0, 0.0], [4.0, 3.0, 0.0]];
 
 /// Reference to the curve of the feature `name`.
@@ -46,13 +46,21 @@ fn assert_at(what: &str, read: Point3, wanted: Point3) {
     "a blend curve whose first point is attached to a surface edge at G3 and whose last point is attached to a curve at G1"
 )]
 fn given_blend_with_two_attachments(world: &mut BddWorld) {
+    add_attached_blend(world, ["g3", "g1"]);
+}
+
+/// Add a curve from an edge of a flat surface to a line, with a continuity at each end.
+///
+/// # Example
+/// `add_attached_blend(world, ["g2", "g1"]);`
+pub(crate) fn add_attached_blend(world: &mut BddWorld, [first, last]: [&str; 2]) {
     add_flat_patch(world, "AttachPatch", [0.0, 10.0], [0.0, 10.0]);
     create_keypoint_line(world, TARGET, [14.0, 5.0, 2.0], [20.0, 5.0, 2.0]);
     let args = json!({
         "curveA": { "referenceKey": edge_key(world, "AttachPatch", 2) },
         "curveB": curve_of(world, TARGET),
-        "continuityA": "g3",
-        "continuityB": "g1"
+        "continuityA": first,
+        "continuityB": last
     });
     add_named_feature(world, "blendCurve", args, BLEND);
 }
@@ -94,6 +102,14 @@ fn then_point_is_at_middle(world: &mut BddWorld) {
 /// a line, whose end a step can move.
 #[given("two blend curves sharing a point where curve B was made master")]
 fn given_shared_point(world: &mut BddWorld) {
+    add_curves_with_shared_point(world);
+}
+
+/// Add the curves `CURVE_A` and `CURVE_B`. The end of A follows the start of B.
+///
+/// # Example
+/// `add_curves_with_shared_point(world);`
+pub(crate) fn add_curves_with_shared_point(world: &mut BddWorld) {
     create_keypoint_line(world, TARGET, [10.0, 0.0, 0.0], [10.0, -4.0, 0.0]);
     let args = json!({
         "points": [[10.0, 0.0, 0.0], [12.0, 1.0, 0.0], [14.0, 1.0, 0.0], [16.0, 0.0, 0.0]],

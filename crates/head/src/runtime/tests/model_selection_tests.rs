@@ -329,3 +329,67 @@ fn an_occurrence_of_a_pattern_has_no_outline_of_its_own() {
     assert!(!has_outline("occurrence:0,1"));
     assert!(has_outline("face:0:1"));
 }
+
+/// The root row had a mark in the browser, but nothing in the view showed the selection (#4429).
+#[test]
+fn the_root_row_outlines_the_bodies_of_the_part() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    rt.select_whole_document();
+    frame(&mut rt);
+    let outline = rt.take_work_overlay().expect("outline").lines;
+    assert_eq!(outline.len(), 12, "a box has 12 edges");
+    assert!(shown(&mut rt).browser.unwrap().root_selected);
+    rt.escape_active_interaction();
+    frame(&mut rt);
+    assert!(rt.take_work_overlay().expect("no outline").lines.is_empty());
+}
+
+/// `model.select` changed only the answer of `model.selection`; the view and the browser showed
+/// nothing (#4429).
+#[test]
+fn the_window_shows_the_selection_of_an_add_in() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let extrusion = solid(&mut rt);
+    let row = format!("feature:{extrusion}");
+    call_wire(&mut rt, "model.select", json!({"refs": [row, "no-item"]}));
+    frame(&mut rt);
+    assert_eq!(rt.selected_model_items(), [row]);
+    let browser = shown(&mut rt).browser.unwrap();
+    assert_eq!(browser.selected_features, [DatumFeatureId(extrusion)]);
+    assert_eq!(
+        wire_selection(&mut rt).len(),
+        2,
+        "the add-in keeps its own list"
+    );
+    click_model(&mut rt, [640, 400], false);
+    frame(&mut rt);
+    assert!(rt.selected_model_items()[0].starts_with("face:"));
+    call_wire(&mut rt, "model.clearSelection", json!({}));
+    frame(&mut rt);
+    assert!(rt.selected_model_items().is_empty());
+}
+
+/// A click on a wire outlined its edge, but no row of the browser was marked (#4429).
+#[test]
+fn a_click_on_a_wire_marks_its_body_and_a_click_on_the_box_does_not() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let points = json!([[0.0, 0.5, 2.0], [2.0, 0.5, 2.0]]);
+    let args = json!({"shape": "line", "points": points});
+    let line = json!({"kind": "keypointCurve", "args": args});
+    call_wire(&mut rt, "features.add", line);
+    frame(&mut rt);
+    click_model(&mut rt, [640, 400], false);
+    assert!(rt.selected_model_items()[0].starts_with("edge:"));
+    let state = shown(&mut rt);
+    let wire = &state.browser.expect("browser").curve_bodies[0];
+    assert_eq!(
+        state.selected_body_keys.as_slice(),
+        std::slice::from_ref(&wire.key)
+    );
+    click_model(&mut rt, [640, 380], false);
+    assert!(rt.selected_model_items()[0].starts_with("face:"));
+    assert!(shown(&mut rt).selected_body_keys.is_empty());
+}

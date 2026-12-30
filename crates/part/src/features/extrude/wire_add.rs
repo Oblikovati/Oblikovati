@@ -13,6 +13,7 @@ use crate::{
             SketchPrismDefinition, SketchPrismDirection, SketchPrismOutput, SketchPrismSelection,
         },
         thin_feature::ThinFeatureSpec,
+        work_geometry::{DatumAngle, DatumLength},
     },
     features::{
         feature_args::{
@@ -26,7 +27,7 @@ use crate::{
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_sketch::DocumentSketchId;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const SUBJECT: &str = "extrude";
 /// The host has no answer for these arguments, so it refuses them.
@@ -54,20 +55,74 @@ pub(crate) fn wire_add(
     Ok((json_name(args, "Extrusion"), prism))
 }
 
+/// The extents whose taper can change. The others end at a face, and their sides stay normal.
+const TAPERED_EXTENTS: &[&str] = &[
+    "",
+    "distance",
+    "blind",
+    "mid-plane",
+    "distance-from-face",
+    "through-all",
+    "through-all-both",
+];
+
+/// Give each side of a new extrusion a taper of zero, which becomes a parameter as in Inventor.
+pub(crate) fn default_tapers(doc: &PartDocument, args: &mut Value) {
+    if is_set(args, "taper") || !can_have_tapers(doc, args) {
+        return;
+    }
+    args["taper"] = json!("0 deg");
+    let has_second_side = is_set(args, "extent2") || is_set(args, "secondDistance");
+    if has_second_side && !is_set(args, "secondTaper") {
+        args["secondTaper"] = json!("0 deg");
+    }
+}
+
+fn is_set(args: &Value, key: &str) -> bool {
+    args.get(key).is_some_and(|value| !value.is_null())
+}
+
+/// A distance that is a plain number makes no parameter, thus its taper makes none (#4432).
+fn can_have_tapers(doc: &PartDocument, args: &Value) -> bool {
+    let is_number = |key: &&str| args.get(*key).is_some_and(Value::is_number);
+    let is_tapered = |key: &&str| {
+        let extent = args.get(*key).and_then(Value::as_str).unwrap_or_default();
+        TAPERED_EXTENTS.contains(&extent.trim().to_ascii_lowercase().as_str())
+    };
+    let sketch = index_arg(args, "sketchIndex").and_then(|index| sketch_at_index(doc, index));
+    let placed = sketch.ok().and_then(|id| doc.sketches().get(id).ok());
+    placed.is_some_and(|placed| !placed.is_wrapped_cylinder())
+        && !["distance", "distance2", "secondDistance"]
+            .iter()
+            .any(is_number)
+        && ["extent", "extent2"].iter().all(is_tapered)
+}
+
+/// Two literal tapers of zero are no taper; a parameter can get another value later.
+fn planar_tapers(doc: &PartDocument, args: &Value) -> Result<[Option<DatumAngle>; 2], DomainError> {
+    let tapers = [
+        datum_angle(doc, args, "taper")?,
+        datum_angle(doc, args, "secondTaper")?,
+    ];
+    let is_zero = |taper: &Option<DatumAngle>| {
+        taper.is_none_or(|taper| taper.source() == DatumLength::Constant(0.0))
+    };
+    Ok(match tapers.iter().all(is_zero) {
+        true => [None, None],
+        false => tapers,
+    })
+}
+
 fn planar_profile(
     doc: &PartDocument,
     sketch: DocumentSketchId,
     selection: SketchPrismSelection,
     args: &Value,
 ) -> Result<ExtrudedProfile, DomainError> {
-    let tapers = [
-        datum_angle(doc, args, "taper")?,
-        datum_angle(doc, args, "secondTaper")?,
-    ];
     Ok(ExtrudedProfile {
         sketch,
         selection,
-        tapers,
+        tapers: planar_tapers(doc, args)?,
     })
 }
 

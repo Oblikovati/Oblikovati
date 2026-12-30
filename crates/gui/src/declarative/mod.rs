@@ -11,6 +11,7 @@ pub(crate) mod accessible_widget;
 mod action_rules;
 pub(crate) mod addin_menu;
 mod addin_panels;
+mod alias_notice;
 mod assembly_feature_specs;
 mod assembly_panel_specs;
 pub mod assembly_panels;
@@ -20,6 +21,7 @@ mod browser_component_menu;
 mod browser_component_patterns;
 pub(crate) mod browser_components;
 pub(crate) mod browser_edited_in;
+pub(crate) mod browser_layers;
 mod browser_relationship_rows;
 pub(crate) mod browser_relationship_types;
 pub(crate) mod browser_representations;
@@ -51,7 +53,7 @@ mod marking_commands;
 pub(crate) mod measure_panel;
 pub mod model_browser;
 pub(crate) mod model_pick_cue;
-pub(crate) mod model_state_table_dialog;
+pub(crate) mod model_state_table;
 pub mod operation_dialogs;
 mod overlay_colors;
 pub mod panel_presets;
@@ -62,6 +64,7 @@ pub(crate) mod preview_picture;
 pub(crate) mod prompt_frequency;
 pub mod property_panel;
 pub(crate) mod ribbon;
+pub(crate) mod row_room;
 pub(crate) mod select_other;
 mod sheet_box;
 pub(crate) mod sheet_canvas;
@@ -104,9 +107,11 @@ pub use in_place_return::GuiInPlaceReturns;
 pub use line_choice::GuiLineChoice;
 pub use marking_commands::marking_commands;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
+pub use model_state_table::{GuiModelStateTable, GuiModelStateTableRequest};
 pub use operation_dialogs::appearance::{
     GuiAppearanceAction, GuiAppearanceBrowser, GuiAppearanceEditor, GuiAppearanceWindows,
-    GuiSaveAnswer, GuiTextureEditor,
+    GuiMaterial, GuiMaterialAction, GuiMaterialAppearance, GuiMaterialBehavior, GuiMaterialEditor,
+    GuiMaterialPhysics, GuiSaveAnswer, GuiTextureEditor,
 };
 pub use operation_dialogs::bom_window::{
     GuiBillAction, GuiBillExport, GuiBillExportOptions, GuiBillFormat, GuiBillNotice, GuiBillWindow,
@@ -129,7 +134,9 @@ pub use operation_dialogs::dimension_properties::{
 };
 pub use operation_dialogs::drawing_prompt::GuiDrawingPrompt;
 pub use operation_dialogs::format_text::{
-    GuiRichText, GuiTextChoice, GuiTextEdit, GuiTextEditor, GuiTextEmphasis, GuiTextRun,
+    GuiNewTextPreset, GuiRichText, GuiSketchTextChoice, GuiSketchTextControls, GuiTextChoice,
+    GuiTextEdit, GuiTextEditor, GuiTextEmphasis, GuiTextField, GuiTextPresetOrder, GuiTextPresets,
+    GuiTextRun,
 };
 pub use operation_dialogs::motion_windows::*;
 pub use operation_dialogs::pattern_window::*;

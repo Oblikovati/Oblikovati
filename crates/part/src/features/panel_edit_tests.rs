@@ -94,11 +94,12 @@ fn an_edit_that_the_kernel_cannot_make_changes_nothing() {
 #[test]
 fn a_panel_shows_the_name_of_the_parameter_that_drives_a_length() {
     let mut part = fixture();
-    let (_, depth, _) = part.doc.add_model_parameter("20 mm").unwrap();
-    part.panel(Kind::Extrude, &[("distance", typed(&depth))]);
+    let depth = "depth";
+    part.doc.add_user_parameter(depth, "20 mm").unwrap();
+    part.panel(Kind::Extrude, &[("distance", typed(depth))]);
     let id = newest(&part);
     let (_, shown) = shown_values(&part.doc, id).unwrap();
-    assert_eq!(shown.get("distance"), Some(&typed(&depth)));
+    assert_eq!(shown.get("distance"), Some(&typed(depth)));
     let new_body = [("boolean", chosen("New Solid")), ("taper", typed("1 deg"))];
     assert_eq!(edit(&mut part, id, &new_body), Ok(true));
     let Definition::SketchPrism(prism) = part.last() else {

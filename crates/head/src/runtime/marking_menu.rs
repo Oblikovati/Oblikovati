@@ -3,6 +3,7 @@
 
 use super::{
     DesktopRuntime,
+    selected_item_menu::face_sector_row,
     shell_actions::{command_names, sheet_tools::SheetMenu},
     sketch_menu::cancel_sectors,
 };
@@ -182,9 +183,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn marking_sectors(&self, menu: &MarkingMenuView) -> Vec<GuiMarkingSector> {
         let items = menu.quadrants.iter().flatten();
-        let sectors = items.map(|item| GuiMarkingSector {
-            quadrant: item.quadrant.0,
-            row: self.command_row(menu.environment, &item.command_id),
+        let of_face = menu.environment == BASE_ENVIRONMENT && self.has_selected_face();
+        let sectors = items.map(|item| {
+            let face_row = of_face.then(|| face_sector_row(&item.command_id)).flatten();
+            let row = || self.command_row(menu.environment, &item.command_id);
+            GuiMarkingSector {
+                quadrant: item.quadrant.0,
+                row: face_row.unwrap_or_else(row),
+            }
         });
         sectors.collect()
     }
@@ -209,22 +215,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn environment_extra_rows(&self, environment: Environment) -> Vec<GuiViewportMenuRow> {
         match environment {
-            BASE_ENVIRONMENT if self.has_selected_face() => self.part_face_menu_rows(),
+            BASE_ENVIRONMENT => self.selected_item_rows(),
             SKETCH_ENVIRONMENT => self.sketch_menu_rows(),
             SKETCH3_D_ENVIRONMENT => self.spatial_mark_rows(),
             _ => Vec::new(),
         }
-    }
-
-    /// Context menu rows added when a solid face is selected in part modeling (#4429).
-    fn part_face_menu_rows(&self) -> Vec<GuiViewportMenuRow> {
-        vec![
-            GuiViewportMenuRow::new("New Sketch", GuiShellAction::Command("Sketch.Start2D")),
-            GuiViewportMenuRow::new("Select Other...", GuiShellAction::OpenSelectionFilter),
-            GuiViewportMenuRow::new("Select Tangencies", GuiShellAction::OpenSelectionFilter),
-            GuiViewportMenuRow::new("Properties", GuiShellAction::OpenIProperties),
-            GuiViewportMenuRow::new("Export Face As...", GuiShellAction::Command("File.Export")),
-        ]
     }
 
     /// The row of a command that the user chose; a command without work in this version is gray.

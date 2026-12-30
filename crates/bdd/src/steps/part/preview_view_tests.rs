@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The search for the changed faces in a picture (#4432).
-use super::{PreviewArea, changed_area};
+use super::{PreviewArea, changed_area, different_pixels};
 
 const GREY: [u8; 3] = [160, 165, 172];
 const GREEN: [u8; 3] = [92, 150, 110];
@@ -43,4 +43,12 @@ fn a_cut_has_an_area_and_a_selected_plane_does_not() {
 fn a_model_without_a_change_has_no_area() {
     let area = changed_area(8, &[GREY; 64]);
     assert_eq!(area, PreviewArea::default());
+}
+
+#[test]
+fn only_a_clear_change_of_a_color_is_a_different_pixel() {
+    let kept = [GREY; 4].concat();
+    let faint = [162, 165, 172];
+    assert_eq!(different_pixels(&kept, &[GREY; 4]), 0);
+    assert_eq!(different_pixels(&kept, &[GREY, faint, GREEN, GREEN]), 2);
 }

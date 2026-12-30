@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The menu of a quantity field: the parameters of the document that the field can name (#4424).
+//! The menu of a quantity field: the parameters of the document that the field can name (#4424),
+//! and the values that the user accepted before (#4432).
 
-use super::PropertyPanelEvent;
+use super::{PropertyPanelEvent, inputs::FieldStates};
 use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 use oblikovati_command_core::PanelValue;
@@ -32,7 +33,7 @@ impl super::GenericPropertyPanel {
 pub(super) fn draw_parameter_menu(
     ui: &Ui,
     (id, label, dimension): (&str, &str, Dimension),
-    parameters: &[(String, Dimension, String)],
+    fields: &FieldStates<'_>,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     ui.same_line();
@@ -41,7 +42,23 @@ pub(super) fn draw_parameter_menu(
         ui.open_popup(&popup);
     }
     if let Some(_popup) = ui.popup_menu(&popup) {
-        draw_parameter_popup(ui, (id, label, dimension), parameters, events);
+        draw_parameter_popup(ui, (id, label, dimension), fields.parameters, events);
+        let recent = fields.hints.recent.and_then(|recent| recent.get(id));
+        draw_recent_values(ui, id, recent.map_or(&[], Vec::as_slice), events);
+    }
+}
+
+fn draw_recent_values(ui: &Ui, id: &str, values: &[String], events: &mut Vec<PropertyPanelEvent>) {
+    if values.is_empty() {
+        return;
+    }
+    ui.separator();
+    ui.muted_text("Recent");
+    for value in values {
+        if ui.menu_row(format!("{value}##recent-{id}")) {
+            let chosen = PanelValue::Expression(value.clone());
+            events.push(PropertyPanelEvent::changed(id, chosen));
+        }
     }
 }
 

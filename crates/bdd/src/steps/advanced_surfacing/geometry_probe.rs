@@ -163,6 +163,47 @@ pub(crate) fn edge_samples(
     points(eval_edge(world, name, index, EDGE_EVAL_POINT, params).points)
 }
 
+/// `count` points on each edge of `body`, without the edges that are one point, such as a side of a
+/// corner surface. It reads the list of bodies one time only, because that list is long for a
+/// body with many edges.
+///
+/// # Example
+/// `let edges = body_edges(world, feature_body(world, "Fillet1"), 9);`
+pub(crate) fn body_edges(world: &BddWorld, body: BodyInfo, count: usize) -> Vec<Vec<Point3>> {
+    assert!(count >= 2, "sample count {count}: expected at least 2");
+    let keys = body.edge_keys.unwrap_or_default().into_iter();
+    let sampled = keys.filter_map(|key| {
+        let [start, end] = eval_keyed_edge(world, &body.key, &key, Vec::new())?.param_range;
+        let step = (end - start) / (count - 1) as f64;
+        let params = (0..count).map(|i| start + step * i as f64).collect();
+        let read = eval_keyed_edge(world, &body.key, &key, params)?;
+        Some(points(read.points))
+    });
+    sampled.collect()
+}
+
+/// Points on the edge `edge` of `body`, or `None` when the edge has no length.
+fn eval_keyed_edge(
+    world: &BddWorld,
+    body: &str,
+    edge: &str,
+    inputs: Vec<f64>,
+) -> Option<BodyEdgeEvaluateResult> {
+    let args = BodyEdgeEvaluateArgs {
+        body_key: body.into(),
+        edge_key: edge.into(),
+        mode: EDGE_EVAL_POINT.into(),
+        inputs: Some(inputs),
+        ..Default::default()
+    };
+    let client = world.client().expect("wire client");
+    match client.body().edge_evaluate(&args) {
+        Ok(read) => Some(read),
+        Err(cause) if cause.to_string().contains("degenerated edge") => None,
+        Err(cause) => panic!("body.edgeEvaluate({edge:?} of {body:?}): {cause}"),
+    }
+}
+
 /// Places on a curve that are nearest to a list of target points.
 pub(crate) struct NearestOnEdge {
     /// Curve parameters, scaled to 0..1.
@@ -284,6 +325,22 @@ pub(crate) fn nearest_on_surface(
         largest(&gaps(&points(hit.points), targets)),
         points(normals),
     )
+}
+
+/// The place on one face that is nearest to `at`, and the unit normal of the face there.
+///
+/// # Example
+/// `let (place, normal) = nearest_on_face(world, &body.key, &face_key, [5.0, 5.0, 0.0]);`
+pub(crate) fn nearest_on_face(
+    world: &BddWorld,
+    body: &str,
+    face: &str,
+    at: Point3,
+) -> (Point3, Point3) {
+    let hit = eval_keyed_face(world, body, face, FACE_EVAL_CLOSEST_POINT, at.to_vec());
+    let uv = hit.u_vs.unwrap_or_default();
+    let normal = eval_keyed_face(world, body, face, FACE_EVAL_NORMAL_AT_PARAM, uv);
+    (points(hit.points)[0], points(normal.normals)[0])
 }
 
 /// Set scalar 0 of the feature `name` through `features.edit`.

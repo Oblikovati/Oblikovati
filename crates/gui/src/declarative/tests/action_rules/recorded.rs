@@ -65,6 +65,7 @@ pub(super) const RULES: &str = "\
 ############## NewPart
 ##.####.###.## CreateDocument
 ##.####.###.## CreateProjectTemplate
+##.####.###.## OpenProject
 .............. ReadProjectTemplates
 ############## InspectFile
 ############## KeepDocumentPicture
@@ -113,14 +114,18 @@ pub(super) const RULES: &str = "\
 ....#......... BrowserChoice
 .###.######### UpdateBodyProperties
 .#.#.#...#.... AssignPartAsset
+.#.#.#...#.... ModelStateTable
 .#.#.#...#.... OpenClearBodyAppearance
 .#.#.##.###.## SetBodyAppearance
 ....#......... UpdateBodyProperties
 ....#......... AssignPartAsset
+....#......... ModelStateTable
 ....#......... OpenClearBodyAppearance
 ....#......... SetBodyAppearance
 .#####...#.... Appearance
 .#########.... Appearance
+.#####...#.... Material
+.#########.... Material
 .#.#.##.###.## EditFeature
 ....#......... EditFeature
 .#.##....#.... OpenOffsetPlane
@@ -139,6 +144,7 @@ pub(super) const RULES: &str = "\
 ......#....... OpenInferenceScope
 ......#....... SetInferenceScope
 ........#..... OpenPreciseInput
+......###..... ClosePreciseInput
 ......#.#..... EnterPrecisePoint
 ......#.#..... PreciseTriad
 ......#.#..... Line

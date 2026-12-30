@@ -3,9 +3,14 @@
 
 pub(crate) mod assertions;
 mod audit;
+mod captured_panel;
 mod domain_checks;
+mod drawn_marks;
 mod edit_panel;
 mod geometry_probe;
+mod joints;
+mod locator_text;
+mod section_view;
 pub(crate) mod shared;
 mod shared_steps;
 
@@ -23,9 +28,10 @@ mod nav_pick;
 mod ops;
 mod primary;
 mod studio;
-mod subd_mesh;
+mod studio_locators;
 mod subd_mesh_ext;
 mod surfaces_ext;
+mod tool_picks;
 mod tool_windows;
 mod transform;
 mod tree_rows;

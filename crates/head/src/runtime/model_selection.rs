@@ -4,6 +4,9 @@
 //! An open panel takes each item for its active selection field. Without a panel, the window
 //! keeps the items here and draws their outlines.
 
+mod api_selection;
+mod wire_bodies;
+
 use super::DesktopRuntime;
 use oblikovati_command_core::{ModelItem, OriginItem};
 use oblikovati_foundation::{DatumFeatureId, DocumentId, DocumentKind, DocumentSketchId};
@@ -16,12 +19,18 @@ pub(super) struct ModelSelection {
     document: Option<DocumentId>,
     items: Vec<String>,
     whole_document: bool,
+    /// The visible bodies or components while the root row is the selection.
+    document_items: Vec<String>,
     /// Model position of the click that selected a face.
     face_point: Option<[f64; 3]>,
     /// Viewport pixel of the click that selected a face, for the `"1. Face"` pick cue (#4429).
     face_pixel: Option<[i32; 2]>,
     /// The row that stays marked after a click beside the model, as the place in the browser.
     last_component: Option<String>,
+    /// The selection of the workspace that the window knows already.
+    known: Vec<String>,
+    /// The places of the wires that have a selected edge.
+    wire_bodies: Vec<i64>,
 }
 
 /// How a click changes the items that are selected already.
@@ -45,6 +54,7 @@ impl ModelSelection {
             _ => self.items = vec![item],
         }
         self.whole_document = false;
+        self.document_items.clear();
         self.face_point = None;
         self.face_pixel = None;
         self.last_component = None;
@@ -293,6 +303,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if selection.document != active {
             *selection = ModelSelection {
                 document: active,
+                known: std::mem::take(&mut selection.known),
                 ..ModelSelection::default()
             };
         }
@@ -309,6 +320,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn select_whole_document(&mut self) {
         self.clear_model_items();
         self.model_selection().whole_document = true;
+        self.follow_document_items();
+    }
+
+    /// The root row stands for each visible body of a part or component of an assembly. A change
+    /// of the document can bring others.
+    pub(super) fn follow_document_items(&mut self) {
+        if !self.model_selection().whole_document {
+            return;
+        }
+        let items = match self.is_active_part() {
+            true => self.visible_body_items(),
+            false => self.component_items(),
+        };
+        self.model_selection().document_items = items;
+    }
+
+    fn visible_body_items(&mut self) -> Vec<String> {
+        // The Model Browser reports a part whose bodies cannot be read.
+        let bodies = self.active_body_rows().unwrap_or_default().into_iter();
+        let shown = bodies.filter(|body| body.visible);
+        shown.map(|body| format!("body/{}", body.index)).collect()
+    }
+
+    fn component_items(&self) -> Vec<String> {
+        let components = self.frame.projection.components().iter();
+        components.map(|(item, _)| item.clone()).collect()
     }
 
     /// Show one item in the view and in the browser as the selected one.
@@ -321,12 +358,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn tell_model_selection(&mut self) {
         let items = self.selected_model_items().to_vec();
         self.workspace.show_window_selection(&items);
+        self.frame.selection.known = items;
+        self.note_wire_bodies();
     }
 
     pub(super) fn clear_model_items(&mut self) {
         let before = std::mem::take(&mut self.frame.selection);
         // The curves of an open sketch are also a selection; without a choice here they stay.
-        if !before.items.is_empty() {
+        if before.items.is_empty() {
+            self.frame.selection.known = before.known;
+        } else {
             self.workspace.show_window_selection(&[]);
         }
     }
@@ -354,7 +395,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn selected_model_items(&self) -> &[String] {
         let selection = &self.frame.selection;
         let is_active = selection.document == self.workspace.active_document_id();
-        if is_active { &selection.items } else { &[] }
+        match is_active {
+            true if selection.whole_document => &selection.document_items,
+            true => &selection.items,
+            false => &[],
+        }
     }
 
     pub(super) fn report_model_selection(&mut self) {
@@ -400,7 +445,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 fn selected_body_keys(browser: &GuiModelBrowser, selection: &ModelSelection) -> Vec<String> {
-    let is_body = |index: i64| selection.items.contains(&format!("body/{index}"));
+    let is_body = |index: i64| {
+        selection.wire_bodies.contains(&index) || selection.items.contains(&format!("body/{index}"))
+    };
     browser
         .bodies
         .iter()

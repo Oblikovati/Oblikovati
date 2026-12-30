@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Tab contents for the Material Editor: Identity, Appearance, and Physical properties.
 
-use super::material_editor::{
-    AppearanceDraft, MATERIAL_TYPES, MaterialDraft, PhysicalBehavior, PhysicalDraft,
+use super::material_editor::disabled_button;
+use super::material_types::{
+    GuiMaterial, GuiMaterialAppearance, GuiMaterialBehavior, GuiMaterialPhysics, MATERIAL_TYPES,
 };
 use crate::GuiAccessibleRole as Role;
 use crate::accessible_controls::AccessibleControls;
@@ -10,12 +11,13 @@ use crate::declarative::accessible_values::record_last_value;
 use crate::widget_abi::{button, scroll_region};
 use imgui::Ui;
 
-const PREVIEW_OPTIONS_MENU: &str = "##mat-preview-options";
-const HIGHLIGHTS: [&str; 2] = ["Non-Metallic", "Metallic"];
+/// The host gives a thermal expansion in micrometers for each meter and degree (#4429).
+pub(super) const EXPANSION_UNIT: &str = "µm/(m*C)";
+const APPEARANCE_NOTE: &str = "The Appearance Editor changes these values.";
 
 pub(super) fn draw_identity(
     ui: &Ui,
-    draft: &mut MaterialDraft,
+    draft: &mut GuiMaterial,
     comments_expanded: &mut bool,
     footer: f32,
 ) {
@@ -28,7 +30,7 @@ pub(super) fn draw_identity(
     }
 }
 
-fn draw_identity_basic(ui: &Ui, draft: &mut MaterialDraft, comments_expanded: &mut bool) {
+fn draw_identity_basic(ui: &Ui, draft: &mut GuiMaterial, comments_expanded: &mut bool) {
     text_row(ui, "Name", "##mat-name", &mut draft.name);
     text_row(ui, "Description", "##mat-desc", &mut draft.description);
     type_dropdown(ui, &mut draft.material_type);
@@ -36,7 +38,7 @@ fn draw_identity_basic(ui: &Ui, draft: &mut MaterialDraft, comments_expanded: &m
     text_row(ui, "Keywords", "##mat-keywords", &mut draft.keywords);
 }
 
-fn draw_identity_product(ui: &Ui, draft: &mut MaterialDraft) {
+fn draw_identity_product(ui: &Ui, draft: &mut GuiMaterial) {
     ui.separator();
     ui.plain_text("Product Information");
     text_row(ui, "Manufacturer", "##mat-mfr", &mut draft.manufacturer);
@@ -45,7 +47,7 @@ fn draw_identity_product(ui: &Ui, draft: &mut MaterialDraft) {
     text_row(ui, "URL", "##mat-url", &mut draft.url);
 }
 
-fn draw_identity_annotation(ui: &Ui, draft: &mut MaterialDraft) {
+fn draw_identity_annotation(ui: &Ui, draft: &mut GuiMaterial) {
     ui.separator();
     ui.plain_text("Annotation");
     text_row(ui, "Keynote", "##mat-keynote", &mut draft.keynote);
@@ -99,47 +101,71 @@ fn comments_field(ui: &Ui, comments: &mut String, expanded: &mut bool) {
     *expanded = ui.is_item_active() || ui.is_item_focused();
 }
 
-pub(super) fn draw_appearance(ui: &Ui, draft: &mut MaterialDraft, footer: f32) {
+/// The look of the material. A material names its appearance, and the Appearance Editor changes
+/// that appearance; thus no control of this tab takes a change.
+pub(super) fn draw_appearance(ui: &Ui, look: &GuiMaterialAppearance, footer: f32) {
     let height = (ui.content_region_avail()[1] - footer).max(120.);
     let region = scroll_region(ui, "##mat-appearance-scroll", [0., height]);
     if region.visible {
-        draw_preview_header(ui, &draft.appearance);
+        draw_preview_header(ui, look);
         ui.separator();
-        draw_generic_appearance(ui, &mut draft.appearance);
-        draw_effect_sections(ui, &mut draft.appearance);
+        ui.muted_text(APPEARANCE_NOTE);
+        draw_generic_appearance(ui, look);
+        draw_effects(ui, look);
     }
 }
 
-fn draw_generic_appearance(ui: &Ui, app: &mut AppearanceDraft) {
-    if let Some(_generic) = ui.tree_node_config("Generic").default_open(true).push() {
-        text_row(ui, "Color", "##mat-color", &mut app.color);
-        text_row(ui, "Image", "##mat-image", &mut app.image);
-        stepper_row(ui, "Image Fade", "%", &mut app.image_fade, 5.0);
-        stepper_row(ui, "Glossiness", "", &mut app.glossiness, 1.0);
-        highlights_dropdown(ui, &mut app.highlights);
+fn draw_generic_appearance(ui: &Ui, look: &GuiMaterialAppearance) {
+    let node = ui.tree_node_config("Generic").default_open(true).push();
+    crate::accessibility::record_tree_item(ui, "Generic", true);
+    if let Some(_generic) = node {
+        value_row(ui, "Color", &look.color);
+        value_row(ui, "Image", &look.image);
+        value_row(ui, "Image Fade", &format!("{:.2} %", look.image_fade));
+        value_row(ui, "Glossiness", &format!("{:.2}", look.glossiness));
+        value_row(ui, "Highlights", &look.highlights);
     }
 }
 
-fn draw_effect_sections(ui: &Ui, app: &mut AppearanceDraft) {
-    effect_section(ui, "Reflectivity", &mut app.reflectivity_enabled);
-    effect_section(ui, "Transparency", &mut app.transparency_enabled);
-    effect_section(ui, "Cutouts", &mut app.cutouts_enabled);
-    effect_section(ui, "Self Illumination", &mut app.self_illumination_enabled);
-    effect_section(ui, "Bump", &mut app.bump_enabled);
-    effect_section(ui, "Tint", &mut app.tint_enabled);
+fn draw_effects(ui: &Ui, look: &GuiMaterialAppearance) {
+    let effects = [
+        ("Reflectivity", look.reflectivity_enabled),
+        ("Transparency", look.transparency_enabled),
+        ("Cutouts", look.cutouts_enabled),
+        ("Self Illumination", look.self_illumination_enabled),
+        ("Bump", look.bump_enabled),
+        ("Tint", look.tint_enabled),
+    ];
+    for (label, is_on) in effects {
+        effect_section(ui, label, is_on);
+    }
 }
 
-fn draw_preview_header(ui: &Ui, app: &AppearanceDraft) {
-    draw_preview_swatch(ui, &app.color);
+fn effect_section(ui: &Ui, label: &str, mut is_on: bool) {
+    {
+        let _disabled = ui.begin_disabled(true);
+        ui.check_row(format!("Enable {label}"), &mut is_on);
+    }
     ui.same_line();
-    if button(ui, "Preview Options", [0.; 2]) {
-        ui.open_popup(PREVIEW_OPTIONS_MENU);
+    let node = ui.tree_node_config(label).default_open(false).push();
+    crate::accessibility::record_tree_item(ui, label, true);
+    if let Some(_open) = node {
+        ui.muted_text(if is_on { "Active" } else { "Disabled" });
     }
-    if let Some(_menu) = ui.popup_menu(PREVIEW_OPTIONS_MENU) {
-        for item in ["Sphere", "Cube", "Cylinder"] {
-            let _ = ui.menu_row(item);
-        }
-    }
+}
+
+fn value_row(ui: &Ui, label: &str, value: &str) {
+    ui.plain_text(label);
+    ui.same_line_with_pos(120.);
+    ui.plain_text(value);
+    record_last_value(ui, Role::StaticText, label, value, true);
+}
+
+/// The preview has one shape for now, thus its options are not available.
+fn draw_preview_header(ui: &Ui, look: &GuiMaterialAppearance) {
+    draw_preview_swatch(ui, &look.color);
+    ui.same_line();
+    disabled_button(ui, "Preview Options", false);
 }
 
 fn draw_preview_swatch(ui: &Ui, color: &str) {
@@ -154,26 +180,7 @@ fn draw_preview_swatch(ui: &Ui, color: &str) {
     record_last_value(ui, Role::StaticText, "Appearance Preview", color, true);
 }
 
-fn highlights_dropdown(ui: &Ui, current: &mut String) {
-    ui.plain_text("Highlights");
-    ui.same_line_with_pos(120.);
-    ui.set_next_item_width(-1.);
-    if let Some(_list) = ui.drop_list("Highlights", current.as_str()).open() {
-        pick_choice(ui, &HIGHLIGHTS, current);
-    }
-}
-
-fn effect_section(ui: &Ui, label: &str, enabled: &mut bool) {
-    ui.check_row(format!("Enable {label}"), enabled);
-    ui.same_line();
-    let node = ui.tree_node_config(label).default_open(false).push();
-    crate::accessibility::record_tree_item(ui, label, true);
-    if let Some(_open) = node {
-        ui.muted_text(if *enabled { "Active" } else { "Disabled" });
-    }
-}
-
-pub(super) fn draw_physical(ui: &Ui, draft: &mut MaterialDraft, footer: f32) {
+pub(super) fn draw_physical(ui: &Ui, draft: &mut GuiMaterial, footer: f32) {
     behavior_dropdown(ui, &mut draft.physical.behavior);
     ui.separator();
     let height = (ui.content_region_avail()[1] - footer).max(120.);
@@ -185,14 +192,14 @@ pub(super) fn draw_physical(ui: &Ui, draft: &mut MaterialDraft, footer: f32) {
     }
 }
 
-fn behavior_dropdown(ui: &Ui, behavior: &mut PhysicalBehavior) {
+fn behavior_dropdown(ui: &Ui, behavior: &mut GuiMaterialBehavior) {
     ui.plain_text("Behavior");
     ui.same_line_with_pos(120.);
     ui.set_next_item_width(-1.);
     let Some(_list) = ui.drop_list("Behavior", behavior.label()).open() else {
         return;
     };
-    for option in PhysicalBehavior::ALL {
+    for option in GuiMaterialBehavior::ALL {
         if ui
             .choice_row_config(option.label())
             .selected(*behavior == option)
@@ -203,7 +210,7 @@ fn behavior_dropdown(ui: &Ui, behavior: &mut PhysicalBehavior) {
     }
 }
 
-fn draw_basic_thermal(ui: &Ui, phys: &mut PhysicalDraft) {
+fn draw_basic_thermal(ui: &Ui, phys: &mut GuiMaterialPhysics) {
     let node = ui
         .tree_node_config("Basic Thermal")
         .default_open(true)
@@ -212,14 +219,14 @@ fn draw_basic_thermal(ui: &Ui, phys: &mut PhysicalDraft) {
     let Some(_open) = node else {
         return;
     };
-    if phys.behavior == PhysicalBehavior::Orthotropic {
+    if phys.behavior == GuiMaterialBehavior::Orthotropic {
         draw_orthotropic_thermal(ui, phys);
     } else {
         draw_isotropic_thermal(ui, phys);
     }
 }
 
-fn draw_orthotropic_thermal(ui: &Ui, phys: &mut PhysicalDraft) {
+fn draw_orthotropic_thermal(ui: &Ui, phys: &mut GuiMaterialPhysics) {
     let cond = &mut phys.thermal_conductivity;
     stepper_row(ui, "Thermal Conductivity X", "W/(m*K)", &mut cond[0], 0.5);
     stepper_row(ui, "Thermal Conductivity Y", "W/(m*K)", &mut cond[1], 0.5);
@@ -232,12 +239,12 @@ fn draw_orthotropic_thermal(ui: &Ui, phys: &mut PhysicalDraft) {
         0.05,
     );
     let exp = &mut phys.thermal_expansion;
-    stepper_row(ui, "Thermal Expansion X", "ul/C", &mut exp[0], 0.5);
-    stepper_row(ui, "Thermal Expansion Y", "ul/C", &mut exp[1], 0.5);
-    stepper_row(ui, "Thermal Expansion Z", "ul/C", &mut exp[2], 0.5);
+    stepper_row(ui, "Thermal Expansion X", EXPANSION_UNIT, &mut exp[0], 0.5);
+    stepper_row(ui, "Thermal Expansion Y", EXPANSION_UNIT, &mut exp[1], 0.5);
+    stepper_row(ui, "Thermal Expansion Z", EXPANSION_UNIT, &mut exp[2], 0.5);
 }
 
-fn draw_isotropic_thermal(ui: &Ui, phys: &mut PhysicalDraft) {
+fn draw_isotropic_thermal(ui: &Ui, phys: &mut GuiMaterialPhysics) {
     let cond = &mut phys.thermal_conductivity[0];
     let exp = &mut phys.thermal_expansion[0];
     stepper_row(ui, "Thermal Conductivity", "W/(m*K)", cond, 0.5);
@@ -248,16 +255,16 @@ fn draw_isotropic_thermal(ui: &Ui, phys: &mut PhysicalDraft) {
         &mut phys.specific_heat,
         0.05,
     );
-    stepper_row(ui, "Thermal Expansion", "ul/C", exp, 0.5);
+    stepper_row(ui, "Thermal Expansion", EXPANSION_UNIT, exp, 0.5);
 }
 
-fn draw_mechanical(ui: &Ui, phys: &mut PhysicalDraft) {
+fn draw_mechanical(ui: &Ui, phys: &mut GuiMaterialPhysics) {
     let node = ui.tree_node_config("Mechanical").default_open(false).push();
     crate::accessibility::record_tree_item(ui, "Mechanical", true);
     let Some(_open) = node else {
         return;
     };
-    if phys.behavior == PhysicalBehavior::Orthotropic {
+    if phys.behavior == GuiMaterialBehavior::Orthotropic {
         draw_orthotropic_mechanical(ui, phys);
     } else {
         draw_isotropic_mechanical(ui, phys);
@@ -272,7 +279,7 @@ fn draw_mechanical(ui: &Ui, phys: &mut PhysicalDraft) {
     );
 }
 
-fn draw_orthotropic_mechanical(ui: &Ui, phys: &mut PhysicalDraft) {
+fn draw_orthotropic_mechanical(ui: &Ui, phys: &mut GuiMaterialPhysics) {
     let ym = &mut phys.youngs_modulus;
     stepper_row(ui, "Young's Modulus X", "GPa", &mut ym[0], 1.0);
     stepper_row(ui, "Young's Modulus Y", "GPa", &mut ym[1], 1.0);
@@ -287,7 +294,7 @@ fn draw_orthotropic_mechanical(ui: &Ui, phys: &mut PhysicalDraft) {
     stepper_row(ui, "Shear Modulus XZ", "GPa", &mut sm[2], 1.0);
 }
 
-fn draw_isotropic_mechanical(ui: &Ui, phys: &mut PhysicalDraft) {
+fn draw_isotropic_mechanical(ui: &Ui, phys: &mut GuiMaterialPhysics) {
     stepper_row(
         ui,
         "Young's Modulus",
@@ -299,7 +306,7 @@ fn draw_isotropic_mechanical(ui: &Ui, phys: &mut PhysicalDraft) {
     stepper_row(ui, "Shear Modulus", "GPa", &mut phys.shear_modulus[0], 1.0);
 }
 
-fn draw_strength(ui: &Ui, phys: &mut PhysicalDraft) {
+fn draw_strength(ui: &Ui, phys: &mut GuiMaterialPhysics) {
     let node = ui.tree_node_config("Strength").default_open(false).push();
     crate::accessibility::record_tree_item(ui, "Strength", true);
     let Some(_open) = node else {

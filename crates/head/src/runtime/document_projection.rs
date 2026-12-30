@@ -3,31 +3,34 @@
 //! and history (#4308). Every value comes from the same wire methods that add-ins read; the bodies
 //! come from the same rows, without the keys of their faces and edges.
 
-mod asset_choices;
+pub(super) mod asset_choices;
 pub(super) mod browser_rows;
+mod component_rows;
+pub(super) mod dimension_visibility;
 mod drawing_sheets;
+mod layers;
 mod representations;
 mod work_features;
 
-use super::{DesktopRuntime, relationships::browser_row};
+use super::DesktopRuntime;
 use oblikovati_api::{
     types::{SUB_TYPE_SHEET_METAL_PART, SketchSettings},
     wire::{
         BodyInfo, DocumentUnitsInfo, ListAppearancesResult, ListMaterialsResult,
         ListParametersResult, ListPropertiesResult, ListSketches3DResult, ListSketchesResult,
-        METHOD_APPEARANCES_LIST, METHOD_ASSEMBLY_OCCURRENCES, METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
-        METHOD_DOCUMENTS_GET_UNITS, METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST,
+        METHOD_APPEARANCES_LIST, METHOD_DOCUMENT_GET_SKETCH_SETTINGS, METHOD_DOCUMENTS_GET_UNITS,
+        METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST, METHOD_MODEL_SELECTION,
         METHOD_MODEL_STATES_LIST, METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST,
         METHOD_SKETCH_LIST, METHOD_SKETCH3_D_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult,
-        OccurrencesResult, ParameterInfo, PartDesignViewsResult, PropertyInfo, SketchInfo,
-        SketchSettingsResult, TransactionHistory,
+        ParameterInfo, PartDesignViewsResult, PropertyInfo, SketchInfo, SketchSettingsResult,
+        TransactionHistory,
     },
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, DocumentSketchId};
 use oblikovati_gui::declarative::view_models::drawing::GuiDrawingDocument;
 use oblikovati_gui::{
-    GuiBrowserFeature, GuiBrowserKind, GuiBrowserOccurrence, GuiBrowserSketch, GuiCommandState,
-    GuiComponentPattern, GuiModelBrowser, GuiOccurrencePath, GuiPatternElement,
+    GuiBrowserFeature, GuiBrowserKind, GuiBrowserSketch, GuiCommandState, GuiModelBrowser,
+    GuiOccurrencePath,
 };
 use oblikovati_workspace::{DocumentFiles, OpenDocument};
 use serde::de::DeserializeOwned;
@@ -80,6 +83,12 @@ impl DocumentProjection {
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Read the active document again if it changed since the last frame.
     pub(super) fn refresh_document_projection(&mut self) {
+        self.drop_hidden_dimensions();
+        self.follow_document_state();
+        self.follow_feature_dimensions();
+    }
+
+    fn follow_document_state(&mut self) {
         let key = self.current_projection_key();
         if self.frame.projection.key == key {
             return;
@@ -90,8 +99,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         });
         projection.key = key;
         self.frame.projection = projection;
+        let selected = self.query(METHOD_MODEL_SELECTION, &mut issues);
+        self.follow_api_selection(selected.unwrap_or_default());
         self.refresh_component_properties();
         self.refresh_dimension_properties();
+        self.follow_document_items();
         if let Some(issue) = issues.first() {
             self.status_message = format!("Model browser is not complete: {issue}");
         }
@@ -189,92 +201,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn read_assembly_rows(
-        &mut self,
-        key: &ProjectionKey,
-        browser: &mut GuiModelBrowser,
-        components: &mut Vec<(String, GuiOccurrencePath)>,
-        issues: &mut Vec<String>,
-    ) {
-        let placed: Option<OccurrencesResult> = self.query(METHOD_ASSEMBLY_OCCURRENCES, issues);
-        *components = browser_rows::component_items(key, placed.as_ref());
-        let relationships = self.read_relationships();
-        browser.component_patterns = self.read_patterns(components);
-        browser.occurrences = browser_rows::occurrences(key, placed, &relationships);
-        self.populate_assembly_browser_facts(browser, relationships, issues);
-    }
-
-    fn populate_assembly_browser_facts(
-        &mut self,
-        browser: &mut GuiModelBrowser,
-        relationships: Vec<browser_rows::Relationship>,
-        issues: &mut Vec<String>,
-    ) {
-        let structures = self.workspace.component_structures();
-        let documents = self.workspace.component_documents();
-        browser_rows::show_facts(&mut browser.occurrences, structures, documents);
-        self.populate_occurrence_ucs(&mut browser.occurrences);
-        self.show_component_problems(&mut browser.occurrences);
-        browser.assembly_relationships = relationships.into_iter().map(|(row, _)| row).collect();
-        browser.features = self.read_work_features(issues);
-        browser.sketches = self.read_sketch_rows(&[], issues);
-        browser.assembly_features = self
-            .assembly_feature_rows()
-            .map_err(|e| issues.push(e))
-            .unwrap_or_default();
-    }
-
-    /// The row keeps the problem, and the status bar tells a new one (#4428).
-    fn show_component_problems(&mut self, rows: &mut [GuiBrowserOccurrence]) {
-        let problems = self.workspace.component_problems();
-        for (row, problem) in rows.iter_mut().zip(&problems) {
-            row.error = Some(problem.clone()).filter(|text| !text.is_empty());
-        }
-        let first = problems.iter().position(|text| !text.is_empty());
-        if let Some(index) = first
-            && problems != self.frame.component_problems
-        {
-            self.status_message = format!("{}: {}", rows[index].name, problems[index]);
-        }
-        self.frame.component_problems = problems;
-    }
-
-    /// The components that have a constraint or a joint with this one.
-    pub(super) fn related_components(&mut self, component: u64) -> Vec<u64> {
-        let rows = self.read_relationships().into_iter();
-        let pairs = rows.filter(|(_, sides)| sides.contains(&component));
-        let mut related: Vec<u64> = pairs.flat_map(|(_, sides)| sides).collect();
-        related.sort_unstable();
-        related.dedup();
-        related.retain(|other| *other != component);
-        related
-    }
-
-    /// The constraints and the joints, each with the two components that it holds.
-    fn read_relationships(&self) -> Vec<browser_rows::Relationship> {
-        let records = self.workspace.relationship_records();
-        records.iter().map(browser_row).collect()
-    }
-
-    /// Each component pattern with the places of its components in the list of the assembly.
-    fn read_patterns(&self, comps: &[(String, GuiOccurrencePath)]) -> Vec<GuiComponentPattern> {
-        self.workspace
-            .pattern_records()
-            .into_iter()
-            .map(|r| {
-                let elements = r
-                    .elements
-                    .iter()
-                    .filter_map(|e| {
-                        let meta = (e.index, e.suppressed, e.independent);
-                        pattern_element(comps, &e.occurrences, meta)
-                    })
-                    .collect();
-                gui_pattern(r.id, r.name, r.lost, elements)
-            })
-            .collect()
-    }
-
     fn read_part_rows(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
         browser.sketches = self.read_sketch_rows(&browser.features, issues);
         let spatial: Option<ListSketches3DResult> = self.query(METHOD_SKETCH3_D_LIST, issues);
@@ -286,6 +212,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let bodies = bodies.map_err(|issue| issues.push(issue)).ok();
         browser_rows::sort_bodies(browser, bodies.unwrap_or_default());
         browser.scans = self.scan_rows(issues);
+        browser.layers = self.layer_rows();
         self.read_part_assets(browser, issues);
         self.read_representations(browser, issues);
         let study_rows = self
@@ -308,7 +235,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some((id, info, self.block_rows_for_sketch(id)))
         };
         let sketches = sketches.into_iter().filter_map(identity).collect();
-        browser_rows::sketches(sketches, features)
+        let mut rows = browser_rows::sketches(sketches, features);
+        self.mark_hidden_dimensions(&mut rows);
+        rows
     }
 
     fn block_rows_for_sketch(
@@ -358,21 +287,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn read_part_assets(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
         let materials: Option<ListMaterialsResult> = self.query(METHOD_MATERIALS_LIST, issues);
         let materials = materials.and_then(|r| r.materials).unwrap_or_default();
-        browser.materials = asset_choices::materials(materials);
         let looks: Option<ListAppearancesResult> = self.query(METHOD_APPEARANCES_LIST, issues);
         let looks = looks.and_then(|r| r.appearances).unwrap_or_default();
-        browser.appearances = asset_choices::appearances(looks);
+        let swatches = asset_choices::swatches(&looks);
+        browser.materials = asset_choices::materials(materials, &swatches, &self.workspace);
+        browser.appearances = asset_choices::appearances(looks, &swatches, &self.workspace);
         let part = self.workspace.active_document().and_then(|it| it.as_part());
         if let Some(part) = part {
             let assigned = &part.document().assets().assignments;
             browser.part_material = assigned.part_material_id().map(str::to_owned);
             browser.part_appearance = assigned.part_appearance_id().map(str::to_owned);
-            asset_choices::show_body_appearances(
-                browser,
-                assigned
-                    .body_appearances()
-                    .map(|(body, id)| (body.reference_key(), id)),
-            );
+            let bodies = assigned.body_appearances();
+            let bodies = bodies.map(|(body, id)| (body.reference_key(), id));
+            asset_choices::show_body_appearances(browser, bodies);
         }
     }
 
@@ -424,46 +351,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let document = self.workspace.active_document();
         document.is_some_and(|document| document.kind() == kind)
     }
-}
-
-fn gui_pattern(
-    id: u64,
-    name: String,
-    lost: String,
-    elements: Vec<GuiPatternElement>,
-) -> GuiComponentPattern {
-    GuiComponentPattern {
-        id,
-        elements,
-        name,
-        lost,
-    }
-}
-
-fn pattern_element(
-    components: &[(String, GuiOccurrencePath)],
-    occurrences: &[u64],
-    (index, suppressed, independent): (usize, bool, bool),
-) -> Option<GuiPatternElement> {
-    Some(GuiPatternElement {
-        index,
-        occurrences: pattern_element_places(components, occurrences)?,
-        suppressed,
-        independent,
-    })
-}
-
-fn pattern_element_places(
-    components: &[(String, GuiOccurrencePath)],
-    occurrences: &[u64],
-) -> Option<Vec<usize>> {
-    occurrences
-        .iter()
-        .map(|id| {
-            let item = format!("occurrence/{id}");
-            components.iter().position(|(own, _)| *own == item)
-        })
-        .collect()
 }
 
 fn apply_history(commands: &mut GuiCommandState, history: &TransactionHistory) {

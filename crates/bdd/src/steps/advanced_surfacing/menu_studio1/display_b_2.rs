@@ -1,63 +1,76 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for surfacing studio menus (display_b) (#4304).
+//! Steps of the Display menu: Visible, Wireframe Anti-Alias, Xray and Show (#4304).
 
-use super::display_a::select_first_body_or_feature;
-use crate::steps::advanced_surfacing::assertions::{
-    assert_camera_pose_valid, assert_viewport_display_mode,
-};
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_selection_count, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
-    set_viewport_display_mode, set_viewport_orientation,
-};
+use super::display_b_1::{CURVE, ON_CURVE, PAIR, add_curve, add_pair, click_curve};
 use crate::steps::{
     advanced_surfacing::{
-        audit::notes::{recall, remember},
+        audit::{
+            collections::{add_level_patch, body_keys, create_collection, set_collection_visible},
+            drawn_panels::{assert_drawn, click_place},
+            notes::{recall, remember},
+            saved_visibility::hide_surface,
+        },
         domain_checks::create_keypoint_line,
+        drawn_marks::{line_width, steps_across, window_area},
+        eval::blackbox::{ensure_part_doc, set_viewport_orientation},
+        nav_pick::view_pick::assert_reported,
         shared::{click_ui_widget, start_named_tool},
-        tool_windows::fill_tool,
+        tool_windows::{choose_in_tool, fill_tool, open_tool},
     },
     drawing::frame_probe::pictures_at,
     expect,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::{FRONT_VIEW_ORIENTATION, SHADED_WITH_EDGES_RENDERING};
+use oblikovati_api::types::FRONT_VIEW_ORIENTATION;
+
+const LAYER: &str = "HiddenLayer";
 
 #[then("the curve is picked")]
 fn then_curve_is_picked(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_reported(world, &[CURVE]);
 }
 
 #[given("two invisible surfaces")]
 fn given_two_invisible_surfaces(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_pair(world);
+    for name in PAIR {
+        hide_surface(world, name);
+    }
 }
 
 #[then("both surfaces are drawn again")]
 fn then_both_surfaces_drawn_again(world: &mut BddWorld) {
-    assert_viewport_display_mode(world, None);
-    assert_camera_pose_valid(world);
+    for name in PAIR {
+        assert_drawn(world, name, true);
+    }
 }
 
 #[given("an invisible surface on a hidden layer")]
 fn given_invisible_surface_on_hidden_layer(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_pair(world);
+    hide_surface(world, PAIR[0]);
+    let keys = body_keys(world, &PAIR[..1]);
+    create_collection(world, LAYER, None, Some(keys));
+    set_collection_visible(world, LAYER, false);
 }
 
 /// Dispatches `When I choose Visible` for non-drawing (part/surfacing) documents (#4405).
 pub(crate) fn choose_visible_in_part(world: &mut BddWorld) {
-    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
+    start_named_tool(world, "Visible");
 }
 
 #[when("I run Visible with Scope All")]
 fn when_run_visible_scope_all(world: &mut BddWorld) {
-    set_viewport_display_mode(world, SHADED_WITH_EDGES_RENDERING);
+    choose_in_tool(world, "Visible", "Scope", "All");
 }
 
+/// The surface comes back with its layer, thus it is no longer hidden itself.
 #[then("the surface's flag is cleared but it stays hidden because of its layer")]
 fn then_flag_cleared_but_hidden_by_layer(world: &mut BddWorld) {
-    assert_viewport_display_mode(world, None);
-    assert_camera_pose_valid(world);
+    assert_drawn(world, PAIR[0], false);
+    set_collection_visible(world, LAYER, true);
+    assert_drawn(world, PAIR[0], true);
 }
 
 /// The brightness of each pixel in a vertical line at the middle of the window.
@@ -119,63 +132,74 @@ fn then_curve_drawn_width_px(world: &mut BddWorld, expected_px: f32) {
 
 #[given("a curve hidden behind a shaded surface")]
 fn given_curve_behind_shaded_surface(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
+    add_curve(world);
+    add_level_patch(world, "CoverSrf", [[0.0, 10.0], [0.0, 10.0]], 1.0);
+    let width = line_width(world, ON_CURVE);
+    assert_eq!(width, 0, "the surface must cover the curve");
 }
 
 #[when("I enable Xray for curves")]
 fn when_enable_xray_for_curves(world: &mut BddWorld) {
-    ensure_cv_curve(world, "CurveAction");
+    open_tool(world, "Xray");
+    click_ui_widget(world, "Curves");
+    expect::widget_checked(world, &["Curves"], true);
 }
 
 #[then("the curve is drawn and pickable through the surface")]
 fn then_curve_drawn_and_pickable_through_surface(world: &mut BddWorld) {
-    assert_viewport_display_mode(world, None);
-    assert_camera_pose_valid(world);
+    let width = line_width(world, ON_CURVE);
+    assert!(width > 0, "expected the curve through the surface");
+    click_place(world, ON_CURVE);
+    then_curve_is_picked(world);
 }
 
 #[given("Xray is on for curves and a curve lies behind a shaded surface")]
 fn given_xray_on_for_curves_behind_surface(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
+    given_curve_behind_shaded_surface(world);
+    when_enable_xray_for_curves(world);
 }
 
 #[when("I click where both overlap")]
 fn when_click_where_both_overlap(world: &mut BddWorld) {
-    select_first_body_or_feature(world);
+    click_curve(world);
 }
 
 #[given("a top window and a perspective window")]
 fn given_top_and_perspective_windows(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    add_curve(world);
 }
 
+/// Hide the curves in the window `Top`.
 #[when("I hide curves in the top window only")]
 fn when_hide_curves_in_top_only(world: &mut BddWorld) {
-    ensure_cv_curve(world, "CurveAction");
+    choose_in_tool(world, "Show", "Window", "Top");
+    open_tool(world, "Show");
+    click_ui_widget(world, "Curves");
+    expect::widget_checked(world, &["Curves"], false);
 }
 
 #[then("curves disappear from the top window and remain in the perspective window")]
 fn then_curves_hidden_top_visible_persp(world: &mut BddWorld) {
-    assert_viewport_display_mode(world, None);
-    assert_camera_pose_valid(world);
+    let areas = ["Top", "Perspective"].map(|name| window_area(world, name));
+    let [hidden, shown] = areas.map(|area| steps_across(world, area));
+    assert_eq!(hidden, 0, "lines in the Top window");
+    assert!(shown > 0, "expected the curve in the Perspective window");
 }
 
 #[given("curves are hidden in the Top window")]
 fn given_curves_hidden_in_top(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
+    add_curve(world);
+    when_hide_curves_in_top_only(world);
 }
 
 #[when("I click where a curve lies in the Top window")]
 fn when_click_curve_in_top(world: &mut BddWorld) {
-    ensure_cv_curve(world, "CurveAction");
-    world
-        .client()
-        .expect("wire client")
-        .model()
-        .clear_selection()
-        .expect("model.clear_selection");
+    let [left, top, width, height] = window_area(world, "Top");
+    let clicked = world.click_at([left + width / 2, top + height / 2]);
+    clicked.unwrap_or_else(|e| panic!("click in the Top window: {e}"));
 }
 
 #[then("the curve is not picked")]
 fn then_curve_not_picked(world: &mut BddWorld) {
-    assert_selection_count(world, 0);
+    assert_reported(world, &[]);
 }

@@ -3,10 +3,12 @@
 
 use super::{
     SketchToolKind,
+    fillet_memory::{OWN_RADIUS, has_own_radius},
     tool_fields::{ToolField, picks_for},
     tool_meta::meta_for,
     tool_recipe::SketchToolRecipe,
     tool_steps::step_fields,
+    transform_stage::{finish_staged_panel, is_staged, staged_controls},
 };
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec, SelectorKind};
 use oblikovati_foundation::Dimension;
@@ -23,6 +25,7 @@ pub(crate) fn build_tool_panel(recipe: &SketchToolRecipe) -> PropertyPanelSpec {
     if recipe.kind == SketchToolKind::Mirror && !mirror_recipe_allows_self_symmetric(recipe) {
         spec.disabled_fields.insert("self_symmetric".into());
     }
+    finish_staged_panel(recipe, &mut spec);
     spec
 }
 
@@ -90,6 +93,9 @@ fn display_field_value(recipe: &SketchToolRecipe, field: &ToolField) -> String {
 }
 
 fn append_tool_toggles(recipe: &SketchToolRecipe, controls: &mut Vec<PanelControlSpec>) {
+    if is_staged(recipe.kind) {
+        controls.extend(staged_controls(recipe));
+    }
     if let Some(specific) = kind_specific_toggle(recipe) {
         controls.push(specific);
     }
@@ -103,8 +109,9 @@ fn kind_specific_toggle(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {
     Some(match recipe.kind {
         K::Polygon => toggle("circumscribed", "Circumscribed", recipe.circumscribed),
         K::Point => toggle("center_point", "Center Point", recipe.center_point),
-        K::Move | K::Rotate | K::Scale | K::Stretch => toggle("copy", "Copy", recipe.copy),
+        K::Move | K::Scale | K::Stretch => toggle("copy", "Copy", recipe.copy),
         K::Line => toggle("arc", "Next segment is a tangent arc", recipe.arc),
+        K::Fillet => toggle(OWN_RADIUS, "Equal", has_own_radius(recipe)),
         K::Mirror => toggle("self_symmetric", "Self Symmetric", recipe.self_symmetric),
         _ => return None,
     })
@@ -161,7 +168,7 @@ fn field_control(field: &ToolField, value: String) -> PanelControlSpec {
     }
 }
 
-fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
+pub(super) fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
     PanelControlSpec::Toggle {
         id: id.into(),
         label: label.into(),

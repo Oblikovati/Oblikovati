@@ -12,7 +12,8 @@ use super::{
 use crate::{mm_point, world::BddWorld};
 use oblikovati_api::wire::{
     AddConstraintArgs, AddSketchEntityArgs, BodyFaceGeometryArgs, CreateSketchArgs,
-    CreateWorkPlaneArgs, ProfileInfo, SetWorkFeatureVisibleArgs, SketchArgs, SketchInfo,
+    CreateWorkPlaneArgs, ProfileInfo, SetWorkFeatureVisibleArgs, SketchArgs, SketchEntityInfo,
+    SketchInfo,
 };
 use serde_json::{Value, json};
 
@@ -180,6 +181,39 @@ pub(super) fn extrude(world: &mut BddWorld, sketch: i64, more: Value) -> i64 {
     let mut args = more;
     args["sketchIndex"] = json!(sketch);
     add_feature_wire(world, "extrude", args)
+}
+
+/// The middle (cm) of the first straight line of a sketch.
+///
+/// # Example
+/// `let [x, y] = drawn_part::middle_of_first_line(world, 0);`
+pub(super) fn middle_of_first_line(world: &BddWorld, sketch: i64) -> [f64; 2] {
+    let middles = middles_of_lines(world, sketch);
+    *middles.first().expect("a line in the sketch")
+}
+
+/// The middle (cm) of each straight line of a sketch, the oldest line first.
+///
+/// # Example
+/// `let sides = drawn_part::middles_of_lines(world, 0);`
+pub(super) fn middles_of_lines(world: &BddWorld, sketch: i64) -> Vec<[f64; 2]> {
+    let args = SketchArgs {
+        sketch_index: sketch,
+    };
+    let client = world.client().expect("wire client");
+    let listed = client.sketch().entities(&args).expect("sketch.entities");
+    let entities = listed.entities.unwrap_or_default();
+    let lines = entities.iter().filter(|entity| entity.kind == "line");
+    lines.map(middle_of).collect()
+}
+
+fn middle_of(line: &SketchEntityInfo) -> [f64; 2] {
+    let ends = line.points.iter().flatten().flatten();
+    let ends: Vec<_> = ends.map(|end| [end[0], end[1]]).collect();
+    let [[x0, y0], [x1, y1]] = ends[..] else {
+        panic!("line {}: expected two ends, got {ends:?}", line.id);
+    };
+    [(x0 + x1) / 2.0, (y0 + y1) / 2.0]
 }
 
 /// What the API tells about one sketch.

@@ -151,6 +151,7 @@ fn files() -> Vec<GuiShellAction> {
         GuiShellAction::NewPart,
         GuiShellAction::CreateDocument(Default::default()),
         GuiShellAction::CreateProjectTemplate(project_template()),
+        GuiShellAction::OpenProject("/work/shop.opj".into()),
         GuiShellAction::ReadProjectTemplates,
         GuiShellAction::InspectFile("/work/a.opd".into()),
         GuiShellAction::KeepDocumentPicture {
@@ -274,6 +275,10 @@ fn bodies() -> Vec<GuiShellAction> {
                 kind: GuiPartAssetKind::Material,
                 id: "steel".into(),
             },
+            GuiShellAction::ModelStateTable {
+                document,
+                request: crate::GuiModelStateTableRequest::Open,
+            },
             GuiShellAction::OpenClearBodyAppearance { document },
             GuiShellAction::SetBodyAppearance {
                 document,
@@ -285,6 +290,8 @@ fn bodies() -> Vec<GuiShellAction> {
     all.extend([
         GuiShellAction::Appearance(GuiAppearanceAction::OpenBrowser),
         GuiShellAction::Appearance(GuiAppearanceAction::CloseBrowser),
+        GuiShellAction::Material(crate::GuiMaterialAction::Open("steel".into())),
+        GuiShellAction::Material(crate::GuiMaterialAction::Close),
     ]);
     all
 }
@@ -339,6 +346,7 @@ fn sketch_edit() -> Vec<GuiShellAction> {
         GuiShellAction::OpenInferenceScope,
         GuiShellAction::SetInferenceScope(Default::default()),
         GuiShellAction::OpenPreciseInput,
+        GuiShellAction::ClosePreciseInput,
         GuiShellAction::EnterPrecisePoint(GuiPrecisePoint {
             at: [0.; 2],
             from_triad: false,

@@ -55,6 +55,14 @@ pub(super) fn pick_circles(world: &mut BddWorld, distance_cm: f64) {
     }
 }
 
+/// Click the center point of the large circle, then a place on the circle.
+pub(super) fn pick_center_and_circle(world: &mut BddWorld) {
+    panel::press(world, SECTIONS, "button");
+    solid_pick::click_space(world, [0.0; 3]);
+    panel::field_holds(world, SECTIONS, "1 (min 2)");
+    solid_pick::click_space(world, [RADII[0], 0.0, 0.0]);
+}
+
 /// Open the panel and select the two circles.
 pub(super) fn open_with_circles(world: &mut BddWorld, distance_cm: f64) {
     panel::open(world, "Create.Loft", TITLE);

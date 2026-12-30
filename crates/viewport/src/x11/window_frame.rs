@@ -209,6 +209,7 @@ fn open_x11_state(
     window: &Handle<XwWindow>,
 ) -> Result<X11StateParts, String> {
     let raw_display = display.get_display_aspect() as *mut xlib::Display;
+    // SAFETY: `display` keeps the connection open, and the name is a static, terminated text.
     let state_atom = unsafe { (x11.api.XInternAtom)(raw_display, c"_NET_WM_STATE".as_ptr(), 0) };
     let display_scale = dpi::DisplayScale::watch(&x11.api, display);
     let keyboard =
@@ -261,10 +262,12 @@ impl NativeWindow {
         use x11_dl::xlib;
         match event.get_type() {
             xlib::MotionNotify => {
+                // SAFETY: the type of the event is `MotionNotify`, thus Xlib filled `motion`.
                 let motion = unsafe { event.motion };
                 Some(([motion.x, motion.y], None))
             }
             xlib::ButtonPress => {
+                // SAFETY: the type of the event is `ButtonPress`, thus Xlib filled `button`.
                 let press = unsafe { event.button };
                 self.frame_press.set([press.x_root, press.y_root]);
                 Some(([press.x, press.y], Some(press.button)))
@@ -276,6 +279,8 @@ impl NativeWindow {
         if self.frame_cursor.replace(shape) == shape {
             return;
         }
+        // SAFETY: `self` owns the connection and the window. The server keeps a cursor that is in
+        // use after `XFreeCursor`.
         unsafe {
             if shape == 0 {
                 (self.x11.api.XUndefineCursor)(self.pointer(), self.window.native_handle());
@@ -289,6 +294,7 @@ impl NativeWindow {
     }
     fn release_frame_pointer(&self) {
         // The window manager cannot take over an implicit grab held by the application.
+        // SAFETY: `self` owns the connection during both calls.
         unsafe {
             (self.x11.api.XUngrabPointer)(self.pointer(), x11_dl::xlib::CurrentTime);
             (self.x11.api.XSync)(self.pointer(), 0);

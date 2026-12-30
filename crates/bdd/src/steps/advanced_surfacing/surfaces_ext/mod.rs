@@ -2,10 +2,21 @@
 //! Black-box Advanced Surfacing `surfaces_ext` Cucumber step bindings (#4304).
 
 mod accel_align;
+mod animation_sweep;
 mod bevel_extrude;
 mod blends_ext;
 mod corners_bridge;
 mod eval_flanges;
-pub(super) mod offsets_shells;
+pub(super) mod faces;
+mod flanges;
+mod insert_isoparm;
+mod offsets;
+pub(super) mod orientation;
+mod planar;
+mod round;
+mod set_blends;
+pub(super) mod shells;
 mod surface_edit;
-mod surface_results;
+pub(super) mod surface_results;
+mod sweep_combine;
+mod tubes;

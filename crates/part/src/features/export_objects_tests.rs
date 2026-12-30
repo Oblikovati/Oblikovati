@@ -77,11 +77,17 @@ fn the_order_changes_the_rows_but_not_the_status() {
         let rows = shown(tool).pop().unwrap().1;
         rows.into_iter().map(|row| row.1).collect::<Vec<_>>()
     };
-    assert_eq!(names(tool.as_ref()), ["width", "angle"]);
+    assert_eq!(
+        names(tool.as_ref()),
+        ["width", "d0", "d1", "d2", "d3", "angle"]
+    );
     tool.on_panel_edit("sort", chosen("Alphabetical Ascending"));
-    assert_eq!(names(tool.as_ref()), ["angle", "width"]);
+    let ascending = ["angle", "d0", "d1", "d2", "d3", "width"];
+    assert_eq!(names(tool.as_ref()), ascending);
     tool.on_panel_edit("sort", chosen("Alphabetical Descending"));
-    assert_eq!(names(tool.as_ref()), ["width", "angle"]);
+    let mut descending = ascending;
+    descending.reverse();
+    assert_eq!(names(tool.as_ref()), descending);
     accept(&mut part, tool.as_mut());
     assert!(part.doc.export_objects().is_empty(), "all have the default");
 }

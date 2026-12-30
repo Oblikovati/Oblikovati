@@ -38,6 +38,11 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "declarative/operation_dialogs/appearance/question.rs",
         "modal:QUESTION",
     ),
+    // The new name of an appearance waits for OK or Cancel.
+    (
+        "declarative/operation_dialogs/appearance/rename.rs",
+        "modal:TITLE",
+    ),
     // Questions, warnings, and choosers of the assembly wait for one answer (#4433).
     (
         "declarative/operation_dialogs/component_creation/location_chooser.rs",

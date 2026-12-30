@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+use super::*;
+
+fn switch(name: &str, is_on: bool) -> Captured {
+    Captured::Switch {
+        name: name.into(),
+        is_on,
+    }
+}
+
+fn field(name: &str, value: f64) -> Captured {
+    Captured::Number {
+        name: name.into(),
+        value,
+    }
+}
+
+fn button(name: &str, is_enabled: bool) -> Captured {
+    Captured::Control {
+        name: name.into(),
+        is_enabled,
+    }
+}
+
+fn list(name: &str, options: &[&str], default: Option<&str>) -> Captured {
+    Captured::Choice {
+        name: name.into(),
+        options: options.iter().map(|text| (*text).into()).collect(),
+        default: default.map(Into::into),
+    }
+}
+
+#[test]
+fn the_captured_mesh_hole_fill_panel_is_read() {
+    let text = "Title: Mesh Hole Fill Control.\n- Quality: Faired\n- Maximum Hole Size 150\n- Buttons: Reset, Fill All\n- Prompt: Pick a mesh.";
+    let expected = [
+        Captured::Text("Mesh Hole Fill Control".into()),
+        list("Quality", &["Faired"], Some("Faired")),
+        field("Maximum Hole Size", 150.0),
+        button("Reset", true),
+        button("Fill All", true),
+        Captured::Text("Pick a mesh".into()),
+    ];
+    assert_eq!(read_panel(text), expected);
+}
+
+#[test]
+fn a_group_gives_its_controls() {
+    let read = read_line("- Preserve Features: on; Radius 5.0000; Fix Boundaries: on");
+    let expected = [
+        switch("Preserve Features", true),
+        field("Radius", 5.0),
+        switch("Fix Boundaries", true),
+    ];
+    assert_eq!(read, expected);
+    let read = read_line("- Flow Control: Modify Range off");
+    assert_eq!(read, [switch("Modify Range", false)]);
+    let read = read_line("- Short Edges on, 0.1000 mm; Tiny Spans off");
+    let expected = [
+        switch("Short Edges", true),
+        field("Short Edges", 0.1),
+        switch("Tiny Spans", false),
+    ];
+    assert_eq!(read, expected);
+}
+
+#[test]
+fn each_form_of_a_list_gives_its_default() {
+    let wanted = |default| [list("Type", &["Solid", "Shell"], Some(default))];
+    assert_eq!(
+        read_line("- Type: Solid / Shell (default Shell)"),
+        wanted("Shell")
+    );
+    assert_eq!(
+        read_line("- Type: Solid (default) or Shell"),
+        wanted("Solid")
+    );
+    assert_eq!(
+        read_line("- Type: Solid or Shell (default)"),
+        wanted("Shell")
+    );
+}
+
+#[test]
+fn a_greyed_button_is_not_enabled() {
+    let read = read_line("- Buttons: Reset, Unpick (greyed), Next");
+    let expected = [
+        button("Reset", true),
+        button("Unpick", false),
+        button("Next", true),
+    ];
+    assert_eq!(read, expected);
+}
+
+#[test]
+fn a_sentence_without_a_control_is_not_lost() {
+    let text = "- A view-point manipulator appears at the origin";
+    assert!(matches!(read_line(text)[..], [Captured::Unread(_)]));
+    assert_eq!(read_line("- Note: the panel can move."), []);
+}
+
+fn node(name: &str, value: &str, checked: bool) -> A11yNode {
+    let json = serde_json::json!({
+        "name": name, "role": "text", "value": value, "checked": checked
+    });
+    serde_json::from_value(json).expect("a node")
+}
+
+#[test]
+fn a_wrong_or_absent_control_is_a_difference() {
+    let shown = [node("Radius", "5 mm", false), node("Trim", "", true)];
+    let is_same = |item: &Captured| fixed_difference(&shown, item).is_none();
+    assert!(is_same(&field("Radius", 5.0)) && is_same(&switch("Trim", true)));
+    assert!(!is_same(&field("Radius", 6.0)));
+    assert!(!is_same(&switch("Trim", false)));
+    assert!(!is_same(&switch("Absent", false)));
+}
+
+#[test]
+fn the_caption_of_a_field_is_not_the_field() {
+    let shown = [
+        node("Distance", "", false),
+        node("Distance", "10 mm", false),
+    ];
+    assert_eq!(fixed_difference(&shown, &field("Distance", 10.0)), None);
+}
+
+#[test]
+fn a_length_in_another_unit_is_the_same_length() {
+    let shown = [node("Distance", "1 cm", false)];
+    assert_eq!(fixed_difference(&shown, &field("Distance", 10.0)), None);
+    assert!(fixed_difference(&shown, &field("Distance", 1.0)).is_some());
+}
+
+#[test]
+fn a_pair_of_controls_and_a_list_of_buttons_are_read_one_by_one() {
+    let read = read_line("- Positive Distance and Negative Distance (disabled)");
+    let expected = [
+        button("Positive Distance", false),
+        button("Negative Distance", false),
+    ];
+    assert_eq!(read, expected);
+    let read = read_line("- Vector Options: X or Y (default); buttons Refresh, Retain");
+    let expected = [
+        list("Vector Options", &["X", "Y"], Some("Y")),
+        button("Refresh", true),
+        button("Retain", true),
+    ];
+    assert_eq!(read, expected);
+}

@@ -31,10 +31,13 @@ fn cucumber_tee_writers_emit_real_cucumber_json_and_junit_xml() {
     let report_dir = tmp.path().join("reports");
     let provenance_err = Arc::new(Mutex::new(None));
     let recorded_provenance = Arc::new(Mutex::new(Vec::new()));
+    let choice = crate::cucumber_runner::ScenarioChoice {
+        text: Some("emit real".to_owned()),
+        ..Default::default()
+    };
     let stats = crate::cucumber_runner::run_cucumber_scenarios(
         &feature_path,
-        Some("emit real".to_owned()),
-        None,
+        &choice,
         Some(&report_dir),
         &provenance_err,
         &recorded_provenance,

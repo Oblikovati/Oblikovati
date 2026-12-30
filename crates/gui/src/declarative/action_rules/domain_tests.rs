@@ -43,6 +43,7 @@ fn assert_exhaustive(action: &Action) {
         | Action::NewPart
         | Action::CreateDocument(_)
         | Action::CreateProjectTemplate(_)
+        | Action::OpenProject(_)
         | Action::ReadProjectTemplates
         | Action::Recent(_)
         | Action::Save
@@ -73,6 +74,7 @@ fn assert_exhaustive(action: &Action) {
         | Action::BrowserChoice { .. }
         | Action::UpdateBodyProperties { .. }
         | Action::AssignPartAsset { .. }
+        | Action::ModelStateTable { .. }
         | Action::OpenClearBodyAppearance { .. }
         | Action::SetBodyAppearance { .. }
         | Action::OpenOffsetPlane
@@ -83,9 +85,11 @@ fn assert_exhaustive(action: &Action) {
         | Action::OpenChamfer
         | Action::OpenFeatureEdit(_)
         | Action::Appearance(_)
+        | Action::Material(_)
         | Action::UpdatePart
         | Action::OpenInferenceScope
         | Action::OpenPreciseInput
+        | Action::ClosePreciseInput
         | Action::EnterPrecisePoint(_)
         | Action::PreciseTriad(_)
         | Action::SetInferenceScope(_)

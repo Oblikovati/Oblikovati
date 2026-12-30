@@ -4,8 +4,12 @@
 mod application;
 mod args;
 mod compositor;
+mod job_reports;
+mod jobs;
 mod ledger;
+mod machine_slots;
 mod runner;
+mod summary;
 #[cfg(test)]
 mod tests;
 

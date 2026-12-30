@@ -13,6 +13,8 @@ use crate::{
 /// What the color button of the window shows, and the basic color of the scenarios.
 pub(super) const COLOR: &str = "Color";
 pub(super) const BLUE: &str = "Blue";
+/// The button of that basic color in the window for colors.
+pub(super) const BLUE_SWATCH: &str = "basic color 6 (0, 128, 255)";
 pub(super) const STACK: &str = "Stack";
 pub(super) const SYMBOL: &str = "Symbol";
 pub(super) const DIAMETER: &str = "Diameter";
@@ -35,7 +37,7 @@ pub(super) fn give_style(world: &mut BddWorld, style: &str) {
 
 /// Take the blue basic color in the window for colors.
 pub(super) fn choose_blue(world: &mut BddWorld) {
-    click(world, "button", BLUE);
+    click(world, "button", BLUE_SWATCH);
     click(world, "button", "OK");
 }
 

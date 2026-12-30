@@ -23,7 +23,8 @@ pub struct ViewportWake(Arc<OwnedHandle>);
 impl ViewportWake {
     /// Create an initially empty worker signal with `ViewportWake::new()?`.
     pub fn new() -> Result<Self, String> {
-        // The auto-reset event belongs to the returned OwnedHandle.
+        // SAFETY: the null parameters mean the default security and no name. The auto-reset event
+        // belongs to the returned `OwnedHandle`.
         let raw = unsafe { CreateEventW(std::ptr::null(), 0, 0, std::ptr::null()) };
         if raw.is_null() {
             return Err(format!(
@@ -31,11 +32,13 @@ impl ViewportWake {
                 std::io::Error::last_os_error()
             ));
         }
+        // SAFETY: `raw` is a new event handle that is not null, and nothing else owns it.
         Ok(Self(Arc::new(unsafe { OwnedHandle::from_raw_handle(raw) })))
     }
 
     /// Wake the owner thread with `wake.wake()?`.
     pub fn wake(&self) -> Result<(), String> {
+        // SAFETY: the `OwnedHandle` keeps the event open during the call.
         if unsafe { SetEvent(self.0.as_raw_handle()) } == 0 {
             return Err(format!(
                 "viewport wake signal: {}",
@@ -48,6 +51,8 @@ impl ViewportWake {
     pub(crate) fn wait(&self, timeout: Option<Duration>) -> Result<ViewportReady, String> {
         let millis = timeout_millis(timeout);
         let handle = self.0.as_raw_handle();
+        // SAFETY: the count is 1, and `handle` is one live handle of the event that `self` keeps
+        // open.
         let status = unsafe {
             MsgWaitForMultipleObjectsEx(1, &handle, millis, QS_ALLINPUT, MWMO_INPUTAVAILABLE)
         };
@@ -73,6 +78,8 @@ fn classify_wait_status(
             native_events: false,
         }),
         s if s == WAIT_OBJECT_0 + 1 => Ok(ViewportReady {
+            // SAFETY: the caller holds the wake that owns `handle`, and a limit of 0 does not
+            // block.
             worker_wake: unsafe { WaitForSingleObject(handle, 0) } == WAIT_OBJECT_0,
             native_events: true,
         }),

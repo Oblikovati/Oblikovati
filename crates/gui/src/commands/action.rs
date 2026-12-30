@@ -18,6 +18,8 @@ pub enum GuiShellAction {
     OpenInferenceScope,
     /// Open the window that takes exact coordinates for the active sketch tool.
     OpenPreciseInput,
+    /// Close this window, for example when the tool panel switches the exact coordinates off.
+    ClosePreciseInput,
     /// Give a typed position to the active sketch tool.
     EnterPrecisePoint(crate::GuiPrecisePoint),
     /// Move the triad from which the typed positions start.
@@ -130,6 +132,11 @@ pub enum GuiShellAction {
         kind: GuiPartAssetKind,
         id: String,
     },
+    /// A change of the table of the model states, or a check of it.
+    ModelStateTable {
+        document: u64,
+        request: crate::GuiModelStateTableRequest,
+    },
     OpenClearBodyAppearance {
         document: u64,
     },
@@ -181,6 +188,8 @@ pub enum GuiShellAction {
     NewPart,
     CreateDocument(crate::GuiDocumentTemplate),
     CreateProjectTemplate(crate::GuiProjectTemplate),
+    /// Load this project file and make it the active project.
+    OpenProject(std::path::PathBuf),
     /// The New window opens and shows the template files of this moment.
     ReadProjectTemplates,
     CaptureWindowPreview,
@@ -233,6 +242,7 @@ pub enum GuiShellAction {
     Relationship(crate::GuiRelationshipAction),
     /// The Appearance Browser and the editors that it opens.
     Appearance(crate::GuiAppearanceAction),
+    Material(crate::GuiMaterialAction),
     /// Drive and Modify of a relationship.
     Motion(crate::GuiMotionAction),
     /// Relationship Conflict Analysis.

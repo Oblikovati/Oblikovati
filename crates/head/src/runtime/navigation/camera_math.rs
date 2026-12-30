@@ -28,6 +28,24 @@ pub(super) struct ViewFrame {
     distance: f64,
 }
 
+/// The origin and the two axes of the plane that has the edge from `start` to `end` across the
+/// screen, with the smallest turn of the view. `None` for an edge without a direction.
+pub(super) fn plane_along_edge(
+    camera: &CameraState,
+    [start, end]: [Vector; 2],
+) -> Option<[Vector; 3]> {
+    let view = ViewFrame::of(camera)?;
+    let along = unit(difference(end, start))?;
+    let across = if dot(along, view.right) < 0.0 {
+        along.map(|part| -part)
+    } else {
+        along
+    };
+    // A view along the edge has no such plane, thus the top of the screen tells the direction.
+    let up = unit(cross(view.toward, across)).or_else(|| unit(cross(view.up, across)))?;
+    Some([start, across, up])
+}
+
 impl ViewFrame {
     /// Return `None` when the eye is at the target, or when `up` is along the view direction.
     pub(super) fn of(camera: &CameraState) -> Option<Self> {

@@ -94,7 +94,7 @@ fn active_member_id(members: &ModelStateMembers) -> Result<u64, DomainError> {
         .ok_or_else(|| validation_err("model-state", "an active member"))
 }
 
-fn selected_member_ids(members: &ModelStateMembers, active: u64) -> Vec<u64> {
+pub(super) fn selected_member_ids(members: &ModelStateMembers, active: u64) -> Vec<u64> {
     members
         .list()
         .iter()

@@ -1,199 +1,248 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Extended surfacing steps for surface editing, extend, detach, and untrim (#4304).
+//! Trim Convert, Planarize Hull, and Reverse Surface UV. The application has none of the three
+//! commands (#4304, review of #4453).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_body_topology_min, assert_feature_healthy,
-    assert_surface_health_and_bodies, live_bodies,
-};
-use crate::steps::advanced_surfacing::domain_checks::live_feature_detail;
 use crate::{
-    steps::advanced_surfacing::{
-        eval::blackbox::{ensure_surface_patch, rebuild_live_document},
-        shared::{add_named_feature, list_model_features, submit_line_raw},
+    steps::{
+        advanced_surfacing::{
+            audit::notes::{recall, remember},
+            geometry_probe::{Point3, distance, face_key, feature_body, minus, surface_at},
+            ops::trim_stages::{
+                IN_CIRCLE, OUT_OF_CIRCLE, SECOND_TRIM, given_patch_trimmed_with_hole,
+                given_surface_trimmed_twice,
+            },
+            shared::{add_named_feature, click_ui_widget},
+            surfaces_ext::faces::{assert_extent, edges_of},
+            tool_picks::{accept, begin, made, pick_at},
+            visible_region::assert_drawn_at,
+        },
+        expect,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::BodyRangeBoxArgs;
+use oblikovati_api::{types::BSplineSurfaceDef, wire::BodyFaceGeometryArgs};
 use serde_json::json;
 
+const TRIM_CONVERT: &str = "Trim Convert";
+const PLANARIZE_HULL: &str = "Planarize Hull";
+const REVERSE_UV: &str = "Reverse Surface UV";
+const WAVY: &str = "PlanarizePatch1";
+const UV_PATCH: &str = "UvPatch1";
+/// Parameters that a swap or a reversal takes to other places of the surface.
+const PLACES: [[f64; 2]; 3] = [[0.25, 0.75], [0.1, 0.3], [0.9, 0.4]];
+
+/// The two trims leave the part from x = 2 cm to x = 8 cm, which has four sides.
 #[given("a patch with a four-sided trimmed region")]
 fn given_patch_four_sided_trim(world: &mut BddWorld) {
-    ensure_surface_patch(world, "TrimConvPatch1");
+    given_surface_trimmed_twice(world);
 }
 
 #[when("I trim-convert the region")]
 fn when_trim_convert_region(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    begin(world, TRIM_CONVERT);
+    pick_at(world, "Surface", [5.0, 5.0, 0.0]);
+    accept(world);
 }
 
+/// A natural surface has its corners at the ends of its parameters. A trimmed one keeps the
+/// corners of the full patch there.
 #[then("a natural untrimmed surface replaces it, matching the trimmed shape within tolerance")]
 fn then_trim_convert_matches(world: &mut BddWorld) {
-    assert_body_topology_min(world, 1, 1);
-    assert_surface_health_and_bodies(world, 1);
+    let natural = made(world);
+    assert_extent(world, &natural, 0, [2.0, 8.0]);
+    assert_extent(world, &natural, 1, [0.0, 10.0]);
+    let [start, end] = [[0.0; 2], [1.0; 2]].map(|uv| surface_at(world, &natural, uv).0);
+    let reach = distance(start, end);
+    assert!(
+        (reach - 136.0_f64.sqrt()).abs() < 1e-3,
+        "corners at {start:?} and {end:?} cm"
+    );
+    assert_ne!(natural, SECOND_TRIM, "expected a new surface");
 }
 
 #[given("a trimmed region with an interior hole")]
 fn given_trimmed_region_with_hole(world: &mut BddWorld) {
-    ensure_surface_patch(world, "TrimHolePatch");
+    given_patch_trimmed_with_hole(world);
 }
 
 #[when("I trim convert it")]
 fn when_trim_convert_hole(world: &mut BddWorld) {
-    let _ = submit_line_raw(world, "TRIMCONVERT TrimHolePatch");
+    begin(world, TRIM_CONVERT);
+    pick_at(world, "Surface", [1.0, 5.0, 0.0]);
+    click_ui_widget(world, "OK");
 }
 
-fn ensure_p1_isoparm_patch(world: &mut BddWorld) -> u64 {
-    if let Some(existing) = list_model_features(world)
-        .iter()
-        .rev()
-        .find(|f| f.name == "P1")
-    {
-        return existing.id;
-    }
-    add_named_feature(
-        world,
-        "networkSurface",
-        json!({
-            "uCurves": [
-                [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
-                [[0.0, 5.0, 0.0], [5.0, 5.0, 0.0], [10.0, 5.0, 0.0]],
-                [[0.0, 10.0, 0.0], [5.0, 10.0, 0.0], [10.0, 10.0, 0.0]]
-            ]
-        }),
-        "P1",
-    );
-    list_model_features(world)
-        .iter()
-        .rev()
-        .find(|f| f.name == "P1")
-        .expect("P1 in model.tree")
-        .id
-}
-
-#[given("Insert is active with Type Span")]
-fn given_insert_span_active(world: &mut BddWorld) {
-    let _ = ensure_p1_isoparm_patch(world);
-}
-
-#[when("I pick a U isoparm on P1, snap to the midpoint between two spans and confirm")]
-fn when_insert_u_isoparm_midpoint(world: &mut BddWorld) {
-    let base_id = ensure_p1_isoparm_patch(world);
-    add_named_feature(
-        world,
-        "rebuildSurface",
-        json!({
-            "targetFeatureId": base_id,
-            "degreeU": 3,
-            "degreeV": 3,
-            "spansU": 2,
-            "spansV": 1,
-            "nonRational": false,
-            "maxDeviation": "0.000001 mm"
-        }),
-        "P1InsertedSpan",
-    );
-}
-
-#[then("P1 gains one U span and its shape is unchanged")]
-#[then("the new hull row was previewed before confirming")]
-fn then_p1_gains_one_u_span(world: &mut BddWorld) {
-    assert_feature_healthy(world, "P1InsertedSpan");
-    let detail = live_feature_detail(world, "P1InsertedSpan");
-    assert_eq!(detail.feature_info.name, "P1InsertedSpan");
-    assert_bodies_finite(world, 1);
-}
-
-#[when(regex = r"^I insert an isoparm at u ([0-9.]+)$")]
-fn when_insert_isoparm_at_u(world: &mut BddWorld, u: f64) {
-    assert!(u.is_finite() && (0.0..=1.0).contains(&u));
-    let base_id = ensure_p1_isoparm_patch(world);
-    add_named_feature(
-        world,
-        "rebuildSurface",
-        json!({
-            "targetFeatureId": base_id,
-            "degreeU": 3,
-            "degreeV": 3,
-            "spansU": 2,
-            "spansV": 1,
-            "nonRational": false,
-            "maxDeviation": "0.000001 mm"
-        }),
-        "P1InsertedSpanU",
-    );
-}
-
-#[then("the surface deviates less than 1e-6 mm from before")]
-fn then_surface_deviates_less_than_tol(world: &mut BddWorld) {
-    assert_feature_healthy(world, "P1InsertedSpanU");
-    let detail = live_feature_detail(world, "P1InsertedSpanU");
-    assert_eq!(detail.feature_info.name, "P1InsertedSpanU");
-    let key = live_bodies(world)
-        .into_iter()
-        .find(|b| b.faces > 0)
-        .expect("expected live surface body after isoparm insert")
-        .key;
-    let rb = world
-        .client()
-        .expect("wire client")
-        .body()
-        .range_box(&BodyRangeBoxArgs {
-            body_key: key,
-            ..Default::default()
-        })
-        .expect("body.range_box");
-    let min = rb.min.unwrap_or_default();
-    let max = rb.max.unwrap_or_default();
-    assert!(
-        min.len() == 3
-            && max.len() == 3
-            && (max[0] - min[0] - 10.0).abs() <= 1e-3
-            && (max[1] - min[1] - 10.0).abs() <= 1e-3,
-        "expected unchanged 10x10 patch bounds after isoparm insert, got min={min:?} max={max:?}"
-    );
-}
-
+/// A patch with four rows of four CVs. The second row goes up and down by 2 mm.
 #[given("a patch whose second CV row is slightly wavy")]
 #[given("a 4 x 4 CV surface and Type All U")]
 fn given_wavy_second_cv_row(world: &mut BddWorld) {
-    ensure_surface_patch(world, "PlanarizePatch1");
+    let wave = |x: f64, y: f64| if y == 3.0 { 0.2 * (x * 2.0).sin() } else { 0.0 };
+    let steps = [0.0, 3.0, 6.0, 9.0];
+    let curves = steps.map(|y| steps.map(|x| [x, y, wave(x, y)]));
+    add_named_feature(world, "networkSurface", json!({ "uCurves": curves }), WAVY);
+}
+
+/// The CVs of the surface of the feature `name`, one list for each row along X.
+fn cv_rows(world: &BddWorld, name: &str) -> Vec<Vec<Point3>> {
+    let args = BodyFaceGeometryArgs {
+        body_key: feature_body(world, name).key,
+        face_key: face_key(world, name),
+        as_nurbs: true,
+        ..Default::default()
+    };
+    let client = world.client().expect("wire client");
+    let read = client.body().face_geometry(&args);
+    let read = read.unwrap_or_else(|e| panic!("body.faceGeometry({args:?}): {e}"));
+    let surface = serde_json::to_value(&read.surface).expect("serialize the surface");
+    let spline: BSplineSurfaceDef = serde_json::from_value(surface["bspline"].clone())
+        .unwrap_or_else(|e| panic!("{name:?}: expected a B-spline surface, got {surface}: {e}"));
+    let poles = spline.poles.unwrap_or_default();
+    let poles: Vec<Point3> = poles.iter().map(|p| [p.x, p.y, p.z]).collect();
+    rows_along_x(&poles, usize::try_from(spline.poles_v).expect("a CV count"))
+}
+
+/// Split `poles` in rows of `width`, and exchange rows and columns when a row goes along Y.
+fn rows_along_x(poles: &[Point3], width: usize) -> Vec<Vec<Point3>> {
+    let rows: Vec<Vec<Point3>> = poles.chunks(width).map(<[Point3]>::to_vec).collect();
+    let step = minus(rows[0][width - 1], rows[0][0]);
+    if step[0].abs() > step[1].abs() {
+        return rows;
+    }
+    let column = |index: usize| rows.iter().map(|row| row[index]).collect();
+    (0..width).map(column).collect()
+}
+
+fn planarize(world: &mut BddWorld, choice: &str) {
+    begin(world, PLANARIZE_HULL);
+    let boundary = [0, 3]
+        .map(|row| cv_rows(world, WAVY)[row].concat())
+        .concat();
+    remember(world, "boundary-cvs", &boundary);
+    click_ui_widget(world, choice);
+    pick_at(world, "Hull", [4.5, 3.0, 0.0]);
 }
 
 #[when("I planarize that row")]
 fn when_planarize_row(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    planarize(world, "Single");
+    accept(world);
 }
 
 #[then("all CVs of the row lie in one plane")]
-#[then("the boundary CVs keep their positions")]
-fn then_row_cvs_coplanar(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("all CVs of the row lie in one plane");
+fn then_row_cvs_coplanar(world: &mut BddWorld) {
+    let row = cv_rows(world, &made(world)).swap_remove(1);
+    let height = height_over_plane(&row);
+    assert!(
+        height < 1e-4,
+        "expected the row in one plane, got {height} cm from {row:?}"
+    );
+}
+
+/// Distance of the fourth point from the plane through the first three, or 0 when they are on a
+/// line.
+fn height_over_plane(row: &[Point3]) -> f64 {
+    let [a, b, c] = [1, 2, 3].map(|index| minus(row[index], row[0]));
+    let normal = [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ];
+    let length = distance(normal, [0.0; 3]);
+    let volume: f64 = (0..3).map(|axis| normal[axis] * c[axis]).sum();
+    if length < 1e-9 {
+        0.0
+    } else {
+        (volume / length).abs()
+    }
 }
 
 #[when("I planarize with Include Edges off")]
 fn when_planarize_include_edges_off(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    planarize(world, "All U");
+    expect::widget_checked(world, &["Include Edges"], false);
+    accept(world);
+}
+
+#[then("the boundary CVs keep their positions")]
+fn then_boundary_cvs_stay(world: &mut BddWorld) {
+    let before = recall(world, "boundary-cvs");
+    let rows = cv_rows(world, &made(world));
+    let after = [0, 3].map(|row| rows[row].concat()).concat();
+    let worst = before
+        .iter()
+        .zip(&after)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0, f64::max);
+    assert!(
+        before.len() == after.len() && worst < 1e-4,
+        "CVs {before:?} became {after:?}"
+    );
 }
 
 #[given("a patch with known U and V directions")]
 fn given_patch_known_uv(world: &mut BddWorld) {
-    ensure_surface_patch(world, "UvPatch1");
+    let row = |y: f64, z: f64| [[0.0, y, 0.0], [5.0, y, z], [10.0, y, 0.0]];
+    let args = json!({ "uCurves": [row(0.0, 0.0), row(3.0, 0.5), row(6.0, 0.0)] });
+    add_named_feature(world, "networkSurface", args, UV_PATCH);
 }
 
 #[when("I swap U and V")]
 fn when_swap_uv(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    begin(world, REVERSE_UV);
+    pick_at(world, "Surface", [5.0, 3.0, 0.5]);
+    click_ui_widget(world, "Swap UV");
+    accept(world);
 }
 
 #[then("the former U direction becomes V and the shape is unchanged")]
-#[then("the hole is still in the same place in 3D")]
 fn then_former_u_becomes_v(world: &mut BddWorld) {
-    assert_body_topology_min(world, 1, 1);
-    assert_surface_health_and_bodies(world, 1);
+    let swapped = made(world);
+    for [u, v] in PLACES {
+        let before = surface_at(world, UV_PATCH, [u, v]).0;
+        let after = surface_at(world, &swapped, [v, u]).0;
+        assert!(
+            distance(before, after) < 1e-4,
+            "({u}, {v}) is at {before:?}, then {after:?}"
+        );
+    }
 }
 
 #[when("I reverse its U direction")]
 fn when_reverse_u_direction(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    begin(world, REVERSE_UV);
+    pick_at(world, "Surface", [1.0, 5.0, 0.0]);
+    click_ui_widget(world, "Reverse U");
+    accept(world);
+}
+
+#[then("the hole is still in the same place in 3D")]
+fn then_hole_stays(world: &mut BddWorld) {
+    let reversed = made(world);
+    assert_drawn_at(world, &reversed, &OUT_OF_CIRCLE, &IN_CIRCLE);
+    assert!(
+        edges_of(world, &reversed).len() > 4,
+        "expected the edge of the hole"
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rows_along_y_are_exchanged() {
+        let poles = [[0.0; 3], [0.0, 1.0, 0.0], [2.0, 0.0, 0.0], [2.0, 1.0, 0.0]];
+        let rows = rows_along_x(&poles, 2);
+        assert_eq!(rows[1], [[0.0, 1.0, 0.0], [2.0, 1.0, 0.0]]);
+        assert_eq!(rows_along_x(&rows.concat(), 2), rows);
+    }
+
+    #[test]
+    fn a_wavy_row_has_a_height_over_its_plane() {
+        let flat = [[0.0; 3], [1.0, 0.0, 1.0], [2.0, 0.0, -1.0], [3.0, 0.0, 5.0]];
+        assert!(height_over_plane(&flat) < 1e-12);
+        let raised = [[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 1.0, 0.5]];
+        assert!((height_over_plane(&raised) - 0.5).abs() < 1e-12);
+    }
 }

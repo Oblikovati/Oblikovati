@@ -5,10 +5,11 @@
 use super::{
     MeshError, canonical_edge,
     decimate_large::decimate_mesh_spatial_clustering,
+    hole_patch::{HolePatch, Surroundings},
     io::TriangleMesh,
     repair_helpers::{
         boundary_vertex_flags, build_vertex_neighbors, compact_mesh, count_undirected_edges,
-        find_best_collapsible_edge, trace_boundary_loop, triangulate_boundary_loop,
+        find_best_collapsible_edge, trace_boundary_loop,
     },
 };
 use crate::surfacing::primary_surfaces::{vec_add, vec_dist, vec_scale, vec_sub};
@@ -95,7 +96,8 @@ fn remap_non_degenerate_tris(triangles: &[[usize; 3]], remap: &[usize]) -> Vec<[
 }
 
 /// Detect closed open-boundary loops with at most `max_hole_edges` border edges and
-/// close each qualifying planar hole with triangles.
+/// close each qualifying hole with triangles. The patch of a hole in a smooth region continues the
+/// region. The outer border of a sheet stays open, and the report has the reason.
 ///
 /// Example: `let report = fill_planar_boundary_holes_with_max_size(&mesh, 150)?;`
 pub fn fill_planar_boundary_holes_with_max_size(
@@ -104,20 +106,22 @@ pub fn fill_planar_boundary_holes_with_max_size(
 ) -> Result<HoleFillReport, MeshError> {
     mesh.validate()?;
     let next_map = build_boundary_next_map(&mesh.triangles);
-    let (mut visited, mut state) = (BTreeSet::new(), HoleFillState::new(&mesh.triangles));
+    let around = Surroundings::new(&mesh.vertices, &mesh.triangles);
+    let (mut visited, mut state) = (BTreeSet::new(), HoleFillState::new(mesh));
     for (&start, targets) in &next_map {
         for &next in targets {
             if let Some(lv) =
                 next_unvisited_loop(start, next, &next_map, &mut visited, max_hole_edges)
             {
-                state.apply_loop(&mesh.vertices, &lv);
+                state.apply(around.patch(&lv, state.vertices.len()));
             }
         }
     }
-    Ok(state.into_report(mesh.vertices.clone()))
+    Ok(state.into_report())
 }
 
 struct HoleFillState {
+    vertices: Vec<[f64; 3]>,
     triangles: Vec<[usize; 3]>,
     holes_filled: usize,
     triangles_added: usize,
@@ -125,30 +129,32 @@ struct HoleFillState {
 }
 
 impl HoleFillState {
-    fn new(tris: &[[usize; 3]]) -> Self {
+    fn new(mesh: &TriangleMesh) -> Self {
         Self {
-            triangles: tris.to_vec(),
+            vertices: mesh.vertices.clone(),
+            triangles: mesh.triangles.clone(),
             holes_filled: 0,
             triangles_added: 0,
             holes_refused: Vec::new(),
         }
     }
 
-    fn apply_loop(&mut self, verts: &[[f64; 3]], loop_verts: &[usize]) {
-        match triangulate_boundary_loop(verts, loop_verts) {
+    fn apply(&mut self, patch: Result<HolePatch, String>) {
+        match patch {
             Ok(patch) => {
                 self.holes_filled += 1;
-                self.triangles_added += patch.len();
-                self.triangles.extend(patch);
+                self.triangles_added += patch.triangles.len();
+                self.vertices.extend(patch.points);
+                self.triangles.extend(patch.triangles);
             }
             Err(cause) => self.holes_refused.push(cause),
         }
     }
 
-    fn into_report(self, vertices: Vec<[f64; 3]>) -> HoleFillReport {
+    fn into_report(self) -> HoleFillReport {
         HoleFillReport {
             mesh: TriangleMesh {
-                vertices,
+                vertices: self.vertices,
                 triangles: self.triangles,
             },
             holes_filled: self.holes_filled,

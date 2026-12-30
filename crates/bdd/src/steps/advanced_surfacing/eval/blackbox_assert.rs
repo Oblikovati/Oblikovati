@@ -5,7 +5,7 @@
 use crate::{steps::advanced_surfacing::shared, world::BddWorld};
 use oblikovati_api::wire::{FeatureInfo, ListViewsArgs, SymmetryGetArgs};
 
-pub(crate) use crate::steps::live_checks::{assert_camera_valid, assert_model_healthy};
+pub(crate) use crate::steps::live_checks::assert_camera_valid;
 
 /// Assert live symmetry state via `symmetry.get`.
 pub(crate) fn assert_live_symmetry(world: &BddWorld, expected_enabled: bool) {
@@ -16,11 +16,6 @@ pub(crate) fn assert_live_symmetry(world: &BddWorld, expected_enabled: bool) {
         .get(&SymmetryGetArgs::default())
         .expect("symmetry.get");
     assert_eq!(state.enabled, expected_enabled);
-}
-
-/// Assert that the live model tree has at least `min_features` features.
-pub(crate) fn assert_model_has_features(world: &BddWorld, min_features: usize) {
-    shared::assert_min_features(world, min_features);
 }
 
 /// Assert that the live AccessKit tree or status bar contains `needle` (case-insensitive).
@@ -67,13 +62,6 @@ pub(crate) fn assert_views_present(world: &BddWorld) {
         .list(&ListViewsArgs::default())
         .expect("views.list");
     assert!(!res.views.unwrap_or_default().is_empty());
-}
-
-/// Assert that live `transactions.state` and `status.text` are queryable.
-pub(crate) fn assert_transaction_and_status_live(world: &BddWorld) {
-    let client = world.client().expect("wire client");
-    client.transactions().state().expect("transactions.state");
-    client.status().text().expect("status.text");
 }
 
 /// Assert that live `transaction.state` has nothing to redo, so the Redo command is disabled.

@@ -19,4 +19,19 @@ pub(crate) struct AppearanceMemory {
     pub(super) before: BTreeMap<String, Picture>,
     /// The areas of controls before the last action.
     pub(super) places: BTreeMap<String, [i16; 4]>,
+    /// The asset browser that the user closed.
+    pub(crate) closed_browser: Option<&'static str>,
+}
+
+impl AppearanceMemory {
+    /// Keep a picture for a later step; example: `memory.keep("drop target", picture)`.
+    pub(in crate::steps::shell) fn keep(&mut self, name: &str, picture: Picture) {
+        self.before.insert(name.to_owned(), picture);
+    }
+
+    /// The picture that a step before kept; example: `memory.kept("drop target")`.
+    pub(in crate::steps::shell) fn kept(&self, name: &str) -> Picture {
+        let kept = self.before.get(name).cloned();
+        kept.unwrap_or_else(|| panic!("picture {name:?}: expected it before the last change"))
+    }
 }

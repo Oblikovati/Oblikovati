@@ -2,7 +2,7 @@
 //! Evaluation helpers for `MeshSurface` operations: faceted STL B-Rep body construction
 //! and Mesh-to-NURBS surface fitting honoring `MeshFeatureOptions` (#4258, #4261).
 
-use super::eval_mesh_edit::edited_mesh;
+use super::eval_mesh_edit::{edited_mesh, edited_mesh_of_old_file};
 use super::eval_primitives::body_only_err;
 use super::{MeshFeatureOptions, SurfacingMeshKind};
 use crate::feature::non_parametric_base::{
@@ -268,7 +268,7 @@ fn fit_edited_mesh(
     iterations: u32,
     factor: f64,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let edited = edited_mesh(kind, mesh, iterations, factor)?;
+    let edited = edited_mesh_of_old_file(kind, mesh, iterations, factor)?;
     let degree = match kind {
         SurfacingMeshKind::MeshReduce => 2,
         _ => 3,

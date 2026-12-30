@@ -3,17 +3,14 @@
 //! close and a reopen of the document (#4405).
 
 use super::super::{
-    domain_checks::{
-        create_keypoint_line, create_live_curve_fillet, save_close_and_reopen_active_part,
-    },
+    domain_checks::{create_live_curve_fillet, save_close_and_reopen_active_part},
     edit_panel,
-    geometry_probe::edge_key,
     ops::fillet::add_live_surface_fillet,
-    shared::{add_named_feature, list_model_features},
+    shared::list_model_features,
 };
+use super::saved_flanges::{FLANGE, add_draft_flange};
 use crate::{steps::expect, world::BddWorld};
 use cucumber::{given, then, when};
-use serde_json::json;
 
 #[given("an accepted surface fillet whose set B normal arrow was flipped before Build")]
 fn given_fillet_with_flipped_set_b(world: &mut BddWorld) {
@@ -108,17 +105,12 @@ fn then_only_set_b_is_flipped(world: &mut BddWorld) {
 
 #[given("a committed draft flange whose Draft Vector Options is Y")]
 fn given_draft_flange_along_y(world: &mut BddWorld) {
-    create_keypoint_line(world, "DraftEdge", [0.0, 0.0, 0.0], [10.0, 0.0, 0.0]);
-    let args = json!({
-        "sketchIndex": 0, "profileIndex": 0, "edgeRefs": [edge_key(world, "DraftEdge", 0)],
-        "type": "sweep", "direction": [0.0, 1.0, 0.0], "distance": "15 mm", "draftAngle": "3 deg"
-    });
-    add_named_feature(world, "ruledSurface", args, "DraftFlange");
+    add_draft_flange(world, [0.0, 1.0, 0.0]);
 }
 
 #[when("I save the document, reopen it and choose Edit Feature on the draft flange")]
 fn when_reopen_and_edit_draft_flange(world: &mut BddWorld) {
-    reopen_and_edit(world, "DraftFlange");
+    reopen_and_edit(world, FLANGE);
 }
 
 #[then("Draft Vector Options shows Y")]

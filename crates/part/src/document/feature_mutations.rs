@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Feature-graph, model-state, visibility, and metadata mutations on [`PartDocument`].
 
-use super::{PartDocument, PartFeatureGraph, invariants, model_states, validation_err};
+use super::{PartDocument, PartFeatureGraph, invariants, validation_err};
 use crate::{
     feature::{AuthoredFeature, FeatureId, part::PartFeatureDefinition},
     ipart_factory::IpartFactory,
@@ -98,46 +98,6 @@ impl PartDocument {
         self.refresh_feature_reads()?;
         self.bump_generation();
         Ok(())
-    }
-
-    /// Delete a feature if unreferenced by downstream features or sketches, cleaning owned scalars.
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
-    /// use oblikovati_part::PartDocument;
-    /// fn remove(doc: &mut PartDocument, id: FeatureId) {
-    ///     let _ = doc.delete_feature(id);
-    /// }
-    /// ```
-    pub fn delete_feature(&mut self, id: FeatureId) -> Result<(), DomainError> {
-        invariants::require_feature_unreferenced_by_sketches(id, &self.sketches)?;
-        let scalars = self.feature_owned_scalar_ids(id)?;
-        invariants::require_owned_scalars_unreferenced(
-            id,
-            &scalars,
-            &self.features,
-            &self.sketches,
-        )?;
-        self.features
-            .remove(id)
-            .map_err(|e| validation_err("delete feature", e))?;
-        self.extras.model_states.forget_feature(id.0);
-        self.remove_owned_scalars(&scalars)?;
-        self.bump_generation();
-        Ok(())
-    }
-
-    fn feature_owned_scalar_ids(&self, id: FeatureId) -> Result<Vec<u64>, DomainError> {
-        let feature = self
-            .features
-            .get(id)
-            .map_err(|e| validation_err("delete feature", e))?;
-        Ok(feature
-            .owned_scalars()
-            .iter()
-            .map(|b| b.parameter)
-            .collect())
     }
 
     /// Query effective suppression of `id` in the active model-state and iPart member.
@@ -278,6 +238,7 @@ impl PartDocument {
     /// }
     /// ```
     pub fn add_model_state(&mut self, name: &str) -> Result<u64, DomainError> {
+        self.keep_live_properties()?;
         let id = self.allocate_id()?;
         self.extras
             .model_states
@@ -297,14 +258,12 @@ impl PartDocument {
     /// }
     /// ```
     pub fn set_active_model_state(&mut self, member_id: u64) -> Result<(), DomainError> {
+        self.keep_live_properties()?;
         self.extras
             .model_states
             .activate(member_id)
             .map_err(|e| validation_err("activate model state", e))?;
-        model_states::project_active_parameters(&self.extras.model_states, &mut self.parameters)?;
-        self.solve_dirty_sketches()?;
-        self.bump_generation();
-        Ok(())
+        self.project_active_model_state()
     }
 
     /// Toggle visibility of an Origin plane, axis, or center point.
@@ -477,15 +436,6 @@ impl PartDocument {
 
     fn validate_reads(&self, def: &PartFeatureDefinition) -> Result<(), DomainError> {
         invariants::validate_feature_reads(def, &self.features, &self.sketches, &self.parameters)
-    }
-
-    fn remove_owned_scalars(&mut self, scalars: &[u64]) -> Result<(), DomainError> {
-        for &param_id in scalars {
-            self.parameters
-                .remove_for_owner(param_id)
-                .map_err(|e| validation_err("remove owned scalar", e))?;
-        }
-        Ok(())
     }
 
     pub(super) fn refresh_feature_reads(&mut self) -> Result<(), DomainError> {

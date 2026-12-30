@@ -3,8 +3,8 @@
 
 pub(super) use crate::steps::shell::shared::{
     assert_no_modal_prompt, assert_ui_absent, assert_ui_contains_any, click_control,
-    ensure_app_running, list_documents, open_fixture_doc as open_fixture, right_click_control,
-    tap_key, type_live_text as type_text,
+    ensure_app_running, list_documents, open_fixture_doc as open_fixture, tap_key,
+    type_live_text as type_text,
 };
 use crate::steps::shell::{browser_tree::tree, live_controls};
 use crate::world::BddWorld;

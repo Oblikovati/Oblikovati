@@ -90,10 +90,13 @@ pub(super) fn prepare_with_fixed_scalars(
     scalars: &[(super::variables::SketchVariable, f64)],
 ) -> Result<GroundedSketch, SketchError> {
     let (prepared, layout, constants) = prepare_coordinates(sketch, parameters, anchors, scalars)?;
-    let (origins, sources) = ground_residuals(prepared.origins, prepared.sources, &layout);
+    let values = layout.active_values(&prepared.values);
+    let constants = layout.active_constants(&constants);
+    let fixed = FixedColumns::new(&constants, &values);
+    let (origins, sources) = ground_residuals(prepared.origins, prepared.sources, (&layout, fixed));
     Ok(GroundedSketch {
-        values: layout.active_values(&prepared.values),
-        constants: layout.active_constants(&constants),
+        values,
+        constants,
         origins,
         parameter_dependencies: prepared.parameter_dependencies,
         sources,
@@ -101,10 +104,47 @@ pub(super) fn prepare_with_fixed_scalars(
     })
 }
 
+/// The active columns that the relations Fix and Ground hold, and the values of all active columns.
+struct FixedColumns<'a> {
+    columns: BTreeSet<usize>,
+    values: &'a [f64],
+}
+
+impl<'a> FixedColumns<'a> {
+    fn new(constants: &[(usize, f64)], values: &'a [f64]) -> Self {
+        let columns = constants.iter().map(|(column, _)| *column).collect();
+        Self { columns, values }
+    }
+
+    /// An arc with three fixed points is round already when its two radii agree. The user did not
+    /// add this relation, thus it must not tell that the sketch is over-constrained (#4432). Radii
+    /// that do not agree stay a conflict.
+    fn satisfy(&self, residual: &GroundedResidual) -> bool {
+        let mut columns = residual.variables.iter();
+        columns.all(|column| self.columns.contains(column)) && self.radii_agree(residual)
+    }
+
+    fn radii_agree(&self, residual: &GroundedResidual) -> bool {
+        let columns = residual.variables.iter();
+        let values: Vec<f64> = columns.map(|column| self.values[*column]).collect();
+        let size = values
+            .iter()
+            .fold(0.0_f64, |size, value| size.max(value.abs()));
+        let rows = super::tangent::constants(&values).and_then(|inputs| residual.evaluate(&inputs));
+        rows.is_ok_and(|rows| {
+            rows.iter()
+                .all(|row| row.value().abs() <= ROUND_SHARE * size)
+        })
+    }
+}
+
+/// The part of the coordinates that rounding can put between two equal radii.
+const ROUND_SHARE: f64 = 1.0e-12; // tol:metric relative to the largest coordinate
+
 fn ground_residuals(
     origins: Vec<SketchRelationId>,
     sources: Vec<PreparedConstraint>,
-    layout: &GroundedLayout,
+    (layout, fixed): (&GroundedLayout, FixedColumns<'_>),
 ) -> (Vec<SketchRelationId>, Vec<GroundedResidual>) {
     origins
         .into_iter()
@@ -112,7 +152,7 @@ fn ground_residuals(
         .filter_map(|(origin, source)| {
             let residual = GroundedResidual::new(source, layout);
             let redundant = matches!(origin, SketchRelationId::ArcCircularity(_))
-                && residual.variables.is_empty();
+                && (residual.variables.is_empty() || fixed.satisfy(&residual));
             (!redundant).then_some((origin, residual))
         })
         .unzip()

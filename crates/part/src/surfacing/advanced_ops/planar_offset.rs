@@ -4,13 +4,10 @@
 
 use super::super::{
     curves::NurbsCurve3D,
-    primary_surfaces::{
-        NurbsSurfacePatch,
-        basis::{collocation_matrix, greville_abscissae, solve_linear_system},
-        orthogonal_unit, primitive_plane,
-    },
+    primary_surfaces::{NurbsSurfacePatch, orthogonal_unit, primitive_plane},
     trim_extend::{TrimKeepRegion, trim_surface_with_uv_loop},
 };
+use super::offset_fit::fit_over;
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::vec3;
 
@@ -135,8 +132,8 @@ fn build_bounded_plane_and_uv(
 
 /// Offset a NURBS surface along its unit normal by a constant signed `distance` (`cm`).
 ///
-/// Evaluates `S(u_i, v_j) + distance * n(u_i, v_j)` at the Greville abscissae and solves
-/// the tensor-product B-spline interpolation system, preserving degrees and knot vectors.
+/// The offset is `S(u, v) + distance * n(u, v)` within 0.01 mm. It keeps the degrees and the knots
+/// of the source when they are sufficient for that, and it gets more spans when they are not.
 ///
 /// Example: `let off = offset_surface(&patch, 1.5)?;`
 pub fn offset_surface(
@@ -153,7 +150,7 @@ pub fn offset_surface(
 /// `corner_distances[0][0]` at `(u_min, v_min)`, `[0][1]` at `(u_min, v_max)`,
 /// `[1][0]` at `(u_max, v_min)`, and `[1][1]` at `(u_max, v_max)`.
 ///
-/// Preserves the source patch's U/V degrees and knot vectors via Greville interpolation.
+/// The accuracy and the knots are as for [`offset_surface`].
 ///
 /// Example: `let var = variable_offset_surface(&patch, [[0.5, 1.0], [1.5, 2.0]])?;`
 pub fn variable_offset_surface(
@@ -163,34 +160,15 @@ pub fn variable_offset_surface(
     if corner_distances.iter().flatten().any(|d| !d.is_finite()) {
         return Err("variable_offset_surface corner distances must be finite".into());
     }
-    let gu = greville_abscissae(patch.poles_u(), patch.u_degree, &patch.u_knots);
-    let gv = greville_abscissae(patch.poles_v(), patch.v_degree, &patch.v_knots);
-    let samples = sample_offset_grid(patch, &gu, &gv, corner_distances)?;
-    let cv_grid = solve_tensor_surface_grid(patch, (&gu, &gv), &samples)?;
-    let (uk, vk) = (patch.u_knots.clone(), patch.v_knots.clone());
-    NurbsSurfacePatch::new(patch.u_degree, patch.v_degree, uk, vk, cv_grid, None)
-        .map_err(|e| e.to_string())
-}
-
-fn sample_offset_grid(
-    patch: &NurbsSurfacePatch,
-    gu: &[f64],
-    gv: &[f64],
-    d: [[f64; 2]; 2],
-) -> Result<Vec<Vec<[f64; 3]>>, String> {
     let ((u_min, u_max), (v_min, v_max)) = (patch.u_domain(), patch.v_domain());
     let (u_span, v_span) = ((u_max - u_min).max(GEOM_EPS), (v_max - v_min).max(GEOM_EPS));
-    let mut samples = vec![vec![[0.0; 3]; gv.len()]; gu.len()];
-    for (iu, &u) in gu.iter().enumerate() {
+    fit_over(patch, &|u, v| {
         let s = ((u - u_min) / u_span).clamp(0.0, 1.0);
-        for (iv, &v) in gv.iter().enumerate() {
-            let t = ((v - v_min) / v_span).clamp(0.0, 1.0);
-            let dist = bilinear_offset(s, t, d);
-            let n = safe_surface_normal(patch, u, v)?;
-            samples[iu][iv] = vec3::add(patch.eval(u, v), vec3::scale(n, dist));
-        }
-    }
-    Ok(samples)
+        let t = ((v - v_min) / v_span).clamp(0.0, 1.0);
+        let away = bilinear_offset(s, t, corner_distances);
+        let normal = safe_surface_normal(patch, u, v)?;
+        Ok(vec3::add(patch.eval(u, v), vec3::scale(normal, away)))
+    })
 }
 
 fn bilinear_offset(s: f64, t: f64, d: [[f64; 2]; 2]) -> f64 {
@@ -198,27 +176,6 @@ fn bilinear_offset(s: f64, t: f64, d: [[f64; 2]; 2]) -> f64 {
         + (1.0 - s) * t * d[0][1]
         + s * (1.0 - t) * d[1][0]
         + s * t * d[1][1]
-}
-
-fn solve_tensor_surface_grid(
-    patch: &NurbsSurfacePatch,
-    (gu, gv): (&[f64], &[f64]),
-    samples: &[Vec<[f64; 3]>],
-) -> Result<Vec<Vec<[f64; 3]>>, String> {
-    let (nu, nv) = (gu.len(), gv.len());
-    let mat_u = collocation_matrix(gu, patch.u_degree, &patch.u_knots);
-    let mut mid = vec![vec![[0.0; 3]; nv]; nu];
-    for iv in 0..nv {
-        let rhs: Vec<[f64; 3]> = (0..nu).map(|iu| samples[iu][iv]).collect();
-        let solved = solve_linear_system(mat_u.clone(), rhs).map_err(|e| e.to_string())?;
-        for iu in 0..nu {
-            mid[iu][iv] = solved[iu];
-        }
-    }
-    let mat_v = collocation_matrix(gv, patch.v_degree, &patch.v_knots);
-    mid.into_iter()
-        .map(|row| solve_linear_system(mat_v.clone(), row).map_err(|e| e.to_string()))
-        .collect()
 }
 
 fn sample_closed_boundary(boundary: &NurbsCurve3D) -> Result<Vec<[f64; 3]>, String> {

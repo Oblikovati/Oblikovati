@@ -17,24 +17,30 @@ fn copied_button(button: u32) -> Option<ViewportButton> {
         _ => None,
     }
 }
+/// The copied pointer values must come from the owning connection.
 pub(super) fn translate_native_pointer(
     owner: *mut xlib::Display,
     event: xlib::XEvent,
 ) -> Option<ViewportInput> {
-    // Copied pointer values must come from the owning connection.
-    if owner.is_null() || unsafe { event.any.display } != owner {
+    // SAFETY: the event is from Xlib, and `any` is the common start of each member of the union.
+    let source = unsafe { event.any.display };
+    if owner.is_null() || source != owner {
         return None;
     }
     match event.get_type() {
+        // SAFETY: the type of the event is a button type, thus Xlib filled `button`.
         xlib::ButtonPress | xlib::ButtonRelease => button_input(unsafe { event.button }),
         xlib::MotionNotify => {
-            let pointer = unsafe { event.motion };
-            Some(ViewportInput::Motion {
-                position: [pointer.x, pointer.y],
-                modifiers: copied_modifiers(pointer.state),
-            })
+            // SAFETY: the type of the event is `MotionNotify`, thus Xlib filled `motion`.
+            Some(motion_input(unsafe { event.motion }))
         }
         _ => None,
+    }
+}
+fn motion_input(pointer: xlib::XMotionEvent) -> ViewportInput {
+    ViewportInput::Motion {
+        position: [pointer.x, pointer.y],
+        modifiers: copied_modifiers(pointer.state),
     }
 }
 fn button_input(pointer: xlib::XButtonEvent) -> Option<ViewportInput> {

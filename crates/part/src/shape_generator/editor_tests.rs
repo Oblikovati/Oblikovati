@@ -114,3 +114,37 @@ fn shape_generator_editor_preserves_existing_constraints_and_rejects_invalid_inp
     assert_eq!(study.constraints[0].name, "Fixed:1");
     assert!((study.settings.target_reduction_percent - 55.0).abs() < 1e-9);
 }
+
+#[test]
+fn only_the_field_of_the_chosen_mass_target_can_change() {
+    let mut doc = PartDocument::new(DocumentId::new(3).unwrap(), "Arm");
+    let mut tool = open_editor(&mut doc);
+    let disabled = tool.panel_spec().disabled_fields;
+    assert!(disabled.contains("target_mass_kg"));
+    assert!(!disabled.contains("target_reduction_percent"));
+
+    tool.on_panel_edit("target_mode", choice("Target Mass (kg)"));
+    let disabled = tool.panel_spec().disabled_fields;
+    assert!(disabled.contains("target_reduction_percent"));
+    assert!(!disabled.contains("target_mass_kg"));
+}
+
+#[test]
+fn a_member_size_of_zero_is_refused_in_its_field_until_it_is_positive() {
+    let mut doc = PartDocument::new(DocumentId::new(4).unwrap(), "Arm");
+    let mut tool = open_editor(&mut doc);
+    assert!(tool.panel_spec().refused_fields.is_empty());
+
+    tool.on_panel_edit("minimum_member_size_enabled", PanelValue::Toggle(true));
+    tool.on_panel_edit("minimum_member_size_mm", text("0 mm"));
+    let panel = tool.panel_spec();
+    assert!(panel.refused_fields.contains("minimum_member_size_mm"));
+    assert!(!panel.is_valid());
+
+    tool.on_panel_edit("minimum_member_size_mm", text("2.5 mm"));
+    let panel = tool.panel_spec();
+    assert!(panel.refused_fields.is_empty() && panel.is_valid());
+    doc.adopt_editor(COMMAND, &tool.commit_values()).unwrap();
+    let study = doc.shape_generator_study().expect("stored study");
+    assert!((study.settings.minimum_member_size_mm - 2.5).abs() < 1e-9);
+}

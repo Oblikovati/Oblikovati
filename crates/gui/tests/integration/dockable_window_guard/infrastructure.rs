@@ -96,7 +96,7 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "application/home-recent-documents/mod.rs",
         "modal:NOTICE_TITLE",
     ),
-    ("application/model-browser/color_dialog.rs", "modal:TITLE"),
+    ("application/model-browser/color_dialog.rs", "modal:title"),
     (
         "application/model-browser/find_prompts.rs",
         "modal:GROUP_TITLE",
@@ -145,6 +145,13 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     (
         "declarative/operation_dialogs/format_text/mod.rs",
         "modal:TITLE",
+    ),
+    // The message about a fault stops the table of the model states (#4429).
+    ("declarative/model_state_table/messages.rs", "modal:TITLE"),
+    // The message about a refused size or width stops that editor (#4429).
+    (
+        "declarative/operation_dialogs/format_text/letter_tools.rs",
+        "modal:NOTICE",
     ),
     // Transient confirmations; the Move tool itself remains dockable (#4054).
     (

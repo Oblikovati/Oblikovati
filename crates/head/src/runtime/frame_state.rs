@@ -38,6 +38,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) spatial_tools: super::sketch3d_panels::dynamic::SpatialToolState,
     pub(super) placement_guides: super::placement_guides::PlacementGuides,
     pub(super) popup_open: bool,
+    /// The item that the last click in the model found, and the pixel of the click.
+    pub(super) last_model_pick: Option<(String, [i32; 2])>,
     /// A chosen row of the browser follows the arrow keys.
     pub(super) browser_has_arrows: bool,
     pub(super) frames_rendered: u64,
@@ -97,6 +99,7 @@ pub(super) struct RuntimeFrameState {
         std::collections::BTreeSet<oblikovati_foundation::ApplicationPrompt>,
     pub(super) precise_triad: super::precise_triad::PreciseTriad,
     pub(super) sketch_input: sketch_tool_input::SketchToolInput,
+    pub(super) transform: super::sketch_transform_session::TransformSession,
     pub(super) sketch_preview: sketch_preview::SketchPreviewState,
     pub(super) feature_preview: super::feature_preview::FeaturePreviewState,
     /// Part feature panel deferred while the user creates an initial 2D sketch on a chosen plane (#4432).
@@ -108,6 +111,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) component_creation: super::component_creation::ComponentCreation,
     pub(super) component_properties: Option<super::component_properties::OpenComponent>,
     pub(super) appearance: super::appearance_windows::AppearanceSession,
+    pub(super) material_editor: Option<shell_actions::material_editor::OpenMaterial>,
+    pub(super) state_table: Option<shell_actions::model_state_table::OpenStateTable>,
     /// The dimension whose Properties window is open.
     pub(super) dimension_properties: Option<oblikovati_gui::GuiDimensionProperties>,
     pub(super) relationship: Option<super::relationships::RelationshipWindow>,
@@ -143,6 +148,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_move_picked: Vec<u64>,
     pub(super) sketch_move_base: Option<[f64; 2]>,
     pub(super) sketch_move_approved_geom: bool,
+    /// The settings of the last Move session.
+    pub(super) sketch_move_settings: Option<oblikovati_gui::GuiSketchMoveStatus>,
     pub(super) pick: viewport_pick::ViewportPickState,
     /// Corners of the shown scene; a read of all triangles in each frame is too slow.
     pub(super) scene_bounds: Option<[[f64; 3]; 2]>,
@@ -170,8 +177,11 @@ pub(super) struct RuntimeFrameState {
     pub(super) dimension_edit_stage: bool,
     pub(super) viewport_menu: marking_menu::ViewportMenuState,
     pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,
+    pub(super) hidden_dimensions: document_projection::dimension_visibility::HiddenDimensions,
+    pub(super) feature_dimensions: Option<shell_actions::feature_dimensions::FeatureDimensions>,
     pub(super) sheet_tool: shell_actions::sheet_tools::SheetToolState,
     pub(super) text_session: Option<shell_actions::sheet_tools::text_editor::TextSession>,
+    pub(super) sketch_text: shell_actions::sketch_text::SketchTextState,
     pub(super) drawing_prompt: super::drawing_prompts::DrawingPromptState,
     pub(super) projection: document_projection::DocumentProjection,
     pub(super) theme: Option<oblikovati_gui::GuiThemeState>,

@@ -31,7 +31,7 @@ pub(crate) use scalars::{
 #[path = "widget_window_abi.rs"]
 mod window;
 pub(crate) use window::{
-    input_waits, next_window_position, window_geometry, window_position,
+    ModalVeil, input_waits, next_window_position, window_geometry, window_position,
     window_position_with_pivot, window_size,
 };
 #[path = "widget_control_abi.rs"]
@@ -108,7 +108,7 @@ pub(crate) fn text_line_advance(ui: &Ui, factor: f32) -> Option<TextLineAdvance<
     if factor == 1. || !(factor * ui.current_font_size()).is_finite() || factor <= 0. {
         return None;
     }
-    // The UI frame owns the current font stack. The guard restores the original size
+    // SAFETY: the UI frame owns the current font stack. The guard restores the original size
     // before any sibling widget reads it, including when the caller unwinds.
     let original = unsafe { oblikovati_gui_push_text_line_advance(factor) };
     Some(TextLineAdvance { original, _ui: ui })
@@ -123,17 +123,19 @@ pub(crate) struct TextLineAdvance<'ui> {
 #[cfg(test)]
 impl Drop for TextLineAdvance<'_> {
     fn drop(&mut self) {
-        // A borrowed Ui keeps the same frame and font stack live until this call returns.
+        // SAFETY: a borrowed Ui keeps the same frame and font stack live until this call returns.
         unsafe { oblikovati_gui_pop_text_line_advance(self.original) };
     }
 }
 /// Let workspace targets receive pointer input while an ImGui window is dragged.
 /// Example: `moving_window(ui)` when drawing a fixed document-tab strip.
 pub(crate) fn moving_window(_: &Ui) -> bool {
+    // SAFETY: the borrowed Ui keeps the context alive, and C++ only reads one pointer of it.
     unsafe { oblikovati_gui_window_is_moving() }
 }
 /// Return `true` when Dear ImGui's active `BeginDisabled` stack currently disables items.
 pub(crate) fn current_item_disabled(_: &Ui) -> bool {
+    // SAFETY: C++ tests the context for null and reads one flag of it.
     unsafe { oblikovati_gui_current_item_disabled() }
 }
 /// Dock a newly-created tab beside its group window; existing placement remains user-controlled.
@@ -148,6 +150,7 @@ pub(crate) fn ensure_tabbed_window(_: &Ui, title: &str, group: &str) {
 /// Read the action selected from native ImGui dock-tab buttons after all windows are submitted.
 pub(crate) fn dock_tab_action(_: &Ui) -> (Option<DockTabAction>, bool) {
     const DRAW_AGAIN: u32 = 1 << 31;
+    // SAFETY: the borrowed Ui keeps the frame active, and C++ skips nodes without a live tab bar.
     let result = unsafe { oblikovati_gui_draw_dock_tab_actions() };
     (
         decode_dock_action(result & !DRAW_AGAIN),
@@ -157,6 +160,7 @@ pub(crate) fn dock_tab_action(_: &Ui) -> (Option<DockTabAction>, bool) {
 /// Draw the same panel menu when the workspace has no browser tabs.
 /// Example: `workspace_panel_menu(ui)` inside the panel launcher overlay.
 pub(crate) fn workspace_panel_menu(_: &Ui) -> Option<DockTabAction> {
+    // SAFETY: the borrowed Ui keeps the current window active, and no pointer crosses the ABI.
     decode_dock_action(unsafe { oblikovati_gui_draw_workspace_panel_menu() })
 }
 fn decode_dock_action(code: u32) -> Option<DockTabAction> {
@@ -191,7 +195,7 @@ pub(crate) enum DockTabAction {
 
 /// Move the current window cursor; example: `cursor_position(ui, [16.,59.])` before a ribbon control.
 pub(crate) fn cursor_position(_: &Ui, position: [f32; 2]) {
-    // The Ui borrow keeps the current context and window alive for this scalar call.
+    // SAFETY: the Ui borrow keeps the current context and window alive for this scalar call.
     unsafe { oblikovati_gui_cursor_position(position[0], position[1]) };
 }
 /// Draw a sized command control; example: `button(ui, "Save", [0.;2])` uses natural sizing.
@@ -201,7 +205,7 @@ pub(crate) fn button(ui: &Ui, label: &str, size: [f32; 2]) -> bool {
 /// Draw an owned mode's pressed state through scalars; example: `toggle_button(ui, "Construction", [108.,18.], true)`.
 pub(crate) fn toggle_button(ui: &Ui, label: &str, size: [f32; 2], selected: bool) -> bool {
     let raw = ImString::new(label);
-    // ImString owns terminated UTF-8 bytes through the call; C++ retains no label pointer.
+    // SAFETY: ImString owns terminated UTF-8 bytes through the call; C++ retains no label pointer.
     let clicked = unsafe { oblikovati_gui_button(raw.as_ptr().cast(), size[0], size[1], selected) };
     crate::accessibility::record_button(ui, label, true);
     clicked
@@ -214,7 +218,7 @@ pub(crate) fn selectable(ui: &Ui, label: &str, selected: bool, double_click: boo
         0
     };
     let raw = ImString::new(label);
-    // The label owner and Ui remain live; no C++ vector class crosses the ABI.
+    // SAFETY: the label owner and Ui remain live; no C++ vector class crosses the ABI.
     let clicked = unsafe { oblikovati_gui_selectable(raw.as_ptr().cast(), selected, flags as i32) };
     report_choice(ui, label, selected);
     clicked
@@ -224,7 +228,7 @@ pub(crate) fn selectable(ui: &Ui, label: &str, selected: bool, double_click: boo
 pub(crate) fn dialog_selectable(ui: &Ui, label: &str, selected: bool) -> bool {
     let flags = SelectableFlags::DONT_CLOSE_POPUPS.bits();
     let raw = ImString::new(label);
-    // The label owner and Ui remain live; no C++ vector class crosses the ABI.
+    // SAFETY: the label owner and Ui remain live; no C++ vector class crosses the ABI.
     let clicked = unsafe { oblikovati_gui_selectable(raw.as_ptr().cast(), selected, flags as i32) };
     report_choice(ui, label, selected);
     clicked
@@ -270,53 +274,56 @@ pub(crate) fn popup_choice<Row: AsRef<str>>(
 pub(crate) fn scrolling_fields(_: &Ui, id: &std::ffi::CStr, below: f32, draw: impl FnOnce()) {
     let size = imgui::sys::ImVec2 { x: 0., y: -below };
     let flags = imgui::sys::ImGuiWindowFlags_NavFlattened as i32;
-    // The borrowed UI keeps the window live; End belongs to each Begin, also for a hidden area.
+    // SAFETY: the borrowed UI keeps the window live; End belongs to each Begin, also when hidden.
     if unsafe { imgui::sys::igBeginChild_Str(id.as_ptr(), size, false, flags) } {
+        // SAFETY: the child window began above, thus the context has a current window.
         if unsafe { imgui::sys::igIsWindowAppearing() } {
+            // SAFETY: the child window is still current, and only a scalar crosses the ABI.
             unsafe { imgui::sys::igSetScrollY_Float(0.) };
         }
         draw();
     }
+    // SAFETY: this closes the child window that began above, as ImGui needs for each Begin.
     unsafe { imgui::sys::igEndChild() };
 }
 /// Focus the current window, for example after selecting a row with a secondary click.
 pub(crate) fn focus_current_window(_: &Ui) {
-    // The borrowed UI keeps the current window and its context live during the call.
+    // SAFETY: the borrowed UI keeps the current window and its context live during the call.
     unsafe { imgui::sys::igSetWindowFocus_Nil() };
 }
 /// Leave no window focused; example: after the panel that held the keyboard has closed.
 pub(crate) fn release_keyboard_focus(_: &Ui) {
-    // A null name is the documented form for removing focus; no string crosses the ABI.
+    // SAFETY: a null name is the documented form for removing focus; no string crosses the ABI.
     unsafe { imgui::sys::igSetWindowFocus_Str(std::ptr::null()) };
 }
 /// Whether a list or dialog opened from inside the current popup is still open.
 pub(crate) fn nested_popup_open(_: &Ui) -> bool {
     let flags = imgui::sys::ImGuiPopupFlags_AnyPopupId as i32;
-    // A null identity is the documented form with AnyPopupId; no string crosses the ABI.
+    // SAFETY: a null identity is the documented form with AnyPopupId; no string crosses the ABI.
     unsafe { imgui::sys::igIsPopupOpen_Str(std::ptr::null(), flags) }
 }
 /// Check a named popup at the current menu level, such as `popup_is_open(ui, c"File")`.
 pub(crate) fn popup_is_open(_: &Ui, label: &std::ffi::CStr) -> bool {
-    // The Ui owns the context and the label is already NUL-terminated.
+    // SAFETY: the Ui owns the context and the label is already NUL-terminated.
     unsafe { imgui::sys::igIsPopupOpen_Str(label.as_ptr(), 0) }
 }
 /// Whether any popup at any level is open; application keys wait for it.
 pub(crate) fn any_popup_open(_: &Ui) -> bool {
     let flags =
         (imgui::sys::ImGuiPopupFlags_AnyPopupId | imgui::sys::ImGuiPopupFlags_AnyPopupLevel) as i32;
-    // A null identity is the documented form with AnyPopupId; no string crosses the ABI.
+    // SAFETY: a null identity is the documented form with AnyPopupId; no string crosses the ABI.
     unsafe { imgui::sys::igIsPopupOpen_Str(std::ptr::null(), flags) }
 }
 /// Check pointer hover even after keyboard navigation; example: `item_mouse_hovered(ui)` after a row.
 pub(crate) fn item_mouse_hovered(_: &Ui) -> bool {
-    // The live Ui owns the context; imgui-rs omits this scalar flag.
+    // SAFETY: the live Ui owns the context; imgui-rs omits this scalar flag.
     unsafe { imgui::sys::igIsItemHovered(imgui::sys::ImGuiHoveredFlags_NoNavOverride as i32) }
 }
 /// Check pointer hover on a disabled item after keyboard navigation; for example, a command tooltip.
 pub(crate) fn disabled_item_mouse_hovered(_: &Ui) -> bool {
     let flags = imgui::sys::ImGuiHoveredFlags_NoNavOverride
         | imgui::sys::ImGuiHoveredFlags_AllowWhenDisabled;
-    // The live Ui owns the context; imgui-rs omits the pointer-only flag.
+    // SAFETY: the live Ui owns the context; imgui-rs omits the pointer-only flag.
     unsafe { imgui::sys::igIsItemHovered(flags as i32) }
 }
 /// Draw literal UTF-8 in the current window; example: `literal_text(ui, point, color, "Part##1")` preserves hashes.
@@ -330,7 +337,7 @@ pub(crate) fn background_literal_text(ui: &Ui, position: [f32; 2], color: [f32; 
 /// Draw in the current window with a given font height; example: `sized_text(ui, point, 9., color, "A3")`.
 pub(crate) fn sized_text(_: &Ui, position: [f32; 2], height: f32, color: [f32; 4], text: &str) {
     let color: ImColor32 = color.into();
-    // The byte slice outlives AddText, which copies its glyph vertices into the draw list.
+    // SAFETY: the byte slice outlives AddText, which copies its glyph vertices into the draw list.
     unsafe {
         oblikovati_gui_sized_text(
             text.as_ptr(),
@@ -366,7 +373,7 @@ pub(crate) fn turned(_: &Ui, pivot: [f32; 2], clockwise_deg: f32, draw: impl FnO
 }
 fn draw_literal_text(_: &Ui, position: [f32; 2], color: [f32; 4], text: &str, background: bool) {
     let color: ImColor32 = color.into();
-    // The byte slice outlives AddText, which copies its glyph vertices into the current draw list.
+    // SAFETY: the byte slice outlives AddText, which copies its glyphs into the current draw list.
     unsafe {
         oblikovati_gui_literal_text(
             text.as_ptr(),
@@ -391,7 +398,7 @@ pub(crate) fn dummy(_: &Ui, size: [f32; 2]) {
 
 /// Keep a floating dialog inside the current content viewport while preserving valid user placement.
 pub(crate) fn window_is_docked(_: &Ui) -> bool {
-    // The Ui borrow keeps the active Dear ImGui window available.
+    // SAFETY: the Ui borrow keeps the active Dear ImGui window available.
     unsafe { oblikovati_gui_window_is_docked() }
 }
 
@@ -462,7 +469,7 @@ pub(crate) fn icon_button(ui: &Ui, label: &str, presentation: IconButtonPresenta
 /// Example: `let [_, top, _, bottom] = window_draw_clip(ui)` gives the visible rows of a list.
 pub(crate) fn window_draw_clip(_ui: &Ui) -> [f32; 4] {
     let [mut minimum, mut maximum] = [imgui::sys::ImVec2 { x: 0., y: 0. }; 2];
-    // The current window and its draw list remain live for the enclosing ImGui frame.
+    // SAFETY: the current window and its draw list remain live for the enclosing ImGui frame.
     unsafe {
         let list = imgui::sys::igGetWindowDrawList();
         imgui::sys::ImDrawList_GetClipRectMin(&mut minimum, list);

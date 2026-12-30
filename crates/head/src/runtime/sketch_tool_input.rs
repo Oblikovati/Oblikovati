@@ -7,7 +7,7 @@
 
 use super::{DesktopRuntime, part_panels::point_hits_any_widget, sketch_typed_sizes::SizeTyping};
 use oblikovati_api::wire::CommandLineResult;
-use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{DocumentId, DocumentSketchId};
 use oblikovati_viewport::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportPlaneFrame};
 use oblikovati_workspace::DocumentFiles;
@@ -16,6 +16,8 @@ use oblikovati_workspace::DocumentFiles;
 const PICK_RADIUS_PIXELS: i32 = 8;
 const TOOL_PREFIX: &str = "Sketch.";
 pub(super) const LINE: &str = "Sketch.Line";
+/// The switch of the fillet tool for a radius that no other fillet follows.
+const OWN_RADIUS: &str = "equal";
 /// These commands change nothing; their result is a text that the user must see.
 const REPORT_COMMANDS: [&str; 2] = ["Sketch.Doctor", "Sketch.RegionProperties"];
 
@@ -211,6 +213,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn press_sketch_tool_button(&mut self, field_id: &str, value: &PanelValue) -> bool {
+        if self.switch_transform_option(field_id, value) {
+            return true;
+        }
         if !matches!(value, PanelValue::Toggle(true)) {
             return false;
         }
@@ -271,11 +276,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The sizes that stay for the next use of the tool, such as a fillet radius.
     pub(super) fn kept_sizes(&self) -> Vec<(String, PanelValue)> {
+        if let Some(values) = self.kept_transform_values() {
+            return values;
+        }
         let tool = self.workspace.repl().active_tool();
         let controls = tool.map(|tool| panel_controls(tool.panel_spec()));
         let size = |control: PanelControlSpec| match control {
             PanelControlSpec::QuantityInput { id, expression, .. } => {
                 Some((id, PanelValue::Expression(expression)))
+            }
+            // Fillets stay independent until the user changes the switch.
+            PanelControlSpec::Toggle { id, checked, .. } if id == OWN_RADIUS => {
+                Some((id, PanelValue::Toggle(checked)))
             }
             _ => None,
         };
@@ -338,17 +350,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         sizes: Option<Vec<(String, PanelValue)>>,
     ) {
         let Some(sizes) = sizes else { return };
-        let mode = ToolLaunchMode::Create;
-        if let Err(reason) = self.workspace.start_command_in_repl(command, mode) {
-            self.status_message = reason.to_string();
-            return;
-        }
-        for (field, value) in sizes {
-            self.workspace.edit_active_tool_field(&field, value);
+        if let Err(reason) = self.start_tool_with(command, sizes) {
+            self.status_message = reason;
         }
     }
 
     pub(super) fn show_sketch_tool_panel(&mut self) {
+        self.follow_transform_tool();
         let prompt = self
             .workspace
             .repl()
@@ -372,6 +380,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut spec = self.workspace.repl().active_tool()?.panel_spec();
         self.refine_mirror_panel(&mut spec);
         self.refine_region_properties_panel(&mut spec);
+        self.refine_transform_panel(&mut spec);
         Some(spec)
     }
 
@@ -424,11 +433,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(command) = self.active_sketch_tool() else {
             return;
         };
-        if self.refuses_short_spline(&command) {
+        if self.answer_transform_page(true) || self.refuses_short_spline(&command) {
             return;
         }
         let sizes = keep_open.then(|| self.kept_sizes());
         let step = self.workspace.submit_command_line("");
+        if self.shows_refused_rotation(&step.error) {
+            return;
+        }
         self.follow_sketch_step(&command, &step, sizes);
     }
 }

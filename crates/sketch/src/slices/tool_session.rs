@@ -4,7 +4,7 @@
 
 use super::{
     SketchToolKind,
-    tool_fields::{ToolPicks, clear_fillet_anchor, fields_for, picks_for, typed_shape},
+    tool_fields::{ToolPicks, fields_for, picks_for, typed_shape},
     tool_meta::meta_for,
     tool_panel::{build_tool_panel, panel_has_control},
     tool_prompts::next_prompt,
@@ -12,6 +12,7 @@ use super::{
         CHAIN, MOUSE_POSITION, ON_CURVE, SketchToolRecipe, TANGENT_ARC, TYPED_ANGLE, TYPED_LENGTH,
     },
     tool_steps::{has_typed_width, step_fields},
+    transform_stage as stage,
 };
 use oblikovati_command_core::{
     CommandCoord, CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode,
@@ -34,9 +35,6 @@ pub(crate) struct SketchInteractiveTool {
 
 impl SketchInteractiveTool {
     pub(crate) fn new(kind: SketchToolKind, mode: ToolLaunchMode) -> Self {
-        if kind != SketchToolKind::Fillet {
-            clear_fillet_anchor();
-        }
         Self {
             mode,
             recipe: SketchToolRecipe::new(kind),
@@ -66,13 +64,18 @@ impl SketchInteractiveTool {
     /// Keys without a click go to the size of this step. A step without a size leaves them to the
     /// command aliases.
     fn takes_typed_size(&self) -> bool {
-        meta_for(self.kind()).supports_dim_input && step_fields(&self.recipe).next().is_some()
+        let waits_for_center =
+            self.kind() == SketchToolKind::Rotate && self.recipe.points.is_empty();
+        !waits_for_center
+            && meta_for(self.kind()).supports_dim_input
+            && step_fields(&self.recipe).next().is_some()
     }
 
     /// Finish when this pick was the last one that the tool needs.
     fn after_pick(&mut self, message: &str) -> ToolStepOutcome {
         self.dim_focused = self.takes_typed_size();
-        if self.picks.finishes && self.missing().is_none() {
+        let is_staged_wait = stage::waits_for_angle(&mut self.recipe);
+        if self.picks.finishes && !is_staged_wait && self.missing().is_none() {
             return self.on_enter();
         }
         self.proceed(message)
@@ -84,9 +87,16 @@ impl SketchInteractiveTool {
                 "expected a selected entity, got point {point:?}"
             ));
         }
+        if stage::has_center(&self.recipe) {
+            return self.proceed("The rotation has its center");
+        }
         if self.recipe.arc {
             return self.add_arc_end(&point);
         }
+        self.add_position(point)
+    }
+
+    fn add_position(&mut self, point: String) -> ToolStepOutcome {
         if self.recipe.points.is_empty() {
             self.recipe.chain.clear();
         }
@@ -178,10 +188,11 @@ impl SketchInteractiveTool {
 
     fn add_entity(&mut self, id: &str, role: &str) -> ToolStepOutcome {
         let on_point = role == SKETCH_POINT_ROLE;
-        let base_point = on_point && !self.recipe.entities.is_empty();
+        let base_point =
+            !self.recipe.entities.is_empty() && (on_point || stage::selection_ended(&self.recipe));
         let takes_entities = self.picks.entities > 0 || self.kind() == SketchToolKind::Centerline;
         if takes_entities && !(base_point && self.picks.points > 0) {
-            self.recipe.entities.push(id.into());
+            stage::add_entity(&mut self.recipe, id);
             return self.after_pick("Entity selected");
         }
         let (entity, position) = id.split_once('@').unwrap_or((id, ""));
@@ -247,6 +258,7 @@ impl SketchInteractiveTool {
             "copy" => self.recipe.copy = on,
             "arc" => self.recipe.arc = on,
             "self_symmetric" => self.recipe.self_symmetric = on,
+            _ if stage::has_switch(self.kind(), id) => stage::switch(&mut self.recipe, id, on),
             _ => return self.reject(format_args!("expected a switch, got field {id:?}")),
         }
         self.proceed("Option changed")
@@ -296,6 +308,9 @@ impl SketchInteractiveTool {
     }
 
     fn undo_pick(&mut self) -> ToolStepOutcome {
+        if stage::is_staged(self.kind()) {
+            stage::undo_selection_end(&mut self.recipe);
+        }
         let removed = self
             .recipe
             .points
@@ -361,6 +376,13 @@ impl InteractiveTool for SketchInteractiveTool {
         if let (CHAIN, PanelValue::Selection(corners)) = (field_id, &value) {
             return self.continue_chain(corners.clone());
         }
+        // Each next copy starts at the same base point.
+        if let ("points", SketchToolKind::Copy, PanelValue::Selection(points)) =
+            (field_id, self.kind(), &value)
+        {
+            self.recipe.points.clone_from(points);
+            return self.proceed("Base point kept");
+        }
         if !has_panel_field(self, field_id) {
             return self.reject(format_args!(
                 "expected a field of this tool, got {field_id:?}"
@@ -381,6 +403,10 @@ impl InteractiveTool for SketchInteractiveTool {
         if let Some(ended) = self.end_chain() {
             return ended;
         }
+        if stage::takes_geometry(&self.recipe) && !self.recipe.entities.is_empty() {
+            stage::switch(&mut self.recipe, stage::BASE_POINT, true);
+            return self.proceed("Selection ended");
+        }
         if let Some(missing) = self.missing() {
             return self.reject(format_args!("expected {missing}"));
         }
@@ -396,9 +422,6 @@ impl InteractiveTool for SketchInteractiveTool {
 
     fn on_escape(&mut self) -> ToolStepOutcome {
         self.dim_focused = false;
-        if self.kind() == SketchToolKind::Fillet {
-            clear_fillet_anchor();
-        }
         if let Some(ended) = self.end_chain() {
             return ended;
         }
@@ -436,5 +459,6 @@ fn has_panel_field(tool: &SketchInteractiveTool, field_id: &str) -> bool {
     fields_for(tool.kind())
         .iter()
         .any(|field| field.id == field_id)
+        || stage::has_switch(tool.kind(), field_id)
         || panel_has_control(&tool.panel_spec(), field_id)
 }

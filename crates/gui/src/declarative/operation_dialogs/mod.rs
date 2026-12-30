@@ -22,6 +22,7 @@ pub mod pattern_window;
 pub mod place_component;
 pub(crate) mod precise_input;
 pub(crate) mod precise_point;
+pub(crate) mod projects;
 pub mod relationship_window;
 mod rows;
 pub mod section_view;
@@ -126,6 +127,22 @@ impl OperationDialogs {
                 self.sketch_move.set_precise_input(true);
             }
         }
+    }
+
+    /// Close Precise Input, and clear its check box in Move.
+    pub(crate) fn close_precise_input(&self) {
+        self.precise_input.close();
+        self.sketch_move.set_precise_input(false);
+    }
+
+    /// Give the place of the tool panel, which must not cover the small windows of the tool.
+    pub(crate) fn keep_beside(&mut self, ui: &imgui::Ui, panel: Option<[[f32; 2]; 2]>) {
+        self.precise_input.keep_beside(ui, panel);
+    }
+
+    /// Open or close the Material Browser, as the host says.
+    pub(crate) fn show_materials(&mut self, is_open: bool) {
+        self.appearance.show_materials(is_open);
     }
 
     /// The menu of the view was on the screen in the last frame.

@@ -51,7 +51,7 @@ impl<'a> RepresentationRows<'a> {
         let branch = self.branch_with_id(&label, "Model State", false, local);
         self.model_state_branch_menu(states, active, actions);
         let scope = &mut self.ui_state.edit_scope_all;
-        super::model_state_table_dialog::draw_edit_scope_control(self.ui, states, scope);
+        super::model_state_table::draw_edit_scope_control(self.ui, states, scope);
         if let Some(_branch) = branch {
             for member in states.list() {
                 let row = state_row(member, member.id == states.active_id);
@@ -72,7 +72,7 @@ impl<'a> RepresentationRows<'a> {
         self.new_model_state_submenu(states, active_name, actions);
         let free = !self.state.transaction_open;
         if crate::accessibility::menu_item_enabled(self.ui, "Edit Table", free) {
-            self.ui_state.open_model_state_table(states);
+            self.ui_state.table.open(states);
         }
         if self.ui.menu_row("Expand All Children") {
             self.ui_state.model_state_expansion = Some(true);

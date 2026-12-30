@@ -13,6 +13,7 @@ mod dimension_edit_tests;
 mod dimension_measure;
 mod dimension_operands;
 mod doctor;
+mod fillet_memory;
 mod line_inference;
 mod pick_check;
 mod placed_lines;
@@ -43,14 +44,18 @@ mod tool_meta_inspect;
 mod tool_modify;
 mod tool_panel;
 mod tool_place;
+#[cfg(test)]
+mod tool_point_tests;
 mod tool_prompts;
 mod tool_recipe;
 mod tool_request;
+mod tool_rotate;
 mod tool_session;
 mod tool_sizes;
 mod tool_slice;
 mod tool_spline_insert;
 mod tool_steps;
+mod transform_stage;
 mod wire;
 
 pub use constraint_slice::SketchConstraintSlice;
