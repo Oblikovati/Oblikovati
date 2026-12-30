@@ -3,6 +3,7 @@
 
 mod body_check;
 mod bridge_mirror;
+mod cage_edits;
 mod crease;
 mod flatten;
 mod match_edge;
@@ -11,8 +12,7 @@ mod thicken;
 use super::{DesktopRuntime, freeform_specs, shell_actions::body_visibility::VISIBLE};
 use oblikovati_api::wire::{
     FreeformConvertToNurbsArgs, FreeformGetCageArgs, FreeformGetCageResult,
-    METHOD_FREEFORM_CONVERT_TO_NURBS, METHOD_FREEFORM_GET_CAGE, METHOD_FREEFORM_SET_LEVEL,
-    SetFreeformLevelArgs,
+    METHOD_FREEFORM_CONVERT_TO_NURBS, METHOD_FREEFORM_GET_CAGE,
 };
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_foundation::{Diagnostic, Severity, Vec3};
@@ -108,7 +108,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         spec: &PropertyPanelSpec,
     ) -> Result<String, String> {
         match spec.command_id.as_str() {
-            "Freeform.Subdivide" => self.commit_freeform_subdivide(),
+            command if cage_edits::changes_cage(command) => self.commit_cage_edit(spec),
             "Freeform.Crease" => self.commit_freeform_crease(1.0),
             "Freeform.Uncrease" => self.commit_freeform_uncrease(),
             "Freeform.ModifyCrease" => self.commit_freeform_modify_crease(spec),
@@ -149,20 +149,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let diag = Diagnostic::new(Severity::Error, command_id, &reason);
         self.shell.property_panel_mut().push_diagnostic(diag);
         self.status_message = reason;
-    }
-
-    fn commit_freeform_subdivide(&mut self) -> Result<String, String> {
-        let id = self.resolve_freeform_feature_id()?;
-        let cage = self.query_freeform_cage(id)?;
-        let next_level = (cage.level + 1).min(6);
-        let args = SetFreeformLevelArgs {
-            id,
-            level: next_level,
-        };
-        self.change_form(METHOD_FREEFORM_SET_LEVEL, &args)?;
-        Ok(format!(
-            "Subdivided freeform feature {id} to level {next_level}"
-        ))
     }
 
     fn commit_freeform_convert_to_nurbs(&mut self) -> Result<String, String> {
@@ -250,10 +236,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The features with a control cage that the freeform tools can change.
     pub(super) fn freeform_feature_ids(&self) -> Vec<u64> {
         let part = self.workspace.active_document().and_then(|d| d.as_part());
-        let features = part.map(|part| part.document().features().features());
-        let shown = features.into_iter().flatten().filter(|f| !f.suppressed());
-        let cages = shown.filter(|f| f.definition().kind().starts_with("freeform"));
-        cages.map(|f| f.id().0).collect()
+        part.map(|part| part.document().shown_forms())
+            .unwrap_or_default()
     }
 
     pub(super) fn resolve_freeform_feature_id(&self) -> Result<u64, String> {
@@ -267,14 +251,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .active_document()
             .and_then(|d| d.as_part())
             .ok_or_else(|| "Freeform command requires an open Part document".to_owned())?;
-        part.document()
-            .features()
-            .features()
-            .iter()
-            .rev()
-            .find(|f| f.definition().kind().starts_with("freeform"))
-            .map(|f| f.id().0)
-            .ok_or_else(|| "No Freeform feature found in active part".to_owned())
+        let newest = part.document().shown_forms().pop();
+        newest.ok_or_else(|| "No Freeform feature found in active part".to_owned())
     }
 
     pub(super) fn query_freeform_cage(&mut self, id: u64) -> Result<FreeformGetCageResult, String> {
