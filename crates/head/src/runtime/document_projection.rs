@@ -19,10 +19,11 @@ use oblikovati_api::{
         BodyInfo, DocumentUnitsInfo, ListAppearancesResult, ListMaterialsResult,
         ListParametersResult, ListPropertiesResult, ListSketches3DResult, ListSketchesResult,
         METHOD_APPEARANCES_LIST, METHOD_DOCUMENT_GET_SKETCH_SETTINGS, METHOD_DOCUMENTS_GET_UNITS,
-        METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST, METHOD_MODEL_STATES_LIST,
-        METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST, METHOD_SKETCH_LIST,
-        METHOD_SKETCH3_D_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult, ParameterInfo,
-        PartDesignViewsResult, PropertyInfo, SketchInfo, SketchSettingsResult, TransactionHistory,
+        METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST, METHOD_MODEL_SELECTION,
+        METHOD_MODEL_STATES_LIST, METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST,
+        METHOD_SKETCH_LIST, METHOD_SKETCH3_D_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult,
+        ParameterInfo, PartDesignViewsResult, PropertyInfo, SketchInfo, SketchSettingsResult,
+        TransactionHistory,
     },
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, DocumentSketchId};
@@ -98,6 +99,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         });
         projection.key = key;
         self.frame.projection = projection;
+        let selected = self.query(METHOD_MODEL_SELECTION, &mut issues);
+        self.follow_api_selection(selected.unwrap_or_default());
         self.refresh_component_properties();
         self.refresh_dimension_properties();
         self.follow_document_items();
