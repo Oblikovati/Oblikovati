@@ -12,7 +12,11 @@ use crate::{
 use oblikovati_api::types::SKETCH3_D_ENTITY_EQUATION_CURVE;
 
 /// Places along the curve, away from its end points and from its middle, where the steps click.
-const BODY_PARTS: [f64; 8] = [0.05, 0.1, 0.2, 0.3, 0.7, 0.8, 0.9, 0.95];
+const BODY_PARTS: [f64; 6] = [0.1, 0.2, 0.3, 0.7, 0.8, 0.9];
+
+/// Places along a line. A menu can cover most of a line, thus these go nearer to its ends. The
+/// mark of a selected end point covers the outer places of the short equation curve.
+const LINE_PARTS: [f64; 8] = [0.05, 0.1, 0.2, 0.3, 0.7, 0.8, 0.9, 0.95];
 
 /// The two ends of the equation curve, in centimeters. The curve of the scenarios is straight.
 ///
@@ -44,19 +48,22 @@ fn between([start, end]: [Space; 2], part: f64) -> Space {
 /// `body::has_selection_color(world, true)`
 pub(super) fn has_selection_color(world: &mut BddWorld, chosen: bool) {
     let ends = ends(world);
-    colors_fit(world, ends, chosen);
+    colors_fit(world, ends, &BODY_PARTS, chosen);
 }
 
-fn colors_fit(world: &mut BddWorld, line: [Space; 2], chosen: bool) {
-    for at in free_places(world, line) {
+fn colors_fit(world: &mut BddWorld, line: [Space; 2], parts: &[f64], chosen: bool) {
+    for at in free_places(world, line, parts) {
         pixel_has_selection_color(world, at, chosen);
     }
 }
 
 /// The places of the line that no menu and no cue covers.
-fn free_places(world: &BddWorld, line: [Space; 2]) -> Vec<[i16; 2]> {
-    let places = BODY_PARTS.map(|part| pixel_of(world, between(line, part)));
-    let free = places.into_iter().filter(|at| !menu_covers(world, *at));
+fn free_places(world: &BddWorld, line: [Space; 2], parts: &[f64]) -> Vec<[i16; 2]> {
+    let places = parts
+        .iter()
+        .map(|part| pixel_of(world, between(line, *part)));
+    let places: Vec<[i16; 2]> = places.collect();
+    let free = places.iter().copied().filter(|at| !menu_covers(world, *at));
     let free: Vec<[i16; 2]> = free.collect();
     assert!(
         !free.is_empty(),
@@ -75,7 +82,7 @@ pub(in crate::steps::sketch3d) fn line_has_selection_color(
     line: [Space; 2],
     chosen: bool,
 ) {
-    colors_fit(world, line, chosen);
+    colors_fit(world, line, &LINE_PARTS, chosen);
 }
 
 /// Each visible place of the line from `start` to `end`, in centimeters, is green.
@@ -83,7 +90,7 @@ pub(in crate::steps::sketch3d) fn line_has_selection_color(
 /// # Example
 /// `body::line_is_green(world, [[0.0; 3], [4.0, 0.0, 0.0]])`
 pub(in crate::steps::sketch3d) fn line_is_green(world: &mut BddWorld, line: [Space; 2]) {
-    for at in free_places(world, line) {
+    for at in free_places(world, line, &LINE_PARTS) {
         pixel_is_green(world, at);
     }
 }
