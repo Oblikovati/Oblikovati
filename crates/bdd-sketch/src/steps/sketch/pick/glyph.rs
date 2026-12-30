@@ -36,6 +36,26 @@ pub(in crate::steps::sketch) fn right_click_glyph(
         .expect("right-click constraint glyph");
 }
 
+/// Right-click the visible glyph `label` that is nearest to `near`.
+///
+/// # Example
+/// `pick::right_click_glyph_near(world, "Vertical constraint", line_tool::middle(world, 1))`
+pub(in crate::steps::sketch) fn right_click_glyph_near(
+    world: &mut BddWorld,
+    label: &str,
+    near: Target,
+) {
+    let anchor = locate(world, near);
+    let pos = wait_for(GLYPH_TIME, || {
+        let nodes = world.query_widgets().ok()?;
+        let same = |node: &&A11yNode| node.role == "button" && node.name == label;
+        nearest_center(nodes.iter().filter(same), Some(anchor))
+    });
+    let pos = pos.unwrap_or_else(|| panic!("glyph {label:?} near {near:?}: expected on screen"));
+    save_pos(world, LAST_GLYPH, pos);
+    world.right_click_at(pos).expect("right-click the glyph");
+}
+
 /// Click the last clicked constraint glyph again, or the top Parallel glyph if none was recorded.
 ///
 /// # Example

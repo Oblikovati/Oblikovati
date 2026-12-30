@@ -26,6 +26,23 @@ impl Sketch2D {
             },
         )
     }
+    /// Keep the difference of two radii; the side is inward when the offset is the smaller circle.
+    /// Example: `sketch.add_circle_offset(id, [source, offset], parameter)?`.
+    pub fn add_circle_offset(
+        &mut self,
+        id: SketchConstraintId,
+        [source, offset]: [SketchEntityId; 2],
+        parameter: u64,
+    ) -> Result<(), SketchError> {
+        let inward = self.circle(offset)?.radius < self.circle(source)?.radius;
+        let relation = PlanarConstraint::CircleOffset {
+            source,
+            offset,
+            parameter,
+            inward,
+        };
+        self.add_constraint(id, relation)
+    }
     fn offset_seed_side(
         &self,
         id: SketchConstraintId,

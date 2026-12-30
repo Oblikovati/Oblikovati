@@ -131,6 +131,9 @@ fn two_mixed_operands(
             point_line: ids,
             linear_diameter: request.linear_diameter,
         }),
+        (Shape::Circle, Shape::Circle) if *kind == DIM_CONSTRAINT_OFFSET => {
+            seeded(CircleOffset { circles: ids })
+        }
         (Shape::Line, s) if s.is_circular() && *kind == DIM_CONSTRAINT_TANGENT_DISTANCE => {
             tangent_distance_creation(ids, request)
         }

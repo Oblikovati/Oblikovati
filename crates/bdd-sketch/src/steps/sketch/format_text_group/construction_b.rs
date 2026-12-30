@@ -9,7 +9,6 @@ use super::super::{
 use super::construction_a::CONSTRUCTION;
 use super::{curve_format, ops};
 use crate::steps::expect;
-use crate::steps::sketch::relation_checks;
 use crate::steps::sketch::{
     measure_tool,
     pick::{self, Side, Target},
@@ -220,14 +219,14 @@ fn select_top_edge(world: &mut BddWorld) {
 
 #[when("the user clicks Construction in the Sketch ribbon's Format panel")]
 fn click_ribbon_format_construction(world: &mut BddWorld) {
-    ops::set_format_mode(world, Some(true), None, None);
+    curve_format::convert_selected(world);
 }
 
 #[then("the top edge displays a broken construction pattern")]
 #[then("the edge remains visible with a broken construction pattern")]
 #[then("the edge remains in construction format")]
 fn top_edge_is_construction(world: &mut BddWorld) {
-    curve_format::line_is_broken(world, 0, true);
+    curve_format::top_line_is_broken(world);
 }
 
 #[when("the user clicks the top edge's Parallel constraint glyph without a modifier")]
@@ -242,5 +241,8 @@ fn parallel_constraint_only_selected(world: &mut BddWorld) {
 
 #[then("both parallel edges are highlighted")]
 fn both_parallel_edges_highlighted(world: &mut BddWorld) {
-    relation_checks::edges_are_green(world, [Side::Top, Side::Bottom]);
+    // A selected relation gives its lines the color of the selection, and only hover is green.
+    for side in [Side::Top, Side::Bottom] {
+        pick::target_has_selection_color(world, Target::Edge(side), true);
+    }
 }

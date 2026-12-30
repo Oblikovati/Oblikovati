@@ -2,7 +2,6 @@
 //! Shared black-box wire RPC and OS input helpers for 2D Sketch slots and modify steps.
 
 use crate::world::BddWorld;
-use oblikovati_api::wire::{OffsetSketchArgs, SketchArgs, SketchRectangleArgs};
 
 pub(super) use super::super::shared::*;
 pub(super) use super::super::shared_asserts::{active_sketch_entities, entity_points_cm};
@@ -62,53 +61,4 @@ pub(super) fn first_circle_point(world: &BddWorld, radians: f64) -> [f64; 2] {
         center[0] + circle.radius * radians.cos(),
         center[1] + circle.radius * radians.sin(),
     ]
-}
-
-pub(super) fn seed_rectangle(world: &mut BddWorld, width: &str, height: &str) -> i64 {
-    let sid = ensure_active_sketch(world);
-    let reply = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .rectangle(&SketchRectangleArgs {
-            sketch_index: sid,
-            width: width.into(),
-            height: height.into(),
-        })
-        .expect("sketch.rectangle");
-    world.sketch.entity_count += 4;
-    reply.profiles
-}
-
-pub(super) fn offset_active(world: &mut BddWorld, distance: &str) {
-    let sid = ensure_active_sketch(world);
-    let entity = first_offsettable_or_seed_line(world, sid);
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .offset(&OffsetSketchArgs {
-            sketch_index: sid,
-            entity,
-            distance: distance.into(),
-            ..Default::default()
-        })
-        .expect("sketch.offset");
-}
-
-fn first_offsettable_or_seed_line(world: &mut BddWorld, sid: i64) -> u64 {
-    let list = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .entities(&SketchArgs { sketch_index: sid })
-        .expect("sketch.entities");
-    let found = list
-        .entities
-        .as_deref()
-        .into_iter()
-        .flatten()
-        .find(|e| matches!(e.kind.as_str(), "line" | "circle" | "arc"))
-        .map(|e| e.id);
-    found.unwrap_or_else(|| seed_line(world, [0.0, 0.0], [10.0, 0.0]))
 }

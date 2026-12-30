@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The choices in the menu of the active Line command and of an active sketch pattern command.
+//! The choices in the menu of the active Line, sketch pattern, and Offset commands.
 
 /// One choice; example: `GuiLineChoice::Close` draws a segment to the first corner of the chain.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,4 +20,16 @@ pub enum GuiPatternMenuChoice {
     Finish,
     /// Close the menu and go on with the command.
     Continue,
+}
+
+/// One choice in the menu of the active Offset command; example: `GuiOffsetChoice::LoopSelect`
+/// changes the switch for full loops.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiOffsetChoice {
+    /// End the selection of the source curves.
+    Continue,
+    /// One click takes the full connected chain, or only one curve.
+    LoopSelect,
+    /// The result keeps its distance from the source, or is free.
+    ConstrainOffset,
 }

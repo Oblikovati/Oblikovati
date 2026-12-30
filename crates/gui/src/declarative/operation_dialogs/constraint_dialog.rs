@@ -7,6 +7,7 @@ use oblikovati_command_core::{ApplicationPrompt, PromptFrequency};
 use oblikovati_foundation::DocumentSketchId;
 
 const TITLE: &str = "Create Constraint";
+const TIP_TITLE: &str = "Tip";
 const BLOCK_TITLE: &str = "Create Block Failure";
 const CUT_EDGES_TITLE: &str = "Project Cut Edges";
 const POLYGON_TITLE: &str = "Create Polygon";
@@ -43,6 +44,8 @@ impl GuiNoticedDimension {
 pub enum GuiConstraintDialogKind {
     FixedOrReference,
     AlreadyExists,
+    /// The user fixes geometry again: nothing is wrong, thus this is only a tip.
+    AlreadyFixed,
     OverConstrained,
     /// The document setting asks the user about a dimension that over-constrains the sketch.
     OverConstrainedDimension(GuiNoticedDimension),
@@ -65,6 +68,7 @@ impl GuiConstraintDialogKind {
         match self {
             Self::OverConstrainedDimension(size) | Self::DimensionExists(size) => size.title(),
             Self::DimensionStaysDriven => STYLE_TITLE,
+            Self::AlreadyFixed => TIP_TITLE,
             Self::BlockNameUsed => BLOCK_TITLE,
             Self::NoCutEdges(_) => CUT_EDGES_TITLE,
             Self::TooFewPolygonSides | Self::TooManyPolygonSides => POLYGON_TITLE,
@@ -80,7 +84,7 @@ impl GuiConstraintDialogKind {
                 "Adding this dimension will over-constrain the sketch.",
                 "Click Accept to create a Driven Dimension.",
             ],
-            Self::AlreadyExists => &["Sketch constraint already exists"],
+            Self::AlreadyExists | Self::AlreadyFixed => &["Sketch constraint already exists"],
             Self::DimensionExists(_) => &["Sketch dimension already exists"],
             Self::DimensionStaysDriven => &[],
             Self::FailedToCreate => &["Failed to create constraint"],
@@ -96,6 +100,7 @@ impl GuiConstraintDialogKind {
             K::FixedOrReference => "Fixed or reference geometry cannot take more constraints.",
             K::OverConstrained => "Remove a conflicting constraint before applying this one.",
             K::OverConstrainedDimension(_) => "Accept places a driven dimension; Cancel aborts.",
+            K::AlreadyFixed => "The selected geometry already stays in its place.",
             K::AlreadyExists => "The selected geometry already has this constraint applied.",
             K::DimensionExists(_) => "The selected geometry already has this dimension applied.",
             K::DimensionStaysDriven => "Relax a conflicting constraint to make it driving.",
@@ -314,7 +319,7 @@ fn prompt_for_dialog(kind: GuiConstraintDialogKind) -> Option<ApplicationPrompt>
         | GuiConstraintDialogKind::NoCutEdges(_)
         | GuiConstraintDialogKind::TooFewPolygonSides
         | GuiConstraintDialogKind::TooManyPolygonSides => None,
-        GuiConstraintDialogKind::AlreadyExists => {
+        GuiConstraintDialogKind::AlreadyExists | GuiConstraintDialogKind::AlreadyFixed => {
             Some(ApplicationPrompt::DuplicateSketchConstraint)
         }
         GuiConstraintDialogKind::OverConstrained => Some(ApplicationPrompt::OverConstrainedSketch),

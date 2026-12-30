@@ -31,7 +31,8 @@ const ON_INDICATOR: f64 = 0.3;
 pub(super) fn oval(world: &BddWorld) -> Oval {
     let rows = active_sketch_entities(world);
     let count = rows.iter().filter(|row| row.kind == "ellipse").count();
-    assert_eq!(count, 1, "ellipses in the fixture");
+    // An offset makes a second ellipse; the one of the fixture stays the first.
+    assert!(count > 0, "ellipses in the fixture: expected one, got none");
     let fixture = world.sketch.kv.get(ellipse_draw::FIXTURE);
     match fixture.map(String::as_str) {
         Some("rotated-measured") => ellipse_draw::ROTATED,
@@ -49,7 +50,7 @@ pub(in crate::steps::sketch) fn ready(world: &mut BddWorld) {
     expect::selected(world, 0);
 }
 
-fn on_curve(world: &BddWorld) -> Target {
+pub(in crate::steps::sketch) fn on_curve(world: &BddWorld) -> Target {
     ellipse_draw::on_curve_at(world, oval(world), ON_CURVE)
 }
 

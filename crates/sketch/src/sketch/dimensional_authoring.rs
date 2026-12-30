@@ -59,6 +59,10 @@ pub enum SeededDimensionOperands {
         point_line: [SketchEntityId; 2],
         linear_diameter: bool,
     },
+    /// The difference of the radii of two circles with one center: the source, then its offset.
+    CircleOffset {
+        circles: [SketchEntityId; 2],
+    },
     TangentDistance {
         line_curve: [SketchEntityId; 2],
         options: TangentDistanceOptions,
@@ -161,6 +165,7 @@ impl SeededDimensionOperands {
             Self::ThreePointAngle([v, a, b]) => {
                 geometry.add_three_point_angle(id, v, [a, b], parameter)
             }
+            Self::CircleOffset { circles } => geometry.add_circle_offset(id, circles, parameter),
             _ => append_offset_or_tangent(self, geometry, id, parameter),
         }
     }

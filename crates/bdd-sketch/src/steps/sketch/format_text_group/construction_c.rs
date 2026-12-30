@@ -10,7 +10,7 @@ use super::super::{
 use super::construction_a::CONSTRUCTION;
 use super::{curve_format, ops};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{assertions, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -27,6 +27,7 @@ fn top_edge_is_only_selected(world: &mut BddWorld) {
 #[then("the rectangle remains in place")]
 #[then("the rectangle and dimension remain in place")]
 fn rectangle_remains_in_place(world: &mut BddWorld) {
+    trace::is_unchanged(world);
     assertions::assert_sketch_kind(world, "line", 4);
 }
 
@@ -34,7 +35,7 @@ fn rectangle_remains_in_place(world: &mut BddWorld) {
 fn select_top_edge_and_apply_construction(world: &mut BddWorld) {
     pick::click(world, Target::Edge(Side::Top));
     expect::selected(world, 1);
-    ops::set_format_mode(world, Some(true), None, None);
+    curve_format::convert_selected(world);
 }
 
 #[when("the user right-clicks the top edge's Parallel constraint glyph")]

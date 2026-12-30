@@ -152,7 +152,7 @@ impl SketchToolSlice {
     /// # Example
     /// ```
     /// use oblikovati_sketch::{SketchToolKind, SketchToolSlice};
-    /// assert!(SketchToolSlice::new(SketchToolKind::Offset).uses_contract());
+    /// assert!(SketchToolSlice::new(SketchToolKind::Mirror).uses_contract());
     /// assert!(!SketchToolSlice::new(SketchToolKind::Line).uses_contract());
     /// ```
     pub fn uses_contract(&self) -> bool {

@@ -20,6 +20,7 @@ mod mirror_tool;
 mod offset_a;
 mod offset_b;
 mod offset_c;
+mod offset_tool;
 mod slot_arc_a;
 mod slot_arc_b;
 mod slot_arc_c;

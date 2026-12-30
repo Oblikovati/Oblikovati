@@ -181,8 +181,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut fields = self.size_fields().into_iter();
         let has_size = typed || fields.any(|field| field.optional && !field.value.is_empty());
         let cursor = self.sketch_cursor();
-        let takes_cursor =
-            has_size && !self.waits_for_rotation_angle() && !self.sketch_picks("points").is_empty();
+        let has_start = self.offset_waits_for_position() || !self.sketch_picks("points").is_empty();
+        let takes_cursor = has_size && !self.waits_for_rotation_angle() && has_start;
         match cursor.filter(|_| takes_cursor) {
             Some(cursor) => self.give_sketch_click(cursor),
             None => self.finish_sketch_tool(typed),
@@ -246,8 +246,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Escape first removes the size that the user types. The next Escape ends the tool.
     pub(super) fn clear_typed_size(&mut self) -> bool {
-        let has_text = !self.frame.sketch_input.typing.typed.is_empty();
-        if !has_text || self.active_sketch_tool().is_none() {
+        let typing = &self.frame.sketch_input.typing;
+        // Enter did not accept this text, thus it is not a size in work: Escape ends Offset at once.
+        let was_refused = self.offset_is_active() && typing.replaces && typing.refused.is_some();
+        if typing.typed.is_empty() || was_refused || self.active_sketch_tool().is_none() {
             return false;
         }
         let Some(field) = self.typed_field().filter(|field| field.optional) else {
