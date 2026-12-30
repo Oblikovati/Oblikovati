@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `region-properties` (#4306).
 
-use super::ops;
+use super::{ops, region_tool};
 use crate::steps::expect;
 use crate::steps::sketch::trace;
 use crate::steps::sketch::view_colors;
@@ -72,7 +72,8 @@ fn given_create_top_face_sketch_and_project(world: &mut BddWorld) {
 
 #[when("the user open Region Properties without selecting a region")]
 fn when_open_region_properties_no_selection(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.RegionProperties");
+    region_tool::open(world);
+    region_tool::lists(world, 0);
 }
 
 #[when("the user opens Region Properties and clicks inside the projected rectangle")]
@@ -82,8 +83,8 @@ fn when_open_region_properties_click_projected_rect(world: &mut BddWorld) {
 
 #[then("Sketch Loop1 is listed and the rectangular region is highlighted")]
 fn then_loop1_listed_and_highlighted(world: &mut BddWorld) {
-    expect::text_shown(world, &["Sketch Loop1"]);
-    view_colors::region_is_shaded(world, true);
+    region_tool::lists(world, 1);
+    region_tool::clicked_is_shaded(world, true);
 }
 
 #[then("Calculate is enabled")]
@@ -93,7 +94,7 @@ fn then_calculate_enabled(world: &mut BddWorld) {
 
 #[when("the user clicks Calculate")]
 fn when_clicks_calculate(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.ProjectGeometry");
+    region_tool::calculate(world);
 }
 
 #[then("the report displays an area of 1200 square millimetres and a perimeter of 140 millimetres")]
@@ -103,8 +104,7 @@ fn then_report_1200_and_140(world: &mut BddWorld) {
 
 #[then("the dialog closes and the sketch returns to Ready")]
 fn then_dialog_closes_ready(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
-    expect::status(world, &["Ready"]);
+    region_tool::is_closed(world);
 }
 
 #[then("the projected contours remain visible")]

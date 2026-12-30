@@ -3,8 +3,11 @@
 //! The menu of the right mouse button in the open sketch, and the Sketch Options panel (#4308).
 
 use super::{
-    DesktopRuntime, document_settings::unchanged_actions, marking_menu::OpenMenu,
-    shell_actions::sketch_spline_menu::SPLINE_INSERT, sketch_polygon::POLYGON,
+    DesktopRuntime,
+    document_settings::unchanged_actions,
+    marking_menu::OpenMenu,
+    shell_actions::sketch_spline_menu::{SPLINE_INSERT, region_properties_row},
+    sketch_polygon::POLYGON,
     spline_notice::draws_spline,
 };
 use oblikovati_api::types::{SKETCH_ENVIRONMENT, SketchSettings};
@@ -175,7 +178,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn sketch_menu_rows(&self) -> Vec<GuiViewportMenuRow> {
         let mut rows: Vec<_> = self.repeat_row().into_iter().collect();
         rows.extend(self.select_other_group());
-        rows.extend(self.sketch_item_rows());
+        rows.extend(self.item_or_region_rows());
         rows.extend(self.driven_row());
         rows.extend(self.properties_row());
         rows.extend(self.display_group());
@@ -190,6 +193,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         ));
         rows.push(row("Finish 2D Sketch", GuiShellAction::FinishSketch));
         rows
+    }
+
+    /// The menu of a spline has the row of Region Properties in its own group.
+    fn item_or_region_rows(&self) -> Vec<GuiViewportMenuRow> {
+        let item = self.sketch_item_rows();
+        let measure = item.is_empty().then(region_properties_row);
+        item.into_iter().chain(measure).collect()
     }
 
     fn append_sketch_visibility_rows(&self, rows: &mut Vec<GuiViewportMenuRow>) {

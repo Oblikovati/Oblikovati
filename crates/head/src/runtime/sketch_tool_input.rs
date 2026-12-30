@@ -12,6 +12,7 @@ use super::{
     sketch_chamfer::{CHAMFER_DIMENSIONS, CHAMFER_METHOD},
     sketch_equation::{EQUATION_FORM, EQUATION_SYSTEM, EQUATION_WARNING},
     sketch_polygon::POLYGON_MODE,
+    sketch_region_panel::{REGION_PROPERTIES, RegionSelection},
     sketch_typed_sizes::SizeTyping,
 };
 use oblikovati_api::wire::CommandLineResult;
@@ -31,18 +32,10 @@ const OWN_RADIUS: &str = "equal";
 const KEPT_SWITCHES: [&str; 4] = [OWN_RADIUS, CHAMFER_DIMENSIONS, "dimensions", "constraints"];
 const KEPT_CHOICES: [&str; 4] = [POLYGON_MODE, CHAMFER_METHOD, EQUATION_FORM, EQUATION_SYSTEM];
 /// These commands change nothing; their result is a text that the user must see.
-const REPORT_COMMANDS: [&str; 2] = ["Sketch.Doctor", "Sketch.RegionProperties"];
+const REPORT_COMMANDS: [&str; 2] = ["Sketch.Doctor", REGION_PROPERTIES];
 
 /// The sketch, and the document state in which its plane was resolved.
 type PlaneKey = (DocumentId, DocumentSketchId, u64);
-
-/// Selected closed 2D region in the active `Sketch.RegionProperties` panel (#4430).
-#[derive(Clone, Debug)]
-pub(super) struct RegionLoopSelection {
-    pub(super) label: String,
-    pub(super) pending_report: String,
-    pub(super) calculated_report: Option<String>,
-}
 
 #[derive(Default)]
 pub(super) struct SketchToolInput {
@@ -71,8 +64,7 @@ pub(super) struct SketchToolInput {
     pub(super) autoproject_disabled: bool,
     /// The circle command that the user started last.
     pub(super) circle_tool: Option<GuiSketchTool>,
-    /// Selected closed region loop for `Sketch.RegionProperties`.
-    pub(super) region_loop: Option<RegionLoopSelection>,
+    pub(super) regions: RegionSelection,
     pub(super) made_dimensions: MadeDimensions,
 }
 
@@ -115,7 +107,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// A relation mark is drawn on the model, thus it does not take a click from a tool.
     fn widget_covers(&self, position: [i32; 2]) -> bool {
-        let region_pick = self.active_sketch_tool().as_deref() == Some("Sketch.RegionProperties");
+        let region_pick = self.active_sketch_tool().as_deref() == Some(REGION_PROPERTIES);
         let is_mark = |bounds| {
             let mut marks = self.frame.marks.shown.iter();
             marks.any(|mark| (region_pick || !mark.dimension) && mark.bounds == bounds)
@@ -229,7 +221,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(command) = self.active_sketch_tool() else {
             return;
         };
-        if command == "Sketch.RegionProperties" {
+        if command == REGION_PROPERTIES {
             self.pick_region_loop_at(point, radius);
             return;
         }
@@ -245,19 +237,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.stops_sketch_step(command, pick)
     }
 
-    fn pick_region_loop_at(&mut self, point: [f64; 2], radius: f64) {
-        if let Some(report) = self.workspace.pick_sketch_region_report(point, radius) {
-            self.frame.sketch_input.region_loop = Some(RegionLoopSelection {
-                label: "Sketch Loop1".into(),
-                pending_report: report,
-                calculated_report: None,
-            });
-            self.show_sketch_tool_panel();
-        }
-    }
-
     pub(super) fn press_sketch_tool_button(&mut self, field_id: &str, value: &PanelValue) -> bool {
-        if self.switch_transform_option(field_id, value) {
+        if self.switch_transform_option(field_id, value) || self.use_region_field(field_id, value) {
             return true;
         }
         if !matches!(value, PanelValue::Toggle(true)) {
@@ -269,20 +250,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 true
             }
             (EQUATION_WARNING, _) => self.show_equation_error(),
-            ("calculate", Some("Sketch.RegionProperties")) => self.calculate_region_loop(),
             ("remove", Some(AUTO_DIMENSION)) => self.remove_made_dimensions(),
             _ => false,
         }
-    }
-
-    fn calculate_region_loop(&mut self) -> bool {
-        if let Some(loop_sel) = self.frame.sketch_input.region_loop.as_mut() {
-            let report = loop_sel.pending_report.clone();
-            loop_sel.calculated_report = Some(report.clone());
-            self.show_sketch_tool_panel();
-            self.status_message = report;
-        }
-        true
     }
 
     fn pick_active_sketch_tool(&mut self, command: &str, point: [f64; 2], radius: f64) {
@@ -404,8 +374,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .repl()
             .active_tool()
             .map(|tool| tool.prompt().to_owned());
-        if self.active_sketch_tool().as_deref() != Some("Sketch.RegionProperties") {
-            self.frame.sketch_input.region_loop = None;
+        if self.active_sketch_tool().as_deref() != Some(REGION_PROPERTIES) {
+            self.frame.sketch_input.regions = RegionSelection::default();
         }
         let Some((mut spec, prompt)) = self.active_tool_panel_spec().zip(prompt) else {
             self.shell.close_property_panel();
