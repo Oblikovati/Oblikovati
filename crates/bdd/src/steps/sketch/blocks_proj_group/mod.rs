@@ -11,6 +11,7 @@ mod block_props_p3;
 mod block_props_p4;
 mod block_props_p5;
 mod block_props_p6;
+mod block_tool;
 mod create_block_p1;
 mod create_block_p2;
 mod create_block_p3;
