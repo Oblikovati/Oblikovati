@@ -4,7 +4,7 @@
 mod bend_part;
 mod bridge_multibody_hole;
 mod chamfer_bridge;
-mod chamfer_core;
+pub(super) mod chamfer_core;
 mod chamfer_partial;
 mod combine_core;
 mod combine_ops;
@@ -13,7 +13,7 @@ mod direct_edit_ops;
 mod draft_core;
 mod draft_priority;
 mod draft_rod;
-mod fillet_core;
+pub(super) mod fillet_core;
 mod fillet_dish;
 mod fillet_modes;
 mod fillet_piston;

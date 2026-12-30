@@ -15,12 +15,12 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
-pub(super) const COMMAND: &str = "Modify.Fillet";
-pub(super) const TITLE: &str = "Fillet";
+pub(in crate::steps::part) const COMMAND: &str = "Modify.Fillet";
+pub(in crate::steps::part) const TITLE: &str = "Fillet";
 /// The camera of a new view sees the upper front edge of a block; Y is up.
-pub(super) const UPPER_FRONT: [f64; 3] = [0.0, 1.0, 1.0];
+pub(in crate::steps::part) const UPPER_FRONT: [f64; 3] = [0.0, 1.0, 1.0];
 
-pub(super) fn pick_front_edge(world: &mut BddWorld) {
+pub(in crate::steps::part) fn pick_front_edge(world: &mut BddWorld) {
     let edge = solid_pick::edge_toward(world, 0, UPPER_FRONT);
     panel::pick_edge_chain(world, "Edges", &edge);
 }
