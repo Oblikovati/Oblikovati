@@ -36,6 +36,7 @@ mod sketch_selection;
 pub(in crate::runtime) mod sketch_spline_menu;
 pub(in crate::runtime) mod sketch_text;
 pub(in crate::runtime) mod spatial_delete;
+mod spatial_dimensions;
 pub(in crate::runtime) mod spatial_edit;
 mod spatial_mark_menu;
 pub(in crate::runtime) mod spatial_marks;

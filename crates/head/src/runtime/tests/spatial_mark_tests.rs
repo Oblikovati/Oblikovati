@@ -121,6 +121,91 @@ fn a_click_on_a_mark_selects_it_and_outlines_its_curves() {
     assert_eq!(rt.selected_spatial_mark(), None);
 }
 
+/// The first line of the 3D sketch with a length of 30 mm.
+fn runtime_with_a_length() -> (Runtime, u64) {
+    let mut rt = runtime_with_relations();
+    let sketch = json!({"sketchIndex": 0});
+    let entities = call_wire(&mut rt, METHOD_SKETCH3_D_ENTITIES, sketch);
+    let entities = entities["entities"].as_array().expect("entities").clone();
+    let line = entities.iter().find(|it| it["kind"] == "line");
+    let length = json!({"sketchIndex": 0, "kind": "lineLength",
+        "entities": [line.expect("line")["id"]], "expression": "30 mm"});
+    call_wire(&mut rt, METHOD_SKETCH3_D_ADD_DIMENSION, length);
+    frame(&mut rt);
+    let labels = rt.build_frame_commands().dimension_labels;
+    let [label] = labels.as_slice() else {
+        panic!("expected one label, got {labels:?}");
+    };
+    assert_eq!(label.text, "30");
+    (rt, label.edit.as_ref().expect("click target").constraint)
+}
+
+#[test]
+fn a_click_on_the_text_of_a_3d_dimension_selects_its_label() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, length) = runtime_with_a_length();
+    let marks = rt.frame.marks.shown.iter();
+    let text = marks.copied().find(|mark| mark.dimension).expect("text");
+    let [left, top, right, bottom] = text.bounds;
+    let middle = [(left + right) / 2.0, (top + bottom) / 2.0].map(|side| side as i32);
+    let picked = rt.select_in_spatial_sketch(middle, ClickMode::Replace);
+    assert_eq!(picked, Ok(true));
+    assert_eq!(
+        rt.selected_model_items(),
+        [format!("occurrence:dim:{length}")]
+    );
+    let commands = rt.build_frame_commands();
+    let selected: Vec<_> = commands.selected_sketch_dimensions.iter().collect();
+    assert_eq!((selected.len(), selected[0].1), (1, length));
+    let cue = commands.sketch_pick_cue.expect("cue");
+    assert_eq!(cue.candidates[0], "1. Constraint");
+}
+
+#[test]
+fn an_extension_line_comes_after_the_point_and_the_curve_where_it_starts() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, length) = runtime_with_a_length();
+    let at = rt.view_pixel([3.0, -1.0, 0.0]).expect("pixel");
+    let picked = rt.select_in_spatial_sketch(at, ClickMode::Replace);
+    assert_eq!(picked, Ok(true));
+    let cue = rt.build_frame_commands().sketch_pick_cue.expect("cue");
+    let expected = [
+        "1. Point (3D Sketch1)",
+        "2. Curve (3D Sketch1)",
+        "3. Constraint",
+    ];
+    assert_eq!(cue.candidates, expected);
+    let choose = GuiShellAction::SketchPickCue(GuiPickCueChoice::Choose(2));
+    rt.run_action(&choose).expect("choose");
+    assert_eq!(
+        rt.selected_model_items(),
+        [format!("occurrence:dim:{length}")]
+    );
+}
+
+#[test]
+fn a_coincident_relation_outlines_its_point_and_not_its_curve() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_relations();
+    let sketch = json!({"sketchIndex": 0});
+    let rows = call_wire(&mut rt, METHOD_SKETCH3_D_ENTITIES, sketch);
+    let rows = rows["entities"].as_array().expect("entities").clone();
+    let of_kind = |kind: &str| -> Vec<_> {
+        let rows = rows.iter().filter(|row| row["kind"] == kind);
+        rows.map(|row| row["id"].clone()).collect()
+    };
+    let (ends, lines) = (of_kind("point"), of_kind("line"));
+    let point = json!({"sketchIndex": 0, "kind": "coincident", "entities": [ends[0], lines[1]]});
+    call_wire(&mut rt, METHOD_SKETCH3_D_ADD_CONSTRAINT, point);
+    act(&mut rt, GuiShellAction::SetSketchConstraintMarks(true));
+    frame(&mut rt);
+    let glyphs = rt.build_frame_commands().constraint_glyphs;
+    let mark = glyphs.iter().find(|glyph| glyph.text == "C").expect("mark");
+    rt.choose_spatial_mark(mark.constraint.0);
+    let outlined = rt.items_of_spatial_mark();
+    assert_eq!(outlined, Some(vec![format!("point:{}", ends[0])]));
+}
+
 #[test]
 fn an_empty_sketch_has_no_item_to_choose() {
     let _lease = crate::test_context::acquire();

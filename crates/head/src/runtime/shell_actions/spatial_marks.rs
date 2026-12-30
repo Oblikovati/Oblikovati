@@ -194,6 +194,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Vec<u64> {
         self.follow_spatial_marks();
         let marks = self.marks_at(position).into_iter();
+        let marks = marks.filter(|mark| !mark.dimension);
         let mut found: Vec<u64> = marks.map(|mark| mark.constraint).collect();
         let shown = self.sketch_relation_glyphs().into_iter();
         let shown: BTreeSet<u64> = shown.map(|glyph| glyph.constraint.0).collect();
@@ -221,10 +222,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let marks = &self.frame.spatial_marks;
         let rows = self.spatial_relation_rows();
         let rows = rows.filter(|(id, _)| marks.has_focus(*id));
-        let items: BTreeSet<u64> = rows.flat_map(|(_, items)| items).copied().collect();
-        let curves = items.into_iter().filter(|id| self.is_spatial_curve(*id));
-        let curves: Vec<String> = curves.map(|id| format!("entity:{id}")).collect();
-        (!curves.is_empty()).then_some(curves)
+        let items: BTreeSet<String> = rows.flat_map(|(_, items)| self.outlined(items)).collect();
+        (!items.is_empty()).then(|| items.into_iter().collect())
+    }
+
+    /// The point of a relation tells its place, thus the curve of the relation stays plain.
+    fn outlined(&self, related: &[u64]) -> Vec<String> {
+        let points = related.iter().filter(|id| self.is_spatial_point(**id));
+        let points: Vec<String> = points.map(|id| format!("point:{id}")).collect();
+        if !points.is_empty() {
+            return points;
+        }
+        let curves = related.iter().filter(|id| self.is_spatial_curve(**id));
+        curves.map(|id| format!("entity:{id}")).collect()
+    }
+
+    fn is_spatial_point(&self, id: u64) -> bool {
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        let sketches = part.map(|part| part.document().sketches().spatial_sketches());
+        let mut points = sketches.into_iter().flatten().flat_map(|it| it.points());
+        points.any(|point| point.id.0 == id)
     }
 
     fn is_spatial_curve(&self, id: u64) -> bool {

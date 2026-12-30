@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of the context menu for the relations of the open 3D sketch (#4431).
 
-use super::spatial_delete::DELETE_IN_SPATIAL_SKETCH;
+use super::{spatial_delete::DELETE_IN_SPATIAL_SKETCH, spatial_dimensions::SPATIAL_DIMENSION};
 use crate::runtime::{DesktopRuntime, surface_shading::CURVATURE_COMB};
 use oblikovati_command_core::SketchAnnotation;
 use oblikovati_gui::{GuiDimensionAction, GuiPickCueChoice, GuiShellAction, GuiViewportMenuRow};
@@ -147,7 +147,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn special_selection_rows(&self) -> Option<Vec<GuiViewportMenuRow>> {
-        if self.selected_spatial_id("occurrence:dim:").is_some() {
+        if self.selected_spatial_id(SPATIAL_DIMENSION).is_some() {
             let props = GuiShellAction::Dimension(GuiDimensionAction::OpenProperties);
             return Some(vec![row("Dimension Properties", props), delete_row()]);
         }
