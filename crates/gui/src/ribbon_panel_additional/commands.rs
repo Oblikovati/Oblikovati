@@ -405,7 +405,10 @@ mod tests {
         let entries = additional_icon_entries(RibbonPanel::Visibility).unwrap();
         assert!(entries.iter().all(|it| additional_action(it.0).is_some()));
         assert_eq!(entry_count(RibbonPanel::Visibility), Some(entries.len()));
-        assert!(super::super::available(RibbonTab::View, RibbonPanel::Visibility));
+        assert!(super::super::available(
+            RibbonTab::View,
+            RibbonPanel::Visibility
+        ));
     }
     /// The additional commands of the sketch panel "Create" were an empty window (#4429).
     #[test]
