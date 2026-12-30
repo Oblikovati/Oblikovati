@@ -5,11 +5,14 @@ use super::{
     line_residual::unit_direction,
     residual::{PlanarEquation, point},
 };
-use oblikovati_api::types::{SPLINE_FIT_CHORD, SPLINE_FIT_SMOOTH, SPLINE_FIT_SWEET};
+use control_end::ControlEnd;
+use oblikovati_api::types::{SPLINE_FIT_SMOOTH, SPLINE_FIT_SWEET};
 use oblikovati_solve::{
     ad::{DualNumber, DualVector},
     residual::ResidualError,
 };
+
+mod control_end;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SmoothSplineSpacing {
@@ -31,13 +34,14 @@ pub(super) enum SmoothCurveKind {
         at_end: bool,
         spacing: SmoothSplineSpacing,
     },
+    Control(ControlEnd),
 }
 
 impl SmoothCurveKind {
     pub(super) fn width(self) -> usize {
         match self {
             Self::Line { .. } => 4,
-            Self::Arc { .. } | Self::Spline { .. } => 6,
+            Self::Arc { .. } | Self::Spline { .. } | Self::Control(_) => 6,
         }
     }
 }
@@ -300,8 +304,15 @@ fn curve_kind(
             counter_clockwise: arc.counter_clockwise,
         });
     }
-    let spacing = spline_spacing(sketch.spline(id)?.kind());
-    Ok(SmoothCurveKind::Spline { at_end, spacing })
+    Ok(spline_end_kind(sketch.spline(id)?, at_end))
+}
+
+fn spline_end_kind(spline: &super::SketchSpline2D, at_end: bool) -> SmoothCurveKind {
+    if spline.kind() == SketchSplineKind::Control {
+        return SmoothCurveKind::Control(ControlEnd::of_polygon(spline.points().len(), at_end));
+    }
+    let spacing = spline_spacing(spline.kind());
+    SmoothCurveKind::Spline { at_end, spacing }
 }
 
 fn spline_spacing(kind: SketchSplineKind) -> SmoothSplineSpacing {
@@ -312,11 +323,7 @@ fn spline_spacing(kind: SketchSplineKind) -> SmoothSplineSpacing {
         SketchSplineKind::Fit {
             method: SPLINE_FIT_SWEET,
         } => SmoothSplineSpacing::Uniform,
-        SketchSplineKind::Fit {
-            method: SPLINE_FIT_CHORD,
-        }
-        | SketchSplineKind::Control
-        | SketchSplineKind::Fit { .. } => SmoothSplineSpacing::Chord,
+        SketchSplineKind::Control | SketchSplineKind::Fit { .. } => SmoothSplineSpacing::Chord,
     }
 }
 
@@ -350,6 +357,7 @@ fn curve_kinematics(
         SmoothCurveKind::Spline { at_end, spacing } => {
             spline_kinematics(vars, at_end, spacing, arriving)
         }
+        SmoothCurveKind::Control(end) => end.kinematics(vars, arriving),
     }
 }
 
