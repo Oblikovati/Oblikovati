@@ -64,7 +64,7 @@ fn without_relax_mode_the_relations_stop_the_drag() {
     assert!(
         bench
             .workspace
-            .drag_sketch_entities(&[end], [2.0, 0.0])
+            .drag_sketch_entities(&[end], ([2.0, 0.0], 0.05))
             .is_err()
     );
     is_at(&mut bench, [5.0, 1.0]);
@@ -74,7 +74,9 @@ fn without_relax_mode_the_relations_stop_the_drag() {
 fn a_drag_gives_the_dimension_its_new_value_in_one_undo_step() {
     let (mut bench, end) = line_with_size("40 mm");
     relax(&mut bench, SKETCH_RELAX_HORIZONTAL, true);
-    let changes = bench.workspace.drag_sketch_entities(&[end], [2.0, 0.0]);
+    let changes = bench
+        .workspace
+        .drag_sketch_entities(&[end], ([2.0, 0.0], 0.05));
     let changes = changes.expect("drag");
     assert_eq!(changes.dimensions.map(|rows| rows.len()), Some(1));
     assert_eq!(changes.geometric.map(|rows| rows.len()), Some(0));
@@ -87,12 +89,16 @@ fn a_drag_gives_the_dimension_its_new_value_in_one_undo_step() {
 fn a_drag_removes_only_the_selected_relation_that_stops_it() {
     let (mut bench, end) = line_with_size("40 mm");
     relax(&mut bench, SKETCH_RELAX_VERTICAL, true);
-    let _ = bench.workspace.drag_sketch_entities(&[end], [0.0, 3.0]);
+    let _ = bench
+        .workspace
+        .drag_sketch_entities(&[end], ([0.0, 3.0], 0.05));
     assert_eq!(relations(&mut bench), ["horizontal", "fix"]);
     is_at(&mut bench, [5.0, 1.0]);
     let types = SKETCH_RELAX_HORIZONTAL.0 | SKETCH_RELAX_FIX.0;
     relax(&mut bench, SketchRelaxTypes(types), true);
-    let changes = bench.workspace.drag_sketch_entities(&[end], [0.0, 3.0]);
+    let changes = bench
+        .workspace
+        .drag_sketch_entities(&[end], ([0.0, 3.0], 0.05));
     assert_eq!(
         changes.expect("drag").geometric.map(|rows| rows.len()),
         Some(1)
@@ -116,14 +122,89 @@ fn a_dimension_with_an_equation_stays_until_the_option_is_off() {
     assert!(
         bench
             .workspace
-            .drag_sketch_entities(&[end], [2.0, 0.0])
+            .drag_sketch_entities(&[end], ([2.0, 0.0], 0.05))
             .is_err()
     );
     is_at(&mut bench, [5.0, 1.0]);
     relax(&mut bench, SKETCH_RELAX_HORIZONTAL, false);
     bench
         .workspace
-        .drag_sketch_entities(&[end], [2.0, 0.0])
+        .drag_sketch_entities(&[end], ([2.0, 0.0], 0.05))
         .expect("drag");
     is_at(&mut bench, [7.0, 1.0]);
+}
+
+/// `sketch/constraint-glyph-hover`: the edges have Parallel marks, and the outline stays a
+/// rectangle when the user drags a corner.
+#[test]
+fn a_drawn_rectangle_stays_a_rectangle_in_a_drag() {
+    let mut bench = SketchBench::open();
+    for line in ["RECTANGLE", "10,10", "50,40"] {
+        bench.type_line(line);
+    }
+    let kinds = relations(&mut bench);
+    let count = |kind: &str| kinds.iter().filter(|found| *found == kind).count();
+    let found = ["horizontal", "perpendicular", "parallel"].map(count);
+    assert_eq!(found, [1, 1, 2], "{kinds:?}");
+    bench.change_settings(json!({"enableRelaxMode": true}));
+    let corner = point_at(&bench, [5.0, 4.0]);
+    let moved = bench
+        .workspace
+        .drag_sketch_entities(&[corner], ([2.0, 1.0], 0.05))
+        .expect("drag");
+    assert_eq!(moved.geometric.map(|rows| rows.len()), Some(0));
+    assert_eq!(point_at(&bench, [7.0, 5.0]), corner);
+    for line in bench.of_kind("line") {
+        let ends = &line["points"];
+        let size = |axis: usize| {
+            let along = |end: usize| ends[end][axis].as_f64().expect("coordinate");
+            (along(1) - along(0)).abs()
+        };
+        let [short, long] = [size(0).min(size(1)), size(0).max(size(1))];
+        assert!(short < 1e-6 && long > 1.0, "{line}");
+    }
+}
+
+fn point_at(bench: &SketchBench, at: [f64; 2]) -> u64 {
+    let near = bench.workspace.sketch_entities_near(at, 1e-3);
+    let point = near.iter().find(|(_, kind)| kind.0 == "point");
+    point
+        .unwrap_or_else(|| panic!("expected a point at {at:?}, got {near:?}"))
+        .0
+}
+
+/// The origin of the sketch stays also when Relax Mode can remove Fix.
+#[test]
+fn a_drag_does_not_free_the_origin() {
+    let mut bench = SketchBench::open();
+    bench.change_settings(json!({"enableRelaxMode": true}));
+    relax(&mut bench, SKETCH_RELAX_FIX, true);
+    let before = bench.of_kind("point");
+    let origin = before[0]["id"].as_u64().expect("identity");
+    let _ = bench
+        .workspace
+        .drag_sketch_entities(&[origin], ([2.0, 1.0], 0.05));
+    assert_eq!(bench.of_kind("point"), before);
+}
+
+/// A pointer is on a complete pixel, thus it is not exactly level with the line.
+#[test]
+fn a_drag_that_is_almost_level_keeps_horizontal() {
+    let (mut bench, end) = line_with_size("40 mm");
+    bench.change_settings(json!({"enableRelaxMode": true}));
+    let by = [2.012_345_678_9, 0.013_7];
+    let changes = bench.workspace.drag_sketch_entities(&[end], (by, 0.05));
+    assert_eq!(
+        changes.expect("drag").geometric.map(|rows| rows.len()),
+        Some(0)
+    );
+    assert_eq!(relations(&mut bench), ["horizontal", "fix"]);
+    let changes = bench
+        .workspace
+        .drag_sketch_entities(&[end], ([0.012_345, 3.0], 0.05));
+    assert_eq!(
+        changes.expect("drag").geometric.map(|rows| rows.len()),
+        Some(1)
+    );
+    assert_eq!(relations(&mut bench), ["fix"]);
 }

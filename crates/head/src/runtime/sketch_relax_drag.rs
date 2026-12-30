@@ -10,8 +10,8 @@ use oblikovati_command_core::SketchOverlaySampler;
 use oblikovati_workspace::DocumentFiles;
 use std::sync::Arc;
 
-/// The held entities, and their displacement in centimeters.
-type HeldGeometry = (Vec<u64>, [f64; 2]);
+/// The held entities, and their displacement with the size of the pointer in centimeters.
+type HeldGeometry = (Vec<u64>, ([f64; 2], f64));
 
 /// The pointer is far enough from the press for a drag.
 pub(super) fn is_drag(press: [i32; 2], position: [i32; 2]) -> bool {
@@ -28,9 +28,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let entities = self.workspace.selected_sketch_entities();
         let (from, _) = self.sketch_position(press).ok()?;
-        let (to, _) = self.sketch_position(position).ok()?;
+        let (to, reach) = self.sketch_position(position).ok()?;
         let by = [to[0] - from[0], to[1] - from[1]];
-        (!entities.is_empty()).then_some((entities, by))
+        (!entities.is_empty()).then_some((entities, (by, reach)))
     }
 
     /// The strokes of the held geometry at the pointer.

@@ -27,6 +27,8 @@ pub(super) struct MoveRelaxation {
     geometric: SketchMoveGeometricPolicy,
     /// The relations that Relax Mode can remove. A request can remove each relation.
     relaxed: Option<SketchRelaxTypes>,
+    /// A point nearer than this to its target, in centimeters, is there.
+    pub(super) reach: f64,
 }
 
 impl MoveRelaxation {
@@ -36,11 +38,13 @@ impl MoveRelaxation {
             dimensions: args.dimension_policy.clone(),
             geometric: args.geometric_policy.clone(),
             relaxed: None,
+            reach: REACHED_CM,
         }
     }
 
-    /// Relax Mode of the document decides. Without it, each relation stays.
-    pub(super) fn of_settings(settings: &SketchSettings) -> Self {
+    /// Relax Mode of the document decides. Without it, each relation stays. `reach` is the size of
+    /// the pointer, because the user cannot put it exactly on a direction that a relation permits.
+    pub(super) fn of_settings(settings: &SketchSettings, reach: f64) -> Self {
         let is_on = settings.enable_relax_mode;
         let dimensions = match settings.keep_dimensions_with_equation_in_relax_mode {
             _ if !is_on => SKETCH_MOVE_DIMENSION_NEVER,
@@ -52,6 +56,7 @@ impl MoveRelaxation {
             dimensions,
             geometric: geometric[usize::from(is_on)].clone(),
             relaxed: Some(SketchApplicationOptions::relaxed_types(settings)),
+            reach: reach.max(REACHED_CM),
         }
     }
 
@@ -97,6 +102,7 @@ pub(super) struct DragEvalContext<'a> {
     pub(super) anchors: &'a [SketchPoint2D],
     pub(super) targets: &'a [SketchPoint2D],
     pub(super) method: &'a str,
+    pub(super) reach: f64,
 }
 
 impl DragEvalContext<'_> {
@@ -110,14 +116,31 @@ impl DragEvalContext<'_> {
 
     /// The nearest place that the relations permit is also a certified result. Only a drag that
     /// brings each point to its target does not need the policies (#4430).
+    /// A point that did not move is not at the pointer, although the pointer is larger than the drag.
     fn reaches_targets(&self, moved: &Sketch2D) -> bool {
+        self.are_within(moved, REACHED_CM)
+            || self.are_within(moved, self.reach) && self.moves(moved)
+    }
+
+    fn are_within(&self, moved: &Sketch2D, reach: f64) -> bool {
         self.targets.iter().all(|target| {
-            moved.point(target.id).is_ok_and(|point| {
-                let away = [0, 1].map(|axis| point.position[axis] - target.position[axis]);
-                away[0].hypot(away[1]) <= REACHED_CM
-            })
+            moved
+                .point(target.id)
+                .is_ok_and(|point| distance(point.position, target.position) <= reach)
         })
     }
+
+    fn moves(&self, moved: &Sketch2D) -> bool {
+        self.targets.iter().any(|target| {
+            let place = |sketch: &Sketch2D| sketch.point(target.id).ok().map(|at| at.position);
+            let ends = place(self.geom).zip(place(moved));
+            ends.is_some_and(|(from, to)| distance(from, to) > REACHED_CM)
+        })
+    }
+}
+
+fn distance(from: [f64; 2], to: [f64; 2]) -> f64 {
+    (to[0] - from[0]).hypot(to[1] - from[1])
 }
 
 /// A point nearer than this to its target, in centimeters, is there.
@@ -208,19 +231,36 @@ fn build_dimension_relaxation(
     candidates: &[(usize, u64, u64)],
     dim_policy: &SketchMoveDimensionPolicy,
 ) -> Result<PlannedMoveRelaxation, Error> {
-    let seeded = ctx
-        .geom
-        .with_point_positions_from(free_candidate)
-        .map_err(|e| Error(e.to_string()))?;
+    let seeded = ctx.geom.with_point_positions_from(free_candidate);
+    let seeded = seeded.map_err(|e| Error(e.to_string()))?;
     let approval = dim_policy.0 == SKETCH_MOVE_DIMENSION_PROMPT.0;
     let (params, updates, changes) =
         compute_dimension_updates(ctx.doc, &seeded, candidates, approval)?;
-    let cert = run_certified_drag(&params, &seeded, ctx.anchors, ctx.targets, ctx.method)?;
-    let mut plan = unmodified_relaxation(cert);
-    plan.requires_dim_approval = approval && !changes.is_empty();
-    plan.parameter_updates = updates;
-    plan.dimension_changes = changes;
-    Ok(plan)
+    let targets = targets_at_sizes(ctx, &params, &seeded)?;
+    let cert = run_certified_drag(&params, &seeded, ctx.anchors, &targets, ctx.method)?;
+    Ok(PlannedMoveRelaxation {
+        requires_dim_approval: approval && !changes.is_empty(),
+        parameter_updates: updates,
+        dimension_changes: changes,
+        ..unmodified_relaxation(cert)
+    })
+}
+
+/// The places of the dragged points at the written dimension values. An expression has six decimals,
+/// thus no solution of a fully constrained sketch is exactly at the pointer (#4430).
+fn targets_at_sizes(
+    ctx: &DragEvalContext<'_>,
+    params: &oblikovati_parameters::ParameterCollection<u64>,
+    seeded: &Sketch2D,
+) -> Result<Vec<SketchPoint2D>, Error> {
+    let solved =
+        seeded.solve_with_grounded_points(params, ctx.anchors, Default::default(), || false);
+    let solved = solved.map_err(|cause| Error(cause.to_string()))?;
+    let points = ctx.targets.iter();
+    let points = points.map(|target| solved.candidate().point(target.id).cloned());
+    points
+        .collect::<Result<_, _>>()
+        .map_err(|cause| Error(cause.to_string()))
 }
 
 pub(super) type DimensionUpdateSet = (
@@ -375,7 +415,12 @@ fn removable_relations(
         return Vec::new();
     }
     let mut relations = ctx.geom.geometric_constraints_touching(target_ids);
-    relations.retain(|(_, _, kind, _)| rules.can_remove(kind));
+    // The origin of a sketch is a grounded point. Fix grounds a line, and gives a different relation
+    // to a point, thus a drag can free those but not the origin.
+    let is_origin = |kind: &str, on: &[u64]| kind == GEO_CONSTRAINT_GROUND.0 && on.len() == 1;
+    relations.retain(|(_, _, kind, on)| {
+        rules.can_remove(kind) && !(rules.relaxed.is_some() && is_origin(kind, on))
+    });
     relations
 }
 

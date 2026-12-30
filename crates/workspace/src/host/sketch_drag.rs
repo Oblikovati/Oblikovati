@@ -170,6 +170,7 @@ fn certify_move_of(
         anchors: &collect_projected_anchors(placed),
         targets: &build_drag_targets(placed.geometry(), method, entities, vector)?,
         method,
+        reach: rules.reach,
     };
     certify_move_with_policies(&ctx, rules)
 }
@@ -178,9 +179,9 @@ fn certify_move_of(
 pub(crate) fn plan_pointer_drag(
     ws: &WorkspaceState,
     args: &PlanSketchMoveArgs,
-    settings: &SketchSettings,
+    (settings, reach): (&SketchSettings, f64),
 ) -> Result<PendingSketchMovePlan, Error> {
-    certify_move_plan(ws, args, &MoveRelaxation::of_settings(settings))
+    certify_move_plan(ws, args, &MoveRelaxation::of_settings(settings, reach))
 }
 
 /// Put a planned drag into the document as one step of Undo.

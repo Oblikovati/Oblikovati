@@ -38,21 +38,22 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
-    /// Move entities of the open sketch by `by` centimeters as one step of Undo. The result has the
-    /// dimensions that changed and the relations that are gone.
+    /// Move entities of the open sketch by `by` centimeters as one step of Undo. A place at most
+    /// `reach` centimeters from there is sufficient. The result has the dimensions that changed and
+    /// the relations that are gone.
     ///
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    /// assert!(ws.drag_sketch_entities(&[1], [1.0, 0.0]).is_err());
+    /// assert!(ws.drag_sketch_entities(&[1], ([1.0, 0.0], 0.1)).is_err());
     /// ```
     pub fn drag_sketch_entities(
         &mut self,
         entities: &[u64],
-        by: [f64; 2],
+        (by, reach): ([f64; 2], f64),
     ) -> Result<PlanSketchMoveResult, WorkspaceError> {
-        let plan = self.plan_sketch_drag(entities, by)?;
+        let plan = self.plan_sketch_drag(entities, (by, reach))?;
         if !plan.changed {
             return Err(WorkspaceError::Invalid(format!(
                 "drag of sketch entities {entities:?}: expected geometry that can move; see Relax Mode in Constraint Settings"
@@ -74,15 +75,15 @@ impl<F: DocumentFiles> Workspace<F> {
     /// use oblikovati_command_core::SketchRenderPlane;
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// let ws = Workspace::new(MemoryDocumentFiles::default());
-    /// assert!(ws.preview_sketch_drag(&[1], [1.0, 0.0], SketchRenderPlane::XY).is_none());
+    /// assert!(ws.preview_sketch_drag(&[1], ([1.0, 0.0], 0.1), SketchRenderPlane::XY).is_none());
     /// ```
     pub fn preview_sketch_drag(
         &self,
         entities: &[u64],
-        by: [f64; 2],
+        (by, reach): ([f64; 2], f64),
         plane: SketchRenderPlane,
     ) -> Option<Arc<dyn SketchOverlaySampler>> {
-        let plan = self.plan_sketch_drag(entities, by).ok()?;
+        let plan = self.plan_sketch_drag(entities, (by, reach)).ok()?;
         let (before, sketch, session, parameters) = self.preview_click_context()?;
         let mut shown = curves_that_moved(before, &plan.certified);
         shown.extend(entities);
@@ -98,7 +99,7 @@ impl<F: DocumentFiles> Workspace<F> {
     fn plan_sketch_drag(
         &self,
         entities: &[u64],
-        by: [f64; 2],
+        (by, reach): ([f64; 2], f64),
     ) -> Result<PendingSketchMovePlan, WorkspaceError> {
         let document = self.active_sketch_document()?;
         let sketch = edited_sketch(&self.state, document)?;
@@ -111,7 +112,7 @@ impl<F: DocumentFiles> Workspace<F> {
             ..Default::default()
         };
         let settings = self.state.sketch_settings_of(document);
-        plan_pointer_drag(&self.state, &request, &settings).map_err(refused)
+        plan_pointer_drag(&self.state, &request, (&settings, reach)).map_err(refused)
     }
 }
 
