@@ -11,14 +11,20 @@ use std::{process::Command, time::Duration};
 ///
 /// Fails with the last probe diagnostic when no external window gains focus before `timeout`.
 pub(crate) fn wait_for_external_window_focus(timeout: Duration) -> Result<String, String> {
+    wait_for_external_title(timeout, focused_window_title)
+}
+
+/// The wait with a given probe, thus a test does not depend on the windows of its computer (#4430).
+fn wait_for_external_title(
+    timeout: Duration,
+    probe: impl Fn() -> Result<String, String>,
+) -> Result<String, String> {
     let mut last = String::from("no foreground-window probe completed");
-    crate::wait::wait_for(timeout, || {
-        match focused_window_title().and_then(require_external) {
-            Ok(title) => Some(title),
-            Err(err) => {
-                last = err;
-                None
-            }
+    crate::wait::wait_for(timeout, || match probe().and_then(require_external) {
+        Ok(title) => Some(title),
+        Err(err) => {
+            last = err;
+            None
         }
     })
     .ok_or_else(|| {
@@ -217,10 +223,12 @@ mod tests {
 
     #[test]
     fn wait_fails_closed_with_a_diagnostic_when_nothing_qualifies() {
-        let err = wait_for_external_window_focus(Duration::ZERO).unwrap_err();
+        let own_window = || Ok("Oblikovati - asm.oad".to_owned());
+        let err = wait_for_external_title(Duration::ZERO, own_window).unwrap_err();
         assert!(
             err.contains("expected an external file browser window"),
             "{err}"
         );
+        assert!(err.contains("asm.oad"), "{err}");
     }
 }
