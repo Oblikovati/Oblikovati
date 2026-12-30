@@ -1,37 +1,34 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box step bindings for two axis constraints, arc/axis, and ellipse/arc/axis in `sketch3d/shared-tool-lifecycle` (#4303).
 
+use super::aim::{self, Aim};
 use super::state::{
     BLANK_PART_FIXTURE, add_arc_3d, add_constraint_3d, assert_menu_has,
-    create_planar_sketch_with_shape, open_fixture, right_click_viewport_offset, setup_two_segments,
-    start_3d_sketch, toggle_constraints_key,
+    create_planar_sketch_with_shape, open_fixture, setup_two_segments, start_3d_sketch,
+    toggle_constraints_key,
 };
 use crate::steps::expect;
 use crate::steps::sketch3d::assertions::{
     assert_no_glyph_selected, assert_sketch3d_constraints, assert_sketch3d_entities,
 };
-use crate::{
-    steps::sketch3d::shared_live::{
-        active_sketch3d_index, add_line_3d, click_viewport_offset, sketch3d_entities,
-    },
-    world::BddWorld,
-};
+use crate::steps::sketch3d::marks;
+use crate::steps::sketch3d::shared_live::{active_sketch3d_index, add_line_3d, sketch3d_entities};
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::{
-    types::{GEO3_D_PARALLEL_TO_X_AXIS, GEO3_D_PARALLEL_TO_Z_AXIS},
-    wire::Sketch3DArgs,
-};
+use oblikovati_api::types::{GEO3_D_PARALLEL_TO_X_AXIS, GEO3_D_PARALLEL_TO_Z_AXIS};
+use oblikovati_api::wire::Sketch3DArgs;
 
-fn target_offset(name: &str) -> (i16, i16) {
+/// A place on the planar ellipse with radii of 3 cm and 1.5 cm, away from the axes.
+const PLANAR_ELLIPSE: Aim = Aim::Planar([-2.4, -0.9]);
+
+fn target_of(world: &BddWorld, name: &str) -> Aim {
     match name {
-        "Parallel to X axis"
-        | "axis relation"
-        | "axis-constraint glyph"
-        | "spatial axis constraint" => (-20, 15),
-        "Parallel to Z axis" => (20, 15),
-        "arc" | "arc body" | "spatial arc" => (0, -25),
-        "planar ellipse" => (40, 0),
-        "planar ellipse center" => (40, -10),
+        "Parallel to X axis" => aim::axis_mark(world, "X"),
+        "Parallel to Z axis" => aim::axis_mark(world, "Z"),
+        "axis relation" | "axis-constraint glyph" | "spatial axis constraint" => Aim::Mark(0),
+        "arc" | "arc body" | "spatial arc" => Aim::Arc,
+        "planar ellipse" => PLANAR_ELLIPSE,
+        "planar ellipse center" => Aim::Planar([0.0, 0.0]),
         other => panic!("unknown selection target {other:?}"),
     }
 }
@@ -79,8 +76,9 @@ fn given_one_line_parallel_x(world: &mut BddWorld) {
 
 #[given("the Parallel to X axis relation is selected")]
 fn given_parallel_x_selected(world: &mut BddWorld) {
-    let (dx, dy) = target_offset("Parallel to X axis");
-    click_viewport_offset(world, dx, dy);
+    let mark = aim::axis_mark(world, "X");
+    aim::click(world, mark);
+    aim::is_selected(world, mark);
 }
 
 #[then("the relation's highlighted reference line is no longer shown")]
@@ -146,7 +144,7 @@ fn given_2d_ellipse_and_3d_z_line(world: &mut BddWorld) {
     open_fixture(world, BLANK_PART_FIXTURE);
     create_planar_sketch_with_shape(world, "ellipse");
     let sid = start_3d_sketch(world, "3D Sketch1");
-    let line = add_line_3d(world, sid, [0.0, 0.0, 0.0], [0.0, 0.0, 4.0], false);
+    let line = add_line_3d(world, sid, [5.0, 0.0, 0.0], [5.0, 0.0, 4.0], false);
     add_constraint_3d(world, sid, &GEO3_D_PARALLEL_TO_Z_AXIS.0, vec![line]);
     toggle_constraints_key(world, true);
 }
@@ -167,12 +165,8 @@ fn given_2d_ellipse_and_3d_z_line(world: &mut BddWorld) {
     regex = r"^the user clicks the body of the (spatial arc|planar ellipse) without a modifier$"
 )]
 fn click_named_target(world: &mut BddWorld, target: String) {
-    if matches!(target.as_str(), "arc" | "arc body" | "spatial arc") {
-        crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(world, "arc", 0);
-        return;
-    }
-    let (dx, dy) = target_offset(&target);
-    click_viewport_offset(world, dx, dy);
+    let aim = target_of(world, &target);
+    aim::click(world, aim);
 }
 
 #[when(
@@ -182,12 +176,8 @@ fn click_named_target(world: &mut BddWorld, target: String) {
     regex = r"^the user right-clicks the (arc body|axis-constraint glyph|spatial axis constraint|planar ellipse center)$"
 )]
 fn when_rclick_named_target(world: &mut BddWorld, target: String) {
-    if matches!(target.as_str(), "arc" | "arc body" | "spatial arc") {
-        crate::steps::sketch3d::constraint_ops::aim_and_right_click_nth_entity(world, "arc", 0);
-        return;
-    }
-    let (dx, dy) = target_offset(&target);
-    right_click_viewport_offset(world, dx, dy);
+    let aim = target_of(world, &target);
+    aim::right_click(world, aim);
 }
 
 #[then(
@@ -201,30 +191,43 @@ fn when_rclick_named_target(world: &mut BddWorld, target: String) {
 )]
 #[then(regex = r"^the (axis relation|arc) retains its selection highlight$")]
 fn then_target_sole_selected(world: &mut BddWorld, target: String) {
-    assert!(!target.is_empty());
-    expect::selected(world, 1);
+    let aim = target_of(world, &target);
+    aim::is_selected(world, aim);
 }
 
 #[then(
     regex = r"^the (planar ellipse|spatial arc|planar ellipse center|spatial axis constraint) is no longer selected$"
 )]
 fn then_target_no_longer_selected(world: &mut BddWorld, target: String) {
-    assert!(!target.is_empty());
-    expect::selected(world, 0);
+    let aim = target_of(world, &target);
+    if let Aim::Mark(index) = aim {
+        let glyph = &marks::glyphs(world)[index];
+        assert!(
+            !glyph.checked,
+            "{target}: expected no selection, got {glyph:?}"
+        );
+        return;
+    }
+    aim::has_selection_color(world, aim, false);
 }
 
 #[then(regex = r"^the (arc body|axis-constraint glyph) is prehighlighted under the pointer$")]
 fn then_target_prehighlighted(world: &mut BddWorld, target: String) {
-    assert!(!target.is_empty());
-    expect::selected(world, 1);
-    assert_sketch3d_entities(world, 1);
+    let aim = match target.as_str() {
+        "arc body" => Aim::Arc,
+        _ => Aim::Segment(0),
+    };
+    aim::is_green(world, aim);
 }
 
 #[then("the first relation's line and reference line retain their selection highlight")]
+fn first_relation_stays_selected(world: &mut BddWorld) {
+    aim::relation_is_selected(world, 0, Aim::Segment(0));
+}
+
 #[then("the second relation's line and reference line appear in the hover color under the pointer")]
-fn then_relation_highlight_state(world: &mut BddWorld) {
-    expect::selected(world, 1);
-    assert_sketch3d_constraints(world, 2);
+fn line_of_second_relation_is_green(world: &mut BddWorld) {
+    aim::is_green(world, Aim::Segment(1));
 }
 
 #[then(

@@ -177,5 +177,8 @@ fn cancel_and_escape(world: &mut BddWorld) {
 
 #[then("both lines remain in place")]
 fn both_lines_remain_in_place(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::assertions::assert_sketch3d_kind(world, "line", 2);
+    }
     assertions::assert_sketch_kind(world, "line", 1);
 }

@@ -4,7 +4,7 @@
 use crate::{
     steps::{
         camera_view::{ScreenCamera, Space},
-        sketch::{menu_covers, pixel_has_selection_color},
+        sketch::{menu_covers, pixel_has_selection_color, pixel_is_green},
         sketch3d::arc::live::entities,
     },
     world::BddWorld,
@@ -48,6 +48,13 @@ pub(super) fn has_selection_color(world: &mut BddWorld, chosen: bool) {
 }
 
 fn colors_fit(world: &mut BddWorld, line: [Space; 2], chosen: bool) {
+    for at in free_places(world, line) {
+        pixel_has_selection_color(world, at, chosen);
+    }
+}
+
+/// The places of the line that no menu and no cue covers.
+fn free_places(world: &BddWorld, line: [Space; 2]) -> Vec<[i16; 2]> {
     let places = BODY_PARTS.map(|part| pixel_of(world, between(line, part)));
     let free = places.into_iter().filter(|at| !menu_covers(world, *at));
     let free: Vec<[i16; 2]> = free.collect();
@@ -55,18 +62,30 @@ fn colors_fit(world: &mut BddWorld, line: [Space; 2], chosen: bool) {
         !free.is_empty(),
         "curve: a menu or a cue covers all of {places:?}"
     );
-    for at in free {
-        pixel_has_selection_color(world, at, chosen);
-    }
+    free
 }
 
 /// Each visible place of the line from `start` to `end`, in centimeters, has the color of the
-/// selection.
+/// selection (`chosen` = true), or none has it.
 ///
 /// # Example
-/// `body::line_has_selection_color(world, [[0.0; 3], [4.0, 0.0, 0.0]])`
-pub(super) fn line_has_selection_color(world: &mut BddWorld, line: [Space; 2]) {
-    colors_fit(world, line, true);
+/// `body::line_has_selection_color(world, [[0.0; 3], [4.0, 0.0, 0.0]], true)`
+pub(in crate::steps::sketch3d) fn line_has_selection_color(
+    world: &mut BddWorld,
+    line: [Space; 2],
+    chosen: bool,
+) {
+    colors_fit(world, line, chosen);
+}
+
+/// Each visible place of the line from `start` to `end`, in centimeters, is green.
+///
+/// # Example
+/// `body::line_is_green(world, [[0.0; 3], [4.0, 0.0, 0.0]])`
+pub(in crate::steps::sketch3d) fn line_is_green(world: &mut BddWorld, line: [Space; 2]) {
+    for at in free_places(world, line) {
+        pixel_is_green(world, at);
+    }
 }
 
 /// The pixel of a place in the model, in centimeters, for a click in the present view.

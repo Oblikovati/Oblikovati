@@ -1,0 +1,318 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The places of the items of a 3D sketch in one oblique view, for clicks and color checks (#4431).
+//!
+//! The view shows a line along each axis as a line. A view along an axis shows it as a point.
+
+use crate::steps::camera_view::Space;
+use crate::steps::expect;
+use crate::steps::sketch::{annotation, pixel_has_selection_color, pixel_is_green};
+use crate::steps::sketch3d::click_target::nth_entity_click_target;
+use crate::steps::sketch3d::constraint_ops::set_camera_view;
+use crate::steps::sketch3d::equation_curve::body::{self, pixel_of};
+use crate::steps::sketch3d::marks;
+use crate::steps::sketch3d::shared_live::{
+    CHANGE_TIME, active_sketch3d_index, sketch3d_entities, viewport_offset,
+};
+use crate::wait::wait_for;
+use crate::world::BddWorld;
+use oblikovati_api::wire::SketchArgs;
+
+const TARGET: Space = [1.0, 1.0, 1.0];
+/// So near that the menu of a click covers only a part of a line.
+const EYE: Space = [5.0, -6.5, 8.0];
+/// A pixel below the items of each scenario, away from the panels.
+const EMPTY: [i16; 2] = [300, 200];
+/// The distance from the eye to the crossing, in centimeters.
+const SIGHT: f64 = 25.0;
+/// The text of the length dimension that the scenarios add.
+const LENGTH: &str = "30";
+/// The text of the dimension of the planar rectangle.
+const PLANAR_LENGTH: &str = "40";
+/// The part of the way from the text to the end of the dimension line.
+const BESIDE_TEXT: f64 = 0.7;
+
+/// An item that a scenario points at.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Aim {
+    /// The middle of a line of the 3D sketch, in the order of creation.
+    Segment(usize),
+    /// The point where the second line starts on the first line.
+    Joint,
+    Arc,
+    ArcCenter,
+    Spline,
+    /// The newest point of the 3D sketch.
+    Point,
+    /// The text of the length dimension.
+    Length,
+    /// The dimension line, away from the text.
+    LengthLine,
+    /// The extension line at the start of the first line.
+    LengthExtension,
+    /// The mark of a relation, in the order of the relations.
+    Mark(usize),
+    /// A place in the visible 2D sketch, in centimeters.
+    Planar([f64; 2]),
+    PlanarLength,
+    Empty,
+}
+
+/// Click `aim` with the left button.
+///
+/// # Example
+/// `aim::click(world, Aim::Segment(0))`
+pub(super) fn click(world: &mut BddWorld, aim: Aim) {
+    let at = place(world, aim);
+    let clicked = world.click_at(at);
+    clicked.unwrap_or_else(|cause| panic!("click {aim:?} at {at:?}: {cause}"));
+}
+
+/// Click `aim` with the right button.
+///
+/// # Example
+/// `aim::right_click(world, Aim::Empty)`
+pub(super) fn right_click(world: &mut BddWorld, aim: Aim) {
+    let at = place(world, aim);
+    let clicked = world.right_click_at(at);
+    clicked.unwrap_or_else(|cause| panic!("right-click {aim:?} at {at:?}: {cause}"));
+}
+
+/// The user selects `aim` and opens the menu of the selection in the empty view.
+///
+/// # Example
+/// `aim::click_and_open_menu(world, Aim::Point)`
+pub(super) fn click_and_open_menu(world: &mut BddWorld, aim: Aim) {
+    click(world, aim);
+    right_click(world, Aim::Empty);
+}
+
+/// `aim` is the only selected item. The model selection does not count a relation: its mark
+/// tells the state.
+///
+/// # Example
+/// `aim::is_selected(world, Aim::Mark(0))`
+pub(super) fn is_selected(world: &mut BddWorld, aim: Aim) {
+    let Aim::Mark(index) = aim else {
+        expect::selected(world, 1);
+        return has_selection_color(world, aim, true);
+    };
+    // The window can show no mark in the frame that opens a menu.
+    marks::place(world, index);
+    let wanted: Vec<bool> = (0..marks::glyphs(world).len())
+        .map(|other| other == index)
+        .collect();
+    marks::selection_is(world, &wanted);
+    expect::selected(world, 0);
+}
+
+/// The relation `mark` is the only selected item, and the view shows its line in blue.
+///
+/// # Example
+/// `aim::relation_is_selected(world, 0, Aim::Segment(0))`
+pub(super) fn relation_is_selected(world: &mut BddWorld, mark: usize, line: Aim) {
+    is_selected(world, Aim::Mark(mark));
+    has_selection_color(world, line, true);
+}
+
+/// The view shows `aim` in the color of the item below the pointer.
+///
+/// # Example
+/// `aim::is_green(world, Aim::Segment(1))`
+pub(super) fn is_green(world: &mut BddWorld, aim: Aim) {
+    if let Aim::Segment(nth) = aim {
+        let line = ends(world, nth);
+        return body::line_is_green(world, line);
+    }
+    let at = place(world, aim);
+    pixel_is_green(world, at);
+}
+
+/// The mark of the relation with an axis, such as "Z".
+///
+/// # Example
+/// `aim::axis_mark(world, "Z")`
+pub(super) fn axis_mark(world: &BddWorld, axis: &str) -> Aim {
+    mark_named(world, &format!("Parallel to {axis} Axis"))
+}
+
+/// The first mark of the relation `name`.
+///
+/// # Example
+/// `aim::mark_named(world, "Coincident")`
+pub(super) fn mark_named(world: &BddWorld, name: &str) -> Aim {
+    let wanted = format!("{name} constraint");
+    let find = || {
+        let glyphs = marks::glyphs(world);
+        glyphs.iter().position(|glyph| glyph.name == wanted)
+    };
+    let index = wait_for(CHANGE_TIME, find);
+    Aim::Mark(
+        index.unwrap_or_else(|| panic!("{wanted:?}: expected it in {:?}", marks::glyphs(world))),
+    )
+}
+
+/// The view shows `aim` in the color of the selection, or in a different one.
+///
+/// # Example
+/// `aim::has_selection_color(world, Aim::Segment(1), false)`
+pub(super) fn has_selection_color(world: &mut BddWorld, aim: Aim, chosen: bool) {
+    frame(world);
+    match aim {
+        // The mark and the cue of a click cover the middle of a line.
+        Aim::Segment(nth) => {
+            let line = ends(world, nth);
+            body::line_has_selection_color(world, line, chosen);
+        }
+        Aim::Length | Aim::LengthLine | Aim::LengthExtension => {
+            annotation::has_selection_color(world, LENGTH, chosen);
+        }
+        Aim::PlanarLength => annotation::has_selection_color(world, PLANAR_LENGTH, chosen),
+        _ => {
+            let at = place(world, aim);
+            pixel_has_selection_color(world, at, chosen);
+        }
+    }
+}
+
+/// Look along the line of sight in which the middle of the first spatial line covers the left edge
+/// of the planar rectangle, and click there.
+///
+/// # Example
+/// `aim::click_crossing(world)`
+pub(super) fn click_crossing(world: &mut BddWorld) {
+    let [start, end] = ends(world, 0);
+    let spatial = [0, 1, 2].map(|axis| (start[axis] + end[axis]) * 0.5);
+    let planar = left_edge(world);
+    let way = [0, 1, 2].map(|axis| spatial[axis] - planar[axis]);
+    let length = way.iter().map(|part| part * part).sum::<f64>().sqrt();
+    let eye = [0, 1, 2].map(|axis| planar[axis] + way[axis] / length * SIGHT);
+    set_camera_view(world, eye, planar, "aim-crossing");
+    let at = viewport_offset(world, 0, 0);
+    world.click_at(at).expect("click the crossing");
+}
+
+/// A place on the leftmost line of the planar sketch, away from its middle.
+fn left_edge(world: &BddWorld) -> Space {
+    let client = world.client().expect("wire client");
+    let args = SketchArgs { sketch_index: 0 };
+    let rows = client.sketch().entities(&args).expect("sketch.entities");
+    let rows = rows.entities.unwrap_or_default();
+    let lines = rows.iter().filter(|row| row.kind == "line");
+    let middles = lines.filter_map(|row| {
+        let points: Vec<&Vec<f64>> = row.points.iter().flatten().flatten().collect();
+        let [a, b, ..] = points.as_slice() else {
+            return None;
+        };
+        Some([a[0] * 0.4 + b[0] * 0.6, a[1] * 0.4 + b[1] * 0.6])
+    });
+    let left = middles.min_by(|a, b| a[0].total_cmp(&b[0]));
+    let [x, y] = left.unwrap_or_else(|| panic!("planar sketch: expected a line in {rows:?}"));
+    [x, y, 0.0]
+}
+
+/// Turn the view to the oblique direction. A view that has it stays, because a new view can close
+/// an open menu.
+fn frame(world: &mut BddWorld) {
+    let camera = world.client().expect("wire client").view().camera();
+    let eye = camera.expect("view.getCamera").eye;
+    let there = [eye.x, eye.y, eye.z]
+        .iter()
+        .zip(EYE)
+        .all(|(now, wanted)| (now - wanted).abs() < 1e-6);
+    if !there {
+        set_camera_view(world, EYE, TARGET, "aim-oblique");
+    }
+}
+
+fn place(world: &mut BddWorld, aim: Aim) -> [i16; 2] {
+    frame(world);
+    match aim {
+        Aim::Segment(nth) => entity(world, "line", nth),
+        Aim::Arc => entity(world, "arc", 0),
+        Aim::Spline => entity(world, "controlPointSpline", 0),
+        Aim::Joint => {
+            let [start, _] = ends(world, 1);
+            pixel_of(world, start)
+        }
+        Aim::ArcCenter => {
+            let [center, _] = first_points(world, "arc", 0);
+            pixel_of(world, center)
+        }
+        Aim::Point => newest_point(world),
+        Aim::Length => annotation::place(world, LENGTH),
+        Aim::LengthLine => beside_text(world),
+        Aim::LengthExtension => on_extension(world),
+        Aim::Mark(index) => marks::place(world, index),
+        Aim::Planar([x, y]) => pixel_of(world, [x, y, 0.0]),
+        Aim::PlanarLength => annotation::place(world, PLANAR_LENGTH),
+        Aim::Empty => viewport_offset(world, EMPTY[0], EMPTY[1]),
+    }
+}
+
+fn entity(world: &BddWorld, kind: &str, nth: usize) -> [i16; 2] {
+    pixel_of(world, nth_entity_click_target(world, kind, nth))
+}
+
+fn newest_point(world: &BddWorld) -> [i16; 2] {
+    let rows = sketch3d_entities(world, active_sketch3d_index(world));
+    let count = rows.iter().filter(|row| row.kind == "point").count();
+    let last = count.checked_sub(1).expect("a point in the 3D sketch");
+    entity(world, "point", last)
+}
+
+fn ends(world: &BddWorld, nth: usize) -> [Space; 2] {
+    first_points(world, "line", nth)
+}
+
+/// The first two points of an entity.
+fn first_points(world: &BddWorld, kind: &str, nth: usize) -> [Space; 2] {
+    let rows = sketch3d_entities(world, active_sketch3d_index(world));
+    let row = rows.iter().filter(|row| row.kind == kind).nth(nth);
+    let row = row.unwrap_or_else(|| panic!("{kind} {nth}: expected it in {rows:?}"));
+    let points = row.points.iter().flatten().flatten();
+    let points: Vec<Space> = points
+        .filter_map(|at| at.as_slice().try_into().ok())
+        .collect();
+    let [first, second, ..] = points.as_slice() else {
+        panic!("{kind} {nth}: expected two points, got {points:?}");
+    };
+    [*first, *second]
+}
+
+/// The dimension line is parallel to its line, and the text is in its middle.
+fn beside_text(world: &BddWorld) -> [i16; 2] {
+    let [start, end] = ends(world, 0).map(|at| pixel_of(world, at));
+    let text = annotation::place(world, LENGTH);
+    part_way(text, half(start, end), BESIDE_TEXT)
+}
+
+/// The extension line goes from the start of the line to the end of the dimension line.
+fn on_extension(world: &BddWorld) -> [i16; 2] {
+    let [start, end] = ends(world, 0).map(|at| pixel_of(world, at));
+    let text = annotation::place(world, LENGTH);
+    let corner = part_way(text, half(end, start), 1.0);
+    part_way(start, [corner[0] - start[0], corner[1] - start[1]], 0.5)
+}
+
+/// Half of the way from `from` to `to`.
+fn half(from: [i16; 2], to: [i16; 2]) -> [i16; 2] {
+    [(to[0] - from[0]) / 2, (to[1] - from[1]) / 2]
+}
+
+fn part_way(from: [i16; 2], way: [i16; 2], part: f64) -> [i16; 2] {
+    let along = |axis: usize| from[axis] + (f64::from(way[axis]) * part).round() as i16;
+    [along(0), along(1)]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{half, part_way};
+
+    #[test]
+    fn the_dimension_line_goes_on_beside_its_text() {
+        let way = half([0, 100], [80, 60]);
+        assert_eq!(way, [40, -20]);
+        assert_eq!(part_way([40, 50], way, 0.5), [60, 40]);
+        assert_eq!(part_way([40, 50], way, 1.0), [80, 30]);
+    }
+}

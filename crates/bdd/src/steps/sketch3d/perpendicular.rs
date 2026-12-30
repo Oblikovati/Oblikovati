@@ -75,6 +75,9 @@ fn constrain_gallery_remains_open(world: &mut BddWorld) {
 #[then("the first segment appears blue")]
 #[then("both related lines are highlighted green")]
 fn perpendicular_highlight_frame(world: &mut BddWorld) {
+    if !super::pick_colour::is_noted(world) {
+        return super::shared_tool_lifecycle::first_segment_is_selected(world);
+    }
     super::pick_colour::is_highlighted(world);
 }
 

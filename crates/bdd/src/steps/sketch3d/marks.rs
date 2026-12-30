@@ -20,7 +20,7 @@ pub(super) fn glyphs(world: &BddWorld) -> Vec<A11yNode> {
 ///
 /// # Example
 /// `marks::are_shown(world, true)`
-pub(super) fn are_shown(world: &BddWorld, shown: bool) {
+pub(crate) fn are_shown(world: &BddWorld, shown: bool) {
     let settled = wait_for(MARK_TIME, || {
         (glyphs(world).is_empty() != shown).then_some(())
     });
