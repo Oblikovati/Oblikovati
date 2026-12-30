@@ -396,3 +396,34 @@ fn a_selected_part_of_a_spline_shows_without_its_curve() {
         assert_eq!(batch.items.len(), 1 + marks);
     }
 }
+
+/// The factor zero removes the circle, thus its preview has no stroke of the circle (scale-10). The
+/// refused factor -1 shows the circle again (scale-11).
+#[test]
+fn the_preview_of_scale_replaces_the_selected_circle() {
+    let mut sketch = Sketch2D::default();
+    sketch.add_defining_point(Id(1), [2., 1.]).unwrap();
+    sketch.add_circle(Id(2), Id(1), 1.).unwrap();
+    let strokes_at = |factor: &str| {
+        let values = Values::from([
+            ("entities".into(), PanelValue::Selection(vec!["2".into()])),
+            (
+                "points".into(),
+                PanelValue::Selection(vec!["2 cm,1 cm".into()]),
+            ),
+            ("base_point".into(), PanelValue::Toggle(true)),
+            ("primary".into(), PanelValue::Expression(factor.into())),
+        ]);
+        let strokes = SketchKernelService::preview_click(
+            (Some(("Sketch.Scale", &values)), None),
+            (&[], &[], &[]),
+            (&sketch, SketchRenderPlane::XY),
+            &no_parameters(),
+            (&SketchWireSession::default(), 1),
+        );
+        let batch = strokes.sample(0.01, &Default::default()).expect("strokes");
+        paths(&batch).len()
+    };
+    assert_eq!(strokes_at("0"), 0);
+    assert_eq!(strokes_at("-1"), 1);
+}

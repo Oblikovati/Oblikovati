@@ -67,7 +67,7 @@ impl SketchKernelService {
         let result = strokes.result.take().or_else(own);
         Arc::new(SketchClickStrokes {
             result,
-            used: used_preview_entities(command, pick, sketch),
+            used: used_preview_entities(command, pick, sketch, parameters),
             selected: selected.iter().copied().map(SketchEntityId).collect(),
             lines: selected_lines(sketch, relations, parts),
             handle_ends: handle_ends(sketch, parts),
@@ -197,6 +197,7 @@ fn used_preview_entities(
     command: Option<(&str, &PanelValues)>,
     pick: Option<&ToolPick>,
     sketch: &Sketch2D,
+    parameters: &ParameterSheet,
 ) -> (Sketch2D, Vec<SketchEntityId>) {
     let tool = command.and_then(|(id, values)| Some((tool_kind(id)?, values)));
     let sketch = tool.map_or(Cow::Borrowed(sketch), |(kind, values)| {
@@ -206,10 +207,20 @@ fn used_preview_entities(
     if let Some(ToolPick::Entity { id, .. }) = pick {
         used.extend(picked_entity(id));
     }
-    used.retain(|id| sketch.read_index().entity_ids().contains(id));
+    let replaced = replaced_by_preview(tool, parameters);
+    used.retain(|id| !replaced.contains(&id.0) && sketch.read_index().entity_ids().contains(id));
     used.sort_unstable_by_key(|id| id.0);
     used.dedup();
     (sketch.into_owned(), used)
+}
+
+fn replaced_by_preview(
+    tool: Option<(SketchToolKind, &PanelValues)>,
+    parameters: &ParameterSheet,
+) -> Vec<u64> {
+    tool.map_or_else(Vec::new, |(kind, values)| {
+        SketchToolSlice::new(kind).replaced_sources(values, parameters)
+    })
 }
 
 fn tool_kind(command: &str) -> Option<SketchToolKind> {
