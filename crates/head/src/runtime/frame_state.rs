@@ -172,6 +172,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) viewport_menu: marking_menu::ViewportMenuState,
     pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,
     pub(super) hidden_dimensions: document_projection::dimension_visibility::HiddenDimensions,
+    pub(super) feature_dimensions: Option<shell_actions::feature_dimensions::FeatureDimensions>,
     pub(super) sheet_tool: shell_actions::sheet_tools::SheetToolState,
     pub(super) text_session: Option<shell_actions::sheet_tools::text_editor::TextSession>,
     pub(super) sketch_text: shell_actions::sketch_text::SketchTextState,

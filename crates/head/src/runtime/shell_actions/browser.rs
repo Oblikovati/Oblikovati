@@ -110,8 +110,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiBrowserChoice::SketchDimensionsShown { sketch, shown } => {
                 self.show_sketch_dimensions(*sketch, *shown)
             }
-            GuiBrowserChoice::ShowFeatureDimensions(None)
-            | GuiBrowserChoice::HoverDatumFeature(_) => Ok(()),
+            GuiBrowserChoice::ShowFeatureDimensions(feature) => {
+                self.show_feature_dimensions(*feature)
+            }
+            GuiBrowserChoice::HoverDatumFeature(_) => Ok(()),
             other => Err(unavailable(other)),
         }
     }

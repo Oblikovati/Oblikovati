@@ -13,6 +13,7 @@ mod curvature_settings;
 mod dimension_value;
 pub(super) mod documents;
 mod drawing_sheets;
+pub(in crate::runtime) mod feature_dimensions;
 pub(in crate::runtime) mod material_editor;
 pub(in crate::runtime) mod model_measure;
 pub(in crate::runtime) mod model_state_table;

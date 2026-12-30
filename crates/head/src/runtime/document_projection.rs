@@ -82,6 +82,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Read the active document again if it changed since the last frame.
     pub(super) fn refresh_document_projection(&mut self) {
         self.drop_hidden_dimensions();
+        self.follow_document_state();
+        self.follow_feature_dimensions();
+    }
+
+    fn follow_document_state(&mut self) {
         let key = self.current_projection_key();
         if self.frame.projection.key == key {
             return;

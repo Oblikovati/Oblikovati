@@ -44,6 +44,7 @@ mod drawing_window_tests;
 mod event_branch_tests;
 mod express_producer_tests;
 mod extrude_side_tests;
+mod feature_dimensions_tests;
 mod feature_preview_tests;
 mod format_text_tests;
 mod frame_command_guard_tests;

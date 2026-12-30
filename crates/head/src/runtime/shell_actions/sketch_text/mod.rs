@@ -18,10 +18,7 @@ use crate::runtime::{
 };
 use content::{HORIZONTAL, SPACINGS, TextContent, VERTICAL};
 use format::{changes, name_of, new_text, quarter_turn, set_format, shown_size, shown_spacing};
-use oblikovati_api::wire::{
-    METHOD_SKETCH_ADD_TEXT, METHOD_SKETCH_EDIT_TEXT, METHOD_TRANSACTION_ABORT,
-    METHOD_TRANSACTION_BEGIN, SketchTextResult, TransactionBeginArgs,
-};
+use oblikovati_api::wire::{METHOD_SKETCH_ADD_TEXT, METHOD_SKETCH_EDIT_TEXT, SketchTextResult};
 use oblikovati_foundation::{DocumentId, DocumentSketchId, Instant};
 use oblikovati_gui::{
     GuiRichText, GuiShellAction, GuiSketchTextControls, GuiTextEdit, GuiTextEditor,
@@ -259,16 +256,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Show the open sketch with the text of the window. The document gets its state back.
     fn preview_sketch_text(&mut self) -> Result<(), String> {
         let request = self.sketch_text_request()?;
-        let begin = TransactionBeginArgs {
-            label: "Format Text".into(),
-        };
-        self.request_reply(&WireRequest::new(METHOD_TRANSACTION_BEGIN, &begin)?)?;
-        let written = request.map_or(Ok(()), |it| self.request_reply(&it).map(|_| ()));
-        let shown = self.workspace.active_display_snapshot();
-        let abort = WireRequest::without_arguments(METHOD_TRANSACTION_ABORT);
-        self.request_reply(&abort)?;
-        written?;
-        if let Some(shown) = shown.map_err(|cause| cause.to_string())? {
+        let shown = self.in_trial("Format Text", |rt| {
+            request.map_or(Ok(Vec::new()), |it| rt.request_reply(&it))?;
+            let shown = rt.workspace.active_display_snapshot();
+            shown.map_err(|cause| cause.to_string())
+        })?;
+        if let Some(shown) = shown {
             self.frame.sketches.show(shown.sketches);
             self.frame.scene_dirty = true;
         }
