@@ -35,6 +35,8 @@ struct HoverKey {
 #[derive(Default)]
 pub(in crate::runtime) struct SpatialHover {
     key: Option<HoverKey>,
+    /// The point or the curve below the pointer.
+    item: Option<String>,
     mark: Option<u64>,
     strokes: Vec<SketchRenderPrimitive>,
 }
@@ -50,7 +52,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// menu keeps the item, because the menu is for the place where the user opened it.
     pub(in crate::runtime) fn refresh_spatial_hover(&mut self) -> bool {
         if self.frame.popup_open {
-            return false;
+            return self.end_hover_of_chosen_item();
         }
         let key = self.hover_key();
         if key == self.frame.sketches.hover.key {
@@ -62,6 +64,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         changed
     }
 
+    /// The menu of a selected item shows that item in the color of the selection.
+    fn end_hover_of_chosen_item(&mut self) -> bool {
+        let item = self.frame.sketches.hover.item.as_ref();
+        if !item.is_some_and(|item| self.selected_model_items().contains(item)) {
+            return false;
+        }
+        // Without its key, the hover comes back when the menu closes.
+        let hover = std::mem::take(&mut self.frame.sketches.hover);
+        !hover.strokes.is_empty()
+    }
+
     fn hover_at(&mut self, key: Option<HoverKey>) -> SpatialHover {
         let cursor = key.as_ref().map(|key| key.cursor);
         // A place without a view line has no item; a click there tells the reason.
@@ -69,16 +82,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let (mark, mut items) = self.hovered_items(found);
         let behind = key.as_ref().and_then(|key| key.behind.clone());
         let (solid, front) = behind.unwrap_or_default();
+        let item = items.first().filter(|_| mark.is_none()).cloned();
         // The selected item stays blue in front of the solid.
         items.retain(|item| *item != front);
         let [mut green, blue] = self.colored_solid_items(solid, &front);
         green.append(&mut items);
-        // The outlines come from the cache of the document state.
-        let mut strokes = self.strokes_of_items(&green, &HOVER_COLOR);
-        if let Some(color) = self.selection_color() {
-            strokes.extend(self.strokes_of_items(&blue, &color));
+        let strokes = self.hover_strokes(&green, &blue);
+        SpatialHover {
+            key,
+            item,
+            mark,
+            strokes,
         }
-        SpatialHover { key, mark, strokes }
+    }
+
+    /// The outlines come from the cache of the document state.
+    fn hover_strokes(&mut self, green: &[String], blue: &[String]) -> Vec<SketchRenderPrimitive> {
+        let mut strokes = self.strokes_of_items(green, &HOVER_COLOR);
+        if let Some(color) = self.selection_color() {
+            strokes.extend(self.strokes_of_items(blue, &color));
+        }
+        strokes
     }
 
     /// The solid items behind the selected item `front`: the green ones, and those in the color of

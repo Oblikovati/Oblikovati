@@ -291,3 +291,24 @@ fn a_point_of_a_2d_sketch_on_a_work_plane_has_a_pick() {
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].1.starts_with("Point (Sketch2"), "{found:?}");
 }
+
+/// The green outline of the pointer covered the color of the selection below an open menu (#4430).
+#[test]
+fn the_menu_of_a_selected_curve_shows_no_outline_of_the_pointer() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_a_line();
+    let at = rt.view_pixel([4.0, 1.5, 0.0]).expect("pixel");
+    rt.note_cursor(at);
+    rt.refresh_spatial_hover();
+    let strokes = |rt: &Runtime| rt.frame.sketches.hover.strokes().len();
+    assert_eq!(strokes(&rt), 1, "the line below the pointer");
+    rt.frame.popup_open = true;
+    assert!(!rt.refresh_spatial_hover(), "the menu of a different item");
+    rt.select_in_spatial_sketch(at, ClickMode::Replace)
+        .expect("select the line");
+    assert!(rt.refresh_spatial_hover());
+    assert_eq!(strokes(&rt), 0, "the menu of the line");
+    rt.frame.popup_open = false;
+    rt.refresh_spatial_hover();
+    assert_eq!(strokes(&rt), 1, "the menu is closed");
+}
