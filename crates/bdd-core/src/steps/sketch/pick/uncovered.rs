@@ -47,6 +47,7 @@ pub fn places_on(world: &BddWorld, target: Target) -> Vec<[i16; 2]> {
     let more = match (line, target) {
         (Ok(line), _) => on_line(line),
         (_, Target::CirclePerimeter) => around_circle(&shapes),
+        (_, Target::Arc) => shapes.arc_near_start().into_iter().collect(),
         _ => more_places(world, (&shapes, &view), target),
     };
     let more = more.into_iter().map(rounded);

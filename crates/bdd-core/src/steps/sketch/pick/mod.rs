@@ -30,6 +30,7 @@ pub mod chooser;
 pub mod dimension;
 pub mod framing;
 pub mod ink;
+pub mod menu_room;
 pub mod planar;
 pub mod sector;
 pub mod shapes;
@@ -112,8 +113,26 @@ pub fn click(world: &mut BddWorld, target: Target) {
 /// # Example
 /// `pick::right_click(world, Target::Empty)`
 pub fn right_click(world: &mut BddWorld, target: Target) {
-    let at = locate(world, target);
+    let at = place_for_menu(world, target);
     world.right_click_at(at).expect("right-click on the sketch");
+}
+
+/// The menu covers what is below and beside the click. A round item keeps its upper part in view
+/// when the click is on its lowest place (#4430).
+fn place_for_menu(world: &BddWorld, target: Target) -> [i16; 2] {
+    match target {
+        Target::Empty => {
+            let (shapes, view) = screen_sketch(world);
+            rounded(shapes.menu_place(view.window(), &label_places(world)))
+        }
+        Target::CirclePerimeter => {
+            let places = places_on(world, target).into_iter();
+            places
+                .max_by_key(|at| at[1])
+                .expect("a place on the circle")
+        }
+        _ => locate(world, target),
+    }
 }
 
 /// # Example

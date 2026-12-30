@@ -14,7 +14,7 @@ use oblikovati_api::wire::{DimensionInfo, SketchArgs};
 pub const BESIDE_TEXT: f64 = 14.0;
 
 /// More distances from the text along the line, for a line that a menu covers in part.
-const FARTHER: [f64; 5] = [-BESIDE_TEXT, 36.0, -36.0, 58.0, -58.0];
+const FARTHER: [f64; 7] = [-BESIDE_TEXT, 36.0, -36.0, 58.0, -58.0, 240.0, -240.0];
 
 /// The text of a linear dimension on the screen, with the direction of its line.
 #[derive(Clone, Copy, Debug)]
@@ -43,14 +43,26 @@ impl LinearText {
         }
     }
 
-    /// The middle of the left line between the measured line and the line of a level dimension.
+    /// The place `at` on the dimension line is between the ends of the measured line.
+    fn is_between(&self, [from, to]: Segment, at: Pixel) -> bool {
+        let along = usize::from(!self.is_level);
+        let (low, high) = (from[along].min(to[along]), from[along].max(to[along]));
+        (low..=high).contains(&at[along])
+    }
+
+    /// The middle of the left line between the measured line and the line of a level dimension, or
+    /// of the upper one of an upright dimension.
     ///
     /// # Example
     /// `text.left_extension([[0.0, 90.0], [80.0, 90.0]])`
     pub fn left_extension(&self, [from, to]: Segment) -> Pixel {
-        let [_, y] = self.on_line(BESIDE_TEXT);
-        let end = if from[0] <= to[0] { from } else { to };
-        [end[0], (end[1] + y) * 0.5]
+        let [x, y] = self.on_line(BESIDE_TEXT);
+        let along = usize::from(!self.is_level);
+        let end = if from[along] <= to[along] { from } else { to };
+        match self.is_level {
+            true => [end[0], (end[1] + y) * 0.5],
+            false => [(end[0] + x) * 0.5, end[1]],
+        }
     }
 }
 
@@ -89,15 +101,24 @@ pub fn more_places(
     target: Target,
 ) -> Vec<Pixel> {
     let found = match target {
-        Target::DimensionLine => {
-            linear_text(world, (shapes, view)).map(|text| FARTHER.map(|at| text.on_line(at)))
-        }
+        Target::DimensionLine => return farther_on_line(world, (shapes, view)).unwrap_or_default(),
         Target::RadiusLeader => dimension_bounds(world)
             .and_then(|bounds| leader(shapes, bounds))
-            .map(|line| [0.3, 0.7, 0.2, 0.8, 0.9].map(|part| part_of(line, part))),
+            .map(|line| [0.3, 0.7, 0.2, 0.8, 0.9, 0.1, 0.95].map(|part| part_of(line, part))),
         _ => return Vec::new(),
     };
     found.map(Vec::from).unwrap_or_default()
+}
+
+/// The places of [`FARTHER`] that are between the two ends of the dimension line.
+fn farther_on_line(
+    world: &BddWorld,
+    (shapes, view): (&ScreenSketch, &SketchView),
+) -> Result<Vec<Pixel>, String> {
+    let text = linear_text(world, (shapes, view))?;
+    let measured = measured_line(shapes, text.bounds)?;
+    let places = FARTHER.map(|beside| text.on_line(beside)).into_iter();
+    Ok(places.filter(|at| text.is_between(measured, *at)).collect())
 }
 
 fn leader(shapes: &ScreenSketch, [x, y, width, height]: [f64; 4]) -> Result<Segment, String> {
@@ -200,5 +221,13 @@ mod tests {
         };
         let measured = [[200.0, 109.0], [20.0, 109.0]];
         assert_eq!(level.left_extension(measured), [20.0, 89.0]);
+        assert!(level.is_between(measured, level.on_line(14.0)));
+        assert!(!level.is_between(measured, level.on_line(240.0)));
+        let upright = LinearText {
+            is_level: false,
+            ..level
+        };
+        let measured = [[195.0, 10.0], [195.0, 90.0]];
+        assert_eq!(upright.left_extension(measured), [145.0, 10.0]);
     }
 }

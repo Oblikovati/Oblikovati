@@ -34,6 +34,10 @@ pub(in crate::steps::sketch) fn seed_rectangle(world: &mut BddWorld) {
 /// view.
 const DRAWN: [[f64; 2]; 2] = [[0.5, 3.5], [4.5, 0.5]];
 
+/// The top side of the drawn rectangle in the Front view, in centimeters.
+pub(in crate::steps::sketch) const DRAWN_TOP: [[f64; 2]; 2] =
+    [DRAWN[0], [DRAWN[1][0], DRAWN[0][1]]];
+
 /// Between the top side and the text of its dimension, in pixels.
 const ABOVE_TOP: i16 = 44;
 
@@ -77,7 +81,8 @@ pub(in crate::steps::sketch) fn dimension_top_side(world: &mut BddWorld) {
 /// `pick::seed_crossed_rectangle(world)`
 pub(in crate::steps::sketch) fn seed_crossed_rectangle(world: &mut BddWorld) {
     draw_rectangle(world);
-    seed_line(world, [-15.0, 14.0], [65.0, 14.0]);
+    // A click on a part of the line and a check of its color must be away from the crossings.
+    seed_line(world, [-12.0, 14.0], [68.0, 14.0]);
     look_at_sketch(world);
     note_start(world);
 }

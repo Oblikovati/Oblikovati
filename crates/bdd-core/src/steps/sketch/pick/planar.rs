@@ -3,10 +3,11 @@
 //! call it when the open sketch is planar.
 
 use crate::steps::expect;
+use crate::steps::sketch::menu_covers;
 use crate::steps::sketch::pick::dimension::dimension_bounds;
 use crate::steps::sketch::pick::uncovered::target_has_selection_color;
 use crate::steps::sketch::pick::{
-    Side, Target, area_has_selection_color, chooser_open, click, hover, look_at_sketch,
+    Side, Target, area_has_selection_color, chooser_open, click, hover, look_at_sketch, rounded,
 };
 use crate::steps::sketch::trace;
 use crate::wait::wait_for;
@@ -65,6 +66,11 @@ fn has_dimension_color(world: &mut BddWorld, chosen: bool) {
     target_has_selection_color(world, Target::DimensionLine, chosen);
     target_has_selection_color(world, Target::DimensionExtension, chosen);
     let bounds = dimension_bounds(world).expect("text of the dimension");
+    let [x, y, width, height] = bounds;
+    // The cue of a click on the line can cover the text, and then the picture does not show it.
+    if menu_covers(world, rounded([x + width * 0.5, y + height * 0.5])) {
+        return;
+    }
     hover(world, Target::Empty);
     area_has_selection_color(world, bounds.map(|side| side.round() as i16), chosen);
 }
