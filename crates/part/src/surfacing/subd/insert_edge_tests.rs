@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! New edges beside a selected edge of a cage (#4405).
-use super::{super::cage_checks::*, *};
+use super::{super::cage_checks_tests::*, *};
 
 const SIMPLE: EdgeInsertion = EdgeInsertion {
     location: 0.25,
