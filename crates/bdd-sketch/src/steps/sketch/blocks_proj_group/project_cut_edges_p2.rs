@@ -24,7 +24,7 @@ fn failed_diagnostic_opens(world: &mut BddWorld) {
 
 #[when("the user expand its details")]
 fn expand_diagnostic_details(world: &mut BddWorld) {
-    ops::click_ui(world, DETAILS);
+    cut_edges_tool::expand(world, DETAILS);
 }
 
 #[then("it says Project Cut Edges did not produce any output geometry")]
