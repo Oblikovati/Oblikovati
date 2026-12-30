@@ -14,11 +14,11 @@ use super::bdd_reachability::count_compiled_crate;
 /// number when you write a check; never increase it. It was 0 until the list got
 /// `assert_sketch_entities`, `assert_viewport_display_mode`, and `interaction_idle` (#4453): the
 /// steps that remain were there before, but nobody counted them.
-pub(crate) const MAX_GENERAL_THEN_BINDINGS: usize = 225;
+pub(crate) const MAX_GENERAL_THEN_BINDINGS: usize = 187;
 
 /// Highest number of `#[then]` bindings that fail because they have no check. Decrease this
 /// number when you write a check; never increase it.
-pub(crate) const MAX_UNIMPLEMENTED_THEN_BINDINGS: usize = 52;
+pub(crate) const MAX_UNIMPLEMENTED_THEN_BINDINGS: usize = 42;
 
 /// Highest number of steps that look for a control with the name of an action, such as "drags".
 /// No window has that control, thus the step fails always and tells a wrong cause (#4404).
