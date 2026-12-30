@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The masses and the files that a Shape Generator study makes (#4432).
+//! The masses and the files that a Shape Generator study makes, and controls that its panels share
+//! (#4432).
 
-use crate::{wait::wait_for, world::BddWorld};
+use crate::{
+    a11y::A11yNode,
+    steps::{expect, part::shared::wait_for_widgets},
+    wait::wait_for,
+    world::BddWorld,
+};
 use std::{
     path::{Path, PathBuf},
     time::Duration,
@@ -11,6 +17,39 @@ use std::{
 const FILE_TIME: Duration = Duration::from_secs(10);
 const STL_HEADER: usize = 84;
 const STL_FACET: usize = 50;
+
+/// The browser has no row of a study: the part is in the 3D Model environment.
+pub(super) fn no_study_rows(world: &BddWorld) {
+    expect::browser_rows(world, &["Constraints", "Loads"], false);
+}
+
+/// The panel has an enabled field for each of the three components of a vector.
+pub(super) fn component_fields_available(world: &BddWorld) {
+    wait_for_widgets(world, "enabled fields for X, Y and Z", |nodes| {
+        let has = |axis: char| nodes.iter().any(|node| is_component(node, axis));
+        ['x', 'y', 'z'].into_iter().all(has).then_some(())
+    });
+}
+
+/// A field with a name such as "X", "Fx" or "X Component".
+fn is_component(node: &A11yNode, axis: char) -> bool {
+    let name = node.name.to_lowercase();
+    let name = name.trim_end_matches("component").trim_end();
+    node.role == "text" && node.enabled && name.len() <= 2 && name.ends_with(axis)
+}
+
+/// Click the second button, from the left, of a row of buttons whose names start with `row`.
+pub(super) fn press_second(world: &mut BddWorld, row: &str) {
+    let at = wait_for_widgets(world, &format!("two buttons {row:?}"), |nodes| {
+        let own = nodes
+            .iter()
+            .filter(|node| node.role == "button" && node.name.starts_with(row));
+        let mut places: Vec<_> = own.filter_map(A11yNode::center).collect();
+        places.sort_unstable();
+        places.get(1).copied()
+    });
+    world.click_at(at).expect("click the second button");
+}
 
 /// The directory for the files of the scenario.
 pub(super) fn output_directory(world: &mut BddWorld) -> PathBuf {
@@ -68,7 +107,32 @@ pub(super) fn mass_values(text: &str) -> Option<[f64; 3]> {
 
 #[cfg(test)]
 mod tests {
-    use super::{has_facets, mass_values};
+    use super::{has_facets, is_component, mass_values};
+    use crate::a11y::A11yNode;
+
+    #[test]
+    fn only_an_enabled_field_of_one_axis_is_a_component() {
+        let field = |name: &str, role: &str, enabled| A11yNode {
+            name: name.into(),
+            role: role.into(),
+            bounds: None,
+            enabled,
+            checked: false,
+            focused: false,
+            value: String::new(),
+            modal: false,
+        };
+        for name in ["X", "Fx", "X Component"] {
+            assert!(is_component(&field(name, "text", true), 'x'), "{name}");
+        }
+        assert!(!is_component(&field("Fy", "text", true), 'x'));
+        assert!(!is_component(
+            &field("Use Vector Components", "text", true),
+            's'
+        ));
+        assert!(!is_component(&field("Fx", "text", false), 'x'));
+        assert!(!is_component(&field("Fx", "label", true), 'x'));
+    }
 
     #[test]
     fn three_masses_come_from_a_text_about_masses() {
