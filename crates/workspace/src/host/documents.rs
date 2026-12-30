@@ -347,9 +347,7 @@ fn doc_requires_update(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
 fn doc_update(ws: &mut WorkspaceState, request: &[u8], rebuild: bool) -> Result<Vec<u8>, Error> {
     let args: UpdateDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_UPDATE, request)?;
     let id = active_id(ws)?;
-    if rebuild {
-        ws.forget_part_evaluation(id);
-    }
+    ws.renew_result(id, rebuild);
     let errors = evaluate_active_document(ws, id)?;
     if !errors.is_empty() && !args.accept_errors_and_continue {
         return Err(Error(format!(

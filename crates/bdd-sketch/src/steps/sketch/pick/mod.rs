@@ -30,12 +30,12 @@ pub(super) use glyph::{
     click_same_glyph, hide_glyph, right_click_glyph, right_click_glyph_near,
 };
 pub(super) use ink::{
-    has_selection_color, newest_point_is_cross, pixel_is_selected, point_is_cross,
-    target_has_selection_color, target_is_green,
+    has_selection_color, newest_point_is_cross, pixel_has_selection_color, pixel_is_selected,
+    point_is_cross, target_has_selection_color, target_is_green,
 };
 pub(super) use seed::{
-    seed_crossed_rectangle, seed_dimensioned_arc, seed_rectangle, seed_rectangle_and_circle,
-    seed_separate_line,
+    seed_circle, seed_crossed_rectangle, seed_dimensioned_arc, seed_dimensioned_arc_at,
+    seed_level_ellipse, seed_parallel_rectangle, seed_rectangle, seed_separate_line,
 };
 pub(super) use shapes::Side;
 pub(super) use tint::{has_selection_tint, note_background};

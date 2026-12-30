@@ -9,7 +9,7 @@ use super::{
     sketch_tool_input_tests::{Runtime, click, frame, open_sketch, pixel, press},
     viewport_menu_tests::right_click,
 };
-use oblikovati_api::wire::METHOD_SKETCH_ADD_ENTITY;
+use oblikovati_api::wire::{METHOD_SKETCH_ADD_CONSTRAINT, METHOD_SKETCH_ADD_ENTITY};
 use oblikovati_gui::{GuiPickCueChoice, GuiShellAction, GuiSketchPickCue};
 use oblikovati_viewport::ViewportPhysicalKey;
 use serde_json::json;
@@ -128,6 +128,40 @@ fn a_relation_mark_is_a_constraint_and_does_not_cover_the_sketch_for_a_tool() {
     assert!(rt.try_route_sketch_click(place, false));
     let shown = cue(&rt).expect("cue");
     assert_eq!(shown.candidates[shown.active], "1. Constraint");
+}
+
+/// Two lines that a Coincident relation joins at (2.1, 0), and no selection.
+fn joined_lines() -> Runtime {
+    let mut rt = open_sketch();
+    for points in [[[0.0, 0.0], [2.0, 0.0]], [[2.2, 0.0], [2.2, 2.0]]] {
+        let line = json!({"sketchIndex": 0, "kind": "line", "points": points});
+        call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
+    }
+    frame(&mut rt);
+    let ends = [[2.0, 0.0], [2.2, 0.0]].map(|place| {
+        click(&mut rt, place);
+        rt.workspace.selected_sketch_entities()[0]
+    });
+    let joint = json!({"sketchIndex": 0, "kind": "coincident", "entities": ends});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_CONSTRAINT, joint);
+    rt.workspace.clear_selection();
+    frame(&mut rt);
+    rt
+}
+
+/// Scenario "Open context actions for a hidden planar junction coincidence" (#4430).
+#[test]
+fn a_hidden_coincident_relation_is_one_candidate_at_its_point() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = joined_lines();
+    for command in ["Sketch.ShowAllConstraints", "Sketch.HideAllConstraints"] {
+        rt.start_command(command).expect(command);
+        frame(&mut rt);
+        click(&mut rt, [2.1, 0.0]);
+        let names = cue(&rt).expect("cue").candidates;
+        let relations = names.iter().filter(|name| name.ends_with(". Constraint"));
+        assert_eq!(relations.count(), 1, "{command}: {names:?}");
+    }
 }
 
 #[test]

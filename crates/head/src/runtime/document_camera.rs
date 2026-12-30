@@ -186,6 +186,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn open_document_shell_action(&mut self, req: &OpenDocumentArgs) {
+        if self.give_link_source_file(&req.full_document_name) {
+            return;
+        }
         if self.frame.drawing_prompt.chooses_model {
             if self.give_layout_file(&req.full_document_name) {
                 return;

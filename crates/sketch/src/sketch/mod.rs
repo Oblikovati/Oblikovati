@@ -86,14 +86,15 @@ mod entity_delete;
 mod entity_geometry;
 mod entity_order;
 mod equation_curve;
+mod equation_curve_edit;
 mod equation_curve_solve;
 pub(crate) mod equation_expr;
-pub(crate) use equation_curve::equation_range;
 pub use equation_curve::{
     SKETCH_ENTITY_EQUATION_CURVE, SketchEquationCoordinateSystem, SketchEquationCurve2D,
     SketchEquationCurveEvaluation, SketchEquationCurveInput, SketchEquationRepresentation,
     evaluate_sketch_equation_curve,
 };
+pub(crate) use equation_curve::{equation_range, equation_texts, name_literal_units};
 
 mod error;
 mod freedom_indicators;

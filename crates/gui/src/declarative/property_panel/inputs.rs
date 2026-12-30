@@ -2,13 +2,14 @@
 //! The typed fields of a property panel: a value, a refused value, or the value of an empty field.
 
 use super::PropertyPanelEvent;
+use super::count_field::{self, arrows_width};
 use super::{
     diagnostics::error_text, parameter_menu::draw_parameter_menu, recent_values::FieldValues,
 };
 use crate::{
     GuiAccessibleRole, accessible_controls::AccessibleControls, widget_abi::StyleColorGuard,
 };
-use imgui::{StyleColor, Ui};
+use imgui::{InputTextCallback, StyleColor, Ui};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::Dimension;
 use std::collections::{BTreeMap, BTreeSet};
@@ -43,9 +44,9 @@ impl<'a> PanelHints<'a> {
         }
     }
 
-    fn note(&self, ui: &Ui, field: &str) {
+    fn note(&self, ui: &Ui, field: &str, enabled: bool) {
         if let Some(trail) = self.trail {
-            trail.note(ui, field);
+            trail.note(ui, field, enabled);
         }
     }
 }
@@ -121,7 +122,7 @@ fn render_text_input(
         let text = PanelValue::Text(value.clone());
         events.push(PropertyPanelEvent::changed(id, text));
     }
-    fields.hints.note(ui, id);
+    fields.hints.note(ui, id, enabled);
     finish_text_input(ui, (id, label, live), value, fields, events);
 }
 
@@ -237,30 +238,40 @@ fn render_quantity_input(
     fields: &FieldStates<'_>,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    let width = field_width(ui, label, if parameter_menu { fx_width(ui) } else { 0.0 });
-    edit_quantity(ui, (id, label, width), expression, fields, events);
+    let is_count = count_field::is_count(dimension, expression);
+    let width = field_width(ui, label, buttons_width(ui, is_count, parameter_menu));
+    let count = (&mut *expression, is_count);
+    edit_quantity(ui, (id, label, width), count, fields, events);
     if parameter_menu {
-        let has_value = !expression.is_empty();
-        draw_field_menu(ui, (id, label, dimension), has_value, fields, events);
+        let meta = (id, label, dimension);
+        draw_field_menu(ui, meta, !expression.is_empty(), fields, events);
     }
 }
 
 fn edit_quantity(
     ui: &Ui,
     (id, label, width): (&str, &str, f32),
-    expression: &mut String,
+    (expression, is_count): (&mut String, bool),
     fields: &FieldStates<'_>,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let enabled = !fields.disabled.contains(id);
     let _off = ui.begin_disabled(!enabled);
     fields.hints.give_focus(ui, id);
-    if quantity_field(ui, (id, label), width, expression, enabled) {
-        let val = PanelValue::Expression(expression.clone());
-        events.push(PropertyPanelEvent::changed(id, val));
-    }
-    fields.hints.note(ui, id);
+    let typed = quantity_field(ui, (id, label), width, expression, enabled);
+    fields.hints.note(ui, id, enabled);
     push_confirm(ui, events);
+    if (is_count && enabled && count_field::draw_arrows(ui, id, label, expression)) || typed {
+        push_quantity(id, expression, events);
+    }
+}
+
+/// Enter accepts the panel after the change of the field.
+fn push_quantity(id: &str, expression: &str, events: &mut Vec<PropertyPanelEvent>) {
+    let value = PanelValue::Expression(expression.to_owned());
+    let confirm = events.pop_if(|event| *event == PropertyPanelEvent::Confirm);
+    events.push(PropertyPanelEvent::changed(id, value));
+    events.extend(confirm);
 }
 
 fn quantity_field(
@@ -272,6 +283,7 @@ fn quantity_field(
 ) -> bool {
     ui.set_next_item_width(width);
     let input = ui.input_text(format!("{label}##qty-{id}"), text);
+    let input = input.callback(InputTextCallback::HISTORY, count_field::CountKeys);
     let changed = input.auto_select_all(true).build();
     crate::accessibility::record_input(ui, label, text, enabled);
     if let Some(tip) = field_tip(label).filter(|_| ui.is_item_hovered()) {
@@ -312,6 +324,13 @@ pub(crate) fn fitted_width(line: f32, others: f32) -> f32 {
     const USUAL: f32 = 160.0;
     const LEAST: f32 = 64.0;
     (line - others).clamp(LEAST, USUAL)
+}
+
+/// The room for the arrows of a count and for the button of the parameters.
+fn buttons_width(ui: &Ui, is_count: bool, parameter_menu: bool) -> f32 {
+    let arrows = if is_count { arrows_width(ui) } else { 0.0 };
+    let menu = if parameter_menu { fx_width(ui) } else { 0.0 };
+    arrows + menu
 }
 
 fn fx_width(ui: &Ui) -> f32 {

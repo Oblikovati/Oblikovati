@@ -293,11 +293,12 @@ fn shape_of(
     if SketchInteractiveTool::missing_in(recipe).is_some() {
         return guide_line(recipe, &points);
     }
-    if uses_contract(recipe.kind) {
-        return Ok(equation_preview(recipe, parameters));
+    match recipe.kind {
+        SketchToolKind::EquationCurve => Ok(equation_preview(recipe, parameters)),
+        kind if uses_contract(kind) => Ok(None),
+        _ => align_preview_points(recipe, sketch, points, parameters, inference)
+            .and_then(|points| complete_shape(recipe, sketch, points, parameters)),
     }
-    let points = align_preview_points(recipe, sketch, points, parameters, inference)?;
-    complete_shape(recipe, sketch, points, parameters)
 }
 
 fn align_preview_points(

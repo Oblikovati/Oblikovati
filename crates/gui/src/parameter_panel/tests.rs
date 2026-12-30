@@ -15,6 +15,7 @@ pub(super) fn parameter_view() -> GuiParameterSnapshot {
     }));
     GuiParameterSnapshot {
         document_name: "Part1".into(),
+        update: Default::default(),
         linked_tables: Vec::new(),
         link_sources: Vec::new(),
         groups: Vec::new(),

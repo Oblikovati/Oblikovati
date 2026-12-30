@@ -5,6 +5,7 @@ use super::{
     SketchToolKind,
     auto_dimension_tool::add_automatic,
     curve_picks::keep_on_curves,
+    equation_shape::place_equation,
     line_inference::LineInference,
     pattern_shape::place_pattern,
     pattern_stage::is_pattern,
@@ -72,13 +73,12 @@ pub(crate) fn edit_sketch(
     if let Some(arc) = continued_arc(recipe) {
         return edit_sketch(&arc, ctx);
     }
-    if recipe.kind == SketchToolKind::AutoDimension {
-        return add_automatic(recipe, ctx);
+    match recipe.kind {
+        SketchToolKind::AutoDimension => add_automatic(recipe, ctx),
+        SketchToolKind::EquationCurve => place_equation(recipe, ctx),
+        kind if is_pattern(kind) => place_pattern(recipe, ctx),
+        _ => edit_with_points(recipe, ctx),
     }
-    if is_pattern(recipe.kind) {
-        return place_pattern(recipe, ctx);
-    }
-    edit_with_points(recipe, ctx)
 }
 
 fn edit_with_points(

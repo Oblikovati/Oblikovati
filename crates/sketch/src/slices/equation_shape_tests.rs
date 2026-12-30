@@ -9,11 +9,11 @@ use oblikovati_command_core::{
     InteractiveTool, PanelValue, ToolLaunchMode, ToolPick, ToolStepOutcome,
 };
 
-fn sheet() -> ParameterSheet {
+pub(super) fn sheet() -> ParameterSheet {
     ParameterSheet::new(Default::default())
 }
 
-fn tool(edits: &[(&str, &str)]) -> SketchInteractiveTool {
+pub(super) fn tool(edits: &[(&str, &str)]) -> SketchInteractiveTool {
     let mut tool =
         SketchInteractiveTool::new(SketchToolKind::EquationCurve, ToolLaunchMode::Create);
     for (id, value) in edits {
@@ -26,11 +26,29 @@ fn tool(edits: &[(&str, &str)]) -> SketchInteractiveTool {
     tool
 }
 
-fn recipe(edits: &[(&str, &str)]) -> SketchToolRecipe {
+pub(super) fn recipe(edits: &[(&str, &str)]) -> SketchToolRecipe {
     tool(edits).recipe
 }
 
-const CIRCLE: [(&str, &str); 3] = [(FORM, "Explicit"), (SYSTEM, "Polar"), (FIRST, "5")];
+/// Give OK to the tool in `sketch`.
+pub(super) fn place(
+    recipe: &SketchToolRecipe,
+    sketch: &mut Sketch2D,
+) -> Result<SketchEntityId, DomainError> {
+    let mut ids = RecipeIdAllocator::default();
+    let used = sketch.entity_ids().iter().map(|id| id.0).max();
+    ids.reserve_through(used.unwrap_or(0));
+    let mut ctx = SketchEvalContext {
+        sketch,
+        parameters: &sheet(),
+        ids: &mut ids,
+        inference: None,
+        fillet_anchor: None,
+    };
+    Ok(place_equation(recipe, &mut ctx)?.entities[0])
+}
+
+pub(super) const CIRCLE: [(&str, &str); 3] = [(FORM, "Explicit"), (SYSTEM, "Polar"), (FIRST, "5")];
 
 #[test]
 fn each_form_has_its_own_inputs_and_first_values() {
@@ -76,6 +94,8 @@ fn a_wrong_value_names_its_field() {
     assert_eq!(refused(&[(FIRST, "t*")]), Some(FIRST));
     assert_eq!(refused(&[(FIRST, "t"), (SECOND, "90*")]), Some(SECOND));
     assert_eq!(refused(&[(FIRST, "t"), (MINIMUM, "2")]), Some(MAXIMUM));
+    let low = [(FIRST, "t"), (MAXIMUM, "0")];
+    assert_eq!(refused(&low), Some(MINIMUM), "the user changed the maximum");
     assert_eq!(refused(&[(FIRST, "t"), (SECOND, "t*t")]), None);
 }
 
@@ -102,18 +122,20 @@ fn wrong_units_and_a_constant_give_a_reason() {
 }
 
 #[test]
-fn the_preview_and_the_request_have_the_same_curve() {
+fn the_preview_and_the_tool_have_the_same_curve() {
     let circle = recipe(&CIRCLE);
     let (sketch, ids) = equation_preview(&circle, &sheet()).unwrap();
     let curve = sketch.equation_curve(ids[0]).unwrap();
     let on_circle = |at: &[f64; 2]| (at[0].hypot(at[1]) - 0.5).abs() < 1.0e-9; // tol:test
     assert!(curve.samples.iter().all(on_circle), "{:?}", curve.samples);
-    let (_, sent) = equation_request(&circle, &sheet()).unwrap();
-    assert_eq!(sent["variant"], "explicitPolar");
-    assert_eq!((&sent["t0"], &sent["t1"]), (&json!(0.0), &json!(360.0)));
+    let mut drawn = Sketch2D::default();
+    let made = place(&circle, &mut drawn).unwrap();
+    let placed = drawn.equation_curve(made).unwrap();
+    assert_eq!(placed.samples, curve.samples);
+    assert_eq!((&*placed.expr_a, &*placed.min_expr), ("5 mm", "0 deg"));
     let empty = recipe(&[(FIRST, "t"), (MAXIMUM, "0")]);
     assert!(equation_preview(&empty, &sheet()).is_none());
-    assert!(equation_request(&empty, &sheet()).is_err());
+    assert!(place(&empty, &mut drawn).is_err());
 }
 
 #[test]
@@ -121,5 +143,17 @@ fn the_panel_of_an_explicit_curve_has_one_equation() {
     let spec = build_tool_panel(&recipe(&CIRCLE));
     let controls = spec.sections[0].controls.iter();
     let ids: Vec<_> = controls.map(|it| it.id().to_owned()).collect();
-    assert_eq!(ids, [FORM, SYSTEM, FIRST, MINIMUM, MAXIMUM, "construction"]);
+    assert_eq!(
+        ids,
+        [
+            FORM,
+            SYSTEM,
+            FIRST,
+            MINIMUM,
+            MAXIMUM,
+            "units",
+            "transform",
+            "construction"
+        ]
+    );
 }

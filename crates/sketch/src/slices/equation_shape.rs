@@ -4,20 +4,23 @@
 
 use super::{
     SketchToolKind,
+    tool_eval::{SketchEvalContext, ToolEdit},
     tool_recipe::{SketchToolRecipe, default_tool_fields},
-    tool_request::ToolRequest,
 };
 use crate::sketch::{
     Sketch2D, SketchEntityId, SketchEquationCoordinateSystem, SketchEquationCurveInput,
     SketchEquationRepresentation, SketchError, entity_id, equation_expr::EquationExprStatus,
-    equation_range, evaluate_sketch_equation_curve,
+    equation_range, evaluate_sketch_equation_curve, name_literal_units,
 };
-use oblikovati_api::wire::METHOD_SKETCH_ADD_ENTITY;
 use oblikovati_command_core::{PanelControlSpec, SketchPickCheck};
 use oblikovati_foundation::{DomainError, RecipeIdAllocator};
 use oblikovati_parameters::ParameterSheet;
-use serde_json::json;
 
+mod editor;
+pub(super) use editor::{has_state, has_switch};
+
+/// The bound that the user changed last. A wrong range shows the other bound in red.
+const CHANGED_BOUND: &str = "changed_bound";
 pub(super) const FORM: &str = "form";
 pub(super) const SYSTEM: &str = "system";
 const FORMS: &[&str] = &["Parametric", "Explicit"];
@@ -60,6 +63,10 @@ pub(super) fn choices(kind: SketchToolKind, id: &str) -> Option<&'static [&'stat
 /// The variable has a different name and unit in each form, thus a new form starts with new
 /// equations and bounds.
 pub(super) fn follow_field(recipe: &mut SketchToolRecipe, id: &str) {
+    if is_equation(recipe) && matches!(id, MINIMUM | MAXIMUM) {
+        recipe.fields.insert(CHANGED_BOUND.into(), id.into());
+    }
+    editor::hide_units(recipe, id);
     if choices(recipe.kind, id).is_none() {
         return;
     }
@@ -90,7 +97,8 @@ pub(super) fn equation_controls(recipe: &SketchToolRecipe) -> Option<Vec<PanelCo
     let inputs = [FIRST, SECOND, MINIMUM, MAXIMUM].into_iter();
     let inputs = inputs.zip(labels(recipe));
     let inputs = inputs.filter_map(|(id, label)| Some(text_input(recipe, id, label?)));
-    Some([form, system].into_iter().chain(inputs).collect())
+    let controls = [form, system].into_iter().chain(inputs);
+    Some(controls.chain(editor::view_controls(recipe)).collect())
 }
 
 fn text_input(recipe: &SketchToolRecipe, id: &str, label: &str) -> PanelControlSpec {
@@ -149,7 +157,8 @@ pub(super) fn refused_equation(
         return Some(SECOND);
     }
     if equation_range(&input, sheet).is_none() {
-        return Some(MAXIMUM);
+        let keeps_low = recipe.text(CHANGED_BOUND) != MAXIMUM;
+        return Some([MINIMUM, MAXIMUM][usize::from(keeps_low)]);
     }
     (!found.can_accept).then_some(EQUATION)
 }
@@ -170,33 +179,50 @@ pub(super) fn equation_check(
     })
 }
 
-/// The contract method that adds the curve, and its arguments.
-pub(super) fn equation_request(
+/// Add the curve, or change the one that the user edits.
+pub(super) fn place_equation(
     recipe: &SketchToolRecipe,
-    sheet: &ParameterSheet,
-) -> Result<ToolRequest, DomainError> {
-    let input = input(recipe);
-    let [low, high] = equation_range(&input, sheet).ok_or_else(|| {
-        let [low, high] = [MINIMUM, MAXIMUM].map(|id| recipe.text(id));
-        recipe.refused(&format!(
-            "a minimum below the maximum, got {low:?} and {high:?}"
-        ))
-    })?;
-    let arguments = json!({
-        "kind": "equationCurve", "variant": variant(recipe), "xExpr": input.expr_a.trim(),
-        "yExpr": input.expr_b.as_deref().unwrap_or_default().trim(), "t0": low, "t1": high,
-        "construction": recipe.construction,
-    });
-    Ok((METHOD_SKETCH_ADD_ENTITY, arguments))
+    ctx: &mut SketchEvalContext<'_>,
+) -> Result<ToolEdit, DomainError> {
+    let mut input = input(recipe);
+    let edited = editor::edited_curve(recipe)?;
+    if edited.is_none() {
+        name_literal_units(&mut input, ctx.parameters);
+    }
+    let curve = match edited {
+        Some(id) => change_curve(id, input, ctx).map(|()| id),
+        None => add_curve(input, recipe.construction, ctx),
+    };
+    Ok(ToolEdit {
+        entities: vec![curve.map_err(SketchError::into_domain_error)?],
+        sizes: Vec::new(),
+    })
 }
 
-fn variant(recipe: &SketchToolRecipe) -> &'static str {
-    match (is_explicit(recipe), is_polar(recipe)) {
-        (false, false) => "parametric",
-        (false, true) => "polar",
-        (true, false) => "explicit",
-        (true, true) => "explicitPolar",
-    }
+fn change_curve(
+    id: SketchEntityId,
+    input: SketchEquationCurveInput,
+    ctx: &mut SketchEvalContext<'_>,
+) -> Result<(), SketchError> {
+    let ids = &mut *ctx.ids;
+    ctx.sketch
+        .redefine_equation_curve(id, input, ctx.parameters, || new_id(ids))
+}
+
+fn add_curve(
+    input: SketchEquationCurveInput,
+    construction: bool,
+    ctx: &mut SketchEvalContext<'_>,
+) -> Result<SketchEntityId, SketchError> {
+    let ids = &mut *ctx.ids;
+    let made = ctx
+        .sketch
+        .insert_equation_input(input, construction, ctx.parameters, || new_id(ids));
+    made.map(|(id, _)| id)
+}
+
+fn new_id(ids: &mut RecipeIdAllocator) -> Result<SketchEntityId, SketchError> {
+    entity_id(ids).map_err(|cause| SketchError::Definition(cause.to_string()))
 }
 
 /// The curve that OK makes, in a sketch of its own; `None` for the other tools.
@@ -207,14 +233,9 @@ pub(super) fn equation_preview(
     if !is_equation(recipe) {
         return None;
     }
-    let input = input(recipe);
-    let range = equation_range(&input, sheet)?;
-    let equations = (&*input.expr_a, input.expr_b.as_deref().unwrap_or_default());
     let mut sketch = Sketch2D::default();
     let mut ids = RecipeIdAllocator::default();
-    let new_id = || entity_id(&mut ids).map_err(|cause| SketchError::Definition(cause.to_string()));
-    let made =
-        sketch.insert_equation_curve(variant(recipe), equations, range, false, sheet, new_id);
+    let made = sketch.insert_equation_input(input(recipe), false, sheet, || new_id(&mut ids));
     let (curve, _) = made.ok()?;
     Some((sketch, vec![curve]))
 }

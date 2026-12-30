@@ -488,5 +488,6 @@ fn has_panel_field(tool: &SketchInteractiveTool, field_id: &str) -> bool {
         || stage::has_switch(tool.kind(), field_id)
         || pattern_stage::has_switch(tool.kind(), field_id)
         || pattern_stage::has_state(tool.kind(), field_id)
+        || equation_shape::has_state(tool.kind(), field_id)
         || panel_has_control(&tool.panel_spec(), field_id)
 }

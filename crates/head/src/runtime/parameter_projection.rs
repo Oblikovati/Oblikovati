@@ -5,8 +5,8 @@ use super::DesktopRuntime;
 use oblikovati_api::wire::ParameterDetail;
 use oblikovati_foundation::{DatumFeatureId, Dimension, FeatureReadKey, UnitsOfMeasure};
 use oblikovati_gui::{
-    GuiParameterEngineering, GuiParameterGroup, GuiParameterLinkParameter, GuiParameterLinkSource,
-    GuiParameterRow, GuiParameterSnapshot,
+    GuiModelUpdate, GuiParameterEngineering, GuiParameterGroup, GuiParameterLinkParameter,
+    GuiParameterLinkSource, GuiParameterRow, GuiParameterSnapshot,
 };
 use oblikovati_workspace::{DocumentFiles, OpenDocument, ParameterSheet};
 use std::{
@@ -60,11 +60,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(Some(GuiParameterSnapshot {
             document: document.id().raw(),
             document_name: name_for_files(document),
+            update: self.model_update(document.id()),
             rows: mark_reference_dimensions(document, rows),
             linked_tables: self.workspace.linked_parameter_tables()?,
             link_sources: self.link_sources(),
             groups: groups(sheet)?,
         }))
+    }
+
+    fn model_update(&self, document: oblikovati_foundation::DocumentId) -> GuiModelUpdate {
+        if self.workspace.updates_immediately() {
+            return GuiModelUpdate::Immediate;
+        }
+        match self.workspace.waits_for_update(document) {
+            true => GuiModelUpdate::Waiting,
+            false => GuiModelUpdate::Deferred,
+        }
     }
 
     fn link_sources(&self) -> Vec<GuiParameterLinkSource> {

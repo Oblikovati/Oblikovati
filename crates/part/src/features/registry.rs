@@ -123,12 +123,16 @@ fn linked_axis_kind(axis: &WorkAxisConstruction) -> PartFeatureKind {
 fn linked_point_kind(point: &WorkPointConstruction) -> Option<PartFeatureKind> {
     use WorkPointConstruction as P;
     match point {
-        P::OnVertex(_) | P::LoopCenter(_) | P::MidpointOfEdge(_) | P::FaceCenter(_) => {
-            Some(PartFeatureKind::WorkPointAtReference)
-        }
-        P::TwoLines { .. } | P::PlaneAndLine { .. } | P::ThreePlanes(_) => {
-            Some(PartFeatureKind::WorkPointIntersection)
-        }
+        P::OnVertex(_)
+        | P::LoopCenter(_)
+        | P::MidpointOfEdge(_)
+        | P::FaceCenter(_)
+        | P::Centroid(_)
+        | P::OnCloud(_) => Some(PartFeatureKind::WorkPointAtReference),
+        P::TwoLines { .. }
+        | P::PlaneAndLine { .. }
+        | P::ThreePlanes(_)
+        | P::CurveAndEntity { .. } => Some(PartFeatureKind::WorkPointIntersection),
         P::Grounded(_) => None,
     }
 }

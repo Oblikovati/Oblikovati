@@ -32,7 +32,7 @@ mod purge_unused;
 mod row_filter;
 pub use actions::{
     GuiParameterAction, GuiParameterGroupAction, GuiParameterLinkEdit, GuiParameterRowOperation,
-    GuiParameterToggleField,
+    GuiParameterToggleField, GuiParameterValueType, GuiParameterWindowTool,
 };
 use control_identity::parameter_controls_identity;
 pub use group::GuiParameterGroupEdit;
@@ -50,6 +50,8 @@ mod tolerance_format;
 mod tool_bar;
 #[path = "parameter_panel/value_list.rs"]
 mod value_list;
+#[path = "parameter_panel/value_type_menu.rs"]
+mod value_type_menu;
 pub use create::{GuiParameterCreation, GuiParameterInitialValue};
 pub use property_format::GuiParameterPropertyFormatEdit;
 pub use tolerance::GuiParameterToleranceEdit;

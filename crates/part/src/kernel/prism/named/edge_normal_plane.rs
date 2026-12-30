@@ -47,7 +47,10 @@ fn normal_plane(shape: &Shape, point: [f64; 3]) -> Result<SketchPlane, String> {
 }
 
 /// The parameter and the place of the nearest point of the edge.
-fn nearest_on_edge(curve: &BRepAdaptorCurve, point: [f64; 3]) -> Result<(f64, [f64; 3]), String> {
+pub(super) fn nearest_on_edge(
+    curve: &BRepAdaptorCurve,
+    point: [f64; 3],
+) -> Result<(f64, [f64; 3]), String> {
     let first = curve.first_parameter().map_err(|cause| cause.to_string())?;
     let last = curve.last_parameter().map_err(|cause| cause.to_string())?;
     let mut near = project_point_on_curve(curve, point, first, last)?;

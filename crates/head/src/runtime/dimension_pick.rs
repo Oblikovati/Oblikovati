@@ -142,6 +142,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.give_dimension_click(pick, position)
     }
 
+    /// An equation curve takes the parameter of each clicked dimension, and the dimension gets the
+    /// selection color.
+    pub(super) fn give_dimension_to_equation(&mut self, position: [i32; 2]) -> bool {
+        let Some(text) = self.dimension_text_at(position) else {
+            return false;
+        };
+        if !self.put_name_into_equation(&text.parameter) {
+            return false;
+        }
+        let mark = self.marks_at(position).into_iter().find(|it| it.dimension);
+        if let Some(mark) = mark {
+            self.workspace
+                .select_sketch_constraint(mark.constraint, false);
+        }
+        true
+    }
+
     fn give_dimension_click(&mut self, pick: DimensionPick, position: [i32; 2]) -> bool {
         if let Some(text) = self.dimension_text_at(position) {
             self.take_dimension(pick, &text);

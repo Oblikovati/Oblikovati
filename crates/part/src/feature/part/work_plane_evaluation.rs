@@ -6,7 +6,13 @@ use super::{
     body_lineage::BodyLineageIndex,
     body_resolution::{resolve_body_face, resolve_body_frame_origin},
 };
-use crate::kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
+use crate::kernel::{
+    EvaluationFailure, NamedSolid, PartKernelEvaluator,
+    prism::named::work_point_queries::{
+        MeetingCurve, MeetingSurface, curve_meetings, edges_centroid, face_centroid,
+        surface_normal_line,
+    },
+};
 use crate::{
     document_sketch::SketchFrameTopologyOrigin,
     feature::{
@@ -15,14 +21,16 @@ use crate::{
         work_axis::{WorkAxisConstruction, WorkAxisLine},
         work_geometry::{WorkGeometryError, WorkGeometryEvaluation},
         work_plane::{
-            WorkPlaneExtendedDefinition, WorkPlaneExtendedResolver, WorkPlaneFaceReference,
-            WorkPlaneResolver, WorkPlaneSurfaceReference, WorkPlaneTopologyRef,
+            WorkPlaneEdgeReference, WorkPlaneExtendedDefinition, WorkPlaneExtendedResolver,
+            WorkPlaneFaceReference, WorkPlaneReference, WorkPlaneReferenceExt, WorkPlaneResolver,
+            WorkPlaneSurfaceReference, WorkPlaneTopologyRef,
         },
-        work_point::WorkPointDefinition,
+        work_point::{CentroidSource, WorkPointDefinition},
     },
     history::DocumentSnapshot,
     sketch::SketchPlane,
 };
+use martensite_tkbrep::topods::Shape;
 use std::collections::BTreeMap;
 
 impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
@@ -134,6 +142,20 @@ impl PartWorkPlaneResolver<'_> {
     }
 }
 
+impl PartWorkPlaneResolver<'_> {
+    fn edge_shape(&self, edge: &WorkPlaneTopologyRef) -> Result<Shape, WorkGeometryError> {
+        resolve_body_entity(self, edge.source(), edge.key(), |body| {
+            self.backend.edge_shape(body, edge.key())
+        })
+    }
+
+    fn face_shape(&self, face: &WorkPlaneFaceReference) -> Result<Shape, WorkGeometryError> {
+        resolve_body_entity(self, face.source(), face.key(), |body| {
+            self.backend.face_shape(body, face.key())
+        })
+    }
+}
+
 impl WorkPlaneResolver for PartWorkPlaneResolver<'_> {
     fn axis(&self, feature: FeatureId) -> Result<WorkAxisLine, WorkGeometryError> {
         self.datums.axis(feature)
@@ -195,6 +217,46 @@ impl WorkPlaneExtendedResolver for PartWorkPlaneResolver<'_> {
         resolve_body_entity(self, surface.face.source(), surface.face.key(), |body| {
             self.backend.resolve_face_center(body, surface.face.key())
         })
+    }
+
+    fn centroid(&self, source: &CentroidSource) -> Result<[f64; 3], WorkGeometryError> {
+        let center = match source {
+            CentroidSource::Edges(edges) => {
+                let edges = edges.iter().map(|edge| self.edge_shape(edge));
+                edges_centroid(&edges.collect::<Result<Vec<_>, _>>()?)
+            }
+            CentroidSource::Face(surface) => face_centroid(&self.face_shape(&surface.face)?),
+        };
+        center.map_err(WorkGeometryError::BodyReference)
+    }
+
+    fn curve_meetings(
+        &self,
+        curve: &WorkPlaneEdgeReference,
+        entity: &WorkPlaneReference,
+    ) -> Result<Vec<[f64; 3]>, WorkGeometryError> {
+        let curve = match curve {
+            WorkPlaneEdgeReference::TopologyEdge(edge) => {
+                MeetingCurve::Edge(self.edge_shape(edge)?)
+            }
+            line => MeetingCurve::Line(line.resolve(self)?),
+        };
+        let surface = match entity {
+            WorkPlaneReference::Face(face) | WorkPlaneReference::GoPrismFace(face) => {
+                MeetingSurface::Face(self.face_shape(face)?)
+            }
+            plane => MeetingSurface::Plane(plane.clone().frame(self)?),
+        };
+        curve_meetings(curve, &surface).map_err(WorkGeometryError::BodyReference)
+    }
+
+    fn surface_normal_line(
+        &self,
+        surface: &WorkPlaneSurfaceReference,
+        point: [f64; 3],
+    ) -> Result<WorkAxisLine, WorkGeometryError> {
+        let face = self.face_shape(&surface.face)?;
+        surface_normal_line(&face, point).map_err(WorkGeometryError::BodyReference)
     }
 
     fn revolved_face_axis(

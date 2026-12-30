@@ -217,7 +217,7 @@ pub(super) fn dispatch_prepared(
 ) -> Result<Vec<u8>, Error> {
     let id = active_part_id(ws)?;
     let json = request_str(request)?;
-    let mut candidate = clone_active_part(ws, id)?;
+    let mut candidate = part_for(ws, id, method)?;
     prepare(&mut candidate);
     let svc = ws.part_service_mut(id);
     let reply = PartFeatureSlice::dispatch_wire(&mut candidate, svc, method, json)
@@ -269,6 +269,22 @@ pub(super) fn import_file(
         .map_err(|e| Error(e.to_string()))?;
     commit_part_candidate(ws, id, METHOD_DOCUMENTS_IMPORT, candidate)?;
     Ok(reply.into_bytes())
+}
+
+/// A body stays as the user sees it while a changed parameter waits for an update (#4430).
+fn part_for(
+    ws: &WorkspaceState,
+    id: DocumentId,
+    method: &str,
+) -> Result<oblikovati_part::PartDocument, Error> {
+    let session = ws.document(id).and_then(OpenDocument::as_part);
+    let waiting = session.filter(|part| {
+        method.starts_with("body.") && !is_mutating_part_method(method) && part.waits_for_update()
+    });
+    match waiting {
+        Some(part) => Ok(part.shown_document().clone()),
+        None => clone_active_part(ws, id),
+    }
 }
 
 fn clone_active_part(

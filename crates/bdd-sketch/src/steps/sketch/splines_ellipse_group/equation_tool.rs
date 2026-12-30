@@ -96,37 +96,6 @@ pub(super) fn is_added(world: &mut BddWorld) {
     note(world);
 }
 
-/// The newest curve has a different shape, and the other ones did not change. The curves become the
-/// newest state.
-///
-/// # Example
-/// `equation_tool::last_is_changed(world)`
-pub(super) fn last_is_changed(world: &mut BddWorld) {
-    let before = states(world).pop().unwrap_or_default();
-    let changed = || {
-        let found = curves(world);
-        (found.len() == before.len() && !is_same(&found, &before)).then_some(())
-    };
-    let settled = wait_for(CHANGE_TIME, changed);
-    assert!(
-        settled.is_some(),
-        "equation curves: expected a change of {before:?} (cm)"
-    );
-    note(world);
-}
-
-/// The two ends of the newest curve in the newest noted state, in centimeters.
-///
-/// # Example
-/// `let [start, _] = equation_tool::noted_ends(world);`
-pub(super) fn noted_ends(world: &BddWorld) -> [Place; 2] {
-    let state = states(world).pop().unwrap_or_default();
-    match state.last().map(Vec::as_slice) {
-        Some([start, .., end]) => [*start, *end],
-        other => panic!("noted equation curve: expected its two ends, got {other:?}"),
-    }
-}
-
 /// Start the command, and keep the curves from before. The ribbon does not have this command: its
 /// list below Line has only the splines and the bridge curve.
 ///

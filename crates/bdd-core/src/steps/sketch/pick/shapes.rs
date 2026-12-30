@@ -201,12 +201,14 @@ impl ScreenSketch {
     /// above a flat one, so that the leader does not cross it.
     pub fn leader_start(&self, text: Pixel, size: [f64; 2]) -> Result<Pixel, String> {
         let first = self.arcs.first().ok_or_else(|| self.missing("an arc"))?;
-        let [across, down] = [0, 1].map(|axis| (text[axis] - first[0][axis]).abs());
         let gap = |side: f64| side * 0.5 + BESIDE_LEADER;
+        let below = [text[0], text[1] + gap(size[1])];
+        // The application compares the distances from the start of the leader, not from the text.
+        let [across, down] = [0, 1].map(|axis| (below[axis] - first[0][axis]).abs());
         Ok(if down > across {
             [text[0] - gap(size[0]), text[1]]
         } else {
-            [text[0], text[1] + gap(size[1])]
+            below
         })
     }
 

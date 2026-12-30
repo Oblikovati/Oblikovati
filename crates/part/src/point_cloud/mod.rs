@@ -2,6 +2,7 @@
 //! Laser scans that are attached to a part as a reference: placement, display, and crops (#4390).
 //! A scan is never solid topology, and it does not change the bodies of the part.
 
+mod anchor;
 mod ascii;
 mod cloud;
 mod codec;

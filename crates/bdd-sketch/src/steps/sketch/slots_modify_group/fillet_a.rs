@@ -8,7 +8,7 @@ use super::{
         primitives_group::rect_tool,
         shared_asserts::active_sketch_entities,
     },
-    chamfer_tool, common, fillet_b, fillet_tool, slot_variants,
+    chamfer_tool, common, fillet_b, fillet_corner, fillet_tool, slot_variants,
 };
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -213,7 +213,7 @@ fn given_rectangle_bottom_square(world: &mut BddWorld) {
 
 #[when("the user invoke Fillet and enter 0.5 using separate keys")]
 fn when_invoke_fillet_enter_0_5(world: &mut BddWorld) {
-    fillet_b::set_fillet_radius(world, "0.5");
+    fillet_corner::open_with_radius(world, "0.5");
 }
 
 #[when("the user click the equals-marked control before selecting both bottom corners")]
@@ -287,10 +287,10 @@ fn when_open_bottom_right_radius(world: &mut BddWorld) {
     "the user creates a 2 mm fillet on the separate L corner, then creates two independent 0.5 mm fillets on the rectangle with the equals-marked control selected, and exits Fillet in this session"
 )]
 fn given_history_2mm_and_independent_0_5mm(world: &mut BddWorld) {
-    fillet_b::set_fillet_radius(world, "2");
-    fillet_b::fillet_shared_l_corner(world);
+    fillet_corner::open_with_radius(world, "2");
+    fillet_corner::click_shared(world);
     rect_tool::leave(world);
-    fillet_b::set_fillet_radius(world, "0.5");
+    fillet_corner::open_with_radius(world, "0.5");
     fillet_tool::make_fillets_independent(world);
     fillet_b::click_rect_corner_edges(world, "bottom", "left");
     fillet_b::click_rect_corner_edges(world, "bottom", "right");
@@ -350,7 +350,7 @@ fn then_fillet_closes_existing_remains(world: &mut BddWorld) {
 
 #[given("the user opens Fillet and enters a 2 mm radius")]
 fn given_open_fillet_2mm(world: &mut BddWorld) {
-    fillet_b::set_fillet_radius(world, "2");
+    fillet_corner::open_with_radius(world, "2");
 }
 
 #[given("Fillet has radius 2.000 millimeters")]
@@ -395,7 +395,7 @@ fn given_arc_and_line(world: &mut BddWorld) {
 
 #[when("the user invoke Fillet and enter radius 1")]
 fn when_invoke_fillet_enter_1(world: &mut BddWorld) {
-    fillet_b::set_fillet_radius(world, "1");
+    fillet_corner::open_with_radius(world, "1");
 }
 
 #[when("the user select the arc near its right end followed by the adjoining line")]

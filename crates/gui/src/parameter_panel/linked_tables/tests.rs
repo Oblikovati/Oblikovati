@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::parameter_panel::tests::parameter_view;
 use crate::{GuiParameterLinkParameter, GuiParameterLinkSource};
 #[test]
 fn linked_health_is_explicit_and_keeps_source_failure_reasons() {
@@ -13,6 +14,7 @@ fn linked_health_is_explicit_and_keeps_source_failure_reasons() {
 fn link_picker_emits_one_owned_selection_and_retires_after_matching_result() {
     let snapshot = GuiParameterSnapshot {
         document_name: "Part1".into(),
+        update: Default::default(),
         document: 7,
         rows: Vec::new(),
         linked_tables: Vec::new(),
@@ -47,6 +49,7 @@ fn canonical_linked_tables_build_owned_draws_in_the_parameter_panel() {
     let mut engine = crate::GuiFrameEngine::new().unwrap();
     let snapshot = GuiParameterSnapshot {
         document_name: "Part1".into(),
+        update: Default::default(),
         document: 7,
         rows: Vec::new(),
         linked_tables: vec![DerivedParameterTableInfo {
@@ -148,4 +151,29 @@ fn real_linked_table_delete_button_emits_the_scoped_document_and_table_identity(
         }]
     );
     assert!(fixture.frame(&[]).is_empty());
+}
+#[test]
+fn browse_selects_the_source_that_comes_after_it() {
+    let source = |document| GuiParameterLinkSource {
+        document,
+        source_document: format!("{document}.opd"),
+        display_name: format!("Source{document}"),
+        parameters: Vec::new(),
+    };
+    let mut view = parameter_view();
+    view.link_sources = vec![source(8)];
+    let mut picker = LinkPicker::default();
+    picker.open();
+    let mut actions = Vec::new();
+    picker.browse(&view, &mut actions);
+    let browse = GuiParameterAction::Window {
+        document: view.document,
+        tool: crate::GuiParameterWindowTool::BrowseLinkSource,
+    };
+    assert_eq!(actions, [browse]);
+    picker.synchronize(Some(&view));
+    assert_eq!(picker.source, None);
+    view.link_sources.push(source(9));
+    picker.synchronize(Some(&view));
+    assert_eq!(picker.source, Some(9));
 }

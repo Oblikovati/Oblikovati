@@ -4,7 +4,6 @@
 
 use super::{
     SketchToolKind,
-    equation_shape::equation_request,
     text_markup::read_marks,
     tool_frame::frame_request,
     tool_recipe::{SketchToolRecipe, ToolEntity, ToolPoint},
@@ -31,7 +30,6 @@ fn uses_creation_contract(kind: SketchToolKind) -> bool {
     matches!(
         kind,
         K::Text
-            | K::EquationCurve
             | K::BridgeCurve
             | K::Offset
             | K::ProjectGeometry
@@ -59,7 +57,6 @@ pub(super) fn tool_request(
     let ids: Vec<u64> = entities.iter().map(|entity| entity.id.0).collect();
     match recipe.kind {
         K::Text => text(recipe, point(recipe, points, 0)?, sheet),
-        K::EquationCurve => equation_request(recipe, sheet),
         K::BridgeCurve => bridge_curve(recipe, entities),
         K::Offset => offset_request(recipe, &ids, sheet),
         K::Move | K::Copy => move_or_copy(recipe, points, &ids),

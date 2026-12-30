@@ -14,7 +14,10 @@ pub(super) fn add(
     request: ParameterSetArgs,
 ) -> Result<ParameterInfo, Error> {
     let id = allocate()?;
-    insert_typed(parameters, id, &request).map_err(|error| Error(error.to_string()))?;
+    // The reference refuses an equation with an unknown name, a cycle, or a wrong unit (#4430).
+    parameters
+        .edit_healthy(|sheet| insert_typed(sheet, id, &request).map_err(|cause| cause.0))
+        .map_err(Error)?;
     parameters::information(parameters, id)
 }
 
@@ -61,18 +64,18 @@ pub(super) fn set(
 ) -> Result<ParameterInfo, Error> {
     let id = parameters::resolve(parameters, &request.name)?;
     let stored = match &parameters::state(parameters, id)?.last_good_value {
+        Some(crate::parameter::ParameterValue::Boolean(_)) => parameters
+            .set_boolean(id, boolean_literal(&request.expression)?)
+            .map_err(|cause| cause.to_string()),
         Some(crate::parameter::ParameterValue::Text(_)) => {
-            parameters.set_source(id, &request.expression)
-        }
-        Some(crate::parameter::ParameterValue::Boolean(_)) => {
-            parameters.set_boolean(id, boolean_literal(&request.expression)?)
+            parameters.edit_source(id, &request.expression)
         }
         _ => {
             require_expression(&request)?;
-            parameters.set_source(id, &request.expression)
+            parameters.edit_source(id, &request.expression)
         }
     };
-    stored.map_err(|error| Error(error.to_string()))?;
+    stored.map_err(Error)?;
     parameters::information(parameters, id)
 }
 

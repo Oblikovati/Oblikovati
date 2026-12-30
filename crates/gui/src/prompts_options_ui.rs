@@ -96,6 +96,7 @@ const fn prompt_name(prompt: ApplicationPrompt) -> &'static str {
         ApplicationPrompt::RemoveSketchConstraintsOnMove => "Remove constraints on move",
         ApplicationPrompt::SuppressComponent => "Suppress a component",
         ApplicationPrompt::UpdateCenterOfGravity => "Update the center of gravity",
+        ApplicationPrompt::OutdatedComponent => "Component that needs an update",
     }
 }
 

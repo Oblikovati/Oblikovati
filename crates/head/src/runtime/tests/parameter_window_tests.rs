@@ -9,11 +9,13 @@ use super::ribbon_area_tests::{bounds, click_on};
 use super::sketch_tool_input_tests::press;
 use super::*;
 use oblikovati_api::types::{MODEL_VALUE_UPPER, TOLERANCE_SYMMETRIC, Tolerance};
+use oblikovati_api::wire::{METHOD_DOCUMENTS_CLOSE, METHOD_DOCUMENTS_SAVE_AS, OpenDocumentArgs};
 use oblikovati_foundation::Dimension;
 use oblikovati_gui::{
-    GuiParameterAction, GuiParameterInitialValue, GuiParameterPropertyFormatEdit,
+    GuiModelUpdate, GuiParameterAction, GuiParameterInitialValue, GuiParameterPropertyFormatEdit,
     GuiParameterRowOperation, GuiParameterTextField, GuiParameterTextTarget,
-    GuiParameterToggleField, GuiParameterToleranceEdit, GuiShellAction,
+    GuiParameterToggleField, GuiParameterToleranceEdit, GuiParameterValueType,
+    GuiParameterWindowTool, GuiShellAction,
 };
 use oblikovati_viewport::ViewportPhysicalKey;
 
@@ -225,4 +227,82 @@ fn all_values_and_the_property_format_change_the_rows() {
     rt.handle_parameter_action(&GuiParameterAction::PropertyFormat(edit));
     let stored = row(&rt, "width").detail.custom_property_format.unwrap();
     assert_eq!(stored.units, "in", "{}", rt.status_message());
+}
+
+#[test]
+fn the_switch_of_immediate_update_tells_about_a_waiting_change() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_part();
+    let id = add_width(&mut rt).parameter;
+    open_window(&mut rt);
+    let state = |rt: &Runtime| rt.parameter_snapshot().unwrap().unwrap().update;
+    assert_eq!(state(&rt), GuiModelUpdate::Immediate);
+    click_on(&mut rt, "Immediate Update");
+    assert_eq!(state(&rt), GuiModelUpdate::Deferred);
+    edit_text(&mut rt, id, GuiParameterTextField::Equation, "30 mm");
+    frame(&mut rt);
+    frame(&mut rt);
+    assert!(bounds(&rt, "The model needs an update").is_some());
+    rt.handle_shell_action(&GuiShellAction::UpdatePart);
+    assert_eq!(state(&rt), GuiModelUpdate::Deferred);
+}
+
+#[test]
+fn a_changed_type_shows_in_the_row_and_a_refusal_names_the_parameter() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_part();
+    let parameter = add_width(&mut rt).parameter;
+    let document = document(&rt);
+    let change = |target| GuiParameterAction::Row {
+        document,
+        parameter,
+        operation: GuiParameterRowOperation::ChangeType(target),
+    };
+    rt.handle_parameter_action(&change(GuiParameterValueType::Boolean));
+    let status = rt.status_message();
+    assert!(
+        status.contains("width") && status.contains("true or false"),
+        "{status}"
+    );
+    rt.handle_parameter_action(&change(GuiParameterValueType::Numeric(Dimension::Angle)));
+    assert_eq!(row(&rt, "width").detail.parameter_info.expression, "20 deg");
+    rt.handle_parameter_action(&change(GuiParameterValueType::Text));
+    assert_eq!(
+        row(&rt, "width").detail.units,
+        "text",
+        "{}",
+        rt.status_message()
+    );
+}
+
+#[test]
+fn browse_gives_the_parameters_of_a_file_and_cancel_gives_none() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_part();
+    add_width(&mut rt);
+    let name = json!({"newFullDocumentName": "/sizes.opd"});
+    call_wire(&mut rt, METHOD_DOCUMENTS_SAVE_AS, name);
+    let closed = json!({"id": document(&rt), "force": true});
+    call_wire(&mut rt, METHOD_DOCUMENTS_CLOSE, closed);
+    call_wire(
+        &mut rt,
+        METHOD_DOCUMENTS_CREATE,
+        json!({"type": "part", "name": "Case"}),
+    );
+    let browse = GuiParameterAction::Window {
+        document: document(&rt),
+        tool: GuiParameterWindowTool::BrowseLinkSource,
+    };
+    rt.handle_parameter_action(&browse);
+    assert!(rt.build_frame_commands().chooses_model_file);
+    rt.handle_shell_action(&GuiShellAction::CancelModelFile);
+    assert!(!rt.build_frame_commands().chooses_model_file);
+    rt.handle_parameter_action(&browse);
+    rt.handle_shell_action(&GuiShellAction::OpenDocument(OpenDocumentArgs {
+        full_document_name: kept_path("/sizes.opd"),
+        ..Default::default()
+    }));
+    let sources = rt.parameter_snapshot().unwrap().unwrap().link_sources;
+    assert_eq!(sources.len(), 1, "{}", rt.status_message());
+    assert_eq!(sources[0].parameters[0].name, "width");
 }
