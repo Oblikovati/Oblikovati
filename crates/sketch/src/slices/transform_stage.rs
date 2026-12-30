@@ -93,6 +93,11 @@ pub(super) fn undo_selection_end(recipe: &mut SketchToolRecipe) {
     }
 }
 
+/// The tool keeps its base point or its axis for the next copies.
+pub(super) fn is_copy_or_pattern(kind: SketchToolKind) -> bool {
+    matches!(kind, SketchToolKind::Copy | SketchToolKind::CircularPattern)
+}
+
 /// Rotate has its center, and only the angle can change.
 pub(super) fn has_center(recipe: &SketchToolRecipe) -> bool {
     recipe.kind == SketchToolKind::Rotate && !recipe.points.is_empty()

@@ -3,13 +3,12 @@
 #[path = "circular_pattern_boundary.rs"]
 mod boundary;
 pub use boundary::SketchPatternBoundary;
-#[cfg(test)]
-pub(crate) use boundary::{SketchPatternBoundaryMode, SketchPatternBoundaryRegion};
-use boundary::{rotate_point, rotate_vector};
+pub(crate) use boundary::rotate_point;
+pub use boundary::{SketchPatternBoundaryMode, SketchPatternBoundaryRegion};
 
 use super::{
-    Sketch2D, SketchCopyError, SketchEllipse2D, SketchEntityId, SketchError, SketchRecipe,
-    geometry::require_position,
+    Sketch2D, SketchCopyError, SketchEntityId, SketchError, SketchRecipe, SketchSelectionTransform,
+    geometry::require_position, selection_copy::SketchCopyReport,
 };
 use crate::identity::RecipeIdError;
 use std::collections::BTreeSet;
@@ -19,12 +18,6 @@ const CIRCULAR_PATTERN_RECIPE_VERSION: u32 = 24;
 
 fn default_fitted() -> bool {
     true
-}
-
-fn invalid_circular_seed(seed: SketchEntityId) -> SketchCopyError {
-    SketchCopyError::Sketch(SketchError::Definition(format!(
-        "circular pattern seed {seed:?}: expected a point, line, circle, arc, or ellipse"
-    )))
 }
 
 /// Authored settings for a planar circular sketch pattern.
@@ -104,6 +97,11 @@ impl SketchCircularPatternDefinition {
         side * step * k
     }
 
+    /// The middle of the geometry that the pattern copies.
+    pub(crate) fn seed_center(&self, sketch: &Sketch2D) -> Option<[f64; 2]> {
+        boundary::seed_centroid(sketch, &self.seed)
+    }
+
     /// Return whether an occurrence at `(index, theta)` is excluded by the boundary rule.
     pub fn is_boundary_excluded(&self, sketch: &Sketch2D, theta: f64) -> bool {
         let Some(boundary) = &self.boundary else {
@@ -115,6 +113,21 @@ impl SketchCircularPatternDefinition {
     /// Return whether occurrence `index` at `theta` is skipped (suppressed or boundary-excluded).
     pub fn is_skipped(&self, sketch: &Sketch2D, index: u32, theta: f64) -> bool {
         self.suppressed.contains(&index) || self.is_boundary_excluded(sketch, theta)
+    }
+
+    /// The copies that the pattern makes, or the ones that it leaves out, each with its turn.
+    fn occurrences(
+        &self,
+        sketch: &Sketch2D,
+        skipped: bool,
+    ) -> Vec<(u32, SketchSelectionTransform)> {
+        let angles = self.occurrence_angles().into_iter();
+        let wanted =
+            angles.filter(|(index, turn)| self.is_skipped(sketch, *index, *turn) == skipped);
+        let center = self.center;
+        wanted
+            .map(|(index, radians)| (index, SketchSelectionTransform::Rotate { center, radians }))
+            .collect()
     }
 
     fn validate(&self) -> Result<(), SketchCopyError> {
@@ -266,159 +279,48 @@ impl Sketch2D {
         reserve_id: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<Vec<SketchCircularPatternMember>, SketchCopyError> {
         let snapshot = self.clone();
-        let mut members = Vec::new();
-        for (index, theta) in definition.occurrence_angles() {
-            if !definition.is_skipped(&snapshot, index, theta) {
-                let entities = self.copy_circular_occurrence(definition, theta, reserve_id)?;
-                members.push(SketchCircularPatternMember { index, entities });
-            }
-        }
-        Ok(members)
+        let placed = definition.occurrences(&snapshot, false);
+        let turns: Vec<_> = placed.iter().map(|(_, turn)| *turn).collect();
+        let copies =
+            self.copy_transformed_selections(&snapshot, &definition.seed, &turns, reserve_id)?;
+        let member =
+            |((index, _), copy): (&(u32, _), SketchCopyReport)| SketchCircularPatternMember {
+                index: *index,
+                entities: copy.copies,
+            };
+        Ok(placed.iter().zip(copies).map(member).collect())
     }
 
-    fn copy_circular_occurrence(
-        &mut self,
+    /// The copies that `definition` makes, alone in a new sketch, or the ones that it leaves out.
+    /// Example: `let (copies, ids) = sketch.circular_occurrences(&definition, false)?;`.
+    pub(crate) fn circular_occurrences(
+        &self,
         definition: &SketchCircularPatternDefinition,
-        theta: f64,
-        reserve_id: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
-    ) -> Result<Vec<SketchEntityId>, SketchCopyError> {
-        definition
-            .seed
-            .iter()
-            .map(|&seed_id| self.copy_entity_rotated(seed_id, definition.center, theta, reserve_id))
-            .collect()
+        skipped: bool,
+    ) -> Result<(Sketch2D, Vec<SketchEntityId>), SketchCopyError> {
+        definition.validate()?;
+        let placed = definition.occurrences(self, skipped);
+        let turns: Vec<_> = placed.into_iter().map(|(_, turn)| turn).collect();
+        let (mut copies, mut last) = (Sketch2D::default(), 0);
+        let mut reserve = || {
+            last += 1;
+            Ok(SketchEntityId(last))
+        };
+        let made =
+            copies.copy_transformed_selections(self, &definition.seed, &turns, &mut reserve)?;
+        let ids = made.into_iter().flat_map(|report| report.copies).collect();
+        Ok((copies, ids))
     }
 
-    fn copy_entity_rotated(
-        &mut self,
-        seed: SketchEntityId,
-        center: [f64; 2],
-        theta: f64,
-        reserve_id: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
-    ) -> Result<SketchEntityId, SketchCopyError> {
-        if self.point(seed).is_ok() {
-            return self.add_rotated_point(seed, center, theta, reserve_id);
-        }
-        let is_construction = self.is_explicit_construction(seed).is_ok_and(|flag| flag);
-        let copied = self.copy_curve_rotated(seed, center, theta, reserve_id)?;
-        if is_construction {
-            self.set_curve_construction(&[copied], true)
-                .map_err(SketchCopyError::Sketch)?;
-        }
-        Ok(copied)
-    }
-
-    fn copy_curve_rotated(
-        &mut self,
-        seed: SketchEntityId,
-        center: [f64; 2],
-        theta: f64,
-        reserve_id: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
-    ) -> Result<SketchEntityId, SketchCopyError> {
-        if self.line(seed).is_ok() {
-            return self.copy_line_rotated(seed, center, theta, reserve_id);
-        }
-        if self.circle(seed).is_ok() {
-            return self.copy_circle_rotated(seed, center, theta, reserve_id);
-        }
-        self.copy_arc_or_ellipse_rotated(seed, center, theta, reserve_id)
-    }
-
-    fn copy_arc_or_ellipse_rotated(
-        &mut self,
-        seed: SketchEntityId,
-        center: [f64; 2],
-        theta: f64,
-        reserve_id: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
-    ) -> Result<SketchEntityId, SketchCopyError> {
-        if self.arc(seed).is_ok() {
-            return self.copy_arc_rotated(seed, center, theta, reserve_id);
-        }
-        if self.ellipse(seed).is_ok() {
-            return self.copy_ellipse_rotated(seed, center, theta, reserve_id);
-        }
-        Err(invalid_circular_seed(seed))
-    }
-
-    fn add_rotated_point(
-        &mut self,
-        source: SketchEntityId,
-        center: [f64; 2],
-        theta: f64,
-        reserve_id: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
-    ) -> Result<SketchEntityId, SketchCopyError> {
-        let pos = self
-            .point(source)
-            .map_err(SketchCopyError::Sketch)?
-            .position;
-        let id = reserve_id().map_err(SketchCopyError::Identity)?;
-        self.add_point(id, rotate_point(pos, center, theta))
-            .map_err(SketchCopyError::Sketch)?;
-        Ok(id)
-    }
-
-    fn copy_line_rotated(
-        &mut self,
-        seed: SketchEntityId,
-        center: [f64; 2],
-        theta: f64,
-        reserve_id: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
-    ) -> Result<SketchEntityId, SketchCopyError> {
-        let [e0, e1] = self.line(seed).map_err(SketchCopyError::Sketch)?.endpoints;
-        let id0 = self.add_rotated_point(e0, center, theta, reserve_id)?;
-        let id1 = self.add_rotated_point(e1, center, theta, reserve_id)?;
-        let line_id = reserve_id().map_err(SketchCopyError::Identity)?;
-        self.add_line(line_id, [id0, id1])
-            .map_err(SketchCopyError::Sketch)?;
-        Ok(line_id)
-    }
-
-    fn copy_circle_rotated(
-        &mut self,
-        seed: SketchEntityId,
-        center: [f64; 2],
-        theta: f64,
-        reserve_id: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
-    ) -> Result<SketchEntityId, SketchCopyError> {
-        let circle = *self.circle(seed).map_err(SketchCopyError::Sketch)?;
-        let cid = self.add_rotated_point(circle.center, center, theta, reserve_id)?;
-        let circle_id = reserve_id().map_err(SketchCopyError::Identity)?;
-        self.add_circle(circle_id, cid, circle.radius)
-            .map_err(SketchCopyError::Sketch)?;
-        Ok(circle_id)
-    }
-
-    fn copy_arc_rotated(
-        &mut self,
-        seed: SketchEntityId,
-        center: [f64; 2],
-        theta: f64,
-        reserve_id: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
-    ) -> Result<SketchEntityId, SketchCopyError> {
-        let arc = *self.arc(seed).map_err(SketchCopyError::Sketch)?;
-        let cid = self.add_rotated_point(arc.center, center, theta, reserve_id)?;
-        let sid = self.add_rotated_point(arc.start, center, theta, reserve_id)?;
-        let eid = self.add_rotated_point(arc.end, center, theta, reserve_id)?;
-        let arc_id = reserve_id().map_err(SketchCopyError::Identity)?;
-        self.add_arc(arc_id, cid, [sid, eid], arc.counter_clockwise)
-            .map_err(SketchCopyError::Sketch)?;
-        Ok(arc_id)
-    }
-
-    fn copy_ellipse_rotated(
-        &mut self,
-        seed: SketchEntityId,
-        center: [f64; 2],
-        theta: f64,
-        reserve_id: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
-    ) -> Result<SketchEntityId, SketchCopyError> {
-        let e = self.ellipse(seed).map_err(SketchCopyError::Sketch)?;
-        let (radii, axis, src) = (e.radii(), rotate_vector(e.major_axis(), theta), e.center());
-        let cid = self.add_rotated_point(src, center, theta, reserve_id)?;
-        let eid = reserve_id().map_err(SketchCopyError::Identity)?;
-        let copy = SketchEllipse2D::new(eid, cid, axis, radii).map_err(SketchCopyError::Sketch)?;
-        self.add_ellipse(copy).map_err(SketchCopyError::Sketch)?;
-        Ok(eid)
+    /// The sketch before the pattern `id` was made.
+    pub(crate) fn without_circular_pattern(
+        &self,
+        id: SketchEntityId,
+    ) -> Result<Sketch2D, SketchCopyError> {
+        let mut seeds = self.clone();
+        let position = seeds.find_circular_pattern_index(id)?;
+        seeds.remove_circular_pattern_members(position)?;
+        Ok(seeds)
     }
 
     pub(super) fn capture_circular_patterns(&self, recipe: &mut SketchRecipe) {

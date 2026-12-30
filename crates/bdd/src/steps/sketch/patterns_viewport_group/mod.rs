@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch patterns, polygon, and viewport interaction (#4306).
 
+mod circular_preview;
 mod circular_tool;
 pub(super) mod ops;
 mod pattern_circular_01;

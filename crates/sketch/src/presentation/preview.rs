@@ -4,8 +4,8 @@
 
 use super::entity_style::curve_role_line_style;
 use super::types::{
-    SketchOverlayPalette, SketchPointStyle, SketchRenderBatch, SketchRenderItem, SketchRenderPlane,
-    SketchRenderPrimitive,
+    SketchLineStyle, SketchOverlayPalette, SketchPointStyle, SketchRenderBatch, SketchRenderItem,
+    SketchRenderPlane, SketchRenderPrimitive,
 };
 use crate::kernel::planar_curve::sketch::{
     PlacementPreviewMember, SketchDisplayPrimitive, SketchSamplingOptionsV1,
@@ -16,6 +16,20 @@ use oblikovati_api::types::Rgba;
 use oblikovati_command_core::SketchOverlaySampler;
 
 const MAXIMUM_CURVE_POINTS: u32 = 4096;
+/// The color of a copy that a pattern leaves out.
+const SKIPPED: Rgba = Rgba {
+    r: 1.0,
+    g: 0.0,
+    b: 0.0,
+    a: 1.0,
+};
+/// The color of the boundary of a pattern.
+const FILL: Rgba = Rgba {
+    r: 0.16,
+    g: 0.27,
+    b: 0.48,
+    a: 1.0,
+};
 
 /// A copy of the geometry, so that a zoom change needs no document access.
 #[derive(Debug)]
@@ -23,6 +37,10 @@ pub(crate) struct SketchClickStrokes {
     pub plane: SketchRenderPlane,
     /// The sketch after the click, and the entities that the click makes or changes.
     pub result: Option<(Sketch2D, Vec<SketchEntityId>)>,
+    /// The copies that a pattern leaves out.
+    pub skipped: Vec<(Sketch2D, Vec<SketchEntityId>)>,
+    /// The lines that fill the boundary of a pattern.
+    pub fill: Vec<[[f64; 2]; 2]>,
     /// The sketch now, and the entities that the tool uses.
     pub used: (Sketch2D, Vec<SketchEntityId>),
     pub selected: Vec<SketchEntityId>,
@@ -44,6 +62,8 @@ impl SketchOverlaySampler for SketchClickStrokes {
             maximum_curve_points: MAXIMUM_CURVE_POINTS,
         };
         let mut batch = SketchRenderBatch::default();
+        batch.items.extend(self.fill_item());
+        self.append_skipped(&mut batch, options)?;
         self.append_groups(&mut batch, options, palette)?;
         let marks = self.selected_marks();
         batch
@@ -59,6 +79,33 @@ impl SketchClickStrokes {
         let lines = lines.map(|line| SketchDisplayPrimitive::Curve(line.to_vec()));
         let ends = self.handle_ends.iter().copied();
         lines.chain(ends.map(SketchDisplayPrimitive::Point))
+    }
+
+    fn fill_item(&self) -> Option<SketchRenderItem> {
+        let paths = self.fill.iter().map(|line| line.to_vec()).collect();
+        let fill = SketchRenderPrimitive::Paths2D {
+            plane: self.plane,
+            paths,
+            color: FILL,
+            line_style: SketchLineStyle::Solid,
+            width: 1.0,
+            transient: true,
+        };
+        (!self.fill.is_empty()).then_some(transient_item(fill))
+    }
+
+    /// The user must see each copy that is not there, to restore it.
+    fn append_skipped(
+        &self,
+        batch: &mut SketchRenderBatch,
+        options: SketchSamplingOptionsV1,
+    ) -> Result<(), String> {
+        for (geometry, members) in &self.skipped {
+            let sampled = sample_sketch_preview_members(geometry, members, options)?;
+            let marks = sampled.iter().map(|member| self.item(member, &SKIPPED));
+            batch.items.extend(marks.map(dashed));
+        }
+        Ok(())
     }
 
     fn append_groups(
@@ -98,12 +145,23 @@ impl SketchClickStrokes {
     }
 
     fn item(&self, member: &PlacementPreviewMember, color: &Rgba) -> SketchRenderItem {
-        SketchRenderItem {
-            entity_key: None,
-            is_text: false,
-            primitive: build_member(self.plane, member, color),
-        }
+        transient_item(build_member(self.plane, member, color))
     }
+}
+
+fn transient_item(primitive: SketchRenderPrimitive) -> SketchRenderItem {
+    SketchRenderItem {
+        entity_key: None,
+        is_text: false,
+        primitive,
+    }
+}
+
+fn dashed(mut item: SketchRenderItem) -> SketchRenderItem {
+    if let SketchRenderPrimitive::Paths2D { line_style, .. } = &mut item.primitive {
+        *line_style = SketchLineStyle::Dash;
+    }
+    item
 }
 
 fn build_member(

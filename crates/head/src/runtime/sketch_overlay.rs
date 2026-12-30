@@ -8,7 +8,7 @@ use oblikovati_command_core::{
 };
 use oblikovati_viewport::ViewportSketchOverlaySource;
 use oblikovati_workspace::DocumentFiles;
-use std::sync::Arc;
+use std::{collections::BTreeSet, sync::Arc};
 
 /// Chord distance for the bounds of a view, in model units; the bounds need no fine curves.
 const BOUNDS_DEFLECTION: f64 = 0.1;
@@ -21,6 +21,8 @@ pub(super) struct SketchOverlayState {
     dirty: bool,
     /// Object Visibility hides the strokes that the window has.
     hidden: bool,
+    /// The sketch and the entity of each stroke that the window does not show.
+    left_out: BTreeSet<(u64, u64)>,
 }
 
 impl SketchOverlayState {
@@ -31,6 +33,15 @@ impl SketchOverlayState {
         self.sampler = sampler;
         self.revision += 1;
         self.dirty = true;
+    }
+
+    /// Do not show the strokes of these entities.
+    pub(super) fn leave_out(&mut self, entities: BTreeSet<(u64, u64)>) {
+        if entities != self.left_out {
+            self.left_out = entities;
+            self.revision += 1;
+            self.dirty = true;
+        }
     }
 
     /// Model points of all strokes. A sketch that cannot be sampled adds no points.
@@ -133,6 +144,7 @@ fn primitive_near(primitive: &SketchRenderPrimitive, at: [f64; 3], tol_sq: f64) 
 struct RevisionedSketches {
     sampler: Arc<dyn SketchOverlaySampler>,
     revision: u64,
+    left_out: BTreeSet<(u64, u64)>,
 }
 
 impl ViewportSketchOverlaySource for RevisionedSketches {
@@ -145,7 +157,11 @@ impl ViewportSketchOverlaySource for RevisionedSketches {
         deflection: f64,
         palette: &SketchOverlayPalette,
     ) -> Result<SketchRenderBatch, String> {
-        self.sampler.sample(deflection, palette)
+        let mut batch = self.sampler.sample(deflection, palette)?;
+        let is_shown =
+            |key: Option<(u64, u64)>| key.is_none_or(|key| !self.left_out.contains(&key));
+        batch.items.retain(|item| is_shown(item.entity_key));
+        Ok(batch)
     }
 
     fn sample_hover(
@@ -165,6 +181,7 @@ pub(super) fn strokes_of(
     Some(Box::new(RevisionedSketches {
         sampler,
         revision: 1,
+        left_out: BTreeSet::new(),
     }))
 }
 
@@ -184,9 +201,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         state.revision += u64::from(changed);
         let revision = state.revision;
         let sampler = state.sampler.clone().filter(|_| !hidden);
+        let left_out = state.left_out.clone();
         Some(sampler.map(|sampler| {
-            Box::new(RevisionedSketches { sampler, revision })
-                as Box<dyn ViewportSketchOverlaySource>
+            Box::new(RevisionedSketches {
+                sampler,
+                revision,
+                left_out,
+            }) as Box<dyn ViewportSketchOverlaySource>
         }))
     }
 

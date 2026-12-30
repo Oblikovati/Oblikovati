@@ -11,6 +11,7 @@ use crate::{
     workspace_sketch_blocks::group_block,
     workspace_sketch_choice::RefusedDimension,
     workspace_sketch_fillet::note_fillet,
+    workspace_sketch_pattern::place_pattern,
     workspace_sketch_reports::{region_report, report_problems, target_sketch},
     workspace_state::WorkspaceState,
 };
@@ -151,15 +152,12 @@ fn commit_tool(
     over_constrained: OverConstrainedDimensionBehavior,
 ) -> Result<String, WorkspaceError> {
     let target = (document, target_sketch(state, document, (&tool, values))?);
-    if tool.kind() == SketchToolKind::Doctor {
-        return report_problems(state, target, (&tool, values));
-    }
-    if tool.uses_contract() {
-        return send_request(state, target, (&tool, values));
-    }
     let label = tool_label(&tool);
     match tool.kind() {
+        SketchToolKind::Doctor => return report_problems(state, target, (&tool, values)),
+        _ if tool.uses_contract() => return send_request(state, target, (&tool, values)),
         SketchToolKind::CreateBlock => group_block(state, target, (&tool, values))?,
+        SketchToolKind::CircularPattern => place_pattern(state, target, (&tool, values))?,
         _ => drop(place(state, target, (tool, values), over_constrained)?),
     }
     Ok(label)

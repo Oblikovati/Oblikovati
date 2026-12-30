@@ -25,7 +25,7 @@ pub(super) const CLICK_CM: f64 = 0.1 / EXACT_SCALE;
 /// The named polygon fills this part of its view.
 const AROUND: f64 = 4.0;
 const SIDES: &str = "Sides";
-const MODE: &str = "Circumscribed";
+const MODES: [&str; 2] = ["Inscribed", "Circumscribed"];
 
 /// The number of sides and the mode of the panel.
 #[derive(Clone, Copy, Debug)]
@@ -118,17 +118,15 @@ pub(super) fn set_sides(world: &mut BddWorld, sides: &str) {
     expect::field_value(world, SIDES, sides);
 }
 
-/// Choose Circumscribed, or Inscribed when it is off.
+/// Click the icon of Circumscribed, or the icon of Inscribed when it is off.
 ///
 /// # Example
 /// `polygon_tool::set_mode(world, true)`
 pub(super) fn set_mode(world: &mut BddWorld, circumscribed: bool) {
-    let mode = world.find_widget(MODE);
-    let mode = mode.unwrap_or_else(|cause| panic!("Polygon mode {MODE:?}: {cause}"));
-    if mode.checked != circumscribed {
-        ops::click_ui(world, MODE);
-    }
-    expect::widget_checked(world, &[MODE], circumscribed);
+    let mode = MODES[usize::from(circumscribed)];
+    let clicked = world.click_widget_with_role(mode, "radio button");
+    clicked.unwrap_or_else(|cause| panic!("Polygon mode {mode:?}: {cause}"));
+    expect::radio_chosen(world, mode);
 }
 
 /// Click the center of the next polygon.

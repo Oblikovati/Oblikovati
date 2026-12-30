@@ -4,6 +4,7 @@
 use super::{
     SketchToolKind,
     block_stage::takes_insertion,
+    pattern_stage::{is_pattern, pattern_prompt},
     tool_meta::meta_for,
     tool_recipe::SketchToolRecipe,
     transform_stage::{is_staged, staged_prompt},
@@ -39,14 +40,15 @@ pub(super) fn next_prompt(recipe: &SketchToolRecipe) -> &'static str {
     if takes_insertion(recipe) {
         return "Select the insertion point of the block";
     }
+    if is_pattern(recipe.kind) {
+        return pattern_prompt(recipe);
+    }
     if is_staged(recipe.kind) {
         return staged_prompt(recipe);
     }
     // The segments of a line chain are in the sketch, and only their corners are here.
-    let segments = match recipe.points.is_empty() {
-        true => 0,
-        false => recipe.chain.len().saturating_sub(1),
-    };
+    let chain = recipe.chain.len().saturating_sub(1);
+    let segments = if recipe.points.is_empty() { 0 } else { chain };
     let done = recipe.entities.len() + recipe.points.len() + segments;
     let later = later_prompts(recipe.kind);
     match (done, later) {

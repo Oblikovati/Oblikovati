@@ -40,6 +40,8 @@ fn then_expr_menu_closes(world: &mut BddWorld) {
 
 #[then("the field tooltip identifies Number of Sides")]
 fn then_field_tooltip_sides(world: &mut BddWorld) {
+    let hovered = world.hover_widget("Sides");
+    hovered.unwrap_or_else(|cause| panic!("field Sides: {cause}"));
     expect::text_shown(world, &["Number of Sides"]);
 }
 

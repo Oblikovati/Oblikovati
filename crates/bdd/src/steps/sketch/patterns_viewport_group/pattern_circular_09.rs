@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 9) (#4306).
 
+use super::circular_preview::{self, Look};
 use super::circular_tool::{Bounded, SIX_ON_THIRD, Spread};
 use super::{circular_tool, ops};
 use crate::steps::expect;
+use crate::steps::sketch::dimensions_group::line_tool;
 use crate::steps::sketch::{assertions, model_checks, panel_checks, shared, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -42,7 +44,8 @@ fn enter_count_minus_2(world: &mut BddWorld) {
 #[then("the count turns red and added previews disappear")]
 fn count_red_added_previews_gone(world: &mut BddWorld) {
     expect::red_text(world, "Count");
-    trace::is_unchanged(world);
+    let axis = circular_preview::interior_point(world);
+    circular_preview::looks(world, axis, &[-48.0, 48.0], Look::Nothing);
 }
 
 #[then("an out-of-expected-range warning appears")]
@@ -79,11 +82,14 @@ fn setup_scenario_31(world: &mut BddWorld) {
     circular_tool::edit(world, 2);
     circular_tool::set_count(world, "-2");
     ops::click_ui(world, "OK");
+    out_of_range_warning_appears(world);
     dismiss_warning_enter_6(world);
 }
 
 #[given("the recovered count field is selected")]
 fn verify_recovered_count_6(world: &mut BddWorld) {
+    // The next change must be the one that Undo takes back.
+    trace::note_start(world);
     panel_checks::number_is(world, "Count", 6.0);
 }
 
@@ -145,7 +151,9 @@ fn setup_scenario_32(world: &mut BddWorld) {
 #[given("fractional count and prior accepted symmetry and Axis edits remain")]
 fn verify_fractional_and_axis_remain(world: &mut BddWorld) {
     expect::browser_rows(world, &["Circular Pattern1", "Circular Pattern2"], true);
-    trace::is_changed(world);
+    // Two copies on 120 degrees about the corner: the second one is outside the boundary.
+    let [corner, _] = line_tool::ends(world, 0);
+    circular_preview::looks(world, corner, &[120.0], Look::LeftOut);
 }
 
 #[given(

@@ -28,6 +28,10 @@ mod circular_frame;
 mod circular_pattern;
 mod circular_projection;
 pub use circular_pattern::SketchCircularPattern;
+pub(crate) use circular_pattern::{
+    SketchCircularPatternDefinition, SketchPatternBoundary, SketchPatternBoundaryMode,
+    SketchPatternBoundaryRegion, rotate_point,
+};
 mod compile;
 mod constraint;
 mod construction;
@@ -395,11 +399,6 @@ mod trim;
 pub use trim::SketchTrimEdit;
 
 // Names that only the tests use.
-#[cfg(test)]
-pub(crate) use circular_pattern::{
-    SketchCircularPatternDefinition, SketchPatternBoundary, SketchPatternBoundaryMode,
-    SketchPatternBoundaryRegion,
-};
 #[cfg(test)]
 pub(crate) use conditional_affine::{
     CertifiedDragKind, ConstrainedDragOutcome, DEFAULT_AFFINE_DRAG_LIMITS, SketchAffineError,

@@ -142,6 +142,8 @@ fn separate_line_number(world: &BddWorld) -> usize {
 /// # Example
 /// `circular_tool::pick_origin(world)`
 pub(super) fn pick_origin(world: &mut BddWorld) {
+    // An earlier check can have a closer look at the seed.
+    pick::look_at_sketch(world);
     pick::click(world, Target::At([0.0; 2]));
 }
 

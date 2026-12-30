@@ -27,12 +27,28 @@ impl Sketch2D {
         transform: super::SketchSelectionTransform,
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<SketchCopyReport, SketchCopyError> {
-        let plan = PreparedSelectionCopy::transformed(source, entities, transform)
-            .map_err(SketchCopyError::Sketch)?;
+        let transforms = [transform];
+        let reports = self.copy_transformed_selections(source, entities, &transforms, reserve)?;
+        Ok(reports.into_iter().next().unwrap_or_default())
+    }
+    /// Copy another sketch's selection one time for each transform, and publish all copies together.
+    /// Example: `target.copy_transformed_selections(&source, &[line], &[turn, back], &mut reserve)?`.
+    pub fn copy_transformed_selections(
+        &mut self,
+        source: &Sketch2D,
+        entities: &[SketchEntityId],
+        transforms: &[super::SketchSelectionTransform],
+        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
+    ) -> Result<Vec<SketchCopyReport>, SketchCopyError> {
         let mut candidate = self.clone();
-        let report = plan.append_reserved(&mut candidate, reserve)?;
+        let mut reports = Vec::with_capacity(transforms.len());
+        for &transform in transforms {
+            let plan = PreparedSelectionCopy::transformed(source, entities, transform)
+                .map_err(SketchCopyError::Sketch)?;
+            reports.push(plan.append_reserved(&mut candidate, reserve)?);
+        }
         *self = candidate;
-        Ok(report)
+        Ok(reports)
     }
     /// Paste another sketch's selection `shift` centimeters away with new identities.
     /// Example: `target.paste_selection(&source, &[line], [1.0, 0.0], &mut ids)?;`.

@@ -111,6 +111,7 @@ mod workspace_sketch_fillet;
 mod workspace_sketch_format;
 mod workspace_sketch_items;
 mod workspace_sketch_measure;
+mod workspace_sketch_pattern;
 mod workspace_sketch_pick;
 mod workspace_sketch_queries;
 mod workspace_sketch_reports;

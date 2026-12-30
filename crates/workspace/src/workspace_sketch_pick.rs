@@ -126,6 +126,9 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(!ws.pick_with_sketch_tool([1.0, 2.0], 0.1).error.is_empty());
     /// ```
     pub fn pick_with_sketch_tool(&mut self, point: [f64; 2], radius: f64) -> CommandLineResult {
+        if let Some(step) = self.pick_for_pattern(point, radius) {
+            return step;
+        }
         let pick = self.sketch_pick_at(point, radius);
         let step = self.state.repl.apply_viewport_pick(pick);
         let step = self.commit_finished_tool(step);
@@ -198,7 +201,7 @@ fn run_preview_click(
     selected: SelectedItems<'_>,
     (sketch_plane, params, session): PreviewMeta<'_>,
 ) -> Arc<dyn SketchOverlaySampler> {
-    SketchKernelService::preview_click(cmd, pick, selected, sketch_plane, params, session)
+    SketchKernelService::preview_click((cmd, pick), selected, sketch_plane, params, session)
 }
 
 impl<F: DocumentFiles> Workspace<F> {

@@ -226,10 +226,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .then(|| self.document_state())
             .flatten();
         self.workspace.apply_sketch_format_to_tool();
-        self.restore_transform_settings(command);
+        self.restore_tool_settings(command);
         if let Some(step) = self.workspace.pick_selection_with_sketch_tool() {
             self.follow_sketch_step(command, &step, None);
         }
+    }
+
+    fn restore_tool_settings(&mut self, command: &str) {
+        self.restore_transform_settings(command);
+        self.restore_polygon_settings(command);
     }
 
     fn reload_sketch_text_fields(&mut self) {

@@ -90,6 +90,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.restart_sketch_tool(&command, Some(self.kept_sizes()));
             }
             self.show_sketch_tool_panel();
+            self.select_refused_sides();
         } else {
             self.status_message = "Ready".into();
         }
@@ -192,21 +193,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.open_constraint_dialog(GuiConstraintDialogKind::AlreadyExists);
     /// ```
     pub fn open_constraint_dialog(&mut self, kind: GuiConstraintDialogKind) {
-        let suppressed = match kind {
-            GuiConstraintDialogKind::AlreadyExists => {
-                self.should_suppress_prompt(ApplicationPrompt::DuplicateSketchConstraint)
-            }
-            GuiConstraintDialogKind::OverConstrained => {
-                self.should_suppress_prompt(ApplicationPrompt::OverConstrainedSketch)
-            }
-            GuiConstraintDialogKind::FixedOrReference
-            | GuiConstraintDialogKind::OverConstrainedDimension(_)
-            | GuiConstraintDialogKind::DimensionExists(_)
-            | GuiConstraintDialogKind::DimensionStaysDriven
-            | GuiConstraintDialogKind::FailedToCreate
-            | GuiConstraintDialogKind::BlockNameUsed => false,
-        };
-        if !suppressed {
+        let prompt = suppressible_prompt(kind);
+        if !prompt.is_some_and(|prompt| self.should_suppress_prompt(prompt)) {
             self.frame.constraint_dialog = Some(GuiConstraintDialogState { kind });
             self.shell.close_property_panel();
         }
@@ -368,4 +356,21 @@ fn starts_tool_again(kind: &GuiConstraintDialogKind) -> bool {
         kind,
         K::DimensionExists(_) | K::OverConstrainedDimension(_) | K::BlockNameUsed
     )
+}
+
+/// The preference that can keep the dialog away. The other dialogs always open.
+fn suppressible_prompt(kind: GuiConstraintDialogKind) -> Option<ApplicationPrompt> {
+    use GuiConstraintDialogKind as K;
+    match kind {
+        K::AlreadyExists => Some(ApplicationPrompt::DuplicateSketchConstraint),
+        K::OverConstrained => Some(ApplicationPrompt::OverConstrainedSketch),
+        K::FixedOrReference
+        | K::OverConstrainedDimension(_)
+        | K::DimensionExists(_)
+        | K::DimensionStaysDriven
+        | K::FailedToCreate
+        | K::BlockNameUsed
+        | K::TooFewPolygonSides
+        | K::TooManyPolygonSides => None,
+    }
 }

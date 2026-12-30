@@ -53,6 +53,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.frame.popup_open = false;
             self.show_sketch_tool_panel();
         }
+        self.show_failed_polygon();
         true
     }
 }
