@@ -50,6 +50,12 @@ impl PartFixture {
                 let curve = self.line([4, 0, 0], [4, 0, 6]);
                 ("subdivRevolve", json!({ "curve": curve }))
             }
+            PartFeatureKind::FreeformThicken => {
+                self.surfacing_wire_create(PartFeatureKind::FreeformPlane);
+                let body = self.last_body_key();
+                let args = json!({ "body": body, "thickness": "3 mm" });
+                ("freeformThicken", args)
+            }
             PartFeatureKind::KeypointCurve => (
                 "keypointCurve",
                 json!({ "shape": "circle", "points": [[0, 0, 0]], "radius": "2 cm" }),
@@ -118,6 +124,7 @@ impl PartFixture {
             PartFeatureKind::CurveFillet => json!({ "radius": "2 cm" }),
             PartFeatureKind::Detach => json!({ "at": 0.25 }),
             PartFeatureKind::SubdivRevolve => json!({ "sweepEnd": "180 deg" }),
+            PartFeatureKind::FreeformThicken => json!({ "thickness": "5 mm" }),
             PartFeatureKind::KeypointCurve | PartFeatureKind::SurfacePrimitive => {
                 json!({ "radius": "3 cm" })
             }

@@ -6,6 +6,9 @@ use crate::surfacing::primary_surfaces::{vec_cross, vec_norm, vec_sub};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// The sharpness of an edge or a vertex that stays sharp in the limit surface.
+pub(super) const FULL_CREASE: f64 = 1.0;
+
 /// Subdivision surface control cage supporting quads, n-gons, and edge/vertex creases.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

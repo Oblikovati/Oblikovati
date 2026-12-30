@@ -64,15 +64,21 @@ pub fn planarize_curve(
 /// the ends keep their places. A closed curve has one end.
 /// Example: `let flat = planarize_with_locked_ends(&curve)?;`.
 pub fn planarize_with_locked_ends(curve: &NurbsCurve3D) -> Result<NurbsCurve3D, String> {
-    let points = &curve.control_points;
+    let (start, normal) = plane_with_locked_ends(&curve.control_points)?;
+    planarize_curve(curve, Some(start), Some(normal))
+}
+
+/// The plane that contains the first and the last point and is nearest to all `points`.
+/// Example: `let (start, normal) = plane_with_locked_ends(&points)?;`.
+pub(crate) fn plane_with_locked_ends(points: &[[f64; 3]]) -> Result<([f64; 3], [f64; 3]), String> {
     let [Some(&start), Some(&end)] = [points.first(), points.last()] else {
-        return Err("planarize: got a curve without points, expected at least 2".into());
+        return Err("planarize: got 0 points, expected at least 2".into());
     };
     let normal = match vec3::normalize(vec3::sub(end, start), GEOM_EPS) {
         Some(axis) => nearest_normal_about(points, start, axis),
         None => normal_at_fixed_point(points, start)?,
     };
-    planarize_curve(curve, Some(start), Some(normal))
+    Ok((start, normal))
 }
 
 /// The normal of the plane that contains the line through `start` along `axis` and is nearest to

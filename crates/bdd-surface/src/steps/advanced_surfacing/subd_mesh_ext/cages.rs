@@ -11,7 +11,7 @@ use crate::{
     world::BddWorld,
 };
 use oblikovati_api::wire::{
-    CreaseFreeformEdgesArgs, FreeformGetCageArgs, MoveFreeformVerticesArgs,
+    CreaseFreeformEdgesArgs, FeatureInfo, FreeformGetCageArgs, MoveFreeformVerticesArgs,
 };
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -105,14 +105,18 @@ pub(super) const BODY: &str = "BaseSubD";
 /// `let cage = cage_of(world, "BaseSubD");`
 pub(super) fn cage_of(world: &BddWorld, name: &str) -> Cage {
     let id = feature_id(world, name);
+    read_cage(world, id).unwrap_or_else(|e| panic!("freeform.getCage({name:?}): {e}"))
+}
+
+fn read_cage(world: &BddWorld, id: u64) -> Result<Cage, String> {
     let client = world.client().expect("wire client");
     let read = client.freeform().get_cage(&FreeformGetCageArgs { id });
-    let read = read.unwrap_or_else(|e| panic!("freeform.getCage({name:?}): {e}"));
+    let read = read.map_err(|e| e.to_string())?;
     let index = |vertex: i64| usize::try_from(vertex).expect("a vertex index");
     let faces = read.faces.unwrap_or_default().into_iter();
     let corners = |face: Vec<i64>| face.into_iter().map(index).collect();
     let creases = read.creased_edges.unwrap_or_default().into_iter();
-    Cage {
+    Ok(Cage {
         vertices: read.vertices.unwrap_or_default(),
         faces: faces
             .map(|face| corners(face.vertices.unwrap_or_default()))
@@ -120,19 +124,22 @@ pub(super) fn cage_of(world: &BddWorld, name: &str) -> Cage {
         creases: creases
             .map(|e| ([index(e.a), index(e.b)], e.sharpness))
             .collect(),
-    }
+    })
 }
 
-/// The cages of all freeform bodies of the part.
+/// The cages of all freeform bodies of the part. A surface tool can also make such a body, and the
+/// list of features then gives the kind "surfacing".
 ///
 /// # Example
 /// `assert_eq!(cages(world).len(), 2);`
 pub(super) fn cages(world: &BddWorld) -> Vec<Cage> {
     let features = list_model_features(world).into_iter();
-    let freeform = features.filter(|f| f.kind.to_ascii_lowercase().contains("freeform"));
-    freeform
-        .map(|feature| cage_of(world, &feature.name))
-        .collect()
+    let cage = |feature: FeatureInfo| match feature.kind.to_ascii_lowercase() {
+        kind if kind.contains("freeform") => Some(cage_of(world, &feature.name)),
+        kind if kind == "surfacing" => read_cage(world, feature.id).ok(),
+        _ => None,
+    };
+    features.filter_map(cage).collect()
 }
 
 /// Add a cube of 10 cm with one cage face for each side.
