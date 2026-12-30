@@ -127,6 +127,8 @@ pub struct DocumentSession<D: Document> {
     redo_labels: Vec<HistoryLabel>,
     next_tx_id: u64,
     evaluated: EvaluatedContent,
+    /// The content of the kept result while an edit waits for an update.
+    shown: Option<Box<D>>,
 }
 
 /// What the last evaluation of a document read.
@@ -138,6 +140,8 @@ struct EvaluatedContent {
     changes: u64,
     /// The count of the changes at the evaluation.
     read: Option<u64>,
+    /// The count of the changes at the last edit that waits for an update by the user.
+    deferred: Option<u64>,
 }
 
 impl<D: Document> DocumentSession<D> {
@@ -149,17 +153,17 @@ impl<D: Document> DocumentSession<D> {
         undo_depth: usize,
         saved: bool,
     ) -> Self {
-        let saved_generation = saved.then_some(0);
         Self {
             history: EditHistory::new(document, undo_depth),
             path,
             identity,
-            saved_generation,
+            saved_generation: saved.then_some(0),
             open_tx_name: None,
             undo_labels: Vec::new(),
             redo_labels: Vec::new(),
             next_tx_id: 1,
             evaluated: EvaluatedContent::default(),
+            shown: None,
         }
     }
 
@@ -244,6 +248,29 @@ impl<D: Document> DocumentSession<D> {
     /// Return `true` when nothing changed the content after [`Self::keep_evaluated_content`].
     pub(crate) fn has_evaluated_content(&self) -> bool {
         self.evaluated.read == Some(self.evaluated.changes)
+    }
+
+    /// The kept result stays in use until an update or a different change (#4430).
+    pub(crate) fn defer_update(&mut self, shown: Box<D>) {
+        self.evaluated.deferred = Some(self.evaluated.changes);
+        self.shown = Some(shown);
+    }
+
+    /// The content that the kept result has: the current one, or the one before a waiting edit.
+    pub(crate) fn shown_document(&self) -> &D {
+        let shown = self.shown.as_deref().filter(|_| self.waits_for_update());
+        shown.unwrap_or(self.document())
+    }
+
+    /// The next evaluation reads the current content.
+    pub(crate) fn resume_update(&mut self) {
+        self.evaluated.deferred = None;
+        self.shown = None;
+    }
+
+    /// Return `true` while the last change waits for an update by the user.
+    pub(crate) fn waits_for_update(&self) -> bool {
+        self.evaluated.deferred == Some(self.evaluated.changes)
     }
 
     /// Mark the current content as evaluated, thus the kept result is the result of this content.

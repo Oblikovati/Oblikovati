@@ -8,6 +8,9 @@ mod model;
 mod row_edits;
 pub(super) mod rows;
 mod tools;
+mod update;
+
+pub(super) use update::turn_immediate_update;
 
 use crate::steps::shell::live_controls;
 use crate::world::BddWorld;

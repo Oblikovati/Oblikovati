@@ -45,6 +45,7 @@ pub use settings::{
 };
 mod sweep;
 mod tolerance;
+mod value_type;
 pub use tolerance::tolerance_offset;
 
 use crate::expression::{BoundExpression, Expression};
@@ -56,7 +57,7 @@ use oblikovati_foundation::{DependencyError, DependencyGraph, UnitsOfMeasure};
 pub use state::{ParameterFailure, ParameterHealth, ParameterState, ParameterValue};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fmt::Debug,
+    fmt::{Debug, Display},
 };
 
 use record::{ParameterFormula, ParameterRecord};

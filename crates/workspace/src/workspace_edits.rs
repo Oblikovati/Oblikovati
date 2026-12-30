@@ -214,10 +214,8 @@ impl WorkspaceState {
         id: DocumentId,
     ) -> Result<Arc<EvaluatedPart>, WorkspaceError> {
         // Each pick reads the result, and the copy of a large part costs more than the pick (#4430).
-        if self.require_part(id)?.has_evaluated_content()
-            && let Some(kept) = self.dependencies.part_snapshot(id)
-        {
-            return Ok(Arc::clone(kept));
+        if let Some(kept) = self.kept_part_result(id) {
+            return Ok(kept);
         }
         let mut copy = self.require_part(id)?.document().clone();
         let snapshot = self.dependencies.evaluate_part(id, &mut copy)?;
@@ -285,7 +283,7 @@ impl WorkspaceState {
         let Some(generation) = generation else {
             return Ok(DownstreamRefreshReport::default());
         };
-        if kind == DocumentKind::Part {
+        if kind == DocumentKind::Part && !self.waits_for_update(id) {
             let _ = self.sync_part_cut_edges(id);
         }
         self.events.publish(DomainEvent::DocumentCommitted {

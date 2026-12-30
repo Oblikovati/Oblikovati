@@ -15,6 +15,7 @@ impl ParameterCellWidgetFixture {
         context.fonts().build_rgba32_texture();
         let snapshot = GuiParameterSnapshot {
             document_name: "Part1".into(),
+            update: Default::default(),
             linked_tables: Vec::new(),
             link_sources: Vec::new(),
             groups: Vec::new(),
@@ -114,6 +115,7 @@ fn panel_response_forwarding_retires_only_the_matching_text_request() {
     let mut panel = ParameterPanel::new().unwrap();
     let view = GuiParameterSnapshot {
         document_name: "Part1".into(),
+        update: Default::default(),
         linked_tables: Vec::new(),
         link_sources: Vec::new(),
         groups: Vec::new(),

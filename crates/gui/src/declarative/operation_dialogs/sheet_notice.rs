@@ -11,11 +11,29 @@ use oblikovati_command_core::ApplicationPrompt;
 
 const CENTER_PROMPT: ApplicationPrompt = ApplicationPrompt::UpdateCenterOfGravity;
 
+/// The title of the message about a component whose changed parameters wait for an update.
+pub const OUTDATED_COMPONENT_TITLE: &str = "Component Update";
+
+/// The preference that can keep the message away; the other messages always open.
+fn prompt_of(title: &str) -> Option<ApplicationPrompt> {
+    match title {
+        "Center of Gravity" => Some(CENTER_PROMPT),
+        OUTDATED_COMPONENT_TITLE => Some(ApplicationPrompt::OutdatedComponent),
+        _ => None,
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct SheetNoticeUi {
     /// The title of the open message; a second message can have a different one.
     open: Option<&'static str>,
-    center_frequency: WaitingFrequency,
+    frequency: WaitingFrequency,
+}
+
+fn frequency_of(title: &str, state: &GuiCommandState) -> WaitingFrequency {
+    prompt_of(title).map_or_else(Default::default, |prompt| {
+        WaitingFrequency::of(state, prompt)
+    })
 }
 
 impl SheetNoticeUi {
@@ -27,7 +45,7 @@ impl SheetNoticeUi {
     ) {
         let asked = state.sheet_notice.as_ref().map(|notice| notice.title);
         if let Some(title) = asked.filter(|_| asked != self.open) {
-            self.center_frequency = WaitingFrequency::of(state, CENTER_PROMPT);
+            self.frequency = frequency_of(title, state);
             ui.open_popup(title);
         }
         let Some(title) = asked.or(self.open) else {
@@ -56,7 +74,24 @@ impl SheetNoticeUi {
             self.draw_center_controls(ui, state, actions);
             return;
         }
-        if button(ui, notice.answer, [0.; 2]) || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+        self.draw_only_answer(ui, prompt_of(title), (state, notice.answer), actions);
+    }
+
+    /// The frequency counts only when the user presses the button, as in the other messages.
+    fn draw_only_answer(
+        &mut self,
+        ui: &Ui,
+        prompt: Option<ApplicationPrompt>,
+        (state, answer): (&GuiCommandState, &str),
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        if let Some(prompt) = prompt {
+            self.frequency.draw(ui, prompt);
+        }
+        if button(ui, answer, [0.; 2]) {
+            actions.push(GuiShellAction::CloseSheetNotice);
+            actions.extend(prompt.and_then(|prompt| self.frequency.accepted(state, prompt)));
+        } else if ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
             actions.push(GuiShellAction::CloseSheetNotice);
         }
     }
@@ -67,10 +102,10 @@ impl SheetNoticeUi {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        self.center_frequency.draw(ui, CENTER_PROMPT);
+        self.frequency.draw(ui, CENTER_PROMPT);
         if button(ui, "OK", [0.; 2]) {
             actions.push(GuiShellAction::CloseSheetNotice);
-            actions.extend(self.center_frequency.accepted(state, CENTER_PROMPT));
+            actions.extend(self.frequency.accepted(state, CENTER_PROMPT));
             actions.push(GuiShellAction::Command("View.CenterOfGravity.Confirm"));
         }
         ui.same_line();

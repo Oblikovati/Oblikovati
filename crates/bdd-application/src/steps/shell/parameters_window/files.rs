@@ -6,7 +6,8 @@ use crate::steps::shell::{live_controls, shared};
 use crate::world::BddWorld;
 use cucumber::{given, when};
 use oblikovati_api::wire::{
-    ActivateDocumentArgs, CloseAllDocumentsArgs, OpenDocumentArgs, ParameterSetArgs,
+    ActivateDocumentArgs, CloseAllDocumentsArgs, CloseDocumentArgs, OpenDocumentArgs,
+    ParameterSetArgs, SaveDocumentAsArgs,
 };
 
 /// The name of the document that gives its parameters.
@@ -83,6 +84,45 @@ fn import(world: &mut BddWorld, name: String) {
 fn link(world: &mut BddWorld, parameter: String, document: String) {
     live_controls::click(world, "button", "Link...");
     choose(world, "Derive parameters from", &document);
+    live_controls::click(world, "check box", &parameter);
+    live_controls::click(world, "button", "Link");
+}
+
+/// The file is beside the part of the scenario, and no document has it open.
+#[given(expr = "the closed part file {string} has the user parameter {string} of {string}")]
+fn make_closed_source(world: &mut BddWorld, file: String, parameter: String, equation: String) {
+    let target = active_document(world);
+    shared::create_document(world, "part", SOURCE);
+    let client = world.client().expect("wire client");
+    let added = client.parameters().add(&sizes(&parameter, &equation));
+    added.expect("parameters.add");
+    let saved = client.documents().save_as(&SaveDocumentAsArgs {
+        new_full_document_name: beside_part(world, &file),
+        ..Default::default()
+    });
+    saved.expect("documents.saveAs");
+    let id = active_document(world);
+    let closed = client
+        .documents()
+        .close(&CloseDocumentArgs { id, force: true });
+    closed.expect("documents.close");
+    activate(world, target);
+}
+
+fn beside_part(world: &BddWorld, file: &str) -> String {
+    let part = world.shell.staged_document_path.as_ref();
+    let folder = part.and_then(|part| part.parent());
+    let folder = folder.expect("the folder of the part");
+    folder.join(file).to_string_lossy().into_owned()
+}
+
+#[when(expr = "the user links {string} from the file {string}")]
+fn link_file(world: &mut BddWorld, parameter: String, file: String) {
+    live_controls::click(world, "button", "Link...");
+    live_controls::click(world, "button", "Browse...");
+    let path = beside_part(world, &file);
+    write_field(world, "File name", &path);
+    answer(world, "Open", "Open");
     live_controls::click(world, "check box", &parameter);
     live_controls::click(world, "button", "Link");
 }

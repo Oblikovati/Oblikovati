@@ -27,7 +27,7 @@ pub(crate) mod projects;
 pub mod relationship_window;
 mod rows;
 pub mod section_view;
-mod sheet_notice;
+pub mod sheet_notice;
 pub mod simplify_window;
 pub mod sketch_move;
 pub mod style_editor;

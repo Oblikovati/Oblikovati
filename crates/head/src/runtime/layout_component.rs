@@ -4,8 +4,10 @@
 
 use super::{DesktopRuntime, shell_actions::requests::WireRequest};
 use oblikovati_api::wire::{METHOD_DRAWING_SET_MODEL_REFERENCE, SetModelReferenceArgs};
-use oblikovati_foundation::DocumentKind;
-use oblikovati_gui::{GuiLayoutAnswer, GuiProjectTemplate};
+use oblikovati_foundation::{ApplicationPrompt, DocumentKind};
+use oblikovati_gui::{
+    GuiLayoutAnswer, GuiProjectTemplate, GuiSheetNotice, OUTDATED_COMPONENT_TITLE,
+};
 use oblikovati_workspace::{DocumentFiles, OpenDocument};
 use std::path::{Path, PathBuf};
 
@@ -74,6 +76,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let file = file.ok_or("layout: expected the file of a component, got no file")?;
         let template = question.template.clone();
         let full_document_name = self.open_layout_component(&file)?;
+        let outdated = self.outdated_component(&full_document_name);
         self.frame.layout_question = None;
         self.create_from_project_template(&template)?;
         let model = SetModelReferenceArgs { full_document_name };
@@ -81,7 +84,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             METHOD_DRAWING_SET_MODEL_REFERENCE,
             &model,
         )?)?;
-        self.sync_display_from_workspace().map(drop)
+        self.sync_display_from_workspace()?;
+        self.tell_outdated_component(outdated);
+        Ok(())
+    }
+
+    /// The name of the component when a changed parameter waits for an update.
+    fn outdated_component(&self, file: &str) -> Option<String> {
+        let mut documents = self.workspace.documents().iter();
+        let (id, _) = documents.find(|(_, document)| document.path() == Some(Path::new(file)))?;
+        let name = Path::new(file).file_stem()?.to_string_lossy();
+        let waits = self.workspace.waits_for_update(*id);
+        waits.then(|| name.into_owned())
+    }
+
+    fn tell_outdated_component(&mut self, component: Option<String>) {
+        let Some(name) = component else {
+            return;
+        };
+        if self.should_suppress_prompt(ApplicationPrompt::OutdatedComponent) {
+            return;
+        }
+        self.frame.sheet_notice = Some(GuiSheetNotice {
+            title: OUTDATED_COMPONENT_TITLE,
+            text: format!(
+                "{name} needs an update. The drawing shows the model as it is now, not updated."
+            ),
+            answer: "OK",
+        });
     }
 
     /// The views read an open model. Return its file name as the document has it.

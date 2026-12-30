@@ -3,7 +3,7 @@
 
 use super::{export_xml, import_xml, purge_unused};
 use crate::accessible_controls::AccessibleControls;
-use crate::{GuiParameterAction, GuiParameterSnapshot};
+use crate::{GuiModelUpdate, GuiParameterAction, GuiParameterSnapshot};
 use imgui::Ui;
 use oblikovati_api::types::{
     MODEL_VALUE_LOWER, MODEL_VALUE_MEDIAN, MODEL_VALUE_NOMINAL, MODEL_VALUE_UPPER, ModelValueType,
@@ -39,6 +39,8 @@ impl ParameterTools {
         ui.same_line();
         draw_all_values(ui, view.document, actions);
         ui.same_line();
+        draw_update(ui, view, actions);
+        ui.same_line();
         crate::widget_abi::button(ui, "Done", [0.; 2])
     }
 
@@ -53,6 +55,21 @@ impl ParameterTools {
             self.export_xml.request(view.document, filename);
         }
         self.export_xml.draw(ui, actions);
+    }
+}
+
+/// Without the mark, the model keeps its shape until the user updates it.
+fn draw_update(ui: &Ui, view: &GuiParameterSnapshot, actions: &mut Vec<GuiParameterAction>) {
+    let mut is_immediate = view.update == GuiModelUpdate::Immediate;
+    if ui.check_row("Immediate Update", &mut is_immediate) {
+        actions.push(GuiParameterAction::Window {
+            document: view.document,
+            tool: crate::GuiParameterWindowTool::ImmediateUpdate(is_immediate),
+        });
+    }
+    if view.update == GuiModelUpdate::Waiting {
+        ui.same_line();
+        ui.plain_text("The model needs an update");
     }
 }
 
