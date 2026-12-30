@@ -145,6 +145,7 @@ pub(super) const RULES: &str = "\
 .#####....##.. ChooseSketchPlane
 .#####....##.. ChooseSketchPlaneForExtrude
 .#####....##.. StartSketchOn
+.#####....##.. StartSketchOnDatum
 .#####....##.. StartSketchAt
 ......#.#..... FinishSketch
 ......#....... OpenInferenceScope

@@ -346,6 +346,7 @@ fn sketch_start() -> Vec<GuiShellAction> {
         GuiShellAction::ChooseSketchPlane,
         GuiShellAction::ChooseSketchPlaneForExtrude,
         GuiShellAction::StartSketchOn(GuiOriginPlaneKind::Xy),
+        GuiShellAction::StartSketchOnDatum("plane/4".into()),
         GuiShellAction::StartSketchAt {
             document: 1,
             pixel: [1, 1],

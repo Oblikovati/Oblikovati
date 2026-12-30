@@ -4,6 +4,8 @@
 mod plane_draw;
 #[path = "plane_label.rs"]
 mod plane_label;
+#[path = "plane_rows.rs"]
+mod plane_rows;
 use crate::application::document_creation::workspaces::WorkspaceArea;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, MouseCursor, Ui};
@@ -109,13 +111,17 @@ impl PlaneSelection {
     pub(crate) fn take_browser_choice(
         &mut self,
         workspace: &mut crate::application::workspace_layout::WorkspaceLayout,
+        state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if self.active
-            && let Some(plane) = workspace.take_selected_origin_plane()
-        {
+        if !self.active {
+            return;
+        }
+        if let Some(plane) = workspace.take_selected_origin_plane() {
             self.active = false;
             actions.push(GuiShellAction::StartSketchOn(plane));
+        } else if plane_rows::take(state, actions) {
+            self.active = false;
         }
     }
 

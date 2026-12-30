@@ -157,7 +157,7 @@ impl FrameStage<'_> {
     fn draw_plane_selection_and_preview(&mut self, front: WorkspaceArea) {
         let (ui, commands, scale) = (self.ui, &self.request.commands, self.request.layout_scale());
         let ps = &mut self.panels.plane_selection;
-        ps.take_browser_choice(self.workspace, &mut self.actions);
+        ps.take_browser_choice(self.workspace, commands, &mut self.actions);
         ps.panel(ui, commands, scale, front, &mut self.actions);
         let showing = self.picture_of_front(front);
         let doc = commands.document.filter(|_| !self.panels.home.active);
