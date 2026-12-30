@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Contextual Freeform environment mode, display toggles, and command panels (#4432).
 
+mod body_check;
 mod crease;
 mod flatten;
+mod match_edge;
 mod thicken;
 
 use super::{DesktopRuntime, freeform_specs, shell_actions::body_visibility::VISIBLE};
@@ -91,8 +93,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let step = spec.title.clone();
         let outcome = match spec.command_id.as_str() {
-            // Flatten moves each vertex with its own request.
-            "Freeform.Flatten" => {
+            command if body_check::makes_body(command) => {
                 self.as_one_step(&step, |runtime| runtime.dispatch_freeform_commit(&spec))
             }
             _ => self.dispatch_freeform_commit(&spec),
@@ -113,7 +114,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Freeform.AddDistance" => self.commit_freeform_add_distance(),
             "Freeform.Flatten" => self.commit_freeform_flatten(spec),
             "Freeform.Thicken" => self.commit_freeform_thicken(spec),
-            "Freeform.MatchEdge" => self.commit_freeform_match_edge(),
+            "Freeform.MatchEdge" => self.commit_freeform_match_edge(spec),
             other => Err(format!(
                 "{other} is not yet implemented for direct panel commit"
             )),
@@ -134,7 +135,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     self.frame.pending_freeform_refs.clear();
                 }
             }
-            Err(reason) => self.report_freeform_refusal(&spec.command_id, reason),
+            Err(reason) => {
+                self.offer_edit_of_match(&spec.command_id, &reason);
+                self.report_freeform_refusal(&spec.command_id, reason);
+            }
         }
     }
 
@@ -152,7 +156,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             id,
             level: next_level,
         };
-        self.call_freeform_wire(METHOD_FREEFORM_SET_LEVEL, &args)?;
+        self.change_form(METHOD_FREEFORM_SET_LEVEL, &args)?;
         Ok(format!(
             "Subdivided freeform feature {id} to level {next_level}"
         ))
@@ -165,7 +169,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             name: String::new(),
             replace: false,
         };
-        self.call_freeform_wire(METHOD_FREEFORM_CONVERT_TO_NURBS, &args)?;
+        self.change_form(METHOD_FREEFORM_CONVERT_TO_NURBS, &args)?;
         Ok(format!("Converted freeform feature {id} to NURBS"))
     }
 
@@ -184,20 +188,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .set_active_selector(Some("entity".into()));
         self.frame.pending_freeform_refs.clear();
         Ok(format!("Distance annotation added ({dist_mm:.3} mm)"))
-    }
-
-    fn commit_freeform_match_edge(&mut self) -> Result<String, String> {
-        let ff_ref = find_prefixed_ref(&self.frame.pending_freeform_refs, "freeform/")
-            .ok_or_else(|| "Freeform.MatchEdge: select a freeform edge".to_owned())?;
-        let target_ref = find_non_freeform_ref(&self.frame.pending_freeform_refs)
-            .ok_or_else(|| "Freeform.MatchEdge: select a target edge".to_owned())?;
-        let id = parse_freeform_ref_id(&ff_ref)
-            .ok_or_else(|| format!("Freeform.MatchEdge: invalid freeform ref {ff_ref:?}"))?;
-        let cage = self.query_freeform_cage(id)?;
-        let _ = resolve_cage_edge(&ff_ref, &cage)?;
-        Err(format!(
-            "Freeform.MatchEdge between {ff_ref} and {target_ref}: edge matching solver is not yet implemented"
-        ))
     }
 
     fn measure_freeform_distance_mm(&mut self) -> Result<f64, String> {
@@ -309,14 +299,6 @@ fn is_plane_ref(item: &str) -> bool {
     item.starts_with("origin/plane/") || item.starts_with("plane/")
 }
 
-fn find_prefixed_ref(refs: &[String], prefix: &str) -> Option<String> {
-    refs.iter().find(|r| r.starts_with(prefix)).cloned()
-}
-
-fn find_non_freeform_ref(refs: &[String]) -> Option<String> {
-    refs.iter().find(|r| !r.starts_with("freeform/")).cloned()
-}
-
 fn parse_freeform_ref_id(item: &str) -> Option<u64> {
     let rest = item.strip_prefix("freeform/")?;
     rest.split('/').next()?.parse::<u64>().ok()
@@ -340,15 +322,6 @@ pub(super) fn cage_edges_list(cage: &FreeformGetCageResult) -> Vec<[i64; 2]> {
         }
     }
     out
-}
-
-fn resolve_cage_edge(item: &str, cage: &FreeformGetCageResult) -> Result<[i64; 2], String> {
-    let idx = parse_ref_tail_index(item, "/edge/")
-        .ok_or_else(|| format!("Freeform.MatchEdge: expected edge ref, got {item:?}"))?;
-    cage_edges_list(cage)
-        .get(idx)
-        .copied()
-        .ok_or_else(|| format!("Freeform.MatchEdge: edge index {idx} out of range"))
 }
 
 fn resolve_cage_point_cm(item: &str, cage: &FreeformGetCageResult) -> Result<[f64; 3], String> {

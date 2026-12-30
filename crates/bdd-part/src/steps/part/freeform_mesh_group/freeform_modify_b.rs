@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Convert to Freeform and Make Uniform (#4305).
 
+use super::select_on_form;
 use crate::steps::expect;
 use crate::{
     steps::part::{
@@ -113,7 +114,7 @@ fn ff_convert_then_dialog_closes_and_returns_to_ready(world: &mut BddWorld) {
 #[given("an edge is inserted at Location 0.3 to create a nonuniform control mesh")]
 fn ff_make_uniform_given_edge_inserted_at_0_3(world: &mut BddWorld) {
     click_part_widget(world, "Insert Edge");
-    select_refs(world, &["freeform/0/edge/0"]);
+    select_on_form(world, &["edge/0"]);
     click_part_widget(world, "OK");
 }
 
@@ -131,7 +132,7 @@ fn ff_make_uniform_then_bodies_selector_active(world: &mut BddWorld) {
 
 #[when("a freeform body is selected")]
 fn ff_make_uniform_when_freeform_body_selected(world: &mut BddWorld) {
-    select_refs(world, &["freeform/0"]);
+    select_on_form(world, &[""]);
 }
 
 #[then("the displayed control mesh changes")]
