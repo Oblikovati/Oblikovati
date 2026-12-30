@@ -113,7 +113,9 @@ impl AssemblyDocument {
             .collect()
     }
 
-    /// Resolve one local plane (`xy`, `yz`, `xz`) of an assembly UCS by feature ID (#4433).
+    /// Resolve one local plane (`xy`, `yz`, `xz`) of an assembly UCS by feature ID (#4433). The
+    /// recipe of a system on points has the frame of the last edit, thus only a system of numbers
+    /// can use it without an evaluation (#4432).
     pub(crate) fn ucs_plane(&self, id: u64, plane: &str) -> Result<SketchPlane, String> {
         let features = self.work_features().map_err(|e| e.to_string())?;
         let node = features.features().iter().find(|n| n.id().0 == id);
@@ -121,7 +123,14 @@ impl AssemblyDocument {
         let PartFeatureDefinition::Ucs(ucs) = node.definition() else {
             return Err(format!("feature {id} is not a UCS"));
         };
-        let frame = ucs.resolved();
+        let frame = match ucs.points() {
+            None => ucs.resolved(),
+            Some(_) => {
+                let evaluated = self.evaluate_work_features();
+                let frame = evaluated.and_then(|features| features.datum_ucs(node.id()));
+                frame.map_err(|cause| cause.to_string())?
+            }
+        };
         match plane {
             "xy" => frame.xy_plane(),
             "yz" => frame.yz_plane(),
@@ -150,3 +159,7 @@ impl AssemblyDocument {
         last.unwrap_or_default()
     }
 }
+
+#[cfg(test)]
+#[path = "lent_part_tests.rs"]
+mod tests;
