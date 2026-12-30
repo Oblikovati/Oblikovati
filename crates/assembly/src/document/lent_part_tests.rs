@@ -2,7 +2,7 @@
 use super::*;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DocumentId;
-use oblikovati_part::{PartFeatureKind, PartFeatureSlice};
+use oblikovati_part::{PartFeatureKind, PartFeatureSlice, ReferenceShape};
 use std::collections::BTreeMap;
 
 type Values = BTreeMap<String, PanelValue>;
@@ -40,6 +40,10 @@ fn a_plane_of_a_ucs_follows_the_work_point_at_its_origin() {
     PartFeatureSlice::edit_from_panel(&mut part, &mut eval, points[0], &higher).unwrap();
     doc.take_back(&part).unwrap();
     let id = doc.ucs_feature_rows()[0].0.0;
-    let plane = doc.ucs_plane(id, "xy").unwrap();
-    assert_eq!(plane.recipe().origin, [0.0, 0.0, 2.0]);
+    let evaluated = doc.evaluate_work_features().unwrap();
+    let plane = evaluated.reference_shape(&format!("ucs/{id}/xy")).unwrap();
+    let ReferenceShape::Plane { at, .. } = plane else {
+        panic!("expected a plane, got {plane:?}");
+    };
+    assert_eq!(at, [0.0, 0.0, 2.0]);
 }
