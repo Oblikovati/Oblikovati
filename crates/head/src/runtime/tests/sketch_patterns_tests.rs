@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Circular Pattern in the window (#4430): its rows, its edit, and a value out of range.
+//! The sketch patterns in the window (#4430): its rows, its edit, and a value out of range.
 
 use super::{
     sketch_tool_input_tests::{Runtime, click, entities, frame},
@@ -28,7 +28,7 @@ fn edit_first(rt: &mut Runtime) {
     let browser = rt.build_frame_commands().browser.expect("a browser");
     let row = browser.circular_patterns.first().expect("a pattern");
     assert_eq!(row.ordinal, 1);
-    let choice = GuiBrowserChoice::EditCircularPattern(row.pattern.id);
+    let choice = GuiBrowserChoice::EditSketchPattern(row.id);
     let document = rt.workspace.active_document_id().expect("a part").raw();
     rt.handle_shell_action(&GuiShellAction::BrowserChoice { document, choice });
 }
@@ -105,4 +105,79 @@ fn an_edit_can_suppress_a_copy() {
     assert_eq!(state(&rt, "suppressed"), "1");
     rt.finish_sketch_tool(false);
     assert_eq!(entities(&mut rt, "line").len(), before + 1);
+}
+
+/// The line at the height 0 two times to the right, along itself.
+fn with_grid() -> Runtime {
+    let mut rt = started("Sketch.RectangularPattern");
+    click(&mut rt, [1.0, 0.0]);
+    rt.apply_panel_field_change("pattern_direction1", PanelValue::Toggle(true));
+    click(&mut rt, [1.0, 0.0]);
+    rt
+}
+
+#[test]
+fn a_grid_has_its_own_row_and_its_edit_starts_its_tool() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = with_grid();
+    let before = entities(&mut rt, "line").len();
+    count(&mut rt, "3");
+    rt.finish_sketch_tool(false);
+    assert_eq!(entities(&mut rt, "line").len(), before + 2);
+    frame(&mut rt);
+    let browser = rt.build_frame_commands().browser.expect("a browser");
+    assert!(browser.circular_patterns.is_empty());
+    let row = browser.rectangular_patterns.first().expect("a grid");
+    let choice = GuiBrowserChoice::EditSketchPattern(row.id);
+    let document = rt.workspace.active_document_id().expect("a part").raw();
+    rt.handle_shell_action(&GuiShellAction::BrowserChoice { document, choice });
+    let tool = rt.active_sketch_tool();
+    assert_eq!(tool.as_deref(), Some("Sketch.RectangularPattern"));
+    assert_eq!(state(&rt, "sides"), "3 ul");
+}
+
+#[test]
+fn a_distance_of_zero_shows_the_message_of_the_grid() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = with_grid();
+    rt.apply_panel_field_change("primary", PanelValue::Text("0".into()));
+    rt.finish_sketch_tool(false);
+    let shown = rt.build_frame_commands().sheet_notice.expect("a message");
+    assert_eq!(shown.title, "Rectangular Pattern");
+}
+
+/// Enter cannot make a pattern when OK is not available.
+#[test]
+fn enter_waits_for_the_direction_of_a_grid() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = started("Sketch.RectangularPattern");
+    click(&mut rt, [1.0, 0.0]);
+    let before = entities(&mut rt, "line").len();
+    rt.finish_sketch_tool(false);
+    assert_eq!(entities(&mut rt, "line").len(), before);
+    assert!(rt.active_sketch_tool().is_some());
+}
+
+/// F8 shows the relations and ends the pattern without a change (pattern-rectangular-23).
+#[test]
+fn the_marks_of_all_relations_end_a_pattern() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = with_grid();
+    let before = entities(&mut rt, "line").len();
+    rt.start_command("Sketch.ShowAllConstraints")
+        .expect("marks");
+    assert!(rt.active_sketch_tool().is_none());
+    assert_eq!(entities(&mut rt, "line").len(), before);
+}
+
+/// The window hides the ends of a replaced copy together with its line (pattern-rectangular-38).
+#[test]
+fn an_edit_hides_the_points_of_the_replaced_copies() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = with_pattern();
+    rt.finish_sketch_tool(false);
+    edit_first(&mut rt);
+    let copies = rt.workspace.replaced_pattern_copies();
+    assert_eq!(copies.len(), 2);
+    assert_eq!(rt.points_of_copies(&copies).len(), 4);
 }

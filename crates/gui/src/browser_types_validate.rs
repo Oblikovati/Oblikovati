@@ -39,8 +39,12 @@ impl GuiModelBrowser {
     fn validate_patterns(&self) -> Result<(), String> {
         let mut identities: std::collections::BTreeSet<_> =
             self.block_instances.iter().map(|i| i.id).collect();
-        for row in &self.rectangular_patterns {
-            let unique = identities.insert(row.pattern.id);
+        for row in self
+            .rectangular_patterns
+            .iter()
+            .chain(&self.circular_patterns)
+        {
+            let unique = identities.insert(row.id);
             self.validate_pattern_row(row, unique)?;
         }
         Ok(())
@@ -48,16 +52,16 @@ impl GuiModelBrowser {
 
     fn validate_pattern_row(
         &self,
-        row: &super::GuiBrowserRectangularPattern,
+        row: &super::GuiBrowserSketchPattern,
         unique: bool,
     ) -> Result<(), String> {
         let has_sketch = self.sketches.iter().any(|sketch| sketch.id == row.sketch);
-        if row.pattern.id.0 == 0 || row.ordinal == 0 || !unique || !has_sketch {
+        if row.id.0 == 0 || row.ordinal == 0 || !unique || !has_sketch {
             return Err(format!(
-                "browser rectangular pattern {row:?}: expected a unique identity, positive ordinal and existing sketch"
+                "browser sketch pattern {row:?}: expected a unique identity, positive ordinal and existing sketch"
             ));
         }
-        validate_pattern_spacing(row)
+        Ok(())
     }
 
     fn validate_blocks(&self) -> Result<(), String> {
@@ -144,18 +148,4 @@ impl GuiBrowserSketch {
         }
         Ok(())
     }
-}
-
-fn validate_pattern_spacing(row: &super::GuiBrowserRectangularPattern) -> Result<(), String> {
-    let bad_text = match &row.spacing {
-        Ok(values) => values.iter().any(|value| value.contains('\0')),
-        Err(cause) => cause.contains('\0'),
-    };
-    if bad_text {
-        return Err(format!(
-            "browser rectangular pattern {:?} spacing {:?}: expected text without NUL",
-            row.pattern.id, row.spacing
-        ));
-    }
-    Ok(())
 }

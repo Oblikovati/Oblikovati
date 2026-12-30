@@ -24,10 +24,10 @@ pub use asset_choice::{GuiAppearancePreview, GuiAssetChoice, GuiAssetLibrary, Gu
 mod browser;
 pub use browser::{
     GuiAssemblyFeature, GuiAssemblyFeatureChoice, GuiBrowserBlockInstance, GuiBrowserBody,
-    GuiBrowserCircularPattern, GuiBrowserCurveOnFace, GuiBrowserEquationCurve, GuiBrowserFeature,
+    GuiBrowserCurveOnFace, GuiBrowserEquationCurve, GuiBrowserFeature,
     GuiBrowserKind, GuiBrowserLayer, GuiBrowserOccurrence, GuiBrowserProjected2dSketch,
-    GuiBrowserProjectedCurve, GuiBrowserRectangularPattern, GuiBrowserRelationship,
-    GuiBrowserSilhouetteCurve, GuiBrowserSketch, GuiComponentPattern, GuiEditedLevel,
+    GuiBrowserProjectedCurve, GuiBrowserRelationship,
+    GuiBrowserSilhouetteCurve, GuiBrowserSketch, GuiBrowserSketchPattern, GuiComponentPattern, GuiEditedLevel,
     GuiJointGuards, GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath, GuiPartSelectOther,
     GuiPatternChoice, GuiPatternElement, GuiRelationshipChoice, GuiRelationshipId,
 };

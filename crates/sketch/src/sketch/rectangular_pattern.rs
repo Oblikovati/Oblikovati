@@ -1,421 +1,191 @@
 // SPDX-License-Identifier: GPL-2.0-only
-mod boundary;
-mod edit;
-mod options;
+//! Rectangular sketch patterns (#4430): the copies are on the lines of a grid.
+
 use super::{
-    Sketch2D, SketchCopyError, SketchEntityId, SketchError, SketchPatternOffsetTerm, SketchRecipe,
-    SketchRectangularPatternLayout,
+    PatternDefinition, PatternPlace, Sketch2D, SketchEntityId, SketchError, SketchPattern,
+    SketchPatternBoundary, SketchRecipe, geometry::require_position,
 };
-use crate::{identity::RecipeIdError, parameter::ParameterCollection};
-
-pub use options::{SketchRectangularPatternOptions, axis_factor};
 use std::collections::BTreeSet;
-type PatternOccurrence = ([u32; 2], Vec<SketchPatternOffsetTerm>);
 
-/// Authored settings for a rectangular pattern; directions contain their sign.
+/// The version that added these patterns and the boundaries with more than one region. Version 16
+/// had patterns with parameter identities, which no command made.
+const RECTANGULAR_PATTERN_RECIPE_VERSION: u32 = 27;
+
+/// One direction of the grid.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SketchPatternDirection {
+    /// The unit vector of the selected line.
+    pub vector: [f64; 2],
+    /// The number of the user, which can have a fraction.
+    pub count: f64,
+    /// The distance between two copies, or the full distance when the pattern is fitted.
+    pub spacing: f64,
+    #[serde(default)]
+    pub reverse: bool,
+    #[serde(default)]
+    pub symmetric: bool,
+}
+
+impl SketchPatternDirection {
+    /// The number of columns or rows with the seed. A part of a copy is one more copy.
+    pub(crate) fn whole_count(&self) -> u32 {
+        self.count.ceil() as u32
+    }
+
+    /// The vector from the seed to the column or row `index`.
+    pub(crate) fn offset(&self, index: u32, fitted: bool) -> [f64; 2] {
+        let count = self.whole_count();
+        let parts = if fitted { count.max(2) - 1 } else { 1 };
+        let side = if self.reverse { -1.0 } else { 1.0 };
+        let step = side * axis_step(index, count, self.symmetric);
+        let distance = step * self.spacing / f64::from(parts);
+        self.vector.map(|part| part * distance)
+    }
+
+    fn validate(&self) -> Result<(), SketchError> {
+        let length = self.vector[0].hypot(self.vector[1]);
+        let is_unit = (length - 1.0).abs() <= crate::tolerances::PARAMETRIC_TOL;
+        let has_copies = self.count.is_finite() && self.count >= 1.0;
+        if is_unit && has_copies && self.spacing.is_finite() && self.spacing != 0.0 {
+            return require_position(self.offset(self.whole_count(), false));
+        }
+        Err(SketchError::Definition(format!(
+            "pattern direction {self:?}: expected a unit vector, a count of 1 or more and a spacing that is not 0"
+        )))
+    }
+}
+
+/// The signed number of steps from the seed. A symmetric direction has the seed in its middle; an
+/// even count has one more copy on the first side.
+fn axis_step(index: u32, count: u32, symmetric: bool) -> f64 {
+    let half = count / 2;
+    if !symmetric || index <= half {
+        return f64::from(index);
+    }
+    -f64::from(index - half)
+}
+
+/// Authored settings for a rectangular sketch pattern.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SketchRectangularPatternDefinition {
     pub seed: Vec<SketchEntityId>,
-    pub counts: [u32; 2],
-    pub directions: [[f64; 2]; 2],
-    pub spacing: [u64; 2],
+    /// One direction or two.
+    pub directions: Vec<SketchPatternDirection>,
     pub fitted: bool,
+    /// The column and the row of each copy that the user left out.
     pub suppressed: BTreeSet<[u32; 2]>,
-    #[serde(
-        default,
-        skip_serializing_if = "SketchRectangularPatternOptions::is_default"
-    )]
-    pub options: SketchRectangularPatternOptions,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boundary: Option<SketchPatternBoundary>,
 }
-/// One occurrence retains its index and selected copied entities.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SketchRectangularPatternMember {
-    pub index: [u32; 2],
-    pub entities: Vec<SketchEntityId>,
-}
-/// A stable owner for an associative rectangular pattern and its members.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SketchRectangularPattern {
-    pub id: SketchEntityId,
-    pub definition: SketchRectangularPatternDefinition,
-    pub members: Vec<SketchRectangularPatternMember>,
-}
+
 impl SketchRectangularPatternDefinition {
-    fn validate_parameters(
-        &self,
-        parameters: &ParameterCollection<u64>,
-    ) -> Result<(), SketchError> {
-        let member = *self.seed.first().ok_or_else(|| {
-            SketchError::Definition(
-                "rectangular pattern seed []: expected at least one entity".into(),
-            )
-        })?;
-        let offset = self.zero_offset(member);
-        super::pattern_offset::validate_terms(&offset.terms)?;
-        super::pattern_offset::resolve_offset(&offset, parameters)?;
-        Ok(())
-    }
-    fn zero_offset(&self, member: SketchEntityId) -> super::SketchPatternOffset {
-        let terms = self
-            .spacing
-            .into_iter()
-            .map(|parameter| SketchPatternOffsetTerm {
-                parameter,
-                coefficient: [0.0; 2],
-            })
-            .collect();
-        super::SketchPatternOffset { member, terms }
-    }
-    pub(crate) fn layout(&self, preview_fractional: bool) -> SketchRectangularPatternLayout {
-        SketchRectangularPatternLayout {
-            counts: self.counts,
-            vectors: self.directions,
-            fitted: self.fitted,
-            symmetric: self.options.symmetric,
-            suppressed: self.suppressed.clone(),
-            boundary_excluded: self.options.boundary_excluded.clone(),
-            preview_counts: if preview_fractional {
-                self.options.count_values
-            } else {
-                None
-            },
-        }
-    }
-    pub(crate) fn occurrences_with_preview(
-        &self,
-        preview_fractional: bool,
-    ) -> Result<Vec<PatternOccurrence>, SketchError> {
-        let occurrences = self.layout(preview_fractional).occurrences()?;
-        self.validate_spacing_and_directions()?;
-        let preview_counts = preview_fractional
-            .then_some(self.options.count_values)
-            .flatten();
-        Ok(occurrences
-            .into_iter()
-            .map(|item| {
-                (
-                    item.index,
-                    self.occurrence_terms(item.index, preview_counts),
-                )
-            })
-            .collect())
-    }
-    fn validate_spacing_and_directions(&self) -> Result<(), SketchError> {
-        if self.spacing.contains(&0) {
-            return Err(SketchError::Definition(format!(
-                "pattern spacing {:?}: expected two nonzero parameter IDs",
-                self.spacing
-            )));
-        }
-        for direction in self.directions {
-            let length = direction[0].hypot(direction[1]);
-            if !length.is_finite() || (length - 1.0).abs() > crate::tolerances::PARAMETRIC_TOL {
-                return Err(SketchError::Definition(format!(
-                    "pattern direction {direction:?}: expected a finite unit vector"
-                )));
+    /// What the preview shows. A fitted preview uses the fraction of the count, and the accepted
+    /// pattern has a whole number of steps in the distance.
+    /// Example: 3 copies for the count 2.5 on 100 mm are 66.7 mm apart in the preview.
+    pub(crate) fn as_preview(&self) -> Self {
+        let mut shown = self.clone();
+        for direction in &mut shown.directions {
+            if self.fitted && direction.count > 1.0 {
+                let steps = f64::from(direction.whole_count() - 1);
+                direction.spacing *= steps / (direction.count - 1.0);
             }
         }
-        Ok(())
+        shown
     }
-    fn occurrence_terms(
-        &self,
-        index: [u32; 2],
-        preview_counts: Option<[f64; 2]>,
-    ) -> Vec<SketchPatternOffsetTerm> {
-        (0..2)
-            .map(|axis| self.axis_offset_term(index[axis], axis, preview_counts))
-            .collect()
+
+    fn row_count(&self) -> u32 {
+        let second = self.directions.get(1);
+        second.map_or(1, SketchPatternDirection::whole_count)
     }
-    fn axis_offset_term(
-        &self,
-        index: u32,
-        axis: usize,
-        preview_counts: Option<[f64; 2]>,
-    ) -> SketchPatternOffsetTerm {
-        let factor = axis_factor(
-            index,
-            self.counts[axis],
-            self.fitted,
-            self.options.symmetric[axis],
-            preview_counts.map(|c| c[axis]),
-        );
-        SketchPatternOffsetTerm {
-            parameter: self.spacing[axis],
-            coefficient: self.directions[axis].map(|v| v * factor),
-        }
-    }
-    fn occurrences(&self) -> Result<Vec<PatternOccurrence>, SketchError> {
-        self.occurrences_with_preview(false)
+
+    fn place(&self, index: [u32; 2]) -> PatternPlace {
+        let offsets = self.directions.iter().zip(index);
+        let offsets = offsets.map(|(direction, index)| direction.offset(index, self.fitted));
+        PatternPlace::Shift(offsets.fold([0.0; 2], |[x, y], [dx, dy]| [x + dx, y + dy]))
     }
 }
+
+/// A stable owner for a rectangular pattern and its copies.
+pub type SketchRectangularPattern = SketchPattern<SketchRectangularPatternDefinition, [u32; 2]>;
+
+impl PatternDefinition<[u32; 2]> for SketchRectangularPatternDefinition {
+    const NAME: &'static str = "rectangular pattern";
+
+    fn seed(&self) -> &[SketchEntityId] {
+        &self.seed
+    }
+
+    fn suppressed(&self) -> &BTreeSet<[u32; 2]> {
+        &self.suppressed
+    }
+
+    fn boundary(&self) -> Option<&SketchPatternBoundary> {
+        self.boundary.as_ref()
+    }
+
+    fn validate(&self) -> Result<(), SketchError> {
+        if self.seed.is_empty() || !(1..=2).contains(&self.directions.len()) {
+            return Err(SketchError::Definition(format!(
+                "rectangular pattern {self:?}: expected a seed and one or two directions"
+            )));
+        }
+        let mut directions = self.directions.iter();
+        directions.try_for_each(SketchPatternDirection::validate)
+    }
+
+    fn places(&self) -> Vec<([u32; 2], PatternPlace)> {
+        let columns = self.directions.first();
+        let columns = columns.map_or(0, SketchPatternDirection::whole_count);
+        let rows = self.row_count();
+        let grid = (0..columns).flat_map(|column| (0..rows).map(move |row| [column, row]));
+        let copies = grid.filter(|index| *index != [0, 0]);
+        copies.map(|index| (index, self.place(index))).collect()
+    }
+
+    fn records(sketch: &Sketch2D) -> &[SketchRectangularPattern] {
+        &sketch.rectangular_patterns
+    }
+
+    fn records_mut(sketch: &mut Sketch2D) -> &mut Vec<SketchRectangularPattern> {
+        &mut sketch.rectangular_patterns
+    }
+}
+
 impl Sketch2D {
-    /// Create one recorded rectangular pattern atomically; example: `sketch.create_rectangular_pattern(id, definition, parameters, &mut reserve)?;`.
-    pub fn create_rectangular_pattern(
-        &mut self,
-        id: SketchEntityId,
-        definition: SketchRectangularPatternDefinition,
-        parameters: &ParameterCollection<u64>,
-        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
-    ) -> Result<SketchRectangularPattern, SketchCopyError> {
-        self.create_rectangular_pattern_inner(id, definition, parameters, reserve, false)
-    }
-    fn create_rectangular_pattern_inner(
-        &mut self,
-        id: SketchEntityId,
-        definition: SketchRectangularPatternDefinition,
-        parameters: &ParameterCollection<u64>,
-        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
-        preview_fractional: bool,
-    ) -> Result<SketchRectangularPattern, SketchCopyError> {
-        let occurrences = self
-            .prepare_rectangular_occurrences(id, &definition, parameters, preview_fractional)
-            .map_err(SketchCopyError::Sketch)?;
-        let (mut candidate, members) =
-            self.copy_rectangular_members(&definition.seed, occurrences, parameters, reserve)?;
-        let is_preview = preview_fractional && definition.options.count_values.is_some();
-        let pattern =
-            finalize_rectangular_pattern(&mut candidate, id, definition, members, is_preview)?;
-        *self = candidate;
-        Ok(pattern)
-    }
-    fn prepare_rectangular_occurrences(
-        &self,
-        id: SketchEntityId,
-        definition: &SketchRectangularPatternDefinition,
-        parameters: &ParameterCollection<u64>,
-        preview_fractional: bool,
-    ) -> Result<Vec<PatternOccurrence>, SketchError> {
-        self.require_new_entity(id)?;
-        definition.validate_parameters(parameters)?;
-        definition.occurrences_with_preview(preview_fractional)
-    }
-    fn copy_rectangular_members(
-        &self,
-        seed: &[SketchEntityId],
-        occurrences: Vec<PatternOccurrence>,
-        parameters: &ParameterCollection<u64>,
-        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
-    ) -> Result<(Self, Vec<SketchRectangularPatternMember>), SketchCopyError> {
-        let terms: Vec<_> = occurrences.iter().map(|(_, terms)| terms.clone()).collect();
-        let mut candidate = self.clone();
-        let reports = candidate.copy_parametric_translations(seed, &terms, parameters, reserve)?;
-        let members = occurrences
-            .into_iter()
-            .zip(reports)
-            .map(|((index, _), report)| SketchRectangularPatternMember {
-                index,
-                entities: report.copies,
-            })
-            .collect();
-        Ok((candidate, members))
-    }
     /// Inspect recorded patterns in authored order; example: `sketch.rectangular_patterns()`.
     pub fn rectangular_patterns(&self) -> &[SketchRectangularPattern] {
         &self.rectangular_patterns
     }
-    pub(super) fn validate_pattern_parameters(
-        &self,
-        parameters: &ParameterCollection<u64>,
-    ) -> Result<(), SketchError> {
-        self.rectangular_patterns
-            .iter()
-            .try_for_each(|pattern| pattern.definition.validate_parameters(parameters))
-    }
-    fn adopt_rectangular_pattern(
-        &mut self,
-        pattern: SketchRectangularPattern,
-    ) -> Result<(), SketchError> {
-        self.require_new_entity(pattern.id)?;
-        let occurrences = pattern.definition.occurrences()?;
-        if pattern.definition.seed.is_empty() || occurrences.len() != pattern.members.len() {
-            return Err(pattern.invalid("a nonempty seed and one member per visible occurrence"));
-        }
-        let mut identities = BTreeSet::new();
-        self.register_unique_pattern_entities(&pattern, &pattern.definition.seed, &mut identities)?;
-        for (member, (index, terms)) in pattern.members.iter().zip(occurrences) {
-            self.adopt_pattern_member(&pattern, member, index, &terms, &mut identities)?;
-        }
-        self.rectangular_patterns.push(pattern);
-        Ok(())
-    }
-    fn register_unique_pattern_entities(
-        &self,
-        pattern: &SketchRectangularPattern,
-        ids: &[SketchEntityId],
-        identities: &mut BTreeSet<SketchEntityId>,
-    ) -> Result<(), SketchError> {
-        for &id in ids {
-            self.entity_kind(id)?;
-            if !identities.insert(id) {
-                return Err(pattern.invalid("unique seed and member entities"));
-            }
-        }
-        Ok(())
-    }
-    fn adopt_pattern_member(
-        &self,
-        pattern: &SketchRectangularPattern,
-        member: &SketchRectangularPatternMember,
-        index: [u32; 2],
-        terms: &[SketchPatternOffsetTerm],
-        identities: &mut BTreeSet<SketchEntityId>,
-    ) -> Result<(), SketchError> {
-        if member.index != index || member.entities.len() != pattern.definition.seed.len() {
-            return Err(pattern.invalid("members in grid order with one copy per seed entity"));
-        }
-        self.register_unique_pattern_entities(pattern, &member.entities, identities)?;
-        self.validate_pattern_member(pattern, member, terms)
-    }
-    fn validate_pattern_member(
-        &self,
-        pattern: &SketchRectangularPattern,
-        member: &SketchRectangularPatternMember,
-        terms: &[SketchPatternOffsetTerm],
-    ) -> Result<(), SketchError> {
-        let shapes = super::entity_geometry::catalogue(self);
-        for (&source, &copy) in pattern.definition.seed.iter().zip(&member.entities) {
-            self.validate_member_entity(pattern, &shapes, source, copy, terms)?;
-        }
-        Ok(())
-    }
-    fn validate_member_entity(
-        &self,
-        pattern: &SketchRectangularPattern,
-        shapes: &std::collections::BTreeMap<
-            SketchEntityId,
-            super::entity_geometry::OwnedSketchGeometry<'_>,
-        >,
-        source: SketchEntityId,
-        copy: SketchEntityId,
-        terms: &[SketchPatternOffsetTerm],
-    ) -> Result<(), SketchError> {
-        let (original, copied) = (shapes[&source], shapes[&copy]);
-        if original.kind() != copied.kind() || original.points().len() != copied.points().len() {
-            return Err(pattern
-                .invalid("member geometry with the same kind and defining points as its seed"));
-        }
-        self.validate_member_point_links(pattern, &original.points(), &copied.points(), terms)?;
-        self.validate_circle_radius_link(pattern, source, copy)
-    }
-    fn validate_circle_radius_link(
-        &self,
-        pattern: &SketchRectangularPattern,
-        source: SketchEntityId,
-        copy: SketchEntityId,
-    ) -> Result<(), SketchError> {
-        if self.circle(source).is_ok()
-            && !self
-                .pattern_radius_links
-                .iter()
-                .any(|link| link.source == source && link.member == copy)
-        {
-            return Err(pattern.invalid("a radius link for every copied circle"));
-        }
-        Ok(())
-    }
-    fn validate_member_point_links(
-        &self,
-        pattern: &SketchRectangularPattern,
-        source_points: &[SketchEntityId],
-        member_points: &[SketchEntityId],
-        terms: &[SketchPatternOffsetTerm],
-    ) -> Result<(), SketchError> {
-        for (&source_point, &member_point) in source_points.iter().zip(member_points) {
-            if !self.has_point_link_and_offset(source_point, member_point, terms) {
-                return Err(pattern.invalid("point links and offset terms matching each member"));
-            }
-        }
-        Ok(())
-    }
-    fn has_point_link_and_offset(
-        &self,
-        source_point: SketchEntityId,
-        member_point: SketchEntityId,
-        terms: &[SketchPatternOffsetTerm],
-    ) -> bool {
-        self.pattern_point_links
-            .iter()
-            .any(|link| link.source == source_point && link.member == member_point)
-            && self
-                .pattern_offsets
-                .iter()
-                .any(|offset| offset.member == member_point && offset.terms == terms)
-    }
-    /// Remove a pattern and its copied geometry atomically, leaving its seed intact.
-    /// Example: `sketch.remove_rectangular_pattern(pattern.id)?;`.
-    pub fn remove_rectangular_pattern(
-        &mut self,
-        id: SketchEntityId,
-    ) -> Result<super::SketchEntityDeletion, SketchError> {
-        let index = self.find_rectangular_pattern_index(id)?;
-        let mut candidate = self.clone();
-        let pattern = candidate.rectangular_patterns.remove(index);
-        let members: Vec<_> = pattern
-            .members
-            .iter()
-            .flat_map(|member| member.entities.iter().copied())
-            .collect();
-        let deleted = candidate.delete_entities(&members)?;
-        *self = candidate;
-        Ok(deleted)
-    }
-    fn find_rectangular_pattern_index(&self, id: SketchEntityId) -> Result<usize, SketchError> {
-        self.rectangular_patterns
-            .iter()
-            .position(|pattern| pattern.id == id)
-            .ok_or_else(|| {
-                SketchError::Definition(format!(
-                    "rectangular pattern {id:?}: expected an existing pattern"
-                ))
-            })
-    }
+
     pub(super) fn capture_rectangular_patterns(&self, recipe: &mut SketchRecipe) {
-        if self.rectangular_patterns.is_empty() {
+        let mut boundaries = self.circular_patterns.iter();
+        let mut boundaries = boundaries
+            .by_ref()
+            .filter_map(|it| it.definition.boundary());
+        let has_more_regions = boundaries.any(|it| !it.more_regions.is_empty());
+        if self.rectangular_patterns.is_empty() && !has_more_regions {
             return;
         }
         self.capture_point_ownership_metadata(recipe);
-        recipe.version = 16;
-        recipe.rectangular_patterns = Some(self.rectangular_patterns.clone());
+        recipe.version = RECTANGULAR_PATTERN_RECIPE_VERSION;
+        let patterns = self.rectangular_patterns.clone();
+        recipe.rectangular_patterns = (!patterns.is_empty()).then_some(patterns);
     }
+
     pub(super) fn restore_rectangular_patterns(
         &mut self,
         recipe: &SketchRecipe,
     ) -> Result<(), SketchError> {
         match (recipe.version, &recipe.rectangular_patterns) {
-            (1..=15, None) | (17..=super::SKETCH_RECIPE_VERSION, None) => Ok(()),
-            (16..=super::SKETCH_RECIPE_VERSION, Some(patterns)) if !patterns.is_empty() => patterns
-                .iter()
-                .try_for_each(|pattern| self.adopt_rectangular_pattern(pattern.clone())),
-            shape => Err(SketchError::Definition(format!(
-                "rectangular pattern recipe {shape:?}: expected no patterns before version 16 or a nonempty pattern list in version 16"
-            ))),
+            (_, None) => Ok(()),
+            (version, Some(_)) if version < RECTANGULAR_PATTERN_RECIPE_VERSION => {
+                Err(SketchError::Definition(format!(
+                    "rectangular pattern recipe version {version}: expected version {RECTANGULAR_PATTERN_RECIPE_VERSION}"
+                )))
+            }
+            (_, Some(patterns)) => self.adopt_patterns(patterns),
         }
     }
-}
-impl SketchRectangularPattern {
-    fn invalid(&self, expected: &str) -> SketchError {
-        SketchError::Definition(format!("rectangular pattern {self:?}: expected {expected}"))
-    }
-}
-fn finalize_rectangular_pattern(
-    candidate: &mut Sketch2D,
-    id: SketchEntityId,
-    definition: SketchRectangularPatternDefinition,
-    members: Vec<SketchRectangularPatternMember>,
-    is_preview: bool,
-) -> Result<SketchRectangularPattern, SketchCopyError> {
-    let pattern = SketchRectangularPattern {
-        id,
-        definition,
-        members,
-    };
-    if !is_preview {
-        candidate
-            .adopt_rectangular_pattern(pattern.clone())
-            .map_err(SketchCopyError::Sketch)?;
-    }
-    Ok(pattern)
 }

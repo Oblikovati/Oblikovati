@@ -23,6 +23,13 @@ const SKIPPED: Rgba = Rgba {
     b: 0.0,
     a: 1.0,
 };
+/// The color of the base points of the copies of a pattern.
+const MARKER: Rgba = Rgba {
+    r: 0.0,
+    g: 1.0,
+    b: 0.0,
+    a: 1.0,
+};
 /// The color of the boundary of a pattern.
 const FILL: Rgba = Rgba {
     r: 0.16,
@@ -41,6 +48,8 @@ pub(crate) struct SketchClickStrokes {
     pub skipped: Vec<(Sketch2D, Vec<SketchEntityId>)>,
     /// The lines that fill the boundary of a pattern.
     pub fill: Vec<[[f64; 2]; 2]>,
+    /// The base points of the copies of a pattern.
+    pub markers: Vec<[f64; 2]>,
     /// The sketch now, and the entities that the tool uses.
     pub used: (Sketch2D, Vec<SketchEntityId>),
     pub selected: Vec<SketchEntityId>,
@@ -65,15 +74,24 @@ impl SketchOverlaySampler for SketchClickStrokes {
         batch.items.extend(self.fill_item());
         self.append_skipped(&mut batch, options)?;
         self.append_groups(&mut batch, options, palette)?;
-        let marks = self.selected_marks();
-        batch
-            .items
-            .extend(marks.map(|mark| self.selected_mark(mark, palette)));
+        self.append_marks(&mut batch, palette);
         Ok(batch)
     }
 }
 
 impl SketchClickStrokes {
+    fn append_marks(&self, batch: &mut SketchRenderBatch, palette: &SketchOverlayPalette) {
+        let markers = self.markers.iter().map(|at| self.base_marker(*at));
+        batch.items.extend(markers);
+        let marks = self.selected_marks();
+        let marks = marks.map(|mark| self.selected_mark(mark, palette));
+        batch.items.extend(marks);
+    }
+
+    fn base_marker(&self, at: [f64; 2]) -> SketchRenderItem {
+        transient_item(build_member_point(self.plane, at, false, &MARKER))
+    }
+
     fn selected_marks(&self) -> impl Iterator<Item = SketchDisplayPrimitive> + '_ {
         let lines = self.lines.iter();
         let lines = lines.map(|line| SketchDisplayPrimitive::Curve(line.to_vec()));

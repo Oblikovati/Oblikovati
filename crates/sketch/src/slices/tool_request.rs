@@ -9,10 +9,9 @@ use super::{
     tool_recipe::{SketchToolRecipe, ToolEntity, ToolPoint},
 };
 use oblikovati_api::wire::{
-    METHOD_SKETCH_ADD_BLOCK_INSTANCE, METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_ADD_PATTERN,
-    METHOD_SKETCH_ADD_TEXT, METHOD_SKETCH_AUTO_DIMENSION, METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE,
-    METHOD_SKETCH_OFFSET, METHOD_SKETCH_PROJECT, METHOD_SKETCH_REGION_PROPERTIES,
-    METHOD_SKETCH_TRANSFORM,
+    METHOD_SKETCH_ADD_BLOCK_INSTANCE, METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_ADD_TEXT,
+    METHOD_SKETCH_AUTO_DIMENSION, METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE, METHOD_SKETCH_OFFSET,
+    METHOD_SKETCH_PROJECT, METHOD_SKETCH_REGION_PROPERTIES, METHOD_SKETCH_TRANSFORM,
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
@@ -45,7 +44,7 @@ fn uses_edit_contract(kind: SketchToolKind) -> bool {
     use SketchToolKind as K;
     matches!(
         kind,
-        K::Move | K::Copy | K::Mirror | K::RectangularPattern | K::PlaceBlock | K::ExplodeBlock
+        K::Move | K::Copy | K::Mirror | K::PlaceBlock | K::ExplodeBlock
     )
 }
 
@@ -67,7 +66,7 @@ pub(super) fn tool_request(
         K::Mirror => mirror(recipe, &ids),
         K::RegionProperties => region_properties_request(recipe),
         K::EditCoordinateSystem => frame_request(recipe, sheet),
-        _ => pattern_or_block(recipe, points, &ids, sheet),
+        _ => block_request(recipe, points, &ids),
     }
 }
 
@@ -106,15 +105,13 @@ fn region_properties_request(recipe: &SketchToolRecipe) -> Result<ToolRequest, D
     ))
 }
 
-fn pattern_or_block(
+fn block_request(
     recipe: &SketchToolRecipe,
     points: &[ToolPoint],
     ids: &[u64],
-    sheet: &ParameterSheet,
 ) -> Result<ToolRequest, DomainError> {
     use SketchToolKind as K;
     match recipe.kind {
-        K::RectangularPattern => rectangular_pattern(recipe, ids, sheet),
         K::AutoDimension => Ok((METHOD_SKETCH_AUTO_DIMENSION, json!({}))),
         K::PlaceBlock => place_block(recipe, points),
         K::ExplodeBlock => explode_block(recipe, ids),
@@ -264,24 +261,4 @@ fn mirror(recipe: &SketchToolRecipe, ids: &[u64]) -> Result<ToolRequest, DomainE
         return Err(recipe.refused("at least one entity before the mirror line"));
     }
     transform(json!({"op": "mirror", "entities": entities, "mirrorLine": line}))
-}
-
-fn rectangular_pattern(
-    recipe: &SketchToolRecipe,
-    ids: &[u64],
-    sheet: &ParameterSheet,
-) -> Result<ToolRequest, DomainError> {
-    Ok((
-        METHOD_SKETCH_ADD_PATTERN,
-        json!({
-            "kind": "rectangular",
-            "entities": ids,
-            "count1": recipe.count("sides", 1..=1000)?,
-            "count2": recipe.count("rows", 1..=1000)?,
-            "spacing1": format!("{} cm", recipe.value("primary", sheet)?),
-            "spacing2": format!("{} cm", recipe.value("secondary", sheet)?),
-            "dir1": [1.0, 0.0],
-            "dir2": [0.0, 1.0],
-        }),
-    ))
 }

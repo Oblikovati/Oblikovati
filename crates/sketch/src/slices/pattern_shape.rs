@@ -1,21 +1,25 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The pattern that the values of Circular Pattern describe (#4430): its definition, its preview,
+//! The pattern that the values of a pattern tool describe (#4430): its definition, its preview,
 //! and its place in the sketch.
 
 use super::{
     SketchToolKind, SketchToolSlice,
-    pattern_picks::suppressed_text,
+    pattern_circular::{circular_of, circular_recipe, refused_turn},
+    pattern_picks::{PatternIndex, toggled_copies},
+    pattern_rectangular::{rectangular_of, rectangular_recipe, refused_grid},
     pattern_stage::{
-        ANGLE, ASSOCIATIVE, BASE, COUNT, EDITED, FITTED, INCLUSION, INCLUSIONS, REGION, REVERSE,
-        SUPPRESSED, SYMMETRIC, has_option, inclusion, is_pattern,
+        ASSOCIATIVE, BASE, EDITED, INCLUSION, INCLUSIONS, REGION, SUPPRESSED, has_option,
+        inclusion, is_grid, is_pattern, is_placed,
     },
+    tool_eval::{SketchEvalContext, ToolEdit},
     tool_recipe::SketchToolRecipe,
 };
 use crate::{
     document_sketch::{DocumentSketchId, DocumentSketches},
     sketch::{
-        Sketch2D, SketchCircularPatternDefinition, SketchCopyError, SketchEntityId, SketchError,
-        SketchPatternBoundary, SketchPatternBoundaryMode, SketchPatternBoundaryRegion,
+        PatternDefinition, Sketch2D, SketchCircularPatternDefinition, SketchCopyError,
+        SketchEntityId, SketchError, SketchPatternBoundary, SketchPatternBoundaryMode,
+        SketchPatternBoundaryRegion, SketchRectangularPatternDefinition,
     },
 };
 use oblikovati_command_core::PanelValue;
@@ -32,21 +36,83 @@ const MODES: [SketchPatternBoundaryMode; 3] = [
     SketchPatternBoundaryMode::Centroids,
 ];
 /// A pattern with more copies stops the window for a long time.
-const MAXIMUM_COUNT: f64 = 1000.0;
-/// The steps of a degree that the panel shows; a turn in radians does not give a round number.
-const DEGREE_STEPS: f64 = 1.0e9;
+pub(super) const MAXIMUM_COUNT: f64 = 1000.0;
+/// The steps of a unit that the panel shows; a change of the unit does not give a round number.
+const SHOWN_STEPS: f64 = 1.0e9;
 
 type PanelValues = BTreeMap<String, PanelValue>;
 /// The copies in a sketch of their own, and their identities.
 pub(super) type Copies = (Sketch2D, Vec<SketchEntityId>);
 
-/// What the window shows for the open Circular Pattern.
+/// The settings of a pattern of one of the two kinds.
+pub(super) enum PatternShape {
+    Circular(SketchCircularPatternDefinition),
+    Rectangular(SketchRectangularPatternDefinition),
+}
+
+impl PatternShape {
+    fn copies(&self, sketch: &Sketch2D, skipped: bool) -> Option<Copies> {
+        match self {
+            Self::Circular(pattern) => sketch.pattern_copies(pattern, skipped).ok(),
+            Self::Rectangular(pattern) => {
+                let shown = pattern.as_preview();
+                sketch.pattern_copies(&shown, skipped).ok()
+            }
+        }
+    }
+
+    /// The suppressed copies after a click, as a text; `None` when no copy is there.
+    pub(super) fn toggled(&self, sketch: &Sketch2D, click: ([f64; 2], f64)) -> Option<String> {
+        match self {
+            Self::Circular(pattern) => toggled_copies(pattern, sketch, click),
+            Self::Rectangular(pattern) => toggled_copies(&pattern.as_preview(), sketch, click),
+        }
+    }
+
+    /// The base points of the seed and of the copies, when they decide about the boundary.
+    fn markers(&self, sketch: &Sketch2D) -> Vec<[f64; 2]> {
+        match self {
+            Self::Circular(pattern) => base_points(pattern, sketch),
+            Self::Rectangular(pattern) => base_points(&pattern.as_preview(), sketch),
+        }
+    }
+
+    fn put(
+        self,
+        recipe: &SketchToolRecipe,
+        sketch: &mut Sketch2D,
+        ids: &mut RecipeIdAllocator,
+    ) -> Result<Vec<SketchEntityId>, SketchCopyError> {
+        match self {
+            Self::Circular(pattern) => put_pattern(recipe, sketch, pattern, ids),
+            Self::Rectangular(pattern) => put_pattern(recipe, sketch, pattern, ids),
+        }
+    }
+}
+
+fn base_points<I: Copy + Ord>(
+    pattern: &impl PatternDefinition<I>,
+    sketch: &Sketch2D,
+) -> Vec<[f64; 2]> {
+    let boundary = pattern.boundary();
+    let used = boundary.filter(|it| it.mode == SketchPatternBoundaryMode::BasePoint);
+    let Some(base) = used.and_then(|it| it.base_point) else {
+        return Vec::new();
+    };
+    let copies = pattern.occurrences(sketch, false).into_iter();
+    let copies = copies.map(|(_, place)| place.from_seed(base));
+    std::iter::once(base).chain(copies).collect()
+}
+
+/// What the window shows for the open pattern tool.
 #[derive(Debug, Default)]
 pub(super) struct PatternPreview {
     pub copies: Option<Copies>,
     /// The copies that the pattern leaves out.
     pub skipped: Option<Copies>,
-    pub region: Option<SketchPatternBoundaryRegion>,
+    pub regions: Vec<SketchPatternBoundaryRegion>,
+    /// The base points of the copies.
+    pub markers: Vec<[f64; 2]>,
 }
 
 pub(super) fn edited_pattern(recipe: &SketchToolRecipe) -> Option<SketchEntityId> {
@@ -59,24 +125,24 @@ pub(super) fn seed_sketch<'a>(
     recipe: &SketchToolRecipe,
     sketch: &'a Sketch2D,
 ) -> Cow<'a, Sketch2D> {
-    let seeds = edited_pattern(recipe).and_then(|id| sketch.without_circular_pattern(id).ok());
+    let without = |id| match is_grid(recipe.kind) {
+        true => sketch.without_pattern::<_, SketchRectangularPatternDefinition>(id),
+        false => sketch.without_pattern::<_, SketchCircularPatternDefinition>(id),
+    };
+    let seeds = edited_pattern(recipe).and_then(|id| without(id).ok());
     seeds.map_or(Cow::Borrowed(sketch), Cow::Owned)
 }
 
-fn count_of(recipe: &SketchToolRecipe, sheet: &ParameterSheet) -> Result<f64, DomainError> {
-    let count = recipe.value(COUNT, sheet)?;
+pub(super) fn count_of(
+    recipe: &SketchToolRecipe,
+    field: &str,
+    sheet: &ParameterSheet,
+) -> Result<f64, DomainError> {
+    let count = recipe.value(field, sheet)?;
     if (1.0..=MAXIMUM_COUNT).contains(&count) {
         return Ok(count);
     }
     Err(recipe.refused(&format!("a count in 1..={MAXIMUM_COUNT}, got {count}")))
-}
-
-fn sweep_of(recipe: &SketchToolRecipe, sheet: &ParameterSheet) -> Result<f64, DomainError> {
-    let sweep = recipe.value(ANGLE, sheet)?;
-    if sweep >= 0.0 {
-        return Ok(sweep);
-    }
-    Err(recipe.refused(&format!("an angle of 0 rad or more, got {sweep} rad")))
 }
 
 /// The field with a value that no pattern can have.
@@ -84,72 +150,61 @@ pub(super) fn refused_value(
     recipe: &SketchToolRecipe,
     sheet: &ParameterSheet,
 ) -> Option<&'static str> {
-    if recipe.entities.is_empty() || recipe.points.is_empty() {
-        return None;
-    }
-    match (count_of(recipe, sheet), sweep_of(recipe, sheet)) {
-        (Err(_), _) => Some(COUNT),
-        (_, Err(_)) => Some(ANGLE),
-        _ => None,
+    match (is_placed(recipe), is_grid(recipe.kind)) {
+        (false, _) => None,
+        (true, true) => refused_grid(recipe, sheet),
+        (true, false) => refused_turn(recipe, sheet),
     }
 }
 
-pub(super) fn definition_of(
+pub(super) fn pattern_of(
     recipe: &SketchToolRecipe,
     sketch: &Sketch2D,
     sheet: &ParameterSheet,
-) -> Result<SketchCircularPatternDefinition, DomainError> {
-    let seeds = recipe.resolve_entities(sheet)?.into_iter();
-    let count = count_of(recipe, sheet)?;
-    Ok(SketchCircularPatternDefinition {
-        seed: seeds.map(|seed| seed.id).collect(),
-        center: axis_of(recipe, sketch, sheet)?,
-        count: count.floor() as u32,
-        sweep_radians: sweep_of(recipe, sheet)?,
-        suppressed: suppressed(recipe)?,
-        count_value: Some(count),
-        fitted: has_option(recipe, FITTED),
-        reverse: has_option(recipe, REVERSE),
-        symmetric: has_option(recipe, SYMMETRIC),
-        boundary: boundary_of(recipe, sheet)?,
-    })
+) -> Result<PatternShape, DomainError> {
+    match is_grid(recipe.kind) {
+        true => rectangular_of(recipe, sheet).map(PatternShape::Rectangular),
+        false => circular_of(recipe, sketch, sheet).map(PatternShape::Circular),
+    }
 }
 
-fn axis_of(
+pub(super) fn suppressed<I: PatternIndex>(
     recipe: &SketchToolRecipe,
-    sketch: &Sketch2D,
-    sheet: &ParameterSheet,
-) -> Result<[f64; 2], DomainError> {
-    let axis = recipe.resolve_points(sketch, sheet)?.first().copied();
-    let axis = axis.ok_or_else(|| recipe.refused("a point for the axis, got none"))?;
-    Ok(axis.at)
-}
-
-fn suppressed(recipe: &SketchToolRecipe) -> Result<BTreeSet<u32>, DomainError> {
+) -> Result<BTreeSet<I>, DomainError> {
     let raw = recipe.text(SUPPRESSED);
     let numbers = raw.split(',').filter(|part| !part.is_empty());
-    let read: Result<_, _> = numbers.map(str::parse).collect();
-    read.map_err(|_| recipe.refused(&format!("numbers of copies as \"1,3\", got {raw:?}")))
+    let read: Option<_> = numbers.map(I::read).collect();
+    let expected = || format!("numbers of copies as \"1,3\" or \"1:0,2:1\", got {raw:?}");
+    read.ok_or_else(|| recipe.refused(&expected()))
 }
 
-fn boundary_of(
+pub(super) fn boundary_of(
     recipe: &SketchToolRecipe,
     sheet: &ParameterSheet,
 ) -> Result<Option<SketchPatternBoundary>, DomainError> {
-    let Some(region) = region_of(recipe)? else {
+    let mut regions = regions_of(recipe)?.into_iter();
+    let Some(region) = regions.next() else {
         return Ok(None);
     };
     let mode = mode_of(recipe)?;
-    let base = Some(recipe.text(BASE)).filter(|raw| !raw.is_empty());
-    let base_point = base.map(|raw| recipe.position(raw, sheet)).transpose()?;
+    let base_point = base_point_of(recipe, sheet)?;
     if mode == SketchPatternBoundaryMode::BasePoint && base_point.is_none() {
         return Err(recipe.refused("a base point for the occurrences, got none"));
     }
     Ok(Some(SketchPatternBoundary {
         region,
+        more_regions: regions.collect(),
         mode,
         base_point,
     }))
+}
+
+fn base_point_of(
+    recipe: &SketchToolRecipe,
+    sheet: &ParameterSheet,
+) -> Result<Option<[f64; 2]>, DomainError> {
+    let base = Some(recipe.text(BASE)).filter(|raw| !raw.is_empty());
+    base.map(|raw| recipe.position(raw, sheet)).transpose()
 }
 
 fn mode_of(recipe: &SketchToolRecipe) -> Result<SketchPatternBoundaryMode, DomainError> {
@@ -159,17 +214,15 @@ fn mode_of(recipe: &SketchToolRecipe) -> Result<SketchPatternBoundaryMode, Domai
     mode.ok_or_else(|| recipe.refused(&format!("one of {INCLUSIONS:?}, got {rule:?}")))
 }
 
-fn region_of(
+pub(super) fn regions_of(
     recipe: &SketchToolRecipe,
-) -> Result<Option<SketchPatternBoundaryRegion>, DomainError> {
+) -> Result<Vec<SketchPatternBoundaryRegion>, DomainError> {
     let raw = recipe.text(REGION);
     if raw.is_empty() {
-        return Ok(None);
+        return Ok(Vec::new());
     }
-    let region = serde_json::from_str(raw);
-    region
-        .map(Some)
-        .map_err(|cause| recipe.refused(&format!("a boundary region, got {raw:?}: {cause}")))
+    let regions = serde_json::from_str(raw);
+    regions.map_err(|cause| recipe.refused(&format!("boundary regions, got {raw:?}: {cause}")))
 }
 
 /// The copies for the present values. Values that are not complete give only the boundary.
@@ -179,29 +232,49 @@ pub(super) fn pattern_preview(
     sheet: &ParameterSheet,
 ) -> PatternPreview {
     let seeds = seed_sketch(recipe, sketch);
-    let region = region_of(recipe).ok().flatten();
-    let Ok(pattern) = definition_of(recipe, &seeds, sheet) else {
-        return PatternPreview {
-            region,
-            ..Default::default()
-        };
+    let mut preview = PatternPreview {
+        regions: regions_of(recipe).unwrap_or_default(),
+        ..Default::default()
     };
-    PatternPreview {
-        copies: seeds.circular_occurrences(&pattern, false).ok(),
-        skipped: seeds.circular_occurrences(&pattern, true).ok(),
-        region,
+    let pattern = is_placed(recipe).then(|| pattern_of(recipe, &seeds, sheet));
+    if let Some(Ok(pattern)) = pattern {
+        preview.copies = pattern.copies(&seeds, false);
+        preview.skipped = pattern.copies(&seeds, true);
+        preview.markers = pattern.markers(&seeds);
     }
+    preview
 }
 
 /// The copies that the patterns of the sketch leave out, without the pattern `edited`.
 pub(super) fn skipped_copies(sketch: &Sketch2D, edited: Option<SketchEntityId>) -> Vec<Copies> {
-    let patterns = sketch.circular_patterns().iter();
-    let others = patterns.filter(|pattern| Some(pattern.id) != edited);
-    let skipped = others.filter_map(|pattern| {
-        let copies = sketch.circular_occurrences(&pattern.definition, true);
-        copies.ok()
-    });
+    let circles = sketch.circular_patterns().iter();
+    let circles = circles.filter(|it| Some(it.id) != edited);
+    let circles = circles.map(|it| sketch.pattern_copies(&it.definition, true));
+    let grids = sketch.rectangular_patterns().iter();
+    let grids = grids.filter(|it| Some(it.id) != edited);
+    let grids = grids.map(|it| sketch.pattern_copies(&it.definition, true));
+    let skipped = circles.chain(grids).filter_map(Result::ok);
     skipped.filter(|(_, ids)| !ids.is_empty()).collect()
+}
+
+/// Make the pattern of the recipe in the sketch, or change the pattern that the user edits.
+pub(super) fn place_pattern(
+    recipe: &SketchToolRecipe,
+    ctx: &mut SketchEvalContext<'_>,
+) -> Result<ToolEdit, DomainError> {
+    if let Some(field) = refused_value(recipe, ctx.parameters) {
+        let value = recipe.text(field);
+        return Err(recipe.refused(&format!("{field:?} in its range, got {value:?}")));
+    }
+    let seeds = seed_sketch(recipe, ctx.sketch);
+    let pattern = pattern_of(recipe, &seeds, ctx.parameters)?;
+    let made = pattern.put(recipe, ctx.sketch, ctx.ids);
+    let entities = made
+        .map_err(|cause| recipe.refused(&format!("geometry that a pattern can copy: {cause}")))?;
+    Ok(ToolEdit {
+        entities,
+        sizes: Vec::new(),
+    })
 }
 
 impl SketchToolSlice {
@@ -229,12 +302,8 @@ impl SketchToolSlice {
         ids: &mut RecipeIdAllocator,
     ) -> Result<(), DomainError> {
         let refused = SketchError::into_domain_error;
-        let recipe = SketchToolRecipe::from_values(self.kind(), values);
         let mut geometry = sketches.get(sketch).map_err(refused)?.geometry().clone();
-        let pattern = definition_of(&recipe, &seed_sketch(&recipe, &geometry), parameters)?;
-        put_pattern(&recipe, &mut geometry, pattern, ids).map_err(|cause| {
-            recipe.refused(&format!("geometry that a pattern can copy: {cause}"))
-        })?;
+        self.edit_sketch(values, &mut geometry, parameters, ids, None)?;
         sketches
             .replace_geometry(sketch, geometry)
             .map_err(refused)?;
@@ -262,8 +331,8 @@ impl SketchToolSlice {
         seed_sketch(&SketchToolRecipe::from_values(self.kind(), values), sketch)
     }
 
-    /// The values of Circular Pattern for an edit of the pattern `id`; `None` when the sketch has
-    /// no such pattern.
+    /// The values of the pattern tool for an edit of the circular or rectangular pattern `id`;
+    /// `None` when the sketch has no such pattern.
     ///
     /// # Example
     /// ```
@@ -274,74 +343,73 @@ impl SketchToolSlice {
         sketch: &Sketch2D,
         id: u64,
     ) -> Option<Vec<(String, PanelValue)>> {
-        let mut patterns = sketch.circular_patterns().iter();
-        let pattern = patterns.find(|pattern| pattern.id.0 == id)?;
-        let mut recipe = SketchToolRecipe::new(SketchToolKind::CircularPattern);
-        write_definition(&mut recipe, &pattern.definition);
+        let circles = sketch.circular_patterns().iter();
+        let circles = circles.map(|it| (it.id, circular_recipe(&it.definition)));
+        let grids = sketch.rectangular_patterns().iter();
+        let grids = grids.map(|it| (it.id, rectangular_recipe(&it.definition)));
+        let (_, mut recipe) = circles.chain(grids).find(|(own, _)| own.0 == id)?;
         recipe.fields.insert(EDITED.into(), id.to_string());
-        let mut values = recipe.to_values();
-        values.retain(|field, _| {
-            recipe.fields.contains_key(field) || matches!(field.as_str(), "entities" | "points")
-        });
-        Some(values.into_iter().collect())
+        Some(edit_values(&recipe))
     }
 }
 
-fn put_pattern(
+/// The values that a tool with a new recipe does not have.
+fn edit_values(recipe: &SketchToolRecipe) -> Vec<(String, PanelValue)> {
+    let has_axis = recipe.kind == SketchToolKind::CircularPattern;
+    let is_used = |field: &str| match field {
+        "entities" => true,
+        "points" => has_axis,
+        _ => recipe.fields.contains_key(field),
+    };
+    let values = recipe.to_values().into_iter();
+    values.filter(|(field, _)| is_used(field)).collect()
+}
+
+fn put_pattern<I: Copy + Ord>(
     recipe: &SketchToolRecipe,
     sketch: &mut Sketch2D,
-    pattern: SketchCircularPatternDefinition,
+    pattern: impl PatternDefinition<I>,
     ids: &mut RecipeIdAllocator,
-) -> Result<(), SketchCopyError> {
+) -> Result<Vec<SketchEntityId>, SketchCopyError> {
     let is_associative = has_option(recipe, ASSOCIATIVE);
     let mut reserve = || ids.allocate().map(SketchEntityId);
     if let Some(id) = edited_pattern(recipe) {
-        let edited = sketch.edit_circular_pattern(id, pattern, is_associative, &mut reserve);
-        return edited.map(drop);
+        return sketch.edit_pattern(id, pattern, is_associative, &mut reserve);
     }
     if !is_associative {
-        let made = sketch.add_circular_pattern_nonassociative(&pattern, &mut reserve);
-        return made.map(drop);
+        return sketch.add_pattern_copies(&pattern, &mut reserve);
     }
     let id = reserve().map_err(SketchCopyError::Identity)?;
-    let made = sketch.add_circular_pattern(id, pattern, &mut reserve);
-    made.map(drop)
+    sketch.add_pattern(id, pattern, &mut reserve)
 }
 
-/// The reverse of [`definition_of`].
-fn write_definition(recipe: &mut SketchToolRecipe, pattern: &SketchCircularPatternDefinition) {
-    recipe.entities = pattern.seed.iter().map(|seed| seed.0.to_string()).collect();
-    recipe.points = vec![place_text(pattern.center)];
-    let degrees = (pattern.sweep_radians.to_degrees() * DEGREE_STEPS).round() / DEGREE_STEPS;
-    let on = |state: bool| if state { "on" } else { "off" }.to_owned();
-    let fields = [
-        (COUNT, format!("{} ul", pattern.display_count())),
-        (ANGLE, format!("{degrees} deg")),
-        (SUPPRESSED, suppressed_text(&pattern.suppressed)),
-        (FITTED, on(pattern.fitted)),
-        (REVERSE, on(pattern.reverse)),
-        (SYMMETRIC, on(pattern.symmetric)),
-    ];
-    let fields = fields.map(|(id, text)| (id.to_owned(), text));
-    recipe.fields.extend(fields);
-    if let Some(boundary) = &pattern.boundary {
-        write_boundary(recipe, boundary);
-    }
-}
-
-fn write_boundary(recipe: &mut SketchToolRecipe, boundary: &SketchPatternBoundary) {
+pub(super) fn write_boundary(
+    recipe: &mut SketchToolRecipe,
+    boundary: Option<&SketchPatternBoundary>,
+) {
+    let Some(boundary) = boundary else { return };
     let number = MODES.iter().position(|mode| *mode == boundary.mode);
     let rule = INCLUSIONS[number.unwrap_or_default()];
-    let region = serde_json::to_string(&boundary.region).unwrap_or_default();
-    recipe.fields.insert(REGION.into(), region);
+    let regions: Vec<_> = boundary.regions().collect();
+    let regions = serde_json::to_string(&regions).unwrap_or_default();
+    recipe.fields.insert(REGION.into(), regions);
     recipe.fields.insert(INCLUSION.into(), rule.into());
     if let Some(base) = boundary.base_point {
         recipe.fields.insert(BASE.into(), place_text(base));
     }
 }
 
-fn place_text([x, y]: [f64; 2]) -> String {
+pub(super) fn place_text([x, y]: [f64; 2]) -> String {
     format!("{x} cm,{y} cm")
+}
+
+pub(super) fn as_switch(is_on: bool) -> String {
+    if is_on { "on" } else { "off" }.into()
+}
+
+/// A number without the error of a change of the unit.
+pub(super) fn rounded(value: f64) -> f64 {
+    (value * SHOWN_STEPS).round() / SHOWN_STEPS
 }
 
 #[cfg(test)]

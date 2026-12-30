@@ -178,7 +178,7 @@ const SCALE_FIELDS: &[ToolField] = &[number("primary", "Factor", "2")];
 const RECT_PATTERN_FIELDS: &[ToolField] = &[
     number("sides", "Columns", "2"),
     length("primary", "Column spacing", "10 mm"),
-    number("rows", "Rows", "1"),
+    number("rows", "Rows", "2"),
     length("secondary", "Row spacing", "10 mm"),
 ];
 const CIRC_PATTERN_FIELDS: &[ToolField] = &[

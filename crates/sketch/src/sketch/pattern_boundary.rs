@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Boundary inclusion geometry for circular sketch patterns.
-use super::{Sketch2D, SketchEntityId};
+//! Boundary inclusion geometry for sketch patterns.
+use super::{PatternPlace, Sketch2D, SketchEntityId, entity_geometry};
 
-/// Rule deciding whether a circular pattern occurrence is included by a boundary.
+/// Rule deciding whether a pattern occurrence is included by a boundary.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SketchPatternBoundaryMode {
     #[default]
@@ -27,49 +27,62 @@ pub enum SketchPatternBoundaryRegion {
     },
 }
 
-/// Boundary region and inclusion mode saved on a circular sketch pattern.
+/// Boundary region and inclusion mode saved on a sketch pattern.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SketchPatternBoundary {
     pub region: SketchPatternBoundaryRegion,
+    /// The regions after the first one. A copy can be in each of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_regions: Vec<SketchPatternBoundaryRegion>,
     pub mode: SketchPatternBoundaryMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_point: Option<[f64; 2]>,
 }
 
 impl SketchPatternBoundary {
-    /// Return whether an occurrence rotated by `theta` around `center` is included.
-    pub fn includes_occurrence(
+    /// All regions, in the order in which the user selected them.
+    pub(crate) fn regions(&self) -> impl Iterator<Item = &SketchPatternBoundaryRegion> {
+        std::iter::once(&self.region).chain(&self.more_regions)
+    }
+
+    fn contains(&self, point: [f64; 2]) -> bool {
+        self.regions().any(|region| region.contains_point(point))
+    }
+
+    /// Return whether the copy at `place` is included.
+    pub(crate) fn includes_occurrence(
         &self,
         sketch: &Sketch2D,
         seed: &[SketchEntityId],
-        center: [f64; 2],
-        theta: f64,
+        place: PatternPlace,
     ) -> bool {
+        let is_in = |point: [f64; 2]| self.contains(place.from_seed(point));
         match self.mode {
-            SketchPatternBoundaryMode::BasePoint => self
-                .base_point
-                .is_some_and(|p| self.region.contains_point(rotate_point(p, center, theta))),
-            SketchPatternBoundaryMode::Centroids => seed_centroid(sketch, seed)
-                .is_some_and(|c| self.region.contains_point(rotate_point(c, center, theta))),
+            SketchPatternBoundaryMode::BasePoint => self.base_point.is_some_and(is_in),
+            SketchPatternBoundaryMode::Centroids => seed_centroid(sketch, seed).is_some_and(is_in),
             SketchPatternBoundaryMode::Geometry => {
-                self.includes_geometry(sketch, seed, center, theta)
+                let samples = seed_boundary_samples(sketch, seed);
+                !samples.is_empty() && samples.into_iter().all(is_in)
             }
         }
     }
+}
 
-    fn includes_geometry(
-        &self,
-        sketch: &Sketch2D,
-        seed: &[SketchEntityId],
-        center: [f64; 2],
-        theta: f64,
-    ) -> bool {
-        let samples = seed_boundary_samples(sketch, seed);
-        !samples.is_empty()
-            && samples
-                .into_iter()
-                .all(|pt| self.region.contains_point(rotate_point(pt, center, theta)))
+impl Sketch2D {
+    /// The points that define these entities. A point defines itself.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::Sketch2D;
+    /// assert!(Sketch2D::default().defining_points_of([4]).is_empty());
+    /// ```
+    pub fn defining_points_of(&self, entities: impl IntoIterator<Item = u64>) -> Vec<u64> {
+        let shapes = entity_geometry::catalogue(self);
+        let entities = entities.into_iter().map(SketchEntityId);
+        let chosen = entities.filter_map(|id| shapes.get(&id));
+        let points = chosen.flat_map(|shape| shape.points());
+        points.map(|point| point.0).collect()
     }
 }
 
@@ -129,7 +142,7 @@ fn point_on_segment(p: [f64; 2], a: [f64; 2], b: [f64; 2], eps: f64) -> bool {
     (p[0] - proj[0]).hypot(p[1] - proj[1]) <= eps
 }
 
-pub(super) fn seed_centroid(sketch: &Sketch2D, seed: &[SketchEntityId]) -> Option<[f64; 2]> {
+pub(crate) fn seed_centroid(sketch: &Sketch2D, seed: &[SketchEntityId]) -> Option<[f64; 2]> {
     let mut sum = [0.0, 0.0];
     let mut count = 0usize;
     for &id in seed {
@@ -217,7 +230,7 @@ fn append_circle_samples(
 
 fn append_ellipse_samples(
     sketch: &Sketch2D,
-    ellipse: &super::super::SketchEllipse2D,
+    ellipse: &super::SketchEllipse2D,
     out: &mut Vec<[f64; 2]>,
 ) {
     let Ok(center) = sketch.point(ellipse.center()) else {
