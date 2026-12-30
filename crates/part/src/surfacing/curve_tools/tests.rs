@@ -123,6 +123,17 @@ fn planarize_curve_projects_onto_explicit_and_pca_planes() {
     }
 }
 
+/// The result was a curve with all its points at one place (#4405).
+#[test]
+fn planarize_refuses_a_line_along_the_plane_normal() {
+    let along_z = keypoint_line([1.0, 2.0, 0.0], [1.0, 2.0, 5.0]).expect("line");
+    let onto = |normal| planarize_curve(&along_z, Some([0.0; 3]), Some(normal));
+    let refused = onto([0.0, 0.0, 1.0]).unwrap_err();
+    assert!(refused.contains("curve would collapse"), "{refused}");
+    let seen_from_the_side = onto([1.0, 0.0, 0.0]).expect("the plane has the line direction");
+    assert!(vec3::dist(seen_from_the_side.eval(1.0), [0.0, 2.0, 5.0]) < 1e-12);
+}
+
 #[test]
 fn keypoint_join_curves_joins_line_and_arc_cleanly() {
     let arc =

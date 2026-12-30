@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The preview of the feature that the open part panel makes or changes (#4432).
 
-use super::{DesktopRuntime, scene_upload};
+use super::DesktopRuntime;
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode};
 use oblikovati_foundation::{DocumentId, Instant};
 use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
@@ -153,8 +153,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Draw a model that is not accepted yet.
     pub(super) fn show_scene_of(&mut self, snapshot: &WorkspaceDisplaySnapshot) {
-        let scene = scene_upload::build_viewport_scene(snapshot);
-        self.current_scene = self.clip_display_scene(scene);
+        self.current_scene = self.dressed_scene(snapshot);
         self.frame.scene_dirty = true;
     }
 

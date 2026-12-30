@@ -134,7 +134,7 @@ pub(crate) fn row_is_absent(world: &BddWorld, name: &str) {
     );
 }
 
-fn menu_row(world: &BddWorld, name: &str) -> A11yNode {
+pub(super) fn menu_row(world: &BddWorld, name: &str) -> A11yNode {
     let find = || menu_rows(world).into_iter().find(|row| row.name == name);
     wait_for(PATTERN_TIME, find).unwrap_or_else(|| {
         let names: Vec<String> = menu_rows(world).into_iter().map(|row| row.name).collect();

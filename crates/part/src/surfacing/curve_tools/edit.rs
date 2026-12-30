@@ -38,7 +38,8 @@ fn reverse_knots(knots: &[f64], t_min: f64, t_max: f64) -> Vec<f64> {
     rev
 }
 
-/// Project `curve` control points onto an explicit plane or the best-fit PCA plane.
+/// Project `curve` control points onto an explicit plane or the best-fit PCA plane. A curve that
+/// would become one point is refused.
 /// Example: `let flat = planarize_curve(&curve, None, Some([0.0, 0.0, 1.0]))?;`.
 pub fn planarize_curve(
     curve: &NurbsCurve3D,
@@ -53,10 +54,29 @@ pub fn planarize_curve(
         )
     };
     let projected: Vec<[f64; 3]> = curve.control_points.iter().map(proj).collect();
+    refuse_collapse(&curve.control_points, &projected)?;
     let (w, k) = (curve.weights.clone(), curve.knots.clone());
     let mut out = NurbsCurve3D::from_explicit(curve.degree, projected, w, k)?;
     out.periodic = curve.periodic;
     Ok(out)
+}
+
+/// A line along the plane normal has no length in the plane. The limit is relative to the size of
+/// the curve, because both sizes come from the same points.
+fn refuse_collapse(points: &[[f64; 3]], projected: &[[f64; 3]]) -> Result<(), String> {
+    let [before, after] = [points, projected].map(reach);
+    if after > before * GEOM_EPS {
+        return Ok(());
+    }
+    Err(format!(
+        "curve would collapse: size {before} cm becomes {after} cm in the plane, expected a curve that is not perpendicular to it"
+    ))
+}
+
+/// The largest distance from the first point.
+fn reach(points: &[[f64; 3]]) -> f64 {
+    let from_start = points.iter().map(|&p| vec3::dist(p, points[0]));
+    from_start.fold(0.0, f64::max)
 }
 
 fn resolve_plane(

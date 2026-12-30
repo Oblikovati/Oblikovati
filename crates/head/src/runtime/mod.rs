@@ -27,6 +27,7 @@ mod component_creation;
 mod component_pattern;
 mod component_placement;
 mod component_properties;
+mod curve_overlay;
 mod deferred_drawings;
 mod desktop_open;
 pub mod display_host;
@@ -69,6 +70,7 @@ mod model_selection;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
 mod navigation;
+mod object_looks;
 mod origin_items;
 mod panel_dispatch;
 mod panel_parameters;
@@ -121,6 +123,7 @@ mod sketch_window;
 mod spline_notice;
 mod surface_shading;
 mod template_catalog;
+mod templates;
 #[cfg(test)]
 pub(crate) mod test_updater_fakes;
 #[cfg(test)]
@@ -130,6 +133,7 @@ mod update_events;
 pub mod updater_bridge;
 mod updater_wire;
 pub(crate) mod view_look;
+mod view_mirror;
 pub(crate) mod view_upload;
 mod viewport_pick;
 mod window_state;

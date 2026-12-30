@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `coincident` (coincident_fixtures) Cucumber steps (#4306).
 
-use super::super::{
-    pick::{self, Target},
-    shared_asserts::{active_sketch_entities, distance, entity_points_cm},
-};
-use super::common;
+use super::{coincident_points, common};
 use crate::steps::expect;
-use crate::steps::sketch::{assertions, widget_state};
+use crate::steps::sketch::dimensions_group::round_tool;
+use crate::steps::sketch::pick::{self, Target};
+use crate::steps::sketch::shared_asserts::{active_sketch_entities, distance, entity_points_cm};
+use crate::steps::sketch::{assertions, relation_checks, trace, widget_state};
+use crate::wait::wait_for;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use std::time::Duration;
+
+const SOLVE_TIME: Duration = Duration::from_millis(3000);
 
 /// Shared endpoint of two joined lines in centimeters, or the end of the first line.
 pub(super) fn joint_point_cm(world: &BddWorld) -> [f64; 2] {
@@ -57,12 +60,21 @@ fn free_point_cm(world: &BddWorld) -> [f64; 2] {
     active_sketch_entities(world)
         .iter()
         .filter(|e| e.kind == "point")
-        .find_map(|e| entity_points_cm(e).first().copied())
+        .filter_map(|e| entity_points_cm(e).first().copied())
+        // The first point of each sketch is its origin.
+        .find(|at| *at != [0.0; 2])
         .expect("expected a standalone point in active sketch")
 }
 
+fn circle_center_cm(world: &BddWorld) -> [f64; 2] {
+    let rows = active_sketch_entities(world);
+    let circle = rows.iter().find(|row| row.kind == "circle");
+    let center = circle.and_then(|row| entity_points_cm(row).first().copied());
+    center.unwrap_or_else(|| panic!("sketch: expected a circle, got {rows:?}"))
+}
+
 /// The first two points of the sketch that are not its origin, in centimeters.
-fn separate_points_cm(world: &BddWorld) -> [[f64; 2]; 2] {
+pub(super) fn separate_points_cm(world: &BddWorld) -> [[f64; 2]; 2] {
     let rows = active_sketch_entities(world);
     let points = rows.iter().filter(|row| row.kind == "point");
     let places = points.filter_map(|row| entity_points_cm(row).first().copied());
@@ -90,17 +102,30 @@ fn open_named_coincident_fixture(world: &mut BddWorld, fixture_name: String) {
 #[given("two separate free points appear in an upper-left and lower-right arrangement")]
 #[given("the two separated points are not yet constrained")]
 fn verify_two_free_points(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    pick::look_at_sketch(world);
+    let [upper, lower] = coincident_points::corner_points_cm(world);
+    assert!(
+        upper[0] < lower[0] && upper[1] > lower[1],
+        "points: expected one at the upper left of the other, got {upper:?} and {lower:?} (cm)"
+    );
+    relation_checks::relation_count(world, "coincident", 0);
 }
 
 #[given("the two oblique segments have separate unconstrained endpoints")]
 fn verify_oblique_separate(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    pick::look_at_sketch(world);
+    relation_checks::has_gap(world);
+    relation_checks::relation_count(world, "coincident", 0);
 }
 
 #[given("the two oblique line endpoints share a Coincident relation")]
 fn verify_oblique_joined(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    pick::look_at_sketch(world);
+    relation_checks::ends_overlap(world);
+    relation_checks::relation_count(world, "coincident", 1);
+    // The scenario starts with the mark of the joint in the view.
+    common::tap_key_step(world, "F8");
+    relation_checks::joint_is_there(world, true);
 }
 
 #[when("the user invoke Fix and select each point")]
@@ -155,17 +180,25 @@ fn ready_returns_with_separate_points(world: &mut BddWorld) {
 
 #[given("the user applies Fix to the circle")]
 fn apply_fix_to_circle(world: &mut BddWorld) {
-    common::apply_constraint(world, "fix", 1);
+    pick::look_at_sketch(world);
+    common::invoke_tool(world, "Sketch.Fix");
+    pick::click(world, Target::CirclePerimeter);
+    round_tool::leave(world);
 }
 
 #[given("the circle is fixed and its center is a separate selectable point")]
 fn verify_fixed_circle(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    relation_checks::relation_count(world, "fix", 1);
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[given("one free sketch point is away from that center")]
 fn verify_free_point_away_from_center(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    let apart = distance(free_point_cm(world), circle_center_cm(world));
+    assert!(
+        apart > 0.1,
+        "free point: expected away from the circle center, got {apart} cm"
+    );
 }
 
 #[when("the user invoke Coincident and select the free point")]
@@ -184,17 +217,25 @@ fn select_fixed_circle_center(world: &mut BddWorld) {
 #[then("the free point moves onto the center")]
 #[then("the free point returns to the fixed circle center")]
 fn free_point_at_circle_center(world: &mut BddWorld) {
-    assertions::assert_sketch_constraint_kind(world, "fix", 1);
+    let gap = || distance(free_point_cm(world), circle_center_cm(world));
+    let joined = wait_for(SOLVE_TIME, || (gap() < 1.0e-6).then_some(()));
+    assert!(
+        joined.is_some(),
+        "free point: expected on the circle center, got {} cm away",
+        gap()
+    );
+    relation_checks::relation_count(world, "fix", 1);
 }
 
 #[then("the first-selection prompt remains in the recorded state")]
 fn first_selection_or_ready(world: &mut BddWorld) {
-    expect::status(world, &["first"]);
+    expect::status(world, &["Select sketch entities to constrain"]);
 }
 
 #[then("the free point returns to its earlier position")]
 fn free_point_returns_to_earlier_position(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "point", 1);
+    trace::is_reverted(world);
+    verify_free_point_away_from_center(world);
 }
 
 #[given("the joined line endpoints and visible constraints")]
@@ -212,7 +253,7 @@ fn right_click_joint(world: &mut BddWorld) {
 
 #[then("a Point context menu opens with Repeat Coincident and general point commands")]
 fn point_menu(world: &mut BddWorld) {
-    expect::menu_open(world, true);
+    expect::text_shown(world, &["Repeat Coincident"]);
 }
 
 #[then("marking-menu Delete is disabled")]
@@ -234,9 +275,13 @@ fn select_and_open(world: &mut BddWorld) {
 #[then("the point context menu appears without an identified relation-removal command")]
 fn no_constraint_removal(world: &mut BddWorld) {
     expect::menu_open(world, true);
+    expect::text_absent(world, &["Delete Coincident Constraint"]);
 }
 
 #[then("the menu closes and both joined segments remain")]
 fn geometry_remains(world: &mut BddWorld) {
     expect::menu_open(world, false);
+    expect::sketch_has(world, "line", 2);
+    relation_checks::ends_overlap(world);
+    relation_checks::relation_count(world, "coincident", 1);
 }

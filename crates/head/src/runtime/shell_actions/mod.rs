@@ -4,6 +4,7 @@
 //! An action does its work, or the status line says by name that it is not available.
 
 pub(in crate::runtime) mod assembly_menu;
+pub(in crate::runtime) mod body_visibility;
 mod browser;
 mod catalog_dispatch;
 mod closed_sketch_pick;
@@ -26,7 +27,7 @@ pub(in crate::runtime) mod place_component;
 mod preferences;
 pub(in crate::runtime) mod properties;
 mod representations;
-mod requests;
+pub(in crate::runtime) mod requests;
 pub(in crate::runtime) mod sheet_tools;
 mod sketch_format_rows;
 mod sketch_item_menu;
@@ -254,7 +255,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.run_as_one_step("Sketch Line Style", &requests)
     }
 
-    fn request_reply(&mut self, request: &WireRequest) -> Result<Vec<u8>, String> {
+    pub(in crate::runtime) fn request_reply(
+        &mut self,
+        request: &WireRequest,
+    ) -> Result<Vec<u8>, String> {
         let method = request.method;
         let mut no_capture = || Err(format!("{method}: a GUI action takes no picture"));
         self.dispatch_wire(method, &request.body, &mut no_capture)

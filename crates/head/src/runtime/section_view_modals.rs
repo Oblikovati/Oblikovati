@@ -93,7 +93,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let viewed = self.clip_scene_for_design_view(sectioned);
         let clipped = self.clip_scene_for_live_planes(viewed);
         self.report_cap_defects(clipped.defects);
-        clipped.scene
+        self.view_mirror().scene(clipped.scene)
     }
 
     /// The same cut comes again with each refresh, thus the user reads its message one time.

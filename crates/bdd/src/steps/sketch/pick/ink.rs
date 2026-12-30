@@ -56,15 +56,23 @@ pub(in crate::steps::sketch) fn target_has_selection_color(
 /// # Example
 /// `pick::target_is_green(world, Target::Edge(Side::Top))`
 pub(in crate::steps::sketch) fn target_is_green(world: &mut BddWorld, target: Target) {
-    let place = around(locate(world, target));
+    let at = locate(world, target);
+    pixel_is_green(world, at);
+}
+
+/// The view shows the pixel `at` of the window in green, the color of the item below the pointer.
+///
+/// # Example
+/// `pick::pixel_is_green(world, [400, 300])`
+pub(crate) fn pixel_is_green(world: &mut BddWorld, at: [i16; 2]) {
     let mut seen = Vec::new();
     let settled = wait_for(INK_TIME, || {
-        seen = colors_at(world, place);
+        seen = colors_at(world, around(at));
         seen.iter().any(|color| is_green(*color)).then_some(())
     });
     assert!(
         settled.is_some(),
-        "{target:?}: expected green, got {seen:?}"
+        "pixel {at:?}: expected green, got {seen:?}"
     );
 }
 

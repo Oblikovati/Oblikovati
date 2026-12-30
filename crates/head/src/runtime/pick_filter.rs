@@ -125,6 +125,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.section_view_awaits_plane() {
             return self.section_plane_at(at);
         }
+        let mut item = self.boxed_item_at(at);
+        if item.is_none() {
+            item = self.item_of_kinds(at)?;
+            item = self.seen_item(item, at);
+        }
+        Ok(self.taken_item(item))
+    }
+
+    fn item_of_kinds(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
         for kind in self.frame.pick_filter.active_kinds() {
             let (selector, accepts) = pick_of(kind);
             let item = match kind {

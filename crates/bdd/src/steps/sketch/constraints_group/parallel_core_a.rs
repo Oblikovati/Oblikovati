@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `parallel` (parallel_core_a) Cucumber steps (#4306).
 
-use super::super::{
-    dimensions_group::{angle_tool, annotation, line_tool},
-    measure_tool, pick,
-};
-use super::common;
+use super::{coincident_points, common};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
-use crate::{wait::wait_for, world::BddWorld};
+use crate::steps::sketch::dimensions_group::{angle_tool, annotation, line_tool};
+use crate::steps::sketch::{assertions, measure_tool, pick, shared_asserts};
+use crate::wait::wait_for;
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use std::time::Duration;
 
@@ -78,6 +76,13 @@ fn first_line_rotates_and_paired_glyphs(world: &mut BddWorld) {
 
 #[then("the relation remains")]
 fn parallel_relation_remains(world: &mut BddWorld) {
+    // The Coincident scenario has the same sentence.
+    if shared_asserts::active_sketch_entities(world)
+        .iter()
+        .all(|row| row.kind == "point")
+    {
+        return coincident_points::points_joined(world);
+    }
     lines_are_parallel(world, true);
     expect::label_shown(world, "Parallel constraint");
 }

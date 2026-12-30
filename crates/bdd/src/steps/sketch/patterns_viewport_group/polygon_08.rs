@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Polygon (part 8) (#4306).
 
-use super::ops;
+use super::{ops, polygon_tool};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
-use crate::steps::sketch::panel_checks;
-use crate::steps::sketch::trace;
+use crate::steps::sketch::{panel_checks, trace};
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -26,13 +24,13 @@ fn when_redo_creation(world: &mut BddWorld) {
 
 #[when("the user open Polygon and enter digits 1, 2 and 0 individually in the side-count field")]
 fn when_open_polygon_enter_120(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Polygon");
-    ops::set_field(world, "Sides", "120");
+    polygon_tool::open(world);
+    polygon_tool::set_sides(world, "120");
 }
 
 #[when("the user reopen Polygon")]
 fn when_reopen_polygon(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Polygon");
+    polygon_tool::open(world);
 }
 
 #[then("12 appears black and 121 appears red")]
@@ -44,14 +42,15 @@ fn then_12_black_121_red(world: &mut BddWorld) {
 #[then("the size-point prompt is reached")]
 #[then("the size-point prompt is reached without a range modal")]
 fn then_size_prompt_without_modal(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "point", 1);
+    expect::status(world, &["point on polygon"]);
+    expect::text_absent(world, &["expected range"]);
 }
 
 #[then("the out-of-range expression dialog appears")]
 #[then("an out-of-expected-range validation dialog appears")]
 #[then("an owned dialog reports that the expression is out of the expected range")]
 fn then_range_dialog_appears(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
+    expect::text_shown(world, &["expected range"]);
 }
 
 #[then("the too-many-edges creation failure is displayed")]
@@ -69,7 +68,8 @@ fn then_too_few_edges_displayed(world: &mut BddWorld) {
 
 #[then("the polygon dialog remains open with side count 2 selected")]
 fn then_dialog_open_sides_2(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
+    expect::panel_open(world, &["Polygon"], true);
+    panel_checks::number_is(world, "Sides", 2.0);
 }
 
 #[then("no completed two-sided polygon is visible")]
@@ -80,8 +80,8 @@ fn then_no_polygon_created(world: &mut BddWorld) {
 
 #[then("the center prompt returns and 121 is selected")]
 fn then_center_prompt_and_121(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
-    expect::text_shown(world, &["121"]);
+    expect::status(world, &["center"]);
+    panel_checks::number_is(world, "Sides", 121.0);
 }
 
 #[then("the count is displayed black")]
@@ -105,12 +105,13 @@ fn then_120_profile_appears(world: &mut BddWorld) {
 
 #[then("the center prompt returns")]
 fn then_center_prompt_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    expect::status(world, &["center"]);
 }
 
 #[then("Ready returns and the profile remains")]
 fn then_ready_and_120_remains(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
+    trace::has_new(world, "line", 120);
 }
 
 #[then("it disappears")]
@@ -131,6 +132,8 @@ fn then_retains_120(world: &mut BddWorld) {
 #[then("Ready returns with the existing profile retained and no new polygon placed")]
 fn then_ready_existing_120_retained(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
+    trace::is_unchanged(world);
+    expect::sketch_has(world, "line", 120);
 }
 
 #[then("a three-sided profile is visible")]

@@ -319,7 +319,6 @@ fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
     I save the document, reopen it and edit the reform feature|\
     I save the document, reopen it and edit the retopo feature|\
     I save the document, reopen it and make that point active|\
-    I save the document, reopen it and make the curve visible|\
     I save the document, reopen it and move a neighbouring blend point|\
     I save the document, reopen it and move one of its blend points|\
     I save the document, reopen it and move the construction plane 1 mm along its normal|\
@@ -388,7 +387,6 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     I set its visual orientation away from the camera|\
     I set the symmetry plane origin to 1 2 3 and the normal to 0 0 1|\
     I switch the chordal mode from Chordal distance to Tangent length|\
-    I template it and then make it normal again|\
     I tick Lock Tangent CV Row|\
     I trim the body along those curves with the divide choice|\
     I trim the curve by the cutting curve and keep the part from its start to the crossing|\

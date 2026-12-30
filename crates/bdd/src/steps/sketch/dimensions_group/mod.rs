@@ -6,7 +6,7 @@ mod aligned_2;
 pub(super) mod angle_tool;
 mod angular_1;
 mod angular_2;
-pub(super) mod annotation;
+pub(crate) mod annotation;
 mod arc_length_1;
 mod arc_length_2;
 mod arc_length_3;

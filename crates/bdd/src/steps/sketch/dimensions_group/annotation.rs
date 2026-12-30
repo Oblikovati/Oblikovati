@@ -43,7 +43,7 @@ fn is_label(node: &A11yNode, text: &str) -> bool {
 ///
 /// # Example
 /// `annotation::place(world, "(15)")`
-pub(in crate::steps::sketch) fn place(world: &BddWorld, text: &str) -> [i16; 2] {
+pub(crate) fn place(world: &BddWorld, text: &str) -> [i16; 2] {
     pick::clear_place(world, bounds(world, text))
 }
 
@@ -143,11 +143,7 @@ pub(in crate::steps::sketch) fn shown(world: &BddWorld, texts: &[&str]) {
 ///
 /// # Example
 /// `annotation::has_selection_color(world, "10", true)`
-pub(in crate::steps::sketch) fn has_selection_color(
-    world: &mut BddWorld,
-    text: &str,
-    chosen: bool,
-) {
+pub(crate) fn has_selection_color(world: &mut BddWorld, text: &str, chosen: bool) {
     let area = bounds(world, text);
     pick::area_has_selection_color(world, area, chosen);
 }

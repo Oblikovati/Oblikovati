@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Interpolation spline steps (creation part b, #4306).
 
-use super::{super::measure_tool, spline_draw, spline_end_drag};
+use super::{spline_draw, spline_end_drag};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
-use crate::steps::sketch::trace;
+use crate::steps::sketch::{assertions, measure_tool, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -118,5 +117,6 @@ fn no_spline_subtype_exposed(world: &mut BddWorld) {
 #[then("the panel closes and the result remains")]
 fn measure_panel_closes(world: &mut BddWorld) {
     expect::text_absent(world, &["Clear Selections"]);
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
+    expect::sketch_has(world, "spline", 1);
 }

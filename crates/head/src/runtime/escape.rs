@@ -24,6 +24,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         self.clear_navigation_mode();
+        self.frame.pick_target = super::templates::PickTarget::default();
         self.escape_command_line_with_cues();
     }
 
@@ -147,6 +148,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.is_head_owned_contextual_panel() {
             return false;
         }
+        self.cancel_mirror_panel();
         self.shell.close_property_panel();
         self.status_message = "Ready".into();
         true

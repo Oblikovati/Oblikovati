@@ -6,6 +6,8 @@ use super::state::{
     start_3d_sketch,
 };
 use crate::steps::sketch3d::assertions::{assert_editing_with_entities, assert_sketch3d_kind};
+use crate::steps::sketch3d::shared_live::CHANGE_TIME;
+use crate::wait::wait_for;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, assert_accessible_contains, click_viewport_offset,
@@ -85,11 +87,7 @@ fn given_xy_parallel_click_empty(world: &mut BddWorld) {
 
 #[given("the command prompts for a line, arc or spline")]
 fn given_cmd_prompts_line_arc_spline(world: &mut BddWorld) {
-    let text = status_text(world);
-    assert!(
-        !text.contains("Ready"),
-        "expected active command prompt, got {text:?}"
-    );
+    is_ready(world, false);
 }
 
 #[when("the user presses Escape without selecting another entity")]
@@ -99,10 +97,19 @@ fn when_escape_without_selecting(world: &mut BddWorld) {
 
 #[then("the command ends and the 3D sketch returns to Ready")]
 fn then_cmd_ends_ready(world: &mut BddWorld) {
-    let text = status_text(world);
+    is_ready(world, true);
+}
+
+/// The status bar shows "Ready", or the prompt of a command. The window shows the effect of an
+/// input in a later frame.
+fn is_ready(world: &BddWorld, ready: bool) {
+    let settled = wait_for(CHANGE_TIME, || {
+        (status_text(world).contains("Ready") == ready).then_some(())
+    });
     assert!(
-        text.contains("Ready"),
-        "expected Ready status after Escape, got {text:?}"
+        settled.is_some(),
+        "status bar: expected Ready = {ready}, got {:?}",
+        status_text(world)
     );
 }
 
@@ -141,20 +148,14 @@ fn when_invoke_and_place_one(world: &mut BddWorld, cmd: String, entity: String) 
 
 #[then(regex = r"^(Point|Arc Three Point|Arc Center Point) remains active for another placement$")]
 fn then_cmd_remains_active(world: &mut BddWorld, cmd: String) {
-    let text = status_text(world);
-    assert!(
-        !text.contains("Ready"),
-        "expected {cmd} to remain active, got {text:?}"
-    );
+    assert!(!cmd.is_empty(), "expected the name of a command");
+    is_ready(world, false);
 }
 
 #[then(regex = r"^(Line|Arc Three Point|Arc Center Point|Spline) placement ends$")]
 fn then_cmd_placement_ends(world: &mut BddWorld, cmd: String) {
-    let text = status_text(world);
-    assert!(
-        text.contains("Ready"),
-        "expected {cmd} placement ended (Ready), got {text:?}"
-    );
+    assert!(!cmd.is_empty(), "expected the name of a command");
+    is_ready(world, true);
 }
 
 #[then(

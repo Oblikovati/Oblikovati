@@ -248,6 +248,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn view_line_at(&self, position: [i32; 2]) -> Result<ViewLine, String> {
         let extent = self.frame.pick.extent.unwrap_or_default();
         let ray = self.current_camera.pixel_ray(position, extent)?;
+        let ray = self.view_mirror().model_ray(ray);
         let spans = ray.visible_spans(&self.visible_regions());
         let spans = spans
             .iter()

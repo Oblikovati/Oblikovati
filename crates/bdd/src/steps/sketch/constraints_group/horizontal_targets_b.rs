@@ -5,18 +5,21 @@ use super::super::{dimensions_group::round_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
-use crate::steps::sketch::relation_checks;
+use crate::steps::sketch::{relation_checks, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("Sketch constraint already exists is displayed")]
 fn duplicate_constraint_displayed(world: &mut BddWorld) {
-    assertions::assert_sketch_constraints(world, 1);
+    expect::text_shown(
+        world,
+        &["Create Constraint", "Sketch constraint already exists"],
+    );
 }
 
 #[when("Prompts is expanded")]
 fn expand_prompts(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::click_ui(world, "Prompts >>");
 }
 
 #[then("four warning-frequency choices are visible with Always show this message selected")]
@@ -28,19 +31,13 @@ fn four_frequency_choices_always_selected(world: &mut BddWorld) {
     "the other choices offer once per operation, suppress for this session and suppress permanently"
 )]
 fn other_frequency_choices_visible(world: &mut BddWorld) {
-    expect::text_shown(
-        world,
-        &[
-            "once per operation",
-            "this session",
-            "Do not show this message again",
-        ],
-    );
+    relation_checks::offers_other_choices(world);
 }
 
 #[then("the existing glyph and aligned line remain without changing a preference")]
 fn glyph_line_and_preference_unchanged(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, true);
+    expect::label_shown(world, "Horizontal constraint");
+    trace::is_unchanged(world);
 }
 
 #[given("the user applies Horizontal to the independent line in this session")]
