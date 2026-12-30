@@ -2,9 +2,7 @@
 //! Copy geometry of the open sketch to the clipboard of the application, and paste it (#4430).
 
 use crate::{
-    types::WorkspaceError,
-    workspace::Workspace,
-    workspace_sketch_commit::{sketch_error, tool_of},
+    types::WorkspaceError, workspace::Workspace, workspace_sketch_commit::sketch_error,
     workspace_sketch_queries::expand_entity_ids,
 };
 use oblikovati_api::types::SKETCH_ENVIRONMENT;
@@ -90,26 +88,6 @@ impl<F: DocumentFiles> Workspace<F> {
         });
         self.state.aux.copied_geometry = Some(copied);
         Ok(pasted?.0)
-    }
-
-    /// The places of the picks of the active sketch tool, in centimeters.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// let ws = Workspace::new(MemoryDocumentFiles::default());
-    /// assert!(ws.sketch_tool_places().is_empty());
-    /// ```
-    pub fn sketch_tool_places(&self) -> Vec<[f64; 2]> {
-        let places = || {
-            let active = self.state.repl.active_tool()?;
-            let tool = tool_of(active.command_id())?;
-            let part = self.state.require_part(self.state.active_document_id()?);
-            let parameters = part.ok()?.document().parameters();
-            let sketch = self.edited_geometry()?;
-            Some(tool.picked_places(&active.commit_values(), sketch, parameters))
-        };
-        places().unwrap_or_default()
     }
 
     /// The middle of `entities` of the open sketch, in centimeters: the center of a round curve.

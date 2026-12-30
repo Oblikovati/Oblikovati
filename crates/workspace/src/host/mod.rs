@@ -63,6 +63,7 @@ mod sketch_options;
 mod sketch_placement;
 mod sketch_queries;
 mod sketch_regions;
+pub(crate) mod sketch_rotate_dimensions;
 mod sketch_shapes;
 mod sketch_transform;
 pub(crate) mod studio_lighting;

@@ -105,7 +105,7 @@ fn try_relax_dimensions(
     build_dimension_relaxation(ctx, &free_candidate, &candidates, dim_policy).map(Some)
 }
 
-fn eligible_dimension_candidates(
+pub(super) fn eligible_dimension_candidates(
     doc: &PartDocument,
     geom: &Sketch2D,
     target_ids: &[SketchEntityId],
@@ -157,7 +157,7 @@ fn build_dimension_relaxation(
     Ok(plan)
 }
 
-type DimensionUpdateSet = (
+pub(super) type DimensionUpdateSet = (
     oblikovati_parameters::ParameterCollection<u64>,
     Vec<(String, String)>,
     Vec<SketchMoveDimensionChange>,
@@ -218,7 +218,7 @@ impl<'a> DimRelaxer<'a> {
     }
 }
 
-fn compute_dimension_updates(
+pub(super) fn compute_dimension_updates(
     doc: &PartDocument,
     seeded: &Sketch2D,
     candidates: &[(usize, u64, u64)],

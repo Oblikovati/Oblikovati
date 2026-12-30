@@ -5,6 +5,7 @@
 //! selected. Each commit is one undo step, and a refused commit makes none.
 
 use crate::{
+    host::sketch_rotate_dimensions::turned_dimension_updates,
     open_document::OpenDocument,
     types::WorkspaceError,
     workspace_sketch_choice::RefusedDimension,
@@ -12,7 +13,7 @@ use crate::{
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::{
-    types::{OVER_CONSTRAINED_PROMPT, OverConstrainedDimensionBehavior},
+    types::{OVER_CONSTRAINED_PROMPT, OverConstrainedDimensionBehavior, SketchMoveDimensionPolicy},
     wire::{
         AddConstraintArgs, AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT,
         METHOD_SKETCH_ADD_DIMENSION,
@@ -169,7 +170,10 @@ pub(crate) fn place(
     let session = tool_session(state, document)?;
     let keeps_sizes = state.shell.sketch_options.create_dimensions_on_value_input;
     let (made, _) = state.edit_part(document, tool.undo_step_name(), |part| {
-        let (entities, sizes) = draw(part, sketch, tool, values, &session)?;
+        let (entities, sizes) = match tool.turned_dimension_policy(values) {
+            Some(policy) => turn(part, sketch, (tool, values, &session), &policy)?,
+            None => draw(part, sketch, tool, values, &session)?,
+        };
         for size in sizes.iter().filter(|_| keeps_sizes) {
             part.add_tool_sketch_dimension(sketch, size, over_constrained)?;
         }
@@ -229,6 +233,27 @@ fn draw(
             .map_err(sketch_error)?;
         Ok(made)
     })
+}
+
+/// Rotate, and give the dimensions their new values before the solver sees the new geometry;
+/// otherwise it turns the geometry back.
+fn turn(
+    part: &mut PartDocument,
+    sketch: DocumentSketchId,
+    (tool, values, session): (SketchToolSlice, &PanelValues, &SketchWireSession),
+    policy: &SketchMoveDimensionPolicy,
+) -> Result<(Vec<u64>, Vec<AddDimensionArgs>), DomainError> {
+    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
+    let mut turned = placed.geometry().clone();
+    let made = part.edit_sketches_and_parameters(|_, parameters, ids, _| {
+        let session = Some((session, sketch.0));
+        tool.edit_sketch(values, &mut turned, parameters, ids, session)
+    })?;
+    for (name, expression) in turned_dimension_updates(part, &turned, &made.0, policy)? {
+        part.set_parameter_expression(&name, &expression)?;
+    }
+    part.replace_sketch_geometry(sketch, turned)?;
+    Ok(made)
 }
 
 fn tool_label(tool: &SketchToolSlice) -> String {
