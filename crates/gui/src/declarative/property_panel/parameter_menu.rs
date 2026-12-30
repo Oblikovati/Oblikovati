@@ -49,9 +49,11 @@ pub(super) fn draw_parameter_menu(
 }
 
 fn draw_recent_values(ui: &Ui, id: &str, values: &[String], events: &mut Vec<PropertyPanelEvent>) {
-    if !values.is_empty() {
-        ui.separator();
+    if values.is_empty() {
+        return;
     }
+    ui.separator();
+    ui.muted_text("Recent");
     for value in values {
         if ui.menu_row(format!("{value}##recent-{id}")) {
             let chosen = PanelValue::Expression(value.clone());
