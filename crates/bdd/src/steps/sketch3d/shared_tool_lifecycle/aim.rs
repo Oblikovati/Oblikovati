@@ -25,7 +25,7 @@ const FAR_EYE: Space = [5.0, -6.5, 8.0];
 /// A pixel below the items of each scenario, away from the panels.
 const EMPTY: [i16; 2] = [300, 200];
 /// Half of the width and of the height of the free part of the view, in pixels.
-const FREE_HALF: [i16; 2] = [450, 320];
+const FREE_HALF: [i16; 2] = [500, 360];
 /// The distance from the eye to the crossing, in centimeters.
 const SIGHT: f64 = 25.0;
 /// The text of the length dimension that the scenarios add.

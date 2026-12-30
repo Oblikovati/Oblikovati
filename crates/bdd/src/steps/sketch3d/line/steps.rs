@@ -2,6 +2,8 @@
 //! Core placement, triad, ortho mode, and lifecycle steps for 3D Sketch -> Line (#4303).
 
 use super::guides;
+use crate::steps::sketch3d::shared_live::CHANGE_TIME;
+use crate::wait::wait_for;
 use crate::{
     KEYSYM_CONTROL_L, KEYSYM_SHIFT_L,
     steps::expect,
@@ -297,7 +299,9 @@ fn line_command_ends(world: &mut BddWorld) {
 #[then("the accepted straight segment remains visible")]
 #[then("the accepted segment remains visible")]
 fn accepted_segment_visible(world: &mut BddWorld) {
-    assert!(count_kind(world, SKETCH3_D_ENTITY_LINE.0.as_ref()) > 0);
+    let line = SKETCH3_D_ENTITY_LINE.0.as_ref();
+    let found = wait_for(CHANGE_TIME, || (count_kind(world, line) > 0).then_some(()));
+    assert!(found.is_some(), "3D sketch: expected a line, found none");
 }
 
 #[then("no dynamic length field is visible in the captured interface state")]
