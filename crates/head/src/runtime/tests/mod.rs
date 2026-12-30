@@ -99,6 +99,7 @@ mod sketch_move_tests;
 mod sketch_overlay_tests;
 mod sketch_pick_cue_tests;
 mod sketch_report_tests;
+mod sketch_rotate_tests;
 pub(super) mod sketch_tool_input_tests;
 mod sketch_transform_tests;
 mod sketch_typed_size_tests;

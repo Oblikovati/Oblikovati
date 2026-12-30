@@ -2,7 +2,7 @@
 //! What Copy and Rotate need around their steps (#4430): the settings for the next use, the
 //! selection of the sources, the place of the triad, Precise Input, and the clipboard.
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, edited_sketch::EditedSketch};
 use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use oblikovati_gui::{GuiAccessibleRole, GuiShellAction};
 use oblikovati_workspace::DocumentFiles;
@@ -15,17 +15,32 @@ const PRECISE: &str = "precise";
 const CLIPBOARD: &str = "clipboard";
 const BASE_POINT: &str = "base_point";
 const PRECISE_WINDOW: &str = "Precise Input";
-/// The settings that the next use of a command has. The clipboard is only for one use.
-const SETTINGS: [&str; 5] = ["copy", "optimize", PRECISE, "dimensions", "relations"];
+/// The settings that the next use of a command has. The clipboard and the option of Rotate that
+/// makes a copy are only for one use.
+const SETTINGS: [&str; 4] = ["optimize", PRECISE, "dimensions", "relations"];
+/// The option of Rotate that leaves the sources; it stays until the panel closes.
+const KEEPS_SOURCES: &str = "copy";
 /// The next copy has the same sources and the same base point.
 const NEXT_COPY: [&str; 4] = ["entities", "points", BASE_POINT, CLIPBOARD];
 
 type FieldValues = Vec<(String, PanelValue)>;
 
+/// What the panel of Rotate shows in place of its fields.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum TransformPage {
+    /// The geometry has relations to other geometry, and the policy is a question.
+    RemoveRelations,
+    /// A relation or a dimension that the user keeps stopped the rotation.
+    Refused,
+}
+
 /// The state of Copy or Rotate that is not in the tool.
 #[derive(Default)]
 pub(super) struct TransformSession {
     settings: BTreeMap<String, FieldValues>,
+    /// The settings are for one sketch, as Precise Input is.
+    settings_of: Option<EditedSketch>,
+    pub(super) page: Option<TransformPage>,
     /// The sources that are the selection now.
     sources: Vec<u64>,
     /// The number of the points and the end of the selection: the triad moves when this changes.
@@ -42,20 +57,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         is_transform.then(|| tool.commit_values())
     }
 
+    /// Rotate has its center, and the keys go to its angle.
+    pub(super) fn waits_for_rotation_angle(&self) -> bool {
+        self.active_sketch_tool().as_deref() == Some(ROTATE)
+            && !self.sketch_picks("points").is_empty()
+    }
+
     /// The values that the tool has after a commit. `None` for the other tools.
     pub(super) fn kept_transform_values(&self) -> Option<FieldValues> {
         let copies = self.active_sketch_tool().as_deref() == Some(COPY);
-        let is_kept = |id: &str| SETTINGS.contains(&id) || (copies && NEXT_COPY.contains(&id));
+        let is_kept = |id: &str| {
+            SETTINGS.contains(&id) || id == KEEPS_SOURCES || (copies && NEXT_COPY.contains(&id))
+        };
         let values = self.transform_values()?.into_iter();
         Some(values.filter(|(id, _)| is_kept(id)).collect())
     }
 
     /// Give the tool the settings of its last use.
     pub(super) fn restore_transform_settings(&mut self, command: &str) {
-        let kept = self.frame.transform.settings.get(command).cloned();
-        for (field, value) in kept.unwrap_or_default() {
+        let session = &mut self.frame.transform;
+        if session.settings_of != self.frame.edited_sketch {
+            session.settings_of = self.frame.edited_sketch;
+            session.settings.clear();
+        }
+        let Some(kept) = self.frame.transform.settings.get(command).cloned() else {
+            return;
+        };
+        for (field, value) in kept {
             self.workspace.edit_active_tool_field(&field, value);
         }
+        self.show_sketch_tool_panel();
     }
 
     /// Follow each step of Copy and Rotate, and also their end.
@@ -80,6 +111,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         session.step = None;
         session.asked_for_precise = false;
         session.precise_shown = false;
+        session.page = None;
         if !std::mem::take(&mut session.sources).is_empty() {
             self.workspace.clear_selection();
         }
@@ -118,17 +150,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.transform.step.replace(step) == Some(step) {
             return;
         }
-        let sources = self.frame.transform.sources.clone();
-        let middle = || self.workspace.middle_of_sketch_entities(&sources);
-        let place = match places.first() {
-            Some(base) => Some(*base),
-            None => middle().filter(|_| step.1),
-        };
-        if let Some(place) = place {
-            self.set_triad_place(place);
+        if self.workspace.sketch_tool_asks_about_relations() {
+            self.frame.transform.page = Some(TransformPage::RemoveRelations);
         }
+        let sources = self.frame.transform.sources.clone();
+        self.put_triad_at_step(places.first().copied(), step.1, &sources);
         if let Some(base) = places.first().filter(|_| is_on(values, CLIPBOARD)) {
             self.fill_clipboard(&sources, *base);
+        }
+    }
+
+    fn put_triad_at_step(
+        &mut self,
+        base: Option<[f64; 2]>,
+        selection_ended: bool,
+        sources: &[u64],
+    ) {
+        let middle = || self.workspace.middle_of_sketch_entities(sources);
+        let place = base.or_else(|| middle().filter(|_| selection_ended));
+        if let Some(place) = place {
+            self.set_triad_place(place);
         }
     }
 
@@ -164,6 +205,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let shown =
             widgets.any(|it| it.role == GuiAccessibleRole::Dialog && it.label == PRECISE_WINDOW);
         if std::mem::replace(&mut self.frame.transform.precise_shown, shown) == shown {
+            return;
+        }
+        // The switch of Rotate is a setting that stays when the window closes (rotate-22).
+        if !shown && self.active_sketch_tool().as_deref() == Some(ROTATE) {
             return;
         }
         self.switch_transform_option(PRECISE, &PanelValue::Toggle(shown));

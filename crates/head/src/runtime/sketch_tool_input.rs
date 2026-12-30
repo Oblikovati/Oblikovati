@@ -374,6 +374,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut spec = self.workspace.repl().active_tool()?.panel_spec();
         self.refine_mirror_panel(&mut spec);
         self.refine_region_properties_panel(&mut spec);
+        self.refine_transform_panel(&mut spec);
         Some(spec)
     }
 
@@ -426,11 +427,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(command) = self.active_sketch_tool() else {
             return;
         };
-        if self.refuses_short_spline(&command) {
+        if self.answer_transform_page(true) || self.refuses_short_spline(&command) {
             return;
         }
         let sizes = keep_open.then(|| self.kept_sizes());
         let step = self.workspace.submit_command_line("");
+        if self.shows_refused_rotation(&step.error) {
+            return;
+        }
         self.follow_sketch_step(&command, &step, sizes);
     }
 }

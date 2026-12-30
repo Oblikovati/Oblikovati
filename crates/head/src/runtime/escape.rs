@@ -8,7 +8,7 @@ use oblikovati_workspace::DocumentFiles;
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// A tool can stay after Escape, because only a page of its panel closed.
     fn show_panel_after_escape(&mut self) {
-        match self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+        match self.active_tool_panel_spec() {
             Some(spec) => self.shell.update_property_panel(spec),
             None => self.shell.close_property_panel(),
         }
@@ -53,6 +53,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// End what waits for an answer before all other work.
     fn escape_question(&mut self) -> bool {
         self.close_sheet_notice()
+            || self.answer_transform_page(false)
             || self.dismiss_constraint_dialog()
             || self.escape_viewport_menu()
             || self.shell.close_temporary_ribbon_group()
