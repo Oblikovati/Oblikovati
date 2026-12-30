@@ -17,7 +17,7 @@ pub(in crate::runtime) fn frame(rt: &mut Runtime) {
 }
 
 /// Look down on a box from (0, 0) to (2, 1) that is 0.5 cm high; (1, 0.5) is in the centre.
-pub(super) fn runtime_over_box() -> Runtime {
+pub(in crate::runtime) fn runtime_over_box() -> Runtime {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     author_extruded_part(&mut rt, "Picks", "5 mm");
     look_down(&mut rt);
@@ -51,7 +51,7 @@ fn look_down(rt: &mut Runtime) {
 }
 
 /// Click at a position of the XY plane, in centimeters.
-pub(super) fn click_at(rt: &mut Runtime, at: [f64; 2]) {
+pub(in crate::runtime) fn click_at(rt: &mut Runtime, at: [f64; 2]) {
     let [x, y] = pixel_at(rt, at);
     let click = json!({"x": x, "y": y, "button": "left"});
     call_wire(rt, METHOD_VIEWPORT_CLICK, click);
@@ -64,7 +64,7 @@ pub(super) fn pixel_at(rt: &Runtime, [x, y]: [f64; 2]) -> [i32; 2] {
     at.map(|value| value.round() as i32)
 }
 
-pub(super) fn selection(rt: &Runtime, field: &str) -> Vec<String> {
+pub(in crate::runtime) fn selection(rt: &Runtime, field: &str) -> Vec<String> {
     let tool = rt.workspace().repl().active_tool().expect("tool");
     match tool.commit_values().get(field) {
         Some(PanelValue::Selection(items)) => items.clone(),

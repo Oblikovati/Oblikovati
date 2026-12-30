@@ -15,6 +15,7 @@ use crate::{
             shared::{open_part_fixture, tap_part_key},
             solid_pick,
         },
+        shell::live_controls::{center, control, eventually, nodes},
     },
     world::BddWorld,
 };
@@ -24,6 +25,8 @@ const COORDINATES: &str = "Grounded Work Point";
 const GENERAL: &str = "Work Point from Geometry";
 const REFERENCE: &str = "Work Point at Reference";
 const INTERSECTION: &str = "Work Point at Intersection";
+/// Allowed distance (cm) of a coordinate in the panel from the vertex.
+const PLACE_TOL: f64 = 1.0e-6; // tol:display
 const VERTEX: &str = "Point or Vertex";
 const EDGE: &str = "Edges";
 const ROUND_FACE: &str = "Face";
@@ -94,16 +97,68 @@ fn choose_loop_center_and_select_loop(world: &mut BddWorld) {
 fn choose_grounded_point_and_select_vertex(world: &mut BddWorld) {
     panel::open(world, "WorkPoint.Coordinates", COORDINATES);
     let [corner, ..] = near_corners(world);
-    pick_corners(world, "Start at Vertex", &[corner]);
+    move_to_corner(world, corner);
 }
 
 #[then("coordinates, a move triad and accepts and cancels controls appear")]
 fn grounded_coordinates_triad_and_controls_appear(world: &mut BddWorld) {
     expect::panel_open(world, &[COORDINATES], true);
-    for axis in ["X", "Y", "Z"] {
-        panel::field_holds(world, axis, "0 cm");
-    }
     expect::widget_enabled(world, &["OK", "Cancel"], true);
+    let [corner, ..] = near_corners(world);
+    coordinates_are(world, corner);
+    let [start, tip] = ["Transform Triad", "Move X"].map(|name| handle(world, name));
+    for axis in ["Move Y", "Move Z"] {
+        handle(world, axis);
+    }
+    // The triad is not a picture only: a drag of its X arm changes X, and nothing more.
+    let goal = [2 * tip[0] - start[0], 2 * tip[1] - start[1]];
+    world.drag_between(tip, goal, 8).expect("drag the X arm");
+    let moved = coordinates(world);
+    assert!(
+        moved[0] > corner[0] + PLACE_TOL,
+        "{moved:?}: X after a drag"
+    );
+    let others = [1, 2].map(|axis| (moved[axis] - corner[axis]).abs() < PLACE_TOL);
+    assert_eq!(others, [true; 2], "{moved:?}: expected only a new X");
+    move_to_corner(world, corner);
+    coordinates_are(world, corner);
+}
+
+fn move_to_corner(world: &mut BddWorld, corner: [f64; 3]) {
+    panel::press(world, "Move to Vertex", "button");
+    solid_pick::click_space(world, corner);
+}
+
+/// The middle of a part of the triad in the view.
+fn handle(world: &BddWorld, name: &str) -> [i16; 2] {
+    eventually("part of the triad", || {
+        let all = nodes(world);
+        let part = all.iter().find(|it| it.name == name && it.bounds.is_some());
+        let part = part.map(center);
+        part.ok_or_else(|| format!("expected {name:?} in the view"))
+    })
+}
+
+/// The coordinates in the fields of the panel, in centimeters.
+fn coordinates(world: &BddWorld) -> [f64; 3] {
+    ["X", "Y", "Z"].map(|axis| {
+        eventually("coordinate", || {
+            let text = control(world, "text", axis)?.value;
+            let number = text.strip_suffix(" mm").and_then(|it| it.parse().ok());
+            let number: f64 = number.ok_or_else(|| format!("{axis} {text:?}: expected mm"))?;
+            Ok(number / 10.0)
+        })
+    })
+}
+
+fn coordinates_are(world: &BddWorld, place: [f64; 3]) {
+    eventually("coordinates of the point", || {
+        let found = coordinates(world);
+        let mut pairs = found.iter().zip(place);
+        let is_there = pairs.all(|(a, b)| (a - b).abs() < PLACE_TOL);
+        let text = || format!("{found:?}: expected {place:?}");
+        is_there.then_some(()).ok_or_else(text)
+    });
 }
 
 #[when("the user accepts the initial position")]

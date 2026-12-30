@@ -321,6 +321,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err(edited.error);
         }
         let noted = self.note_curved_end(field);
+        let noted = noted.and(self.note_start_vertex(field));
         self.show_tool_panel();
         noted
     }

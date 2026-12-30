@@ -40,6 +40,7 @@ mod document_settings;
 mod drawing_canvas;
 mod drawing_prompts;
 mod gizmos;
+mod grounded_triad;
 mod layout_component;
 pub use drawing_canvas::DrawingViewEditTarget;
 mod analysis_commands;
