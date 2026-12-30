@@ -111,6 +111,89 @@ pub(super) fn replace_size(
     Ok(())
 }
 
+/// Give scalar `index` of the work feature `id` a parameter with the expression `text`.
+///
+/// Gives false for a number without a unit and for a feature that is not a work feature with a
+/// size. An edit wrote the value of `width / 2` as a constant before (#4432).
+pub(super) fn edit_expression(
+    doc: &mut PartDocument,
+    id: FeatureId,
+    (index, text): (i64, &str),
+) -> Result<bool, DomainError> {
+    let feature = doc.features().get(id);
+    let feature = feature.map_err(|cause| wire_err("edit work feature", cause))?;
+    let current = feature.definition().clone();
+    if text.trim().parse::<f64>().is_ok() || !has_size(&current, index) {
+        return Ok(false);
+    }
+    let changed = with_sizes(
+        doc,
+        &json!({ "size": text }),
+        SizeLinks::Make,
+        |doc, sizes| with_size(doc, &current, index, &sizes["size"]),
+    )?;
+    doc.replace_feature(id, changed).map(|()| true)
+}
+
+fn has_size(def: &PartFeatureDefinition, index: i64) -> bool {
+    match def {
+        PartFeatureDefinition::Point(_) => (0..3).contains(&index),
+        _ if work_axis::wire::located_parts(def).is_some() => (0..3).contains(&index),
+        _ => index == 0 && work_plane::has_number(def),
+    }
+}
+
+fn with_size(
+    doc: &PartDocument,
+    def: &PartFeatureDefinition,
+    index: i64,
+    size: &Value,
+) -> Definition {
+    if let PartFeatureDefinition::Point(place) = def {
+        return with_length(doc, *place, (index, size)).map(PartFeatureDefinition::Point);
+    }
+    match work_axis::wire::located_parts(def) {
+        Some((origin, direction)) => {
+            work_axis::wire::located(with_length(doc, origin, (index, size))?, direction)
+        }
+        None => work_plane::with_number(doc, def, size.as_str().unwrap_or_default()),
+    }
+}
+
+fn with_length(
+    doc: &PartDocument,
+    mut place: [DatumLength; 3],
+    (index, size): (i64, &Value),
+) -> Result<[DatumLength; 3], DomainError> {
+    let length = datum_length(doc, &json!({ "coordinate": size }), "coordinate")?;
+    let slot = usize::try_from(index).ok().and_then(|at| place.get_mut(at));
+    if let (Some(slot), Some(length)) = (slot, length) {
+        *slot = length;
+    }
+    Ok(place)
+}
+
+/// The plane `id` with the opposite sign of the size that `parameter` drives. The size continues
+/// to follow its expression.
+pub(super) fn with_opposite_size(
+    doc: &mut PartDocument,
+    id: FeatureId,
+    parameter: u64,
+    plane: &PartFeatureDefinition,
+) -> Definition {
+    let state = doc.parameters().get(parameter);
+    let state = state.ok_or_else(|| wire_err(format!("parameter {parameter}"), "a parameter"))?;
+    let (name, source) = (state.name.clone(), state.source.clone());
+    if doc.size_parameters(id).contains(&parameter) {
+        doc.set_parameter_expression(&name, &format!("-({source})"))?;
+        return Ok(plane.clone());
+    }
+    let size = json!({ "size": format!("-({name})") });
+    with_sizes(doc, &size, SizeLinks::Make, |doc, sizes| {
+        work_plane::with_number(doc, plane, sizes["size"].as_str().unwrap_or_default())
+    })
+}
+
 fn lengths(doc: &PartDocument, texts: &Value) -> Result<[DatumLength; 3], DomainError> {
     let one = |place: usize| {
         let length = datum_length(doc, &json!({ "coordinate": texts[place] }), "coordinate")?;

@@ -2,7 +2,10 @@
 //! Typed wire create, redefine, list, scalar, and edit handlers for all 7 WorkPlane constructors.
 
 use super::linked;
-use super::wire_add::{parse_plane_def, redefine_plane};
+use super::{
+    wire_add::{parse_plane_def, redefine_plane},
+    wire_display::{new_settings, require_rectangle, with_display},
+};
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
@@ -110,17 +113,27 @@ pub(crate) fn redefine(
     req: &RedefineWorkPlaneArgs,
 ) -> Result<RedefineWorkPlaneResult, DomainError> {
     let id = WorkList::Planes.feature_at(doc, req.index)?;
-    let current = doc
-        .features()
-        .get(id)
-        .map_err(|e| wire_err("redefine work plane", e))?
-        .definition()
-        .clone();
+    // A refused value must not change the part.
+    let mut edited = doc.clone();
+    redefine_inputs(&mut edited, id, req)?;
+    let evaluated = eval.evaluate(&mut edited)?;
+    require_rectangle(&edited, &evaluated, id)?;
+    let plane = plane_info(&edited, &evaluated, id)?;
+    *doc = edited;
+    Ok(RedefineWorkPlaneResult { plane })
+}
+
+fn redefine_inputs(
+    doc: &mut PartDocument,
+    id: FeatureId,
+    req: &RedefineWorkPlaneArgs,
+) -> Result<(), DomainError> {
+    let placed = doc.features().get(id);
+    let placed = placed.map_err(|e| wire_err("redefine work plane", e))?;
+    let current = placed.definition().clone();
+    let settings = new_settings(placed.plane_display_settings(), req)?;
     redefine_plane(doc, id, &current, req)?;
-    let evaluated = eval.evaluate(doc)?;
-    Ok(RedefineWorkPlaneResult {
-        plane: plane_info(doc, &evaluated, id)?,
-    })
+    settings.map_or(Ok(()), |settings| doc.set_plane_display(id, settings))
 }
 
 /// Reverse a placed work plane's normal orientation and return its updated frame.
@@ -218,11 +231,13 @@ fn plane_info(
         .features()
         .get(id)
         .map_err(|e| wire_err("workPlane", e))?;
-    Ok(WorkPlaneInfo {
+    let info = WorkPlaneInfo {
         index: WorkList::Planes.index_of(doc, id)?,
         visible: feat.is_visible(),
         ..build_plane_info(id, feat.name(), feat.definition(), eval)
-    })
+    };
+    let settings = feat.plane_display_settings();
+    Ok(with_display(info, doc, eval, (id, settings)))
 }
 
 fn build_plane_info(
@@ -255,7 +270,7 @@ fn plane_eval_fields(
             true,
             String::new(),
         ),
-        Err(err) => (None, None, false, err.to_string()),
+        Err(err) => (None, None, false, eval.datum_reason(id, &err)),
     }
 }
 

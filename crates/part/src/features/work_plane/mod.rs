@@ -6,8 +6,12 @@ mod hydrate;
 pub(crate) mod linked;
 pub(super) mod origin_frame;
 mod panel;
+#[cfg(test)]
+mod state_tests;
 pub(crate) mod wire;
 mod wire_add;
+mod wire_display;
+pub(crate) use wire_add::{has_number, with_number};
 pub(crate) mod wire_edit;
 
 use crate::features::{

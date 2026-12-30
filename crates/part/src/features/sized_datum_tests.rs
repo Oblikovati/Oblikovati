@@ -6,8 +6,8 @@ use super::{
 };
 use crate::feature::FeatureId;
 use oblikovati_api::wire::{
-    METHOD_FEATURES_EDIT, METHOD_WORK_PLANES_CREATE, METHOD_WORK_PLANES_LIST,
-    METHOD_WORK_PLANES_REDEFINE,
+    METHOD_FEATURES_EDIT, METHOD_WORK_AXES_CREATE, METHOD_WORK_PLANES_CREATE,
+    METHOD_WORK_PLANES_LIST, METHOD_WORK_PLANES_REDEFINE, METHOD_WORK_POINTS_CREATE,
 };
 use oblikovati_command_core::PanelValue;
 use serde_json::json;
@@ -118,4 +118,65 @@ fn the_coordinates_of_a_point_and_an_axis_follow_a_parameter() {
     let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
     let line = evaluated.datum_axis(newest(&part)).unwrap();
     assert_eq!(line.origin()[1], 1.0);
+}
+
+/// The parameter `width` is 4 cm in `with_width`.
+#[test]
+fn an_expression_of_the_api_follows_its_parameter() {
+    let mut part = with_width();
+    let offset = with_kind(
+        json!({"refs": [XY], "offset": "width + 5 mm"}),
+        &oblikovati_api::types::WORK_PLANE_OFFSET.0,
+    );
+    part.request(METHOD_WORK_PLANES_CREATE, &offset).unwrap();
+    assert_eq!(height(&mut part), 4.5);
+    set_width(&mut part, "6 cm");
+    assert_eq!(height(&mut part), 6.5);
+    let flip = json!({"id": newest(&part).0, "args": {"direction": "Flip"}});
+    part.request(METHOD_FEATURES_EDIT, &flip).unwrap();
+    set_width(&mut part, "1 cm");
+    assert_eq!(height(&mut part), -1.5);
+}
+
+#[test]
+fn an_edit_of_a_plane_that_reads_a_parameter_keeps_a_link() {
+    let mut part = with_width();
+    let offset = with_kind(
+        json!({"refs": [XY], "offset": "width"}),
+        &oblikovati_api::types::WORK_PLANE_OFFSET.0,
+    );
+    part.request(METHOD_WORK_PLANES_CREATE, &offset).unwrap();
+    let id = newest(&part).0;
+    let flip = json!({"id": id, "args": {"direction": "Flip"}});
+    part.request(METHOD_FEATURES_EDIT, &flip).unwrap();
+    set_width(&mut part, "2 cm");
+    assert_eq!(height(&mut part), -2.0);
+    let scalars = json!({"id": id, "scalars": [{"index": 0, "value": "width * 3"}]});
+    part.request(METHOD_FEATURES_EDIT, &scalars).unwrap();
+    set_width(&mut part, "1 cm");
+    assert_eq!(height(&mut part), 3.0);
+}
+
+#[test]
+fn an_edit_gives_a_point_and_an_axis_of_numbers_an_expression() {
+    let mut part = with_width();
+    let place = json!({"at": [1.0, 2.0, 3.0]});
+    part.request(METHOD_WORK_POINTS_CREATE, &place).unwrap();
+    let point = newest(&part);
+    let axis = json!({"kind": "", "origin": [0.0, 0.0, 0.0], "direction": [0.0, 0.0, 1.0]});
+    let axis = with_kind(axis, &oblikovati_api::types::WORK_AXIS_LINE.0);
+    part.request(METHOD_WORK_AXES_CREATE, &axis).unwrap();
+    let axis = newest(&part);
+    for id in [point, axis] {
+        let scalars = [json!({"index": 1, "value": "width - 5 mm"})];
+        let edit = json!({"id": id.0, "scalars": scalars});
+        part.request(METHOD_FEATURES_EDIT, &edit).unwrap();
+    }
+    set_width(&mut part, "8 cm");
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    assert_eq!(evaluated.datum_point(point).unwrap(), [1.0, 7.5, 3.0]);
+    assert_eq!(
+        evaluated.datum_axis(axis).unwrap().origin(),
+        [0.0, 7.5, 0.0]
+    );
 }

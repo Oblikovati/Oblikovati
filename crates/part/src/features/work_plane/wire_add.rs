@@ -195,15 +195,6 @@ fn parse_two_lines(refs: &[String]) -> Result<PartFeatureDefinition, DomainError
     }
 }
 
-fn refuse_display(req: &RedefineWorkPlaneArgs) -> Result<(), DomainError> {
-    let display = req.auto_resize.is_some() || req.grounded.is_some() || req.size.is_some();
-    if display {
-        let subject = format!("{REDEFINE} autoResize, grounded, or size");
-        return Err(wire_err(subject, "no value; a plane has no display size"));
-    }
-    Ok(())
-}
-
 /// Give the plane `id` new values in its number and in its reference slots.
 pub(super) fn redefine_plane(
     doc: &mut PartDocument,
@@ -211,7 +202,6 @@ pub(super) fn redefine_plane(
     current: &PartFeatureDefinition,
     req: &RedefineWorkPlaneArgs,
 ) -> Result<(), DomainError> {
-    refuse_display(req)?;
     let picked = with_slots(current, req)?;
     let Some(number) = single_scalar_value(req)? else {
         return doc.replace_feature(id, picked);
@@ -224,7 +214,7 @@ pub(super) fn redefine_plane(
 }
 
 /// The parameter of the number of the plane, and its dimension.
-fn own_number(plane: &PartFeatureDefinition) -> (Option<u64>, Dimension) {
+pub(super) fn own_number(plane: &PartFeatureDefinition) -> (Option<u64>, Dimension) {
     match (plane, linked::angle(plane)) {
         (PartFeatureDefinition::Offset { distance, .. }, _) => {
             (distance.parameter(), Dimension::Length)
@@ -311,7 +301,13 @@ pub(super) fn linked_from_slots(
     }
 }
 
-fn with_number(
+/// True for a plane with an offset or an angle.
+pub(crate) fn has_number(plane: &PartFeatureDefinition) -> bool {
+    matches!(plane, PartFeatureDefinition::Offset { .. }) || linked::angle(plane).is_some()
+}
+
+/// The plane with the offset or the angle in `number`, which can be the name of a parameter.
+pub(crate) fn with_number(
     doc: &PartDocument,
     plane: &PartFeatureDefinition,
     number: &str,

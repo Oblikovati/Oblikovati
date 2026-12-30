@@ -110,6 +110,30 @@ struct PartWorkPlaneResolver<'a> {
     backend: &'a PartKernelEvaluator<'a>,
 }
 
+impl PartWorkPlaneResolver<'_> {
+    /// Name the feature that does not give the geometry now. The bytes of the key tell the user
+    /// nothing (#4432).
+    fn lost_source(
+        &self,
+        source: FeatureId,
+        key: &[u8],
+        cause: &impl std::fmt::Display,
+    ) -> WorkGeometryError {
+        let feature = self.snapshot.work_geometry.get(source).ok();
+        let name = feature.map_or("a deleted feature", |feature| feature.name());
+        let why = match self.lineage.candidates(source).next() {
+            None => "the feature is suppressed or has no body".to_owned(),
+            Some(_) => {
+                let bytes = format!("reference {key:?}, ");
+                cause.to_string().replacen(&bytes, "", 1)
+            }
+        };
+        WorkGeometryError::BodyReference(format!(
+            "expected a face, an edge, or a vertex of {name}: {why}"
+        ))
+    }
+}
+
 impl WorkPlaneResolver for PartWorkPlaneResolver<'_> {
     fn axis(&self, feature: FeatureId) -> Result<WorkAxisLine, WorkGeometryError> {
         self.datums.axis(feature)
@@ -118,7 +142,8 @@ impl WorkPlaneResolver for PartWorkPlaneResolver<'_> {
         WorkPlaneResolver::plane(self.datums, feature)
     }
     fn face(&self, reference: &WorkPlaneFaceReference) -> Result<SketchPlane, WorkGeometryError> {
-        resolve_body_face(self.bodies, self.lineage, self.backend, reference)
+        let plane = resolve_body_face(self.bodies, self.lineage, self.backend, reference);
+        plane.map_err(|cause| self.lost_source(reference.source(), reference.key(), &cause))
     }
     fn point(&self, feature: FeatureId) -> Result<[f64; 3], WorkGeometryError> {
         self.datums.point(feature)
@@ -127,7 +152,8 @@ impl WorkPlaneResolver for PartWorkPlaneResolver<'_> {
         &self,
         reference: &SketchFrameTopologyOrigin,
     ) -> Result<[f64; 3], WorkGeometryError> {
-        resolve_body_frame_origin(self.bodies, self.lineage, self.backend, reference)
+        let place = resolve_body_frame_origin(self.bodies, self.lineage, self.backend, reference);
+        place.map_err(|cause| self.lost_source(reference.source(), reference.key(), &cause))
     }
 }
 
@@ -300,5 +326,5 @@ fn resolve_body_entity<T>(
         key,
         query,
     )
-    .map_err(WorkGeometryError::BodyReference)
+    .map_err(|cause| resolver.lost_source(source, key, &cause))
 }

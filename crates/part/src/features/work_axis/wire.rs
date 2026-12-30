@@ -87,7 +87,7 @@ pub(crate) fn line_scalars(
 }
 
 /// The origin and the direction of an axis that follows no other geometry.
-pub(super) fn located_parts(def: &PartFeatureDefinition) -> Option<([DatumLength; 3], [f64; 3])> {
+pub(crate) fn located_parts(def: &PartFeatureDefinition) -> Option<([DatumLength; 3], [f64; 3])> {
     match def {
         PartFeatureDefinition::Axis(line) => {
             Some((line.origin().map(DatumLength::Constant), line.direction()))
