@@ -5,7 +5,7 @@ use super::super::{
     dimensions_group::{angle_tool, annotation, line_tool},
     measure_tool, pick,
 };
-use super::{common, parallel_core_a::requests_first_line};
+use super::{common, parallel_core_a::requests_first_line, relation_tool};
 use crate::steps::expect;
 use crate::steps::sketch::splines_ellipse_group::ellipse_pick::is_covered;
 use crate::steps::sketch::{relation_checks, trace};
@@ -95,7 +95,7 @@ fn other_prompt_options_offered(world: &mut BddWorld) {
 
 #[when("the user leave that option unchanged and click Cancel")]
 fn leave_prompt_unchanged_and_cancel(world: &mut BddWorld) {
-    common::click_ui(world, "Cancel");
+    relation_tool::cancel_question(world);
 }
 
 #[then("the dialog closes and Parallel requests its first line again")]

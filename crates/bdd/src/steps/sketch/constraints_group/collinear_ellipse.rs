@@ -33,7 +33,9 @@ fn verify_four_prompt_frequency_choices(world: &mut BddWorld) {
 #[when("the user remove the ellipse major-axis Horizontal relation")]
 fn remove_ellipse_horizontal_relation(world: &mut BddWorld) {
     round_tool::leave(world);
-    relation_tool::open_mark_menu(world, "Horizontal");
+    // The ellipse must not go below the ribbon.
+    pick::look_at_sketch(world);
+    relation_tool::right_click_mark(world, "Horizontal");
     relation_tool::delete(world);
     relation_tool::marks_are_gone(world, "Horizontal");
 }

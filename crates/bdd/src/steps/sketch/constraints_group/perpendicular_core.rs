@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `perpendicular` (perpendicular_core) Cucumber steps (#4306).
 
-use super::common;
+use super::{common, relation_tool};
 use crate::steps::expect;
 use crate::steps::sketch::dimensions_group::{angle_tool, annotation, line_tool, round_tool};
 use crate::steps::sketch::{assertions, measure_tool, pick, trace};
@@ -97,7 +97,7 @@ fn create_constraint_reports_over_constrained(world: &mut BddWorld) {
 
 #[when("the user click Cancel and press Escape")]
 fn click_cancel_and_press_escape(world: &mut BddWorld) {
-    common::click_ui(world, "Cancel");
+    relation_tool::cancel_question(world);
     common::tap_key_step(world, "Escape");
 }
 

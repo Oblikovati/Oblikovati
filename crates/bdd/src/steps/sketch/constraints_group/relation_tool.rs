@@ -83,6 +83,16 @@ pub(super) fn marks_appear(world: &BddWorld, tool: &str, count: usize) {
     widget_state::label_count(world, &mark(tool), count);
 }
 
+/// Click Cancel in the Create Constraint question, and see it close. A key goes to the question while
+/// it is open.
+///
+/// # Example
+/// `relation_tool::cancel_question(world)`
+pub(super) fn cancel_question(world: &mut BddWorld) {
+    common::click_ui(world, "Cancel");
+    expect::text_absent(world, &["Create Constraint"]);
+}
+
 /// Press F8, and see `count` marks of the relation `tool`.
 ///
 /// # Example
@@ -107,6 +117,14 @@ pub(super) fn marks_are_gone(world: &mut BddWorld, tool: &str) {
 /// `relation_tool::open_mark_menu(world, "Tangent")`
 pub(super) fn open_mark_menu(world: &mut BddWorld, tool: &str) {
     pick::look_above_menu(world);
+    right_click_mark(world, tool);
+}
+
+/// Show the marks in the present view, and right-click the first one of the relation `tool`.
+///
+/// # Example
+/// `relation_tool::right_click_mark(world, "Horizontal")`
+pub(super) fn right_click_mark(world: &mut BddWorld, tool: &str) {
     common::tap_key_step(world, "F8");
     pick::right_click_glyph(world, &mark(tool), None);
     expect::menu_open(world, true);

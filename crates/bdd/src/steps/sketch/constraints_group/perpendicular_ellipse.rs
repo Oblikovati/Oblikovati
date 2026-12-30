@@ -56,7 +56,7 @@ fn four_message_frequency_choices_visible(world: &mut BddWorld) {
 
 #[when("the user leave that option unchanged and click Cancel then press Escape")]
 fn leave_unchanged_cancel_escape(world: &mut BddWorld) {
-    common::click_ui(world, "Cancel");
+    relation_tool::cancel_question(world);
     common::tap_key_step(world, "Escape");
 }
 
