@@ -2,10 +2,7 @@
 //! Steps of the evaluated size and of the Value field.
 
 use super::super::expression_tool;
-use super::{
-    super::{line_tool, ops},
-    window,
-};
+use super::{super::line_tool, window};
 use crate::{steps::expect, world::BddWorld};
 use cucumber::{given, then, when};
 
@@ -15,9 +12,7 @@ fn value_is(world: &BddWorld, value: &str) {
 
 #[when(regex = r"^(Upper|Lower|Median) is selected(?: in Dimension Properties)?$")]
 fn choose_size(world: &mut BddWorld, size: String) {
-    let name = format!("{size} Size");
-    ops::click_ui(world, &name);
-    expect::radio_chosen(world, &name);
+    window::choose_size(world, &size);
 }
 
 #[when("the yellow circle identified by the Nominal tooltip is selected")]
