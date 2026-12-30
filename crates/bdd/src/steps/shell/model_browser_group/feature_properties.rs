@@ -296,6 +296,10 @@ fn visibility_from_row(world: &mut BddWorld) {
 #[when("I choose Visibility from the sketch context menu")]
 #[when("the user chooses Visibility from the sketch context menu")]
 fn visibility_from_menu(world: &mut BddWorld) {
+    // A choice in the step before closes the menu.
+    if live_controls::control(world, "menu", "Menu").is_err() {
+        reopen_menu(world);
+    }
     live_controls::click_menu_row(world, "Visibility");
 }
 
