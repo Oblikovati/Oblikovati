@@ -4,6 +4,7 @@
 mod bridge_curve_a;
 mod bridge_curve_b;
 mod bridge_curve_c;
+pub(super) mod bridge_tool;
 mod centerline_a;
 mod centerline_b;
 mod centerline_c;

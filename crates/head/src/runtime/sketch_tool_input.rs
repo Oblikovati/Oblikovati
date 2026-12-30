@@ -42,6 +42,9 @@ const KEPT_CHOICES: [&str; 4] = [POLYGON_MODE, CHAMFER_METHOD, EQUATION_FORM, EQ
 /// These commands change nothing; their result is a text that the user must see.
 const REPORT_COMMANDS: [&str; 2] = ["Sketch.Doctor", REGION_PROPERTIES];
 
+/// These commands end after one result, and the sketch is ready for the next command.
+const ONE_USE_COMMANDS: [&str; 1] = ["Sketch.BridgeCurve"];
+
 /// The sketch, and the document state in which its plane was resolved.
 type PlaneKey = (DocumentId, DocumentSketchId, u64);
 
@@ -352,6 +355,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if !step.awaiting {
             self.shell.property_panel_mut().keep_recent_values();
+            let again = again.filter(|_| !ONE_USE_COMMANDS.contains(&command));
             self.restart_sketch_tool(command, again);
         }
         self.show_sketch_tool_panel();

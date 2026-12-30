@@ -166,7 +166,7 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         primary_word: "BRIDGECURVE",
         aliases: &["BRIDGE"],
         syntax: "BRIDGECURVE <curve1> <curve2>",
-        prompt: "Select two sketch curve endpoints to bridge",
+        prompt: "Select first curve",
         options: &["Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_ENTITY,

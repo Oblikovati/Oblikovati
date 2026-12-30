@@ -113,6 +113,7 @@ mod sketch3d_selector_tests;
 mod sketch3d_sync_tests;
 mod sketch_annotation_tests;
 mod sketch_blocks_tests;
+mod sketch_bridge_tests;
 mod sketch_chamfer_tests;
 mod sketch_dimension_menu_tests;
 mod sketch_equation_tests;
