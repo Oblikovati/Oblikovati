@@ -17,6 +17,9 @@ enum PanelFaceChain {
 
 const MODE: &str = "select";
 const CHAIN: &str = "chain";
+/// The Chamfer panel also has a choice; "Single" takes only the edges that the user clicked.
+const CHAIN_CHOICE: &str = "edge_chain";
+const SINGLE_EDGES: &str = "Single";
 const FACE_CHAIN_TOGGLES: [&str; 4] = [
     "automatic_face_chain",
     "auto_face_chain",
@@ -172,7 +175,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn follow_edge_chain(&mut self, changed: &str) {
-        if ![CHAIN, "type"].contains(&changed) || self.shown_control(MODE).is_none() {
+        if ![CHAIN, CHAIN_CHOICE, "type"].contains(&changed) || self.shown_control(MODE).is_none() {
             return;
         }
         if let Err(reason) = self.refresh_edge_chain_field() {
@@ -223,11 +226,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn edge_chain_is_on(&self) -> bool {
-        let control = self.shown_control(CHAIN);
-        matches!(
-            control,
-            Some(PanelControlSpec::Toggle { checked: true, .. })
-        )
+        let takes_single_edges = matches!(
+            self.shown_control(CHAIN_CHOICE),
+            Some(PanelControlSpec::EnumChoice { selected, .. }) if selected == SINGLE_EDGES
+        );
+        let toggle = self.shown_control(CHAIN);
+        !takes_single_edges
+            && matches!(toggle, Some(PanelControlSpec::Toggle { checked: true, .. }))
     }
 
     fn face_chain_is_on(&self) -> bool {

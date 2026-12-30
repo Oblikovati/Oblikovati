@@ -124,10 +124,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Err(cause) = self.leave_edited_sketch() {
             self.status_message = cause;
         }
-        self.frame.sketch_move = None;
-        self.frame.sketch_move_picked.clear();
-        self.frame.sketch_move_base = None;
-        self.frame.sketch_move_approved_geom = false;
+        self.finish_sketch_move_session();
         self.frame.constraint_dialog = None;
         self.clear_sketch_operation_prompts();
     }

@@ -34,6 +34,26 @@ impl Sketch2D {
         *self = candidate;
         Ok(report)
     }
+    /// Paste another sketch's selection `shift` centimeters away with new identities.
+    /// Example: `target.paste_selection(&source, &[line], [1.0, 0.0], &mut ids)?;`.
+    pub fn paste_selection(
+        &mut self,
+        source: &Sketch2D,
+        entities: &[SketchEntityId],
+        shift: [f64; 2],
+        ids: &mut oblikovati_foundation::RecipeIdAllocator,
+    ) -> Result<Vec<SketchEntityId>, oblikovati_foundation::DomainError> {
+        let shift = super::SketchSelectionTransform::Move(shift);
+        let made = self.copy_transformed_selection(source, entities, shift, &mut || {
+            ids.allocate().map(SketchEntityId)
+        });
+        made.map(|report| report.copies).map_err(|cause| {
+            oblikovati_foundation::DomainError::Validation {
+                subject: format!("paste {entities:?}"),
+                expected: format!("geometry that the sketch can take: {cause}"),
+            }
+        })
+    }
     /// Capture selected geometry in its own identity namespace without changing this sketch.
     /// Example: `let geometry = sketch.capture_selection(&[line])?;` for a block definition.
     pub fn capture_selection(&self, entities: &[SketchEntityId]) -> Result<Sketch2D, SketchError> {

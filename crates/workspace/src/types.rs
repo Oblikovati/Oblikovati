@@ -56,6 +56,7 @@ pub(crate) struct WorkspaceAuxState {
     pub(crate) appearance_edit: Option<crate::appearance_editing::AppearanceEdit>,
     /// The drawing as it was at Copy Sheet, with the index of the sheet.
     pub(crate) copied_sheet: Option<(oblikovati_drawing::DrawingDocument, usize)>,
+    pub(crate) copied_geometry: Option<crate::workspace_sketch_clipboard::CopiedGeometry>,
     pub(crate) veiled: crate::workspace_simplify::VeiledComponents,
     pub(crate) pickable: Option<crate::workspace_reference_layers::PickablePart>,
 }

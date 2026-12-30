@@ -3,7 +3,7 @@
 
 use super::{
     SketchToolKind,
-    tool_fields::record_fillet_commit,
+    fillet_memory::{FilletAnchor, equal_fillet},
     tool_recipe::{SketchToolRecipe, ToolEntity, ToolPoint},
 };
 use crate::{
@@ -35,6 +35,7 @@ pub(super) struct SketchModification<'a> {
     pub points: Vec<ToolPoint>,
     pub entities: Vec<ToolEntity>,
     pub sheet: &'a ParameterSheet,
+    pub fillet_anchor: Option<FilletAnchor>,
     pub sketch: &'a mut Sketch2D,
     pub ids: &'a mut RecipeIdAllocator,
 }
@@ -54,7 +55,8 @@ impl SketchModification<'_> {
             K::SplineInsertPoint => self.insert_spline_point(),
             K::Fillet => self.fillet(),
             K::Chamfer => self.chamfer(),
-            K::Stretch | K::Scale | K::Rotate => self.transform(),
+            K::Rotate => self.rotate(),
+            K::Stretch | K::Scale => self.transform(),
             K::Spline | K::SplineControlVertex => self.spline(),
             K::TangentArc => self.tangent_arc(),
             K::TangentCircle => self.tangent_circle(),
@@ -198,7 +200,7 @@ impl SketchModification<'_> {
         let Some(&arc) = made.first() else {
             return Ok(());
         };
-        let Some(prev) = record_fillet_commit(arc, r, |id| self.sketch.arc(id).is_ok()) else {
+        let Some(prev) = equal_fillet(self.fillet_anchor, self.sketch, (arc, r)) else {
             return Ok(());
         };
         let cid = SketchConstraintId(self.ids.allocate()?);
@@ -264,7 +266,7 @@ impl SketchModification<'_> {
             .map_err(invalid)
     }
 
-    fn transform(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
+    pub(super) fn transform(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
         self.entity(0)?;
         let transform = self.selection_transform()?;
         let mut candidate = self.sketch.clone();
@@ -300,7 +302,7 @@ impl SketchModification<'_> {
         })
     }
 
-    fn point(&self, index: usize) -> Result<[f64; 2], DomainError> {
+    pub(super) fn point(&self, index: usize) -> Result<[f64; 2], DomainError> {
         self.points.get(index).map(|point| point.at).ok_or_else(|| {
             self.recipe.refused(&format!(
                 "at least {} points, got {}",

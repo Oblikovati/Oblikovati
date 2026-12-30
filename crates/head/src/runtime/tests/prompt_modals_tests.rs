@@ -47,6 +47,18 @@ fn seed_constrained_line_sketch(rt: &mut DesktopRuntime<MemoryDocumentFiles>) ->
     line_id
 }
 
+/// Fix the first `count` ends of the line of the sketch.
+fn fix_line_ends(rt: &mut DesktopRuntime<MemoryDocumentFiles>, count: usize) {
+    let listed = call_wire(rt, METHOD_SKETCH_ENTITIES, json!({"sketchIndex": 0}));
+    let rows = listed["entities"].as_array().unwrap().clone();
+    let points = rows.iter().filter(|row| row["kind"] == "point");
+    let ends = points.filter_map(|row| row["id"].as_u64().filter(|&id| id != 1));
+    for end in ends.take(count) {
+        let fix = json!({"sketchIndex": 0, "kind": "fix", "entities": [end]});
+        let _ = call_wire(rt, METHOD_SKETCH_ADD_CONSTRAINT, fix);
+    }
+}
+
 #[test]
 fn load_from_path_rejects_stored_suppress_for_session_with_expected_shape() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -63,6 +75,8 @@ fn sketch_move_hit_tests_transitions_base_and_preserves_once_on_cancel() {
     let _guard = lock_gui_runtime();
     let mut rt = make_runtime();
     let _ = seed_constrained_line_sketch(&mut rt);
+    // A horizontal line can move in all directions; only the fixed end needs the question.
+    fix_line_ends(&mut rt, 1);
     set_freq(
         &mut rt,
         DK::RemoveSketchConstraintsOnMove,
@@ -100,21 +114,7 @@ fn sketch_move_single_select_status_zero_displacement_and_constrained_rejection(
     let _guard = lock_gui_runtime();
     let mut rt = make_runtime();
     let _ = seed_constrained_line_sketch(&mut rt);
-    let entities = call_wire(&mut rt, METHOD_SKETCH_ENTITIES, json!({"sketchIndex": 0}));
-    let pt_ids: Vec<u64> = entities["entities"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|e| e["kind"] == "point")
-        .filter_map(|e| e["id"].as_u64().filter(|&id| id != 1))
-        .collect();
-    for pt_id in pt_ids {
-        let _ = call_wire(
-            &mut rt,
-            METHOD_SKETCH_ADD_CONSTRAINT,
-            json!({"sketchIndex": 0, "kind": "fix", "entities": [pt_id]}),
-        );
-    }
+    fix_line_ends(&mut rt, 2);
     let stage = |r: &DesktopRuntime<_>| r.build_frame_commands().sketch_move.map(|m| m.stage);
 
     rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::Start));

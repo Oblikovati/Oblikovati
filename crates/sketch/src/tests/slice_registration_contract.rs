@@ -316,6 +316,7 @@ fn sketch_text_style_choice_closed_slot_and_all_tool_codecs_roundtrip() {
         parameters: &sheet,
         ids: &mut ids,
         inference: None,
+        fillet_anchor: None,
     };
     assert!(
         wrong_tool

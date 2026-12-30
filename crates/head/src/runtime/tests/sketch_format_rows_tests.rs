@@ -89,3 +89,19 @@ fn a_fixed_circle_offers_to_remove_its_fix() {
     assert_eq!(rt.status_message(), "Deleted 1 constraint");
     assert_eq!(check_of(&menu_of(&mut rt, ON_CIRCLE), REMOVE), None);
 }
+
+/// Point-06: the row of a point tells if the point is a center point.
+#[test]
+fn the_center_point_row_tells_the_format_of_the_point() {
+    let _lease = crate::test_context::acquire();
+    const CENTER: &str = "Center Point";
+    let place = [0.0, 1.0];
+    let mut rt = circle_and_line();
+    let point = json!({"sketchIndex": 0, "kind": "point", "points": [place]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, point);
+    frame(&mut rt);
+    for is_center in [false, true, false] {
+        assert_eq!(check_of(&menu_of(&mut rt, place), CENTER), Some(is_center));
+        choose(&mut rt, CENTER);
+    }
+}

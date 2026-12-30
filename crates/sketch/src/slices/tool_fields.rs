@@ -2,64 +2,7 @@
 //! The inputs of each 2D sketch tool: its typed fields, and the picks that complete it.
 
 use super::{SketchToolKind, doctor::SKETCH_CHECKS, tool_format::LINE_TYPES};
-use crate::sketch::SketchEntityId;
 use oblikovati_foundation::Dimension;
-use std::sync::Mutex;
-
-#[derive(Default)]
-struct FilletSession {
-    radius: Option<String>,
-    anchor: Option<(SketchEntityId, f64)>,
-}
-
-static FILLET_SESSION: Mutex<FilletSession> = Mutex::new(FilletSession {
-    radius: None,
-    anchor: None,
-});
-
-/// Remembered radius for `Sketch.Fillet` in this session, if a fillet has been committed.
-pub(crate) fn remembered_fillet_radius() -> Option<String> {
-    FILLET_SESSION
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .radius
-        .clone()
-}
-
-/// Record a committed fillet arc and its radius in cm; returns the session anchor arc when the
-/// new arc should receive an automatic `EqualRadius` constraint.
-pub(crate) fn record_fillet_commit(
-    arc: SketchEntityId,
-    radius_cm: f64,
-    anchor_valid: impl FnOnce(SketchEntityId) -> bool,
-) -> Option<SketchEntityId> {
-    let mut state = FILLET_SESSION.lock().unwrap_or_else(|e| e.into_inner());
-    state.radius = Some(format!("{:.3} mm", radius_cm * 10.0));
-    if let Some((prev, prev_r)) = state.anchor
-        && prev != arc
-        && (prev_r - radius_cm).abs() <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
-        && anchor_valid(prev)
-    {
-        return Some(prev);
-    }
-    state.anchor = Some((arc, radius_cm));
-    None
-}
-
-/// Clear the per-session equal-radius anchor while keeping the remembered radius across reopen.
-pub(crate) fn clear_fillet_anchor() {
-    FILLET_SESSION
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .anchor = None;
-}
-
-#[cfg(test)]
-pub(crate) fn reset_fillet_session() {
-    let mut state = FILLET_SESSION.lock().unwrap_or_else(|e| e.into_inner());
-    state.radius = None;
-    state.anchor = None;
-}
 
 /// One typed input of a sketch tool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -212,7 +155,20 @@ const CHAMFER_FIELDS: &[ToolField] = &[
     angle("angle", "Angle", ""),
 ];
 const OFFSET_FIELDS: &[ToolField] = &[length("primary", "Distance", "2 mm")];
-const ROTATE_FIELDS: &[ToolField] = &[angle("primary", "Angle", "90 deg")];
+/// The angle is empty until the user gives the center.
+const ROTATE_FIELDS: &[ToolField] = &[
+    angle("primary", "Angle", ""),
+    choice(
+        "dimensions",
+        "Relax Dimensions",
+        &["Prompt", "Always", "Never", "If No Equation"],
+    ),
+    choice(
+        "relations",
+        "Break Constraints",
+        &["Prompt", "Always", "Never"],
+    ),
+];
 const SCALE_FIELDS: &[ToolField] = &[number("primary", "Factor", "2")];
 const RECT_PATTERN_FIELDS: &[ToolField] = &[
     number("sides", "Columns", "2"),

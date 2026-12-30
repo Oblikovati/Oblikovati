@@ -3,7 +3,7 @@
 //! The triad of Precise Input: the place in the sketch from which typed positions start (#4430).
 
 use super::DesktopRuntime;
-use oblikovati_foundation::{Dimension, DocumentSketchId, Quantity};
+use oblikovati_foundation::{Dimension, DocumentSketchId, Quantity, UnitsOfMeasure};
 use oblikovati_gui::{GuiPrecisePoint, GuiSketchTriad, GuiTriadStep};
 use oblikovati_workspace::DocumentFiles;
 
@@ -73,12 +73,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn place_triad_at(&mut self, point: [f64; 2], radius: f64) {
+        // The triad of Copy marks the sources; only a reset moves it (copy-16).
+        if self.active_sketch_tool().as_deref() == Some("Sketch.Copy") {
+            self.stop_triad();
+            return;
+        }
         let near = self.workspace.sketch_point_near(point, radius);
-        self.frame.precise_triad = PreciseTriad {
-            sketch: self.active_sketch(),
-            place: near.unwrap_or(point),
-            moving: None,
-        };
+        self.set_triad_place(near.unwrap_or(point));
         self.show_sketch_tool_panel();
     }
 
@@ -98,13 +99,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } else {
             [0.0; 2]
         };
+        let units = self.sketch_units()?;
+        let start = start.map(|at| units.to_preferred(Quantity::new(at, Dimension::Length)));
+        let [x, y] = [0, 1].map(|axis| start[axis] + point.at[axis]);
+        if self.frame.sketch_move.is_some() {
+            return self.give_typed_place_to_move([x, y]);
+        }
+        self.enter_precise_point(&format!("{x},{y}"))
+    }
+
+    pub(super) fn sketch_units(&self) -> Result<UnitsOfMeasure, String> {
         let document = self.workspace.active_document();
         let part = document.and_then(|document| document.as_part());
         let part = part.ok_or("Precise Input: expected an open sketch of a part")?;
-        let units = part.document().parameters().units();
-        let start = start.map(|at| units.to_preferred(Quantity::new(at, Dimension::Length)));
-        let [x, y] = [0, 1].map(|axis| start[axis] + point.at[axis]);
-        self.enter_precise_point(&format!("{x},{y}"))
+        Ok(part.document().parameters().units().clone())
+    }
+
+    /// Typed positions now start at `place`, in centimeters.
+    pub(super) fn set_triad_place(&mut self, place: [f64; 2]) {
+        self.frame.precise_triad = PreciseTriad {
+            sketch: self.active_sketch(),
+            place,
+            moving: None,
+        };
     }
 
     /// The triad in pixels while a tool or Move session can take a position.

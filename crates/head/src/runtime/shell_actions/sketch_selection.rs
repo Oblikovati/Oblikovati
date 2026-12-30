@@ -222,6 +222,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .then(|| self.document_state())
             .flatten();
         self.workspace.apply_sketch_format_to_tool();
+        self.restore_transform_settings(command);
         if let Some(step) = self.workspace.pick_selection_with_sketch_tool() {
             self.follow_sketch_step(command, &step, None);
         }

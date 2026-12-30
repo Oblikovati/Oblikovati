@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What each 2D sketch tool asks for after its first pick (#4308).
 
-use super::{SketchToolKind, tool_meta::meta_for, tool_recipe::SketchToolRecipe};
+use super::{
+    SketchToolKind,
+    tool_meta::meta_for,
+    tool_recipe::SketchToolRecipe,
+    transform_stage::{is_staged, staged_prompt},
+};
 
 const NEXT_LINE: &[&str] = &[
     "Select end of line",
@@ -30,6 +35,9 @@ const MORE_GEOMETRY: &[&str] = &["Select more geometry, or press Enter to finish
 /// The text for the next pick of the tool. The picks that the tool has give the step, thus the
 /// text is also correct after the user removes a pick.
 pub(super) fn next_prompt(recipe: &SketchToolRecipe) -> &'static str {
+    if is_staged(recipe.kind) {
+        return staged_prompt(recipe);
+    }
     // The segments of a line chain are in the sketch, and only their corners are here.
     let segments = match recipe.points.is_empty() {
         true => 0,
@@ -84,8 +92,7 @@ fn later_modify_prompts(kind: SketchToolKind) -> &'static [&'static str] {
     match kind {
         K::Fillet | K::Chamfer | K::BridgeCurve => &["Select second curve"],
         K::TangentCircle => &["Select second line", "Select third line"],
-        K::Move | K::Copy | K::Stretch => MOVE_STEPS,
-        K::Rotate => &["Specify the rotation center"],
+        K::Move | K::Stretch => MOVE_STEPS,
         K::Scale => &["Specify the base point"],
         K::Mirror => &["Select the mirror line", "Press Enter to finish"],
         K::Offset | K::ProjectGeometry | K::Construction | K::CreateBlock | K::Format => {

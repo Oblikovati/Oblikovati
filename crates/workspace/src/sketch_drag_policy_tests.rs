@@ -5,8 +5,8 @@ use super::{DragTestGuids, call_wire, read_point_cm, setup_fixed_horizontal_line
 use crate::{MemoryDocumentFiles, Workspace};
 use oblikovati_api::{
     types::{
-        SKETCH_MOVE_DIMENSION_NEVER, SKETCH_MOVE_DIMENSION_PROMPT, SKETCH_MOVE_GEOMETRIC_NEVER,
-        SKETCH_MOVE_GEOMETRIC_PROMPT,
+        SKETCH_MOVE_DIMENSION_NEVER, SKETCH_MOVE_DIMENSION_PROMPT, SKETCH_MOVE_GEOMETRIC_ALWAYS,
+        SKETCH_MOVE_GEOMETRIC_NEVER, SKETCH_MOVE_GEOMETRIC_PROMPT, SketchMoveGeometricPolicy,
     },
     wire::{
         AddDimensionArgs, AddSketchEntityArgs, AddSketchEntityResult, CommitSketchMoveArgs,
@@ -140,6 +140,38 @@ fn plan_and_commit_move_enforce_prompt_policy_dimension_and_geometric_approvals(
     .unwrap();
     assert!(committed_geom.committed);
     assert!((read_point_cm(&ws, sketch_index, pts[0])[1] - 1.0).abs() < 1e-6);
+}
+
+/// Drag the free end of a horizontal line to a place that the relation does not permit.
+fn plan_diagonal_drag(geometric_policy: SketchMoveGeometricPolicy) -> (usize, [f64; 2]) {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = DragTestGuids(300);
+    let (sketch_index, pts) =
+        setup_fixed_horizontal_line(&mut ws, &mut guids, [1.0, 0.0], [5.0, 0.0]);
+    let args = PlanSketchMoveArgs {
+        sketch_index,
+        entities: Some(vec![pts[1]]),
+        vector: Some(vec![1.0, 2.0]),
+        dimension_policy: SKETCH_MOVE_DIMENSION_NEVER,
+        geometric_policy,
+    };
+    let plan: PlanSketchMoveResult =
+        call_wire(&mut ws, &mut guids, METHOD_SKETCH_PLAN_MOVE, &args).unwrap();
+    let removed = plan.geometric.unwrap().len();
+    let preview = ws.preview_pending_sketch_move(&plan.token).unwrap();
+    let end = preview.preview_points.iter().find(|at| at.id.0 == pts[1]);
+    (removed, end.unwrap().position)
+}
+
+/// Move-24: the nearest permitted place is not the target, thus the policy decides (#4430).
+#[test]
+fn a_drag_that_cannot_reach_its_target_uses_the_policy() {
+    let (removed, end) = plan_diagonal_drag(SKETCH_MOVE_GEOMETRIC_ALWAYS);
+    assert_eq!(removed, 1);
+    assert!((end[0] - 6.0).hypot(end[1] - 2.0) < 1.0e-6, "{end:?}");
+    let (removed, end) = plan_diagonal_drag(SKETCH_MOVE_GEOMETRIC_NEVER);
+    assert_eq!(removed, 0);
+    assert!((end[0] - 6.0).hypot(end[1]) < 1.0e-6, "{end:?}");
 }
 
 #[test]

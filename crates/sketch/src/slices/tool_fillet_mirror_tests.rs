@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for 2D Sketch Fillet session radius / Equal auto-constraint and Mirror Self Symmetric.
 
-use super::{
-    SketchToolKind, SketchToolSlice,
-    tool_fields::{clear_fillet_anchor, reset_fillet_session},
-    tool_recipe::SketchToolRecipe,
-};
+use super::{SketchToolKind, SketchToolSlice};
+use crate::SketchWireSession;
 use crate::sketch::{PlanarConstraint, Sketch2D, SketchEntityId};
 use oblikovati_command_core::{
     CommandSlice, PanelControlSpec, PanelValue, ToolLaunchMode, ToolPick,
@@ -52,8 +49,8 @@ fn fillet_values(
 }
 
 #[test]
-fn fillet_remembers_session_radius_across_reopen_and_auto_creates_equal_constraint() {
-    reset_fillet_session();
+fn a_second_fillet_of_the_group_is_equal_to_the_first() {
+    let mut session = SketchWireSession::default();
     let sheet = ParameterSheet::new(Default::default());
     let mut ids = RecipeIdAllocator::restore(Some(100), &[]).unwrap();
     let (mut sketch, [_bottom, right, top, left]) = rectangle_sketch();
@@ -66,7 +63,7 @@ fn fillet_remembers_session_radius_across_reopen_and_auto_creates_equal_constrai
             &mut sketch,
             &sheet,
             &mut ids,
-            None,
+            Some((&session, 1)),
         )
         .expect("first fillet");
     assert_eq!(made1.len(), 1);
@@ -75,14 +72,9 @@ fn fillet_remembers_session_radius_across_reopen_and_auto_creates_equal_constrai
         1,
         "first fillet emits a driving radius dimension"
     );
-    assert_eq!(
-        SketchToolRecipe::new(SketchToolKind::Fillet)
-            .fields
-            .get("primary")
-            .map(String::as_str),
-        Some("1.000 mm"),
-        "session radius persists for reopen"
-    );
+    session.note_fillet(1, &sketch, (SketchEntityId(made1[0]), 0.1));
+    assert_eq!(session.fillet_radius(1), Some("1.000 mm"));
+    assert_eq!(session.fillet_radius(2), None);
 
     // Second corner in the same session: auto-creates EqualRadius and omits duplicate Radius dim.
     let (made2, dims2) = slice
@@ -91,7 +83,7 @@ fn fillet_remembers_session_radius_across_reopen_and_auto_creates_equal_constrai
             &mut sketch,
             &sheet,
             &mut ids,
-            None,
+            Some((&session, 1)),
         )
         .expect("second fillet");
     assert_eq!(made2.len(), 1);
@@ -111,17 +103,10 @@ fn fillet_remembers_session_radius_across_reopen_and_auto_creates_equal_constrai
         "expected EqualRadius between corners filleted in one session"
     );
 
-    // Closing Fillet clears the equal anchor but keeps the remembered radius.
-    clear_fillet_anchor();
-    let reopened = slice
-        .start_tool(ToolLaunchMode::Create)
-        .into_option()
-        .unwrap();
-    assert_eq!(
-        reopened.commit_values().get("primary"),
-        Some(&PanelValue::Text("1.000 mm".into()))
-    );
-    reset_fillet_session();
+    // After the tool closes, and in another sketch, the next corner has no partner.
+    assert_eq!(session.fillet_anchor(2), None);
+    session.end_fillet_group();
+    assert_eq!(session.fillet_anchor(1), None);
 }
 
 #[test]

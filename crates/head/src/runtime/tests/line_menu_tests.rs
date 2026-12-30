@@ -192,3 +192,17 @@ fn stretch_select_all_updates_status_to_click_to_continue() {
     );
     assert_eq!(rt.status_message(), "Click to continue");
 }
+
+#[test]
+fn the_cancel_row_ends_trim_extend_and_split() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    for tool in ["Sketch.Trim", "Sketch.Extend", "Sketch.Split"] {
+        rt.start_command(tool).expect("a tool that changes a curve");
+        let free = pixel(&rt, [-3.0, -3.0]);
+        right_click(&mut rt, free);
+        choose(&mut rt, "Cancel");
+        assert_eq!(active_tool(&rt), None, "{tool}");
+        assert_eq!(rt.status_message(), "Ready", "{tool}");
+    }
+}

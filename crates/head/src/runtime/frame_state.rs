@@ -97,6 +97,7 @@ pub(super) struct RuntimeFrameState {
         std::collections::BTreeSet<oblikovati_foundation::ApplicationPrompt>,
     pub(super) precise_triad: super::precise_triad::PreciseTriad,
     pub(super) sketch_input: sketch_tool_input::SketchToolInput,
+    pub(super) transform: super::sketch_transform_session::TransformSession,
     pub(super) sketch_preview: sketch_preview::SketchPreviewState,
     pub(super) feature_preview: super::feature_preview::FeaturePreviewState,
     /// Part feature panel deferred while the user creates an initial 2D sketch on a chosen plane (#4432).
@@ -145,6 +146,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_move_picked: Vec<u64>,
     pub(super) sketch_move_base: Option<[f64; 2]>,
     pub(super) sketch_move_approved_geom: bool,
+    /// The settings of the last Move session.
+    pub(super) sketch_move_settings: Option<oblikovati_gui::GuiSketchMoveStatus>,
     pub(super) pick: viewport_pick::ViewportPickState,
     /// Corners of the shown scene; a read of all triangles in each frame is too slow.
     pub(super) scene_bounds: Option<[[f64; 3]; 2]>,
