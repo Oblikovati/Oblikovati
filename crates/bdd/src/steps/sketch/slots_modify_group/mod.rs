@@ -14,6 +14,7 @@ mod fillet_b;
 mod mirror_a;
 mod mirror_b;
 mod mirror_c;
+mod mirror_tool;
 mod offset_a;
 mod offset_b;
 mod offset_c;
