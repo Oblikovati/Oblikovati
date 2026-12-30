@@ -10,7 +10,7 @@ use oblikovati_api::types::DOCUMENT_ASSEMBLY;
 use oblikovati_foundation::DocumentSketchId;
 
 pub(super) fn offers(action: &Action, state: &GuiCommandState) -> Option<bool> {
-    let asks = [in_browser, starts, edits, marks, typed_input];
+    let asks = [in_browser, starts, edits, marks, tool_menu, typed_input];
     asks.iter().find_map(|ask| ask(action, state))
 }
 
@@ -123,6 +123,12 @@ fn marks(action: &Action, state: &GuiCommandState) -> Option<bool> {
     })
 }
 
+/// The menus of the commands that draw in the open sketch.
+fn tool_menu(action: &Action, state: &GuiCommandState) -> Option<bool> {
+    let is_menu = matches!(action, Action::Line(_) | Action::SketchPattern(_));
+    is_menu.then(|| state.active_sketch.is_some() && !state.transaction_open)
+}
+
 /// Typed values and positions.
 fn typed_input(action: &Action, state: &GuiCommandState) -> Option<bool> {
     let idle = !state.transaction_open;
@@ -136,7 +142,7 @@ fn typed_input(action: &Action, state: &GuiCommandState) -> Option<bool> {
             is_open && (!state.sketch_at_ready || state.sketch_move.is_some())
         }
         Action::ClosePreciseInput => state.active_sketch.is_some(),
-        Action::Line(_) | Action::EnterPrecisePoint(_) | Action::PreciseTriad(_) => is_open,
+        Action::EnterPrecisePoint(_) | Action::PreciseTriad(_) => is_open,
         Action::EditDimensionValue(_) => {
             (state.sketch_at_ready || state.dimension_tool_active) && idle
         }

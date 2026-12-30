@@ -152,6 +152,7 @@ pub(super) const RULES: &str = "\
 ......#.#..... EnterPrecisePoint
 ......#.#..... PreciseTriad
 ......#.#..... Line
+......#.#..... SketchPattern
 ......#.##.... ToggleCenterPointFormat
 ......#.#..... ToggleSketchFormat
 .#.##.#.##.... PlaceSketchTool

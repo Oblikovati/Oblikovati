@@ -81,6 +81,7 @@ mod panel_presets;
 mod parameter_projection;
 mod part_panel_picks;
 mod part_panels;
+mod pattern_menu;
 mod pick_filter;
 mod placement_guides;
 mod point_clouds;
