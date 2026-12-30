@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sketch viewport overlays and inline dimension editing.
-pub(crate) mod axes;
 pub(crate) mod constraint_glyphs;
 #[path = "dimension-edit/mod.rs"]
 pub(crate) mod dimension_edit;
@@ -12,7 +11,6 @@ pub(crate) fn draw_viewport_overlays(
     dimension_positions: &[Option<crate::dimension_labels::LabelPosition>],
 ) -> Vec<crate::GuiSketchMark> {
     crate::declarative::model_pick_cue::draw_model_pick_cue(ui, request);
-    axes::draw(ui, request);
     crate::declarative::freedom_marks::draw_freedom_marks(ui, request);
     crate::declarative::gizmo_lines::draw_gizmo_lines(ui, request);
     let mut marks =

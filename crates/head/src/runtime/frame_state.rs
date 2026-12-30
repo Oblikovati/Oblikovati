@@ -155,6 +155,7 @@ pub(super) struct RuntimeFrameState {
     /// Corners of the shown scene; a read of all triangles in each frame is too slow.
     pub(super) scene_bounds: Option<[[f64; 3]; 2]>,
     pub(super) work_overlay: work_overlay::WorkOverlayState,
+    pub(super) sketch_grid: Option<super::sketch_grid::GridKey>,
     pub(super) outlines: selection_presentation::ItemOutlines,
     pub(super) client_graphics: client_graphics::ClientGraphicsState,
     pub(super) point_clouds: super::point_clouds::DrawnPointClouds,

@@ -109,6 +109,14 @@ pub(super) fn grouped_structure(
     viewer: &V3dViewer,
     transient: bool,
 ) -> Result<(SketchStructure, Handle<dyn Graphic3dGroup>), String> {
+    layered_structure(viewer, transient, GRAPHIC3D_ZLAYER_ID_TOPMOST)
+}
+
+pub(super) fn layered_structure(
+    viewer: &V3dViewer,
+    transient: bool,
+    layer: Graphic3dZLayerId,
+) -> Result<(SketchStructure, Handle<dyn Graphic3dGroup>), String> {
     let structure = SketchStructure(
         Graphic3dStructure::new(&viewer.structure_manager(), &Handle::default())
             .map_err(|cause| cause.to_string())?,
@@ -116,7 +124,7 @@ pub(super) fn grouped_structure(
     // Transient geometry must not change Fit/Home or take part in model depth tests.
     // Committed geometry participates in framing; both paths share depth-independent drawing.
     structure.0.set_infinite_state(transient);
-    structure.0.set_z_layer(GRAPHIC3D_ZLAYER_ID_TOPMOST);
+    structure.0.set_z_layer(layer);
     let group = structure.0.new_group().map_err(|cause| cause.to_string())?;
     Ok((structure, group))
 }

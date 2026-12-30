@@ -4,9 +4,10 @@
 
 use super::{
     call_wire,
-    sketch_tool_input_tests::{click, entities, frame, open_sketch, pixel},
+    sketch_tool_input_tests::{click, entities, frame, open_sketch},
 };
 use oblikovati_api::wire::*;
+use oblikovati_viewport::ViewportGridLines;
 use serde_json::json;
 
 fn set_options(rt: &mut super::sketch_tool_input_tests::Runtime, change: serde_json::Value) {
@@ -19,40 +20,46 @@ fn set_options(rt: &mut super::sketch_tool_input_tests::Runtime, change: serde_j
     frame(rt);
 }
 
-/// The test helper cuts the fraction of a pixel off, and the window rounds it.
-fn is_at(line: &[[i32; 2]; 2], expected: &[[i32; 2]; 2]) -> bool {
-    let mut pairs = line.iter().flatten().zip(expected.iter().flatten());
-    pairs.all(|(a, b)| (a - b).abs() <= 1)
+/// The lines of one batch: the minor grid, the major grid, the x axis, or the y axis.
+fn has_line(batch: &ViewportGridLines, wanted: [[f64; 2]; 2]) -> bool {
+    let wanted = wanted.map(|[x, y]| [x, y, 0.0]);
+    let is_near = |line: &[[f64; 3]; 2]| {
+        let mut pairs = line.iter().flatten().zip(wanted.iter().flatten());
+        pairs.all(|(a, b)| (a - b).abs() < 1e-9)
+    };
+    batch.lines.iter().any(is_near)
 }
 
 #[test]
-fn an_open_sketch_shows_the_grid_and_the_axes_at_their_pixels() {
+fn an_open_sketch_shows_the_grid_and_the_axes_in_its_plane() {
     let _lease = crate::test_context::acquire();
     let mut rt = open_sketch();
-    let state = rt.build_frame_commands();
-    assert!(state.active_sketch_plane.is_some());
-    let across = [pixel(&rt, [-20.0, 0.0]), pixel(&rt, [20.0, 0.0])];
-    assert!(is_at(&state.sketch_axes[0], &across));
+    assert!(rt.build_frame_commands().active_sketch_plane.is_some());
+    let grid = rt.take_sketch_grid().expect("a new grid");
+    let [minor, major, x_axis, y_axis] = &grid[..] else {
+        panic!("expected four batches of lines, got {}", grid.len());
+    };
+    assert!(has_line(x_axis, [[-20.0, 0.0], [20.0, 0.0]]));
+    assert!(has_line(y_axis, [[0.0, -20.0], [0.0, 20.0]]));
     // 25 major lines in each direction, 1 cm apart; 10 minor steps for each of them.
-    assert_eq!(state.sketch_grid.major.len(), 50);
-    assert_eq!(state.sketch_grid.minor.len(), 180);
-    let through_two = [pixel(&rt, [2.0, -12.0]), pixel(&rt, [2.0, 12.0])];
-    let mut major = state.sketch_grid.major.iter();
-    assert!(major.any(|line| is_at(line, &through_two)));
+    assert_eq!((major.lines.len(), minor.lines.len()), (50, 180));
+    assert!(has_line(major, [[2.0, -12.0], [2.0, 12.0]]));
+    assert!(rt.take_sketch_grid().is_none(), "nothing changed");
+    rt.current_camera.scale *= 2.0;
+    assert!(
+        rt.take_sketch_grid().is_none(),
+        "the camera changes nothing"
+    );
 
     set_options(&mut rt, json!({"gridVisible": false}));
-    let hidden = rt.build_frame_commands();
-    assert!(hidden.sketch_grid.major.is_empty() && hidden.sketch_grid.minor.is_empty());
-    assert_eq!(
-        hidden.sketch_axes.len(),
-        2,
-        "the axes have their own option"
-    );
+    let hidden = rt.take_sketch_grid().expect("a changed option");
+    let counts: Vec<usize> = hidden.iter().map(|batch| batch.lines.len()).collect();
+    assert_eq!(counts, [0, 0, 1, 1], "the axes have their own option");
 
     call_wire(&mut rt, METHOD_SKETCH_EXIT_EDIT, json!({}));
     frame(&mut rt);
-    let closed = rt.build_frame_commands();
-    assert!(closed.active_sketch_plane.is_none() && closed.sketch_axes.is_empty());
+    assert!(rt.build_frame_commands().active_sketch_plane.is_none());
+    assert!(rt.take_sketch_grid().expect("no sketch").is_empty());
 }
 
 #[test]

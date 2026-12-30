@@ -40,12 +40,8 @@ pub struct GuiCommandState {
     /// The host provides the rectangular sketch-pattern command.
     pub sketch_pattern_available: bool,
     pub active_sketch: Option<oblikovati_foundation::DocumentSketchId>,
-    /// The current sketch plane, used to project display-only axes.
+    /// The current sketch plane, used for the inclined-view hint of the status bar.
     pub active_sketch_plane: Option<oblikovati_viewport::ViewportPlaneFrame>,
-    /// Sketch axes projected into framebuffer pixels by the desktop frame.
-    pub sketch_axes: Vec<[[i32; 2]; 2]>,
-    /// Projected active-sketch minor and major grid lines.
-    pub sketch_grid: crate::GuiSketchGrid,
     pub color_scheme: Option<crate::GuiColorSchemeState>,
     pub theme: Option<crate::GuiThemeState>,
     pub browser: Option<crate::GuiModelBrowser>,

@@ -26,15 +26,27 @@ fn upload_overlays<F: DocumentFiles>(
         view.set_sketch_overlay_source(source)?;
         desktop.report_sketch_declines(view.sketch_overlay_declines()?);
     }
-    if let Some(overlay) = desktop.take_work_overlay() {
-        view.set_datum_planes(&overlay.planes)?;
-        view.set_datum_axes(&overlay.lines)?;
-    }
+    upload_references(view, desktop)?;
     if let Some(source) = desktop.take_sketch_preview() {
         show_sketch_preview(view, desktop, source)?;
     }
     if let Some(palette) = desktop.sketch_palette() {
         view.set_sketch_palette(palette)?;
+    }
+    Ok(())
+}
+
+/// The grid of the edited sketch, and the work planes and axes.
+fn upload_references<F: DocumentFiles>(
+    view: &mut Viewport,
+    desktop: &mut DesktopRuntime<F>,
+) -> Result<(), String> {
+    if let Some(grid) = desktop.take_sketch_grid() {
+        view.set_sketch_grid(grid)?;
+    }
+    if let Some(overlay) = desktop.take_work_overlay() {
+        view.set_datum_planes(&overlay.planes)?;
+        view.set_datum_axes(&overlay.lines)?;
     }
     Ok(())
 }

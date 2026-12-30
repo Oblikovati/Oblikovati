@@ -447,6 +447,8 @@ mod point_cloud_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod render_capture_timing_tests;
 #[cfg(test)]
+mod sketch_grid_tests;
+#[cfg(test)]
 mod tests;
 
 mod title;

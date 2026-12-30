@@ -11,7 +11,7 @@ const RED: [f32; 4] = [1., 0., 0., 1.];
 const GREEN: [f32; 4] = [0., 1., 0., 1.];
 const BLUE: [f32; 4] = [0., 0., 1., 1.];
 
-fn view() -> (ViewportRuntime, Viewport) {
+pub(super) fn view() -> (ViewportRuntime, Viewport) {
     let runtime = ViewportRuntime::new(ViewportOptions {
         validation: !cfg!(target_os = "macos"),
         physical_device: None,
@@ -32,7 +32,7 @@ fn view() -> (ViewportRuntime, Viewport) {
 }
 
 /// A gray square that fills the view at height `z`.
-fn floor(z: f32) -> ViewportScene {
+pub(super) fn floor(z: f32) -> ViewportScene {
     let [a, b, c, d] = [[-3., -3., z], [3., -3., z], [3., 3., z], [-3., 3., z]];
     let face = |positions| ViewportTriangle {
         positions,
@@ -66,7 +66,7 @@ fn square(z: f64, [left, right]: [[f32; 4]; 2]) -> ViewportGraphic {
 }
 
 /// The strongest channel of the pixel at `at`: 'r', 'g', 'b', or '-' when all are the same.
-fn hue(view: &mut Viewport, at: [usize; 2]) -> char {
+pub(super) fn hue(view: &mut Viewport, at: [usize; 2]) -> char {
     hue_in(&shot(view), at)
 }
 
@@ -85,7 +85,7 @@ fn hue_in(shot: &ViewportCapture, at: [usize; 2]) -> char {
     ['r', 'g', 'b'][place]
 }
 
-fn assert_clean(runtime: &ViewportRuntime) {
+pub(super) fn assert_clean(runtime: &ViewportRuntime) {
     let errors = runtime.validation_errors().unwrap_or_default();
     assert!(errors.is_empty(), "Vulkan validation errors: {errors:?}");
 }

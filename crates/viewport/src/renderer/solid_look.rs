@@ -42,11 +42,13 @@ pub(super) struct SolidLook {
 /// ones, and the first view with edges makes the layers for all (#4422).
 pub(crate) type SharedEdgeLayers = Rc<Cell<Option<EdgeLayers>>>;
 
-/// The dashed lines come over the faces without a depth test. The visible lines come after them.
+/// The dashed lines come over the faces without a depth test. The visible lines come after them,
+/// and then the sketch grid without a depth test. The sketch curves are in the topmost layer.
 #[derive(Clone, Copy)]
 pub(crate) struct EdgeLayers {
     dashed: Graphic3dZLayerId,
     visible: Graphic3dZLayerId,
+    grid: Graphic3dZLayerId,
 }
 
 impl SolidLook {
@@ -170,13 +172,22 @@ impl RenderView {
         Ok([VISIBLE_ON_FACES, HIDDEN_ON_FACES])
     }
 
+    pub(super) fn grid_layer(&mut self) -> Result<Graphic3dZLayerId, String> {
+        self.edge_layers().map(|layers| layers.grid)
+    }
+
     fn edge_layers(&mut self) -> Result<EdgeLayers, String> {
         if let Some(layers) = self.solid.layers.get() {
             return Ok(layers);
         }
         let dashed = add_layer(&self.viewer, GRAPHIC3D_ZLAYER_ID_DEFAULT, false)?;
         let visible = add_layer(&self.viewer, dashed, true)?;
-        let layers = EdgeLayers { dashed, visible };
+        let grid = add_layer(&self.viewer, visible, false)?;
+        let layers = EdgeLayers {
+            dashed,
+            visible,
+            grid,
+        };
         self.solid.layers.set(Some(layers));
         Ok(layers)
     }
@@ -194,7 +205,7 @@ fn add_layer(
     let added = viewer.insert_layer_after(&settings, after);
     added
         .map_err(|cause| cause.to_string())?
-        .ok_or_else(|| format!("edge layer after layer {after}: expected a free layer in the view"))
+        .ok_or_else(|| format!("line layer after layer {after}: expected a free layer in the view"))
 }
 
 fn linear(srgb: [f64; 3]) -> Result<[f64; 3], String> {

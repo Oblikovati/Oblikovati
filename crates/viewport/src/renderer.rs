@@ -18,6 +18,7 @@ mod lighting;
 #[path = "renderer/navigation.rs"]
 mod navigation;
 mod sketch_display;
+mod sketch_grid;
 mod sketch_hover;
 mod sketch_marker;
 mod sketch_palette;

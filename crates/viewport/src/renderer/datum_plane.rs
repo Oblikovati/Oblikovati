@@ -16,6 +16,8 @@ pub(super) struct DatumOverlay {
     axes_source: Vec<ViewportDatumAxis>,
     structures: Vec<SketchStructure>,
     axis_structures: Vec<SketchStructure>,
+    /// It does not count as a datum for Fit and Home.
+    pub(super) grid: super::sketch_grid::SketchGridOverlay,
 }
 
 impl RenderView {
@@ -55,6 +57,7 @@ impl DatumOverlay {
         self.axis_structures.clear();
         self.source.clear();
         self.axes_source.clear();
+        self.grid.clear();
     }
 }
 

@@ -42,7 +42,6 @@ mod context_owner;
 mod dockable_lifecycle;
 mod dockable_window;
 mod document_tabs;
-pub use sketch::axes::GuiSketchGrid;
 mod engine;
 mod files;
 mod frame_keys;

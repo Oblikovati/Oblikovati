@@ -26,6 +26,12 @@ impl Viewport {
         self.update_overlay(|render| render.client_graphics(graphics))
     }
 
+    /// Replace the grid and the axes of the edited sketch; example: `view.set_sketch_grid(grid)?`.
+    /// An empty grid removes it.
+    pub fn set_sketch_grid(&mut self, grid: Vec<crate::ViewportGridLines>) -> Result<bool, String> {
+        self.update_overlay(|render| render.sketch_grid(grid))
+    }
+
     /// Replace the points of the laser scans; example: `view.set_point_cloud(&points)?`.
     pub fn set_point_cloud(
         &mut self,
