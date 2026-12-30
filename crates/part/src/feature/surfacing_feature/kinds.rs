@@ -96,6 +96,19 @@ impl SquareBoundaryOptions {
             && self.side_curve_refs.is_empty()
     }
 
+    /// Bind the references of the boundary to the identities in `snapshot`.
+    pub(super) fn bind_ids(&mut self, snapshot: &crate::history::DocumentSnapshot) {
+        let masters = self.constraints.iter_mut();
+        let masters = masters.filter_map(|side| side.master_ref.as_mut());
+        let sides = self
+            .side_curve_refs
+            .iter_mut()
+            .map(|side| &mut side.curve_ref);
+        for reference in masters.chain(&mut self.guide_rail_refs).chain(sides) {
+            reference.bind_ids(snapshot);
+        }
+    }
+
     /// Return `true` when adjacent-surface continuity constraints or guide rails require
     /// constrained Coons evaluation rather than standalone square evaluation.
     pub(crate) fn has_eval_constraints(&self) -> bool {
@@ -177,6 +190,15 @@ pub enum CurveEditRecipe {
     /// An arc that is tangent to two curves.
     Fillet {
         radius: f64,
+        /// The feature also replaces both curves with their parts up to the arc.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        trim: bool,
+        /// The section is a conic with this factor on its weight; no factor gives a circular arc.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        form_factor: Option<f64>,
+        /// The normal that the plane of both curves must have; none takes the plane as it is.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plane_normal: Option<[f64; 3]>,
     },
     /// A curve on a surface; no direction projects along the normals of the surface.
     Project {

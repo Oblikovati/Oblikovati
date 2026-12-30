@@ -3,8 +3,8 @@
 //! first-class `Surfacing` part features (#4251, #4258, #4261).
 
 use super::{
-    CurveEditRecipe, MeshFeatureOptions, SquareBoundaryOptions, SurfacingEvalOptions,
-    SurfacingInputRefs, SurfacingOperation,
+    CurveEditRecipe, DetachRecipe, MeshFeatureOptions, OutputRole, SideOutput,
+    SquareBoundaryOptions, SurfacingEvalOptions, SurfacingInputRefs, SurfacingOperation,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -29,6 +29,9 @@ pub struct SurfacingFeatureRecipe {
     /// The source of an edit stays in the part, and the result is a new body.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub keeps_source: bool,
+    /// The feature divides its source here, and makes a body from each piece.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detach: Option<DetachRecipe>,
 }
 
 /// Validated owned definition of a first-class `Surfacing` feature in part history.
@@ -49,9 +52,31 @@ pub struct ResolvedSurfacingFeature {
     pub operation: SurfacingOperation,
     pub mesh_options: Option<MeshFeatureOptions>,
     pub boundary_options: Option<SquareBoundaryOptions>,
+    /// The additional bodies of the feature.
+    pub sides: Vec<SideOutput>,
+    /// What this body is, when it is an additional body of its feature.
+    pub role: Option<OutputRole>,
 }
 
 impl ResolvedSurfacingFeature {
+    /// Take the additional bodies out, each as an input for the evaluation of one body.
+    pub(crate) fn take_sides(&mut self) -> Vec<(OutputRole, Self)> {
+        let input = |side: SideOutput| {
+            let alone = Self {
+                operation: side.operation,
+                mesh_options: None,
+                boundary_options: None,
+                sides: Vec::new(),
+                role: Some(side.role),
+            };
+            (side.role, alone)
+        };
+        std::mem::take(&mut self.sides)
+            .into_iter()
+            .map(input)
+            .collect()
+    }
+
     /// Bundle the persisted evaluation options on this resolved feature.
     ///
     /// # Example
@@ -165,6 +190,7 @@ impl SurfacingFeatureDefinition {
             boundary_options: eval_options.boundary_options.filter(|b| !b.is_empty()),
             tool: String::new(),
             keeps_source: false,
+            detach: None,
         }
     }
 
@@ -337,7 +363,8 @@ impl SurfacingFeatureDefinition {
         &self.recipe.input_refs
     }
 
-    /// Resolve this definition for deterministic kernel evaluation.
+    /// Resolve this definition for deterministic kernel evaluation. The result has only the first
+    /// body: the additional bodies need the current sources.
     ///
     /// # Example
     /// ```ignore
@@ -349,6 +376,8 @@ impl SurfacingFeatureDefinition {
             operation: self.recipe.operation.clone(),
             mesh_options: self.recipe.mesh_options,
             boundary_options: self.recipe.boundary_options.clone(),
+            sides: Vec::new(),
+            role: None,
         }
     }
 }

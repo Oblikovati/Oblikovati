@@ -139,6 +139,26 @@ pub(crate) fn edge_nurbs(
     nurbs_from_bspline_curve(edge.curve.bspline.as_ref()?).ok()
 }
 
+impl SurfacingGeometryRef {
+    /// Whether the key of this reference is a key of `solid`, or of an edge or a face of it.
+    pub(crate) fn names_body(
+        &self,
+        solid: &NamedSolid,
+        (history, document): (&DocumentEditHistory, DocumentGuid),
+    ) -> bool {
+        let (Self::ModelEdge { reference_key, .. } | Self::SurfaceBody { reference_key, .. }) =
+            self
+        else {
+            return false;
+        };
+        let Some(key) = reference_key.as_deref().filter(|key| !key.is_empty()) else {
+            return false;
+        };
+        let found = solid.resolve_any_shape_by_wire_key(history, document, key);
+        found.is_ok()
+    }
+}
+
 fn nurbs_from_bspline_curve(spline: &BsplineCurveModel) -> Result<NurbsCurve3D, String> {
     let degree = usize::try_from(spline.degree)
         .map_err(|_| format!("curve degree {}: expected zero or more", spline.degree))?;

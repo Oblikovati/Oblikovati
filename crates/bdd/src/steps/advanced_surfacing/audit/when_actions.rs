@@ -12,9 +12,8 @@ use super::super::{
     shared::ensure_part_doc,
 };
 use super::actions::{
-    add_untrimmed_curve_fillet, create_surface_blend_curve_deg5, delete_round_feature,
-    edit_align_p2_to_g0, open_audit_properties_panel, rebuild_blend_deg5_to_deg7_3spans,
-    snap_free_curve_to_ref_g0,
+    create_surface_blend_curve_deg5, delete_round_feature, edit_align_p2_to_g0,
+    open_audit_properties_panel, rebuild_blend_deg5_to_deg7_3spans, snap_free_curve_to_ref_g0,
 };
 use super::collections::{create_exclusive_roof_from_surface, rename_panel_to_panel_lh};
 use super::curve_checks::arc_points;
@@ -60,7 +59,6 @@ fn when_audit_group_1(world: &mut BddWorld) {
     I choose Edit Feature, set Create Caps to Off and accept|\
     I choose Edit Feature, set Crown Mode to Absolute with Crown Value 3 mm and then set Crown Mode back to Proportional|\
     I choose Edit Feature, set Seam Depth to 2 mm and accept|\
-    I choose Edit Feature, set Trim Type to Off and accept|\
     I choose Edit Feature, turn Bridge Curve off and accept|\
     I choose the vector option View|\
     I choose the vector option X|\
@@ -82,7 +80,6 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     I combine them without changing an option|\
     I conform the badge onto the mesh|\
     I continue with Next and create a region of four edges|\
-    I create a curve fillet between them with Trim Type Off|\
     I create a line from 0 0 0 to 20 0 0|\
     I create a linear array with Number 5 on Axis 1 and Number 5 on Axis 2|\
     I create a tube flange on the curve with Create Flange on|\
@@ -109,10 +106,6 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     if step.value == "I create an arc with a sweep of 200 degrees" {
         let through = arc_points(1.5, 200.0, 3);
         create_keypoint_arc(world, "AuditKpArc200", [through[0], through[1], through[2]]);
-        return;
-    }
-    if step.value == "I create a curve fillet between them with Trim Type Off" {
-        add_untrimmed_curve_fillet(world);
         return;
     }
     if step.value == "I create an exclusive selection set named \"roof\" from that surface" {

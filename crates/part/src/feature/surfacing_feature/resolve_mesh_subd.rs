@@ -10,8 +10,9 @@ use super::eval_mesh_edit::edited_mesh;
 use super::freeform_grid::grid_cage;
 use super::freeform_promote::freeform_to_subd_cage;
 use super::inputs::{SurfacingGeometryRef, resolve_surface_body_ref_before};
-use super::inputs_resolve::{feature_prefix_slice, follow_surfacing_chain};
+use super::inputs_resolve::feature_prefix_slice;
 use super::kinds::CurveEditRecipe;
+use super::replacement_chain::follow_surfacing_chain;
 use super::resolve::ResolveCtx;
 use crate::feature::{FeatureId, work_geometry::WorkGeometryDefinition};
 use crate::history::DocumentSnapshot;
@@ -171,8 +172,8 @@ fn find_upstream_mesh(
     let root = locate_upstream_feature(snapshot, r, before)?.id();
     let features = feature_prefix_slice(snapshot, before);
     let start = features.iter().position(|feature| feature.id() == root)?;
-    let (rec, def) = follow_surfacing_chain(features, start)?;
-    mesh_from_surfacing(snapshot, rec.id(), def)
+    let end = follow_surfacing_chain(features, start, None)?;
+    mesh_from_surfacing(snapshot, end.record.id(), end.definition)
 }
 
 fn find_upstream_subd_cage(

@@ -154,7 +154,7 @@ fn snap_or_project_endpoint(
 }
 
 /// Transform every U-column (`in_u == true`) or V-row (`in_u == false`) curve with `op`.
-fn transform_surface_curves<F>(
+pub(super) fn transform_surface_curves<F>(
     patch: &NurbsSurfacePatch,
     in_u: bool,
     new_u_deg: usize,

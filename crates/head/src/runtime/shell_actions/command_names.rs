@@ -128,12 +128,6 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Offset",
     ),
     (
-        "Surface.CurveFillet",
-        "Surface.EditCurve",
-        "operation",
-        "Fillet",
-    ),
-    (
         "Surface.ProjectCos",
         "Surface.EditCurve",
         "operation",

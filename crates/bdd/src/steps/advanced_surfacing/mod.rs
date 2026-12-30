@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Advanced Surfacing Cucumber step modules covering all 18 `advanced_surfacing*` suites (#4304).
 
+mod accept_buttons;
 pub(crate) mod assertions;
 mod audit;
 mod captured_panel;

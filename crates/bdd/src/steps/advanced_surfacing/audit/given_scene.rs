@@ -205,7 +205,6 @@ fn given_audit_group_25(world: &mut BddWorld) {
     an accepted alignment at Continuity G1 with Lock Position Row on, Blending on with 2 rows, Partial from 0\\.25 to 0\\.75 and a tangent-length manipulator dragged to 2\\.0 at the start of the edge|\
     an accepted alignment of P2 to P1 at Continuity G2|\
     an accepted bridge fillet with Bridge Curve on|\
-    an accepted curve fillet between two intersecting lines that trimmed both lines|\
     an accepted curve fillet built in one of the four quadrants of two crossing lines|\
     an accepted freeform curve blend whose side 1 is attached at the middle of a curve|\
     an accepted freeform curve blend with Side 1 Continuity G2 Curvature, Side 2 Alignment Perpendicular, Flip 2 applied, Planar on and Lock Shape Controls off\

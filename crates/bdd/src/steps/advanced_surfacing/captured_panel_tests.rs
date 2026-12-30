@@ -173,10 +173,25 @@ fn a_pair_of_controls_and_a_list_of_buttons_are_read_one_by_one() {
 fn the_words_of_the_apply_button_are_one_button() {
     let read = read_line("- Actions: OK, Apply and create new, Unpick (greyed) and Reset");
     let expected = [
-        button("OK", true),
-        button("Apply", true),
+        Captured::Accept("OK".into()),
+        Captured::Accept("Apply".into()),
         button("Unpick", false),
         button("Reset", true),
     ];
     assert_eq!(read, expected);
+}
+
+/// The check demanded an enabled OK while the panel had no selection (#4405).
+#[test]
+fn ok_follows_the_required_selection() {
+    let ok = control("OK");
+    let mut shown = [node("OK", "", false), node("Curves", "0 (min 1)", false)];
+    assert!(fixed_difference(&shown, &ok).is_some());
+    shown[0].enabled = false;
+    assert_eq!(fixed_difference(&shown, &ok), None);
+    shown[1].value = "1 (min 1)".into();
+    assert!(fixed_difference(&shown, &ok).is_some());
+    shown[0].enabled = true;
+    assert_eq!(fixed_difference(&shown, &ok), None);
+    assert_eq!(control("OK (greyed)"), button("OK", false));
 }

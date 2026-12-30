@@ -258,13 +258,6 @@ pub(super) const FILLET_LINE_B: [[f64; 3]; 4] = [
     [10.0, 10.0, 0.0],
 ];
 
-#[given("two intersecting lines are present")]
-#[given("Section Type G1 Circular and radius 5 mm")]
-fn given_two_intersecting_lines(world: &mut BddWorld) {
-    create_cv_curve(world, "LineA", &FILLET_LINE_A);
-    create_cv_curve(world, "LineB", &FILLET_LINE_B);
-}
-
 fn feature_id_by_name(world: &BddWorld, name: &str) -> u64 {
     list_model_features(world)
         .iter()
@@ -287,34 +280,6 @@ fn add_blend_curve(world: &mut BddWorld, id_a: u64, id_b: u64, continuity: &str)
         }),
         "BlendCurve1",
     );
-}
-
-#[when("I create a curve fillet of radius 5 mm between them with trimming on")]
-#[when("I fillet two intersecting lines")]
-fn when_create_curve_fillet_5mm_trimmed(world: &mut BddWorld) {
-    let (id_a, id_b) = (
-        feature_id_by_name(world, "LineA"),
-        feature_id_by_name(world, "LineB"),
-    );
-    add_named_feature(
-        world,
-        "editCurve",
-        json!({
-            "curve": { "featureId": id_a },
-            "second": { "featureId": id_b },
-            "operation": "fillet",
-            "radius": "5 mm"
-        }),
-        "CurveFillet1",
-    );
-}
-
-#[then("a circular arc of radius 5 mm tangent to both lines is created")]
-#[then("the lines are trimmed to the arc's end points")]
-#[then("the fillet is a circular arc of radius 5 mm")]
-fn then_circular_arc_5mm_tangent_both(world: &mut BddWorld) {
-    assert_feature_healthy(world, "CurveFillet1");
-    assert_min_features(world, 3);
 }
 
 #[given("Blend Curve Create is active")]

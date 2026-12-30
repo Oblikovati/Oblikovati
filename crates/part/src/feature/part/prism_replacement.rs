@@ -147,26 +147,6 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         feature: FeatureId,
         results: Vec<NamedSolid>,
     ) -> Result<(), EvalFail> {
-        let slots = allocate_split_slots(feature, results.len())?;
-        let slot_set = slots.iter().copied().collect();
-        self.body_lineage
-            .replace_with_outputs(slot, feature, slot_set)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.extend(slots.into_iter().zip(results));
-        Ok(())
+        self.commit_replaced_grouped_bodies(feature, &[slot], vec![results])
     }
-}
-
-fn allocate_split_slots(feature: FeatureId, count: usize) -> Result<Vec<BodySlot>, EvalFail> {
-    (0..count)
-        .map(|index| {
-            let output = u32::try_from(index).map_err(|_| {
-                PartFeatureFailure::BodyReference(format!(
-                    "split output index {index}: expected u32 slot index"
-                ))
-            })?;
-            Ok(BodySlot { feature, output })
-        })
-        .collect()
 }

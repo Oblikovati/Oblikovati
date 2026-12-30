@@ -105,6 +105,14 @@ impl SurfacingGeometryRef {
         }
     }
 
+    /// Return the name of the feature that has the referenced body.
+    pub(crate) fn body_feature_name(&self) -> Option<&str> {
+        match self {
+            Self::SurfaceBody { feature, .. } | Self::ModelEdge { feature, .. } => Some(feature),
+            Self::SketchCurve { .. } | Self::WorkPlane { .. } => None,
+        }
+    }
+
     /// Return the bound `FeatureId`, if any.
     pub fn bound_feature_id(&self) -> Option<FeatureId> {
         match self {
@@ -176,6 +184,12 @@ pub struct SurfacingInputRefs {
 }
 
 impl SurfacingInputRefs {
+    /// True when the feature reads a curve, a body, or a face.
+    pub(super) fn has_geometry(&self) -> bool {
+        let lists = [&self.sketch_curve_refs, &self.body_refs, &self.face_refs];
+        lists.iter().any(|list| !list.is_empty())
+    }
+
     /// Return `true` when no document geometry or parameter references are attached.
     pub fn is_empty(&self) -> bool {
         self.sketch_curve_refs.is_empty()

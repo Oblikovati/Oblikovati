@@ -5,11 +5,13 @@
 mod base_panels;
 mod between_panels;
 pub(crate) mod curve_edit;
+pub(crate) mod curve_fillet;
 mod curve_input;
 mod curve_panels;
 pub(crate) mod curve_surface;
 mod curves;
 mod cut_panels;
+pub(crate) mod detach;
 mod edits;
 #[cfg(test)]
 mod edits_boundary_tests;
@@ -31,6 +33,8 @@ mod primary;
 mod primary_panels;
 mod primary_values;
 mod refine_panels;
+#[cfg(test)]
+mod several_bodies_tests;
 mod shape_panels;
 mod sketch_loop;
 mod source_args;
@@ -150,7 +154,7 @@ pub(crate) fn surfacing_kind_from_def(def: &PartFeatureDefinition) -> Option<Par
 }
 
 fn surface_tool_kind(tool: &str, operation: &SurfacingOperation) -> PartFeatureKind {
-    // Edit Curve made flat curves before Curve Planarize had its own panel (#4405).
+    // Edit Curve made flat curves and rounds before they had their own panels (#4405).
     if tool == curve_edit::KIND_EDIT_CURVE {
         return edited_curve_kind(operation);
     }
@@ -166,6 +170,8 @@ fn tool_kind(tool: &str) -> Option<PartFeatureKind> {
         (curve_surface::KIND_REVOLVE, Kind::RevolvedSurface),
         (surface_primitive::KIND_PRIMITIVE, Kind::SurfacePrimitive),
         (planarize::KIND_PLANARIZE, Kind::PlanarizeCurve),
+        (curve_fillet::KIND_CURVE_FILLET, Kind::CurveFillet),
+        (detach::KIND_DETACH, Kind::Detach),
         (subdiv_revolve::KIND_SUBDIV_REVOLVE, Kind::SubdivRevolve),
         (keypoint_curve::KIND_KEYPOINT_CURVE, Kind::KeypointCurve),
         (freeform_face::KIND_FACE, Kind::FreeformFace),
@@ -183,6 +189,10 @@ fn edited_curve_kind(op: &SurfacingOperation) -> PartFeatureKind {
             kind: SurfacingCurveKind::PlanarizeCurve,
             ..
         } => PartFeatureKind::PlanarizeCurve,
+        SurfacingOperation::Curve3D {
+            kind: SurfacingCurveKind::CurveFillet,
+            ..
+        } => PartFeatureKind::CurveFillet,
         _ => PartFeatureKind::EditCurve,
     }
 }

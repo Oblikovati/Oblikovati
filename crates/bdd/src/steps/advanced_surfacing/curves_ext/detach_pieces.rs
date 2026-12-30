@@ -2,15 +2,20 @@
 //! Curves and surfaces that a detach tool must divide into pieces (#4405).
 
 use crate::{
-    steps::advanced_surfacing::{
-        assertions::live_bodies,
-        domain_checks::{create_keypoint_circle, create_keypoint_line},
-        geometry_probe::{Point3, SAME_POINT_CM, distance, edge_samples},
-        shared::{list_model_features, start_named_tool},
+    steps::{
+        advanced_surfacing::{
+            assertions::live_bodies,
+            domain_checks::{create_keypoint_circle, create_keypoint_line},
+            geometry_probe::{Point3, SAME_POINT_CM, distance, edge_samples},
+            shared::{add_named_feature, list_model_features, start_named_tool},
+            tool_picks::{accept, begin, made, pick_edge_near, pick_face_near},
+        },
+        expect,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use serde_json::json;
 
 type Line = [Point3; 2];
 
@@ -102,15 +107,69 @@ fn then_four_line_segments_exist(world: &mut BddWorld) {
     assert_split_at_crossings(world, &MIDPOINT_LINES);
 }
 
+const CIRCLE: &str = "ClosedCircle";
+const RADIUS_CM: f64 = 2.0;
+/// Where the circle starts, and the place at the middle of its parameter range.
+const START: Point3 = [0.0, -RADIUS_CM, 0.0];
+const MIDDLE: Point3 = [0.0, RADIUS_CM, 0.0];
+const POINTS: usize = 9;
+
 #[given("a closed periodic circle")]
 fn given_closed_circle(world: &mut BddWorld) {
-    create_keypoint_circle(world, "ClosedCircle", "20 mm");
+    create_keypoint_circle(world, CIRCLE, "20 mm");
+    assert_ends_at(&edge_samples(world, CIRCLE, 0, POINTS), START);
+}
+
+#[given("a single untrimmed patch")]
+fn given_untrimmed_patch(world: &mut BddWorld) {
+    let row = |y: f64| [0.0, 5.0, 10.0].map(|x| [x, y, 0.0]);
+    let args = json!({ "uCurves": [row(0.0), row(5.0), row(10.0)] });
+    add_named_feature(world, "networkSurface", args, "Patch");
 }
 
 #[when("I detach it at one parameter")]
+fn when_detach_circle(world: &mut BddWorld) {
+    begin(world, "Detach");
+    pick_edge_near(world, "Curve", [RADIUS_CM, 0.0, 0.0]);
+    accept_in_middle(world);
+}
+
 #[when("I detach it along an interior isoparm at its middle")]
-fn when_detach(world: &mut BddWorld) {
-    start_named_tool(world, "Detach");
+fn when_detach_patch(world: &mut BddWorld) {
+    begin(world, "Detach");
+    pick_face_near(world, "Surface", [5.0, 5.0, 0.0]);
+    accept_in_middle(world);
+}
+
+fn accept_in_middle(world: &mut BddWorld) {
+    expect::field_value(world, "Parameter", "0.5");
+    accept(world);
+}
+
+fn assert_ends_at(points: &[Point3], place: Point3) {
+    let ends = [points[0], points[points.len() - 1]];
+    let is_there = ends
+        .iter()
+        .all(|end| distance(*end, place) <= SAME_POINT_CM);
+    assert!(is_there, "expected both ends at {place:?}, got {ends:?}");
+}
+
+/// The curve goes one time around the same circle, and its two ends are at the place of the
+/// detach. The arcs of the circle meet on the axes, thus each second point is there.
+#[then("one open curve with the same shape results")]
+fn then_one_open_curve(world: &mut BddWorld) {
+    let name = made(world);
+    assert_eq!(live_bodies(world).len(), 1, "the open curve and no source");
+    let points = edge_samples(world, &name, 0, POINTS);
+    assert_ends_at(&points, MIDDLE);
+    for at in &points {
+        let gap = (distance(*at, [0.0; 3]) - RADIUS_CM).abs();
+        assert!(gap <= SAME_POINT_CM, "{name}: {at:?} is {gap} cm off");
+    }
+    let corners = [[-RADIUS_CM, 0.0, 0.0], START, [RADIUS_CM, 0.0, 0.0]];
+    for (at, corner) in points[2..].iter().step_by(2).zip(corners) {
+        assert!(distance(*at, corner) <= SAME_POINT_CM, "{name}: {points:?}");
+    }
 }
 
 #[then("two patches replace the original and meet along the former isoparm")]

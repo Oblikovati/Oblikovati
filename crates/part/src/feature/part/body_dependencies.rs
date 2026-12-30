@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Add ordered body-replacement dependencies to a transient replay program.
 use super::{PartFeatureDefinition, PartFeatureProgramError};
-use crate::feature::{FeatureId, FeatureReadFootprint, FeatureReadKey, FeatureSequence};
+use crate::feature::{
+    FeatureId, FeatureReadFootprint, FeatureReadKey, FeatureSequence,
+    surfacing_feature::SurfacingFeatureDefinition,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 type NamedFeatures<'a> = BTreeMap<&'a str, (FeatureId, &'a PartFeatureDefinition)>;
@@ -73,11 +76,21 @@ fn track_replacement(
     id: FeatureId,
     definition: &PartFeatureDefinition,
 ) {
-    if let PartFeatureDefinition::SketchPrism(prism) = definition {
-        track_prism_replacement(owners, id, prism);
-        return;
+    match definition {
+        PartFeatureDefinition::SketchPrism(prism) => track_prism_replacement(owners, id, prism),
+        PartFeatureDefinition::Surfacing(surface) => {
+            track_surfacing_replacement(owners, names, id, surface);
+        }
+        _ => track_effect(owners, id, replacement_effect(definition, surfacing_ids)),
     }
-    match replacement_effect(definition, names, surfacing_ids) {
+}
+
+fn track_effect(
+    owners: &mut BTreeMap<FeatureId, FeatureId>,
+    id: FeatureId,
+    effect: ReplacementEffect,
+) {
+    match effect {
         ReplacementEffect::None => {}
         ReplacementEffect::NewBody => {
             owners.insert(id, id);
@@ -88,12 +101,11 @@ fn track_replacement(
 
 fn replacement_effect(
     definition: &PartFeatureDefinition,
-    names: &NamedFeatures<'_>,
     surfacing_ids: &BTreeSet<FeatureId>,
 ) -> ReplacementEffect {
     sketch_body_effect(definition)
         .or_else(|| modify_body_effect(definition))
-        .or_else(|| surface_or_pattern_effect(definition, names, surfacing_ids))
+        .or_else(|| surface_or_pattern_effect(definition, surfacing_ids))
         .unwrap_or(ReplacementEffect::None)
 }
 
@@ -154,18 +166,13 @@ fn edit_body_effect(definition: &PartFeatureDefinition) -> Option<ReplacementEff
 
 fn surface_or_pattern_effect(
     definition: &PartFeatureDefinition,
-    names: &NamedFeatures<'_>,
     surfacing_ids: &BTreeSet<FeatureId>,
 ) -> Option<ReplacementEffect> {
-    surface_body_effect(definition, names)
-        .or_else(|| pattern_body_effect(definition, surfacing_ids))
+    surface_body_effect(definition).or_else(|| pattern_body_effect(definition, surfacing_ids))
 }
 
-fn surface_body_effect(
-    definition: &PartFeatureDefinition,
-    names: &NamedFeatures<'_>,
-) -> Option<ReplacementEffect> {
-    new_or_copy_surface_effect(definition).or_else(|| modify_surface_effect(definition, names))
+fn surface_body_effect(definition: &PartFeatureDefinition) -> Option<ReplacementEffect> {
+    new_or_copy_surface_effect(definition).or_else(|| modify_surface_effect(definition))
 }
 
 fn new_or_copy_surface_effect(definition: &PartFeatureDefinition) -> Option<ReplacementEffect> {
@@ -185,10 +192,7 @@ fn new_or_copy_surface_effect(definition: &PartFeatureDefinition) -> Option<Repl
     })
 }
 
-fn modify_surface_effect(
-    definition: &PartFeatureDefinition,
-    names: &NamedFeatures<'_>,
-) -> Option<ReplacementEffect> {
+fn modify_surface_effect(definition: &PartFeatureDefinition) -> Option<ReplacementEffect> {
     use PartFeatureDefinition as D;
     use ReplacementEffect as E;
     Some(match definition {
@@ -197,11 +201,6 @@ fn modify_surface_effect(
         D::Sculpt(s) => s.target_solid_source().map_or(E::NewBody, E::Replace),
         D::SurfaceTrim(t) => E::Replace(t.body_source()),
         D::ExtendSurface(e) => E::Replace(e.body_source()),
-        D::Surfacing(d) => d
-            .in_place_target_feature_name()
-            .and_then(|n| names.get(n))
-            .filter(|(_, target)| d.can_replace(target))
-            .map_or(E::NewBody, |(target, _)| E::Replace(*target)),
         _ => return None,
     })
 }
@@ -246,6 +245,26 @@ fn mirror_features_effect(
         ReplacementEffect::NewBody
     } else {
         ReplacementEffect::Replace(sources[0])
+    }
+}
+
+/// A surfacing feature can replace several bodies, and it can also make new ones.
+fn track_surfacing_replacement(
+    owners: &mut BTreeMap<FeatureId, FeatureId>,
+    names: &NamedFeatures<'_>,
+    id: FeatureId,
+    surface: &SurfacingFeatureDefinition,
+) {
+    let sources = surface.replacements();
+    let sources = sources.filter_map(|(_, source)| names.get(source.body_feature_name()?));
+    let mut replaced = sources
+        .filter(|(_, target)| surface.can_replace(target))
+        .peekable();
+    if replaced.peek().is_none() {
+        owners.insert(id, id);
+    }
+    for (source, _) in replaced {
+        reassign_owner(owners, *source, id);
     }
 }
 
