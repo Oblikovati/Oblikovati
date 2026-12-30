@@ -38,7 +38,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Vec::new();
         }
         let mut rows = vec![GuiViewportMenuRow {
-            enabled: self.selection_can_be_deleted(),
+            enabled: self.selection_can_be_deleted() && !self.only_joints_are_selected(),
             ..row("Delete", GuiShellAction::DeleteSketchSelection)
         }];
         // A relation has no geometry to copy.
@@ -116,6 +116,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             rows.push(row("Setup Curvature Display", open));
         }
         rows
+    }
+
+    /// Only Coincident relations are selected. The menu of their point or curve has the row "Delete
+    /// Coincident Constraint" for them, thus Delete is gray (#4430).
+    fn only_joints_are_selected(&self) -> bool {
+        let chosen = self.workspace.selected_sketch_constraints();
+        let joints = self.coincident_relation_places();
+        let is_joint = |id: &u64| joints.iter().any(|(joint, _)| joint == id);
+        let has_geometry = !self.workspace.selected_sketch_entities().is_empty();
+        !has_geometry && !chosen.is_empty() && chosen.iter().all(is_joint)
     }
 
     /// Coincident relations (`text == "C"`) attached to the selected points or curves.

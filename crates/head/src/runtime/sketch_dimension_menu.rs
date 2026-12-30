@@ -86,6 +86,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         found
     }
 
+    /// The dimension with a leader at `position`. A dimension with extension lines has no leader.
+    pub(super) fn leader_at(&self, position: [i32; 2]) -> Option<u64> {
+        let lines = self.leader_lines().into_iter();
+        let mut near = lines.filter(|(_, line)| is_near(*line, position));
+        near.next().map(|(dimension, _)| dimension)
+    }
+
     pub(super) fn dimension_tool_is_active(&self) -> bool {
         self.active_sketch_tool().as_deref() == Some(SKETCH_DIMENSION)
     }

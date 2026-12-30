@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A view at right angles to the open sketch, as a user has after "Edit Sketch" (#4430).
 
-use super::super::shared_asserts::active_sketch_entities;
+use super::super::{
+    assertions::sketch_dimensions, shared::active_sketch_index,
+    shared_asserts::active_sketch_entities,
+};
 use crate::world::BddWorld;
 pub(crate) use oblikovati_bdd_core::steps::sketch::pick::framing::{
     SKETCH_PIXELS, extent, look_at, look_at_area, look_at_sketch,
@@ -16,6 +19,11 @@ const MENU_ROOM: f64 = 0.4;
 const BESIDE_PIXELS: f64 = 620.0;
 /// The part of the usual size for a look at a line below a menu.
 const MENU_ZOOM: f64 = 0.8;
+/// The zoom and the room for a menu on a free place.
+const FAR_ZOOM: f64 = 1.2;
+const FAR_ROOM: f64 = 0.33;
+/// The zoom and the room for a sketch with a dimension, whose text is above the curves.
+const WITH_DIMENSION: [f64; 2] = [MENU_ZOOM, 0.2];
 
 /// Look at the open sketch with its geometry in the upper part of the view. The menu of a click then
 /// opens below the item, and does not cover it.
@@ -25,8 +33,25 @@ const MENU_ZOOM: f64 = 0.8;
 pub(in crate::steps::sketch) fn look_above_menu(world: &BddWorld) {
     if let Some(([x, y], size)) = extent(&active_sketch_entities(world)) {
         // The menu is wider than the sketch in the usual view.
-        let size = size * MENU_ZOOM;
-        look_at(world, ([x, y - size * MENU_ROOM], size));
+        let dimensions = sketch_dimensions(world, active_sketch_index(world));
+        let [zoom, room] = match dimensions.is_empty() {
+            true => [MENU_ZOOM, MENU_ROOM],
+            false => WITH_DIMENSION,
+        };
+        let size = size * zoom;
+        look_at(world, ([x, y - size * room], size));
+    }
+}
+
+/// Look at the open sketch from farther away, with its geometry in the upper part of the view. The
+/// menu of a click below the sketch then covers none of it.
+///
+/// # Example
+/// `pick::look_far_above_menu(world)`
+pub(in crate::steps::sketch) fn look_far_above_menu(world: &BddWorld) {
+    if let Some(([x, y], size)) = extent(&active_sketch_entities(world)) {
+        let size = size * FAR_ZOOM;
+        look_at(world, ([x, y - size * FAR_ROOM], size));
     }
 }
 

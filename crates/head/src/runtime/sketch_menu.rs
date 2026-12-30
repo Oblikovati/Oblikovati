@@ -62,9 +62,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some(mark) => self.select_mark_for_menu(mark.constraint),
             // A view that is parallel to the sketch has no position, but the menu can open.
             None => {
-                if let Ok((point, radius)) = self.sketch_position(position) {
-                    self.workspace.select_sketch_entity_for_menu(point, radius);
-                    self.note_menu_pick(position, point, radius);
+                if let Ok(place) = self.sketch_position(position) {
+                    self.select_place_for_menu(position, place);
                 }
             }
         }
@@ -73,19 +72,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.viewport_menu.show(menu, relation);
     }
 
-    fn relation_of_menu(&self, mark: Option<oblikovati_gui::GuiSketchMark>) -> Option<u64> {
-        let mark = mark.or_else(|| self.only_selected_mark());
-        mark.filter(|m| !m.dimension).map(|m| m.constraint)
+    /// The items at a right click. On a free place a dimension takes it with its lines, as for a
+    /// left click (#4430).
+    fn select_place_for_menu(&mut self, position: [i32; 2], (point, radius): ([f64; 2], f64)) {
+        let is_free = self.workspace.sketch_entity_near(point, radius).is_none();
+        let line = self.dimensions_with_line_at(position).first().copied();
+        if let Some(dimension) = line.filter(|_| is_free) {
+            self.select_mark_for_menu(dimension);
+            return self.note_sketch_pick(position, &[]);
+        }
+        self.workspace.select_sketch_entity_for_menu(point, radius);
+        self.note_menu_pick(position, point, radius);
     }
 
-    /// On a free place the menu is for the mark that is already selected (#4430).
-    fn only_selected_mark(&self) -> Option<oblikovati_gui::GuiSketchMark> {
+    fn relation_of_menu(&self, mark: Option<oblikovati_gui::GuiSketchMark>) -> Option<u64> {
+        match mark {
+            Some(mark) => (!mark.dimension).then_some(mark.constraint),
+            None => self.only_selected_relation(),
+        }
+    }
+
+    /// On a free place the menu is for the relation that is already selected. The user can select a
+    /// relation whose mark is hidden in the list of the candidates (#4430).
+    fn only_selected_relation(&self) -> Option<u64> {
         let selected = self.workspace.selected_sketch_constraints();
         let [only] = selected[..] else {
             return None;
         };
-        let mut shown = self.frame.marks.shown.iter();
-        shown.find(|mark| mark.constraint == only).copied()
+        self.is_open_sketch_relation(only).then_some(only)
     }
 
     fn select_mark_for_menu(&mut self, constraint: u64) {

@@ -126,6 +126,9 @@ fn search_shows_disabled_2d_construction(world: &mut BddWorld) {
 #[then("the spline and control polygon remain in place")]
 #[then("the geometry remains in place")]
 fn active_3d_sketch_unchanged(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return crate::steps::sketch::pick::planar::geometry_is_unchanged(world);
+    }
     let sid = active_sketch3d_index(world);
     let info = world
         .client()

@@ -34,8 +34,7 @@ fn escape_and_click_empty(world: &mut BddWorld) {
 #[given("the user creates a separate Two Point Rectangle in-session and exits the command")]
 #[given("the user creates a separate Two Point Rectangle and exits the command")]
 fn create_separate_rect_exit(world: &mut BddWorld) {
-    pick::seed_rectangle(world);
-    trace::note_start(world);
+    pick::draw_rectangle(world);
 }
 
 #[given("that rectangle is visible and no command is active")]

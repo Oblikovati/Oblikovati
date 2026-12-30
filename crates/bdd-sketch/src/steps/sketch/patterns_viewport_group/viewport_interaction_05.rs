@@ -63,7 +63,9 @@ fn dim_and_rect_in_place(world: &mut BddWorld) {
 
 #[when("the user right-clicks the dimension text")]
 fn right_click_dim_text(world: &mut BddWorld) {
-    view::right_click(world, Target::DimensionText);
+    // The dimension line is then longer than the menu, which opens on its text.
+    pick::look_beside_menu(world, pick::DRAWN_TOP);
+    pick::right_click(world, Target::DimensionText);
 }
 
 #[when("the user right-clicks the rectangle's right edge away from its endpoints")]
