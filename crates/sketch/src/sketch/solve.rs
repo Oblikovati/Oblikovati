@@ -290,9 +290,10 @@ impl Sketch2D {
         prepared: grounded::GroundedSketch,
         anchors: &[SketchPoint2D],
         mut candidate: Sketch2D,
-        numerical: NonlinearResult,
+        mut numerical: NonlinearResult,
     ) -> Result<SketchSolveOutcome, SketchError> {
         candidate.refresh_pattern_spacing(parameters);
+        numerical.structure = candidate.with_equation_curve_freedom(numerical.structure);
         let operands = residual_operands(self, &prepared, &numerical.values, anchors)?;
         let equations = prepared.equation_evidence(self);
         let deps = prepared.parameter_dependencies;
@@ -336,7 +337,8 @@ impl Sketch2D {
         let prepared = grounded::prepare(self, parameters, anchors)?;
         let evaluation = evaluate_residuals(&prepared.values, &prepared.blocks())
             .map_err(|cause| source_failure(&prepared.origins, cause.into()))?;
-        Ok(analyze_structure(&evaluation, rank_tolerance).map_err(SolveError::from)?)
+        let structure = analyze_structure(&evaluation, rank_tolerance).map_err(SolveError::from)?;
+        Ok(self.with_equation_curve_freedom(structure))
     }
 }
 
