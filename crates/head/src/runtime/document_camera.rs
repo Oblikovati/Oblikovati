@@ -64,7 +64,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.sketches.show(None);
         self.frame.annotations.clear();
         self.frame.browser_rows.clear();
-        self.frame.cog_updated = false;
+        self.frame.center_of_gravity = None;
         self.frame.cog_visible = false;
         self.frame.window_title = "Oblikovati".into();
         self.frame.scene_dirty = true;

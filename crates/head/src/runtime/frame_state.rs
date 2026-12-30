@@ -127,8 +127,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) analysis: Option<super::relationships::ConflictAnalysis>,
     /// Last active surface diagnostic shading mode remembered across View.Analysis off/on toggles.
     pub(super) last_analysis_mode: Option<String>,
-    /// Whether Center of Gravity has been updated for the active document.
-    pub(super) cog_updated: bool,
+    /// The last center of gravity that the user asked for.
+    pub(super) center_of_gravity: Option<shell_actions::CenterOfGravity>,
     /// Whether the Center of Gravity triad overlay is currently visible.
     pub(super) cog_visible: bool,
     /// Projects loaded at startup so the Projects dialog lists both active and inactive entries.

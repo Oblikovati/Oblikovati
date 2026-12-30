@@ -3,8 +3,19 @@
 
 use super::{WireRequest, requests};
 use crate::runtime::DesktopRuntime;
-use oblikovati_api::wire::{ListSketchesResult, METHOD_SKETCH_LIST};
+use oblikovati_api::wire::{
+    ListSketchesResult, METHOD_ANALYSIS_MASS_PROPERTIES, METHOD_SKETCH_LIST, MassPropertiesArgs,
+    MassPropertiesResult,
+};
+use oblikovati_foundation::DocumentId;
 use oblikovati_workspace::DocumentFiles;
+
+/// The center of gravity of a document, with the revision of the model that it belongs to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::runtime) struct CenterOfGravity {
+    document: (DocumentId, u64),
+    center_cm: [f64; 3],
+}
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Run a command that shows or hides something; `false` when `command` is another command.
@@ -16,7 +27,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Tools.CommandBar" | "View.CommandWindow" => self.toggle_command_window(),
             "View.Analysis" => self.toggle_analysis_visibility()?,
             "View.CenterOfGravity" => self.toggle_center_of_gravity(),
-            "View.CenterOfGravity.Confirm" => self.confirm_center_of_gravity_update(),
+            "View.CenterOfGravity.Confirm" => self.confirm_center_of_gravity_update()?,
             "View.ConstructionSurfaces" => {
                 self.status_message = "Construction Surfaces visibility toggled".into();
             }
@@ -44,7 +55,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.cog_visible {
             self.frame.cog_visible = false;
             self.status_message = "Center of Gravity is hidden".into();
-        } else if !self.frame.cog_updated {
+        } else if !self.center_of_gravity_is_current() {
             self.frame.sheet_notice = Some(oblikovati_gui::GuiSheetNotice {
                 title: "Center of Gravity",
                 text: "The center of gravity is out of date. Update now?".into(),
@@ -57,11 +68,54 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn confirm_center_of_gravity_update(&mut self) {
+    fn confirm_center_of_gravity_update(&mut self) -> Result<(), String> {
         self.frame.sheet_notice = None;
-        self.frame.cog_updated = true;
+        let mass = self.document_mass()?;
+        if mass.mass_g <= 0.0 {
+            let found = mass.mass_g;
+            return Err(format!(
+                "Center of Gravity: expected a solid with mass, got {found} g"
+            ));
+        }
+        let center_mm = [mass.centroid_x_mm, mass.centroid_y_mm, mass.centroid_z_mm];
+        self.frame.center_of_gravity = self.document_stamp().map(|document| CenterOfGravity {
+            document,
+            center_cm: center_mm.map(|cell| cell / 10.0),
+        });
         self.frame.cog_visible = true;
         self.status_message = "Center of Gravity updated and visible".into();
+        Ok(())
+    }
+
+    fn document_mass(&mut self) -> Result<MassPropertiesResult, String> {
+        let args = MassPropertiesArgs {
+            include_assembly: true,
+            ..Default::default()
+        };
+        let request = WireRequest::new(METHOD_ANALYSIS_MASS_PROPERTIES, &args)?;
+        let reply = self.request_reply(&request)?;
+        serde_json::from_slice(&reply)
+            .map_err(|cause| format!("{METHOD_ANALYSIS_MASS_PROPERTIES} reply: {cause}"))
+    }
+
+    /// A change of the model makes the center out of date.
+    fn center_of_gravity_is_current(&self) -> bool {
+        let found = self.frame.center_of_gravity.as_ref();
+        found.map(|it| it.document) == self.document_stamp()
+    }
+
+    fn document_stamp(&self) -> Option<(DocumentId, u64)> {
+        let active = self.workspace.active_document()?;
+        Some((active.id(), active.generation()))
+    }
+
+    /// The updated center of the active document, in centimeters.
+    pub(in crate::runtime) fn shown_center_of_gravity(&self) -> Option<[f64; 3]> {
+        let active = self.workspace.active_document_id()?;
+        let found = self.frame.center_of_gravity.as_ref();
+        found
+            .filter(|it| it.document.0 == active)
+            .map(|it| it.center_cm)
     }
 
     /// Hide all sketches when one is visible, else show all of them, as one undo step.
