@@ -8,7 +8,7 @@ use crate::declarative::view_models::part_views::{GuiModelStateMembers, GuiPartD
 use crate::*;
 
 pub(super) struct Probe {
-    engine: GuiFrameEngine,
+    pub(super) engine: GuiFrameEngine,
     pub(super) request: GuiFrameRequest,
 }
 

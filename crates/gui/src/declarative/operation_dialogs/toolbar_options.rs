@@ -25,9 +25,18 @@ impl ToolbarOptions {
         }
     }
 
+    /// Read the pointer before the toolbar draws. True when the toolbar must show only its values.
+    /// An open menu or list of the toolbar is outside its window, thus it also counts.
+    pub(super) fn follow_pointer(&mut self, ui: &Ui) -> bool {
+        let over = imgui::WindowHoveredFlags::ROOT_AND_CHILD_WINDOWS
+            | imgui::WindowHoveredFlags::ALLOW_WHEN_BLOCKED_BY_ACTIVE_ITEM;
+        self.is_pointed =
+            ui.is_window_hovered_with_flags(over) || crate::widget_abi::any_popup_open(ui);
+        self.alpha() < 1.
+    }
+
     /// Draw the button and its menu inside the toolbar; true when the user chooses Close.
     pub(super) fn draw(&mut self, ui: &Ui) -> bool {
-        self.is_pointed = ui.is_window_hovered();
         if ui.push_button("Options") {
             ui.open_popup(MENU);
         }

@@ -16,6 +16,8 @@ use std::cell::Cell;
 
 const WINDOW: &str = "Precise Input";
 const POSITION: [f32; 2] = [480., 200.];
+/// The space between the window and the panel of the tool.
+const GAP: f32 = 8.;
 const SIZE: [f32; 2] = [330., 190.];
 const FIELD_WIDTH: f32 = 90.;
 const REFERENCES: &str = "##precise-input-references";
@@ -34,6 +36,10 @@ pub(crate) struct PreciseInputUi {
     focus: bool,
     is_shown: bool,
     options: ToolbarOptions,
+    /// The height of the row with the modes, which stays free when Auto Fade hides the row.
+    mode_height: f32,
+    /// The left, top, right, and bottom of the panel of the tool.
+    tool_panel: Option<[f32; 4]>,
 }
 
 impl Default for PreciseInputUi {
@@ -47,6 +53,8 @@ impl Default for PreciseInputUi {
             focus: false,
             is_shown: false,
             options: ToolbarOptions::default(),
+            mode_height: 0.,
+            tool_panel: None,
         }
     }
 }
@@ -73,6 +81,17 @@ impl PreciseInputUi {
 
     pub(crate) fn close(&self) {
         self.wanted.set(false);
+    }
+
+    /// Learn where the panel of the tool is. It can open after this window, thus the window then
+    /// takes its place again.
+    pub(crate) fn keep_beside(&mut self, ui: &Ui, panel: Option<[[f32; 2]; 2]>) {
+        let panel = panel.map(|[[left, top], [right, bottom]]| [left, top, right, bottom]);
+        let is_new = self.tool_panel.is_none() && panel.is_some();
+        self.tool_panel = panel;
+        if is_new && self.is_shown {
+            self.take_place(ui);
+        }
     }
 
     pub(crate) fn draw(
@@ -116,23 +135,39 @@ impl PreciseInputUi {
         icons: &GuiRibbonIcons,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        self.mode_controls(ui, icons);
+        // With Auto Fade only the values stay, at the same place (move-22, #4429).
+        let is_reduced = self.options.follow_pointer(ui);
+        if is_reduced {
+            ui.dummy([0., self.mode_height]);
+        } else {
+            self.mode_controls(ui, icons);
+        }
         self.value_fields(ui, actions);
-        self.triad_controls(ui, actions);
+        if !is_reduced {
+            self.triad_controls(ui, actions);
+        }
     }
 
     fn start(&mut self, ui: &Ui) {
         self.values = Default::default();
         self.focus = true;
+        self.take_place(ui);
+    }
+
+    fn take_place(&self, ui: &Ui) {
         if !self.options.keeps_place {
-            crate::widget_abi::place_next_window(ui, POSITION);
+            let place = place_beside(self.tool_panel, ui.io().display_size[0]);
+            crate::widget_abi::place_next_window(ui, place);
         }
     }
 
     fn mode_controls(&mut self, ui: &Ui, icons: &GuiRibbonIcons) {
-        self.draw_reference_menu(ui, icons);
-        ui.same_line();
-        self.draw_coordinate_mode(ui);
+        ui.group(|| {
+            self.draw_reference_menu(ui, icons);
+            ui.same_line();
+            self.draw_coordinate_mode(ui);
+        });
+        self.mode_height = ui.item_rect_size()[1];
     }
 
     fn draw_reference_menu(&mut self, ui: &Ui, icons: &GuiRibbonIcons) {
@@ -229,6 +264,27 @@ impl PreciseInputUi {
     }
 }
 
+/// The usual place, or the place at the side of a panel that would cover the window.
+fn place_beside(panel: Option<[f32; 4]>, width: f32) -> [f32; 2] {
+    let [x, y] = POSITION;
+    let covers = |[left, top, right, bottom]: &[f32; 4]| {
+        *left < x + SIZE[0] && *right > x && *top < y + SIZE[1] && *bottom > y
+    };
+    let Some([left, _, right, _]) = panel.filter(covers) else {
+        return POSITION;
+    };
+    let after = right + GAP;
+    let before = (left - GAP - SIZE[0]).max(0.);
+    [
+        if after + SIZE[0] <= width {
+            after
+        } else {
+            before
+        },
+        y,
+    ]
+}
+
 /// A screen reader gets a small area beside the center, thus the center takes the clicks.
 const TELL_OFFSET: f32 = 10.;
 
@@ -267,3 +323,7 @@ fn draw_triad(ui: &Ui, request: &GuiFrameRequest) {
     let role = crate::GuiAccessibleRole::StaticText;
     crate::accessibility::record_widget(role, "Coordinate triad", bounds, true, false);
 }
+
+#[cfg(test)]
+#[path = "precise_input_tests.rs"]
+mod tests;

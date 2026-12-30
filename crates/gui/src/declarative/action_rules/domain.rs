@@ -206,6 +206,7 @@ fn is_sketch_input_action(action: &Action) -> bool {
         action,
         Action::OpenInferenceScope
             | Action::OpenPreciseInput
+            | Action::ClosePreciseInput
             | Action::EnterPrecisePoint(_)
             | Action::PreciseTriad(_)
             | Action::SetInferenceScope(_)
