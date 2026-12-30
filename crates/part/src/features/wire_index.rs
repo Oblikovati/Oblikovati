@@ -16,6 +16,20 @@ pub(crate) enum WorkList {
     Points,
 }
 
+impl PartDocument {
+    /// The name of the next work plane, whatever other features exist.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// let part = oblikovati_part::PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert_eq!(part.next_work_plane_name(), "Work Plane1");
+    /// ```
+    pub fn next_work_plane_name(&self) -> String {
+        WorkList::Planes.next_name(self)
+    }
+}
+
 impl WorkList {
     fn kind(self) -> &'static str {
         match self {

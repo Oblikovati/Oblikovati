@@ -69,7 +69,7 @@ fn given_create_symmetry_sol1(world: &mut BddWorld) {
         0.0,
         FACING_SIDE,
         FACING_SIDE,
-        "Work Plane 1",
+        "Work Plane1",
     );
 }
 
@@ -87,7 +87,7 @@ fn given_create_symmetry_sol2(world: &mut BddWorld) {
         0.0,
         FACING_SIDE,
         FACING_SIDE,
-        "Work Plane 1",
+        "Work Plane1",
     );
 }
 
