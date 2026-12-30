@@ -166,11 +166,11 @@ impl SketchToolSlice {
     /// use oblikovati_sketch::{Sketch2D, SketchToolKind, SketchToolSlice};
     /// use std::collections::BTreeMap;
     /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
-    /// let slice = SketchToolSlice::new(SketchToolKind::AutoDimension);
+    /// let slice = SketchToolSlice::new(SketchToolKind::ProjectGeometry);
     /// let (method, _) = slice
     ///     .contract_request(1, &BTreeMap::new(), &Sketch2D::default(), &sheet)
     ///     .unwrap();
-    /// assert_eq!(method, "sketch.autoDimension");
+    /// assert_eq!(method, "sketch.project");
     /// ```
     pub fn contract_request(
         &self,

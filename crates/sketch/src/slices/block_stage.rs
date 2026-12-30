@@ -47,6 +47,14 @@ pub(super) fn set_insertion(recipe: &mut SketchToolRecipe, point: String) {
     switch(recipe, GEOMETRY, true);
 }
 
+/// A second click on a curve leaves it out, because these tools take any number of curves.
+pub(super) fn toggles_picks(kind: SketchToolKind) -> bool {
+    matches!(
+        kind,
+        SketchToolKind::CreateBlock | SketchToolKind::AutoDimension
+    )
+}
+
 /// Take a curve, or leave out one that the user selected before.
 pub(super) fn toggle_geometry(recipe: &mut SketchToolRecipe, picked: &str) {
     let entity = |pick: &str| pick.split('@').next().map(str::to_owned);

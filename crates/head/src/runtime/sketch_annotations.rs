@@ -30,6 +30,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
         };
         self.follow_created_marks();
+        self.refresh_auto_dimension_panel();
+        self.report_missing_label();
+    }
+
+    fn report_missing_label(&mut self) {
         let mut rows = self.frame.annotations.iter();
         let declined = rows.find_map(|row| match row {
             SketchAnnotation::Declined { sketch, cause } => Some((sketch, cause)),

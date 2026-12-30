@@ -11,6 +11,7 @@ mod arc_sweep;
 mod arc_sweep_preserve;
 mod authoring;
 mod auto_dimension;
+mod auto_dimension_rank;
 pub use auto_dimension::{
     AutoDimensionEntry, AutoDimensionOptions, AutoDimensionPlan, plan_auto_dimension,
 };

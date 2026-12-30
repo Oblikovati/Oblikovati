@@ -17,6 +17,7 @@ mod assembly_panels_tests;
 mod assembly_simplify_tests;
 mod assembly_surface_pick_tests;
 mod assembly_work_planes_tests;
+mod auto_dimension_tests;
 mod bill_window_tests;
 mod body_visibility_tests;
 mod camera_tests;
