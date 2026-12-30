@@ -45,6 +45,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.open_measure_menu(position)
             || self.open_line_menu(position)
             || self.open_pattern_menu(position)
+            || self.open_offset_menu(position)
             || self.open_trim_menu(position)
             || self.open_snap_menu(position)
             || self.open_spline_insert_menu(position)
@@ -246,6 +247,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::Dimension(action) => Some(self.dimension_action(action)),
             GuiShellAction::Line(choice) => Some(self.line_choice(*choice)),
             GuiShellAction::SketchPattern(choice) => Some(self.pattern_menu_choice(*choice)),
+            GuiShellAction::Offset(choice) => Some(self.offset_menu_choice(*choice)),
             _ => None,
         }
     }

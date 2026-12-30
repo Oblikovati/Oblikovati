@@ -8,6 +8,7 @@ use super::{
     chamfer_shape::{dimensions_switch, hides_value, method_choice},
     equation_shape::equation_controls,
     fillet_memory::{OWN_RADIUS, has_own_radius},
+    offset_stage::offset_switches,
     pattern_panel::{finish_pattern_panel, pattern_controls},
     pattern_stage::is_pattern,
     polygon_shape::{SIDES, hides_field, mode_choice},
@@ -127,6 +128,7 @@ fn append_tool_toggles(recipe: &SketchToolRecipe, controls: &mut Vec<PanelContro
     if is_staged(recipe.kind) {
         controls.extend(staged_controls(recipe));
     }
+    controls.extend(offset_switches(recipe));
     if let Some(specific) = kind_specific_toggle(recipe) {
         controls.push(specific);
     }

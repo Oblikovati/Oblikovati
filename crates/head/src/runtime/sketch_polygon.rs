@@ -20,8 +20,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The next polygon starts with the sides and the mode of this one. A wrong number of sides is
     /// not kept.
     pub(super) fn keep_polygon_settings(&mut self) {
-        // Each edit of a tool panel comes here, thus Chamfer and Equation Curve
+        // Each edit of a tool panel comes here, thus Chamfer, Equation Curve, and Offset
         // also keep their settings here.
+        self.keep_offset_switches();
         self.keep_chamfer_settings();
         self.keep_equation_settings();
         if self.polygon_is_active() && self.workspace.polygon_refusal().is_none() {
@@ -30,6 +31,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn restore_polygon_settings(&mut self, command: &str) {
+        self.restore_offset_switches(command);
         if command != POLYGON {
             return;
         }

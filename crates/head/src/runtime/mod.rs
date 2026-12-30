@@ -78,6 +78,7 @@ mod model_selection;
 pub mod native_loop;
 mod navigation;
 mod object_looks;
+mod offset_menu;
 mod origin_items;
 mod panel_dispatch;
 mod panel_parameters;

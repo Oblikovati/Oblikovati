@@ -162,7 +162,7 @@ const CHAMFER_FIELDS: &[ToolField] = &[
     length("secondary", "Second distance", ""),
     angle("angle", "Angle", ""),
 ];
-const OFFSET_FIELDS: &[ToolField] = &[length("primary", "Distance", "2 mm")];
+const OFFSET_FIELDS: &[ToolField] = &[length("primary", "Distance", "")];
 /// The angle is empty until the user gives the center.
 const ROTATE_FIELDS: &[ToolField] = &[
     angle("primary", "Angle", ""),
@@ -297,23 +297,29 @@ fn is_three_point_draw(kind: SketchToolKind) -> bool {
 }
 
 fn modify_picks(kind: SketchToolKind) -> ToolPicks {
-    use SketchToolKind as K;
-    let (entities, points, finishes) = match kind {
-        K::Fillet | K::Chamfer | K::BridgeCurve => (2, 0, true),
-        K::TangentCircle => (3, 0, true),
-        K::Trim | K::Extend | K::Split | K::SplineInsertPoint | K::ExplodeBlock => (1, 0, true),
-        K::Move | K::Copy | K::Stretch => (1, 2, true),
-        K::Rotate | K::Scale | K::CircularPattern => (1, 1, kind != K::CircularPattern),
-        K::Mirror => (2, 0, false),
-        K::Offset | K::ProjectGeometry | K::Construction | K::CreateBlock => (1, 0, false),
-        K::RectangularPattern | K::Format => (1, 0, false),
-        K::RegionProperties | K::Doctor | K::EditCoordinateSystem => (0, 0, false),
-        _ => (0, 2, true),
-    };
+    let (entities, points, finishes) = modify_counts(kind);
     ToolPicks {
         entities,
         points,
         finishes,
+    }
+}
+
+/// The curves, the points, and whether the tool ends after its last pick.
+fn modify_counts(kind: SketchToolKind) -> (usize, usize, bool) {
+    use SketchToolKind as K;
+    match kind {
+        K::Fillet | K::Chamfer | K::BridgeCurve => (2, 0, true),
+        K::TangentCircle => (3, 0, true),
+        K::Trim | K::Extend | K::Split | K::SplineInsertPoint | K::ExplodeBlock => (1, 0, true),
+        K::Move | K::Copy | K::Stretch => (1, 2, true),
+        K::Rotate | K::Scale | K::Offset => (1, 1, true),
+        K::CircularPattern => (1, 1, false),
+        K::Mirror => (2, 0, false),
+        K::ProjectGeometry | K::Construction | K::CreateBlock => (1, 0, false),
+        K::RectangularPattern | K::Format => (1, 0, false),
+        K::RegionProperties | K::Doctor | K::EditCoordinateSystem => (0, 0, false),
+        _ => (0, 2, true),
     }
 }
 
