@@ -25,7 +25,7 @@ fn when_dismiss_and_replace_5(world: &mut BddWorld) {
 
 #[then("the field is black and a closer-spaced preview returns without reselection")]
 fn then_closer_preview_returns(world: &mut BddWorld) {
-    expect::normal_text(world, "Column spacing");
+    ops::value_is_red(world, "Column spacing", false);
     tool::looks(
         world,
         ORIGIN,
@@ -60,7 +60,7 @@ fn when_replace_dir1_count_1(world: &mut BddWorld) {
 
 #[then("the count stays black and extra columns disappear from the preview")]
 fn then_count_1_preview(world: &mut BddWorld) {
-    expect::normal_text(world, "Columns");
+    ops::value_is_red(world, "Columns", false);
     panel_checks::number_is(world, "Columns", 1.0);
     tool::looks(world, ORIGIN, &[[1.0, 0.0]], Look::Nothing);
     tool::looks(world, ORIGIN, &[[0.0, 0.5]], Look::Copy);

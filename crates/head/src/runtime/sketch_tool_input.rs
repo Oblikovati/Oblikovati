@@ -12,6 +12,7 @@ use super::{
 use oblikovati_api::wire::CommandLineResult;
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{DocumentId, DocumentSketchId};
+use oblikovati_gui::GuiSketchTool;
 use oblikovati_viewport::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportPlaneFrame};
 use oblikovati_workspace::DocumentFiles;
 
@@ -56,6 +57,8 @@ pub(super) struct SketchToolInput {
     pub(super) failed_polygon: Option<oblikovati_gui::GuiConstraintDialogKind>,
     /// Line-command AutoProject toggle (enabled by default).
     pub(super) autoproject_disabled: bool,
+    /// The circle command that the user started last.
+    pub(super) circle_tool: Option<GuiSketchTool>,
     /// Selected closed region loop for `Sketch.RegionProperties`.
     pub(super) region_loop: Option<RegionLoopSelection>,
 }
@@ -66,6 +69,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let tool = self.workspace.repl().active_tool()?;
         let command = tool.command_id();
         command.starts_with(TOOL_PREFIX).then(|| command.to_owned())
+    }
+
+    /// Keep the circle command for the Circle button. The Command Window and a key also start it.
+    pub(super) fn note_circle_tool(&mut self) {
+        let started = match self.active_sketch_tool().as_deref() {
+            Some("Sketch.Circle") => GuiSketchTool::Circle,
+            Some("Sketch.Circle.ThreePoint") => GuiSketchTool::ThreePointCircle,
+            Some("Sketch.Circle.Tangent") => GuiSketchTool::TangentCircle,
+            _ => return,
+        };
+        self.frame.sketch_input.circle_tool = Some(started);
     }
 
     pub(super) fn note_cursor(&mut self, position: [i32; 2]) {

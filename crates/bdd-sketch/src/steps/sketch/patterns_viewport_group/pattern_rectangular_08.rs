@@ -65,7 +65,7 @@ fn when_replace_count_2_5(world: &mut BddWorld) {
 
 #[then("the count remains black and the three-circle preview widens")]
 fn then_preview_widens(world: &mut BddWorld) {
-    expect::normal_text(world, "Columns");
+    ops::value_is_red(world, "Columns", false);
     tool::looks(
         world,
         setups::UPPER_SEEDS[1],
@@ -136,7 +136,7 @@ fn when_count_neg_2(world: &mut BddWorld) {
 
 #[then("the count is red and additional preview circles disappear")]
 fn then_count_red_preview_gone(world: &mut BddWorld) {
-    expect::red_text(world, "Columns");
+    ops::value_is_red(world, "Columns", true);
     tool::looks(world, ORIGIN, &[[0.0, 5.0], [0.0, 10.0]], Look::Nothing);
 }
 
@@ -173,7 +173,7 @@ fn when_distance_neg_10_ok(world: &mut BddWorld) {
 #[then("the field is red and an out-of-range modal appears")]
 #[then("the same out-of-range modal appears")]
 fn then_out_of_range_modal(world: &mut BddWorld) {
-    expect::red_text(world, "Column spacing");
+    ops::value_is_red(world, "Column spacing", true);
     expect::text_shown(world, &["out of the expected range"]);
 }
 

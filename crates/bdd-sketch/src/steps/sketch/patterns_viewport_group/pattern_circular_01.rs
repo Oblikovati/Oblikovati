@@ -69,7 +69,8 @@ fn ok_undo_redo_edit(world: &mut BddWorld) {
 #[then("Include Centroids and the enabled boundary modes are retained")]
 fn centroids_and_boundary_retained(world: &mut BddWorld) {
     expect::radio_chosen(world, "Include Centroids");
-    view_colors::region_is_shaded(world, true);
+    // Without a boundary, the panel does not let the user choose a rule.
+    expect::widget_enabled(world, &INCLUSIONS, true);
 }
 
 #[then("count 5 and span 180 degrees remain displayed")]

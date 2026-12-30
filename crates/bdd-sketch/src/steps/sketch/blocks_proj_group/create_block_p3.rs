@@ -3,6 +3,7 @@
 
 use super::{block_tool, ops};
 use crate::steps::expect;
+use crate::steps::shell::browser_tree::tree;
 use crate::steps::sketch::pick::{self, Target};
 use crate::steps::sketch::{panel_checks, trace, view_colors};
 use crate::world::BddWorld;
@@ -84,6 +85,8 @@ fn given_tangent_circle_then_edit_block(world: &mut BddWorld) {
 
 #[when("the user invoke the current Circle command and attempt a center click")]
 fn when_invoke_current_circle_and_click_center(world: &mut BddWorld) {
+    // The sketch of the block has other curves than the sketch that was open before it.
+    trace::note_start(world);
     ops::click_ui(world, "Circle");
     pick::click(world, Target::At(block_tool::INNER_CENTER));
 }
@@ -113,6 +116,8 @@ fn when_escape_and_finish(world: &mut BddWorld) {
 
 #[then("the added circle remains in the block editing result")]
 fn then_added_circle_remains_in_block(world: &mut BddWorld) {
-    trace::has_result(world);
-    panel_checks::browser_has(world, "Block1", true);
+    // The definition keeps the circle, thus only the color of the selected block shows it.
+    tree::choose(world, "Block1:1");
+    let circle = Target::At(block_tool::INNER_EDGE);
+    pick::target_has_selection_color(world, circle, true);
 }

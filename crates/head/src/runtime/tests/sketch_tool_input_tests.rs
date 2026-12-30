@@ -426,3 +426,24 @@ fn tangent_arc_clicks_commit_arc_and_tangent_constraint() {
         active_tool(&rt)
     );
 }
+
+/// The Circle button starts the last circle again, also after Escape and after a different tool.
+#[test]
+fn the_ribbon_knows_the_last_circle_command() {
+    use oblikovati_gui::GuiSketchTool::{Circle, TangentCircle};
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let last = |rt: &Runtime| rt.build_frame_commands().last_circle_tool;
+    assert_eq!(last(&rt), None);
+    for (command, wanted) in [
+        ("Sketch.Circle.Tangent", TangentCircle),
+        ("Sketch.Circle", Circle),
+    ] {
+        rt.start_command(command).expect("a circle");
+        frame(&mut rt);
+        rt.escape_active_interaction();
+        rt.start_command("Sketch.Line").expect("a line");
+        frame(&mut rt);
+        assert_eq!(last(&rt), Some(wanted));
+    }
+}

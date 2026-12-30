@@ -140,8 +140,6 @@ fn a_typed_size_replaces_the_second_point() {
 
 #[test]
 fn a_pick_of_the_wrong_type_is_refused() {
-    let step = start(SketchToolKind::Fillet).on_viewport_pick(ToolPick::Point2D([0.0, 0.0]));
-    assert!(matches!(step, ToolStepOutcome::Rejected { .. }), "{step:?}");
     let step = start(SketchToolKind::Line).on_viewport_pick(ToolPick::Point3D([0.0; 3]));
     assert!(matches!(step, ToolStepOutcome::Rejected { .. }), "{step:?}");
 }
@@ -273,4 +271,29 @@ fn interactive_tools_reject_undeclared_panel_fields_and_unknown_keywords() {
         line.on_command_token(&CommandToken::Keyword("Done".into())),
         ToolStepOutcome::Committed { .. }
     ));
+}
+
+/// Scenario create-block-12: a click beside the lines keeps the prompt of the tangent circle.
+#[test]
+fn a_click_on_empty_space_keeps_the_prompt_of_a_tool_that_needs_lines() {
+    let mut tool = start(SketchToolKind::TangentCircle);
+    let wanted = ToolStepOutcome::Continue {
+        prompt: tool.prompt().into(),
+        message: None,
+    };
+    let before = tool.commit_values();
+    assert_eq!(tool.on_viewport_pick(ToolPick::Point2D([0.6, 0.4])), wanted);
+    assert_eq!(tool.commit_values(), before);
+    let position = oblikovati_command_core::CommandCoord {
+        x: 0.6,
+        y: 0.4,
+        z: 0.0,
+        relative: false,
+        has_z: false,
+    };
+    let typed = tool.on_command_token(&CommandToken::Coord(position));
+    assert!(
+        matches!(typed, ToolStepOutcome::Rejected { .. }),
+        "{typed:?}"
+    );
 }

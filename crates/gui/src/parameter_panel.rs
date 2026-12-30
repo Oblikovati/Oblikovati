@@ -399,7 +399,7 @@ impl ParameterPanel {
         ui.set_next_item_width(-1.);
         ui.input_text("##parameter-search", &mut self.search)
             .build();
-        ui.tell_field("Search parameters", &self.search);
+        ui.tell_field("Keyword", &self.search);
     }
     fn draw_body_toolbar(
         &mut self,
