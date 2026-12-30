@@ -67,7 +67,7 @@ fn reopened_numeric(world: &mut BddWorld) {
 
 #[when("the user open the coordinate-mode dropdown")]
 fn open_modes(world: &mut BddWorld) {
-    click_ui(world, tool::MODE_LIST);
+    tool::press(world, tool::MODE_LIST);
 }
 
 #[then("it offers X and Y coordinate")]
@@ -84,7 +84,7 @@ fn offers_modes(world: &mut BddWorld, step: &Step) {
 fn create_in_each_mode(world: &mut BddWorld) {
     for (number, (mode, first, typed, place)) in TRIALS.into_iter().enumerate() {
         if number > 0 {
-            click_ui(world, tool::MODE_LIST);
+            tool::press(world, tool::MODE_LIST);
         }
         click_ui(world, mode);
         tool::enter(world, first, typed);
@@ -120,7 +120,7 @@ fn isolated_line(world: &mut BddWorld) {
 #[when("I activate Reposition Triad")]
 #[when("the user activate Reposition Triad")]
 fn activate_reposition(world: &mut BddWorld) {
-    click_ui(world, "Reposition Triad");
+    tool::press(world, "Reposition Triad");
     expect::status(world, &["Select the triad"]);
 }
 
@@ -150,7 +150,7 @@ fn prompt_restored(world: &mut BddWorld) {
 #[when("I choose Reset to Origin")]
 #[when("the user choose Reset to Origin")]
 fn choose_reset(world: &mut BddWorld) {
-    click_ui(world, "Reset to Origin");
+    tool::press(world, "Reset to Origin");
 }
 
 #[then("the triad returns to its prior origin position")]
@@ -161,7 +161,7 @@ fn triad_back(world: &mut BddWorld) {
 #[when("I open toolbar options")]
 #[when("the user open toolbar options")]
 fn open_options(world: &mut BddWorld) {
-    click_ui(world, "Options");
+    tool::press(world, "Options");
 }
 
 #[then("Pin Mini-Toolbar Position, Auto Fade and Close are listed")]

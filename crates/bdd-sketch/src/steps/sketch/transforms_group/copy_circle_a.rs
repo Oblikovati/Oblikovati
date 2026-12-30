@@ -8,7 +8,9 @@ use super::{
     shift_tool::{self, CLIPBOARD, COPY},
 };
 use crate::steps::expect;
-use crate::steps::sketch::{assertions, measure_tool, shared::active_sketch_index};
+use crate::steps::sketch::{
+    assertions, format_text_group::precise_tool, measure_tool, shared::active_sketch_index,
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::wire::SketchEntityInfo;
@@ -173,7 +175,7 @@ fn copy_open_circle_base_precise(world: &mut BddWorld) {
 
 #[when("the coordinate mode dropdown is opened")]
 fn open_coord_mode_dropdown(world: &mut BddWorld) {
-    ops::click_ui(world, "Coordinate mode");
+    precise_tool::press(world, "Coordinate mode");
 }
 
 #[then("X/Y, X/angle, Y/angle and Distance/angle choices are visible")]

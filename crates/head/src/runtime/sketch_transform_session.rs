@@ -15,6 +15,7 @@ const PRECISE: &str = "precise";
 const CLIPBOARD: &str = "clipboard";
 const BASE_POINT: &str = "base_point";
 const PRECISE_WINDOW: &str = "Precise Input";
+const ANGLE: &str = "primary";
 /// The settings that the next use of a command has. The clipboard and the option of Rotate that
 /// makes a copy are only for one use.
 const SETTINGS: [&str; 4] = ["optimize", PRECISE, "dimensions", "relations"];
@@ -61,6 +62,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn waits_for_rotation_angle(&self) -> bool {
         self.active_sketch_tool().as_deref() == Some(ROTATE)
             && !self.sketch_picks("points").is_empty()
+    }
+
+    /// The user is still in the Precise Input window after a typed center, thus the angle stays
+    /// empty until the first key, or until the window closes (rotate-22).
+    pub(super) fn hold_rotation_angle(&mut self) {
+        self.replace_waiting_angle("0", "");
+    }
+
+    /// The user goes from the center to the angle, which starts at zero.
+    pub(super) fn start_rotation_angle(&mut self) {
+        self.replace_waiting_angle("", "0");
+    }
+
+    /// Give the angle of Rotate the text `new` while it has the text `old`.
+    fn replace_waiting_angle(&mut self, old: &str, new: &str) {
+        let values = self.transform_values().unwrap_or_default();
+        let shown = match values.get(ANGLE) {
+            Some(PanelValue::Text(text) | PanelValue::Expression(text)) => text.as_str(),
+            _ => "",
+        };
+        if self.waits_for_rotation_angle() && shown == old {
+            let value = PanelValue::Expression(new.into());
+            self.workspace.edit_active_tool_field(ANGLE, value);
+            self.show_sketch_tool_panel();
+        }
     }
 
     /// The values that the tool has after a commit. `None` for the other tools.
@@ -213,6 +239,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         // The switch of Rotate is a setting that stays when the window closes (rotate-22).
         if !shown && self.active_sketch_tool().as_deref() == Some(ROTATE) {
+            self.start_rotation_angle();
             return;
         }
         self.switch_transform_option(PRECISE, &PanelValue::Toggle(shown));

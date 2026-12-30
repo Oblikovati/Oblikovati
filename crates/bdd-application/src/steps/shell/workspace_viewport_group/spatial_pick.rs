@@ -70,6 +70,7 @@ pub(super) fn click_span(world: &mut BddWorld, name: &str) {
     look_at(world, span);
     let place = pixel_of(world, span);
     click_item(world, place);
+    note_shown_line(world, [middle(&ends), ends[ends.len() - 1]]);
     eventually("selection of the line", || {
         let reply = world.client()?.model().selection();
         let refs = reply.map_err(|cause| format!("model.selection: {cause}"))?;
@@ -78,6 +79,13 @@ pub(super) fn click_span(world: &mut BddWorld, name: &str) {
         let message = || format!("expected the entity {} only, got {refs:?}", line.id);
         is_line.then_some(()).ok_or_else(message)
     });
+}
+
+/// The step for the green color is in the crate of the 3D sketches, and it reads the line from the
+/// scenario state. Only the half with the click is in the view.
+fn note_shown_line(world: &mut BddWorld, ends: [Space; 2]) {
+    let text = serde_json::to_string(&ends).expect("ends as JSON");
+    world.sketch.kv.insert("shown_line".into(), text);
 }
 
 /// The wire gives the ends of a line as points before the line.

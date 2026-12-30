@@ -269,12 +269,20 @@ impl PropertyPanelSpec {
     }
 
     /// Validate selector counts, required text fields, and selected enum variants.
+    ///
+    /// A disabled field waits for another step of the tool, or another field gives its value, thus
+    /// its own value is not a fault (rotate-12). A reason that the command gave always stays.
+    ///
+    /// # Example
+    /// ```
+    /// let panel = oblikovati_command_core::PropertyPanelSpec::new("Sketch.Rotate", "Rotate");
+    /// assert!(panel.validate().is_empty());
+    /// ```
     pub fn validate(&self) -> Vec<Diagnostic> {
         let mut out = self.diagnostics.clone();
-        for section in &self.sections {
-            for control in &section.controls {
-                validate_control(control, &mut out);
-            }
+        let controls = self.sections.iter().flat_map(|section| &section.controls);
+        for control in controls.filter(|it| !self.disabled_fields.contains(it.id())) {
+            validate_control(control, &mut out);
         }
         out
     }
