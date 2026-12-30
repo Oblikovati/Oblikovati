@@ -162,7 +162,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn try_offer_row_to_active_tool(&mut self, row: &str) -> Option<Result<(), String>> {
-        if let Some(handled) = self.try_complete_replace_projection_row(row) {
+        if let Some(handled) = self.offer_row_to_projection(row) {
             return Some(handled);
         }
         if self.section_view_awaits_plane()

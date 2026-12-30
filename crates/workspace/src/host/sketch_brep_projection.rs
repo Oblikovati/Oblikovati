@@ -97,10 +97,27 @@ fn resolve_one_brep_ref(
     if let Some(idx) = parse_ref_idx(trimmed, "edge/") {
         return resolve_global_edge_polyline(doc, svc, bodies, idx);
     }
-    let clean = trimmed
-        .strip_prefix("face:")
-        .or_else(|| trimmed.strip_prefix("edge:"));
-    resolve_key_polylines(doc, svc, bodies, clean.unwrap_or(trimmed))
+    if let Some(key) = trimmed.strip_prefix("vertex:") {
+        return vertex_as_polyline(doc, svc, key);
+    }
+    resolve_key_polylines(doc, svc, bodies, key_of_face_or_edge(trimmed))
+}
+
+fn key_of_face_or_edge(trimmed: &str) -> &str {
+    let named = ["face:", "edge:"].into_iter();
+    let mut keys = named.filter_map(|prefix| trimmed.strip_prefix(prefix));
+    keys.next().unwrap_or(trimmed)
+}
+
+/// A vertex is a polyline with one point, and its projection is a sketch point.
+fn vertex_as_polyline(
+    doc: &mut PartDocument,
+    svc: &mut PartEvaluationService,
+    key: &str,
+) -> Vec<Vec<[f64; 3]>> {
+    let shape = svc.evaluate(doc).ok();
+    let point = shape.and_then(|shape| shape.vertex_point(key));
+    point.map(|point| vec![vec![point]]).unwrap_or_default()
 }
 
 fn parse_ref_idx(trimmed: &str, prefix: &str) -> Option<usize> {

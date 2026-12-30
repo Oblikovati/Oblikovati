@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `project-geometry` (#4306).
 
-use super::ops;
+use super::{ops, projection_tool};
 use crate::steps::expect;
+use crate::steps::shell::browser_tree::tree;
 use crate::steps::sketch::trace;
-use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -43,13 +43,17 @@ fn press_escape_and_hide_sketch2(world: &mut BddWorld) {
 #[then("the original horizontal yellow reference remains")]
 fn original_horizontal_yellow_reference_remains(world: &mut BddWorld) {
     trace::is_unchanged(world);
-    view_colors::shows(world, view_colors::YELLOW, true);
+    projection_tool::is_yellow(world);
 }
 
 #[given("the user projects Origin Z Axis into Sketch3 and exits Project Geometry")]
 fn given_project_z_axis_and_exit(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
-    ops::tap_key(world, "Escape");
+    tree::set_open(world, ["Origin", "Z Axis"], true);
+    projection_tool::start(world);
+    tree::choose(world, "Z Axis");
+    projection_tool::has_links(world, "line", 2);
+    projection_tool::leave(world);
+    projection_tool::has_horizontal_line_through_origin(world);
 }
 
 #[given("Origin Y Axis is visible in the canvas")]
@@ -99,7 +103,7 @@ fn command_returns_ready_with_4_dims(world: &mut BddWorld) {
 #[then("the horizontal yellow geometry remains in its recorded position")]
 fn horizontal_yellow_remains_recorded_pos(world: &mut BddWorld) {
     trace::is_unchanged(world);
-    view_colors::shows(world, view_colors::YELLOW, true);
+    projection_tool::is_yellow(world);
 }
 
 #[then("Fully Constrained returns")]
@@ -120,9 +124,10 @@ fn four_dims_needed_returns(world: &mut BddWorld) {
 
 #[given("a writable copy of `fixtures/cad/project-cut-edges/rectangular-section-10mm.opd` is open")]
 fn open_rect_section_10mm(world: &mut BddWorld) {
-    ops::open_fixture(
+    ops::open_fixture_on_sketch(
         world,
         "fixtures/cad/project-cut-edges/rectangular-section-10mm.opd",
+        "Sketch1",
     );
 }
 
@@ -130,8 +135,9 @@ fn open_rect_section_10mm(world: &mut BddWorld) {
     "a writable copy of `fixtures/cad/project-cut-edges/rectangular-section-10mm.opd` is open with its XY Sketch1 being edited"
 )]
 fn open_rect_section_10mm_sketch1(world: &mut BddWorld) {
-    ops::open_fixture(
+    ops::open_fixture_on_sketch(
         world,
         "fixtures/cad/project-cut-edges/rectangular-section-10mm.opd",
+        "Sketch1",
     );
 }

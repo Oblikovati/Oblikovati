@@ -62,6 +62,7 @@ mod project_geometry_p6;
 mod project_to_3d_p1;
 mod project_to_3d_p2;
 mod project_to_3d_p3;
+mod projection_tool;
 mod region_props_p1;
 mod region_props_p2;
 mod region_props_p3;

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `project-cut-edges` (#4306).
 
-use super::ops;
+use super::{ops, projection_tool};
 use crate::steps::expect;
 use crate::steps::sketch::model_checks;
 use crate::steps::sketch::trace;
-use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -99,7 +98,7 @@ fn hide_solid1(world: &mut BddWorld) {
 #[then("all four yellow contour sides remain visible")]
 fn yellow_rectangular_contour_remains(world: &mut BddWorld) {
     expect::sketch_has(world, "line", 4);
-    view_colors::shows(world, view_colors::YELLOW, true);
+    projection_tool::is_yellow(world);
 }
 
 #[given("the user invokes Project Cut Edges on Sketch3 while the rectangular solid is visible")]

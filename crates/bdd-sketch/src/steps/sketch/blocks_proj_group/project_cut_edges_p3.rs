@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `project-cut-edges` (#4306).
 
-use super::ops;
+use super::{ops, projection_tool};
 use crate::steps::sketch::model_checks;
 use crate::steps::sketch::trace;
-use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -122,5 +121,5 @@ fn close_and_reopen_saved_document(world: &mut BddWorld) {
 #[then("the yellow contour remains visible with the source hidden")]
 fn yellow_contour_persists_with_hidden_source(world: &mut BddWorld) {
     model_checks::bodies_are_shown(world, false);
-    view_colors::shows(world, view_colors::YELLOW, true);
+    projection_tool::is_yellow(world);
 }

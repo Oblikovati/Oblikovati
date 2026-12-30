@@ -50,6 +50,27 @@ impl PlacedSketch {
         &self.geometry_projections
     }
 
+    /// Whether a linked projection of `source` is in this sketch. The text is as in the references
+    /// of `sketch.project`: `sketch:1/entity/4`, `edge:<key>`, or `vertex:<key>`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::DocumentSketches;
+    /// let sketches = DocumentSketches::default();
+    /// assert!(!sketches.sketches().iter().any(|it| it.projects("sketch:1/entity/4")));
+    /// ```
+    pub fn projects(&self, source: &str) -> bool {
+        let mut links = self.geometry_projections.iter();
+        links.any(|link| match &link.source {
+            SketchProjectionSource::SketchEntity { sketch, entity } => {
+                source == format!("sketch:{}/entity/{}", sketch.0, entity.0)
+            }
+            SketchProjectionSource::SolidEdge { key, .. }
+            | SketchProjectionSource::SolidVertex { key, .. } => key == source.as_bytes(),
+            _ => false,
+        })
+    }
+
     /// Whether this sketch explicitly owns any associative `CutEdge` projections.
     pub fn has_cut_edge_projections(&self) -> bool {
         self.geometry_projections

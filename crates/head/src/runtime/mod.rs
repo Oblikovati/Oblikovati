@@ -93,6 +93,7 @@ mod pointed_component;
 mod precise_triad;
 mod primitive_sketch;
 mod project_files;
+mod project_geometry;
 mod prompt_modals;
 mod prompt_preferences;
 mod recent_documents;
