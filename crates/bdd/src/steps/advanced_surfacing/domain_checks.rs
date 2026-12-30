@@ -10,8 +10,8 @@ use oblikovati_api::{
     client::Client,
     wire::{
         CloseDocumentArgs, CreaseFreeformEdgesArgs, EditFeatureArgs, FeatureDetail, FeatureRefArgs,
-        FreeformGetCageArgs, FreeformGetCageResult, MassPropertiesArgs, OpenDocumentArgs,
-        SaveDocumentAsArgs, ScalarEdit,
+        FreeformGetCageArgs, FreeformGetCageResult, OpenDocumentArgs, SaveDocumentAsArgs,
+        ScalarEdit,
     },
 };
 use serde_json::json;
@@ -49,26 +49,6 @@ pub(crate) fn assert_multiple_documents_open(world: &BddWorld, min: usize) {
         docs.len() >= min,
         "expected >= {min} open documents/stages, got {}",
         docs.len()
-    );
-}
-
-/// Assert `analysis.mass_properties` matches expected volume and surface area within `tol`.
-pub(crate) fn assert_mass_properties_approx(
-    world: &BddWorld,
-    volume_mm3: f64,
-    area_mm2: f64,
-    tol: f64,
-) {
-    let props = cli(world)
-        .analysis()
-        .mass_properties(&MassPropertiesArgs::default())
-        .expect("analysis.mass_properties");
-    assert!(
-        (props.volume_mm3 - volume_mm3).abs() <= tol
-            && (props.surface_area_mm2 - area_mm2).abs() <= tol,
-        "expected volume={volume_mm3} area={area_mm2} (±{tol}), got vol={} area={}",
-        props.volume_mm3,
-        props.surface_area_mm2
     );
 }
 

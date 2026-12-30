@@ -125,10 +125,6 @@ fn given_audit_group_4(world: &mut BddWorld) {
 
 #[given(regex = "^(?:\
     a committed corner blend over three fillets with Base Curve Type Freeform, Side A Param 0\\.25 and Side B Param 0\\.4|\
-    a committed draft flange on one curve with angle stations of 0 degrees at the start and 10 degrees at the end|\
-    a committed draft flange with Crown Mode Proportional, a crown value of 0\\.2 and Crown Flip on|\
-    a committed draft flange with Double Sided on and Intersect Flanges on|\
-    a committed draft flange with Type Draft, Draft Angle 3 degrees, Length 15 mm, Length Mode Projected, Radial on and Flip Surface on|\
     a committed extrusion of a closed planar profile with Create Caps Cap Both|\
     a committed extrusion of a closed planar profile with Style Flat, Create Caps Cap Start and Extrude Pivot Component|\
     a committed fillet flange with Modify Range on, start 0\\.1 and end 0\\.8|\

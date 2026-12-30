@@ -301,7 +301,6 @@ fn given_audit_group_28(world: &mut BddWorld) {
     layer A has a red colour|\
     layer A is Pickable, layer B is Reference and layer C is Inactive|\
     layers \"L1\" and \"L2\" with \"L1\" as the current layer|\
-    length stations of 10 mm at the start and 20 mm at the end|\
     no projection target is picked|\
     one lattice edge is split|\
     selection sets \"hood\" and \"roof\" where \"hood\" is exclusive|\

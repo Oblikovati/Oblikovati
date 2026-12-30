@@ -7,5 +7,5 @@ mod class_a_blend;
 mod class_a_unified;
 mod eval_diagnostics;
 mod locators;
-mod misc;
+pub(super) mod misc;
 mod studio_deform;

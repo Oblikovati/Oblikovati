@@ -1,0 +1,362 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The controls and defaults that a scenario captured from a panel, one line for each group, and
+//! their comparison with the open window (#4405).
+
+use crate::{a11y::A11yNode, steps::shell::live_controls::nodes, wait::wait_for, world::BddWorld};
+use std::time::Duration;
+
+/// Time in which a panel shows all its controls after the start of its tool.
+const PANEL_OPENS: Duration = Duration::from_secs(3);
+
+/// One fact of the captured panel.
+#[derive(Clone, Debug, PartialEq)]
+enum Captured {
+    /// Text of a title or a prompt.
+    Text(String),
+    /// A control without a value. It is a button, a field or a section.
+    Control {
+        name: String,
+        is_enabled: bool,
+    },
+    Switch {
+        name: String,
+        is_on: bool,
+    },
+    Number {
+        name: String,
+        value: f64,
+    },
+    Choice {
+        name: String,
+        options: Vec<String>,
+        default: Option<String>,
+    },
+    /// A sentence that does not describe a control in a form that these steps know.
+    Unread(String),
+}
+
+/// The window has each captured control with its default.
+///
+/// # Example
+/// `assert_captured(world, "- Quality: Faired\n- Maximum Hole Size 150");`
+pub(super) fn assert_captured(world: &mut BddWorld, text: &str) {
+    let captured = read_panel(text);
+    assert!(
+        !captured.is_empty(),
+        "expected captured controls, got {text:?}"
+    );
+    let shown = wait_for(PANEL_OPENS, || {
+        let shown = nodes(world);
+        let has_no_difference = |item| fixed_difference(&shown, item).is_none();
+        captured.iter().all(has_no_difference).then_some(shown)
+    });
+    let shown = shown.unwrap_or_else(|| nodes(world));
+    let checked = captured.iter().map(|item| difference(world, &shown, item));
+    let differences: Vec<String> = checked.collect::<Vec<_>>().into_iter().flatten().collect();
+    assert!(
+        differences.is_empty(),
+        "{} of {} captured controls differ:\n{}",
+        differences.len(),
+        captured.len(),
+        differences.join("\n")
+    );
+}
+
+fn read_panel(text: &str) -> Vec<Captured> {
+    text.lines().flat_map(read_line).collect()
+}
+
+fn read_line(line: &str) -> Vec<Captured> {
+    let line = line.trim().trim_start_matches("- ").trim();
+    let Some((head, rest)) = line.split_once(": ") else {
+        return line.split(';').flat_map(read_part).collect();
+    };
+    let lower = head.to_lowercase();
+    match lower.as_str() {
+        "title" | "prompt" | "picking prompt" => vec![Captured::Text(without_stop(rest))],
+        "note" => Vec::new(),
+        _ if lower.starts_with("toolbox") => vec![Captured::Unread(line.into())],
+        _ if lower.contains("button") || lower == "actions" => read_buttons(rest),
+        _ => line.split(';').flat_map(read_part).collect(),
+    }
+}
+
+fn without_stop(text: &str) -> String {
+    text.trim().trim_end_matches('.').into()
+}
+
+/// The names of a list such as "Reset, Unpick (greyed) and Next".
+fn read_buttons(list: &str) -> Vec<Captured> {
+    let list = without_stop(list).replace(" and ", ", ");
+    let names = list.split(',').map(str::trim);
+    names.filter(|name| !name.is_empty()).map(control).collect()
+}
+
+/// A control with its name, and its state when a remark in parentheses tells it.
+fn control(text: &str) -> Captured {
+    let (name, remark) = split_remark(text);
+    let is_enabled = !["greyed", "disabled"]
+        .iter()
+        .any(|word| remark.contains(word));
+    let name = name
+        .trim_end_matches(" button")
+        .trim_end_matches(" section");
+    Captured::Control {
+        name: name.into(),
+        is_enabled,
+    }
+}
+
+/// One remark after "A and B" is for both controls.
+fn read_controls(text: &str) -> Vec<Captured> {
+    let (names, _) = split_remark(text);
+    let remark = &text[names.len()..];
+    let names = names.split(" and ");
+    names
+        .map(|name| control(&format!("{name}{remark}")))
+        .collect()
+}
+
+fn split_remark(text: &str) -> (String, String) {
+    match text.split_once('(') {
+        Some((name, remark)) => (name.trim().into(), remark.to_lowercase()),
+        None => (text.trim().into(), String::new()),
+    }
+}
+
+/// The controls of one part of a line, which has "; " between its parts.
+fn read_part(part: &str) -> Vec<Captured> {
+    let part = without_stop(part);
+    if part.is_empty() || part.ends_with(':') {
+        return Vec::new();
+    }
+    if let Some((head, rest)) = part.split_once(": ").or_else(|| part.split_once(" = ")) {
+        return named_value(head.trim(), rest.trim());
+    }
+    if let Some(values) = values_of(&part) {
+        return values;
+    }
+    if let Some(names) = part.strip_prefix("buttons ") {
+        return read_buttons(names);
+    }
+    if part.split_whitespace().count() <= 5 || part.contains('(') {
+        return read_controls(&part);
+    }
+    vec![Captured::Unread(part)]
+}
+
+/// "Name on", "Name 5.0 mm", or a list of these with commas.
+fn values_of(text: &str) -> Option<Vec<Captured>> {
+    if let Some(value) = value_of(text) {
+        return Some(vec![value]);
+    }
+    let (first, rest) = text.split_once(", ")?;
+    let first = value_of(first)?;
+    // "Short Edges on, 0.1000 mm" is a switch with its number.
+    if let (Captured::Switch { name, .. }, Some(value)) = (&first, number(rest)) {
+        let name = name.clone();
+        return Some(vec![first, Captured::Number { name, value }]);
+    }
+    let mut values = values_of(rest)?;
+    values.insert(0, first);
+    Some(values)
+}
+
+fn value_of(text: &str) -> Option<Captured> {
+    let (text, _) = split_remark(text);
+    for (end, is_on) in [(" on", true), (" off", false), (" Off", false)] {
+        if let Some(name) = text.strip_suffix(end) {
+            let name = name.trim().into();
+            return Some(Captured::Switch { name, is_on });
+        }
+    }
+    let starts = text.match_indices(' ').map(|(index, _)| index);
+    let mut found = starts.filter_map(|index| Some((index, number(&text[index..])?)));
+    let (index, value) = found.next_back()?;
+    let name = text[..index].trim();
+    // A comma tells that the text has more than one control.
+    (!name.contains(',')).then(|| Captured::Number {
+        name: name.into(),
+        value,
+    })
+}
+
+/// The number of a text such as "0.1000 mm". A text with other words has none.
+fn number(text: &str) -> Option<f64> {
+    let mut words = text.split_whitespace();
+    let value = words.next()?.parse().ok()?;
+    let has_unit = words
+        .next()
+        .is_none_or(|unit| ["mm", "deg", "cm", "%"].contains(&unit));
+    (has_unit && words.next().is_none()).then_some(value)
+}
+
+/// The value after "Name: ", or the first control of a group with this name.
+fn named_value(name: &str, value: &str) -> Vec<Captured> {
+    let name: String = name.into();
+    let (word, _) = split_remark(value);
+    match word.as_str() {
+        "on" => return vec![Captured::Switch { name, is_on: true }],
+        "off" => return vec![Captured::Switch { name, is_on: false }],
+        _ => {}
+    }
+    if let Some(value) = number(&word) {
+        return vec![Captured::Number { name, value }];
+    }
+    if let Some(controls) = values_of(value) {
+        return controls;
+    }
+    vec![choice(name, value)]
+}
+
+/// "A / B (default A)", "A (default), B or C", or only the value that is shown.
+fn choice(name: String, value: &str) -> Captured {
+    let plain = value.replace(" (default)", "");
+    let listed = plain.split(" (").next().unwrap_or_default();
+    let listed = listed.replace(" / ", ", ").replace(" or ", ", ");
+    let options: Vec<String> = listed.split(',').map(|text| text.trim().into()).collect();
+    let after = value
+        .split_once("(default ")
+        .and_then(|(_, rest)| rest.split_once(')'));
+    let before = value.split_once(" (default)").map(|(before, _)| before);
+    let before = before.map(|text| text.replace(" or ", ", "));
+    let before = before.as_deref();
+    let before = before.and_then(|text| text.rsplit([',', '/']).next());
+    let marked = after.map(|(text, _)| text).or(before);
+    let single = (options.len() == 1).then(|| options[0].as_str());
+    let default = marked.or(single).map(|text| text.trim().into());
+    Captured::Choice {
+        name,
+        options,
+        default,
+    }
+}
+
+/// What is not as captured in the window, or nothing.
+fn difference(world: &mut BddWorld, shown: &[A11yNode], item: &Captured) -> Option<String> {
+    let Captured::Choice { name, options, .. } = item else {
+        return fixed_difference(shown, item);
+    };
+    let wrong_default = choice_difference(shown, item);
+    wrong_default.or_else(|| missing_options(world, shown, name, options))
+}
+
+/// The list is absent, or another option than the default is chosen.
+fn choice_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
+    let Captured::Choice {
+        name,
+        options,
+        default,
+    } = item
+    else {
+        return None;
+    };
+    let Some(node) = named(shown, name) else {
+        return Some(format!(
+            "{name:?}: expected a list with {options:?}, found none"
+        ));
+    };
+    let default = default.as_ref()?;
+    let is_default = same(&node.value, default) || is_chosen(shown, default);
+    (!is_default).then(|| format!("{name:?}: expected {default:?}, got {:?}", node.value))
+}
+
+/// The options that the open list `name` does not have.
+fn missing_options(
+    world: &mut BddWorld,
+    shown: &[A11yNode],
+    name: &str,
+    options: &[String],
+) -> Option<String> {
+    let absent = |nodes: &[A11yNode]| -> Vec<String> {
+        let is_absent = |option: &&String| named(nodes, option).is_none();
+        options.iter().filter(is_absent).cloned().collect()
+    };
+    if options.len() < 2 || absent(shown).is_empty() {
+        return None;
+    }
+    if let Err(cause) = world.click_widget(name) {
+        return Some(format!("{name:?}: the list does not open: {cause}"));
+    }
+    let missing = absent(&nodes(world));
+    super::shared::send_key(world, "Escape");
+    (!missing.is_empty()).then(|| format!("{name:?}: the list has no {missing:?}"))
+}
+
+/// The difference of an item that needs no action in the window.
+fn fixed_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
+    match item {
+        Captured::Text(text) => {
+            let has_text = shown.iter().any(|node| node.name.contains(text.as_str()));
+            (!has_text).then(|| format!("expected the text {text:?}"))
+        }
+        Captured::Unread(line) => Some(format!("no control can be read from {line:?}")),
+        Captured::Control { name, is_enabled } => {
+            state(shown, name, *is_enabled, "enabled", |node| node.enabled)
+        }
+        Captured::Switch { name, is_on } => state(shown, name, *is_on, "on", |node| node.checked),
+        Captured::Number { name, value } => number_difference(shown, name, *value),
+        Captured::Choice { .. } => choice_difference(shown, item),
+    }
+}
+
+fn state(
+    shown: &[A11yNode],
+    name: &str,
+    expected: bool,
+    word: &str,
+    read: impl Fn(&A11yNode) -> bool,
+) -> Option<String> {
+    let Some(node) = named(shown, name) else {
+        return Some(format!(
+            "{name:?}: expected {word} = {expected}, found no control"
+        ));
+    };
+    let is_same = read(node) == expected;
+    (!is_same).then(|| format!("{name:?}: expected {word} = {expected}"))
+}
+
+fn number_difference(shown: &[A11yNode], name: &str, expected: f64) -> Option<String> {
+    let Some(node) = named(shown, name) else {
+        return Some(format!("{name:?}: expected {expected}, found no field"));
+    };
+    let is_same = in_panel_units(&node.value).is_some_and(|read| (read - expected).abs() < 1e-6);
+    (!is_same).then(|| format!("{name:?}: expected {expected}, got {:?}", node.value))
+}
+
+/// The number of a field. The captured lengths are in mm, but a field can show another unit.
+fn in_panel_units(text: &str) -> Option<f64> {
+    let mut words = text.split_whitespace();
+    let value: f64 = words.next()?.parse().ok()?;
+    let scale = match words.next() {
+        Some("cm") => 10.0,
+        Some("m") => 1000.0,
+        _ => 1.0,
+    };
+    Some(value * scale)
+}
+
+fn same(a: &str, b: &str) -> bool {
+    a.trim()
+        .trim_end_matches(':')
+        .eq_ignore_ascii_case(b.trim())
+}
+
+/// A control with the name `name`. A label with the same text is not the control, and the caption
+/// of a field has no value.
+fn named<'a>(shown: &'a [A11yNode], name: &str) -> Option<&'a A11yNode> {
+    let is_control = |node: &&A11yNode| node.role != "label" && same(&node.name, name);
+    let mut controls = shown.iter().filter(is_control);
+    let first = controls.next()?;
+    let has_value = |node: &&A11yNode| !node.value.is_empty();
+    let field = std::iter::once(first).chain(controls).find(has_value);
+    Some(field.unwrap_or(first))
+}
+
+fn is_chosen(shown: &[A11yNode], option: &str) -> bool {
+    named(shown, option).is_some_and(|node| node.checked)
+}
+
+#[cfg(test)]
+#[path = "captured_panel_tests.rs"]
+mod tests;

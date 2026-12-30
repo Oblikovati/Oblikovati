@@ -7,14 +7,12 @@ use super::shared::{
 };
 use super::{
     audit::drawn_panels::click_panel,
+    captured_panel::assert_captured,
     nav_pick::view_pick::assert_reported,
     subd_mesh_ext::{cage_faces, mesh_ops_a, mesh_ops_c, mesh_repair, subd_ops_c},
     surfaces_ext::shells,
 };
-use crate::{
-    a11y::{collect_accessible_text, find_widget_by_name},
-    world::BddWorld,
-};
+use crate::{a11y::find_widget_by_name, world::BddWorld};
 use cucumber::{gherkin::Step, given, then, when};
 use oblikovati_api::{
     types::{Point, SHADED_WITH_EDGES_RENDERING, Vector},
@@ -121,6 +119,7 @@ fn given_trimmed_surface_circular_hole(world: &mut BddWorld) {
 #[given("an animated object")]
 fn given_animated_object(world: &mut BddWorld) {
     create_nurbs_primitive(world, "cube", "AnimObj1");
+    start_named_tool(world, "Set Keyframe");
 }
 
 #[given("an open scene and a separate geometry file")]
@@ -288,24 +287,11 @@ fn when_start_pencil_tool(world: &mut BddWorld) {
     start_named_tool(world, "Pencil");
 }
 
-#[when("I start the turntable")]
-fn when_start_turntable(world: &mut BddWorld) {
-    when_tumble_camera(world);
-}
-
 #[then("it shows these controls with these defaults:")]
 #[then("its ribbon entry and dockable Properties panel expose the captured settings:")]
 fn then_shows_controls_with_defaults(world: &mut BddWorld, step: &Step) {
-    let table = step.table.as_ref().expect("expected control table");
-    let nodes = world.query_widgets().expect("query AT-SPI widgets");
-    let text = collect_accessible_text(&nodes).to_ascii_lowercase();
-    for row in table.rows.iter().skip(1) {
-        let label = row.first().map(String::as_str).unwrap_or("").trim();
-        assert!(
-            !label.is_empty() && text.contains(&label.to_ascii_lowercase()),
-            "expected control {label:?} in live Properties panel"
-        );
-    }
+    let text = step.docstring.as_deref();
+    assert_captured(world, text.expect("the captured controls below the step"));
 }
 
 #[then("no option window opens and the tool starts directly")]

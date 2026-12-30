@@ -5,7 +5,6 @@ use crate::{
     steps::{
         advanced_surfacing::{
             domain_checks::create_keypoint_line,
-            eval::blackbox::{click_ui, ensure_part_doc},
             geometry_probe::distance,
             shared::{click_ui_widget, create_cv_curve, create_nurbs_primitive, start_named_tool},
             tool_windows::{assert_channels, centre_at_frame, enter, fill_tool, open_tool},
@@ -15,6 +14,8 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+
+const EDITOR: &str = "Animation Editor";
 
 /// Move the picked object with the fields of the Move tool.
 fn move_picked_object(world: &mut BddWorld) {
@@ -58,26 +59,42 @@ fn then_no_keyframe_created(world: &mut BddWorld) {
 
 #[when("I open the animation editor")]
 fn when_open_animation_editor(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    open_tool(world, EDITOR);
 }
 
 #[then("its channels and keyframes are listed")]
 fn then_channels_and_keyframes_listed(world: &mut BddWorld) {
-    expect::panel_open(world, &["Animation"], true);
+    expect::panel_open(world, &[EDITOR], true);
+    expect::text_shown(world, &["Translate X", "Rotate X", "Frame 1"]);
 }
 
+/// Enter in the animation editor an expression that reads `source` for the channel `channel`.
+fn link_channel(world: &mut BddWorld, channel: &str, source: &str) {
+    open_tool(world, EDITOR);
+    click_ui_widget(world, channel);
+    enter(world, "Expression", source);
+}
+
+/// The channels of the scenario are the first two channels of an animated cube.
 #[given(regex = r"^channel (\w+) has an expression referencing channel (\w+)$")]
-fn given_channel_expression(world: &mut BddWorld, src: String, dst: String) {
-    ensure_part_doc(world);
-    assert!(!src.is_empty(), "expected non-empty step parameter");
-    assert!(!dst.is_empty(), "expected non-empty step parameter");
+fn given_channel_expression(world: &mut BddWorld, channel: String, source: String) {
+    create_nurbs_primitive(world, "cube", "LinkedObj");
+    start_named_tool(world, "Set Keyframe");
+    link_channel(world, channel_name(&channel), channel_name(&source));
+    expect::field_value(world, "Expression", channel_name(&source));
 }
 
 #[when(regex = r"^I give channel (\w+) an expression referencing channel (\w+)$")]
-fn when_give_channel_expression(world: &mut BddWorld, src: String, dst: String) {
-    click_ui(world, "OK");
-    assert!(!src.is_empty(), "expected non-empty step parameter");
-    assert!(!dst.is_empty(), "expected non-empty step parameter");
+fn when_give_channel_expression(world: &mut BddWorld, channel: String, source: String) {
+    link_channel(world, channel_name(&channel), channel_name(&source));
+}
+
+fn channel_name(letter: &str) -> &'static str {
+    match letter {
+        "A" => "Translate X",
+        "B" => "Translate Y",
+        _ => panic!("channel {letter:?}: expected A or B"),
+    }
 }
 
 #[then("the expression is refused and the cycle is reported")]

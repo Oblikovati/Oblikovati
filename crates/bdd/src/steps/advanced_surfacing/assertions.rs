@@ -260,21 +260,6 @@ pub(crate) fn assert_viewport_display_mode(world: &BddWorld, expected: Option<Di
     }
 }
 
-/// Assert `view.clipping_planes` is queryable and has at least `min` configured planes.
-pub(crate) fn assert_clipping_planes_min(world: &BddWorld, min: usize) {
-    let planes = cli(world)
-        .view()
-        .clipping_planes()
-        .expect("view.clipping_planes")
-        .planes
-        .unwrap_or_default();
-    assert!(
-        planes.len() >= min,
-        "expected >= {min} clipping planes, got {}",
-        planes.len()
-    );
-}
-
 /// Assert `views.list` returns at least `min` views.
 pub(crate) fn assert_views_min(world: &BddWorld, min: usize) {
     let views = cli(world)
@@ -287,27 +272,6 @@ pub(crate) fn assert_views_min(world: &BddWorld, min: usize) {
         views.len() >= min,
         "expected >= {min} views, got {}",
         views.len()
-    );
-}
-
-/// Assert `lighting.lights` returns at least `min` lights and active lighting style is non-empty.
-pub(crate) fn assert_lighting_min(world: &BddWorld, min: usize) {
-    let client = cli(world);
-    let lights = client
-        .lighting()
-        .lights()
-        .expect("lighting.lights")
-        .lights
-        .unwrap_or_default();
-    assert!(
-        lights.len() >= min,
-        "expected >= {min} lights, got {}",
-        lights.len()
-    );
-    let style = client.lighting().style().expect("lighting.style");
-    assert!(
-        !style.name.is_empty(),
-        "expected non-empty active lighting style"
     );
 }
 
@@ -415,6 +379,5 @@ pub(crate) fn assert_interaction_or_status_active(world: &BddWorld) {
 }
 
 pub(crate) use super::domain_checks::{
-    assert_active_tool_running, assert_mass_properties_approx, assert_multiple_documents_open,
-    assert_no_bodies,
+    assert_active_tool_running, assert_multiple_documents_open, assert_no_bodies,
 };

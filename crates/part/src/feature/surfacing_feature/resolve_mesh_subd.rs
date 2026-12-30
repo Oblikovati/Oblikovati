@@ -2,6 +2,9 @@
 //! Deterministic surface-to-mesh / surface-to-quad-cage helpers and associative refresh
 //! for `SurfacingOperation::MeshSurface` and `SurfacingOperation::SubdSurface` (#4257, #4258, #4261).
 
+mod surface_mesh;
+
+use self::surface_mesh::{mesh_of_patch, mesh_of_sheet};
 use super::eval::is_in_place_mesh;
 use super::eval_mesh_edit::edited_mesh;
 use super::freeform_grid::grid_cage;
@@ -92,7 +95,10 @@ pub(super) fn refresh_mesh_surface(
     Ok(())
 }
 
-/// The mesh that a mesh feature makes, or a mesh with 8 x 8 points of a NURBS surface.
+/// The mesh that a mesh feature makes, or a mesh of a surface with its trims at the display
+/// tolerance.
+///
+/// Example: `let mesh = mesh_of_body(&snapshot, &reference, None)?;`
 pub(crate) fn mesh_of_body(
     snapshot: &DocumentSnapshot,
     r: &SurfacingGeometryRef,
@@ -101,8 +107,11 @@ pub(crate) fn mesh_of_body(
     if let Some(upstream_mesh) = find_upstream_mesh(snapshot, r, before) {
         return Ok(upstream_mesh);
     }
-    let (patch, _) = resolve_surface_body_ref_before(snapshot, r, before)?;
-    Ok(patch_to_triangle_mesh(&patch, 8, 8))
+    let (patch, trimmed) = resolve_surface_body_ref_before(snapshot, r, before)?;
+    match trimmed {
+        Some(sheet) => mesh_of_sheet(&sheet),
+        None => Ok(mesh_of_patch(&patch)),
+    }
 }
 
 /// Refresh `SurfacingOperation::SubdSurface` from its referenced upstream Freeform/SubD/surface body.

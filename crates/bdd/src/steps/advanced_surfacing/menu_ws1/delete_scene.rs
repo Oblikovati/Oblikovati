@@ -1,19 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_delete_scene.rs` (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_feature_healthy, assert_features_healthy_min, assert_no_bodies,
-    assert_work_planes_min, live_bodies,
-};
-use crate::steps::advanced_surfacing::domain_checks::create_keypoint_line;
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    create_studio_appearance, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, tap_named_key,
-};
-use crate::steps::advanced_surfacing::shared::{
-    click_ui_widget, list_model_features, start_named_tool,
-};
-use crate::steps::advanced_surfacing::tool_windows::{
-    assert_channels, choose_in_tool, enter, fill_tool, open_tool,
+use crate::steps::advanced_surfacing::{
+    assertions::{assert_feature_healthy, assert_no_bodies, live_bodies},
+    audit::{
+        drawn_panels::{click_panel, click_place, look_down_at},
+        notes::{recall, remember},
+        saved_planes::create_named_plane,
+    },
+    domain_checks::create_keypoint_line,
+    eval::blackbox::{
+        create_studio_appearance, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
+        tap_named_key,
+    },
+    eval_ext2::canvas_picture::make_canvas,
+    geometry_probe::{edge_samples, largest},
+    shared::{click_ui_widget, start_named_tool},
+    surfaces_ext::surface_results::{SIDE_CURVES, create_surface_from_boundaries, lift_first_side},
+    tool_picks::{accept, begin, made},
+    tool_windows::{assert_channels, choose_in_tool, enter, fill_tool, open_tool},
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -24,6 +29,8 @@ use oblikovati_api::{
 };
 
 const UNUSED_SHADER: &str = "StudioShader";
+const CANVAS_PLANE: &str = "CanvasPlane";
+const HISTORY_SURFACE: &str = "HistorySrf";
 
 fn list_scene_collections(world: &BddWorld) -> Vec<BodyCollectionInfo> {
     world
@@ -99,18 +106,24 @@ fn then_confirming_removes_five_curves(world: &mut BddWorld) {
     assert_no_bodies(world);
 }
 
+/// The surface has four side curves, because the application makes it from its boundary.
 #[given("a surface committed in the Model Browser from two curves")]
 fn given_surface_with_history_from_two_curves(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
+    create_surface_from_boundaries(world, HISTORY_SURFACE);
 }
 
 #[when("I delete one curve and confirm")]
 fn when_delete_one_curve_and_confirm(world: &mut BddWorld) {
+    click_ui_widget(world, SIDE_CURVES[0]);
     tap_named_key(world, "Delete");
+    expect::dialog_open(world, true);
+    click_ui_widget(world, "OK");
 }
 
 #[then(regex = r#"^the surface remains and is marked "([^"]+)"$"#)]
 fn then_surface_remains_marked(world: &mut BddWorld, status: String) {
+    expect::browser_rows(world, &[SIDE_CURVES[0]], false);
+    expect::browser_rows(world, &[HISTORY_SURFACE], true);
     expect::text_shown(world, &[status.as_str()]);
 }
 
@@ -149,33 +162,35 @@ fn then_object_stays_at_x_5(world: &mut BddWorld) {
 }
 
 #[given("a canvas plane with an image")]
+#[given("a construction plane with a canvas image")]
 fn given_canvas_plane_with_image(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    create_named_plane(world, CANVAS_PLANE, 0.0);
+    make_canvas(world);
+    expect::browser_rows(world, &[CANVAS_PLANE, "Canvas"], true);
+}
+
+fn delete_canvases(world: &mut BddWorld) {
+    click_ui_widget(world, CANVAS_PLANE);
+    start_named_tool(world, "Delete Canvases from Construction Plane");
 }
 
 #[when("I delete its canvas")]
 fn when_delete_its_canvas(world: &mut BddWorld) {
-    tap_named_key(world, "Delete");
-}
-
-#[then("the plane remains without the image")]
-fn then_plane_remains_without_image(world: &mut BddWorld) {
-    assert_work_planes_min(world, 1);
-}
-
-#[given("a construction plane with a canvas image")]
-fn given_construction_plane_with_canvas_image(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    delete_canvases(world);
 }
 
 #[when("I delete canvases from it and confirm")]
 fn when_delete_canvases_from_it_and_confirm(world: &mut BddWorld) {
-    tap_named_key(world, "Delete");
+    delete_canvases(world);
+    expect::dialog_open(world, true);
+    click_ui_widget(world, "OK");
 }
 
+#[then("the plane remains without the image")]
 #[then("the construction plane remains without image data")]
-fn then_construction_plane_remains_without_image_data(world: &mut BddWorld) {
-    assert_work_planes_min(world, 1);
+fn then_plane_remains_without_image(world: &mut BddWorld) {
+    expect::browser_rows(world, &[CANVAS_PLANE], true);
+    expect::browser_rows(world, &["Canvas"], false);
 }
 
 #[given("a scene with an empty layer and an unused shader")]
@@ -218,59 +233,81 @@ fn then_cos_group_layer_removed(world: &mut BddWorld) {
     assert_no_bodies(world);
 }
 
+/// Click a place in the view for each guideline.
 #[given("a scene with guidelines")]
-fn given_scene_with_guidelines(world: &mut BddWorld) {
+#[given("three guidelines exist")]
+fn given_three_guidelines(world: &mut BddWorld) {
     ensure_part_doc(world);
+    look_down_at(world, [0.0; 3]);
+    for x in [-4.0, 0.0, 4.0] {
+        start_named_tool(world, "Guideline");
+        click_place(world, [x, 0.0, 0.0]);
+    }
+    expect::browser_rows(world, &["Guideline"], true);
 }
 
 #[when("I delete guidelines")]
 fn when_delete_guidelines(world: &mut BddWorld) {
-    tap_named_key(world, "Delete");
-}
-
-#[then("no guidelines remain")]
-fn then_no_guidelines_remain(world: &mut BddWorld) {
-    assert_no_bodies(world);
-}
-
-#[given("three guidelines exist")]
-fn given_three_guidelines(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    start_named_tool(world, "Delete Guidelines");
 }
 
 #[when("I delete guidelines and confirm")]
 fn when_delete_guidelines_and_confirm(world: &mut BddWorld) {
-    tap_named_key(world, "Delete");
+    start_named_tool(world, "Delete Guidelines");
+    expect::dialog_open(world, true);
+    click_ui_widget(world, "OK");
+}
+
+#[then("no guidelines remain")]
+fn then_no_guidelines_remain(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Guideline"], false);
 }
 
 #[given(
     regex = r#"^(?:a skin surface with history|a surface committed in the Model Browser from curves)$"#
 )]
 fn given_surface_built_with_history(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
-    ensure_surface_patch(world, "HistorySkinSrf");
+    create_surface_from_boundaries(world, HISTORY_SURFACE);
 }
 
 #[when("I convert it to a Non-Parametric Base Feature")]
-fn when_delete_construction_history(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    let _ = list_model_features(world);
+fn when_convert_to_base(world: &mut BddWorld) {
+    begin(world, "Convert to Base Feature");
+    click_panel(world, HISTORY_SURFACE);
+    accept(world);
+    let base = made(world);
+    let shape = shape_of(world, &base);
+    remember(world, "base-shape", &shape);
+}
+
+/// The points of the four edges of the surface.
+fn shape_of(world: &BddWorld, name: &str) -> Vec<f64> {
+    let sides = (0..4).flat_map(|side| edge_samples(world, name, side, 5));
+    sides.flatten().collect()
+}
+
+#[when("I convert it to a Base Feature and move a curve")]
+fn when_convert_to_base_and_move_curve(world: &mut BddWorld) {
+    when_convert_to_base(world);
+    lift_first_side(world);
 }
 
 #[then("editing its input curves no longer changes the surface")]
 fn then_editing_input_curves_no_longer_changes_surface(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
-    assert_features_healthy_min(world, 1);
+    lift_first_side(world);
+    then_surface_does_not_change(world);
 }
 
-#[when("I convert it to a Base Feature and move a curve")]
-fn when_delete_history_and_move_curve(world: &mut BddWorld) {
-    ensure_cv_curve(world, "CurveAction");
-}
-
+/// The curve has its new height, and the points of the base feature are where they were.
 #[then("the surface does not change")]
 fn then_surface_does_not_change(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
+    let curve = edge_samples(world, SIDE_CURVES[0], 0, 11);
+    let height = largest(&curve.iter().map(|point| point[2]).collect::<Vec<_>>());
+    assert!(height > 0.1, "expected a moved curve, got {curve:?}");
+    let base = made(world);
+    let [before, after] = [recall(world, "base-shape"), shape_of(world, &base)];
+    let is_same = before.iter().zip(&after).all(|(a, b)| (a - b).abs() < 1e-9);
+    assert!(is_same, "expected the shape {before:?}, got {after:?}");
 }
 
 #[given("a scene with legacy animation data")]

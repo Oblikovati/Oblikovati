@@ -36,7 +36,10 @@ const NEIGHBOURS: [&str; 4] = ["UnifyP1", "UnifyP2", "UnifyP3", "UnifyP4"];
 const SIDE_CM: f64 = 5.0;
 
 /// Add a flat surface that starts at `x` cm. Its normal points to +Z, or to -Z.
-fn add_facing(world: &mut BddWorld, name: &str, x: f64, is_up: bool) {
+///
+/// # Example
+/// `add_facing(world, "Flipped", 0.0, false);`
+pub(crate) fn add_facing(world: &mut BddWorld, name: &str, x: f64, is_up: bool) {
     let ys = if is_up {
         [0.0, 2.5, 5.0]
     } else {
@@ -58,7 +61,10 @@ fn normal_z(world: &BddWorld, name: &str) -> f64 {
 }
 
 /// The part along Z of the normals that the view uses to draw the surface.
-fn drawn_normal_z(world: &BddWorld, name: &str) -> f64 {
+///
+/// # Example
+/// `let front = drawn_normal_z(world, "Flipped");`
+pub(crate) fn drawn_normal_z(world: &BddWorld, name: &str) -> f64 {
     let args = CalculateFacetsArgs {
         body_index: feature_body(world, name).index,
         tolerance: 0.01,

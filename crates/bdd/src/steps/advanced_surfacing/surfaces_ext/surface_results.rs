@@ -21,7 +21,8 @@ use cucumber::{given, then, when};
 use oblikovati_api::wire::FeatureRefArgs;
 use serde_json::{Value, json};
 
-const SIDE_CURVES: [&str; 4] = ["SideC0", "SideC1", "SideD0", "SideD1"];
+/// The curves that `create_surface_from_boundaries` makes.
+pub(crate) const SIDE_CURVES: [&str; 4] = ["SideC0", "SideC1", "SideD0", "SideD1"];
 const FOLLOWING_SURFACE: &str = "FollowingSurface";
 const PROCEDURAL_SURFACE: &str = "ProceduralSrf1";
 const SCULPT_FEATURE: &str = "CV Sculpt1";
@@ -35,7 +36,10 @@ const FLANGE_CM: f64 = 1e-3;
 /// Make a 100 x 100 mm surface from four boundary curves. Its first side is a cubic whose
 /// second CV can move while the corners stay closed, and its last side is a line whose end can
 /// move to open a corner.
-fn create_surface_from_boundaries(world: &mut BddWorld, surface: &str) {
+///
+/// # Example
+/// `create_surface_from_boundaries(world, "Panel");`
+pub(crate) fn create_surface_from_boundaries(world: &mut BddWorld, surface: &str) {
     let steps = [0.0, 3.0, 7.0, 10.0];
     create_cv_curve(world, SIDE_CURVES[0], &steps.map(|x| [x, 0.0, 0.0]));
     create_cv_curve(world, SIDE_CURVES[1], &steps.map(|x| [x, 10.0, 0.0]));
@@ -58,6 +62,14 @@ fn given_surface_from_boundary_curves(world: &mut BddWorld) {
 #[when("I modify a boundary curve or its driving sketch dimension")]
 #[when("I modify an upstream driving curve")]
 fn when_modify_boundary_curve(world: &mut BddWorld) {
+    lift_first_side(world);
+}
+
+/// Move the second CV of the first side curve 10 mm up.
+///
+/// # Example
+/// `lift_first_side(world);`
+pub(crate) fn lift_first_side(world: &BddWorld) {
     edit_first_scalar(world, SIDE_CURVES[0], "10 mm");
 }
 
@@ -67,7 +79,10 @@ fn then_surface_follows_boundary(world: &mut BddWorld) {
 }
 
 /// The first side has its new height, and all sides lie on the surface of the feature `surface`.
-fn assert_follows_boundary(world: &BddWorld, surface: &str) {
+///
+/// # Example
+/// `assert_follows_boundary(world, "Panel");`
+pub(crate) fn assert_follows_boundary(world: &BddWorld, surface: &str) {
     let moved = edge_samples(world, SIDE_CURVES[0], 0, 11);
     let height = moved.iter().map(|p| p[2]).fold(0.0, f64::max);
     assert!(height > 0.1, "expected a modified boundary, got {moved:?}");

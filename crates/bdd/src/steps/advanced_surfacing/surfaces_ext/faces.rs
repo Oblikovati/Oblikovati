@@ -146,21 +146,29 @@ pub(crate) fn assert_on_model(world: &BddWorld, places: &[Point3]) {
 /// `add_cube_faces(world, "BoxFace", [0.0; 3], 10.0);`
 pub(crate) fn add_cube_faces(world: &mut BddWorld, name: &str, low: Point3, side: f64) {
     for index in 0..6 {
-        let args = json!({ "uCurves": cube_face(low, side, index) });
-        add_named_feature(world, "networkSurface", args, &format!("{name}{index}"));
+        add_box_face(world, name, [low, [side; 3]], index);
     }
 }
 
-/// Three lines of three points on face `index` of a cube: two faces for each axis.
-fn cube_face(low: Point3, side: f64, index: usize) -> [[Point3; 3]; 3] {
+/// Add face `index` of the box `[low, size]` as the surface with the name `name` and the index.
+///
+/// # Example
+/// `add_box_face(world, "Side", [[0.0; 3], [1.0, 2.0, 3.0]], 5);`
+pub(crate) fn add_box_face(world: &mut BddWorld, name: &str, sides: [Point3; 2], index: usize) {
+    let args = json!({ "uCurves": box_face(sides, index) });
+    add_named_feature(world, "networkSurface", args, &format!("{name}{index}"));
+}
+
+/// Three lines of three points on face `index` of a box: two faces for each axis.
+fn box_face([low, size]: [Point3; 2], index: usize) -> [[Point3; 3]; 3] {
     let (axis, is_far) = (index / 2, index % 2 == 1);
-    let steps = [0.0, side / 2.0, side];
+    let steps = [0.0, 0.5, 1.0];
     steps.map(|v| {
         steps.map(|u| {
             let mut at = low;
-            at[axis] += if is_far { side } else { 0.0 };
-            at[(axis + 1) % 3] += u;
-            at[(axis + 2) % 3] += v;
+            at[axis] += if is_far { size[axis] } else { 0.0 };
+            at[(axis + 1) % 3] += u * size[(axis + 1) % 3];
+            at[(axis + 2) % 3] += v * size[(axis + 2) % 3];
             at
         })
     })
@@ -171,8 +179,18 @@ fn cube_face(low: Point3, side: f64, index: usize) -> [[Point3; 3]; 3] {
 /// # Example
 /// `add_cube(world, "ShellA", [0.0; 3], 10.0);`
 pub(crate) fn add_cube(world: &mut BddWorld, name: &str, low: Point3, side: f64) {
+    add_box(world, name, [low, [side; 3]]);
+}
+
+/// Add a closed box as one body with the name `name`, from its lowest corner and its size in cm.
+///
+/// # Example
+/// `add_box(world, "Shell", [[0.0; 3], [1.0, 2.0, 3.0]]);`
+pub(crate) fn add_box(world: &mut BddWorld, name: &str, sides: [Point3; 2]) {
     let part = format!("{name}Face");
-    add_cube_faces(world, &part, low, side);
+    for index in 0..6 {
+        add_box_face(world, &part, sides, index);
+    }
     let names: Vec<String> = (0..6).map(|index| format!("{part}{index}")).collect();
     let keys = names.iter().map(|name| feature_body(world, name).key);
     let args = json!({
@@ -199,9 +217,16 @@ mod tests {
 
     #[test]
     fn the_six_faces_enclose_the_cube() {
-        let faces = [0, 1, 2, 3, 4, 5].map(|index| cube_face([1.0; 3], 2.0, index));
+        let faces = [0, 1, 2, 3, 4, 5].map(|index| box_face([[1.0; 3], [2.0; 3]], index));
         let middles = faces.map(|face| face[1][1]);
         assert_eq!(middles[0], [1.0, 2.0, 2.0]);
         assert_eq!(middles[5], [2.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn a_box_has_a_size_along_each_axis() {
+        let top = box_face([[0.0; 3], [1.0, 2.0, 3.0]], 5);
+        assert_eq!(top[2][2], [1.0, 2.0, 3.0]);
+        assert_eq!(top[0][0], [0.0, 0.0, 3.0]);
     }
 }
