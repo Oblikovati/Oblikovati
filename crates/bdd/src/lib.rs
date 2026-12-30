@@ -14,6 +14,8 @@ mod a11y_bounds;
 mod a11y_find;
 mod a11y_macos;
 pub mod areas;
+#[cfg(target_os = "linux")]
+mod atspi_reader;
 mod binary_locator;
 mod cucumber_runner;
 pub mod digest_text;

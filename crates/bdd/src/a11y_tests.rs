@@ -177,9 +177,9 @@ fn client_bounds_from_nodes_excludes_titlebar_and_borders() {
 /// A button that stays pressed, such as the pin, has its own state in AT-SPI.
 #[test]
 fn the_atspi_probe_reads_the_state_of_a_pressed_button() {
-    let script = crate::a11y::ATSPI_PROBE_SCRIPT;
+    let script = include_str!("atspi_reader.py");
     for state in ["CHECKED", "SELECTED", "PRESSED"] {
-        assert!(script.contains(&format!("StateType.{state}")), "{state}");
+        assert!(script.contains(&format!("STATE.{state}")), "{state}");
     }
 }
 
