@@ -19,6 +19,7 @@ mod derived;
 pub use derived::{DerivedTable, DerivedTableHealth};
 mod edit;
 mod editor;
+mod editor_edits;
 mod exposure;
 mod expression_context;
 pub use expression_context::DimensionExpressionContext;
