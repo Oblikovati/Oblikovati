@@ -4,6 +4,7 @@
 use super::{
     DesktopRuntime,
     curve_overlay::{Outline, ShownCurves},
+    datum_preview::DatumPanelKey,
     object_looks::ShownLines,
     placement_guides::ShownGuides,
     view_mirror::ViewMirror,
@@ -15,7 +16,7 @@ use oblikovati_api::{
 use oblikovati_command_core::{ModelItem, PanelValue, WorkFeatureKind};
 use oblikovati_foundation::DocumentId;
 use oblikovati_viewport::{ViewportDatumAxis, ViewportDatumPlane};
-use oblikovati_workspace::DocumentFiles;
+use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
 
 /// The color of a work axis; a theme has no token for it.
 const AXIS_COLOR: Rgba = Rgba {
@@ -35,6 +36,11 @@ const CURVE_COLOR: Rgba = Rgba {
 };
 const BOX_WIDTH: f32 = 1.5;
 const SELECTED_WIDTH: f32 = 3.0;
+/// The faces that a panel makes have the same color.
+const PREVIEW_COLOR: Rgba = {
+    let [r, g, b, a] = WorkspaceDisplaySnapshot::ADDED_RGBA;
+    Rgba { r, g, b, a }
+};
 /// How much a selected plane covers the model behind it.
 const SELECTED_FILL: f32 = 0.3;
 /// Half the size of the cross of a point, as a part of the view height.
@@ -48,6 +54,8 @@ struct OverlayKey {
     mirror: ViewMirror,
     lines: ShownLines,
     selected: Vec<String>,
+    /// The open panel of a work feature, which the overlay shows before OK.
+    panel: Option<DatumPanelKey>,
     /// The color and the items of the highlight sets of the add-ins.
     highlighted: Vec<(Rgba, Vec<String>)>,
     theme: Option<u64>,
@@ -107,6 +115,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             mirror: self.view_mirror(),
             lines: self.frame.object_looks.shown_lines(),
             selected: self.outlined_items(),
+            panel: self.datum_panel_key(),
             highlighted: self.workspace.highlighted_items(),
             theme: self.frame.theme_revision,
             selected_color: self.selected_color(),
@@ -157,6 +166,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.add_workspace_datums(&mut overlay, &palette, cross)?;
         }
         overlay.add_curves(&self.curve_outlines(), &key.lines);
+        if let Some(panel) = &key.panel {
+            overlay.add_preview(&self.previewed_datums(panel), cross);
+        }
         self.outline_picks(&mut overlay, key, (&palette.selected, cross));
         if let Some(guides) = &key.guides {
             guides.add_to(&mut overlay, self.current_camera.scale);
@@ -326,14 +338,31 @@ impl WorkOverlay {
             return;
         };
         if ModelItem::of(item).datum_kind() == Some(WorkFeatureKind::Plane) {
-            self.planes.push(ViewportDatumPlane {
-                corners: [a, b, c, d],
-                fill: Rgba {
-                    a: SELECTED_FILL,
-                    ..color.clone()
-                },
-                border: color.clone(),
-            });
+            self.add_filled_plane([a, b, c, d], color);
+        }
+    }
+
+    fn add_filled_plane(&mut self, corners: [[f64; 3]; 4], color: &Rgba) {
+        self.planes.push(ViewportDatumPlane {
+            corners,
+            fill: Rgba {
+                a: SELECTED_FILL,
+                ..color.clone()
+            },
+            border: color.clone(),
+        });
+    }
+
+    fn add_preview(&mut self, shapes: &[(String, Vec<[f64; 3]>)], cross: f64) {
+        for (_, shape) in shapes {
+            match shape.as_slice() {
+                &[a, b, c, d] => self.add_filled_plane([a, b, c, d], &PREVIEW_COLOR),
+                &[start, end] => self.lines.push(solid([start, end], &PREVIEW_COLOR)),
+                points => {
+                    let points: Vec<_> = points.iter().map(|at| [*at, *at]).collect();
+                    self.add_outline(&points, (&PREVIEW_COLOR, cross));
+                }
+            }
         }
     }
 
