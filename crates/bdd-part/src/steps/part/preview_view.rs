@@ -3,7 +3,7 @@
 //!
 //! The view draws each face that a feature makes or changes in green, or in red for a cut.
 
-use super::solid_pick;
+use super::free_place;
 use crate::{
     steps::shell::workspace_viewport_group::common::set_view_orientation, wait::wait_for,
     world::BddWorld,
@@ -226,7 +226,7 @@ fn view_pixels(world: &BddWorld) -> (usize, Vec<[u8; 3]>) {
 fn hide_widgets(world: &BddWorld, width: usize, pixels: &mut [[u8; 3]]) {
     let window = world.shell.os_window.as_ref().expect("a live window");
     let [left, top, ..] = window.bounds.map(f64::from);
-    let covered = solid_pick::covered_areas(world);
+    let covered = free_place::covered_areas(world);
     let column = |x: f64| (x - left).clamp(0.0, width as f64) as usize;
     for (y, row) in pixels.chunks_exact_mut(width).enumerate() {
         let y = y as f64 + top;

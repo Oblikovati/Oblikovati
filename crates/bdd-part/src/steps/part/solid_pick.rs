@@ -3,11 +3,12 @@
 //!
 //! A step that says "selects the top face" must move the pointer to a visible place of this face.
 
+use super::free_place::{covered_areas, is_free};
 use super::patterns_work_group::ops::{body_count, dot, edge_keys, face_keys};
 use super::preview_view::SIDES;
 use crate::{
     steps::{
-        camera_view::{Pixel, ScreenCamera, Space},
+        camera_view::{ScreenCamera, Space},
         shell::workspace_viewport_group::common::set_view_orientation,
     },
     world::BddWorld,
@@ -480,19 +481,4 @@ fn hits_of_body(
     let client = world.client().expect("wire client");
     let hits = client.body().find_using_ray(&args);
     hits.expect("body.findUsingRay").hits.unwrap_or_default()
-}
-
-/// The place of each widget on the screen: left, top, width, and height.
-pub(super) fn covered_areas(world: &BddWorld) -> Vec<[f64; 4]> {
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let nodes = nodes.into_iter().filter(|node| node.role != "frame");
-    let areas = nodes.filter_map(|node| node.bounds);
-    areas.map(|area| area.map(f64::from)).collect()
-}
-
-fn is_free([x, y]: Pixel, covered: &[[f64; 4]]) -> bool {
-    let inside = |[left, top, width, height]: &[f64; 4]| {
-        (*left..=left + width).contains(&x) && (*top..=top + height).contains(&y)
-    };
-    !covered.iter().any(inside)
 }
