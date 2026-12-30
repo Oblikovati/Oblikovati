@@ -211,6 +211,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let (h, d) = (self.history, self.document);
         let [lo, hi] = bound_z_interval(h, d, ctx.origin, ctx.normal, bound)
             .map_err(|m| prism_refusal(f, m))?;
+        require_body_ahead(sign, (lo, hi), bound).map_err(|m| prism_refusal(f, m))?;
         let span = directional_over_span(sign, (lo, hi), ctx);
         let (over, res) = self.build_over_prism(f, input, sel, input.sketch.plane, span)?;
         let (ax, fl) = ((ctx.origin, ctx.normal), (ctx.plane_half_size, ctx.is_cut));
@@ -263,6 +264,24 @@ fn direction_sign(dir: SketchPrismDirection) -> f64 {
     } else {
         1.0
     }
+}
+
+/// An end at a body must have the body in the direction of the extrusion. The start of a cut can
+/// touch the body that it cuts (#4432).
+fn require_body_ahead(
+    sign: f64,
+    (lo, hi): (f64, f64),
+    bound: &SurfaceExtrudeBound<'_, NamedSolid>,
+) -> Result<(), String> {
+    use SurfaceExtrudeBound::{UpToBody, UpToNext};
+    let farthest = if sign > 0.0 { hi } else { -lo };
+    let is_behind = farthest < -crate::tolerances::PLANARITY_SEW_TOL;
+    if is_behind && matches!(bound, UpToNext(_) | UpToBody(_)) {
+        return Err(format!(
+            "extrude to next: expected a body in the direction of the extrusion, got one from {lo} to {hi} cm along the sketch normal"
+        ));
+    }
+    Ok(())
 }
 
 fn missing_primary_bound(f: FeatureId) -> PartFeatureFailure<EvaluationFailure> {

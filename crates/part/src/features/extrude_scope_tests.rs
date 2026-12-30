@@ -84,6 +84,29 @@ fn the_second_side_ends_at_the_selected_body() {
     assert_volumes(&mut part, [1.0, 3.1]);
 }
 
+/// Without a selected body, To Next takes the target body; here that is the near box.
+#[test]
+fn to_next_ends_at_the_selected_terminator() {
+    let next = |body: &str, direction| {
+        [
+            ("boolean", chosen("New Solid")),
+            ("extent", chosen("To Next")),
+            ("direction", chosen(direction)),
+            ("to_body", selected([body])),
+        ]
+    };
+    let mut part = fixture();
+    add_far_box(&mut part);
+    let keys = body_keys(&mut part);
+    extrude(&mut part, &next(&keys[0], "Default"));
+    assert_volumes(&mut part, [2.0, 5.0]);
+    let mut away = vec![("profiles", selected(["sketch:2/profile/0"]))];
+    away.extend(next(&keys[0], "Flipped"));
+    let mut part = part.clone_of();
+    let refused = part.try_panel(Kind::Extrude, &away).unwrap_err();
+    assert!(refused.contains("in the direction"), "{refused}");
+}
+
 #[test]
 fn an_end_at_a_body_waits_for_the_body() {
     let tool = PartFeatureSlice::new(Kind::Extrude).start_tool(ToolLaunchMode::Create);
