@@ -73,18 +73,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn relation_of_menu(&self, mark: Option<oblikovati_gui::GuiSketchMark>) -> Option<u64> {
-        let mark = mark.or_else(|| self.only_selected_mark());
-        mark.filter(|m| !m.dimension).map(|m| m.constraint)
+        match mark {
+            Some(mark) => (!mark.dimension).then_some(mark.constraint),
+            None => self.only_selected_relation(),
+        }
     }
 
-    /// On a free place the menu is for the mark that is already selected (#4430).
-    fn only_selected_mark(&self) -> Option<oblikovati_gui::GuiSketchMark> {
+    /// On a free place the menu is for the relation that is already selected. The user can select a
+    /// relation whose mark is hidden in the list of the candidates (#4430).
+    fn only_selected_relation(&self) -> Option<u64> {
         let selected = self.workspace.selected_sketch_constraints();
         let [only] = selected[..] else {
             return None;
         };
-        let mut shown = self.frame.marks.shown.iter();
-        shown.find(|mark| mark.constraint == only).copied()
+        self.is_open_sketch_relation(only).then_some(only)
     }
 
     fn select_mark_for_menu(&mut self, constraint: u64) {

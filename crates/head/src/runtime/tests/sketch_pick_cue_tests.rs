@@ -62,6 +62,19 @@ fn a_click_on_the_line_of_a_dimension_selects_it() {
     assert_eq!(shown.candidates, ["1. Dimension"]);
 }
 
+/// Scenario "Pick a planar length dimension by its graphic components": the left extension line goes
+/// from the line at y = 1 to the dimension line at y = 2.
+#[test]
+fn a_click_on_an_extension_line_selects_the_dimension_and_its_start_the_point() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = dimensioned_line();
+    click(&mut rt, [0.0, 1.6]);
+    assert_eq!(rt.workspace.selected_sketch_constraints().len(), 1);
+    click(&mut rt, [0.0, 1.0]);
+    assert!(rt.workspace.selected_sketch_constraints().is_empty());
+    assert_eq!(rt.workspace.selected_sketch_entities().len(), 1);
+}
+
 /// The menu of a point offers the line below it, and a free place has nothing else to offer.
 #[test]
 fn a_right_click_on_an_end_offers_the_line_in_select_other() {
@@ -162,6 +175,33 @@ fn a_hidden_coincident_relation_is_one_candidate_at_its_point() {
         let relations = names.iter().filter(|name| name.ends_with(". Constraint"));
         assert_eq!(relations.count(), 1, "{command}: {names:?}");
     }
+}
+
+#[test]
+fn a_hidden_coincident_relation_offers_hide_and_a_gray_delete() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = joined_lines();
+    rt.start_command("Sketch.HideAllConstraints").expect("hide");
+    frame(&mut rt);
+    click(&mut rt, [2.1, 0.0]);
+    let names = cue(&rt).expect("cue").candidates;
+    let relation = names.iter().position(|name| name.ends_with(". Constraint"));
+    give(
+        &mut rt,
+        GuiPickCueChoice::Choose(relation.expect("relation")),
+    );
+    let free = pixel(&rt, [0.5, 1.5]);
+    right_click(&mut rt, free);
+    let rows = rt.viewport_menu().expect("menu").rows;
+    let enabled = |label: &str| {
+        rows.iter()
+            .find(|row| row.label == label)
+            .map(|row| row.enabled)
+    };
+    assert_eq!(
+        (enabled("Hide"), enabled("Delete")),
+        (Some(true), Some(false))
+    );
 }
 
 #[test]

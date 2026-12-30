@@ -91,7 +91,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// The lines of the dimensions of the open sketch, in pixels, each with its dimension.
+    /// The lines of the dimensions of the open sketch, in pixels, each with its dimension. The two
+    /// extension lines also belong to a dimension.
     pub(super) fn dimension_lines(&self) -> Vec<(u64, [[i32; 2]; 2])> {
         let marks = self.mark_projection();
         let labels = self.frame.annotations.iter();
@@ -99,7 +100,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut lines = Vec::new();
         for label in labels {
             let Some(edit) = &label.edit else { continue };
-            lines.extend(label.segments().map(|line| (edit.constraint, line)));
+            let extensions = extension_lines(&label);
+            let parts = label.segments().chain(extensions);
+            lines.extend(parts.map(|line| (edit.constraint, line)));
         }
         lines
     }
@@ -148,6 +151,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             _ => None,
         });
         places.collect()
+    }
+
+    /// True for a geometric relation of the open sketch, also with a hidden mark. A dimension is none.
+    pub(super) fn is_open_sketch_relation(&self, id: u64) -> bool {
+        let open = self.active_sketch().map(|sketch| sketch.0);
+        self.frame.annotations.iter().any(|row| match row {
+            SketchAnnotation::Relation {
+                sketch, constraint, ..
+            } => Some(*sketch) == open && *constraint == id,
+            _ => false,
+        })
     }
 
     /// The entities whose relations are visible because the user selected them.
@@ -208,6 +222,25 @@ fn all_marks_command(command: &str) -> Option<bool> {
 }
 
 type PlacedLabel = ([i32; 2], Option<[[i32; 2]; 2]>);
+
+/// The first pixels of an extension line are at the end of the measured curve. A click there is for
+/// the curve and its point, not for the dimension.
+const EXTENSION_START_PIXELS: f64 = 12.0;
+
+/// The two lines from the measured points to the ends of the dimension line, as the window draws
+/// them, without their start.
+fn extension_lines(label: &GuiDimensionLabel) -> impl Iterator<Item = [[i32; 2]; 2]> + use<> {
+    let pairs = label.witnesses.zip(label.line);
+    let pairs = pairs.map(|([a, b], [from, to])| [[a, from], [b, to]]);
+    pairs.into_iter().flatten().filter_map(without_start)
+}
+
+fn without_start([from, to]: [[i32; 2]; 2]) -> Option<[[i32; 2]; 2]> {
+    let [x, y] = [0, 1].map(|axis| f64::from(to[axis] - from[axis]));
+    let part = EXTENSION_START_PIXELS / x.hypot(y);
+    let start = [(0, x), (1, y)].map(|(axis, side)| from[axis] + (side * part).round() as i32);
+    (part < 1.0).then_some([start, to])
+}
 
 /// The view that shows the marks, and the conditions for the marks of the open sketch.
 struct MarkProjection<'a> {
