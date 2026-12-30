@@ -259,17 +259,21 @@ fn draw_circle_and_extrude(world: &mut BddWorld) {
     model_checks::bodies_are_shown(world, true);
 }
 
+fn open_new_sketch(world: &mut BddWorld, name: &str) {
+    new_sketch_tool::start_on(world, XY);
+    new_sketch_tool::note_open_sketch(world);
+    new_sketch_tool::is_new(world, name);
+}
+
 #[given("the user creates and finishes an empty Sketch2")]
 fn create_empty_sketch2(world: &mut BddWorld) {
-    new_sketch_tool::start_on(world, XY);
-    new_sketch_tool::is_new(world, "Sketch2");
+    open_new_sketch(world, "Sketch2");
     new_sketch_tool::finish(world);
 }
 
 #[given("the user creates and edits Sketch3 on the original XY plane through the cylinder")]
 fn create_and_edit_sketch3(world: &mut BddWorld) {
-    new_sketch_tool::start_on(world, XY);
-    new_sketch_tool::is_new(world, "Sketch3");
+    open_new_sketch(world, "Sketch3");
     assert_eq!(common::active_sketch_index(world), 2, "index of Sketch3");
 }
 

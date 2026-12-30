@@ -59,11 +59,13 @@ pub(in crate::steps::sketch) fn start_on(world: &mut BddWorld, plane: &str) {
     start(world);
     tree::choose(world, plane);
     is_in_edit(world, true);
-    note_open_sketch(world);
 }
 
-/// The later steps are about the new sketch, and not about the first one of the document.
-fn note_open_sketch(world: &mut BddWorld) {
+/// Make the later steps read the sketch in edit, and not the first one of the document.
+///
+/// # Example
+/// `new_sketch_tool::note_open_sketch(world)`
+pub(in crate::steps::sketch) fn note_open_sketch(world: &mut BddWorld) {
     let client = world.client().expect("wire client");
     let listed = client.sketch().list().expect("sketch.list").sketches;
     let rows = listed.unwrap_or_default();
