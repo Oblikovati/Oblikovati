@@ -128,6 +128,12 @@ const DEFAULT_ENVIRONMENT_OPS: &[(&str, &str, Environment, ShortcutChord)] = &[
         ShortcutChord::constant(PhysicalKey::F9, PLAIN),
     ),
     (
+        "View.SliceGraphics",
+        "Slice Graphics",
+        SKETCH_ENVIRONMENT,
+        ShortcutChord::constant(PhysicalKey::F7, PLAIN),
+    ),
+    (
         "Sketch3D.ShowAllConstraints",
         "Show All Constraints",
         SKETCH3_D_ENVIRONMENT,
@@ -188,3 +194,7 @@ fn bind(
         default_chord: Some(chord),
     }
 }
+
+#[cfg(test)]
+#[path = "defaults_tests.rs"]
+mod tests;

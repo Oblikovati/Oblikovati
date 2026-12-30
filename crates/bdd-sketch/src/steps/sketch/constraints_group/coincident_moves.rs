@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `coincident` (coincident_moves) Cucumber steps (#4306).
 
-use super::{coincident_fixtures, common};
+use super::{coincident_fixtures, common, relation_tool};
 use crate::steps::expect;
 use crate::steps::sketch::dimensions_group::line_tool;
 use crate::steps::sketch::pick::{self, Target};
@@ -76,15 +76,12 @@ fn open_line_menu(world: &mut BddWorld) {
 #[then("the menu includes Delete Coincident Constraint")]
 fn delete_is_offered(world: &mut BddWorld) {
     expect::text_shown(world, &["Delete Coincident Constraint"]);
+    relation_tool::note_offered_row(world, "Delete Coincident Constraint");
 }
 
 #[when("the user choose that command")]
 fn delete_relation(world: &mut BddWorld) {
-    if world.sketch.kv.remove("pending_menu_command").as_deref() == Some("hide_dof") {
-        common::set_all_glyphs(world, false);
-        return;
-    }
-    common::click_ui(world, "Delete Coincident Constraint");
+    relation_tool::choose_offered_row(world);
 }
 
 #[then("the joint marker disappears and both lines retain their positions")]

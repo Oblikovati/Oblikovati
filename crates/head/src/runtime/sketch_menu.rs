@@ -49,6 +49,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.open_trim_menu(position)
             || self.open_snap_menu(position)
             || self.open_spline_insert_menu(position)
+            || self.open_projection_menu(position)
     }
 
     fn select_sketch_menu_target(
@@ -226,11 +227,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         rows.push(row("Show All Constraints", marks(true)));
         rows.push(row("Hide All Constraints", marks(false)));
         let [_, freedom] = self.workspace.sketch_marks_shown();
+        let labels = ["Show All Degrees of Freedom", "Hide All Degrees of Freedom"];
         let dof = GuiShellAction::Command("Sketch.ShowDegreesOfFreedom");
-        rows.push(GuiViewportMenuRow {
-            checked: freedom,
-            ..row("Show Degrees of Freedom", dof)
-        });
+        rows.push(row(labels[usize::from(freedom)], dof));
     }
 
     /// The actions of the menu on relation marks; `None` for each other action.

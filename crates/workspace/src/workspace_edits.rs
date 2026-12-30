@@ -284,7 +284,7 @@ impl WorkspaceState {
             return Ok(DownstreamRefreshReport::default());
         };
         if kind == DocumentKind::Part && !self.waits_for_update(id) {
-            let _ = self.sync_part_cut_edges(id);
+            let _ = self.sync_part_projections(id);
         }
         self.events.publish(DomainEvent::DocumentCommitted {
             id,

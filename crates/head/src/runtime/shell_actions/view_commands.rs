@@ -3,6 +3,7 @@
 
 use super::{WireRequest, requests};
 use crate::runtime::DesktopRuntime;
+use crate::runtime::live_clipping::SLICE_GRAPHICS;
 use oblikovati_api::wire::{
     ListSketchesResult, METHOD_ANALYSIS_MASS_PROPERTIES, METHOD_SKETCH_LIST, MassPropertiesArgs,
     MassPropertiesResult,
@@ -32,6 +33,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.status_message = "Construction Surfaces visibility toggled".into();
             }
             "View.SketchVisibility" => self.toggle_all_sketches()?,
+            SLICE_GRAPHICS => self.toggle_slice_graphics()?,
             _ => return self.try_model_view_command(command),
         }
         Ok(true)

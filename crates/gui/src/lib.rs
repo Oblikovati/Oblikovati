@@ -70,6 +70,7 @@ pub use sketch::{
     dimension_edit::{GuiDimensionEdit, GuiDimensionValue, GuiDimensionValueRequest},
     selection_window::GuiSelectionWindow,
 };
+mod projection_flyout;
 mod sketch_flyouts;
 mod sketch_formats;
 mod sketch_tools;

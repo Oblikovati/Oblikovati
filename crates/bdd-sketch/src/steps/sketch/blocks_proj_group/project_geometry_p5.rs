@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `project-geometry` (#4306).
 
-use super::{ops, projection_tool};
+use super::{ops, projection_tool, source_sketch};
 use crate::steps::expect;
 use crate::steps::shell::browser_tree::tree;
+use crate::steps::sketch::model_checks;
 use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -12,22 +13,32 @@ use cucumber::{given, then, when};
     "the user edits Sketch3, projects the Sketch2 arc and dimensioned line and projects Origin Z Axis"
 )]
 fn edit_sketch3_project_arc_line_and_z_axis(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    source_sketch::open(world, "Sketch3");
+    projection_tool::start(world);
+    for kind in ["arc", "line"] {
+        projection_tool::project_curve(world, "Sketch2", kind);
+    }
+    projection_tool::leave(world);
+    given_project_z_axis_and_exit(world);
 }
 
 #[given("the source Sketch2 remains visible and Project Geometry is exited")]
 fn source_sketch2_visible_and_exited(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    model_checks::sketch_is_shown(world, "Sketch2", true);
+    expect::status(world, &["Ready"]);
 }
 
 #[when("the user click the separate horizontal source line twice")]
 fn click_horizontal_source_line_twice(world: &mut BddWorld) {
-    ops::project_geometry(world, "edge");
+    for _ in 0..2 {
+        source_sketch::click_horizontal(world, "Sketch2");
+    }
 }
 
 #[when("the user click the dimensioned oblique line and browser Y Axis")]
 fn click_oblique_line_and_browser_y_axis(world: &mut BddWorld) {
-    ops::project_geometry(world, "edge");
+    projection_tool::click_curve(world, "Sketch2", "line");
+    tree::choose(world, "Y Axis");
 }
 
 #[then("no visible replacement occurs in that selection sequence")]
@@ -38,11 +49,13 @@ fn no_visible_replacement_occurs(world: &mut BddWorld) {
 #[when("the user press Escape and hide Sketch2")]
 fn press_escape_and_hide_sketch2(world: &mut BddWorld) {
     ops::tap_key(world, "Escape");
+    projection_tool::hide(world, "Sketch2");
 }
 
 #[then("the original horizontal yellow reference remains")]
 fn original_horizontal_yellow_reference_remains(world: &mut BddWorld) {
     trace::is_unchanged(world);
+    projection_tool::has_horizontal_line_through_origin(world);
     projection_tool::is_yellow(world);
 }
 
@@ -67,22 +80,9 @@ fn origin_y_axis_visible_in_canvas(world: &mut BddWorld) {
 
 #[when("the user choose Replace Reference on the projected horizontal axis")]
 fn replace_reference_on_projected_axis(world: &mut BddWorld) {
-    let axis_ref = ops::active_sketch_entities(world)
-        .into_iter()
-        .rev()
-        .find(|e| e.kind == "line" && e.reference)
-        .map(|e| e.reference_key)
-        .expect("Replace Reference: expected a projected axis line in active sketch");
-    world
-        .client()
-        .expect("wire client")
-        .model()
-        .select(&oblikovati_api::wire::SelectArgs {
-            refs: Some(vec![axis_ref]),
-            mode: "replace".into(),
-        })
-        .expect("model.select(projected axis)");
-    ops::invoke_command(world, "Sketch.ReplaceReference");
+    source_sketch::open_link_menu(world);
+    trace::note_start(world);
+    ops::click_ui(world, "Replace Reference");
 }
 
 #[when("the user click the visible vertical Y Axis")]

@@ -55,7 +55,7 @@ fn the_menu_of_a_relation_hides_it_and_shows_all_again() {
             "Hide",
             "Show All Constraints",
             "Hide All Constraints",
-            "Show Degrees of Freedom",
+            "Show All Degrees of Freedom",
             "Snap to Grid",
             "Sketch Options...",
             "Constraint Settings...",
@@ -92,8 +92,13 @@ fn the_menu_changes_the_view_options_and_a_circle_has_no_menu() {
     let snap = rt.workspace().sketch_options().snap_to_grid;
     choose(&mut rt, "Snap to Grid");
     assert_eq!(rt.workspace().sketch_options().snap_to_grid, !snap);
-    choose(&mut rt, "Show Degrees of Freedom");
+    let status = rt.status_message().to_owned();
+    choose(&mut rt, "Show All Degrees of Freedom");
     assert!(rt.build_frame_commands().degrees_of_freedom_shown);
+    assert_eq!(rt.status_message(), status, "the sketch stays Ready");
+    right_click(&mut rt, free);
+    choose(&mut rt, "Hide All Degrees of Freedom");
+    assert!(!rt.build_frame_commands().degrees_of_freedom_shown);
     choose(&mut rt, "Sketch Options...");
     assert_eq!(rt.active_shell_panel(), Some(ShellPanelKind::SketchOptions));
     rt.cancel_shell_panel();

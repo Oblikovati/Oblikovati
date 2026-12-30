@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `project-geometry` (#4306).
 
-use super::{ops, projection_tool};
+use super::{new_sketch_tool, ops, projection_tool, source_sketch};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
 use crate::steps::sketch::dimensions_group::annotation;
 use crate::steps::sketch::model_checks;
 use crate::steps::sketch::trace;
@@ -12,7 +11,7 @@ use cucumber::{given, then, when};
 
 #[when("the user finish the source sketch")]
 fn finish_source_sketch(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    new_sketch_tool::finish(world);
 }
 
 #[then("source visibility returns to hidden")]
@@ -22,6 +21,8 @@ fn source_visibility_returns_hidden(world: &mut BddWorld) {
 
 #[when("the user open Measure and select the projected line")]
 fn open_measure_select_projected_line(world: &mut BddWorld) {
+    // Outside of a sketch, Measure takes only the faces and the edges of a body.
+    source_sketch::open(world, "Sketch3");
     let line = ops::active_sketch_entities(world)
         .into_iter()
         .find(|e| e.kind == "line")
@@ -51,25 +52,9 @@ fn measured_length_20mm(world: &mut BddWorld) {
 
 #[given("the user edits Sketch2 d0 from 10 mm to 20 mm and finishes that sketch in this session")]
 fn given_edit_sketch2_d0_and_finish(world: &mut BddWorld) {
-    let client = world.client().expect("wire client");
-    client
-        .parameters()
-        .set(&oblikovati_api::wire::ParameterSetArgs {
-            name: "d0".into(),
-            expression: "20 mm".into(),
-            value_type: String::new(),
-            kind: String::new(),
-        })
-        .expect("parameters.set(d0)");
-    let sketch2 = ops::sketch_index_named(world, "Sketch2");
-    client
-        .sketch()
-        .set_property(&oblikovati_api::wire::SetSketchPropertyArgs {
-            sketch_index: sketch2,
-            property: "visible".into(),
-            value: "false".into(),
-        })
-        .expect("sketch.setProperty(Sketch2, visible=false)");
+    source_sketch::set_dimension(world, "Sketch2", ["10", "20"]);
+    new_sketch_tool::finish(world);
+    source_sketch::line_is_long(world, "Sketch3", 2.0);
 }
 
 #[then("source Sketch2 reopens with the 20 value retained")]
@@ -80,7 +65,8 @@ fn sketch2_reopens_with_20(world: &mut BddWorld) {
 
 #[then("the source value returns to 10 and its line shortens")]
 fn source_returns_to_10(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    annotation::shown(world, &["10"]);
+    source_sketch::line_is_long(world, "Sketch2", 1.0);
 }
 
 #[when("the user press Ctrl+Y twice")]
@@ -91,8 +77,11 @@ fn press_ctrl_y_twice(world: &mut BddWorld) {
 
 #[then("the source 20 value and finished isolated projection state return")]
 fn source_20_and_finished_projection_return(world: &mut BddWorld) {
-    expect::text_absent(world, &["Finish Sketch"]);
-    trace::came_back(world);
+    new_sketch_tool::is_in_edit(world, false);
+    for sketch in ["Sketch2", "Sketch3"] {
+        source_sketch::line_is_long(world, sketch, 2.0);
+    }
+    model_checks::sketch_is_shown(world, "Sketch2", false);
 }
 
 #[given("destination Sketch3 reports Fully Constrained")]
@@ -151,5 +140,5 @@ fn linked_state_restored(world: &mut BddWorld) {
 
 #[given("the linked line context menu offers Replace Reference")]
 fn linked_line_context_menu_offers_replace_reference(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    source_sketch::open_link_menu(world);
 }

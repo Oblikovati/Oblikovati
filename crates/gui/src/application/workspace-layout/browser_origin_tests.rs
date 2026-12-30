@@ -115,3 +115,21 @@ fn a_selected_axis_is_drawn_over_the_model_and_a_plane_is_not() {
     });
     assert_eq!(chosen, [None, None, Some(3), Some(5), Some(6)]);
 }
+
+/// Right Arrow did nothing after a click on Origin, because the folder was never chosen (#4430).
+#[test]
+fn a_click_on_origin_chooses_the_folder_and_frees_the_row_below_it() {
+    let (state, mut view, mut actions) = Default::default();
+    choose_origin_folder(&state, &mut view, &mut actions);
+    assert!(view.origin_folder_chosen && actions.is_empty());
+    view.selected_origin_row = Some(5);
+    choose_origin_folder(&state, &mut view, &mut actions);
+    assert_eq!(view.selected_origin_row, None);
+    let nothing = crate::GuiBrowserChoice::Nothing;
+    let document = 0;
+    let freed = GuiShellAction::BrowserChoice {
+        document,
+        choice: nothing,
+    };
+    assert_eq!(actions, [freed]);
+}
