@@ -54,8 +54,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.dimension_pick = Some(pick);
     }
 
-    /// A tolerance belongs to a parameter, and a size gets its parameter with OK.
+    /// Enter does not end a sketch tool or a panel that the window owns.
+    pub(super) fn confirm_panel_tool(&mut self) {
+        if self.active_sketch_tool().is_none() && !self.is_head_owned_contextual_panel() {
+            self.commit_panel_tool(false);
+        }
+    }
+
+    /// A tolerance belongs to a parameter. A new feature gets its parameters with OK, and a feature
+    /// of an old file gets them here.
     fn open_field_tolerance(&mut self, field: &str) -> Result<(), String> {
+        if self.workspace.panel_field_parameter(field).is_none() {
+            let given = self.workspace.give_panel_parameters();
+            given.map_err(|cause| format!("Tolerance: {cause}"))?;
+        }
         let target = self.workspace.panel_field_parameter(field);
         let (document, parameter) = target.ok_or_else(|| {
             format!("Tolerance: {field} has no parameter yet. Click OK, then edit the feature.")

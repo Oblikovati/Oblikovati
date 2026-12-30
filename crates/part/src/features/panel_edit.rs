@@ -104,6 +104,29 @@ impl PartFeatureSlice {
         }
     }
 
+    /// Give each plain size of the feature `id` a parameter of its own, as a new feature has. A
+    /// file from an older version has only the numbers, and a number has no tolerance.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{DatumFeatureId, DocumentId};
+    /// use oblikovati_part::{PartDocument, PartEvaluationService, PartFeatureSlice};
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let mut eval = PartEvaluationService::new();
+    /// let given = PartFeatureSlice::give_parameters(&mut doc, &mut eval, DatumFeatureId(7));
+    /// assert!(given.is_err(), "the part has no feature 7");
+    /// ```
+    pub fn give_parameters(
+        doc: &mut PartDocument,
+        eval: &mut PartEvaluationService,
+        id: FeatureId,
+    ) -> Result<(), DomainError> {
+        let (slice, linked) = linked_values(doc, id)?;
+        let mut shown = OwnSizes::of(doc, id).shown(&linked);
+        shown.remove(body_name::FIELD);
+        slice.apply_panel_replacement(doc, eval, id, &linked, shown)
+    }
+
     fn apply_panel_replacement(
         &self,
         doc: &mut PartDocument,

@@ -3,9 +3,11 @@
 
 use super::part_panel_picks_tests::{frame, runtime_over_box};
 use crate::runtime::DesktopRuntime;
+use oblikovati_api::wire::METHOD_SKETCH_EDIT;
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent};
 use oblikovati_workspace::MemoryDocumentFiles;
+use serde_json::json;
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
@@ -133,6 +135,25 @@ fn picking_origin_plane_for_revolve_profile_in_empty_part_starts_sketch() {
         rt.active_part_panel(),
         Some(oblikovati_gui::PartPanelKind::Revolve)
     );
+}
+
+/// Finish Sketch closed the Extrude panel that waited for the profile (extrusion-02, #4432).
+#[test]
+fn a_panel_that_waits_for_the_open_sketch_continues_after_finish_sketch() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = super::part_panel_picks_tests::runtime_over_rectangle();
+    let edit = json!({"sketchIndex": 0});
+    super::call_wire(&mut rt, METHOD_SKETCH_EDIT, edit);
+    settle(&mut rt);
+    let extrude = oblikovati_gui::PartPanelKind::Extrude;
+    rt.open_part_panel(extrude, oblikovati_command_core::ToolLaunchMode::Create);
+    assert!(rt.active_sketch().is_some(), "the sketch is still open");
+    rt.handle_shell_action(&oblikovati_gui::GuiShellAction::FinishSketch);
+    assert_eq!(rt.active_part_panel(), Some(extrude));
+    let tool = rt.workspace().repl().active_tool().expect("the panel");
+    let profiles = tool.commit_values().remove("profiles");
+    let profile = only_item(&profiles.expect("a profile"));
+    assert!(profile.starts_with("sketch:"), "{profile}");
 }
 
 /// OK stayed enabled for values that make no feature, and only the status bar had the reason (#4432).

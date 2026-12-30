@@ -100,4 +100,10 @@ fn only_a_size_with_a_parameter_has_a_tolerance() {
     start(&mut rt, QuantityTool::Tolerance);
     let status = rt.status_message();
     assert!(status.contains("no parameter yet"), "{status}");
+    let feature = rt.frame.projection.browser_features()[0].id;
+    let feature = oblikovati_foundation::FeatureId::new(feature.0).unwrap();
+    rt.open_feature_edit(feature).unwrap();
+    start(&mut rt, QuantityTool::Tolerance);
+    assert_eq!(rt.status_message(), "Tolerance");
+    assert!(super::ribbon_area_tests::bounds(&rt, "Hole").is_some());
 }

@@ -2,6 +2,7 @@
 //! Change a feature from its panel (#4308).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
+    linked_args::SizeLinks,
     panel_edit::{same_definition, shown_values},
     test_args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
 };
@@ -57,6 +58,25 @@ fn a_size_of_a_feature_reads_its_own_parameter() {
     let size = read("distance").expect("the parameter of the distance");
     assert_eq!(part.doc.parameters().get(size).unwrap().source, "8 mm");
     assert_eq!(read("direction"), None);
+}
+
+/// The size of a feature in an old file is a number without a parameter.
+#[test]
+fn a_plain_size_gets_a_parameter_and_the_feature_stays() {
+    let mut part = fixture();
+    let values = [("distance".to_owned(), typed("8 mm"))].into();
+    let slice = PartFeatureSlice::new(Kind::Extrude);
+    let (doc, eval) = (&mut part.doc, &mut part.eval);
+    slice
+        .make_from_panel(doc, eval, &values, SizeLinks::Keep)
+        .unwrap();
+    let id = newest(&part);
+    let read = |part: &Fixture| PartFeatureSlice::field_parameter(&part.doc, id, "distance");
+    assert_eq!(read(&part), None);
+    PartFeatureSlice::give_parameters(&mut part.doc, &mut part.eval, id).unwrap();
+    let size = read(&part).expect("the parameter of the distance");
+    assert_eq!(part.doc.parameters().get(size).unwrap().source, "8 mm");
+    part.assert_volume(0.8);
 }
 
 /// The panel shows the reason before OK, and the part stays as it was (#4432).

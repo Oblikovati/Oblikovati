@@ -227,6 +227,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn finish_active_sketch_shell_action(&mut self) {
         let finished_sketch = self.active_sketch();
+        // A feature command that waits for the profile of the open sketch continues after it.
+        let waiting = self.active_part_panel();
+        self.frame.pending_part_panel = self.frame.pending_part_panel.take().or(waiting);
         let left = self.leave_edited_sketch();
         self.frame.sketch_move = None;
         self.clear_sketch_operation_prompts();

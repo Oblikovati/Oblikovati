@@ -5,7 +5,7 @@
 //! picture shows exactly the result that OK gives, and a cancelled panel leaves nothing behind.
 
 use crate::{
-    part_panel_commit::{change_part, feature_kind, refused_values},
+    part_panel_commit::{change_part, feature_kind, give_parameters, refused_values},
     types::WorkspaceError,
     workspace::Workspace,
     workspace_desktop::{WorkspaceDisplaySnapshot, collect_part_face_meshes},
@@ -104,6 +104,24 @@ impl<F: DocumentFiles> Workspace<F> {
         let feature = DatumFeatureId(target_id.raw());
         let parameter = PartFeatureSlice::field_parameter(part, feature, field)?;
         Some((active.id().raw(), parameter))
+    }
+
+    /// Give the sizes of the feature in the open edit panel parameters of their own, in one undo
+    /// step. A panel of a new feature changes nothing.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// workspace.give_panel_parameters().expect("no panel is open");
+    /// ```
+    pub fn give_panel_parameters(&mut self) -> Result<(), WorkspaceError> {
+        let mode = self.state.repl.active_tool().map(|tool| tool.launch_mode());
+        let active = self.active_document_id();
+        let (Some(ToolLaunchMode::Edit { target_id }), Some(document)) = (mode, active) else {
+            return Ok(());
+        };
+        give_parameters(&mut self.state, document, target_id)
     }
 
     /// The kind of feature that OK in the open panel makes or changes in the active part.
