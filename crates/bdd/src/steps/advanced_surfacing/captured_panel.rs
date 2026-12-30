@@ -2,6 +2,7 @@
 //! The controls and defaults that a scenario captured from a panel, one line for each group, and
 //! their comparison with the open window (#4405).
 
+use super::accept_buttons::{accepts_panel, missing_selection};
 use crate::{a11y::A11yNode, steps::shell::live_controls::nodes, wait::wait_for, world::BddWorld};
 use std::time::Duration;
 
@@ -18,6 +19,8 @@ enum Captured {
         name: String,
         is_enabled: bool,
     },
+    /// OK or Apply without a remark: the open panel tells whether it must be enabled.
+    Accept(String),
     Switch {
         name: String,
         is_on: bool,
@@ -103,6 +106,9 @@ fn read_buttons(list: &str) -> Vec<Captured> {
 /// A control with its name, and its state when a remark in parentheses tells it.
 fn control(text: &str) -> Captured {
     let (name, remark) = split_remark(text);
+    if remark.is_empty() && accepts_panel(&name) {
+        return Captured::Accept(name);
+    }
     let is_enabled = !tells_disabled(&remark);
     let name = name
         .trim_end_matches(" button")
@@ -321,10 +327,20 @@ fn fixed_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
         Captured::Control { name, is_enabled } => {
             state(shown, name, *is_enabled, "enabled", |node| node.enabled)
         }
+        Captured::Accept(name) => accept_difference(shown, name),
         Captured::Switch { name, is_on } => state(shown, name, *is_on, "on", |node| node.checked),
         Captured::Number { name, value } => number_difference(shown, name, *value),
         Captured::Choice { .. } => choice_difference(shown, item),
     }
+}
+
+/// The button is disabled while the panel needs a selection, and enabled in all other conditions.
+fn accept_difference(shown: &[A11yNode], name: &str) -> Option<String> {
+    let missing = missing_selection(shown);
+    let wrong = state(shown, name, missing.is_none(), "enabled", |node| {
+        node.enabled
+    })?;
+    Some(format!("{wrong}, missing selection: {missing:?}"))
 }
 
 fn state(
