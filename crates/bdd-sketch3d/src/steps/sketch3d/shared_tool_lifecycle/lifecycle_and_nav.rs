@@ -7,17 +7,20 @@ use super::state::{
     add_arc_3d, add_cv_spline_3d, add_point_3d, assert_menu_has, finish_3d_sketch, sketch3d_count,
     start_3d_sketch,
 };
+use crate::steps::sketch3d::arc::live;
 use crate::steps::sketch3d::assertions::{assert_editing_with_entities, assert_sketch3d_kind};
 use crate::steps::sketch3d::shared_live::CHANGE_TIME;
 use crate::wait::wait_for;
 use crate::{
     steps::sketch3d::shared_live::{
-        active_sketch3d_index, add_line_3d, assert_accessible_contains, click_viewport_offset,
-        ensure_active_sketch3d, sketch3d_entities, status_text,
+        active_sketch3d_index, add_line_3d, assert_accessible_contains,
+        assert_status_contains_or_a11y, click_viewport_offset, ensure_active_sketch3d,
+        sketch3d_entities, status_text,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use std::time::Duration;
 
 #[when("the user opens the Constrain gallery and chooses \"XY Parallel\"")]
 fn when_choose_xy_parallel(world: &mut BddWorld) {
@@ -207,14 +210,43 @@ fn given_create_one_curve_and_exit(world: &mut BddWorld, curve: String, cmd: Str
         "straight segment" => {
             add_line_3d(world, sid, [0.0, 0.0, 0.0], [4.0, 0.0, 0.0], false);
         }
-        "three-point arc" | "center-point arc" => {
+        "three-point arc" => {
             add_arc_3d(world, sid);
         }
+        "center-point arc" => draw_center_arc(world),
         "control vertex spline" => {
             add_cv_spline_3d(world, sid);
         }
         other => panic!("unexpected curve {other}"),
     }
+}
+
+/// The time in which Escape changes the status.
+const CUE_TIME: Duration = Duration::from_secs(1);
+
+/// The menu repeats the last type of arc of the ribbon, thus the ribbon makes this arc.
+fn draw_center_arc(world: &mut BddWorld) {
+    live::click_control(world, "Arc");
+    live::click_control(world, "Arc Center Point");
+    for ([dx, dy], next) in [([0, 0], "start"), ([90, 0], "end"), ([0, -90], "center")] {
+        click_viewport_offset(world, dx, dy);
+        assert_status_contains_or_a11y(world, &format!("Select {next}"));
+    }
+    // The first Escape closes the cue of the last point, and the second one ends the command.
+    for _ in 0..2 {
+        live::tap_key_checked(world, "Escape");
+        let is_ready = || status_text(world).contains("Ready").then_some(());
+        if wait_for(CUE_TIME, is_ready).is_some() {
+            break;
+        }
+    }
+    let sid = active_sketch3d_index(world);
+    let arcs = sketch3d_entities(world, sid);
+    assert_eq!(
+        arcs.iter().filter(|row| row.kind == "arc").count(),
+        1,
+        "{arcs:?}"
+    );
 }
 
 #[when(regex = r"^the user clicks the (three-point arc|center-point arc|control vertex spline)$")]
