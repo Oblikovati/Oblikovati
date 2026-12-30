@@ -219,3 +219,25 @@ fn an_edit_of_a_list_changes_the_parameters_of_its_rows() {
     let ratio = (2.0 - part.volume()) / small;
     assert!((ratio - 4.0).abs() < 1.0e-6, "{ratio}"); // tol:test
 }
+
+/// The sheet accepts each of these values, but the extrusion cannot use them.
+#[test]
+fn a_model_state_with_a_wrong_size_names_its_cell() {
+    for (text, is_depth) in [("5 deg", true), ("0.5 * 2", true), ("5 mm", false)] {
+        let (mut part, depth, taper) = extruded("1 cm");
+        let name = if is_depth { depth } else { taper };
+        let id = part.doc.parameters().find(&name).unwrap();
+        let row = json!({ "memberId": 1 });
+        let cell = json!({ "row": row, "expression": text });
+        let base = source(&part, &name).unwrap();
+        let request = json!({
+            "rows": [{ "ref": row, "name": "Primary" }],
+            "parameters": [{ "parameterId": id, "base": base, "cells": [cell] }],
+        });
+        let reply = part.request("modelStates.verifyTable", &request).unwrap();
+        assert_eq!(reply["valid"], false, "{text}: {reply}");
+        let found = &reply["diagnostics"][0];
+        assert_eq!(found["parameterId"], id, "{text}: {reply}");
+        assert_eq!(found["expression"], text, "{reply}");
+    }
+}

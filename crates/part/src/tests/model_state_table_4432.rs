@@ -296,3 +296,30 @@ fn the_reply_names_the_member_of_each_new_row() {
     let again: ModelStateTableResult = table.call(METHOD_MODEL_STATES_SET_TABLE, &json!(again));
     assert_eq!(again.created_rows, Some(vec![]));
 }
+
+/// The window marks the cell that has this row, this parameter, and this text.
+#[test]
+fn each_wrong_expression_gives_the_cell_that_has_it() {
+    for text in ["20 mm +", "nosuch * 2", "Width * 2", "5 deg", "0 / 0"] {
+        let mut table = Table::new();
+        let request = table.with_long_row(text);
+        assert_eq!(
+            cells(&table.verify(&request)),
+            [(draft("long"), table.width, text.into())]
+        );
+        let mut active = table.with_long_row("30 mm");
+        active.parameters = Some(vec![table.widths(member(1), Some(text))]);
+        assert_eq!(
+            cells(&table.verify(&active)),
+            [(member(1), table.width, text.into())]
+        );
+    }
+}
+
+fn cells(found: &[ModelStateTableDiagnostic]) -> Vec<(ModelStateTableRowRef, u64, String)> {
+    let cell = |it: &ModelStateTableDiagnostic| {
+        let row = it.row.as_deref().cloned().unwrap_or_default();
+        (row, it.parameter_id, it.expression.clone())
+    };
+    found.iter().map(cell).collect()
+}
