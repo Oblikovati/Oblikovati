@@ -3,6 +3,7 @@
 
 pub(crate) mod assertions;
 mod audit;
+mod captured_panel;
 mod domain_checks;
 mod edit_panel;
 mod geometry_probe;
