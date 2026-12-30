@@ -7,6 +7,7 @@ use super::state::{
     add_arc_3d, add_cv_spline_3d, add_point_3d, assert_menu_has, finish_3d_sketch, sketch3d_count,
     start_3d_sketch,
 };
+use crate::steps::expect;
 use crate::steps::sketch3d::arc::live;
 use crate::steps::sketch3d::assertions::{assert_editing_with_entities, assert_sketch3d_kind};
 use crate::steps::sketch3d::shared_live::CHANGE_TIME;
@@ -65,16 +66,7 @@ fn given_no_cmd_segment_unselected(world: &mut BddWorld) {
 fn then_segment_no_longer_selected(world: &mut BddWorld) {
     let sid = active_sketch3d_index(world);
     assert!(!sketch3d_entities(world, sid).is_empty());
-    let sel = world
-        .client()
-        .expect("wire client")
-        .model()
-        .selection()
-        .expect("model.selection");
-    assert!(
-        sel.refs.unwrap_or_default().is_empty(),
-        "expected segment selection cleared"
-    );
+    expect::selected(world, 0);
 }
 
 #[then("the accepted segment remains visibly unchanged")]
