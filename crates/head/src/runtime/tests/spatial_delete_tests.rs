@@ -312,3 +312,15 @@ fn the_menu_of_a_selected_curve_shows_no_outline_of_the_pointer() {
     rt.refresh_spatial_hover();
     assert_eq!(strokes(&rt), 1, "the menu is closed");
 }
+
+/// The corner took the click from the open panel of Flatten, which needs vertices (#4430).
+#[test]
+fn an_open_panel_gets_the_click_on_a_corner() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_closed_lines(&[]);
+    rt.start_command("Freeform.Flatten").expect("a panel");
+    let corner = rt.view_pixel([2.0, 0.0, 0.5]).expect("pixel");
+    let picked = rt.select_in_spatial_sketch(corner, ClickMode::Replace);
+    assert_eq!(picked, Ok(false));
+    assert!(rt.selected_model_items().is_empty());
+}

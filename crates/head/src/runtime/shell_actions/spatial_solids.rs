@@ -169,6 +169,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             && self.active_sketch().is_none()
             && self.frame.model_measure.is_none()
             && !self.section_view_awaits_plane()
+            && !self.shell.property_panel().is_open()
             && self.sketch3d_panels.active_panel().is_none()
             && self.workspace.repl().active_tool().is_none()
     }
