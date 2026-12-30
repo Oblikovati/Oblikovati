@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box step bindings for tool lifecycle, gallery, plane switching, and curve pick/clear (#4303).
 
+use super::aim::{self, Aim};
 use super::shown_line;
 use super::state::{
     add_arc_3d, add_cv_spline_3d, add_point_3d, assert_menu_has, finish_3d_sketch, sketch3d_count,
@@ -142,6 +143,11 @@ fn when_invoke_and_place_one(world: &mut BddWorld, cmd: String, entity: String) 
             add_cv_spline_3d(world, sid);
         }
     }
+    // The list of the Arc button has the two arc commands.
+    if cmd.starts_with("Arc ") {
+        world.click_widget("Arc").expect("open the list of Arc");
+        crate::steps::expect::text_shown(world, &[&cmd]);
+    }
     world.click_widget(&cmd).unwrap_or_else(|e| {
         panic!("invoke {cmd:?} tool: {e}");
     });
@@ -213,26 +219,41 @@ fn given_create_one_curve_and_exit(world: &mut BddWorld, curve: String, cmd: Str
 
 #[when(regex = r"^the user clicks the (three-point arc|center-point arc|control vertex spline)$")]
 fn when_click_curve_kind(world: &mut BddWorld, curve: String) {
-    assert!(!curve.trim().is_empty(), "expected curve kind");
-    click_viewport_offset(world, 0, 0);
+    aim::click(world, curve_aim(&curve));
+}
+
+fn curve_aim(curve: &str) -> Aim {
+    match curve {
+        "straight segment" => Aim::Segment(0),
+        "control vertex spline" => Aim::Spline,
+        "three-point arc" | "center-point arc" => Aim::Arc,
+        other => panic!("curve {other:?}: expected a curve of the examples"),
+    }
 }
 
 #[then(
     regex = r"^the (straight segment|three-point arc|center-point arc|control vertex spline) appears bright green with a cyan tint beneath the pointer$"
 )]
+fn curve_is_green(world: &mut BddWorld, curve: String) {
+    aim::is_green(world, curve_aim(&curve));
+}
+
 #[then(
     regex = r"^the (straight segment|three-point arc|center-point arc|control vertex spline) remains blue while the pointer is away$"
 )]
 #[then(
     regex = r"^the marking menu closes and the selected (straight segment|three-point arc|center-point arc|control vertex spline) remains blue$"
 )]
+fn curve_is_selected(world: &mut BddWorld, curve: String) {
+    aim::is_selected(world, curve_aim(&curve));
+}
+
 #[then(
     regex = r"^the (straight segment|three-point arc|center-point arc|control vertex spline) returns to purple and is no longer selected$"
 )]
-fn then_curve_present_in_sketch(world: &mut BddWorld, curve: String) {
-    assert!(!curve.trim().is_empty(), "expected curve kind");
-    let sid = active_sketch3d_index(world);
-    assert!(!sketch3d_entities(world, sid).is_empty());
+fn curve_is_not_selected(world: &mut BddWorld, curve: String) {
+    aim::has_selection_color(world, curve_aim(&curve), false);
+    crate::steps::expect::selected(world, 0);
 }
 
 #[then("the 3D sketch marking menu appears")]

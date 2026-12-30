@@ -204,7 +204,6 @@ pub(super) fn mark_named(world: &BddWorld, name: &str) -> Aim {
 /// # Example
 /// `aim::has_selection_color(world, Aim::Segment(1), false)`
 pub(super) fn has_selection_color(world: &mut BddWorld, aim: Aim, chosen: bool) {
-    frame(world);
     leave_items(world);
     match aim {
         // The mark and the cue of a click cover the middle of a line.
@@ -225,7 +224,8 @@ pub(super) fn has_selection_color(world: &mut BddWorld, aim: Aim, chosen: bool) 
 }
 
 /// The item below the pointer is green, also when it is selected. The pointer goes to an empty
-/// place, except while a menu is open, because the view then keeps the item of the menu.
+/// place, except while a menu is open: the view then keeps the item of the menu, and a turn of the
+/// view would close the menu.
 fn leave_items(world: &mut BddWorld) {
     let nodes = world.query_widgets().expect("accessible widgets");
     if !nodes.iter().any(|node| node.role == "menu") {
