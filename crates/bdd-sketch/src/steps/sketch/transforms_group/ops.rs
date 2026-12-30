@@ -134,55 +134,6 @@ pub(super) fn plan_and_commit_move(world: &mut BddWorld, vector: [f64; 2], appro
     }
 }
 
-pub(super) fn ensure_precise_input_open(world: &mut BddWorld) {
-    let nodes = world.query_widgets().unwrap_or_default();
-    if !nodes.iter().any(|n| n.name == "Options") {
-        super::super::format_text_group::precise_tool::open(world);
-    }
-}
-
-pub(super) fn scale_single_entity(
-    world: &mut BddWorld,
-    reference_key: String,
-    factor: f64,
-    base_cm: [f64; 2],
-) {
-    let prev_cmd = world
-        .client()
-        .expect("wire client")
-        .interaction()
-        .state()
-        .ok()
-        .map(|s| s.active_command)
-        .filter(|c| !c.is_empty());
-    if prev_cmd.is_some() {
-        tap_key(world, "Escape");
-    }
-    let client = world.client().expect("wire client");
-    client
-        .model()
-        .select(&SelectArgs {
-            refs: Some(vec![reference_key]),
-            mode: "replace".into(),
-        })
-        .expect("model.select");
-    let line = format!(
-        "SCALE {factor} {:.6},{:.6}",
-        base_cm[0] * 10.0,
-        base_cm[1] * 10.0
-    );
-    let reply = client
-        .commands()
-        .submit_line(&SubmitCommandLineArgs { line: line.clone() })
-        .expect("commandLine.submit");
-    assert_eq!(reply.error, "", "{line}");
-    assert!(!reply.awaiting, "{line}: {}", reply.prompt);
-    if let Some(cmd) = prev_cmd {
-        restart_command(world, &cmd);
-    }
-    super::super::pick::look_at_sketch(world);
-}
-
 fn build_move_plan_args(world: &BddWorld, idx: i64, vector: [f64; 2]) -> PlanSketchMoveArgs {
     let all = movable_entities(world, idx);
     let supported: Vec<u64> = all
@@ -202,49 +153,6 @@ fn build_move_plan_args(world: &BddWorld, idx: i64, vector: [f64; 2]) -> PlanSke
         dimension_policy: SKETCH_MOVE_DIMENSION_PROMPT,
         geometric_policy: SKETCH_MOVE_GEOMETRIC_PROMPT,
     }
-}
-
-pub(super) fn select_all_movable(world: &mut BddWorld) {
-    let idx = ensure_active_sketch(world);
-    let refs: Vec<String> = movable_entities(world, idx)
-        .into_iter()
-        .map(|item| item.reference_key)
-        .collect();
-    assert!(
-        !refs.is_empty(),
-        "expected movable entities in sketch {idx}"
-    );
-    world
-        .client()
-        .expect("wire client")
-        .model()
-        .select(&SelectArgs {
-            refs: Some(refs),
-            mode: "replace".into(),
-        })
-        .expect("model.select");
-}
-
-pub(super) fn select_first_kind(world: &mut BddWorld, kind: &str) {
-    let idx = ensure_active_sketch(world);
-    let client = world.client().expect("wire client");
-    let listed = client
-        .sketch()
-        .entities(&SketchArgs { sketch_index: idx })
-        .expect("sketch.entities")
-        .entities
-        .unwrap_or_default();
-    let entity = listed
-        .into_iter()
-        .find(|item| item.kind == kind)
-        .unwrap_or_else(|| panic!("expected a {kind:?} entity in sketch {idx}"));
-    client
-        .model()
-        .select(&SelectArgs {
-            refs: Some(vec![entity.reference_key]),
-            mode: "replace".into(),
-        })
-        .expect("model.select");
 }
 
 pub(super) fn circle_pair(world: &BddWorld) -> [Target; 2] {

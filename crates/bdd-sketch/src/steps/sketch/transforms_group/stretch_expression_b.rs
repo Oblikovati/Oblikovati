@@ -1,105 +1,125 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch stretch (expression_steps part b) (#4306).
 
-use super::ops;
-use crate::steps::expect;
-use crate::steps::sketch::assertions;
-use crate::steps::sketch::dimensions_group::annotation;
-use crate::steps::sketch::trace;
-use crate::steps::sketch::transforms_group::shift_tool;
+use super::{
+    ops, rotate_picks, rotate_state, rotate_tool, shift_precise, shift_tool,
+    stretch_tool::{self, STRETCH},
+};
+use crate::steps::{
+    expect,
+    sketch::{
+        dimensions_group::{annotation, round_tool},
+        trace,
+    },
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("both lines move upward while spacing remains fx:80")]
 fn both_move_up_fx80(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    stretch_tool::pair_moved(world);
+    stretch_tool::went_up(world);
+    annotation::shown(world, &["fx:80"]);
 }
 
 #[then("no dimensional question appears")]
 fn no_dim_q_appears(world: &mut BddWorld) {
-    expect::no_dialog_except(world, &["Stretch"]);
+    stretch_tool::asks_to_relax(world, false);
+    expect::no_dialog_except(world, &[STRETCH]);
 }
 
 #[when("Done and Ctrl+Z are invoked")]
 fn done_and_ctrl_z(world: &mut BddWorld) {
+    stretch_tool::finish(world);
     ops::undo(world);
 }
 
 #[then("the baseline dependency fixture rows return")]
 fn baseline_dep_rows_return(world: &mut BddWorld) {
-    trace::is_reverted(world);
+    rotate_state::is_at(world, 1);
 }
 
 #[when(
     "the user opens Stretch and sets the dimensional constraint policy to Always before selecting the upper line"
 )]
 fn open_stretch_always_select_upper(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    stretch_tool::open(world, false, true);
+    rotate_tool::set_policy(world, rotate_tool::DIMENSIONS, "Always");
+    rotate_picks::only_upper_line(world);
 }
 
 #[when("the upper line left endpoint is chosen as base and the marked upward target is chosen")]
 fn upper_left_base_and_marked_target(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    stretch_tool::pick_start_of_upper_line(world);
+    stretch_tool::pick_marked_target(world);
 }
 
 #[then("only the upper line moves and spacing displays 111.032 without fx")]
 fn only_upper_moves_111_no_fx(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    shift_tool::is_moved(world);
+    stretch_tool::went_up(world);
+    annotation::shown(world, &["111.032"]);
+    annotation::absent(world, "fx:80");
 }
 
 #[when("Prompt is restored and Done closes Stretch")]
 fn restore_prompt_done(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    rotate_tool::set_policy(world, rotate_tool::DIMENSIONS, "Prompt");
+    stretch_tool::finish(world);
 }
 
 #[then("the editor displays numeric 111.032 mm")]
 fn editor_displays_111(world: &mut BddWorld) {
-    expect::panel_open(world, &["Edit Dimension"], true);
-    expect::text_shown(world, &["111.032 mm"]);
+    round_tool::editor_holds(world, "d150", "111.032 mm");
 }
 
 #[when("Escape then Ctrl+Z are invoked and d150 reopened")]
 fn escape_ctrl_z_reopen_d150(world: &mut BddWorld) {
+    round_tool::leave(world);
     ops::undo(world);
+    round_tool::reopen(world, "fx:80");
 }
 
 #[then("the baseline rows and fx:80 return and the editor retains d129")]
 fn baseline_rows_fx80_d129(world: &mut BddWorld) {
-    trace::is_reverted(world);
+    rotate_state::is_at(world, 1);
     annotation::shown(world, &["fx:80"]);
-    expect::text_shown(world, &["d129"]);
+    round_tool::editor_holds(world, "d150", "d129");
 }
 
 #[when("X and Y coordinate mode and Absolute reference are selected")]
 fn select_xy_absolute(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    shift_precise::choose_mode(world, shift_precise::XY);
+    shift_precise::set_reference(world, "Absolute");
 }
 
 #[then("the triad appears at the displayed sketch origin")]
 fn triad_at_displayed_origin(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    shift_precise::triad_is_at(world, rotate_picks::ORIGIN);
 }
 
 #[when("Tab selects Y and 0 is entered")]
 fn tab_y_0(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    stretch_tool::tab_to(world, "Y", "0");
+    let base = rotate_state::picks(world).center;
+    shift_tool::typed(world, base.map(|at| -at));
 }
 
 #[then("a diagonal preview begins at the origin")]
 fn diag_preview_at_origin(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    stretch_tool::preview_is_drawn(world);
 }
 
 #[then("Stretch returns to geometry selection with the relocated diagonal")]
 fn returns_geom_relocated_diag(world: &mut BddWorld) {
-    shift_tool::asks_for_geometry(world, "Stretch");
-    trace::is_changed(world);
+    shift_tool::asks_for_geometry(world, STRETCH);
+    shift_tool::is_moved(world);
 }
 
 #[then("the accepted placement remains")]
 fn accepted_placement_remains(world: &mut BddWorld) {
-    expect::panel_open(world, &["Stretch"], false);
-    trace::is_changed(world);
+    stretch_tool::is_closed(world);
+    rotate_state::is_at(world, 0);
 }
 
 #[then("the isolated dependency pair remains at fx:80")]

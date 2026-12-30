@@ -4,12 +4,14 @@
 
 use super::super::{
     dimensions_group::line_tool,
-    format_text_group::curve_format::drawn_share,
     pick::{self, Target},
     shared::{click_ui, open_folded_tool, tap_key, type_value},
     shared_asserts::{active_sketch_entities, distance},
 };
-use super::rotate_state::{self, Curve, Picks, Place};
+use super::{
+    drawn_curves::curves_are_drawn,
+    rotate_state::{self, Curve, Picks, Place},
+};
 use crate::{steps::expect, wait::wait_for, world::BddWorld};
 use std::time::Duration;
 
@@ -26,12 +28,6 @@ pub(super) const DIMENSIONS: &str = "Relax Dimensions";
 pub(super) const RELATIONS: &str = "Break Constraints";
 const CENTER_BUTTON: &str = "Center Point";
 
-const PREVIEW_TIME: Duration = Duration::from_millis(3000);
-/// Samples along one curve of a preview.
-const SAMPLES: usize = 80;
-/// The part of the samples that a drawn curve and an absent curve have. Other curves can cross it.
-const DRAWN: f64 = 0.9;
-const ABSENT: f64 = 0.5;
 /// Space around the circle that the farthest point goes along.
 const VIEW_PART: f64 = 2.2;
 
@@ -106,6 +102,14 @@ pub(super) fn pick_lines(world: &mut BddWorld, numbers: &[usize]) {
         let curve = line_tool::curve(world, *number);
         pick::click(world, curve);
     }
+    keep_lines(world, numbers);
+}
+
+/// Keep the lines with these numbers as the selected geometry.
+///
+/// # Example
+/// `rotate_tool::keep_lines(world, &[0])`
+pub(super) fn keep_lines(world: &mut BddWorld, numbers: &[usize]) {
     let lines = ids_of(world, "line");
     let sources = numbers.iter().map(|number| lines[*number]).collect();
     keep_sources(world, sources);
@@ -343,42 +347,7 @@ pub(super) fn preview_is_at(world: &mut BddWorld, degrees: f64) {
 /// `rotate_tool::preview_is_drawn(world, 45.0, false)`
 pub(super) fn preview_is_drawn(world: &mut BddWorld, degrees: f64, drawn: bool) {
     let curves = rotate_state::turned_sources(world, degrees);
-    let places: Vec<Place> = curves.iter().flat_map(samples).collect();
-    let pixels = pick::pixels_at(world, &places);
-    let mut share = 0.0;
-    let settled = wait_for(PREVIEW_TIME, || {
-        share = drawn_share(world, &pixels);
-        let fits = if drawn {
-            share >= DRAWN
-        } else {
-            share < ABSENT
-        };
-        fits.then_some(())
-    });
-    assert!(
-        settled.is_some(),
-        "preview at {degrees} degrees: expected drawn = {drawn}, but {share:.2} of it has a color"
-    );
-}
-
-/// Places along a line without its ends, or around a circle.
-fn samples(curve: &Curve) -> Vec<Place> {
-    let parts = (0..SAMPLES).map(|index| (index as f64 + 0.5) / SAMPLES as f64);
-    let at = |part: f64| match curve.points.as_slice() {
-        [from, to] => {
-            let part = 0.1 + 0.8 * part;
-            [0, 1].map(|axis| from[axis] + (to[axis] - from[axis]) * part)
-        }
-        [center] => {
-            let (sin, cos) = (part * std::f64::consts::TAU).sin_cos();
-            [
-                center[0] + curve.radius * cos,
-                center[1] + curve.radius * sin,
-            ]
-        }
-        points => panic!("preview of {points:?}: expected a line or a circle"),
-    };
-    parts.map(at).collect()
+    curves_are_drawn(world, &curves, drawn);
 }
 
 /// The question about the relations to other geometry is open, or it is not.
@@ -449,29 +418,4 @@ pub(super) fn set_policies(world: &mut BddWorld, value: &str) {
 /// `rotate_tool::escape(world)`
 pub(super) fn escape(world: &mut BddWorld) {
     tap_key(world, "Escape");
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{SAMPLES, samples};
-    use crate::steps::sketch::transforms_group::rotate_state::Curve;
-
-    fn curve(points: &str, radius: f64) -> Curve {
-        let text = format!(r#"{{"id":1,"kind":"line","points":{points},"radius":{radius}}}"#);
-        serde_json::from_str(&text).expect("a curve")
-    }
-
-    #[test]
-    fn the_samples_of_a_line_do_not_have_its_ends() {
-        let places = samples(&curve("[[0.0,0.0],[10.0,0.0]]", 0.0));
-        assert_eq!(places.len(), SAMPLES);
-        assert!(places.iter().all(|at| (1.0..9.0).contains(&at[0])));
-    }
-
-    #[test]
-    fn the_samples_of_a_circle_are_on_it() {
-        let places = samples(&curve("[[1.0,2.0]]", 3.0));
-        let radius = |at: &[f64; 2]| (at[0] - 1.0).hypot(at[1] - 2.0);
-        assert!(places.iter().all(|at| (radius(at) - 3.0).abs() < 1.0e-9));
-    }
 }
