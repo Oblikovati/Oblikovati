@@ -83,10 +83,13 @@ fn the_document_selects_what_a_label_shows() {
 }
 
 #[test]
-fn a_hidden_sketch_has_no_labels() {
+fn a_hidden_sketch_has_labels_only_during_its_edit() {
     let (mut bench, _) = dimensioned("40 mm");
-    let hide = json!({"index": bench.sketch, "property": "visible", "value": "false"});
+    let index = bench.sketch;
+    let hide = json!({"index": index, "property": "visible", "value": "false"});
     bench.ok(METHOD_SKETCH_SET_PROPERTY, hide);
+    assert_eq!(label(&mut bench).text, "40");
+    bench.ok(METHOD_SKETCH_EXIT_EDIT, json!({"sketchIndex": index}));
     assert_eq!(annotations(&mut bench), Vec::new());
 }
 
