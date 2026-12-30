@@ -70,3 +70,18 @@ fn the_questions_look_through_a_component_only_when_they_say_so() {
     assert_eq!(ModelItem::of("axis/3").datum_kind(), axis);
     assert_eq!(ModelItem::of("feature:3").datum_kind(), None);
 }
+
+/// A selected plane of a coordinate system had no fill, and the filters refused it (#4432).
+#[test]
+fn an_item_of_a_coordinate_system_has_the_kind_of_its_name() {
+    for (text, kind) in [
+        ("ucs/7/plane/xy", Some(WorkFeatureKind::Plane)),
+        ("ucs/7/axis/z", Some(WorkFeatureKind::Axis)),
+        ("ucs/7/point/center", Some(WorkFeatureKind::Point)),
+        ("ucs/7", None),
+        ("ucs/7/plane/other", None),
+        ("ucs/one/plane/xy", None),
+    ] {
+        assert_eq!(ModelItem::of(text).datum_kind(), kind, "{text}");
+    }
+}
