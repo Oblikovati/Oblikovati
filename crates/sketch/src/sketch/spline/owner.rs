@@ -157,6 +157,23 @@ impl Sketch2D {
         Ok(changed)
     }
 
+    /// Set the tension of an interpolation 2D spline, from 0 to 100; example: `sketch.set_spline_tension(id, 50)?`.
+    pub fn set_spline_tension(
+        &mut self,
+        id: SketchEntityId,
+        tension: u8,
+    ) -> Result<bool, SketchError> {
+        let spline = self.spline_mut(id)?;
+        if tension > 100 || spline.kind == SketchSplineKind::Control {
+            return Err(SketchError::Definition(format!(
+                "sketch spline {id:?} tension {tension}: expected an interpolation spline and a tension from 0 to 100"
+            )));
+        }
+        let changed = spline.tension != tension;
+        spline.tension = tension;
+        Ok(changed)
+    }
+
     /// Convert an interpolation 2D spline to a control-vertex spline; example: `sketch.convert_spline_to_cv(id)?`.
     pub fn convert_spline_to_cv(&mut self, id: SketchEntityId) -> Result<bool, SketchError> {
         let spline = self.spline_mut(id)?;
