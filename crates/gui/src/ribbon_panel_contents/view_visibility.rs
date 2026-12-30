@@ -10,6 +10,10 @@ const VISIBILITY_ENTRIES: &[(&str, &str)] = &[
     ("Mate Glyphs", "View.MateGlyphs"),
     ("Slice Graphics", "View.SliceGraphics"),
     ("Sketch Visibility", "View.SketchVisibility"),
+    ("Visible", "View.Visible"),
+    ("Invisible", "View.Invisible"),
+    ("Hide Unselected", "View.HideUnselected"),
+    ("Toggle Visibility", "View.ToggleVisibility"),
 ];
 
 const INSPECT_ANALYSIS_ENTRIES: &[(&str, &str)] = &[

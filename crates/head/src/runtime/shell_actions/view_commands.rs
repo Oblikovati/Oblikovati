@@ -21,7 +21,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.status_message = "Construction Surfaces visibility toggled".into();
             }
             "View.SketchVisibility" => self.toggle_all_sketches()?,
-            _ => return Ok(false),
+            _ => return self.try_body_visibility_command(command),
         }
         Ok(true)
     }

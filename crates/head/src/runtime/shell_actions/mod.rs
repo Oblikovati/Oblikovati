@@ -4,6 +4,7 @@
 //! An action does its work, or the status line says by name that it is not available.
 
 pub(in crate::runtime) mod assembly_menu;
+pub(in crate::runtime) mod body_visibility;
 mod browser;
 mod catalog_dispatch;
 pub(in crate::runtime) mod command_names;
