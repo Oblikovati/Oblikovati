@@ -37,6 +37,15 @@ fn a_faded_window_shows_only_its_values_until_the_pointer_is_over_it() {
     probe.frame(vec![GuiInputEvent::PointerMoved(over)]);
     let shown = probe.labels();
     assert!(shown.iter().any(|it| it == MODE) && shown.iter().any(|it| it == "Reposition Triad"));
+    // The window opens again with all rows, although Auto Fade is on and the pointer is away.
+    probe.frame(vec![GuiInputEvent::PointerMoved([5., 880.])]);
+    let close = GuiShellAction::ClosePreciseInput;
+    probe.engine.request_action(close);
+    probe.frame(Vec::new());
+    probe
+        .engine
+        .request_action(GuiShellAction::OpenPreciseInput);
+    assert!(probe.labels().iter().any(|it| it == MODE));
 }
 
 #[test]

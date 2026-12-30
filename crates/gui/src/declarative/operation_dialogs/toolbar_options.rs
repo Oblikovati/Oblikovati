@@ -14,6 +14,8 @@ pub(super) struct ToolbarOptions {
     pub(super) keeps_place: bool,
     fades: bool,
     is_pointed: bool,
+    /// The place of the pointer when the toolbar opened, or in the last frame with an open menu.
+    menu_pointer: Option<[f32; 2]>,
 }
 
 impl ToolbarOptions {
@@ -26,13 +28,29 @@ impl ToolbarOptions {
     }
 
     /// Read the pointer before the toolbar draws. True when the toolbar must show only its values.
-    /// An open menu or list of the toolbar is outside its window, thus it also counts.
+    /// An open menu is outside the window of the toolbar, thus it also counts. After the choice of
+    /// a row the pointer is still there, and the toolbar waits until the pointer moves.
     pub(super) fn follow_pointer(&mut self, ui: &Ui) -> bool {
         let over = imgui::WindowHoveredFlags::ROOT_AND_CHILD_WINDOWS
             | imgui::WindowHoveredFlags::ALLOW_WHEN_BLOCKED_BY_ACTIVE_ITEM;
-        self.is_pointed =
-            ui.is_window_hovered_with_flags(over) || crate::widget_abi::any_popup_open(ui);
+        let has_menu = crate::widget_abi::any_popup_open(ui);
+        let is_over = ui.is_window_hovered_with_flags(over);
+        self.is_pointed = self.keeps_full(has_menu, ui.io().mouse_pos) || is_over;
         self.alpha() < 1.
+    }
+
+    /// A toolbar that opens shows all its rows until the pointer moves.
+    pub(super) fn show_all(&mut self, ui: &Ui) {
+        self.menu_pointer = Some(ui.io().mouse_pos);
+    }
+
+    fn keeps_full(&mut self, has_menu: bool, pointer: [f32; 2]) -> bool {
+        self.menu_pointer = match self.menu_pointer {
+            _ if has_menu => Some(pointer),
+            Some(at) if at == pointer => Some(at),
+            _ => None,
+        };
+        self.menu_pointer.is_some()
     }
 
     /// Draw the button and its menu inside the toolbar; true when the user chooses Close.
