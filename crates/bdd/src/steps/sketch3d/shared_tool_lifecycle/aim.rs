@@ -101,10 +101,9 @@ pub(super) fn is_selected(world: &mut BddWorld, aim: Aim) {
         return has_selection_color(world, aim, true);
     };
     // The window can show no mark in the frame that opens a menu.
-    marks::place(world, index);
-    let wanted: Vec<bool> = (0..marks::glyphs(world).len())
-        .map(|other| other == index)
-        .collect();
+    let shown = || Some(marks::glyphs(world).len()).filter(|count| *count > index);
+    let count = wait_for(CHANGE_TIME, shown).expect("the mark in the view");
+    let wanted: Vec<bool> = (0..count).map(|other| other == index).collect();
     marks::selection_is(world, &wanted);
     expect::selected(world, 0);
 }
