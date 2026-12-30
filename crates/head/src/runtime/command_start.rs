@@ -111,6 +111,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         };
         self.restart_table_panel();
+        // The loops and the report of an earlier start can be of a different document (#4430).
+        self.frame.sketch_input.regions = Default::default();
         let spec = self.active_tool_panel_spec().unwrap_or(spec);
         self.activate_repl_panel(spec);
         self.start_with_presets();

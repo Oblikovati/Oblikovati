@@ -116,8 +116,14 @@ impl PartDocument {
         geometry: Sketch2D,
     ) -> Result<AddConstraintResult, DomainError> {
         let index = geometry.geometric_constraints().count() - 1;
+        let before = geometry.clone();
         self.replace_sketch_geometry(sketch, geometry)?;
         self.require_solved_sketch(sketch)?;
+        let solved = self.sketch_geometry(sketch)?;
+        if let Some(line) = solved.collapsed_line(&before) {
+            let subject = format!("sketch constraint {:?} of line {}", request.kind, line.0);
+            return Err(refused(subject, OVER_CONSTRAINS));
+        }
         self.constraint_reply(sketch, request, index)
     }
 

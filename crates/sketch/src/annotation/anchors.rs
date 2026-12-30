@@ -122,7 +122,7 @@ pub(super) fn on_ellipse_axis(
 }
 
 /// The center of an ellipse and one end of its major or minor axis.
-pub(super) fn half_axis(
+pub(crate) fn half_axis(
     geometry: &Sketch2D,
     ellipse: SketchEntityId,
     major_axis: bool,

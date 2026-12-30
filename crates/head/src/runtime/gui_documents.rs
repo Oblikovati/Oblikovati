@@ -125,6 +125,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_addin_menu(commands);
         self.apply_window_state(commands);
         self.apply_document_windows(commands);
+        self.apply_finish_history(commands);
         self.apply_in_place_edit(commands);
         self.apply_component_creation(commands);
         self.apply_component_properties(commands);

@@ -7,6 +7,7 @@ use super::{
     curve_picks::keep_on_curves,
     equation_shape::place_equation,
     line_inference::LineInference,
+    offset_shape::place_offset,
     pattern_shape::place_pattern,
     pattern_stage::is_pattern,
     tool_modify::SketchModification,
@@ -76,6 +77,7 @@ pub(crate) fn edit_sketch(
     match recipe.kind {
         SketchToolKind::AutoDimension => add_automatic(recipe, ctx),
         SketchToolKind::EquationCurve => place_equation(recipe, ctx),
+        SketchToolKind::Offset => place_offset(recipe, ctx),
         kind if is_pattern(kind) => place_pattern(recipe, ctx),
         _ => edit_with_points(recipe, ctx),
     }
@@ -224,6 +226,7 @@ const NON_DRAW_TOOLS: &[SketchToolKind] = &[
     SketchToolKind::SplineInsertPoint,
     SketchToolKind::Fillet,
     SketchToolKind::Chamfer,
+    SketchToolKind::Offset,
     SketchToolKind::Stretch,
     SketchToolKind::Scale,
     SketchToolKind::Rotate,

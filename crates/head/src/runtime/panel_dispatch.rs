@@ -2,8 +2,9 @@
 //! Declarative bounded-context panel and shell-action dispatch for [`DesktopRuntime`].
 
 use super::{
-    DesktopRuntime, shell_actions::spatial_delete::DELETE_IN_SPATIAL_SKETCH,
-    sketch_transform_session::PASTE, sketch_window::SELECT_ALL,
+    DesktopRuntime, shape_primitives::sketch_plane,
+    shell_actions::spatial_delete::DELETE_IN_SPATIAL_SKETCH, sketch_transform_session::PASTE,
+    sketch_window::SELECT_ALL,
 };
 use oblikovati_command_core::{ModelItem, SelectorKind, ToolLaunchMode};
 use oblikovati_foundation::DocumentKind;
@@ -81,10 +82,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } = action
         {
             self.start_sketch_at(*pixel, *origin_plane);
+        } else if matches!(
+            action,
+            GuiShellAction::ChooseSketchPlane | GuiShellAction::ChooseSketchPlaneForExtrude
+        ) {
+            return self.start_sketch_on_selection();
         } else {
             return false;
         }
         true
+    }
+
+    /// A work plane or a face that is already selected needs no choice in the window. False when
+    /// the selection is not one plane; then the window asks for one.
+    fn start_sketch_on_selection(&mut self) -> bool {
+        let [item] = self.selected_model_items() else {
+            return false;
+        };
+        let item = item.clone();
+        let mut kinds = [SelectorKind::WorkPlane, SelectorKind::Face].into_iter();
+        let plane = kinds.find_map(|kind| self.workspace.row_item(kind, &item).ok());
+        let started = plane.is_some_and(|it| self.start_sketch_on_plane(sketch_plane(&it)).is_ok());
+        if started {
+            self.clear_model_selection();
+        }
+        started
     }
 
     /// The window ignores the choice of a sketch plane in a document that has no sketches, thus

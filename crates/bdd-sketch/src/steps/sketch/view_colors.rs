@@ -25,6 +25,8 @@ const FILL_BLUE: f64 = 8.0;
 pub(super) type Color = [u8; 3];
 pub(super) const RED: Color = [255, 0, 0];
 pub(super) const YELLOW: Color = [255, 255, 0];
+/// The color of a usual curve in the dark theme.
+pub(super) const PURPLE: Color = [155, 140, 255];
 pub(super) const CYAN: Color = [0, 255, 255];
 pub(super) const GREEN: Color = [0, 255, 0];
 pub(super) const BLUE: Color = [0, 0, 255];

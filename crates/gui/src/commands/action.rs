@@ -67,6 +67,8 @@ pub enum GuiShellAction {
     Line(crate::GuiLineChoice),
     /// A choice in the menu of the active sketch pattern command.
     SketchPattern(crate::GuiPatternMenuChoice),
+    /// A choice in the menu of the active Offset command.
+    Offset(crate::GuiOffsetChoice),
     /// Hide the mark of one relation of the open sketch.
     HideSketchConstraint(u64),
     /// Remove relations of the open 3D sketch by their identity.

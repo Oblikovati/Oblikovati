@@ -7,12 +7,15 @@ use super::super::{
     pick::{self, Target},
     shared::{open_folded_tool, tap_key},
     shared_asserts::active_sketch_entities,
+    trace::{self, Shape},
 };
 use crate::{steps::expect, wait::wait_for, world::BddWorld};
 pub(crate) use oblikovati_bdd_core::steps::sketch::format_text_group::curve_format::{
     PATTERN_TIME, drawn_share, is_colored, menu_row, open_menu, row_is_absent, row_is_checked,
     row_is_offered, row_is_unchecked,
 };
+
+use super::construction_a::CONSTRUCTION;
 
 type Place = [f64; 2];
 
@@ -41,9 +44,59 @@ pub(super) fn apply(world: &mut BddWorld, target: Target, format: &str) {
 ///
 /// # Example
 /// `curve_format::apply_and_clear(world, Target::CirclePerimeter, "Construction")`
-pub(super) fn apply_and_clear(world: &mut BddWorld, target: Target, format: &str) {
+pub(in crate::steps::sketch) fn apply_and_clear(
+    world: &mut BddWorld,
+    target: Target,
+    format: &str,
+) {
     apply(world, target, format);
     clear_selection(world);
+}
+
+/// Click Construction in the ribbon for the selected curve, which stays selected. Only the format
+/// of the curve changes. The next checks compare the sketch with this state.
+///
+/// # Example
+/// `curve_format::convert_selected(world)`
+pub(super) fn convert_selected(world: &mut BddWorld) {
+    open_folded_tool(world, "Format", CONSTRUCTION);
+    let is_converted = || trace::shapes(world).iter().any(|shape| shape.construction);
+    let converted = wait_for(PATTERN_TIME, || is_converted().then_some(()));
+    assert!(converted.is_some(), "format: expected a construction curve");
+    let now = trace::shapes(world);
+    let same_place = |(old, new): (&Shape, &Shape)| {
+        let construction = new.construction;
+        let expected = Shape {
+            construction,
+            ..old.clone()
+        };
+        expected.is_same(new)
+    };
+    let start = trace::start(world);
+    assert!(
+        start.len() == now.len() && start.iter().zip(&now).all(same_place),
+        "geometry after the change of the format: expected {start:?}, got {now:?}"
+    );
+    trace::note_start(world);
+}
+
+/// The line that is at the top of the screen is drawn as a broken line. A sketch can be turned in
+/// its view, thus the coordinates do not tell which line is at the top.
+///
+/// # Example
+/// `curve_format::top_line_is_broken(world)`
+pub(super) fn top_line_is_broken(world: &mut BddWorld) {
+    let rows = active_sketch_entities(world);
+    let count = rows.iter().filter(|row| row.kind == "line").count();
+    let middles: Vec<Place> = (0..count)
+        .map(|number| {
+            let [from, to] = line_tool::ends(world, number);
+            [0, 1].map(|axis| (from[axis] + to[axis]) / 2.0)
+        })
+        .collect();
+    let pixels = pick::pixels_at(world, &middles).into_iter().enumerate();
+    let top = pixels.min_by_key(|(_, at)| at[1]).map(|(number, _)| number);
+    line_is_broken(world, top.expect("a line in the sketch"), true);
 }
 
 /// Close Measure or the active tool, and clear the selection.

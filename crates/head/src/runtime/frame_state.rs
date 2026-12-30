@@ -71,6 +71,10 @@ pub(super) struct RuntimeFrameState {
     pub(super) theme_files: Option<super::theme_files::ThemeFiles>,
     pub(super) prompt_preferences: oblikovati_foundation::PromptPreferences,
     pub(super) edited_sketch: Option<edited_sketch::EditedSketch>,
+    /// The last number in the name of a new document, for each first part of a name.
+    pub(super) used_name_numbers: std::collections::BTreeMap<&'static str, u32>,
+    /// The sketches that the user left with Finish Sketch, for Undo and Redo.
+    pub(super) finished_sketches: Vec<super::finish_history::FinishStep>,
     /// The window that was in front at the last look, to see a change of it.
     pub(super) front_window: Option<u64>,
     /// The sketch edits of the windows that are not in front.
@@ -156,6 +160,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_move_picked: Vec<u64>,
     pub(super) sketch_move_base: Option<[f64; 2]>,
     pub(super) sketch_move_approved_geom: bool,
+    /// The user answered No for this move.
+    pub(super) sketch_move_declined_geom: bool,
     /// The settings of the last Move session.
     pub(super) sketch_move_settings: Option<oblikovati_gui::GuiSketchMoveStatus>,
     pub(super) pick: viewport_pick::ViewportPickState,

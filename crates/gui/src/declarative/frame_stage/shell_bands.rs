@@ -113,12 +113,11 @@ impl FrameStage<'_> {
                 .contains(&GuiShellAction::ChooseSketchPlaneForExtrude)
     }
 
-    /// A plane that is already selected needs no choice.
+    /// The host starts the sketch on a plane or a face that is already selected, and an open
+    /// sketch ends the choice. An earlier click in the browser is not a new choice.
     fn start_plane_choice(&mut self) {
-        let selected = self.workspace.take_selected_origin_plane();
-        self.panels.plane_selection.active = selected.is_none();
-        self.actions
-            .extend(selected.map(GuiShellAction::StartSketchOn));
+        let _ = self.workspace.take_selected_origin_plane();
+        self.panels.plane_selection.active = true;
     }
 
     pub(super) fn draw_status(&mut self, home_was_active: bool) {

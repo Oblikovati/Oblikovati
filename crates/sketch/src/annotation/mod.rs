@@ -24,7 +24,7 @@ mod preview_tests;
 use crate::document_sketch::{DocumentSketches, PlacedSketch};
 use crate::presentation::ResolvedFrame;
 use crate::sketch::{FreedomIndicatorKind, PlanarConstraint, SketchConstraintId};
-pub(crate) use anchors::line_ends;
+pub(crate) use anchors::{half_axis, line_ends};
 use dimension_line::measurement_line;
 pub(crate) use dimension_line::sector_signs;
 use dimension_text::{DimensionReading, DimensionText};

@@ -25,7 +25,7 @@ const PICKS: [&str; 3] = [
     "ellipse.perimeter_mm",
 ];
 /// The place in the scenario state for the name of the open fixture.
-pub(super) const FIXTURE: &str = "ellipse.fixture";
+pub(in crate::steps::sketch) const FIXTURE: &str = "ellipse.fixture";
 /// The place in the scenario state for the number of ellipses before the command.
 const ELLIPSES_BEFORE: &str = "ellipses_before";
 /// The visible area is this many times larger than the distance between two picks.
@@ -48,17 +48,17 @@ pub(super) enum Radius {
 
 /// The size and the direction of an ellipse, in centimeters. The contract gives only its center.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Oval {
-    pub(super) axis: Place,
-    pub(super) radii: Place,
+pub(in crate::steps::sketch) struct Oval {
+    pub(in crate::steps::sketch) axis: Place,
+    pub(in crate::steps::sketch) radii: Place,
 }
 
 /// The radii of the ellipse along the axes in the fixtures `axis-…`, in centimeters.
-pub(super) const INITIAL: Oval = level([0.638_325_49, 0.297_885_23]);
+pub(in crate::steps::sketch) const INITIAL: Oval = level([0.638_325_49, 0.297_885_23]);
 pub(super) const MAJOR_8: Oval = level([0.8, 0.297_885_23]);
 pub(super) const BOTH_8_4: Oval = level([0.8, 0.4]);
 /// The ellipse through the target points of `measured-pick-targets.opd`.
-pub(super) const ROTATED: Oval = Oval {
+pub(in crate::steps::sketch) const ROTATED: Oval = Oval {
     axis: [0.8, 0.6],
     radii: [0.757_95, 0.380_65],
 };
@@ -71,7 +71,7 @@ const fn level(radii: Place) -> Oval {
 }
 
 /// The center of the first ellipse.
-pub(super) fn center(world: &BddWorld) -> Place {
+pub(in crate::steps::sketch) fn center(world: &BddWorld) -> Place {
     *centers(world).first().expect("an ellipse in the sketch")
 }
 
@@ -156,7 +156,7 @@ pub(super) fn on_curve_at(world: &BddWorld, oval: Oval, angle: f64) -> Target {
 }
 
 /// The place on the curve at the parameter `angle`, from the major axis.
-pub(super) fn place_on_curve(world: &BddWorld, oval: Oval, angle: f64) -> Place {
+pub(in crate::steps::sketch) fn place_on_curve(world: &BddWorld, oval: Oval, angle: f64) -> Place {
     let center = center(world);
     let along = oval.radii[0] * angle.cos();
     let across = oval.radii[1] * angle.sin();

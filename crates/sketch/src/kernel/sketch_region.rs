@@ -9,12 +9,16 @@ use crate::kernel::planar_curve::{
 use crate::sketch::{Sketch2D, SketchEntityId};
 use martensite_tkbo::{bop_algo::BuilderFace, brep_algo_api::BRepAlgoAPIBuilderAlgo};
 use martensite_tkbrep::{
+    brep_adaptor::BRepAdaptorCurve,
     topexp,
     topods::{Edge, Shape, edge, face},
     toptools::IndexedMapOfShape,
 };
 use martensite_tkernel::{ncollection::List, standard::Failure};
-use martensite_tkg3d::top_abs::{Orientation, ShapeEnum, State};
+use martensite_tkg3d::{
+    adaptor3d::Adaptor3dCurve,
+    top_abs::{Orientation, ShapeEnum, State},
+};
 use martensite_tkgeombase::gprop::GProps;
 use martensite_tkmath::gp::{Axis2, Circle3, Direction3, Ellipse3, Plane3, Point2, Point3};
 use martensite_tktopalgo::{
@@ -37,6 +41,8 @@ pub struct SketchRegionMeasure {
 pub struct SketchRegionPick {
     pub measure: SketchRegionMeasure,
     pub inertia: [f64; 3],
+    /// The outer and the inner borders as short lines, for the shade in the window.
+    pub outline: Vec<[[f64; 2]; 2]>,
 }
 /// A region could not be built; the text names the input and what was expected.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,6 +65,8 @@ impl From<SketchCurveFailure> for SketchRegionFailure {
 }
 /// tol:native classification and pcurve accuracy, in working lengths.
 const CLASSIFICATION_TOLERANCE: f64 = 1e-9;
+/// The number of lines for each edge of an outline. The outline is only for the shade.
+const OUTLINE_LINES: usize = 64;
 
 /// Pick the smallest bounded region holding or near `point`, excluding `excluded` curve IDs.
 pub fn sketch_region_pick_near_excluding(
@@ -278,7 +286,24 @@ fn pick_region(area: &Shape) -> Result<SketchRegionPick, SketchRegionFailure> {
             centroid: [center.x(), center.y()],
         },
         inertia: [ixx, iyy, ixy],
+        outline: outline_of(area)?,
     })
+}
+fn outline_of(area: &Shape) -> Result<Vec<[[f64; 2]; 2]>, SketchRegionFailure> {
+    let mut edges = IndexedMapOfShape::default();
+    topexp::map_shapes_of_type(area, ShapeEnum::Edge, &mut edges)?;
+    let mut lines = Vec::new();
+    for index in 1..=edges.extent() {
+        let curve = BRepAdaptorCurve::with_edge(&edge(edges.find_key(index)?)?)?;
+        let (first, last) = (curve.first_parameter()?, curve.last_parameter()?);
+        let mut points = Vec::with_capacity(OUTLINE_LINES + 1);
+        for step in 0..=OUTLINE_LINES {
+            let at = curve.value(first + (last - first) * step as f64 / OUTLINE_LINES as f64)?;
+            points.push([at.x(), at.y()]);
+        }
+        lines.extend(points.array_windows().copied());
+    }
+    Ok(lines)
 }
 fn profile_edges(
     sketch: &Sketch2D,

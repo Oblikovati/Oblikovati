@@ -4,7 +4,7 @@
 
 use super::{
     SketchToolKind, auto_dimension_tool, block_stage, equation_shape, fillet_memory::OWN_RADIUS,
-    pattern_stage, tool_panel::toggle, tool_recipe::SketchToolRecipe,
+    offset_stage, pattern_stage, tool_panel::toggle, tool_recipe::SketchToolRecipe,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec};
 use oblikovati_foundation::Dimension;
@@ -69,6 +69,7 @@ pub(super) fn own_switch(
     match () {
         () if block_stage::has_switch(kind, id) => Some(block_stage::switch),
         () if pattern_stage::has_switch(kind, id) => Some(pattern_stage::switch),
+        () if offset_stage::has_switch(kind, id) => Some(switch),
         () if auto_dimension_tool::has_switch(kind, id) => Some(auto_dimension_tool::switch),
         () if has_switch(kind, id) || equation_shape::has_switch(kind, id) => Some(switch),
         () => None,
@@ -77,12 +78,15 @@ pub(super) fn own_switch(
 
 /// The next click is the base point or the center, also when it is on a curve.
 pub(super) fn selection_ended(recipe: &SketchToolRecipe) -> bool {
-    is_staged(recipe.kind) && !takes_geometry(recipe)
+    offset_stage::takes_position(recipe) || (is_staged(recipe.kind) && !takes_geometry(recipe))
 }
 
 /// Add a picked entity. Copy and Rotate take each curve one time, and with the optimization the
 /// first one ends the selection.
 pub(super) fn add_entity(recipe: &mut SketchToolRecipe, picked: &str) {
+    if recipe.kind == SketchToolKind::Offset {
+        return offset_stage::add_source(recipe, picked);
+    }
     if !is_staged(recipe.kind) {
         recipe.entities.push(picked.into());
         return;

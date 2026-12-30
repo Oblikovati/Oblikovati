@@ -14,6 +14,7 @@ use crate::kernel::planar_curve::sketch::{
 use crate::sketch::{Sketch2D, SketchEntityId};
 use oblikovati_api::types::Rgba;
 use oblikovati_command_core::SketchOverlaySampler;
+use std::sync::Arc;
 
 const MAXIMUM_CURVE_POINTS: u32 = 4096;
 /// The color of a copy that a pattern leaves out.
@@ -28,6 +29,14 @@ const MARKER: Rgba = Rgba {
     r: 0.0,
     g: 1.0,
     b: 0.0,
+    a: 1.0,
+};
+/// The color of the item below the pointer: a bright green, which is different from the selection
+/// and from the usual color of each curve.
+const HOVER_COLOR: Rgba = Rgba {
+    r: 0.15,
+    g: 0.9,
+    b: 0.3,
     a: 1.0,
 };
 /// The color of the boundary of a pattern.
@@ -52,6 +61,10 @@ pub(crate) struct SketchClickStrokes {
     pub markers: Vec<[f64; 2]>,
     /// The sketch now, and the entities that the tool uses.
     pub used: (Sketch2D, Vec<SketchEntityId>),
+    /// The entity below the pointer, when it is not selected or used already.
+    pub hovered: Vec<SketchEntityId>,
+    /// The axis of the ellipse below the pointer that a relation command takes.
+    pub hovered_axis: Option<[[f64; 2]; 2]>,
     pub selected: Vec<SketchEntityId>,
     /// The ellipse axes that the selected relations hold, and the selected parts of splines.
     pub lines: Vec<[[f64; 2]; 2]>,
@@ -71,7 +84,7 @@ impl SketchOverlaySampler for SketchClickStrokes {
             maximum_curve_points: MAXIMUM_CURVE_POINTS,
         };
         let mut batch = SketchRenderBatch::default();
-        batch.items.extend(self.fill_item());
+        batch.items.extend(fill_strokes(self.plane, &self.fill));
         self.append_skipped(&mut batch, options)?;
         self.append_groups(&mut batch, options, palette)?;
         self.append_marks(&mut batch, palette);
@@ -84,8 +97,12 @@ impl SketchClickStrokes {
         let markers = self.markers.iter().map(|at| self.base_marker(*at));
         batch.items.extend(markers);
         let marks = self.selected_marks();
-        let marks = marks.map(|mark| self.selected_mark(mark, palette));
+        let marks = marks.map(|mark| self.mark(mark, &palette.selected));
         batch.items.extend(marks);
+        let axis = self.hovered_axis.iter();
+        let axis = axis.map(|line| SketchDisplayPrimitive::Curve(line.to_vec()));
+        let axis = axis.map(|line| dashed(self.mark(line, &HOVER_COLOR)));
+        batch.items.extend(axis);
     }
 
     fn base_marker(&self, at: [f64; 2]) -> SketchRenderItem {
@@ -97,19 +114,6 @@ impl SketchClickStrokes {
         let lines = lines.map(|line| SketchDisplayPrimitive::Curve(line.to_vec()));
         let ends = self.handle_ends.iter().copied();
         lines.chain(ends.map(SketchDisplayPrimitive::Point))
-    }
-
-    fn fill_item(&self) -> Option<SketchRenderItem> {
-        let paths = self.fill.iter().map(|line| line.to_vec()).collect();
-        let fill = SketchRenderPrimitive::Paths2D {
-            plane: self.plane,
-            paths,
-            color: FILL,
-            line_style: SketchLineStyle::Solid,
-            width: 1.0,
-            transient: true,
-        };
-        (!self.fill.is_empty()).then_some(transient_item(fill))
     }
 
     /// The user must see each copy that is not there, to restore it.
@@ -136,22 +140,18 @@ impl SketchClickStrokes {
         let now = [
             (geometry, &self.selected, &palette.selected),
             (geometry, used, &palette.candidate),
+            (geometry, &self.hovered, &HOVER_COLOR),
         ];
         let result = self.result.iter().map(|(g, m)| (g, m, &palette.preview));
         for (geometry, members, color) in result.chain(now) {
             let sampled = sample_sketch_preview_members(geometry, members, options)?;
-            batch
-                .items
-                .extend(sampled.iter().map(|m| self.item(m, color)));
+            let items = sampled.iter().map(|member| self.item(member, color));
+            batch.items.extend(items);
         }
         Ok(())
     }
 
-    fn selected_mark(
-        &self,
-        primitive: SketchDisplayPrimitive,
-        palette: &SketchOverlayPalette,
-    ) -> SketchRenderItem {
+    fn mark(&self, primitive: SketchDisplayPrimitive, color: &Rgba) -> SketchRenderItem {
         let member = PlacementPreviewMember {
             member_index: 0,
             primitive,
@@ -159,12 +159,54 @@ impl SketchClickStrokes {
             centerline: false,
             center_point: false,
         };
-        self.item(&member, &palette.selected)
+        self.item(&member, color)
     }
 
     fn item(&self, member: &PlacementPreviewMember, color: &Rgba) -> SketchRenderItem {
         transient_item(build_member(self.plane, member, color))
     }
+}
+
+/// Parallel lines in the color of a fill; `None` without lines.
+pub(crate) fn fill_strokes(
+    plane: SketchRenderPlane,
+    lines: &[[[f64; 2]; 2]],
+) -> Option<SketchRenderItem> {
+    let fill = SketchRenderPrimitive::Paths2D {
+        plane,
+        paths: lines.iter().map(|line| line.to_vec()).collect(),
+        color: FILL,
+        line_style: SketchLineStyle::Solid,
+        width: 1.0,
+        transient: true,
+    };
+    (!lines.is_empty()).then_some(transient_item(fill))
+}
+
+/// Strokes with a fill below them.
+#[derive(Debug)]
+struct FilledStrokes {
+    fill: SketchRenderItem,
+    strokes: Arc<dyn SketchOverlaySampler>,
+}
+
+impl SketchOverlaySampler for FilledStrokes {
+    fn sample(
+        &self,
+        deflection: f64,
+        palette: &SketchOverlayPalette,
+    ) -> Result<SketchRenderBatch, String> {
+        let mut batch = self.strokes.sample(deflection, palette)?;
+        batch.items.insert(0, self.fill.clone());
+        Ok(batch)
+    }
+}
+
+pub(crate) fn with_fill(
+    fill: SketchRenderItem,
+    strokes: Arc<dyn SketchOverlaySampler>,
+) -> Arc<dyn SketchOverlaySampler> {
+    Arc::new(FilledStrokes { fill, strokes })
 }
 
 fn transient_item(primitive: SketchRenderPrimitive) -> SketchRenderItem {

@@ -69,12 +69,12 @@ fn ellipse_only_selected(world: &mut BddWorld) {
 
 #[then("the ellipse remains in construction format")]
 fn ellipse_remains_construction(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "ellipse", 1);
+    is_construction(world);
 }
 
 #[then("its position and shape remain unchanged")]
 fn ellipse_remains_in_place(world: &mut BddWorld) {
-    trace::keeps_a_point(world);
+    trace::is_unchanged(world);
     expect::sketch_has(world, "ellipse", 1);
 }
 
@@ -82,7 +82,7 @@ fn ellipse_remains_in_place(world: &mut BddWorld) {
 fn ellipse_selected_and_construction_enabled(world: &mut BddWorld) {
     ellipse_pick::click_curve(world);
     expect::selected(world, 1);
-    ops::set_format_mode(world, Some(true), None, None);
+    curve_format::convert_selected(world);
 }
 
 #[when("the user right-clicks the Horizontal constraint glyph")]
@@ -132,10 +132,18 @@ fn open_rotated_ellipse_writable(world: &mut BddWorld) {
 #[given("the user selects the ellipse, enables Construction and clears the selection")]
 fn select_ellipse_construction_and_clear(world: &mut BddWorld) {
     ellipse_pick::ready(world);
-    ellipse_pick::click_curve(world);
-    expect::selected(world, 1);
-    ops::set_format_mode(world, Some(true), None, None);
-    ops::tap_key(world, "Escape");
+    let curve = ellipse_pick::on_curve(world);
+    curve_format::apply_and_clear(world, curve, CONSTRUCTION);
+    is_construction(world);
+}
+
+fn is_construction(world: &BddWorld) {
+    let rows = trace::shapes(world);
+    let source = rows.iter().find(|row| row.kind == "ellipse");
+    assert!(
+        source.is_some_and(|row| row.construction),
+        "format: got {source:?}"
+    );
 }
 
 #[when("the user starts General Dimension")]

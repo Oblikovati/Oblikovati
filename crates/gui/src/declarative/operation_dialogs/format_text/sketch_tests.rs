@@ -134,15 +134,15 @@ impl FakeTextHost {
     }
 
     fn control_a(&mut self) {
-        let control = |control| {
-            GuiInputEvent::Modifiers(GuiModifiers {
-                control,
-                ..Default::default()
-            })
+        let command = cfg!(target_os = "macos"); // macOS selects all with Command.
+        let control = |held| GuiModifiers {
+            control: held && !command,
+            super_key: held && command,
+            ..Default::default()
         };
-        self.frame(&[control(true)]);
+        self.frame(&[GuiInputEvent::Modifiers(control(true))]);
         self.key(GuiKey::A);
-        self.frame(&[control(false)]);
+        self.frame(&[GuiInputEvent::Modifiers(control(false))]);
     }
 
     fn write(&mut self, text: &str) {

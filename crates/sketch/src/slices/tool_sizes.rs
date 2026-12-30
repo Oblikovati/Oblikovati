@@ -327,7 +327,7 @@ fn curve_dim(
     dimension(kind, &[placed.members[member]], "", typed)
 }
 
-fn dimension(
+pub(super) fn dimension(
     kind: &DimensionConstraintKind,
     entities: &[SketchEntityId],
     orientation: &str,

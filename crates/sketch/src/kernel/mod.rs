@@ -7,6 +7,7 @@ mod measure_report;
 pub(crate) mod planar_curve;
 pub(crate) mod planar_spline;
 pub(crate) mod projection;
+mod region_totals;
 pub(crate) mod sketch_region;
 
 pub(crate) use measure_report::SketchMeasurePick;

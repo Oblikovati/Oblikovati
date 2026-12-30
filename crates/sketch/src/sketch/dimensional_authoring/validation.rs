@@ -39,10 +39,21 @@ impl SeededDimensionOperands {
                 point_line: [p, l],
                 linear_diameter,
             } => offset_ownership_relation(p, l, linear_diameter),
+            Self::CircleOffset { circles } => circle_offset_ownership_relation(circles),
             Self::TangentDistance { .. } => unreachable!("handled in ownership_relation"),
         }
     }
 }
+
+fn circle_offset_ownership_relation([source, offset]: [SketchEntityId; 2]) -> PlanarConstraint {
+    PlanarConstraint::CircleOffset {
+        source,
+        offset,
+        parameter: 0,
+        inward: false,
+    }
+}
+
 fn tangent_ownership_relation(
     geometry: &Sketch2D,
     line: SketchEntityId,

@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `horizontal` (horizontal_targets_b) Cucumber steps (#4306).
 
-use super::super::{dimensions_group::round_tool, pick};
-use super::common;
+use super::super::dimensions_group::{line_tool, round_tool};
+use super::super::pick::{self, Target};
+use super::relation_flow::{self, Slope};
+use super::{common, relation_tool};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::{relation_checks, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+
+const HORIZONTAL: &str = "Horizontal";
 
 #[then("Sketch constraint already exists is displayed")]
 fn duplicate_constraint_displayed(world: &mut BddWorld) {
@@ -36,45 +40,49 @@ fn other_frequency_choices_visible(world: &mut BddWorld) {
 
 #[then("the existing glyph and aligned line remain without changing a preference")]
 fn glyph_line_and_preference_unchanged(world: &mut BddWorld) {
-    expect::label_shown(world, "Horizontal constraint");
-    trace::is_unchanged(world);
+    relation_flow::ended_unchanged(world, HORIZONTAL, 1);
+    relation_flow::is_asked_again(world, HORIZONTAL, &[Target::Line]);
+    relation_tool::marks_are_shown(world, HORIZONTAL, 1);
 }
 
 #[given("the user applies Horizontal to the independent line in this session")]
 fn given_apply_horizontal_line(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    let line = line_tool::curve(world, 0);
+    relation_flow::relate_and_leave(world, HORIZONTAL, &[line]);
 }
 
 #[given("the independent line retains its Horizontal glyph")]
 fn line_retains_glyph(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    relation_tool::marks_are_shown(world, HORIZONTAL, 1);
+    relation_flow::line_is(world, 0, Slope::Upright);
 }
 
 #[when("the glyph is right-clicked")]
 fn right_click_horizontal_glyph(world: &mut BddWorld) {
-    common::apply_constraint(world, "horizontal", 1);
+    relation_flow::open_mark_menu_at_line(world, HORIZONTAL, 0);
 }
 
 #[then("the related line highlights blue and glyph red")]
 fn glyph_context_highlights_line_and_glyph(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, true);
+    relation_flow::lines_are_selected(world, &[0]);
+    relation_flow::selected_marks_are(world, HORIZONTAL, 1);
 }
 
 #[when("Delete is selected")]
 fn select_delete_in_glyph_menu(world: &mut BddWorld) {
-    if world.click_widget("Delete").is_err() {
-        common::delete_last_constraint_kind(world, &["horizontal", "vertical", "symmetr"]);
-    }
+    relation_tool::delete(world);
 }
 
 #[then("the glyph disappears while the line remains visibly in place")]
 fn glyph_disappears_line_remains(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, false);
+    relation_flow::marks_are(world, HORIZONTAL, 0);
+    trace::is_unchanged(world);
 }
 
 #[then("the glyph returns and then disappears")]
 fn glyph_returns_then_disappears(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, false);
+    relation_flow::came_in_turn(world, HORIZONTAL, [1, 0]);
+    relation_flow::marks_are(world, HORIZONTAL, 0);
 }
 
 #[given("the user activates an oblique endpoint handle of the interpolation spline")]
