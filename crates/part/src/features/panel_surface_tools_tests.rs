@@ -277,7 +277,7 @@ fn an_edited_curve_follows_its_source() {
 }
 
 #[test]
-fn a_curve_is_rebuilt_faired_and_planarized() {
+fn a_curve_is_rebuilt_and_faired() {
     let mut part = fixture();
     let points = ["0,0,0", "1,2,1", "3,-1,2", "5,0,0"];
     part.panel(Kind::CvCurve, &[("points", selected(points))]);
@@ -286,16 +286,7 @@ fn a_curve_is_rebuilt_faired_and_planarized() {
         part.doc.features().features().last().unwrap().id().0
     );
     let base = ("curve", selected([&source]));
-    let planar = [
-        base.clone(),
-        ("operation", chosen("Planarize")),
-        ("plane", selected(["origin/plane/xy"])),
-    ];
     let before = part.clone_of();
-    part.panel(Kind::EditCurve, &planar);
-    let is_flat = |point: &[f64; 3]| point[2].abs() < COARSE_SOLVER_TOL;
-    assert!(curve(&part).control_points.iter().all(is_flat));
-    part = before.clone_of();
     let rebuild = [
         base.clone(),
         ("operation", chosen("Rebuild")),

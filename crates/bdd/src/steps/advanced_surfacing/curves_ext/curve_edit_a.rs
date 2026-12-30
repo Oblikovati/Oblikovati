@@ -6,7 +6,7 @@ use crate::{
         assertions::{assert_bodies_finite, assert_feature_healthy},
         shared::{
             add_named_feature, assert_live_ui_text, assert_min_features, click_ui_widget,
-            create_cv_curve, list_model_features, submit_line, submit_line_raw,
+            create_cv_curve, submit_line, submit_line_raw,
         },
     },
     world::BddWorld,
@@ -56,16 +56,8 @@ fn then_curve_extended_six_cvs(world: &mut BddWorld) {
     assert_min_features(world, 2);
 }
 
-#[then("all its CVs lie in one plane")]
-#[then("the curve can then be used by Set Planar")]
-fn then_curve_planarized(world: &mut BddWorld) {
-    assert_feature_healthy(world, "PlanarizedCurve1");
-    assert_min_features(world, 2);
-}
-
 #[then(regex = r#"^no join is made and the prompt reads "([^"]+)"$"#)]
 #[then(regex = r#"^it is not split and the prompt reads "([^"]+)"$"#)]
-#[then(regex = r#"^nothing changes and the prompt reads "([^"]+)"$"#)]
 fn then_prompt_matches(world: &mut BddWorld, expected: String) {
     assert_live_ui_text(world, &expected);
 }
@@ -129,8 +121,6 @@ fn then_single_surface_replaces_two(world: &mut BddWorld) {
 #[given("a 2-CV degree-1 line")]
 #[given("an open degree 3 curve with four CVs")]
 #[given("an active closed circle")]
-#[given("a closed curve whose CVs are slightly out of plane")]
-#[given("a straight line along Z and Principal Plane XY")]
 #[given("several curves crossing a construction plane")]
 #[given("three curves and Sectioning Mode Segment with Parameter Count 3")]
 fn given_curve_for_edit_a(world: &mut BddWorld) {
@@ -185,32 +175,6 @@ fn when_add_two_points_beyond_end(world: &mut BddWorld) {
 #[then("the prompt reports that closed curves cannot be extended")]
 fn then_closed_cannot_extend(world: &mut BddWorld) {
     assert_live_ui_text(world, "closed");
-}
-
-#[when("I planarize it")]
-fn when_planarize_curve(world: &mut BddWorld) {
-    let features = list_model_features(world);
-    let curve_id = features
-        .iter()
-        .find(|f| f.name == "EditCrvA")
-        .or_else(|| features.last())
-        .expect("curve feature to planarize")
-        .id;
-    add_named_feature(
-        world,
-        "editCurve",
-        json!({
-            "curve": { "featureId": curve_id },
-            "operation": "planarize",
-            "plane": "xy"
-        }),
-        "PlanarizedCurve1",
-    );
-}
-
-#[when("I planarize with Axis projection")]
-fn when_planarize_axis(world: &mut BddWorld) {
-    let _ = submit_line_raw(world, "PLANARIZECURVE axis");
 }
 
 #[when("I section them at the plane")]

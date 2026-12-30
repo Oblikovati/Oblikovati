@@ -15,7 +15,7 @@ use crate::surfacing::align_rebuild::{fair_curve_with_tangent_lock, rebuild_curv
 use crate::surfacing::blend_curve::{
     BlendBetweenCurvesOptions, CurveEnd, build_blend_between_curves,
 };
-use crate::surfacing::curve_tools::{planarize_curve, reverse_curve};
+use crate::surfacing::curve_tools::{planarize_curve, planarize_with_locked_ends, reverse_curve};
 use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::curves_options::{
     CurveSnapConstraint, EditPointInterpRequest, build_cv_base_curve_opts,
@@ -242,20 +242,34 @@ fn refresh_faired_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Resul
 }
 
 fn refresh_planarized_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Result<(), String> {
-    let Some(parent) = ctx.first_curve()? else {
-        return Ok(());
-    };
     let Some(CurveEditRecipe::Planarize {
         plane_origin,
         plane_normal,
+        lock_ends,
+        ..
     }) = ctx.curve_edit_recipe
     else {
         return Ok(());
     };
+    let Some(parent) = ctx.first_curve()? else {
+        return Ok(());
+    };
     let given = (*plane_origin, *plane_normal);
-    let (origin, normal) = live_plane(ctx, given, |origin, normal| (Some(origin), Some(normal)))?;
-    *curve = planarize_curve(&parent, origin, normal)?;
+    let plane = live_plane(ctx, given, |origin, normal| (Some(origin), Some(normal)))?;
+    *curve = flat_curve(&parent, plane, *lock_ends)?;
     Ok(())
+}
+
+/// `parent` on the given plane, or on its own best plane when `normal` is absent.
+fn flat_curve(
+    parent: &NurbsCurve3D,
+    (origin, normal): (Option<[f64; 3]>, Option<[f64; 3]>),
+    lock_ends: bool,
+) -> Result<NurbsCurve3D, String> {
+    match lock_ends && normal.is_none() {
+        true => planarize_with_locked_ends(parent),
+        false => planarize_curve(parent, origin, normal),
+    }
 }
 
 fn refresh_section_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Result<(), String> {

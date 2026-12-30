@@ -122,6 +122,13 @@ pub(super) fn shown_reference(reference: &SurfacingGeometryRef) -> Option<String
     }
 }
 
+/// A button that gives the first value to each field and keeps the selections.
+pub(super) const RESET: FieldBlueprint = FieldBlueprint::Button {
+    id: "reset",
+    label: "Reset",
+    press: |values| values.retain(|_, value| matches!(value, PanelValue::Selection(_))),
+};
+
 pub(super) fn number(value: f64) -> PanelValue {
     expr_val(value, "")
 }

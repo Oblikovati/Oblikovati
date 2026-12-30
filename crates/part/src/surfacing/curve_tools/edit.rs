@@ -3,7 +3,7 @@
 //! (Milestone M49 Step 6B-2, #4250, #4254, #4261).
 
 pub use super::fillet::curve_fillet;
-use super::math::{GEOM_EPS, best_fit_plane, validate_point};
+use super::math::{GEOM_EPS, best_fit_plane, orthonormal_basis, validate_point};
 use crate::surfacing::curves::NurbsCurve3D;
 use crate::vec3;
 
@@ -59,6 +59,49 @@ pub fn planarize_curve(
     let mut out = NurbsCurve3D::from_explicit(curve.degree, projected, w, k)?;
     out.periodic = curve.periodic;
     Ok(out)
+}
+
+/// Flatten `curve` into the plane that is nearest to it and that contains both of its ends, thus
+/// the ends keep their places. A closed curve has one end.
+/// Example: `let flat = planarize_with_locked_ends(&curve)?;`.
+pub fn planarize_with_locked_ends(curve: &NurbsCurve3D) -> Result<NurbsCurve3D, String> {
+    let points = &curve.control_points;
+    let [Some(&start), Some(&end)] = [points.first(), points.last()] else {
+        return Err("planarize: got a curve without points, expected at least 2".into());
+    };
+    let normal = match vec3::normalize(vec3::sub(end, start), GEOM_EPS) {
+        Some(axis) => nearest_normal_about(points, start, axis),
+        None => normal_at_fixed_point(points, start)?,
+    };
+    planarize_curve(curve, Some(start), Some(normal))
+}
+
+/// The normal of the plane that contains the line through `start` along `axis` and is nearest to
+/// `points`. Only the offsets across the line are free, thus the widest direction has a closed form.
+fn nearest_normal_about(points: &[[f64; 3]], start: [f64; 3], axis: [f64; 3]) -> [f64; 3] {
+    let (u, v) = orthonormal_basis(axis);
+    let offsets = points.iter().map(|&point| {
+        let offset = vec3::sub(point, start);
+        [vec3::dot(offset, u), vec3::dot(offset, v)]
+    });
+    let [xx, xy, yy] = offsets.fold([0.0; 3], |[xx, xy, yy], [x, y]| {
+        [xx + x * x, xy + x * y, yy + y * y]
+    });
+    let angle = 0.5 * (2.0 * xy).atan2(xx - yy);
+    let widest = vec3::add(vec3::scale(u, angle.cos()), vec3::scale(v, angle.sin()));
+    vec3::cross(axis, widest)
+}
+
+/// The normal of the nearest plane through `fixed`. The points and their images through `fixed`
+/// have their center there, thus the usual fit does not move the plane away from it.
+fn normal_at_fixed_point(points: &[[f64; 3]], fixed: [f64; 3]) -> Result<[f64; 3], String> {
+    let image = |&point: &[f64; 3]| vec3::sub(vec3::scale(fixed, 2.0), point);
+    let both: Vec<_> = points
+        .iter()
+        .map(image)
+        .chain(points.iter().copied())
+        .collect();
+    best_fit_plane(&both).map(|(_, normal)| normal)
 }
 
 /// A line along the plane normal has no length in the plane. The limit is relative to the size of

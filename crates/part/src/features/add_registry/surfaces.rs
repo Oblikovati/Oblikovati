@@ -4,7 +4,7 @@ use super::{AddKind, kind};
 use crate::features::{
     arg_schema::surfaces as args,
     surfacing_slices::{
-        curve_edit, curve_surface, freeform_face, freeform_round, keypoint_curve,
+        curve_edit, curve_surface, freeform_face, freeform_round, keypoint_curve, planarize,
         surface_primitive, surface_repair,
     },
     wire_ext, wire_surfacing, wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform,
@@ -214,9 +214,15 @@ pub(super) const KINDS: &[AddKind] = &[
     ),
     kind(
         curve_edit::KIND_EDIT_CURVE,
-        "Reverse, rebuild, fair, planarize, offset, fillet, or project a curve.",
+        "Reverse, rebuild, fair, offset, fillet, or project a curve.",
         &curve_edit::EDIT_CURVE_ARGS,
         curve_edit::add_edited_curve,
+    ),
+    kind(
+        planarize::KIND_PLANARIZE,
+        "Make a curve flat in the nearest plane or in a given plane.",
+        &planarize::PLANARIZE_ARGS,
+        planarize::add_flat_curve,
     ),
     kind(
         keypoint_curve::KIND_KEYPOINT_CURVE,

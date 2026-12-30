@@ -321,7 +321,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn forward_repl_field_change(&mut self, field_id: &str, value: PanelValue) {
-        let res = self.workspace.edit_active_tool_field(field_id, value);
+        let res = self
+            .workspace
+            .edit_active_tool_field(field_id, value.clone());
+        self.follow_view_projection(field_id, &value);
         self.follow_transform_tool();
         if let Some(spec) = self.active_tool_panel_spec() {
             self.shell.update_property_panel(spec);

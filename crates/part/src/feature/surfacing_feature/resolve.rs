@@ -93,7 +93,7 @@ impl SurfacingFeatureDefinition {
     /// }
     /// ```ignore
     pub fn in_place_target_feature_id(&self) -> Option<FeatureId> {
-        if !self.operation().is_in_place_edit() {
+        if self.recipe.keeps_source || !self.operation().is_in_place_edit() {
             return None;
         }
         self.in_place_target_ref()
@@ -111,7 +111,7 @@ impl SurfacingFeatureDefinition {
     /// }
     /// ```ignore
     pub fn in_place_target_feature_name(&self) -> Option<&str> {
-        if !self.operation().is_in_place_edit() {
+        if self.recipe.keeps_source || !self.operation().is_in_place_edit() {
             return None;
         }
         match self.in_place_target_ref()? {

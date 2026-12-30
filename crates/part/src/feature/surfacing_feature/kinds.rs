@@ -157,6 +157,12 @@ pub enum CurveEditRecipe {
         plane_origin: Option<[f64; 3]>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         plane_normal: Option<[f64; 3]>,
+        /// The nearest plane contains both ends of the curve. A given plane has no effect of it.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        lock_ends: bool,
+        /// The normal is a direction of the camera, not a principal axis.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        from_view: bool,
     },
     Section {
         plane_origin: [f64; 3],

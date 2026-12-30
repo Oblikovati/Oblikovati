@@ -93,6 +93,29 @@ impl<'a> CurveInputs<'a> {
     }
 }
 
+/// The first curve of `keys`, and the references of all of them. The new curve follows its sources,
+/// thus a curve that is not in the part is refused.
+pub(super) fn followed_curves(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    source: SourceArgs<'_>,
+    (first, others): (&str, &[&str]),
+) -> Result<(NurbsCurve3D, SurfacingInputRefs), DomainError> {
+    let mut curves = CurveInputs::new(doc, eval, source.args, source.kind);
+    let curve = curves.curve(first)?;
+    for key in others {
+        curves.curve(key)?;
+    }
+    let refs = curves.references()?;
+    match refs.sketch_curve_refs.is_empty() {
+        true => Err(wire_err(
+            source.label(first),
+            "a reference to a curve of the part",
+        )),
+        false => Ok((curve, refs)),
+    }
+}
+
 /// The selection of the curve at `position`; it is empty when the feature has no such reference.
 pub(super) fn shown_curve(def: &PartFeatureDefinition, position: usize) -> PanelValue {
     let PartFeatureDefinition::Surfacing(surface) = def else {

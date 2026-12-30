@@ -17,7 +17,7 @@ use crate::{
         split,
         surfacing_slices::{
             self, curve_edit, curve_surface, freeform_face, freeform_round, keypoint_curve,
-            surface_primitive, surface_repair,
+            planarize, surface_primitive, surface_repair,
         },
         sweep, thicken_offset, thread, ucs, unwrap, work_axis, work_plane, work_point,
     },
@@ -358,6 +358,7 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
         &freeform_face::CONVERT_SPEC,
     ),
     (PartFeatureKind::Decal, &decal::SPEC),
+    (PartFeatureKind::PlanarizeCurve, &planarize::PLANARIZE_SPEC),
 ];
 
 const _: () = {

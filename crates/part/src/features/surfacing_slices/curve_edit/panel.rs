@@ -26,7 +26,6 @@ const LABELS: &[&str] = &[
     TOOLS[3].label,
     TOOLS[4].label,
     TOOLS[5].label,
-    TOOLS[6].label,
 ];
 
 pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
@@ -125,7 +124,6 @@ fn shown_tool(edited: &SurfacingFeatureDefinition) -> &'static str {
         SurfacingCurveKind::ReverseCurve => "Reverse",
         SurfacingCurveKind::RebuildCurve => "Rebuild",
         SurfacingCurveKind::FairCurve => "Fair",
-        SurfacingCurveKind::PlanarizeCurve => "Planarize",
         SurfacingCurveKind::OffsetCurve => "Offset",
         SurfacingCurveKind::CurveFillet => "Fillet",
         SurfacingCurveKind::ProjectedCurve => "Project",
