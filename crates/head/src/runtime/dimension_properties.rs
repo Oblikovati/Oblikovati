@@ -140,6 +140,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let document = document.ok_or("Dimension Properties: expected an open document")?;
         let mut values = values_of(self.sheet_of_front()?, parameter)?;
         values.document = document.raw();
+        values.decimal_comma = self.workspace.sketch_options().decimal_comma;
         Ok(values)
     }
 }

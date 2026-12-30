@@ -56,6 +56,26 @@ fn apply(rt: &mut Runtime, change: GuiDimensionPropertiesChange) {
     act(rt, GuiDimensionAction::ApplyProperties(Box::new(change)));
 }
 
+/// The option changes the texts of the open window at once, and the document keeps its values.
+#[test]
+fn the_decimal_comma_of_the_options_is_in_the_dimension_texts() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_window();
+    let name = shown(&rt).name;
+    let set = json!({"name": name, "expression": "12.5 mm"});
+    call_wire(&mut rt, METHOD_PARAMETERS_SET, set);
+    let options = oblikovati_command_core::SketchApplicationOptions {
+        decimal_comma: true,
+        ..rt.workspace().sketch_options().clone()
+    };
+    rt.handle_shell_action(&GuiShellAction::SetSketchOptions(options));
+    frame(&mut rt);
+    assert_eq!(rt.build_frame_commands().dimension_labels[0].text, "12,5");
+    assert!(shown(&rt).decimal_comma);
+    let listed = call_wire(&mut rt, METHOD_PARAMETERS_LIST, json!({}));
+    assert_eq!(listed["parameters"][0]["expression"], "12.5 mm");
+}
+
 /// The name of the change stayed in the status bar after Cancel (dimension-settings-09, #4430).
 #[test]
 fn the_status_is_ready_after_a_change_and_the_close_of_the_window() {
