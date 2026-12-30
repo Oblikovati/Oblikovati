@@ -214,7 +214,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
         require_body_ahead(sign, (lo, hi), bound).map_err(|m| prism_refusal(f, m))?;
         let span = directional_over_span(sign, (lo, hi), ctx);
         let (over, res) = self.build_over_prism(f, input, sel, input.sketch.plane, span)?;
-        let (ax, fl) = ((ctx.origin, ctx.normal), (ctx.plane_half_size, ctx.is_cut));
+        let face = face_trim(input, ctx);
+        let (ax, fl) = ((ctx.origin, ctx.normal), (face, ctx.is_cut));
         let trimmed = trim_directional_half((h, d), &over, bound, ax, span, fl)
             .map_err(|m| prism_refusal(f, m))?;
         Ok((trimmed, res))
@@ -232,11 +233,12 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let is_from_to = bounds.from.is_some() && bounds.to.is_some();
         let (lo, hi) = legacy_over_span(bounds.direction, is_from_to, ctx);
         let (over, res) = self.build_over_prism(f, input, sel, input.sketch.plane, (lo, hi))?;
+        let face = face_trim(input, ctx);
         let tools =
-            collect_legacy_bound_tools(self.history, self.document, bounds, ctx.plane_half_size)
-                .map_err(fail)?;
-        let trimmed = split_legacy_solid(&over, &tools, ctx.origin, ctx.normal, lo, hi, is_from_to)
-            .map_err(fail)?;
+            collect_legacy_bound_tools(self.history, self.document, bounds, face).map_err(fail)?;
+        let axis = (ctx.origin, ctx.normal);
+        let trimmed =
+            split_legacy_solid(&over, &tools, face, axis, (lo, hi), is_from_to).map_err(fail)?;
         Ok((trimmed, res))
     }
 
@@ -255,6 +257,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .map_err(PartFeatureFailure::Kernel)?;
         let resolution = over_prism.certification.as_ref().map(|e| e.resolution);
         Ok((over_prism.snapshot.shape, resolution))
+    }
+}
+
+fn face_trim(input: &ResolvedSketchPrism<'_>, ctx: SurfaceExtrudeCtx) -> FaceTrim {
+    FaceTrim {
+        half_size: ctx.plane_half_size,
+        end_faces: input.end_faces,
     }
 }
 
@@ -330,12 +339,12 @@ fn collect_legacy_bound_tools(
     history: &DocumentEditHistory,
     document: DocumentGuid,
     bounds: &SurfaceExtrudeBounds<'_, NamedSolid>,
-    plane_half_size: f64,
+    face: FaceTrim,
 ) -> Result<Vec<Shape>, String> {
     [&bounds.from, &bounds.to]
         .into_iter()
         .flatten()
-        .map(|b| build_bound_tool(history, document, b, plane_half_size))
+        .map(|b| build_bound_tool(history, document, b, face))
         .collect()
 }
 
@@ -431,14 +440,13 @@ fn over_prism_input<'a>(
 fn split_legacy_solid(
     over_prism: &Shape,
     tool_shapes: &[Shape],
-    origin: [f64; 3],
-    normal: [f64; 3],
-    ext_lo: f64,
-    ext_hi: f64,
+    face: FaceTrim,
+    (origin, normal): ([f64; 3], [f64; 3]),
+    (ext_lo, ext_hi): (f64, f64),
     is_from_to: bool,
 ) -> Result<Shape, String> {
     if !is_from_to {
-        return split_keep_near_sketch(over_prism, tool_shapes, origin, normal, ext_lo, ext_hi);
+        return face.split(over_prism, tool_shapes, (origin, normal), (ext_lo, ext_hi));
     }
     split_and_select_solid(over_prism, tool_shapes, origin, normal, |s_lo, s_hi| {
         from_to_split_score(s_lo, s_hi, ext_lo, ext_hi)

@@ -124,11 +124,7 @@ impl ResolvedSketchEmboss<'_> {
     pub(crate) fn prism(&self, signed_depth: f64) -> ResolvedSketchPrism<'_> {
         let letters = self.letters.as_deref();
         ResolvedSketchPrism {
-            sketch: ResolvedDocumentSketch {
-                sketch: letters.map_or(self.sketch.sketch, |letters| &letters.sketch),
-                plane: self.sketch.plane,
-                verification: self.sketch.verification,
-            },
+            sketch: self.sketch_of_profiles(),
             sweep_start: self.sketch.plane,
             selection: letters.map_or(self.selection, |letters| &letters.first),
             additional_outputs: letters.map_or(&[], |letters| &letters.others),
@@ -139,6 +135,17 @@ impl ResolvedSketchEmboss<'_> {
             flip_side_to_cut: false,
             surface: false,
             thin_feature: None,
+            end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
+        }
+    }
+
+    /// The sketch of the feature, or the outlines of its letters on the same plane.
+    fn sketch_of_profiles(&self) -> ResolvedDocumentSketch<'_> {
+        let letters = self.letters.as_deref();
+        ResolvedDocumentSketch {
+            sketch: letters.map_or(self.sketch.sketch, |letters| &letters.sketch),
+            plane: self.sketch.plane,
+            verification: self.sketch.verification,
         }
     }
 

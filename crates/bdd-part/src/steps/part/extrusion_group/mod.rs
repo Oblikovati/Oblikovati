@@ -11,6 +11,7 @@ mod extrusion_distance_a;
 mod extrusion_distance_b;
 mod extrusion_distance_drag;
 mod extrusion_edit;
+mod extrusion_end_faces;
 mod extrusion_ends;
 mod extrusion_face_profile;
 mod extrusion_presets_a;

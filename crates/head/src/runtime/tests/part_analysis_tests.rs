@@ -4,7 +4,9 @@
 use super::{
     call_wire,
     model_selection_tests::{Runtime, choose_feature, click_model, runtime_over_box},
+    part_panel_picks_tests::round_one_upright_edge,
 };
+use crate::runtime::model_selection::ClickMode;
 use oblikovati_api::wire::{
     METHOD_BODY_LIST, METHOD_DOCUMENTS_EXPORT, METHOD_SYMMETRY_GET, METHOD_WORK_PLANES_CREATE,
 };
@@ -33,15 +35,29 @@ fn measure_opens_its_panel_and_reports_each_selected_face() {
     };
     assert_eq!(rt.build_frame_commands().measure_panel, Some(asks.clone()));
     click_model(&mut rt, TOP_FACE, false);
-    assert_eq!(rt.status_message, "Area: 200 mm²");
+    assert_eq!(rt.status_message, "Area: 200.000 mm²");
     let rows = rt.build_frame_commands().measure_panel.unwrap().rows;
-    assert_eq!(rows, ["Selection 1: Face", "Area 200 mm²"]);
+    assert_eq!(rows, ["Selection 1: Face", "Area 200.000 mm²"]);
     click_model(&mut rt, TOP_FACE, false);
     assert_eq!(rt.build_frame_commands().measure_panel, Some(asks.clone()));
     rt.handle_shell_action(&GuiShellAction::Measure(GuiMeasureChoice::ClearSelections));
     assert_eq!(rt.build_frame_commands().measure_panel, Some(asks));
     rt.handle_shell_action(&GuiShellAction::Measure(GuiMeasureChoice::Done));
     assert_eq!(rt.build_frame_commands().measure_panel, None);
+}
+
+/// The zeros at the end of a size went away, and a cylinder gave only its area (#4432).
+#[test]
+fn measure_gives_the_diameter_and_the_radius_of_a_round_face() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let round = round_one_upright_edge(&mut rt);
+    rt.start_command("Inspect.Measure").unwrap();
+    rt.click_model_item(round, ClickMode::Replace);
+    let rows = rt.build_frame_commands().measure_panel.unwrap().rows;
+    // A quarter of a cylinder with a radius of 2 mm and a height of 5 mm.
+    let sizes = ["Area 15.708 mm²", "Diameter 4.000 mm", "Radius 2.000 mm"];
+    assert_eq!(rows[1..], sizes);
 }
 
 #[test]

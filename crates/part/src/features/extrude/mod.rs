@@ -4,6 +4,7 @@
 mod boolean_target;
 mod direction;
 mod distance_handle;
+mod end_faces;
 pub(crate) mod ends;
 mod extent;
 mod face_profile;
@@ -95,6 +96,9 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
     },
     ends::SECOND_FACE,
     ends::SECOND_BODY,
+    end_faces::EXTEND_FIELD,
+    end_faces::ALTERNATE_FIELD,
+    end_faces::CURVED_FIELD,
     FieldBlueprint::Button {
         id: "swap_sides",
         label: "Swap Sides",
@@ -201,6 +205,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     ]);
     values.extend(shown_boolean(d));
     values.extend(ends::shown(&r, doc));
+    values.extend(end_faces::shown(d));
     values
 }
 
@@ -296,6 +301,8 @@ fn unit_displacement(d: &SketchPrismDefinition, params: &ParameterSheet) -> [f64
 
 #[cfg(test)]
 mod distance_handle_tests;
+#[cfg(test)]
+mod end_faces_tests;
 #[cfg(test)]
 mod extent_tests;
 #[cfg(test)]

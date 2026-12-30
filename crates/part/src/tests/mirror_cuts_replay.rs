@@ -92,6 +92,7 @@ fn base_part(x0: f64, x1: f64, y0: f64, y1: f64, height: f64) -> DocumentEditHis
     )
     .unwrap();
     let prism = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
         version: 1,
         sketch: DocumentSketchId(1),
         selection: rect_selection(100),
@@ -180,6 +181,7 @@ fn add_boolean_extrude(
                 holes: Vec::new(),
             };
             let prism = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+                end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
                 version: 1,
                 sketch: reserved,
                 selection,
