@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Marks that a display tool adds to the view or takes away: lines, corners and grids (#4405).
+
+use crate::{
+    steps::{
+        advanced_surfacing::{
+            audit::{
+                drawn_panels::{area_at, look_down_at, pixel_of},
+                notes::{recall, remember},
+            },
+            geometry_probe::Point3,
+        },
+        drawing::frame_probe::pictures_at,
+        shell::live_controls::eventually,
+    },
+    world::BddWorld,
+};
+use std::time::Duration;
+
+/// Smallest difference in one colour channel that a user can see.
+const VISIBLE: u8 = 12;
+/// Half of the length in pixels of the row of pixels that goes across a line.
+const REACH: i16 = 15;
+/// The picture follows a change of the display with a delay.
+const DRAWN: Duration = Duration::from_millis(500);
+
+fn differs(a: [u8; 3], b: [u8; 3]) -> bool {
+    a.iter().zip(b).any(|(a, b)| a.abs_diff(b) >= VISIBLE)
+}
+
+/// Largest run of pixels in `column` that are different from its first pixel.
+fn run_of_marks(column: &[[u8; 3]]) -> usize {
+    let is_background = |colour: &[u8; 3]| !differs(*colour, column[0]);
+    let runs = column.split(is_background).map(<[_]>::len);
+    runs.max().unwrap_or_default()
+}
+
+/// Width in pixels of the line along X that goes through `at`, or 0 without a line. The camera looks
+/// down at the place.
+///
+/// # Example
+/// `let width = line_width(world, [5.0, 0.0, 0.0]);`
+pub(crate) fn line_width(world: &mut BddWorld, at: Point3) -> usize {
+    look_down_at(world, at);
+    std::thread::sleep(DRAWN);
+    let [x, y] = pixel_of(world, at);
+    let side = 2 * REACH;
+    let picture = pictures_at(world, &[[x, y - REACH, 1, side]], side as usize).remove(0);
+    let column: Vec<_> = picture.into_iter().step_by(side as usize).collect();
+    run_of_marks(&column)
+}
+
+/// Colours at `places`, when the camera looks down at `target`.
+fn colours_at(world: &mut BddWorld, target: Point3, places: &[Point3]) -> Vec<f64> {
+    look_down_at(world, target);
+    std::thread::sleep(DRAWN);
+    let areas: Vec<_> = places.iter().map(|at| area_at(world, *at)).collect();
+    let pictures = pictures_at(world, &areas, 4);
+    let values = pictures.concat().concat();
+    values.into_iter().map(f64::from).collect()
+}
+
+/// Keep the picture at each of the `places` for `assert_marks`. The first one is the camera target.
+///
+/// # Example
+/// `remember_places(world, "Srf1", &[[0.0; 3], [5.0, 5.0, 0.0]]);`
+pub(crate) fn remember_places(world: &mut BddWorld, key: &str, places: &[Point3]) {
+    let colours = colours_at(world, places[0], places);
+    remember(world, &format!("places-{key}"), &colours);
+}
+
+/// The picture at each of the `places` is new when `is_new`, and else it is the kept one.
+///
+/// # Example
+/// `assert_marks(world, "Srf1", &corners, true);`
+pub(crate) fn assert_marks(world: &mut BddWorld, key: &str, places: &[Point3], is_new: bool) {
+    let before = recall(world, &format!("places-{key}"));
+    eventually("marks in the view", || {
+        let after = colours_at(world, places[0], places);
+        let size = after.len() / places.len();
+        let pairs = before.chunks(size).zip(after.chunks(size));
+        let changes: Vec<bool> = pairs.map(|(a, b)| is_changed(a, b)).collect();
+        let message = || format!("{key}: expected new = {is_new} at {places:?}, got {changes:?}");
+        let is_right = changes.iter().all(|change| *change == is_new);
+        is_right.then_some(()).ok_or_else(message)
+    });
+}
+
+fn is_changed(before: &[f64], after: &[f64]) -> bool {
+    let mut pairs = before.iter().zip(after);
+    pairs.any(|(a, b)| (a - b).abs() >= f64::from(VISIBLE))
+}
+
+/// Bounds of the view window with the title `name`.
+///
+/// # Example
+/// `let top = window_area(world, "Top");`
+pub(crate) fn window_area(world: &BddWorld, name: &str) -> [i16; 4] {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let titled = nodes.iter().filter(|node| node.name == name);
+    let sized = titled.filter_map(|node| node.bounds);
+    let size = |bounds: &[i16; 4]| i32::from(bounds[2]) * i32::from(bounds[3]);
+    let largest = sized.max_by_key(size);
+    largest.unwrap_or_else(|| panic!("expected a view window with the title {name:?}"))
+}
+
+/// Number of steps between dark and bright along the middle row of `area`. Each line of a grid that
+/// goes up makes two steps, and an empty view makes none.
+///
+/// # Example
+/// `let count = steps_across(world, window_area(world, "Top"));`
+pub(crate) fn steps_across(world: &mut BddWorld, [left, top, width, height]: [i16; 4]) -> usize {
+    std::thread::sleep(DRAWN);
+    let side = width as usize;
+    let row = [left, top + height / 2, width, 1];
+    let picture = pictures_at(world, &[row], side).remove(0);
+    let pairs = picture[..side].windows(2);
+    pairs.filter(|pair| differs(pair[0], pair[1])).count()
+}
+
+/// Distance in pixels from the middle of the view up to the nearest line above it.
+///
+/// # Example
+/// `let height = height_of_line(world, [0.0; 3]);`
+pub(crate) fn height_of_line(world: &mut BddWorld, middle: Point3) -> usize {
+    std::thread::sleep(DRAWN);
+    let [x, y] = pixel_of(world, middle);
+    let above = y - window_area(world, "Viewport")[1];
+    let side = above as usize;
+    let picture = pictures_at(world, &[[x, y - above, 1, above]], side).remove(0);
+    let column: Vec<_> = picture.into_iter().step_by(side).rev().collect();
+    let first = column.iter().position(|colour| differs(*colour, column[0]));
+    first.unwrap_or_else(|| panic!("expected a line above {middle:?} cm"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DARK: [u8; 3] = [20; 3];
+    const BRIGHT: [u8; 3] = [200; 3];
+
+    #[test]
+    fn the_width_of_a_line_is_its_longest_run() {
+        let column = [DARK, DARK, BRIGHT, BRIGHT, DARK, BRIGHT, DARK];
+        assert_eq!(run_of_marks(&column), 2);
+        assert_eq!(run_of_marks(&[DARK; 5]), 0);
+    }
+
+    #[test]
+    fn a_small_difference_is_no_change() {
+        assert!(!is_changed(&[20.0, 30.0], &[25.0, 30.0]));
+        assert!(is_changed(&[20.0, 30.0], &[20.0, 90.0]));
+    }
+}
