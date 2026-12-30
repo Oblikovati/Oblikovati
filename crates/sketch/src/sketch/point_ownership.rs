@@ -14,6 +14,19 @@ impl Sketch2D {
         Ok(())
     }
 
+    /// True for a point that only defines a curve and has no marker of its own.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
+    /// let mut sketch = Sketch2D::default();
+    /// sketch.add_defining_point(SketchEntityId(1), [0.0, 0.0]).unwrap();
+    /// assert!(sketch.is_defining_point(SketchEntityId(1)));
+    /// ```
+    pub fn is_defining_point(&self, id: SketchEntityId) -> bool {
+        self.defining_points.contains(&id)
+    }
+
     /// Adopt a shared solver point without a standalone marker; example: `sketch.add_defining_point(id, [0.0, 0.0])?`.
     pub fn add_defining_point(
         &mut self,

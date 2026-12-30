@@ -121,8 +121,27 @@ fn draw_shape(
     if let Some(inference) = inference.as_ref().filter(|_| draws_lines(recipe)) {
         return draw_lines(recipe, points, inference, ctx);
     }
-    let shape = placement(recipe, points.clone(), ctx.parameters)?;
+    let joined = joined_points(recipe, &points, ctx.sketch);
+    let shape = placement(recipe, joined, ctx.parameters)?;
     place(recipe, &shape, (&points, inference.as_ref()), ctx)
+}
+
+/// The points without the sketch points that the shape cannot use as its own. The tool Point makes
+/// a second point at a point that is already in the drawing (point-10), and only shows a hidden
+/// one.
+fn joined_points(
+    recipe: &SketchToolRecipe,
+    points: &[ToolPoint],
+    sketch: &Sketch2D,
+) -> Vec<ToolPoint> {
+    let mut points = points.to_vec();
+    if recipe.kind == SketchToolKind::Point {
+        let is_hidden = |id: &SketchEntityId| sketch.is_defining_point(*id);
+        for point in &mut points {
+            point.owned = point.owned.filter(is_hidden);
+        }
+    }
+    points
 }
 
 fn place(
