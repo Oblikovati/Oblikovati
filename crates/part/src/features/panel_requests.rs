@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Make a feature from the values of its property panel.
 use super::{
-    PartFeatureSlice, body_name, linked_args::SizeLinks, panel_input::PanelInput,
+    PartFeatureSlice, body_name, linked_args::SizeLinks, panel_input::PanelInput, sized_datum,
     spec::InitialPanelValues, spec_for, wire, wire_helpers::wire_err, wire_index::WorkList,
 };
 use crate::{document::PartDocument, eval::PartEvaluationService, feature::FeatureId};
@@ -71,10 +71,9 @@ impl PartFeatureSlice {
         let part = eval.evaluate(doc)?;
         let input = PanelInput::new(doc, &part, spec, values);
         let request = input.request(spec.panel_request)?;
-        let body = request.body.to_string();
         let reply = match request.method {
-            METHOD_FEATURES_ADD => wire::add_feature(doc, eval, &body, links)?,
-            method => Self::dispatch_wire(doc, eval, method, &body)?,
+            METHOD_FEATURES_ADD => wire::add_feature(doc, eval, &request.body.to_string(), links)?,
+            method => sized_datum::create_from_panel(doc, eval, (method, &request.body), links)?,
         };
         require_healthy(doc, eval, &reply, spec.meta.command_id)?;
         name_new_body(doc, eval, (&reply, spec.meta.command_id), values)?;

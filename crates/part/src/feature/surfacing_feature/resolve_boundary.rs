@@ -62,7 +62,7 @@ impl SurfacingFeatureDefinition {
         self_id: Option<FeatureId>,
     ) -> Result<ResolvedSurfacingFeature, String> {
         let part = snapshot.to_part_eval_snapshot();
-        let mut operation = self.resolve_with_snapshot(&part, self_id)?;
+        let mut operation = self.resolve_with_snapshot(&*part, self_id)?;
         let boundary_options = self.resolve_boundary(&mut operation, &part, self_id)?;
         Ok(ResolvedSurfacingFeature {
             operation,

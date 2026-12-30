@@ -401,6 +401,7 @@ impl BrowserTree<'_> {
             view.feature_open.insert(feat.id, token.is_some());
         }
         if let Some(_children) = token {
+            browser_feature::ucs_items::draw(ui, st, feat, actions);
             self.feature_sketches(feat.id, record, view, actions);
         }
     }

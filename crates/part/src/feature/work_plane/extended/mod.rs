@@ -132,6 +132,8 @@ pub enum WorkPlaneEdgeReference {
     OriginX,
     OriginY,
     OriginZ,
+    /// A work point at an intersection had the older name in its saved recipe.
+    #[serde(alias = "Feature")]
     WorkAxis(FeatureId),
     TopologyEdge(WorkPlaneTopologyRef),
 }
@@ -193,6 +195,11 @@ pub enum WorkPlaneExtendedDefinition {
     },
     NormalToAxisThroughPoint {
         axis: WorkPlaneEdgeReference,
+        point: WorkPlaneVertexReference,
+    },
+    /// Through a line and a point beside it.
+    LineAndPoint {
+        line: WorkPlaneEdgeReference,
         point: WorkPlaneVertexReference,
     },
     AngleToPlaneAroundEdge {
@@ -273,8 +280,9 @@ impl WorkPlaneExtendedDefinition {
             Self::ParallelThroughPoint { base, point } => {
                 keys.extend(plane_key(base).into_iter().chain(point.read_key()));
             }
-            Self::NormalToAxisThroughPoint { axis, point } => {
-                keys.extend(axis.read_key().into_iter().chain(point.read_key()));
+            Self::NormalToAxisThroughPoint { axis: line, point }
+            | Self::LineAndPoint { line, point } => {
+                keys.extend(line.read_key().into_iter().chain(point.read_key()));
             }
             _ => self.push_edge_plane_reads(keys),
         }
@@ -325,8 +333,9 @@ impl WorkPlaneExtendedDefinition {
             Self::ParallelThroughPoint { base, point } => {
                 base.is_face() || point.requires_topology()
             }
-            Self::NormalToAxisThroughPoint { axis, point } => {
-                axis.requires_topology() || point.requires_topology()
+            Self::NormalToAxisThroughPoint { axis: line, point }
+            | Self::LineAndPoint { line, point } => {
+                line.requires_topology() || point.requires_topology()
             }
             Self::AngleToPlaneAroundEdge { base, edge, .. } => {
                 base.is_face() || edge.requires_topology()
@@ -334,8 +343,7 @@ impl WorkPlaneExtendedDefinition {
             Self::TwoCoplanarEdges { first, second } => {
                 first.requires_topology() || second.requires_topology()
             }
-            Self::NormalToCurveAtPoint { .. } => false,
-            _ => true,
+            _ => !matches!(self, Self::NormalToCurveAtPoint { .. }),
         }
     }
 

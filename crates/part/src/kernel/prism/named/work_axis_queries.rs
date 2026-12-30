@@ -62,6 +62,24 @@ impl PartKernelEvaluator<'_> {
         })
     }
 
+    /// The middle of a named straight edge or arc.
+    pub(crate) fn resolve_edge_midpoint(
+        &self,
+        body: &NamedSolid,
+        key: &[u8],
+    ) -> Result<[f64; 3], String> {
+        edge_midpoint(body.native_edge(self.history, self.document, key)?)
+    }
+
+    /// The center of a named sphere or torus.
+    pub(crate) fn resolve_face_center(
+        &self,
+        body: &NamedSolid,
+        key: &[u8],
+    ) -> Result<[f64; 3], String> {
+        face_center(body.native_face(self.history, self.document, key)?)
+    }
+
     /// The center axis of a named face, or a refusal that names what is necessary.
     pub(crate) fn resolve_revolved_face_axis(
         &self,
@@ -73,6 +91,36 @@ impl PartKernelEvaluator<'_> {
             "work axis face: expected a cylinder, cone, torus, or revolved face".into()
         })
     }
+}
+
+fn edge_midpoint(shape: &Shape) -> Result<[f64; 3], String> {
+    let edge = topods::edge(shape).map_err(|c| c.to_string())?;
+    let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|c| c.to_string())?;
+    let kind = curve.get_type().map_err(|c| c.to_string())?;
+    // Only on these curves is the middle parameter the middle of the length.
+    if !matches!(kind, CurveType::Line | CurveType::Circle) {
+        let expected = "expected a straight edge or an arc";
+        return Err(format!("work point midpoint of edge {kind:?}: {expected}"));
+    }
+    let first = curve.first_parameter().map_err(|c| c.to_string())?;
+    let last = curve.last_parameter().map_err(|c| c.to_string())?;
+    let middle = curve.value(0.5 * (first + last));
+    middle.map(point_coords).map_err(|c| c.to_string())
+}
+
+fn face_center(shape: &Shape) -> Result<[f64; 3], String> {
+    let face = topods::face(shape).map_err(|c| c.to_string())?;
+    let surface = BRepAdaptorSurface::with_face(&face, false).map_err(|c| c.to_string())?;
+    let center = match surface.get_type().map_err(|c| c.to_string())? {
+        SurfaceType::Sphere => surface.sphere().map_err(|c| c.to_string())?.location(),
+        SurfaceType::Torus => surface.torus().map_err(|c| c.to_string())?.location(),
+        other => {
+            return Err(format!(
+                "work point center of face {other:?}: expected a sphere or a torus"
+            ));
+        }
+    };
+    Ok(point_coords(center))
 }
 
 fn analytic_edge_axis(shape: &Shape) -> Result<Option<AnalyticEdgeAxis>, String> {

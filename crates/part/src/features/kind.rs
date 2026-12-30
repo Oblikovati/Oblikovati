@@ -106,6 +106,12 @@ pub enum PartFeatureKind {
     SubdivRevolve,
     Detach,
     FreeformThicken,
+    FreeformBridge,
+    FreeformMirror,
+    FreeformInsertEdge,
+    FreeformSubdivide,
+    FreeformWeldVertices,
+    FreeformMakeUniform,
     Attach,
 }
 
@@ -210,6 +216,12 @@ impl PartFeatureKind {
         Self::SubdivRevolve,
         Self::Detach,
         Self::FreeformThicken,
+        Self::FreeformBridge,
+        Self::FreeformMirror,
+        Self::FreeformInsertEdge,
+        Self::FreeformSubdivide,
+        Self::FreeformWeldVertices,
+        Self::FreeformMakeUniform,
         Self::Attach,
     ];
 

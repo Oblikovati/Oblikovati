@@ -149,8 +149,9 @@ fn ff_thicken_then_dialog_requests_a_body(world: &mut BddWorld) {
 
 #[then("Sharp type, 2.5 mm thickness, and Normal direction are selected")]
 fn ff_thicken_then_defaults_are_selected(world: &mut BddWorld) {
-    assert_text_visible(world, "Sharp");
-    assert_text_visible(world, "Normal");
+    panel::choice_is(world, "Type", "Sharp");
+    panel::field_holds(world, "Thickness", "2.5 mm");
+    panel::choice_is(world, "Direction", "Normal");
 }
 
 #[given("Thicken is open")]
@@ -217,10 +218,13 @@ fn ff_thicken_given_thicken_reopened_before_body_selected(world: &mut BddWorld) 
 
 #[when("the user chooses the other Type buttons")]
 fn ff_thicken_when_chooses_other_type_buttons(world: &mut BddWorld) {
-    click_part_widget(world, "Soft");
+    for border in ["Soft", "No Edge"] {
+        panel::choose(world, "Type", border);
+    }
 }
 
 #[then("the labels show Soft and No Edge")]
 fn ff_thicken_then_labels_show_soft_and_no_edge(world: &mut BddWorld) {
     assert_text_visible(world, "Soft");
+    panel::choice_is(world, "Type", "No Edge");
 }

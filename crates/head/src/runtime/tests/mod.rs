@@ -60,6 +60,7 @@ mod free_move_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod front_picture_tests;
 mod gizmo_tests;
+mod hidden_datums_tests;
 mod in_place_edit_tests;
 mod joint_corner_tests;
 mod joint_manipulator_tests;

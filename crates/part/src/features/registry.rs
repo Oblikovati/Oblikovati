@@ -4,8 +4,8 @@
 
 use crate::{
     feature::{
-        part::PartFeatureDefinition, work_plane::WorkPlaneExtendedDefinition,
-        work_point::WorkPointConstruction,
+        part::PartFeatureDefinition, work_axis::WorkAxisConstruction,
+        work_plane::WorkPlaneExtendedDefinition, work_point::WorkPointConstruction,
     },
     features::{
         PartFeatureKind, bend_part, chamfer, circular_pattern, coil, combine, copy_object, decal,
@@ -16,9 +16,9 @@ use crate::{
         spec::PartSliceSpec,
         split,
         surfacing_slices::{
-            self, attach, curve_edit, curve_fillet, curve_surface, detach, freeform_face,
-            freeform_round, freeform_thicken, keypoint_curve, planarize, subdiv_revolve,
-            surface_primitive, surface_repair,
+            self, attach, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge,
+            freeform_edits, freeform_face, freeform_mirror, freeform_round, freeform_thicken,
+            keypoint_curve, planarize, subdiv_revolve, surface_primitive, surface_repair,
         },
         sweep, thicken_offset, thread, ucs, unwrap, work_axis, work_plane, work_point,
     },
@@ -105,17 +105,27 @@ pub(super) fn datum_kind_from_def(def: &PartFeatureDefinition) -> Option<PartFea
         D::AxisThroughPoints(_) => Some(PartFeatureKind::WorkAxisThroughPoints),
         D::Point(_) => Some(PartFeatureKind::WorkPointCoordinates),
         D::PointAtReference(_) => Some(PartFeatureKind::WorkPointAtReference),
-        D::WorkAxis(_) => Some(PartFeatureKind::WorkAxisFromGeometry),
+        D::WorkAxis(axis) => Some(linked_axis_kind(axis)),
         D::WorkPoint(point) => linked_point_kind(point.construction()),
         D::WorkPlaneExtended(plane) => linked_plane_kind(plane),
         _ => None,
     }
 }
 
+fn linked_axis_kind(axis: &WorkAxisConstruction) -> PartFeatureKind {
+    match axis {
+        WorkAxisConstruction::Located { .. } => PartFeatureKind::WorkAxisLine,
+        WorkAxisConstruction::TwoPoints(_) => PartFeatureKind::WorkAxisThroughPoints,
+        _ => PartFeatureKind::WorkAxisFromGeometry,
+    }
+}
+
 fn linked_point_kind(point: &WorkPointConstruction) -> Option<PartFeatureKind> {
     use WorkPointConstruction as P;
     match point {
-        P::OnVertex(_) | P::LoopCenter(_) => Some(PartFeatureKind::WorkPointAtReference),
+        P::OnVertex(_) | P::LoopCenter(_) | P::MidpointOfEdge(_) | P::FaceCenter(_) => {
+            Some(PartFeatureKind::WorkPointAtReference)
+        }
         P::TwoLines { .. } | P::PlaneAndLine { .. } | P::ThreePlanes(_) => {
             Some(PartFeatureKind::WorkPointIntersection)
         }
@@ -131,6 +141,7 @@ fn linked_plane_kind(plane: &WorkPlaneExtendedDefinition) -> Option<PartFeatureK
         }
         P::ThreePoints { .. } => Some(PartFeatureKind::WorkPlaneThroughThreePoints),
         P::ParallelThroughPoint { .. } => Some(PartFeatureKind::WorkPlaneParallelThroughPoint),
+        P::LineAndPoint { .. } => Some(PartFeatureKind::WorkPlaneLineThroughPoint),
         P::AngleToPlaneAroundEdge { .. } => Some(PartFeatureKind::WorkPlaneAtAngleAboutAxis),
         P::TangentThroughEdge { .. }
         | P::TangentThroughPoint { .. }
@@ -372,6 +383,30 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (
         PartFeatureKind::FreeformThicken,
         &freeform_thicken::FREEFORM_THICKEN_SPEC,
+    ),
+    (
+        PartFeatureKind::FreeformBridge,
+        &freeform_bridge::FREEFORM_BRIDGE_SPEC,
+    ),
+    (
+        PartFeatureKind::FreeformMirror,
+        &freeform_mirror::FREEFORM_MIRROR_SPEC,
+    ),
+    (
+        PartFeatureKind::FreeformInsertEdge,
+        &freeform_edits::insert_edge::SPEC,
+    ),
+    (
+        PartFeatureKind::FreeformSubdivide,
+        &freeform_edits::divide_faces::SPEC,
+    ),
+    (
+        PartFeatureKind::FreeformWeldVertices,
+        &freeform_edits::weld_vertices::SPEC,
+    ),
+    (
+        PartFeatureKind::FreeformMakeUniform,
+        &freeform_edits::make_uniform::SPEC,
     ),
     (PartFeatureKind::Attach, &attach::ATTACH_SPEC),
 ];

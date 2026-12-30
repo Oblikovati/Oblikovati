@@ -54,6 +54,9 @@ fn the_ribbon_command_makes_a_plane_that_the_browser_can_hide() {
         },
     );
     assert_eq!(shown(&mut rt), 0, "{}", rt.status_message());
+    frame(&mut rt);
+    let browser = rt.build_frame_commands().browser.expect("the browser");
+    assert!(browser.hidden_datums.contains(&feature));
 }
 
 #[test]

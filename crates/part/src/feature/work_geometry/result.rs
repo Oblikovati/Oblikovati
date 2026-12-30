@@ -41,10 +41,10 @@ impl WorkGeometryResult {
             D::Axis(axis) => Ok(Self::Axis(axis)),
             D::PointAtReference(r) => r.position(current).map(Self::Point),
             D::Point(coords) => resolve_position(coords, parameters).map(Self::Point),
-            D::WorkPoint(d) => d.evaluate(parameters, current).map(Self::Point),
+            D::WorkPoint(d) => d.evaluate_plain(parameters, current).map(Self::Point),
             D::AxisThroughPoints(pts) => axis_between(pts, current),
-            D::WorkAxis(axis) => axis.evaluate_plain(current).map(Self::Axis),
-            D::Ucs(d) => Ok(Self::Ucs(d.resolved())),
+            D::WorkAxis(axis) => axis.evaluate_plain(parameters, current).map(Self::Axis),
+            D::Ucs(d) => d.evaluate_plain(current).map(Self::Ucs),
             plane => plane.evaluate(parameters, current).map(Self::Plane),
         }
     }

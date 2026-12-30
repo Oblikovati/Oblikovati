@@ -21,6 +21,7 @@ use crate::{
         wire_surfacing_trim::plane_reference,
     },
 };
+use oblikovati_api::wire::featureargs::SurfacingEntityRef;
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
@@ -51,6 +52,15 @@ impl<'a> SourceArgs<'a> {
             return Ok(default);
         };
         usize::try_from(count).map_err(|cause| wire_err(self.label(key), cause))
+    }
+
+    pub(super) fn number(self, key: &str, default: f64) -> Result<f64, DomainError> {
+        let given = self.args.get(key).filter(|given| !given.is_null());
+        let read = |given: &Value| {
+            let number = given.as_f64();
+            number.ok_or_else(|| wire_err(format!("{} {given}", self.label(key)), "a number"))
+        };
+        given.map_or(Ok(default), read)
     }
 
     /// Three numbers, for example a point in cm.
@@ -108,6 +118,20 @@ impl<'a> SourceArgs<'a> {
 
     pub(super) fn label(self, key: &str) -> String {
         format!("{}.{key}", self.kind)
+    }
+}
+
+/// The body with this reference key, or the body of a feature for `#<id>`.
+pub(super) fn selected_body(text: &str) -> SurfacingEntityRef {
+    let id = text.strip_prefix('#').and_then(|id| id.parse().ok());
+    SurfacingEntityRef {
+        feature_id: id.unwrap_or_default(),
+        reference_key: if id.is_some() {
+            String::new()
+        } else {
+            text.to_owned()
+        },
+        ..Default::default()
     }
 }
 
