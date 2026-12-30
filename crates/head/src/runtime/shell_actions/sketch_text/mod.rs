@@ -159,6 +159,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn start_text_window(&mut self, session: SketchTextSession) {
         self.shell.close_property_panel();
+        // The marks of a selection are above the text and hide its color.
+        self.clear_sketch_selection();
+        self.frame.sketch_pick = None;
         let state = &mut self.frame.sketch_text;
         (state.revision, state.open) = (state.revision + 1, Some(session));
         self.status_message = "Format Text: enter the text".into();
