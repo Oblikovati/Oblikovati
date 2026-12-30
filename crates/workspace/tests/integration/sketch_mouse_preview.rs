@@ -3,12 +3,21 @@
 //! The strokes at the cursor show what the next click makes (#4308).
 
 use crate::sketch_bench::SketchBench;
+use oblikovati_api::types::Rgba;
 use oblikovati_command_core::{
-    PanelValue, SketchOverlayPalette, SketchRenderPlane, SketchRenderPrimitive, ToolLaunchMode,
+    PanelValue, SketchLineStyle, SketchOverlayPalette, SketchRenderPlane, SketchRenderPrimitive,
+    ToolLaunchMode,
 };
 use serde_json::json;
 
 const RADIUS_CM: f64 = 0.1;
+/// The green of the item below the pointer.
+const HOVER_COLOR: Rgba = Rgba {
+    r: 0.15,
+    g: 0.9,
+    b: 0.3,
+    a: 1.0,
+};
 
 fn start(bench: &mut SketchBench, command: &str) {
     bench
@@ -17,7 +26,8 @@ fn start(bench: &mut SketchBench, command: &str) {
         .expect("tool");
 }
 
-/// The bounds of the strokes with the preview colour, and of those with the candidate colour.
+/// The bounds of the strokes with the preview colour, and of those with the candidate colour or the
+/// colour of the entity below the cursor.
 fn hover(bench: &SketchBench, at: [f64; 2]) -> [Option<[f64; 4]>; 2] {
     let strokes = bench
         .workspace
@@ -27,11 +37,11 @@ fn hover(bench: &SketchBench, at: [f64; 2]) -> [Option<[f64; 4]>; 2] {
     // The default theme uses one colour for both.
     palette.candidate.g = 0.123;
     let items = strokes.sample(0.001, &palette).expect("samples").items;
-    [&palette.preview, &palette.candidate].map(|wanted| {
+    [vec![palette.preview], vec![palette.candidate, HOVER_COLOR]].map(|wanted| {
         let shown = items.iter().map(|item| &item.primitive);
         let points = shown.filter(|primitive| match primitive {
             SketchRenderPrimitive::Paths2D { color, .. }
-            | SketchRenderPrimitive::Point2D { color, .. } => color == wanted,
+            | SketchRenderPrimitive::Point2D { color, .. } => wanted.contains(color),
             _ => false,
         });
         bounds(points.flat_map(SketchRenderPrimitive::model_points))
@@ -110,4 +120,51 @@ fn a_fillet_shows_its_arc_and_keeps_the_first_line_marked() {
     assert!(arc.is_some(), "the fillet shows before the click");
     assert_bounds(used, [0.0, 0.0, 4.0, 4.0]);
     assert!(bench.of_kind("arc").is_empty());
+}
+
+/// The paths of the hover colour, each with its line style.
+fn hovered_paths(bench: &SketchBench, at: [f64; 2]) -> Vec<(SketchLineStyle, Vec<[f64; 3]>)> {
+    let strokes = bench
+        .workspace
+        .preview_sketch_click(Some((at, RADIUS_CM)), SketchRenderPlane::XY, &[])
+        .expect("an open sketch");
+    let items = strokes.sample(0.001, &SketchOverlayPalette::default());
+    let items = items.expect("samples").items.into_iter();
+    let paths = items.filter_map(|item| match &item.primitive {
+        SketchRenderPrimitive::Paths2D {
+            color, line_style, ..
+        } if *color == HOVER_COLOR => {
+            let points = item.primitive.model_points();
+            Some((*line_style, points))
+        }
+        _ => None,
+    });
+    paths.collect()
+}
+
+/// `sketch/vertical-10`: the user sees the axis that the relation turns, before the click.
+#[test]
+fn a_direction_command_shows_the_major_axis_of_the_ellipse_below_the_cursor() {
+    let mut bench = SketchBench::open();
+    let shape = json!({"points": [[4.0, 1.0]], "majorRadius": "20 mm", "minorRadius": "10 mm", "axis": [1.0, 0.0]});
+    bench.add("ellipse", shape);
+    assert_eq!(hovered_paths(&bench, [6.0, 1.0]).len(), 1, "no axis");
+    start(&mut bench, "Sketch.Vertical");
+    let paths = hovered_paths(&bench, [6.0, 1.0]);
+    let axis = paths
+        .iter()
+        .find(|(style, _)| *style == SketchLineStyle::Dash);
+    let (_, ends) = axis.expect("a dashed axis");
+    assert_bounds(bounds(ends.iter().copied()), [2.0, 1.0, 6.0, 1.0]);
+}
+
+/// `sketch/symmetric`: the picked line keeps its colour, also below the cursor.
+#[test]
+fn a_picked_entity_does_not_get_the_colour_of_the_cursor() {
+    let mut bench = SketchBench::open();
+    bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 0.0]]}));
+    start(&mut bench, "Sketch.Parallel");
+    assert_eq!(hovered_paths(&bench, [2.0, 0.0]).len(), 1);
+    bench.workspace.pick_with_sketch_tool([2.0, 0.0], RADIUS_CM);
+    assert!(hovered_paths(&bench, [2.0, 0.0]).is_empty());
 }

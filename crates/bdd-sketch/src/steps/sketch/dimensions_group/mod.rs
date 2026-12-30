@@ -29,7 +29,7 @@ mod linear_2;
 mod linear_3;
 mod linear_4;
 mod linear_5;
-mod ops;
+pub(in crate::steps::sketch) mod ops;
 mod properties;
 mod radius_1;
 mod radius_2;
