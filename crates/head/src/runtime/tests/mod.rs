@@ -73,6 +73,7 @@ mod model_selection_tests;
 mod native_loop_tests;
 mod navigation_tests;
 mod object_looks_tests;
+mod offset_menu_tests;
 mod origin_items_tests;
 mod panel_parameter_tests;
 mod panel_patch_tests;

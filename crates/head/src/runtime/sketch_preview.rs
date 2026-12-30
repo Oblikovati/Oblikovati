@@ -123,9 +123,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let tool = self.workspace.repl().active_tool();
         let document = self.workspace.active_document();
         Some(PreviewKey {
-            cursor: self
-                .cursor_over_model()
-                .filter(|_| self.hovered_mark().is_none()),
+            cursor: self.previewed_cursor(),
             camera: self.current_camera,
             document: document.map(|document| (document.id(), document.generation())),
             tool: tool.map(|tool| (tool.command_id().to_owned(), tool.commit_values())),
@@ -134,6 +132,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             spline_parts: self.workspace.selected_spline_parts(),
             marked: self.entities_of_marks(),
         })
+    }
+
+    /// The preview of Offset stays while its menu is open, because its switches are about it.
+    fn previewed_cursor(&self) -> Option<[i32; 2]> {
+        // The state of a menu can stay after its last choice; the popup tells what is visible.
+        let has_menu = self.frame.popup_open && self.viewport_menu().is_some();
+        if self.offset_is_active() && has_menu {
+            return self.frame.sketch_preview.key.as_ref()?.cursor;
+        }
+        let cursor = self.cursor_over_model();
+        cursor.filter(|_| self.hovered_mark().is_none())
     }
 
     fn strokes_at(&mut self, key: &PreviewKey) -> Option<Arc<dyn SketchOverlaySampler>> {

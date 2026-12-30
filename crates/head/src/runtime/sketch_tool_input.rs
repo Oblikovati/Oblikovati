@@ -8,6 +8,7 @@
 use super::{
     DesktopRuntime,
     auto_dimension::{AUTO_DIMENSION, MadeDimensions},
+    offset_menu::{CONSTRAIN_OFFSET, LOOP_SELECT},
     part_panels::point_hits_any_widget,
     sketch_chamfer::{CHAMFER_DIMENSIONS, CHAMFER_METHOD},
     sketch_equation::{EQUATION_FORM, EQUATION_SYSTEM, EQUATION_WARNING},
@@ -28,7 +29,14 @@ const TOOL_PREFIX: &str = "Sketch.";
 pub(super) const LINE: &str = "Sketch.Line";
 /// The switch of the fillet tool for a radius that no other fillet follows.
 const OWN_RADIUS: &str = "equal";
-const KEPT_SWITCHES: [&str; 4] = [OWN_RADIUS, CHAMFER_DIMENSIONS, "dimensions", "constraints"];
+const KEPT_SWITCHES: [&str; 6] = [
+    OWN_RADIUS,
+    CHAMFER_DIMENSIONS,
+    LOOP_SELECT,
+    CONSTRAIN_OFFSET,
+    "dimensions",
+    "constraints",
+];
 const KEPT_CHOICES: [&str; 4] = [POLYGON_MODE, CHAMFER_METHOD, EQUATION_FORM, EQUATION_SYSTEM];
 /// These commands change nothing; their result is a text that the user must see.
 const REPORT_COMMANDS: [&str; 2] = ["Sketch.Doctor", "Sketch.RegionProperties"];
@@ -63,6 +71,8 @@ pub(super) struct SketchToolInput {
     pub(super) polygon: Vec<(String, PanelValue)>,
     /// The method, the switch, and the values of the last chamfer.
     pub(super) chamfer: BTreeMap<String, PanelValue>,
+    /// The switches of the last offset.
+    pub(super) offset: Vec<(String, PanelValue)>,
     /// The form and the coordinates of the last equation curve.
     pub(super) equation: Vec<(String, PanelValue)>,
     /// The failure that the window tells after the message about the range.
