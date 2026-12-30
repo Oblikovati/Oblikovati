@@ -200,7 +200,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         );
         items.extend(point.map(|id| entity_item("point:", "Point", &sketch, id)));
         self.append_spatial_curves(pixel, &sketch, &mut items)?;
-        self.append_planar_curve_items(pixel, &mut items);
+        self.append_planar_items(pixel, &mut items);
         items.extend(dimensions.lines.into_iter().map(dimension_item));
         Ok(items)
     }
@@ -289,18 +289,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(hit.map(|(id, _)| id))
     }
 
-    fn append_planar_curve_items(
-        &mut self,
-        pixel: [i32; 2],
-        items: &mut Vec<(SpatialItem, String)>,
-    ) {
+    fn append_planar_items(&mut self, pixel: [i32; 2], items: &mut Vec<(SpatialItem, String)>) {
         let Ok(((ray, _), aperture)) = self.pick_sight(pixel) else {
             return;
         };
         let line = [ray.origin, ray.direction];
-        for (key, name) in self.workspace.pick_visible_planar_curves(line, aperture) {
-            items.push((SpatialItem::Entity(key), format!("Curve ({name})")));
-        }
+        let found = self.workspace.pick_visible_planar_items(line, aperture);
+        let found = found.into_iter();
+        items.extend(found.map(|(item, name)| (SpatialItem::Entity(item), name)));
     }
 
     fn spatial_sketch_name(&self) -> String {
@@ -454,9 +450,8 @@ const AUX_CURVE_KEYS: [&str; 3] = [
     "occurrence:spline_handle:",
 ];
 
-fn dimension_item(id: u64) -> (SpatialItem, String) {
-    let item = SpatialItem::Entity(format!("{SPATIAL_DIMENSION}{id}"));
-    (item, CONSTRAINT.to_owned())
+fn dimension_item(item: String) -> (SpatialItem, String) {
+    (SpatialItem::Entity(item), CONSTRAINT.to_owned())
 }
 
 fn entity_item(prefix: &str, word: &str, sketch: &str, id: u64) -> (SpatialItem, String) {

@@ -233,17 +233,16 @@ impl MarkProjection<'_> {
         self.open == Some(label.sketch) && label.constraint == dimension
     }
 
-    /// Only a dimension of the open sketch opens its editor or takes a click.
+    /// Only a dimension of the open 2D sketch takes a click there. While a 3D sketch is open, a click
+    /// selects each visible dimension.
     fn editor(&self, label: &SketchDimensionLabel) -> Option<GuiDimensionEdit> {
-        [self.open, self.open_spatial]
-            .contains(&Some(label.sketch))
-            .then(|| GuiDimensionEdit {
-                sketch: label.sketch,
-                constraint: label.constraint,
-                name: label.parameter.clone(),
-                expression: label.expression.clone(),
-                driven: label.driven,
-            })
+        (self.open == Some(label.sketch) || self.open_spatial.is_some()).then(|| GuiDimensionEdit {
+            sketch: label.sketch,
+            constraint: label.constraint,
+            name: label.parameter.clone(),
+            expression: label.expression.clone(),
+            driven: label.driven,
+        })
     }
 
     fn glyph(&self, row: &SketchAnnotation) -> Option<GuiConstraintGlyph> {

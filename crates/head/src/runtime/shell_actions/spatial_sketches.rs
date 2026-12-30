@@ -4,7 +4,7 @@
 //! The API counts the 3D sketches from zero. The browser and the selection use the identity in
 //! the document, which no 2D sketch has too.
 
-use super::{WireRequest, requests};
+use super::{WireRequest, requests, spatial_mark_menu::EDIT_PLANAR_OWNER};
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::*;
 use oblikovati_command_core::{PanelControlSpec, PanelValue, ToolLaunchMode};
@@ -67,6 +67,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch3D.Start" | "Sketch.Create3D" => self.start_spatial_sketch()?,
             "Sketch3D.Edit" => self.edit_chosen_spatial_sketch()?,
             "Sketch3D.Finish" => self.finish_spatial_sketch()?,
+            EDIT_PLANAR_OWNER => self.edit_planar_owner()?,
             "Sketch3D.Construction" => self.toggle_spatial_construction()?,
             "Sketch3D.PolygonVisibility" => self.toggle_spatial_polygon_visibility()?,
             "Sketch3D.DrivenDimension" => self.toggle_spatial_driven_dimension()?,
@@ -224,9 +225,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         sketch.included_curves().last().map(|c| c.id.0)
     }
 
-    fn finish_spatial_sketch(&mut self) -> Result<(), String> {
-        let open = self.edited_spatial_sketch();
-        let index = open.and_then(|id| self.spatial_index(id));
+    pub(super) fn finish_spatial_sketch(&mut self) -> Result<(), String> {
+        let index = (self.edited_spatial_sketch()).and_then(|id| self.spatial_index(id));
         let sketch_index = index.ok_or("Finish 3D Sketch: expected an open 3D sketch")?;
         self.dismiss_all_domain_panels(false);
         let args = Sketch3DArgs { sketch_index };

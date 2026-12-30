@@ -8,6 +8,9 @@ use crate::{
     spatial_sketch::SpatialSketch,
 };
 
+#[path = "spatial_planar_pick.rs"]
+mod planar;
+
 /// Chords this near to a curve are exact enough for a click of some pixels.
 const PICK_DEFLECTION: f64 = 0.01;
 
@@ -193,147 +196,6 @@ impl DocumentSketches {
         });
         nearest(hits.collect())
     }
-
-    /// Visible planar sketch curves intersected by `line` within `near`, for cross-sketch
-    /// Select Other disambiguation while editing a 3D sketch.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_sketch::DocumentSketches;
-    /// let sketches = DocumentSketches::default();
-    /// let line = [[0.0, 0.0, 9.0], [0.0, 0.0, -1.0]];
-    /// assert!(sketches.visible_planar_curves_at(line, |_| Some(0.0)).is_empty());
-    /// ```
-    pub fn visible_planar_curves_at(
-        &self,
-        line: [[f64; 3]; 2],
-        near: impl Fn([f64; 3]) -> Option<f64>,
-    ) -> Vec<(DocumentSketchId, String, u64)> {
-        self.visible_planar_curves_with_planes_at(line, None, near)
-    }
-
-    /// Visible planar sketch curves intersected by `line` within `near`, resolving custom work
-    /// planes and face placements through `planes` when supplied.
-    ///
-    /// # Examples
-    /// ```
-    /// use oblikovati_sketch::DocumentSketches;
-    /// let sketches = DocumentSketches::default();
-    /// let line = [[0.0, 0.0, 9.0], [0.0, 0.0, -1.0]];
-    /// assert!(sketches.visible_planar_curves_with_planes_at(line, None, |_| Some(0.0)).is_empty());
-    /// ```
-    pub fn visible_planar_curves_with_planes_at(
-        &self,
-        line: [[f64; 3]; 2],
-        planes: Option<&dyn crate::document_sketch::SketchPlaneResolver>,
-        near: impl Fn([f64; 3]) -> Option<f64>,
-    ) -> Vec<(DocumentSketchId, String, u64)> {
-        let mut out = Vec::new();
-        for placed in self.sketches() {
-            if !placed.visible() {
-                continue;
-            }
-            let Some(plane) = resolved_planar_plane(placed, planes) else {
-                continue;
-            };
-            if let Some(entity_id) = nearest_planar_line_in(placed.geometry(), plane, line, &near) {
-                out.push((placed.id(), placed.name().to_owned(), entity_id));
-            }
-        }
-        out
-    }
-
-    /// Visible planar sketch points within `near`, resolving custom work planes through `planes`
-    /// when supplied.
-    ///
-    /// # Examples
-    /// ```
-    /// use oblikovati_sketch::DocumentSketches;
-    /// let sketches = DocumentSketches::default();
-    /// assert!(sketches.visible_planar_points_at(None, |_| Some(0.0)).is_empty());
-    /// ```
-    pub fn visible_planar_points_at(
-        &self,
-        planes: Option<&dyn crate::document_sketch::SketchPlaneResolver>,
-        near: impl Fn([f64; 3]) -> Option<f64>,
-    ) -> Vec<(DocumentSketchId, String, u64, [f64; 3])> {
-        let mut out = Vec::new();
-        for placed in self.sketches() {
-            if !placed.visible() {
-                continue;
-            }
-            let Some(plane) = resolved_planar_plane(placed, planes) else {
-                continue;
-            };
-            if let Some((eid, at)) = nearest_planar_point_in(placed.geometry(), plane, &near) {
-                out.push((placed.id(), placed.name().to_owned(), eid, at));
-            }
-        }
-        out
-    }
-}
-
-fn nearest_planar_point_in(
-    sketch: &crate::sketch::Sketch2D,
-    plane: crate::sketch::SketchPlane,
-    near: &impl Fn([f64; 3]) -> Option<f64>,
-) -> Option<(u64, [f64; 3])> {
-    sketch
-        .points()
-        .iter()
-        .filter_map(|pt| {
-            let world = plane.to_model(pt.position).ok()?;
-            Some((near(world)?, pt.id.0, world))
-        })
-        .min_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, id, world)| (id, world))
-}
-
-fn resolved_planar_plane(
-    placed: &crate::document_sketch::PlacedSketch,
-    planes: Option<&dyn crate::document_sketch::SketchPlaneResolver>,
-) -> Option<crate::sketch::SketchPlane> {
-    use crate::document_sketch::SketchPlacement;
-    match placed.placement() {
-        SketchPlacement::Fixed(plane) => Some(plane),
-        SketchPlacement::OriginPlane(origin) => {
-            Some(crate::sketch::SketchPlane::from_origin(origin))
-        }
-        SketchPlacement::WorkPlane(_) | SketchPlacement::Face(_) => placed.plane(planes).ok(),
-        SketchPlacement::WrappedCylinder(_) => None,
-    }
-}
-
-fn nearest_planar_line_in(
-    sketch: &crate::sketch::Sketch2D,
-    plane: crate::sketch::SketchPlane,
-    line: [[f64; 3]; 2],
-    near: &impl Fn([f64; 3]) -> Option<f64>,
-) -> Option<u64> {
-    sketch
-        .lines()
-        .iter()
-        .filter_map(|seg| {
-            let [a, b] = planar_segment_3d(sketch, plane, seg.endpoints)?;
-            let dist = near(SketchKernelService::nearest_on_segment(line, a, b))?;
-            Some((dist, seg.id.0))
-        })
-        .min_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, id)| id)
-}
-
-fn planar_segment_3d(
-    sketch: &crate::sketch::Sketch2D,
-    plane: crate::sketch::SketchPlane,
-    endpoints: [crate::sketch::SketchEntityId; 2],
-) -> Option<[[f64; 3]; 2]> {
-    let a = plane
-        .to_model(sketch.point(endpoints[0]).ok()?.position)
-        .ok()?;
-    let b = plane
-        .to_model(sketch.point(endpoints[1]).ok()?.position)
-        .ok()?;
-    Some([a, b])
 }
 
 fn nearest(hits: Vec<(f64, SpatialHit)>) -> Option<SpatialHit> {
