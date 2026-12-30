@@ -212,7 +212,20 @@ const CHAMFER_FIELDS: &[ToolField] = &[
     angle("angle", "Angle", ""),
 ];
 const OFFSET_FIELDS: &[ToolField] = &[length("primary", "Distance", "2 mm")];
-const ROTATE_FIELDS: &[ToolField] = &[angle("primary", "Angle", "90 deg")];
+/// The angle is empty until the user gives the center.
+const ROTATE_FIELDS: &[ToolField] = &[
+    angle("primary", "Angle", ""),
+    choice(
+        "dimensions",
+        "Relax Dimensions",
+        &["Prompt", "Always", "Never", "If No Equation"],
+    ),
+    choice(
+        "relations",
+        "Break Constraints",
+        &["Prompt", "Always", "Never"],
+    ),
+];
 const SCALE_FIELDS: &[ToolField] = &[number("primary", "Factor", "2")];
 const RECT_PATTERN_FIELDS: &[ToolField] = &[
     number("sides", "Columns", "2"),

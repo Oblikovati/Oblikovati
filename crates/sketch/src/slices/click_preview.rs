@@ -10,6 +10,7 @@ use super::{
     tool_recipe::{CHAIN, SketchToolRecipe, TANGENT_ARC, ToolPoint},
     tool_request::uses_contract,
     tool_session::SketchInteractiveTool,
+    transform_stage::has_center,
 };
 use crate::{
     annotation::held_axis,
@@ -108,16 +109,29 @@ fn preview_result(
     session: &SketchWireSession,
     sketch_id: u64,
 ) -> Option<Shape> {
-    let ((id, values), pick) = (command?, pick?);
+    let (id, values) = command?;
     let kind = tool_kind(id)?;
-    let mut recipe = recipe_after(kind, values, pick);
-    if repeats_spline_point(&recipe, sketch, parameters) {
-        recipe = SketchToolRecipe::from_values(kind, values);
-    }
+    let recipe = recipe_at_pointer(kind, values, pick, (sketch, parameters))?;
     let inference = LineInference::of(session, sketch_id).ok()?;
     shape_of(&recipe, sketch, parameters, inference)
         .ok()
         .flatten()
+}
+
+/// The typed angle gives the shape after the center of Rotate, and not the pointer.
+fn recipe_at_pointer(
+    kind: SketchToolKind,
+    values: &PanelValues,
+    pick: Option<&ToolPick>,
+    (sketch, parameters): (&Sketch2D, &ParameterSheet),
+) -> Option<SketchToolRecipe> {
+    let before = SketchToolRecipe::from_values(kind, values);
+    if has_center(&before) {
+        return Some(before);
+    }
+    let after = recipe_after(kind, values, pick?);
+    let repeats = repeats_spline_point(&after, sketch, parameters);
+    Some(if repeats { before } else { after })
 }
 
 /// The pointer stays on the last point of a spline after each click. No curve goes through the same

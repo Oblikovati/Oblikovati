@@ -51,6 +51,7 @@ mod tool_sizes;
 mod tool_slice;
 mod tool_spline_insert;
 mod tool_steps;
+mod transform_stage;
 mod wire;
 
 pub use constraint_slice::SketchConstraintSlice;
