@@ -3,6 +3,7 @@
 
 use super::{
     SketchToolKind,
+    fillet_memory::{OWN_RADIUS, has_own_radius},
     tool_fields::{ToolField, picks_for},
     tool_meta::meta_for,
     tool_recipe::SketchToolRecipe,
@@ -110,6 +111,7 @@ fn kind_specific_toggle(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {
         K::Point => toggle("center_point", "Center Point", recipe.center_point),
         K::Move | K::Scale | K::Stretch => toggle("copy", "Copy", recipe.copy),
         K::Line => toggle("arc", "Next segment is a tangent arc", recipe.arc),
+        K::Fillet => toggle(OWN_RADIUS, "Equal", has_own_radius(recipe)),
         K::Mirror => toggle("self_symmetric", "Self Symmetric", recipe.self_symmetric),
         _ => return None,
     })

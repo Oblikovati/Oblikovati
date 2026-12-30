@@ -3,7 +3,7 @@
 
 use super::{
     SketchToolKind,
-    fillet_memory::{FilletAnchor, equal_fillet},
+    fillet_memory::{FilletAnchor, equal_fillet, has_own_radius},
     tool_recipe::{SketchToolRecipe, ToolEntity, ToolPoint},
 };
 use crate::{
@@ -197,7 +197,7 @@ impl SketchModification<'_> {
     }
 
     fn link_session_fillet(&mut self, made: &[SketchEntityId], r: f64) -> Result<(), DomainError> {
-        let Some(&arc) = made.first() else {
+        let Some(&arc) = made.first().filter(|_| !has_own_radius(self.recipe)) else {
             return Ok(());
         };
         let Some(prev) = equal_fillet(self.fillet_anchor, self.sketch, (arc, r)) else {

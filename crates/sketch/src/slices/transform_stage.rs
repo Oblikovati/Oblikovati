@@ -2,7 +2,9 @@
 //! The steps that Copy and Rotate share (#4430): the geometry, then the base point or the center,
 //! then the end point or the angle.
 
-use super::{SketchToolKind, tool_panel::toggle, tool_recipe::SketchToolRecipe};
+use super::{
+    SketchToolKind, fillet_memory::OWN_RADIUS, tool_panel::toggle, tool_recipe::SketchToolRecipe,
+};
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec};
 use oblikovati_foundation::Dimension;
 
@@ -43,6 +45,7 @@ pub(super) fn has_switch(kind: SketchToolKind, id: &str) -> bool {
     let is_own = match kind {
         SketchToolKind::Copy => id == CLIPBOARD,
         SketchToolKind::Rotate => matches!(id, BREAK | KEEP),
+        SketchToolKind::Fillet => id == OWN_RADIUS,
         _ => false,
     };
     is_own || (is_staged(kind) && is_shared)

@@ -240,3 +240,37 @@ fn mirror_self_symmetric_requires_source_spline_and_distinct_mirror_line() {
         "Self Symmetric must stay disabled when mirror line equals source"
     );
 }
+
+/// With the switch, a fillet of the same radius does not follow the first one (fillet-13).
+#[test]
+fn an_independent_fillet_has_its_own_radius() {
+    let mut session = SketchWireSession::default();
+    let sheet = ParameterSheet::new(Default::default());
+    let mut ids = RecipeIdAllocator::restore(Some(100), &[]).unwrap();
+    let (mut sketch, [bottom, right, top, left]) = rectangle_sketch();
+    let slice = SketchToolSlice::new(SketchToolKind::Fillet);
+    let mut fillet = |sides: [SketchEntityId; 2], session: &SketchWireSession| {
+        let mut values = fillet_values(sides[0], sides[1], "1 mm");
+        values.insert("equal".into(), PanelValue::Text("on".into()));
+        assert!(slice.makes_independent_fillet(&values));
+        slice
+            .edit_sketch(&values, &mut sketch, &sheet, &mut ids, Some((session, 1)))
+            .expect("fillet")
+    };
+    assert_eq!(fillet([top, left], &session).1.len(), 1);
+    session.note_independent_fillet(1, 0.1);
+    assert_eq!(fillet([bottom, right], &session).1.len(), 1);
+    let equal = |row: &crate::sketch::SketchConstraint| {
+        matches!(row.relation, PlanarConstraint::EqualRadius { .. })
+    };
+    assert!(!sketch.constraints().iter().any(equal));
+}
+
+#[test]
+fn a_linked_fillet_ends_the_independent_ones() {
+    let mut session = SketchWireSession::default();
+    session.note_independent_fillet(1, 0.05);
+    let (sketch, _) = rectangle_sketch();
+    session.note_fillet(1, &sketch, (SketchEntityId(100), 0.1));
+    assert!(!session.fillets_are_independent(1));
+}

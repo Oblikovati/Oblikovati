@@ -4,7 +4,7 @@
 use super::{author_extruded_part, call_wire};
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::{types::ORTHOGRAPHIC_PROJECTION, wire::*};
-use oblikovati_command_core::PanelValue;
+use oblikovati_command_core::{PanelValue, SelectorKind};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 
@@ -20,6 +20,22 @@ pub(super) fn frame(rt: &mut Runtime) {
 pub(super) fn runtime_over_box() -> Runtime {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     author_extruded_part(&mut rt, "Picks", "5 mm");
+    look_down(&mut rt);
+    rt
+}
+
+/// The same view of an open part that has only a sketch with the rectangle of the box.
+pub(super) fn runtime_over_rectangle() -> Runtime {
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+    call_wire(
+        &mut rt,
+        METHOD_DOCUMENTS_CREATE,
+        json!({"type": "part", "name": "Patch"}),
+    );
+    call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
+    let corners = json!({"sketchIndex": 0, "kind": "rectangle", "points": [[0, 0], [2, 1]]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, corners);
+    call_wire(&mut rt, METHOD_SKETCH_EXIT_EDIT, json!({}));
     look_down(&mut rt);
     rt
 }
@@ -48,7 +64,7 @@ pub(super) fn pixel_at(rt: &Runtime, [x, y]: [f64; 2]) -> [i32; 2] {
     at.map(|value| value.round() as i32)
 }
 
-fn selection(rt: &Runtime, field: &str) -> Vec<String> {
+pub(super) fn selection(rt: &Runtime, field: &str) -> Vec<String> {
     let tool = rt.workspace().repl().active_tool().expect("tool");
     match tool.commit_values().get(field) {
         Some(PanelValue::Selection(items)) => items.clone(),
@@ -327,32 +343,13 @@ fn unwrap_auto_face_chain_toggles_between_single_and_connected_faces() {
 fn shell_remove_faces_chains_curved_fillet_to_three_tangent_faces_and_keeps_planar_single() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_box();
-    // Fillet one upright edge of the box so there is 1 cylindrical fillet + 2 tangent side planes.
-    start(&mut rt, "Modify.Fillet");
-    change(&mut rt, "select", PanelValue::Choice("Feature".into()));
-    click_at(&mut rt, [1.0, 0.5]);
-    let one_upright = upright_edges(&mut rt).into_iter().take(1).collect();
-    change(&mut rt, "edges", PanelValue::Selection(one_upright));
-    type_expression(&mut rt, "radius", "2 mm");
-    rt.commit_part_panel(false).unwrap();
-    frame(&mut rt);
+    let curved_item = round_one_upright_edge(&mut rt);
 
-    // Find the cylindrical fillet face key and the planar top face key.
+    // Find the planar top face key.
     let doc = rt.workspace().active_document_id().unwrap();
     let evaluated = rt.workspace_mut().evaluate_part(doc).unwrap();
     let slot = evaluated.live_body_slots()[0];
     let keys = evaluated.body_face_keys(slot).unwrap();
-    let curved = keys
-        .iter()
-        .find(|k| evaluated.planar_face_frame(k).is_none())
-        .expect("filleted box must have a cylindrical fillet face");
-    let curved_item = format!(
-        "face:{}",
-        curved
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect::<String>()
-    );
     let planar = keys
         .iter()
         .find(|k| evaluated.planar_face_frame(k).is_some())
@@ -366,7 +363,9 @@ fn shell_remove_faces_chains_curved_fillet_to_three_tangent_faces_and_keeps_plan
     );
 
     start(&mut rt, "Modify.Shell");
-    let field = rt.face_field().expect("Shell must expose Remove Faces");
+    let field = rt
+        .field_of_kind(SelectorKind::Face)
+        .expect("Shell must expose Remove Faces");
     let planar_chain = rt.with_face_chain(&field, vec![planar_item]).unwrap();
     assert_eq!(planar_chain.len(), 1, "planar pick in Shell stays 1 face");
     let curved_chain = rt.with_face_chain(&field, vec![curved_item]).unwrap();
@@ -389,4 +388,25 @@ fn upright_edges(rt: &mut Runtime) -> Vec<String> {
         outline.iter().all(|[start, end]| start[2] != end[2])
     };
     all.into_iter().filter(is_upright).collect()
+}
+
+/// Round one upright edge of the box; returns the round face, which touches two flat sides.
+pub(super) fn round_one_upright_edge(rt: &mut Runtime) -> String {
+    start(rt, "Modify.Fillet");
+    change(rt, "select", PanelValue::Choice("Feature".into()));
+    click_at(rt, [1.0, 0.5]);
+    let one_upright = upright_edges(rt).into_iter().take(1).collect();
+    change(rt, "edges", PanelValue::Selection(one_upright));
+    type_expression(rt, "radius", "2 mm");
+    rt.commit_part_panel(false).unwrap();
+    frame(rt);
+    let doc = rt.workspace().active_document_id().unwrap();
+    let evaluated = rt.workspace_mut().evaluate_part(doc).unwrap();
+    let slot = evaluated.live_body_slots()[0];
+    let keys = evaluated.body_face_keys(slot).unwrap();
+    let mut keys = keys.iter();
+    let round = keys.find(|key| evaluated.planar_face_frame(key).is_none());
+    let bytes = round.expect("a round face").iter();
+    let key: String = bytes.map(|byte| format!("{byte:02x}")).collect();
+    format!("face:{key}")
 }

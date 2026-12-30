@@ -44,6 +44,8 @@ mod tool_meta_inspect;
 mod tool_modify;
 mod tool_panel;
 mod tool_place;
+#[cfg(test)]
+mod tool_point_tests;
 mod tool_prompts;
 mod tool_recipe;
 mod tool_request;

@@ -92,3 +92,23 @@ fn arcs_are_equal_until_the_tool_closes() {
     fillet(&mut bench, [sides[2], sides[3]], "3 mm");
     assert_eq!(equal_arcs(&mut bench), equal);
 }
+
+/// The switch and the radius come back when the tool starts again (fillet-14).
+#[test]
+fn independent_fillets_stay_independent() {
+    let mut bench = SketchBench::open();
+    let sides = square(&mut bench);
+    start_fillet(&mut bench);
+    let picks = PanelValue::Selection(vec![sides[0].to_string(), sides[1].to_string()]);
+    let radius = PanelValue::Expression("0.5 mm".into());
+    let switch = PanelValue::Toggle(true);
+    for (field, value) in [("equal", switch), ("entities", picks), ("primary", radius)] {
+        bench.workspace.edit_active_tool_field(field, value);
+    }
+    bench.workspace.commit_active_tool(false).expect("a fillet");
+    start_fillet(&mut bench);
+    assert!(offered_radius(&bench).contains("0.500 mm"));
+    let tool = bench.workspace.repl().active_tool().expect("the tool");
+    let switch = tool.commit_values().get("equal").cloned();
+    assert_eq!(switch, Some(PanelValue::Text("on".into())));
+}
