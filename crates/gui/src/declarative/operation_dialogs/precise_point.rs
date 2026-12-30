@@ -27,7 +27,7 @@ pub enum GuiTriadStep {
 /// # Example
 /// ```
 /// let ends = [[440, 300], [400, 260]];
-/// let triad = oblikovati_gui::GuiSketchTriad { center: [400, 300], ends, step: 0 };
+/// let triad = oblikovati_gui::GuiSketchTriad { center: [400, 300], ends, step: 0, is_last: false };
 /// assert_eq!(triad.ends[0][1], triad.center[1]);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,6 +36,8 @@ pub struct GuiSketchTriad {
     pub ends: [[i32; 2]; 2],
     /// How many times the tool itself moved the triad, for example to the base point.
     pub step: u64,
+    /// The tool has its last position, and typed positions have no effect.
+    pub is_last: bool,
 }
 
 /// Which two values the user types.

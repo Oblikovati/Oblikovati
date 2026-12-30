@@ -6,7 +6,7 @@ use super::{
     shift_precise::{self, DISTANCE_ANGLE, XY},
     shift_tool::{self, MOVE},
 };
-use crate::steps::expect;
+use crate::steps::{expect, sketch::format_text_group::precise_tool};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,7 +21,7 @@ fn editable_sketch(world: &mut BddWorld) {
 
 #[when("the user opens the coordinate-mode dropdown")]
 fn open_coordinate_modes(world: &mut BddWorld) {
-    ops::click_ui(world, "Coordinate mode");
+    precise_tool::press(world, "Coordinate mode");
 }
 
 #[then("four coordinate and angle combinations are listed")]
@@ -44,6 +44,7 @@ fn distance_angle_units(world: &mut BddWorld) {
 
 #[when("the user opens the left toolbar dropdown")]
 fn reference_menu(world: &mut BddWorld) {
+    precise_tool::point_at_window(world);
     let nodes = world.query_widgets().expect("query widgets");
     let shown = nodes.iter().find(|node| node.name.ends_with(" reference"));
     let label = shown.expect("the list of the reference").name.clone();

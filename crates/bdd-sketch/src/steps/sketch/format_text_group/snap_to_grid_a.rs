@@ -3,7 +3,7 @@
 
 use super::{ops, snap_tool};
 use crate::steps::expect;
-use crate::steps::sketch::{grid_view, measure_tool, trace};
+use crate::steps::sketch::{grid_view, measure_tool, model_checks, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -132,33 +132,56 @@ fn open_offset_sheet_metal_fixture(world: &mut BddWorld) {
     "the user creates a 1 mm thick sheet-metal base from Sketch1 extending toward negative global Y"
 )]
 fn create_sheet_metal_base(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    start_sheet_metal_tool(world, "Face");
+    ops::click_ui(world, "OK");
+    expect::browser_rows(world, &["Face1"], true);
+    expect::solid_count(world, 1);
+}
+
+/// Start a tool of the Sheet Metal tab. The application shows its buttons, but it has no
+/// sheet-metal features yet, thus the buttons are disabled and this check fails (#4429).
+fn start_sheet_metal_tool(world: &mut BddWorld, tool: &str) {
+    ops::click_ui(world, "Sheet Metal");
+    expect::widget_enabled(world, &[tool], true);
+    ops::click_ui(world, tool);
+    expect::panel_open(world, &[tool], true);
 }
 
 #[given(
     "the user adds a 30 mm flange at 90 degrees with a 1 mm bend radius along the 120 mm edge from local (-120, 0) to (0, 0) mm"
 )]
 fn add_30mm_flange(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    start_sheet_metal_tool(world, "Flange");
+    ops::click_ui(world, "OK");
+    expect::browser_rows(world, &["Flange1"], true);
 }
 
 #[given("the user creates a Flat Pattern and returns to the folded model")]
 fn create_flat_pattern_and_return_folded(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::click_ui(world, "Sheet Metal");
+    expect::widget_enabled(world, &["Flat Pattern"], true);
+    ops::click_ui(world, "Flat Pattern");
+    expect::browser_rows(world, &["Flat Pattern", "Folded Model"], true);
+    let folded = world.double_click_widget("Folded Model");
+    folded.unwrap_or_else(|cause| panic!("return to the folded model: {cause}"));
 }
 
 #[given(
     "the user creates and edits Sketch2 on the base face at global Y 0.5 mm with local X along global X and local Y along negative global Z"
 )]
 fn create_and_edit_sketch2(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    model_checks::edited_sketch_is(world, "Sketch2");
 }
 
 #[given(
     "the user uses Project Flat Pattern to project the base face and the reverse face of the long flange into Sketch2"
 )]
 fn project_flat_pattern_into_sketch2(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::widget_enabled(world, &["Project Flat Pattern"], true);
+    trace::note_start(world);
+    ops::click_ui(world, "Project Flat Pattern");
+    // The base face and the long flange each have four edges.
+    trace::has_new(world, "line", 8);
 }
 
 #[given(
