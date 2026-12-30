@@ -12,7 +12,7 @@ use super::{
     revolve, simplify,
     source_files::derive_panel,
     spec::InitialPanelValues,
-    surfacing_slices::{curve_fillet, detach, freeform_thicken, planarize},
+    surfacing_slices::{attach, curve_fillet, detach, freeform_thicken, planarize},
     sweep, thicken_offset,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
@@ -270,6 +270,7 @@ pub(crate) fn disabled_fields(
         planarize::COMMAND => planarize::disabled(values),
         curve_fillet::COMMAND => curve_fillet::disabled(values),
         detach::COMMAND => detach::disabled(values),
+        attach::COMMAND => attach::disabled(values),
         _ => &[],
     }
 }
@@ -300,6 +301,7 @@ fn surface_refusal(command: &str, field: &str, values: &InitialPanelValues) -> O
         "Surface.RuledSurface" => ruled_refusal(field, values),
         planarize::COMMAND => planarize::refusal(field, values),
         detach::COMMAND => detach::refusal(field, values),
+        attach::COMMAND => attach::refusal(field, values),
         _ => None,
     }
 }

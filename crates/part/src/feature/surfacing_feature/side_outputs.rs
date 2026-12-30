@@ -105,7 +105,7 @@ impl SurfacingFeatureDefinition {
     /// Whether the feature fails when a source is not there. Other features then use the shape that
     /// the user accepted, as they did before a feature had several bodies.
     pub(crate) fn needs_current_sources(&self) -> bool {
-        !self.side_roles().is_empty() || self.reads_side_output()
+        !self.side_roles().is_empty() || self.attach().is_some() || self.reads_side_output()
     }
 
     fn reads_side_output(&self) -> bool {
@@ -123,14 +123,16 @@ impl SurfacingFeatureDefinition {
     }
 
     /// Each body that this feature replaces, with the role of the output that takes its place.
-    /// The first body of the feature has no role.
+    /// The first body of the feature has no role, and it can replace two bodies.
     pub(crate) fn replacements(
         &self,
     ) -> impl Iterator<Item = (Option<OutputRole>, &SurfacingGeometryRef)> {
-        let first = self.replaced_source().map(|source| (None, source));
+        let first = self.replaced_source().into_iter();
+        let first = first.chain(self.second_replaced_source());
+        let first = first.map(|source| (None, source));
         let sides = self.side_roles().iter();
         let sides = sides.filter_map(|role| Some((Some(*role), self.replaced_by(*role)?)));
-        first.into_iter().chain(sides)
+        first.chain(sides)
     }
 
     /// Make the additional bodies from the current sources, before `self_id`.

@@ -4,7 +4,7 @@ use super::{AddKind, kind};
 use crate::features::{
     arg_schema::surfaces as args,
     surfacing_slices::{
-        curve_edit, curve_fillet, curve_surface, detach, freeform_face, freeform_round,
+        attach, curve_edit, curve_fillet, curve_surface, detach, freeform_face, freeform_round,
         freeform_thicken, keypoint_curve, planarize, subdiv_revolve, surface_primitive,
         surface_repair,
     },
@@ -236,6 +236,12 @@ pub(super) const KINDS: &[AddKind] = &[
         "Divide a curve or a surface at one parameter into two bodies.",
         &detach::DETACH_ARGS,
         detach::add_detach,
+    ),
+    kind(
+        attach::KIND_ATTACH,
+        "Join two curves or two surfaces into one body.",
+        &attach::ATTACH_ARGS,
+        attach::add_attach,
     ),
     kind(
         subdiv_revolve::KIND_SUBDIV_REVOLVE,
