@@ -278,7 +278,31 @@ const ADDITIONAL_PANEL_ENTRIES: &[(RibbonPanel, &[(&str, Glyph)])] = &[
             ("Sketch Doctor", Glyph::Find),
         ],
     ),
+    // In the panel itself they made it wider than the ribbon, and the panel was always a button
+    // (#4429).
+    (
+        RibbonPanel::Visibility,
+        &[
+            ("Sketch Visibility", Glyph::SketchVisibility),
+            ("Visible", Glyph::Extrude),
+            ("Invisible", Glyph::DeleteFace),
+            ("Hide Unselected", Glyph::Select),
+            ("Toggle Visibility", Glyph::DirectionFlipped),
+            ("Bounding Box", Glyph::Envelope),
+            ("Template", Glyph::TemplateDocument),
+            ("Pick Template", Glyph::Select),
+            ("Pick Object", Glyph::Select),
+            ("Transparency", Glyph::AppearanceBrowser),
+            ("Draw Style", Glyph::Line),
+            ("View Flip", Glyph::Mirror),
+            ("View Both", Glyph::DirectionSymmetric),
+        ],
+    ),
 ];
+/// The number of additional commands of this panel.
+pub(super) fn entry_count(panel: RibbonPanel) -> Option<usize> {
+    additional_icon_entries(panel).map(<[_]>::len)
+}
 fn additional_icon_entries(panel: RibbonPanel) -> Option<&'static [(&'static str, Glyph)]> {
     ADDITIONAL_PANEL_ENTRIES
         .iter()
@@ -347,6 +371,19 @@ const ADDITIONAL_COMMANDS: &[(&str, &str)] = &[
     ("Geometry Format", "Sketch.Format"),
     ("Region Properties", "Sketch.RegionProperties"),
     ("Sketch Doctor", "Sketch.Doctor"),
+    ("Sketch Visibility", "View.SketchVisibility"),
+    ("Visible", "View.Visible"),
+    ("Invisible", "View.Invisible"),
+    ("Hide Unselected", "View.HideUnselected"),
+    ("Toggle Visibility", "View.ToggleVisibility"),
+    ("Bounding Box", "View.BoundingBox"),
+    ("Template", "View.Template"),
+    ("Pick Template", "Select.PickTemplate"),
+    ("Pick Object", "Select.PickObject"),
+    ("Transparency", "View.Transparency"),
+    ("Draw Style", "View.DrawStyle"),
+    ("View Flip", "View.Flip"),
+    ("View Both", "View.Both"),
 ];
 fn additional_action(label: &str) -> Option<GuiShellAction> {
     match label {
@@ -363,6 +400,16 @@ fn additional_action(label: &str) -> Option<GuiShellAction> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn each_additional_visibility_command_has_an_action() {
+        let entries = additional_icon_entries(RibbonPanel::Visibility).unwrap();
+        assert!(entries.iter().all(|it| additional_action(it.0).is_some()));
+        assert_eq!(entry_count(RibbonPanel::Visibility), Some(entries.len()));
+        assert!(super::super::available(
+            RibbonTab::View,
+            RibbonPanel::Visibility
+        ));
+    }
     /// The additional commands of the sketch panel "Create" were an empty window (#4429).
     #[test]
     fn each_additional_sketch_command_has_an_action() {

@@ -273,11 +273,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let pick = is_face.then(|| self.pick_surface_at(pixel)).transpose()?;
         let point = pick.flatten().map(|pick| pick.point);
         let selection = self.model_selection();
-        selection.click(item, mode);
+        selection.click(item.clone(), mode);
         selection.face_point = point;
         selection.face_pixel = is_face.then_some(pixel);
         if is_face && self.section_view_awaits_plane() {
-            self.pick_section_plane_from_face(point);
+            self.pick_section_plane_from_face(&item, point);
         }
         Ok(())
     }

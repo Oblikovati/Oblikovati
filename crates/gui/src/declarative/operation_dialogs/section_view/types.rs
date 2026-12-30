@@ -58,6 +58,8 @@ pub struct GuiSectionViewSession {
     pub flipped: bool,
     pub toolbar_anchor: Option<[i32; 2]>,
     pub rotate_ring: Vec<[i32; 2]>,
+    /// The corners of the picture of the active plane, in pixels of the view.
+    pub plane_outline: Vec<[i32; 2]>,
 }
 
 /// Command state exposed to the View ribbon, modal, and viewport toolbar.

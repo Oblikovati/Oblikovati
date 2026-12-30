@@ -4,8 +4,8 @@
 
 pub(crate) use crate::steps::shell::live_controls;
 pub(crate) use crate::steps::shell::shared::{
-    assert_a11y_active, assert_camera_valid, assert_table_in_a11y, click_control, ensure_live_part,
-    open_fixture_live as open_fixture, tap_live_key,
+    assert_camera_valid, click_control, ensure_live_part, open_fixture_live as open_fixture,
+    tap_live_key,
 };
 use crate::world::BddWorld;
 use oblikovati_api::{
@@ -14,82 +14,9 @@ use oblikovati_api::{
         ISO_TOP_RIGHT_VIEW_ORIENTATION, LEFT_VIEW_ORIENTATION, RIGHT_VIEW_ORIENTATION,
         TOP_VIEW_ORIENTATION, ViewOrientationTypeEnum,
     },
-    wire::{ObjectVisibilityView, ScrollViewportArgs, SetObjectVisibilityArgs},
+    wire::ScrollViewportArgs,
 };
 pub(crate) use oblikovati_bdd_core::steps::shell::workspace_viewport_group::common::set_view_orientation;
-
-pub(crate) fn set_all_object_visibility(world: &BddWorld, visible: bool) {
-    let visibility = ObjectVisibilityView {
-        work_planes: visible,
-        work_axes: visible,
-        work_points: visible,
-        sketches: visible,
-    };
-    write_object_visibility(world, visibility);
-}
-
-/// Read the live object visibility through `ui.getObjectVisibility`.
-pub(crate) fn read_object_visibility(world: &BddWorld) -> ObjectVisibilityView {
-    world
-        .client()
-        .expect("wire client")
-        .ui()
-        .object_visibility()
-        .expect("ui.getObjectVisibility should succeed")
-}
-
-fn write_object_visibility(world: &BddWorld, visibility: ObjectVisibilityView) {
-    world
-        .client()
-        .expect("wire client")
-        .ui()
-        .set_object_visibility(&SetObjectVisibilityArgs { visibility })
-        .expect("ui.setObjectVisibility should succeed");
-}
-
-/// Set the All Workfeatures master: it drives work planes, axes, and points only;
-/// sketches are an independent category and keep their state.
-pub(crate) fn set_work_feature_master(world: &mut BddWorld, visible: bool) {
-    let mut visibility = read_object_visibility(world);
-    world.shell.object_visibility_before_toggle = Some(visibility.clone());
-    visibility.work_planes = visible;
-    visibility.work_axes = visible;
-    visibility.work_points = visible;
-    write_object_visibility(world, visibility);
-}
-
-/// Uncheck only the Origin Planes category (work planes on the wire).
-pub(crate) fn uncheck_origin_planes(world: &mut BddWorld) {
-    let mut visibility = read_object_visibility(world);
-    world.shell.object_visibility_before_toggle = Some(visibility.clone());
-    visibility.work_planes = false;
-    write_object_visibility(world, visibility);
-}
-
-/// Assert every work-feature category the master drives has the expected state.
-pub(crate) fn assert_work_features_visible(world: &BddWorld, expected: bool) {
-    let vis = read_object_visibility(world);
-    let actual = [vis.work_planes, vis.work_axes, vis.work_points];
-    assert_eq!(
-        actual, [expected; 3],
-        "expected work planes/axes/points visible={expected}, got {vis:?}"
-    );
-}
-
-/// Assert the sketch category kept the state observed before the last toggle.
-pub(crate) fn assert_sketch_visibility_unchanged(world: &BddWorld) {
-    let before = world
-        .shell
-        .object_visibility_before_toggle
-        .as_ref()
-        .expect("a checklist toggle must record the prior object visibility");
-    let now = read_object_visibility(world);
-    assert_eq!(
-        now.sketches, before.sketches,
-        "expected sketches visibility {} to stay unchanged, got {now:?}",
-        before.sketches
-    );
-}
 
 /// Assert the live main window reports a non-empty frame through `windows.listFrames`.
 pub(crate) fn assert_live_window_frame(world: &BddWorld) {

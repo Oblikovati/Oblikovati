@@ -16,6 +16,7 @@ mod ribbon_panel_visibility_f;
 mod ribbon_panel_visibility_g;
 mod ribbon_panel_visibility_h;
 mod ribbon_panel_visibility_i;
+mod section_look;
 mod section_view_a;
 mod section_view_b;
 mod section_view_c;

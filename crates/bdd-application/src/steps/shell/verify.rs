@@ -133,26 +133,6 @@ pub(crate) fn active_doc_dirty(world: &BddWorld, expected: bool) {
     );
 }
 
-/// Assert the live viewport has `expected` active section clipping plane(s).
-pub(crate) fn clipping_plane_count(world: &BddWorld, expected: usize) {
-    crate::steps::shell::live_controls::eventually("view.clippingPlanes", || {
-        let planes = world
-            .client()
-            .map_err(|e| format!("wire client: {e}"))?
-            .view()
-            .clipping_planes()
-            .map_err(|e| format!("view.clippingPlanes: {e}"))?
-            .planes
-            .unwrap_or_default();
-        (planes.len() == expected).then_some(()).ok_or_else(|| {
-            format!(
-                "expected {expected} plane(s), got {} ({planes:?})",
-                planes.len()
-            )
-        })
-    });
-}
-
 /// Assert the live camera projection matches `expected`.
 pub(crate) fn camera_projection(world: &BddWorld, expected: ProjectionTypeEnum) {
     crate::steps::shell::live_controls::eventually("view.getCamera projection", || {
