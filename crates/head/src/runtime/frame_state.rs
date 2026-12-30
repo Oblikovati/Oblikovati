@@ -206,6 +206,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) addin_panels: oblikovati_workspace::AddInPanelRevision,
     /// The mini-toolbars that follow a point of the model, with that point.
     pub(super) toolbar_anchors: Vec<(String, [f64; 3])>,
+    /// The arrows of the distances of the open panel.
+    pub(super) distance_handles: super::distance_handles::DistanceHandles,
     /// The last pointer of the gizmo that the user drags.
     pub(super) gizmo_pointer: Option<oblikovati_api::wire::DragContext>,
     /// What the Open dialog asked about a closed file.

@@ -3,6 +3,7 @@
 
 mod boolean_target;
 mod direction;
+mod distance_handle;
 pub(crate) mod ends;
 mod extent;
 mod face_profile;
@@ -293,6 +294,8 @@ fn unit_displacement(d: &SketchPrismDefinition, params: &ParameterSheet) -> [f64
     [0.0, 0.0, 1.0]
 }
 
+#[cfg(test)]
+mod distance_handle_tests;
 #[cfg(test)]
 mod extent_tests;
 #[cfg(test)]

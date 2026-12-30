@@ -1,45 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Extrusion handle, driven distance, and dimension pick steps (#4305).
+//! Driven distance and dimension pick steps (#4305).
 
 use super::{extrusion_distance_a::choose_in_menu, extrusion_reuse::given_rectangular_draft};
 use crate::{
     a11y::A11yNode,
     steps::expect,
-    steps::part::shared::{
-        click_part_widget, ensure_live_sketch_rect, open_part_fixture, open_part_panel,
-    },
+    steps::part::shared::{ensure_live_sketch_rect, open_part_fixture},
     steps::part::{panel, preview_view},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::wire::{DimensionInfo, SketchArgs};
-
-#[given("`fixtures/cad/revolve/revolve-profile.opd` is open in Extrude with a distance preview")]
-fn given_open_preview(world: &mut BddWorld) {
-    open_part_fixture(world, "fixtures/cad/revolve/revolve-profile.opd");
-    open_part_panel(world, "Create.Extrude", "Extrude");
-}
-
-#[when("the user drags the distance manipulator along the extrusion direction")]
-fn when_drag_distance_a(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
-}
-
-#[then("Distance A changes with the viewport dimension and the preview depth")]
-fn then_distance_fields_follow_drag(world: &mut BddWorld) {
-    crate::steps::part::preview_view::shown_on_a_side(world);
-}
-
-#[when("the user enters 8 mm in Distance A")]
-fn when_set_distance_a_from_panel(world: &mut BddWorld) {
-    crate::steps::part::panel::enter(world, "Distance", "8 mm");
-}
-
-#[then("the viewport dimension reads 8 mm and the preview returns to that depth")]
-fn then_handle_follows_typed_distance(world: &mut BddWorld) {
-    expect::text_shown(world, &["8"]);
-    crate::steps::part::preview_view::shown_on_a_side(world);
-}
 
 #[given(
     "a copy of `fixtures/cad/extrusion/extrusion-dimension-pick.opd` is open with a rectangle and separate 3 mm circle dimensioned as d2"

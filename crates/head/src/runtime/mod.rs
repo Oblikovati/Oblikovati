@@ -45,6 +45,7 @@ mod analysis_study;
 mod dimension_pick;
 mod dimension_placement;
 mod dimension_properties;
+mod distance_handles;
 mod document_windows;
 mod edge_groups;
 mod edited_sketch;
