@@ -7,6 +7,7 @@ use super::live::{
     right_click_viewport, tap_key_checked, verify_frame,
 };
 use crate::steps::expect;
+use crate::steps::sketch3d::shared_tool_lifecycle::list_row;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::{GEO3_D_PARALLEL_TO_X_AXIS, SKETCH3_D_ENTITY_ARC};
@@ -116,7 +117,7 @@ fn chooser_lists_point_then_curve(world: &mut BddWorld) {
 
 #[when("the user chooses the Curve candidate")]
 fn choose_curve_candidate(world: &mut BddWorld) {
-    click_control(world, "Curve");
+    list_row::choose_candidate(world, "Curve", 0);
 }
 
 #[given("the arc curve is selected and its center marker is separately pickable")]
@@ -174,10 +175,7 @@ fn choose_select_other(world: &mut BddWorld) {
 
 #[when("the user chooses the Point candidate and right-clicks empty viewport space")]
 fn choose_point_candidate_and_right_click_empty(world: &mut BddWorld) {
-    world
-        .click_widget("1. Point (3D Sketch1)")
-        .or_else(|_| world.click_widget_with_role("Point", "list item"))
-        .expect("choose Point candidate in selection chooser");
+    list_row::choose_candidate(world, "Point", 0);
     right_click_viewport(world, -140, -140);
 }
 

@@ -236,5 +236,5 @@ fn when_click_face_near_corner(world: &mut BddWorld) {
 fn when_choose_select_other(world: &mut BddWorld) {
     let chosen = world.click_widget("Select Other...");
     chosen.expect("choose Select Other from the marking menu");
-    expect::text_shown(world, &["Select Other"]);
+    solid_aim::list_opens(world);
 }

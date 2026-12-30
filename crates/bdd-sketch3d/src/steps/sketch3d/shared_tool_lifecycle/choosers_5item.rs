@@ -2,6 +2,7 @@
 //! Black-box step bindings for 5-item endpoint choosers and crossing curves in `sketch3d/shared-tool-lifecycle` (#4303).
 
 use super::aim::{self, Aim};
+use super::list_row;
 use super::state::{
     add_coincident_3d, add_length_dim, assert_menu_has, create_planar_sketch_with_shape,
     edit_3d_sketch, open_fixture, start_3d_sketch,
@@ -104,28 +105,28 @@ fn chooser_lists_constraint_last(world: &mut BddWorld) {
 
 #[when("the user chooses the second candidate labeled Point")]
 fn when_choose_point_in_5item(world: &mut BddWorld) {
-    sketch::choose_row(world, "2. Point");
+    list_row::choose_row(world, "2. Point");
 }
 
 #[when(regex = r"^the user chooses candidate (\d+) from the five-item list$")]
 #[when(regex = r"^the user chooses candidate (\d+) labeled Curve$")]
 fn when_choose_curve_in_5item(world: &mut BddWorld, n: usize) {
-    sketch::choose_row(world, &format!("{n}. Curve"));
+    list_row::choose_row(world, &format!("{n}. Curve"));
 }
 
 #[when("the user chooses the first candidate labeled Constraint")]
 fn when_choose_first_constraint_5item(world: &mut BddWorld) {
-    sketch::choose_row(world, "1. Constraint");
+    list_row::choose_row(world, "1. Constraint");
 }
 
 #[when("the user chooses the fifth candidate labeled Constraint")]
 fn choose_fifth_constraint(world: &mut BddWorld) {
-    sketch::choose_row(world, "5. Constraint");
+    list_row::choose_row(world, "5. Constraint");
 }
 
 #[when("the user chooses the fourth candidate labeled Constraint")]
 fn choose_fourth_constraint(world: &mut BddWorld) {
-    sketch::choose_row(world, "4. Constraint");
+    list_row::choose_row(world, "4. Constraint");
 }
 
 #[then(

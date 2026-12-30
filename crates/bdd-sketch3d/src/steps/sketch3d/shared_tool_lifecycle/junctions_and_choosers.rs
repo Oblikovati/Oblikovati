@@ -2,6 +2,7 @@
 //! Black-box step bindings for T-junctions, 3-line junctions, and shared-endpoint choosers (#4303).
 
 use super::aim::{self, Aim};
+use super::list_row;
 use super::state::{add_coincident_3d, assert_menu_has, toggle_constraints_key};
 use crate::steps::sketch3d::assertions::{assert_sketch3d_constraints, assert_sketch3d_kind};
 use crate::steps::sketch3d::shared_live::{
@@ -12,8 +13,6 @@ use crate::steps::{expect, sketch};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::wire::Sketch3DArgs;
-
-const CHOOSER_TIME: std::time::Duration = std::time::Duration::from_millis(1500);
 
 fn point_before_line(world: &BddWorld, sid: i64, line_id: u64) -> u64 {
     let ents = sketch3d_entities(world, sid);
@@ -113,24 +112,7 @@ fn when_choose_t_junction_target(world: &mut BddWorld, target: String) {
         "Curve for the newly created line" => ("Curve", 0),
         _ => ("Curve", 1),
     };
-    choose_candidate_at_rest(world, kind, nth);
-}
-
-/// The list can move in its first frames, thus the click waits until its row is at rest.
-fn choose_candidate_at_rest(world: &mut BddWorld, kind: &str, nth: usize) {
-    let of_kind = |name: &String| {
-        let numbered = name.split_once(". ");
-        numbered.is_some_and(|(_, item)| item.starts_with(kind))
-    };
-    let row = crate::wait::wait_for(CHOOSER_TIME, || {
-        let nodes = world.query_widgets().ok()?;
-        let title = nodes.iter().position(|node| node.name == "Select Other")?;
-        let names = nodes.into_iter().skip(title).map(|node| node.name);
-        names.filter(of_kind).nth(nth)
-    });
-    let row = row.unwrap_or_else(|| panic!("list: expected the {kind:?} number {nth}, got none"));
-    let chosen = world.click_widget(&row);
-    chosen.unwrap_or_else(|cause| panic!("choose {row:?}: {cause}"));
+    list_row::choose_candidate(world, kind, nth);
 }
 
 #[then(
@@ -241,7 +223,7 @@ fn when_choose_3line_curve(world: &mut BddWorld, target: String) {
         "first branch line" => 1,
         _ => 2,
     };
-    sketch::choose_candidate(world, "Curve", nth);
+    list_row::choose_candidate(world, "Curve", nth);
 }
 
 #[given("all constraint glyphs are hidden and neither segment is selected")]
@@ -261,7 +243,7 @@ fn then_chooser_3_items(world: &mut BddWorld) {
 
 #[when(regex = r"^the user chooses curve candidate (\d+)$")]
 fn when_choose_curve_cand(world: &mut BddWorld, n: usize) {
-    sketch::choose_row(world, &format!("{n}. Curve"));
+    list_row::choose_row(world, &format!("{n}. Curve"));
 }
 
 #[then("the expanded candidate list closes")]
@@ -277,7 +259,7 @@ fn then_compact_cue_point(world: &mut BddWorld) {
 #[when("the user reopens the chooser and chooses \"1. Point (3D Sketch1)\"")]
 fn when_reopen_and_choose_point(world: &mut BddWorld) {
     sketch::chooser_open(world);
-    sketch::choose_row(world, "1. Point (3D Sketch1)");
+    list_row::choose_row(world, "1. Point (3D Sketch1)");
 }
 
 #[then("the endpoint remains blue and the marking menu includes Center Point and 3D Transform")]

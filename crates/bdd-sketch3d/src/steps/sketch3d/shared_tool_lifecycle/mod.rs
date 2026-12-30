@@ -13,6 +13,7 @@ mod environment_loft;
 mod junctions_and_choosers;
 mod length_dimension;
 mod lifecycle_and_nav;
+pub(super) mod list_row;
 mod navigation;
 mod planar_cross_selection;
 mod shown_line;

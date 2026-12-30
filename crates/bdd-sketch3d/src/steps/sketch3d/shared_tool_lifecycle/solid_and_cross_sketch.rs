@@ -2,7 +2,7 @@
 //! Black-box step bindings for solid/sketch overlap disambiguation in `sketch3d/shared-tool-lifecycle` (#4303).
 
 use super::{
-    shown_line,
+    list_row, shown_line,
     solid_aim::{self, CORNER, FRONT, OBLIQUE, Side},
     state::{edit_3d_sketch, open_fixture},
 };
@@ -187,7 +187,7 @@ fn then_cand_list_contains_five_in_order(
 
 #[when(regex = r#"^the user chooses "(\d+)\. ([^"]+)"$"#)]
 fn when_choose_numbered_overlap(world: &mut BddWorld, num: usize, label: String) {
-    sketch::choose_row(world, &format!("{num}. {label}"));
+    list_row::choose_row(world, &format!("{num}. {label}"));
 }
 
 #[then("the candidate list closes")]

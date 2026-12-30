@@ -30,6 +30,9 @@ const CLICKED: &str = "clicked_solid_pixel";
 /// The mark in the scenario state for the saved box.
 const HAS_BOX: &str = "has_solid_box";
 
+/// The name of the button that closes the list of the candidates.
+const CLOSE_LIST: &str = "Close candidates";
+
 /// The three visible sides of the box.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Side {
@@ -212,6 +215,25 @@ pub(super) fn list_has(world: &BddWorld, wanted: &[String]) {
     }
 }
 
+/// The list of the candidates opens. The row of the menu has the name of the list, thus only the
+/// button that closes the list shows that it is open.
+///
+/// # Example
+/// `solid_aim::list_opens(world)` after a click on Select Other.
+pub(super) fn list_opens(world: &BddWorld) {
+    let shown = wait_for(LOOK_TIME, || {
+        let nodes = world.query_widgets().ok()?;
+        nodes
+            .iter()
+            .any(|node| node.name == CLOSE_LIST)
+            .then_some(())
+    });
+    assert!(
+        shown.is_some(),
+        "list of the candidates: expected {CLOSE_LIST:?}, got none"
+    );
+}
+
 /// The list of the candidates is open. The answer waits until the window shows the list or the
 /// arrow that opens it.
 ///
@@ -221,9 +243,9 @@ pub(super) fn list_is_open(world: &BddWorld) -> bool {
     let shown = wait_for(LOOK_TIME, || {
         let nodes = world.query_widgets().ok()?;
         let mut names = nodes.into_iter().map(|node| node.name);
-        names.find(|name| [pick::chooser::CHOOSER, pick::chooser::ARROW].contains(&name.as_str()))
+        names.find(|name| [CLOSE_LIST, pick::chooser::ARROW].contains(&name.as_str()))
     });
-    shown.as_deref() == Some(pick::chooser::CHOOSER)
+    shown.as_deref() == Some(CLOSE_LIST)
 }
 
 /// The rows of the open list come after its title.
