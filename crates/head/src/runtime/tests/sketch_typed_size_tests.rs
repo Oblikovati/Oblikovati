@@ -217,3 +217,15 @@ fn center_point_arc_honors_typed_radius_and_sweep_and_creates_dimensions() {
         "expected 4 mm (0.4 cm), got {radius}"
     ); // tol:test
 }
+
+/// Enter in a panel field ends the text input before the user lets the key go. The window must get
+/// the release too, or it repeats Enter and takes the keys from the next field (fillet-12).
+#[test]
+fn the_release_of_a_key_goes_to_the_window_after_a_sketch_tool_took_its_press() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = start("Sketch.Rectangle.ThreePoint");
+    let mut route =
+        |pressed| rt.route_physical_key(Key::Alpha6, ViewportModifiers::default(), pressed);
+    assert!(route(true), "the tool takes the digit");
+    assert!(!route(false), "the window gets the release");
+}
