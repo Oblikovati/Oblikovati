@@ -32,6 +32,19 @@ pub(super) fn is_highlighted(world: &mut BddWorld) {
     );
 }
 
+/// The item at the camera target has only colors that it had before the click.
+///
+/// # Example
+/// `pick_colour::is_plain(world)`
+pub(super) fn is_plain(world: &mut BddWorld) {
+    let before = world.sketch.kv.get(KEY).cloned();
+    let before = parse(&before.expect("color before the click: expected an aimed click"));
+    super::shared_live::hover_viewport_offset(world, 200, 220);
+    let now = target_colors(&capture_framebuffer(world));
+    let highlight = new_color(&before, &now);
+    assert_eq!(highlight, None, "colors of the item: expected {before:?}");
+}
+
 fn parse(text: &str) -> Vec<[i32; 3]> {
     let numbers = text.split(|sign: char| !sign.is_ascii_digit());
     let channels: Vec<i32> = numbers.filter_map(|part| part.parse().ok()).collect();
