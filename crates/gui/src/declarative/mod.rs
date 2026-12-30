@@ -167,6 +167,7 @@ pub use property_panel::{
 };
 pub use sheet_motion::GuiSheetDrag;
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
+pub(crate) use sketch_options_panel::sketch_application_switches;
 pub use sketch_options_panel::{
     DocumentSketchOptions, fill_sketch_options, read_sketch_options, sketch_options_sections,
 };

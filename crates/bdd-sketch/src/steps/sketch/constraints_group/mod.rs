@@ -19,6 +19,7 @@ mod fix_core;
 mod fix_moves;
 mod glyph_hover_core;
 mod glyph_hover_selection;
+mod glyph_marks;
 mod horizontal_fixtures;
 mod horizontal_points;
 mod horizontal_targets_a;

@@ -117,6 +117,7 @@ mod sketch_open_profile_host;
 mod sketch_overlay_host;
 mod sketch_relation_geometry;
 mod sketch_relations_host;
+mod sketch_relax_drag_4430;
 mod sketch_reports_host;
 mod sketch_rotate_policies;
 mod sketch_selection;

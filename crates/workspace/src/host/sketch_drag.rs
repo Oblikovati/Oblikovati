@@ -8,7 +8,9 @@
 use super::{
     decode_wire_arguments, encode_wire_reply,
     sketch::{active_part, active_part_id, sketch_err},
-    sketch_drag_policy::{DragEvalContext, PlannedMoveRelaxation, certify_move_with_policies},
+    sketch_drag_policy::{
+        DragEvalContext, MoveRelaxation, PlannedMoveRelaxation, certify_move_with_policies,
+    },
     sketch_entity_input::resolve_sketch_id,
     sketch_transform::apply_exact_transform,
 };
@@ -19,7 +21,7 @@ use oblikovati_api::{
         SKETCH_MOVE_DIMENSION_ALWAYS, SKETCH_MOVE_DIMENSION_IF_NO_EQUATION,
         SKETCH_MOVE_DIMENSION_NEVER, SKETCH_MOVE_DIMENSION_PROMPT, SKETCH_MOVE_GEOMETRIC_ALWAYS,
         SKETCH_MOVE_GEOMETRIC_NEVER, SKETCH_MOVE_GEOMETRIC_PROMPT, SketchMoveDimensionPolicy,
-        SketchMoveGeometricPolicy,
+        SketchMoveGeometricPolicy, SketchSettings,
     },
     wire::*,
 };
@@ -67,7 +69,7 @@ pub(super) fn sketch_transform(ws: &mut WorkspaceState, request: &[u8]) -> Resul
 pub(super) fn plan_sketch_move(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: PlanSketchMoveArgs = decode_wire_arguments(METHOD_SKETCH_PLAN_MOVE, request)?;
     validate_move_policies(&args.dimension_policy, &args.geometric_policy)?;
-    let plan = certify_move_plan(ws, &args)?;
+    let plan = certify_move_plan(ws, &args, &MoveRelaxation::of_request(&args))?;
     let dimensions = plan.dimension_changes.clone();
     let geometric = plan.geometric_changes.clone();
     let token = store_move_plan(ws, plan);
@@ -145,36 +147,50 @@ fn apply_committed_move_plan(
 fn certify_move_plan(
     ws: &WorkspaceState,
     args: &PlanSketchMoveArgs,
+    rules: &MoveRelaxation,
 ) -> Result<PendingSketchMovePlan, Error> {
     let (doc, sketch, placed) = resolve_move_sketch(ws, args.sketch_index)?;
     let geom = placed.geometry();
-    let targets = build_drag_targets(
-        geom,
-        METHOD_SKETCH_PLAN_MOVE,
-        args.entities.as_deref(),
-        args.vector.as_deref(),
-    )?;
-    let anchors = collect_projected_anchors(placed);
-    let relaxed = evaluate_move_policies(doc, geom, &anchors, &targets, args)?;
+    let relaxed = certify_move_of(doc, placed, args, rules)?;
     let meta = PlanMeta::from_doc(doc, sketch, !relaxed.cert.0.same_recipe(geom));
     Ok(build_pending_plan(meta, relaxed))
 }
 
-fn evaluate_move_policies(
+fn certify_move_of(
     doc: &PartDocument,
-    geom: &Sketch2D,
-    anchors: &[SketchPoint2D],
-    targets: &[SketchPoint2D],
+    placed: &PlacedSketch,
     args: &PlanSketchMoveArgs,
+    rules: &MoveRelaxation,
 ) -> Result<PlannedMoveRelaxation, Error> {
+    let (entities, vector) = (args.entities.as_deref(), args.vector.as_deref());
+    let method = METHOD_SKETCH_PLAN_MOVE;
     let ctx = DragEvalContext {
         doc,
-        geom,
-        anchors,
-        targets,
-        method: METHOD_SKETCH_PLAN_MOVE,
+        geom: placed.geometry(),
+        anchors: &collect_projected_anchors(placed),
+        targets: &build_drag_targets(placed.geometry(), method, entities, vector)?,
+        method,
+        reach: rules.reach,
     };
-    certify_move_with_policies(&ctx, &args.dimension_policy, &args.geometric_policy)
+    certify_move_with_policies(&ctx, rules)
+}
+
+/// Plan a drag with the pointer. Relax Mode of the document tells what it can change (#4430).
+pub(crate) fn plan_pointer_drag(
+    ws: &WorkspaceState,
+    args: &PlanSketchMoveArgs,
+    (settings, reach): (&SketchSettings, f64),
+) -> Result<PendingSketchMovePlan, Error> {
+    certify_move_plan(ws, args, &MoveRelaxation::of_settings(settings, reach))
+}
+
+/// Put a planned drag into the document as one step of Undo.
+pub(crate) fn commit_pointer_drag(
+    ws: &mut WorkspaceState,
+    plan: PendingSketchMovePlan,
+) -> Result<(), Error> {
+    let id = active_part_id(ws)?;
+    apply_committed_move_plan(ws, id, plan)
 }
 
 fn resolve_move_sketch(

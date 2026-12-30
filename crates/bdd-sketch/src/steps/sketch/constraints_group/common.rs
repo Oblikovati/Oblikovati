@@ -12,8 +12,7 @@ use oblikovati_api::{
     },
     wire::{
         AddConstraintArgs, AddSketchEntityArgs, AllConstraintGlyphsVisibilityArgs,
-        ConstraintGlyphsVisibilityArgs, InferenceOptionsView, SketchArgs, SketchEntityInfo,
-        SketchInferenceScopeView,
+        ConstraintGlyphsVisibilityArgs, SketchArgs, SketchEntityInfo, SketchInferenceScopeView,
     },
 };
 
@@ -337,20 +336,6 @@ pub(super) fn set_all_glyphs(world: &mut BddWorld, visible: bool) {
             visible,
         })
         .expect("constrain.setAllGlyphsVisible");
-}
-
-pub(super) fn set_inference_options(world: &mut BddWorld, infer: bool, constrain: bool) {
-    ensure_active_sketch(world);
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .set_inference_options(&InferenceOptionsView {
-            infer_enabled: infer,
-            constrain_enabled: constrain,
-            priority: String::new(),
-        })
-        .expect("sketch.setInferenceOptions");
 }
 
 pub(super) fn set_inference_scope(world: &mut BddWorld, scope: SketchInferenceScope) {

@@ -63,9 +63,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 }
             }
         }
-        let relation = mark.filter(|m| !m.dimension).map(|m| m.constraint);
+        let relation = self.relation_of_menu(mark);
         let menu = OpenMenu::Environment(SKETCH_ENVIRONMENT);
         self.frame.viewport_menu.show(menu, relation);
+    }
+
+    fn relation_of_menu(&self, mark: Option<oblikovati_gui::GuiSketchMark>) -> Option<u64> {
+        let mark = mark.or_else(|| self.only_selected_mark());
+        mark.filter(|m| !m.dimension).map(|m| m.constraint)
+    }
+
+    /// On a free place the menu is for the mark that is already selected (#4430).
+    fn only_selected_mark(&self) -> Option<oblikovati_gui::GuiSketchMark> {
+        let selected = self.workspace.selected_sketch_constraints();
+        let [only] = selected[..] else {
+            return None;
+        };
+        let mut shown = self.frame.marks.shown.iter();
+        shown.find(|mark| mark.constraint == only).copied()
     }
 
     fn select_mark_for_menu(&mut self, constraint: u64) {

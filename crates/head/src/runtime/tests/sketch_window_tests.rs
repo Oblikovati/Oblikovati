@@ -21,7 +21,7 @@ fn two_lines() -> Runtime {
     rt
 }
 
-fn button(rt: &mut Runtime, at: [f64; 2], pressed: bool) {
+pub(super) fn button(rt: &mut Runtime, at: [f64; 2], pressed: bool) {
     let position = pixel(rt, at);
     rt.push_viewport_event(ViewportEvent::Input(ViewportInput::Button {
         button: ViewportButton::Left,
@@ -32,7 +32,7 @@ fn button(rt: &mut Runtime, at: [f64; 2], pressed: bool) {
     frame(rt);
 }
 
-fn hold(rt: &mut Runtime, from: [f64; 2], to: [f64; 2]) {
+pub(super) fn hold(rt: &mut Runtime, from: [f64; 2], to: [f64; 2]) {
     button(rt, from, true);
     super::sketch_tool_input_tests::hover(rt, to);
 }

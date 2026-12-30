@@ -107,6 +107,7 @@ mod feature_properties;
 pub use dimensions::*;
 mod dimension_labels;
 pub use dimension_labels::{GuiDimensionLabel, GuiDimensionLabelRole};
+mod application_options_ui;
 #[cfg(test)]
 mod context_parallel_tests;
 pub mod declarative;
@@ -116,6 +117,7 @@ mod popup_press;
 mod prompts_options_ui;
 mod ribbon_advanced_surfacing;
 mod sketch_delete;
+mod sketch_options_ui;
 mod ui_scale;
 mod window_frame;
 pub use declarative::*;

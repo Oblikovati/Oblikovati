@@ -131,6 +131,7 @@ mod sketch_patterns;
 mod sketch_pick_cue;
 mod sketch_polygon;
 mod sketch_preview;
+mod sketch_relax_drag;
 mod sketch_tool_input;
 mod sketch_tool_panel;
 mod sketch_transform_pages;
