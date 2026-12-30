@@ -126,6 +126,7 @@ mod recipe;
 mod recipe_compare;
 mod residual;
 mod scalar_length;
+mod settled;
 mod shared_contact;
 mod smooth;
 

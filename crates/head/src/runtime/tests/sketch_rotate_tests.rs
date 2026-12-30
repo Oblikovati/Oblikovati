@@ -15,12 +15,12 @@ use serde_json::json;
 
 const ROTATE: &str = "Sketch.Rotate";
 
-fn panel(rt: &Runtime) -> PropertyPanelSpec {
+pub(super) fn panel(rt: &Runtime) -> PropertyPanelSpec {
     rt.active_tool_panel_spec().expect("an open tool")
 }
 
 /// The angle in the panel; it is empty before the center.
-fn angle(rt: &Runtime) -> Option<String> {
+pub(super) fn angle(rt: &Runtime) -> Option<String> {
     let mut controls = crate::runtime::sketch_tool_input::panel_controls(panel(rt));
     controls.find_map(|control| match control {
         PanelControlSpec::QuantityInput { expression, .. } => Some(expression),
@@ -28,12 +28,12 @@ fn angle(rt: &Runtime) -> Option<String> {
     })
 }
 
-fn ends(rt: &mut Runtime, line: usize) -> [[f64; 2]; 2] {
+pub(super) fn ends(rt: &mut Runtime, line: usize) -> [[f64; 2]; 2] {
     let row = entities(rt, "line")[line]["points"].clone();
     serde_json::from_value(row).expect("two ends")
 }
 
-fn is_near(found: [f64; 2], wanted: [f64; 2]) -> bool {
+pub(super) fn is_near(found: [f64; 2], wanted: [f64; 2]) -> bool {
     (found[0] - wanted[0]).hypot(found[1] - wanted[1]) < 0.02
 }
 
@@ -238,7 +238,7 @@ fn the_angle_after_a_typed_center_starts_when_the_window_closes() {
 fn the_angle_starts_after_the_question_about_a_typed_center() {
     let _lease = crate::test_context::acquire();
     let mut rt = at_question();
-    rt.hold_rotation_angle();
+    rt.hold_transform_value();
     rt.handle_property_panel_event(&PropertyPanelEvent::Cancel);
     assert_eq!(angle(&rt).as_deref(), Some("0"));
 }

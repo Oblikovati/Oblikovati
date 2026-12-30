@@ -38,6 +38,8 @@ pub(crate) struct PreciseInputUi {
     values: [String; 2],
     /// The text of the last position that the user entered.
     given: [String; 2],
+    /// The typed position that the view shows, before the user accepts it.
+    previewed: Option<GuiPrecisePoint>,
     /// The tool took this position as its last one.
     is_last: bool,
     /// The first field takes the keys in the next frame.
@@ -60,6 +62,7 @@ impl Default for PreciseInputUi {
             triad_step: None,
             values: Default::default(),
             given: Default::default(),
+            previewed: None,
             is_last: false,
             focus: false,
             is_shown: false,
@@ -114,6 +117,7 @@ impl PreciseInputUi {
     ) {
         let was_shown = std::mem::replace(&mut self.is_shown, self.dock.is_open());
         if !self.is_shown {
+            self.preview(None, actions);
             return;
         }
         self.follow_tool_step(request.commands.sketch_triad);
@@ -284,6 +288,16 @@ impl PreciseInputUi {
             self.given = std::mem::take(&mut self.values);
         }
         self.focus = clicked || submitted;
+        self.preview(self.point(), actions);
+    }
+
+    /// The view shows what the tool makes at the typed position (stretch-33).
+    fn preview(&mut self, point: Option<GuiPrecisePoint>, actions: &mut Vec<GuiShellAction>) {
+        // A tool that has its last position shows its own value.
+        let point = point.filter(|_| !self.is_last);
+        if std::mem::replace(&mut self.previewed, point) != point {
+            actions.push(GuiShellAction::PreviewPrecisePoint(point));
+        }
     }
 
     fn point(&self) -> Option<GuiPrecisePoint> {

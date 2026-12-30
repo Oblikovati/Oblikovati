@@ -140,7 +140,7 @@ fn kind_specific_toggle(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {
     Some(match recipe.kind {
         K::Polygon => mode_choice(recipe),
         K::Point => toggle("center_point", "Center Point", recipe.center_point),
-        K::Move | K::Scale | K::Stretch => toggle("copy", "Copy", recipe.copy),
+        K::Move => toggle("copy", "Copy", recipe.copy),
         K::Line => toggle("arc", "Next segment is a tangent arc", recipe.arc),
         K::Fillet => toggle(OWN_RADIUS, "Equal", has_own_radius(recipe)),
         K::Chamfer => dimensions_switch(recipe),

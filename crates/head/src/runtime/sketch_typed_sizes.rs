@@ -118,7 +118,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn keeps_selected_zero(&self, character: char) -> bool {
         character == '-'
             && self.frame.sketch_input.typing.typed.is_empty()
-            && self.waits_for_rotation_angle()
+            && self.is_rotating()
+            && self.waits_for_transform_value()
     }
 
     /// Many keyboards and countries use a decimal comma, but the expressions of the application
@@ -181,8 +182,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut fields = self.size_fields().into_iter();
         let has_size = typed || fields.any(|field| field.optional && !field.value.is_empty());
         let cursor = self.sketch_cursor();
-        let takes_cursor =
-            has_size && !self.waits_for_rotation_angle() && !self.sketch_picks("points").is_empty();
+        let takes_cursor = has_size
+            && !self.waits_for_transform_value()
+            && !self.sketch_picks("points").is_empty();
         match cursor.filter(|_| takes_cursor) {
             Some(cursor) => self.give_sketch_click(cursor),
             None => self.finish_sketch_tool(typed),

@@ -292,11 +292,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn pick_active_sketch_tool(&mut self, command: &str, point: [f64; 2], radius: f64) {
         let (sizes, picks) = (self.kept_sizes(), self.sketch_picks("").len());
+        let before = self.transform_field_values();
         let newest = self.newest_dimension().map(|label| label.constraint);
         let step = self.workspace.pick_with_sketch_tool(point, radius);
         // The document refused the finished tool: its picks are used, and the next click must not
         // add to them.
         self.frame.sketch_input.refused.clear();
+        if self.holds_stretch(&step.error, before) {
+            return;
+        }
         if !step.error.is_empty() && self.sketch_picks("").len() > picks {
             self.frame.sketch_input.refused = self.picked_entities();
             self.restart_sketch_tool(command, Some(sizes.clone()));
@@ -384,8 +388,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err("Precise Input: expected an active sketch tool; start one first".into());
         };
         self.frame.scene_dirty = true;
-        let sizes = self.kept_sizes();
+        let (sizes, before) = (self.kept_sizes(), self.transform_field_values());
         let step = self.workspace.submit_command_line(point);
+        if self.holds_stretch(&step.error, before) {
+            return Ok(());
+        }
         self.follow_sketch_step(&command, &step, Some(sizes));
         Ok(())
     }
@@ -437,7 +444,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let sizes = keep_open.then(|| self.kept_sizes());
         let before = self.dimensions_before_apply(&command);
         let step = self.workspace.submit_command_line("");
-        if self.shows_refused_rotation(&step.error) {
+        if self.shows_refused_transform(&command, &step.error) {
             return;
         }
         self.follow_sketch_step(&command, &step, sizes);

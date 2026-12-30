@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The dimensions that a rotation of sketch geometry changes (#4430). They get the measured value,
+//! The dimensions that a rotation or a scale of sketch geometry changes (#4430). They get the measured value,
 //! as with Move, when the policy of the user permits it.
 
 use super::sketch_drag_policy::{compute_dimension_updates, eligible_dimension_candidates};
@@ -8,7 +8,7 @@ use oblikovati_api::types::{
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_part::PartDocument;
-use oblikovati_sketch::{Sketch2D, SketchToolSlice};
+use oblikovati_sketch::{Sketch2D, SketchToolKind, SketchToolSlice};
 
 /// tol:metric - a dimension with this relative change still has its value, because the rotation
 /// calculates the positions with sine and cosine.
@@ -16,26 +16,53 @@ const SAME_VALUE: f64 = 1.0e-9;
 
 /// The new expressions of the driving dimensions that do not fit `turned`, by parameter name.
 ///
+/// Scale keeps the dimensions that the policy keeps, and the solver finds the result (scale-14).
+///
 /// # Errors
-/// Refuses the rotation when the policy keeps one of these dimensions.
+/// Refuses a rotation when the policy keeps one of these dimensions.
 pub(crate) fn turned_dimension_updates(
     part: &PartDocument,
     turned: &Sketch2D,
-    entities: &[u64],
+    (entities, kind): (&[u64], SketchToolKind),
     policy: &SketchMoveDimensionPolicy,
 ) -> Result<Vec<(String, String)>, DomainError> {
-    let points = turned.entity_points(entities);
-    let mut changed = turned.driving_dimensions_touching(&points);
-    changed.retain(|row| is_changed(part, turned, *row));
+    let mut changed = changed_dimensions(part, turned, entities);
     // A command line has no question, thus the solver decides there.
     if changed.is_empty() || *policy == SKETCH_MOVE_DIMENSION_PROMPT {
         return Ok(Vec::new());
     }
-    let free = eligible_dimension_candidates(part, turned, &points, policy);
-    if *policy == SKETCH_MOVE_DIMENSION_NEVER || changed.iter().any(|row| !free.contains(row)) {
+    let is_free = |row: &_| is_relaxed(part, turned, (entities, *row), policy);
+    if kind == SketchToolKind::Scale {
+        changed.retain(is_free);
+    }
+    if !changed.iter().all(is_free) {
         return Err(SketchToolSlice::held_rotation(entities));
     }
     measured_values(part, turned, &changed)
+}
+
+/// The driving dimensions at `entities` that do not fit `turned`: place, relation, parameter.
+pub(super) fn changed_dimensions(
+    part: &PartDocument,
+    turned: &Sketch2D,
+    entities: &[u64],
+) -> Vec<(usize, u64, u64)> {
+    let points = turned.entity_points(entities);
+    let mut changed = turned.driving_dimensions_touching(&points);
+    changed.retain(|row| is_changed(part, turned, *row));
+    changed
+}
+
+/// The policy lets this dimension have a new value.
+pub(super) fn is_relaxed(
+    part: &PartDocument,
+    turned: &Sketch2D,
+    (entities, row): (&[u64], (usize, u64, u64)),
+    policy: &SketchMoveDimensionPolicy,
+) -> bool {
+    let is_kept = [SKETCH_MOVE_DIMENSION_NEVER, SKETCH_MOVE_DIMENSION_PROMPT].contains(policy);
+    let points = turned.entity_points(entities);
+    !is_kept && eligible_dimension_candidates(part, turned, &points, policy).contains(&row)
 }
 
 fn measured_values(

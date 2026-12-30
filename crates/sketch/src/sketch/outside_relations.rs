@@ -28,14 +28,23 @@ impl Sketch2D {
     /// True when a relation, a driving dimension, or a common point connects `entities` to
     /// geometry that is not in the list. A reference dimension only shows a value.
     pub(crate) fn is_connected_outside(&self, entities: &[SketchEntityId]) -> bool {
-        let points = self.points_of(entities);
-        let mut dimensions = self.dimensional_constraints();
+        self.has_relation_outside(entities) || self.has_dimension_outside(entities)
+    }
+
+    /// True when a relation or a common point connects `entities` to other geometry.
+    pub(crate) fn has_relation_outside(&self, entities: &[SketchEntityId]) -> bool {
         self.has_shared_points_with_unselected(entities)
             || !self.outside_relations(entities).is_empty()
-            || dimensions.any(|(row, _)| {
-                !self.dimension_is_reference(row.id).unwrap_or(false)
-                    && self.goes_outside(&row.relation, entities, &points)
-            })
+    }
+
+    /// True when a driving dimension holds `entities` at a distance from other geometry.
+    pub(crate) fn has_dimension_outside(&self, entities: &[SketchEntityId]) -> bool {
+        let points = self.points_of(entities);
+        let mut dimensions = self.dimensional_constraints();
+        dimensions.any(|(row, _)| {
+            !self.dimension_is_reference(row.id).unwrap_or(false)
+                && self.goes_outside(&row.relation, entities, &points)
+        })
     }
 
     /// Remove the relations between `entities` and other geometry, and give `entities` their own

@@ -141,13 +141,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::RemoveSpatialRelations(ids) => Some(self.remove_relations(ids)),
             GuiShellAction::RemoveSketchRelations(ids) => Some(self.remove_sketch_relations(ids)),
             GuiShellAction::Measure(choice) => Some(self.use_measure_panel(*choice)),
-            GuiShellAction::EnterPrecisePoint(point) => Some(self.enter_typed_place(*point)),
-            GuiShellAction::PreciseTriad(step) => {
-                self.step_triad(*step);
-                Some(Ok(()))
-            }
-            _ => None,
+            _ => self.precise_input_action(action),
         }
+    }
+
+    fn precise_input_action(&mut self, action: &GuiShellAction) -> Option<Result<(), String>> {
+        match action {
+            GuiShellAction::EnterPrecisePoint(point) => {
+                return Some(self.enter_typed_place(*point));
+            }
+            GuiShellAction::PreviewPrecisePoint(point) => self.frame.sketch_preview.typed = *point,
+            GuiShellAction::PreciseTriad(step) => self.step_triad(*step),
+            _ => return None,
+        }
+        Some(Ok(()))
     }
 
     fn delete_sketch_selection(&mut self) -> Result<(), String> {

@@ -56,8 +56,7 @@ impl SketchModification<'_> {
             K::SplineInsertPoint => self.insert_spline_point(),
             K::Fillet => self.fillet(),
             K::Chamfer => self.chamfer(),
-            K::Rotate => self.rotate(),
-            K::Stretch | K::Scale => self.transform(),
+            K::Rotate | K::Scale | K::Stretch => self.change_places(),
             K::Spline | K::SplineControlVertex => self.spline(),
             K::TangentArc => self.tangent_arc(),
             K::TangentCircle => self.tangent_circle(),
@@ -65,6 +64,14 @@ impl SketchModification<'_> {
             K::Centerline => self.toggle(SketchCurveFormat::Centerline),
             K::Format => self.format(),
             other => Err(self.changes_nothing(other)),
+        }
+    }
+
+    fn change_places(mut self) -> Result<Vec<SketchEntityId>, DomainError> {
+        match self.recipe.kind {
+            SketchToolKind::Rotate => self.rotate(),
+            SketchToolKind::Scale => self.scale(),
+            _ => self.stretch(),
         }
     }
 
@@ -264,8 +271,15 @@ impl SketchModification<'_> {
     }
 
     pub(super) fn transform(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
-        self.entity(0)?;
         let transform = self.selection_transform()?;
+        self.transform_by(transform)
+    }
+
+    pub(super) fn transform_by(
+        &mut self,
+        transform: SketchSelectionTransform,
+    ) -> Result<Vec<SketchEntityId>, DomainError> {
+        self.entity(0)?;
         let mut candidate = self.sketch.clone();
         let mut entities = self.ids();
         if self.recipe.copy {
@@ -284,10 +298,6 @@ impl SketchModification<'_> {
     fn selection_transform(&self) -> Result<SketchSelectionTransform, DomainError> {
         let base = self.point(0)?;
         Ok(match self.recipe.kind {
-            SketchToolKind::Scale => SketchSelectionTransform::Scale {
-                base,
-                factor: self.recipe.value("primary", self.sheet)?,
-            },
             SketchToolKind::Rotate => SketchSelectionTransform::Rotate {
                 center: base,
                 radians: self.recipe.value("primary", self.sheet)?,

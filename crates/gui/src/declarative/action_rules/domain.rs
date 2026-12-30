@@ -212,6 +212,7 @@ fn is_sketch_input_action(action: &Action) -> bool {
             | Action::OpenPreciseInput
             | Action::ClosePreciseInput
             | Action::EnterPrecisePoint(_)
+            | Action::PreviewPrecisePoint(_)
             | Action::PreciseTriad(_)
             | Action::SetInferenceScope(_)
             | Action::SetDocumentSketchSettings { .. }
