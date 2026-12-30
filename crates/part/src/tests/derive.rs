@@ -144,7 +144,10 @@ fn derive_imports_scales_mirrors_and_reopens_v47() {
     let mut sources = BTreeMap::new();
     let source = DerivedSource {
         document,
-        snapshot: source_history.snapshot().to_part_eval_snapshot(),
+        snapshot: source_history
+            .snapshot()
+            .to_part_eval_snapshot()
+            .into_owned(),
         withheld: Default::default(),
         sources: Default::default(),
     };

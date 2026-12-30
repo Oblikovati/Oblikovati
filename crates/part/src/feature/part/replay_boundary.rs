@@ -11,10 +11,10 @@ impl DocumentSnapshot {
     pub fn part_replay_change(&self, candidate: &Self) -> Option<FeatureReplayRange> {
         let previous = self.effective_work_geometry();
         let current = candidate.effective_work_geometry();
-        let (old_end, end) = (previous.effective_end(), current.effective_end());
+        let end = current.effective_end();
         let mut start = first_feature_mismatch(self, candidate, &previous, &current);
         start = merge_sketch_change(self, candidate, start)?;
-        start = merge_parameter_change(self, candidate, &previous, start, (old_end, end))?;
+        start = merge_parameter_change(self, candidate, start);
         let start = start?;
         let unknown = has_unattributed_prefix(&previous, &current, start);
         Some(FeatureReplayRange {
@@ -67,20 +67,31 @@ fn merge_sketch_change(
 fn merge_parameter_change(
     source: &DocumentSnapshot,
     candidate: &DocumentSnapshot,
-    previous: &crate::feature::FeatureSequence<super::PartFeatureDefinition>,
     start: Option<usize>,
-    bounds: (usize, usize),
-) -> Option<Option<usize>> {
-    let (sp, cp) = (&source.parameters, &candidate.parameters);
-    if sp.same_evaluated_state(cp) {
-        return Some(start);
+) -> Option<usize> {
+    if source
+        .parameters
+        .same_evaluated_state(&candidate.parameters)
+    {
+        return start;
     }
-    if let Some(changed) = sp.changed_evaluated_parameters(cp) {
-        let p = changed_parameter_start(source, candidate, &changed).unwrap_or(0);
-        return Some(Some(start.map_or(p, |i| i.min(p))));
-    }
-    let ok = safe_appended_parameters(source, candidate, previous, start, bounds);
-    Some(if ok { start } else { Some(0) })
+    let changed = different_parameters(source, candidate);
+    let reader = changed.and_then(|ids| changed_parameter_start(source, candidate, &ids));
+    let reader = reader.unwrap_or(0);
+    Some(start.map_or(reader, |known| known.min(reader)))
+}
+
+/// The parameters with another value, or the parameters that are new or absent at the end of the
+/// list. A new feature gets its parameters before it exists, and the part is computed between the
+/// two: each earlier feature was computed again then (#4432).
+fn different_parameters(
+    source: &DocumentSnapshot,
+    candidate: &DocumentSnapshot,
+) -> Option<std::collections::BTreeSet<u64>> {
+    let (old, new) = (&source.parameters, &candidate.parameters);
+    old.changed_evaluated_parameters(new)
+        .or_else(|| old.appended_unchanged_parameters(new))
+        .or_else(|| new.appended_unchanged_parameters(old))
 }
 
 fn has_unattributed_prefix(
@@ -92,25 +103,6 @@ fn has_unattributed_prefix(
         .iter()
         .chain(&current.features()[..start])
         .any(|feature| feature.reads().has_unattributed_reads())
-}
-
-fn safe_appended_parameters(
-    source: &DocumentSnapshot,
-    candidate: &DocumentSnapshot,
-    previous: &crate::feature::FeatureSequence<super::PartFeatureDefinition>,
-    start: Option<usize>,
-    (old_end, end): (usize, usize),
-) -> bool {
-    if start != Some(old_end) || end <= old_end {
-        return false;
-    }
-    let Some(added) = source
-        .parameters
-        .appended_unchanged_parameters(&candidate.parameters)
-    else {
-        return false;
-    };
-    !added.is_empty() && parameter_reader_start(source, previous, &added) == Some(old_end)
 }
 
 fn changed_reader_start(
@@ -150,14 +142,6 @@ fn changed_parameter_start(
     changed: &std::collections::BTreeSet<u64>,
 ) -> Option<usize> {
     changed_reader_start(source, candidate, changed, FeatureReadKey::Parameter)
-}
-
-fn parameter_reader_start(
-    snapshot: &DocumentSnapshot,
-    sequence: &crate::feature::FeatureSequence<super::PartFeatureDefinition>,
-    changed: &std::collections::BTreeSet<u64>,
-) -> Option<usize> {
-    reader_start(snapshot, sequence, changed, FeatureReadKey::Parameter)
 }
 
 fn changed_sketch_start(

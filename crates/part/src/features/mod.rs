@@ -206,6 +206,8 @@ mod part_kinds_tests;
 #[cfg(test)]
 mod pattern_options_tests;
 #[cfg(test)]
+mod repeated_cut_tests;
+#[cfg(test)]
 mod revolve_direction_tests;
 #[cfg(test)]
 mod slot_tests;
