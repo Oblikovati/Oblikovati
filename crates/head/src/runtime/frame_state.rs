@@ -10,10 +10,17 @@ use oblikovati_foundation::{Defect, DocumentId};
 use oblikovati_gui::BrowserFeatureRow;
 use oblikovati_viewport::ViewportEvent;
 
+/// The document, its generation, the clipping planes, and the open sketch: a hidden sketch is in
+/// the scene only during its edit.
+pub(super) type SceneStamp = (
+    (DocumentId, u64, u64),
+    Option<super::edited_sketch::EditedSketch>,
+);
+
 /// Per-frame and transient UI/window state grouped on [`DesktopRuntime`].
 #[derive(Default)]
 pub(super) struct RuntimeFrameState {
-    pub(super) last_scene_stamp: Option<(DocumentId, u64, u64)>,
+    pub(super) last_scene_stamp: Option<SceneStamp>,
     pub(super) scene_dirty: bool,
     /// The section cuts of the last scene that have no cap.
     pub(super) cap_defects: Vec<Defect>,

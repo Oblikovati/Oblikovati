@@ -4,7 +4,8 @@ use super::call_wire;
 use super::model_selection_tests::{Runtime, runtime_over_box};
 use crate::runtime::project_geometry::PROJECT_GEOMETRY;
 use oblikovati_api::wire::{
-    METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_CREATE, METHOD_SKETCH_ENTITIES, METHOD_SKETCH_PROJECT,
+    METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_CREATE, METHOD_SKETCH_EDIT, METHOD_SKETCH_ENTITIES,
+    METHOD_SKETCH_EXIT_EDIT, METHOD_SKETCH_PROJECT, METHOD_SKETCH_SET_PROPERTY,
     METHOD_SKETCH_TRANSFORM,
 };
 use serde_json::json;
@@ -138,4 +139,26 @@ fn projections_follow_a_moved_curve_of_the_source_sketch_and_its_solid() {
         let rise = height(now) - height(was);
         assert!((rise - 1.0).abs() < 1.0e-6, "{was} to {now}");
     }
+}
+
+#[test]
+fn a_hidden_sketch_is_in_the_view_only_during_its_edit() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let curve = json!({"plane": "xy"});
+    call_wire(&mut rt, METHOD_SKETCH_CREATE, curve);
+    let line = json!({"sketchIndex": 1, "kind": "line", "points": [[-3.0, -2.0], [-3.0, 2.0]]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
+    let hide = json!({"sketchIndex": 1, "property": "visible", "value": "false"});
+    call_wire(&mut rt, METHOD_SKETCH_SET_PROPERTY, hide);
+    let strokes = |rt: &mut Runtime| {
+        rt.sync_display_from_workspace().expect("the scene");
+        rt.frame.sketches.model_points().into_iter().count()
+    };
+    let during = strokes(&mut rt);
+    call_wire(&mut rt, METHOD_SKETCH_EXIT_EDIT, json!({"sketchIndex": 1}));
+    let after = strokes(&mut rt);
+    assert!(during > after, "{during} during the edit, {after} after it");
+    call_wire(&mut rt, METHOD_SKETCH_EDIT, json!({"sketchIndex": 1}));
+    assert_eq!(strokes(&mut rt), during);
 }
