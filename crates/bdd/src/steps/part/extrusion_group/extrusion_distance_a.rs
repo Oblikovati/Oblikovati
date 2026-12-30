@@ -3,19 +3,43 @@
 
 use super::extrude_ops::{FIRST, one_solid, reopen};
 use crate::{
+    a11y::A11yNode,
     steps::{
         expect,
         part::{
             panel,
             shared::{
-                assert_widget_visible, cancel_part_panel, click_part_widget, ensure_live_solid_box,
-                open_part_fixture, open_part_panel,
+                assert_widget_visible, cancel_part_panel, ensure_live_solid_box, open_part_fixture,
+                open_part_panel,
             },
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+
+/// Open the menu of Distance A and click one of its rows.
+pub(super) fn choose_in_menu(world: &mut BddWorld, row: &str) {
+    when_open_distance_menu(world);
+    panel::pick_option(world, row);
+}
+
+/// Click a button of the window `title`; the Extrude panel has buttons with the same names.
+fn click_in_window(world: &mut BddWorld, title: &str, button: &str) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let window = nodes
+        .iter()
+        .find(|it| it.role == "dialog" && it.name == title);
+    let bounds = window.and_then(|it| it.bounds);
+    let [x, y, width, height] = bounds.unwrap_or_else(|| panic!("no window {title:?}"));
+    let is_in = |at: &[i16; 2]| (x..x + width).contains(&at[0]) && (y..y + height).contains(&at[1]);
+    let buttons = nodes
+        .iter()
+        .filter(|it| it.role == "button" && it.name == button);
+    let place = buttons.filter_map(A11yNode::center).find(is_in);
+    let place = place.unwrap_or_else(|| panic!("no {button:?} in the window {title:?}"));
+    world.click_at(place).expect("click the button");
+}
 
 #[given("Edit Feature is open for an existing extrusion")]
 fn given_existing_extrusion_editor(world: &mut BddWorld) {
@@ -43,35 +67,37 @@ fn given_eight_millimetre_tolerance_target(world: &mut BddWorld) {
 }
 
 #[when("Tolerance is opened from its dropdown")]
-fn when_open_distance_tolerance(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
-}
-
 #[when("the user opens Tolerance from the Distance A editor menu")]
-fn when_open_distance_tolerance_2(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+fn when_open_distance_tolerance(world: &mut BddWorld) {
+    choose_in_menu(world, "Tolerance");
+    expect::panel_open(world, &["Tolerance"], true);
 }
 
 #[then("Model Value is 8.000 mm and Type is Default")]
 fn then_tolerance_seeds_the_current_model_value(world: &mut BddWorld) {
-    expect::text_shown(world, &["8.000", "Default"]);
+    expect::text_shown(world, &["Model Value: 8.000 mm"]);
+    expect::field_value(world, "Type", "Default");
 }
 
 #[then(
     "Precision, evaluated-size controls, Upper and Lower fields, Hole and Shaft fields are visible"
 )]
 fn then_tolerance_controls_are_visible(world: &mut BddWorld) {
-    expect::text_shown(world, &["Precision", "Upper", "Lower"]);
+    let fields = [
+        "Precision",
+        "Evaluated Size",
+        "Upper",
+        "Lower",
+        "Hole",
+        "Shaft",
+    ];
+    expect::text_shown(world, &fields);
 }
 
 #[when("the Type list is opened")]
-fn when_open_tolerance_types(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
-}
-
 #[when("the user opens the Type choices")]
-fn when_open_tolerance_types_2(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+fn when_open_tolerance_types(world: &mut BddWorld) {
+    panel::press(world, "Type", "list item");
 }
 
 #[then(
@@ -82,13 +108,13 @@ fn then_tolerance_type_is_available(world: &mut BddWorld, label: String) {
 }
 
 #[when("the Type list is dismissed and Cancel is clicked")]
-fn when_cancel_tolerance(world: &mut BddWorld) {
-    cancel_part_panel(world);
-}
-
 #[when("the user cancels Tolerance")]
-fn when_cancel_tolerance_2(world: &mut BddWorld) {
-    cancel_part_panel(world);
+fn when_cancel_tolerance(world: &mut BddWorld) {
+    // A click on the current type closes the list and keeps the type.
+    panel::pick_option(world, "Default");
+    expect::field_value(world, "Type", "Default");
+    click_in_window(world, "Tolerance", "Cancel");
+    expect::panel_open(world, &["Tolerance"], false);
 }
 
 #[then("the extrusion panel remains at Distance A 8 mm")]
@@ -102,8 +128,8 @@ fn then_original_distance_survives_tolerance_cancel_2(world: &mut BddWorld) {
 }
 
 #[when("the user opens the Distance A editor menu")]
-fn when_open_distance_menu(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+pub(super) fn when_open_distance_menu(world: &mut BddWorld) {
+    panel::press(world, "Distance menu", "button");
 }
 
 #[then("it offers Measure, Select Feature Dimension, Parameters, Tolerance and List Parameters")]
@@ -122,12 +148,23 @@ fn then_menu_offers_distance_tools(world: &mut BddWorld) {
 
 #[when("the user chooses List Parameters")]
 fn when_open_parameter_list(world: &mut BddWorld) {
-    click_part_widget(world, "Parameters");
+    panel::pick_option(world, "List Parameters");
 }
 
 #[then("a list of parameters available in the active part appears")]
 fn then_parameters_are_listed(world: &mut BddWorld) {
-    expect::text_shown(world, &["d0"]);
+    let sheet = world.client().expect("wire client").parameters().list();
+    let rows = sheet
+        .expect("parameters.list")
+        .parameters
+        .unwrap_or_default();
+    let lengths = rows.iter().filter(|row| row.value.ends_with(" mm"));
+    let names: Vec<String> = lengths.map(|row| format!("{} =", row.name)).collect();
+    assert!(
+        !names.is_empty(),
+        "the part has no length parameter: {rows:?}"
+    );
+    expect::text_shown(world, &names.iter().map(String::as_str).collect::<Vec<_>>());
 }
 
 #[then("the extrusion edit closes without changing the feature")]
@@ -145,12 +182,12 @@ fn then_accepted_extrusion_stays_unchanged_2(world: &mut BddWorld) {
 
 #[when("the user opens the Distance A editor menu and chooses Select Feature Dimension")]
 fn when_start_dimension_selection(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    choose_in_menu(world, "Select Feature Dimension");
 }
 
 #[then("the status area asks the user to select a feature and then one of its dimensions")]
 fn then_status_prompts_for_dimension(world: &mut BddWorld) {
-    expect::status(world, &["dimension"]);
+    expect::status(world, &["Select a feature", "one of its dimensions"]);
 }
 
 #[when("the user cancels the extrusion edit")]
@@ -160,7 +197,7 @@ fn when_cancel_edit(world: &mut BddWorld) {
 
 #[when("the user opens the Distance A editor menu and chooses Parameters")]
 fn when_open_parameter_panel(world: &mut BddWorld) {
-    click_part_widget(world, "Parameters");
+    choose_in_menu(world, "Parameters");
 }
 
 #[then("a Parameters dialog opens for the active part")]

@@ -19,7 +19,7 @@ fn given_open_two_profile_sketch(world: &mut BddWorld) {
 }
 
 #[given("the user opens Extrude with the rectangular profile selected and a valid preview")]
-fn given_rectangular_draft(world: &mut BddWorld) {
+pub(super) fn given_rectangular_draft(world: &mut BddWorld) {
     panel::open(world, "Create.Extrude", "Extrude");
     panel::make_empty(world, "Profiles");
     click_region(world, 0, 0);
