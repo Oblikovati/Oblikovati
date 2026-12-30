@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Keep named files distinct when they share a document kind and units.
+use super::template_previews::SheetChoice;
 use super::template_sort::{ordered_kinds, sort_templates, template_size};
 use super::{
     GuiCommandState, GuiDocumentTemplate, GuiTemplateKind, TemplateChooser, TemplateFolder,
@@ -71,8 +72,11 @@ impl TemplateChoice {
         }
     }
 
-    pub(super) fn create_action(&self) -> GuiShellAction {
+    pub(super) fn create_action(&self, sheet: SheetChoice) -> GuiShellAction {
         match self {
+            Self::Project(template) if sheet == SheetChoice::Layout => {
+                GuiShellAction::ChooseLayoutComponent(template.clone())
+            }
             Self::BuiltIn(template) => GuiShellAction::CreateDocument(*template),
             Self::Project(template) => GuiShellAction::CreateProjectTemplate(template.clone()),
         }
@@ -105,7 +109,7 @@ impl TemplateChooser {
         if location_changed && self.active_project_location.is_some() {
             self.remembered_project_template = None;
         }
-        self.sheet_accepted = false;
+        self.sheet_choice = Default::default();
         self.create_requested = false;
         self.folder = TemplateFolder::default();
         self.folders_behind.clear();

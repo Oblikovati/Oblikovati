@@ -35,7 +35,7 @@ pub(crate) struct TemplateChooser {
     active_project_location: Option<String>,
     project_template_revision: u64,
     /// A drawing template offers previews, and one must be accepted before it can be created.
-    sheet_accepted: bool,
+    sheet_choice: template_previews::SheetChoice,
     view: TemplateView,
     ungrouped: bool,
     sort: TemplateSort,
@@ -297,7 +297,7 @@ impl TemplateChooser {
     fn select_clicked_tile(&mut self, template: TemplateChoice) {
         if self.selected.as_ref() != Some(&template) {
             self.selected = Some(template);
-            self.sheet_accepted = false;
+            self.sheet_choice = Default::default();
         }
         self.folder_focus = None;
         self.gallery_keyboard = true;
@@ -369,11 +369,11 @@ impl TemplateChooser {
         let Some(selected) = self.selected.as_ref() else {
             return ui.plain_text_wrapped("Select a template.");
         };
-        draw_selected_template_details(ui, state, selected, &mut self.sheet_accepted);
+        draw_selected_template_details(ui, state, selected, &mut self.sheet_choice);
     }
     fn can_create(&self, state: &GuiCommandState) -> bool {
         let accepted = self.selected.as_ref().is_some_and(|template| {
-            template.kind() != GuiTemplateKind::Drawing || self.sheet_accepted
+            template.kind() != GuiTemplateKind::Drawing || self.sheet_choice != Default::default()
         });
         accepted && !state.transaction_open
     }
@@ -407,7 +407,7 @@ impl TemplateChooser {
         let entered = keys_are_ours && ui.is_key_pressed_no_repeat(imgui::Key::Enter);
         let fire = can_create && (pressed || entered || std::mem::take(&mut self.create_requested));
         if fire && let Some(template) = self.selected.as_ref() {
-            actions.push(template.create_action());
+            actions.push(template.create_action(self.sheet_choice));
             ui.close_current_popup();
         }
     }
@@ -463,7 +463,7 @@ fn draw_selected_template_details(
     ui: &Ui,
     state: &GuiCommandState,
     selected: &TemplateChoice,
-    sheet_accepted: &mut bool,
+    sheet_choice: &mut template_previews::SheetChoice,
 ) {
     ui.plain_text_wrapped(selected.title());
     let doc_type = format!("Document type: {}", selected.type_label());
@@ -475,7 +475,7 @@ fn draw_selected_template_details(
     crate::accessibility::record_last_item(ui, role, &units, true);
     template_material::material_detail(ui, state, selected);
     if selected.kind() == GuiTemplateKind::Drawing {
-        template_previews::show(ui, selected, sheet_accepted);
+        template_previews::show(ui, selected, sheet_choice);
     }
 }
 

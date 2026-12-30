@@ -86,9 +86,9 @@ fn a_move_off_a_panel_and_a_wheel_turn_in_one_slow_frame_zoom_the_view() {
 fn a_press_waits_one_frame_only_after_a_move() {
     let place = [40, 50];
     let mut moved = vec![motion(place), button(place, true), button(place, false)];
-    let first = crate::runtime::frame_events::take_frame_events(&mut moved);
+    let first = crate::runtime::frame_events::take_frame_events(&mut moved, false);
     assert_eq!(first, [motion(place)]);
-    let second = crate::runtime::frame_events::take_frame_events(&mut moved);
+    let second = crate::runtime::frame_events::take_frame_events(&mut moved, false);
     assert_eq!(second, [button(place, true), button(place, false)]);
     assert!(moved.is_empty());
 }
@@ -98,9 +98,9 @@ fn a_press_waits_one_frame_only_after_a_move() {
 fn a_release_waits_for_the_last_part_of_a_drag() {
     let (start, end) = ([40, 50], [80, 90]);
     let mut events = vec![button(start, true), motion(end), button(end, false)];
-    let first = crate::runtime::frame_events::take_frame_events(&mut events);
+    let first = crate::runtime::frame_events::take_frame_events(&mut events, false);
     assert_eq!(first, [button(start, true), motion(end)]);
-    let second = crate::runtime::frame_events::take_frame_events(&mut events);
+    let second = crate::runtime::frame_events::take_frame_events(&mut events, false);
     assert_eq!(second, [button(end, false)]);
 }
 
@@ -119,8 +119,60 @@ fn a_second_press_waits_for_its_own_frame() {
         ]
     };
     let mut events = [click(false), click(true)].concat();
-    let first = crate::runtime::frame_events::take_frame_events(&mut events);
+    let first = crate::runtime::frame_events::take_frame_events(&mut events, false);
     assert_eq!(first, click(false));
-    let second = crate::runtime::frame_events::take_frame_events(&mut events);
+    let second = crate::runtime::frame_events::take_frame_events(&mut events, false);
     assert_eq!(second, click(true));
+}
+
+fn key(key: ViewportPhysicalKey) -> ViewportEvent {
+    ViewportEvent::Input(ViewportInput::PhysicalKey {
+        key,
+        layout_key: key,
+        command: None,
+        pressed: true,
+        modifiers: ViewportModifiers::default(),
+    })
+}
+
+#[test]
+fn a_key_waits_for_the_click_before_it_only() {
+    let (place, f8) = ([40, 50], key(ViewportPhysicalKey::F8));
+    let click = [button(place, true), button(place, false)];
+    let mut events = [&[f8][..], &click, &[f8]].concat();
+    let first = crate::runtime::frame_events::take_frame_events(&mut events, false);
+    assert_eq!(first, [f8, click[0], click[1]]);
+    let still_open = crate::runtime::frame_events::take_frame_events(&mut events, true);
+    assert_eq!(still_open, []);
+    let second = crate::runtime::frame_events::take_frame_events(&mut events, false);
+    assert_eq!(second, [f8]);
+}
+
+/// The key ran first, and then the click selected the face again (#4429).
+#[test]
+fn escape_after_a_click_in_one_slow_frame_clears_the_selection() {
+    let _gui = super::lock_gui_runtime();
+    let mut desktop = super::model_selection_tests::runtime_over_box();
+    let face = [720, 450];
+    desktop.push_viewport_event(motion(face));
+    (0..3).for_each(|_| step(&mut desktop));
+    let click = [button(face, true), button(face, false)];
+    for event in click {
+        desktop.push_viewport_event(event);
+    }
+    (0..6).for_each(|_| step(&mut desktop));
+    assert!(
+        !desktop.selected_model_items().is_empty(),
+        "the click selects"
+    );
+    desktop.push_viewport_event(key(ViewportPhysicalKey::Escape));
+    (0..3).for_each(|_| step(&mut desktop));
+    for event in [click[0], click[1], key(ViewportPhysicalKey::Escape)] {
+        desktop.push_viewport_event(event);
+    }
+    (0..8).for_each(|_| step(&mut desktop));
+    assert!(
+        desktop.selected_model_items().is_empty(),
+        "Escape came last"
+    );
 }

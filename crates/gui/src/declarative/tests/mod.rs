@@ -18,6 +18,7 @@ mod component_copies_tests;
 mod component_menu_tests;
 mod component_pattern_tests;
 mod conflict_analysis_tests;
+mod constraint_settings_tests;
 mod coverage_render_tests;
 mod drawing_panels_tests;
 mod drawing_table_rows_tests;

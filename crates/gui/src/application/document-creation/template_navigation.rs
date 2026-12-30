@@ -111,7 +111,7 @@ impl TemplateChooser {
         let next = move_index(index, entries.len(), movement);
         if next != index {
             self.selected = Some(entries[next].clone());
-            self.sheet_accepted = false;
+            self.sheet_choice = Default::default();
         }
         Some(next)
     }

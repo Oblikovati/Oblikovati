@@ -111,6 +111,16 @@ pub(super) fn fit_band(
     Ok(band)
 }
 
+/// The size of the document unit in working units, and its name.
+pub(super) fn bound_unit(seed: Option<&GuiParameterEngineering>) -> (f64, String) {
+    let Some(seed) = seed else {
+        return (1., String::new());
+    };
+    let dimension = seed.nominal.dimension;
+    let scale = seed.units.from_preferred(1., dimension).value;
+    (scale, seed.units.preferred_name(dimension).to_owned())
+}
+
 pub(super) fn model_label(
     seed: &GuiParameterEngineering,
     band: &Tolerance,

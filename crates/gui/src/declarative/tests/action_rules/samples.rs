@@ -151,6 +151,8 @@ fn files() -> Vec<GuiShellAction> {
         GuiShellAction::NewPart,
         GuiShellAction::CreateDocument(Default::default()),
         GuiShellAction::CreateProjectTemplate(project_template()),
+        GuiShellAction::ChooseLayoutComponent(project_template()),
+        GuiShellAction::LayoutComponent(GuiLayoutAnswer::Accept),
         GuiShellAction::OpenProject("/work/shop.opj".into()),
         GuiShellAction::CreateProject(Default::default()),
         GuiShellAction::SaveProject(Default::default()),

@@ -34,6 +34,7 @@ struct WindowEvents {
     mapped: Cell<bool>,
     wheel: Cell<i32>,
     releasing_capture: Cell<bool>,
+    press_clock: crate::press_clock::PressClock,
     surrogate: Cell<Option<u16>>,
 }
 

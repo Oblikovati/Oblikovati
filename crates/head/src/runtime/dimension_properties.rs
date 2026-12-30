@@ -51,9 +51,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(open) = &self.frame.dimension_properties else {
             return;
         };
-        if front == Some(open.document) {
-            self.frame.dimension_properties = self.dimension_values(open.parameter).ok();
+        if front != Some(open.document) {
+            return;
         }
+        // Each API call reads the values again; only the user closes a refusal.
+        let refusal = open.refusal.clone();
+        let values = self.dimension_values(open.parameter).ok();
+        self.frame.dimension_properties =
+            values.map(|values| GuiDimensionProperties { refusal, ..values });
     }
 
     pub(super) fn apply_dimension_properties(&self, commands: &mut GuiCommandState) {
@@ -77,17 +82,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err(cause);
         }
         self.sync_display_from_workspace()?;
-        if change.close {
+        self.show_dimension_change(change.close);
+        Ok(())
+    }
+
+    fn show_dimension_change(&mut self, close: bool) {
+        self.forget_dimension_refusal();
+        if close {
             self.frame.dimension_properties = None;
         }
         self.refresh_dimension_properties();
         self.status_message = CHANGE.into();
-        Ok(())
     }
 
     fn record_dimension_refusal(&mut self, cause: &str) {
         if let Some(open) = &mut self.frame.dimension_properties {
             open.refusal = Some(cause.to_owned());
+        }
+    }
+
+    pub(super) fn forget_dimension_refusal(&mut self) {
+        if let Some(open) = &mut self.frame.dimension_properties {
+            open.refusal = None;
         }
     }
 

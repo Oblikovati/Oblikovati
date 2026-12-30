@@ -24,6 +24,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) camera_dirty: bool,
     pub(super) browser_rows: Vec<BrowserFeatureRow>,
     pub(super) pending_events: Vec<ViewportEvent>,
+    /// The GUI got a pointer button, and it needs more frames to handle it.
+    pub(super) has_open_click: bool,
     pub(super) window_title: String,
     pub(super) window_chrome: oblikovati_gui::GuiWindowChrome,
     pub(super) normal_debug: bool,
@@ -195,6 +197,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) text_session: Option<shell_actions::sheet_tools::text_editor::TextSession>,
     pub(super) sketch_text: shell_actions::sketch_text::SketchTextState,
     pub(super) drawing_prompt: super::drawing_prompts::DrawingPromptState,
+    pub(super) layout_question: Option<super::layout_component::LayoutQuestion>,
     pub(super) projection: document_projection::DocumentProjection,
     pub(super) theme: Option<oblikovati_gui::GuiThemeState>,
     pub(super) theme_revision: Option<u64>,

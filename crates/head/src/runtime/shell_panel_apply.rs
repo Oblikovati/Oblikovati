@@ -43,6 +43,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             K::WindowLayoutDocking => self.apply_window_layout(spec),
             K::AttachPointCloud => self.attach_typed_scan(spec),
             K::SketchOptions => self.apply_sketch_options(spec),
+            K::ConstraintSettings => self.apply_constraint_settings(spec),
             K::ImportBodies => self.import_typed_file(spec),
         }
     }

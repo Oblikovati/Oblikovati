@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use crate::accessible_controls::AccessibleControls;
+use crate::declarative::accessible_values::name_hidden_caption;
 pub(super) fn draw_parameter_row(
     ui: &Ui,
     doc: u64,
@@ -258,6 +259,7 @@ fn toggle_cell(
 ) {
     ui.table_next_column();
     let _disabled = ui.begin_disabled(!editable);
+    let _name = name_hidden_caption(toggle_field_name(field));
     if ui.check_row(toggle_field_label(field), &mut value) {
         let action = GuiParameterAction::Toggle {
             document: doc,
@@ -273,6 +275,14 @@ fn toggle_field_label(field: GuiParameterToggleField) -> &'static str {
         GuiParameterToggleField::Boolean => "##boolean",
         GuiParameterToggleField::Key => "##key",
         GuiParameterToggleField::Export => "##export",
+    }
+}
+/// The column gives the caption, thus the check box shows none.
+fn toggle_field_name(field: GuiParameterToggleField) -> &'static str {
+    match field {
+        GuiParameterToggleField::Boolean => "Equation",
+        GuiParameterToggleField::Key => "Key",
+        GuiParameterToggleField::Export => "Export",
     }
 }
 fn draw_parameter_value(ui: &Ui, row: &GuiParameterRow) {
@@ -379,13 +389,14 @@ fn draw_parameter_tolerance_menu(
     if !editable || matches!(row.detail.units.as_str(), "text" | "boolean") {
         return;
     }
-    if ui.menu_row("Edit Tolerance…") {
-        push_row_op(
-            actions,
-            doc,
-            row.parameter,
-            GuiParameterRowOperation::EditTolerance,
-        );
+    use GuiParameterRowOperation as Op;
+    for (label, operation) in [
+        ("Custom Property Format…", Op::EditPropertyFormat),
+        ("Edit Tolerance…", Op::EditTolerance),
+    ] {
+        if ui.menu_row(label) {
+            push_row_op(actions, doc, row.parameter, operation);
+        }
     }
 }
 

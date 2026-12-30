@@ -15,7 +15,7 @@ fn group_row() -> GuiParameterRow {
 #[test]
 fn group_editor_trims_names_keeps_zero_identity_and_publishes_one_owned_change() {
     let mut editor = ParameterGroupEditor::default();
-    editor.open(7, &group_row());
+    editor.open(7, &group_row()).unwrap();
     editor.name = "  ratios é🙂  ".into();
     let edit = editor.submit().unwrap().unwrap();
     assert_eq!(edit.target.parameter, 0);
@@ -27,7 +27,7 @@ fn group_editor_trims_names_keeps_zero_identity_and_publishes_one_owned_change()
 #[test]
 fn group_failures_keep_names_and_stale_results_cannot_close_a_different_target() {
     let mut editor = ParameterGroupEditor::default();
-    editor.open(7, &group_row());
+    editor.open(7, &group_row()).unwrap();
     editor.name = "ratios".into();
     let failed = editor.submit().unwrap().unwrap();
     assert_eq!(
@@ -39,7 +39,7 @@ fn group_failures_keep_names_and_stale_results_cannot_close_a_different_target()
     );
     assert_eq!(editor.name, "ratios");
     assert!(editor.request.issue.is_some());
-    editor.open(8, &group_row());
+    editor.open(8, &group_row()).unwrap();
     editor.name = "new".into();
     let current = editor.submit().unwrap().unwrap();
     assert!(current.request > failed.request);
@@ -53,7 +53,7 @@ fn group_failures_keep_names_and_stale_results_cannot_close_a_different_target()
 fn group_inputs_and_packet_shapes_are_checked_before_request_admission() {
     let mut editor = ParameterGroupEditor::default();
     assert!(editor.submit().is_err());
-    editor.open(7, &group_row());
+    editor.open(7, &group_row()).unwrap();
     for name in ["  ", "bad\0group"] {
         editor.name = name.into();
         assert!(editor.submit().is_err());
@@ -82,7 +82,7 @@ fn group_editors_retire_targets_for_deleted_parameters_and_closed_documents() {
         document: 7,
         rows: vec![group_row()],
     };
-    editor.open(7, &snapshot.rows[0]);
+    editor.open(7, &snapshot.rows[0]).unwrap();
     editor.synchronize(Some(&snapshot));
     assert!(editor.target.is_some());
     editor.synchronize(Some(&GuiParameterSnapshot {
@@ -94,7 +94,7 @@ fn group_editors_retire_targets_for_deleted_parameters_and_closed_documents() {
         rows: Vec::new(),
     }));
     assert!(editor.target.is_none());
-    editor.open(7, &group_row());
+    editor.open(7, &group_row()).unwrap();
     editor.synchronize(None);
     assert!(editor.target.is_none());
 }
@@ -104,7 +104,7 @@ fn group_enqueue_keeps_local_errors_and_uses_the_common_request_lifecycle() {
     let mut actions = Vec::new();
     editor.enqueue(&mut actions);
     assert!(editor.request.issue.is_some());
-    editor.open(7, &group_row());
+    editor.open(7, &group_row()).unwrap();
     editor.name = "ratios".into();
     editor.enqueue(&mut actions);
     editor.enqueue(&mut actions);
@@ -123,7 +123,7 @@ impl GroupWidgetFixture {
         context.io_mut().delta_time = 1. / 60.;
         context.fonts().build_rgba32_texture();
         let mut editor = ParameterGroupEditor::default();
-        editor.open(7, &group_row());
+        editor.open(7, &group_row()).unwrap();
         Self {
             context,
             editor,
@@ -197,7 +197,7 @@ fn group_document_and_parameter_switches_do_not_reuse_old_active_input() {
         fixture.type_name("old group");
         let mut row = group_row();
         row.parameter = parameter;
-        fixture.editor.open(document, &row);
+        fixture.editor.open(document, &row).unwrap();
         fixture.frame(false, &[crate::GuiInputEvent::Text("leaked".into())]);
         assert!(fixture.editor.name.is_empty());
     }

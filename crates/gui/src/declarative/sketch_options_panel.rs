@@ -60,7 +60,7 @@ const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 8] = [
     ),
 ];
 
-const DOCUMENT_SWITCHES: [Switch<SketchSettings>; 4] = [
+pub(super) const DOCUMENT_SWITCHES: [Switch<SketchSettings>; 4] = [
     (
         "edit_when_created",
         "Edit Dimension When Created",
@@ -90,7 +90,7 @@ const COUNTS: [CountField; 2] = [
     ),
 ];
 
-const OVER_CONSTRAINED: &str = "over_constrained";
+pub(super) const OVER_CONSTRAINED: &str = "over_constrained";
 const OVER_CONSTRAINED_CHOICES: [(&str, OverConstrainedDimensionBehavior); 3] = [
     ("Warn", OVER_CONSTRAINED_PROMPT),
     ("Apply as Driven", OVER_CONSTRAINED_APPLY_DRIVEN),
@@ -255,7 +255,9 @@ fn read_count(settings: &mut SketchSettings, id: &str, text: &str) -> Result<(),
     Ok(())
 }
 
-fn over_constrained_choice(behavior: OverConstrainedDimensionBehavior) -> PanelControlSpec {
+pub(super) fn over_constrained_choice(
+    behavior: OverConstrainedDimensionBehavior,
+) -> PanelControlSpec {
     let mut choices = OVER_CONSTRAINED_CHOICES.iter();
     let selected = choices.find(|(_, choice)| *choice == behavior);
     let labels = OVER_CONSTRAINED_CHOICES.iter();
@@ -268,7 +270,9 @@ fn over_constrained_choice(behavior: OverConstrainedDimensionBehavior) -> PanelC
     }
 }
 
-fn over_constrained_behavior(label: &str) -> Result<OverConstrainedDimensionBehavior, String> {
+pub(super) fn over_constrained_behavior(
+    label: &str,
+) -> Result<OverConstrainedDimensionBehavior, String> {
     let mut choices = OVER_CONSTRAINED_CHOICES.iter();
     let chosen = choices.find(|(choice, _)| *choice == label);
     chosen.map(|(_, behavior)| *behavior).ok_or_else(|| {

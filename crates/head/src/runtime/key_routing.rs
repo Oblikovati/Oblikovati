@@ -20,6 +20,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         modifiers: ViewportModifiers,
         pressed: bool,
     ) -> bool {
+        // The window closes itself, thus the key goes to it and not to the active tool.
+        if key == ViewportPhysicalKey::Escape && self.shell.parameters_take_escape() {
+            if pressed {
+                self.end_parameter_lookup();
+            }
+            return false;
+        }
+        self.route_key_to_command(key, modifiers, pressed)
+    }
+
+    fn route_key_to_command(
+        &mut self,
+        key: ViewportPhysicalKey,
+        modifiers: ViewportModifiers,
+        pressed: bool,
+    ) -> bool {
         if self.intercept_physical_key(key, pressed) {
             return true;
         }

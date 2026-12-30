@@ -34,6 +34,7 @@ pub(super) struct WindowEvents {
     queue: RefCell<VecDeque<ViewportEvent>>,
     mapped: Cell<bool>,
     scroll: RefCell<crate::macos_input::ScrollAccumulator>,
+    press_clock: crate::press_clock::PressClock,
 }
 
 impl WindowEvents {

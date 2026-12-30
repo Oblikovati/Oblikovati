@@ -70,6 +70,21 @@ fn load_from_path_rejects_stored_suppress_for_session_with_expected_shape() {
     assert!(err.contains("expected a durable frequency"), "{err}");
 }
 
+/// A file of an earlier version does not have the later prompts.
+#[test]
+fn a_file_without_the_later_prompts_opens_with_their_defaults() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("options.yaml");
+    std::fs::write(
+        &path,
+        "prompts:\n  exit_environment: suppress_permanently\n",
+    )
+    .unwrap();
+    let read = load_from_path(&path).expect("an old file");
+    assert_eq!(read.exit_environment, DF::SuppressPermanently);
+    assert_eq!(read.frequency(DK::UpdateCenterOfGravity), DF::AlwaysShow);
+}
+
 #[test]
 fn sketch_move_hit_tests_transitions_base_and_preserves_once_on_cancel() {
     let _guard = lock_gui_runtime();

@@ -62,6 +62,13 @@ pub fn physical_to_logical_size(extent: [u32; 2], backing_scale: f64) -> Result<
     ])
 }
 
+/// Convert an `NSEvent` timestamp, in seconds since the start of the system, to milliseconds.
+/// The value starts again at zero after 49 days, as the time of an X11 or Win32 event does.
+/// Example: `macos_event_milliseconds(1.25)` returns `1250`.
+pub fn macos_event_milliseconds(seconds: f64) -> u32 {
+    (seconds * 1000.0) as u64 as u32
+}
+
 /// Accumulates fractional macOS mouse wheel and trackpad scroll deltas into integer notches.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ScrollAccumulator {
@@ -278,6 +285,13 @@ fn clamp_i32(value: f64) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_time_of_an_event_is_in_milliseconds_and_starts_again() {
+        assert_eq!(macos_event_milliseconds(1.25), 1250);
+        let round = (f64::from(u32::MAX) + 1.0) / 1000.0;
+        assert_eq!(macos_event_milliseconds(round + 0.06), 60);
+    }
 
     #[test]
     fn modifier_flags_map_command_to_super_and_option_to_alt() {

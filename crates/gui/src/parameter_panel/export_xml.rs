@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Parameters Export to XML and Options modals.
+use super::row_filter::RowSearch;
 use crate::accessible_controls::AccessibleControls;
 use crate::{GuiAccessibleRole, accessibility::record_last_item};
-use crate::{GuiParameterAction, GuiParameterDrafts, GuiParameterRow, GuiParameterSnapshot};
+use crate::{GuiParameterAction, GuiParameterDrafts, GuiParameterSnapshot};
 use imgui::{Key, TableColumnFlags, TableColumnSetup, TableFlags, TableRowFlags, Ui};
 
 const EXPORT_TITLE: &str = "Export Parameters to XML";
@@ -128,7 +129,7 @@ pub(super) fn draw_parameter_section(
     ui: &Ui,
     (title, section_kind): (&str, &str),
     snapshot: &GuiParameterSnapshot,
-    filter: &str,
+    search: &RowSearch,
     drafts: &mut GuiParameterDrafts,
     actions: &mut Vec<GuiParameterAction>,
 ) {
@@ -137,7 +138,7 @@ pub(super) fn draw_parameter_section(
     let rows: Vec<_> = snapshot
         .rows
         .iter()
-        .filter(|r| row_in_section(r, section_kind, filter))
+        .filter(|r| search.admits(r, section_kind))
         .collect();
     if rows.is_empty() {
         return ui.plain_text("(none)");
@@ -152,7 +153,7 @@ fn draw_parameter_table(
     drafts: &mut GuiParameterDrafts,
     actions: &mut Vec<GuiParameterAction>,
 ) {
-    let height = ui.frame_height_with_spacing() * (rows.len().min(4) + 1) as f32;
+    let height = super::table_height::fitting(ui, rows);
     let flags =
         TableFlags::BORDERS | TableFlags::ROW_BG | TableFlags::SCROLL_Y | TableFlags::RESIZABLE;
     let table = crate::widget_abi::begin_table_with_sizing(ui, title, 10, flags, [0., height], 0.);
@@ -188,17 +189,4 @@ fn draw_headers(ui: &Ui) {
             record_last_item(ui, GuiAccessibleRole::StaticText, column, true);
         }
     }
-}
-
-fn row_in_section(row: &GuiParameterRow, section_kind: &str, filter: &str) -> bool {
-    let info = &row.detail.parameter_info;
-    let in_section = match section_kind {
-        "user" => info.kind == "user",
-        "reference" => info.kind == "reference",
-        _ => info.kind != "user" && info.kind != "reference",
-    };
-    in_section
-        && [&info.name, &info.expression, &row.detail.comment]
-            .iter()
-            .any(|text| text.to_lowercase().contains(filter))
 }

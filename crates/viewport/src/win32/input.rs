@@ -64,6 +64,7 @@ fn button(
     position: [i32; 2],
 ) -> LRESULT {
     let (button, pressed) = decode_mouse_button(msg);
+    push_press_time(events, button, pressed);
     events.push(ViewportEvent::Input(ViewportInput::Button {
         button,
         pressed,
@@ -72,6 +73,14 @@ fn button(
     }));
     update_mouse_capture(events, hwnd, pressed, wparam);
     0
+}
+
+fn push_press_time(events: &WindowEvents, button: ViewportButton, pressed: bool) {
+    // SAFETY: the call has no parameters. It reads the time of the message that this thread got.
+    let time_ms = unsafe { GetMessageTime() } as u32;
+    if let Some(repeated) = events.press_clock.before_button(button, pressed, time_ms) {
+        events.push(ViewportEvent::Input(repeated));
+    }
 }
 
 fn decode_mouse_button(msg: u32) -> (ViewportButton, bool) {

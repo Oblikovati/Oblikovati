@@ -7,7 +7,7 @@ use oblikovati_api::wire::{
     ListSketchesResult, METHOD_ANALYSIS_MASS_PROPERTIES, METHOD_SKETCH_LIST, MassPropertiesArgs,
     MassPropertiesResult,
 };
-use oblikovati_foundation::DocumentId;
+use oblikovati_foundation::{ApplicationPrompt, DocumentId};
 use oblikovati_workspace::DocumentFiles;
 
 /// The center of gravity of a document, with the revision of the model that it belongs to.
@@ -26,7 +26,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match command {
             "Tools.CommandBar" | "View.CommandWindow" => self.toggle_command_window(),
             "View.Analysis" => self.toggle_analysis_visibility()?,
-            "View.CenterOfGravity" => self.toggle_center_of_gravity(),
+            "View.CenterOfGravity" => self.toggle_center_of_gravity()?,
             "View.CenterOfGravity.Confirm" => self.confirm_center_of_gravity_update()?,
             "View.ConstructionSurfaces" => {
                 self.status_message = "Construction Surfaces visibility toggled".into();
@@ -51,21 +51,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = format!("Command Window is {}", shown_text(open));
     }
 
-    fn toggle_center_of_gravity(&mut self) {
+    fn toggle_center_of_gravity(&mut self) -> Result<(), String> {
         if self.frame.cog_visible {
             self.frame.cog_visible = false;
             self.status_message = "Center of Gravity is hidden".into();
         } else if !self.center_of_gravity_is_current() {
-            self.frame.sheet_notice = Some(oblikovati_gui::GuiSheetNotice {
-                title: "Center of Gravity",
-                text: "The center of gravity is out of date. Update now?".into(),
-                answer: "OK",
-            });
-            self.status_message = "Update Center of Gravity?".into();
+            return self.ask_center_of_gravity_update();
         } else {
             self.frame.cog_visible = true;
             self.status_message = "Center of Gravity is visible".into();
         }
+        Ok(())
+    }
+
+    fn ask_center_of_gravity_update(&mut self) -> Result<(), String> {
+        if self.should_suppress_prompt(ApplicationPrompt::UpdateCenterOfGravity) {
+            return self.confirm_center_of_gravity_update();
+        }
+        self.frame.sheet_notice = Some(oblikovati_gui::GuiSheetNotice {
+            title: "Center of Gravity",
+            text: "The center of gravity is out of date. Update now?".into(),
+            answer: "OK",
+        });
+        self.status_message = "Update Center of Gravity?".into();
+        Ok(())
     }
 
     fn confirm_center_of_gravity_update(&mut self) -> Result<(), String> {
