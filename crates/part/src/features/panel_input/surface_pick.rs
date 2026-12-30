@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The selections of the surface tools: surfaces, curves, and points in space.
-use super::{PanelInput, PickedSketch};
+use super::{PanelInput, PickedSketch, datum_link::is_geometry};
 use crate::{
     feature::{surfacing_feature::sketch2d_curves, work_geometry::WorkPointReference},
     features::wire_helpers::{dto::resolve_body_selector, point_ref},
     kernel::body_queries::hex_key,
     sketch::{SketchEntityId, SketchPlane},
 };
+use oblikovati_command_core::GeometryKind;
 use oblikovati_foundation::DomainError;
 use serde_json::{Value, json};
 
@@ -108,21 +109,23 @@ impl PanelInput<'_> {
 
     pub(super) fn point(&self, id: &str, item: &str) -> Result<[f64; 3], DomainError> {
         if item.contains(',') {
-            let numbers: Result<Vec<f64>, _> =
-                item.split(',').map(|text| text.trim().parse()).collect();
-            let point = numbers
-                .ok()
-                .and_then(|numbers| <[f64; 3]>::try_from(numbers).ok());
-            let is_finite = |point: &[f64; 3]| point.iter().all(|value| value.is_finite());
-            return point
-                .filter(is_finite)
-                .ok_or_else(|| self.refuse(id, "x,y,z in cm"));
+            return point_of_text(item).ok_or_else(|| self.refuse(id, "x,y,z in cm"));
+        }
+        if is_geometry(item, GeometryKind::Vertex) {
+            return self.vertex_place(id, item);
         }
         match point_ref(item).map_err(|cause| self.refuse(id, cause))? {
             WorkPointReference::Origin => Ok([0.0; 3]),
             WorkPointReference::Feature(point) => self.part.datum_point(point),
         }
     }
+}
+
+/// The point of a text such as `1,0,2.5`, in centimeters.
+pub(crate) fn point_of_text(text: &str) -> Option<[f64; 3]> {
+    let numbers = text.split(',').map(|text| text.trim().parse::<f64>().ok());
+    let point = <[f64; 3]>::try_from(numbers.collect::<Option<Vec<_>>>()?).ok()?;
+    point.iter().all(|value| value.is_finite()).then_some(point)
 }
 
 /// The text of a point that [`PanelInput::points`] reads.

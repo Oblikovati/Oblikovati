@@ -25,7 +25,7 @@ mod surface_pick;
 pub(crate) use datum_link::VertexOrPoint;
 pub(crate) use pick::{PickedAxis, PickedSketch, SketchPick, TargetPick, along};
 pub(crate) use selected_item::{SelectedItem, selected_item};
-pub(crate) use surface_pick::point_text;
+pub(crate) use surface_pick::{point_of_text, point_text};
 
 /// One API request that a panel makes.
 #[derive(Debug, PartialEq)]

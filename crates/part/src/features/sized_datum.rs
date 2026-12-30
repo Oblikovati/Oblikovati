@@ -38,9 +38,7 @@ pub(super) fn create_from_panel(
     match method {
         METHOD_WORK_PLANES_CREATE => work_plane::wire::create_from_json(doc, eval, body, links),
         METHOD_WORK_POINTS_CREATE if is_text("at") => {
-            let point = with_sizes(doc, &json!({ "at": body["at"] }), links, |doc, sizes| {
-                lengths(doc, &sizes["at"]).map(PartFeatureDefinition::Point)
-            })?;
+            let point = point_definition(doc, body, links)?;
             encode_json(&work_point::wire::place(doc, eval, point)?)
         }
         METHOD_WORK_AXES_CREATE if is_text("origin") => {
@@ -49,6 +47,12 @@ pub(super) fn create_from_panel(
         }
         _ => PartFeatureSlice::dispatch_wire(doc, eval, method, &body.to_string()),
     }
+}
+
+fn point_definition(doc: &mut PartDocument, body: &Value, links: SizeLinks) -> Definition {
+    with_sizes(doc, &json!({ "at": body["at"] }), links, |doc, sizes| {
+        lengths(doc, &sizes["at"]).map(PartFeatureDefinition::Point)
+    })
 }
 
 fn axis_definition(doc: &mut PartDocument, body: &Value, links: SizeLinks) -> Definition {

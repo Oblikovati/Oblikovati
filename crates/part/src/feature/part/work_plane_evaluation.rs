@@ -11,6 +11,7 @@ use crate::{
     document_sketch::SketchFrameTopologyOrigin,
     feature::{
         FeatureId,
+        ucs::UcsDefinition,
         work_axis::{WorkAxisConstruction, WorkAxisLine},
         work_geometry::{WorkGeometryError, WorkGeometryEvaluation},
         work_plane::{
@@ -70,6 +71,19 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         let point = definition.evaluate(&snapshot.parameters, &resolver);
         let point = point.map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))?;
         self.datums.insert_evaluated_point(id, point);
+        Ok(())
+    }
+
+    pub(super) fn evaluate_ucs(
+        &mut self,
+        snapshot: &DocumentSnapshot,
+        backend: &PartKernelEvaluator<'_>,
+        id: FeatureId,
+        definition: &UcsDefinition,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        let frame = definition.evaluate(&self.work_geometry_resolver(snapshot, backend));
+        let frame = frame.map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))?;
+        self.datums.insert_evaluated_ucs(id, frame);
         Ok(())
     }
 
