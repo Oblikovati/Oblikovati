@@ -231,6 +231,20 @@ impl<D: Document> EditHistory<D> {
         !self.redo_stack.is_empty()
     }
 
+    /// Drop the undone transactions, because the user started different work after the undo.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{Document, EditHistory};
+    /// fn start_other_work<D: Document>(history: &mut EditHistory<D>) {
+    ///     history.forget_redo();
+    ///     assert!(!history.can_redo());
+    /// }
+    /// ```
+    pub fn forget_redo(&mut self) {
+        self.redo_stack.clear();
+    }
+
     /// Begin a mutable edit transaction; nested transactions are refused explicitly.
     pub fn begin_transaction(&mut self) -> Result<&mut D, DomainError> {
         if self.pending_before.is_some() {

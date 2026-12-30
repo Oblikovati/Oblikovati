@@ -118,3 +118,22 @@ fn edit_history_supports_transactions_undo_redo_checkpoints_and_monotonic_ids() 
     assert_eq!(history.current().feature_count, 0);
     assert_eq!(history.current().base().reservations().high_water(), 2);
 }
+
+/// A cancelled inspection after an undo leaves no redo (pattern-circular-08).
+#[test]
+fn a_forgotten_redo_keeps_the_document_and_its_undo_steps() {
+    let base = DocumentBase::new(DocumentId::new(1).unwrap(), "Bracket");
+    let first = TestPartDoc {
+        base,
+        feature_count: 0,
+    };
+    let mut history = EditHistory::new(first, 4);
+    for count in [1, 2] {
+        history.begin_transaction().unwrap().feature_count = count;
+        history.commit().unwrap();
+    }
+    history.undo().unwrap();
+    history.forget_redo();
+    assert!(!history.can_redo() && history.can_undo());
+    assert_eq!(history.current().feature_count, 1);
+}
