@@ -247,7 +247,7 @@ fn allocates_distinct_report_dirs_switches_to_oblikovati_bdd_and_drives_composit
         (3, "sketch3d_scenarios_"),
     ] {
         assert!(calls[idx].windows(2).any(|w| w == ["-p", "oblikovati-bdd"]));
-        assert!(calls[idx].contains(&"--tests".into()));
+        assert!(calls[idx].windows(2).any(|w| w == ["--test", "bdd_suite"]));
         assert!(calls[idx].contains(&expected_test.into()));
         assert!(calls[idx].contains(&"--test-threads=1".into()));
     }

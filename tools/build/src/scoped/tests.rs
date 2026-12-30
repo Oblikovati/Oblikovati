@@ -377,6 +377,22 @@ fn fallback_without_nextest_runs_the_integration_tests_in_parallel() {
     );
 }
 
+/// All targets of the step crate are 20 programs, and one of them is enough here (#4429).
+#[test]
+fn one_test_program_is_built_without_the_other_targets() {
+    let runner = make_fixture(true, &[]);
+    let arguments = ["-p", "oblikovati-sketch", "--test", "wire_tests"];
+    run(runner.tree.root(), &runner, "test", &arguments).unwrap();
+    let calls = runner.calls.borrow();
+    let builds: Vec<_> = calls
+        .iter()
+        .filter(|call| call.contains(&"--locked".into()) && !call.contains(&"metadata".into()))
+        .collect();
+    assert_eq!(builds.len(), 1, "{builds:?}");
+    assert!(builds[0].windows(2).any(|w| w == ["--test", "wire_tests"]));
+    assert!(!builds[0].contains(&"--all-targets".into()), "{builds:?}");
+}
+
 /// A display test must not open windows on the desktop of the user (#4406).
 #[test]
 fn display_tests_get_a_private_display_unless_the_developer_gives_the_desktop() {

@@ -35,4 +35,6 @@ fn rejects_conflicting_missing_and_invalid_flags() {
     assert!(parse("check", &["--fix"]).is_err());
     assert!(parse("test", &["-p", "a", "--unit", "--doc"]).is_err());
     assert!(parse("test", &["-p"]).is_err());
+    assert!(parse("test", &["-p", "a", "--test", "b", "--unit"]).is_err());
+    assert!(parse("lint", &["-p", "a", "--test", "b"]).is_err());
 }

@@ -5,7 +5,7 @@ use super::{
     application::build_application,
     args::{BddArea, CaptureOptions, Compositor, RunOptions, StepsOptions},
     compositor::{CompositorRun, run_under_compositor},
-    jobs::{QueueContext, SystemJobs, run_queue},
+    jobs::{QueueContext, SystemJobs, TEST_BINARY, run_queue},
     ledger::python_bin,
     live_results::LiveResults,
     machine_slots::slot_variables,
@@ -309,22 +309,16 @@ fn nextest_single_args(pkg: &str, test: &str) -> Vec<String> {
 }
 
 fn cargo_test_args(pkg: &str, test_name: &str) -> Vec<String> {
-    let target_flag = if pkg == "oblikovati-bdd" {
-        "--tests"
+    // `--tests` compiled the step crate two times and linked 20 programs to run one test (#4429).
+    let target: &[&str] = if pkg == "oblikovati-bdd" {
+        &["--test", TEST_BINARY]
     } else {
-        "--lib"
+        &["--lib"]
     };
-    vec![
-        "test".into(),
-        "--locked".into(),
-        "-p".into(),
-        pkg.to_owned(),
-        target_flag.into(),
-        test_name.to_owned(),
-        "--".into(),
-        "--nocapture".into(),
-        "--test-threads=1".into(),
-    ]
+    let start = ["test", "--locked", "-p", pkg];
+    let end = [test_name, "--", "--nocapture", "--test-threads=1"];
+    let parts = start.iter().chain(target).chain(&end);
+    parts.map(|part| (*part).to_owned()).collect()
 }
 
 fn build_steps_env(reports: &Path, opts: &StepsOptions) -> Vec<(String, String)> {
