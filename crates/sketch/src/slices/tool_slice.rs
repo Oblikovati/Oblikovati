@@ -238,6 +238,7 @@ impl SketchToolSlice {
             parameters,
             ids,
             inference: inference_of(session)?,
+            fillet_anchor: session.and_then(|(session, sketch)| session.fillet_anchor(sketch)),
         };
         let edit = edit_sketch(&recipe, &mut context)?;
         let entities = edit.entities.into_iter().map(|id| id.0).collect();

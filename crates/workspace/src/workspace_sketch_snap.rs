@@ -57,7 +57,7 @@ impl<F: DocumentFiles> Workspace<F> {
         if id == SPLINE_INSERT_TOOL {
             return EntityOrder::Spline;
         }
-        let draws = tool_of(id).is_some_and(|tool| tool.draws_geometry());
+        let draws = tool_of(id).is_some_and(|slice| slice.takes_positions(&tool.commit_values()));
         if draws || constraint_of(id).is_some_and(|relation| relation.relates_points()) {
             EntityOrder::PointsFirst
         } else {

@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What the user gave to one 2D sketch tool: picks and typed values, before evaluation.
 
-use super::{
-    SketchToolKind,
-    tool_direction::typed_end,
-    tool_fields::{fields_for, remembered_fillet_radius},
-};
+use super::{SketchToolKind, tool_direction::typed_end, tool_fields::fields_for};
 use crate::sketch::{Sketch2D, SketchEntityId};
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Dimension, DomainError};
@@ -463,16 +459,10 @@ pub(super) fn typed_parts(raw: &str) -> (&str, [Option<&str>; 2]) {
 }
 
 fn default_tool_fields(kind: SketchToolKind) -> BTreeMap<String, String> {
-    let mut fields: BTreeMap<String, String> = fields_for(kind)
-        .iter()
-        .map(|field| (field.id.into(), field.default.into()))
-        .collect();
-    if kind == SketchToolKind::Fillet
-        && let Some(radius) = remembered_fillet_radius()
-    {
-        fields.insert("primary".into(), radius);
-    }
+    let fields = fields_for(kind).iter();
     fields
+        .map(|field| (field.id.into(), field.default.into()))
+        .collect()
 }
 
 fn evaluate(

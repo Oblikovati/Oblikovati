@@ -44,7 +44,9 @@ impl<F: DocumentFiles> Workspace<F> {
         self.show_body_name(tool.as_mut());
         let spec = tool.panel_spec();
         let _ = self.state.repl.install_tool(tool);
-        Ok(spec)
+        self.follow_tool_start();
+        let shown = self.state.repl.active_tool().map(|tool| tool.panel_spec());
+        Ok(shown.unwrap_or(spec))
     }
 
     /// Apply one Property Panel field edit to the single active tool owned by `CommandRepl`.
@@ -74,15 +76,36 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn submit_command_line(&mut self, line: &str) -> CommandLineResult {
         let starts = self.state.repl.active_tool().is_none();
-        if !starts || self.selected_sketch_entities().is_empty() {
-            return self.submit_words(line);
-        }
         let line = line.trim();
         let (word, input) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
-        let mut reply = self.submit_words(word);
+        let has_picks = !self.selected_sketch_entities().is_empty();
+        if !starts {
+            return self.submit_words(line);
+        }
+        if !has_picks && !self.starts_fillet(word) {
+            return self.start_with_words(line);
+        }
+        let reply = self.start_with_words(word);
         if !reply.error.is_empty() {
             return reply;
         }
+        self.use_picks_and_words(reply, input)
+    }
+
+    fn start_with_words(&mut self, line: &str) -> CommandLineResult {
+        let reply = self.submit_words(line);
+        if reply.error.is_empty() {
+            self.follow_tool_start();
+        }
+        reply
+    }
+
+    /// Give the selection and then the other words of the line to the tool that started.
+    fn use_picks_and_words(
+        &mut self,
+        mut reply: CommandLineResult,
+        input: &str,
+    ) -> CommandLineResult {
         if let Some(picked) = self.pick_selection_with_sketch_tool() {
             reply = followed_by(reply, picked);
         }

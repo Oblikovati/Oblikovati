@@ -59,6 +59,7 @@ mod dimension_placement;
 mod dimension_preview;
 mod dimension_rows;
 mod dimension_settings;
+mod outside_relations;
 pub use dimension_placement::SketchDimensionPlacement;
 pub use dimension_settings::{SketchDimensionLimitRecipe, SketchDimensionLimits};
 mod axis_collinear;

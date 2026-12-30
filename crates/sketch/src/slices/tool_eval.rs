@@ -25,6 +25,8 @@ pub struct SketchEvalContext<'a> {
     pub ids: &'a mut RecipeIdAllocator,
     /// The relations that lines drawn with the mouse get; `None` gives no relations.
     pub(crate) inference: Option<LineInference>,
+    /// The arc that the next fillet of the same radius becomes equal to.
+    pub(crate) fillet_anchor: Option<super::fillet_memory::FilletAnchor>,
 }
 
 /// Output produced by evaluating one sketch tool or constraint vertical slice on [`Sketch2D`].
@@ -84,6 +86,7 @@ fn apply_modification(
         points,
         entities: recipe.resolve_entities(ctx.parameters)?,
         sheet: ctx.parameters,
+        fillet_anchor: ctx.fillet_anchor,
         sketch: ctx.sketch,
         ids: ctx.ids,
     }

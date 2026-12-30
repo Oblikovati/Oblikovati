@@ -7,6 +7,7 @@ use super::{
     tool_fields::fields_for,
     tool_recipe::SketchToolRecipe,
     tool_steps::{check_pick, shown_sizes},
+    transform_stage::selection_ended,
 };
 use crate::sketch::Sketch2D;
 use oblikovati_command_core::{PanelValue, SketchPickCheck, ToolPick};
@@ -42,6 +43,42 @@ impl SketchToolSlice {
         let before = SketchToolRecipe::from_values(self.kind(), values);
         let after = recipe_after(self.kind(), values, pick);
         check_pick(&before, &after, sketch, parameters)
+    }
+
+    /// True when the next click is a position, thus a sketch point is better than a curve.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{SketchToolKind, SketchToolSlice};
+    /// let takes = |kind| SketchToolSlice::new(kind).takes_positions(&Default::default());
+    /// assert!(takes(SketchToolKind::Line) && !takes(SketchToolKind::Rotate));
+    /// ```
+    pub fn takes_positions(&self, values: &BTreeMap<String, PanelValue>) -> bool {
+        let recipe = SketchToolRecipe::from_values(self.kind(), values);
+        self.draws_geometry() || selection_ended(&recipe)
+    }
+
+    /// The places of the picks of the tool, in centimeters. A refused pick gives no places.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelValue;
+    /// use oblikovati_sketch::{Sketch2D, SketchToolKind, SketchToolSlice};
+    /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
+    /// let values = [("points".to_owned(), PanelValue::Selection(vec!["1 cm,2 cm".into()]))].into();
+    /// let copy = SketchToolSlice::new(SketchToolKind::Copy);
+    /// assert_eq!(copy.picked_places(&values, &Sketch2D::default(), &sheet), [[1.0, 2.0]]);
+    /// ```
+    pub fn picked_places(
+        &self,
+        values: &BTreeMap<String, PanelValue>,
+        sketch: &Sketch2D,
+        parameters: &ParameterSheet,
+    ) -> Vec<[f64; 2]> {
+        let recipe = SketchToolRecipe::from_values(self.kind(), values);
+        let points = recipe.resolve_points(sketch, parameters);
+        let points = points.unwrap_or_default().into_iter();
+        points.map(|point| point.at).collect()
     }
 
     /// The unit that a number without a unit has in the length or angle `field`; `None` for a

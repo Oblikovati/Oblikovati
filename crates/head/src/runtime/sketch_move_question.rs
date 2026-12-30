@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The question of Move after the base point, its selection, and its settings (#4430).
+
+use super::DesktopRuntime;
+use oblikovati_api::{
+    types::{
+        SKETCH_MOVE_DIMENSION_ALWAYS, SKETCH_MOVE_DIMENSION_IF_NO_EQUATION,
+        SKETCH_MOVE_DIMENSION_NEVER, SKETCH_MOVE_DIMENSION_PROMPT, SKETCH_MOVE_GEOMETRIC_ALWAYS,
+        SKETCH_MOVE_GEOMETRIC_NEVER, SKETCH_MOVE_GEOMETRIC_PROMPT, SketchMoveDimensionPolicy,
+        SketchMoveGeometricPolicy,
+    },
+    wire::PlanSketchMoveResult,
+};
+use oblikovati_foundation::{ApplicationPrompt, Dimension};
+use oblikovati_gui::{
+    GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage, GuiSketchMoveStatus,
+};
+use oblikovati_workspace::DocumentFiles;
+
+/// The two directions of the sketch, in centimeters. The end point is not known when Move asks,
+/// thus a relation that stops one of them can stop the move.
+const TRIAL_MOVES: [[f64; 2]; 2] = [[0.1, 0.0], [0.0, 0.1]];
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Show the question that the selected geometry needs. False when Move can continue.
+    pub(super) fn ask_before_move(&mut self) -> bool {
+        match self.move_question() {
+            Some(GuiSketchMoveStage::ConfirmConstraintRemoval) => {
+                self.request_sketch_move_constraint_removal();
+                !self.frame.sketch_move_approved_geom
+            }
+            Some(stage) => {
+                if let Some(status) = self.frame.sketch_move.as_mut() {
+                    status.stage = stage;
+                }
+                self.status_message = self.resting_status();
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// A dimension keeps its relation and only gets a new value, thus its question comes first.
+    fn move_question(&mut self) -> Option<GuiSketchMoveStage> {
+        // A copy leaves the picked geometry and its relations as they are.
+        if self.moves_a_copy() {
+            return None;
+        }
+        let plans: Vec<_> = TRIAL_MOVES
+            .into_iter()
+            .filter_map(|by| self.trial_move(by))
+            .collect();
+        if plans.iter().any(relaxes_dimension) {
+            return Some(GuiSketchMoveStage::ConfirmDimRelax);
+        }
+        let asks = plans.iter().any(removes_relation);
+        asks.then_some(GuiSketchMoveStage::ConfirmConstraintRemoval)
+    }
+
+    fn trial_move(&mut self, by: [f64; 2]) -> Option<PlanSketchMoveResult> {
+        let sketch = self.active_sketch_index()?;
+        let entities = self.frame.sketch_move_picked.clone();
+        self.plan_sketch_move(sketch, entities, by).ok()
+    }
+
+    /// The user sees the items of Move in the color of the selection.
+    pub(super) fn show_move_selection(&mut self) {
+        self.workspace.clear_selection();
+        for entity in &self.frame.sketch_move_picked {
+            self.workspace.select_sketch_entity(*entity, true);
+        }
+        self.frame.scene_dirty = true;
+    }
+
+    /// End the Move session. The next one starts with the same settings.
+    pub(super) fn finish_sketch_move_session(&mut self) {
+        let Some(status) = self.frame.sketch_move.take() else {
+            return;
+        };
+        self.frame.sketch_move_settings = Some(first_stage(status));
+        self.clear_move_picks();
+        self.frame
+            .shown_once_prompts
+            .remove(&ApplicationPrompt::RemoveSketchConstraintsOnMove);
+        self.status_message = self.resting_status();
+    }
+
+    pub(super) fn clear_move_picks(&mut self) {
+        self.frame.sketch_move_picked.clear();
+        self.frame.sketch_move_base = None;
+        self.frame.sketch_move_approved_geom = false;
+        self.show_move_selection();
+    }
+
+    /// A typed place of Precise Input, in the length unit of the document.
+    pub(super) fn give_typed_place_to_move(&mut self, place: [f64; 2]) -> Result<(), String> {
+        let stage = self.frame.sketch_move.map(|status| status.stage);
+        if !matches!(
+            stage,
+            Some(GuiSketchMoveStage::Base | GuiSketchMoveStage::Target)
+        ) {
+            return Err(format!(
+                "Precise Input {place:?}: expected Move to wait for a point; select the geometry first"
+            ));
+        }
+        let units = self.sketch_units()?;
+        let place = place.map(|at| units.from_preferred(at, Dimension::Length).value);
+        self.note_sketch_move_pick(place, 0.0);
+        Ok(())
+    }
+
+    /// The sketch point that the user clicked, or the place of the click.
+    pub(super) fn snapped_to_point(&self, place: [f64; 2], radius: f64) -> [f64; 2] {
+        let near = self.workspace.sketch_point_near(place, radius);
+        near.unwrap_or(place)
+    }
+
+    pub(super) fn move_status_or_first(&self) -> GuiSketchMoveStatus {
+        let kept = self.frame.sketch_move.or(self.frame.sketch_move_settings);
+        kept.unwrap_or_else(first_sketch_move_status)
+    }
+
+    pub(super) fn move_wire_policies(
+        &self,
+    ) -> (SketchMoveDimensionPolicy, SketchMoveGeometricPolicy) {
+        let status = self.move_status_or_first();
+        let dimension = match status.dim_policy {
+            GuiSketchMoveDimPolicy::Never => SKETCH_MOVE_DIMENSION_NEVER,
+            GuiSketchMoveDimPolicy::Prompt => SKETCH_MOVE_DIMENSION_PROMPT,
+            GuiSketchMoveDimPolicy::IfNoEquation => SKETCH_MOVE_DIMENSION_IF_NO_EQUATION,
+            GuiSketchMoveDimPolicy::Always => SKETCH_MOVE_DIMENSION_ALWAYS,
+        };
+        let geometric = match status.geom_policy {
+            GuiSketchMoveGeomPolicy::Never => SKETCH_MOVE_GEOMETRIC_NEVER,
+            GuiSketchMoveGeomPolicy::Prompt => SKETCH_MOVE_GEOMETRIC_PROMPT,
+            GuiSketchMoveGeomPolicy::Always => SKETCH_MOVE_GEOMETRIC_ALWAYS,
+        };
+        (dimension, geometric)
+    }
+}
+
+fn relaxes_dimension(plan: &PlanSketchMoveResult) -> bool {
+    let mut changes = plan.dimensions.iter().flatten();
+    changes.any(|change| change.approval_required)
+}
+
+fn removes_relation(plan: &PlanSketchMoveResult) -> bool {
+    let mut changes = plan.geometric.iter().flatten();
+    changes.any(|change| change.approval_required)
+}
+
+fn first_stage(status: GuiSketchMoveStatus) -> GuiSketchMoveStatus {
+    GuiSketchMoveStatus {
+        stage: GuiSketchMoveStage::Geometry,
+        selection_count: 0,
+        ..status
+    }
+}
+
+fn first_sketch_move_status() -> GuiSketchMoveStatus {
+    GuiSketchMoveStatus {
+        stage: GuiSketchMoveStage::Geometry,
+        selection_count: 0,
+        optimize_single: true,
+        copy: false,
+        dim_policy: GuiSketchMoveDimPolicy::Prompt,
+        geom_policy: GuiSketchMoveGeomPolicy::Prompt,
+    }
+}

@@ -22,6 +22,8 @@ pub(super) struct SizeTyping {
     /// The size field that takes the keys, counted in panel order.
     field: usize,
     typed: String,
+    /// The next character goes here after the key Home; otherwise it goes to the end.
+    caret: Option<usize>,
     /// The next character replaces all of the text.
     replaces: bool,
     /// The field with a size that the tool refused.
@@ -46,7 +48,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.active_sketch_tool().is_none() {
             return false;
         }
-        if event.pressed {
+        let is_enter = matches!(event.key, PhysicalKey::Enter | PhysicalKey::KeypadEnter);
+        // The keys of a value must not go to the angle that the question covers.
+        let is_covered = self.frame.transform.page.is_some() && !is_enter;
+        if event.pressed && !is_covered {
             self.handle_sketch_tool_key(event);
         }
         true
@@ -57,13 +62,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             PhysicalKey::Tab => self.go_to_next_size(),
             PhysicalKey::Enter | PhysicalKey::KeypadEnter => self.enter_typed_size(),
             PhysicalKey::Backspace => {
-                self.frame.sketch_input.typing.typed.pop();
+                self.frame.sketch_input.typing.remove_character();
                 self.show_typed_size();
             }
             PhysicalKey::Comma => self.type_character(self.typed_comma()),
             PhysicalKey::A if event.modifiers.ctrl => {
                 self.frame.sketch_input.typing.replaces = true;
             }
+            _ => self.handle_text_key(event),
+        }
+    }
+
+    fn handle_text_key(&mut self, event: &KeyInputEvent) {
+        let typing = &mut self.frame.sketch_input.typing;
+        match event.key {
+            PhysicalKey::Home => typing.caret = Some(0),
+            PhysicalKey::End => typing.caret = None,
             _ => {
                 if let Some(character) = typed_character(event) {
                     self.type_character(character);
@@ -81,6 +95,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let typing = &mut self.frame.sketch_input.typing;
         typing.field += 1;
         typing.typed.clear();
+        typing.caret = None;
         typing.replaces = false;
         self.show_sketch_tool_panel();
         let has_next = self.size_fields().len() > 1;
@@ -90,12 +105,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn type_character(&mut self, character: char) {
-        let typing = &mut self.frame.sketch_input.typing;
-        if std::mem::take(&mut typing.replaces) {
-            typing.typed.clear();
+        if self.keeps_selected_zero(character) {
+            return;
         }
-        typing.typed.push(character);
+        self.frame.sketch_input.typing.add_character(character);
         self.show_typed_size();
+    }
+
+    /// The zero of Rotate is selected before the user types. A minus in place of the zero has no
+    /// effect (rotate-10); Home and minus make an angle negative.
+    fn keeps_selected_zero(&self, character: char) -> bool {
+        character == '-'
+            && self.frame.sketch_input.typing.typed.is_empty()
+            && self.waits_for_rotation_angle()
     }
 
     /// Many keyboards and countries use a decimal comma, but the expressions of the application
@@ -158,7 +180,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut fields = self.size_fields().into_iter();
         let has_size = typed || fields.any(|field| field.optional && !field.value.is_empty());
         let cursor = self.sketch_cursor();
-        match cursor.filter(|_| has_size && !self.sketch_picks("points").is_empty()) {
+        let takes_cursor =
+            has_size && !self.waits_for_rotation_angle() && !self.sketch_picks("points").is_empty();
+        match cursor.filter(|_| takes_cursor) {
             Some(cursor) => self.give_sketch_click(cursor),
             None => self.finish_sketch_tool(typed),
         }
@@ -254,6 +278,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         spec.refused_fields.extend(refused.map(str::to_owned));
         spec.locked_fields = self.locked_sizes();
         spec.live_values = self.frame.sketch_preview.sizes().clone();
+    }
+}
+
+impl SizeTyping {
+    fn add_character(&mut self, character: char) {
+        if std::mem::take(&mut self.replaces) {
+            self.typed.clear();
+            self.caret = None;
+        }
+        let Some(caret) = self.caret.as_mut() else {
+            self.typed.push(character);
+            return;
+        };
+        // The typed characters of a size are letters, digits and operators of one byte or more.
+        self.typed.insert(*caret, character);
+        *caret += character.len_utf8();
+    }
+
+    fn remove_character(&mut self) {
+        let Some(caret) = self.caret else {
+            self.typed.pop();
+            return;
+        };
+        if let Some((start, _)) = self.typed[..caret].char_indices().next_back() {
+            self.typed.remove(start);
+            self.caret = Some(start);
+        }
     }
 }
 

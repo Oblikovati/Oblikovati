@@ -85,6 +85,7 @@ pub(super) type SketchPreviewUpdate = Option<Box<dyn ViewportSketchPreviewSource
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Make the strokes for the cursor again when the cursor, the view, or the tool changed.
     pub(super) fn refresh_sketch_preview(&mut self) {
+        self.follow_precise_window();
         let key = self.preview_key();
         if key == self.frame.sketch_preview.key {
             return;
