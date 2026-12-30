@@ -24,6 +24,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) camera_dirty: bool,
     pub(super) browser_rows: Vec<BrowserFeatureRow>,
     pub(super) pending_events: Vec<ViewportEvent>,
+    /// The GUI got a pointer button, and it needs more frames to handle it.
+    pub(super) has_open_click: bool,
     pub(super) window_title: String,
     pub(super) window_chrome: oblikovati_gui::GuiWindowChrome,
     pub(super) normal_debug: bool,
