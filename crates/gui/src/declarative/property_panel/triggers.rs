@@ -67,6 +67,25 @@ impl GenericPropertyPanel {
         self.pending_focus = Some(field_id.to_owned());
     }
 
+    /// Give the keyboard to a field after the host put a new value into it. A field in edit keeps
+    /// its own text and would write it over the new value, thus its edit ends first.
+    ///
+    /// # Example
+    /// ```
+    /// let mut panel = oblikovati_gui::GenericPropertyPanel::default();
+    /// panel.edit_new_value("text");
+    /// ```
+    pub fn edit_new_value(&mut self, field_id: &str) {
+        self.ends_old_edit = true;
+        self.focus_field(field_id);
+    }
+
+    pub(super) fn end_old_edit(&mut self, ui: &imgui::Ui) {
+        if std::mem::take(&mut self.ends_old_edit) {
+            crate::widget_abi::end_text_edit(ui);
+        }
+    }
+
     /// The field that had the keyboard last. A click in the view takes the keyboard away, and the
     /// host can put a value into this field.
     ///

@@ -82,7 +82,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let text = PanelValue::Text(self.typed_equation(&field) + name);
         self.forward_repl_field_change(&field, text);
-        self.shell.property_panel_mut().focus_field(&field);
+        self.shell.property_panel_mut().edit_new_value(&field);
         self.frame.scene_dirty = true;
         true
     }

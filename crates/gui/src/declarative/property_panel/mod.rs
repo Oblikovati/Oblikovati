@@ -110,6 +110,8 @@ pub struct GenericPropertyPanel {
     table_cell_active: bool,
     /// The field that gets the keyboard in the next frame.
     pending_focus: Option<String>,
+    /// The host put a new value into a field that can be in edit.
+    ends_old_edit: bool,
     /// The field that had the keyboard last.
     last_field: Option<String>,
     warning: left_field::ValueWarning,
@@ -459,6 +461,7 @@ impl GenericPropertyPanel {
         custom_drawer: Option<CustomViewDrawer<'_>>,
         events: &mut Vec<PropertyPanelEvent>,
     ) {
+        self.end_old_edit(ui);
         let Some(spec) = self.spec.as_mut() else {
             return;
         };
