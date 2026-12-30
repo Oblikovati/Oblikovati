@@ -5,7 +5,7 @@
 //! picture shows exactly the result that OK gives, and a cancelled panel leaves nothing behind.
 
 use crate::{
-    part_panel_commit::{change_part, feature_kind},
+    part_panel_commit::{change_part, feature_kind, refused_values},
     types::WorkspaceError,
     workspace::Workspace,
     workspace_desktop::{WorkspaceDisplaySnapshot, collect_part_face_meshes},
@@ -60,6 +60,29 @@ impl<F: DocumentFiles> Workspace<F> {
         }
         snapshot.faces = faces;
         Ok(Some(snapshot))
+    }
+
+    /// The reason why OK in the open panel cannot make its feature from these values. An empty
+    /// selection field has its own hint in the panel, thus it gives no reason here.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.panel_refusal().is_none(), "no panel is open");
+    /// ```
+    pub fn panel_refusal(&mut self) -> Option<String> {
+        let request = self.preview_request()?;
+        let source = self.panel_source(request.document, &request.command, &request.values);
+        let source = match source {
+            Ok(source) => source,
+            Err(cause) => return Some(cause.to_string()),
+        };
+        let part = self.state.require_part(request.document).ok()?;
+        let mut copy = part.document().clone();
+        let eval = self.state.dependencies.part_service_mut(request.document);
+        let way = (&request.command as &str, request.mode);
+        refused_values(&mut copy, eval, way, &request.values, source)
     }
 
     /// The kind of feature that OK in the open panel makes or changes in the active part.

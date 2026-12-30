@@ -48,6 +48,31 @@ fn an_edit_changes_only_the_edited_input_of_an_earlier_feature() {
     part.face([1.5, 0.5, -1.5], [0.0, 0.0, -1.0]);
 }
 
+/// The panel shows the reason before OK, and the part stays as it was (#4432).
+#[test]
+fn a_panel_tells_which_values_describe_no_feature() {
+    let (mut part, id) = box_part();
+    let before = part.last().clone();
+    let mut refusal = |field: &str, value| {
+        let values = [(field.to_owned(), value)].into();
+        let refused = PartFeatureSlice::edit_refusal(&part.doc, &mut part.eval, id, &values);
+        refused.map(|cause| cause.to_string())
+    };
+    assert_eq!(refusal("distance", typed("30 mm")), None);
+    let cause = refusal("profiles", selected(["sketch:99/profile/0"]));
+    let cause = cause.expect("the part has no sketch 99");
+    assert!(cause.contains("sketch:99"), "{cause}");
+    assert_eq!(part.last(), &before);
+    let slice = PartFeatureSlice::new(Kind::Extrude);
+    let empty = Default::default();
+    let refusal = slice.panel_refusal(&mut part.doc, &mut part.eval, &empty);
+    assert_eq!(
+        refusal, None,
+        "the only profile and the default sizes make a feature"
+    );
+    assert_eq!(part.doc.features().features().len(), 1);
+}
+
 #[test]
 fn values_that_did_not_change_keep_the_feature() {
     let (mut part, id) = box_part();

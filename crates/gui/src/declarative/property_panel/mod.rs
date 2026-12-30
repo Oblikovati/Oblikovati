@@ -26,6 +26,7 @@ use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
 use oblikovati_command_core::{CustomViewId, PanelValue, PropertyPanelSpec, SelectorKind};
+use oblikovati_foundation::{Diagnostic, Severity};
 
 /// Stable ImGui window identity suffix so switching between Create/Edit feature specs preserves dock placement.
 pub const GENERIC_PROPERTY_PANEL_ID: &str = "Properties###generic-property-panel";
@@ -72,6 +73,9 @@ impl PropertyPanelEvent {
 
 /// Optional callback invoked when a [`PanelControlSpec::CustomView`] is encountered.
 pub type CustomViewDrawer<'a> = &'a mut dyn FnMut(&Ui, &CustomViewId);
+
+/// The code of the reason that [`GenericPropertyPanel::set_refusal`] gives.
+const REFUSED_INPUT: &str = "panel.refused";
 
 /// The distance of a new panel from the corner of the document area.
 const DOCUMENT_MARGIN: f32 = 8.0;
@@ -302,6 +306,30 @@ impl GenericPropertyPanel {
     pub fn push_diagnostic(&mut self, diagnostic: oblikovati_foundation::Diagnostic) {
         if let Some(spec) = self.spec.as_mut() {
             controls::push_unique_diagnostic(spec, diagnostic);
+        }
+    }
+
+    /// Stop OK and Apply with the reason why the values make no feature; `None` permits them again.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Surface.BoundaryPatch", "Boundary Patch"));
+    /// panel.set_refusal(Some("two curves are no boundary"));
+    /// assert!(!panel.active_spec().unwrap().is_valid());
+    /// panel.set_refusal(None);
+    /// assert!(panel.active_spec().unwrap().is_valid());
+    /// ```
+    pub fn set_refusal(&mut self, reason: Option<&str>) {
+        let Some(spec) = self.spec.as_mut() else {
+            return;
+        };
+        spec.diagnostics.retain(|told| told.code != REFUSED_INPUT);
+        if let Some(reason) = reason {
+            let refusal = Diagnostic::new(Severity::Error, REFUSED_INPUT, reason);
+            controls::push_unique_diagnostic(spec, refusal);
         }
     }
 

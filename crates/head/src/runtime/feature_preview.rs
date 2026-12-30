@@ -15,6 +15,8 @@ struct PreviewKey {
     command: String,
     mode: ToolLaunchMode,
     values: BTreeMap<String, PanelValue>,
+    /// The user wants to see the result in the view.
+    is_shown: bool,
 }
 
 /// The previewed input, and what the window knows about it.
@@ -27,6 +29,8 @@ pub(super) struct FeaturePreviewState {
     is_drawn: bool,
     /// The time that the last preview needed.
     cost: Duration,
+    /// The reason why the values of the panel make no feature.
+    refusal: Option<String>,
 }
 
 impl FeaturePreviewState {
@@ -48,6 +52,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         }
         self.offer_workspace_preview();
+        let drawn = self.refresh_workspace_preview();
+        // The panel gets new fields after each change, and these do not have the reason.
+        let refusal = self.frame.feature_preview.refusal.as_deref();
+        self.shell.property_panel_mut().set_refusal(refusal);
+        drawn
+    }
+
+    fn refresh_workspace_preview(&mut self) -> Result<(), String> {
         let key = self.feature_preview_key();
         let state = &mut self.frame.feature_preview;
         if state.key != key {
@@ -70,9 +82,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// `None` when no panel makes a feature, or when the user turned the preview off.
+    /// `None` when no panel makes a feature.
     fn feature_preview_key(&self) -> Option<PreviewKey> {
-        if !self.shell.property_panel().shows_preview() {
+        let is_shown = self.shell.property_panel().shows_preview();
+        if !is_shown && !self.workspace.panel_changes_bodies() {
             return None;
         }
         let tool = self.workspace.repl().active_tool()?;
@@ -83,6 +96,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             command: tool.command_id().to_owned(),
             mode: tool.launch_mode(),
             values: tool.commit_values(),
+            is_shown,
         })
     }
 
@@ -116,7 +130,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Keep the preceding valid preview visible while the same open panel only has a refused
     /// field value (for example, Revolve Angle A set to `0` in `revolve-03`).
     fn keeps_preceding_preview(&self) -> bool {
-        if !self.is_same_drawn_panel() {
+        if !self.is_same_drawn_panel() || !self.wants_preview() {
             return false;
         }
         self.workspace.repl().active_tool().is_some_and(|tool| {
@@ -135,12 +149,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         *doc == key.document.0 && cmd == &key.command && *mode == key.mode
     }
 
+    fn wants_preview(&self) -> bool {
+        let key = self.frame.feature_preview.key.as_ref();
+        key.is_some_and(|key| key.is_shown)
+    }
+
     fn evaluate_feature_preview(&mut self) -> Option<WorkspaceDisplaySnapshot> {
         let started = Instant::now();
-        let preview = match self.frame.feature_preview.key {
-            Some(_) => self.workspace.feature_preview(),
-            None => Ok(None),
+        let preview = match self.wants_preview() {
+            true => self.workspace.feature_preview(),
+            false => Ok(None),
         };
+        let has_reason = preview.is_err() || !self.wants_preview();
+        let refusal = has_reason.then(|| self.workspace.panel_refusal());
+        self.frame.feature_preview.refusal = refusal.flatten();
         self.frame.feature_preview.cost = started.elapsed();
         match preview {
             Ok(snapshot) => snapshot,

@@ -61,6 +61,31 @@ impl PartFeatureSlice {
         Ok(true)
     }
 
+    /// As [`Self::panel_refusal`], for the panel that changes the feature `id`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{DatumFeatureId, DocumentId};
+    /// use oblikovati_part::{PartDocument, PartEvaluationService, PartFeatureSlice};
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let mut eval = PartEvaluationService::new();
+    /// let id = DatumFeatureId(7);
+    /// let refusal = PartFeatureSlice::edit_refusal(&doc, &mut eval, id, &Default::default());
+    /// assert!(refusal.is_some(), "the part has no feature 7");
+    /// ```
+    pub fn edit_refusal(
+        doc: &PartDocument,
+        eval: &mut PartEvaluationService,
+        id: FeatureId,
+        values: &InitialPanelValues,
+    ) -> Option<DomainError> {
+        let input = values_before(doc, id, values);
+        match input {
+            Ok((slice, mut before, edited)) => slice.panel_refusal(&mut before, eval, &edited),
+            Err(cause) => Some(cause),
+        }
+    }
+
     fn apply_panel_replacement(
         &self,
         doc: &mut PartDocument,
@@ -176,6 +201,21 @@ pub(crate) fn part_before(doc: &PartDocument, id: FeatureId) -> Result<PartDocum
     let mut before = doc.clone();
     before.set_end_of_part(position)?;
     Ok(before)
+}
+
+/// The slice of a feature, a copy of the part that stops before it, and the edited values there.
+fn values_before(
+    doc: &PartDocument,
+    id: FeatureId,
+    values: &InitialPanelValues,
+) -> Result<(PartFeatureSlice, PartDocument, InitialPanelValues), DomainError> {
+    let (slice, linked) = linked_values(doc, id)?;
+    let sizes = OwnSizes::of(doc, id);
+    let mut edited = with_shown(&sizes.shown(&linked), values);
+    edited.remove(body_name::FIELD);
+    let mut before = part_before(doc, id)?;
+    sizes.take_values(&mut before, slice.kind(), &linked, &mut edited)?;
+    Ok((slice, before, edited))
 }
 
 /// The slice of a feature, and the values that its panel shows before the user changes them.
