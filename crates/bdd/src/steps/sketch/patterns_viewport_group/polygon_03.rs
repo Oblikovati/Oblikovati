@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Polygon (part 3) (#4306).
 
-use super::super::{
-    dimensions_group::{line_tool, round_tool},
-    measure_tool,
-    pick::{self, Target},
-};
-use super::ops;
+use super::{ops, polygon_tool};
 use crate::steps::expect;
 use crate::steps::sketch::dimensions_group::annotation;
-use crate::steps::sketch::trace;
+use crate::steps::sketch::pick::{self, Target};
+use crate::steps::sketch::{measure_tool, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
+const FOUR_CIRCUMSCRIBED: polygon_tool::Shape = polygon_tool::Shape {
+    sides: "4",
+    circumscribed: true,
+};
+
 #[when("the user select that Equation cell and press F2")]
 fn when_select_equation_press_f2(world: &mut BddWorld) {
-    ops::add_polygon(world, 6, "inscribed");
+    ops::click_ui(world, "3 mm");
+    ops::tap_key(world, "F2");
 }
 
 #[then("the menu shows Measure, Select Feature Dimension and Parameters")]
@@ -43,7 +45,7 @@ fn then_field_tooltip_sides(world: &mut BddWorld) {
 
 #[then("the Parameters dialog opens with the document parameter table")]
 fn then_parameters_dialog_opens(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
+    expect::panel_open(world, &["Parameters"], true);
 }
 
 #[then("the filtered row identifies d36 consumed by the fixture sketch")]
@@ -90,62 +92,67 @@ fn given_polygon_fixture(world: &mut BddWorld, relative: String) {
     "the fixture center is (-79.636, 9.477) mm and the size point is (-68.330, 9.477) mm in sketch coordinates"
 )]
 fn given_measurement_coords(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    super::super::format_text_group::snap_tool::turn(world, false);
+    polygon_tool::name_places(world, [[-79.636, 9.477], [-68.330, 9.477]]);
 }
 
 #[given("the recorded measurement fixture is Ready")]
 fn given_measurement_fixture_ready(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::status(world, &["Ready"]);
 }
 
 #[given(
     "the user creates a four-sided Circumscribed polygon using the fixture center and size point, exits Polygon, and undoes that creation in this session"
 )]
 fn given_circumscribed_undone(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    polygon_tool::draw(world, FOUR_CIRCUMSCRIBED);
+    ops::undo(world);
 }
 
 #[given("the temporary Circumscribed profile was undone in the recorded measurement fixture")]
 fn given_temp_circumscribed_undone(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    trace::is_unchanged(world);
 }
 
 #[given("the resized polygon and d36 annotation 3 remain")]
 fn given_sloped_resized_polygon(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::sketch_has(world, "line", 6);
+    annotation::shown(world, &["3"]);
 }
 
 #[when("the user invoke Polygon and choose Circumscribed")]
 fn when_invoke_polygon_circumscribed(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Polygon");
-    ops::click_ui(world, "Circumscribed");
+    polygon_tool::open(world);
+    polygon_tool::set_mode(world, true);
 }
 
 #[when("the user replace its side count with four")]
 fn when_replace_sides_four(world: &mut BddWorld) {
-    ops::set_field(world, "Sides", "4");
+    polygon_tool::set_sides(world, "4");
 }
 
 #[when("the user invoke Polygon with four sides and select Inscribed")]
 fn when_invoke_polygon_4_inscribed(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Polygon");
-    ops::set_field(world, "Sides", "4");
+    polygon_tool::open(world);
+    polygon_tool::set_sides(world, "4");
+    polygon_tool::set_mode(world, false);
 }
 
 #[when("the user reuse the fixture center and size point without changing the view")]
 fn when_reuse_center_and_size(world: &mut BddWorld) {
-    pick::click(world, Target::At([-7.9636, 0.9477]));
-    pick::click(world, Target::At([-6.8330, 0.9477]));
+    polygon_tool::place(world);
 }
 
 #[when("the user open Measure and select the recorded right edge away from its midpoint")]
 fn when_measure_right_edge(world: &mut BddWorld) {
-    round_tool::leave(world);
-    let edge = line_tool::curve(world, 0);
-    measure_tool::select(world, &[edge]);
+    let [center, size] = polygon_tool::places(world);
+    // Half of the way from the middle of the side to its end is a place without a point.
+    let on_edge = [size[0], center[1] + (size[0] - center[0]) * 0.5];
+    measure_tool::select(world, &[Target::At(on_edge)]);
 }
 
 #[when("the user add the recorded center point")]
 fn when_measure_add_center(world: &mut BddWorld) {
-    pick::click(world, Target::At([-7.9636, 0.9477]));
+    let [center, _] = polygon_tool::places(world);
+    pick::click(world, Target::At(center));
 }
