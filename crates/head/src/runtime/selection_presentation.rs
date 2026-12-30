@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Where the window puts the small toolbar of the selected items (#4439).
+//! Where the window puts the small toolbar of the selected items (#4439), and their outlines and
+//! face colors.
+
+mod face_tint;
 
 use super::DesktopRuntime;
 use oblikovati_foundation::DocumentId;
@@ -15,6 +18,8 @@ pub(super) type OutlineLines = Arc<[[[f64; 3]; 2]]>;
 pub(super) struct ItemOutlines {
     state: Option<(DocumentId, u64)>,
     lines: BTreeMap<String, Result<OutlineLines, String>>,
+    /// The colors in the scene do not end with the document state.
+    tint: face_tint::FaceTint,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -23,8 +28,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let document = self.workspace.active_document();
         let state = document.map(|document| (document.id(), document.generation()));
         if self.frame.outlines.state != state {
+            let tint = std::mem::take(&mut self.frame.outlines.tint);
             self.frame.outlines = ItemOutlines {
                 state,
+                tint,
                 ..ItemOutlines::default()
             };
         }
@@ -44,6 +51,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             // The overlay reports a failure; the toolbar only stays away.
             let _ = self.outline_of(&item);
         }
+        self.refresh_face_tint();
     }
 
     /// The toolbar has no place while a panel takes the selected items.
