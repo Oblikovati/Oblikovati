@@ -206,6 +206,13 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     // Interpolation spline transient tension dialog, completion mini-toolbar, and creation error modal.
     // Dimension Properties failure modal and Parameters Export to XML modals.
     ("parameter_panel/export_xml.rs", "modal:EXPORT_TITLE"),
+    ("parameter_panel/import_xml.rs", "modal:TITLE"),
+    ("parameter_panel/purge_unused.rs", "modal:TITLE"),
+    // The question for the component of a drawing layout blocks the new document.
+    (
+        "declarative/operation_dialogs/layout_component.rs",
+        "modal:TITLE",
+    ),
     ("parameter_panel/export_xml.rs", "modal:OPTIONS_TITLE"),
     // Create In-Place Component transient empty-name alert, Open Template browser, and Save As.
 ];
