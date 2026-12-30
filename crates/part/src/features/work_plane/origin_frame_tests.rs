@@ -58,3 +58,25 @@ fn an_origin_plane_cannot_be_flipped() {
     let flip = json!({"index": planes["planes"][0]["index"]});
     assert!(call(&mut doc, METHOD_WORK_PLANES_FLIP_NORMAL, &flip).is_err());
 }
+
+#[test]
+fn an_origin_plane_keeps_its_auto_resize_setting_in_the_file() {
+    let mut doc = part();
+    let resize = json!({"index": 2, "autoResize": false});
+    let changed = call(&mut doc, METHOD_WORK_PLANES_REDEFINE, &resize).unwrap();
+    assert_eq!(changed["plane"]["ref"], "origin/plane/xy");
+    let bytes = crate::PartCodec::save_opd(&doc).unwrap();
+    let mut opened = crate::PartCodec::load_opd(&bytes).unwrap();
+    let list = call(&mut opened, METHOD_WORK_PLANES_LIST, &json!({})).unwrap();
+    // The API leaves out a setting that is off.
+    let automatic = |place: usize| list["planes"][place]["autoResize"] == json!(true);
+    assert_eq!([0, 1, 2].map(automatic), [true, true, false]);
+}
+
+#[test]
+fn an_origin_plane_refuses_a_change_of_its_position() {
+    let mut doc = part();
+    let moved = json!({"index": 2, "autoResize": false, "grounded": true});
+    assert!(call(&mut doc, METHOD_WORK_PLANES_REDEFINE, &moved).is_err());
+    assert!(doc.origin_fixed_sizes().is_empty());
+}

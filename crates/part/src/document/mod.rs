@@ -71,6 +71,8 @@ pub(crate) struct PartExtras {
     pub(crate) model_states: ModelStateMembers,
     pub(crate) design_views: PartDesignViews,
     pub(crate) origin_visibility: OriginVisibility,
+    /// The origin planes that do not follow the size of the model in the view.
+    pub(crate) origin_fixed_sizes: BTreeSet<crate::origin_visibility::OriginItem>,
     pub(crate) point_clouds: PointClouds,
     /// `None` means the canonical defaults; a file without the section stays without it.
     pub(crate) sketch_settings: Option<oblikovati_api::types::SketchSettings>,

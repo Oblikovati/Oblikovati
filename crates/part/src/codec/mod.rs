@@ -163,7 +163,8 @@ fn encode_part_sections(
     part_pkg = part_pkg
         .with_model_states(Some(doc.model_states()))?
         .with_part_design_views(Some(doc.design_views()))?
-        .with_origin_visibility(doc.origin_visibility())?;
+        .with_origin_visibility(doc.origin_visibility())?
+        .with_origin_sizes(doc.origin_fixed_sizes())?;
     encode_optional_sections(part_pkg, doc)
 }
 
@@ -280,6 +281,7 @@ fn build_restored_extras(
 fn apply_pkg_sections(pkg: &PartPackage, extras: &mut PartExtras) -> Result<(), PackageCodecError> {
     extras.model_states = pkg.restore_model_states()?.unwrap_or_default();
     extras.origin_visibility = pkg.restore_origin_visibility()?;
+    extras.origin_fixed_sizes = pkg.restore_origin_sizes()?;
     extras.ipart_factory = pkg.restore_ipart_factory()?;
     extras.export_objects = pkg.restore_export_objects()?;
     extras.shape_generator = pkg.restore_shape_generator()?;

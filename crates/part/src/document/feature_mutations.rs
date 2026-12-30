@@ -283,6 +283,18 @@ impl PartDocument {
         self.bump_generation();
     }
 
+    /// Let an origin plane follow the size of the model in the view, or keep a constant size.
+    pub(crate) fn set_origin_auto_resize(&mut self, item: OriginItem, automatic: bool) {
+        let fixed = &mut self.extras.origin_fixed_sizes;
+        let changed = match automatic {
+            true => fixed.remove(&item),
+            false => fixed.insert(item),
+        };
+        if changed {
+            self.bump_generation();
+        }
+    }
+
     /// Toggle visibility of a user-authored work plane, work axis, or work point.
     ///
     /// # Example

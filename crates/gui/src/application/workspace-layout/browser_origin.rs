@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Origin branch's rows: their menus, what a chosen row shows in the view, and clearing them.
+use self::auto_size::{auto_resize_row, is_auto_sized};
 use super::browser_view::{BrowserBranch, BrowserView, muted_menu_item};
 use crate::accessible_controls::AccessibleControls;
 use crate::application::model_browser::relationships::RelatedRow;
@@ -171,7 +172,7 @@ fn origin_row_commands(
     origin_primary_menu_items(ui, row, label, actions);
     visibility_row(ui, state, row, actions);
     if origin_plane_at_row(row).is_some() || label.ends_with("Axis") {
-        auto_resize_row(ui, state, view, row);
+        auto_resize_row(ui, state, view, row, actions);
     }
     if ui.menu_row("Relationships") {
         view.relationships.request(RelatedRow::Origin(row));
@@ -242,16 +243,6 @@ fn apply_origin_step(
     view.set_origin_open(step.set_open);
     if step.cursor.row != cursor.row {
         actions.push(origin_choice(state, step.cursor.row));
-    }
-}
-/// Auto-sized datums follow the visible scene; fixed datums keep the standard display extent.
-fn auto_resize_row(ui: &Ui, state: &GuiCommandState, view: &mut BrowserView, row: usize) {
-    let Some(document) = state.document else {
-        return;
-    };
-    let selected = view.origin_auto_resize(document, row);
-    if ui.menu_row_config("Auto-Resize").selected(selected).build() {
-        view.toggle_origin_auto_resize(document, row);
     }
 }
 /// A click on the part's view, once no menu is left to close: no origin row stays chosen, and
@@ -393,7 +384,7 @@ fn draw_origin_row(
         return;
     };
     let cmds = &request.commands;
-    let auto = view.origin_auto_resize(cmds.document.unwrap_or(0), row);
+    let auto = is_auto_sized(cmds, view, row);
     let pen = OriginPen {
         list: ui.get_background_draw_list(),
         scale: request.layout_scale(),
@@ -469,6 +460,8 @@ impl OriginPen<'_> {
     }
 }
 
+#[path = "browser_origin/auto_size.rs"]
+mod auto_size;
 #[cfg(test)]
 #[path = "browser_origin_tests.rs"]
 mod browser_origin_tests;

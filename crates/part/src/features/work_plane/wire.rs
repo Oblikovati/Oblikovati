@@ -112,6 +112,9 @@ pub(crate) fn redefine(
     eval: &mut PartEvaluationService,
     req: &RedefineWorkPlaneArgs,
 ) -> Result<RedefineWorkPlaneResult, DomainError> {
+    if let Some(plane) = super::origin_frame::resized(doc, req) {
+        return Ok(RedefineWorkPlaneResult { plane });
+    }
     let id = WorkList::Planes.feature_at(doc, req.index)?;
     // A refused value must not change the part.
     let mut edited = doc.clone();
