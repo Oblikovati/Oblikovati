@@ -11,69 +11,21 @@ use super::{
     polygon_shape::SIDES,
     tool_modify::SketchModification,
     tool_recipe::SketchToolRecipe,
-    transform_stage::{ANGLE, BREAK, KEEP, has_center, is_on},
+    tool_stretch::factor_of,
+    transform_policy::{ALWAYS, NEVER, RELATIONS, policy},
+    transform_stage::{ANGLE, has_center},
 };
 use crate::sketch::{Sketch2D, SketchEntityId, SketchSelectionTransform, entity_id};
-use oblikovati_api::types::{
-    SKETCH_MOVE_DIMENSION_ALWAYS, SKETCH_MOVE_DIMENSION_IF_NO_EQUATION,
-    SKETCH_MOVE_DIMENSION_NEVER, SKETCH_MOVE_DIMENSION_PROMPT, SketchMoveDimensionPolicy,
-};
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 use std::{collections::BTreeMap, f64::consts::TAU};
 
 const HELD: &str = "geometry that can rotate; a relation or a dimension holds it";
-const PROMPT: &str = "Prompt";
-const ALWAYS: &str = "Always";
-const NEVER: &str = "Never";
 
 impl SketchToolSlice {
-    /// The policy for the dimensions that a rotation changes; `None` for the other tools and for
-    /// a copy, which has no dimensions.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_sketch::{SketchToolKind, SketchToolSlice};
-    /// let circle = SketchToolSlice::new(SketchToolKind::Circle);
-    /// assert!(circle.turned_dimension_policy(&Default::default()).is_none());
-    /// ```
-    pub fn turned_dimension_policy(
-        &self,
-        values: &BTreeMap<String, PanelValue>,
-    ) -> Option<SketchMoveDimensionPolicy> {
-        let recipe = SketchToolRecipe::from_values(self.kind(), values);
-        let turns = self.kind() == SketchToolKind::Rotate && !recipe.copy;
-        turns.then(|| match policy(&recipe, "dimensions") {
-            ALWAYS => SKETCH_MOVE_DIMENSION_ALWAYS,
-            NEVER => SKETCH_MOVE_DIMENSION_NEVER,
-            PROMPT => SKETCH_MOVE_DIMENSION_PROMPT,
-            _ => SKETCH_MOVE_DIMENSION_IF_NO_EQUATION,
-        })
-    }
-
-    /// True when the user must decide about the relations before the geometry can rotate.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_sketch::{Sketch2D, SketchToolKind, SketchToolSlice};
-    /// let rotate = SketchToolSlice::new(SketchToolKind::Rotate);
-    /// assert!(!rotate.asks_about_relations(&Default::default(), &Sketch2D::default()));
-    /// ```
-    pub fn asks_about_relations(
-        &self,
-        values: &BTreeMap<String, PanelValue>,
-        sketch: &Sketch2D,
-    ) -> bool {
-        let recipe = SketchToolRecipe::from_values(self.kind(), values);
-        has_center(&recipe)
-            && !recipe.copy
-            && policy(&recipe, "relations") == PROMPT
-            && sketch.is_connected_outside(&picked(&recipe))
-    }
-
     /// The field with a value that the tool cannot use: an angle that is not complete, or a full
-    /// turn, which changes nothing. A pattern refuses a count below 1 and a negative angle.
+    /// turn, which changes nothing. Scale refuses a negative factor. A pattern refuses a count below 1 and a negative angle.
     ///
     /// # Example
     /// ```
@@ -102,7 +54,7 @@ impl SketchToolSlice {
         if self.polygon_refusal(values).is_some() {
             return Some(SIDES);
         }
-        let is_refused = has_center(&recipe) && turn_of(&recipe, parameters).is_err();
+        let is_refused = has_center(&recipe) && value_of(&recipe, parameters).is_err();
         is_refused.then_some(ANGLE)
     }
 
@@ -132,20 +84,11 @@ impl SketchToolSlice {
     }
 }
 
-/// The policy in the panel, or the answer of the user when the policy is a question.
-fn policy<'a>(recipe: &'a SketchToolRecipe, field: &str) -> &'a str {
-    match recipe.text(field) {
-        "" | PROMPT if is_on(recipe, BREAK) => ALWAYS,
-        "" | PROMPT if is_on(recipe, KEEP) => NEVER,
-        "" => PROMPT,
-        chosen => chosen,
+fn value_of(recipe: &SketchToolRecipe, sheet: &ParameterSheet) -> Result<f64, DomainError> {
+    match recipe.kind {
+        SketchToolKind::Scale => factor_of(recipe, sheet),
+        _ => turn_of(recipe, sheet),
     }
-}
-
-fn picked(recipe: &SketchToolRecipe) -> Vec<SketchEntityId> {
-    let number = |pick: &String| pick.split('@').next()?.parse().ok();
-    let numbers = recipe.entities.iter().filter_map(number);
-    numbers.map(SketchEntityId).collect()
 }
 
 /// The angle in radians. A full turn is an input error, because nothing would change.
@@ -175,7 +118,7 @@ impl SketchModification<'_> {
 
     fn turn_in_place(&mut self, turn: ([f64; 2], f64)) -> Result<(), DomainError> {
         let entities = self.ids();
-        let relations = policy(self.recipe, "relations");
+        let relations = policy(self.recipe, RELATIONS);
         let turned = self.turned(&entities, relations == ALWAYS, turn)?;
         // A rotation removes the relations that fix the old direction.
         let loses_relation = turned.constraints().len() < self.sketch.constraints().len();

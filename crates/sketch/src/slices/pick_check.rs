@@ -64,8 +64,12 @@ impl SketchToolSlice {
     /// ```
     pub fn takes_positions(&self, values: &BTreeMap<String, PanelValue>) -> bool {
         let recipe = SketchToolRecipe::from_values(self.kind(), values);
-        // A corner point gives Fillet and Chamfer both of its curves.
-        self.draws_geometry() || selection_ended(&recipe) || blends_corner(self.kind())
+        // A corner point gives Fillet and Chamfer both of its curves, and Stretch can move only the
+        // end of a line (stretch-09).
+        self.draws_geometry()
+            || selection_ended(&recipe)
+            || blends_corner(self.kind())
+            || self.kind() == SketchToolKind::Stretch
     }
 
     /// The places of the picks of the tool, in centimeters. A refused pick gives no places.

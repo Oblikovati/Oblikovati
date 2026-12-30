@@ -130,6 +130,7 @@ mod sketch_polygon_tests;
 mod sketch_relax_drag_tests;
 mod sketch_report_tests;
 mod sketch_rotate_tests;
+mod sketch_stretch_tests;
 pub(super) mod sketch_tool_input_tests;
 mod sketch_transform_tests;
 mod sketch_typed_size_tests;

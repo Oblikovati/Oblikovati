@@ -366,6 +366,7 @@ fn sketch_edit() -> Vec<GuiShellAction> {
             at: [0.; 2],
             from_triad: false,
         }),
+        GuiShellAction::PreviewPrecisePoint(None),
         GuiShellAction::PreciseTriad(GuiTriadStep::Reset),
         GuiShellAction::Line(GuiLineChoice::Finish),
         GuiShellAction::SketchPattern(crate::GuiPatternMenuChoice::Continue),

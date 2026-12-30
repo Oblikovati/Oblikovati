@@ -189,6 +189,25 @@ pub(super) fn start_with_upper_line(world: &mut BddWorld) {
     rotate_tool::asks_for_center(world);
 }
 
+/// The left end of the upper level line.
+///
+/// # Example
+/// `rotate_picks::upper_left_end(world)`
+pub(super) fn upper_left_end(world: &BddWorld) -> Place {
+    upper_line(world).ends[0]
+}
+
+/// The lower and the upper end of the diagonal.
+///
+/// # Example
+/// `let [lower, upper] = rotate_picks::diagonal_ends(world);`
+pub(super) fn diagonal_ends(world: &BddWorld) -> [Place; 2] {
+    let line = diagonal(world);
+    let lower = lower_end(&line);
+    let [left, right] = line.ends;
+    [lower, if lower == left { right } else { left }]
+}
+
 /// Click the curve of the only ellipse in the open panel.
 ///
 /// # Example
@@ -207,7 +226,7 @@ pub(super) fn ellipse(world: &mut BddWorld) {
 
 /// The contract gives only the center of an ellipse, thus its size comes from the open file. The
 /// major axes of the fixtures are along the X axis of the sketch.
-fn saved_radii(world: &BddWorld) -> [f64; 2] {
+pub(super) fn saved_radii(world: &BddWorld) -> [f64; 2] {
     let path = world.shell.active_document_path.as_ref();
     let path = path.expect("the file of the open document");
     let text = std::fs::read_to_string(path);

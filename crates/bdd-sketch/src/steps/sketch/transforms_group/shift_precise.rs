@@ -248,6 +248,14 @@ pub(super) fn set_row(world: &mut BddWorld, row: &str, on: bool) {
 /// `shift_precise::fade_out(world)`
 pub(super) fn fade_out(world: &mut BddWorld) {
     set_row(world, FADE, true);
+    point_away(world);
+}
+
+/// Move the pointer away from the window.
+///
+/// # Example
+/// `shift_precise::point_away(world)`
+pub(super) fn point_away(world: &mut BddWorld) {
     let nodes = world.query_widgets().expect("query widgets");
     let is_window = |node: &&crate::a11y::A11yNode| node.role == "dialog" && node.name == WINDOW;
     let bounds = nodes.iter().find(is_window).and_then(|node| node.bounds);
@@ -275,9 +283,8 @@ pub(super) fn row_is(world: &mut BddWorld, row: &str, on: bool) {
 /// # Example
 /// `shift_precise::is_faded(world, true)`
 pub(super) fn is_faded(world: &BddWorld, faded: bool) {
-    for field in ["X", "Y"] {
-        expect::field_enabled(world, field, true);
-    }
+    // Each mode of the scenarios that fade the window has this field.
+    expect::field_enabled(world, "Y", true);
     match faded {
         true => expect::text_absent(world, &[MODE_LIST, REPOSITION]),
         false => expect::text_shown(world, &[MODE_LIST, REPOSITION]),

@@ -1,49 +1,50 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch scale (policy_steps part b) (#4306).
 
-use super::ops;
-use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use super::{ops, rotate_tool, scale_tool, stretch_tool};
 use crate::steps::sketch::relation_checks;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[when("the user answer No")]
 fn user_answer_no(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    stretch_tool::answer_relax(world, "No");
 }
 
 #[then("a second question asks whether constraints to other geometry should be removed")]
 fn geom_question_appears(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
-    expect::text_shown(world, &["Remove constraints"]);
+    rotate_tool::asks_to_remove_relations(world, true);
 }
 
 #[when("the user answer No and replace the selected factor with 2")]
 fn answer_no_replace_with_2(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    rotate_tool::answer(world, "No");
+    scale_tool::enter(world, &["2"]);
 }
 
 #[then(
     "the factor clears and the displaced result retains the original displayed dimension values"
 )]
 fn factor_clears_displaced_retains_dims(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    scale_tool::line_is_displaced(world);
+    scale_tool::shows_first_dimensions(world);
 }
 
 #[when("the user click Done and undo")]
 fn user_click_done_and_undo(world: &mut BddWorld) {
+    scale_tool::finish(world);
     ops::undo(world);
 }
 
 #[when("the user answer Yes to relaxing dimensions and No to removing geometric constraints")]
 fn answer_yes_dim_no_geom(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    scale_tool::answer_both(world, ["Yes", "No"]);
 }
 
 #[when("the user replace the selected factor with 2 and click Apply")]
 fn replace_factor_2_and_apply(world: &mut BddWorld) {
-    ops::click_ui(world, "Apply");
+    scale_tool::enter(world, &["2"]);
+    rotate_tool::apply(world);
 }
 
 #[given("Scale uses Prompt constraint policies with the dimension-governed line selected")]

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The steps that Copy and Rotate share (#4430): the geometry, then the base point or the center,
-//! then the end point or the angle.
+//! The steps that Copy, Rotate, Scale, and Stretch share (#4430): the geometry, then the base point
+//! or the center, then the end point, the angle, or the factor.
 
 use super::{
     SketchToolKind, auto_dimension_tool, block_stage, equation_shape, fillet_memory::OWN_RADIUS,
     offset_stage, pattern_stage, tool_panel::toggle, tool_recipe::SketchToolRecipe,
+    transform_policy::BASE_POLICIES,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec};
 use oblikovati_foundation::Dimension;
@@ -21,19 +22,43 @@ const CLIPBOARD: &str = "clipboard";
 /// The answer of the user to the question about the relations: remove them, or keep them.
 pub(super) const BREAK: &str = "break";
 pub(super) const KEEP: &str = "keep";
+/// The answer of the user to the question about the dimensions: change them, or keep them.
+pub(super) const RELAX: &str = "relax";
+pub(super) const HOLD: &str = "hold";
 const ON: &str = "on";
-/// The angle of Rotate, which the tool asks for after the center.
+/// The angle of Rotate or the factor of Scale, which the tool asks for after the center.
 pub(super) const ANGLE: &str = "primary";
 const POLICIES: [&str; 2] = ["dimensions", "relations"];
 
 /// True for a tool with these steps.
 pub(super) fn is_staged(kind: SketchToolKind) -> bool {
-    matches!(kind, SketchToolKind::Copy | SketchToolKind::Rotate)
+    kind == SketchToolKind::Copy || changes_geometry(kind)
+}
+
+/// The tool changes the picked geometry, thus it has policies for what connects that geometry.
+pub(super) fn changes_geometry(kind: SketchToolKind) -> bool {
+    use SketchToolKind as K;
+    matches!(kind, K::Rotate | K::Scale | K::Stretch)
+}
+
+/// The user types the last value of the tool.
+fn takes_value(kind: SketchToolKind) -> bool {
+    matches!(kind, SketchToolKind::Rotate | SketchToolKind::Scale)
+}
+
+/// The tool still waits for its center, thus the keys do not go to its value.
+pub(super) fn waits_for_center(recipe: &SketchToolRecipe) -> bool {
+    takes_value(recipe.kind) && recipe.points.is_empty()
 }
 
 /// The tool takes curves; after this step, each click is a position.
 pub(super) fn takes_geometry(recipe: &SketchToolRecipe) -> bool {
     is_staged(recipe.kind) && recipe.points.is_empty() && !is_on(recipe, BASE_POINT)
+}
+
+/// The tool has no geometry yet, thus a position is of no use (stretch-08).
+pub(super) fn needs_geometry(recipe: &SketchToolRecipe) -> bool {
+    takes_geometry(recipe) && recipe.entities.is_empty()
 }
 
 pub(super) fn is_on(recipe: &SketchToolRecipe, id: &str) -> bool {
@@ -45,7 +70,7 @@ pub(super) fn has_switch(kind: SketchToolKind, id: &str) -> bool {
     let is_shared = matches!(id, OPTIMIZE | PRECISE | BASE_POINT);
     let is_own = match kind {
         SketchToolKind::Copy => id == CLIPBOARD,
-        SketchToolKind::Rotate => matches!(id, BREAK | KEEP),
+        kind if changes_geometry(kind) => matches!(id, BREAK | KEEP | RELAX | HOLD),
         SketchToolKind::Fillet => id == OWN_RADIUS,
         _ => false,
     };
@@ -81,7 +106,7 @@ pub(super) fn selection_ended(recipe: &SketchToolRecipe) -> bool {
     offset_stage::takes_position(recipe) || (is_staged(recipe.kind) && !takes_geometry(recipe))
 }
 
-/// Add a picked entity. Copy and Rotate take each curve one time, and with the optimization the
+/// Add a picked entity. The tools with these steps take each curve one time, and with the optimization the
 /// first one ends the selection.
 pub(super) fn add_entity(recipe: &mut SketchToolRecipe, picked: &str) {
     if recipe.kind == SketchToolKind::Offset {
@@ -107,23 +132,26 @@ pub(super) fn undo_selection_end(recipe: &mut SketchToolRecipe) {
         switch(recipe, BASE_POINT, false);
     }
     // The answer was about the center that goes now.
-    for answer in [BREAK, KEEP] {
+    let kept = BASE_POLICIES.map(|(_, base)| base);
+    for answer in [BREAK, KEEP, RELAX, HOLD].into_iter().chain(kept) {
         recipe.fields.remove(answer);
     }
 }
 
 /// The tool keeps its base point or its axis for the next copies.
-pub(super) fn is_copy_or_pattern(kind: SketchToolKind) -> bool {
-    matches!(kind, SketchToolKind::Copy | SketchToolKind::CircularPattern)
+/// Stretch needs its base point again when a relation holds the end point (stretch-14).
+pub(super) fn keeps_point(kind: SketchToolKind) -> bool {
+    use SketchToolKind as K;
+    matches!(kind, K::Copy | K::CircularPattern | K::Stretch)
 }
 
-/// Rotate has its center, and only the angle can change.
+/// Rotate or Scale has its center, and only the angle or the factor can change.
 pub(super) fn has_center(recipe: &SketchToolRecipe) -> bool {
-    recipe.kind == SketchToolKind::Rotate && !recipe.points.is_empty()
+    takes_value(recipe.kind) && !recipe.points.is_empty()
 }
 
-/// The user looks at the angle after the center of Rotate. An angle that came before the center
-/// needs no more input. True when the tool now waits for the angle.
+/// The user looks at the value after the center of Rotate or Scale. A value that came before the
+/// center needs no more input. True when the tool now waits for the value.
 pub(super) fn waits_for_angle(recipe: &mut SketchToolRecipe) -> bool {
     let waits = has_center(recipe) && recipe.text(ANGLE).is_empty();
     if waits {
@@ -134,32 +162,41 @@ pub(super) fn waits_for_angle(recipe: &mut SketchToolRecipe) -> bool {
 
 /// The text of the status bar for the next pick.
 pub(super) fn staged_prompt(recipe: &SketchToolRecipe) -> &'static str {
-    let copies = recipe.kind == SketchToolKind::Copy;
-    match (takes_geometry(recipe), recipe.entities.len(), copies) {
-        (true, 0, true) => "Select sketch geometry to copy",
-        (true, 0, false) => "Select sketch geometry to rotate",
-        (true, _, true) => "Select more geometry, or specify the base point",
-        (true, _, false) => "Select more geometry, or specify the rotation center",
-        (false, ..) => position_prompt(copies, !recipe.points.is_empty()),
+    let turns = recipe.kind == SketchToolKind::Rotate;
+    match (takes_geometry(recipe), recipe.entities.len()) {
+        (true, 0) => first_prompt(recipe.kind),
+        (true, _) if turns => "Select more geometry, or specify the rotation center",
+        (true, _) => "Select more geometry, or specify the base point",
+        (false, _) => position_prompt(recipe.kind, !recipe.points.is_empty()),
     }
 }
 
-fn position_prompt(copies: bool, has_point: bool) -> &'static str {
-    match (copies, has_point) {
-        (true, false) => "Specify the base point",
-        (true, true) => "Specify the destination",
-        (false, false) => "Specify the rotation center",
-        (false, true) => "Specify the rotation angle",
+fn first_prompt(kind: SketchToolKind) -> &'static str {
+    match kind {
+        SketchToolKind::Copy => "Select sketch geometry to copy",
+        SketchToolKind::Rotate => "Select sketch geometry to rotate",
+        SketchToolKind::Scale => "Select sketch geometry to scale",
+        _ => "Select sketch geometry to stretch",
+    }
+}
+
+fn position_prompt(kind: SketchToolKind, has_point: bool) -> &'static str {
+    match (kind, has_point) {
+        (SketchToolKind::Rotate, false) => "Specify the rotation center",
+        (SketchToolKind::Rotate, true) => "Specify the rotation angle",
+        (_, false) => "Specify the base point",
+        (SketchToolKind::Scale, true) => "Specify the scale factor",
+        (SketchToolKind::Copy, true) => "Specify the destination",
+        (_, true) => "Specify the endpoint",
     }
 }
 
 /// The button and the switches below the selection.
 pub(super) fn staged_controls(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
-    let is_copy = recipe.kind == SketchToolKind::Copy;
     let switch = |id, label| toggle(id, label, is_on(recipe, id));
-    let first = match is_copy {
-        true => switch(CLIPBOARD, "Clipboard"),
-        false => toggle("copy", "Copy", recipe.copy),
+    let first = match recipe.kind {
+        SketchToolKind::Copy => switch(CLIPBOARD, "Clipboard"),
+        _ => toggle("copy", "Copy", recipe.copy),
     };
     let precise = switch(PRECISE, "Precise Input");
     let optimize = switch(OPTIMIZE, "Optimize for Single Selection");
@@ -168,8 +205,8 @@ pub(super) fn staged_controls(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec
 
 fn point_button(recipe: &SketchToolRecipe) -> PanelControlSpec {
     let label = match recipe.kind {
-        SketchToolKind::Copy => "Base Point",
-        _ => "Center Point",
+        SketchToolKind::Rotate => "Center Point",
+        _ => "Base Point",
     };
     PanelControlSpec::Button {
         id: BASE_POINT.into(),
@@ -179,7 +216,8 @@ fn point_button(recipe: &SketchToolRecipe) -> PanelControlSpec {
 }
 
 /// The end of the panel: the policies, and the buttons that this step can use. Each click of Copy
-/// makes a copy, thus only Rotate has something to apply.
+/// makes a copy and each stretch ends with a click, thus only Rotate and Scale have something to
+/// apply.
 pub(super) fn finish_staged_panel(recipe: &SketchToolRecipe, spec: &mut PropertyPanelSpec) {
     if !is_staged(recipe.kind) {
         return;
@@ -188,16 +226,23 @@ pub(super) fn finish_staged_panel(recipe: &SketchToolRecipe, spec: &mut Property
     spec.actions.can_ok = false;
     spec.actions.can_apply = has_angle;
     spec.actions.cancel_label = "Done";
-    if recipe.kind == SketchToolKind::Rotate {
-        finish_rotate_panel(spec, has_angle);
+    if takes_value(recipe.kind) {
+        spec.set_enabled(ANGLE, has_angle);
+    }
+    if changes_geometry(recipe.kind) {
+        finish_change_panel(recipe.kind, spec);
     }
 }
 
-fn finish_rotate_panel(spec: &mut PropertyPanelSpec, has_angle: bool) {
-    spec.set_enabled(ANGLE, has_angle);
+fn finish_change_panel(kind: SketchToolKind, spec: &mut PropertyPanelSpec) {
     let policies = take_policies(spec);
+    let dimension = match kind {
+        SketchToolKind::Rotate => Dimension::Angle,
+        _ => Dimension::Unitless,
+    };
     if let Some(inputs) = spec.sections.first_mut() {
-        inputs.controls.iter_mut().for_each(as_quantity);
+        let controls = inputs.controls.iter_mut();
+        controls.for_each(|control| as_quantity(control, dimension));
     }
     spec.sections.push(PanelSection {
         id: "policies".into(),
@@ -217,8 +262,9 @@ fn take_policies(spec: &mut PropertyPanelSpec) -> Vec<PanelControlSpec> {
     policies
 }
 
-/// The angle is always a quantity, because its menu is available also before the center (rotate-12).
-fn as_quantity(control: &mut PanelControlSpec) {
+/// The value is always a quantity, because its menu is available also before the center (rotate-12,
+/// scale-17).
+fn as_quantity(control: &mut PanelControlSpec, dimension: Dimension) {
     if let PanelControlSpec::TextInput {
         id, label, value, ..
     } = control
@@ -227,7 +273,7 @@ fn as_quantity(control: &mut PanelControlSpec) {
         *control = PanelControlSpec::QuantityInput {
             id: std::mem::take(id),
             label: std::mem::take(label),
-            dimension: Dimension::Angle,
+            dimension,
             expression: std::mem::take(value),
             parameter_menu: true,
         };

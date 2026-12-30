@@ -8,7 +8,8 @@ use oblikovati_command_core::{
     PanelValue, SketchAnnotation, SketchOverlayPalette, SketchOverlaySampler, SketchRenderPlane,
     SketchRenderPrimitive,
 };
-use oblikovati_foundation::{DocumentId, SketchLocalEntityId as SketchEntityId};
+use oblikovati_foundation::{Dimension, DocumentId, SketchLocalEntityId as SketchEntityId};
+use oblikovati_gui::GuiPrecisePoint;
 use oblikovati_viewport::{ViewportCamera, ViewportPlaneFrame, ViewportSketchPreviewSource};
 use oblikovati_workspace::DocumentFiles;
 use std::{
@@ -23,6 +24,8 @@ const ON_PLANE: f64 = 1.0e-3;
 #[derive(Clone, Debug, PartialEq)]
 struct PreviewKey {
     cursor: Option<[i32; 2]>,
+    /// The typed position, in centimeters. It stands for the pointer.
+    typed: Option<[f64; 2]>,
     camera: ViewportCamera,
     document: Option<(DocumentId, u64)>,
     tool: Option<(String, BTreeMap<String, PanelValue>)>,
@@ -48,6 +51,8 @@ pub(super) struct SketchPreviewState {
     sizes: BTreeMap<String, String>,
     /// The documents whose messages about their file the user has.
     told: BTreeSet<DocumentId>,
+    /// The position in the fields of Precise Input that the user did not accept.
+    pub(super) typed: Option<GuiPrecisePoint>,
 }
 
 impl SketchPreviewState {
@@ -132,6 +137,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let document = self.workspace.active_document();
         Some(PreviewKey {
             cursor: self.previewed_cursor(),
+            typed: self.typed_preview_place(),
             camera: self.current_camera,
             document: document.map(|document| (document.id(), document.generation())),
             tool: tool.map(|tool| (tool.command_id().to_owned(), tool.commit_values())),
@@ -141,6 +147,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             marked: self.entities_of_marks(),
             regions: self.frame.sketch_input.regions.count(),
         })
+    }
+
+    /// The typed position of the active tool. Move has its own preview.
+    fn typed_preview_place(&self) -> Option<[f64; 2]> {
+        self.active_sketch_tool()?;
+        let typed = self.frame.sketch_preview.typed?;
+        let place = self.typed_place(typed).ok()?;
+        let units = self.sketch_units().ok()?;
+        Some(place.map(|at| units.from_preferred(at, Dimension::Length).value))
     }
 
     /// The preview of Offset stays while its menu is open, because its switches are about it.
@@ -159,9 +174,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Some(held);
         }
         // A view that cannot take a click has no preview; the click tells the reason.
-        let cursor = key
-            .cursor
-            .and_then(|cursor| self.sketch_position(cursor).ok());
+        let cursor = match key.typed {
+            Some(place) => Some((place, 0.0)),
+            None => key
+                .cursor
+                .and_then(|cursor| self.sketch_position(cursor).ok()),
+        };
         let plane = render_plane(self.edited_sketch_plane().ok()?);
         let strokes = self
             .workspace

@@ -206,7 +206,7 @@ fn resolve_move_sketch(
     Ok((doc, sketch, placed))
 }
 
-fn collect_projected_anchors(placed: &PlacedSketch) -> Vec<SketchPoint2D> {
+pub(super) fn collect_projected_anchors(placed: &PlacedSketch) -> Vec<SketchPoint2D> {
     let geom = placed.geometry();
     let mut ids: Vec<SketchEntityId> = placed
         .point_projections()
@@ -387,7 +387,7 @@ fn parse_move_scope(label: &str, min_eig: Option<f64>) -> CertifiedMoveScope {
     }
 }
 
-fn build_drag_targets(
+pub(super) fn build_drag_targets(
     geom: &Sketch2D,
     method: &str,
     raw_entities: Option<&[u64]>,

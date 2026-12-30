@@ -61,6 +61,23 @@ impl Curve {
     }
 }
 
+impl Curve {
+    /// The curve `factor` times larger, seen from `base`.
+    pub(super) fn scaled(&self, base: Place, factor: f64) -> Self {
+        let scale = |at: &Place| [0, 1].map(|axis| base[axis] + (at[axis] - base[axis]) * factor);
+        Self {
+            points: self.points.iter().map(scale).collect(),
+            radius: self.radius * factor,
+            ..self.clone()
+        }
+    }
+
+    /// The distance between the two ends of a line, in centimeters.
+    pub(super) fn length(&self) -> f64 {
+        distance(self.points[0], self.points[1])
+    }
+}
+
 fn turned_place(point: Place, center: Place, degrees: f64) -> Place {
     let (sin, cos) = degrees.to_radians().sin_cos();
     let [x, y] = [point[0] - center[0], point[1] - center[1]];
@@ -122,6 +139,15 @@ pub(super) fn keep_picks(world: &mut BddWorld, picks: &Picks) {
 /// `rotate_state::noted_curves(world)[0].points`
 pub(super) fn noted_curves(world: &BddWorld) -> Vec<Curve> {
     states(world).pop().unwrap_or_default()
+}
+
+/// The curve `before` as it is in the sketch now.
+///
+/// # Example
+/// `rotate_state::now_of(world, &before)`
+pub(super) fn now_of(world: &BddWorld, before: &Curve) -> Curve {
+    let now = curves(world).into_iter().find(|now| now.id == before.id);
+    now.unwrap_or_else(|| panic!("sketch: expected the curve {before:?}"))
 }
 
 /// What the user selected in Rotate.
@@ -253,6 +279,22 @@ pub(super) fn is_at(world: &BddWorld, back: usize) {
     settles_at(world, &states[index]);
 }
 
+/// A line is longer than it was before the last change of a transform tool. The start of the
+/// scenario is no reference after the file opened again (stretch-10).
+///
+/// # Example
+/// `rotate_state::a_line_grew(world)`
+pub(super) fn a_line_grew(world: &BddWorld) {
+    const VISIBLE_CM: f64 = 0.01; // tol:test
+    let before = states(world).into_iter().rev().nth(1).unwrap_or_default();
+    let mut lines = before.iter().filter(|curve| curve.kind == "line");
+    let grew = lines.any(|line| now_of(world, line).length() > line.length() + VISIBLE_CM);
+    assert!(
+        grew,
+        "lines: expected a longer line than in {before:?} (cm)"
+    );
+}
+
 fn settles_at(world: &BddWorld, wanted: &[Curve]) {
     settles_near(world, wanted, SAME_CM);
 }
@@ -300,6 +342,14 @@ mod tests {
         let turned = source.turned([1.0, 1.0], 90.0);
         assert!(turned.has_shape_of(&line(1, [[1.0, 1.0], [1.0, 3.0]]), SAME_CM));
         assert!(!turned.has_shape_of(&source, SAME_CM));
+    }
+
+    #[test]
+    fn a_scale_moves_the_far_end_from_the_base() {
+        let source = line(1, [[1.0, 1.0], [3.0, 1.0]]);
+        let scaled = source.scaled([1.0, 1.0], 2.0);
+        assert!(scaled.has_shape_of(&line(1, [[1.0, 1.0], [5.0, 1.0]]), SAME_CM));
+        assert!((scaled.length() - 4.0).abs() < SAME_CM);
     }
 
     #[test]

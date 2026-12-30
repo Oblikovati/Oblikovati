@@ -163,21 +163,29 @@ const CHAMFER_FIELDS: &[ToolField] = &[
     angle("angle", "Angle", ""),
 ];
 const OFFSET_FIELDS: &[ToolField] = &[length("primary", "Distance", "")];
-/// The angle is empty until the user gives the center.
+/// What a tool can do with the dimensions and the relations of the geometry that it changes.
+const RELAX_DIMENSIONS: ToolField = choice(
+    "dimensions",
+    "Relax Dimensions",
+    &["Prompt", "Always", "Never", "If No Equation"],
+);
+const BREAK_CONSTRAINTS: ToolField = choice(
+    "relations",
+    "Break Constraints",
+    &["Prompt", "Always", "Never"],
+);
+/// The angle and the factor are empty until the user gives the center.
 const ROTATE_FIELDS: &[ToolField] = &[
     angle("primary", "Angle", ""),
-    choice(
-        "dimensions",
-        "Relax Dimensions",
-        &["Prompt", "Always", "Never", "If No Equation"],
-    ),
-    choice(
-        "relations",
-        "Break Constraints",
-        &["Prompt", "Always", "Never"],
-    ),
+    RELAX_DIMENSIONS,
+    BREAK_CONSTRAINTS,
 ];
-const SCALE_FIELDS: &[ToolField] = &[number("primary", "Factor", "2")];
+const SCALE_FIELDS: &[ToolField] = &[
+    number("primary", "Factor", ""),
+    RELAX_DIMENSIONS,
+    BREAK_CONSTRAINTS,
+];
+const STRETCH_FIELDS: &[ToolField] = &[RELAX_DIMENSIONS, BREAK_CONSTRAINTS];
 const RECT_PATTERN_FIELDS: &[ToolField] = &[
     number("sides", "Columns", "2"),
     length("primary", "Column spacing", "10 mm"),
@@ -240,6 +248,7 @@ fn modify_fields(kind: SketchToolKind) -> &'static [ToolField] {
         K::Offset => OFFSET_FIELDS,
         K::Rotate => ROTATE_FIELDS,
         K::Scale => SCALE_FIELDS,
+        K::Stretch => STRETCH_FIELDS,
         K::RectangularPattern => RECT_PATTERN_FIELDS,
         K::CircularPattern => CIRC_PATTERN_FIELDS,
         K::CreateBlock => CREATE_BLOCK_FIELDS,

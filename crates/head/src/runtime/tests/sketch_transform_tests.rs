@@ -64,7 +64,7 @@ fn press_paste(rt: &mut Runtime) {
     frame(rt);
 }
 
-fn shows_precise_input(rt: &mut Runtime) -> bool {
+pub(super) fn shows_precise_input(rt: &mut Runtime) -> bool {
     // The request, the window, and then the tool that sees the window: one frame for each.
     (0..3).for_each(|_| frame(rt));
     let mut widgets = rt.frame.accessible_widgets.iter();

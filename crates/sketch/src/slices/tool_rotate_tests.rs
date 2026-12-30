@@ -92,24 +92,6 @@ fn never_refuses_a_line_that_must_be_horizontal() {
 }
 
 #[test]
-fn only_a_question_policy_and_connected_geometry_ask() {
-    let tool = SketchToolSlice::new(SketchToolKind::Rotate);
-    let asks =
-        |settings: &[(&str, &str)]| tool.asks_about_relations(&values("0", settings), &corner());
-    assert!(asks(&[]) && asks(&[("relations", "Prompt")]));
-    for settings in [
-        ("relations", "Always"),
-        ("relations", "Never"),
-        ("keep", "on"),
-    ] {
-        assert!(!asks(&[settings]), "{settings:?}");
-    }
-    let mut copy = values("0", &[]);
-    copy.insert("copy".into(), PanelValue::Toggle(true));
-    assert!(!tool.asks_about_relations(&copy, &corner()));
-}
-
-#[test]
 fn a_full_turn_and_an_incomplete_expression_are_refused() {
     let tool = SketchToolSlice::new(SketchToolKind::Rotate);
     let sheet = ParameterSheet::new(Default::default());
@@ -126,17 +108,4 @@ fn a_full_turn_and_an_incomplete_expression_are_refused() {
         assert_eq!(field.is_some(), is_refused, "{angle:?}");
     }
     assert!(rotate(&mut corner(), &values("360", &[])).is_err());
-}
-
-#[test]
-fn the_answer_also_decides_about_the_dimensions() {
-    let tool = SketchToolSlice::new(SketchToolKind::Rotate);
-    let policy = |settings: &[(&str, &str)]| tool.turned_dimension_policy(&values("0", settings));
-    assert_eq!(policy(&[]), Some(SKETCH_MOVE_DIMENSION_PROMPT));
-    assert_eq!(
-        policy(&[("break", "on")]),
-        Some(SKETCH_MOVE_DIMENSION_ALWAYS)
-    );
-    let chosen = policy(&[("dimensions", "If No Equation"), ("keep", "on")]);
-    assert_eq!(chosen, Some(SKETCH_MOVE_DIMENSION_IF_NO_EQUATION));
 }

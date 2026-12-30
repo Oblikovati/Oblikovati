@@ -100,7 +100,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         // A tool cannot use a mark, thus the marks are no candidates for it.
         let [mut items, beside] = match self.takes_only_entities() {
             true => Default::default(),
-            false => self.marks_around(pixel),
+            false => self.marks_around(pixel, entities),
         };
         items.extend(points.map(entity));
         items.extend(beside);
@@ -137,9 +137,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The labels and marks that cover `pixel`, and the marks of the points at `pixel`.
-    fn marks_around(&self, pixel: [i32; 2]) -> [Vec<(PickedItem, String)>; 2] {
+    fn marks_around(
+        &self,
+        pixel: [i32; 2],
+        entities: &NearEntities,
+    ) -> [Vec<(PickedItem, String)>; 2] {
         let covering = self.covering_marks_at(pixel);
-        let beside = self.beside_marks_at(pixel, &covering);
+        let beside = self.beside_marks_at(pixel, entities, &covering);
         [covering, beside]
     }
 
@@ -164,19 +168,45 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn beside_marks_at(
         &self,
         pixel: [i32; 2],
+        entities: &NearEntities,
         covering: &[(PickedItem, String)],
     ) -> Vec<(PickedItem, String)> {
-        let glyphs = self.sketch_relation_glyphs().into_iter();
-        let shown = glyphs.map(|glyph| (glyph.constraint.0, glyph.pixel));
         let mut beside = Vec::new();
-        for (id, place) in shown.chain(self.coincident_relation_places()) {
+        for id in self.relations_at(pixel, entities) {
             let found = mark_pick_item(id, false);
-            let is_new = !covering.contains(&found) && !beside.contains(&found);
-            if id != 0 && is_beside(place, pixel) && is_new {
+            if id != 0 && !covering.contains(&found) && !beside.contains(&found) {
                 beside.push(found);
             }
         }
         beside
+    }
+
+    fn relations_at(&self, pixel: [i32; 2], entities: &NearEntities) -> Vec<u64> {
+        let centered = self.ellipses_with_center_in(entities);
+        let glyphs = self.sketch_relation_glyphs().into_iter();
+        let shown = glyphs.filter(|glyph| {
+            let mut related = glyph.related.iter();
+            is_beside(glyph.pixel, pixel) || related.any(|id| centered.contains(&id.0))
+        });
+        let hidden = self.coincident_relation_places().into_iter();
+        let hidden = hidden.filter(|(_, place)| is_beside(*place, pixel));
+        let shown = shown.map(|glyph| glyph.constraint.0);
+        shown.chain(hidden.map(|(id, _)| id)).collect()
+    }
+
+    /// The mark of an axis relation stands on the axis, far from the center of its ellipse. A click
+    /// on the center must also offer the relation (#4430).
+    fn ellipses_with_center_in(&self, entities: &NearEntities) -> Vec<u64> {
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        let open = part.zip(self.active_sketch());
+        let sketch = open.and_then(|(part, id)| part.document().sketches().get(id).ok());
+        let Some(sketch) = sketch.map(|sketch| sketch.geometry()) else {
+            return Vec::new();
+        };
+        let is_near = |center: u64| entities.iter().any(|(id, _)| *id == center);
+        let ellipses = sketch.ellipses().iter();
+        let centered = ellipses.filter(|ellipse| is_near(ellipse.center().0));
+        centered.map(|ellipse| ellipse.id().0).collect()
     }
 
     pub(super) fn document_state(&self) -> Option<(DocumentId, u64)> {

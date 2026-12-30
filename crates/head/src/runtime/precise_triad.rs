@@ -108,6 +108,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Give a typed position to the active tool as the text of the Command Window.
     pub(super) fn enter_typed_place(&mut self, point: GuiPrecisePoint) -> Result<(), String> {
+        let [x, y] = self.typed_place(point)?;
+        if self.frame.sketch_move.is_some() {
+            return self.give_typed_place_to_move([x, y]);
+        }
+        let had_center = self.waits_for_transform_value();
+        self.enter_precise_point(&format!("{x},{y}"))?;
+        // The window of Scale closes with the base point, and that of Rotate stays (scale-13).
+        if !had_center && self.is_rotating() {
+            self.hold_transform_value();
+        }
+        Ok(())
+    }
+
+    /// The typed position from the origin of the sketch, in the length unit of the document.
+    pub(super) fn typed_place(&self, point: GuiPrecisePoint) -> Result<[f64; 2], String> {
         let start = if point.from_triad {
             self.triad_place()
         } else {
@@ -115,16 +130,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let units = self.sketch_units()?;
         let start = start.map(|at| units.to_preferred(Quantity::new(at, Dimension::Length)));
-        let [x, y] = [0, 1].map(|axis| start[axis] + point.at[axis]);
-        if self.frame.sketch_move.is_some() {
-            return self.give_typed_place_to_move([x, y]);
-        }
-        let had_center = self.waits_for_rotation_angle();
-        self.enter_precise_point(&format!("{x},{y}"))?;
-        if !had_center {
-            self.hold_rotation_angle();
-        }
-        Ok(())
+        Ok([0, 1].map(|axis| start[axis] + point.at[axis]))
     }
 
     pub(super) fn sketch_units(&self) -> Result<UnitsOfMeasure, String> {
@@ -166,7 +172,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             center,
             ends: [end(0)?, end(1)?],
             step: self.frame.precise_triad.tool_steps,
-            is_last: self.waits_for_rotation_angle(),
+            is_last: self.waits_for_transform_value(),
         })
     }
 }

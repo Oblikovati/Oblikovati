@@ -60,6 +60,16 @@ impl MoveRelaxation {
         }
     }
 
+    /// The drag keeps all dimensions and relations.
+    pub(super) fn none() -> Self {
+        Self {
+            dimensions: SKETCH_MOVE_DIMENSION_NEVER,
+            geometric: SKETCH_MOVE_GEOMETRIC_NEVER,
+            relaxed: None,
+            reach: REACHED_CM,
+        }
+    }
+
     fn can_remove(&self, kind: &str) -> bool {
         self.relaxed.is_none_or(|types| {
             relax_type_of(kind).is_some_and(|relation| types.0 & relation.0 != 0)
@@ -117,7 +127,7 @@ impl DragEvalContext<'_> {
     /// The nearest place that the relations permit is also a certified result. Only a drag that
     /// brings each point to its target does not need the policies (#4430).
     /// A point that did not move is not at the pointer, although the pointer is larger than the drag.
-    fn reaches_targets(&self, moved: &Sketch2D) -> bool {
+    pub(super) fn reaches_targets(&self, moved: &Sketch2D) -> bool {
         self.are_within(moved, REACHED_CM)
             || self.are_within(moved, self.reach) && self.moves(moved)
     }
@@ -213,7 +223,7 @@ pub(super) fn eligible_dimension_candidates(
         .collect()
 }
 
-fn certify_without_dimensions(
+pub(super) fn certify_without_dimensions(
     ctx: &DragEvalContext<'_>,
     candidates: &[(usize, u64, u64)],
 ) -> Option<Sketch2D> {

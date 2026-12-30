@@ -75,6 +75,8 @@ mod tool_sizes;
 mod tool_slice;
 mod tool_spline_insert;
 mod tool_steps;
+mod tool_stretch;
+mod transform_policy;
 mod transform_stage;
 mod wire;
 

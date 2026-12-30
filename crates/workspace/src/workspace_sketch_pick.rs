@@ -246,6 +246,8 @@ impl<F: DocumentFiles> Workspace<F> {
                 .iter()
                 .filter(|id| sketch.entity_kind(SketchEntityId(**id)).is_ok()),
         );
+        let replaced = self.replaced_tool_sources();
+        strong.retain(|id| !replaced.contains(id));
         strong
     }
 

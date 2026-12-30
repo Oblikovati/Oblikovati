@@ -22,6 +22,8 @@ pub enum GuiShellAction {
     ClosePreciseInput,
     /// Give a typed position to the active sketch tool.
     EnterPrecisePoint(crate::GuiPrecisePoint),
+    /// The user typed this position and did not accept it. `None` when the fields have no position.
+    PreviewPrecisePoint(Option<crate::GuiPrecisePoint>),
     /// Move the triad from which the typed positions start.
     PreciseTriad(crate::GuiTriadStep),
     SetInferenceScope(oblikovati_api::wire::SketchInferenceScopeView),

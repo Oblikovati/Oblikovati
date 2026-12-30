@@ -65,6 +65,7 @@ mod sketch_queries;
 mod sketch_regions;
 pub(crate) mod sketch_rotate_dimensions;
 mod sketch_shapes;
+pub(crate) mod sketch_stretch;
 mod sketch_transform;
 pub(crate) mod studio_lighting;
 pub(crate) use mass_properties::document_mass;

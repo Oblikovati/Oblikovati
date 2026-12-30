@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch stretch (dimension_steps part a) (#4306).
 
-use super::ops;
-use crate::steps::expect;
-use crate::steps::sketch::assertions;
-use crate::steps::sketch::trace;
-use crate::steps::sketch::transforms_group::rotate_tool;
+use super::{
+    ops, rotate_picks, rotate_state, rotate_tool, shift_precise, shift_tool,
+    stretch_tool::{self, STRETCH},
+};
+use crate::steps::{
+    expect,
+    sketch::{assertions, dimensions_group::annotation},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,18 +16,19 @@ use cucumber::{given, then, when};
     "the user opens Stretch, enables Precise Input, selects the diagonal and chooses its lower-left endpoint as base"
 )]
 fn open_precise_diag_lower_base(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Stretch");
+    stretch_tool::open_with_diagonal(world);
+    stretch_tool::pick_end_of_diagonal(world, false);
 }
 
 #[given("the diagonal has reached precise endpoint entry")]
 fn diag_reached_precise_entry(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    stretch_tool::is_at_end_point(world);
+    expect::panel_open(world, &["Precise Input"], true);
 }
 
 #[when("toolbar settings are opened")]
 fn toolbar_settings_opened(world: &mut BddWorld) {
-    ops::ensure_precise_input_open(world);
-    ops::click_ui(world, "Options");
+    shift_precise::open_settings(world);
 }
 
 #[then("Precise Input is unchecked and the toolbar disappears")]
@@ -35,12 +39,13 @@ fn precise_unchecked_toolbar_gone(world: &mut BddWorld) {
 
 #[then("Stretch remains at endpoint entry with an unaccepted preview")]
 fn stretch_remains_at_endpoint(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    stretch_tool::is_at_end_point(world);
+    stretch_tool::preview_follows_pointer(world);
 }
 
 #[when("Precise Input is checked again")]
 fn precise_checked_again(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    rotate_tool::set_option(world, rotate_tool::PRECISE, true);
 }
 
 #[then("the toolbar returns")]
@@ -52,23 +57,30 @@ fn toolbar_returns(world: &mut BddWorld) {
     "the user opens Stretch, enables Precise Input, selects the diagonal and chooses its upper-right endpoint as base"
 )]
 fn open_precise_diag_upper_base(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Stretch");
+    stretch_tool::open_with_diagonal(world);
+    stretch_tool::pick_end_of_diagonal(world, true);
 }
 
 #[given("the precise endpoint toolbar and endpoint triad are visible")]
 fn precise_toolbar_and_triad_visible(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::panel_open(world, &["Precise Input"], true);
+    let base = rotate_state::picks(world).center;
+    shift_precise::triad_is_at(world, base);
 }
 
 #[then("the triad appears at the sketch origin and X and Y display zero")]
 fn triad_at_origin_xy_zero(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    shift_precise::triad_is_at(world, rotate_picks::ORIGIN);
+    shift_precise::choose_mode(world, shift_precise::XY);
+    for field in ["X", "Y"] {
+        expect::field_value(world, field, "0");
+    }
 }
 
 #[then("Stretch and its toolbar close and the original visible diagonal remains")]
 fn stretch_closes_original_diag_remains(world: &mut BddWorld) {
-    expect::panel_open(world, &["Stretch", "Precise Input"], false);
-    trace::is_unchanged(world);
+    stretch_tool::is_closed(world);
+    rotate_state::is_at(world, 0);
 }
 
 #[given("the first dimension attempt produced no annotation and was canceled")]
@@ -112,7 +124,7 @@ fn annotation_remains(world: &mut BddWorld) {
 
 #[given("d150 remains on the diagonal")]
 fn d150_remains_on_diag(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    annotation::shown(world, &["164.521"]);
 }
 
 #[given("the viewport is zoomed to show the diagonal and its upper endpoint")]
@@ -152,15 +164,15 @@ fn returns_geom_no_endpoint_or_dim_q(world: &mut BddWorld) {
 
 #[given("the user opens Stretch")]
 fn user_opens_stretch(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Stretch");
+    shift_tool::open(world, STRETCH);
 }
 
 #[when("the complete diagonal is selected away from its midpoint")]
 fn complete_diag_selected(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    rotate_picks::only_diagonal(world);
 }
 
 #[when("Base Point and its upper endpoint are clicked")]
 fn base_and_upper_clicked(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    stretch_tool::pick_end_of_diagonal(world, true);
 }
