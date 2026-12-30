@@ -89,6 +89,33 @@ fn freeform_wire_persists_level_vertex_moves_creases_and_converts_to_nurbs() {
     verify_converted_nurbs(&mut doc, &mut eval, fid);
 }
 
+/// Two corners go onto the vertices between them and the other corners, and the box has no shape.
+/// The reply told that the feature is healthy (#4405).
+#[test]
+fn a_cage_that_gives_no_body_has_the_cause_in_its_health() {
+    let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "FreeformPart");
+    let mut eval = PartEvaluationService::new();
+    let req = json!({ "kind": featureargs::KIND_FREEFORM_BOX, "args": {} });
+    let added = call_part(&mut doc, &mut eval, METHOD_FEATURES_ADD, req);
+    let id = added["id"].as_u64().unwrap();
+    let up = Some([0.0, 0.0, 1.0]);
+    let moves = doc.cage_flattening(id, &[0, 1, 15, 17], up, false).unwrap();
+    let mut shift = |sign: f64| {
+        let health = moves.iter().map(|(vertex, by)| {
+            let by = by.map(|part| sign * part);
+            let args = json!({ "id": id, "vertices": [vertex], "translation": by });
+            let reply = call_part(&mut doc, &mut eval, METHOD_FREEFORM_MOVE_VERTICES, args);
+            reply["feature"]["health"].as_str().unwrap().to_owned()
+        });
+        let health = health.last().unwrap();
+        (health, eval.evaluate(&mut doc).unwrap().body_count())
+    };
+    let (cause, bodies) = shift(1.0);
+    assert!(cause.contains("zero area"), "{cause}, {bodies} bodies");
+    assert_eq!(bodies, 0);
+    assert_eq!(shift(-1.0), ("healthy".to_owned(), 1));
+}
+
 fn mutate_freeform_cage(doc: &mut PartDocument, eval: &mut PartEvaluationService, fid: u64) {
     let _ = call_part(
         doc,

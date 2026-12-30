@@ -40,7 +40,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "flip": is_on(spec, "flip"),
         });
         let request = json!({ "kind": "freeformThicken", "args": args });
-        self.call_freeform_wire(METHOD_FEATURES_ADD, &request)?;
+        self.change_form(METHOD_FEATURES_ADD, &request)?;
         Ok(format!("Thickened freeform feature {id} by {thickness}"))
     }
 

@@ -29,15 +29,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn move_cage_vertices(&mut self, id: u64, moves: Vec<(usize, [f64; 3])>) -> Result<(), String> {
-        for (vertex, translation) in moves {
-            let args = MoveFreeformVerticesArgs {
-                id,
-                vertices: Some(vec![vertex as i64]),
-                translation,
-            };
-            self.call_freeform_wire(METHOD_FREEFORM_MOVE_VERTICES, &args)?;
+        let request = |(vertex, translation): (usize, [f64; 3])| MoveFreeformVerticesArgs {
+            id,
+            vertices: Some(vec![vertex as i64]),
+            translation,
+        };
+        let mut requests: Vec<_> = moves.into_iter().map(request).collect();
+        let Some(last) = requests.pop() else {
+            return Ok(());
+        };
+        // Two vertices can be at one place until all of them moved, thus only the end counts.
+        for args in &requests {
+            self.call_freeform_wire(METHOD_FREEFORM_MOVE_VERTICES, args)?;
         }
-        Ok(())
+        self.change_form(METHOD_FREEFORM_MOVE_VERTICES, &last)
     }
 
     /// The vertices in the order in which the user selected them, all of one body.

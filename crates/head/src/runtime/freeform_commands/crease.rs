@@ -45,8 +45,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             edges: Some(edges),
             sharpness,
         };
-        self.call_freeform_wire(METHOD_FREEFORM_CREASE_EDGES, &args)
-            .map(drop)
+        self.change_form(METHOD_FREEFORM_CREASE_EDGES, &args)
     }
 }
 

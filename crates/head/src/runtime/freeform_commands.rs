@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Contextual Freeform environment mode, display toggles, and command panels (#4432).
 
+mod body_check;
 mod crease;
 mod flatten;
 mod thicken;
@@ -91,8 +92,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let step = spec.title.clone();
         let outcome = match spec.command_id.as_str() {
-            // Flatten moves each vertex with its own request.
-            "Freeform.Flatten" => {
+            command if body_check::makes_body(command) => {
                 self.as_one_step(&step, |runtime| runtime.dispatch_freeform_commit(&spec))
             }
             _ => self.dispatch_freeform_commit(&spec),
@@ -152,7 +152,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             id,
             level: next_level,
         };
-        self.call_freeform_wire(METHOD_FREEFORM_SET_LEVEL, &args)?;
+        self.change_form(METHOD_FREEFORM_SET_LEVEL, &args)?;
         Ok(format!(
             "Subdivided freeform feature {id} to level {next_level}"
         ))
@@ -165,7 +165,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             name: String::new(),
             replace: false,
         };
-        self.call_freeform_wire(METHOD_FREEFORM_CONVERT_TO_NURBS, &args)?;
+        self.change_form(METHOD_FREEFORM_CONVERT_TO_NURBS, &args)?;
         Ok(format!("Converted freeform feature {id} to NURBS"))
     }
 
