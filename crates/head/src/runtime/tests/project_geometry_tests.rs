@@ -153,7 +153,7 @@ fn a_hidden_sketch_is_in_the_view_only_during_its_edit() {
     call_wire(&mut rt, METHOD_SKETCH_SET_PROPERTY, hide);
     let strokes = |rt: &mut Runtime| {
         rt.sync_display_from_workspace().expect("the scene");
-        rt.frame.sketches.model_points().into_iter().count()
+        rt.frame.sketches.model_points().len()
     };
     let during = strokes(&mut rt);
     call_wire(&mut rt, METHOD_SKETCH_EXIT_EDIT, json!({"sketchIndex": 1}));
