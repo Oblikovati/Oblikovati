@@ -30,3 +30,18 @@ fn two_faces_with_the_same_direction_are_refused() {
     faces.push(faces[0].clone());
     assert!(solid.with_faces(faces).is_err());
 }
+
+#[test]
+fn an_edge_has_the_number_of_its_first_use() {
+    let solid = SubdCage::box_cage(2.0, 2.0, 2.0).unwrap();
+    let edges = solid.edges_numbered(&[0, 3, 4, 11]).unwrap();
+    // Faces 0 and 1 have four edges each, and the other four edges are between them.
+    assert_eq!(edges[..3], [[0, 3], [1, 0], [4, 5]]);
+    let ends = [edges[3][0].min(edges[3][1]), edges[3][0].max(edges[3][1])];
+    assert_eq!(ends[1] - ends[0], 4);
+    let reason = solid.edges_numbered(&[12]).unwrap_err().to_string();
+    assert!(
+        reason.contains("edge 12, expected less than 12"),
+        "{reason}"
+    );
+}

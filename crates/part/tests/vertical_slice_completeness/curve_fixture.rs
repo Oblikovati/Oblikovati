@@ -4,6 +4,22 @@ use crate::slice_fixture::PartFixture;
 use oblikovati_part::PartFeatureKind;
 use serde_json::{Value, json};
 
+/// The number of the first form of `changed_cage`.
+const OTHER_FORM: u64 = 11;
+
+/// The kind and the arguments of a tool that changes a form.
+fn cage_change(kind: PartFeatureKind) -> Option<(&'static str, Value)> {
+    Some(match kind {
+        PartFeatureKind::FreeformInsertEdge => ("freeformInsertEdge", json!({ "edges": [1] })),
+        PartFeatureKind::FreeformSubdivide => ("freeformSubdivide", json!({ "faces": [0] })),
+        PartFeatureKind::FreeformWeldVertices => {
+            ("freeformWeldVertices", json!({ "vertices": [0, 1] }))
+        }
+        PartFeatureKind::FreeformMakeUniform => ("freeformMakeUniform", json!({})),
+        _ => return None,
+    })
+}
+
 impl PartFixture {
     /// Make one feature of this file, or give the kind to the surfacing fixture.
     pub(crate) fn curve_wire_create(&mut self, kind: PartFeatureKind) -> u64 {
@@ -74,6 +90,7 @@ impl PartFixture {
                 let args = json!({ "body": body, "plane": "origin/plane/yz" });
                 ("freeformMirror", args)
             }
+            kind if let Some(change) = cage_change(kind) => return self.changed_cage(change),
             PartFeatureKind::KeypointCurve => (
                 "keypointCurve",
                 json!({ "shape": "circle", "points": [[0, 0, 0]], "radius": "2 cm" }),
@@ -84,6 +101,19 @@ impl PartFixture {
             ),
             surfacing => return self.repair_surface(surfacing),
         };
+        self.add_feature(name, args)
+    }
+
+    /// A changed form, and before it a second form, which Make Uniform can take in its place.
+    fn changed_cage(&mut self, (name, args): (&str, Value)) -> u64 {
+        let forms = [0.2, 0.3].map(|location| {
+            let form = self.surfacing_wire_create(PartFeatureKind::FreeformBox);
+            let args = json!({ "body": format!("#{form}"), "edges": [0], "location": location });
+            self.add_feature("freeformInsertEdge", args)
+        });
+        assert_eq!(forms[0], OTHER_FORM);
+        let mut args = args;
+        args["body"] = json!(format!("#{}", forms[1]));
         self.add_feature(name, args)
     }
 
@@ -145,6 +175,10 @@ impl PartFixture {
             PartFeatureKind::SubdivRevolve => json!({ "sweepEnd": "180 deg" }),
             PartFeatureKind::FreeformThicken => json!({ "thickness": "5 mm" }),
             PartFeatureKind::FreeformBridge => json!({ "faces": 4 }),
+            PartFeatureKind::FreeformInsertEdge => json!({ "location": 0.7 }),
+            PartFeatureKind::FreeformSubdivide => json!({ "width": 3 }),
+            PartFeatureKind::FreeformWeldVertices => json!({ "mode": "midpoint" }),
+            PartFeatureKind::FreeformMakeUniform => json!({ "body": format!("#{OTHER_FORM}") }),
             PartFeatureKind::FreeformMirror => json!({ "weldTolerance": "0.02 mm" }),
             PartFeatureKind::KeypointCurve | PartFeatureKind::SurfacePrimitive => {
                 json!({ "radius": "3 cm" })

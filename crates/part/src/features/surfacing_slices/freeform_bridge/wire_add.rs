@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of Freeform Bridge.
 use super::{
-    super::source_args::{SourceArgs, finalize_from_sources, selected_body},
+    super::{
+        freeform_edits::parts::numbers,
+        source_args::{SourceArgs, finalize_from_sources, selected_body},
+    },
     FACES, KIND_FREEFORM_BRIDGE, SIDES, TWISTS,
 };
 use crate::{
@@ -50,24 +53,8 @@ pub(crate) fn add_bridged_cage(
 
 fn read_bridge(source: SourceArgs<'_>) -> Result<CageBridge, DomainError> {
     Ok(CageBridge {
-        sides: [side(source, SIDES[0])?, side(source, SIDES[1])?],
+        sides: [numbers(source, SIDES[0])?, numbers(source, SIDES[1])?],
         rows: source.count(FACES, DEFAULT_ROWS)?,
-        twists: twists(source)?,
+        twists: source.number(TWISTS, 0.0)?,
     })
-}
-
-fn twists(source: SourceArgs<'_>) -> Result<f64, DomainError> {
-    let given = source.args.get(TWISTS).filter(|given| !given.is_null());
-    let read = |given: &Value| {
-        let number = given.as_f64();
-        number.ok_or_else(|| wire_err(format!("{} {given}", source.label(TWISTS)), "a number"))
-    };
-    given.map_or(Ok(0.0), read)
-}
-
-/// The numbers of the cage faces of one side.
-fn side(source: SourceArgs<'_>, key: &str) -> Result<Vec<usize>, DomainError> {
-    let given = source.args.get(key).cloned().unwrap_or_default();
-    let label = format!("{} {given}, expected face numbers", source.label(key));
-    serde_json::from_value(given).map_err(|cause| wire_err(label, cause))
 }

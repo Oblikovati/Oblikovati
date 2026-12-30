@@ -22,6 +22,7 @@ mod edits_modify;
 mod edits_modify_tests;
 mod edits_stitch;
 pub(crate) mod freeform_bridge;
+pub(crate) mod freeform_edits;
 pub(crate) mod freeform_face;
 mod freeform_mesh;
 pub(crate) mod freeform_mirror;
@@ -190,6 +191,16 @@ const TOOL_KINDS: &[(&str, PartFeatureKind)] = {
         ),
         (freeform_bridge::KIND_FREEFORM_BRIDGE, Kind::FreeformBridge),
         (freeform_mirror::KIND_FREEFORM_MIRROR, Kind::FreeformMirror),
+        (freeform_edits::insert_edge::KIND, Kind::FreeformInsertEdge),
+        (freeform_edits::divide_faces::KIND, Kind::FreeformSubdivide),
+        (
+            freeform_edits::weld_vertices::KIND,
+            Kind::FreeformWeldVertices,
+        ),
+        (
+            freeform_edits::make_uniform::KIND,
+            Kind::FreeformMakeUniform,
+        ),
         (keypoint_curve::KIND_KEYPOINT_CURVE, Kind::KeypointCurve),
         (freeform_face::KIND_FACE, Kind::FreeformFace),
         (freeform_face::KIND_CONVERT, Kind::FreeformConvert),

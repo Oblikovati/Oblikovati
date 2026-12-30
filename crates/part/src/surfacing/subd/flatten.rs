@@ -3,7 +3,11 @@
 use crate::{
     PartDocument,
     document::FreeformCageEdits,
-    feature::{FeatureId, part::PartFeatureDefinition, surfacing_feature::freeform_to_subd_cage},
+    feature::{
+        FeatureId,
+        part::PartFeatureDefinition,
+        surfacing_feature::{SurfacingOperation, freeform_to_subd_cage},
+    },
     surfacing::{
         curve_tools::{best_fit_plane, plane_with_locked_ends},
         subd::{SubdCage, canonical_edge},
@@ -15,6 +19,33 @@ use crate::{
 pub(super) type VertexMoves = Vec<(usize, [f64; 3])>;
 
 impl PartDocument {
+    /// The features with a control cage whose body is in the part, in the order of the features.
+    /// A form that a later tool replaced is not one of them.
+    ///
+    /// # Example
+    /// ```ignore
+    /// let newest = part.shown_forms().pop();
+    /// ```
+    pub fn shown_forms(&self) -> Vec<u64> {
+        let features = self.features().features().iter();
+        let mut shown = Vec::new();
+        for feature in features.filter(|feature| !feature.suppressed()) {
+            let has_cage = match feature.definition() {
+                PartFeatureDefinition::Freeform(_) => true,
+                PartFeatureDefinition::Surfacing(made) => {
+                    let replaced = made.in_place_target_feature_id();
+                    shown.retain(|form| Some(FeatureId(*form)) != replaced);
+                    matches!(made.operation(), SurfacingOperation::SubdSurface { .. })
+                }
+                _ => false,
+            };
+            if has_cage {
+                shown.push(feature.id().0);
+            }
+        }
+        shown
+    }
+
     /// The moves that put cage `vertices` of the freeform `feature` on one plane, in cm.
     ///
     /// The plane has the smallest distance to the vertices, or it goes through their middle with

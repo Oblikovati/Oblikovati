@@ -3,6 +3,7 @@
 use super::{
     CurveEditRecipe, SurfacingOperation,
     cage_combine::refresh_combined_cage,
+    cage_edit::refresh_edited_cage,
     cage_thicken::refresh_thick_cage,
     resolve::ResolveCtx,
     resolve_mesh_subd::{CageTuple, refresh_subd_surface},
@@ -66,7 +67,10 @@ pub(super) fn refresh_cage(
     op: &mut SurfacingOperation,
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
-    match refresh_thick_cage(op, ctx)? || refresh_combined_cage(op, ctx)? {
+    let is_made = refresh_thick_cage(op, ctx)?
+        || refresh_combined_cage(op, ctx)?
+        || refresh_edited_cage(op, ctx)?;
+    match is_made {
         true => Ok(()),
         false => refresh_plain_cage(op, ctx),
     }

@@ -224,6 +224,10 @@ pub enum CurveEditRecipe {
     CageBridge {
         bridge: super::CageBridge,
     },
+    /// The freeform cage of the source body with other edges, faces, or vertices.
+    CageEdit {
+        edit: super::CageEdit,
+    },
     /// The mirror image of the freeform cage of the source body.
     CageMirror {
         mirror: super::CageMirror,

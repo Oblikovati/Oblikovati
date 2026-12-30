@@ -4,9 +4,9 @@ use crate::features::{
     PartFeatureKind, copy_object, decal, finish, fit_mesh_face, imate, mark, repair_body, slot,
     source_files,
     surfacing_slices::{
-        attach, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge, freeform_face,
-        freeform_mirror, freeform_round, freeform_thicken, keypoint_curve, planarize,
-        subdiv_revolve, surface_primitive, surface_repair,
+        attach, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge, freeform_edits,
+        freeform_face, freeform_mirror, freeform_round, freeform_thicken, keypoint_curve,
+        planarize, subdiv_revolve, surface_primitive, surface_repair,
     },
     ucs,
 };
@@ -229,6 +229,22 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
     (
         PartFeatureKind::FreeformMirror,
         freeform_mirror::KIND_FREEFORM_MIRROR,
+    ),
+    (
+        PartFeatureKind::FreeformInsertEdge,
+        freeform_edits::insert_edge::KIND,
+    ),
+    (
+        PartFeatureKind::FreeformSubdivide,
+        freeform_edits::divide_faces::KIND,
+    ),
+    (
+        PartFeatureKind::FreeformWeldVertices,
+        freeform_edits::weld_vertices::KIND,
+    ),
+    (
+        PartFeatureKind::FreeformMakeUniform,
+        freeform_edits::make_uniform::KIND,
     ),
     (PartFeatureKind::Attach, attach::KIND_ATTACH),
 ];

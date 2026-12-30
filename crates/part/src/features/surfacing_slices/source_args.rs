@@ -54,6 +54,15 @@ impl<'a> SourceArgs<'a> {
         usize::try_from(count).map_err(|cause| wire_err(self.label(key), cause))
     }
 
+    pub(super) fn number(self, key: &str, default: f64) -> Result<f64, DomainError> {
+        let given = self.args.get(key).filter(|given| !given.is_null());
+        let read = |given: &Value| {
+            let number = given.as_f64();
+            number.ok_or_else(|| wire_err(format!("{} {given}", self.label(key)), "a number"))
+        };
+        given.map_or(Ok(default), read)
+    }
+
     /// Three numbers, for example a point in cm.
     pub(super) fn vector(self, key: &str) -> Result<Option<[f64; 3]>, DomainError> {
         let given = self.args.get(key).cloned().unwrap_or(Value::Null);

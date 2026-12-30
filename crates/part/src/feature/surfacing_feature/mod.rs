@@ -6,6 +6,7 @@ pub mod analytic_promote;
 mod analytic_promote_sketch;
 mod attach;
 mod cage_combine;
+mod cage_edit;
 mod cage_revolve;
 mod cage_thicken;
 mod curve_shapes;
@@ -50,6 +51,7 @@ mod tests_s1_s28;
 
 pub(crate) use cage_combine::MirrorSource;
 pub use cage_combine::{CageBridge, CageMirror};
+pub use cage_edit::CageEdit;
 pub use cage_revolve::CageRevolve;
 pub use cage_thicken::CageThicken;
 pub use curve_shapes::KeypointShape;

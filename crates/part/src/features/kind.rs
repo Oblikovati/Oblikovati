@@ -108,6 +108,10 @@ pub enum PartFeatureKind {
     FreeformThicken,
     FreeformBridge,
     FreeformMirror,
+    FreeformInsertEdge,
+    FreeformSubdivide,
+    FreeformWeldVertices,
+    FreeformMakeUniform,
     Attach,
 }
 
@@ -214,6 +218,10 @@ impl PartFeatureKind {
         Self::FreeformThicken,
         Self::FreeformBridge,
         Self::FreeformMirror,
+        Self::FreeformInsertEdge,
+        Self::FreeformSubdivide,
+        Self::FreeformWeldVertices,
+        Self::FreeformMakeUniform,
         Self::Attach,
     ];
 
