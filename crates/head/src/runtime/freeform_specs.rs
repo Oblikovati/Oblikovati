@@ -23,6 +23,7 @@ fn extended_freeform_spec(command_id: &str) -> Option<PropertyPanelSpec> {
         "Freeform.Symmetry" => symmetry_spec(),
         "Freeform.Mirror" => mirror_spec(),
         "Freeform.AddDistance" => add_distance_spec(),
+        "Freeform.ModifyCrease" => modify_crease_spec(),
         _ => simple_freeform_spec(command_id)?,
     })
 }
@@ -44,6 +45,7 @@ pub(super) fn initial_status_for(command_id: &str, title: &str) -> String {
         "Freeform.Bridge" => "Select connected faces or edges for Side 1".into(),
         "Freeform.Flatten" => "Select at least four vertices".into(),
         "Freeform.Symmetry" => "Select a face on the first side".into(),
+        "Freeform.ModifyCrease" => "Pick a creased edge.".into(),
         _ => title.to_owned(),
     }
 }
@@ -169,11 +171,7 @@ fn merge_edges_spec() -> PropertyPanelSpec {
 }
 
 fn weld_vertices_spec() -> PropertyPanelSpec {
-    let modes = [
-        "Vertex to Vertex",
-        "Vertex to Midpoint",
-        "Weld to Tolerance",
-    ];
+    let modes = ["Vertex to Vertex", "Vertex to Midpoint", "Weld to Tolerance"];
     single_section_spec(
         "Freeform.WeldVertices",
         "Weld Vertices",
@@ -197,6 +195,17 @@ fn match_edge_spec() -> PropertyPanelSpec {
             choice("continuity", "Continuity", &cont),
             text_input("tolerance", "Tolerance", "0.010 mm"),
             note("achieved_tolerance", "Achieved Tolerance: N/A"),
+        ],
+    )
+}
+
+fn modify_crease_spec() -> PropertyPanelSpec {
+    single_section_spec(
+        "Freeform.ModifyCrease",
+        "Modify Subdiv Crease",
+        vec![
+            selector("target", "Edges", SelectorKind::Edge, 1),
+            text_input("sharpness", "Sharpness", "1.0000"),
         ],
     )
 }

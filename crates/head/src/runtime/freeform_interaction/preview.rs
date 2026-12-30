@@ -14,10 +14,11 @@ use serde_json::json;
 use std::collections::BTreeMap;
 
 /// The panels whose OK changes the shape of a body.
-const CHANGES_SHAPE: [&str; 7] = [
+const CHANGES_SHAPE: [&str; 8] = [
     "Freeform.Subdivide",
     "Freeform.Crease",
     "Freeform.Uncrease",
+    "Freeform.ModifyCrease",
     "Freeform.Flatten",
     "Freeform.Thicken",
     "Freeform.MatchEdge",

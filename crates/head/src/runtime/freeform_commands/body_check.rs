@@ -6,9 +6,10 @@ use serde_json::Value;
 
 /// The commands that change a body or make one. OK is one step, which rolls back after an error.
 /// Uncrease is not here: it can find only smooth edges, and then it must not make an empty step.
-const MAKES_BODY: [&str; 6] = [
+const MAKES_BODY: [&str; 7] = [
     "Freeform.Subdivide",
     "Freeform.Crease",
+    "Freeform.ModifyCrease",
     "Freeform.Flatten",
     "Freeform.Thicken",
     "Freeform.MatchEdge",

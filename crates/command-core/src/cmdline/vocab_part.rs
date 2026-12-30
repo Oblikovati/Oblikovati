@@ -68,6 +68,7 @@ pub(super) const PART_AND_SURFACE_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Freeform.Bridge", "FREEFORMBRIDGE", &[], CommandCategory::MoldFreeformMesh, CommandContext::Part, "Connect two sides of a freeform body with new faces.", "FREEFORMBRIDGE"),
     CommandSpec::new("Freeform.Crease", "FREEFORMCREASE", &[], CommandCategory::MoldFreeformMesh, CommandContext::Part, "Make freeform edges sharp.", "FREEFORMCREASE"),
     CommandSpec::new("Freeform.Uncrease", "FREEFORMUNCREASE", &[], CommandCategory::MoldFreeformMesh, CommandContext::Part, "Make sharp freeform edges smooth again.", "FREEFORMUNCREASE"),
+    CommandSpec::new("Freeform.ModifyCrease", "FREEFORMMODIFYCREASE", &[], CommandCategory::MoldFreeformMesh, CommandContext::Part, "Change how sharp the creased edges of a freeform body are.", "FREEFORMMODIFYCREASE"),
     CommandSpec::new("Freeform.WeldVertices", "FREEFORMWELD", &[], CommandCategory::MoldFreeformMesh, CommandContext::Part, "Join freeform vertices into one vertex.", "FREEFORMWELD"),
     CommandSpec::new("Freeform.MatchEdge", "FREEFORMMATCHEDGE", &[], CommandCategory::MoldFreeformMesh, CommandContext::Part, "Fit a freeform edge to a target edge or curve.", "FREEFORMMATCHEDGE"),
     CommandSpec::new("Freeform.MakeUniform", "FREEFORMUNIFORM", &[], CommandCategory::MoldFreeformMesh, CommandContext::Part, "Make the spacing of a freeform body uniform.", "FREEFORMUNIFORM"),

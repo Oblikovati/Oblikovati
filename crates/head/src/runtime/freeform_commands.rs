@@ -110,6 +110,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Freeform.Subdivide" => self.commit_freeform_subdivide(),
             "Freeform.Crease" => self.commit_freeform_crease(1.0),
             "Freeform.Uncrease" => self.commit_freeform_uncrease(),
+            "Freeform.ModifyCrease" => self.commit_freeform_modify_crease(spec),
             "Freeform.ConvertToNurbs" => self.commit_freeform_convert_to_nurbs(),
             "Freeform.AddDistance" => self.commit_freeform_add_distance(),
             "Freeform.Flatten" => self.commit_freeform_flatten(spec),
