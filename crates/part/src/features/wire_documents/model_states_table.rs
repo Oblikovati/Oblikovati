@@ -48,6 +48,16 @@ impl DraftRows {
         })
     }
 
+    /// The member that each new row became, thus a client can find its own rows again.
+    pub(super) fn created_rows(&self) -> Vec<ModelStateTableCreatedRow> {
+        let rows = self.0.iter();
+        rows.map(|(key, member)| ModelStateTableCreatedRow {
+            draft_key: key.clone(),
+            member_id: *member,
+        })
+        .collect()
+    }
+
     /// The reference by which the client knows a member.
     pub(super) fn row_ref(&self, member: u64) -> ModelStateTableRowRef {
         let draft = self.0.iter().find(|(_, id)| **id == member);

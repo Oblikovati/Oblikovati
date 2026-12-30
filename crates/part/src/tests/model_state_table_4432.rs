@@ -45,7 +45,8 @@ impl Table {
     fn set(&mut self, request: &SetModelStateTableArgs) -> Result<ModelStateTableView, String> {
         let request = serde_json::to_string(request).unwrap();
         let reply = self.try_call(METHOD_MODEL_STATES_SET_TABLE, &request)?;
-        Ok(serde_json::from_str(&reply).unwrap())
+        let reply: ModelStateTableResult = serde_json::from_str(&reply).unwrap();
+        Ok(reply.table)
     }
 
     fn verify(&mut self, request: &SetModelStateTableArgs) -> Vec<ModelStateTableDiagnostic> {
@@ -274,4 +275,24 @@ fn a_column_for_an_unknown_parameter_is_an_error() {
     let found = table.verify(&request);
     assert_eq!(found[0].parameter_id, 9_999);
     assert!(table.set(&request).unwrap_err().contains("9999"));
+}
+
+#[test]
+fn the_reply_names_the_member_of_each_new_row() {
+    let mut table = Table::new();
+    let request = table.with_long_row("30 mm");
+    let result: ModelStateTableResult = table.call(METHOD_MODEL_STATES_SET_TABLE, &json!(request));
+    let created = result.created_rows.unwrap();
+    assert_eq!(created.len(), 1);
+    assert_eq!(created[0].draft_key, "long");
+    let rows = result.table.rows.unwrap();
+    let long = rows.iter().find(|row| row.name == "Long").unwrap();
+    assert_eq!(created[0].member_id, long.ref_.member_id);
+
+    let again = SetModelStateTableArgs {
+        rows: Some(rows),
+        ..Default::default()
+    };
+    let again: ModelStateTableResult = table.call(METHOD_MODEL_STATES_SET_TABLE, &json!(again));
+    assert_eq!(again.created_rows, Some(vec![]));
 }

@@ -111,10 +111,13 @@ fn handle_delete(doc: &mut PartDocument, json: &str) -> Result<String, DomainErr
 fn handle_set_table(doc: &mut PartDocument, json: &str) -> Result<String, DomainError> {
     let req: SetModelStateTableArgs = decode_json(METHOD_MODEL_STATES_SET_TABLE, json)?;
     require_generation(doc, &req, METHOD_MODEL_STATES_SET_TABLE)?;
-    apply_table_edit(doc, &req)?;
+    let drafts = apply_table_edit(doc, &req)?;
     check::require_usable_values(doc)?;
     doc.project_active_model_state()?;
-    encode_json(&build_table_view(doc)?)
+    encode_json(&ModelStateTableResult {
+        table: build_table_view(doc)?,
+        created_rows: Some(drafts.created_rows()),
+    })
 }
 
 fn handle_verify_table(
