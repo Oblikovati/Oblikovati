@@ -77,14 +77,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(shape) = PrimitiveShape::of_command(command) else {
             return Ok(false);
         };
-        if !self.is_active_kind(DocumentKind::Part) {
-            return Err(format!("{command}: expected an open part in front"));
-        }
-        if self.active_sketch().is_some() {
-            return Err(format!(
-                "{command}: expected no open sketch; finish it first"
-            ));
-        }
+        self.require_place_for_primitive(command)?;
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
         self.clear_model_items();
