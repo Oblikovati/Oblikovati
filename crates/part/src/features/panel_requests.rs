@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Make a feature from the values of its property panel.
 use super::{
-    PartFeatureSlice, body_name, panel_input::PanelInput, spec::InitialPanelValues, spec_for,
-    wire_helpers::wire_err, wire_index::WorkList,
+    PartFeatureSlice, body_name, linked_args::SizeLinks, panel_input::PanelInput,
+    spec::InitialPanelValues, spec_for, wire, wire_helpers::wire_err, wire_index::WorkList,
 };
 use crate::{document::PartDocument, eval::PartEvaluationService, feature::FeatureId};
+use oblikovati_api::wire::METHOD_FEATURES_ADD;
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
@@ -29,11 +30,26 @@ impl PartFeatureSlice {
         eval: &mut PartEvaluationService,
         values: &InitialPanelValues,
     ) -> Result<String, DomainError> {
+        self.make_from_panel(doc, eval, values, SizeLinks::Make)
+    }
+
+    /// As [`Self::create_from_panel`]; `links` tells if the sizes become parameters.
+    pub(super) fn make_from_panel(
+        &self,
+        doc: &mut PartDocument,
+        eval: &mut PartEvaluationService,
+        values: &InitialPanelValues,
+        links: SizeLinks,
+    ) -> Result<String, DomainError> {
         let spec = spec_for(self.kind());
         let part = eval.evaluate(doc)?;
         let input = PanelInput::new(doc, &part, spec, values);
         let request = input.request(spec.panel_request)?;
-        let reply = Self::dispatch_wire(doc, eval, request.method, &request.body.to_string())?;
+        let body = request.body.to_string();
+        let reply = match request.method {
+            METHOD_FEATURES_ADD => wire::add_feature(doc, eval, &body, links)?,
+            method => Self::dispatch_wire(doc, eval, method, &body)?,
+        };
         require_healthy(doc, eval, &reply, spec.meta.command_id)?;
         name_new_body(doc, eval, (&reply, spec.meta.command_id), values)?;
         Ok(reply)

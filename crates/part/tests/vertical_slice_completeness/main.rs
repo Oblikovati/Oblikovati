@@ -124,6 +124,13 @@ fn every_part_feature_kind_is_searchable_executable_and_command_bar_driven() {
     }
 }
 
+fn parameter_sources(doc: &oblikovati_part::PartDocument) -> Vec<String> {
+    let names = (0..40).map(|number| format!("d{number}"));
+    let ids = names.filter_map(|name| doc.parameters().find(&name));
+    let states = ids.filter_map(|id| doc.parameters().get(id));
+    states.map(|state| state.source.clone()).collect()
+}
+
 #[test]
 fn every_part_feature_kind_roundtrips_wire_add_get_mutating_edit_and_browser_edit() {
     for &kind in PartFeatureKind::ALL {
@@ -145,6 +152,7 @@ fn every_part_feature_kind_roundtrips_wire_add_get_mutating_edit_and_browser_edi
             before_def.same_recipe(&before_def.clone()),
             "{kind:?} must equal its own copy, or each change evaluates it again"
         );
+        let before_state = (before_def, parameter_sources(&fixture.doc));
         let get_req = serde_json::to_string(&FeatureRefArgs { id: feature_id }).unwrap();
         let got: FeatureDetailResult = serde_json::from_str(
             &PartFeatureSlice::dispatch_wire(
@@ -185,8 +193,10 @@ fn every_part_feature_kind_roundtrips_wire_add_get_mutating_edit_and_browser_edi
             .find(|f| f.id().0 == feature_id)
             .expect("edited feature")
             .definition();
+        // A size that a parameter drives changes in the parameter, and not in the definition.
+        let after_state = (after_def.clone(), parameter_sources(&fixture.doc));
         assert_ne!(
-            after_def, &before_def,
+            after_state, before_state,
             "features.edit must measurably mutate {kind:?} (zero silent no-ops)"
         );
         if let (Some(before_s), Some(after_s)) = (&got.feature.scalars, &edited.feature.scalars) {

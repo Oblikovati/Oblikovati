@@ -4,6 +4,7 @@
 mod accessors;
 mod curvature_combs;
 mod derived_sources;
+mod feature_delete;
 mod feature_mutations;
 mod invariants;
 mod model_state_properties;

@@ -37,7 +37,7 @@ fn a_new_feature_follows_the_parameter_in_its_expression() {
             ),
         };
         part.assert_volume(1.0);
-        assert_eq!(parameter_count(&part), made + 1);
+        assert_eq!(parameter_count(&part), made + 2);
         part.doc.set_parameter_expression("width", "40 mm").unwrap();
         part.assert_volume(2.0);
     }
@@ -51,7 +51,8 @@ fn an_edited_feature_follows_the_parameter_in_its_expression() {
     let values = [("distance".to_owned(), typed("width / 2"))].into();
     let edited = PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &values);
     assert_eq!(edited, Ok(true));
-    assert_eq!(parameter_count(&part), made + 1);
+    // The box has a parameter for its distance, and the edit gives it the expression.
+    assert_eq!(parameter_count(&part), made);
     part.doc.set_parameter_expression("width", "60 mm").unwrap();
     part.assert_volume(3.0);
 }
@@ -73,15 +74,16 @@ fn an_edit_that_fails_leaves_no_parameter() {
     assert_eq!(parameter_count(&part), made);
 }
 
-/// Without a parameter in it, an expression is a number; a name is not an expression.
+/// The name of a feature is not a size, and a request that fails makes no parameter.
 #[test]
-fn a_number_and_a_name_make_no_parameter() {
+fn a_feature_name_makes_no_parameter() {
     let mut part = part_with_width();
     let made = parameter_count(&part);
     let args = json!({ "sketchIndex": 0, "distance": "10 mm + 1 cm", "name": "width-width" });
     let reply = part.add("extrude", args);
     assert_eq!(reply["name"], "width-width");
     part.assert_volume(2.0);
+    let made = made + 2;
     assert_eq!(parameter_count(&part), made);
     let refused = part.try_add(
         "extrude",

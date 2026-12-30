@@ -11,7 +11,7 @@ mod wire_add;
 use crate::features::panel_values::{
     body_values, boolean_value, choice_value, optional_angle_value, profile_tag,
 };
-pub(crate) use wire_add::wire_add;
+pub(crate) use wire_add::{default_tapers, wire_add};
 
 use crate::{
     document::PartDocument,

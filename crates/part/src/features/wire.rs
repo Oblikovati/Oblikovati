@@ -9,7 +9,10 @@ use crate::{
     features::{
         PartFeatureKind,
         add_registry::add_feature_definition,
-        delete_body, source_files, spec_for,
+        delete_body,
+        linked_args::SizeLinks,
+        own_sizes::OwnSizes,
+        source_files, spec_for,
         wire_ext::{decode_json, encode_json},
         wire_helpers::{require_non_empty_edit, wire_err},
         work_axis, work_plane, work_point,
@@ -35,7 +38,7 @@ pub(crate) fn dispatch_wire(
     request_json: &str,
 ) -> Result<String, DomainError> {
     match method {
-        METHOD_FEATURES_ADD => handle_add(doc, eval, request_json),
+        METHOD_FEATURES_ADD => add_feature(doc, eval, request_json, SizeLinks::Make),
         METHOD_FEATURES_GET => handle_get(doc, eval, request_json),
         METHOD_FEATURES_EDIT => handle_edit(doc, eval, request_json),
         METHOD_BODY_DELETE => handle_body_delete(doc, eval, request_json),
@@ -147,25 +150,31 @@ fn resolve_added_name(doc: &PartDocument, given: &Value, fallback: &str) -> Stri
     }
 }
 
-fn handle_add(
+/// Answer `features.add`; `links` tells if the sizes of the request become parameters.
+pub(super) fn add_feature(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     request_json: &str,
+    links: SizeLinks,
 ) -> Result<String, DomainError> {
     let args: AddFeatureArgs = decode_json(METHOD_FEATURES_ADD, request_json)?;
     let given = args.args.0.as_ref().unwrap_or(&Value::Null);
-    let (name, def) = add_feature_definition(doc, eval, &args.kind, given)?;
+    let (name, def) = add_feature_definition(doc, eval, &args.kind, given, links)?;
     let name = resolve_added_name(doc, given, &name);
     let (is_wrapped, kind) = (is_wrapped_cylinder_prism(doc, &def), def.kind().to_owned());
     let id = doc.append_feature(&name, def)?;
     let evaluated = eval.evaluate(doc)?;
     let health = evaluated.feature_health_summary(id);
     if is_wrapped && !health.is_empty() {
-        let _ = doc.delete_feature(id);
-        return Err(wire_err("wrapped cylinder extrude", health));
+        return Err(refuse_wrapped(doc, id, health));
     }
     let reply = added_feature_reply(id, name, kind, health, evaluated.body_count());
     encode_json(&reply)
+}
+
+fn refuse_wrapped(doc: &mut PartDocument, id: FeatureId, health: String) -> DomainError {
+    let _ = doc.delete_feature(id);
+    wire_err("wrapped cylinder extrude", health)
 }
 
 fn added_feature_reply(
@@ -253,15 +262,35 @@ fn handle_get(
     encode_json(&feature_detail_result(doc, &evaluated, FeatureId(args.id))?)
 }
 
+/// The edit goes to a copy of the part, thus an edit that fails changes no parameter.
 fn handle_edit(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     request_json: &str,
 ) -> Result<String, DomainError> {
-    let mut req: EditFeatureArgs = decode_json(METHOD_FEATURES_EDIT, request_json)?;
+    let req: EditFeatureArgs = decode_json(METHOD_FEATURES_EDIT, request_json)?;
     require_non_empty_edit(&req)?;
     let id = FeatureId(req.id);
-    let current = feature_def_clone(doc, id)?;
+    let mut edited = doc.clone();
+    let sizes = OwnSizes::of(doc, id);
+    edit_feature(&mut edited, eval, &sizes, req)?;
+    edited.remove_unread_parameters(&sizes.identities())?;
+    *doc = edited;
+    let evaluated = eval.evaluate(doc)?;
+    encode_json(&feature_detail_result(doc, &evaluated, id)?)
+}
+
+fn edit_feature(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    sizes: &OwnSizes,
+    mut req: EditFeatureArgs,
+) -> Result<(), DomainError> {
+    edit_linked_scalars(doc, sizes, &mut req)?;
+    if require_non_empty_edit(&req).is_err() {
+        return Ok(());
+    }
+    let current = feature_def_clone(doc, FeatureId(req.id))?;
     let slots = feature_scalars(doc, &current);
     let edit_slots = scalar_edit_slots(&current, &slots);
     super::wire_helpers::normalize_edit_scalars(doc, &edit_slots, &mut req)?;
@@ -269,9 +298,39 @@ fn handle_edit(
         Some(updated) => updated?,
         None => edit_with_slice(doc, eval, &current, &req)?,
     };
-    doc.replace_feature(id, updated)?;
-    let evaluated = eval.evaluate(doc)?;
-    encode_json(&feature_detail_result(doc, &evaluated, id)?)
+    doc.replace_feature(FeatureId(req.id), updated)
+}
+
+/// A number that a parameter of the feature drives is the expression of that parameter.
+fn edit_linked_scalars(
+    doc: &mut PartDocument,
+    sizes: &OwnSizes,
+    req: &mut EditFeatureArgs,
+) -> Result<(), DomainError> {
+    let current = feature_def_clone(doc, FeatureId(req.id))?;
+    let mut others = Vec::new();
+    for edit in req.scalars.take().into_iter().flatten() {
+        match scalar_driver(doc, sizes, &current, edit.index) {
+            Some(name) => sizes.set_scalar(doc, name, &edit.value)?,
+            None => others.push(edit),
+        }
+    }
+    req.scalars = (!others.is_empty()).then_some(others);
+    Ok(())
+}
+
+fn scalar_driver<'a>(
+    doc: &PartDocument,
+    sizes: &'a OwnSizes,
+    def: &PartFeatureDefinition,
+    index: i64,
+) -> Option<&'a str> {
+    let spec = spec_for(PartFeatureKind::from_definition(def)?);
+    sizes.driver_of(doc, &|sheet| {
+        let mut scalars = (spec.scalars)(def, sheet).into_iter();
+        let scalar = scalars.find(|scalar| scalar.index == index)?;
+        Some(scalar.value)
+    })
 }
 
 const TRIM_MODE_TOKENS: &[&str] = &[
@@ -351,7 +410,7 @@ pub(super) fn feature_detail_result(
         .features()
         .get(id)
         .map_err(|e| wire_err(METHOD_FEATURES_GET, e))?;
-    let scalars = feature_scalars(doc, feat.definition());
+    let scalars = linked_scalars(doc, id, feat.definition());
     let feature_info = build_feature_info(doc, evaluated, id, feat.name(), feat.definition())?;
     let feature = FeatureDetail {
         feature_info,
@@ -360,6 +419,25 @@ pub(super) fn feature_detail_result(
         ..FeatureDetail::default()
     };
     Ok(FeatureDetailResult { feature })
+}
+
+/// The numbers of a feature, with the parameter and the expression that drive each of them.
+fn linked_scalars(
+    doc: &PartDocument,
+    id: FeatureId,
+    def: &PartFeatureDefinition,
+) -> Vec<oblikovati_api::wire::FeatureScalar> {
+    let (sizes, mut scalars) = (OwnSizes::of(doc, id), feature_scalars(doc, def));
+    for scalar in &mut scalars {
+        let Some(name) = scalar_driver(doc, &sizes, def, scalar.index) else {
+            continue;
+        };
+        if let Some((parameter, source)) = sizes.expression(name) {
+            scalar.parameter_id = parameter;
+            scalar.expression = source.to_owned();
+        }
+    }
+    scalars
 }
 
 fn feature_scalars(

@@ -149,11 +149,7 @@ fn the_fillet_panel_builds_and_edits_corner_setback() {
         );
     };
     edit(&mut part, [("setback_edge_1".into(), typed("3 mm"))].into());
-    let h = (super::fillet::SPEC.hydrate_edit)(
-        part.doc.features().features().last().unwrap().definition(),
-        &part.doc,
-    );
-    assert_eq!(h.get("setback_edge_1"), Some(&typed("0.3 cm")));
+    assert_eq!(part.shown("setback_edge_1"), typed("3 mm"));
     edit(&mut part, [("setback_minimal".into(), ON)].into());
     let eq = [
         ("radius".into(), typed("2 mm")),

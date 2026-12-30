@@ -193,7 +193,21 @@ impl<'a> PanelInput<'a> {
         };
         match text.is_empty() {
             true => Err(self.refuse(id, "an expression that is not empty")),
-            false => Ok(text),
+            false => Ok(self.with_unit(id, text)),
+        }
+    }
+
+    /// A number in a field for a length or an angle has the unit of the document. With its unit
+    /// it is a size, and gets a parameter.
+    fn with_unit(&self, id: &str, text: String) -> String {
+        let parameters = self.doc.parameters();
+        let mut fields = self.sections.iter().flat_map(|section| section.fields);
+        let field = fields.find(|field| field.id() == id);
+        match field.and_then(|field| field.size_dimension()) {
+            Some(dimension) if parameters.find(&text).is_none() => {
+                parameters.qualify_authored(&text, dimension)
+            }
+            _ => text,
         }
     }
 
