@@ -50,18 +50,6 @@ pub(super) fn label_count(world: &BddWorld, part: &str, count: usize) {
     });
 }
 
-/// `count` rows of the Model Browser start with `part`.
-///
-/// # Example
-/// `widget_state::browser_count(world, "Image", 2)`
-pub(super) fn browser_count(world: &BddWorld, part: &str, count: usize) {
-    settles(&count, &format!("browser rows {part:?}"), || {
-        let nodes = shown(world);
-        let rows = nodes.iter().filter(|node| node.role == "tree item");
-        rows.filter(|node| node.name.starts_with(part)).count()
-    });
-}
-
 fn sliders(world: &BddWorld) -> Vec<String> {
     let nodes = shown(world).into_iter();
     let sliders = nodes.filter(|node| node.role == "slider");

@@ -6,7 +6,7 @@
 
 use crate::{sketch_picture_file::decode_picture, types::WorkspaceError, workspace::Workspace};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use image::{GenericImageView, RgbaImage};
+use image::RgbaImage;
 use oblikovati_command_core::{
     SketchOverlayPalette, SketchOverlaySampler, SketchRenderBatch, SketchRenderDecline,
     SketchRenderItem, SketchRenderPlane, SketchRenderPrimitive,
