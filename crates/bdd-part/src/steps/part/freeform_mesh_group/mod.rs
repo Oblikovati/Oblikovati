@@ -25,6 +25,7 @@ mod shape_generator_output;
 
 use super::patterns_work_group::ops::{model_tree, select_refs};
 use crate::{wait::wait_for, world::BddWorld};
+use oblikovati_api::wire::FreeformGetCageArgs;
 use std::time::Duration;
 
 /// OK of a panel returns before the body is in the part.
@@ -36,10 +37,26 @@ fn newest_form(world: &BddWorld) -> u64 {
     let form = wait_for(BODY_TIME, || {
         let features = model_tree(world).features.unwrap_or_default();
         kinds = features.into_iter().map(|it| (it.id, it.kind)).collect();
-        let is_form = |(_, kind): &&(u64, String)| kind.to_lowercase().starts_with("freeform");
-        kinds.iter().rev().find(is_form).map(|(id, _)| *id)
+        kinds
+            .iter()
+            .rev()
+            .find(|it| has_cage(world, it))
+            .map(|(id, _)| *id)
     });
     form.unwrap_or_else(|| panic!("expected a freeform body, got {kinds:?}"))
+}
+
+/// A freeform tool such as Bridge makes a feature of the kind surfacing, which can also be a body
+/// without a control cage.
+fn has_cage(world: &BddWorld, (id, kind): &(u64, String)) -> bool {
+    let read = || {
+        let client = world.client().expect("wire client");
+        client.freeform().get_cage(&FreeformGetCageArgs { id: *id })
+    };
+    match kind.to_lowercase().as_str() {
+        "surfacing" => read().is_ok(),
+        kind => kind.starts_with("freeform"),
+    }
 }
 
 /// Select parts of the newest freeform body, such as `edge/0`. An empty name selects the body.

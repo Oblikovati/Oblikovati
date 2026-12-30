@@ -44,9 +44,11 @@ fn ff_bridge_given_bridge_is_open(world: &mut BddWorld) {
 
 #[when("the user selects a face set for Side 1, activates Side 2, and selects another face set")]
 fn ff_bridge_when_selects_both_sides(world: &mut BddWorld) {
-    select_on_form(world, &["face/0"]);
-    click_part_widget(world, "Side2");
+    // Two faces on the top of the box. A tunnel from the top to the bottom would go along a corner
+    // of the box, and Bridge refuses it.
     select_on_form(world, &["face/1"]);
+    click_part_widget(world, "Side2");
+    select_on_form(world, &["face/3"]);
 }
 
 #[then("both selections are highlighted")]
