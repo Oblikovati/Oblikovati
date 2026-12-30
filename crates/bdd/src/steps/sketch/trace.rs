@@ -12,6 +12,8 @@ const SETTLE_TIME: Duration = Duration::from_millis(3000);
 const TRACE: &str = "sketch_trace";
 /// Two places nearer than this, in centimeters, are one place.
 const SAME_CM: f64 = 1.0e-6; // tol:test
+/// A click is on a complete pixel, thus a place from the pointer has this error, in centimeters.
+const ON_PIXEL_CM: f64 = 0.02; // tol:test
 
 /// One entity of the sketch.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -263,6 +265,23 @@ pub(super) fn has_center(world: &BddWorld, kind: &str, at: [f64; 2]) {
         let center = newest.and_then(center_of);
         center.is_some_and(|center| distance(center, at) < SAME_CM)
     });
+}
+
+/// A line of the sketch has its middle at `at`, in centimeters.
+///
+/// # Example
+/// `trace::has_line_middle(world, [0.8, 0.0])`
+pub(super) fn has_line_middle(world: &BddWorld, at: [f64; 2]) {
+    settles(
+        world,
+        &format!("a line with its middle at {at:?}"),
+        &[],
+        |now| {
+            let lines = now.iter().filter(|shape| shape.kind == "line");
+            let mut middles = lines.filter_map(center_of);
+            middles.any(|middle| distance(middle, at) < ON_PIXEL_CM)
+        },
+    );
 }
 
 fn center_of(shape: &Shape) -> Option<[f64; 2]> {

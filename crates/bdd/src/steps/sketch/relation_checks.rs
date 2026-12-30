@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The relations of the sketch geometry and what the user sees of them (#4430).
 
-use super::{
-    pick::{self, Side, Target},
-    shared::active_sketch_index,
-    shared_asserts::{active_sketch_entities, distance, entity_points_cm},
-    trace,
-};
-use crate::{steps::expect, wait::wait_for, world::BddWorld};
+use super::pick::{self, Side, Target};
+use super::shared::active_sketch_index;
+use super::shared_asserts::{active_sketch_entities, distance, entity_points_cm};
+use super::trace;
+use crate::steps::expect;
+use crate::steps::sketch::assertions;
+use crate::wait::wait_for;
+use crate::world::BddWorld;
 use oblikovati_api::wire::SketchArgs;
 use std::time::Duration;
 
@@ -17,14 +18,14 @@ const SETTLE_TIME: Duration = Duration::from_secs(3);
 /// Joined ends are one place. The solver gives this precision, in centimeters.
 const JOINED_CM: f64 = 1.0e-4; // tol:test
 /// The fields of Measure show three decimals of a millimeter.
-const SHOWN_MM: f64 = 5.0e-4; // tol:test
+pub(super) const SHOWN_MM: f64 = 5.0e-4; // tol:test
 const JOINT: &str = "Coincident constraint";
 /// The frequencies of a question. The first one is the default.
 const CHOICES: [&str; 4] = [
     "Always show this message",
-    "once per operation",
-    "this session",
-    "Do not show this message again",
+    "Show once per operation",
+    "Suppress for this session",
+    "Suppress permanently",
 ];
 /// The relations that Relax Mode can remove.
 const REMOVAL: [&str; 12] = [
@@ -53,12 +54,44 @@ pub(super) fn joint_is_there(world: &BddWorld, there: bool) {
     }
 }
 
+/// The sketch gets exactly `count` relations whose wire kind has `kind` in its name.
+///
+/// # Example
+/// `relation_checks::relation_count(world, "coincident", 1)`
+pub(super) fn relation_count(world: &BddWorld, kind: &str, count: usize) {
+    let sketch = active_sketch_index(world);
+    let kinds = || {
+        let relations = assertions::sketch_constraints(world, sketch).into_iter();
+        relations.map(|relation| relation.kind).collect::<Vec<_>>()
+    };
+    let kind = &kind.to_ascii_lowercase();
+    let number = |kinds: &[String]| {
+        let same = |found: &&String| found.to_ascii_lowercase().contains(kind);
+        kinds.iter().filter(same).count()
+    };
+    let settled = wait_for(SETTLE_TIME, || (number(&kinds()) == count).then_some(()));
+    assert!(
+        settled.is_some(),
+        "relations: expected {count} of the kind {kind:?}, got {:?}",
+        kinds()
+    );
+}
+
 /// A question offers its four frequencies, and it always comes again without a choice.
 ///
 /// # Example
 /// `relation_checks::offers_four_choices(world)`
 pub(super) fn offers_four_choices(world: &BddWorld) {
     expect::text_shown(world, &CHOICES);
+    expect::radio_chosen(world, CHOICES[0]);
+}
+
+/// A question offers the three frequencies that are not the default.
+///
+/// # Example
+/// `relation_checks::offers_other_choices(world)`
+pub(super) fn offers_other_choices(world: &BddWorld) {
+    expect::text_shown(world, &CHOICES[1..]);
 }
 
 /// All relations that Relax Mode can remove are checked, or none is.

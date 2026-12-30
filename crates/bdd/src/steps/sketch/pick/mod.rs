@@ -17,21 +17,23 @@ mod tests;
 mod tint;
 mod view;
 
-pub(super) use chooser::{
-    candidate_count, choose_candidate, chooser_closed, chooser_lists, chooser_open, cue_is_shown,
+pub(super) use chooser::{candidate_count, click_chooser_area, cue_is_shown};
+pub(crate) use chooser::{
+    choose_candidate, choose_row, chooser_closed, chooser_counts, chooser_lists, chooser_open,
 };
 pub(super) use framing::{
-    from_view, look_at_area, look_at_curves, look_at_scale, look_at_sketch, to_view,
+    from_view, look_above_menu, look_at_area, look_at_curves, look_at_scale, look_at_sketch,
+    to_view,
 };
 pub(super) use glyph::{
     click_former_lower_glyph, click_glyph, click_other_horizontal_glyph, click_other_top_glyph,
     click_same_glyph, hide_glyph, right_click_glyph,
 };
-pub(crate) use ink::pixel_has_selection_color;
 pub(super) use ink::{
     area_has_selection_color, has_selection_color, newest_point_is_cross, pixel_is_selected,
     point_is_cross, target_has_selection_color, target_is_green,
 };
+pub(crate) use ink::{pixel_has_selection_color, pixel_is_green};
 pub(super) use seed::{
     seed_crossed_rectangle, seed_dimensioned_arc, seed_rectangle, seed_rectangle_and_circle,
     seed_separate_line,
