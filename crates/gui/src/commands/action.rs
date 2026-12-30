@@ -190,6 +190,10 @@ pub enum GuiShellAction {
     CreateProjectTemplate(crate::GuiProjectTemplate),
     /// Load this project file and make it the active project.
     OpenProject(std::path::PathBuf),
+    /// Write the file of a new project. The active project stays.
+    CreateProject(crate::GuiProjectDraft),
+    /// Write the changed folders into the file of a project.
+    SaveProject(crate::GuiProjectDraft),
     /// The New window opens and shows the template files of this moment.
     ReadProjectTemplates,
     CaptureWindowPreview,

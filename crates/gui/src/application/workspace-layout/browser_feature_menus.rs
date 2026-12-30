@@ -207,7 +207,28 @@ pub(crate) fn selection_toolbar(
     if commands.model_face_chosen {
         return face_selection_toolbar(ui, request, actions);
     }
+    if let Some(place) = commands.sketch_item_place {
+        return sketch_item_toolbar(ui, request, place, actions);
+    }
     feature_selection_toolbar(ui, request, actions);
+}
+
+/// The bar beside a point or a curve of a 3D sketch that is not open.
+fn sketch_item_toolbar(
+    ui: &Ui,
+    request: &GuiFrameRequest,
+    place: crate::GuiSketchItemPlace,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let near = face_toolbar_placement::beside_cue(ui, request, place.pixel);
+    let Some((position, pivot)) = near else {
+        return;
+    };
+    selection_toolbar_at(ui, position, pivot, || {
+        if crate::widget_abi::button(ui, "Edit 3D Sketch", [0.; 2]) {
+            push_edit_sketch(&request.commands, place.sketch, actions);
+        }
+    });
 }
 
 fn feature_selection_toolbar(
@@ -272,7 +293,9 @@ fn edge_selection_toolbar(ui: &Ui, request: &GuiFrameRequest, actions: &mut Vec<
 }
 
 fn face_selection_toolbar(ui: &Ui, request: &GuiFrameRequest, actions: &mut Vec<GuiShellAction>) {
-    let placement = face_toolbar_placement::near_pick(ui, request)
+    let anchor = request.commands.face_toolbar_anchor;
+    let placement = anchor
+        .and_then(|anchor| face_toolbar_placement::near_pick(ui, request, anchor))
         .or_else(|| outline_corner(request).map(|[x, y]| ([x, y - TOOLBAR_RISE], [0.; 2])));
     let Some((position, pivot)) = placement else {
         return;

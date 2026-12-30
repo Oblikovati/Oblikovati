@@ -178,12 +178,7 @@ impl<F: DocumentFiles> Workspace<F> {
         reference_key: String,
         extend: bool,
     ) {
-        let item = SelectionItem {
-            document,
-            kind: SelectionKind::SketchEntity,
-            label: reference_key.clone(),
-            reference_key,
-        };
+        let item = sketch_item(document, reference_key);
         if extend {
             self.state.toggle_selection(item);
         } else {
@@ -470,6 +465,15 @@ pub(crate) fn sketch_prefix(sketch: DocumentSketchId) -> String {
 
 pub(crate) fn entity_prefix(sketch: DocumentSketchId) -> String {
     format!("{}entity/", sketch_prefix(sketch))
+}
+
+pub(crate) fn sketch_item(document: DocumentId, reference_key: String) -> SelectionItem {
+    SelectionItem {
+        document,
+        kind: SelectionKind::SketchEntity,
+        label: reference_key.clone(),
+        reference_key,
+    }
 }
 
 /// Dimensions and relations have one number range in a sketch.

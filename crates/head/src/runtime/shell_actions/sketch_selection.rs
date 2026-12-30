@@ -89,8 +89,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn select_spline_part_at(&mut self, point: [f64; 2], radius: f64, extend: bool) {
         match self.workspace.spline_parts_near(point, radius).first() {
             Some(part) => drop(self.workspace.select_spline_part(*part, extend)),
-            None if !extend => drop(self.workspace.clear_selection()),
-            None => {}
+            None => {
+                if !extend {
+                    self.workspace.clear_selection();
+                }
+                self.begin_sketch_window(extend);
+            }
         }
     }
 
@@ -260,6 +264,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let idle = self.workspace.repl().active_tool().is_none();
         commands.sketch_at_ready = idle;
+        self.apply_selection_window(commands);
         commands.dimension_tool_active = self.dimension_tool_is_active();
         commands.dimension_value_request = self.frame.dimension_value_request;
         commands.active_sketch_constraint = self

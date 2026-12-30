@@ -3,6 +3,7 @@
 
 mod action_rules;
 mod alias_notice_tests;
+mod appearance_menu_tests;
 mod appearance_windows_tests;
 mod assembly_panels_tests;
 mod assembly_simplify_tests;
@@ -36,6 +37,7 @@ mod relationship_window_tests;
 mod shell_panels_tests;
 mod shell_tests;
 mod sketch3d_panels_tests;
+mod sketch_item_toolbar_tests;
 mod sketch_options_tests;
 mod style_editor_tests;
 mod table_editor_tests;

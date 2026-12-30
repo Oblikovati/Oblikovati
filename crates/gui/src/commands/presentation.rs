@@ -25,6 +25,27 @@ pub struct GuiProjectSettings {
     pub templates: String,
     pub design_data: String,
 }
+/// Where the user clicked an item of a 3D sketch, and the sketch that has the item.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GuiSketchItemPlace {
+    pub pixel: [i32; 2],
+    pub sketch: oblikovati_foundation::DocumentSketchId,
+}
+/// The project that the user wants in a file.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiProjectDraft {
+    pub name: String,
+    pub file: std::path::PathBuf,
+    pub settings: GuiProjectSettings,
+}
+/// How the last request of the Projects dialog ended.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiProjectReply {
+    /// Changes with each answer, thus the dialog knows the answer to its own request.
+    pub revision: u64,
+    /// Why the host refused the request; empty without a refusal.
+    pub refusal: String,
+}
 /// One foldable branch of a project's settings.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GuiProjectGroup {

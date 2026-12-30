@@ -130,6 +130,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) cog_visible: bool,
     /// Projects loaded at startup so the Projects dialog lists both active and inactive entries.
     pub(super) known_projects: Vec<oblikovati_gui::GuiProject>,
+    pub(super) project_reply: oblikovati_gui::GuiProjectReply,
     pub(super) bill: Option<super::bill_window::BillWindow>,
     pub(super) pattern: Option<super::component_pattern::PatternWindow>,
     pub(super) pointed: super::pointed_component::PointedComponent,
@@ -154,6 +155,7 @@ pub(super) struct RuntimeFrameState {
     /// Corners of the shown scene; a read of all triangles in each frame is too slow.
     pub(super) scene_bounds: Option<[[f64; 3]; 2]>,
     pub(super) work_overlay: work_overlay::WorkOverlayState,
+    pub(super) sketch_grid: Option<super::sketch_grid::GridKey>,
     pub(super) sampled_curves: super::curve_overlay::SampledCurves,
     pub(super) view_mirror: super::view_mirror::ViewMirrorState,
     pub(super) object_looks: super::object_looks::ObjectLooks,

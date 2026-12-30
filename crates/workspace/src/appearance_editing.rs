@@ -188,7 +188,7 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
-fn canonical_body_reference(key: &str) -> Result<AssignmentReference, String> {
+pub(crate) fn canonical_body_reference(key: &str) -> Result<AssignmentReference, String> {
     if !key.len().is_multiple_of(2) || !key.is_ascii() {
         return Err(format!("body key {key:?}: expected even ASCII hex"));
     }

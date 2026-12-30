@@ -60,6 +60,8 @@ pub use diagnostic_shader::{
     ViewportDiagnosticShader, ZebraColorScheme, ZebraDirection, ZebraShaderConfig, zebra_band_rgba,
 };
 pub use extrude_arrow::{EXTRUDE_ARROW_COLOR, extrude_direction_arrow_triangles};
+mod sketch_grid;
+pub use sketch_grid::ViewportGridLines;
 mod types;
 pub use types::{
     ViewportCamera, ViewportCapture, ViewportEvent, ViewportGuiSubmission, ViewportOptions,

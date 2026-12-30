@@ -1,25 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Projects dialog, with the wizard for a new project and its folder browser (#4429).
 
+mod folder_fields;
 mod folders;
+mod libraries;
 mod project_file;
+mod requests;
 #[cfg(test)]
 mod tests;
 mod wizard;
 
-use super::modal_frame::ModalFrame;
+use super::{modal_frame::ModalFrame, text_fit};
 use crate::accessible_controls::AccessibleControls;
 use crate::application::file_system::{GuiFolders, NativeFolders};
 use crate::{GuiCommandState, GuiProject, GuiShellAction};
+use folder_fields::FolderEdits;
 use imgui::{Key, SelectableFlags, Ui};
 use project_file::ProjectFileWindow;
+use requests::ProjectRequests;
 use std::{path::PathBuf, rc::Rc};
-use wizard::ProjectWizard;
+use wizard::{ProjectWizard, WizardContext, WizardEnd};
 
 const PROJECTS_TITLE: &str = "Projects";
 
+const FOLDER_OPTIONS: &str = "Folder Options";
+
 const GROUPS: [&str; 4] = [
-    "Folder Options",
+    FOLDER_OPTIONS,
     "Options",
     "Appearance Libraries",
     "Material Libraries",
@@ -34,8 +41,8 @@ pub(crate) struct ProjectsDialog {
     expanded: [bool; 4],
     wizard: Option<ProjectWizard>,
     file: Option<ProjectFileWindow>,
-    /// The project file that the host must open and make active.
-    chosen: Option<PathBuf>,
+    edits: FolderEdits,
+    requests: ProjectRequests,
 }
 
 impl Default for ProjectsDialog {
@@ -55,7 +62,8 @@ impl ProjectsDialog {
             expanded: [false; 4],
             wizard: None,
             file: None,
-            chosen: None,
+            edits: FolderEdits::default(),
+            requests: ProjectRequests::default(),
         }
     }
 
@@ -66,16 +74,19 @@ impl ProjectsDialog {
         self.expanded = [false; 4];
         self.wizard = None;
         self.file = None;
+        self.edits = FolderEdits::default();
+        self.requests = ProjectRequests::default();
     }
 
     pub(crate) fn needs_frame(&self) -> bool {
         let file_is_new = self.file.as_ref().is_some_and(|it| it.is_new);
         self.requested
             || file_is_new
+            || self.requests.is_waiting()
             || self.wizard.as_ref().is_some_and(ProjectWizard::needs_frame)
     }
 
-    /// Draw the Projects dialog and any child wizard/folder modals; a chosen project file goes to
+    /// Draw the Projects dialog and any child wizard/folder modals; a request goes to
     /// `actions`. Returns `true` on the frame the Projects dialog transitions from open to closed.
     pub(crate) fn draw(
         &mut self,
@@ -88,9 +99,19 @@ impl ProjectsDialog {
         if !self.open {
             return false;
         }
+        self.follow_answer(state);
         let closed = self.draw_window(ui, state, is_new);
-        actions.extend(self.chosen.take().map(GuiShellAction::OpenProject));
+        actions.extend(self.requests.send(&state.project_reply));
         closed
+    }
+
+    /// The wizard and the changed folders stay when the host refuses them.
+    fn follow_answer(&mut self, state: &GuiCommandState) {
+        match self.requests.take_done(&state.project_reply) {
+            Some(GuiShellAction::CreateProject(_)) => self.wizard = None,
+            Some(GuiShellAction::SaveProject(saved)) => self.edits.forget(&saved),
+            _ => {}
+        }
     }
 
     fn draw_window(&mut self, ui: &Ui, state: &GuiCommandState, is_new: bool) -> bool {
@@ -112,21 +133,25 @@ impl ProjectsDialog {
         ui.separator();
         self.draw_settings_tree(ui, state);
         ui.separator();
+        if self.wizard.is_none() {
+            draw_refusal(ui, &self.requests.refusal);
+        }
         self.draw_footer_buttons(ui, state);
-        self.draw_wizard_modal(ui);
+        self.draw_wizard_modal(ui, state);
         self.draw_file_window(ui);
     }
 
-    /// No window is in front of the dialog, thus the keys are for it.
-    fn has_keys(&self) -> bool {
-        self.wizard.is_none() && self.file.is_none()
+    /// No window is in front of the dialog and no field has the keyboard, thus the keys are for it.
+    fn has_keys(&self, ui: &Ui) -> bool {
+        self.wizard.is_none() && self.file.is_none() && !ui.is_any_item_active()
     }
 
     fn draw_file_window(&mut self, ui: &Ui) {
         let answer = self.file.as_mut().and_then(|window| window.draw(ui));
         if let Some(file) = answer {
             self.file = None;
-            self.chosen = file;
+            file.into_iter()
+                .for_each(|file| self.requests.open_project(file));
         }
     }
 
@@ -147,7 +172,7 @@ impl ProjectsDialog {
     fn draw_project_row(&mut self, ui: &Ui, idx: usize, proj: &GuiProject) {
         let mark = if proj.active { "* " } else { "  " };
         let label = format!("{mark}{}##proj-row-{idx}", proj.name);
-        if keep_open_selectable(ui, &label, self.selected_index == idx) {
+        if keep_open_selectable(ui, &label, self.selected_index == idx, 0.) {
             self.selected_index = idx;
         }
         crate::accessibility::record_last_item_checked(
@@ -177,7 +202,7 @@ impl ProjectsDialog {
     }
 
     fn handle_tree_keys(&mut self, ui: &Ui) {
-        let Some(idx) = self.selected_group.filter(|_| self.has_keys()) else {
+        let Some(idx) = self.selected_group.filter(|_| self.has_keys(ui)) else {
             return;
         };
         if ui.is_key_pressed_no_repeat(Key::RightArrow) {
@@ -190,17 +215,24 @@ impl ProjectsDialog {
     fn draw_group_row(&mut self, ui: &Ui, idx: usize, group: &str, project: Option<&GuiProject>) {
         let prefix = if self.expanded[idx] { "v " } else { "> " };
         let label = format!("{prefix}{group}##proj-grp-{idx}");
-        if keep_open_selectable(ui, &label, self.selected_group == Some(idx)) {
+        if keep_open_selectable(ui, &label, self.selected_group == Some(idx), 0.) {
             self.selected_group = Some(idx);
         }
         record_item(ui, crate::GuiAccessibleRole::TreeItem, group);
-        if self.expanded[idx] {
-            draw_group_children(ui, group, project);
+        if !self.expanded[idx] {
+            return;
         }
+        ui.indent_by(18.);
+        if let Some(project) = project.filter(|_| group == FOLDER_OPTIONS) {
+            self.edits.draw(ui, project);
+        }
+        draw_group_children(ui, group, project);
+        ui.unindent_by(18.);
     }
 
     fn draw_footer_buttons(&mut self, ui: &Ui, state: &GuiCommandState) {
         if record_btn(ui, "New", true) {
+            self.requests.refusal.clear();
             let folder = new_project_folder(state, self.folders.as_ref());
             self.wizard = Some(ProjectWizard::new(folder));
         }
@@ -212,29 +244,54 @@ impl ProjectsDialog {
         ui.same_line();
         self.draw_apply(ui, state);
         ui.same_line();
-        let esc = self.has_keys() && ui.is_key_pressed_no_repeat(Key::Escape);
+        let esc = self.has_keys(ui) && ui.is_key_pressed_no_repeat(Key::Escape);
         if record_btn(ui, "Done", true) || esc {
             self.open = false;
         }
     }
 
     fn draw_apply(&mut self, ui: &Ui, state: &GuiCommandState) {
-        // The host has no call that writes a project file.
-        let _ = record_btn(ui, "Save", false);
+        let selected = state.projects.get(self.selected_index);
+        let is_free = !self.requests.is_waiting();
+        let changed = selected.and_then(|project| self.edits.changed(project));
+        let changed = changed.filter(|_| is_free);
+        let saves = record_btn(ui, "Save", changed.is_some());
+        if let Some(draft) = changed.filter(|_| saves) {
+            self.requests.ask(GuiShellAction::SaveProject(draft));
+        }
         ui.same_line();
-        let inactive = state.projects.get(self.selected_index);
-        let inactive = inactive.filter(|project| !project.active);
-        if record_btn(ui, "Apply", inactive.is_some()) {
-            self.chosen = inactive.map(|project| PathBuf::from(&project.location));
+        let inactive = selected.filter(|project| !project.active && is_free);
+        let applies = record_btn(ui, "Apply", inactive.is_some());
+        if let Some(project) = inactive.filter(|_| applies) {
+            self.requests.open_project(PathBuf::from(&project.location));
         }
     }
 
-    fn draw_wizard_modal(&mut self, ui: &Ui) {
-        let folders = self.folders.as_ref();
-        let closed = self.wizard.as_mut().map(|wizard| wizard.draw(ui, folders));
-        if closed == Some(true) {
-            self.wizard = None;
+    fn draw_wizard_modal(&mut self, ui: &Ui, state: &GuiCommandState) {
+        let context = WizardContext {
+            folders: self.folders.as_ref(),
+            projects: &state.projects,
+            refusal: &self.requests.refusal,
+            is_waiting: self.requests.is_waiting(),
+        };
+        let end = self.wizard.as_mut().and_then(|it| it.draw(ui, context));
+        match end {
+            Some(WizardEnd::Finish(draft)) => {
+                self.requests.ask(GuiShellAction::CreateProject(draft));
+            }
+            Some(WizardEnd::Cancel) => {
+                self.wizard = None;
+                self.requests.refusal.clear();
+            }
+            None => {}
         }
+    }
+}
+
+fn draw_refusal(ui: &Ui, refusal: &str) {
+    if !refusal.is_empty() {
+        let _wrap = ui.push_text_wrap_pos();
+        ui.colored_text(crate::theme::error_accent(ui), refusal);
     }
 }
 
@@ -270,17 +327,17 @@ fn draw_group_children(ui: &Ui, label: &str, project: Option<&GuiProject>) {
     let mut groups = project.iter().flat_map(|project| &project.groups);
     let rows = groups.find(|group| group.label == label);
     let rows = rows.map_or(&[][..], |group| &group.rows);
-    ui.indent_by(18.);
-    if rows.is_empty() {
+    if rows.is_empty() && label != FOLDER_OPTIONS {
         ui.plain_text("(empty)");
     }
     rows.iter().for_each(|row| ui.plain_text(row));
-    ui.unindent_by(18.);
 }
 
-fn keep_open_selectable(ui: &Ui, label: &str, selected: bool) -> bool {
+/// A row without a width takes the full width of the window.
+fn keep_open_selectable(ui: &Ui, label: &str, selected: bool, width: f32) -> bool {
     ui.choice_row_config(label)
         .selected(selected)
+        .size([width, 0.])
         .flags(SelectableFlags::DONT_CLOSE_POPUPS)
         .build()
 }

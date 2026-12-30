@@ -8,7 +8,7 @@ use super::{
 };
 use oblikovati_api::wire::METHOD_SKETCH_ADD_ENTITY;
 use oblikovati_command_core::PanelValue;
-use oblikovati_gui::{GuiPrecisePoint, GuiShellAction};
+use oblikovati_gui::{GuiAccessibleRole, GuiPrecisePoint, GuiShellAction};
 use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportModifiers, ViewportPhysicalKey};
 use serde_json::json;
 
@@ -62,6 +62,29 @@ fn press_paste(rt: &mut Runtime) {
         }));
     }
     frame(rt);
+}
+
+fn shows_precise_input(rt: &mut Runtime) -> bool {
+    // The request, the window, and then the tool that sees the window: one frame for each.
+    (0..3).for_each(|_| frame(rt));
+    let mut widgets = rt.frame.accessible_widgets.iter();
+    widgets.any(|it| it.role == GuiAccessibleRole::Dialog && it.label == "Precise Input")
+}
+
+/// Copy-27: the switch of the tool also closes the window that it opened.
+#[test]
+fn precise_input_closes_with_its_switch() {
+    let _lease = crate::test_context::acquire();
+    for command in ["Sketch.Copy", "Sketch.Rotate"] {
+        let mut rt = started(command);
+        assert!(!shows_precise_input(&mut rt), "{command}");
+        switch(&mut rt, "precise", true);
+        assert!(shows_precise_input(&mut rt), "{command}: open");
+        switch(&mut rt, "precise", false);
+        assert!(!shows_precise_input(&mut rt), "{command}: closed");
+        switch(&mut rt, "precise", true);
+        assert!(shows_precise_input(&mut rt), "{command}: open again");
+    }
 }
 
 /// Copy-01, copy-23: each click at an end point makes a copy of all sources.

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unified vertical-slice registration into `CommandCatalog`, `CommandRepl`, and `KeyboardRouter`.
 
-use crate::{update_slice::CheckForUpdatesSlice, workspace_sketch_clipboard::register_paste_key};
+use crate::{
+    update_slice::CheckForUpdatesSlice, workspace_sketch_clipboard::register_paste_key,
+    workspace_sketch_window::register_select_all_key,
+};
 use oblikovati_assembly::AssemblyCommandSlice;
 use oblikovati_assets::AssetCommandSlice;
 use oblikovati_command_core::{
@@ -154,8 +157,9 @@ impl SliceRegistry {
         self.accept("sketch commands", sketch);
         let sketch = SketchToolSlice::register_bindings(&mut self.router);
         self.accept("sketch keys", sketch);
-        let paste = register_paste_key(&mut self.router);
-        self.accept("sketch paste key", paste);
+        let keys = register_paste_key(&mut self.router);
+        let keys = keys.and_then(|()| register_select_all_key(&mut self.router));
+        self.accept("sketch selection keys", keys);
         let part = PartFeatureSlice::register_slices(&mut self.catalog);
         self.accept("part commands", part);
         let part = PartFeatureSlice::register_bindings(&mut self.router);

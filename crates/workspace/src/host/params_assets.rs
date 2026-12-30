@@ -2,11 +2,12 @@
 //! Parameter, unit, material, appearance, and color-scheme wire routing for [`crate::WorkspaceHost`].
 
 use super::{decode_wire_arguments, encode_wire_reply, ok_reply};
-use crate::{session::OpenDocument, workspace_state::WorkspaceState};
+use crate::{session::OpenDocument, workspace::Workspace, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, types::ASSET_PROJECT, wire::*};
 use oblikovati_assets::{AssetChange, AssetWireService, DocumentAssets};
 use oblikovati_foundation::{DocumentId, DocumentKind, UnitsOfMeasure};
 use oblikovati_parameters::{ParameterSheet, ParameterWireService};
+use oblikovati_storage::DocumentFiles;
 
 pub(super) const MUTATION_METHODS: &[&str] = &[
     METHOD_PARAMETERS_ADD,
@@ -37,6 +38,17 @@ pub(super) fn try_dispatch(
         .or_else(|| try_parameter_or_unit(ws, method, request))
 }
 
+/// A command can change the library of the project, which is on disk, thus it needs the files.
+pub(super) fn try_library_dispatch<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    AssetWireService::COMMAND_METHODS
+        .contains(&method)
+        .then(|| dispatch_asset_command(ws, method, request))
+}
+
 fn try_asset_dispatch(
     ws: &mut WorkspaceState,
     method: &str,
@@ -48,9 +60,6 @@ fn try_asset_dispatch(
     }
     if AssetWireService::QUERY_METHODS.contains(&method) {
         return Some(dispatch_asset_query(ws, method, request));
-    }
-    if AssetWireService::COMMAND_METHODS.contains(&method) {
-        return Some(dispatch_asset_command(ws, method, request));
     }
     if AssetWireService::ASSIGNMENT_METHODS.contains(&method) {
         return Some(dispatch_asset_assignment(ws, method, request));
@@ -246,13 +255,13 @@ fn active_assets_or_default(ws: &WorkspaceState) -> DocumentAssets {
         .unwrap_or_default()
 }
 
-fn dispatch_asset_command(
-    ws: &mut WorkspaceState,
+fn dispatch_asset_command<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let assets = active_assets_or_default(ws);
-    let prefs = ws.preferences();
+    let assets = active_assets_or_default(&ws.state);
+    let prefs = ws.state.preferences();
     let change = AssetWireService::prepare_command(
         &assets,
         &prefs.project_assets,
@@ -265,19 +274,18 @@ fn dispatch_asset_command(
     Ok(reply)
 }
 
-fn commit_asset_change(
-    ws: &mut WorkspaceState,
+fn commit_asset_change<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
     change: AssetChange,
     method: &str,
 ) -> Result<(), Error> {
     if change.source() == ASSET_PROJECT {
-        let next = apply_project_asset(&ws.preferences().project_assets, change)?;
-        ws.preferences_mut().project_assets = next;
-        return Ok(());
+        let next = apply_project_asset(&ws.state.preferences().project_assets, change)?;
+        return ws.keep_project_assets(next).map_err(Error);
     }
-    let (id, mut updated) = active_doc_assets(ws, method)?;
+    let (id, mut updated) = active_doc_assets(&ws.state, method)?;
     apply_document_asset(&mut updated, change)?;
-    commit_document_assets(ws, id, updated, method)
+    commit_document_assets(&mut ws.state, id, updated, method)
 }
 
 fn active_doc_assets(

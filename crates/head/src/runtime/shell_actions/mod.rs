@@ -7,6 +7,7 @@ pub(in crate::runtime) mod assembly_menu;
 pub(in crate::runtime) mod body_visibility;
 mod browser;
 mod catalog_dispatch;
+mod closed_sketch_pick;
 pub(in crate::runtime) mod command_names;
 pub(super) mod components;
 pub(in crate::runtime) mod created_marks;
@@ -171,18 +172,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.frame.drawing_prompt.chooses_model = false;
                 Ok(())
             }
-            GuiShellAction::PointAtSheet(drawing, at) => {
-                self.require_active(*drawing)?;
-                self.frame.sheet_tool.point_at(*at);
-                Ok(())
-            }
+            GuiShellAction::PointAtSheet(drawing, at) => self.point_at_sheet(*drawing, *at),
             GuiShellAction::Material(request) => self.material_action(request),
-            GuiShellAction::OpenProject(file) => self.open_project(file),
+            GuiShellAction::OpenProject(_)
+            | GuiShellAction::CreateProject(_)
+            | GuiShellAction::SaveProject(_) => self.project_action(action),
             GuiShellAction::ModelStateTable { document, request } => {
                 self.model_state_table_action(*document, request)
             }
             _ => self.run_file_action(action),
         }
+    }
+
+    fn point_at_sheet(&mut self, drawing: u64, at: [f64; 2]) -> Result<(), String> {
+        self.require_active(drawing)?;
+        self.frame.sheet_tool.point_at(at);
+        Ok(())
     }
 
     fn edit_and_prompt_dimension(

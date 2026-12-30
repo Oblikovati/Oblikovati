@@ -141,6 +141,29 @@ fn a_refused_change_tells_its_cause() {
     assert!(shown.refusal.contains("no-field"), "{}", shown.refusal);
 }
 
+/// Delete was gray, and nothing told who has the appearance (#4429).
+#[test]
+fn the_browser_deletes_an_unused_appearance_and_tells_who_uses_another() {
+    let _lease = lock_gui_runtime();
+    let mut desktop = part_with_browser();
+    let shown = ask(&mut desktop, Action::Create("Metal".into()));
+    let id = shown.browser.as_ref().unwrap().selected.clone();
+    ask(&mut desktop, Action::Assign(id.clone()));
+    let shown = ask(&mut desktop, Action::Delete(id.clone()));
+    assert_eq!(shown.refusal, "Default Metal is in use by Hull");
+    let library = shown.browser.as_ref().unwrap().library[0].clone();
+    let shown = ask(&mut desktop, Action::AddToDocument(library.id.clone()));
+    let names = |shown: &GuiAppearanceWindows| {
+        let rows = shown.browser.as_ref().unwrap().document.iter();
+        rows.map(|row| row.id.clone()).collect::<Vec<_>>()
+    };
+    assert!(names(&shown).contains(&library.id), "{}", shown.refusal);
+    ask(&mut desktop, Action::Edit(library.id.clone()));
+    let shown = ask(&mut desktop, Action::Delete(library.id.clone()));
+    assert!(shown.editor.is_none() && shown.refusal.is_empty());
+    assert_eq!(names(&shown), [id]);
+}
+
 #[test]
 fn an_assigned_appearance_belongs_to_the_part() {
     let _lease = lock_gui_runtime();

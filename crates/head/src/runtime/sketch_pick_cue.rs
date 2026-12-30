@@ -257,12 +257,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.is_active_part() || self.active_sketch().is_some() {
             return None;
         }
-        let face = self.selected_face_pixel().map(|pixel| (pixel, "1. Face"));
-        let edge = || Some((self.selected_edge_pixel()?, "1. Edge"));
-        let (pixel, label) = face.or_else(edge)?;
+        let named = |pixel, name: &str| (pixel, name.to_owned());
+        let face = self.selected_face_pixel().map(|it| named(it, "1. Face"));
+        let edge = || Some(named(self.selected_edge_pixel()?, "1. Edge"));
+        let item = face.or_else(edge);
+        let (pixel, label) = item.or_else(|| self.closed_sketch_item_cue())?;
         Some(GuiSketchPickCue {
             pixel,
-            candidates: vec![label.into()],
+            candidates: vec![label],
             active: 0,
             list_open: false,
         })

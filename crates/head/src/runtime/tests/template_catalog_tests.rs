@@ -156,8 +156,9 @@ fn the_tree_of_a_project_shows_its_folders_and_the_save_options() {
             .rows
             .clone()
     };
-    assert!(rows("Folder Options")[0].ends_with("templates"));
-    assert_eq!(rows("Folder Options")[1], "Design Data = Default");
+    assert!(project.settings.templates.ends_with("templates"));
+    assert_eq!(project.settings.design_data, "");
+    assert_eq!(rows("Folder Options"), ["Presets = Default"]);
     assert_eq!(rows("Options")[0], "Old Versions To Keep On Save = 4");
     assert!(
         rows("Appearance Libraries").is_empty(),

@@ -118,8 +118,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Action::Apply => self.apply_appearance(),
             Action::Accept => self.accept_appearance(),
             Action::AnswerSave(answer) => self.answer_save(*answer),
+            _ => self.move_appearance(action),
+        }
+    }
+
+    /// The requests that put an appearance into a collection or remove it.
+    fn move_appearance(&mut self, action: &Action) -> Result<(), String> {
+        match action {
+            Action::Delete(id) => self.delete_appearance(id),
+            Action::AddToDocument(id) => self.workspace.add_library_appearance(id),
+            Action::AddToProject(id) => self.workspace.add_appearance_to_project(id),
             _ => Ok(()),
         }
+    }
+
+    /// The editor of the appearance closes with it, also when it has open changes.
+    fn delete_appearance(&mut self, id: &str) -> Result<(), String> {
+        let is_open = self
+            .workspace
+            .appearance_edit()
+            .is_some_and(|it| it.0 == id);
+        self.workspace.delete_appearance(id)?;
+        if is_open {
+            self.end_appearance_edit();
+        }
+        Ok(())
     }
 
     fn create_and_edit_appearance(&mut self, kind: &str) -> Result<(), String> {

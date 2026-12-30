@@ -38,6 +38,35 @@ fn only_nonbuiltin_definitions_are_embedded_as_independent_document_snapshots() 
 }
 
 #[test]
+fn an_appearance_goes_in_from_a_library_and_out_only_without_a_use() {
+    let look = AppearanceAsset::from_info(support::appearance_record(ASSET_BUILTIN)).unwrap();
+    let mut assets = DocumentAssets::default();
+    assets.add_library_appearance(&look).unwrap();
+    let kept = assets.appearances().get("visual").unwrap().info();
+    assert_eq!(kept.source, ASSET_DOCUMENT.0);
+    let again = assets.add_library_appearance(&look).unwrap_err();
+    assert!(again.contains("Visual asset is already"), "{again}");
+    let physical = MaterialAsset::from_info(support::material_record(ASSET_PROJECT)).unwrap();
+    let mut with_material = assets.clone();
+    with_material.embed_material(&physical).unwrap();
+    let usage = with_material.appearance_usage("visual");
+    assert_eq!(usage.materials, ["Physical asset"]);
+    assert!(with_material.remove_appearance("visual").is_err());
+    let face = AssignmentReference::new("face", vec![]).unwrap();
+    assets
+        .assignments
+        .set_face_appearance(&face, "visual")
+        .unwrap();
+    assert_eq!(assets.appearance_usage("visual").faces, 1);
+    assert!(assets.remove_appearance("visual").is_err());
+    assets.assignments.set_face_appearance(&face, "").unwrap();
+    assets.remove_appearance("visual").unwrap();
+    assert_eq!(assets.appearances().insertion_order().count(), 0);
+    let missing = assets.remove_appearance("visual").unwrap_err();
+    assert!(missing.contains("visual"), "{missing}");
+}
+
+#[test]
 fn document_asset_assignments_validate_ids_and_body_targets() {
     let mut assets = DocumentAssets::default();
     assert!(assets.assignments.set_part_material("bad\0id").is_err());

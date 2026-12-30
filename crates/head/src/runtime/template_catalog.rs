@@ -100,23 +100,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn apply_template_catalog(&self, commands: &mut GuiCommandState) {
         let catalog = &self.frame.templates;
-        commands.projects = if !self.frame.known_projects.is_empty() {
-            self.frame.known_projects.clone()
-        } else {
-            shown_project(self.workspace.project())
-                .into_iter()
-                .collect()
-        };
-        let options = self.project_options();
-        for project in &mut commands.projects {
-            project.groups.push(options.clone());
-        }
+        self.apply_known_projects(commands);
         commands.project_templates = catalog.templates.clone();
         commands.project_template_revision = catalog.revision;
         commands.project_template_issue.clone_from(&catalog.issue);
         commands.template_sizes.clone_from(&catalog.sizes);
         commands.template_size_issue.clone_from(&catalog.size_issue);
         commands.template_materials = built_in_materials(catalog.material.as_ref());
+    }
+
+    fn apply_known_projects(&self, commands: &mut GuiCommandState) {
+        let known = &self.frame.known_projects;
+        commands.projects = match known.is_empty() {
+            true => Vec::from_iter(shown_project(self.workspace.project())),
+            false => known.clone(),
+        };
+        commands.project_reply.clone_from(&self.frame.project_reply);
+        let options = self.project_options();
+        for project in &mut commands.projects {
+            project.groups.push(options.clone());
+        }
     }
 
     /// The options for a save. They are options of the application, thus each project has them.
@@ -142,10 +145,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let known = &mut self.frame.known_projects;
         known.iter_mut().for_each(|project| project.active = false);
         self.status_message = format!("Active project: {}", opened.name);
-        match known.iter_mut().find(|it| it.location == opened.location) {
-            Some(listed) => *listed = opened,
-            None => known.push(opened),
-        }
+        self.put_known_project(opened);
         self.read_template_catalog();
         self.save_active_project(file)
     }
@@ -211,7 +211,7 @@ pub(super) fn shown_project(project: &DesignProject) -> Option<GuiProject> {
     })
 }
 
-/// The folders of the project, and the libraries that its design data have.
+/// The options of the project, and the libraries that its design data have.
 fn project_groups(project: &DesignProject) -> Vec<GuiProjectGroup> {
     let library = |name: &str| {
         let row = project.design_data().map(|_| name.to_owned());
@@ -222,25 +222,13 @@ fn project_groups(project: &DesignProject) -> Vec<GuiProjectGroup> {
         rows,
     };
     vec![
-        group("Folder Options", project_folders(project)),
+        // The dialog shows the other folders from the settings, because the user can change them.
+        group("Folder Options", vec!["Presets = Default".into()]),
         group(
             "Appearance Libraries",
             library("Project Appearance Library"),
         ),
         group("Material Libraries", library("Project Material Library")),
-    ]
-}
-
-fn project_folders(project: &DesignProject) -> Vec<String> {
-    let folder = |name: &str, path: Option<&Path>| match path {
-        Some(path) => format!("{name} = {}", path.display()),
-        None => format!("{name} = Default"),
-    };
-    let templates = project.template_paths().first().map(|it| it.as_path());
-    vec![
-        folder("Templates", templates),
-        folder("Design Data", project.design_data()),
-        folder("Presets", None),
     ]
 }
 

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-//! Grid and axes of the open sketch as window lines (#4308).
+//! Grid and axes of the open sketch as lines in the model (#4308, #4429).
 
 use super::DesktopRuntime;
-use oblikovati_api::types::SketchSettings;
+use oblikovati_api::types::{Rgba, SketchSettings};
 use oblikovati_command_core::SketchApplicationOptions;
-use oblikovati_gui::{GuiCommandState, GuiSketchGrid};
-use oblikovati_viewport::{ViewportCamera, ViewportPlaneFrame};
+use oblikovati_gui::GuiCommandState;
+use oblikovati_viewport::{ViewportGridLines, ViewportPlaneFrame};
 use oblikovati_workspace::DocumentFiles;
 
 /// The grid shows this many major cells on each side of the origin.
@@ -16,51 +16,71 @@ const MAX_MINOR_LINES_PER_SIDE: i64 = 50;
 /// The length of an axis on each side of the origin, in grid steps.
 const AXIS_STEPS_PER_SIDE: f64 = 20.0;
 
+// Match the global orientation triad so an axis keeps its identity (#4148).
+const AXIS_COLORS: [Rgba; 2] = [rgba([0.92, 0.18, 0.18, 1.]), rgba([0.20, 0.80, 0.28, 1.])];
+const MINOR_COLOR: Rgba = rgba([0.58, 0.64, 0.72, 0.18]);
+const MAJOR_COLOR: Rgba = rgba([0.68, 0.76, 0.86, 0.35]);
+
 type Segment = [[f64; 2]; 2];
-type PixelSegment = [[i32; 2]; 2];
+
+/// What the grid in the view depends on. The camera does not change it.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct GridKey {
+    plane: ViewportPlaneFrame,
+    options: SketchApplicationOptions,
+    settings: Option<SketchSettings>,
+}
+
+const fn rgba([r, g, b, a]: [f32; 4]) -> Rgba {
+    Rgba { r, g, b, a }
+}
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// Put the grid, the axes, and the plane of the open sketch into the state of this frame.
+    /// Put the options and the plane of the open sketch into the state of this frame.
     pub(super) fn apply_sketch_grid(&self, commands: &mut GuiCommandState) {
-        let options = self.workspace.sketch_options().clone();
-        if let Some(plane) = self.known_sketch_plane() {
-            let extent = self.frame.pick.extent.unwrap_or_default();
-            let screen = SketchScreen {
-                camera: self.current_camera,
-                plane,
-                extent,
-            };
-            let grid = GridSteps::of(&options, commands.document_sketch_settings.as_ref());
-            commands.active_sketch_plane = Some(plane);
-            commands.sketch_axes = screen.lines(&axis_segments(&options));
-            commands.sketch_grid = GuiSketchGrid {
-                minor: screen.lines(&grid.minor_segments(&options)),
-                major: screen.lines(&grid.major_segments(&options)),
-            };
+        commands.active_sketch_plane = self.known_sketch_plane();
+        commands.sketch_options = Some(self.workspace.sketch_options().clone());
+    }
+
+    /// The grid when it is not the one that the view shows, else `None`. No sketch has no lines.
+    pub(super) fn take_sketch_grid(&mut self) -> Option<Vec<ViewportGridLines>> {
+        let key = self.known_sketch_plane().map(|plane| GridKey {
+            plane,
+            options: self.workspace.sketch_options().clone(),
+            settings: self.active_sketch_settings(),
+        });
+        if self.frame.sketch_grid == key {
+            return None;
         }
-        commands.sketch_options = Some(options);
+        let grid = key.as_ref().map_or_else(Vec::new, grid_lines);
+        self.frame.sketch_grid = key;
+        Some(grid)
     }
 }
 
-/// The view through which the user sees the sketch plane.
-struct SketchScreen {
-    camera: ViewportCamera,
-    plane: ViewportPlaneFrame,
-    extent: [u32; 2],
+/// The axes come last, thus they are over the grid.
+fn grid_lines(key: &GridKey) -> Vec<ViewportGridLines> {
+    let steps = GridSteps::of(&key.options, key.settings.as_ref());
+    let batch = |color: &Rgba, segments: &[Segment]| ViewportGridLines {
+        color: color.clone(),
+        lines: segments
+            .iter()
+            .filter_map(|it| in_model(key.plane, it))
+            .collect(),
+    };
+    let mut lines = vec![
+        batch(&MINOR_COLOR, &steps.minor_segments(&key.options)),
+        batch(&MAJOR_COLOR, &steps.major_segments(&key.options)),
+    ];
+    let axes = axis_segments(&key.options);
+    let axes = axes.chunks(1).zip(&AXIS_COLORS);
+    lines.extend(axes.map(|(axis, color)| batch(color, axis)));
+    lines
 }
 
-impl SketchScreen {
-    /// A line with an end that the view cannot show is left out.
-    fn lines(&self, segments: &[Segment]) -> Vec<PixelSegment> {
-        let ends = segments.iter();
-        ends.filter_map(|[start, end]| Some([self.pixel(*start)?, self.pixel(*end)?]))
-            .collect()
-    }
-
-    fn pixel(&self, point: [f64; 2]) -> Option<[i32; 2]> {
-        let model = self.plane.to_model(point).ok()?;
-        self.camera.model_pixel(model, self.extent).ok().flatten()
-    }
+/// A line with an end that is not a number is left out.
+fn in_model(plane: ViewportPlaneFrame, [start, end]: &Segment) -> Option<[[f64; 3]; 2]> {
+    Some([plane.to_model(*start).ok()?, plane.to_model(*end).ok()?])
 }
 
 fn axis_segments(options: &SketchApplicationOptions) -> Vec<Segment> {

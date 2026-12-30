@@ -85,6 +85,12 @@ pub enum GuiAppearanceAction {
         id: String,
         name: String,
     },
+    /// Remove an appearance from the document; the host refuses one that is in use.
+    Delete(String),
+    /// Copy an appearance of a library into the document.
+    AddToDocument(String),
+    /// Copy an appearance of the document into the library of the project.
+    AddToProject(String),
     /// Give the appearance to the selected bodies or to the document.
     Assign(String),
     /// Change a field of the appearance, or of the texture in `slot`.

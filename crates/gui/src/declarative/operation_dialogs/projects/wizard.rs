@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The wizard for a new project: its type, its name and folder, and its libraries (#4429).
 
-use super::{ModalFrame, folders::FolderTree, record_btn};
+use super::{ModalFrame, folders::FolderTree, libraries::LibraryChoice, record_btn};
 use crate::accessible_controls::AccessibleControls;
 use crate::application::file_system::GuiFolders;
+use crate::{GuiProject, GuiProjectDraft, GuiProjectSettings};
 use imgui::{Key, Ui};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const TITLE: &str = "Project Wizard";
 
@@ -16,10 +17,28 @@ enum WizardPage {
     SelectLibraries,
 }
 
+/// What the wizard knows of the rest of the window.
+#[derive(Clone, Copy)]
+pub(super) struct WizardContext<'a> {
+    pub(super) folders: &'a dyn GuiFolders,
+    pub(super) projects: &'a [GuiProject],
+    /// Why the host did not make the project; empty without a refusal.
+    pub(super) refusal: &'a str,
+    /// The host has not answered the last request.
+    pub(super) is_waiting: bool,
+}
+
+/// How the user ends the wizard.
+pub(super) enum WizardEnd {
+    Cancel,
+    Finish(GuiProjectDraft),
+}
+
 pub(super) struct ProjectWizard {
     page: WizardPage,
     name: String,
     folder: String,
+    libraries: LibraryChoice,
     browser: Option<FolderTree>,
     is_new: bool,
 }
@@ -31,6 +50,7 @@ impl ProjectWizard {
             page: WizardPage::ProjectType,
             name: "New Project 1".to_owned(),
             folder,
+            libraries: LibraryChoice::default(),
             browser: None,
             is_new: true,
         }
@@ -45,22 +65,40 @@ impl ProjectWizard {
         (self.page != WizardPage::ProjectType).then_some(self.name.as_str())
     }
 
-    /// Draw the wizard; true when it closes.
-    pub(super) fn draw(&mut self, ui: &Ui, folders: &dyn GuiFolders) -> bool {
+    /// Draw the wizard. It stays open after Finish, until the host made the project.
+    pub(super) fn draw(&mut self, ui: &Ui, context: WizardContext<'_>) -> Option<WizardEnd> {
         let frame = ModalFrame {
             title: TITLE,
             size: [560., 360.],
             is_new: std::mem::take(&mut self.is_new),
         };
-        let closed = frame.draw(ui, || {
+        let mut end = None;
+        let _ = frame.draw(ui, || {
             crate::accessibility::record_dialog(ui, TITLE);
-            draw_wizard_page(ui, self, folders);
+            draw_wizard_page(ui, self, context);
             ui.separator();
-            let is_closed = draw_wizard_footer(ui, self);
-            self.draw_browser(ui, folders);
-            is_closed.then_some(())
+            super::draw_refusal(ui, context.refusal);
+            end = draw_wizard_footer(ui, self, context.is_waiting);
+            self.draw_browser(ui, context.folders);
+            matches!(end, Some(WizardEnd::Cancel)).then_some(())
         });
-        closed.is_some()
+        end
+    }
+
+    fn file(&self) -> PathBuf {
+        Path::new(&self.folder).join(format!("{}.opj", self.name.trim()))
+    }
+
+    fn draft(&self) -> GuiProjectDraft {
+        GuiProjectDraft {
+            name: self.name.trim().to_owned(),
+            file: self.file(),
+            settings: GuiProjectSettings {
+                workspace: self.folder.clone(),
+                libraries: self.libraries.chosen().to_vec(),
+                ..Default::default()
+            },
+        }
     }
 
     fn draw_browser(&mut self, ui: &Ui, folders: &dyn GuiFolders) {
@@ -75,11 +113,11 @@ impl ProjectWizard {
     }
 }
 
-fn draw_wizard_page(ui: &Ui, wizard: &mut ProjectWizard, folders: &dyn GuiFolders) {
+fn draw_wizard_page(ui: &Ui, wizard: &mut ProjectWizard, context: WizardContext<'_>) {
     match wizard.page {
         WizardPage::ProjectType => draw_wizard_type_page(ui),
-        WizardPage::ProjectFile => draw_wizard_file_page(ui, wizard, folders),
-        WizardPage::SelectLibraries => draw_wizard_libraries_page(ui),
+        WizardPage::ProjectFile => draw_wizard_file_page(ui, wizard, context.folders),
+        WizardPage::SelectLibraries => wizard.libraries.draw(ui, context.projects),
     }
 }
 
@@ -89,14 +127,16 @@ fn draw_wizard_type_page(ui: &Ui) {
 }
 
 fn draw_wizard_file_page(ui: &Ui, wizard: &mut ProjectWizard, folders: &dyn GuiFolders) {
-    label_row(ui, "Name", &wizard.name);
+    ui.plain_text("Name");
+    ui.same_line_with_pos(150.);
+    ui.input_text("##project-name", &mut wizard.name).build();
+    ui.tell_field("Name", &wizard.name);
     label_row(ui, "Workspace", &wizard.folder);
     ui.same_line();
     if record_btn(ui, "Browse", true) {
         wizard.browser = Some(FolderTree::new(&wizard.folder, folders));
     }
-    let file = Path::new(&wizard.folder).join(format!("{}.opj", wizard.name));
-    label_row(ui, "Project File", &file.display().to_string());
+    label_row(ui, "Project File", &wizard.file().display().to_string());
 }
 
 fn label_row(ui: &Ui, key: &str, value: &str) {
@@ -105,34 +145,29 @@ fn label_row(ui: &Ui, key: &str, value: &str) {
     ui.plain_text(value);
 }
 
-fn draw_wizard_libraries_page(ui: &Ui) {
-    ui.plain_text("Select Libraries");
-    ui.plain_text("All Projects");
-    ui.same_line_with_pos(260.);
-    ui.plain_text("New Project");
-    ui.plain_text("(empty)");
-    ui.same_line_with_pos(200.);
-    let _ = record_btn(ui, ">>", false);
+fn draw_wizard_footer(ui: &Ui, wizard: &mut ProjectWizard, is_waiting: bool) -> Option<WizardEnd> {
+    let has_file = wizard.page != WizardPage::ProjectType;
+    draw_page_buttons(ui, wizard);
     ui.same_line();
-    let _ = record_btn(ui, "<<", false);
+    let can_finish = has_file && !is_waiting && !wizard.name.trim().is_empty();
+    if record_btn(ui, "Finish", can_finish) {
+        return Some(WizardEnd::Finish(wizard.draft()));
+    }
+    ui.same_line();
+    // Escape in the name field gives the last name back and keeps the wizard.
+    let has_keys = wizard.browser.is_none() && !ui.is_any_item_active();
+    let esc = has_keys && ui.is_key_pressed_no_repeat(Key::Escape);
+    (record_btn(ui, "Cancel", true) || esc).then_some(WizardEnd::Cancel)
 }
 
-fn draw_wizard_footer(ui: &Ui, wizard: &mut ProjectWizard) -> bool {
-    let can_back = wizard.page != WizardPage::ProjectType;
-    let can_next = wizard.page != WizardPage::SelectLibraries;
-    if record_btn(ui, "Back", can_back) {
+fn draw_page_buttons(ui: &Ui, wizard: &mut ProjectWizard) {
+    if record_btn(ui, "Back", wizard.page != WizardPage::ProjectType) {
         wizard.page = step_back(wizard.page);
     }
     ui.same_line();
-    if record_btn(ui, "Next", can_next) {
+    if record_btn(ui, "Next", wizard.page != WizardPage::SelectLibraries) {
         wizard.page = step_next(wizard.page);
     }
-    ui.same_line();
-    // The host has no call that makes a project, thus the last step is not available.
-    let _ = record_btn(ui, "Finish", false);
-    ui.same_line();
-    let esc = wizard.browser.is_none() && ui.is_key_pressed_no_repeat(Key::Escape);
-    record_btn(ui, "Cancel", true) || esc
 }
 
 fn step_back(page: WizardPage) -> WizardPage {

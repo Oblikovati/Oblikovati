@@ -104,6 +104,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if precise && !asked && !session.precise_shown {
             self.shell.request_action(GuiShellAction::OpenPreciseInput);
         }
+        // The user turned the switch off, thus the window that it opened must not stay (copy-27).
+        if !precise && asked && session.precise_shown {
+            self.shell.request_action(GuiShellAction::ClosePreciseInput);
+        }
     }
 
     fn end_transform_session(&mut self) {

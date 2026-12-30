@@ -37,15 +37,13 @@ pub struct GuiCommandState {
     pub sketch_inference_scope: Option<oblikovati_api::wire::SketchInferenceScopeView>,
     /// The pixel of the click that selected a face; the face label and the toolbar are beside it.
     pub face_toolbar_anchor: Option<[i32; 2]>,
+    /// The clicked point or curve of a 3D sketch that is not open.
+    pub sketch_item_place: Option<GuiSketchItemPlace>,
     /// The host provides the rectangular sketch-pattern command.
     pub sketch_pattern_available: bool,
     pub active_sketch: Option<oblikovati_foundation::DocumentSketchId>,
-    /// The current sketch plane, used to project display-only axes.
+    /// The current sketch plane, used for the inclined-view hint of the status bar.
     pub active_sketch_plane: Option<oblikovati_viewport::ViewportPlaneFrame>,
-    /// Sketch axes projected into framebuffer pixels by the desktop frame.
-    pub sketch_axes: Vec<[[i32; 2]; 2]>,
-    /// Projected active-sketch minor and major grid lines.
-    pub sketch_grid: crate::GuiSketchGrid,
     pub color_scheme: Option<crate::GuiColorSchemeState>,
     pub theme: Option<crate::GuiThemeState>,
     pub browser: Option<crate::GuiModelBrowser>,
@@ -65,6 +63,7 @@ pub struct GuiCommandState {
     pub drawing_updates_deferred: bool,
     pub prompts: oblikovati_command_core::PromptPreferences,
     pub projects: Vec<GuiProject>,
+    pub project_reply: crate::GuiProjectReply,
     /// Native template files in the selected project, if it supplies a catalog.
     pub project_templates: std::sync::Arc<[crate::GuiProjectTemplate]>,
     /// Changes when the active project's catalog is rebuilt.
@@ -145,6 +144,8 @@ pub struct GuiCommandState {
     pub dimensions_needed: Option<usize>,
     /// The items at the place of the last click in a sketch.
     pub sketch_pick_cue: Option<crate::GuiSketchPickCue>,
+    /// The window that the user drags around sketch entities now.
+    pub selection_window: Option<crate::GuiSelectionWindow>,
     /// The start of the typed positions, while a sketch tool can take one.
     pub sketch_triad: Option<crate::GuiSketchTriad>,
     /// The report of the running Measure command.

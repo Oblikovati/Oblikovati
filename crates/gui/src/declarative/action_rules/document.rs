@@ -12,16 +12,22 @@ pub(super) fn offers(action: &Action, state: &GuiCommandState) -> Option<bool> {
         | Action::InspectFile(_)
         | Action::KeepDocumentPicture { .. }
         | Action::NewPart => true,
-        // The New window asks for this, and no control shows it.
-        Action::ReadProjectTemplates => false,
-        Action::OpenDocument(_)
-        | Action::OpenDeferredDrawing(_)
-        | Action::CreateDocument(_)
-        | Action::CreateProjectTemplate(_)
-        | Action::OpenProject(_) => idle,
+        Action::OpenDocument(_) | Action::OpenDeferredDrawing(_) | Action::CreateDocument(_) => {
+            idle
+        }
         Action::OpenIProperties => state.document.is_some(),
         Action::Save => !state.active_express(),
-        _ => return of_document(action, state),
+        _ => return of_project(action, idle).or_else(|| of_document(action, state)),
+    })
+}
+
+fn of_project(action: &Action, idle: bool) -> Option<bool> {
+    Some(match action {
+        // The New window asks for this, and no control shows it.
+        Action::ReadProjectTemplates => false,
+        Action::CreateProjectTemplate(_) | Action::OpenProject(_) => idle,
+        Action::CreateProject(_) | Action::SaveProject(_) => idle,
+        _ => return None,
     })
 }
 

@@ -123,10 +123,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return self.item_at(SelectorKind::AnyEntity, at);
         }
         if self.section_view_awaits_plane() {
-            if let Some(face) = self.item_at(SelectorKind::Face, at)? {
-                return Ok(Some(face));
-            }
-            return self.item_at(SelectorKind::WorkPlane, at);
+            return self.section_plane_at(at);
         }
         let mut item = self.boxed_item_at(at);
         if item.is_none() {
@@ -139,12 +136,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn item_of_kinds(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
         for kind in self.frame.pick_filter.active_kinds() {
             let (selector, accepts) = pick_of(kind);
-            let item = self.item_at(selector, at)?;
+            let item = match kind {
+                GuiSelectionKind::SketchEntity => self.sketch_item_at(at)?,
+                _ => self.item_at(selector, at)?,
+            };
             if let Some(item) = item.filter(|item| accepts(&ModelItem::of(item))) {
                 return Ok(Some(item));
             }
         }
         Ok(None)
+    }
+
+    /// A face is before a work plane as the plane of a section view.
+    fn section_plane_at(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
+        match self.item_at(SelectorKind::Face, at)? {
+            Some(face) => Ok(Some(face)),
+            None => self.item_at(SelectorKind::WorkPlane, at),
+        }
     }
 
     pub(super) fn apply_pick_filter(&self, commands: &mut GuiCommandState) {

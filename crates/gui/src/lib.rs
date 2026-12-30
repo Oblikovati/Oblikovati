@@ -42,7 +42,6 @@ mod context_owner;
 mod dockable_lifecycle;
 mod dockable_window;
 mod document_tabs;
-pub use sketch::axes::GuiSketchGrid;
 mod engine;
 mod files;
 mod frame_keys;
@@ -69,6 +68,7 @@ mod sketch;
 pub use sketch::{
     constraint_glyphs::{GuiConstraintGlyph, GuiSketchMark},
     dimension_edit::{GuiDimensionEdit, GuiDimensionValue, GuiDimensionValueRequest},
+    selection_window::GuiSelectionWindow,
 };
 mod sketch_flyouts;
 mod sketch_formats;
