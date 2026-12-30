@@ -3,6 +3,7 @@
 
 use super::common;
 use crate::mm_point;
+use crate::steps::drawing::frame_probe::colors_at;
 use crate::steps::expect;
 use crate::steps::sketch::relation_checks;
 use crate::steps::sketch::shared_asserts;
@@ -15,6 +16,8 @@ use oblikovati_api::wire::{
     AddConstraintArgs, AddDimensionArgs, AddSketchEntityArgs, ConstraintGlyphsVisibilityArgs,
 };
 
+/// The contract word for a point that the relations keep in its place.
+const FIXED: &str = "fixed";
 const CIRCLE_ID_KEY: &str = "state_display.circle_id";
 const CIRCLE_CENTER_KEY: &str = "state_display.circle_center";
 
@@ -165,8 +168,16 @@ fn mixed_sketch_has_constrained_and_free_entities(world: &mut BddWorld) {
 
 #[then("each fully constrained entity uses the fully constrained geometry colour")]
 fn each_fully_constrained_entity_uses_color(world: &mut BddWorld) {
-    assertions::assert_sketch_constraints(world, 1);
-    assertions::assert_sketch_entities(world, 2);
+    let [fixed, free] = points_by_freedom(world);
+    let [fixed, free] = [fixed, free].map(|places| colors_of_points(world, &places));
+    let is_new = |color: &view_colors::Color| {
+        free.iter()
+            .all(|other| !view_colors::is_near(*color, *other))
+    };
+    assert!(
+        !fixed.is_empty() && !free.is_empty() && fixed.iter().all(is_new),
+        "fixed points: expected a color of their own, got {fixed:?} and {free:?} for the free ones"
+    );
 }
 
 #[then("each entity with remaining freedom uses the under-constrained geometry colour")]
@@ -259,4 +270,29 @@ fn glyphs_displayed_and_toggle_on(world: &mut BddWorld) {
 #[then("pressing F8 and pressing F9 produce the same states as the toggle")]
 fn f8_and_f9_match_toggle(world: &mut BddWorld) {
     expect::constraint_glyphs(world, false);
+}
+
+/// The places of the points that cannot move, and of the points that can, in centimeters.
+fn points_by_freedom(world: &BddWorld) -> [Vec<[f64; 2]>; 2] {
+    let rows = shared_asserts::active_sketch_entities(world);
+    let points = rows.iter().filter(|row| row.kind == "point");
+    let (fixed, free) = points.partition(|row| row.moveable_status == FIXED);
+    let places = |rows: Vec<&oblikovati_api::wire::SketchEntityInfo>| {
+        let first = |row: &&_| shared_asserts::entity_points_cm(row).first().copied();
+        rows.iter().filter_map(first).collect()
+    };
+    [places(fixed), places(free)]
+}
+
+/// The brightest color at each of the points, thus not the color of the background.
+fn colors_of_points(world: &mut BddWorld, places: &[[f64; 2]]) -> Vec<view_colors::Color> {
+    pick::look_at_sketch(world);
+    let pixels = pick::pixels_at(world, places);
+    let brightest = |[x, y]: [i16; 2]| {
+        let seen = colors_at(world, [x - 2, y - 2, 5, 5]);
+        let light =
+            |color: &view_colors::Color| color.iter().map(|part| u32::from(*part)).sum::<u32>();
+        seen.into_iter().max_by_key(light)
+    };
+    pixels.into_iter().filter_map(brightest).collect()
 }
