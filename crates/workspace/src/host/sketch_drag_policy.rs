@@ -40,22 +40,40 @@ impl DragEvalContext<'_> {
     ) -> Result<DragCertificateTuple, Error> {
         run_certified_drag(params, geom, self.anchors, self.targets, self.method)
     }
+
+    /// The nearest place that the relations permit is also a certified result. Only a drag that
+    /// brings each point to its target does not need the policies (#4430).
+    fn reaches_targets(&self, moved: &Sketch2D) -> bool {
+        self.targets.iter().all(|target| {
+            moved.point(target.id).is_ok_and(|point| {
+                let away = [0, 1].map(|axis| point.position[axis] - target.position[axis]);
+                away[0].hypot(away[1]) <= REACHED_CM
+            })
+        })
+    }
 }
+
+/// A point nearer than this to its target, in centimeters, is there.
+const REACHED_CM: f64 = 1.0e-6; // tol:metric
 
 pub(super) fn certify_move_with_policies(
     ctx: &DragEvalContext<'_>,
     dim_policy: &SketchMoveDimensionPolicy,
     geom_policy: &SketchMoveGeometricPolicy,
 ) -> Result<PlannedMoveRelaxation, Error> {
-    let strict_err = match ctx.run_drag(ctx.doc.parameters(), ctx.geom) {
-        Ok(cert) => return Ok(unmodified_relaxation(cert)),
-        Err(err) => err,
-    };
+    let strict = ctx.run_drag(ctx.doc.parameters(), ctx.geom);
+    if (strict.as_ref()).is_ok_and(|cert| ctx.reaches_targets(&cert.0)) {
+        return strict.map(unmodified_relaxation);
+    }
     let target_ids: Vec<SketchEntityId> = ctx.targets.iter().map(|p| p.id).collect();
-    if let Some(relaxed) = try_relax_dimensions(ctx, &target_ids, dim_policy)? {
+    let relaxed = match try_relax_dimensions(ctx, &target_ids, dim_policy) {
+        Err(cause) if strict.is_err() => return Err(cause),
+        relaxed => relaxed.ok().flatten(),
+    };
+    if let Some(relaxed) = relaxed.or_else(|| try_relax_geometric(ctx, &target_ids, geom_policy)) {
         return Ok(relaxed);
     }
-    try_relax_geometric(ctx, &target_ids, geom_policy).ok_or(strict_err)
+    strict.map(unmodified_relaxation)
 }
 
 fn unmodified_relaxation(cert: DragCertificateTuple) -> PlannedMoveRelaxation {
@@ -114,15 +132,8 @@ fn certify_without_dimensions(
     for &(_, cid, _) in candidates {
         relaxed.remove_constraint_raw(cid, true).ok()?;
     }
-    run_certified_drag(
-        ctx.doc.parameters(),
-        &relaxed,
-        ctx.anchors,
-        ctx.targets,
-        ctx.method,
-    )
-    .ok()
-    .map(|cert| cert.0)
+    let cert = ctx.run_drag(ctx.doc.parameters(), &relaxed).ok()?;
+    ctx.reaches_targets(&cert.0).then_some(cert.0)
 }
 
 fn build_dimension_relaxation(
@@ -285,6 +296,9 @@ fn try_remove_subset(
         relaxed.remove_constraint_raw(*cid, false).ok()?;
     }
     let cert = ctx.run_drag(ctx.doc.parameters(), &relaxed).ok()?;
+    if !ctx.reaches_targets(&cert.0) {
+        return None;
+    }
     let geometric_changes = build_geometric_changes(subset, approval_required);
     let mut plan = unmodified_relaxation(cert);
     plan.requires_geom_approval = approval_required && !geometric_changes.is_empty();
