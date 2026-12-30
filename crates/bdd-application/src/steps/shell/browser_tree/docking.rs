@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The user drags the Model tab: the browser floats over the view, or docks at a side.
 
-use super::layout::{Place, assert_near, browser, home_tab, place, ribbon_end, status, window};
+use super::layout::{
+    Place, assert_near, browser, change_layout, home_tab, place, ribbon_end, status, window,
+};
 use super::tree;
 use crate::{
     steps::shell::live_controls::{await_control, center, eventually},
@@ -16,6 +18,7 @@ const FREE: i16 = 60;
 const STEPS: usize = 24;
 
 fn drag_tab_to(world: &mut BddWorld, to: [i16; 2]) {
+    change_layout(world);
     let from = center(&await_control(world, "tab", "Model"));
     world
         .drag_between(from, to, STEPS)

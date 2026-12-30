@@ -243,6 +243,7 @@ impl NativeWindow {
             frame_cursor: Cell::new(0),
             frame_press: Cell::new([0; 2]),
             frame_extent: Cell::new(base.3),
+            press_clock: Default::default(),
             state_atom: state.0,
             display_scale: state.1,
             published_title: TitlePublication::default(),

@@ -32,6 +32,9 @@ pub struct SurfacingFeatureRecipe {
     /// The feature divides its source here, and makes a body from each piece.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detach: Option<DetachRecipe>,
+    /// The feature joins its two sources into one body.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attach: Option<crate::surfacing::align_rebuild::AttachRecipe>,
 }
 
 /// Validated owned definition of a first-class `Surfacing` feature in part history.
@@ -191,6 +194,7 @@ impl SurfacingFeatureDefinition {
             tool: String::new(),
             keeps_source: false,
             detach: None,
+            attach: None,
         }
     }
 

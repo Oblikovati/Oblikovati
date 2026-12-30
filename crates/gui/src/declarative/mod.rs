@@ -105,7 +105,7 @@ pub use drawing_sheet::{
 pub use engine_host::DeclarativeFrameContext;
 pub use freedom_marks::GuiFreedomMark;
 pub use in_place_return::GuiInPlaceReturns;
-pub use line_choice::GuiLineChoice;
+pub use line_choice::{GuiLineChoice, GuiPatternMenuChoice};
 pub use marking_commands::marking_commands;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use model_state_table::{GuiModelStateTable, GuiModelStateTableRequest};

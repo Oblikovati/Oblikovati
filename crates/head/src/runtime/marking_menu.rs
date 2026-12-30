@@ -29,6 +29,8 @@ pub(super) enum OpenMenu {
     Priority,
     /// The controls of the active Line command.
     Line,
+    /// The controls of the active pattern command of a 2D sketch.
+    SketchPattern,
     /// The controls of the active Trim, Extend, or Split command.
     Trim,
     /// The snap controls of an active command that places geometry: a 2D spline or a block.
@@ -139,8 +141,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             OpenMenu::SplineInsert if self.spline_insert_is_active() => {
                 Some(self.menu_of(cancel_sectors("Cancel Esc"), Vec::new()))
             }
+            _ => self.panel_command_menu(open),
+        }
+    }
+
+    /// The menu of a command that also has a panel or a component at the cursor.
+    fn panel_command_menu(&self, open: OpenMenu) -> Option<GuiViewportMenu> {
+        match open {
             OpenMenu::Placement if self.places_component() => {
-                Some(self.menu_of(self.placement_sectors(), self.placement_rows()))
+                Some(self.menu_of(self.placement_sectors(), self.view_and_help_rows()))
+            }
+            OpenMenu::SketchPattern if self.sketch_pattern_is_active() => {
+                Some(self.menu_of(self.pattern_sectors(), self.pattern_rows()))
             }
             _ => None,
         }

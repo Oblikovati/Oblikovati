@@ -6,8 +6,6 @@ use oblikovati_api::wire::{METHOD_FREEFORM_MOVE_VERTICES, MoveFreeformVerticesAr
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_workspace::DocumentFiles;
 
-const STEP_NAME: &str = "Flatten";
-
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn commit_freeform_flatten(
         &mut self,
@@ -24,7 +22,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let moves = sheet.cage_flattening(id, &vertices, normal, locks_ends);
         let moves = moves.map_err(|cause| format!("Freeform.Flatten: {cause}"))?;
         let count = moves.len();
-        self.as_one_step(STEP_NAME, |runtime| runtime.move_cage_vertices(id, moves))?;
+        self.move_cage_vertices(id, moves)?;
         Ok(format!(
             "Flattened freeform feature {id}: {count} vertices moved"
         ))

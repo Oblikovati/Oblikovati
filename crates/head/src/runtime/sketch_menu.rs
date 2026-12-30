@@ -23,13 +23,7 @@ use oblikovati_workspace::DocumentFiles;
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Open the menu for the mark, the entity, or the free position under the cursor.
     pub(super) fn open_sketch_menu(&mut self, position: [i32; 2]) {
-        if self.open_measure_menu(position)
-            || self.open_line_menu(position)
-            || self.open_trim_menu(position)
-            || self.open_snap_menu(position)
-            || self.open_spline_insert_menu(position)
-            || !self.marks_take_the_mouse()
-        {
+        if self.open_active_tool_menu(position) || !self.marks_take_the_mouse() {
             return;
         }
         let entity_first = self.entity_has_priority(position);
@@ -41,6 +35,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         self.select_sketch_menu_target(position, mark);
+    }
+
+    /// Open the menu of the command that has the mouse; false when none has a menu.
+    fn open_active_tool_menu(&mut self, position: [i32; 2]) -> bool {
+        self.open_measure_menu(position)
+            || self.open_line_menu(position)
+            || self.open_pattern_menu(position)
+            || self.open_trim_menu(position)
+            || self.open_snap_menu(position)
+            || self.open_spline_insert_menu(position)
     }
 
     fn select_sketch_menu_target(
@@ -211,6 +215,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::MakeRefusedDimensionDriven => Some(self.make_dimension_driven()),
             GuiShellAction::Dimension(action) => Some(self.dimension_action(action)),
             GuiShellAction::Line(choice) => Some(self.line_choice(*choice)),
+            GuiShellAction::SketchPattern(choice) => Some(self.pattern_menu_choice(*choice)),
             _ => None,
         }
     }

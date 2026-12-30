@@ -2,7 +2,7 @@
 //! Black-box step bindings for solid/sketch overlap disambiguation in `sketch3d/shared-tool-lifecycle` (#4303).
 
 use super::{
-    shown_line,
+    list_row, shown_line,
     solid_aim::{self, CORNER, FRONT, OBLIQUE, Side},
     state::{edit_3d_sketch, open_fixture},
 };
@@ -149,6 +149,10 @@ fn shown_curve_is_plain(world: &mut BddWorld) {
 #[when("the user opens the pick cue dropdown")]
 #[when("opens the pick cue dropdown")]
 fn when_open_pick_cue_dropdown(world: &mut BddWorld) {
+    // Select Other opened the list already.
+    if solid_aim::list_is_open(world) {
+        return;
+    }
     sketch::chooser_open(world);
 }
 
@@ -183,7 +187,7 @@ fn then_cand_list_contains_five_in_order(
 
 #[when(regex = r#"^the user chooses "(\d+)\. ([^"]+)"$"#)]
 fn when_choose_numbered_overlap(world: &mut BddWorld, num: usize, label: String) {
-    sketch::choose_row(world, &format!("{num}. {label}"));
+    list_row::choose_row(world, &format!("{num}. {label}"));
 }
 
 #[then("the candidate list closes")]

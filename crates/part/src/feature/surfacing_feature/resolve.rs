@@ -100,7 +100,7 @@ impl SurfacingFeatureDefinition {
 
     /// The reference to the body that the first body of this feature replaces.
     pub(crate) fn replaced_source(&self) -> Option<&SurfacingGeometryRef> {
-        let is_edit = self.recipe.detach.is_some() || self.operation().is_in_place_edit();
+        let is_edit = self.divides_or_joins() || self.operation().is_in_place_edit();
         if self.recipe.keeps_source || !is_edit {
             return None;
         }
@@ -161,9 +161,10 @@ impl SurfacingFeatureDefinition {
         self_id: Option<FeatureId>,
     ) -> Result<SurfacingOperation, String> {
         let part = snapshot.to_part_eval_snapshot();
-        match self.recipe.detach {
-            Some(detach) => Ok(self.detached_pieces(detach, &part, self_id)?.remove(0)),
-            None => self.refreshed_operation(&part, self_id),
+        match (self.recipe.detach, self.recipe.attach) {
+            (Some(detach), _) => Ok(self.detached_pieces(detach, &part, self_id)?.remove(0)),
+            (None, Some(attach)) => self.attached_sources(attach, &part, self_id),
+            (None, None) => self.refreshed_operation(&part, self_id),
         }
     }
 

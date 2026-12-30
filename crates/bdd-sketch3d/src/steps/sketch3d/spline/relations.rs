@@ -127,7 +127,9 @@ fn given_select_first_entity(world: &mut BddWorld, entity: String) {
                     [2.0, 1.5, 0.0],
                 );
                 crate::steps::sketch3d::arc::live::click_control(world, "Show candidates");
-                crate::steps::sketch3d::arc::live::click_control(world, "Curve (");
+                crate::steps::sketch3d::shared_tool_lifecycle::list_row::choose_candidate(
+                    world, "Curve", 0,
+                );
             }
             expect::selected(world, 1);
         }

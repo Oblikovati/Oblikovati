@@ -208,6 +208,8 @@ fn given_constrained_line(world: &mut BddWorld) {
 #[given("the user selects the line away from its endpoints")]
 fn given_select_line_away(world: &mut BddWorld) {
     aim::click(world, Aim::Segment(0));
+    // The window can get a click and the next key in one frame.
+    aim::is_selected(world, Aim::Segment(0));
 }
 
 #[then(regex = r"^the line's geometric constraint glyphs are (shown|hidden)$")]

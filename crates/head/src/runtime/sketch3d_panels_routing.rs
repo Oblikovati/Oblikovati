@@ -13,6 +13,10 @@ const INTERSECTION_SECOND_PROMPT: &str = "Click to create 3D intersection curve 
 const PROJECT_DIRECTION_PROMPT: &str =
     "Select planar face, workplane, linear edge, sketch line or workaxis";
 const SILHOUETTE_EXCLUDE_PROMPT: &str = "Select faces to exclude";
+const NEXT_LINE_POINT_PROMPT: &str =
+    "Pick next point (Ctrl+R: Ortho Mode, Shift+Space: switch sketch plane)";
+const FACE_CURVE_PROMPT: &str =
+    "Select next point on face, snap vertex on face or double click to end spline.";
 const ERROR_EDIT_ID: &str = "errorEdit";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -184,10 +188,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.surface_curve_status_after_pick(kind, n)
             }
             K::HelicalCurve => helical_status_after_pick(kind, n),
-            K::Line if n >= 1 => {
-                "Pick next point (Ctrl+R: Ortho Mode, Shift+Space: switch sketch plane)".into()
-            }
+            K::Line if n >= 1 => NEXT_LINE_POINT_PROMPT.into(),
             K::Arc => self.arc_status_after_pick(n).into(),
+            K::CurveOnFace => FACE_CURVE_PROMPT.into(),
             _ => format!("{}: {n} selected", kind.title()),
         }
     }
@@ -429,6 +432,7 @@ pub(super) fn sketch3d_commit_status(
         {
             "Ready".into()
         }
+        Sketch3DPanelKind::CurveOnFace if keep_open => kind.prompt().into(),
         _ => msg,
     }
 }

@@ -53,6 +53,7 @@ mod escape;
 mod events;
 mod express_producer;
 mod feature_preview;
+mod frame_events;
 mod frame_state;
 mod free_move;
 mod freeform_commands;
@@ -80,6 +81,7 @@ mod panel_presets;
 mod parameter_projection;
 mod part_panel_picks;
 mod part_panels;
+mod pattern_menu;
 mod pick_filter;
 mod placement_guides;
 mod point_clouds;
@@ -296,7 +298,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn prepare_frame_inputs(&mut self) -> Result<Vec<oblikovati_gui::GuiInputEvent>, String> {
-        let raw_events = events::take_frame_events(&mut self.frame.pending_events);
+        let raw_events = frame_events::take_frame_events(&mut self.frame.pending_events);
         let raw_events = self.take_sketch_text_presses(raw_events);
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();

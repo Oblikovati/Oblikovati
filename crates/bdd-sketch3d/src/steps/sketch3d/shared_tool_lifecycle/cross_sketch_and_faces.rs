@@ -122,6 +122,7 @@ fn planar_end_is_green(world: &mut BddWorld) {
 )]
 fn given_open_docking_solid(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/docking-visible-solid-current.opd");
+    solid_aim::note_box(world);
 }
 
 #[when("the user clicks an unoccupied region of the solid face")]
@@ -235,4 +236,5 @@ fn when_click_face_near_corner(world: &mut BddWorld) {
 fn when_choose_select_other(world: &mut BddWorld) {
     let chosen = world.click_widget("Select Other...");
     chosen.expect("choose Select Other from the marking menu");
+    solid_aim::list_opens(world);
 }

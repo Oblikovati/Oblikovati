@@ -201,6 +201,9 @@ pub(crate) fn selection_toolbar(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let commands = &request.commands;
+    if has_open_candidates(commands) {
+        return;
+    }
     if commands.selected_edge_count > 0 {
         return edge_selection_toolbar(ui, request, actions);
     }
@@ -211,6 +214,12 @@ pub(crate) fn selection_toolbar(
         return sketch_item_toolbar(ui, request, place, actions);
     }
     feature_selection_toolbar(ui, request, actions);
+}
+
+/// The list of the candidates is at the same place, and the bar covered its last rows.
+fn has_open_candidates(commands: &GuiCommandState) -> bool {
+    let cue = commands.sketch_pick_cue.as_ref();
+    cue.is_some_and(|cue| cue.list_open)
 }
 
 /// The bar beside a point or a curve of a 3D sketch that is not open.

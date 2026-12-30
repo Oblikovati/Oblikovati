@@ -27,6 +27,11 @@ const BESIDE_EDGE: f64 = 16.0;
 const LOOK_TIME: Duration = Duration::from_secs(3);
 /// The place in the scenario state for the last clicked pixel.
 const CLICKED: &str = "clicked_solid_pixel";
+/// The mark in the scenario state for the saved box.
+const HAS_BOX: &str = "has_solid_box";
+
+/// The name of the button that closes the list of the candidates.
+const CLOSE_LIST: &str = "Close candidates";
 
 /// The three visible sides of the box.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -64,6 +69,26 @@ pub(super) fn click(world: &mut BddWorld, place: Space, way: Space) {
 pub(super) fn look(world: &mut BddWorld, target: Space, way: Space) {
     let eye = [0, 1, 2].map(|axis| target[axis] + way[axis]);
     set_camera_view(world, eye, target, "solid-aim");
+}
+
+/// The saved box is the solid of this scenario.
+///
+/// # Example
+/// `solid_aim::note_box(world)` after the fixture is open.
+pub(super) fn note_box(world: &mut BddWorld) {
+    world.sketch.kv.insert(HAS_BOX.into(), String::new());
+}
+
+/// Click a free place on the front of the saved box; false when the scenario has a different solid.
+///
+/// # Example
+/// `if !solid_aim::click_front_of_box(world) { click_other_solid(world) }`
+pub(in crate::steps::sketch3d) fn click_front_of_box(world: &mut BddWorld) -> bool {
+    let has_box = world.sketch.kv.contains_key(HAS_BOX);
+    if has_box {
+        click(world, [1.0, 0.0, 0.7], FRONT);
+    }
+    has_box
 }
 
 /// Click `place` in the present view.
@@ -188,6 +213,39 @@ pub(super) fn list_has(world: &BddWorld, wanted: &[String]) {
         let row = number.checked_sub(1).and_then(|index| rows.get(index));
         assert_eq!(row, Some(entry), "row {number} of the list {rows:?}");
     }
+}
+
+/// The list of the candidates opens. The row of the menu has the name of the list, thus only the
+/// button that closes the list shows that it is open.
+///
+/// # Example
+/// `solid_aim::list_opens(world)` after a click on Select Other.
+pub(super) fn list_opens(world: &BddWorld) {
+    let shown = wait_for(LOOK_TIME, || {
+        let nodes = world.query_widgets().ok()?;
+        nodes
+            .iter()
+            .any(|node| node.name == CLOSE_LIST)
+            .then_some(())
+    });
+    assert!(
+        shown.is_some(),
+        "list of the candidates: expected {CLOSE_LIST:?}, got none"
+    );
+}
+
+/// The list of the candidates is open. The answer waits until the window shows the list or the
+/// arrow that opens it.
+///
+/// # Example
+/// `if !solid_aim::list_is_open(world) { sketch::chooser_open(world) }`
+pub(super) fn list_is_open(world: &BddWorld) -> bool {
+    let shown = wait_for(LOOK_TIME, || {
+        let nodes = world.query_widgets().ok()?;
+        let mut names = nodes.into_iter().map(|node| node.name);
+        names.find(|name| [CLOSE_LIST, pick::chooser::ARROW].contains(&name.as_str()))
+    });
+    shown.as_deref() == Some(CLOSE_LIST)
 }
 
 /// The rows of the open list come after its title.

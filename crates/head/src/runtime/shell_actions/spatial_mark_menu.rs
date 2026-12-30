@@ -13,6 +13,12 @@ use oblikovati_gui::{GuiDimensionAction, GuiPickCueChoice, GuiShellAction, GuiVi
 use oblikovati_workspace::DocumentFiles;
 
 const TRANSFORM: &str = "Sketch3D.Transform";
+/// The commands that change a curve. After one of them, the menu offers it again and not the tool
+/// that drew the curve.
+const REPEATED_EDITS: [(&str, &str); 2] = [
+    ("Repeat Construction", CONSTRUCTION),
+    ("Repeat 3D Transform", TRANSFORM),
+];
 /// The menu of a 3D sketch uses this command for the selected item of a 2D sketch.
 pub(super) const EDIT_PLANAR_OWNER: &str = "Sketch3D.EditPlanarSketch";
 
@@ -161,10 +167,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn repeat_spatial_entity_row(&self, id: u64, is_point: bool) -> Option<GuiViewportMenuRow> {
-        let repl = self.workspace.repl();
-        if repl.scrollback().last_command() == Some(CONSTRUCTION) {
-            let again = GuiShellAction::Command(CONSTRUCTION);
-            return Some(row("Repeat Construction", again));
+        let last = self.workspace.repl().scrollback().last_command();
+        let again = REPEATED_EDITS.iter().find(|(_, edit)| last == Some(*edit));
+        if let Some((label, edit)) = again {
+            return Some(row(label, GuiShellAction::Command(edit)));
         }
         let (label, cmd) = if is_point {
             self.repeat_point_label_and_cmd(id)?

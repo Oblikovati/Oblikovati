@@ -184,6 +184,30 @@ fn a_curve_on_a_face_goes_through_the_clicked_positions() {
     }
 }
 
+#[test]
+fn a_double_click_ends_a_curve_on_a_face_and_the_command_stays_active() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    start(&mut rt, "Sketch3D.CurveOnFace");
+    let first = "Select first point on face or vertex on face";
+    assert_eq!(rt.status_message(), first);
+    click_at(&mut rt, [0.5, 0.25]);
+    assert_eq!(picks(&rt, "points").len(), 1, "the click on the face");
+    let next = "Select next point on face, snap vertex on face or double click to end spline.";
+    assert_eq!(rt.status_message(), next);
+    click_at(&mut rt, [1.0, 0.75]);
+    for _ in 0..2 {
+        click_at(&mut rt, [1.5, 0.25]);
+    }
+    let [curve] = &entities(&mut rt, "onFace")[..] else {
+        panic!("expected one curve: {}", rt.status_message());
+    };
+    assert_eq!(curve["points"].as_array().map(Vec::len), Some(3), "{curve}");
+    assert_eq!(rt.status_message(), first);
+    assert!(picks(&rt, "face").is_empty() && picks(&rt, "points").is_empty());
+    assert!(rt.active_sketch3d_panel().is_some());
+}
+
 /// Each position of three coordinates in a reply.
 fn positions(reply: &Value) -> Vec<[f64; 3]> {
     if let Ok(point) = serde_json::from_value::<[f64; 3]>(reply.clone()) {

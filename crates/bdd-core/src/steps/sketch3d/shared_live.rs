@@ -129,6 +129,7 @@ pub fn is_idle_text(status: &str) -> bool {
         || status == "Undid last edit"
         || status == "Redid last edit"
         || status.starts_with("Constraint marks are ")
+        || status.starts_with("Dynamic Dimension ")
 }
 
 pub fn viewport_offset(world: &BddWorld, dx: i16, dy: i16) -> [i16; 2] {

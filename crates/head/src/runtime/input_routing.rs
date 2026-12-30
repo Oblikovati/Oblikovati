@@ -117,6 +117,7 @@ fn viewport_input_to_gui(input: &ViewportInput) -> Vec<GuiInputEvent> {
             position,
             modifiers,
         } => pointer_button_gui(*button, *pressed, *position, *modifiers),
+        ViewportInput::RepeatedPress(repeated) => vec![GuiInputEvent::RepeatedPress(*repeated)],
         ViewportInput::Wheel {
             notches, position, ..
         } => pointer_wheel_gui(*position, *notches),

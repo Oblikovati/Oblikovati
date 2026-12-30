@@ -72,7 +72,7 @@ fn drag_square_handle(world: &mut BddWorld) {
 
 #[when("the user right-clicks the segment")]
 fn right_click_segment(world: &mut BddWorld) {
-    crate::steps::sketch3d::shared_live::right_click_viewport_offset(world, 0, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_right_click_nth_entity(world, "line", 0);
 }
 
 #[when("the user clicks Locate")]

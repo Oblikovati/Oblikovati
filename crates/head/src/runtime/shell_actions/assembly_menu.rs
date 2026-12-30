@@ -153,7 +153,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         ])
     }
 
-    pub(in crate::runtime) fn placement_rows(&self) -> Vec<GuiViewportMenuRow> {
+    pub(in crate::runtime) fn view_and_help_rows(&self) -> Vec<GuiViewportMenuRow> {
         let mut rows = self.view_rows().to_vec();
         rows.push(help_row("How To"));
         rows

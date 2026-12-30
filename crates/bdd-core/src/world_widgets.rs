@@ -24,7 +24,9 @@ impl BddWorld {
     /// let _ = world.scroll_at(200, 200, 2);
     /// ```
     pub fn scroll_at(&mut self, x: i16, y: i16, delta_y: i16) -> Result<(), String> {
-        dispatch_scroll(&mut self.provenance, [x, y], i32::from(delta_y))
+        dispatch_scroll(&mut self.provenance, [x, y], i32::from(delta_y))?;
+        self.settle_input();
+        Ok(())
     }
 
     /// Press modifier keysyms, tap `keysym`, then release modifiers via native OS input.
@@ -37,7 +39,7 @@ impl BddWorld {
     /// ```
     pub fn key_combo(&mut self, modifiers: &[u32], keysym: u32) -> Result<(), String> {
         dispatch_key_combo(&mut self.provenance, modifiers, keysym)?;
-        std::thread::sleep(std::time::Duration::from_millis(25));
+        self.settle_input();
         Ok(())
     }
 
@@ -51,7 +53,20 @@ impl BddWorld {
     /// ```
     pub fn query_widgets(&self) -> Result<Vec<A11yNode>, String> {
         let pid = self.app()?.pid();
+        self.settle_input();
         query_accessible_widgets(pid)
+    }
+
+    /// Wait until the application drew the effect of all input and requests before this call.
+    ///
+    /// The window answers a request after the input that came before it, thus the time of a slow
+    /// frame has no influence. A closed application gives an error, which the next step reports.
+    ///
+    /// Example: `world.click_at(place)?; world.settle_input();`
+    pub fn settle_input(&self) {
+        if let Ok(app) = self.app() {
+            let _ = app.call_wire("documents.list", b"{}");
+        }
     }
 
     /// Find the first accessible widget whose label matches `query` (see [`find_widget_by_name`]).
@@ -154,7 +169,7 @@ impl BddWorld {
         };
         let center = widget_center(&node, query)?;
         dispatch_pointer_action(&mut self.provenance, PointerAction::Click, center)?;
-        std::thread::sleep(std::time::Duration::from_millis(45));
+        self.settle_input();
         Ok(node)
     }
 
@@ -189,7 +204,7 @@ impl BddWorld {
         let node = self.scroll_into_view(node)?;
         let center = widget_center(&node, query)?;
         dispatch_pointer_action(&mut self.provenance, action, center)?;
-        std::thread::sleep(std::time::Duration::from_millis(45));
+        self.settle_input();
         Ok(node)
     }
 

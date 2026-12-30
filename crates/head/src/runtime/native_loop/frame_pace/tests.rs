@@ -13,6 +13,19 @@ fn after_quiet_frames(activity: GuiFrameActivity) -> FramePace {
 }
 
 #[test]
+fn input_that_the_gui_did_not_handle_is_noted() {
+    let mut pace = FramePace::default();
+    for queued_input in [true, false] {
+        let activity = GuiFrameActivity {
+            queued_input,
+            ..Default::default()
+        };
+        pace.note_frame(true, activity);
+        assert_eq!(pace.has_input(), queued_input);
+    }
+}
+
+#[test]
 fn a_window_without_a_change_becomes_idle_after_some_frames() {
     let mut pace = FramePace::default();
     pace.note_frame(true, GuiFrameActivity::default());
