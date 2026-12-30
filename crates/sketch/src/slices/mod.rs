@@ -19,6 +19,7 @@ mod doctor;
 mod fillet_memory;
 mod line_inference;
 mod pattern_circular;
+mod pattern_face;
 mod pattern_panel;
 mod pattern_picks;
 mod pattern_rectangular;
