@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The limit for the live scenarios of all worktrees on this machine (#4429).
 //!
-//! `crates/bdd/src/machine_slots.rs` takes a slot for each scenario. This module only tells it
+//! `crates/bdd-core/src/machine_slots.rs` takes a slot for each scenario. This module only tells it
 //! where the slots are, in the Git folder that all worktrees share.
 
 use crate::env::git_common_dir;

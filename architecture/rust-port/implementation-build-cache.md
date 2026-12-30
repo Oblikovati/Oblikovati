@@ -80,6 +80,21 @@ These results establish local cross-worktree reuse, not hosted CI speed.
 Tests cover six desktop archive pins, limited extraction, bad checksum refusal,
 download cleanup, Make paths with spaces, and the cache-disabled build path.
 
+## One crate for each area of the live scenarios
+
+Before 2026-12-30, `crates/bdd` had all step bindings, and it used 53% of the
+compile time of one day. The steps of each area now have their own crate
+(`crates/bdd-<area>`). Measured on the same computer with a load of 4 to 6, after
+a change of one step of the sketch area (#4429):
+
+| Command | One crate | One crate for each area |
+| --- | ---: | ---: |
+| `test --test pinned_step_bindings` | 63 s | 22 s |
+| `check`, second run | 28 s | 8 s |
+| `check`, first run | 71 s | 23 s |
+
+A change in `crates/bdd-core` compiles all areas, but in parallel: 23 s.
+
 ## Native display lifetime
 
 The CI display uses Xvfb `-noreset`. A reset-enabled server discards its state
