@@ -43,7 +43,17 @@ pub(crate) fn next_window_position(ui: &Ui, position: [f32; 2]) {
 /// True while input that arrived for this frame waits for a later one: the library shows only one
 /// change of a button in each frame, thus clicks that arrive together take several frames.
 pub(crate) fn input_waits(_: &Ui) -> bool {
-    // SAFETY: the active UI frame owns the context, and this reads one number of it.
+    current_queue_has_input()
+}
+
+/// True between two frames while the library keeps input for the next one.
+/// Example: `library_has_input(&self.context)` before the engine adds input.
+pub(crate) fn library_has_input(_: &imgui::Context) -> bool {
+    current_queue_has_input()
+}
+
+fn current_queue_has_input() -> bool {
+    // SAFETY: the caller has the context of this thread, and this reads one number of it.
     let context = unsafe { imgui::sys::igGetCurrentContext().as_ref() };
     context.is_some_and(|context| context.InputEventsQueue.Size > 0)
 }

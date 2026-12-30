@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
+#[path = "engine/input_pace.rs"]
+mod input_pace;
 #[path = "engine/model_click.rs"]
 mod model_click;
 #[cfg(test)]
@@ -82,6 +84,7 @@ pub(crate) struct EngineFrameState {
     /// The documents of the latest frame, for dialogs an owner notice opens between frames.
     pub(crate) known_documents: Vec<oblikovati_api::wire::DocumentInfo>,
     pub(crate) workspaces: crate::application::document_creation::workspaces::DocumentWorkspaces,
+    pub(crate) input_pace: input_pace::InputPace,
     /// Modifier state across frames: a modifier and Tab can arrive in different frames.
     pub(crate) modifiers_held: crate::GuiModifiers,
     pub(crate) spatial_sketch: Option<oblikovati_foundation::DocumentSketchId>,
@@ -103,6 +106,7 @@ impl EngineFrameState {
             workspace_layout_restored: false,
             known_documents: Vec::new(),
             workspaces: Default::default(),
+            input_pace: Default::default(),
             modifiers_held: Default::default(),
             spatial_sketch: None,
             last_host_center_point: false,
@@ -291,6 +295,8 @@ impl GuiFrameEngine {
         declarative_ctx: Option<&crate::DeclarativeFrameContext<'_>>,
     ) -> Result<GuiFrameOutput, String> {
         validate_request(request)?;
+        let paced = self.paced_request(request);
+        let request = paced.as_ref().unwrap_or(request);
         self.panels.document_files.validate()?;
         self.refresh_font_scale(request)?;
         if self.icons.prepare(request, &self.atlas)? {
@@ -300,6 +306,7 @@ impl GuiFrameEngine {
         let restyled = self.refresh_chrome(request);
         let mut frame = self.draw_controls(request, declarative_ctx)?;
         frame.activity.pending_layout |= restyled;
+        frame.activity.queued_input |= self.frame_state.input_pace.waits();
         Ok(frame)
     }
     /// Focus an accessible control; example: `engine.focus_accessible(GuiAccessibleFocus::Frame(0))`.
