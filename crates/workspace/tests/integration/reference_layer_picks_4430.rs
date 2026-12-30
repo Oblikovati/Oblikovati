@@ -76,6 +76,42 @@ fn a_pick_does_not_hide_the_body_of_a_reference_layer() {
     );
 }
 
+#[test]
+fn a_pick_sees_a_layer_change_in_an_open_transaction_and_after_undo() {
+    let mut part = split_disc();
+    let ring = seen_body(&mut part, ONTO_RING).expect("the ring");
+    call(
+        &part.host(),
+        METHOD_TRANSACTION_BEGIN,
+        json!({ "name": "Layers" }),
+    );
+    let layer = put_on_layer(&mut part, &ring, true);
+    assert_eq!(seen_body(&mut part, ONTO_RING), None);
+    let unlock = json!({ "id": layer, "referenceLock": false });
+    call(&part.host(), METHOD_COLLECTIONS_SET_PROPERTIES, unlock);
+    assert_eq!(seen_body(&mut part, ONTO_RING), Some(ring.clone()));
+    call(&part.host(), METHOD_TRANSACTION_ABORT, json!({}));
+    assert_eq!(seen_body(&mut part, ONTO_RING), Some(ring.clone()));
+    put_on_layer(&mut part, &ring, true);
+    assert_eq!(seen_body(&mut part, ONTO_RING), None);
+    call(&part.host(), METHOD_TRANSACTION_UNDO, json!({}));
+    assert_eq!(seen_body(&mut part, ONTO_RING), Some(ring));
+}
+
+#[test]
+fn picks_of_one_content_read_one_result() {
+    let mut part = split_disc();
+    let id = part.document();
+    let ring = seen_body(&mut part, ONTO_RING).expect("the ring");
+    let before = part.workspace.evaluate_part(id).expect("result");
+    seen_body(&mut part, ONTO_RING);
+    let after = part.workspace.evaluate_part(id).expect("result");
+    assert!(std::sync::Arc::ptr_eq(&before, &after), "no second copy");
+    put_on_layer(&mut part, &ring, true);
+    let changed = part.workspace.evaluate_part(id).expect("result");
+    assert!(!std::sync::Arc::ptr_eq(&before, &changed));
+}
+
 fn select(part: &mut TestPart, text: &str) {
     call(&part.host(), METHOD_MODEL_SELECT, json!({ "refs": [text] }));
 }

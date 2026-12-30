@@ -3,6 +3,7 @@
 
 use crate::sketch_bench::SketchBench;
 use oblikovati_api::wire::*;
+use oblikovati_command_core::ToolLaunchMode;
 use serde_json::{Value, json};
 
 /// A sketch with one line, and one undone step, thus the document has a redo step.
@@ -78,4 +79,40 @@ fn a_noop_3d_sketch_edit_or_property_keeps_the_history() {
         bench.ok(method, body);
         assert_eq!(history(&mut bench), before, "{method}");
     }
+}
+
+fn draw(bench: &mut SketchBench, tool: &str, clicks: &[[f64; 2]]) {
+    let started = bench
+        .workspace
+        .start_command_in_repl(&format!("Sketch.{tool}"), ToolLaunchMode::Create);
+    started.unwrap_or_else(|cause| panic!("{tool}: {cause}"));
+    for at in clicks {
+        let picked = bench.workspace.pick_with_sketch_tool(*at, 0.1);
+        assert_eq!(picked.error, "", "{tool} at {at:?}");
+    }
+    if bench.workspace.repl().active_tool().is_some() {
+        bench.type_line("");
+    }
+}
+
+fn last_step(bench: &mut SketchBench) -> Value {
+    let steps = history(bench);
+    let steps = steps["entries"].as_array().expect("entries");
+    steps.last().expect("a step")["label"].clone()
+}
+
+#[test]
+fn an_undo_step_has_the_name_of_its_tool() {
+    let mut bench = SketchBench::open();
+    draw(&mut bench, "Line", &[[0.0, 0.0], [4.0, 0.0]]);
+    assert_eq!(last_step(&mut bench), "Create Line");
+    draw(&mut bench, "Arc.Tangent", &[[4.0, 0.0], [6.0, 2.0]]);
+    assert_eq!(last_step(&mut bench), "Create Tangent Arc");
+    let line = bench.add("line", json!({"points": [[0, 5], [4, 6]]}));
+    let axis = bench.add("line", json!({"points": [[0, 9], [4, 9]]}));
+    bench.apply("GCPARALLEL", &[line, axis]).expect("parallel");
+    assert_eq!(last_step(&mut bench), "Create Parallel Constraint");
+    // A contract method does the work of this tool, and it must not give its own name.
+    bench.apply("MIRROR", &[line, axis]).expect("mirror");
+    assert_eq!(last_step(&mut bench), "Mirror");
 }

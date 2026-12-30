@@ -57,6 +57,18 @@ impl SketchConstraintSlice {
         self.kind
     }
 
+    /// The name of the undo step of this tool, which the history shows.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{SketchConstraintKind, SketchConstraintSlice};
+    /// let parallel = SketchConstraintSlice::new(SketchConstraintKind::Parallel);
+    /// assert_eq!(parallel.undo_step_name(), "Create Parallel Constraint");
+    /// ```
+    pub fn undo_step_name(&self) -> String {
+        format!("Create {}", constraint_meta(self.kind).label)
+    }
+
     /// True for the relations that can hold a point. Their tools select the end of a line when
     /// the click is on it; the other tools select the line.
     ///

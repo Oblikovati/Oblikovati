@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Declarative bounded-context panel and shell-action dispatch for [`DesktopRuntime`].
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, shell_actions::spatial_delete::DELETE_IN_SPATIAL_SKETCH};
 use oblikovati_command_core::{ModelItem, SelectorKind, ToolLaunchMode};
 use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::{DrawingPanelKind, GuiOriginPlaneKind, GuiShellAction};
@@ -14,6 +14,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_open_declarative_panel(&mut self, command_id: &str) -> Result<bool, String> {
         if self.start_sheet_command(command_id)? || self.try_open_doc_or_part_panel(command_id) {
             return Ok(true);
+        }
+        if command_id == DELETE_IN_SPATIAL_SKETCH {
+            return self.delete_spatial_selection().map(|()| true);
         }
         self.try_sketch_or_shading_command(command_id)
     }

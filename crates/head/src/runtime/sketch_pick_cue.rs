@@ -114,26 +114,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.active_sketch_tool().is_some() || self.frame.sketch_move.is_some()
     }
 
-    /// The segments and the handles come last, because they are only helps for their curve. A tool
-    /// cannot use them.
+    /// The segments and the handles come last, because they are only helps for their curve. The
+    /// list of a tool tells which segments are there, but Move takes none of them.
     fn spline_part_items(&mut self, pixel: [i32; 2]) -> Vec<(PickedItem, String)> {
-        let place = match self.takes_only_entities() {
-            true => None,
-            false => self.sketch_position(pixel).ok(),
-        };
-        let Some((point, radius)) = place else {
+        if self.frame.sketch_move.is_some() {
+            return Vec::new();
+        }
+        let Ok((point, radius)) = self.sketch_position(pixel) else {
             return Vec::new();
         };
         let sketch = self.open_sketch_name();
+        let for_tool = self.takes_only_entities();
         let parts = self.workspace.spline_parts_near(point, radius).into_iter();
         let row = |part: (SketchEntityId, usize)| {
             let word = match self.workspace.is_spline_handle(part) {
+                true if for_tool => return None,
                 true => "Spline",
                 false => "Curve",
             };
-            (PickedItem::SplinePart(part), format!("{word} ({sketch})"))
+            Some((PickedItem::SplinePart(part), format!("{word} ({sketch})")))
         };
-        parts.map(row).collect()
+        parts.filter_map(row).collect()
     }
 
     /// The labels and marks that cover `pixel`, and the marks of the points at `pixel`.
@@ -309,9 +310,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Put the candidate in the place of the last pick of the active tool.
     fn give_tool_candidate(&mut self, item: PickedItem) -> Result<(), String> {
         let PickedItem::Entity(id) = item else {
-            return Err(format!(
-                "sketch candidate {item:?}: expected an entity for a tool"
-            ));
+            return Err(refused_candidate(item));
         };
         if self.frame.sketch_move.is_some() {
             self.replace_last_move_pick(id);
@@ -374,6 +373,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             [400, 300],
             &[(id, oblikovati_api::types::SKETCH_ENTITY_POINT)],
         );
+    }
+}
+
+/// The status line tells why the tool keeps the pick that it has.
+fn refused_candidate(item: PickedItem) -> String {
+    match item {
+        PickedItem::SplinePart((spline, segment)) => format!(
+            "Segment {} of the control polygon of spline {}: expected a curve or a point of the sketch",
+            segment + 1,
+            spline.0
+        ),
+        _ => format!("sketch candidate {item:?}: expected an entity for a tool"),
     }
 }
 

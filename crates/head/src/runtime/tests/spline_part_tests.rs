@@ -70,6 +70,27 @@ fn an_end_of_a_control_spline_offers_its_curve_and_its_polygon() {
     assert!(!row(&rows, "Delete").expect("a row Delete").enabled);
 }
 
+/// Scenario spline-control-vertex-36: the list tells all that is there, and the tool keeps the
+/// pick that it can use.
+#[test]
+fn a_relation_tool_lists_the_polygon_but_does_not_take_it() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = with_spline("controlSpline");
+    rt.workspace_mut().clear_selection();
+    rt.start_command("Sketch.Coincident").expect("coincident");
+    click(&mut rt, END);
+    let listed = candidates(&rt);
+    assert_eq!(listed.len(), 3, "{listed:?}");
+    choose(&mut rt, 2);
+    let status = rt.status_message();
+    assert!(
+        status.contains("Segment 1 of the control polygon"),
+        "{status}"
+    );
+    assert_eq!(rt.sketch_picks("entities").len(), 1);
+    assert_eq!(candidates(&rt), listed);
+}
+
 #[test]
 fn a_hidden_polygon_is_no_candidate_and_loses_the_selection() {
     let _lease = crate::test_context::acquire();

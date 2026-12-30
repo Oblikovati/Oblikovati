@@ -90,6 +90,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match input_routing::released_button(event) {
             Some((ViewportButton::Left, position)) => {
                 self.release_sketch_label(position);
+                self.release_sketch_entity(position);
                 self.release_last_corner(position);
             }
             Some((ViewportButton::Right, position)) => {

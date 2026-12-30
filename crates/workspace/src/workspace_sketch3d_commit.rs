@@ -76,6 +76,29 @@ impl<F: DocumentFiles> Workspace<F> {
         });
         Ok(edited?.0)
     }
+
+    /// Delete points, curves, and dimensions of the open 3D sketch, as one Undo entry.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.delete_spatial_entities(&[7].into()).is_err());
+    /// ```
+    pub fn delete_spatial_entities(&mut self, ids: &BTreeSet<u64>) -> Result<(), WorkspaceError> {
+        let document = self.state.active_document_id().ok_or_else(|| {
+            let refused = format!("entities {ids:?}: expected an active part document");
+            WorkspaceError::Invalid(refused)
+        })?;
+        let edited = self
+            .state
+            .edit_part(document, "Delete 3D Sketch Entities", |part| {
+                part.edit_sketches(|sketches, _, _| {
+                    sketches.delete_spatial_entities(ids).map_err(sketch_error)
+                })
+            });
+        edited.map(|_| ())
+    }
 }
 
 pub(crate) fn resolve_enabled_command_id(

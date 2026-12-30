@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Work planes, work axes, work points, and the outline of the selected items (#4308).
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, placement_guides::ShownGuides};
 use oblikovati_api::{
     types::{Rgba, TOKEN_PLANE_FAINT, TOKEN_PLANE_FILL, TOKEN_PLANE_SELECTED, ThemeToken},
     wire::ObjectVisibilityView,
@@ -36,7 +36,9 @@ struct OverlayKey {
     selected_color: Option<[f32; 4]>,
     in_sketch: bool,
     visible: ObjectVisibilityView,
-    /// The height of the view, when the overlay has crosses. Their size on the screen is constant.
+    guides: Option<ShownGuides>,
+    /// The height of the view, when the overlay has crosses or guides. Their size on the screen is
+    /// constant.
     view_height: Option<u64>,
 }
 
@@ -79,7 +81,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn overlay_key(&self) -> OverlayKey {
         let document = self.workspace.active_document();
-        let crosses = self.frame.work_overlay.has_crosses;
+        let guides = self.shown_guides();
+        let has_screen_size = self.frame.work_overlay.has_crosses || guides.is_some();
         OverlayKey {
             document: document.map(|document| (document.id(), document.generation())),
             selected: self.outlined_items(),
@@ -88,7 +91,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             selected_color: self.selected_color(),
             in_sketch: self.frame.in_sketch,
             visible: self.workspace.object_visibility().clone(),
-            view_height: crosses.then(|| self.current_camera.scale.to_bits()),
+            guides,
+            view_height: has_screen_size.then(|| self.current_camera.scale.to_bits()),
         }
     }
 
@@ -136,6 +140,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.outline_items(&mut overlay, items, (color, cross));
         }
         self.outline_items(&mut overlay, &key.selected, (&palette.selected, cross));
+        if let Some(guides) = &key.guides {
+            guides.add_to(&mut overlay, self.current_camera.scale);
+        }
         Ok(overlay)
     }
 

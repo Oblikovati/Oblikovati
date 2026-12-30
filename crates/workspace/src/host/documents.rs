@@ -348,7 +348,7 @@ fn doc_update(ws: &mut WorkspaceState, request: &[u8], rebuild: bool) -> Result<
     let args: UpdateDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_UPDATE, request)?;
     let id = active_id(ws)?;
     if rebuild {
-        ws.part_service_mut(id).clear();
+        ws.forget_part_evaluation(id);
     }
     let errors = evaluate_active_document(ws, id)?;
     if !errors.is_empty() && !args.accept_errors_and_continue {

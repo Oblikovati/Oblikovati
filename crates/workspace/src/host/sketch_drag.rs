@@ -132,7 +132,7 @@ fn apply_committed_move_plan(
     if !plan.changed && plan.parameter_updates.is_empty() {
         return Ok(());
     }
-    ws.edit_part(id, "Commit Certified Sketch Move", |part| {
+    ws.edit_part(id, "Move Sketch Geometry", |part| {
         for (name, expression) in &plan.parameter_updates {
             part.set_parameter_expression(name, expression)?;
         }
