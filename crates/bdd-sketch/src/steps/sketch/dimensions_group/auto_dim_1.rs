@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `sketch/auto-dimension` part 1 (#4306).
 
-use super::ops;
-use crate::steps::expect;
+use super::{auto_dim_tool as tool, ops};
+use crate::steps::{
+    expect,
+    sketch::pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,50 +22,56 @@ fn given_fixture_open(world: &mut BddWorld, name: String) {
 )]
 fn given_one_undimensioned_curve(world: &mut BddWorld, kind: String, expected: i64) {
     ops::assert_entity_kind_count(world, &kind, 1);
-    ops::verify_dof_queried(world, Some(expected));
+    tool::has_no_size(world);
+    expect::dimensions_needed(world, expected);
 }
 
 #[given("no sketch curve is selected")]
 fn given_no_curve_selected(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::selected(world, 0);
 }
 
 #[given("the user opens Auto Dimension and applies it to the isolated line")]
 fn given_open_and_apply_line(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.AutoDimension");
+    tool::open_and_apply(world);
 }
 
 #[given(
     "the 206.514 dimension is displayed and the dialog remains open with Dimensions Required displaying 2"
 )]
 fn given_line_dimension_and_dialog_open(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    tool::has_size(world, "distance", "206.514");
+    tool::requires(world, 2);
 }
 
 #[when("The MCAD Software opens Auto Dimension")]
 #[when("The MCAD Software opens Auto Dimension using the small command beside Dimension")]
 fn when_open_auto_dimension(world: &mut BddWorld) {
-    ops::auto_dimension(world);
+    tool::open(world);
 }
 
 #[when("The MCAD Software opens Auto Dimension and clicks Apply")]
 fn when_open_and_apply(world: &mut BddWorld) {
-    ops::click_ui(world, "Apply");
+    tool::open_and_apply(world);
 }
 
 #[when("The MCAD Software opens Auto Dimension and clears Constraints")]
 fn when_open_clear_constraints(world: &mut BddWorld) {
-    ops::auto_dimension(world);
+    tool::open(world);
+    tool::clear(world, "Constraints");
 }
 
 #[when("The MCAD Software opens Auto Dimension and clears Dimensions")]
 fn when_open_clear_dimensions(world: &mut BddWorld) {
-    ops::auto_dimension(world);
+    tool::open(world);
+    tool::clear(world, "Dimensions");
 }
 
 #[when("The MCAD Software opens Auto Dimension and clears Dimensions and Constraints")]
 fn when_open_clear_both(world: &mut BddWorld) {
-    ops::auto_dimension(world);
+    tool::open(world);
+    tool::clear(world, "Dimensions");
+    tool::clear(world, "Constraints");
 }
 
 #[when("The MCAD Software clicks Apply")]
@@ -72,28 +81,31 @@ fn when_click_apply(world: &mut BddWorld) {
 
 #[when("The MCAD Software clicks Remove")]
 fn when_click_remove(world: &mut BddWorld) {
-    ops::auto_dimension(world);
+    ops::click_ui(world, "Remove");
 }
 
 #[when("The MCAD Software clicks Done")]
 fn when_click_done(world: &mut BddWorld) {
-    ops::click_ui(world, "Done");
+    tool::done(world);
 }
 
 #[when("The MCAD Software clicks Done and presses Ctrl+Z")]
 fn when_done_and_undo(world: &mut BddWorld) {
+    tool::done(world);
     ops::undo(world);
 }
 
 #[when("The MCAD Software clicks Done and presses Ctrl+Z twice")]
 fn when_done_and_undo_twice(world: &mut BddWorld) {
+    tool::done(world);
     ops::undo(world);
     ops::undo(world);
 }
 
 #[when("The MCAD Software clicks Done and reopens Auto Dimension")]
 fn when_done_and_reopen(world: &mut BddWorld) {
-    ops::click_ui(world, "Done");
+    tool::done(world);
+    tool::open(world);
 }
 
 #[when("The MCAD Software presses Ctrl+Z again")]
@@ -103,7 +115,7 @@ fn when_undo_again(world: &mut BddWorld) {
 
 #[when("The MCAD Software selects the circle")]
 fn when_select_circle(world: &mut BddWorld) {
-    ops::auto_dimension(world);
+    pick::click(world, Target::CirclePerimeter);
 }
 
 #[when("The MCAD Software presses Escape")]
@@ -114,7 +126,7 @@ fn when_press_escape(world: &mut BddWorld) {
 #[then("Dimensions and Constraints are checked")]
 #[then("Dimensions and Constraints are both checked")]
 fn then_both_checked(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Dimensions", "Constraints"], true);
+    tool::both_on(world);
 }
 
 #[then("Dimensions is checked and Constraints is cleared")]
