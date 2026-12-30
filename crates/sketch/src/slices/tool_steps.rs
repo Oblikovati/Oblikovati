@@ -4,9 +4,11 @@
 
 use super::{
     SketchToolKind,
+    offset_shape::{check_offset, pointed_distance},
+    offset_stage::{self, takes_source},
     tool_arc::{check_typed_radius, radius_through},
     tool_eval::draws_shape,
-    tool_fields::{ToolField, fields_for},
+    tool_fields::{ToolField, fields_for, picks_for, typed_shape},
     tool_place::placement,
     tool_recipe::{SketchToolRecipe, ToolPoint},
     tool_request::uses_contract,
@@ -66,8 +68,10 @@ pub(super) fn has_typed_width(recipe: &SketchToolRecipe) -> bool {
 /// The fields for the next pick. A tool with a width step first asks for the length and the angle.
 pub(super) fn step_fields(recipe: &SketchToolRecipe) -> impl Iterator<Item = &'static ToolField> {
     let width_step = picks_before_width(recipe.kind).map(|before| recipe.points.len() >= before);
+    // The distance has no meaning before Offset has its source.
+    let waits_for_source = takes_source(recipe);
     let is_shown = move |field: &&ToolField| {
-        width_step.is_none_or(|is_width| is_width == (field.id == "secondary"))
+        !waits_for_source && width_step.is_none_or(|is_width| is_width == (field.id == "secondary"))
     };
     fields_for(recipe.kind).iter().filter(is_shown)
 }
@@ -158,6 +162,9 @@ pub(super) fn check_pick(
     sketch: &Sketch2D,
     sheet: &ParameterSheet,
 ) -> SketchPickCheck {
+    if let Some(check) = check_offset(before, after, (sketch, sheet)) {
+        return check;
+    }
     if let Some(check) = check_typed_radius(after, sketch, sheet) {
         return check;
     }
@@ -373,16 +380,46 @@ pub(super) fn shown_sizes(
     sheet: &ParameterSheet,
 ) -> Result<Vec<(&'static str, String)>, DomainError> {
     let points = recipe.resolve_points(sketch, sheet)?;
-    let sizes = picked_sizes(recipe.kind, &points).into_iter();
+    let offset = pointed_distance(recipe, sketch, sheet)?;
+    let offset = offset.map(|size| (offset_stage::DISTANCE, size));
+    let sizes = picked_sizes(recipe.kind, &points).into_iter().chain(offset);
     let show = |(id, size): (&'static str, f64)| {
-        let field = fields_for(recipe.kind)
-            .iter()
-            .find(|field| field.id == id)?;
-        let shown = sheet
-            .units()
-            .format_display(Quantity::new(size, field.dimension));
+        let mut fields = fields_for(recipe.kind).iter();
+        let field = fields.find(|field| field.id == id)?;
+        let size = Quantity::new(size, field.dimension);
+        let shown = sheet.units().format_display(size);
         Some(shown.map(|text| (id, text)))
     };
     let shown: Result<Vec<_>, _> = sizes.filter_map(show).collect();
     shown.map_err(|cause| recipe.refused(&format!("a size with units: {cause}")))
+}
+
+/// What the tool still needs, or `None` when it can finish.
+pub(super) fn missing_picks(recipe: &SketchToolRecipe) -> Option<String> {
+    let picks = picks_for(recipe.kind);
+    let (entities, points) = (recipe.entities.len(), recipe.points.len());
+    // Centerline changes the selected lines, or draws a new one.
+    if recipe.kind == SketchToolKind::Centerline && entities > 0 {
+        return None;
+    }
+    if entities < picks.entities {
+        let expected = picks.entities;
+        return Some(format!("{expected} selected entities, got {entities}"));
+    }
+    // A typed distance of Offset needs no position: the result is inside the source.
+    if recipe.kind == SketchToolKind::Offset && !recipe.text(offset_stage::DISTANCE).is_empty() {
+        return None;
+    }
+    let expected = points_needed(recipe, picks.points);
+    (points < expected).then(|| format!("{expected} points, got {points}"))
+}
+
+/// Typed sizes replace all points after the first.
+fn points_needed(recipe: &SketchToolRecipe, all: usize) -> usize {
+    let sizes = typed_shape(recipe.kind);
+    let typed = !sizes.is_empty() && sizes.iter().all(|id| !recipe.text(id).is_empty());
+    if typed {
+        return 1;
+    }
+    all - usize::from(has_typed_width(recipe))
 }

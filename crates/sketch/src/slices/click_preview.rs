@@ -6,6 +6,7 @@ use super::{
     SketchToolKind, SketchToolSlice, SketchWireSession,
     equation_shape::equation_preview,
     line_inference::LineInference,
+    offset_shape::previewed_source,
     pattern_region::fill_lines,
     pattern_shape::{Copies, PatternPreview, edited_pattern, pattern_preview, skipped_copies},
     pattern_stage::is_pattern,
@@ -14,6 +15,7 @@ use super::{
     tool_recipe::{CHAIN, SketchToolRecipe, TANGENT_ARC, ToolPoint},
     tool_request::uses_contract,
     tool_session::SketchInteractiveTool,
+    tool_steps::missing_picks,
     transform_stage::has_center,
 };
 use crate::{
@@ -244,7 +246,7 @@ fn shape_of(
         return shape_of(&arc, sketch, parameters, inference);
     }
     let points = recipe.resolve_points(sketch, parameters)?;
-    if SketchInteractiveTool::missing_in(recipe).is_some() {
+    if missing_picks(recipe).is_some() {
         return guide_line(recipe, &points);
     }
     match recipe.kind {
@@ -275,6 +277,9 @@ fn complete_shape(
     points: Vec<ToolPoint>,
     parameters: &ParameterSheet,
 ) -> Result<Option<Shape>, DomainError> {
+    if let Some(source) = previewed_source(recipe, sketch, parameters) {
+        return Ok(Some((sketch.clone(), source)));
+    }
     if draws_shape(recipe) {
         let mut shape = placement(recipe, points, parameters)?;
         shape.picked_points.clear();
