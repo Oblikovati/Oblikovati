@@ -105,18 +105,20 @@ pub(super) fn datum_kind_from_def(def: &PartFeatureDefinition) -> Option<PartFea
         D::AxisThroughPoints(_) => Some(PartFeatureKind::WorkAxisThroughPoints),
         D::Point(_) => Some(PartFeatureKind::WorkPointCoordinates),
         D::PointAtReference(_) => Some(PartFeatureKind::WorkPointAtReference),
-        D::WorkAxis(axis) => Some(linked_axis_kind(axis)),
+        D::WorkAxis(axis) => linked_axis_kind(axis),
         D::WorkPoint(point) => linked_point_kind(point.construction()),
         D::WorkPlaneExtended(plane) => linked_plane_kind(plane),
         _ => None,
     }
 }
 
-fn linked_axis_kind(axis: &WorkAxisConstruction) -> PartFeatureKind {
+/// An item of a coordinate system has no panel: the coordinate system itself moves it.
+fn linked_axis_kind(axis: &WorkAxisConstruction) -> Option<PartFeatureKind> {
     match axis {
-        WorkAxisConstruction::Located { .. } => PartFeatureKind::WorkAxisLine,
-        WorkAxisConstruction::TwoPoints(_) => PartFeatureKind::WorkAxisThroughPoints,
-        _ => PartFeatureKind::WorkAxisFromGeometry,
+        WorkAxisConstruction::OfUcs { .. } => None,
+        WorkAxisConstruction::Located { .. } => Some(PartFeatureKind::WorkAxisLine),
+        WorkAxisConstruction::TwoPoints(_) => Some(PartFeatureKind::WorkAxisThroughPoints),
+        _ => Some(PartFeatureKind::WorkAxisFromGeometry),
     }
 }
 
@@ -133,7 +135,7 @@ fn linked_point_kind(point: &WorkPointConstruction) -> Option<PartFeatureKind> {
         | P::PlaneAndLine { .. }
         | P::ThreePlanes(_)
         | P::CurveAndEntity { .. } => Some(PartFeatureKind::WorkPointIntersection),
-        P::Grounded(_) => None,
+        P::Grounded(_) | P::OfUcs(_) => None,
     }
 }
 
@@ -143,6 +145,7 @@ fn linked_plane_kind(plane: &WorkPlaneExtendedDefinition) -> Option<PartFeatureK
         P::MidplaneTwoPlanes { .. } | P::MidplaneOfTorus { .. } => {
             Some(PartFeatureKind::WorkPlaneMidplane)
         }
+        P::OfUcs { .. } => None,
         P::ThreePoints { .. } => Some(PartFeatureKind::WorkPlaneThroughThreePoints),
         P::ParallelThroughPoint { .. } => Some(PartFeatureKind::WorkPlaneParallelThroughPoint),
         P::LineAndPoint { .. } => Some(PartFeatureKind::WorkPlaneLineThroughPoint),

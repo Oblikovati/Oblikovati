@@ -41,8 +41,8 @@ impl WorkspaceDisplaySnapshot {
 }
 
 /// One preview: the document, the way to make the feature, and its values.
-struct PreviewRequest {
-    document: DocumentId,
+pub(crate) struct PreviewRequest {
+    pub(crate) document: DocumentId,
     command: String,
     mode: ToolLaunchMode,
     values: BTreeMap<String, PanelValue>,
@@ -168,13 +168,18 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     fn preview_request(&self) -> Option<PreviewRequest> {
+        self.complete_request()
+            .filter(|_| self.panel_changes_bodies())
+    }
+
+    /// The feature of the open panel, when each of its fields has a value.
+    pub(crate) fn complete_request(&self) -> Option<PreviewRequest> {
+        self.panel_feature_kind()?;
         let active = self.active_document()?;
         let tool = self.state.repl.active_tool()?;
-        let command = tool.command_id();
-        let ready = self.panel_changes_bodies() && is_complete(tool);
-        ready.then(|| PreviewRequest {
+        is_complete(tool).then(|| PreviewRequest {
             document: active.id(),
-            command: command.to_owned(),
+            command: tool.command_id().to_owned(),
             mode: tool.launch_mode(),
             values: tool.commit_values(),
         })
@@ -184,6 +189,19 @@ impl<F: DocumentFiles> Workspace<F> {
         &mut self,
         request: &PreviewRequest,
     ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {
+        let (copy, evaluated) = self.previewed_part(request)?;
+        let mut faces = collect_part_face_meshes(&copy, &evaluated)?;
+        if request.command == "Pattern.Mirror" {
+            append_mirror_plane_overlay(&copy, &evaluated, request.mode, &mut faces);
+        }
+        Ok(faces)
+    }
+
+    /// A copy of the part that has the feature of the panel, and its result.
+    pub(crate) fn previewed_part(
+        &mut self,
+        request: &PreviewRequest,
+    ) -> Result<(PartDocument, EvaluatedPart), WorkspaceError> {
         let doc = request.document;
         let source = self.panel_source(doc, &request.command, &request.values)?;
         let mut copy = self.state.require_part(doc)?.document().clone();
@@ -191,11 +209,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let target = (&request.command as &str, request.mode);
         change_part(&mut copy, eval, target, &request.values, source)?;
         let evaluated = eval.evaluate(&mut copy)?;
-        let mut faces = collect_part_face_meshes(&copy, &evaluated)?;
-        if request.command == "Pattern.Mirror" {
-            append_mirror_plane_overlay(&copy, &evaluated, request.mode, &mut faces);
-        }
-        Ok(faces)
+        Ok((copy, evaluated))
     }
 
     fn append_removed_faces(

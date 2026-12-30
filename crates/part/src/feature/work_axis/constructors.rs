@@ -50,7 +50,7 @@ impl WorkAxisLine {
         let perp = cross(offset, axis.direction());
         let distance = dot(perp, perp).sqrt();
         if !distance.is_finite() || distance <= POINT_ON_AXIS_EPSILON {
-            return Err(WorkAxisError::Origin(point));
+            return Err(WorkAxisError::PointOnAxis(point));
         }
         Self::new(point, axis.direction())
     }

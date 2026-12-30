@@ -176,6 +176,48 @@ fn type_expression(rt: &mut Runtime, field: &str, text: &str) {
 }
 
 #[test]
+fn a_work_plane_is_in_the_view_before_ok_and_goes_away_with_the_panel() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    start(&mut rt, "WorkPlane.Offset");
+    let empty = rt.take_work_overlay().expect("first overlay");
+    assert!(empty.planes.is_empty(), "no base plane yet: {empty:?}");
+    click_at(&mut rt, [1.0, 0.5]);
+    type_expression(&mut rt, "distance", "20 mm");
+    let near = plane_height(&mut rt);
+    type_expression(&mut rt, "distance", "30 mm");
+    let far = plane_height(&mut rt);
+    assert!((far - near - 1.0).abs() < 1.0e-9, "{near} {far}");
+    rt.cancel_part_panel();
+    let closed = rt.take_work_overlay().expect("closed panel");
+    assert!(closed.planes.is_empty(), "{closed:?}");
+}
+
+#[test]
+fn an_empty_panel_of_a_work_feature_keeps_its_prompt() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    rt.start_command("WorkPoint.AtReference").unwrap();
+    frame(&mut rt);
+    let prompt = rt.status_message.clone();
+    assert!(prompt.contains("Select a point or a vertex"), "{prompt}");
+    rt.take_work_overlay().expect("first overlay");
+    assert_eq!(rt.status_message, prompt);
+}
+
+/// The height of the one plane of the overlay, in cm.
+fn plane_height(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> f64 {
+    let overlay = rt.take_work_overlay().expect("a new preview");
+    let [plane] = overlay.planes.as_slice() else {
+        panic!(
+            "one plane is in the panel: {overlay:?}, {}",
+            rt.status_message
+        )
+    };
+    plane.corners[0][2]
+}
+
+#[test]
 fn a_selected_edge_gets_an_outline_that_goes_away_with_the_panel() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_box();

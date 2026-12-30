@@ -322,11 +322,11 @@ fn a_ucs_that_its_recipe_hides_can_be_shown() {
     assert!(frame_is_shown(&mut part, id.0));
 }
 
-/// A point field takes the center; a plane field and an axis field have no use for the frame.
+/// Each field takes its item of the frame, and the feature then follows the frame (#4432).
 #[test]
-fn a_click_on_a_ucs_gives_its_center() {
+fn a_click_on_a_ucs_gives_the_item_that_the_field_takes() {
     let mut part = fixture();
-    part.add("ucs", json!({ "origin": [1.0, 2.0, 3.0] }));
+    let id = part.add("ucs", json!({ "origin": [1.0, 2.0, 3.0] }))["id"].clone();
     let shape = part.eval.evaluate(&mut part.doc).unwrap();
     let pick = |kind, at: [f64; 2]| {
         let line = [[at[0], at[1], 10.0], [0.0, 0.0, -1.0]];
@@ -334,10 +334,10 @@ fn a_click_on_a_ucs_gives_its_center() {
         let picked = shape.pick_item(&part.doc, kind, line, &all, [0.05, 0.0]);
         picked.unwrap()
     };
-    let center = pick(SelectorKind::Vertex, [1.0, 2.0]);
-    assert_eq!(center.as_deref(), Some("1,2,3"));
-    assert_eq!(pick(SelectorKind::Axis, [2.0, 2.0]), None);
-    assert_eq!(pick(SelectorKind::WorkPlane, [1.5, 2.5]), None);
+    let item = |name: &str| Some(format!("ucs/{id}/{name}"));
+    assert_eq!(pick(SelectorKind::Vertex, [1.0, 2.0]), item("point/center"));
+    assert_eq!(pick(SelectorKind::Axis, [2.0, 2.0]), item("axis/x"));
+    assert_eq!(pick(SelectorKind::WorkPlane, [1.5, 2.5]), item("plane/xy"));
 }
 
 /// The frame kept its old place when the box became higher.

@@ -51,6 +51,7 @@ fn starts(action: &Action, state: &GuiCommandState) -> Option<bool> {
         Action::ChooseSketchPlane
             | Action::ChooseSketchPlaneForExtrude
             | Action::StartSketchOn(_)
+            | Action::StartSketchOnDatum(_)
             | Action::StartSketchAt { .. }
     );
     let in_assembly =

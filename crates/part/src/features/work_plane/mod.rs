@@ -3,6 +3,8 @@
 
 pub(crate) mod edges;
 mod hydrate;
+#[cfg(test)]
+mod life_tests;
 pub(crate) mod linked;
 pub(super) mod origin_frame;
 mod panel;

@@ -18,6 +18,7 @@ impl PartDocument {
     /// ```
     pub fn delete_feature(&mut self, id: FeatureId) -> Result<(), DomainError> {
         invariants::require_feature_unreferenced_by_sketches(id, &self.sketches)?;
+        self.delete_unused_members(id)?;
         let scalars = self.feature_owned_scalar_ids(id)?;
         invariants::require_owned_scalars_unreferenced(
             id,

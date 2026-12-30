@@ -22,6 +22,12 @@ impl<Body, Failure> WorkPlaneResolver for PartFeatureEvaluation<Body, Failure> {
     fn point(&self, feature: FeatureId) -> Result<[f64; 3], WorkGeometryError> {
         self.datums.point(feature)
     }
+    fn ucs(
+        &self,
+        feature: FeatureId,
+    ) -> Result<crate::feature::ucs::ResolvedUcs, WorkGeometryError> {
+        self.datums.ucs(feature)
+    }
 }
 
 impl<Body, Failure> crate::document_sketch::SketchPlaneResolver

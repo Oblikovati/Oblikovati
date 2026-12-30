@@ -4,6 +4,7 @@
 use super::evaluated::{EvaluatedPart, eval_err};
 use crate::{
     document::PartDocument,
+    feature::ucs_member::UcsMember,
     features::panel_input::{SelectedItem, selected_item},
     kernel::NamedSolid,
     sketch::SketchPlane,
@@ -48,8 +49,22 @@ impl EvaluatedPart {
         match (origin, number) {
             (Some(plane), _) => Ok(Some(plane)),
             (None, Some(id)) => self.datum_plane(DatumFeatureId(id)).map(Some),
-            (None, None) => Ok(None),
+            (None, None) => self.ucs_frame(item),
         }
+    }
+
+    /// The frame of `ucs/7/plane/xy`; `None` when the item is no plane of a coordinate system.
+    fn ucs_frame(&self, item: &str) -> Result<Option<SketchPlane>, DomainError> {
+        let parts = item.strip_prefix("ucs/").and_then(|it| it.split_once('/'));
+        let Some((Ok(id), Some(UcsMember::Plane(plane)))) =
+            parts.map(|(id, name)| (id.parse(), UcsMember::parse(name)))
+        else {
+            return Ok(None);
+        };
+        let frame = self.datum_ucs(DatumFeatureId(id))?.plane(plane);
+        frame
+            .map(Some)
+            .map_err(|cause| eval_err("item_axes", cause))
     }
 
     fn face_axes(&self, item: &str, key: &[u8]) -> Result<[[f64; 3]; 3], DomainError> {

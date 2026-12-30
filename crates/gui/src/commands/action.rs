@@ -225,6 +225,8 @@ pub enum GuiShellAction {
     ChooseSketchPlane,
     ChooseSketchPlaneForExtrude,
     StartSketchOn(crate::GuiOriginPlaneKind),
+    /// A work plane such as `plane/4`, or a plane of a coordinate system such as `ucs/7/plane/xy`.
+    StartSketchOnDatum(String),
     OpenOffsetPlane,
     /// Choose a solid face under the pointer, with an origin-plane fallback.
     StartSketchAt {

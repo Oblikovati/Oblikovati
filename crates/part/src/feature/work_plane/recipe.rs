@@ -83,8 +83,15 @@ pub enum WorkPlaneDefinitionRecipe {
     Axis(crate::feature::work_axis::WorkAxisLineRecipe),
     Point([crate::feature::work_geometry::DatumLength; 3]),
     AxisThroughPoints(crate::feature::work_geometry::WorkAxisPoints),
-    WorkAxis(Box<crate::feature::work_axis::WorkAxisConstruction>),
-    PointAtReference(crate::feature::work_geometry::WorkPointReference),
+    WorkAxis(
+        // A tagged value in a tagged value has no form in YAML, thus the part had no save.
+        #[serde(with = "serde_yaml_ng::with::singleton_map")]
+        Box<crate::feature::work_axis::WorkAxisConstruction>,
+    ),
+    PointAtReference(
+        #[serde(with = "serde_yaml_ng::with::singleton_map")]
+        crate::feature::work_geometry::WorkPointReference,
+    ),
     WorkPoint(crate::feature::work_point::WorkPointRecipe),
     Fixed {
         frame: SketchPlaneRecipe,

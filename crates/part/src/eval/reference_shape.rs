@@ -3,7 +3,7 @@
 
 use super::evaluated::{EvaluatedPart, eval_err};
 use crate::{
-    feature::work_axis::WorkAxisLine,
+    feature::{ucs_member::UcsMember, work_axis::WorkAxisLine},
     kernel::{ReferenceShape, body_queries::decode_hex_key},
 };
 use oblikovati_foundation::{DatumFeatureId, DomainError};
@@ -70,17 +70,13 @@ fn ucs_subentity_shape(
     ucs: crate::feature::ucs::ResolvedUcs,
     part: &str,
 ) -> Result<ReferenceShape, String> {
-    match part {
-        "xy" | "plane/xy" => ucs.xy_plane().map(plane_reference_shape),
-        "yz" | "plane/yz" => ucs.yz_plane().map(plane_reference_shape),
-        "xz" | "plane/xz" => ucs.xz_plane().map(plane_reference_shape),
-        "axis/x" => ucs.x_axis().map(axis_reference_shape),
-        "axis/y" => ucs.y_axis().map(axis_reference_shape),
-        "axis/z" => ucs.z_axis().map(axis_reference_shape),
-        "point/center" => Ok(ReferenceShape::Point {
+    let member = UcsMember::parse(part).ok_or("unknown UCS sub-entity")?;
+    match member {
+        UcsMember::Plane(plane) => ucs.plane(plane).map(plane_reference_shape),
+        UcsMember::Axis(axis) => ucs.axis(axis).map(axis_reference_shape),
+        UcsMember::Center => Ok(ReferenceShape::Point {
             at: ucs.center_point(),
         }),
-        _ => Err("unknown UCS sub-entity".into()),
     }
 }
 

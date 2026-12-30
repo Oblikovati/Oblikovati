@@ -10,6 +10,7 @@ use super::{WorkPlaneError, WorkPlaneFaceReference, WorkPlaneReference, WorkPlan
 use crate::{
     feature::{
         FeatureId, FeatureReadFootprint, FeatureReadKey,
+        ucs_member::UcsPlane,
         work_axis::{WorkAxisLine, WorkAxisReference, WorkAxisReferenceExt},
         work_geometry::{DatumAngle, plane_key},
     },
@@ -236,6 +237,11 @@ pub enum WorkPlaneExtendedDefinition {
         curve: crate::sketch::SketchEntityId,
         at_end: bool,
     },
+    /// A plane of a user coordinate system (#4432).
+    OfUcs {
+        ucs: FeatureId,
+        plane: UcsPlane,
+    },
 }
 
 /// Versioned persisted source recipe for extended work-plane definitions (Source v58 / Program v68).
@@ -311,6 +317,7 @@ impl WorkPlaneExtendedDefinition {
 
     fn push_surface_reads(&self, keys: &mut Vec<FeatureReadKey>) {
         match self {
+            Self::OfUcs { ucs, .. } => keys.push(FeatureReadKey::Feature(*ucs)),
             Self::MidplaneOfTorus { surface } => keys.push(surface.read_key()),
             Self::TangentThroughEdge { surface, edge } => {
                 push_key_pair(keys, surface.read_key(), edge.read_key())
@@ -343,7 +350,7 @@ impl WorkPlaneExtendedDefinition {
             Self::TwoCoplanarEdges { first, second } => {
                 first.requires_topology() || second.requires_topology()
             }
-            _ => !matches!(self, Self::NormalToCurveAtPoint { .. }),
+            _ => !matches!(self, Self::NormalToCurveAtPoint { .. } | Self::OfUcs { .. }),
         }
     }
 

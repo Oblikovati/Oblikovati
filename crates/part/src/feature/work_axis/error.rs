@@ -10,6 +10,8 @@ pub enum WorkAxisError {
         direction: [f64; 3],
         cause: SketchError,
     },
+    /// The new axis would be the same line as the axis that gives the direction.
+    PointOnAxis([f64; 3]),
     RecipeVersion(u32),
 }
 impl fmt::Display for WorkAxisError {
@@ -22,6 +24,10 @@ impl fmt::Display for WorkAxisError {
             Self::Direction { direction, cause } => write!(
                 output,
                 "work axis direction {direction:?}: expected a finite nonzero direction and checked unit components: {cause}"
+            ),
+            Self::PointOnAxis(point) => write!(
+                output,
+                "point {point:?}: expected a point that is not on the selected line"
             ),
             Self::RecipeVersion(version) => write!(
                 output,

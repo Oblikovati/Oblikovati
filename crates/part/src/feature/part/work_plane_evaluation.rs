@@ -170,6 +170,12 @@ impl WorkPlaneResolver for PartWorkPlaneResolver<'_> {
     fn point(&self, feature: FeatureId) -> Result<[f64; 3], WorkGeometryError> {
         self.datums.point(feature)
     }
+    fn ucs(
+        &self,
+        feature: FeatureId,
+    ) -> Result<crate::feature::ucs::ResolvedUcs, WorkGeometryError> {
+        self.datums.ucs(feature)
+    }
     fn topology_origin(
         &self,
         reference: &SketchFrameTopologyOrigin,
