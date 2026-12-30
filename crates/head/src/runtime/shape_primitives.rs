@@ -10,12 +10,14 @@ use super::{
     primitive_sketch::{add_diameter, add_torus_axis},
     sketch_tool_input::LINE,
 };
-use oblikovati_command_core::SelectorKind;
+use oblikovati_command_core::{PanelValue, SelectorKind};
 use oblikovati_foundation::{DocumentKind, DocumentSketchId};
 use oblikovati_gui::PartPanelKind;
 use oblikovati_workspace::DocumentFiles;
 
 const CIRCLE: &str = "Sketch.Circle";
+/// The field of Extrude that tells that its solid is a primitive, which has no surface output.
+const PRIMITIVE_FIELD: &str = "primitive";
 const PLANE_PROMPT: &str = "Select a plane or a planar face for the";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -199,10 +201,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.pending_part_panel = Some(shape.panel());
         self.finish_active_sketch_shell_action();
         let Some(axis) = axis else {
-            return Ok(());
+            return self.mark_primitive_panel();
         };
         self.store_items("profile", vec![format!("sketch:{}/profile/0", sketch.0)])?;
         self.store_items("axis", vec![format!("sketch:{}/entity/{axis}", sketch.0)])
+    }
+
+    fn mark_primitive_panel(&mut self) -> Result<(), String> {
+        let is_primitive = PanelValue::Toggle(true);
+        let edited = self
+            .workspace
+            .edit_active_tool_field(PRIMITIVE_FIELD, is_primitive);
+        if !edited.error.is_empty() {
+            return Err(edited.error);
+        }
+        self.show_tool_panel();
+        Ok(())
     }
 
     /// The line about which Revolve turns the profile. An extruded shape has none.

@@ -224,6 +224,7 @@ fn emboss_resolved_prism<'a>(
         second_taper_radians: 0.0,
         neutral: None,
         flip_side_to_cut: false,
+        surface: false,
         thin_feature: None,
     }
 }

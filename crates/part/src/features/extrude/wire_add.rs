@@ -21,7 +21,7 @@ use crate::{
         },
         wire_helpers::{
             dto::{parse_thin_feature_value, resolve_open_or_closed_profile},
-            json_name, sketch_at_index, wire_err,
+            json_bool, json_name, sketch_at_index, wire_err,
         },
     },
 };
@@ -51,8 +51,12 @@ pub(crate) fn wire_add(
         true => wrapped_prism(doc, sketch, args)?,
         false => planar_prism(doc, eval, sketch, args)?,
     };
+    let base = match prism.is_surface() {
+        true => "ExtrusionSrf",
+        false => "Extrusion",
+    };
     let prism = PartFeatureDefinition::SketchPrism(Box::new(prism));
-    Ok((json_name(args, "Extrusion"), prism))
+    Ok((json_name(args, base), prism))
 }
 
 /// The extents whose taper can change. The others end at a face, and their sides stay normal.
@@ -133,7 +137,9 @@ fn planar_prism(
     args: &Value,
 ) -> Result<SketchPrismDefinition, DomainError> {
     let thin = parse_thin_feature_value(doc, args)?;
-    let mut profiles = profile_selections(doc, sketch, args, thin.is_some())?.into_iter();
+    let surface = json_bool(args, "surface").unwrap_or(false);
+    let is_open = surface || thin.is_some();
+    let mut profiles = profile_selections(doc, sketch, args, is_open)?.into_iter();
     let selection = profiles
         .next()
         .ok_or_else(|| wire_err("profileIndices", "at least one profile"))?;
@@ -141,10 +147,20 @@ fn planar_prism(
     let prism = ExtentRequest { doc, eval, args }.prism(profile)?;
     let prism = with_other_profiles(prism, profiles, thin)?;
     let prism = boolean_target::apply_planar_boolean(doc, eval, prism, args)?;
+    with_output(prism, args, surface)
+}
+
+/// The side that a cut removes, or a surface and not a solid.
+fn with_output(
+    prism: SketchPrismDefinition,
+    args: &Value,
+    surface: bool,
+) -> Result<SketchPrismDefinition, DomainError> {
     let flip = require_unused(args, &["flipSideToCut"], SUBJECT).is_err();
-    prism
-        .with_flip_side_to_cut(flip)
-        .map_err(|cause| wire_err("extrude flipSideToCut", cause))
+    let prism = prism.with_flip_side_to_cut(flip);
+    let prism = prism.map_err(|cause| wire_err("extrude flipSideToCut", cause))?;
+    let output = prism.with_surface_output(surface);
+    output.map_err(|cause| wire_err("extrude surface", cause))
 }
 
 /// Read `profileIndices`, or the one `profileIndex`.
@@ -193,6 +209,7 @@ fn with_other_profiles(
 }
 
 const WRAPPED_PLANAR_ONLY: &[&str] = &[
+    "surface",
     "extent2",
     "secondDistance",
     "taper",

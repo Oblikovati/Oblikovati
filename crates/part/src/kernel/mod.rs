@@ -30,6 +30,7 @@ pub mod non_parametric_base;
 pub(crate) mod overlap;
 pub mod prism;
 pub mod prism_types;
+pub(crate) mod profile_sheet;
 pub mod region_identity;
 pub mod revolve;
 pub mod rib;

@@ -22,7 +22,12 @@ pub(crate) const EXTRUDE: ArgTable = ArgTable {
         "wallThickness",
         "thinThickness2",
     ],
-    boolean: &["flipSideToCut", "reverseOffset", "reverseOffset2"],
+    boolean: &[
+        "flipSideToCut",
+        "reverseOffset",
+        "reverseOffset2",
+        "surface",
+    ],
     list: &["profileSeeds", "profileIndices", "targetBodies"],
     object: &[
         "toFaceGeom",

@@ -23,6 +23,8 @@ pub struct ResolvedSketchPrism<'a> {
     /// The distance from `sweep_start` to the profile, for a tapered sweep with two sides.
     pub neutral: Option<f64>,
     pub flip_side_to_cut: bool,
+    /// The sweep makes the sides of the profile and no caps.
+    pub surface: bool,
     pub thin_feature: Option<ResolvedThinFeature>,
 }
 impl<'a> ResolvedSketchPrism<'a> {
@@ -42,6 +44,7 @@ impl<'a> ResolvedSketchPrism<'a> {
             second_taper_radians: 0.,
             neutral: None,
             flip_side_to_cut: false,
+            surface: self.surface,
             thin_feature: self.thin_feature,
         }
     }
@@ -107,7 +110,7 @@ impl SketchPrismDefinition {
         let tapers = self.taper_angles(snapshot)?;
         let thin = self.resolve_thin_feature(snapshot)?;
         let plane = sketch.plane;
-        Ok(self.build_resolved_prism(sketch, plane, [0., 0., 1.], (tapers, None, thin)))
+        Ok(self.build_resolved_prism(sketch, (plane, [0., 0., 1.]), (tapers, None, thin)))
     }
 
     fn resolve_current_sketch<'a>(
@@ -125,14 +128,13 @@ impl SketchPrismDefinition {
         let tapers = self.swept_tapers(self.taper_angles(snapshot)?);
         let neutral = tapers::neutral_distance(profile, depth, tapers);
         let thin = self.resolve_thin_feature(snapshot)?;
-        Ok(self.build_resolved_prism(sketch, start, disp, (tapers, neutral, thin)))
+        Ok(self.build_resolved_prism(sketch, (start, disp), (tapers, neutral, thin)))
     }
 
     fn build_resolved_prism<'a>(
         &'a self,
         sketch: ResolvedDocumentSketch<'a>,
-        sweep_start: SketchPlane,
-        displacement: [f64; 3],
+        (sweep_start, displacement): (SketchPlane, [f64; 3]),
         (tapers, neutral, thin_feature): ([f64; 2], Option<f64>, Option<ResolvedThinFeature>),
     ) -> ResolvedSketchPrism<'a> {
         ResolvedSketchPrism {
@@ -145,6 +147,7 @@ impl SketchPrismDefinition {
             second_taper_radians: tapers[1],
             neutral,
             flip_side_to_cut: self.flip_side_to_cut,
+            surface: self.surface,
             thin_feature,
         }
     }

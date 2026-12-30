@@ -34,6 +34,8 @@ pub struct SketchPrismRecipe {
     pub auto_boolean_operation: Option<PrismBoolean>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub flip_side_to_cut: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub surface: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thin_feature: Option<ThinFeatureSpec>,
 }
@@ -48,6 +50,7 @@ impl SketchPrismDefinition {
             boolean: self.boolean_operation().is_some(),
             flip_side_to_cut: self.flip_side_to_cut,
             multibody: has_multibody,
+            surface: self.surface,
             thin: self.thin_feature.is_some(),
         })
     }
@@ -94,6 +97,7 @@ impl SketchPrismDefinition {
         recipe.extent = self.extent.clone();
         recipe.auto_boolean_operation = self.auto_boolean;
         recipe.flip_side_to_cut = self.flip_side_to_cut;
+        recipe.surface = self.surface;
         recipe.thin_feature = self.thin_feature;
     }
 
@@ -113,6 +117,7 @@ impl SketchPrismDefinition {
             boolean: has_boolean,
             flip_side_to_cut: recipe.flip_side_to_cut,
             multibody: has_multibody,
+            surface: recipe.surface,
             thin: recipe.thin_feature.is_some(),
         })
     }
@@ -148,8 +153,13 @@ impl SketchPrismDefinition {
             .with_second_taper(recipe.second_taper)?
             .with_additional_outputs(recipe.additional_outputs.clone())?
             .with_saved_target(recipe)?
-            .with_flip_side_to_cut(recipe.flip_side_to_cut)?
-            .with_thin_feature(recipe.thin_feature)
+            .with_saved_output(recipe)
+    }
+
+    fn with_saved_output(self, recipe: &SketchPrismRecipe) -> Result<Self, SketchPrismError> {
+        self.with_flip_side_to_cut(recipe.flip_side_to_cut)?
+            .with_thin_feature(recipe.thin_feature)?
+            .with_surface_output(recipe.surface)
     }
     fn with_saved_target(self, recipe: &SketchPrismRecipe) -> Result<Self, SketchPrismError> {
         let explicit = extract_explicit_recipe_target(recipe)
@@ -302,28 +312,41 @@ struct VersionedInputs<'a> {
     boolean: bool,
     flip_side_to_cut: bool,
     multibody: bool,
+    surface: bool,
     thin: bool,
 }
 
+/// The first version of the recipe that can save these inputs.
 fn prism_recipe_version(inputs: &VersionedInputs<'_>) -> u32 {
-    let extent = inputs.extent;
-    let v6 = inputs.flip_side_to_cut
-        || matches!(extent, Some(SketchPrismExtent::Directional { .. }))
-        || (inputs.additional_outputs && inputs.boolean);
-    let from_plane = matches!(extent, Some(SketchPrismExtent::DistanceFromPlane { .. }));
     [
+        (inputs.surface, 10),
         (inputs.two_tapers, 9),
         (inputs.thin, 8),
         (inputs.multibody, 7),
-        (v6, 6),
+        (inputs.has_ends_or_output_scope(), 6),
         (inputs.additional_outputs, 5),
-        (from_plane, 4),
+        (inputs.starts_at_plane(), 4),
         (inputs.intersects, 3),
         (inputs.tapered, 2),
     ]
     .into_iter()
     .find_map(|(flag, version)| flag.then_some(version))
     .unwrap_or(1)
+}
+
+impl VersionedInputs<'_> {
+    fn has_ends_or_output_scope(&self) -> bool {
+        self.flip_side_to_cut
+            || matches!(self.extent, Some(SketchPrismExtent::Directional { .. }))
+            || (self.additional_outputs && self.boolean)
+    }
+
+    fn starts_at_plane(&self) -> bool {
+        matches!(
+            self.extent,
+            Some(SketchPrismExtent::DistanceFromPlane { .. })
+        )
+    }
 }
 
 fn directional_recipe_error(sketch: DocumentSketchId) -> SketchPrismError {

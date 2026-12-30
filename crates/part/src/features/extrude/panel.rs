@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Make the `features.add` request of the Extrude panel.
-use super::ends;
+use super::{ends, output};
 use crate::features::panel_input::{PanelInput, PanelRequest};
 use oblikovati_api::wire::featureargs;
 use oblikovati_foundation::DomainError;
 use serde_json::{Map, Value, json};
 
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let (sketch, profiles) = input.profiles("profiles")?;
+    let (sketch, profiles) = output::profiles(input)?;
     let mut args = Map::from_iter([
         ("sketchIndex".to_owned(), json!(sketch.index)),
         ("profileIndices".to_owned(), json!(profiles)),
@@ -23,8 +23,9 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
 /// The operation, the bodies that it changes, and the side that a cut removes. Without a selected
 /// body the operation finds the bodies that the extrusion touches.
 fn boolean_arguments(input: &mut PanelInput<'_>) -> Result<Map<String, Value>, DomainError> {
-    let operation = input.body_operation("boolean")?;
+    let (is_surface, operation) = input.body_output()?;
     let mut args = Map::from_iter([("operation".to_owned(), json!(operation))]);
+    args.extend(is_surface.then(|| ("surface".to_owned(), json!(true))));
     if operation == "new" {
         input.not_applicable(&["solids", "flip_side"]);
         return Ok(args);

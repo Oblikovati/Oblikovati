@@ -31,6 +31,8 @@ const FACE_CHAIN_TOGGLES: [&str; 4] = [
     "auto_chain",
     "chain_faces",
 ];
+const EXTRUDE_COMMAND: &str = "Create.Extrude";
+const SURFACE_OUTPUT: &str = "surface";
 const SHELL_COMMAND: &str = "Modify.Shell";
 const CONNECTED_CHAIN_COMMANDS: [&str; 2] = ["Modify.Mark", "Create.Unwrap"];
 
@@ -49,7 +51,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         at: [i32; 2],
     ) -> Result<Option<Vec<String>>, String> {
         let Some(rule) = self.edge_group_rule(field) else {
-            let item = self.item_at(field.kind, at)?;
+            let item = self.item_for_field(field, at)?;
             return Ok(item.map(|item| vec![item]));
         };
         let Some(hit) = self.pick_surface_at(at)? else {
@@ -58,6 +60,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let face = format!("face:{}", hit.face_key);
         let group = self.workspace.edge_group(&[face], &rule, hit.point);
         group.map(Some).map_err(|cause| cause.to_string())
+    }
+
+    fn item_for_field(
+        &mut self,
+        field: &SelectorField,
+        at: [i32; 2],
+    ) -> Result<Option<String>, String> {
+        let item = self.item_at(field.kind, at);
+        if matches!(item, Ok(Some(_))) || !self.takes_open_curve(field) {
+            return item;
+        }
+        // A sketch with a free end has no certified profile, and the search for one then fails.
+        match self.item_at(SelectorKind::SketchEntity, at)? {
+            Some(curve) => Ok(Some(curve)),
+            None => item,
+        }
+    }
+
+    /// An extruded surface needs no closed profile (#4432).
+    fn takes_open_curve(&self, field: &SelectorField) -> bool {
+        let spec = self.shell.property_panel().active_spec();
+        field.kind == SelectorKind::Profile
+            && spec.is_some_and(|spec| spec.command_id == EXTRUDE_COMMAND)
+            && self.is_checked(SURFACE_OUTPUT)
     }
 
     /// "Loop", "Feature", or "Solid"; nothing when a click selects one item.
