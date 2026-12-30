@@ -13,12 +13,13 @@ use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
 use serde_json::json;
 
 /// The panels whose OK changes the shape of a body.
-const CHANGES_SHAPE: [&str; 5] = [
+const CHANGES_SHAPE: [&str; 6] = [
     "Freeform.Subdivide",
     "Freeform.Crease",
     "Freeform.Uncrease",
     "Freeform.Flatten",
     "Freeform.Thicken",
+    "Freeform.MatchEdge",
 ];
 
 /// Everything that can change the preview.
@@ -46,6 +47,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.freeform_preview.key != key {
             self.frame.freeform_preview.key.clone_from(&key);
             self.draw_freeform_preview(key.map(|key| key.panel))?;
+            // Match Edge writes its tolerance into the panel, and that is no new input.
+            self.frame.freeform_preview.key = self.freeform_preview_key();
         }
         Ok(has_input)
     }
@@ -88,7 +91,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<WorkspaceDisplaySnapshot, String> {
         let before = self.present_snapshot()?;
         self.call_freeform_wire(METHOD_TRANSACTION_BEGIN, &json!({ "label": "Preview" }))?;
-        let changed = self.dispatch_freeform_commit(panel);
+        let changed = match panel.command_id.as_str() {
+            "Freeform.MatchEdge" => self.preview_edge_match(panel),
+            _ => self.dispatch_freeform_commit(panel),
+        };
         let changed = changed.and_then(|_| self.present_snapshot());
         self.call_freeform_wire(METHOD_TRANSACTION_ABORT, &json!({}))?;
         let mut changed = changed?;

@@ -3,7 +3,10 @@
 use crate::{
     PartDocument,
     feature::{FeatureId, part::PartFeatureDefinition, surfacing_feature::freeform_to_subd_cage},
-    surfacing::curve_tools::{best_fit_plane, plane_with_locked_ends},
+    surfacing::{
+        curve_tools::{best_fit_plane, plane_with_locked_ends},
+        subd::{SubdCage, canonical_edge},
+    },
     vec3,
 };
 
@@ -24,7 +27,7 @@ impl PartDocument {
         normal: Option<[f64; 3]>,
         locks_ends: bool,
     ) -> Result<Vec<(usize, [f64; 3])>, String> {
-        let cage = self.edited_cage(feature)?;
+        let cage = self.edited_cage(feature)?.vertices;
         let place = |vertex: &usize| {
             let at = cage.get(*vertex).copied();
             at.ok_or_else(|| format!("vertex {vertex}: expected less than {}", cage.len()))
@@ -35,7 +38,8 @@ impl PartDocument {
         Ok(moves.filter(|(_, shift)| *shift != [0.0; 3]).collect())
     }
 
-    fn edited_cage(&self, feature: u64) -> Result<Vec<[f64; 3]>, String> {
+    /// The cage of a freeform body with the changes of the user.
+    pub(super) fn edited_cage(&self, feature: u64) -> Result<SubdCage, String> {
         let found = self.features().get(FeatureId(feature));
         let found = found.map_err(|cause| cause.to_string())?;
         let PartFeatureDefinition::Freeform(body) = found.definition() else {
@@ -44,14 +48,17 @@ impl PartDocument {
                 "feature {feature} has kind {kind:?}: expected a freeform body"
             ));
         };
-        let mut vertices = freeform_to_subd_cage(&self.to_eval_snapshot(), body)?.vertices;
+        let mut cage = freeform_to_subd_cage(&self.to_eval_snapshot(), body)?;
         let edits = self.freeform_cage(feature);
         for (index, offset) in edits.iter().flat_map(|edits| &edits.vertex_offsets) {
-            if let Some(vertex) = vertices.get_mut(*index) {
+            if let Some(vertex) = cage.vertices.get_mut(*index) {
                 *vertex = vec3::add(*vertex, *offset);
             }
         }
-        Ok(vertices)
+        for (&[a, b], sharpness) in edits.iter().flat_map(|edits| &edits.edge_creases) {
+            cage.edge_creases.insert(canonical_edge(a, b), *sharpness);
+        }
+        Ok(cage)
     }
 }
 

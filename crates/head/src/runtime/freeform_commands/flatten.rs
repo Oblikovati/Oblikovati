@@ -28,7 +28,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         ))
     }
 
-    fn move_cage_vertices(&mut self, id: u64, moves: Vec<(usize, [f64; 3])>) -> Result<(), String> {
+    pub(super) fn move_cage_vertices(
+        &mut self,
+        id: u64,
+        moves: Vec<(usize, [f64; 3])>,
+    ) -> Result<(), String> {
         let request = |(vertex, translation): (usize, [f64; 3])| MoveFreeformVerticesArgs {
             id,
             vertices: Some(vec![vertex as i64]),
