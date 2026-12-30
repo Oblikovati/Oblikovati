@@ -123,14 +123,11 @@ impl AssemblyDocument {
         let PartFeatureDefinition::Ucs(ucs) = node.definition() else {
             return Err(format!("feature {id} is not a UCS"));
         };
-        let frame = match ucs.points() {
-            None => ucs.resolved(),
-            Some(_) => {
-                let evaluated = self.evaluate_work_features();
-                let frame = evaluated.and_then(|features| features.datum_ucs(node.id()));
-                frame.map_err(|cause| cause.to_string())?
-            }
-        };
+        let followed = ucs
+            .points()
+            .map(|_| self.evaluate_work_features()?.datum_ucs(node.id()));
+        let frame = followed.unwrap_or_else(|| Ok(ucs.resolved()));
+        let frame = frame.map_err(|cause| cause.to_string())?;
         match plane {
             "xy" => frame.xy_plane(),
             "yz" => frame.yz_plane(),
