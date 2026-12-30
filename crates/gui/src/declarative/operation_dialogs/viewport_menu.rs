@@ -89,7 +89,8 @@ pub(crate) struct ViewportMenuLook<'a> {
     pub can_repeat_wheel: bool,
 }
 
-/// The menu that this window opened last.
+/// The menu that this window opened last. It stays known when the host has no menu: the host keeps
+/// the menu of a sketch that closed, and an old menu must not open with the next sketch.
 #[derive(Default)]
 pub(crate) struct ViewportMenuUi {
     opened: Option<u64>,
@@ -128,8 +129,6 @@ impl ViewportMenuUi {
             return self.is_shown = false;
         }
         self.show(ui, (state, look), (menu, is_new), actions);
-        // The host can keep the menu of a sketch that closed. An old menu does not open again
-        // with the next sketch.
         self.opened = token.or(self.opened);
     }
 
