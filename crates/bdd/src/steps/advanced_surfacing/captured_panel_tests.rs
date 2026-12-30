@@ -116,3 +116,36 @@ fn a_wrong_or_absent_control_is_a_difference() {
     assert!(!is_same(&switch("Trim", false)));
     assert!(!is_same(&switch("Absent", false)));
 }
+
+#[test]
+fn the_caption_of_a_field_is_not_the_field() {
+    let shown = [
+        node("Distance", "", false),
+        node("Distance", "10 mm", false),
+    ];
+    assert_eq!(fixed_difference(&shown, &field("Distance", 10.0)), None);
+}
+
+#[test]
+fn a_length_in_another_unit_is_the_same_length() {
+    let shown = [node("Distance", "1 cm", false)];
+    assert_eq!(fixed_difference(&shown, &field("Distance", 10.0)), None);
+    assert!(fixed_difference(&shown, &field("Distance", 1.0)).is_some());
+}
+
+#[test]
+fn a_pair_of_controls_and_a_list_of_buttons_are_read_one_by_one() {
+    let read = read_line("- Positive Distance and Negative Distance (disabled)");
+    let expected = [
+        button("Positive Distance", false),
+        button("Negative Distance", false),
+    ];
+    assert_eq!(read, expected);
+    let read = read_line("- Vector Options: X or Y (default); buttons Refresh, Retain");
+    let expected = [
+        list("Vector Options", &["X", "Y"], Some("Y")),
+        button("Refresh", true),
+        button("Retain", true),
+    ];
+    assert_eq!(read, expected);
+}

@@ -2,7 +2,11 @@
 //! The controls and defaults that a scenario captured from a panel, one line for each group, and
 //! their comparison with the open window (#4405).
 
-use crate::{a11y::A11yNode, steps::shell::live_controls::nodes, world::BddWorld};
+use crate::{a11y::A11yNode, steps::shell::live_controls::nodes, wait::wait_for, world::BddWorld};
+use std::time::Duration;
+
+/// Time in which a panel shows all its controls after the start of its tool.
+const PANEL_OPENS: Duration = Duration::from_secs(3);
 
 /// One fact of the captured panel.
 #[derive(Clone, Debug, PartialEq)]
@@ -41,7 +45,12 @@ pub(super) fn assert_captured(world: &mut BddWorld, text: &str) {
         !captured.is_empty(),
         "expected captured controls, got {text:?}"
     );
-    let shown = nodes(world);
+    let shown = wait_for(PANEL_OPENS, || {
+        let shown = nodes(world);
+        let has_no_difference = |item| fixed_difference(&shown, item).is_none();
+        captured.iter().all(has_no_difference).then_some(shown)
+    });
+    let shown = shown.unwrap_or_else(|| nodes(world));
     let checked = captured.iter().map(|item| difference(world, &shown, item));
     let differences: Vec<String> = checked.collect::<Vec<_>>().into_iter().flatten().collect();
     assert!(
@@ -98,6 +107,16 @@ fn control(text: &str) -> Captured {
     }
 }
 
+/// One remark after "A and B" is for both controls.
+fn read_controls(text: &str) -> Vec<Captured> {
+    let (names, _) = split_remark(text);
+    let remark = &text[names.len()..];
+    let names = names.split(" and ");
+    names
+        .map(|name| control(&format!("{name}{remark}")))
+        .collect()
+}
+
 fn split_remark(text: &str) -> (String, String) {
     match text.split_once('(') {
         Some((name, remark)) => (name.trim().into(), remark.to_lowercase()),
@@ -117,8 +136,11 @@ fn read_part(part: &str) -> Vec<Captured> {
     if let Some(values) = values_of(&part) {
         return values;
     }
+    if let Some(names) = part.strip_prefix("buttons ") {
+        return read_buttons(names);
+    }
     if part.split_whitespace().count() <= 5 || part.contains('(') {
-        return vec![control(&part)];
+        return read_controls(&part);
     }
     vec![Captured::Unread(part)]
 }
@@ -212,33 +234,31 @@ fn choice(name: String, value: &str) -> Captured {
 
 /// What is not as captured in the window, or nothing.
 fn difference(world: &mut BddWorld, shown: &[A11yNode], item: &Captured) -> Option<String> {
+    let Captured::Choice { name, options, .. } = item else {
+        return fixed_difference(shown, item);
+    };
+    let wrong_default = choice_difference(shown, item);
+    wrong_default.or_else(|| missing_options(world, shown, name, options))
+}
+
+/// The list is absent, or another option than the default is chosen.
+fn choice_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
     let Captured::Choice {
         name,
         options,
         default,
     } = item
     else {
-        return fixed_difference(shown, item);
+        return None;
     };
     let Some(node) = named(shown, name) else {
         return Some(format!(
             "{name:?}: expected a list with {options:?}, found none"
         ));
     };
-    let is_default = default
-        .as_ref()
-        .is_none_or(|value| same(&node.value, value));
-    if !is_default
-        && !default
-            .as_ref()
-            .is_some_and(|value| is_chosen(shown, value))
-    {
-        return Some(format!(
-            "{name:?}: expected {default:?}, got {:?}",
-            node.value
-        ));
-    }
-    missing_options(world, shown, name, options)
+    let default = default.as_ref()?;
+    let is_default = same(&node.value, default) || is_chosen(shown, default);
+    (!is_default).then(|| format!("{name:?}: expected {default:?}, got {:?}", node.value))
 }
 
 /// The options that the open list `name` does not have.
@@ -276,7 +296,7 @@ fn fixed_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
         }
         Captured::Switch { name, is_on } => state(shown, name, *is_on, "on", |node| node.checked),
         Captured::Number { name, value } => number_difference(shown, name, *value),
-        Captured::Choice { .. } => None,
+        Captured::Choice { .. } => choice_difference(shown, item),
     }
 }
 
@@ -300,10 +320,20 @@ fn number_difference(shown: &[A11yNode], name: &str, expected: f64) -> Option<St
     let Some(node) = named(shown, name) else {
         return Some(format!("{name:?}: expected {expected}, found no field"));
     };
-    let value = node.value.split_whitespace().next();
-    let read = value.and_then(|text| text.parse::<f64>().ok());
-    let is_same = read.is_some_and(|read| (read - expected).abs() < 1e-6);
+    let is_same = in_panel_units(&node.value).is_some_and(|read| (read - expected).abs() < 1e-6);
     (!is_same).then(|| format!("{name:?}: expected {expected}, got {:?}", node.value))
+}
+
+/// The number of a field. The captured lengths are in mm, but a field can show another unit.
+fn in_panel_units(text: &str) -> Option<f64> {
+    let mut words = text.split_whitespace();
+    let value: f64 = words.next()?.parse().ok()?;
+    let scale = match words.next() {
+        Some("cm") => 10.0,
+        Some("m") => 1000.0,
+        _ => 1.0,
+    };
+    Some(value * scale)
 }
 
 fn same(a: &str, b: &str) -> bool {
@@ -312,10 +342,15 @@ fn same(a: &str, b: &str) -> bool {
         .eq_ignore_ascii_case(b.trim())
 }
 
-/// A control with the name `name`. A label with the same text is not the control.
+/// A control with the name `name`. A label with the same text is not the control, and the caption
+/// of a field has no value.
 fn named<'a>(shown: &'a [A11yNode], name: &str) -> Option<&'a A11yNode> {
     let is_control = |node: &&A11yNode| node.role != "label" && same(&node.name, name);
-    shown.iter().find(is_control)
+    let mut controls = shown.iter().filter(is_control);
+    let first = controls.next()?;
+    let has_value = |node: &&A11yNode| !node.value.is_empty();
+    let field = std::iter::once(first).chain(controls).find(has_value);
+    Some(field.unwrap_or(first))
 }
 
 fn is_chosen(shown: &[A11yNode], option: &str) -> bool {
