@@ -10,6 +10,7 @@ use oblikovati_api::{
 use oblikovati_gui::{
     GuiParameterAction, GuiParameterCreation, GuiParameterGroupAction, GuiParameterInitialValue,
     GuiParameterRowOperation, GuiParameterTextEdit, GuiParameterTextField, GuiParameterToggleField,
+    GuiParameterValueType, GuiParameterWindowTool,
 };
 use oblikovati_workspace::{DocumentFiles, ParameterSheet};
 
@@ -27,18 +28,35 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match action {
             GuiParameterAction::ExportXml {
                 filename, key_only, ..
-            } => return self.export_parameters(filename, *key_only),
-            GuiParameterAction::ImportXml { filename, .. } => {
-                return self.import_parameters(filename);
-            }
+            } => self.export_parameters(filename, *key_only),
+            GuiParameterAction::ImportXml { filename, .. } => self.import_parameters(filename),
             GuiParameterAction::DeleteLinkedTable { table, .. } => {
                 let args = DerivedParameterTableDeleteArgs { id: *table };
-                return self.run_wire_change(METHOD_PARAMETERS_DERIVED_TABLES_DELETE, &args);
+                self.run_wire_change(METHOD_PARAMETERS_DERIVED_TABLES_DELETE, &args)
             }
-            GuiParameterAction::Link(edit) => return self.link_parameters(edit),
-            _ => {}
+            _ => self.run_window_action(action),
         }
-        self.edit_parameter_sheet(action)
+    }
+
+    /// The actions that are no change of one parameter, and then the changes.
+    fn run_window_action(&mut self, action: &GuiParameterAction) -> Result<(), String> {
+        match action {
+            GuiParameterAction::Link(edit) => self.link_parameters(edit),
+            GuiParameterAction::Window { tool, .. } => match tool {
+                GuiParameterWindowTool::BrowseLinkSource => self.browse_link_source(),
+                GuiParameterWindowTool::ImmediateUpdate(is_on) => {
+                    self.select_immediate_update(*is_on)
+                }
+            },
+            _ => self.edit_parameter_sheet(action),
+        }
+    }
+
+    fn select_immediate_update(&mut self, is_immediate: bool) -> Result<(), String> {
+        self.workspace.set_immediate_update(is_immediate);
+        // The rows have the switch, and it is no change of the document.
+        self.frame.parameter_rows_key = None;
+        self.sync_display_from_workspace().map(|_| ())
     }
 
     fn edit_parameter_sheet(&mut self, action: &GuiParameterAction) -> Result<(), String> {
@@ -60,6 +78,7 @@ fn action_document(action: &GuiParameterAction) -> u64 {
         GuiParameterAction::Group(edit) => edit.target.document,
         GuiParameterAction::PropertyFormat(edit) => edit.target.document,
         GuiParameterAction::DeleteLinkedTable { document, .. }
+        | GuiParameterAction::Window { document, .. }
         | GuiParameterAction::ImportXml { document, .. }
         | GuiParameterAction::PurgeUnused { document, .. }
         | GuiParameterAction::SetAllValues { document, .. }
@@ -214,6 +233,7 @@ fn change_row(
     match op {
         GuiParameterRowOperation::CopyToUser => sheet.copy_to_user(id, next_id(last_id)),
         GuiParameterRowOperation::Delete => return sheet.delete_unused(id),
+        GuiParameterRowOperation::ChangeType(target) => return change_type(sheet, id, target),
         GuiParameterRowOperation::RemoveFromGroups => sheet.remove_from_all_groups(id),
         GuiParameterRowOperation::ClearValueList => sheet.clear_expression_list(id),
         _ => {
@@ -223,6 +243,18 @@ fn change_row(
         }
     }
     .map_err(|cause| cause.to_string())
+}
+
+fn change_type(
+    sheet: &mut ParameterSheet,
+    id: u64,
+    target: GuiParameterValueType,
+) -> Result<(), String> {
+    match target {
+        GuiParameterValueType::Numeric(dimension) => sheet.change_to_number(id, dimension),
+        GuiParameterValueType::Text => sheet.change_to_text(id),
+        GuiParameterValueType::Boolean => sheet.change_to_boolean(id),
+    }
 }
 
 fn change_text(sheet: &mut ParameterSheet, edit: &GuiParameterTextEdit) -> Result<(), String> {

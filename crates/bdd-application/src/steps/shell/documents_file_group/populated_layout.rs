@@ -4,7 +4,7 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::shell::live_controls as live;
+use crate::steps::shell::{live_controls as live, parameters_window};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::json::EmptyObject;
@@ -41,6 +41,7 @@ fn expect_component(world: &BddWorld, relative: &str) {
 /// Change a dimension of the active part after an update. The part must then need an update for
 /// as long as nobody updates it.
 fn edit_after_update(world: &mut BddWorld) {
+    parameters_window::turn_immediate_update(world, false);
     let client = world.client().expect("wire client");
     let documents = client.documents();
     let updated = documents.update(&UpdateDocumentArgs::default());

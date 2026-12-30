@@ -20,18 +20,6 @@ pub(super) fn assert_widget_closed(world: &BddWorld, label: &str) {
     assert!(closed.is_some(), "expected widget {label:?} to be closed");
 }
 
-pub(super) fn assert_entities_present(world: &BddWorld) {
-    let idx = active_sketch_index(world);
-    let listed = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .entities(&SketchArgs { sketch_index: idx })
-        .expect("sketch.entities");
-    let count = listed.entities.as_deref().map_or(0, <[_]>::len);
-    assert!(count > 0, "expected sketch entities to be present");
-}
-
 pub(super) fn assert_sketch_healthy(world: &BddWorld) {
     let idx = active_sketch_index(world);
     let client = world.client().expect("wire client");

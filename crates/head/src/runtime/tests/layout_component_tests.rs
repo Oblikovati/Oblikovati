@@ -5,8 +5,10 @@ use crate::runtime::tests::{
     call_wire, kept_path, sheet_view_tests::block_drawing, sketch_tool_input_tests::Runtime,
 };
 use oblikovati_api::wire::*;
+use oblikovati_foundation::ApplicationPrompt;
 use oblikovati_gui::{
-    GuiLayoutAnswer, GuiProjectTemplate, GuiShellAction, GuiTemplateFolder, GuiTemplateKind,
+    GuiLayoutAnswer, GuiProjectTemplate, GuiSheetNotice, GuiShellAction, GuiTemplateFolder,
+    GuiTemplateKind,
 };
 use serde_json::json;
 
@@ -112,4 +114,36 @@ fn a_component_that_cannot_open_keeps_the_question() {
     answer(&mut rt, GuiLayoutAnswer::Accept);
     assert_eq!(shown(&rt).as_deref(), Some("/missing.opd"));
     assert_eq!(model_of_front(&rt), None);
+}
+
+/// The part in front has a parameter that changed after its last result.
+fn wait_for_update(rt: &mut Runtime) {
+    let width = json!({"name": "width", "expression": "10 mm"});
+    call_wire(rt, METHOD_PARAMETERS_ADD, width);
+    rt.step_frame([1024, 640], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    rt.workspace.set_immediate_update(false);
+    let wider = json!({"name": "width", "expression": "20 mm"});
+    call_wire(rt, METHOD_PARAMETERS_SET, wider);
+}
+
+#[test]
+fn a_component_that_waits_for_an_update_is_told_with_the_new_drawing() {
+    let _lease = crate::test_context::acquire();
+    for (is_quiet, notices) in [(false, 1), (true, 0)] {
+        let mut rt = part_in_front_of_a_layout();
+        wait_for_update(&mut rt);
+        if is_quiet {
+            rt.handle_shell_action(&GuiShellAction::SetPromptFrequency {
+                prompt: ApplicationPrompt::OutdatedComponent,
+                frequency: oblikovati_foundation::PromptFrequency::SuppressForSession,
+            });
+        }
+        rt.handle_shell_action(&GuiShellAction::ChooseLayoutComponent(layout()));
+        answer(&mut rt, GuiLayoutAnswer::Accept);
+        assert_eq!(model_of_front(&rt), Some(kept_path("/plate.opd")));
+        let notice = rt.build_frame_commands().sheet_notice;
+        assert_eq!(notice.iter().count(), notices, "{}", rt.status_message());
+        let names = |notice: &GuiSheetNotice| notice.text.starts_with("plate needs an update");
+        assert!(notice.iter().all(names), "{notice:?}");
+    }
 }

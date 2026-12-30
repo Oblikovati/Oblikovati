@@ -130,6 +130,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         rows.filter_map(|row| marks.glyph(row)).collect()
     }
 
+    /// The Coincident relations of the open sketch with their places. The view can hide their marks,
+    /// but the user can still select them at their point (#4430).
+    pub(super) fn coincident_relation_places(&self) -> Vec<(u64, [i32; 2])> {
+        let marks = self.mark_projection();
+        let rows = self.frame.annotations.iter();
+        let places = rows.filter_map(|row| match row {
+            SketchAnnotation::Relation {
+                sketch,
+                constraint,
+                at,
+                text: "C",
+                ..
+            } if marks.open == Some(*sketch) && *constraint != 0 => {
+                Some((*constraint, marks.pixel(*at)?))
+            }
+            _ => None,
+        });
+        places.collect()
+    }
+
     /// The entities whose relations are visible because the user selected them.
     fn marks_of_selection(&self) -> Vec<u64> {
         let options = self.workspace.sketch_options();

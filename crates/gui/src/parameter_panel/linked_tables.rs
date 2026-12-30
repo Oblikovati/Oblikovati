@@ -8,6 +8,8 @@ pub(super) struct LinkPicker {
     open: crate::dockable_lifecycle::DockableState,
     source: Option<u64>,
     checked: std::collections::BTreeSet<u64>,
+    /// The sources before Browse; the next new source is the selected file.
+    before_browse: Option<std::collections::BTreeSet<u64>>,
     request: request_state::ParameterEditRequest<GuiParameterLinkEdit>,
 }
 impl DockableWindow for LinkPicker {}
@@ -19,6 +21,7 @@ impl LinkPicker {
         registry.register::<Self>("Link Parameters", &self.open)
     }
     pub(super) fn synchronize(&mut self, snapshot: Option<&GuiParameterSnapshot>) {
+        self.select_browsed(snapshot);
         let valid = snapshot.is_some_and(|view| {
             self.source
                 .is_none_or(|id| view.link_sources.iter().any(|source| source.document == id))
@@ -26,6 +29,24 @@ impl LinkPicker {
         if !valid {
             self.close();
         }
+    }
+    fn select_browsed(&mut self, snapshot: Option<&GuiParameterSnapshot>) {
+        let (Some(known), Some(view)) = (&self.before_browse, snapshot) else {
+            return;
+        };
+        let mut sources = view.link_sources.iter().map(|source| source.document);
+        if let Some(new) = sources.find(|id| !known.contains(id)) {
+            self.source = Some(new);
+            self.checked.clear();
+            self.before_browse = None;
+        }
+    }
+    fn browse(&mut self, view: &GuiParameterSnapshot, actions: &mut Vec<GuiParameterAction>) {
+        let sources = view.link_sources.iter().map(|source| source.document);
+        self.before_browse = Some(sources.collect());
+        let document = view.document;
+        let tool = GuiParameterWindowTool::BrowseLinkSource;
+        actions.push(GuiParameterAction::Window { document, tool });
     }
     pub(super) fn open(&mut self) {
         self.open.set_open(true);
@@ -35,6 +56,7 @@ impl LinkPicker {
     }
     pub(super) fn close(&mut self) {
         self.open.set_open(false);
+        self.before_browse = None;
         self.source = None;
         self.checked.clear();
         self.request.retire();
@@ -79,6 +101,9 @@ impl LinkPicker {
         } else {
             self.draw_sources(ui, snapshot);
             self.draw_parameters(ui, snapshot);
+        }
+        if crate::widget_abi::button(ui, "Browse...", [0.; 2]) {
+            self.browse(snapshot, actions);
         }
         ui.separator();
         self.draw_body_actions(ui, snapshot, actions);

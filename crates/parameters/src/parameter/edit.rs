@@ -95,7 +95,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         Ok(())
     }
 
-    fn build_formula_record(
+    pub(super) fn build_formula_record(
         &self,
         name: &str,
         kind: ParameterKind,

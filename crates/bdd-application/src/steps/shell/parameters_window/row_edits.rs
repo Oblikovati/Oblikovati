@@ -42,6 +42,15 @@ fn choose_in_menu(world: &mut BddWorld, row: String, parameter: String) {
     live_controls::click_menu_row(world, &row);
 }
 
+#[when(expr = "the user converts the parameter {string} to the type {string}")]
+fn change_type(world: &mut BddWorld, parameter: String, target: String) {
+    let cell = rows::await_cell(world, &parameter, "Name");
+    let place = live_controls::center(&cell);
+    world.right_click_at(place).expect("open the menu");
+    live_controls::click_menu_row(world, "Change Type");
+    live_controls::click_menu_row(world, &target);
+}
+
 #[when(expr = "the user selects {string} in the parameter filter")]
 fn filter(world: &mut BddWorld, class: String) {
     choose(world, "Filter", &class);

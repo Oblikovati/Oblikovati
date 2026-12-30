@@ -76,6 +76,7 @@ fn group_editors_retire_targets_for_deleted_parameters_and_closed_documents() {
     let mut editor = ParameterGroupEditor::default();
     let snapshot = GuiParameterSnapshot {
         document_name: "Part1".into(),
+        update: Default::default(),
         linked_tables: Vec::new(),
         link_sources: Vec::new(),
         groups: Vec::new(),
@@ -87,6 +88,7 @@ fn group_editors_retire_targets_for_deleted_parameters_and_closed_documents() {
     assert!(editor.target.is_some());
     editor.synchronize(Some(&GuiParameterSnapshot {
         document_name: "Part1".into(),
+        update: Default::default(),
         linked_tables: Vec::new(),
         link_sources: Vec::new(),
         groups: Vec::new(),

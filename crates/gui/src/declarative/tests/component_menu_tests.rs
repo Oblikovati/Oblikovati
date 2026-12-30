@@ -212,6 +212,26 @@ fn the_center_of_gravity_message_keeps_the_frequency_only_with_ok() {
 }
 
 #[test]
+fn the_message_about_an_outdated_component_offers_its_frequency() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    probe.request.commands.sheet_notice = Some(GuiSheetNotice {
+        title: crate::OUTDATED_COMPONENT_TITLE,
+        text: "Plate needs an update.".into(),
+        answer: "OK",
+    });
+    probe.press("Always show this message", GuiPointerButton::Left);
+    probe.press("Suppress for this session", GuiPointerButton::Left);
+    let actions = probe.press("OK", GuiPointerButton::Left);
+    let frequency = GuiShellAction::SetPromptFrequency {
+        prompt: oblikovati_command_core::ApplicationPrompt::OutdatedComponent,
+        frequency: oblikovati_command_core::PromptFrequency::SuppressForSession,
+    };
+    assert!(actions.contains(&frequency), "{actions:?}");
+    assert!(actions.contains(&GuiShellAction::CloseSheetNotice));
+}
+
+#[test]
 fn the_layout_dialog_shows_its_component_and_gives_each_answer() {
     let _lease = crate::test_context::acquire();
     let answers = [

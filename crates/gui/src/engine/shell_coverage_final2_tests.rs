@@ -318,6 +318,7 @@ fn template_chooser_command_window_and_parameters_render() {
         .parameter_editor
         .set_snapshot(Some(GuiParameterSnapshot {
             document_name: "Part1".into(),
+            update: Default::default(),
             document: 1,
             rows: vec![
                 GuiParameterRow {
