@@ -5,13 +5,14 @@ use super::{common::open_fixture, entity_pick::click_item};
 use crate::{
     steps::{
         camera_view::{ScreenCamera, Space},
+        shell::live_controls::eventually,
         sketch3d::shared_live::{edit_sketch3d_by_index, list_sketches3d, sketch3d_entities},
     },
     world::BddWorld,
 };
 use oblikovati_api::{
     types::Point,
-    wire::{SetCameraArgs, Sketch3DInfo},
+    wire::{SetCameraArgs, Sketch3DEntityInfo, Sketch3DInfo},
 };
 
 const PART: &str = "features/application/viewport-entity-selection/spatial-line-and-point.opd";
@@ -59,11 +60,29 @@ pub(super) fn click_end(world: &mut BddWorld, name: &str) {
     click_item(world, place);
 }
 
-/// Click between the middle and the end of the line.
+/// Click between the middle and the end of the line. The line is then the only selected item: a
+/// click that takes one of its ends is not sufficient.
 pub(super) fn click_span(world: &mut BddWorld, name: &str) {
-    let ends = first_item(world, name);
+    let line = line_of(world, name);
+    let ends = places(&line);
     let place = pixel_of(world, middle(&[middle(&ends), ends[ends.len() - 1]]));
     click_item(world, place);
+    eventually("selection of the line", || {
+        let reply = world.client()?.model().selection();
+        let refs = reply.map_err(|cause| format!("model.selection: {cause}"))?;
+        let refs = refs.refs.unwrap_or_default();
+        let end = format!("/{}", line.id);
+        let is_line = refs.len() == 1 && refs[0].contains("entity") && refs[0].ends_with(&end);
+        let message = || format!("expected the entity {} only, got {refs:?}", line.id);
+        is_line.then_some(()).ok_or_else(message)
+    });
+}
+
+/// The wire gives the ends of a line as points before the line.
+fn line_of(world: &BddWorld, name: &str) -> Sketch3DEntityInfo {
+    let items = sketch3d_entities(world, sketch_named(world, name).index);
+    let line = items.into_iter().find(|it| it.kind == "line");
+    line.unwrap_or_else(|| panic!("{name}: expected a line, got none"))
 }
 
 fn sketch_named(world: &BddWorld, name: &str) -> Sketch3DInfo {
@@ -78,11 +97,15 @@ fn first_item(world: &BddWorld, name: &str) -> Vec<Space> {
     let items = sketch3d_entities(world, sketch_named(world, name).index);
     let item = items.into_iter().next();
     let item = item.unwrap_or_else(|| panic!("{name}: expected one item, got none"));
-    let points = item.points.unwrap_or_default().into_iter().flatten();
+    places(&item)
+}
+
+fn places(item: &Sketch3DEntityInfo) -> Vec<Space> {
+    let points = item.points.iter().flatten().flatten();
     let points: Vec<Space> = points
-        .map(|it| Space::try_from(it).expect("three numbers"))
+        .map(|it| Space::try_from(it.clone()).expect("three numbers"))
         .collect();
-    assert!(!points.is_empty(), "{name}: expected an item with points");
+    assert!(!points.is_empty(), "{}: expected its points", item.kind);
     points
 }
 
