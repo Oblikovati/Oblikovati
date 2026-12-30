@@ -67,9 +67,12 @@ fn create_part_via_native_new_ui(world: &mut BddWorld) -> u64 {
     world
         .key_combo(&[KEYSYM_CONTROL_L], u32::from(b'n'))
         .unwrap_or_else(|e| panic!("press Ctrl+N: {e}"));
+    // Ctrl+N opens the window for a new document, which offers the templates (#4429).
+    click_required_widget(world, "Standard metric part");
+    click_required_widget(world, "Create");
     poll_active_doc_id(world, 40).unwrap_or_else(|| {
         let shown = visible_names(world);
-        panic!("Ctrl+N must create an active part document; the window shows {shown:?}")
+        panic!("Create must make an active part document; the window shows {shown:?}")
     })
 }
 
