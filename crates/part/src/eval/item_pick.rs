@@ -22,6 +22,7 @@ use crate::{
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::{DomainError, ReferenceEnvelope};
 use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchKernelService};
+use std::cell::OnceCell;
 
 /// The kind number of a vertex in a reference key.
 const VERTEX_KEY: u32 = 3;
@@ -38,6 +39,7 @@ pub(super) struct Sight<'a> {
     pub(super) line: [[f64; 3]; 2],
     pub(super) spans: &'a [VisibleSpan],
     aperture: [f64; 2],
+    snapshot: OnceCell<PartEvalSnapshot>,
 }
 
 impl<'a> Sight<'a> {
@@ -52,7 +54,19 @@ impl<'a> Sight<'a> {
             line,
             spans,
             aperture,
+            snapshot: OnceCell::new(),
         }
+    }
+
+    /// A copy of all sketches. The first caller makes it, because most kinds do not use it and
+    /// each movement of the cursor is a pick (#4432).
+    fn snapshot(&self) -> &PartEvalSnapshot {
+        self.snapshot.get_or_init(|| self.part.to_eval_snapshot())
+    }
+
+    #[cfg(test)]
+    pub(super) fn has_snapshot(&self) -> bool {
+        self.snapshot.get().is_some()
     }
 
     /// The distance of a visible point from the line, when a click there selects the point.
@@ -116,34 +130,39 @@ impl EvaluatedPart {
         spans: &[([f64; 2], bool)],
         aperture: [f64; 2],
     ) -> Result<Option<String>, DomainError> {
-        let sight = Sight::new(part, line, spans, aperture);
-        let snapshot = part.to_eval_snapshot();
+        self.item_in_sight(&Sight::new(part, line, spans, aperture), kind)
+    }
+
+    pub(super) fn item_in_sight(
+        &self,
+        sight: &Sight<'_>,
+        kind: SelectorKind,
+    ) -> Result<Option<String>, DomainError> {
         match kind {
-            SelectorKind::Face => self.face_item(&sight),
-            SelectorKind::WorkPlane => self.plane_item(&sight),
-            SelectorKind::Body => self.body_item(&sight),
-            SelectorKind::AnyEntity => self.any_item(&snapshot, &sight),
-            SelectorKind::Boundary => self.boundary_item(&snapshot, &sight),
-            SelectorKind::Edge => Ok(self.edge_hit(&sight)?.map(|(edge, _)| edge)),
-            _ => self.pick_secondary_item(&snapshot, &sight, kind),
+            SelectorKind::Face => self.face_item(sight),
+            SelectorKind::WorkPlane => self.plane_item(sight),
+            SelectorKind::Body => self.body_item(sight),
+            SelectorKind::AnyEntity => self.any_item(sight),
+            SelectorKind::Boundary => self.boundary_item(sight),
+            SelectorKind::Edge => Ok(self.edge_hit(sight)?.map(|(edge, _)| edge)),
+            _ => self.pick_secondary_item(sight, kind),
         }
     }
 
     fn pick_secondary_item(
         &self,
-        snapshot: &PartEvalSnapshot,
         sight: &Sight<'_>,
         kind: SelectorKind,
     ) -> Result<Option<String>, DomainError> {
         match kind {
             // Only the panel knows the occurrences of a pattern that is not accepted.
             SelectorKind::Occurrence => Err(eval_err("pick_item occurrence", "a pattern panel")),
-            SelectorKind::Vertex => self.point_item(snapshot, sight),
-            SelectorKind::Profile => self.profile_item(snapshot, sight),
-            SelectorKind::SketchEntity => Ok(self.curve_item(snapshot, sight, false)),
+            SelectorKind::Vertex => self.point_item(sight),
+            SelectorKind::Profile => self.profile_item(sight),
+            SelectorKind::SketchEntity => Ok(self.curve_item(sight, false)),
             SelectorKind::Axis => {
                 let axis = self.axis_item(sight);
-                Ok(axis.or_else(|| self.curve_item(snapshot, sight, true)))
+                Ok(axis.or_else(|| self.curve_item(sight, true)))
             }
             _ => Ok(None),
         }
@@ -171,12 +190,8 @@ impl EvaluatedPart {
     }
 
     /// The smallest item under the cursor: a sketch curve, then an edge, then a face.
-    fn any_item(
-        &self,
-        snapshot: &PartEvalSnapshot,
-        sight: &Sight<'_>,
-    ) -> Result<Option<String>, DomainError> {
-        if let Some(curve) = self.curve_item(snapshot, sight, false) {
+    fn any_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
+        if let Some(curve) = self.curve_item(sight, false) {
             return Ok(Some(curve));
         }
         match self.edge_hit(sight)? {
@@ -186,12 +201,8 @@ impl EvaluatedPart {
     }
 
     /// The smallest boundary under the cursor: a point, then a plane, then a curved face.
-    fn boundary_item(
-        &self,
-        snapshot: &PartEvalSnapshot,
-        sight: &Sight<'_>,
-    ) -> Result<Option<String>, DomainError> {
-        if let Some(point) = self.point_item(snapshot, sight)? {
+    fn boundary_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
+        if let Some(point) = self.point_item(sight)? {
             return Ok(Some(point));
         }
         match self.plane_item(sight)? {
@@ -288,26 +299,18 @@ impl EvaluatedPart {
     }
 
     /// A work point, or the coordinates of a vertex of a body or of a point of a visible sketch.
-    fn point_item(
-        &self,
-        snapshot: &PartEvalSnapshot,
-        sight: &Sight<'_>,
-    ) -> Result<Option<String>, DomainError> {
+    fn point_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
         if let Some(point) = self.work_point_item(sight) {
             return Ok(Some(point));
         }
-        let points = self.candidate_pick_points(snapshot, sight)?;
+        let points = self.candidate_pick_points(sight)?;
         let nearest = self.nearest_seen_point(sight, points)?;
         Ok(nearest.map(crate::features::panel_input::point_text))
     }
 
-    fn candidate_pick_points(
-        &self,
-        snapshot: &PartEvalSnapshot,
-        sight: &Sight<'_>,
-    ) -> Result<Vec<[f64; 3]>, DomainError> {
+    fn candidate_pick_points(&self, sight: &Sight<'_>) -> Result<Vec<[f64; 3]>, DomainError> {
         let mut points = self.vertices(sight.part)?;
-        for sketch in self.seen_sketches(snapshot, sight) {
+        for sketch in self.seen_sketches(sight) {
             let radius = sight.radius(sketch.reach);
             let near =
                 SketchKernelService::pick_nearest_of(sketch.geometry, sketch.at, radius, false);
@@ -390,44 +393,29 @@ impl EvaluatedPart {
     }
 
     /// The closed profile or the text under the cursor of the sketch that is nearest to the eye.
-    fn profile_item(
-        &self,
-        snapshot: &PartEvalSnapshot,
-        sight: &Sight<'_>,
-    ) -> Result<Option<String>, DomainError> {
+    fn profile_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
         let datums = self.evaluation().datum_evaluation();
-        for sketch in self.seen_sketches(snapshot, sight) {
-            if let Some(hit) = profile_or_text_hit(snapshot, &datums, sight, &sketch)? {
+        for sketch in self.seen_sketches(sight) {
+            if let Some(hit) = profile_or_text_hit(&datums, sight, &sketch)? {
                 return Ok(Some(hit));
             }
         }
         Ok(None)
     }
 
-    fn curve_item(
-        &self,
-        snapshot: &PartEvalSnapshot,
-        sight: &Sight<'_>,
-        lines_only: bool,
-    ) -> Option<String> {
-        self.seen_sketches(snapshot, sight)
-            .into_iter()
-            .find_map(|sketch| {
-                let radius = sight.radius(sketch.reach);
-                let (geometry, at) = (sketch.geometry, sketch.at);
-                let found = SketchKernelService::pick_nearest_of(geometry, at, radius, true)?;
-                let usable = !lines_only || geometry.line(found.entity).is_ok();
-                usable.then(|| format!("sketch:{}/entity/{}", sketch.id.0, found.entity.0))
-            })
+    fn curve_item(&self, sight: &Sight<'_>, lines_only: bool) -> Option<String> {
+        self.seen_sketches(sight).into_iter().find_map(|sketch| {
+            let radius = sight.radius(sketch.reach);
+            let (geometry, at) = (sketch.geometry, sketch.at);
+            let found = SketchKernelService::pick_nearest_of(geometry, at, radius, true)?;
+            let usable = !lines_only || geometry.line(found.entity).is_ok();
+            usable.then(|| format!("sketch:{}/entity/{}", sketch.id.0, found.entity.0))
+        })
     }
 
     /// The visible planar sketches that the view line meets, the nearest first.
-    fn seen_sketches<'a>(
-        &self,
-        snapshot: &'a PartEvalSnapshot,
-        sight: &Sight<'_>,
-    ) -> Vec<SeenSketch<'a>> {
-        let datums = self.evaluation().datum_evaluation();
+    fn seen_sketches<'a>(&self, sight: &'a Sight<'_>) -> Vec<SeenSketch<'a>> {
+        let (snapshot, datums) = (sight.snapshot(), self.evaluation().datum_evaluation());
         let mut seen: Vec<_> = snapshot
             .sketches
             .sketches()
@@ -440,11 +428,11 @@ impl EvaluatedPart {
 }
 
 fn profile_or_text_hit(
-    snapshot: &PartEvalSnapshot,
     datums: &crate::feature::work_geometry::WorkGeometryEvaluation,
     sight: &Sight<'_>,
     sketch: &SeenSketch<'_>,
 ) -> Result<Option<String>, DomainError> {
+    let snapshot = sight.snapshot();
     let Ok(solved) = snapshot.require_converged_resolved_sketch_with_datums(sketch.id, datums)
     else {
         return Ok(None);
