@@ -11,6 +11,7 @@ pub(crate) mod accessible_widget;
 mod action_rules;
 pub(crate) mod addin_menu;
 mod addin_panels;
+mod alias_notice;
 mod assembly_feature_specs;
 mod assembly_panel_specs;
 pub mod assembly_panels;

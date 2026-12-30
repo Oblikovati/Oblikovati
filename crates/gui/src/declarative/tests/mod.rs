@@ -2,6 +2,7 @@
 //! Focused unit tests for declarative `oblikovati-command-core` GUI modules.
 
 mod action_rules;
+mod alias_notice_tests;
 mod appearance_windows_tests;
 mod assembly_panels_tests;
 mod assembly_simplify_tests;
