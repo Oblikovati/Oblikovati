@@ -121,8 +121,18 @@ impl PanelInput<'_> {
     }
 }
 
+/// The start of a place that stays where it is. A click on a vertex gives only its coordinates,
+/// thus a stored place at a vertex needs a different text (#4432).
+const FIXED_PLACE: &str = "fixed:";
+
+/// The text of a stored place; example: `fixed_point_text([1.0, 0.0, 2.5])` is `fixed:1,0,2.5`.
+pub(crate) fn fixed_point_text(point: [f64; 3]) -> String {
+    format!("{FIXED_PLACE}{}", point_text(point))
+}
+
 /// The point of a text such as `1,0,2.5`, in centimeters.
 pub(crate) fn point_of_text(text: &str) -> Option<[f64; 3]> {
+    let text = text.strip_prefix(FIXED_PLACE).unwrap_or(text);
     let numbers = text.split(',').map(|text| text.trim().parse::<f64>().ok());
     let point = <[f64; 3]>::try_from(numbers.collect::<Option<Vec<_>>>()?).ok()?;
     point.iter().all(|value| value.is_finite()).then_some(point)

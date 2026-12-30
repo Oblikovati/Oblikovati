@@ -6,8 +6,9 @@ use super::{
     test_modify_fixture::{add_lines, block},
 };
 use crate::feature::{
-    part::PartFeatureDefinition, sketch_driven_pattern::SketchDrivenPatternBasePoint,
-    ucs::UcsDefinition,
+    part::PartFeatureDefinition,
+    sketch_driven_pattern::SketchDrivenPatternBasePoint,
+    ucs::{UcsDefinition, UcsPoint},
 };
 use oblikovati_api::wire::METHOD_WORK_FEATURES_SET_VISIBLE;
 use oblikovati_command_core::{PanelValue, SelectorKind};
@@ -371,4 +372,20 @@ fn a_ucs_follows_the_vertices_and_the_work_point_that_define_it() {
     let place = json!({ "args": { "origin": [4.0, 0.0, 0.0] } });
     part.edit_last(place).unwrap();
     assert_eq!(frame(&mut part).origin, [4.0, 0.0, 0.0]);
+}
+
+/// The panel changed a number of the API into a link when a vertex was at the same place.
+#[test]
+fn a_ucs_of_numbers_on_a_vertex_stays_a_ucs_of_numbers_in_the_panel() {
+    let mut part = fixture();
+    part.add_box();
+    part.add("ucs", json!({ "origin": [2.0, 1.0, 2.0] }));
+    part.assert_panel_shows_all_inputs();
+    let id = part.doc.features().features()[1].id();
+    let values = [("x_point".to_owned(), selected(["1,1,2"]))].into();
+    PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &values).unwrap();
+    let points = ucs(&part).points().expect("a link to the vertex").clone();
+    assert_eq!(points.origin, Some(UcsPoint::At([2.0, 1.0, 2.0])));
+    assert!(matches!(points.on_x, Some(UcsPoint::On(_))), "{points:?}");
+    part.assert_panel_shows_all_inputs();
 }

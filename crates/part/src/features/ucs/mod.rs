@@ -8,7 +8,9 @@ use crate::{
         arg_edit::edit_with_args,
         datum_refs::vertex_text,
         field::picks,
-        panel_input::{PanelInput, PanelRequest, VertexOrPoint, point_text},
+        panel_input::{
+            PanelInput, PanelRequest, VertexOrPoint, fixed_point_text, point_of_text, point_text,
+        },
         spec::{FEATURE_WIRE, PartSliceMeta, open_section, prelude::*},
     },
 };
@@ -89,7 +91,9 @@ fn reference(input: &mut PanelInput<'_>, id: &'static str) -> Result<Option<Stri
     let Some(item) = input.optional_pick(id)? else {
         return Ok(None);
     };
-    if ModelItem::of(&item).datum_kind() == Some(WorkFeatureKind::Point) {
+    let is_point = ModelItem::of(&item).datum_kind() == Some(WorkFeatureKind::Point);
+    let is_stored = point_of_text(&item).is_some_and(|at| item == fixed_point_text(at));
+    if is_point || is_stored {
         return Ok(Some(item));
     }
     let place = input.vertex_or_point(id)?;
@@ -116,7 +120,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelVa
 
 fn shown_points(points: &UcsPoints) -> InitialPanelValues {
     let text = |point: &UcsPoint| match point {
-        UcsPoint::At(at) => point_text(*at),
+        UcsPoint::At(at) => fixed_point_text(*at),
         UcsPoint::On(reference) => vertex_text(reference),
     };
     let shown = |point: &Option<UcsPoint>| sel_val(point.iter().map(text).collect());
@@ -131,7 +135,7 @@ fn shown_points(points: &UcsPoints) -> InitialPanelValues {
 fn shown_point(ucs: &UcsDefinition, step: [f64; 3]) -> PanelValue {
     let origin = ucs.origin();
     let at = std::array::from_fn(|i| origin[i] + step[i]);
-    sel_val(vec![point_text(at)])
+    sel_val(vec![fixed_point_text(at)])
 }
 
 const NUMBER_AND_POINT: [(&str, &str); 3] = [
