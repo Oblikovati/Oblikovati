@@ -13,6 +13,7 @@ mod dimension_edit_tests;
 mod dimension_measure;
 mod dimension_operands;
 mod doctor;
+mod fillet_memory;
 mod line_inference;
 mod pick_check;
 mod placed_lines;

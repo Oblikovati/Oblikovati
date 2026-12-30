@@ -269,6 +269,7 @@ fn changed_copy(
         parameters,
         ids: &mut ids,
         inference: None,
+        fillet_anchor: None,
     };
     let changed = edit_sketch(recipe, &mut context)?.entities;
     Ok((copy, changed))

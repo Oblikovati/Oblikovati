@@ -9,6 +9,7 @@ use crate::{
     open_document::OpenDocument,
     types::WorkspaceError,
     workspace_sketch_choice::RefusedDimension,
+    workspace_sketch_fillet::note_fillet,
     workspace_sketch_reports::{region_report, report_problems, target_sketch},
     workspace_state::WorkspaceState,
 };
@@ -170,16 +171,16 @@ pub(crate) fn place(
     let session = tool_session(state, document)?;
     let keeps_sizes = state.shell.sketch_options.create_dimensions_on_value_input;
     let (made, _) = state.edit_part(document, tool.undo_step_name(), |part| {
-        let (entities, sizes) = match tool.turned_dimension_policy(values) {
+        let (made, sizes) = match tool.turned_dimension_policy(values) {
             Some(policy) => turn(part, sketch, (tool, values, &session), &policy)?,
             None => draw(part, sketch, tool, values, &session)?,
         };
         for size in sizes.iter().filter(|_| keeps_sizes) {
             part.add_tool_sketch_dimension(sketch, size, over_constrained)?;
         }
-        Ok(entities)
+        Ok(made)
     })?;
-    Ok(made)
+    note_fillet(state, (document, sketch), (&tool, values), made)
 }
 
 /// Let the contract method of the tool do its work; returns what the user sees.

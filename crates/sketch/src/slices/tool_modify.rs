@@ -3,7 +3,7 @@
 
 use super::{
     SketchToolKind,
-    tool_fields::record_fillet_commit,
+    fillet_memory::{FilletAnchor, equal_fillet},
     tool_recipe::{SketchToolRecipe, ToolEntity, ToolPoint},
 };
 use crate::{
@@ -35,6 +35,7 @@ pub(super) struct SketchModification<'a> {
     pub points: Vec<ToolPoint>,
     pub entities: Vec<ToolEntity>,
     pub sheet: &'a ParameterSheet,
+    pub fillet_anchor: Option<FilletAnchor>,
     pub sketch: &'a mut Sketch2D,
     pub ids: &'a mut RecipeIdAllocator,
 }
@@ -199,7 +200,7 @@ impl SketchModification<'_> {
         let Some(&arc) = made.first() else {
             return Ok(());
         };
-        let Some(prev) = record_fillet_commit(arc, r, |id| self.sketch.arc(id).is_ok()) else {
+        let Some(prev) = equal_fillet(self.fillet_anchor, self.sketch, (arc, r)) else {
             return Ok(());
         };
         let cid = SketchConstraintId(self.ids.allocate()?);

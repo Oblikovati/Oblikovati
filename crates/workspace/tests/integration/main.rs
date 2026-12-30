@@ -101,6 +101,7 @@ mod sketch_corners_host;
 mod sketch_curve_picks;
 mod sketch_driven_dimensions;
 mod sketch_entity_contract_host;
+mod sketch_fillet_memory;
 mod sketch_frame_host;
 mod sketch_kept_sizes_host;
 mod sketch_line_inference;
