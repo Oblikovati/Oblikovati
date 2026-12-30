@@ -108,6 +108,7 @@ mod sketch_rotate_tests;
 pub(super) mod sketch_tool_input_tests;
 mod sketch_transform_tests;
 mod sketch_typed_size_tests;
+mod sketch_window_tests;
 mod slow_frame_click_tests;
 mod spatial_delete_tests;
 mod spatial_mark_tests;

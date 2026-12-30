@@ -195,7 +195,7 @@ pub(super) fn triangle(min: [f32; 2], max: [f32; 2], towards: [f64; 2]) -> [[f32
 }
 
 /// The dashes along a line; the pattern continues around its corners.
-pub(super) fn dashes(points: &[[f32; 2]], [dash, space]: [f32; 2]) -> Vec<[[f32; 2]; 2]> {
+pub(crate) fn dashes(points: &[[f32; 2]], [dash, space]: [f32; 2]) -> Vec<[[f32; 2]; 2]> {
     let period = dash + space;
     let mut drawn = Vec::new();
     let mut phase = 0.;

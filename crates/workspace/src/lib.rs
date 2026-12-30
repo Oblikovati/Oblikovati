@@ -119,6 +119,7 @@ mod workspace_sketch_spline;
 mod workspace_sketch_spline_part;
 mod workspace_sketch_steps;
 mod workspace_sketch_tool_state;
+mod workspace_sketch_window;
 mod workspace_state;
 mod workspace_templates;
 mod workspace_tool_commit;

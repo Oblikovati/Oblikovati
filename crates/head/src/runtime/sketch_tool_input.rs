@@ -42,6 +42,8 @@ pub(super) struct SketchToolInput {
     pub(super) corner_press: Option<[i32; 2]>,
     /// The press that selected an entity while no tool was active.
     pub(super) entity_press: Option<[i32; 2]>,
+    /// The press on a free place that can become a selection window.
+    pub(super) window_press: Option<super::sketch_window::WindowPress>,
     /// The entities of the last relation that the document refused. The notice of the refusal is
     /// about them, thus they keep the selection color while it is open (parallel-08).
     pub(super) refused: Vec<u64>,

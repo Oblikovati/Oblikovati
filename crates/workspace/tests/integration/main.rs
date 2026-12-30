@@ -127,6 +127,7 @@ mod sketch_tools_in_command_window;
 mod sketch_typed_sizes;
 mod sketch_typed_steps;
 mod sketch_units_host;
+mod sketch_window_4429;
 mod spline_polygon_4430;
 mod stl_import_host;
 mod subassembly_rows_and_mirrors;

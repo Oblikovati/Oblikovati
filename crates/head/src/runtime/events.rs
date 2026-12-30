@@ -91,6 +91,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some((ViewportButton::Left, position)) => {
                 self.release_sketch_label(position);
                 self.release_sketch_entity(position);
+                self.release_sketch_window(position);
                 self.release_last_corner(position);
             }
             Some((ViewportButton::Right, position)) => {

@@ -68,6 +68,7 @@ mod sketch;
 pub use sketch::{
     constraint_glyphs::{GuiConstraintGlyph, GuiSketchMark},
     dimension_edit::{GuiDimensionEdit, GuiDimensionValue, GuiDimensionValueRequest},
+    selection_window::GuiSelectionWindow,
 };
 mod sketch_flyouts;
 mod sketch_formats;

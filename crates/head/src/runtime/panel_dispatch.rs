@@ -3,7 +3,7 @@
 
 use super::{
     DesktopRuntime, shell_actions::spatial_delete::DELETE_IN_SPATIAL_SKETCH,
-    sketch_transform_session::PASTE,
+    sketch_transform_session::PASTE, sketch_window::SELECT_ALL,
 };
 use oblikovati_command_core::{ModelItem, SelectorKind, ToolLaunchMode};
 use oblikovati_foundation::DocumentKind;
@@ -28,6 +28,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match command_id {
             SKETCH_MOVE => self.begin_sketch_move(),
             PASTE => self.paste_sketch_geometry()?,
+            SELECT_ALL => self.select_all_in_sketch()?,
             _ => return Ok(false),
         }
         Ok(true)
