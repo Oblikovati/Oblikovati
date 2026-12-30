@@ -32,16 +32,26 @@ pub(super) fn sketch_loop(
         return Err(input.refuse(field, "curves of one sketch"));
     }
     let curves = loop_curves(input, sketch, &picks, chained)?;
+    loop_arguments(input, field, sketch, &curves).map(Some)
+}
+
+/// One profile that the curves close, or the two curves of an open patch.
+fn loop_arguments(
+    input: &PanelInput<'_>,
+    field: &'static str,
+    sketch: PickedSketch,
+    curves: &BTreeSet<u64>,
+) -> Result<Value, DomainError> {
     let mut args = json!({ "sketchIndex": sketch.index, "profileIndex": 0 });
-    if let Some(profile) = profile_with(input.doc, sketch.id, &curves, false) {
+    if let Some(profile) = profile_with(input.doc, sketch.id, curves, false) {
         args["profileIndex"] = json!(profile);
-    } else if two_curves_meet(input.doc, sketch.id, &curves) {
+    } else if two_curves_meet(input.doc, sketch.id, curves) {
         let item = |curve: &u64| format!("sketch:{}/entity/{curve}", sketch.id.0);
         args["edgeLoopRefs"] = curves.iter().map(item).collect();
     } else {
         return Err(input.refuse(field, not_a_loop(curves.len())));
     }
-    Ok(Some(args))
+    Ok(args)
 }
 
 /// Two curves with one common end hold a patch that is open at its third side.

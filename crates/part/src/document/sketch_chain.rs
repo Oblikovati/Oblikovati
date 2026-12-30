@@ -3,7 +3,8 @@
 
 use super::{PartDocument, validation_err};
 use crate::{
-    feature::surfacing_feature::sketch2d_curves, tolerances::SPATIAL_CLOSURE_TOL_CM, vec3,
+    feature::surfacing_feature::sketch2d_curves, surfacing::NurbsCurve3D,
+    tolerances::SPATIAL_CLOSURE_TOL_CM, vec3,
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_sketch::{
@@ -68,14 +69,8 @@ fn is_chord(sketch: &Sketch2D, curve: SketchEntityId) -> Option<bool> {
     let curves = sketch2d_curves(sketch, SketchPlane::xy()).ok()?;
     let (_, chord) = curves.iter().find(|(id, _)| *id == curve)?;
     let (from, to) = chord.domain();
-    let near = |a: [f64; 3], b: [f64; 3]| vec3::dist(a, b) <= SPATIAL_CLOSURE_TOL_CM;
-    let meets = |end: [f64; 3]| {
-        let others = curves.iter().filter(|(id, _)| *id != curve);
-        let ends = others.map(|(_, other)| (other.domain(), other));
-        let there =
-            ends.filter(|((a, b), other)| [*a, *b].iter().any(|t| near(other.eval(*t), end)));
-        there.count() >= 2
-    };
+    let others = || curves.iter().filter(|(id, _)| *id != curve);
+    let meets = |end: [f64; 3]| others().filter(|(_, other)| ends_at(other, end)).count() >= 2;
     if ![from, to].iter().all(|t| meets(chord.eval(*t))) {
         return Some(false);
     }
@@ -86,6 +81,12 @@ fn is_chord(sketch: &Sketch2D, curve: SketchEntityId) -> Option<bool> {
     Some(area.is_some())
 }
 
+fn ends_at(curve: &NurbsCurve3D, place: [f64; 3]) -> bool {
+    let (from, to) = curve.domain();
+    let near = |t: f64| vec3::dist(curve.eval(t), place) <= SPATIAL_CLOSURE_TOL_CM;
+    near(from) || near(to)
+}
+
 fn sketch_curve(item: &str) -> Option<(DocumentSketchId, SketchEntityId)> {
     let (sketch, curve) = item.strip_prefix("sketch:")?.split_once("/entity/")?;
     let (sketch, curve) = (sketch.parse().ok()?, curve.parse().ok()?);
@@ -93,20 +94,5 @@ fn sketch_curve(item: &str) -> Option<(DocumentSketchId, SketchEntityId)> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_curve_of_a_sketch_has_a_sketch_and_a_number() {
-        let curve = (DocumentSketchId(2), SketchEntityId(5));
-        assert_eq!(sketch_curve("sketch:2/entity/5"), Some(curve));
-        for other in [
-            "sketch:2",
-            "sketch:2/profile/0",
-            "face:0a",
-            "sketch:x/entity/5",
-        ] {
-            assert!(sketch_curve(other).is_none(), "{other}");
-        }
-    }
-}
+#[path = "sketch_chain_tests.rs"]
+mod tests;

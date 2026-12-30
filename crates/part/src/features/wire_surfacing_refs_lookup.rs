@@ -201,26 +201,30 @@ fn sketch_entity_curve(
     entity: u64,
     label: &str,
 ) -> Result<ResolvedCurveInput, DomainError> {
-    let placed = doc.sketches().get(id).map_err(|e| wire_err(label, e))?;
-    let curves = sketch2d_curves(placed.geometry(), SketchPlane::xy());
-    let curves = curves.map_err(|e| wire_err(label, e))?;
-    let number = curves.iter().position(|(curve, _)| curve.0 == entity);
-    let number = number.ok_or_else(|| {
-        wire_err(
-            label,
-            format!("a curve of sketch {}, got entity {entity}", id.0),
-        )
-    })?;
-    let geom_ref = SurfacingGeometryRef::SketchCurve {
-        sketch: placed.name().to_owned(),
-        sketch_id: Some(id),
-        entity_index: Some(number),
-        reference_key: Some(format!("entity/{entity}")),
-    };
+    let geom_ref = sketch_entity_ref(doc, id, entity, label)?;
     let curve = resolve_curve_ref(&doc.to_eval_snapshot(), &geom_ref);
     Ok(ResolvedCurveInput {
         curve: curve.map_err(|e| wire_err(label, e))?,
         geom_ref: Some(geom_ref),
+    })
+}
+
+fn sketch_entity_ref(
+    doc: &PartDocument,
+    id: crate::document_sketch::DocumentSketchId,
+    entity: u64,
+    label: &str,
+) -> Result<SurfacingGeometryRef, DomainError> {
+    let placed = doc.sketches().get(id).map_err(|e| wire_err(label, e))?;
+    let curves = sketch2d_curves(placed.geometry(), SketchPlane::xy());
+    let curves = curves.map_err(|e| wire_err(label, e))?;
+    let number = curves.iter().position(|(curve, _)| curve.0 == entity);
+    let expected = || format!("a curve of sketch {}, got entity {entity}", id.0);
+    Ok(SurfacingGeometryRef::SketchCurve {
+        sketch: placed.name().to_owned(),
+        sketch_id: Some(id),
+        entity_index: Some(number.ok_or_else(|| wire_err(label, expected()))?),
+        reference_key: Some(format!("entity/{entity}")),
     })
 }
 

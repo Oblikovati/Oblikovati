@@ -106,9 +106,17 @@ fn draw_parameter_popup(
         events.push(PropertyPanelEvent::OpenParameters);
     }
     draw_tool_row(ui, id, QuantityTool::Tolerance, events);
-    let Some(_list) = ui.sub_menu("List Parameters") else {
-        return;
-    };
+    if let Some(_list) = ui.sub_menu("List Parameters") {
+        draw_fitting_parameters(ui, (id, label, dimension), parameters, events);
+    }
+}
+
+fn draw_fitting_parameters(
+    ui: &Ui,
+    (id, label, dimension): (&str, &str, Dimension),
+    parameters: &[(String, Dimension, String)],
+    events: &mut Vec<PropertyPanelEvent>,
+) {
     let fitting: Vec<_> = parameters.iter().filter(|p| p.1 == dimension).collect();
     if fitting.is_empty() {
         ui.muted_text(format!("No parameter for {label}: expected {dimension:?}"));
