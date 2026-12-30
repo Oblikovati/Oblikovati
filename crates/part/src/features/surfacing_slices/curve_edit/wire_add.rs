@@ -24,9 +24,9 @@ use serde_json::Value;
 pub(crate) const EDIT_CURVE_ARGS: ArgTable = ArgTable {
     integer: &["degree", "spans", "iterations"],
     number: &["smoothing"],
-    text: &["surface", "plane", "distance", "radius"],
+    text: &["surface", "plane", "distance"],
     boolean: &["lockEnds"],
-    object: &["curve", "second"],
+    object: &["curve"],
     choice: &[(
         "operation",
         &[
@@ -35,7 +35,6 @@ pub(crate) const EDIT_CURVE_ARGS: ArgTable = ArgTable {
             TOOLS[2].name,
             TOOLS[3].name,
             TOOLS[4].name,
-            TOOLS[5].name,
         ],
     )],
     ..NO_ARGS
@@ -48,11 +47,7 @@ fn resolve_curve_refs(
     tool: &CurveTool,
 ) -> Result<(crate::surfacing::NurbsCurve3D, SurfacingInputRefs), DomainError> {
     let mut refs = place_references(doc, eval, source, tool)?;
-    let others: &[&str] = match tool.args.contains(&"second") {
-        true => &["second"],
-        false => &[],
-    };
-    let (curve, followed) = followed_curves(doc, eval, source, ("curve", others))?;
+    let (curve, followed) = followed_curves(doc, eval, source, ("curve", &[]))?;
     refs.sketch_curve_refs = followed.sketch_curve_refs;
     Ok((curve, refs))
 }
@@ -112,17 +107,6 @@ fn offset_recipe(doc: &PartDocument, source: SourceArgs<'_>) -> Result<Recipe, D
     ))
 }
 
-fn fillet_recipe(doc: &PartDocument, source: SourceArgs<'_>) -> Result<Recipe, DomainError> {
-    let radius = source.length(doc, "radius")?;
-    Ok((
-        SurfacingCurveKind::CurveFillet,
-        Some(CurveEditRecipe::Fillet {
-            radius,
-            trim: false,
-        }),
-    ))
-}
-
 fn recipe(
     doc: &PartDocument,
     source: SourceArgs<'_>,
@@ -135,7 +119,6 @@ fn recipe(
         "rebuild" => (Kind::RebuildCurve, Some(rebuild(source)?)),
         "fair" => (Kind::FairCurve, Some(fair(source)?)),
         "offset" => return offset_recipe(doc, source),
-        "fillet" => return fillet_recipe(doc, source),
         _ => (Kind::ProjectedCurve, Some(project)),
     })
 }

@@ -3,10 +3,8 @@
 //! close and a reopen of the document (#4405).
 
 use super::super::{
-    domain_checks::{create_live_curve_fillet, save_close_and_reopen_active_part},
-    edit_panel,
-    ops::fillet::add_live_surface_fillet,
-    shared::list_model_features,
+    domain_checks::save_close_and_reopen_active_part, edit_panel,
+    ops::fillet::add_live_surface_fillet, shared::list_model_features,
 };
 use super::saved_flanges::{FLANGE, add_draft_flange};
 use crate::{steps::expect, world::BddWorld};
@@ -57,24 +55,11 @@ fn given_flipped_bridge_fillet(world: &mut BddWorld) {
     );
 }
 
-#[given("an accepted curve fillet whose Fillet Plane is given by the direction Z")]
-fn given_curve_fillet_in_xy(world: &mut BddWorld) {
-    create_live_curve_fillet(
-        world,
-        "PlaneLineA",
-        [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0]],
-        "PlaneLineB",
-        [[0.0, 0.0, 0.0], [0.0, 5.0, 0.0]],
-        "5 mm",
-        "CurveFilletZ",
-    );
-}
-
 /// Open the panel of the newest feature from its row in the Model Browser.
 ///
 /// # Example
 /// `edit_last_feature(world);`
-pub(super) fn edit_last_feature(world: &mut BddWorld) {
+pub(in crate::steps::advanced_surfacing) fn edit_last_feature(world: &mut BddWorld) {
     let features = list_model_features(world);
     let last = features.last().expect("a feature to edit");
     edit_panel::open(world, &last.name.clone());

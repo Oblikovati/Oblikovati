@@ -3,9 +3,17 @@
 //! chosen type stays out of the panel (#4432).
 
 use super::{
-    body_name, chamfer, decal, emboss, extrude, field::NEW_SOLID, hole, list_field::has_steps,
-    loft, mirror, pattern_fields::BY_POINT, revolve, simplify, source_files::derive_panel,
-    spec::InitialPanelValues, surfacing_slices::planarize, sweep, thicken_offset,
+    body_name, chamfer, decal, emboss, extrude,
+    field::NEW_SOLID,
+    hole,
+    list_field::has_steps,
+    loft, mirror,
+    pattern_fields::BY_POINT,
+    revolve, simplify,
+    source_files::derive_panel,
+    spec::InitialPanelValues,
+    surfacing_slices::{curve_fillet, planarize},
+    sweep, thicken_offset,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_parameters::ParameterSheet;
@@ -259,6 +267,7 @@ pub(crate) fn disabled_fields(
 ) -> &'static [&'static str] {
     match command {
         planarize::COMMAND => planarize::disabled(values),
+        curve_fillet::COMMAND => curve_fillet::disabled(values),
         _ => &[],
     }
 }

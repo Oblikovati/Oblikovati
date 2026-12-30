@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A feature that replaces two curves and makes a third one (#4405).
-use super::curve_edit::KIND_EDIT_CURVE;
+use super::{curve_edit::KIND_EDIT_CURVE, curve_fillet::KIND_CURVE_FILLET};
 use crate::{
     feature::{
         FeatureId,
@@ -29,10 +29,10 @@ fn with_fillet(trim: bool) -> (Fixture, FeatureId) {
     let first = add_line(&mut part, ["0,0,0", "1,0,0", "3,0,0", "4,0,0"]);
     let second = add_line(&mut part, ["0,0,0", "0,1,0", "0,2,0", "0,3,0"]);
     let args = json!({
-        "operation": "fillet", "radius": "5 mm",
+        "section": "circular", "radius": "5 mm",
         "curve": { "featureId": first }, "second": { "featureId": second },
     });
-    part.add(KIND_EDIT_CURVE, args);
+    part.add(KIND_CURVE_FILLET, args);
     let id = newest(&part);
     set_fillet(&mut part, id, (RADIUS, trim));
     (part, id)
@@ -54,8 +54,17 @@ fn surfacing(part: &Fixture, id: FeatureId) -> SurfacingFeatureDefinition {
     }
 }
 
+fn fillet_recipe(radius: f64, trim: bool) -> CurveEditRecipe {
+    CurveEditRecipe::Fillet {
+        radius,
+        trim,
+        form_factor: None,
+        plane_normal: None,
+    }
+}
+
 fn set_fillet(part: &mut Fixture, id: FeatureId, (radius, trim): (f64, bool)) {
-    let recipe = CurveEditRecipe::Fillet { radius, trim };
+    let recipe = fillet_recipe(radius, trim);
     let made = surfacing(part, id).with_curve_edit_recipe(recipe);
     let made = PartFeatureDefinition::Surfacing(Box::new(made));
     part.doc.replace_feature(id, made).unwrap();
@@ -157,8 +166,7 @@ fn a_file_without_a_trim_is_the_same_as_before() {
     let edit = json!({ "op": "fillet", "params": { "radius": RADIUS } });
     assert_eq!(saved["curveEditRecipe"], edit);
     let read = |edit: &Value| serde_json::from_value::<CurveEditRecipe>(edit.clone()).unwrap();
-    let (radius, trim) = (RADIUS, false);
-    assert_eq!(read(&edit), CurveEditRecipe::Fillet { radius, trim });
+    assert_eq!(read(&edit), fillet_recipe(RADIUS, false));
     let (trimmed, trimmed_id) = with_fillet(true);
     let saved = serde_json::to_value(surfacing(&trimmed, trimmed_id).recipe()).unwrap();
     assert_eq!(saved["curveEditRecipe"]["params"]["trim"], true);

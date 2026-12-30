@@ -9,7 +9,7 @@ use crate::{
     surfacing::{
         KnotSpacing,
         align_rebuild::offset_curve_planar,
-        curve_tools::curve_fillet,
+        curve_tools::{CurveFilletResult, conic_fillet, curve_fillet, require_fillet_plane},
         curves::NurbsCurve3D,
         primary_surfaces::NurbsSurfacePatch,
         trim_extend::{CurveOnSurface2D, project_curve_onto_surface},
@@ -57,15 +57,36 @@ pub(super) fn refresh_curve_fillet(
     curve: &mut NurbsCurve3D,
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
-    let Some(CurveEditRecipe::Fillet { radius, .. }) = ctx.curve_edit_recipe else {
+    let Some(recipe @ CurveEditRecipe::Fillet { .. }) = ctx.curve_edit_recipe else {
         return Ok(());
     };
-    let [first, second] = fillet_sources(ctx.resolve_curves()?)?;
-    *curve = curve_fillet(&first, &second, *radius, false)?.fillet_arc;
+    *curve = round_curves(ctx.resolve_curves()?, recipe)?.fillet_arc;
     Ok(())
 }
 
-pub(super) fn fillet_sources(sources: Vec<NurbsCurve3D>) -> Result<[NurbsCurve3D; 2], String> {
+/// Make the round of a fillet recipe between its two sources.
+pub(super) fn round_curves(
+    sources: Vec<NurbsCurve3D>,
+    recipe: &CurveEditRecipe,
+) -> Result<CurveFilletResult, String> {
+    let CurveEditRecipe::Fillet {
+        radius,
+        trim,
+        form_factor,
+        plane_normal,
+    } = recipe
+    else {
+        return Err(format!("{recipe:?}: expected a curve fillet"));
+    };
+    let [a, b] = fillet_sources(sources)?;
+    plane_normal.map_or(Ok(()), |normal| require_fillet_plane(&a, &b, normal))?;
+    match form_factor {
+        Some(factor) => conic_fillet((&a, &b), *radius, *factor, *trim),
+        None => curve_fillet(&a, &b, *radius, *trim),
+    }
+}
+
+fn fillet_sources(sources: Vec<NurbsCurve3D>) -> Result<[NurbsCurve3D; 2], String> {
     let count = sources.len();
     let pair = sources.try_into();
     pair.map_err(|_| format!("curve fillet has {count} curves: expected 2"))

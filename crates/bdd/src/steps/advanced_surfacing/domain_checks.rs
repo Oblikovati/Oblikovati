@@ -344,7 +344,7 @@ pub(crate) fn edit_feature_scalar(world: &BddWorld, name: &str, label: &str, val
         .unwrap_or_else(|e| panic!("features.edit({name:?}, {label}={value_expr:?}) failed: {e}"));
 }
 
-/// Create two intersecting keypoint lines and a live `editCurve` fillet between them.
+/// Create two intersecting keypoint lines and a live curve fillet between them.
 pub(crate) fn create_live_curve_fillet(
     world: &mut BddWorld,
     line_a: &str,
@@ -369,11 +369,10 @@ pub(crate) fn create_live_curve_fillet(
         .id;
     add_named_feature(
         world,
-        "editCurve",
+        "curveFillet",
         json!({
             "curve": { "featureId": id_a },
             "second": { "featureId": id_b },
-            "operation": "fillet",
             "radius": radius_expr
         }),
         fillet_name,

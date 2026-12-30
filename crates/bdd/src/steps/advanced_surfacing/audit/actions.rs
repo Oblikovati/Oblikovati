@@ -70,32 +70,6 @@ pub(super) fn snap_free_curve_to_ref_g0(world: &mut BddWorld) {
     );
 }
 
-/// Add an untrimmed `editCurve` fillet between `LineA` and `LineB`.
-pub(super) fn add_untrimmed_curve_fillet(world: &mut BddWorld) {
-    let features = list_model_features(world);
-    let id_a = features
-        .iter()
-        .find(|f| f.name == "LineA")
-        .unwrap_or_else(|| panic!("expected LineA in model.tree before curve fillet"))
-        .id;
-    let id_b = features
-        .iter()
-        .find(|f| f.name == "LineB")
-        .unwrap_or_else(|| panic!("expected LineB in model.tree before curve fillet"))
-        .id;
-    add_named_feature(
-        world,
-        "editCurve",
-        json!({
-            "curve": { "featureId": id_a },
-            "second": { "featureId": id_b },
-            "operation": "fillet",
-            "radius": "5 mm"
-        }),
-        "CurveFilletUntrimmed",
-    );
-}
-
 /// Delete the latest `RoundFilletAuto` / `surfaceFillet` feature from `model.tree`.
 pub(super) fn delete_round_feature(world: &mut BddWorld) {
     let features = list_model_features(world);

@@ -2,7 +2,6 @@
 //! P2/P3 curve authoring & editing tools: reverse, fillet, and planarize
 //! (Milestone M49 Step 6B-2, #4250, #4254, #4261).
 
-pub use super::fillet::curve_fillet;
 use super::math::{GEOM_EPS, best_fit_plane, orthonormal_basis, validate_point};
 use crate::surfacing::curves::NurbsCurve3D;
 use crate::vec3;

@@ -6,14 +6,11 @@
 //! thus a body keeps its key when another body of the feature goes away.
 use super::{
     CurveEditRecipe, SurfacingCurveKind, SurfacingFeatureDefinition, SurfacingGeometryRef,
-    SurfacingOperation, inputs::resolve_curve_ref_before, resolve_curve_tools::fillet_sources,
+    SurfacingOperation, inputs::resolve_curve_ref_before, resolve_curve_tools::round_curves,
 };
 use crate::{
-    feature::FeatureId,
-    history::DocumentSnapshot,
-    identity::ReferenceEnvelope,
-    kernel::body_queries::decode_hex_key,
-    surfacing::{NurbsCurve3D, curve_tools::curve_fillet},
+    feature::FeatureId, history::DocumentSnapshot, identity::ReferenceEnvelope,
+    kernel::body_queries::decode_hex_key, surfacing::NurbsCurve3D,
 };
 
 /// The bytes of the document identity at the start of a semantic reference key.
@@ -156,13 +153,11 @@ impl SurfacingFeatureDefinition {
         snapshot: &DocumentSnapshot,
         self_id: Option<FeatureId>,
     ) -> Result<NurbsCurve3D, String> {
-        let Some(CurveEditRecipe::Fillet { radius, trim: true }) = self.curve_edit_recipe() else {
-            return Err(format!("{role:?}: expected a curve fillet with a trim"));
-        };
+        let recipe = self.curve_edit_recipe();
+        let recipe = recipe.ok_or_else(|| format!("{role:?}: expected a curve fillet recipe"))?;
         let sources = self.input_refs().sketch_curve_refs.iter();
         let sources = sources.map(|source| resolve_curve_ref_before(snapshot, source, self_id));
-        let [first, second] = fillet_sources(sources.collect::<Result<_, _>>()?)?;
-        let made = curve_fillet(&first, &second, *radius, true)?;
+        let made = round_curves(sources.collect::<Result<_, _>>()?, recipe)?;
         let trimmed = match role {
             OutputRole::TrimmedFirst => made.trimmed_a,
             OutputRole::TrimmedSecond => made.trimmed_b,

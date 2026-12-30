@@ -102,6 +102,7 @@ pub enum PartFeatureKind {
     FreeformConvert,
     Decal,
     PlanarizeCurve,
+    CurveFillet,
     SubdivRevolve,
 }
 
@@ -202,6 +203,7 @@ impl PartFeatureKind {
         Self::FreeformConvert,
         Self::Decal,
         Self::PlanarizeCurve,
+        Self::CurveFillet,
         Self::SubdivRevolve,
     ];
 

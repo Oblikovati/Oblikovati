@@ -15,18 +15,16 @@ use super::collections::{
     assert_three_surfaces_no_group,
 };
 use super::curve_checks::{
-    assert_arc, assert_circle, assert_cubic, assert_edge_box, assert_end_on_reference, assert_line,
+    assert_arc, assert_circle, assert_edge_box, assert_end_on_reference, assert_line,
     assert_projected_below_source, assert_reference_unchanged,
 };
 use crate::{
     steps::{
         advanced_surfacing::{
             assertions::{assert_bodies_finite, assert_no_bodies},
-            curves::{FILLET_LINE_A, FILLET_LINE_B},
             domain_checks::{
-                assert_feature_scalar_cm, assert_freeform_box_cage_intact,
-                assert_freeform_edge_crease, assert_freeform_other_edges_smooth,
-                assert_no_surface_bodies,
+                assert_freeform_box_cage_intact, assert_freeform_edge_crease,
+                assert_freeform_other_edges_smooth, assert_no_surface_bodies,
             },
             shared::list_model_features,
         },
@@ -34,13 +32,6 @@ use crate::{
     },
     world::BddWorld,
 };
-
-/// Both lines of the curve fillet still have the points that the step before gave them.
-fn assert_fillet_lines_untrimmed(world: &BddWorld) {
-    assert_feature_scalar_cm(world, "CurveFilletUntrimmed", "Radius", 0.5);
-    assert_cubic(world, "LineA", &FILLET_LINE_A);
-    assert_cubic(world, "LineB", &FILLET_LINE_B);
-}
 
 /// The round is gone, and each input surface has its full 100 mm x 100 mm boundary.
 fn assert_round_inputs_restored(world: &BddWorld) {
@@ -61,7 +52,6 @@ pub(super) fn assert_audit_feature_readback(world: &mut BddWorld, step: &str) {
     match step {
         "Edit Feature is not offered for the sphere" => assert_primitive_not_editable(world),
         "it has the same keypoints as before" => assert_arc(world, "AuditKpArc15", 1.5, 200.0),
-        "both lines have the same end points as before" => assert_fillet_lines_untrimmed(world),
         "both input surfaces have the boundaries they had before the round" => {
             assert_round_inputs_restored(world);
         }
@@ -105,9 +95,6 @@ fn try_assert_curve(world: &mut BddWorld, step: &str) -> bool {
         "the fillet is still in the quadrant that was picked" => assert_same_quadrant(world),
         "the first curve is reshaped so that its end lies on the second curve" => {
             assert_end_on_reference(world);
-        }
-        "one fillet curve is created" => {
-            assert_feature_scalar_cm(world, "CurveFilletUntrimmed", "Radius", 0.5);
         }
         "the blend curve has degree 7 and Uniform knot spacing" => {
             assert_curve_edit_degree_and_param(world, "BlendDeg7Uniform22", "7", "Uniform");

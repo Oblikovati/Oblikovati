@@ -193,6 +193,12 @@ pub enum CurveEditRecipe {
         /// The feature also replaces both curves with their parts up to the arc.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         trim: bool,
+        /// The section is a conic with this factor on its weight; no factor gives a circular arc.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        form_factor: Option<f64>,
+        /// The normal that the plane of both curves must have; none takes the plane as it is.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plane_normal: Option<[f64; 3]>,
     },
     /// A curve on a surface; no direction projects along the normals of the surface.
     Project {

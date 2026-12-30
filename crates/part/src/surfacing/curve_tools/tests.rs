@@ -163,3 +163,22 @@ fn keypoint_join_curves_joins_line_and_arc_cleanly() {
     assert!(vec3::dist(joined.eval(0.0), [-5.0, 0.0, 0.0]) < 1e-12);
     assert!(vec3::dist(joined.eval(1.0), [5.0, 5.0, 0.0]) < 1e-12);
 }
+
+#[test]
+fn a_conic_round_touches_a_bent_curve() {
+    let cubic = |points: [[f64; 3]; 4]| NurbsCurve3D::from_cvs(3, points.to_vec(), None);
+    let line = cubic([[0.0; 3], [2.0, 0.0, 0.0], [4.0, 0.0, 0.0], [6.0, 0.0, 0.0]]);
+    let bent = cubic([[0.0; 3], [0.2, 2.0, 0.0], [0.6, 4.0, 0.0], [1.4, 6.0, 0.0]]);
+    let (line, bent) = (line.expect("line"), bent.expect("bent"));
+    let made = conic_fillet((&line, &bent), 0.8, 2.0, true).expect("conic");
+    let [start, end] = [0.0, 1.0].map(|at| made.fillet_arc.eval(at));
+    assert!(vec3::dist(start, made.tangent_point_a) < 1e-9);
+    assert!(vec3::dist(end, made.tangent_point_b) < 1e-9);
+    let along = made.fillet_arc.unit_tangent(1.0).expect("tangent");
+    let of_curve = bent.unit_tangent(made.param_b).expect("tangent");
+    assert!(vec3::norm(vec3::cross(along, of_curve)) < 1e-9);
+    for wrong in [0.0, 11.0, f64::NAN] {
+        let refused = conic_fillet((&line, &bent), 0.8, wrong, true).unwrap_err();
+        assert!(refused.contains("0.1..=10"), "{refused}");
+    }
+}

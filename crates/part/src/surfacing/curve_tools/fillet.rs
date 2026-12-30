@@ -65,6 +65,110 @@ pub fn curve_fillet(
     Ok(assemble_fillet_result(pair, arc, (u, v), trimmed))
 }
 
+// The form factors of a conic round.
+const FORM_FACTORS: std::ops::RangeInclusive<f64> = 0.1..=10.0;
+const CONIC_STEPS: usize = 32;
+
+/// Compute a round that is a conic: tangent to both curves, and through the middle of the circular
+/// arc of `radius`. `form_factor` 1 gives that arc; a larger factor makes a sharper round.
+/// Example: `let res = conic_fillet((&line_a, &line_b), 2.0, 1.5, true)?;`.
+pub fn conic_fillet(
+    (a, b): (&NurbsCurve3D, &NurbsCurve3D),
+    radius: f64,
+    form_factor: f64,
+    trim_inputs: bool,
+) -> Result<CurveFilletResult, String> {
+    validate_form_factor(form_factor)?;
+    let mut used = radius;
+    for _ in 0..CONIC_STEPS {
+        let made = curve_fillet(a, b, used, trim_inputs)?;
+        let (cosine, next) = conic_contact(&made.fillet_arc, radius, form_factor)?;
+        if (next - used).abs() <= crate::tolerances::STRICT_GEOMETRIC_TOL * radius {
+            return with_conic(made, cosine, form_factor);
+        }
+        used = next;
+    }
+    Err(format!(
+        "form factor {form_factor}: expected a round of radius {radius}"
+    ))
+}
+
+fn validate_form_factor(form_factor: f64) -> Result<(), String> {
+    match FORM_FACTORS.contains(&form_factor) {
+        true => Ok(()),
+        false => Err(format!(
+            "form factor {form_factor}: expected {FORM_FACTORS:?}"
+        )),
+    }
+}
+
+/// The cosine of half the angle of `arc`, and the radius of the arc that touches the curves where
+/// the conic does. With it the middle of the conic stays in place. The cosine changes with the arc
+/// only between bent curves.
+fn conic_contact(arc: &NurbsCurve3D, radius: f64, factor: f64) -> Result<(f64, f64), String> {
+    let cosine = half_sweep_cosine(arc)?;
+    Ok((cosine, radius * (1.0 + factor * cosine) / (1.0 + cosine)))
+}
+
+fn with_conic(
+    made: CurveFilletResult,
+    cosine: f64,
+    factor: f64,
+) -> Result<CurveFilletResult, String> {
+    Ok(CurveFilletResult {
+        fillet_arc: conic_of_arc(made.fillet_arc, cosine, factor)?,
+        ..made
+    })
+}
+
+/// Cosine of half the angle of an arc, which is the angle between its chord and its start tangent.
+fn half_sweep_cosine(arc: &NurbsCurve3D) -> Result<f64, String> {
+    let [start, end] = arc_ends(arc);
+    let chord = vec3::normalize(vec3::sub(end, start), GEOM_EPS);
+    let tangent = arc.unit_tangent(arc.domain().0);
+    let cosine = chord.zip(tangent).map(|(c, t)| vec3::dot(c, t));
+    cosine
+        .filter(|cosine| *cosine > GEOM_EPS)
+        .ok_or_else(|| format!("fillet arc from {start:?} to {end:?}: expected less than 180 deg"))
+}
+
+fn arc_ends(arc: &NurbsCurve3D) -> [[f64; 3]; 2] {
+    let (start, end) = arc.domain();
+    [arc.eval(start), arc.eval(end)]
+}
+
+/// The conic with the end points and the end tangents of `arc`. Factor 1 keeps the arc as it is.
+fn conic_of_arc(arc: NurbsCurve3D, cosine: f64, factor: f64) -> Result<NurbsCurve3D, String> {
+    if factor == 1.0 {
+        return Ok(arc);
+    }
+    let [start, end] = arc_ends(&arc);
+    let tangent = arc.unit_tangent(arc.domain().0);
+    let tangent = tangent.ok_or("degenerate tangent at fillet start")?;
+    let reach = 0.5 * vec3::dist(start, end) / cosine;
+    let corner = vec3::add(start, vec3::scale(tangent, reach));
+    let weights = vec![1.0, factor * cosine, 1.0];
+    let knots = vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
+    NurbsCurve3D::from_explicit(2, vec![start, corner, end], Some(weights), knots)
+}
+
+/// Refuse two curves that are not in a plane with the normal `given`.
+/// Example: `require_fillet_plane(&line_a, &line_b, [0.0, 0.0, 1.0])?;`.
+pub fn require_fillet_plane(
+    curve_a: &NurbsCurve3D,
+    curve_b: &NurbsCurve3D,
+    given: [f64; 3],
+) -> Result<(), String> {
+    let normal = validate_coplanar_curves(curve_a, curve_b)?;
+    let turned = vec3::norm(vec3::cross(normal, given));
+    match turned <= crate::tolerances::DIRECTION_TOL * vec3::norm(given) {
+        true => Ok(()),
+        false => Err(format!(
+            "fillet plane with the normal {given:?}: expected {normal:?}, the normal of both curves"
+        )),
+    }
+}
+
 fn assemble_fillet_result(
     (a, b): (&NurbsCurve3D, &NurbsCurve3D),
     fillet_arc: NurbsCurve3D,

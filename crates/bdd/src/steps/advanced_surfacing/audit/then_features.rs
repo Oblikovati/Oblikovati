@@ -62,7 +62,6 @@ fn then_audit_group_2(world: &mut BddWorld, step: &Step) {
     Explicit Control is on, the degree shows 7, Surface Type shows Single surface, Bezier Surfaces is on and Interior Edge Align is on|\
     Explicit control is on, both degrees show 3, Rebuild is on and Bezier surfaces is on|\
     Fillet Flip, Bridge Treatment, Bridge Curve and the Modify range fractions show the values I set|\
-    Fillet Plane shows the direction Z and not Automatic|\
     Fitting Objective is Accurate \\(Adaptive\\)|\
     Flip Fillet, Flow Control, the Modify range fractions and Chain Select show the values I set|\
     Flip Seam Side, the Modify Range fractions, Stitch Length, Stitch Spacing and Add Jitter show the values I set|\
@@ -194,8 +193,6 @@ fn then_audit_group_7(world: &mut BddWorld, step: &Step) {
     all four surfaces face the same side as before the save|\
     an impact curve is created|\
     both input surfaces have the boundaries they had before the round|\
-    both lines have the end points they had before the fillet|\
-    both lines have the same end points as before|\
     both surfaces are listed together under the feature|\
     boundaries 2, 3 and 4 show G0 Position with Rebuild off|\
     boundary 1 shows G1 Tangent with Rebuild on\
