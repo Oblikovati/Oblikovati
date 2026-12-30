@@ -5,7 +5,7 @@ use crate::mm_point;
 use crate::{
     steps::{
         part::shared::{add_feature_wire, snapshot_primary_body_metrics, tap_part_key},
-        shell::open_pinned_in_live_window,
+        shell::{open_document_wire, open_pinned_in_live_window},
     },
     world::BddWorld,
 };
@@ -71,9 +71,16 @@ pub(super) fn new_part(world: &mut BddWorld) {
     world.sketch.active_sketch_index = None;
 }
 
-/// Open a pinned Part fixture in a live window and verify its model tree loads.
+/// Open a pinned Part fixture in a live window and verify its model tree loads. An application that
+/// runs already stays, because an earlier step can have loaded a project in it.
 pub(super) fn open_part_fixture(world: &mut BddWorld, relative: &str) {
-    open_pinned_in_live_window(world, relative);
+    if world.process.is_some() {
+        let fixture = world.copy_pinned_fixture(relative);
+        open_document_wire(world, &fixture.expect("copy pinned fixture"));
+        world.sketch.active_sketch_index = None;
+    } else {
+        open_pinned_in_live_window(world, relative);
+    }
     let tree = world
         .client()
         .expect("wire client")
