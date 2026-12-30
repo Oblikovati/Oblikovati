@@ -21,7 +21,11 @@ fn zoom_100mm_wide(world: &mut BddWorld) {
 
 #[given(regex = r"^the viewport is framed at approximately (10|200) pixels per millimetre$")]
 fn frame_viewport_scale(world: &mut BddWorld, pixels: f64) {
-    let middle = spline_draw::middle_point_cm(world);
+    // A sketch that is still empty has only its origin to look at.
+    let middle = match spline_draw::splines(world).is_empty() {
+        true => [0.0; 2],
+        false => spline_draw::middle_point_cm(world),
+    };
     pick::look_at_scale(world, middle, pixels);
 }
 
