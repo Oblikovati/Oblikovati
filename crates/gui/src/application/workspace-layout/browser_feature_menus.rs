@@ -220,7 +220,7 @@ fn sketch_item_toolbar(
     place: crate::GuiSketchItemPlace,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let near = face_toolbar_placement::near_pick(ui, request, place.pixel);
+    let near = face_toolbar_placement::beside_cue(ui, request, place.pixel);
     let Some((position, pivot)) = near else {
         return;
     };
