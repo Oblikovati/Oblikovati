@@ -47,7 +47,7 @@ fn build_thin_spatial_sweep(
 ) -> Result<SweepCandidate, EvaluationFailure> {
     let (regions, thin_sel) =
         super::resolve_thin_region(&input.profile, input.boundary, thin, resolution)?;
-    let region = super::selected_region_from_list(&regions, &thin_sel)?;
+    let region = super::selected_region(regions.iter_regions(), &thin_sel)?;
     if thin_sel.holes.is_empty() {
         let profile = super::region_outer_path(region)?;
         return build_pipe_shell_candidate(&profile, spine, is_helical, resolution);

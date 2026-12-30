@@ -167,6 +167,7 @@ impl Reader<'_> {
     fn pair_rows(&self, picks: [SketchMeasurePick; 2]) -> Rows {
         let mut rows = self.curve_pair_rows(picks)?;
         let places = self.nearest(picks)?;
+        rows.extend(self.center_row(picks)?);
         rows.push(format!("Minimum Distance {}", self.length(gap(places))?));
         if matches!(picks[1], SketchMeasurePick::Curve(_)) {
             rows.push(format!("Measure Point {}", self.model_place(places[1])?));
@@ -188,11 +189,29 @@ impl Reader<'_> {
         if let Some(angle) = lines_angle(self.sketch, [first, second])? {
             rows.push(format!("Angle {}", self.angle(angle)?));
         }
-        if let [Some(a), Some(b)] = [self.measure(first)?.conic, self.measure(second)?.conic] {
-            let distance = self.length(gap([a.center, b.center]))?;
-            rows.push(format!("Center Distance {distance}"));
-        }
         Ok(rows)
+    }
+
+    /// The distance between two centers, or between a center and a point (pattern-rectangular-11).
+    fn center_row(&self, picks: [SketchMeasurePick; 2]) -> Result<Option<String>, String> {
+        let is_curve = |pick: &SketchMeasurePick| matches!(pick, SketchMeasurePick::Curve(_));
+        let [first, second] = [self.center_of(picks[0])?, self.center_of(picks[1])?];
+        let (Some(first), Some(second)) = (first, second) else {
+            return Ok(None);
+        };
+        if !picks.iter().any(is_curve) {
+            return Ok(None);
+        }
+        let distance = self.length(gap([first, second]))?;
+        Ok(Some(format!("Center Distance {distance}")))
+    }
+
+    /// The center of a round curve, or the place of a point.
+    fn center_of(&self, pick: SketchMeasurePick) -> Result<Option<[f64; 2]>, String> {
+        match pick {
+            SketchMeasurePick::Curve(id) => Ok(self.measure(id)?.conic.map(|conic| conic.center)),
+            _ => pick.place(self.sketch),
+        }
     }
 
     /// Two points have one distance only, thus they have no row.

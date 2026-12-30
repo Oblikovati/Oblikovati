@@ -3,10 +3,13 @@
 
 mod boolean_target;
 mod direction;
+mod distance_handle;
 pub(crate) mod ends;
 mod extent;
-mod output;
+mod face_profile;
+pub(crate) mod output;
 mod panel;
+mod terminator;
 mod wire_add;
 
 use crate::features::panel_values::{
@@ -77,7 +80,7 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         id: "distance",
         label: "Distance",
         dimension: Dimension::Length,
-        default_expr: "10 mm",
+        default_expr: output::DEFAULT_DISTANCE,
     },
     ends::END_FACE,
     ends::END_BODY,
@@ -127,6 +130,7 @@ const ADVANCED_FIELDS: &[FieldBlueprint] = &[
         press: direction::reverse_taper,
     },
     ends::SECOND_TAPER,
+    output::MATCH_SHAPE_FIELD,
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[
@@ -291,7 +295,11 @@ fn unit_displacement(d: &SketchPrismDefinition, params: &ParameterSheet) -> [f64
 }
 
 #[cfg(test)]
+mod distance_handle_tests;
+#[cfg(test)]
 mod extent_tests;
+#[cfg(test)]
+mod face_profile_tests;
 #[cfg(test)]
 mod output_tests;
 #[cfg(test)]

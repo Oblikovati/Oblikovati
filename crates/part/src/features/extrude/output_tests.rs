@@ -7,9 +7,11 @@ use crate::{
     },
     features::{
         PartFeatureKind::Extrude,
+        PartFeatureSlice,
         test_args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
     },
 };
+use oblikovati_command_core::{CommandSlice, InteractiveTool, PanelControlSpec, ToolLaunchMode};
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use std::collections::BTreeSet;
 
@@ -127,4 +129,35 @@ fn the_saved_recipe_keeps_the_surface_output() {
     }];
     let error = SketchPrismDefinition::from_recipe(&two_profiles).unwrap_err();
     assert!(error.to_string().contains("surface"), "{error}");
+}
+
+/// The user sees Match Shape for a closed profile, but has nothing to choose (extrusion-24).
+#[test]
+fn match_shape_is_on_and_fixed_for_a_closed_profile() {
+    let mut tool = tool();
+    tool.on_panel_edit("profiles", selected(["sketch:2/profile/0"]));
+    let panel = tool.panel_spec();
+    let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
+    let shown = controls.find(|control| control.id() == "match_shape");
+    let is_on = matches!(shown, Some(PanelControlSpec::Toggle { checked: true, .. }));
+    assert!(is_on, "{shown:?}");
+    assert!(panel.disabled_fields.contains("match_shape"));
+}
+
+#[test]
+fn through_all_shows_the_kept_distance_in_parentheses() {
+    let mut untouched = tool();
+    untouched.on_panel_edit("extent", chosen("Through All"));
+    assert!(format!("{:?}", untouched.panel_spec()).contains("Distance (10 mm)"));
+    let mut tool = tool();
+    tool.on_panel_edit("distance", typed("8 mm"));
+    let kept = "Distance (8 mm)";
+    assert!(!format!("{:?}", tool.panel_spec()).contains(kept));
+    tool.on_panel_edit("extent", chosen("Through All"));
+    assert!(format!("{:?}", tool.panel_spec()).contains(kept));
+}
+
+fn tool() -> Box<dyn InteractiveTool> {
+    let tool = PartFeatureSlice::new(Extrude).start_tool(ToolLaunchMode::Create);
+    tool.into_option().expect("the tool of an extrude")
 }

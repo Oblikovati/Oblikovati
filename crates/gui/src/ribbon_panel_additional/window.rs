@@ -50,7 +50,7 @@ fn compact_command_count(
     if panel == RibbonPanel::UserCommands {
         context.owners.customization.expanded_command_count(tab)
     } else {
-        3
+        commands::entry_count(panel).unwrap_or(3)
     }
 }
 

@@ -17,8 +17,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         choice: &GuiBrowserChoice,
     ) -> Result<(), String> {
         self.require_active(document)?;
-        if let GuiBrowserChoice::EditCircularPattern(id) = choice {
-            return self.edit_circular_pattern(*id);
+        if let GuiBrowserChoice::EditSketchPattern(id) = choice {
+            return self.edit_sketch_pattern(*id);
         }
         let delegated = self.block_choice(choice);
         let delegated = delegated.or_else(|| self.try_delegated_browser_choice(document, choice));

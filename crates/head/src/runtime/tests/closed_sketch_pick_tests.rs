@@ -34,7 +34,10 @@ fn the_end_of_a_line_is_a_point_with_a_cue_and_a_toolbar() {
     frame(&mut rt);
     let shown = rt.build_frame_commands();
     let cue = shown.sketch_pick_cue.expect("a cue");
-    assert_eq!(cue.candidates, ["1. Point (3D Sketch1)"]);
+    assert_eq!(
+        cue.candidates,
+        ["1. Point (3D Sketch1)", "2. Curve (3D Sketch1)"]
+    );
     assert_eq!(shown.sketch_item_place.expect("a place").pixel, at);
 }
 

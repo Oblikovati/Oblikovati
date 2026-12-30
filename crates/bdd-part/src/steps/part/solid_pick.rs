@@ -405,7 +405,7 @@ fn wire_index(body: usize) -> i64 {
     i64::try_from(body).expect("body index")
 }
 
-fn view_camera(world: &BddWorld) -> ScreenCamera {
+pub(super) fn view_camera(world: &BddWorld) -> ScreenCamera {
     let client = world.client().expect("wire client");
     let camera = client.view().camera().expect("view.getCamera");
     let window = world.shell.os_window.as_ref().expect("live OS window");

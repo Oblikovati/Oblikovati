@@ -270,6 +270,7 @@ pub(crate) fn disabled_fields(
         planarize::COMMAND => planarize::disabled(values),
         curve_fillet::COMMAND => curve_fillet::disabled(values),
         detach::COMMAND => detach::disabled(values),
+        extrude::COMMAND => extrude::output::disabled(),
         attach::COMMAND => attach::disabled(values),
         _ => &[],
     }
@@ -369,6 +370,7 @@ pub(crate) fn computed_size(
         }
         hole::COMMAND | "Modify.Slot" => hole::bore_note(values, parameters),
         thicken_offset::COMMAND => thicken_surface_note(values),
+        extrude::COMMAND => extrude::output::kept_distance(values),
         _ => None,
     }
 }

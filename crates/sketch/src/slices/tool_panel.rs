@@ -5,7 +5,8 @@ use super::{
     SketchToolKind,
     block_stage::{finish_block_panel, pick_switches},
     fillet_memory::{OWN_RADIUS, has_own_radius},
-    pattern_stage::{finish_pattern_panel, is_pattern, pattern_controls},
+    pattern_panel::{finish_pattern_panel, pattern_controls},
+    pattern_stage::is_pattern,
     polygon_shape::{SIDES, hides_field, mode_choice},
     tool_fields::{ToolField, picks_for},
     tool_meta::meta_for,
@@ -177,8 +178,8 @@ pub(super) fn field_control(field: &ToolField, value: String) -> PanelControlSpe
         return option_control(field, value);
     }
     // A number of copies or sides can also be a parameter, thus its field has the menu for them.
-    let is_quantity =
-        matches!(field.dimension, Dimension::Length | Dimension::Angle) || field.id == SIDES;
+    let is_quantity = matches!(field.dimension, Dimension::Length | Dimension::Angle)
+        || matches!(field.id, SIDES | "rows");
     if is_quantity && field.is_required() {
         return quantity_control(field, value);
     }

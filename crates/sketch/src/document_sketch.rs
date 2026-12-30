@@ -21,6 +21,7 @@ mod entity_infos;
 mod health;
 mod images;
 mod measured_geometry;
+mod open_notes;
 mod spatial;
 mod wire_index;
 pub use block_definitions::{SketchBlockDefinition, SketchBlockDefinitionRecipe};
@@ -113,6 +114,7 @@ pub struct DocumentSketches {
     block_definitions: Vec<SketchBlockDefinition>,
     spatial_sketches: Vec<crate::spatial_sketch::SpatialSketch>,
     hide_format_display: bool,
+    open_notes: open_notes::OpenNotes,
 }
 /// One authored placed sketch, without solver or normal caches.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]

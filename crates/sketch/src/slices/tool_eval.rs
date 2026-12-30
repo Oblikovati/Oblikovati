@@ -5,6 +5,8 @@ use super::{
     SketchToolKind,
     curve_picks::keep_on_curves,
     line_inference::LineInference,
+    pattern_shape::place_pattern,
+    pattern_stage::is_pattern,
     tool_modify::SketchModification,
     tool_place::placement,
     tool_recipe::{SketchToolRecipe, TANGENT_ARC, ToolPoint},
@@ -68,6 +70,9 @@ pub(crate) fn edit_sketch(
     }
     if let Some(arc) = continued_arc(recipe) {
         return edit_sketch(&arc, ctx);
+    }
+    if is_pattern(recipe.kind) {
+        return place_pattern(recipe, ctx);
     }
     let points = recipe.resolve_points(ctx.sketch, ctx.parameters)?;
     if draws_shape(recipe) {
@@ -220,6 +225,7 @@ const NON_DRAW_TOOLS: &[SketchToolKind] = &[
     SketchToolKind::Doctor,
     SketchToolKind::CreateBlock,
     SketchToolKind::CircularPattern,
+    SketchToolKind::RectangularPattern,
 ];
 
 pub(super) fn draws_shape(recipe: &SketchToolRecipe) -> bool {

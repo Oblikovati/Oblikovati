@@ -96,7 +96,7 @@ fn when_right_click_overlapping(world: &mut BddWorld) {
 
 #[when("the user chooses Dimension Properties")]
 fn when_choose_dimension_properties(world: &mut BddWorld) {
-    annotation::choose_row(world, "Dimension Properties...");
+    annotation::choose_row(world, "Dimension Properties");
 }
 
 #[when("the user click Cancel without changing fields")]

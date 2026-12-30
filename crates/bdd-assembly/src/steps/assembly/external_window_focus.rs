@@ -5,7 +5,7 @@
 //! Oblikovati owns the keyboard focus; an unknown, empty, or Oblikovati-owned foreground
 //! window is never treated as the file browser.
 
-use std::{process::Command, thread, time::Duration};
+use std::{process::Command, time::Duration};
 
 /// Wait until a non-Oblikovati window is focused and return its title.
 ///
@@ -142,10 +142,10 @@ pub(crate) fn send_focused_key_combo(modifiers: &[u32], keysym: u32) -> Result<(
         fake(KEY_PRESS_EVENT, m)?;
     }
     conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
-    thread::sleep(Duration::from_millis(60));
+    std::thread::sleep(Duration::from_millis(60));
     fake(KEY_PRESS_EVENT, main)?;
     conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
-    thread::sleep(Duration::from_millis(80));
+    std::thread::sleep(Duration::from_millis(80));
     fake(KEY_RELEASE_EVENT, main)?;
     for &m in mods.iter().rev() {
         fake(KEY_RELEASE_EVENT, m)?;

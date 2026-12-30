@@ -2,7 +2,11 @@
 //! Sketch blocks in the window (#4430): the geometry that Create Block selects, the rows of the
 //! browser, and the edit of a definition with the sketch tools.
 
-use super::{DesktopRuntime, edited_sketch::EditedSketch, sketch_patterns::CIRCULAR_PATTERN};
+use super::{
+    DesktopRuntime,
+    edited_sketch::EditedSketch,
+    sketch_patterns::{CIRCULAR_PATTERN, RECTANGULAR_PATTERN},
+};
 use oblikovati_api::types::{Color, OVERRIDE_COLOR_SOURCE};
 use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId};
 use oblikovati_gui::{
@@ -29,11 +33,14 @@ pub(super) struct SketchBlockSession {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// The user sees the geometry of Create Block and of Circular Pattern in the color of the
+    /// The user sees the geometry of Create Block and of the patterns in the color of the
     /// selection.
     pub(super) fn show_block_geometry(&mut self) {
         let tool = self.active_sketch_tool();
-        let shows = matches!(tool.as_deref(), Some(CREATE_BLOCK | CIRCULAR_PATTERN));
+        let shows = matches!(
+            tool.as_deref(),
+            Some(CREATE_BLOCK | CIRCULAR_PATTERN | RECTANGULAR_PATTERN)
+        );
         let picks = shows.then(|| self.sketch_picks("entities"));
         let entity = |pick: String| pick.split('@').next()?.parse().ok();
         let picks = picks.unwrap_or_default().into_iter();

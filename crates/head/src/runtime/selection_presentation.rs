@@ -56,7 +56,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The toolbar has no place while a panel takes the selected items.
     pub(super) fn apply_selection_place(&self, commands: &mut GuiCommandState) {
-        if self.part_panel.is_active() || self.panel_takes_items() {
+        let section_takes_faces = self.frame.section_view.session.is_some();
+        if self.part_panel.is_active() || self.panel_takes_items() || section_takes_faces {
             return;
         }
         commands.selection_corner = self.selection_corner();

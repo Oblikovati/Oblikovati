@@ -7,6 +7,7 @@ pub(crate) mod live_shell;
 pub(crate) mod live_window;
 pub(super) mod shared;
 pub(super) mod verify;
+pub(super) mod view_pictures;
 
 pub use live_shell::{
     active_document_type, capture_and_verify_vulkan_frame, open_document_wire,

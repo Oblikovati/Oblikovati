@@ -27,6 +27,8 @@ fn given_first_seg_dim_reaches_shared(world: &mut BddWorld) {
     add_length_dim(world);
 }
 
+// FIXTURES.md: this relation of the second segment is the first candidate at the shared point.
+#[given("the second segment has another visible geometric constraint glyph")]
 #[given("the shared point has a Coincident constraint with the second segment")]
 fn given_shared_pt_coincident_seg2(world: &mut BddWorld) {
     join_segments(world);
@@ -34,6 +36,11 @@ fn given_shared_pt_coincident_seg2(world: &mut BddWorld) {
 
 /// The end of the first segment gets a Coincident relation with the second segment.
 fn join_segments(world: &mut BddWorld) {
+    // A scenario can name the relation in two of its steps.
+    let mut glyphs = marks::glyphs(world).into_iter();
+    if glyphs.any(|glyph| glyph.name == "Coincident constraint") {
+        return;
+    }
     let sid = active_sketch3d_index(world);
     let rows = sketch3d_entities(world, sid);
     let mut lines = rows.iter().filter(|row| row.kind == "line");
