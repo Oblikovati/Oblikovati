@@ -11,6 +11,7 @@ use oblikovati_storage::{PackageCodecError, RawDocumentPackage};
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Value;
 use std::collections::BTreeMap;
+mod earlier_patterns;
 mod reservations;
 /// Validated sketch contents and permanent allocation owners for the document.
 #[derive(Debug)]
@@ -53,9 +54,9 @@ pub(crate) fn restore_sketches(
         return restore_collection(package, DocumentSketches::default(), 0, 0, None, None);
     };
     require_schema_3(package)?;
-    let stored: StoredSketchCollection =
-        serde_yaml_ng::from_value(section.clone()).map_err(sketch_codec_error)?;
-    let sketches = DocumentSketches::from_recipe(&stored.recipe).map_err(sketch_codec_error)?;
+    let (stored, notes) = earlier_patterns::read_stored_sketches(package, section)?;
+    let mut sketches = DocumentSketches::from_recipe(&stored.recipe).map_err(sketch_codec_error)?;
+    sketches.tell_when_open(notes);
     restore_stored_collection(package, sketches, &stored)
 }
 

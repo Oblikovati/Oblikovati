@@ -18,7 +18,7 @@ use crate::{
     },
     sketch::SketchEntityId,
 };
-use martensite_tkbo::profile_extrusion::{PlanarRegion, PlanarRegionSet};
+use martensite_tkbo::profile_extrusion::PlanarRegion;
 use martensite_tkbrep::{topexp::Explorer, topods::Shape};
 use martensite_tkernel::standard::Failure;
 use martensite_tkg3d::top_abs::ShapeEnum;
@@ -157,7 +157,7 @@ fn build_solid_planar_sweep(
         return spatial::build_planar_pipe_shell(&profile_path, path, resolution);
     }
     let regions = resolved_regions(profile, PrismResolutionPolicy::Fixed(resolution))?;
-    let region = selected_region(regions.as_ref(), boundary)?;
+    let region = selected_region(regions.iter().flat_map(|set| set.regions()), boundary)?;
     sweep_region_pipe(path, region, resolution)
 }
 
@@ -169,7 +169,7 @@ fn build_thin_planar_sweep(
     resolution: PrismResolution,
 ) -> Result<SweepCandidate, EvaluationFailure> {
     let (regions, thin_sel) = resolve_thin_region(profile, boundary, thin, resolution)?;
-    let region = selected_region_from_list(&regions, &thin_sel)?;
+    let region = selected_region(regions.iter_regions(), &thin_sel)?;
     if thin_sel.holes.is_empty() {
         let profile_path = region_outer_path(region)?;
         return spatial::build_planar_pipe_shell(&profile_path, path, resolution);
@@ -195,24 +195,6 @@ fn resolve_thin_region(
     )?;
     let regions = ResolvedRegionList::build(&thin_profile, resolution.kernel())?;
     Ok((regions, thin_sel))
-}
-
-fn selected_region_from_list<'a>(
-    regions: &'a ResolvedRegionList,
-    selection: &SketchPrismSelection,
-) -> Result<&'a PlanarRegion, EvaluationFailure> {
-    let mut matches = regions
-        .iter_regions()
-        .into_iter()
-        .filter(|region| matches_selection(region, selection));
-    if let (Some(region), None) = (matches.next(), matches.next()) {
-        return Ok(region);
-    }
-    Err(Phase::Profile.refused(
-        Kind::InvalidInput,
-        Entity::Body,
-        format!("sweep profile {selection:?}: expected one current region with the saved boundary"),
-    ))
 }
 
 fn region_outer_path(region: &PlanarRegion) -> Result<path::NativePath, EvaluationFailure> {
@@ -270,12 +252,11 @@ fn checked_candidate(
 }
 
 fn selected_region<'a>(
-    regions: Option<&'a PlanarRegionSet>,
+    regions: impl IntoIterator<Item = &'a PlanarRegion>,
     selection: &SketchPrismSelection,
 ) -> Result<&'a PlanarRegion, EvaluationFailure> {
     let mut matches = regions
         .into_iter()
-        .flat_map(|regions| regions.regions())
         .filter(|region| matches_selection(region, selection));
     if let (Some(region), None) = (matches.next(), matches.next()) {
         return Ok(region);

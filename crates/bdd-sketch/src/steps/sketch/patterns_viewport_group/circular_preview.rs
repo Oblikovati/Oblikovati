@@ -57,11 +57,15 @@ pub(super) fn looks(world: &mut BddWorld, axis: Place, turns: &[f64], look: Look
     let center = entity_points_cm(&seed)[0];
     for turn in turns {
         let place = turned(center, axis, *turn);
-        has_look(world, (place, seed.radius), look, *turn);
+        has_look(world, (place, seed.radius), look);
     }
 }
 
-fn has_look(world: &mut BddWorld, (center, radius): (Place, f64), look: Look, turn: f64) {
+/// The place `center` has the outline of a circle with the look `look`.
+///
+/// # Example
+/// `circular_preview::has_look(world, ([1.0, 0.0], 0.2), Look::Copy)`
+pub(super) fn has_look(world: &mut BddWorld, (center, radius): (Place, f64), look: Look) {
     let pixels = pick::pixels_at(world, &outline(center, radius));
     let mut shares = [0.0; 2];
     let settled = wait_for(PREVIEW_TIME, || {
@@ -70,7 +74,7 @@ fn has_look(world: &mut BddWorld, (center, radius): (Place, f64), look: Look, tu
     });
     assert!(
         settled.is_some(),
-        "circle at {turn} degrees: expected {look:?}, but the parts with a color and with red are {shares:?}"
+        "circle at {center:?}: expected {look:?}, but the parts with a color and with red are {shares:?}"
     );
 }
 

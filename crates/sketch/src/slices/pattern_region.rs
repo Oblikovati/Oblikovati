@@ -18,12 +18,51 @@ const FILL_LINES: u32 = 160;
 type Path = Vec<[f64; 2]>;
 type Segment = [[f64; 2]; 2];
 
-/// The smallest closed region around `point`. A circle with the same center inside it is a hole.
-pub(super) fn region_at(sketch: &Sketch2D, point: [f64; 2]) -> Option<Region> {
+/// The region with its outline at `point`, or the smallest closed region around it. A circle with
+/// the same center inside it is a hole.
+pub(super) fn region_at(sketch: &Sketch2D, (point, reach): ([f64; 2], f64)) -> Option<Region> {
     let regions = closed_regions(sketch);
+    let outlines = regions.iter().map(|it| (outline_distance(it, point), it));
+    let near = outlines.filter(|(distance, _)| *distance <= reach);
+    let nearest = near.min_by(|(a, _), (b, _)| a.total_cmp(b));
     let around = regions.iter().filter(|region| region.contains_point(point));
-    let found = around.min_by(|a, b| area(a).total_cmp(&area(b)))?;
+    let smallest = || around.min_by(|a, b| area(a).total_cmp(&area(b)));
+    let found = nearest.map(|(_, region)| region).or_else(smallest)?;
     Some(with_hole(found, &regions))
+}
+
+fn outline_distance(region: &Region, point: [f64; 2]) -> f64 {
+    let from = |center: [f64; 2]| (point[0] - center[0]).hypot(point[1] - center[1]);
+    match region {
+        Region::Circle { center, radius } => (from(*center) - radius).abs(),
+        Region::Annulus {
+            center,
+            outer_radius,
+            inner_radius,
+        } => {
+            let distance = from(*center);
+            let edges = [outer_radius, inner_radius].map(|radius| (distance - radius).abs());
+            edges[0].min(edges[1])
+        }
+        Region::Polygon(corners) => {
+            let distances = sides(corners).map(|side| side_distance(side, point));
+            distances.fold(f64::INFINITY, f64::min)
+        }
+    }
+}
+
+fn side_distance([a, b]: Segment, point: [f64; 2]) -> f64 {
+    let along = [b[0] - a[0], b[1] - a[1]];
+    let from = [point[0] - a[0], point[1] - a[1]];
+    let square = along[0] * along[0] + along[1] * along[1];
+    let share = (from[0] * along[0] + from[1] * along[1]) / square;
+    // Two corners at one place have no direction, and the share is then not a number.
+    let share = if square > 0.0 {
+        share.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (from[0] - along[0] * share).hypot(from[1] - along[1] * share)
 }
 
 fn closed_regions(sketch: &Sketch2D) -> Vec<Region> {

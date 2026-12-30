@@ -13,15 +13,15 @@ fn filled_area(region: &Region) -> f64 {
 
 #[test]
 fn a_closed_chain_of_lines_is_a_region() {
-    let region = region_at(&sketch(), [1.0, 1.0]).expect("the rectangle");
+    let region = region_at(&sketch(), ([1.0, 1.0], 0.1)).expect("the rectangle");
     assert!(matches!(&region, Region::Polygon(corners) if corners.len() == 4));
     assert_eq!(area(&region), 48.0);
-    assert_eq!(region_at(&sketch(), [5.0, 5.0]), None);
+    assert_eq!(region_at(&sketch(), ([5.0, 5.0], 0.1)), None);
 }
 
 #[test]
 fn construction_geometry_bounds_no_region() {
-    let inside_circle = region_at(&sketch(), [4.2, 0.0]);
+    let inside_circle = region_at(&sketch(), ([4.2, 0.0], 0.1));
     assert_eq!(inside_circle, None);
 }
 
@@ -37,8 +37,8 @@ fn a_circle_in_a_circle_is_a_hole() {
         outer_radius: 3.0,
         inner_radius: 1.0,
     };
-    assert_eq!(region_at(&rings, [2.0, 0.0]), Some(ring.clone()));
-    let disk = region_at(&rings, [0.5, 0.0]);
+    assert_eq!(region_at(&rings, ([2.0, 0.0], 0.1)), Some(ring.clone()));
+    let disk = region_at(&rings, ([0.5, 0.0], 0.1));
     assert!(matches!(disk, Some(Region::Circle { radius: 1.0, .. })));
     // The lines cover the area of the region with an error below one part in 100.
     assert!((filled_area(&ring) / area(&ring) - 1.0).abs() < 0.01);
@@ -48,5 +48,13 @@ fn a_circle_in_a_circle_is_a_hole() {
 fn an_open_chain_bounds_nothing() {
     let mut open = sketch();
     open.delete_entities(&[SketchEntityId(12)]).unwrap();
-    assert_eq!(region_at(&open, [0.0, 0.0]), None);
+    assert_eq!(region_at(&open, ([0.0, 0.0], 0.1)), None);
+}
+
+/// A click beside the outline selects the region of the outline (pattern-rectangular-18).
+#[test]
+fn a_click_on_an_outline_selects_its_region() {
+    let outside = region_at(&sketch(), ([4.05, 1.0], 0.1));
+    assert!(matches!(outside, Some(Region::Polygon(_))));
+    assert_eq!(region_at(&sketch(), ([4.2, 1.0], 0.1)), None);
 }

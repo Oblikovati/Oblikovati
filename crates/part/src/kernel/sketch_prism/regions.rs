@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified sketch regions reported with source curve identities rather than native handles.
 use super::*;
-use crate::{
-    feature::work_geometry::WorkGeometryEvaluation, history::ResolvedDocumentSketch,
-    sketch::SketchEntityId,
-};
+use crate::{history::ResolvedDocumentSketch, sketch::SketchEntityId};
 use martensite_tkbo::profile_extrusion::{PlanarRegion, PlanarRegionSet, ProfileLoop};
 use martensite_tkg3d::top_abs::State;
 use martensite_tkmath::gp::Point3;
@@ -121,16 +118,15 @@ pub fn certified_sketch_regions_with_policy<S: crate::eval_source::PartEvalSourc
     policy: crate::kernel::PrismResolutionPolicy,
 ) -> Result<Vec<SketchRegionBoundary>, EvaluationFailure> {
     let document = document.to_part_eval_snapshot();
-    canonical_region_boundaries(resolve_sketch(&document, sketch_id, None)?, policy)
+    canonical_region_boundaries(sketch_in_own_plane(&document, sketch_id)?, policy)
 }
 
 fn canonical_region_boundaries(
-    mut sketch: ResolvedDocumentSketch<'_>,
+    sketch: ResolvedDocumentSketch<'_>,
     policy: crate::kernel::PrismResolutionPolicy,
 ) -> Result<Vec<SketchRegionBoundary>, EvaluationFailure> {
-    // Region topology is invariant under rigid 3D plane placement; canonical XY avoids
-    // tilted-plane self-join certification declines on full circles (#3918).
-    sketch.plane = crate::sketch::SketchPlane::xy();
+    // Region topology is invariant under rigid 3D plane placement; the canonical XY plane of the
+    // sketch avoids tilted-plane self-join certification declines on full circles (#3918).
     Ok(resolved_region_list(sketch, policy)?.map_or_else(Vec::new, |regions| regions.boundaries()))
 }
 
@@ -228,37 +224,14 @@ fn face_contains_point(
     Ok(matches!(cls.state(), State::In | State::On))
 }
 
-pub(super) fn resolve_sketch<'a>(
-    document: &'a DocumentSnapshot,
+/// The solved curves of a sketch in its own plane. The bounded regions do not depend on the place of
+/// the sketch, and only an evaluated part knows the place of a sketch on a face (#4432).
+pub(super) fn sketch_in_own_plane(
+    document: &DocumentSnapshot,
     sketch_id: DocumentSketchId,
-    datums: Option<&WorkGeometryEvaluation>,
-) -> Result<ResolvedDocumentSketch<'a>, EvaluationFailure> {
-    if document
-        .sketches
-        .get(sketch_id)
-        .is_ok_and(|s| s.is_wrapped_cylinder())
-    {
-        return resolve_wrapped_sketch(document, sketch_id);
-    }
-    match datums {
-        Some(d) => document.require_converged_resolved_sketch_with_datums(sketch_id, d),
-        None => document.require_converged_resolved_sketch(sketch_id),
-    }
-    .map_err(|c| sketch_input_err(sketch_id, c.to_string()))
-}
-
-fn resolve_wrapped_sketch<'a>(
-    document: &'a DocumentSnapshot,
-    sketch_id: DocumentSketchId,
-) -> Result<ResolvedDocumentSketch<'a>, EvaluationFailure> {
-    let (sketch, verification) = document
-        .require_converged_wrapped_sketch(sketch_id)
-        .map_err(|c| sketch_input_err(sketch_id, c.to_string()))?;
-    Ok(ResolvedDocumentSketch {
-        sketch,
-        plane: crate::sketch::SketchPlane::xy(),
-        verification,
-    })
+) -> Result<ResolvedDocumentSketch<'_>, EvaluationFailure> {
+    let sketch = document.require_converged_sketch_in_own_plane(sketch_id);
+    sketch.map_err(|cause| sketch_input_err(sketch_id, cause.to_string()))
 }
 
 fn sketch_input_err(sketch_id: DocumentSketchId, cause: String) -> EvaluationFailure {

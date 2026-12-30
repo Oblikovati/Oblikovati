@@ -18,7 +18,10 @@ mod dimension_operands;
 mod doctor;
 mod fillet_memory;
 mod line_inference;
+mod pattern_circular;
+mod pattern_panel;
 mod pattern_picks;
+mod pattern_rectangular;
 mod pattern_region;
 mod pattern_shape;
 mod pattern_span;
@@ -37,7 +40,7 @@ mod sketch3d_slice;
 mod sketch3d_tool_tests;
 mod sketch3d_wire;
 #[cfg(test)]
-mod test_pattern_support;
+pub(crate) mod test_pattern_support;
 mod text_markup;
 mod tool_arc;
 #[cfg(test)]

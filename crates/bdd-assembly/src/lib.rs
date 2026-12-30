@@ -6,7 +6,9 @@
 
 pub mod steps;
 
+#[cfg(not(target_os = "macos"))]
+use oblikovati_bdd_core::KEYSYM_ALT_L;
 use oblikovati_bdd_core::{
-    A11yNode, KEYSYM_ALT_L, KEYSYM_CONTROL_L, KEYSYM_SHIFT_L, a11y, driver, input, input_actions,
+    A11yNode, KEYSYM_CONTROL_L, KEYSYM_SHIFT_L, a11y, driver, input, input_actions,
     named_key_keysym, wait, world, world_state,
 };

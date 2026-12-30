@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion property editing and preview visibility steps (#4305).
 
-use super::extrude_ops::{FIRST, one_solid, reopen};
+use super::extrude_ops::{FIRST, TAPER, one_solid, reopen};
 use crate::{
     steps::{
         expect,
@@ -60,12 +60,15 @@ fn then_output_restored(world: &mut BddWorld) {
 
 #[then("Match Shape is visible and disabled")]
 fn then_fixed_shape(world: &mut BddWorld) {
-    assert_widget_disabled(world, "Match shape");
+    panel::reveal(world, "Match Shape");
+    assert_widget_disabled(world, "Match Shape");
 }
 
 #[then("Taper A is 0 degrees with Match Shape checked and disabled")]
 fn then_fixed_shape_and_taper(world: &mut BddWorld) {
-    assert_widget_disabled(world, "Match shape");
+    panel::field_holds(world, TAPER, "0 deg");
+    then_fixed_shape(world);
+    expect::widget_checked(world, &["Match Shape"], true);
 }
 
 #[then("a 20 mm viewport preview appears")]

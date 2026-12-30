@@ -245,21 +245,6 @@ pub(super) fn solve_active(world: &mut BddWorld) {
     world.sketch.last_dof = Some(solved.dof);
 }
 
-pub(super) fn collect_entity_ids(world: &BddWorld, idx: i64) -> Vec<u64> {
-    let listed = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .entities(&SketchArgs { sketch_index: idx })
-        .expect("sketch.entities");
-    listed
-        .entities
-        .unwrap_or_default()
-        .into_iter()
-        .map(|e| e.id)
-        .collect()
-}
-
 pub(super) fn seed_line(world: &mut BddWorld, p0: [f64; 2], p1: [f64; 2]) -> u64 {
     let sid = ensure_active_sketch(world);
     let reply = world

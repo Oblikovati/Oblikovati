@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The clicks of Circular Pattern (#4430). A copy that the pattern leaves out is not in the sketch,
-//! thus the tool looks for it at the place of its turn.
+//! The clicks of Circular Pattern and Rectangular Pattern (#4430). A copy that the pattern leaves
+//! out is not in the sketch, thus the tool looks for it at the place that it would have.
 
 use super::{
     SketchToolSlice,
     pattern_region::region_at,
-    pattern_shape::{definition_of, seed_sketch},
-    pattern_stage::{BASE, PatternPick, REGION, SUPPRESSED, end_pick, is_pattern, next_pick},
+    pattern_shape::{pattern_of, regions_of, seed_sketch},
+    pattern_stage::{
+        BASE, DIRECTIONS, PatternPick, REGION, SUPPRESSED, end_pick, is_grid, is_pattern, next_pick,
+    },
     tool_recipe::SketchToolRecipe,
 };
 use crate::{
     kernel::SketchKernelService,
-    sketch::{Sketch2D, SketchCircularPatternDefinition, SketchEntityId, rotate_point},
+    sketch::{PatternDefinition, Sketch2D, SketchEntityId},
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_parameters::ParameterSheet;
@@ -23,7 +25,7 @@ type PanelValues = BTreeMap<String, PanelValue>;
 type Click = ([f64; 2], f64);
 
 impl SketchToolSlice {
-    /// The fields of Circular Pattern that a click changes; `None` for the other tools. A click on
+    /// The fields of a pattern tool that a click changes; `None` for the other tools. A click on
     /// a free place changes nothing.
     ///
     /// # Example
@@ -74,20 +76,70 @@ fn take_click(
     click: Click,
     (sketch, sheet): (&Sketch2D, &ParameterSheet),
 ) {
-    match next_pick(recipe) {
-        PatternPick::Geometry => take_geometry(recipe, click, sketch),
-        PatternPick::Axis => take_axis(recipe, point_at(sketch, click)),
-        PatternPick::Boundary => {
-            let region = region_at(sketch, click.0);
-            let region = region.and_then(|it| serde_json::to_string(&it).ok());
-            keep(recipe, REGION, region);
-        }
-        PatternPick::BasePoint => {
-            let place = point_at(sketch, click).map(|(_, [x, y])| format!("{x} cm,{y} cm"));
-            keep(recipe, BASE, place);
-        }
-        PatternPick::Occurrence => toggle_occurrence(recipe, click, (sketch, sheet)),
+    let (field, found) = match next_pick(recipe) {
+        PatternPick::Geometry => return take_geometry(recipe, click, sketch),
+        PatternPick::Axis => return take_axis(recipe, point_at(sketch, click)),
+        PatternPick::Occurrence => return toggle_occurrence(recipe, click, (sketch, sheet)),
+        PatternPick::Direction(number) => (DIRECTIONS[number].vector, direction_at(sketch, click)),
+        PatternPick::Boundary => (REGION, regions_with(recipe, sketch, click)),
+        PatternPick::BasePoint => (BASE, base_at(recipe, (sketch, sheet), click)),
+    };
+    keep(recipe, field, found);
+}
+
+/// The unit vector of the line at the click. It goes to the right, or up for a vertical line, thus
+/// it does not depend on the end that the user drew first.
+fn direction_at(sketch: &Sketch2D, (at, radius): Click) -> Option<String> {
+    let near = SketchKernelService::pick_all_near(sketch, at, radius).into_iter();
+    let mut lines = near.filter_map(|found| sketch.line(found.entity).ok());
+    let [from, to] = lines.next()?.endpoints;
+    let [from, to] = [sketch.point(from).ok()?, sketch.point(to).ok()?].map(|end| end.position);
+    let [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    let length = dx.hypot(dy);
+    let is_vertical = dx.abs() <= crate::tolerances::PARAMETRIC_TOL * length;
+    let is_back = if is_vertical { dy < 0.0 } else { dx < 0.0 };
+    let length = if is_back { -length } else { length };
+    // An exact axis has no sign on its zero.
+    Some(format!("{},{}", dx / length + 0.0, dy / length + 0.0))
+}
+
+/// The regions of the recipe and the one at the click. The same region is there only one time.
+fn regions_with(recipe: &SketchToolRecipe, sketch: &Sketch2D, click: Click) -> Option<String> {
+    let picked = region_at(sketch, click)?;
+    let mut regions = regions_of(recipe).unwrap_or_default();
+    if !regions.contains(&picked) {
+        regions.push(picked);
     }
+    serde_json::to_string(&regions).ok()
+}
+
+/// The base point at the click. The copies of a grid have only the points of the seed.
+fn base_at(
+    recipe: &SketchToolRecipe,
+    (sketch, sheet): (&Sketch2D, &ParameterSheet),
+    click: Click,
+) -> Option<String> {
+    let [x, y] = match is_grid(recipe.kind) {
+        true => seed_point_at(recipe, (sketch, sheet), click)?,
+        false => point_at(sketch, click)?.1,
+    };
+    Some(format!("{x} cm,{y} cm"))
+}
+
+/// The nearest point of the seed. A different point can be at the same place, such as the origin,
+/// thus this is no general pick.
+fn seed_point_at(
+    recipe: &SketchToolRecipe,
+    (sketch, sheet): (&Sketch2D, &ParameterSheet),
+    (at, radius): Click,
+) -> Option<[f64; 2]> {
+    let seed = recipe.resolve_entities(sheet).ok()?.into_iter();
+    let points = sketch.defining_points_of(seed.map(|picked| picked.id.0));
+    let points = points.into_iter().map(SketchEntityId);
+    let places = points.filter_map(|id| Some(sketch.point(id).ok()?.position));
+    let away = |place: &[f64; 2]| (place[0] - at[0]).hypot(place[1] - at[1]);
+    let near = places.filter(|place| away(place) <= radius);
+    near.min_by(|a, b| away(a).total_cmp(&away(b)))
 }
 
 /// Keep a picked value, and then select geometry again. A miss keeps the switch on.
@@ -107,7 +159,8 @@ fn take_axis(recipe: &mut SketchToolRecipe, point: Option<(String, [f64; 2])>) {
 
 /// A curve is geometry. The first point after the geometry is the axis.
 fn take_geometry(recipe: &mut SketchToolRecipe, (at, radius): Click, sketch: &Sketch2D) {
-    let wants_axis = !recipe.entities.is_empty() && recipe.points.is_empty();
+    let has_no_axis = !is_grid(recipe.kind) && recipe.points.is_empty();
+    let wants_axis = has_no_axis && !recipe.entities.is_empty();
     let found = SketchKernelService::pick_nearest(sketch, at, radius);
     match found {
         Some(found) if found.curve.is_some() || !wants_axis => {
@@ -142,42 +195,74 @@ fn point_at(sketch: &Sketch2D, (at, radius): Click) -> Option<(String, [f64; 2])
 /// Leave out the copy at the click, or restore it.
 fn toggle_occurrence(
     recipe: &mut SketchToolRecipe,
-    (at, radius): Click,
+    click: Click,
     (sketch, sheet): (&Sketch2D, &ParameterSheet),
 ) {
-    let Ok(pattern) = definition_of(recipe, sketch, sheet) else {
-        return;
-    };
-    let Some(picked) = occurrence_at(&pattern, (at, radius), sketch) else {
-        return;
-    };
-    let mut left_out = pattern.suppressed;
+    let pattern = pattern_of(recipe, sketch, sheet);
+    let toggled = pattern.ok().and_then(|it| it.toggled(sketch, click));
+    if let Some(text) = toggled {
+        recipe.fields.insert(SUPPRESSED.into(), text);
+    }
+}
+
+/// The suppressed copies after a click on a copy, as a text. `None` when no copy is there.
+pub(super) fn toggled_copies<I: PatternIndex>(
+    pattern: &impl PatternDefinition<I>,
+    sketch: &Sketch2D,
+    click: Click,
+) -> Option<String> {
+    let picked = occurrence_at(pattern, click, sketch)?;
+    let mut left_out = pattern.suppressed().clone();
     if !left_out.remove(&picked) {
         left_out.insert(picked);
     }
-    let text = suppressed_text(&left_out);
-    recipe.fields.insert(SUPPRESSED.into(), text);
+    Some(suppressed_text(&left_out))
 }
 
-/// The number of the copy at the click. The click turns back to the seed for each copy.
-fn occurrence_at(
-    pattern: &SketchCircularPatternDefinition,
+/// The number of the copy at the click. The click goes back to the seed for each copy.
+fn occurrence_at<I: PatternIndex>(
+    pattern: &impl PatternDefinition<I>,
     (at, radius): Click,
     sketch: &Sketch2D,
-) -> Option<u32> {
-    let is_there = |turn: f64| {
-        let on_seed = rotate_point(at, pattern.center, -turn);
-        let near = SketchKernelService::pick_all_near(sketch, on_seed, radius);
-        near.iter().any(|it| pattern.seed.contains(&it.entity))
-    };
-    let mut angles = pattern.occurrence_angles().into_iter();
-    angles
-        .find(|(_, turn)| is_there(*turn))
-        .map(|(number, _)| number)
+) -> Option<I> {
+    let mut places = pattern.places().into_iter();
+    let picked = places.find(|(_, place)| {
+        let near = SketchKernelService::pick_all_near(sketch, place.to_seed(at), radius);
+        near.iter().any(|it| pattern.seed().contains(&it.entity))
+    });
+    picked.map(|(number, _)| number)
 }
 
-pub(super) fn suppressed_text(indices: &BTreeSet<u32>) -> String {
-    let numbers: Vec<String> = indices.iter().map(u32::to_string).collect();
+/// The number of a copy, as the recipe keeps it.
+pub(super) trait PatternIndex: Copy + Ord {
+    fn text(&self) -> String;
+    fn read(text: &str) -> Option<Self>;
+}
+
+impl PatternIndex for u32 {
+    fn text(&self) -> String {
+        self.to_string()
+    }
+
+    fn read(text: &str) -> Option<Self> {
+        text.parse().ok()
+    }
+}
+
+/// The column and the row.
+impl PatternIndex for [u32; 2] {
+    fn text(&self) -> String {
+        format!("{}:{}", self[0], self[1])
+    }
+
+    fn read(text: &str) -> Option<Self> {
+        let (column, row) = text.split_once(':')?;
+        Some([column.parse().ok()?, row.parse().ok()?])
+    }
+}
+
+pub(super) fn suppressed_text<I: PatternIndex>(indices: &BTreeSet<I>) -> String {
+    let numbers: Vec<String> = indices.iter().map(I::text).collect();
     numbers.join(",")
 }
 

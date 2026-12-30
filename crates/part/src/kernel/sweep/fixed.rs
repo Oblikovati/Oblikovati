@@ -22,12 +22,12 @@ pub(super) fn build(
     if let Some(thin) = input.thin_feature {
         let (regions, thin_sel) =
             super::resolve_thin_region(&input.profile, input.boundary, thin, resolution)?;
-        let region = super::selected_region_from_list(&regions, &thin_sel)?;
+        let region = super::selected_region(regions.iter_regions(), &thin_sel)?;
         return build_prism_from_region(region, path, delta);
     }
     let policy = crate::kernel::PrismResolutionPolicy::Fixed(resolution);
     let regions = resolved_regions(input.profile, policy)?;
-    let region = selected_region(regions.as_ref(), input.boundary)?;
+    let region = selected_region(regions.iter().flat_map(|set| set.regions()), input.boundary)?;
     build_prism_from_region(region, path, delta)
 }
 

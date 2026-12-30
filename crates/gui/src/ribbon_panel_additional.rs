@@ -107,6 +107,7 @@ pub(super) fn available(tab: RibbonTab, panel: RibbonPanel) -> bool {
             RibbonTab::Model,
             RibbonPanel::PartCreate | RibbonPanel::PartModify | RibbonPanel::PartSimplification,
         ) | (RibbonTab::Tools, RibbonPanel::ToolOptions)
+            | (RibbonTab::View, RibbonPanel::Visibility)
             | (
                 RibbonTab::Sketch,
                 RibbonPanel::Constrain | RibbonPanel::Create | RibbonPanel::Format

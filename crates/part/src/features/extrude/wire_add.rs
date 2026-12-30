@@ -3,6 +3,7 @@
 use super::{
     boolean_target,
     extent::{ExtentRequest, ExtrudedProfile},
+    face_profile,
 };
 use crate::{
     document::PartDocument,
@@ -44,6 +45,8 @@ pub(crate) fn wire_add(
     args: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     require_unused(args, NOT_AVAILABLE, SUBJECT)?;
+    let of_face = face_profile::with_sketch_of_face(doc, eval, args)?;
+    let args = of_face.as_ref().unwrap_or(args);
     let sketch = sketch_at_index(doc, index_arg(args, "sketchIndex")?)?;
     let placed = doc.sketches().get(sketch);
     let wrapped = placed.is_ok_and(|placed| placed.is_wrapped_cylinder());
@@ -51,12 +54,15 @@ pub(crate) fn wire_add(
         true => wrapped_prism(doc, sketch, args)?,
         false => planar_prism(doc, eval, sketch, args)?,
     };
-    let base = match prism.is_surface() {
+    let name = json_name(args, base_name(&prism));
+    Ok((name, PartFeatureDefinition::SketchPrism(Box::new(prism))))
+}
+
+fn base_name(prism: &SketchPrismDefinition) -> &'static str {
+    match prism.is_surface() {
         true => "ExtrusionSrf",
         false => "Extrusion",
-    };
-    let prism = PartFeatureDefinition::SketchPrism(Box::new(prism));
-    Ok((json_name(args, base), prism))
+    }
 }
 
 /// The extents whose taper can change. The others end at a face, and their sides stay normal.

@@ -82,6 +82,14 @@ pub(super) fn is_filled(world: &mut BddWorld, inside: [f64; 2], beside: [f64; 2]
     has_fill(world, [inside, beside], true);
 }
 
+/// The place `inside` has the color of the background at `beside`.
+///
+/// # Example
+/// `view_colors::is_not_filled(world, [0.0, 0.0], [9.0, 0.0])`
+pub(super) fn is_not_filled(world: &mut BddWorld, inside: [f64; 2], beside: [f64; 2]) {
+    has_fill(world, [inside, beside], false);
+}
+
 /// The region inside all lines of the sketch has the fill of a selection, or it has none.
 ///
 /// # Example

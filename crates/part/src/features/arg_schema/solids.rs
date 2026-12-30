@@ -17,6 +17,7 @@ pub(crate) const EXTRUDE: ArgTable = ArgTable {
         "toBody",
         "toBody2",
         "toFace2",
+        "profileFace",
         "bodyKey",
         "thinThickness",
         "wallThickness",
