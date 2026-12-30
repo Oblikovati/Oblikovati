@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Analytic evaluation for topology-aware extended Work Plane definitions (#3918).
 
-use super::{WorkPlaneExtendedDefinition, WorkPlaneSurfaceReference, WorkPlaneTopologyRef};
+use super::{
+    WorkPlaneEdgeReference, WorkPlaneExtendedDefinition, WorkPlaneSurfaceReference,
+    WorkPlaneTopologyRef,
+};
 use crate::{
     feature::{
         FeatureId,
         work_axis::WorkAxisLine,
         work_plane::{
-            WorkPlaneError, WorkPlaneFaceReference, WorkPlaneReferenceExt, WorkPlaneResolver,
+            WorkPlaneError, WorkPlaneFaceReference, WorkPlaneReference, WorkPlaneReferenceExt,
+            WorkPlaneResolver,
         },
+        work_point::CentroidSource,
     },
     parameter::ParameterCollection,
     sketch::{SketchError, SketchPlane, SketchPlaneOptions, normalize_direction, point_difference},
@@ -49,6 +54,33 @@ pub trait WorkPlaneExtendedResolver: WorkPlaneResolver {
     fn face_center(&self, surface: &WorkPlaneSurfaceReference) -> Result<[f64; 3], WorkPlaneError> {
         Err(WorkPlaneError::BodyReference(format!(
             "face key {:?}: expected a current face-center resolver",
+            surface.face.key()
+        )))
+    }
+    /// The center of the length of edges, or of the area of a face.
+    fn centroid(&self, source: &CentroidSource) -> Result<[f64; 3], WorkPlaneError> {
+        Err(WorkPlaneError::BodyReference(format!(
+            "centroid of {source:?}: expected a current body resolver"
+        )))
+    }
+    /// All points where a line or an edge meets a plane or a face, in the direction of the curve.
+    fn curve_meetings(
+        &self,
+        curve: &WorkPlaneEdgeReference,
+        entity: &WorkPlaneReference,
+    ) -> Result<Vec<[f64; 3]>, WorkPlaneError> {
+        Err(WorkPlaneError::BodyReference(format!(
+            "meeting of {curve:?} with {entity:?}: expected a current body resolver"
+        )))
+    }
+    /// The line through a point that is normal to a face.
+    fn surface_normal_line(
+        &self,
+        surface: &WorkPlaneSurfaceReference,
+        point: [f64; 3],
+    ) -> Result<WorkAxisLine, WorkPlaneError> {
+        Err(WorkPlaneError::BodyReference(format!(
+            "face key {:?}, point {point:?}: expected a current surface-normal resolver",
             surface.face.key()
         )))
     }

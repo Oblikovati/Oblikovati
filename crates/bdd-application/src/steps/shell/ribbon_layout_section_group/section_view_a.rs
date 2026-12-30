@@ -232,7 +232,7 @@ fn more_steps_create_visible_offset_work_plane(world: &mut BddWorld) {
     look::click_top_face(world);
     expect::text_shown(world, &["Offset Distance"]);
     enter_value(world, "Offset Distance", "5 mm");
-    expect::browser_rows(world, &["Work Plane 2"], true);
+    expect::browser_rows(world, &["Work Plane1"], true);
 }
 
 fn start_offset_plane(world: &BddWorld) {

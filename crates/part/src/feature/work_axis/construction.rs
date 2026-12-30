@@ -29,6 +29,11 @@ pub enum WorkAxisConstruction {
         plane: WorkPlaneReference,
         point: WorkPlaneVertexReference,
     },
+    /// The normal of a flat or a round face through a point (#4432).
+    NormalToSurface {
+        surface: WorkPlaneSurfaceReference,
+        point: WorkPlaneVertexReference,
+    },
     /// A line through a point, parallel to another line.
     ParallelToLine {
         line: WorkPlaneEdgeReference,
@@ -75,15 +80,16 @@ impl WorkAxisConstruction {
         resolver: &impl WorkPlaneExtendedResolver,
     ) -> Result<Result<WorkAxisLine, super::WorkAxisError>, WorkGeometryError> {
         Ok(match self {
-            Self::TwoPlanes([a, b]) => {
-                let [a, b] = [a, b].map(|plane| plane.clone().frame(resolver));
-                WorkAxisLine::plane_intersection(a?, b?)
+            Self::TwoPlanes([a, b]) => WorkAxisLine::plane_intersection(
+                a.clone().frame(resolver)?,
+                b.clone().frame(resolver)?,
+            ),
+            Self::TwoPoints([a, b]) => {
+                WorkAxisLine::through_points(a.resolve(resolver)?, b.resolve(resolver)?)
             }
-            Self::TwoPoints(points) => {
-                let [a, b] = points.each_ref().map(|point| point.resolve(resolver));
-                WorkAxisLine::through_points(a?, b?)
-            }
-            Self::NormalToPlane { point, .. } | Self::ParallelToLine { point, .. } => {
+            Self::NormalToSurface { point, .. }
+            | Self::NormalToPlane { point, .. }
+            | Self::ParallelToLine { point, .. } => {
                 self.through_point(point.resolve(resolver)?, resolver)?
             }
             _ => unreachable!("`evaluate` calculates the other lines"),
@@ -96,6 +102,9 @@ impl WorkAxisConstruction {
         resolver: &impl WorkPlaneExtendedResolver,
     ) -> Result<Result<WorkAxisLine, super::WorkAxisError>, WorkGeometryError> {
         Ok(match self {
+            Self::NormalToSurface { surface, .. } => {
+                Ok(resolver.surface_normal_line(surface, point)?)
+            }
             Self::NormalToPlane { plane, .. } => {
                 let frame = plane.clone().frame(resolver)?;
                 WorkAxisLine::normal_to_plane_through_point(frame, point)
@@ -124,6 +133,9 @@ impl WorkAxisConstruction {
             Self::TwoPlanes(planes) => planes.iter().filter_map(plane_key).collect(),
             Self::TwoPoints(points) => points.iter().filter_map(|it| it.read_key()).collect(),
             Self::NormalToPlane { plane, point } => pair(plane_key(plane), point.read_key()),
+            Self::NormalToSurface { surface, point } => {
+                pair(Some(surface.read_key()), point.read_key())
+            }
             Self::ParallelToLine { line, point } => pair(line.read_key(), point.read_key()),
             Self::LineOnPlane { line, plane } => pair(line.read_key(), plane_key(plane)),
             Self::Edge(edge) => vec![FeatureReadKey::Feature(edge.source())],
@@ -145,7 +157,7 @@ impl WorkAxisConstruction {
                 .iter()
                 .any(WorkPlaneVertexReference::requires_topology),
             Self::LineOnPlane { line, plane } => line.requires_topology() || plane.is_face(),
-            Self::Edge(_) | Self::RevolvedFace(_) => true,
+            Self::Edge(_) | Self::RevolvedFace(_) | Self::NormalToSurface { .. } => true,
         }
     }
 }

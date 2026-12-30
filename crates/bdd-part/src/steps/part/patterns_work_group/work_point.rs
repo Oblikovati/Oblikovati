@@ -23,9 +23,10 @@ const COORDINATES: &str = "Work Point";
 const REFERENCE: &str = "Work Point at Reference";
 const INTERSECTION: &str = "Work Point at Intersection";
 const VERTEX: &str = "Point or Vertex";
-const EDGE: &str = "Edge";
-const ROUND_FACE: &str = "Sphere or Torus";
-const PROMPT: &str = "Select a point or a vertex, an edge, or a sphere or torus";
+const EDGE: &str = "Edges";
+const ROUND_FACE: &str = "Face";
+const PROMPT: &str =
+    "Select a point or a vertex, one edge or a loop of edges, or a face such as a sphere or torus";
 
 fn open_reference(world: &mut BddWorld) {
     panel::open(world, "WorkPoint.AtReference", REFERENCE);
@@ -61,9 +62,8 @@ fn choose_on_vertex_work_point(world: &mut BddWorld) {
 #[then("the MCAD Software prompts for a vertex, point or midpoint")]
 fn prompts_for_vertex_point_or_midpoint(world: &mut BddWorld) {
     asks_for(world, REFERENCE, PROMPT);
-    for field in [VERTEX, EDGE] {
-        panel::field_holds(world, field, "0/1");
-    }
+    panel::field_holds(world, VERTEX, "0/1");
+    panel::field_holds(world, EDGE, "0 (min 0)");
 }
 
 #[when("the user selects the model vertex")]
@@ -82,7 +82,7 @@ fn choose_loop_center_and_select_loop(world: &mut BddWorld) {
     open_reference(world);
     panel::press(world, EDGE, "button");
     solid_pick::click_edge(world, 0, &edge);
-    panel::field_holds(world, EDGE, "1/1");
+    panel::field_holds(world, EDGE, "1 (min 0)");
     panel::accept(world, REFERENCE);
     let [center, _] = circle(world, &edge);
     point_is_at(world, center);
