@@ -250,8 +250,8 @@ fn dimension_marking_offers(world: &mut BddWorld) {
 
 #[given("the user activates an oblique endpoint handle and applies Horizontal to that handle")]
 fn activate_oblique_handle_and_horizontal(world: &mut BddWorld) {
-    rect_tool::leave(world);
-    common::set_spline_handle_live(world, true, 1.0);
+    activate_endpoint_handle_step(world);
+    handle_pick::make_horizontal(world);
 }
 
 #[given("geometric constraint glyphs are shown and no sketch command is active")]

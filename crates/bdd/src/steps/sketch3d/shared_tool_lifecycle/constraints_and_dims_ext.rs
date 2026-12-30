@@ -1,28 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box step bindings for CV spline, isolated point, Escape two-step, and Hide/Restore (#4303).
 
+use super::aim::{self, Aim};
 use super::state::{
     BLANK_PART_FIXTURE, add_constraint_3d, add_cv_spline_3d, add_length_dim, add_point_3d,
-    assert_menu_absent, assert_menu_has, open_fixture, right_click_viewport_offset,
-    setup_two_segments, start_3d_sketch, toggle_constraints_key,
+    assert_menu_absent, assert_menu_has, open_fixture, setup_two_segments, start_3d_sketch,
+    toggle_constraints_key,
 };
-use crate::steps::{
-    expect,
-    sketch3d::{
-        assertions::{
-            assert_no_glyph_selected, assert_selected_menu_closed, assert_sketch3d_dimensions,
-            assert_sketch3d_entities, assert_unselected_entities,
-        },
-        marks,
-    },
+use crate::steps::expect;
+use crate::steps::sketch3d::assertions::{
+    assert_no_glyph_selected, assert_sketch3d_dimensions, assert_sketch3d_entities,
+    assert_unselected_entities,
 };
-use crate::{
-    steps::sketch3d::shared_live::{
-        active_sketch3d_index, add_line_3d, click_viewport_offset, ensure_active_sketch3d,
-        sketch3d_entities,
-    },
-    world::BddWorld,
+use crate::steps::sketch3d::marks;
+use crate::steps::sketch3d::shared_live::{
+    active_sketch3d_index, add_line_3d, ensure_active_sketch3d, sketch3d_entities,
 };
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::{
     GEO3_D_PARALLEL_TO_X_AXIS, GEO3_D_PARALLEL_TO_Z_AXIS, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE,
@@ -53,14 +47,20 @@ fn spline_and_polygon_visible(world: &mut BddWorld) {
 
 #[when("the user clicks the spline curve away from its control points")]
 fn when_click_spline_body(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, 0);
+    aim::click(world, Aim::Spline);
 }
 
 #[then("the context controls close and the spline remains blue")]
+fn menu_closes_spline_selected(world: &mut BddWorld) {
+    expect::menu_open(world, false);
+    aim::is_selected(world, Aim::Spline);
+}
+
 #[then("the context menu closes and the relation highlights remain")]
 #[then("the context actions close and the first relation remains selected")]
-fn then_menu_closes_selection_kept(world: &mut BddWorld) {
-    assert_selected_menu_closed(world, 1);
+fn menu_closes_relation_selected(world: &mut BddWorld) {
+    expect::menu_open(world, false);
+    aim::is_selected(world, Aim::Mark(0));
 }
 
 #[then("the geometric constraint glyphs and selected relation's reference line are hidden")]
@@ -101,20 +101,37 @@ fn then_segment_remains_present(world: &mut BddWorld) {
 }
 
 #[then("the curve appears green beneath the pointer")]
-#[then("the spline curve appears blue while the pointer is away")]
-#[then("the point marker is blue and the line is unselected")]
-#[then("the line is blue and the point marker is unselected")]
-#[then("its associated segment and a long reference line are highlighted")]
-fn then_active_sketch_entities_present(world: &mut BddWorld) {
+fn spline_is_picked(world: &mut BddWorld) {
     expect::selected(world, 1);
-    assert_sketch3d_entities(world, 1);
+}
+
+#[then("the spline curve appears blue while the pointer is away")]
+fn spline_is_selected(world: &mut BddWorld) {
+    aim::is_selected(world, Aim::Spline);
+}
+
+#[then("the point marker is blue and the line is unselected")]
+fn only_the_point_is_selected(world: &mut BddWorld) {
+    aim::is_selected(world, Aim::Point);
+    aim::has_selection_color(world, Aim::Segment(0), false);
+}
+
+#[then("the line is blue and the point marker is unselected")]
+fn only_the_line_is_selected(world: &mut BddWorld) {
+    aim::is_selected(world, Aim::Segment(0));
+    aim::has_selection_color(world, Aim::Point, false);
+}
+
+#[then("its associated segment and a long reference line are highlighted")]
+fn relation_and_its_segment_are_selected(world: &mut BddWorld) {
+    aim::relation_is_selected(world, 0, Aim::Segment(0));
 }
 
 #[then("the context menu closes and the dimension remains selected in blue")]
 #[then("the menus close and the dimension remains selected")]
 fn then_active_sketch_entities_present_2(world: &mut BddWorld) {
     expect::menu_open(world, false);
-    expect::selected(world, 1);
+    aim::is_selected(world, Aim::Length);
 }
 
 #[then("the constraint glyphs are shown")]
@@ -143,16 +160,20 @@ fn given_line_and_isolated_point(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the isolated point and right-clicks empty viewport space")]
+fn click_isolated_point_and_open_menu(world: &mut BddWorld) {
+    aim::click_and_open_menu(world, Aim::Point);
+}
+
 #[when("the user dismisses the menu and clicks the isolated point")]
-fn when_click_isolated_pt(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, -40);
-    right_click_viewport_offset(world, -120, -120);
+fn dismiss_and_click_isolated_point(world: &mut BddWorld) {
+    world.tap_key("Escape").expect("dismiss menu");
+    aim::click(world, Aim::Point);
 }
 
 #[when("the user dismisses the menu and clicks the line away from its endpoints")]
 fn when_dismiss_and_click_line(world: &mut BddWorld) {
     world.tap_key("Escape").expect("dismiss menu");
-    click_viewport_offset(world, 0, 0);
+    aim::click(world, Aim::Segment(0));
 }
 
 #[then("the marking menu offers Construction")]
@@ -170,7 +191,8 @@ fn given_glyphs_initial_vis(world: &mut BddWorld, vis: String) {
 
 #[given("the isolated point is selected")]
 fn given_isolated_pt_selected(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, -40);
+    aim::click(world, Aim::Point);
+    aim::is_selected(world, Aim::Point);
 }
 
 #[given("the user creates a line with a geometric constraint and exits the command")]
@@ -182,7 +204,7 @@ fn given_constrained_line(world: &mut BddWorld) {
 
 #[given("the user selects the line away from its endpoints")]
 fn given_select_line_away(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, 0);
+    aim::click(world, Aim::Segment(0));
 }
 
 #[then(regex = r"^the line's geometric constraint glyphs are (shown|hidden)$")]
@@ -221,8 +243,8 @@ fn given_3d_z_marked_seg(world: &mut BddWorld) {
 #[when("the user clicks that constraint glyph")]
 #[when("the user clicks the Z-marked constraint glyph")]
 fn when_click_z_glyph(world: &mut BddWorld) {
-    let at = marks::place(world, 0);
-    world.click_at(at).expect("click the glyph");
+    let mark = aim::axis_mark(world, "Z");
+    aim::click(world, mark);
 }
 
 #[given(
@@ -256,7 +278,7 @@ fn then_empty_menu_no_hide(world: &mut BddWorld) {
 
 #[given("the user selects the line's linear dimension annotation")]
 fn given_select_line_dim_ann(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, -50);
+    aim::click(world, Aim::Length);
 }
 
 #[given("a native part fixture contains an editable 3D sketch with a dimensioned line segment")]
@@ -269,8 +291,7 @@ fn given_fixture_dim_line_seg(world: &mut BddWorld) {
 
 #[when("the user clicks the segment's length dimension line and right-clicks empty viewport space")]
 fn when_click_dim_line_rclick_empty(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, -50);
-    right_click_viewport_offset(world, -120, -120);
+    aim::click_and_open_menu(world, Aim::LengthLine);
 }
 
 #[then("the context list offers Hide and Hide All Constraints")]
@@ -282,7 +303,6 @@ fn then_context_hide_and_hide_all(world: &mut BddWorld) {
 #[when("the user right-clicks the first segment's constraint glyph and chooses Hide")]
 #[when("the user hides the first segment's constraint using its context menu")]
 fn when_rclick_glyph1_and_hide(world: &mut BddWorld) {
-    let at = marks::place(world, 0);
-    world.right_click_at(at).expect("right-click the glyph");
+    aim::right_click(world, Aim::Mark(0));
     world.click_widget("Hide").expect("choose Hide");
 }

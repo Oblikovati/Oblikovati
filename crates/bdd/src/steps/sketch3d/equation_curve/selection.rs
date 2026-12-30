@@ -404,7 +404,7 @@ fn rectangle_edge_appears_in_selection_color(world: &mut BddWorld) {
     expect::selected(world, 1);
     look_aside(world);
     move_pointer_away(world);
-    body::line_has_selection_color(world, CROSSED_EDGE);
+    body::line_has_selection_color(world, CROSSED_EDGE, true);
 }
 
 #[then("the spatial equation curve remains in its unselected color")]

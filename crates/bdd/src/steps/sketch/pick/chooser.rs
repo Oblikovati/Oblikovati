@@ -8,13 +8,15 @@ use std::time::Duration;
 const CHOOSER: &str = "Select Other";
 /// The arrow of the cue that names the selected item.
 const ARROW: &str = "Show candidates";
+/// From the top of the list to the middle of its title, in pixels.
+const TITLE_MIDDLE: i16 = 8;
 const CHOOSER_TIME: Duration = Duration::from_millis(1500);
 
 /// Open the list of candidates with the arrow of the cue beside the last click.
 ///
 /// # Example
 /// `pick::chooser_open(world)`
-pub(in crate::steps::sketch) fn chooser_open(world: &mut BddWorld) {
+pub(crate) fn chooser_open(world: &mut BddWorld) {
     expect::label_shown(world, ARROW);
     world
         .click_widget(ARROW)
@@ -22,11 +24,25 @@ pub(in crate::steps::sketch) fn chooser_open(world: &mut BddWorld) {
     expect::text_shown(world, &[CHOOSER]);
 }
 
+/// Click the title of the open list, thus in its area but on no candidate.
+///
+/// # Example
+/// `pick::click_chooser_area(world)`
+pub(in crate::steps::sketch) fn click_chooser_area(world: &mut BddWorld) {
+    let title = wait_for(CHOOSER_TIME, || {
+        world.find_widget(CHOOSER).ok().and_then(|node| node.bounds)
+    });
+    let [x, y, width, _] =
+        title.unwrap_or_else(|| panic!("{CHOOSER:?} list: expected its place on the screen"));
+    let clicked = world.click_at([x + width / 2, y + TITLE_MIDDLE]);
+    clicked.expect("click the area of the list");
+}
+
 /// The list has the first candidate of each kind of `kinds`, in this order.
 ///
 /// # Example
 /// `pick::chooser_lists(world, &["Point", "Curve"])`
-pub(in crate::steps::sketch) fn chooser_lists(world: &BddWorld, kinds: &[&str]) {
+pub(crate) fn chooser_lists(world: &BddWorld, kinds: &[&str]) {
     expect::text_shown(world, &[CHOOSER]);
     let nodes = world.query_widgets().expect("query widgets");
     let place = |kind: &&str| {
@@ -45,7 +61,7 @@ pub(in crate::steps::sketch) fn chooser_lists(world: &BddWorld, kinds: &[&str]) 
 ///
 /// # Example
 /// `pick::chooser_closed(world)`
-pub(in crate::steps::sketch) fn chooser_closed(world: &BddWorld) {
+pub(crate) fn chooser_closed(world: &BddWorld) {
     expect::text_absent(world, &[CHOOSER]);
 }
 
@@ -53,7 +69,7 @@ pub(in crate::steps::sketch) fn chooser_closed(world: &BddWorld) {
 ///
 /// # Example
 /// `pick::choose_candidate(world, "Curve", 1)`
-pub(in crate::steps::sketch) fn choose_candidate(world: &mut BddWorld, kind: &str, nth: usize) {
+pub(crate) fn choose_candidate(world: &mut BddWorld, kind: &str, nth: usize) {
     let row = wait_for(CHOOSER_TIME, || {
         let nodes = world.query_widgets().ok()?;
         candidate(&nodes, kind, nth).and_then(A11yNode::center)
@@ -62,6 +78,40 @@ pub(in crate::steps::sketch) fn choose_candidate(world: &mut BddWorld, kind: &st
         panic!("{CHOOSER:?} list: expected the candidate {nth} of {kind:?}, found none")
     });
     world.click_at(row).expect("click the candidate");
+}
+
+/// Click the row of the open list whose name starts with `start`, such as "3. Curve".
+///
+/// # Example
+/// `pick::choose_row(world, "3. Curve")`
+pub(crate) fn choose_row(world: &mut BddWorld, start: &str) {
+    let row = wait_for(CHOOSER_TIME, || {
+        let nodes = world.query_widgets().ok()?;
+        let title = nodes.iter().position(|node| node.name == CHOOSER)?;
+        let mut rows = nodes[title..].iter();
+        rows.find(|node| node.name.starts_with(start))?.center()
+    });
+    let row = row.unwrap_or_else(|| {
+        let nodes = world.query_widgets().unwrap_or_default();
+        let is_row = |name: &String| name.starts_with(|c: char| c.is_ascii_digit());
+        let rows: Vec<_> = nodes
+            .into_iter()
+            .map(|node| node.name)
+            .filter(is_row)
+            .collect();
+        panic!("{CHOOSER:?} list: expected a row {start:?}, got {rows:?}")
+    });
+    world.click_at(row).expect("click the row");
+}
+
+/// The open list has `count` candidates of the kind `kind`.
+///
+/// # Example
+/// `pick::chooser_counts(world, "Curve", 2)`
+pub(crate) fn chooser_counts(world: &BddWorld, kind: &str, count: usize) {
+    expect::text_shown(world, &[CHOOSER]);
+    let found = candidate_count(world, kind);
+    assert_eq!(found, count, "{CHOOSER:?} list: number of {kind:?} rows");
 }
 
 /// The cue of the last click names an item of the kind `kind` of a sketch.

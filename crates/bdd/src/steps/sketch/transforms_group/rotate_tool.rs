@@ -49,7 +49,7 @@ pub(super) fn open(world: &mut BddWorld) {
 ///
 /// # Example
 /// `rotate_tool::set_option(world, "Copy", false)`
-pub(super) fn set_option(world: &mut BddWorld, name: &str, on: bool) {
+pub(in crate::steps::sketch) fn set_option(world: &mut BddWorld, name: &str, on: bool) {
     let checked = wait_for(OPTION_TIME, || option_state(world, name));
     let checked = checked.unwrap_or_else(|| {
         panic!("check box {name:?} of the open panel: expected one, found none")
@@ -116,9 +116,18 @@ pub(super) fn pick_lines(world: &mut BddWorld, numbers: &[usize]) {
 /// # Example
 /// `rotate_tool::keep_kind(world, "circle")`
 pub(super) fn keep_kind(world: &mut BddWorld, kind: &str) {
-    let first = ids_of(world, kind).into_iter().next();
-    let first = first.unwrap_or_else(|| panic!("sketch: expected a curve of the kind {kind:?}"));
-    keep_sources(world, vec![first]);
+    keep_nth(world, kind, 0);
+}
+
+/// Keep the curve `number` of the wire kind `kind` as the selection. The first one is 0.
+///
+/// # Example
+/// `rotate_tool::keep_nth(world, "line", 1)`
+pub(super) fn keep_nth(world: &mut BddWorld, kind: &str, number: usize) {
+    let found = ids_of(world, kind).into_iter().nth(number);
+    let found =
+        found.unwrap_or_else(|| panic!("sketch: expected the curve {number} of the kind {kind:?}"));
+    keep_sources(world, vec![found]);
 }
 
 fn keep_sources(world: &mut BddWorld, sources: Vec<u64>) {

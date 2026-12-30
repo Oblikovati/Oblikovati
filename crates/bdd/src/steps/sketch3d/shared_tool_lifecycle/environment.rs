@@ -6,6 +6,8 @@ use super::state::{
     open_fixture, sketch3d_count, start_3d_sketch,
 };
 use crate::steps::expect;
+use crate::steps::sketch3d::shared_live::CHANGE_TIME;
+use crate::wait::wait_for;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, assert_widget_visible, sketch3d_entities,
@@ -223,10 +225,8 @@ fn then_start_3d_available(world: &mut BddWorld) {
 #[then("the active sketch editing environment ends")]
 #[then("the part modeling ribbon becomes active")]
 fn then_active_sketch_ends(world: &mut BddWorld) {
-    assert!(
-        !any_sketch3d_editing(world),
-        "expected 3D sketch editing ended"
-    );
+    let ended = wait_for(CHANGE_TIME, || (!any_sketch3d_editing(world)).then_some(()));
+    assert!(ended.is_some(), "expected 3D sketch editing ended");
 }
 
 #[then("the existing 3D sketch entry remains in the model browser")]

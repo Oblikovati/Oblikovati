@@ -85,9 +85,16 @@ fn without_stop(text: &str) -> String {
     text.trim().trim_end_matches('.').into()
 }
 
+/// The captured words for the button that accepts the panel and leaves it open.
+const APPLY_WORDS: &str = "Apply and create new";
+/// The name of this button in the window.
+const APPLY: &str = "Apply";
+
 /// The names of a list such as "Reset, Unpick (greyed) and Next".
 fn read_buttons(list: &str) -> Vec<Captured> {
-    let list = without_stop(list).replace(" and ", ", ");
+    // The words of one button are not two buttons.
+    let list = without_stop(list).replace(APPLY_WORDS, APPLY);
+    let list = list.replace(" and ", ", ");
     let names = list.split(',').map(str::trim);
     names.filter(|name| !name.is_empty()).map(control).collect()
 }

@@ -8,6 +8,7 @@ pub(super) mod addin_bridge;
 mod clients;
 pub(super) mod drawing_accessibility;
 pub(super) mod drawing_windows;
+mod frame_pace;
 mod model_pictures;
 mod platform;
 pub(super) mod previews;
@@ -15,6 +16,7 @@ pub(super) mod previews;
 use self::{
     addin_bridge::{NativeAddInBridge, WindowSurface, WindowWake},
     clients::AutomationClients,
+    frame_pace::FramePace,
     platform::{
         PlatformAccessibility, follow_window_focus, next_accessibility_request,
         open_native_viewport, update_accessibility,
@@ -24,14 +26,13 @@ use super::{DesktopRuntime, view_upload::upload_viewport_state};
 use crate::{HeadOptions, HeadSummary};
 use oblikovati_gui::GuiWindowAction;
 use oblikovati_viewport::{
-    GuiFrameCompiler, Viewport, ViewportGuiSubmission, ViewportRuntime, ViewportWake,
+    GuiFrame, GuiFrameCompiler, Viewport, ViewportGuiSubmission, ViewportRuntime, ViewportWake,
     ViewportWindowAction,
 };
 use oblikovati_workspace::NativeDocumentFiles;
 use std::{path::PathBuf, time::Instant};
 
 const EVENT_POLL_LIMIT: usize = 64;
-const IDLE_SLEEP_MS: u64 = 16;
 
 /// Launch the live `Workspace`-backed desktop application on Linux, Windows, or macOS.
 pub fn run_desktop_documents(
@@ -106,6 +107,8 @@ struct NativeLoopContext {
     textures: oblikovati_gui::GuiTextureResources,
     state: LoopState,
     drawings: drawing_windows::DrawingWindows,
+    pace: FramePace,
+    wake: ViewportWake,
     /// The last field: the views close before their renderer.
     renderer: ViewportRuntime,
 }
@@ -122,6 +125,8 @@ impl NativeLoopContext {
             textures,
             state: LoopState::new(),
             drawings: drawing_windows::DrawingWindows::default(),
+            pace: FramePace::default(),
+            wake: wake.clone(),
             renderer,
         };
         Ok((ctx, wake))
@@ -149,13 +154,38 @@ impl NativeLoopContext {
     ) -> Result<(), String> {
         sync_live_viewport_camera(desktop, &self.view);
         self.poll_clients_and_addins(desktop, clients, addins)?;
-        pump_window_events(desktop, &mut self.view, &mut self.accessibility)?;
+        self.pump_events(desktop)?;
         #[cfg(target_os = "macos")]
         drain_macos_lifecycle(desktop);
         if !desktop.exit_requested() {
             self.render_frame_step(desktop)?;
             clients.publish(&addins.route(desktop.take_viewport_pick_events()));
-            sleep_if_interactive(options);
+            self.wait_for_change(options)?;
+        }
+        Ok(())
+    }
+
+    /// Sleep until an event, a worker, or a timed effect needs a frame (#4429).
+    fn wait_for_change(&mut self, options: HeadOptions) -> Result<(), String> {
+        // A run with a number of frames is a check, thus it does not wait.
+        if options.frames.is_some() {
+            return Ok(());
+        }
+        let drawings = self.drawings.views();
+        let limit = Some(self.pace.wait());
+        let ready = self
+            .view
+            .wait_events_for_windows(&drawings, &self.wake, limit)?;
+        self.pace.note_wait(ready);
+        Ok(())
+    }
+
+    fn pump_events(
+        &mut self,
+        desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    ) -> Result<(), String> {
+        if pump_window_events(desktop, &mut self.view, &mut self.accessibility)? {
+            self.state.shown = None;
         }
         Ok(())
     }
@@ -177,7 +207,7 @@ impl NativeLoopContext {
         desktop: &mut DesktopRuntime<NativeDocumentFiles>,
     ) -> Result<(), String> {
         for _ in 0..4 {
-            pump_window_events(desktop, &mut self.view, &mut self.accessibility)?;
+            self.pump_events(desktop)?;
             let before = self.state.summary.completed;
             self.render_frame_step(desktop)?;
             if self.state.summary.completed > before {
@@ -197,10 +227,12 @@ impl NativeLoopContext {
         let (extent, elapsed, gui_output) = self.step_desktop_gui(desktop)?;
         self.upload_and_update_accessibility(desktop, extent, &gui_output)?;
         self.state.summary.attempts = self.state.summary.attempts.saturating_add(1);
-        let presented = self.submit_and_present(desktop, &gui_output.draws);
+        let presented = self.show_frame(desktop, gui_output.draws);
         self.drawings.step(desktop, &self.renderer, elapsed);
+        let is_new = matches!(presented, Ok(true));
+        self.pace.note_frame(is_new, gui_output.activity);
         if self.view.is_presentable() {
-            presented
+            presented.map(|_| ())
         } else {
             Ok(())
         }
@@ -236,22 +268,48 @@ impl NativeLoopContext {
         update_accessibility(&mut self.accessibility, &self.view, semantics, active)
     }
 
+    /// Give the frame to the screen. The result is false when the screen has this picture already.
+    fn show_frame(
+        &mut self,
+        desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+        frame: GuiFrame,
+    ) -> Result<bool, String> {
+        if !self.view.is_presentable() {
+            self.state.shown = None;
+            return Ok(false);
+        }
+        let is_new = !self.is_on_screen(desktop, &frame);
+        if is_new && !self.submit_and_present(desktop, &frame)? {
+            self.state.shown = None;
+            return Ok(true);
+        }
+        self.state.shown = Some(frame);
+        self.state.summary.completed = self.state.summary.completed.saturating_add(1);
+        self.state.presented_document = desktop.active_document_number();
+        Ok(is_new)
+    }
+
+    /// The view forgets its completed frame at each change of the model, the camera, or the size.
+    fn is_on_screen(
+        &self,
+        desktop: &DesktopRuntime<NativeDocumentFiles>,
+        frame: &GuiFrame,
+    ) -> bool {
+        let completed = self.view.completed_generations();
+        completed.is_some()
+            && self.state.shown.as_ref() == Some(frame)
+            && !desktop.shell().needs_immediate_preview_capture(completed)
+    }
+
+    /// The result is false when the window changed its size during the frame.
     fn submit_and_present(
         &mut self,
         desktop: &mut DesktopRuntime<NativeDocumentFiles>,
-        frame: &oblikovati_viewport::GuiFrame,
-    ) -> Result<(), String> {
-        if !self.view.is_presentable() {
-            return Ok(());
-        }
+        frame: &GuiFrame,
+    ) -> Result<bool, String> {
         let submission = self.view.submit_gui_frame_checked(&self.compiler, frame)?;
-        if matches!(submission, ViewportGuiSubmission::Accepted)
-            && previews::present_with_front_picture(&mut self.view, desktop)?
-        {
-            self.state.summary.completed = self.state.summary.completed.saturating_add(1);
-            self.state.presented_document = desktop.active_document_number();
-        }
-        Ok(())
+        Ok(matches!(submission, ViewportGuiSubmission::Accepted)
+            && previews::present_with_front_picture(&mut self.view, desktop)?)
     }
 
     fn refresh_compiler_resources(
@@ -282,6 +340,8 @@ struct LoopState {
     summary: HeadSummary,
     /// The document that the last completed frame shows.
     presented_document: Option<u64>,
+    /// The GUI of the picture on the screen. An equal frame needs no second presentation.
+    shown: Option<GuiFrame>,
 }
 
 impl LoopState {
@@ -291,6 +351,7 @@ impl LoopState {
             last_tick: Instant::now(),
             summary: HeadSummary::default(),
             presented_document: None,
+            shown: None,
         }
     }
 
@@ -305,12 +366,6 @@ impl LoopState {
     }
 }
 
-fn sleep_if_interactive(options: HeadOptions) {
-    if options.frames.is_none() {
-        std::thread::sleep(std::time::Duration::from_millis(IDLE_SLEEP_MS));
-    }
-}
-
 fn sync_live_viewport_camera(desktop: &mut DesktopRuntime<NativeDocumentFiles>, view: &Viewport) {
     if desktop.camera_dirty() {
         return;
@@ -320,16 +375,20 @@ fn sync_live_viewport_camera(desktop: &mut DesktopRuntime<NativeDocumentFiles>, 
     }
 }
 
+/// The result tells if an event damaged the picture on the screen.
 fn pump_window_events(
     desktop: &mut DesktopRuntime<NativeDocumentFiles>,
     view: &mut Viewport,
     accessibility: &mut PlatformAccessibility,
-) -> Result<(), String> {
+) -> Result<bool, String> {
+    let mut is_damaged = false;
     for event in view.poll_events(EVENT_POLL_LIMIT)? {
         follow_window_focus(accessibility, &event);
+        is_damaged |= drawing_windows::damages_picture(&event);
         desktop.push_viewport_event(event);
     }
-    drain_accessibility_requests(desktop, view, accessibility)
+    drain_accessibility_requests(desktop, view, accessibility)?;
+    Ok(is_damaged)
 }
 
 fn drain_accessibility_requests(
@@ -419,6 +478,9 @@ fn should_continue(
     // A limited run must still show if the add-ins start.
     addins_starting || options.frames.is_none_or(|limit| summary.attempts < limit)
 }
+
+#[cfg(test)]
+mod idle_frame_tests;
 
 fn build_version_string() -> String {
     oblikovati_cli::BuildIdentity::parse(oblikovati_cli::BUILD_MANIFEST)

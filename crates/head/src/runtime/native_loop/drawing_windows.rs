@@ -63,6 +63,13 @@ impl DrawingWindows {
         active.is_some_and(|id| self.0.contains_key(&id))
     }
 
+    /// The open windows, to wait for their events.
+    ///
+    /// Example: `main.wait_events_for_windows(&windows.views(), &wake, None)?`.
+    pub(super) fn views(&self) -> Vec<&Viewport> {
+        self.0.values().map(|window| &window.view).collect()
+    }
+
     fn step_window(
         &mut self,
         id: u64,
@@ -256,7 +263,10 @@ fn present_view(view: &mut Viewport) -> Result<bool, String> {
     ))
 }
 
-fn damages_picture(event: &ViewportEvent) -> bool {
+/// Tells if the screen lost the picture of the window.
+///
+/// Example: `damages_picture(&ViewportEvent::Expose)` is true, a pointer move is not.
+pub(super) fn damages_picture(event: &ViewportEvent) -> bool {
     matches!(
         event,
         ViewportEvent::Resized(_) | ViewportEvent::Mapped(true) | ViewportEvent::Expose

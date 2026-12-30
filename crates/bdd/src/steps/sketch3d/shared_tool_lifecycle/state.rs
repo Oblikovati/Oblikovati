@@ -2,24 +2,19 @@
 //! Shared black-box helpers for `sketch3d/shared-tool-lifecycle` (#4303),
 //! delegating core operations to [`crate::steps::sketch3d::shared_live`].
 
-use crate::{
-    steps::{
-        shell::open_pinned_in_live_window,
-        sketch3d::shared_live::{
-            active_sketch3d_index, add_constraint_3d_live, add_entity_3d, add_line_3d,
-            assert_accessible_contains, create_and_edit_sketch3d, ensure_active_sketch3d,
-            list_sketches3d, right_click_viewport_offset as shared_rclick, sketch3d_entities,
-        },
-    },
-    world::BddWorld,
+use crate::steps::shell::open_pinned_in_live_window;
+use crate::steps::sketch3d::shared_live::{
+    active_sketch3d_index, add_constraint_3d_live, add_entity_3d, add_line_3d,
+    assert_accessible_contains, create_and_edit_sketch3d, ensure_active_sketch3d, list_sketches3d,
+    right_click_viewport_offset as shared_rclick, sketch3d_entities,
 };
-use oblikovati_api::{
-    types::{
-        DIM3_D_LINE_LENGTH, GEO3_D_COINCIDENT, GEO3_D_PARALLEL_TO_X_AXIS,
-        GEO3_D_PARALLEL_TO_Z_AXIS, SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE,
-        SKETCH3_D_ENTITY_POINT,
-    },
-    wire::{AddSketch3DDimensionArgs, AddSketchEntityArgs, CreateSketchArgs, Sketch3DArgs},
+use crate::world::BddWorld;
+use oblikovati_api::types::{
+    DIM3_D_LINE_LENGTH, GEO3_D_COINCIDENT, GEO3_D_PARALLEL_TO_X_AXIS, GEO3_D_PARALLEL_TO_Z_AXIS,
+    SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE, SKETCH3_D_ENTITY_POINT,
+};
+use oblikovati_api::wire::{
+    AddSketch3DDimensionArgs, AddSketchEntityArgs, CreateSketchArgs, Sketch3DArgs, SketchArgs,
 };
 
 pub(super) const BLANK_PART_FIXTURE: &str = "fixtures/cad/blank-metric-part.opd";
@@ -130,32 +125,49 @@ pub(super) fn add_cv_spline_3d(world: &BddWorld, sid: i64) -> u64 {
 
 pub(super) fn create_planar_sketch_with_shape(world: &mut BddWorld, kind: &str) -> i64 {
     let client = world.client().expect("wire client");
-    let sid = client
-        .sketch()
-        .create(&CreateSketchArgs {
-            plane: "xy".into(),
-            ..Default::default()
-        })
-        .expect("sketch.create(xy)")
-        .sketch_index;
-    let args = planar_shape_entity_args(sid, kind);
-    client
-        .sketch()
-        .add_entity(&args)
-        .unwrap_or_else(|e| panic!("sketch.addEntity({kind}): {e}"));
+    let args = CreateSketchArgs {
+        plane: "xy".into(),
+        ..Default::default()
+    };
+    let created = client.sketch().create(&args).expect("sketch.create(xy)");
+    let sid = created.sketch_index;
+    for args in planar_shape(sid, kind) {
+        let added = client.sketch().add_entity(&args);
+        added.unwrap_or_else(|cause| panic!("sketch.addEntity({kind}): {cause}"));
+    }
+    // An open planar sketch keeps its marks and its commands in the window.
+    let done = client.sketch().exit_edit(&SketchArgs { sketch_index: sid });
+    done.expect("sketch.exitEdit");
     sid
 }
 
-fn planar_shape_entity_args(sketch_index: i64, kind: &str) -> AddSketchEntityArgs {
+fn planar_shape(sketch_index: i64, kind: &str) -> Vec<AddSketchEntityArgs> {
     match kind {
-        "circle" => planar_circle_args(sketch_index),
-        "ellipse" => planar_ellipse_args(sketch_index),
-        _ => AddSketchEntityArgs {
-            sketch_index,
-            kind: kind.into(),
-            points: Some(vec![Some(vec![-2.0, -2.0]), Some(vec![2.0, 2.0])]),
-            ..Default::default()
-        },
+        "circle" => vec![planar_circle_args(sketch_index)],
+        "ellipse" => vec![planar_ellipse_args(sketch_index)],
+        "rectangle" => planar_rectangle(sketch_index),
+        "crossed rectangle" => {
+            let crossing = planar_line(sketch_index, [[-3.0, 0.0], [-1.0, 0.0]]);
+            [planar_rectangle(sketch_index), vec![crossing]].concat()
+        }
+        other => panic!("planar shape {other:?}: expected a circle, an ellipse or a rectangle"),
+    }
+}
+
+/// The four edges of a square of 40 mm; the lower edge is the first one.
+fn planar_rectangle(sketch_index: i64) -> Vec<AddSketchEntityArgs> {
+    let corners = [[-2.0, -2.0], [2.0, -2.0], [2.0, 2.0], [-2.0, 2.0]];
+    (0..4)
+        .map(|side| planar_line(sketch_index, [corners[side], corners[(side + 1) % 4]]))
+        .collect()
+}
+
+fn planar_line(sketch_index: i64, ends: [[f64; 2]; 2]) -> AddSketchEntityArgs {
+    AddSketchEntityArgs {
+        sketch_index,
+        kind: "line".into(),
+        points: Some(ends.map(|at| Some(at.to_vec())).to_vec()),
+        ..Default::default()
     }
 }
 

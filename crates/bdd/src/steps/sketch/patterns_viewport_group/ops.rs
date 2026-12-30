@@ -2,7 +2,7 @@
 //! Shared black-box wire, OS-input, and AccessKit helpers for 2D Sketch patterns & viewport (#4306).
 
 use crate::world::BddWorld;
-use oblikovati_api::wire::{AddSketchEntityArgs, AddSketchPatternArgs};
+use oblikovati_api::wire::AddSketchPatternArgs;
 
 pub(super) use super::super::shared::*;
 pub(super) use super::super::shared_asserts::*;
@@ -20,25 +20,6 @@ fn seed_entity_ids(world: &BddWorld, idx: i64) -> Vec<u64> {
         return vec![circle.id];
     }
     collect_entity_ids(world, idx).into_iter().take(1).collect()
-}
-
-pub(super) fn add_circular_pattern(world: &mut BddWorld, count: i64, angle: &str) {
-    let idx = ensure_active_sketch(world);
-    let ids = seed_entity_ids(world, idx);
-    world
-        .client()
-        .expect("wire client")
-        .pattern()
-        .circular(&AddSketchPatternArgs {
-            sketch_index: idx,
-            kind: "circular".into(),
-            entities: Some(ids),
-            count,
-            angle: angle.into(),
-            center: Some(vec![0.0, 0.0]),
-            ..Default::default()
-        })
-        .expect("pattern.circular");
 }
 
 pub(super) fn add_rectangular_pattern(world: &mut BddWorld, c1: i64, c2: i64, s1: &str, s2: &str) {
@@ -102,27 +83,10 @@ fn build_rect_pattern_args(
     }
 }
 
-pub(super) fn set_field(world: &mut BddWorld, label: &str, value: &str) {
+pub(in crate::steps::sketch) fn set_field(world: &mut BddWorld, label: &str, value: &str) {
     click_ui(world, label);
     press_ctrl(world, 'a');
     world
         .type_text(value)
         .unwrap_or_else(|e| panic!("type {value:?} into {label:?}: {e}"));
-}
-
-pub(super) fn add_polygon(world: &mut BddWorld, sides: i64, variant: &str) {
-    let idx = ensure_active_sketch(world);
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .add_entity(&AddSketchEntityArgs {
-            sketch_index: idx,
-            kind: "polygon".into(),
-            variant: variant.into(),
-            sides,
-            points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![2.0, 0.0])]),
-            ..Default::default()
-        })
-        .expect("sketch.addEntity(polygon)");
 }

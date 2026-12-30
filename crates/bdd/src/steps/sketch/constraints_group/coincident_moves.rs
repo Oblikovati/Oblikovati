@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `coincident` (coincident_moves) Cucumber steps (#4306).
 
-use super::super::pick::{self, Target};
 use super::{coincident_fixtures, common};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
-use crate::steps::sketch::relation_checks;
-use crate::steps::sketch::trace;
+use crate::steps::sketch::dimensions_group::line_tool;
+use crate::steps::sketch::pick::{self, Target};
+use crate::steps::sketch::transforms_group::shift_tool;
+use crate::steps::sketch::{relation_checks, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("two separate oblique segments in the recorded endpoint-join fixture")]
 fn separate_segments(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    relation_checks::has_gap(world);
 }
 
 #[when("I invoke Coincident")]
@@ -24,14 +24,18 @@ fn invoke_coincident(world: &mut BddWorld) {
 #[when("I select the first segment end followed by the second segment start")]
 #[when("the user select the first segment end followed by the second segment start")]
 fn join_endpoints(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
-    common::invoke_tool(world, "Sketch.Coincident");
+    let end = line_tool::ends(world, 0)[1];
+    let start = line_tool::ends(world, 1)[0];
+    for at in [end, start] {
+        pick::click(world, Target::At(at));
+    }
 }
 
 #[then("the endpoints meet at a new shared visible location")]
 #[then("the selected endpoints share a visible location and a Coincident marker appears")]
 fn endpoints_meet(world: &mut BddWorld) {
-    assertions::assert_sketch_constraint_kind(world, "coincident", 1);
+    relation_checks::ends_overlap(world);
+    relation_checks::relation_count(world, "coincident", 1);
 }
 
 #[then("both segments change their visible extent or placement")]
@@ -42,23 +46,24 @@ fn both_segments_change(world: &mut BddWorld) {
 #[then("the prompt returns to first curve or point")]
 #[then("the command requests its first curve or point again")]
 fn ready_for_next_pick(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    expect::status(world, &["Select sketch entities to constrain"]);
 }
 
 #[then("the joined geometry remains")]
 fn joined_remains(world: &mut BddWorld) {
-    relation_checks::joint_is_there(world, true);
+    relation_checks::ends_overlap(world);
+    relation_checks::relation_count(world, "coincident", 1);
 }
 
 #[when("I press F8")]
 #[when("the user press F8")]
 fn show_constraint_marks(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
+    common::tap_key_step(world, "F8");
 }
 
 #[then("constraint markers are displayed including the marker at the joint")]
 fn joint_marker(world: &mut BddWorld) {
-    assertions::assert_sketch_constraints(world, 1);
+    relation_checks::joint_is_there(world, true);
 }
 
 #[when("the user right-click the first segment interior")]
@@ -91,7 +96,7 @@ fn deleted_without_movement(world: &mut BddWorld) {
 
 #[when("the user move only the first segment using its start as base point")]
 fn move_segment(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    shift_tool::move_line(world, 0, [0.0, 1.0]);
 }
 
 #[then("it separates from the second segment which remains in place")]

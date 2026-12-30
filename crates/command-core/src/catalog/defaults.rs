@@ -149,6 +149,14 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Sketch3D.Edit", "Edit 3D Sketch"),
     ("Sketch3D.EquationCurve", "Equation Curve"),
     ("View.ConstructionSurfaces", "Construction Surfaces"),
+    ("Select.PickObject", "Pick Object"),
+    ("Select.PickTemplate", "Pick Template"),
+    ("View.BoundingBox", "Bounding Box"),
+    ("View.DrawStyle", "Draw Style"),
+    ("View.Flip", "View Flip"),
+    ("View.Both", "View Both"),
+    ("View.HideUnselected", "Hide Unselected"),
+    ("View.ToggleVisibility", "Toggle Visibility"),
 ];
 
 fn ribbon_tab_for(spec: &CommandSpec) -> &'static str {

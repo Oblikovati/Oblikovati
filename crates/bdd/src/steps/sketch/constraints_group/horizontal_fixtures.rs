@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `horizontal` (horizontal_fixtures) Cucumber steps (#4306).
 
-use super::common;
+use super::{common, relation_tool};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::dimensions_group::line_tool;
+use crate::steps::sketch::{assertions, pick, relation_checks};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -107,7 +108,12 @@ fn verify_two_oblique_front_lines(world: &mut BddWorld) {
 
 #[when("Horizontal selects each line separately")]
 fn horizontal_select_each_line(world: &mut BddWorld) {
-    common::apply_constraint(world, "ground", 1);
+    let first = line_tool::curve(world, 0);
+    relation_tool::select(world, "Horizontal", &[first]);
+    relation_checks::relation_count(world, "horizontal", 1);
+    let second = line_tool::curve(world, 1);
+    pick::click(world, second);
+    relation_checks::relation_count(world, "horizontal", 2);
 }
 
 #[then("both lines become screen-horizontal in FRONT view")]
@@ -158,7 +164,13 @@ fn edit_reopened_sketch(world: &mut BddWorld) {
 
 #[when("Horizontal selects the reopened upper line")]
 fn horizontal_select_reopened_upper(world: &mut BddWorld) {
-    common::apply_constraint(world, "ground", 1);
+    let height = |number| {
+        let [from, to] = line_tool::ends(world, number);
+        from[1] + to[1]
+    };
+    let upper = usize::from(height(1) > height(0));
+    let upper = line_tool::curve(world, upper);
+    relation_tool::select(world, "Horizontal", &[upper]);
 }
 
 #[when("Cancel and Escape are used")]
@@ -171,11 +183,15 @@ fn cancel_and_escape(world: &mut BddWorld) {
         .any(|n| n.name == "Cancel");
     if has_cancel {
         common::click_ui(world, "Cancel");
+        expect::text_absent(world, &["Create Constraint"]);
     }
     super::super::dimensions_group::round_tool::leave(world);
 }
 
 #[then("both lines remain in place")]
 fn both_lines_remain_in_place(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::assertions::assert_sketch3d_kind(world, "line", 2);
+    }
     assertions::assert_sketch_kind(world, "line", 1);
 }

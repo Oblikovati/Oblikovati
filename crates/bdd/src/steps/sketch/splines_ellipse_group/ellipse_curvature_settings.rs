@@ -98,6 +98,8 @@ fn cancel(world: &mut BddWorld) {
     if world.click_widget("Cancel").is_err() {
         crate::steps::sketch::shared::tap_key(world, "Escape");
     }
+    // A question that is still open takes the next key.
+    expect::text_absent(world, &["Create Constraint"]);
 }
 
 #[when("the user click Apply")]

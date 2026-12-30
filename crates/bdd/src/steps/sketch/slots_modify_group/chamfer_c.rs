@@ -173,7 +173,11 @@ fn when_replace_distance_0(world: &mut BddWorld) {
 
 #[then("the value is red")]
 fn then_value_is_red(world: &mut BddWorld) {
-    expect::red_text(world, "Distance");
+    // Polygon uses the same words for its number of sides.
+    let field = ["Distance", "Sides"]
+        .into_iter()
+        .find(|name| world.find_widget(name).is_ok());
+    expect::red_text(world, field.unwrap_or("Distance"));
 }
 
 #[when("the user select the left and bottom source edges")]

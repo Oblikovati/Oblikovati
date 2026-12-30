@@ -132,11 +132,17 @@ fn select_arc_radius_dimension(world: &mut BddWorld) {
 
 #[then("geometric constraint glyphs are hidden")]
 fn glyphs_are_hidden(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::glyphs_are_shown(world, false);
+    }
     expect::constraint_glyphs(world, false);
 }
 
 #[then("geometric constraint glyphs are shown")]
 fn glyphs_are_shown(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::glyphs_are_shown(world, true);
+    }
     expect::constraint_glyphs(world, true);
 }
 

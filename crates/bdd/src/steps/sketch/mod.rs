@@ -17,8 +17,12 @@ mod trace;
 mod view_colors;
 mod widget_state;
 
+pub(crate) use dimensions_group::annotation;
 pub(crate) use format_text_group::{curve_format, typed_point_returned};
-pub(crate) use pick::pixel_has_selection_color;
+pub(crate) use pick::{
+    choose_candidate, choose_row, chooser_closed, chooser_counts, chooser_lists, chooser_open,
+    pixel_has_selection_color, pixel_is_green,
+};
 pub(crate) use primitives_group::{
     point_2d_clear_selection, point_2d_right_click_center_point, point_2d_select_center_point,
     start_line_at_junction,

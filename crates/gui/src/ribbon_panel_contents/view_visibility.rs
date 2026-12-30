@@ -10,6 +10,18 @@ const VISIBILITY_ENTRIES: &[(&str, &str)] = &[
     ("Mate Glyphs", "View.MateGlyphs"),
     ("Slice Graphics", "View.SliceGraphics"),
     ("Sketch Visibility", "View.SketchVisibility"),
+    ("Visible", "View.Visible"),
+    ("Invisible", "View.Invisible"),
+    ("Hide Unselected", "View.HideUnselected"),
+    ("Toggle Visibility", "View.ToggleVisibility"),
+    ("Bounding Box", "View.BoundingBox"),
+    ("Template", "View.Template"),
+    ("Pick Template", "Select.PickTemplate"),
+    ("Pick Object", "Select.PickObject"),
+    ("Transparency", "View.Transparency"),
+    ("Draw Style", "View.DrawStyle"),
+    ("View Flip", "View.Flip"),
+    ("View Both", "View.Both"),
 ];
 
 const INSPECT_ANALYSIS_ENTRIES: &[(&str, &str)] = &[

@@ -220,8 +220,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn fit_view(&mut self) {
+        let mirror = self.view_mirror();
+        let curves = self.curve_outlines().into_iter();
+        let curves = curves.flat_map(|(_, lines)| lines).flatten();
+        let curves = curves.map(|point| mirror.shown_point(point));
         let triangles = self.current_scene.triangles.iter();
         let points = triangles.flat_map(|t| t.positions.map(|point| point.map(f64::from)));
+        let points = points.chain(curves);
         let points = points.chain(self.frame.sketches.model_points());
         let points = points.chain(self.point_cloud_corners()).collect();
         self.fit_points(points);

@@ -1,24 +1,27 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box step bindings for planar rectangle/dim/circle/ellipse cross-selection (#4303).
 
+use super::aim::{self, Aim};
 use super::state::{
     BLANK_PART_FIXTURE, add_arc_3d, add_constraint_3d, add_length_dim, assert_menu_has,
-    create_planar_sketch_with_shape, open_fixture, right_click_viewport_offset, start_3d_sketch,
+    create_planar_sketch_with_shape, open_fixture, start_3d_sketch,
 };
 use crate::steps::expect;
-use crate::{
-    steps::sketch3d::shared_live::{active_sketch3d_index, add_line_3d, click_viewport_offset},
-    world::BddWorld,
-};
+use crate::steps::sketch3d::shared_live::{active_sketch3d_index, add_line_3d};
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::{
-    types::GEO3_D_PARALLEL_TO_X_AXIS,
-    wire::{AddDimensionArgs, Sketch3DArgs},
-};
+use oblikovati_api::types::GEO3_D_PARALLEL_TO_X_AXIS;
+use oblikovati_api::wire::{AddDimensionArgs, Sketch3DArgs, SketchArgs};
+
+/// The middle of the edge that has the dimension.
+const PLANAR_EDGE: Aim = Aim::Planar([0.0, -2.0]);
+const PLANAR_CENTER: Aim = Aim::Planar([0.0, 0.0]);
+/// A place on the circle with a radius of 2 cm, away from the axes.
+const PLANAR_CIRCLE: Aim = Aim::Planar([-1.6, -1.2]);
 
 #[given("the user creates a 2D sketch containing a rectangle and finishes it")]
 fn given_2d_rect_finished(world: &mut BddWorld) {
-    create_planar_sketch_with_shape(world, "line");
+    create_planar_sketch_with_shape(world, "rectangle");
 }
 
 #[given(
@@ -26,40 +29,25 @@ fn given_2d_rect_finished(world: &mut BddWorld) {
 )]
 #[given("the user creates a 2D rectangle with a linear dimension and finishes the sketch")]
 fn given_2d_rect_with_dim_finished(world: &mut BddWorld) {
-    let sid = create_planar_sketch_with_shape(world, "line");
-    add_2d_distance_dim(world, sid, "40 mm");
+    let sid = create_planar_sketch_with_shape(world, "rectangle");
+    dimension_planar_edge(world, sid);
 }
 
-fn add_2d_point(world: &BddWorld, sid: i64, pt: Vec<f64>) -> u64 {
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .add_entity(&oblikovati_api::wire::AddSketchEntityArgs {
-            sketch_index: sid,
-            kind: "point".into(),
-            points: Some(vec![Some(pt.clone())]),
-            ..Default::default()
-        })
-        .unwrap_or_else(|e| panic!("sketch.addEntity(point {pt:?}) in 2D sketch {sid}: {e}"))
-        .entity_id
-}
-
-fn add_2d_distance_dim(world: &BddWorld, sid: i64, expr: &str) {
-    let p0 = add_2d_point(world, sid, vec![1.0, 0.0]);
-    let p1 = add_2d_point(world, sid, vec![5.0, 0.0]);
-    world
-        .client()
-        .expect("wire client")
-        .dimension()
-        .add(&AddDimensionArgs {
-            sketch_index: sid,
-            kind: "distance".into(),
-            entities: Some(vec![p0, p1]),
-            expression: expr.into(),
-            ..Default::default()
-        })
-        .expect("dimension.add");
+/// Give the first edge of the rectangle its measured length.
+fn dimension_planar_edge(world: &BddWorld, sketch_index: i64) {
+    let client = world.client().expect("wire client");
+    let rows = client.sketch().entities(&SketchArgs { sketch_index });
+    let rows = rows.expect("sketch.entities").entities.unwrap_or_default();
+    let edge = rows.iter().find(|row| row.kind == "line");
+    let edge = edge.expect("an edge of the rectangle").id;
+    let args = AddDimensionArgs {
+        sketch_index,
+        kind: "distance".into(),
+        entities: Some(vec![edge]),
+        expression: "40 mm".into(),
+        ..Default::default()
+    };
+    client.dimension().add(&args).expect("dimension.add");
 }
 
 #[given("the user creates a 3D sketch containing a separate line segment")]
@@ -109,89 +97,126 @@ fn verify_3d_sketch_editing(world: &mut BddWorld) {
 #[given("the dimensioned planar edge is selected")]
 #[when("the user clicks a planar rectangle edge away from its endpoints")]
 fn click_planar_rect_edge(world: &mut BddWorld) {
-    click_viewport_offset(world, -30, 0);
+    aim::click(world, PLANAR_EDGE);
 }
 
 #[given("the user selects the planar linear dimension")]
 fn given_select_planar_dim(world: &mut BddWorld) {
-    click_viewport_offset(world, -30, -30);
+    aim::click(world, Aim::PlanarLength);
 }
 
 #[when(
     "the user clicks the same planar edge without a modifier and right-clicks empty viewport space"
 )]
 fn when_click_planar_edge_rclick(world: &mut BddWorld) {
-    click_viewport_offset(world, -30, 0);
-    right_click_viewport_offset(world, -120, -120);
+    aim::click_and_open_menu(world, PLANAR_EDGE);
 }
 
 #[when(
     "the user clicks the spatial segment without a modifier and right-clicks empty viewport space"
 )]
 fn when_click_spatial_seg_rclick(world: &mut BddWorld) {
-    click_viewport_offset(world, 20, 0);
-    right_click_viewport_offset(world, -120, -120);
+    aim::click_and_open_menu(world, Aim::Segment(0));
 }
 
 #[when(
     "the user clicks the planar dimension text without a modifier and right-clicks empty viewport space"
 )]
 fn when_click_planar_dim_rclick(world: &mut BddWorld) {
-    click_viewport_offset(world, -30, -30);
-    right_click_viewport_offset(world, -120, -120);
+    aim::click_and_open_menu(world, Aim::PlanarLength);
 }
 
 #[when(
     "the user clicks the spatial dimension text without a modifier and right-clicks empty viewport space"
 )]
 fn when_click_spatial_dim_rclick(world: &mut BddWorld) {
-    click_viewport_offset(world, 20, -40);
-    right_click_viewport_offset(world, -120, -120);
+    aim::click_and_open_menu(world, Aim::Length);
 }
 
 #[then("the planar edge appears selected in blue and the spatial segment remains unselected")]
 #[then(
     "the planar edge appears selected in blue and the spatial segment returns to its unselected color"
 )]
+fn only_the_planar_edge_is_selected(world: &mut BddWorld) {
+    aim::is_selected(world, PLANAR_EDGE);
+    aim::has_selection_color(world, Aim::Segment(0), false);
+}
+
 #[then(
     "the spatial segment appears selected in blue and the planar edge returns to its unselected color"
 )]
+fn only_the_spatial_segment_is_selected(world: &mut BddWorld) {
+    aim::is_selected(world, Aim::Segment(0));
+    aim::has_selection_color(world, PLANAR_EDGE, false);
+}
+
 #[then(
     "the spatial dimension appears selected in blue and the planar dimension returns to its unselected color"
 )]
+fn only_the_spatial_length_is_selected(world: &mut BddWorld) {
+    aim::is_selected(world, Aim::Length);
+    aim::has_selection_color(world, Aim::PlanarLength, false);
+}
+
 #[then("the planar circle is selected in blue while the pointer is away")]
+fn planar_circle_is_selected(world: &mut BddWorld) {
+    aim::is_selected(world, PLANAR_CIRCLE);
+}
+
 #[then(
     "the planar circle center point is selected in blue while its perimeter remains in its ordinary color"
 )]
-fn then_cross_selection_sole(world: &mut BddWorld) {
-    expect::selected(world, 1);
+fn only_the_circle_center_is_selected(world: &mut BddWorld) {
+    aim::is_selected(world, PLANAR_CENTER);
+    aim::has_selection_color(world, PLANAR_CIRCLE, false);
 }
 
 #[then("the planar edge and spatial segment appear in their unselected color")]
+fn planar_edge_and_segment_are_plain(world: &mut BddWorld) {
+    aim::has_selection_color(world, PLANAR_EDGE, false);
+    aim::has_selection_color(world, Aim::Segment(0), false);
+}
+
 #[then("the planar dimension remains visible in its unselected color with its value unchanged")]
-fn then_cross_selection_cleared(world: &mut BddWorld) {
-    expect::selected(world, 0);
+fn planar_length_is_plain(world: &mut BddWorld) {
+    aim::has_selection_color(world, Aim::PlanarLength, false);
 }
 
 #[then("the spatial arc is highlighted green under the pointer")]
+fn spatial_arc_is_green(world: &mut BddWorld) {
+    aim::is_green(world, Aim::Arc);
+}
+
 #[then("the planar circle is highlighted green under the pointer")]
-fn then_cross_selection_hover(world: &mut BddWorld) {
-    expect::selected(world, 1);
-    crate::steps::sketch3d::assertions::assert_sketch3d_entities(world, 1);
+fn planar_circle_is_green(world: &mut BddWorld) {
+    aim::is_green(world, PLANAR_CIRCLE);
 }
 
 #[then("the context menu closes and the planar circle remains selected")]
-#[then("the context menu closes and the planar circle center remains selected")]
-fn then_cross_selection_state_2(world: &mut BddWorld) {
+fn menu_closes_circle_selected(world: &mut BddWorld) {
     expect::menu_open(world, false);
-    expect::selected(world, 1);
+    aim::is_selected(world, PLANAR_CIRCLE);
+}
+
+#[then("the context menu closes and the planar circle center remains selected")]
+fn menu_closes_circle_center_selected(world: &mut BddWorld) {
+    expect::menu_open(world, false);
+    aim::is_selected(world, PLANAR_CENTER);
 }
 
 #[then("the planar circle remains selected in blue")]
+fn planar_circle_stays_selected(world: &mut BddWorld) {
+    aim::is_selected(world, PLANAR_CIRCLE);
+}
+
 #[then("the planar center point remains selected in blue")]
+fn planar_center_stays_selected(world: &mut BddWorld) {
+    aim::is_selected(world, PLANAR_CENTER);
+}
+
 #[then("the spatial arc remains selected in blue")]
-fn then_cross_selection_state_3(world: &mut BddWorld) {
-    expect::selected(world, 1);
+fn spatial_arc_stays_selected(world: &mut BddWorld) {
+    aim::is_selected(world, Aim::Arc);
 }
 
 #[then("the marking menu offers Include Geometry and Finish 3D Sketch")]
@@ -232,13 +257,13 @@ fn given_planar_circle_and_spatial_arc(world: &mut BddWorld) {
 #[when("the user clicks the planar circle perimeter")]
 #[given("the planar circle is selected and the spatial arc is separately pickable")]
 fn click_planar_circle_perimeter(world: &mut BddWorld) {
-    click_viewport_offset(world, -30, 0);
+    aim::click(world, PLANAR_CIRCLE);
 }
 
 #[when("the user clicks the planar circle center marker")]
 #[given("the planar circle center is selected and the spatial arc is separately pickable")]
 fn click_planar_circle_center(world: &mut BddWorld) {
-    click_viewport_offset(world, -30, -10);
+    aim::click(world, PLANAR_CENTER);
 }
 
 #[then("the context list offers Edit Sketch and Display Curvature")]
@@ -270,20 +295,20 @@ fn given_select_planar_circle_target(world: &mut BddWorld, target: String) {
 #[given("the spatial arc is selected and the planar circle perimeter is separately pickable")]
 #[given("the spatial arc is selected and the planar circle center is separately pickable")]
 fn given_arc_sel_circle_pickable(world: &mut BddWorld) {
-    click_viewport_offset(world, 20, -20);
+    aim::click(world, Aim::Arc);
 }
 
 #[when("the user right-clicks the spatial arc curve away from its endpoints")]
 fn when_rclick_spatial_arc(world: &mut BddWorld) {
-    right_click_viewport_offset(world, 20, -20);
+    aim::right_click(world, Aim::Arc);
 }
 
 #[when("the user right-clicks the planar circle perimeter")]
 fn when_rclick_planar_circle_perimeter(world: &mut BddWorld) {
-    right_click_viewport_offset(world, -30, 0);
+    aim::right_click(world, PLANAR_CIRCLE);
 }
 
 #[when("the user right-clicks the planar circle center marker")]
 fn when_rclick_planar_circle_center(world: &mut BddWorld) {
-    right_click_viewport_offset(world, -30, -10);
+    aim::right_click(world, PLANAR_CENTER);
 }
