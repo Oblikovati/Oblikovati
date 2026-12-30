@@ -11,6 +11,7 @@ use crate::{
         record_entity_baseline, sketch_index, tap_key_checked,
     },
     steps::sketch3d::constraint_ops::set_camera_view,
+    steps::sketch3d::equation_curve::pixel_of,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -18,6 +19,10 @@ use oblikovati_api::{types::SKETCH3_D_ENTITY_LINE, wire::Sketch3DArgs};
 
 /// In front of the origin, on the Z axis, at the usual distance of the 3D sketch steps.
 const FRONT_EYE_CM: [f64; 3] = [0.0, 0.0, 15.0];
+/// A place on the first segment, so near to the origin that the compared part of the view has both.
+const ON_FIRST_CM: [f64; 3] = [0.4, 0.0, 0.0];
+/// A place on the second segment.
+const ON_SECOND_CM: [f64; 3] = [3.0, 2.0, 0.0];
 
 fn start_line_tool(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
@@ -58,15 +63,18 @@ fn create_one_and_clear(world: &mut BddWorld) {
 #[given("the user creates two connected 3D line segments, exits Line and selects one segment")]
 fn create_two_and_select_one(world: &mut BddWorld) {
     create_two_connected_and_exit(world);
+    // The picture before Line must have the view of the scenario, thus the camera moves first.
+    let eye = [ON_FIRST_CM[0], ON_FIRST_CM[1], FRONT_EYE_CM[2]];
+    set_camera_view(world, eye, ON_FIRST_CM, "line-near-origin");
     guides::note_without(world);
-    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
-        world,
-        SKETCH3_D_ENTITY_LINE.0.as_ref(),
-        0,
-    );
+    // The list of candidates stays beside the click, thus the click is outside the compared part.
+    let at = pixel_of(world, ON_SECOND_CM);
+    world.click_at(at).expect("click the second segment");
+    expect::selected(world, 1);
 }
 
 #[given("the user starts Line and the initial triad and guide orientation is visible")]
+#[given("Line is active with the initial triad and guide orientation visible")]
 fn start_line_initial_triad(world: &mut BddWorld) {
     start_line_tool(world);
     guides::triad_is_drawn(world);
@@ -219,6 +227,12 @@ fn no_new_segment_added(world: &mut BddWorld) {
 #[then("the guide orientation changes to another configuration")]
 fn guide_orientation_changed(world: &mut BddWorld) {
     guides::have_changed(world);
+}
+
+#[then("the guide orientation changes and one translucent plane marker changes to amber")]
+fn guide_changed_with_amber_marker(world: &mut BddWorld) {
+    guides::have_changed(world);
+    guides::marker_is_amber(world);
 }
 
 #[then("one translucent plane marker changes to amber")]
