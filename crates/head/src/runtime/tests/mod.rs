@@ -24,6 +24,7 @@ mod camera_tests;
 mod center_of_gravity_tests;
 mod client_graphics_tests;
 mod client_leftovers_tests;
+mod close_loop_tests;
 mod close_prompt_tests;
 mod closed_sketch_pick_tests;
 mod color_scheme_tests;

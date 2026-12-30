@@ -63,6 +63,7 @@ impl SketchModification<'_> {
             K::Construction => self.toggle(SketchCurveFormat::Construction),
             K::Centerline => self.toggle(SketchCurveFormat::Centerline),
             K::Format => self.format(),
+            K::CloseLoop => self.close_loop(),
             other => Err(self.changes_nothing(other)),
         }
     }

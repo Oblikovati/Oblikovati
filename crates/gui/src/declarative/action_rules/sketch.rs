@@ -119,6 +119,7 @@ fn marks(action: &Action, state: &GuiCommandState) -> Option<bool> {
         | Action::SetConstraintFilters(_)
         | Action::CurvatureSettings(_)
         | Action::SplineTension(_)
+        | Action::AnswerCloseLoop(_)
         | Action::CloseConstraintFilters => in_open_sketch(state) || in_spatial,
         Action::RemoveSpatialRelations(_) => in_spatial,
         _ => return None,

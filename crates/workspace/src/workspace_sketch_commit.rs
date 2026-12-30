@@ -159,11 +159,25 @@ fn commit_tool(
     match tool.kind() {
         SketchToolKind::Doctor => return report_problems(state, target, (&tool, values)),
         _ if tool.uses_contract() => return send_request(state, target, (&tool, values)),
+        SketchToolKind::CloseLoop if leaves_loop(state, target, (&tool, values)) => {}
         SketchToolKind::CreateBlock => group_block(state, target, (&tool, values))?,
         SketchToolKind::CircularPattern => place_pattern(state, target, (&tool, values))?,
         _ => drop(place(state, target, (tool, values), over_constrained)?),
     }
     Ok(label)
+}
+
+/// The loop has no ends that the tool can join, thus a commit would only add an empty Undo step.
+fn leaves_loop(
+    state: &WorkspaceState,
+    (document, sketch): (DocumentId, DocumentSketchId),
+    (tool, values): (&SketchToolSlice, &PanelValues),
+) -> bool {
+    let placed = state.sketches_of(document).map(|all| all.get(sketch));
+    let (Some(Ok(placed)), Some(sheet)) = (placed, state.sketch_parameters(document)) else {
+        return false;
+    };
+    tool.leaves_loop(values, placed.geometry(), sheet)
 }
 
 /// Draw with the tool as one step of Undo; returns the entities that it made or changed.

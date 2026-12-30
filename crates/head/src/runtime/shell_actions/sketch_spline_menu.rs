@@ -60,10 +60,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.frame.sketch_pick = None;
                 Ok(self.try_start_repl_tool(SPLINE_INSERT))
             }
-            "Sketch.SplineCloseLoop" => {
-                self.status_message = "Select sketch geometry to close loop".into();
-                Ok(true)
-            }
             _ => self.try_sketch_spline_handle_command(command_id),
         }
     }
@@ -171,7 +167,6 @@ fn cv_spline_curve_rows(polygon_visible: bool) -> Vec<GuiViewportMenuRow> {
             "Sketch.SplineConvertToInterpolation",
             false,
         ),
-        row("Close Loop", "Sketch.SplineCloseLoop", false),
         row(
             POLYGON_VISIBILITY,
             "Sketch.SplinePolygonVisibility",

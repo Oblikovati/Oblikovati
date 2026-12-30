@@ -3,6 +3,7 @@
 //! Create Constraint notice, Create In-Place Component, and the menu of the viewport (#4308).
 pub mod appearance;
 pub mod bom_window;
+mod close_loop_notice;
 pub mod component_creation;
 pub mod component_properties;
 pub mod conflict_analysis;
@@ -59,6 +60,7 @@ pub(crate) struct OperationDialogs {
     visibility: constraint_visibility::ConstraintVisibilityUi,
     curvature: curvature_settings::CurvatureSettingsUi,
     tension: spline_tension::SplineTensionUi,
+    close_loop: close_loop_notice::CloseLoopNoticeUi,
     drawing_prompt: drawing_prompt::DrawingPromptUi,
     format_text: format_text::FormatTextUi,
     sketch_move: sketch_move::SketchMoveUi,
@@ -200,6 +202,7 @@ impl OperationDialogs {
     ) {
         self.curvature.draw(ui, state, actions);
         self.tension.draw(ui, state, actions);
+        self.close_loop.draw(ui, state, actions);
     }
 
     fn apply_precise_toggle(&self, toggled: Option<bool>) {

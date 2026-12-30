@@ -326,7 +326,7 @@ fn modify_counts(kind: SketchToolKind) -> (usize, usize, bool) {
         K::CircularPattern => (1, 1, false),
         K::Mirror => (2, 0, false),
         K::ProjectGeometry | K::Construction | K::CreateBlock => (1, 0, false),
-        K::RectangularPattern | K::Format => (1, 0, false),
+        K::RectangularPattern | K::Format | K::CloseLoop => (1, 0, false),
         K::RegionProperties | K::Doctor | K::EditCoordinateSystem => (0, 0, false),
         _ => (0, 2, true),
     }

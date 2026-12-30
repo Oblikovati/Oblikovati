@@ -61,6 +61,8 @@ pub enum GuiShellAction {
     DismissConstraintDialog,
     /// The answer to the notice before a component is suppressed or comes back.
     AnswerSuppression(bool),
+    /// The answer to the instructions of Close Loop: start the selection, or do nothing.
+    AnswerCloseLoop(bool),
     /// The user read the message about the sheet.
     CloseSheetNotice,
     /// Make the dimension that the document refused a driven dimension.

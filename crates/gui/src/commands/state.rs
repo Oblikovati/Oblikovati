@@ -128,6 +128,8 @@ pub struct GuiCommandState {
     pub simplify_needs_file: bool,
     /// The notice before a component is suppressed or comes back is open.
     pub suppression_notice: bool,
+    /// The instructions of Close Loop wait for an answer.
+    pub close_loop_notice: bool,
     /// A message about the sheet that the user must confirm.
     pub sheet_notice: Option<crate::GuiSheetNotice>,
     /// The Place Component window is open.

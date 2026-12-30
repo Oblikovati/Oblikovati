@@ -245,6 +245,7 @@ fn is_sketch_constraint_action(action: &Action) -> bool {
             | Action::CloseConstraintFilters
             | Action::CurvatureSettings(_)
             | Action::SplineTension(_)
+            | Action::AnswerCloseLoop(_)
             | Action::EditDimensionValue(_)
             | Action::SetSketchLineStyle { .. }
             | Action::SetBlockDefinitionStyle { .. }

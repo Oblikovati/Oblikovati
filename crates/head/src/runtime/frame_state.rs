@@ -65,6 +65,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) curvature_settings: Option<oblikovati_command_core::CurvatureCombLook>,
     /// The tension in the open Spline Tension window.
     pub(super) spline_tension: Option<u8>,
+    /// The document whose user must answer the instructions of Close Loop.
+    pub(super) close_loop_notice: Option<oblikovati_foundation::DocumentId>,
     pub(super) spatial_pick: Option<shell_actions::spatial_pick_cue::SpatialPick>,
     pub(super) prompt_prefs_path: Option<std::path::PathBuf>,
     /// The window has a renderer that can draw a picture of the model.

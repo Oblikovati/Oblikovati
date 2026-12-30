@@ -62,6 +62,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_constraint_filters(commands);
         commands.curvature_settings = self.frame.curvature_settings;
         commands.spline_tension = self.shown_spline_tension();
+        commands.close_loop_notice = self.shows_close_loop_notice();
         commands.theme.clone_from(&self.frame.theme);
         commands.color_scheme = self.color_scheme().ok();
     }

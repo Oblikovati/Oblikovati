@@ -40,6 +40,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             A::SectionView(sv) => self.apply_section_view_shell_action(sv),
             A::DismissConstraintDialog => drop(self.dismiss_constraint_dialog()),
             A::AnswerSuppression(ok) => self.answer_suppression(*ok),
+            A::AnswerCloseLoop(ok) => self.answer_close_loop(*ok),
             A::SketchMove(mv) => self.apply_sketch_move_shell_action(*mv),
             A::ConstrainSketch(c) => self.start_sketch_relation(constraint_command(*c)),
             _ => return false,
@@ -103,6 +104,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ApplicationPrompt::DuplicateSketchConstraint,
             ApplicationPrompt::OverConstrainedSketch,
             ApplicationPrompt::RemoveSketchConstraintsOnMove,
+            ApplicationPrompt::CloseLoop,
         ] {
             self.frame.shown_once_prompts.remove(&kind);
         }

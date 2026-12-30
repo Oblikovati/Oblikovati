@@ -128,6 +128,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.end_triad_pick_with_tool();
         self.end_region_selection_with_tool();
         self.end_tension_without_spline();
+        self.end_notice_without_sketch();
         self.show_block_geometry();
         self.tell_open_notes();
         self.note_circle_tool();

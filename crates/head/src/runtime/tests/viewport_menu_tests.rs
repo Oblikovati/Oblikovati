@@ -306,8 +306,13 @@ fn interpolation_spline_curve_and_fit_point_context_menus_expose_and_apply_splin
     );
     assert!(pt_rows_active.iter().any(|r| r.label == "Reset Handle"));
 
-    // Converting to CV replaces interpolation-only rows with CV spline rows.
+    // Converting to CV replaces interpolation-only rows with CV spline rows. A closed spline has
+    // no ends for Close Loop, thus it opens again before that.
     rt.workspace_mut().select_sketch_entity(spline_id, false);
+    let closed_rows = rt.sketch_item_rows();
+    assert!(!closed_rows.iter().any(|row| row.label == "Close Loop"));
+    rt.start_command("Sketch.SplineToggleClose")
+        .expect("open again");
     rt.start_command("Sketch.SplineConvertToCV")
         .expect("convert to CV");
     let cv_rows = rt.sketch_item_rows();

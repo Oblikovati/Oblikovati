@@ -66,6 +66,10 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "modal:title",
     ),
     (
+        "declarative/operation_dialogs/close_loop_notice.rs",
+        "modal:TITLE",
+    ),
+    (
         "declarative/operation_dialogs/suppression_notice.rs",
         "modal:TITLE",
     ),
