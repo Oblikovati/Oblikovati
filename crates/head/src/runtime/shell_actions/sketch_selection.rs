@@ -3,7 +3,7 @@
 //! Selection of sketch entities in the viewport, and the actions that use it (#4308).
 
 use super::requests::WireRequest;
-use crate::runtime::{DesktopRuntime, sketch_relax_drag::is_drag};
+use crate::runtime::{DesktopRuntime, sketch_pick_cue::NearEntities, sketch_relax_drag::is_drag};
 use oblikovati_api::{
     types::SketchFormatModes,
     wire::{METHOD_SKETCH_GET_FORMAT_MODES, METHOD_SKETCH_SET_FORMAT_MODES, SketchFormatModesView},
@@ -45,15 +45,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         extend: bool,
     ) {
         let near = self.workspace.sketch_entities_near(point, radius);
-        match near.first() {
-            Some((entity, _)) => {
+        match (self.leader_before(&near, position), near.first()) {
+            (Some(dimension), _) => {
+                drop(self.workspace.select_sketch_constraint(dimension, extend));
+            }
+            (None, Some((entity, _))) => {
                 self.workspace.select_sketch_entity(*entity, extend);
                 self.frame.sketch_input.entity_press = Some(position);
             }
-            None => self.select_beside_entities(position, (point, radius), extend),
+            (None, None) => self.select_beside_entities(position, (point, radius), extend),
         }
         self.note_sketch_pick(position, &near);
         self.report_sketch_selection();
+    }
+
+    /// A leader ends on its curve, and the list of the click has the dimension before the curve.
+    fn leader_before(&self, near: &NearEntities, position: [i32; 2]) -> Option<u64> {
+        let (_, kind) = near.first()?;
+        (kind.0 != "point")
+            .then(|| self.leader_at(position))
+            .flatten()
     }
 
     /// The place has no entity. The curves are below the dimension lines, thus a line is only for
@@ -125,6 +136,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(in crate::runtime) fn clear_sketch_selection(&mut self) -> bool {
         let idle = self.workspace.repl().active_tool().is_none();
         idle && (self.close_sketch_pick_list()
+            || self.dismiss_listed_cue()
             || self.has_sketch_selection() && self.workspace.clear_selection())
     }
 

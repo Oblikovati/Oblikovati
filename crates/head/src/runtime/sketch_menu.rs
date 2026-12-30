@@ -61,15 +61,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some(mark) => self.select_mark_for_menu(mark.constraint),
             // A view that is parallel to the sketch has no position, but the menu can open.
             None => {
-                if let Ok((point, radius)) = self.sketch_position(position) {
-                    self.workspace.select_sketch_entity_for_menu(point, radius);
-                    self.note_menu_pick(position, point, radius);
+                if let Ok(place) = self.sketch_position(position) {
+                    self.select_place_for_menu(position, place);
                 }
             }
         }
         let relation = self.relation_of_menu(mark);
         let menu = OpenMenu::Environment(SKETCH_ENVIRONMENT);
         self.frame.viewport_menu.show(menu, relation);
+    }
+
+    /// The items at a right click. On a free place a dimension takes it with its lines, as for a
+    /// left click (#4430).
+    fn select_place_for_menu(&mut self, position: [i32; 2], (point, radius): ([f64; 2], f64)) {
+        let is_free = self.workspace.sketch_entity_near(point, radius).is_none();
+        let line = self.dimensions_with_line_at(position).first().copied();
+        if let Some(dimension) = line.filter(|_| is_free) {
+            self.select_mark_for_menu(dimension);
+            return self.note_sketch_pick(position, &[]);
+        }
+        self.workspace.select_sketch_entity_for_menu(point, radius);
+        self.note_menu_pick(position, point, radius);
     }
 
     fn relation_of_menu(&self, mark: Option<oblikovati_gui::GuiSketchMark>) -> Option<u64> {

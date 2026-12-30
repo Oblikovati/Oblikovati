@@ -94,11 +94,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The lines of the dimensions of the open sketch, in pixels, each with its dimension. The two
     /// extension lines also belong to a dimension.
     pub(super) fn dimension_lines(&self) -> Vec<(u64, [[i32; 2]; 2])> {
+        self.lines_of_labels(|_| true)
+    }
+
+    /// The lines of the dimensions without extension lines, such as a radius.
+    pub(super) fn leader_lines(&self) -> Vec<(u64, [[i32; 2]; 2])> {
+        self.lines_of_labels(|label| label.witnesses.is_none())
+    }
+
+    fn lines_of_labels(
+        &self,
+        fits: impl Fn(&GuiDimensionLabel) -> bool,
+    ) -> Vec<(u64, [[i32; 2]; 2])> {
         let marks = self.mark_projection();
         let labels = self.frame.annotations.iter();
         let labels = labels.filter_map(|row| marks.label(row));
         let mut lines = Vec::new();
-        for label in labels {
+        for label in labels.filter(fits) {
             let Some(edit) = &label.edit else { continue };
             let extensions = extension_lines(&label);
             let parts = label.segments().chain(extensions);
