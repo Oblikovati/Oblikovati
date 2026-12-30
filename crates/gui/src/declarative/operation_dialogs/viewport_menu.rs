@@ -128,7 +128,9 @@ impl ViewportMenuUi {
             return self.is_shown = false;
         }
         self.show(ui, (state, look), (menu, is_new), actions);
-        self.opened = token;
+        // The host can keep the menu of a sketch that closed. An old menu does not open again
+        // with the next sketch.
+        self.opened = token.or(self.opened);
     }
 
     fn show(
