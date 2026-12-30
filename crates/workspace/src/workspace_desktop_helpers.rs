@@ -8,10 +8,9 @@ use crate::{
 };
 use oblikovati_assembly::AssemblyDocument;
 use oblikovati_drawing::DrawingDocument;
-use oblikovati_foundation::FeatureId;
+use oblikovati_foundation::{DatumFeatureId, FeatureId};
 use oblikovati_part::{
-    EvaluatedPart, FeatureEvaluationStatus, PartDocument, PartFeatureKind, PartFeatureSlice,
-    PrismMeshOptions,
+    EvaluatedPart, PartDocument, PartFeatureKind, PartFeatureSlice, PrismMeshOptions,
 };
 
 const DISPLAY_CHORD_ERROR: f64 = 0.05; // tol:tessellation display linear chord deflection
@@ -109,8 +108,8 @@ type BodyRange = (Option<String>, std::ops::Range<usize>);
 
 fn collect_one_body(
     (part, evaluated, libs): (&PartDocument, &EvaluatedPart, Option<AssetLibs<'_>>),
-    (slots, keys): (&[(oblikovati_foundation::DatumFeatureId, u32)], &[Vec<u8>]),
-    body: (oblikovati_foundation::DatumFeatureId, u32),
+    (slots, keys): (&[(DatumFeatureId, u32)], &[Vec<u8>]),
+    body: (DatumFeatureId, u32),
     out: &mut Vec<WorkspaceFaceMesh>,
 ) -> Result<Option<BodyRange>, WorkspaceError> {
     let Ok(fid) = FeatureId::new(body.0.0) else {
@@ -125,9 +124,9 @@ fn collect_one_body(
 
 fn body_color_lookup(
     part: &PartDocument,
-    slots: &[(oblikovati_foundation::DatumFeatureId, u32)],
+    slots: &[(DatumFeatureId, u32)],
     keys: &[Vec<u8>],
-    body: (oblikovati_foundation::DatumFeatureId, u32),
+    body: (DatumFeatureId, u32),
 ) -> (
     Option<String>,
     Option<oblikovati_assets::AssignmentReference>,
@@ -282,29 +281,15 @@ fn part_browser_item(
     evaluated: &EvaluatedPart,
 ) -> Option<WorkspaceBrowserItem> {
     let id = FeatureId::new(raw_id).ok()?;
-    let (healthy, health_summary) = feature_health(evaluated, raw_id);
+    let health_summary = evaluated.feature_health_summary(DatumFeatureId(raw_id));
     Some(WorkspaceBrowserItem {
         id,
         name: name.to_owned(),
         kind,
         editable: true,
         suppressed,
-        healthy,
+        healthy: health_summary.is_empty(),
         health_summary,
         extended_name: None,
     })
-}
-
-fn feature_health(evaluated: &EvaluatedPart, raw_id: u64) -> (bool, String) {
-    let Some(rec) = evaluated.health().iter().find(|r| r.feature.0 == raw_id) else {
-        return (true, String::new());
-    };
-    match &rec.status {
-        FeatureEvaluationStatus::Healthy | FeatureEvaluationStatus::Suppressed => {
-            (true, String::new())
-        }
-        FeatureEvaluationStatus::Failed(err) => (false, err.to_string()),
-        FeatureEvaluationStatus::ConditionFailed(err) => (false, err.to_string()),
-        FeatureEvaluationStatus::Blocked { drivers } => (false, format!("blocked by {drivers:?}")),
-    }
 }

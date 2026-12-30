@@ -174,9 +174,12 @@ impl PartDocument {
             ));
         }
         self.require_unique_feature_name(id, trimmed)?;
-        self.features
-            .rename(id, trimmed)
-            .map_err(|e| validation_err(format!("rename feature id {}", id.0), e))?;
+        let members = self.members_to_rename(id, trimmed);
+        for (id, name) in [(id, trimmed.to_owned())].into_iter().chain(members) {
+            self.features
+                .rename(id, &name)
+                .map_err(|e| validation_err(format!("rename feature id {}", id.0), e))?;
+        }
         self.bump_generation();
         Ok(())
     }
