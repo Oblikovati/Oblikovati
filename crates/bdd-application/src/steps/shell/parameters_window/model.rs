@@ -5,8 +5,8 @@ use crate::steps::shell::{live_controls, shared};
 use crate::world::BddWorld;
 use cucumber::{given, then};
 use oblikovati_api::{
-    types::WORK_PLANE_OFFSET,
-    wire::{BodyRangeBoxArgs, CreateWorkPlaneArgs, SketchArgs},
+    types::{VariantValue, WORK_PLANE_OFFSET},
+    wire::{BodyRangeBoxArgs, CreateWorkPlaneArgs, ListPropertiesArgs, SketchArgs},
 };
 use oblikovati_bdd_core::steps::sketch::primitives_group::rect_shape;
 
@@ -55,6 +55,30 @@ fn plane_height(world: &mut BddWorld, millimeters: f64) {
         let last = planes.unwrap_or_default().pop().ok_or("a work plane")?;
         let height = last.origin.as_deref().and_then(|origin| origin.get(2));
         expect_length(height.copied(), millimeters)
+    });
+}
+
+/// The property is the one that the export mark of the parameter makes.
+#[then(expr = "the parameter {string} gives the document property {string}")]
+fn document_property(world: &mut BddWorld, parameter: String, text: String) {
+    live_controls::eventually("property of the document", || {
+        let mut documents = shared::list_documents(world).into_iter();
+        let active = documents.find(|document| document.active);
+        let document = active.ok_or("expected an active document")?.id;
+        let documents = world.client()?;
+        let listed = documents
+            .documents()
+            .list_properties(&ListPropertiesArgs { document });
+        let listed = listed.map_err(|cause| cause.to_string())?.properties;
+        let mut properties = listed.unwrap_or_default().into_iter();
+        let own = properties.find(|property| property.from_parameter == parameter);
+        let value = own
+            .ok_or("expected a property of the parameter")?
+            .value
+            .value;
+        let message = || format!("{parameter}: expected {text:?}, got {value:?}");
+        let is_shown = value == VariantValue::String(text.clone());
+        is_shown.then_some(()).ok_or_else(message)
     });
 }
 
