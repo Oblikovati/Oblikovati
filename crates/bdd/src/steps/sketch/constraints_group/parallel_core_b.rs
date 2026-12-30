@@ -8,17 +8,9 @@ use super::super::{
 use super::{common, parallel_core_a::requests_first_line};
 use crate::steps::expect;
 use crate::steps::sketch::splines_ellipse_group::ellipse_pick::is_covered;
-use crate::steps::sketch::trace;
+use crate::steps::sketch::{relation_checks, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-
-/// The choices of the application for the notice, in the order of the list.
-const FREQUENCIES: [&str; 4] = [
-    "Always show this message",
-    "Show once per operation",
-    "Suppress for this session",
-    "Suppress permanently",
-];
 
 #[then("their inter-line angle is 0.00 degrees")]
 fn verify_inter_line_angle_zero(world: &mut BddWorld) {
@@ -86,7 +78,7 @@ fn expand_prompts_in_constraint_dialog(world: &mut BddWorld) {
 
 #[then("four message-frequency options are visible")]
 fn four_prompt_options_visible(world: &mut BddWorld) {
-    expect::text_shown(world, &FREQUENCIES);
+    relation_checks::offers_four_choices(world);
 }
 
 #[then("Always show this message is selected")]
@@ -98,7 +90,7 @@ fn always_show_selected(world: &mut BddWorld) {
     "the other options offer once per operation, suppress for this session and suppress permanently"
 )]
 fn other_prompt_options_offered(world: &mut BddWorld) {
-    expect::text_shown(world, &FREQUENCIES[1..]);
+    relation_checks::offers_other_choices(world);
 }
 
 #[when("the user leave that option unchanged and click Cancel")]

@@ -4,7 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
-use crate::steps::sketch::trace;
+use crate::steps::sketch::{relation_checks, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -110,15 +110,7 @@ fn pref_dropdown_opened(world: &mut BddWorld) {
 #[then("Always, once per operation, this session and ever choices are listed")]
 #[then("once per operation and ever appear gray")]
 fn prompt_choices_inventory(world: &mut BddWorld) {
-    expect::text_shown(
-        world,
-        &[
-            "Always show this message",
-            "once per operation",
-            "this session",
-            "Do not show this message again",
-        ],
-    );
+    relation_checks::offers_four_choices(world);
 }
 
 #[when("Always show this message is retained and the first operation answered and undone")]

@@ -4,6 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::relation_checks;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -62,15 +63,7 @@ fn choose_left_base_open_dim_dropdown(world: &mut BddWorld) {
 )]
 #[then("the same four alternatives are visible")]
 fn four_alternatives_visible(world: &mut BddWorld) {
-    expect::text_shown(
-        world,
-        &[
-            "Always show this message",
-            "once per operation",
-            "this session",
-            "Do not show this message again",
-        ],
-    );
+    relation_checks::offers_four_choices(world);
 }
 
 #[when("the user keep Always show this message and answer No to dimensional relaxation")]
