@@ -3,6 +3,7 @@
 use super::evaluated::{EvaluatedPart, eval_err};
 use crate::{
     document::PartDocument,
+    features::wire_helpers::dto::decode_wire_ref,
     kernel::{NamedSurfaceHit, body_queries::hex_key},
 };
 use oblikovati_api::wire::ViewportPickedEvent;
@@ -75,6 +76,27 @@ impl EvaluatedPart {
         // A body answers with an error when the face belongs to a different body.
         let frame = bodies.find_map(|body| body.planar_face_frame(scope, document, key).ok());
         frame.flatten()
+    }
+
+    /// Whether `item`, such as `"face:<key>"`, is a face of this part that is not flat.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut doc).unwrap();
+    /// assert!(!evaluated.is_curved_face("plane/2"));
+    /// ```
+    pub fn is_curved_face(&self, item: &str) -> bool {
+        let key = item.strip_prefix("face:");
+        let Some(key) = key.and_then(|key| decode_wire_ref(key, "face").ok()) else {
+            return false;
+        };
+        let (scope, document) = (self.scope(), self.document_guid());
+        let mut bodies = self.evaluation().ordered_bodies();
+        let frame = bodies.find_map(|body| body.planar_face_frame(scope, document, &key).ok());
+        matches!(frame, Some(None))
     }
 
     pub(super) fn nearest_pick(

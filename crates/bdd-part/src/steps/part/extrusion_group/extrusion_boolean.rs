@@ -17,6 +17,9 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
+/// Turns of the wheel that make the pin larger than the reach of the cursor.
+const PIN_ZOOM_NOTCHES: i16 = 10;
+
 #[given(
     "a copy of `fixtures/cad/extrusion/extrusion-base-circle.opd` is open with its diameter-3 mm circle sketch on the top face"
 )]
@@ -173,6 +176,11 @@ fn given_pinned_intersection_for_measure(world: &mut BddWorld) {
 
 #[when("its top face and cylindrical face are selected in Measure")]
 fn when_measure_intersection_faces(world: &mut BddWorld) {
+    // The pin has a diameter of 3 mm. In the view of the whole part its edge is within the reach of
+    // the cursor at each place of the face, thus a user zooms in before the click.
+    let [lowest, highest] = solid_pick::body_box(world, 0);
+    let middle = std::array::from_fn(|i| (lowest[i] + highest[i]) / 2.0);
+    solid_pick::zoom_in_on(world, middle, PIN_ZOOM_NOTCHES);
     panel::open(world, "Inspect.Measure", "Measure");
     solid_pick::click_face(world, 0, &panel::face_toward(world, [0.0, 0.0, 1.0]));
 }

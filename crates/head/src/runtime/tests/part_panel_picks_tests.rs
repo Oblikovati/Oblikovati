@@ -410,3 +410,24 @@ pub(super) fn round_one_upright_edge(rt: &mut Runtime) -> String {
     let key: String = bytes.map(|byte| format!("{byte:02x}")).collect();
     format!("face:{key}")
 }
+
+/// The two sides of a curved face each can end an extrusion; a flat face has only one (#4432).
+#[test]
+fn extrude_shows_the_alternate_solution_only_for_a_curved_end() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let round = round_one_upright_edge(&mut rt);
+    start(&mut rt, "Create.Extrude");
+    change(&mut rt, "extent", PanelValue::Choice("To Face".into()));
+    let shows = |rt: &Runtime| {
+        let spec = rt.workspace().repl().active_tool().unwrap().panel_spec();
+        let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
+        controls.any(|control| control.id() == "alternate_solution")
+    };
+    assert!(!shows(&rt), "without a face");
+    rt.store_items("to_face", vec![round]).unwrap();
+    assert!(shows(&rt), "at a round face");
+    rt.store_items("to_face", vec!["origin/plane/xy".into()])
+        .unwrap();
+    assert!(!shows(&rt), "at a plane");
+}

@@ -2,6 +2,7 @@
 //! Black-box Solid-Model / Part Cucumber step modules covering all 87 `solid-model/*` suites (#4305).
 
 mod drawn_part;
+mod free_place;
 mod live_extrude;
 mod panel;
 

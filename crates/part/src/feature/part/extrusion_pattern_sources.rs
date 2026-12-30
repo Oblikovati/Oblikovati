@@ -226,6 +226,7 @@ fn emboss_resolved_prism<'a>(
         flip_side_to_cut: false,
         surface: false,
         thin_feature: None,
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
     }
 }
 

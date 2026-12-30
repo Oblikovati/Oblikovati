@@ -139,6 +139,7 @@ fn emboss_with_points_part(
         holes: Vec::new(),
     };
     let prism_def = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
         version: 1,
         sketch: DocumentSketchId(1),
         selection,

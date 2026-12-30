@@ -4,6 +4,9 @@
 use super::*;
 use oblikovati_command_core::ToolLaunchMode;
 
+#[path = "sketch3d_transform_bar_tests.rs"]
+mod transform_bar;
+
 #[test]
 fn all_17_sketch3d_panel_kinds_round_trip_command_ids_and_build_specs() {
     assert_eq!(Sketch3DPanelKind::ALL.len(), 17);
