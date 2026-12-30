@@ -3,6 +3,7 @@
 
 mod fit_mesh_face_a;
 mod fit_mesh_face_b;
+mod form_shape;
 mod freeform_box;
 mod freeform_bridge_flatten_subdivide;
 mod freeform_cylinder;
@@ -42,12 +43,14 @@ fn newest_form(world: &BddWorld) -> u64 {
 }
 
 /// Select parts of the newest freeform body, such as `edge/0`. An empty name selects the body.
-fn select_on_form(world: &BddWorld, parts: &[&str]) {
+fn select_on_form(world: &mut BddWorld, parts: &[&str]) {
     select_on_form_with(world, parts, &[]);
 }
 
 /// Select parts of the newest freeform body together with `others`, such as an origin plane.
-fn select_on_form_with(world: &BddWorld, parts: &[&str], others: &[&str]) {
+/// The steps after it can then compare the form with the form before the tool.
+fn select_on_form_with(world: &mut BddWorld, parts: &[&str], others: &[&str]) {
+    form_shape::keep(world);
     let form = newest_form(world);
     let named = |part: &&str| match part.is_empty() {
         true => format!("freeform/{form}"),

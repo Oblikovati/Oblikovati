@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Edit Form and Align Form (#4305).
 
-use super::select_on_form;
+use super::{form_shape, select_on_form};
 use crate::steps::expect;
 use crate::{
     steps::part::{
@@ -30,12 +30,13 @@ fn ff_edit_form_open_edit_form(world: &mut BddWorld) {
 
 #[then("the dialog shows All as the entity filter and transform mode")]
 fn ff_edit_form_then_shows_all_filter_and_mode(world: &mut BddWorld) {
-    assert_text_visible(world, "All");
+    panel::choice_is(world, "Entity", "All");
+    panel::choice_is(world, "Transform", "All");
 }
 
 #[then("the transform space is World")]
 fn ff_edit_form_then_transform_space_is_world(world: &mut BddWorld) {
-    assert_text_visible(world, "World");
+    panel::choice_is(world, "Space", "World");
 }
 
 #[when("the user chooses the Face, Point, or Edge filter")]
@@ -173,10 +174,14 @@ fn ff_align_form_then_preview_appears_and_ok_available(world: &mut BddWorld) {
 #[then("the dialog closes and the form is visibly repositioned")]
 fn ff_align_form_then_dialog_closes_and_form_repositioned(world: &mut BddWorld) {
     assert_panel_closed(world, "Align Form");
+    form_shape::becomes(world, "other places of the vertices", |old, new| {
+        new.cage.vertices != old.cage.vertices
+    });
 }
 
 #[given("Align Form is open")]
 fn ff_align_form_given_align_form_open(world: &mut BddWorld) {
+    form_shape::keep(world);
     click_part_widget(world, "Align Form");
     assert_widget_visible(world, "Align Form");
 }
@@ -202,4 +207,5 @@ fn ff_align_form_given_align_form_open_with_symmetry_and_target(world: &mut BddW
 #[then("the dialog closes without accepting that alignment")]
 fn ff_align_form_then_dialog_closes_without_accepting_alignment(world: &mut BddWorld) {
     assert_panel_closed(world, "Align Form");
+    form_shape::unchanged(world);
 }
