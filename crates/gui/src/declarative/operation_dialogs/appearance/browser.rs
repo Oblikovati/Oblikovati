@@ -8,6 +8,7 @@ use super::{
     },
     browser_rows::{RowPress, row, title},
     creation_menu,
+    rename::RenameDialog,
     types::{GuiAppearanceAction as Ask, GuiAppearanceBrowser, GuiAppearanceWindows},
 };
 use crate::accessible_controls::AccessibleControls;
@@ -37,8 +38,16 @@ const LIBRARY_MENU: MenuParts = MenuParts {
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Target<'a> {
     pub(super) has_selection: bool,
-    /// The identities of the appearances that the part or one of its bodies has.
-    pub(super) used: &'a [&'a str],
+    /// The identity of each used appearance, with the name of what has it.
+    pub(super) uses: &'a [(&'a str, String)],
+}
+
+impl<'a> Target<'a> {
+    /// The names of what has the appearance `id`.
+    fn users(self, id: &str) -> impl Iterator<Item = &'a str> {
+        let own = self.uses.iter().filter(move |(used, _)| *used == id);
+        own.map(|(_, name)| name.as_str())
+    }
 }
 
 #[derive(Default)]
@@ -49,6 +58,7 @@ pub(super) struct AppearanceBrowserUi {
     displays: [RowDisplay; 2],
     library_index: usize,
     category_filter: String,
+    rename: RenameDialog,
 }
 
 impl DockableWindow for AppearanceBrowserUi {}
@@ -93,6 +103,7 @@ impl AppearanceBrowserUi {
         let half = ui.content_region_avail()[1] / 2.;
         self.document_list(ui, browser, (half, target), asked);
         self.library_list(ui, browser, target, asked);
+        self.rename.draw(ui, asked);
     }
 
     fn draw_search_row(&mut self, ui: &Ui) {
@@ -127,7 +138,7 @@ impl AppearanceBrowserUi {
     ) {
         let display = self.displays[0];
         let mut known = matching(&browser.document, &self.search);
-        known.retain(|row| display.usage.shows(target.used.contains(&row.id.as_str())));
+        known.retain(|row| display.usage.shows(target.users(&row.id).next().is_some()));
         sort(&mut known, display.order);
         title(ui, "Document Appearances", known.len(), &self.search);
         display_menu(ui, "Document Display", &mut self.displays[0], DOCUMENT_MENU);
@@ -139,19 +150,20 @@ impl AppearanceBrowserUi {
     }
 
     fn draw_document_rows(
-        &self,
+        &mut self,
         ui: &Ui,
         known: &[&AppearanceRow],
         selected_id: &str,
         target: Target<'_>,
         asked: &mut Vec<Ask>,
     ) {
-        let display = &self.displays[0];
-        let side = display.picture_side(ui);
-        column_names(ui, display.view);
+        let side = self.displays[0].picture_side(ui);
+        column_names(ui, self.displays[0].view);
         for item in known {
             let look = (side, item.id == selected_id);
-            draw_document_row(ui, item, look, target, asked);
+            if draw_document_row(ui, item, look, target, asked) {
+                self.rename.begin(item);
+            }
         }
     }
 
@@ -278,20 +290,21 @@ fn draw_clipped_library(
     }
 }
 
+/// The answer is `true` when the user wants another name for the appearance.
 fn draw_document_row(
     ui: &Ui,
     item: &AppearanceRow,
     look: (f32, bool),
     target: Target<'_>,
     asked: &mut Vec<Ask>,
-) {
+) -> bool {
     let _scope = ui.push_id(&item.id);
     match row(ui, item, look) {
         RowPress::Menu => ui.open_popup(ROW_MENU),
         RowPress::Choose => push_choose(ui, item, asked),
         RowPress::Nothing => {}
     }
-    row_menu(ui, item, target, asked);
+    row_menu(ui, item, target, asked)
 }
 
 fn push_choose(ui: &Ui, item: &AppearanceRow, asked: &mut Vec<Ask>) {
@@ -303,18 +316,19 @@ fn push_choose(ui: &Ui, item: &AppearanceRow, asked: &mut Vec<Ask>) {
     });
 }
 
-fn row_menu(ui: &Ui, item: &AppearanceRow, target: Target<'_>, asked: &mut Vec<Ask>) {
+fn row_menu(ui: &Ui, item: &AppearanceRow, target: Target<'_>, asked: &mut Vec<Ask>) -> bool {
     let Some(_menu) = ui.popup_menu(ROW_MENU) else {
-        return;
+        return false;
     };
     if assign_menu_row(ui, item, target, asked) {
-        return;
+        return false;
     }
     if ui.menu_row("Edit") {
         asked.push(Ask::Edit(item.id.clone()));
     }
-    draw_common_asset_actions(ui);
+    let renames = draw_asset_actions(ui, item, target, true);
     creation_menu::duplicate_rows(ui, Some(&item.id), asked);
+    renames
 }
 
 fn library_row_menu(ui: &Ui, item: &AppearanceRow, target: Target<'_>, asked: &mut Vec<Ask>) {
@@ -322,7 +336,7 @@ fn library_row_menu(ui: &Ui, item: &AppearanceRow, target: Target<'_>, asked: &m
         return;
     };
     assign_menu_row(ui, item, target, asked);
-    draw_common_asset_actions(ui);
+    draw_asset_actions(ui, item, target, false);
 }
 
 fn assign_menu_row(
@@ -342,9 +356,31 @@ fn assign_menu_row(
     false
 }
 
-fn draw_common_asset_actions(ui: &Ui) {
-    for action in ["Rename", "Delete", "Where Used", "Add to"] {
-        let _ = ui.menu_row(action);
+/// The answer is `true` for a press on Rename. A library cannot change. No document can remove an
+/// appearance or take one from a library without an assignment, thus these rows are not available.
+fn draw_asset_actions(
+    ui: &Ui,
+    item: &AppearanceRow,
+    target: Target<'_>,
+    in_document: bool,
+) -> bool {
+    let renames = ui.menu_row_config("Rename").enabled(in_document).build();
+    ui.menu_row_config("Delete").enabled(false).build();
+    draw_users(ui, item, target);
+    ui.menu_row_config("Add to").enabled(false).build();
+    renames
+}
+
+fn draw_users(ui: &Ui, item: &AppearanceRow, target: Target<'_>) {
+    let Some(_users) = ui.sub_menu("Where Used") else {
+        return;
+    };
+    let mut users = target.users(&item.id).peekable();
+    if users.peek().is_none() {
+        ui.muted_text(format!("{} is not used", item.name));
+    }
+    for name in users {
+        ui.plain_text(name);
     }
 }
 
