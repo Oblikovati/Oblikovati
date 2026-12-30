@@ -39,11 +39,22 @@ impl FramePace {
     pub(super) fn note_frame(&mut self, is_new: bool, activity: GuiFrameActivity) {
         self.waits_for_effect = activity.needs_frame();
         self.has_input = activity.queued_input;
-        self.quiet_frames = if is_new || activity.queued_input {
+        self.quiet_frames = if activity.queued_input {
             0
+        } else if is_new {
+            self.frames_after_new_picture()
         } else {
             self.quiet_frames.saturating_add(1)
         };
+    }
+
+    /// A picture that changes at rest is a timed effect, for example the blink of a text cursor.
+    /// It gets one fast frame. A second new picture is an animation, which gets all of them.
+    fn frames_after_new_picture(&self) -> u8 {
+        if self.quiet_frames >= SETTLE_FRAMES {
+            return SETTLE_FRAMES - 1;
+        }
+        0
     }
 
     /// The GUI still has input for its next frames.

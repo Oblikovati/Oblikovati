@@ -56,6 +56,24 @@ fn input_a_worker_and_a_new_picture_end_the_idle_state() {
 }
 
 #[test]
+fn the_blink_of_a_text_cursor_gets_one_fast_frame_and_an_animation_gets_more() {
+    let text = GuiFrameActivity {
+        interaction: true,
+        ..GuiFrameActivity::default()
+    };
+    let mut pace = after_quiet_frames(text);
+    pace.note_frame(true, text);
+    assert_eq!(pace.wait(), ANIMATION_WAIT);
+    pace.note_frame(false, text);
+    assert_eq!(pace.wait(), INTERACTION_WAIT);
+
+    pace.note_frame(true, text);
+    pace.note_frame(true, text);
+    pace.note_frame(false, text);
+    assert_eq!(pace.wait(), ANIMATION_WAIT, "{pace:?}");
+}
+
+#[test]
 fn a_control_below_the_pointer_keeps_its_timed_effects() {
     let hover = GuiFrameActivity {
         interaction: true,

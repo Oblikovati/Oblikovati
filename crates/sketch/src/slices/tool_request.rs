@@ -4,6 +4,7 @@
 
 use super::{
     SketchToolKind,
+    equation_shape::equation_request,
     text_markup::read_marks,
     tool_frame::frame_request,
     tool_recipe::{SketchToolRecipe, ToolEntity, ToolPoint},
@@ -58,7 +59,7 @@ pub(super) fn tool_request(
     let ids: Vec<u64> = entities.iter().map(|entity| entity.id.0).collect();
     match recipe.kind {
         K::Text => text(recipe, point(recipe, points, 0)?, sheet),
-        K::EquationCurve => equation_curve(recipe, sheet),
+        K::EquationCurve => equation_request(recipe, sheet),
         K::BridgeCurve => bridge_curve(recipe, entities),
         K::Offset => offset_request(recipe, &ids, sheet),
         K::Move | K::Copy => move_or_copy(recipe, points, &ids),
@@ -211,25 +212,6 @@ fn text_request_args(
         }
     }
     args
-}
-
-fn equation_curve(
-    recipe: &SketchToolRecipe,
-    sheet: &ParameterSheet,
-) -> Result<ToolRequest, DomainError> {
-    let raw = recipe.text("text");
-    let (x, y) = raw
-        .split_once(';')
-        .ok_or_else(|| recipe.refused(&format!("two equations \"x(t); y(t)\", got {raw:?}")))?;
-    let (t0, t1) = (
-        recipe.value("primary", sheet)?,
-        recipe.value("secondary", sheet)?,
-    );
-    let args = json!({
-        "kind": "equationCurve", "variant": "parametric", "xExpr": x.trim(),
-        "yExpr": y.trim(), "t0": t0, "t1": t1, "construction": recipe.construction,
-    });
-    Ok((METHOD_SKETCH_ADD_ENTITY, args))
 }
 
 /// The picked positions select the ends of the curves that the bridge connects.

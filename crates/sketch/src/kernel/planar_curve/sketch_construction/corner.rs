@@ -18,7 +18,10 @@ pub(super) fn construct(
     require_bound(bound)?;
     let frame = frame(points)?;
     let (distances, radius) = corner_setbacks(&frame, size)?;
-    require_setbacks(distances, frame.lengths)?;
+    require_setbacks(distances)?;
+    if radius.is_some() {
+        require_shorter_setbacks(distances, frame.lengths)?;
+    }
     let endpoints =
         std::array::from_fn(|i| add_scaled(frame.origin, frame.directions[i], distances[i]));
     let arc = radius.map(|radius| arc_seed(&frame, endpoints[0], radius));
@@ -114,9 +117,24 @@ fn corner_angle([a, b]: [Point; 2]) -> f64 {
         .abs()
         .atan2(a[0] * b[0] + a[1] * b[1])
 }
-fn require_setbacks(distances: [f64; 2], lengths: [f64; 2]) -> Result<(), PlanarCurveFailure> {
+fn require_setbacks(distances: [f64; 2]) -> Result<(), PlanarCurveFailure> {
+    for distance in distances {
+        if !distance.is_finite() || distance <= 0.0 {
+            return Err(PlanarCurveFailure::input(format!(
+                "corner setback {distance}: expected a finite positive distance"
+            )));
+        }
+    }
+    Ok(())
+}
+/// An arc must touch both segments. A chamfer can go past the far end of a segment, and the segment
+/// then goes the other way to the chamfer (chamfer-12, #4430).
+fn require_shorter_setbacks(
+    distances: [f64; 2],
+    lengths: [f64; 2],
+) -> Result<(), PlanarCurveFailure> {
     for (distance, length) in distances.into_iter().zip(lengths) {
-        if !distance.is_finite() || distance <= 0.0 || distance >= length {
+        if distance >= length {
             return Err(PlanarCurveFailure::input(format!(
                 "corner setback {distance} on segment {length}: expected a finite positive distance less than its segment length"
             )));

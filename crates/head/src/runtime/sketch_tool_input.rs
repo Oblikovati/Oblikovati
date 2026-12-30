@@ -9,6 +9,8 @@ use super::{
     DesktopRuntime,
     auto_dimension::{AUTO_DIMENSION, MadeDimensions},
     part_panels::point_hits_any_widget,
+    sketch_chamfer::{CHAMFER_DIMENSIONS, CHAMFER_METHOD},
+    sketch_equation::{EQUATION_FORM, EQUATION_SYSTEM, EQUATION_WARNING},
     sketch_polygon::POLYGON_MODE,
     sketch_typed_sizes::SizeTyping,
 };
@@ -18,6 +20,7 @@ use oblikovati_foundation::{DocumentId, DocumentSketchId};
 use oblikovati_gui::GuiSketchTool;
 use oblikovati_viewport::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportPlaneFrame};
 use oblikovati_workspace::DocumentFiles;
+use std::collections::BTreeMap;
 
 /// A click at most this far from an entity selects it.
 const PICK_RADIUS_PIXELS: i32 = 8;
@@ -25,7 +28,8 @@ const TOOL_PREFIX: &str = "Sketch.";
 pub(super) const LINE: &str = "Sketch.Line";
 /// The switch of the fillet tool for a radius that no other fillet follows.
 const OWN_RADIUS: &str = "equal";
-const KEPT_SWITCHES: [&str; 3] = [OWN_RADIUS, "dimensions", "constraints"];
+const KEPT_SWITCHES: [&str; 4] = [OWN_RADIUS, CHAMFER_DIMENSIONS, "dimensions", "constraints"];
+const KEPT_CHOICES: [&str; 4] = [POLYGON_MODE, CHAMFER_METHOD, EQUATION_FORM, EQUATION_SYSTEM];
 /// These commands change nothing; their result is a text that the user must see.
 const REPORT_COMMANDS: [&str; 2] = ["Sketch.Doctor", "Sketch.RegionProperties"];
 
@@ -57,6 +61,10 @@ pub(super) struct SketchToolInput {
     pub(super) refused: Vec<u64>,
     /// The sides and the mode of the last polygon.
     pub(super) polygon: Vec<(String, PanelValue)>,
+    /// The method, the switch, and the values of the last chamfer.
+    pub(super) chamfer: BTreeMap<String, PanelValue>,
+    /// The form and the coordinates of the last equation curve.
+    pub(super) equation: Vec<(String, PanelValue)>,
     /// The failure that the window tells after the message about the range.
     pub(super) failed_polygon: Option<oblikovati_gui::GuiConstraintDialogKind>,
     /// Line-command AutoProject toggle (enabled by default).
@@ -225,9 +233,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.pick_region_loop_at(point, radius);
             return;
         }
-        if !self.refuses_polygon(&command) && !self.stops_sketch_step(&command, (point, radius)) {
+        if !self.stops_tool_pick(&command, (point, radius)) {
             self.pick_active_sketch_tool(&command, point, radius);
         }
+    }
+
+    /// A wrong value of the tool or the step of the tool does not take this pick.
+    fn stops_tool_pick(&mut self, command: &str, pick: ([f64; 2], f64)) -> bool {
+        self.refuses_polygon(command)
+            || self.refuses_chamfer(command)
+            || self.stops_sketch_step(command, pick)
     }
 
     fn pick_region_loop_at(&mut self, point: [f64; 2], radius: f64) {
@@ -253,6 +268,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.commit_panel_tool(true);
                 true
             }
+            (EQUATION_WARNING, _) => self.show_equation_error(),
             ("calculate", Some("Sketch.RegionProperties")) => self.calculate_region_loop(),
             ("remove", Some(AUTO_DIMENSION)) => self.remove_made_dimensions(),
             _ => false,
@@ -409,6 +425,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.answer_transform_page(true)
             || self.refuses_short_spline(&command)
             || self.refuses_pattern_value(&command)
+            || (!keep_open && self.closes_corner_tool(&command))
         {
             return;
         }
@@ -435,12 +452,14 @@ fn kept_value(control: PanelControlSpec) -> Option<(String, PanelValue)> {
         PanelControlSpec::QuantityInput { id, expression, .. } => {
             Some((id, PanelValue::Expression(expression)))
         }
-        // Fillets stay independent until the user changes the switch. Auto Dimension keeps its
-        // switches while its panel is open.
+        // Fillets stay independent, and chamfers without dimensions, until the user changes the
+        // switch. Auto Dimension keeps its switches while its panel is open.
         PanelControlSpec::Toggle { id, checked, .. } if KEPT_SWITCHES.contains(&id.as_str()) => {
             Some((id, PanelValue::Toggle(checked)))
         }
-        PanelControlSpec::EnumChoice { id, selected, .. } if id == POLYGON_MODE => {
+        PanelControlSpec::EnumChoice { id, selected, .. }
+            if KEPT_CHOICES.contains(&id.as_str()) =>
+        {
             Some((id, PanelValue::Choice(selected)))
         }
         _ => None,

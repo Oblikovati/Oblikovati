@@ -7,9 +7,11 @@
 
 use super::{
     SketchToolKind,
+    chamfer_shape::{CREATE_DIMENSIONS, used_text},
     tool_fields::fields_for,
     tool_recipe::{SketchToolRecipe, TANGENT_ARC, typed_parts},
     tool_steps::aimed_share,
+    transform_stage::is_on,
 };
 use crate::sketch::{
     PlacedShape, PlanarConstraint, Sketch2D, SketchEntityId, SketchPlacementBinding,
@@ -47,7 +49,9 @@ pub(super) fn modification_dimensions(
 ) -> Vec<AddDimensionArgs> {
     match recipe.kind {
         SketchToolKind::Fillet => fillet_radius(recipe, sketch, made),
-        SketchToolKind::Chamfer => chamfer_dimensions(recipe, sketch, made),
+        SketchToolKind::Chamfer if is_on(recipe, CREATE_DIMENSIONS) => {
+            chamfer_dimensions(recipe, sketch, made)
+        }
         _ => Vec::new(),
     }
 }
@@ -93,7 +97,7 @@ fn build_chamfer_dims(
     let mut dims = Vec::new();
     if let Some((c0, line0)) = corners[0] {
         dims.push(chamfer_dist(c0, p0, primary));
-        let angle = recipe.text("angle");
+        let angle = used_text(recipe, "angle");
         if !angle.is_empty() {
             dims.push(dimension(&DIM_CONSTRAINT_ANGLE, &[line0, bevel], "", angle));
             return dims;
@@ -110,7 +114,7 @@ fn second_chamfer_dim(
     primary: &str,
 ) -> Option<AddDimensionArgs> {
     let (c1, _) = corner?;
-    let second = recipe.text("secondary");
+    let second = used_text(recipe, "secondary");
     let expr = if second.is_empty() { primary } else { second };
     Some(chamfer_dist(c1, p1, expr))
 }

@@ -3,11 +3,13 @@
 //! words all fill the same [`SketchToolRecipe`].
 
 use super::{
-    SketchToolKind, block_stage, pattern_stage,
+    SketchToolKind, block_stage,
+    chamfer_shape::{self, follow_field},
+    equation_shape, pattern_stage,
     polygon_shape::{CIRCUMSCRIBED, is_circumscribed, wrong_sides},
-    tool_fields::{ToolPicks, fields_for, picks_for, typed_shape},
+    tool_fields::{ToolPicks, fields_for, picks_for, typed_shape, unknown_choice},
     tool_meta::meta_for,
-    tool_panel::{build_tool_panel, panel_has_control},
+    tool_panel::{blends_corner, build_tool_panel, panel_has_control},
     tool_prompts::next_prompt,
     tool_recipe::{
         CHAIN, MOUSE_POSITION, ON_CURVE, SketchToolRecipe, TANGENT_ARC, TYPED_ANGLE, TYPED_LENGTH,
@@ -207,6 +209,10 @@ impl SketchInteractiveTool {
             !self.recipe.entities.is_empty() && (on_point || stage::selection_ended(&self.recipe));
         let takes_entities = self.picks.entities > 0 || self.kind() == SketchToolKind::Centerline;
         if takes_entities && !is_point_of_block && !(base_point && self.picks.points > 0) {
+            if on_point && blends_corner(self.kind()) && self.recipe.entities.is_empty() {
+                // A corner point stands for both of its curves.
+                stage::add_entity(&mut self.recipe, id);
+            }
             stage::add_entity(&mut self.recipe, id);
             return self.after_pick("Entity selected");
         }
@@ -259,6 +265,8 @@ impl SketchInteractiveTool {
         }
         self.dim_focused = self.takes_typed_size();
         self.recipe.fields.insert(id.into(), value);
+        follow_field(&mut self.recipe, id);
+        equation_shape::follow_field(&mut self.recipe, id);
         self.proceed("Value changed")
     }
 
@@ -275,6 +283,9 @@ impl SketchInteractiveTool {
             "copy" => self.recipe.copy = on,
             "arc" => self.recipe.arc = on,
             "self_symmetric" => self.recipe.self_symmetric = on,
+            _ if chamfer_shape::has_switch(self.kind(), id) => {
+                stage::switch(&mut self.recipe, id, on);
+            }
             _ => match stage::own_switch(self.kind(), id) {
                 Some(switch) => switch(&mut self.recipe, id, on),
                 None => return self.reject(format_args!("expected a switch, got field {id:?}")),
@@ -343,15 +354,6 @@ impl SketchInteractiveTool {
             None => self.reject("expected a pick to remove, got none"),
         }
     }
-}
-
-/// The values that a list field has, when `value` is not one of them.
-fn unknown_choice(kind: SketchToolKind, id: &str, value: &str) -> Option<&'static [&'static str]> {
-    let options = fields_for(kind)
-        .iter()
-        .find(|field| field.id == id)?
-        .options;
-    (!options.is_empty() && !options.contains(&value)).then_some(options)
 }
 
 impl InteractiveTool for SketchInteractiveTool {
