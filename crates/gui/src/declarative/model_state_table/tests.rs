@@ -295,6 +295,7 @@ impl FakeTableHost {
         self.frame(&[control(true)]);
         self.key(GuiKey::A);
         self.frame(&[control(false)]);
+        self.key(GuiKey::Backspace);
         self.frame(&[GuiInputEvent::Text(text.into())]);
         self.key(GuiKey::Enter);
     }
@@ -342,6 +343,7 @@ fn a_parameter_of_a_feature_becomes_a_column_and_goes_to_the_host() {
 fn the_cell_of_a_feature_offers_its_two_states() {
     let mut host = FakeTableHost::new(Some(view()));
     host.add("Suppression", "Extrusion1");
+    assert!(host.find(Role::ListItem, "Compute").is_none(), "one name");
     host.click(Role::ListItem, "Primary Extrusion1: Compute");
     host.click(Role::ListItem, "Suppress");
     assert!(
@@ -403,6 +405,23 @@ fn a_double_name_asks_before_a_row_goes_away() {
     host.click(Role::Button, "Yes");
     let rows = host.applied.pop().and_then(|table| table.rows);
     assert_eq!(rows.map(|rows| rows.len()), Some(2));
+}
+
+#[test]
+fn a_member_without_a_name_can_get_one_or_the_table_closes() {
+    let mut host = FakeTableHost::new(Some(view()));
+    host.write("Capture State", "");
+    assert_eq!(host.value("Unnamed member"), "Empty name");
+    host.click(Role::Button, "OK");
+    let widgets = host.rest();
+    let tells = |it: &GuiAccessibleWidget| it.label.contains("Could not create");
+    assert!(widgets.iter().any(tells));
+    host.click(Role::Button, "OK");
+    assert!(host.window.is_open());
+    host.click(Role::Button, "OK");
+    host.click(Role::Button, "Cancel");
+    assert!(!host.window.is_open());
+    assert_eq!(host.applied, []);
 }
 
 #[test]

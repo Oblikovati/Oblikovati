@@ -5,9 +5,7 @@ use super::columns::ColumnKey;
 use super::draft::{COMPUTE, CellFault, SUPPRESS};
 use super::menus::MenuPlace;
 use super::{CellEdit, OpenTable};
-use crate::GuiAccessibleRole as Role;
 use crate::accessible_controls::AccessibleControls;
-use crate::declarative::accessible_values::record_last_value;
 use imgui::{ImColor32, InputTextFlags, Key, MouseButton, StyleColor, Ui, WindowFlags};
 use oblikovati_api::wire::{
     ModelStateTableRow, ModelStateTableRowRef, ModelStateTableVerification,
@@ -204,9 +202,8 @@ fn chosen_state(ui: &Ui, current: &str) -> Option<&'static str> {
 
 fn row_number(ui: &Ui, number: usize, member: &str) {
     let row = ui.choice_row_config(format!("{number}###row-number"));
+    let row = row.spoken(&format!("Row {number}"), member);
     row.size([NUMBER_WIDTH - 8., 0.]).build();
-    let name = format!("Row {number}");
-    record_last_value(ui, Role::ListItem, &name, member, true);
 }
 
 fn cell_field(ui: &Ui, edit: &mut CellEdit) -> (bool, bool) {
@@ -233,10 +230,21 @@ fn draw_cell(ui: &Ui, cell: &Cell<'_>) -> bool {
         crate::widget_abi::filled_rect(ui, [left, top], end, color);
     }
     let _text = color.map(|_| ui.push_style_color(StyleColor::Text, DARK_TEXT));
+    // The pointer on the cell must not hide its color, because the dark text needs it.
+    let hover = [StyleColor::HeaderHovered, StyleColor::HeaderActive];
+    let _hover =
+        color.map(|color| hover.map(|part| ui.push_style_color(part, color.to_rgba_f32s())));
     let row = ui.choice_row_config(format!("{}###value", visible_text(cell)));
-    let is_pressed = row.size(size).build();
-    record_last_value(ui, Role::ListItem, &cell.label, cell.meaning(), true);
-    is_pressed
+    let row = row.spoken(spoken_name(cell), cell.meaning());
+    row.size(size).build()
+}
+
+/// A screen reader needs a name also for the cell of a member that has none.
+fn spoken_name<'a>(cell: &'a Cell<'_>) -> &'a str {
+    match cell.label.trim() {
+        "" => "Unnamed member",
+        name => name,
+    }
 }
 
 fn visible_text<'a>(cell: &'a Cell<'_>) -> &'a str {

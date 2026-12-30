@@ -12,6 +12,8 @@ pub(super) const TITLE: &str = "Model State Table Message";
 pub(super) enum Message {
     /// The table has an error that the user must correct.
     Error(String),
+    /// A member without a name cannot be made. The user corrects it or leaves the table.
+    NoName,
     /// The user can continue without the duplicate rows.
     Duplicates(String),
 }
@@ -20,6 +22,8 @@ pub(super) enum Message {
 pub(super) enum MessageAnswer {
     Dismiss,
     DeleteDuplicates,
+    /// Leave the table without its changes.
+    LeaveTable,
 }
 
 /// The first fault that stops the table, or nothing for a good table.
@@ -28,8 +32,7 @@ pub(super) fn first_fault(
     check: Option<&ModelStateTableVerification>,
 ) -> Option<Message> {
     if draft.rows().iter().any(|row| row.name.is_empty()) {
-        let text = "There is an error in the table: a member has no name.";
-        return Some(Message::Error(text.to_owned()));
+        return Some(Message::NoName);
     }
     let equation = bad_equation(draft, check).map(Message::Error);
     equation.or_else(|| {
@@ -63,10 +66,22 @@ pub(super) fn draw(ui: &Ui, message: &Message) -> Option<MessageAnswer> {
             ui.push_button("OK##table-error")
                 .then_some(MessageAnswer::Dismiss)
         }
+        Message::NoName => ask_name(ui),
         Message::Duplicates(name) => ask_duplicates(ui, name),
     }?;
     ui.close_current_popup();
     Some(answer)
+}
+
+fn ask_name(ui: &Ui) -> Option<MessageAnswer> {
+    ui.plain_text("Could not create the table: a member has no name.");
+    ui.plain_text("Select OK to give a name, or Cancel to discard the changes.");
+    if ui.push_button("OK##no-name") {
+        return Some(MessageAnswer::Dismiss);
+    }
+    ui.same_line();
+    ui.push_button("Cancel##no-name")
+        .then_some(MessageAnswer::LeaveTable)
 }
 
 fn ask_duplicates(ui: &Ui, name: &str) -> Option<MessageAnswer> {

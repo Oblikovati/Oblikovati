@@ -262,10 +262,14 @@ impl OpenTable {
         }
         let answer = messages::draw(ui, self.message.as_ref()?)?;
         self.message = None;
-        (answer == MessageAnswer::DeleteDuplicates).then(|| {
-            self.draft.delete_duplicates();
-            true
-        })
+        match answer {
+            MessageAnswer::Dismiss => None,
+            MessageAnswer::LeaveTable => Some(false),
+            MessageAnswer::DeleteDuplicates => {
+                self.draft.delete_duplicates();
+                Some(true)
+            }
+        }
     }
 
     /// The table as the host must see it after this frame.
