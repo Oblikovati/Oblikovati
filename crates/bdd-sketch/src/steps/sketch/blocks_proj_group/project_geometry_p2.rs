@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `project-geometry` (#4306).
 
-use super::{ops, projection_tool};
+use super::{ops, projection_tool, source_sketch};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::image_view;
 use crate::steps::sketch::model_checks;
+use crate::steps::sketch::pick::{self, Target};
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::wire::AddSketchImageArgs;
+
+const CHECKERBOARD: &str = "fixtures/cad/sketch-image/checkerboard.bmp";
+/// The middle of the bitmap of 50 mm, away from the arc and the line, in centimeters.
+const BITMAP_MIDDLE: [f64; 2] = [-6.0, -6.0];
 
 #[given(
     "a writable copy of `fixtures/cad/project-geometry/arc-line.opd` is open with Sketch3 being edited"
@@ -75,49 +82,55 @@ fn open_arc_line(world: &mut BddWorld) {
     "the user edits Sketch2 and inserts `fixtures/cad/sketch-image/checkerboard.bmp` as a linked image away from its arc and line"
 )]
 fn edit_sketch2_insert_checkerboard(world: &mut BddWorld) {
-    let idx = ops::sketch_index_named(world, "Sketch2");
-    world.sketch.active_sketch_index = Some(idx);
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .edit(&oblikovati_api::wire::SketchArgs { sketch_index: idx })
-        .expect("sketch.edit(Sketch2)");
-    ops::stage_file(world, "fixtures/cad/sketch-image/checkerboard.bmp");
-    ops::add_image(world, "fixtures/cad/sketch-image/checkerboard.bmp");
+    source_sketch::open(world, "Sketch2");
+    ops::stage_file(world, CHECKERBOARD);
+    let corner = BITMAP_MIDDLE.map(|at| at - 2.5);
+    let index = ops::sketch_index_named(world, "Sketch2");
+    let client = world.client().expect("wire client");
+    let added = client.sketch().add_image(&AddSketchImageArgs {
+        sketch_index: index,
+        ref_: CHECKERBOARD.into(),
+        anchor: Some(corner.to_vec()),
+        width: "50 mm".into(),
+        height: "50 mm".into(),
+        ..Default::default()
+    });
+    added.expect("sketch.addImage");
 }
 
 #[given("the user finishes Sketch2 and edits Sketch3 with Sketch2 visible")]
 fn finish_sketch2_edit_sketch3(world: &mut BddWorld) {
-    ops::open_ribbon_tool(world, "Sketch", "Finish Sketch");
-    let idx3 = ops::sketch_index_named(world, "Sketch3");
-    world.sketch.active_sketch_index = Some(idx3);
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .edit(&oblikovati_api::wire::SketchArgs { sketch_index: idx3 })
-        .expect("sketch.edit(Sketch3)");
+    source_sketch::open(world, "Sketch3");
+    model_checks::sketch_is_shown(world, "Sketch2", true);
 }
 
 #[given("the user invokes Project Geometry and selects the source arc and line")]
 fn given_invoke_project_select_arc_and_line(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    projection_tool::start(world);
+    for kind in ["arc", "line"] {
+        projection_tool::project_curve(world, "Sketch2", kind);
+    }
 }
 
 #[given("Project Geometry is accepting references")]
 fn project_geometry_accepting_references(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user click inside the linked bitmap away from its boundary")]
 fn click_inside_linked_bitmap(world: &mut BddWorld) {
-    ops::project_geometry(world, "edge");
+    trace::note_start(world);
+    pick::look_at_area(world, BITMAP_MIDDLE, 8.0);
+    image_view::is_shown(world, true);
+    pick::click(world, Target::At(BITMAP_MIDDLE));
+    trace::is_unchanged(world);
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user exit the command and hide the source sketch")]
 fn exit_command_and_hide_source(world: &mut BddWorld) {
-    ops::project_geometry(world, "edge");
+    projection_tool::leave(world);
+    projection_tool::hide(world, "Sketch2");
 }
 
 #[then("no bitmap outline or bitmap content appears among the isolated yellow projections")]
@@ -136,20 +149,10 @@ fn project_arc_and_line_exit_hide(world: &mut BddWorld) {
 
 #[given("the isolated projected line measures 10.000 mm")]
 fn isolated_projected_line_measures_10mm(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    source_sketch::line_is_long(world, "Sketch3", 1.0);
 }
 
 #[when("the user edit source Sketch2 dimension d0 from 10 mm to 20 mm")]
 fn edit_sketch2_d0_to_20mm(world: &mut BddWorld) {
-    world
-        .client()
-        .expect("wire client")
-        .parameters()
-        .set(&oblikovati_api::wire::ParameterSetArgs {
-            name: "d0".into(),
-            expression: "20 mm".into(),
-            value_type: String::new(),
-            kind: String::new(),
-        })
-        .expect("parameters.set(d0)");
+    source_sketch::set_dimension(world, "Sketch2", ["10", "20"]);
 }

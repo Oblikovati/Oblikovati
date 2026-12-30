@@ -68,3 +68,4 @@ mod region_props_p2;
 mod region_props_p3;
 mod region_props_p4;
 mod region_tool;
+mod source_sketch;
