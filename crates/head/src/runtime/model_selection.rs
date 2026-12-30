@@ -243,7 +243,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.places_component() {
             return Some(self.place_component_at(pixel));
         }
-        self.places_copies().then(|| self.place_copies_at(pixel))
+        if self.places_copies() {
+            return Some(self.place_copies_at(pixel));
+        }
+        self.offer_click_to_freeform_panel(pixel).then_some(Ok(()))
     }
 
     fn select_at(&mut self, pixel: [i32; 2], mode: ClickMode) -> Result<(), String> {

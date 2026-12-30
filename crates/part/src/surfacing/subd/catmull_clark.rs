@@ -2,12 +2,12 @@
 //! Exact Catmull-Clark subdivision with boundary rules and semi-sharp edge/vertex creases
 //! (Milestone M49 P4, #4257).
 
-use super::{SubdCage, SubdError, canonical_edge};
+use super::{SubdCage, SubdError, cage::FULL_CREASE, canonical_edge};
 use std::collections::BTreeMap;
 
 /// Subdivide a `SubdCage` by `levels` exact Catmull-Clark iterations with boundary rules and
-/// semi-sharp edge/vertex creases (sharpness decrements by `1.0` per level; sharp rule when
-/// `s > 0.0`, smooth rule when `s == 0.0`).
+/// edge/vertex creases. A sharpness of `1.0` stays sharp in all levels; a smaller one mixes the
+/// sharp and the smooth rule in the first level only.
 ///
 /// Example: `let fine = catmull_clark_subdivide(&cage, 2)?;`
 pub fn catmull_clark_subdivide(cage: &SubdCage, levels: usize) -> Result<SubdCage, SubdError> {
@@ -112,10 +112,20 @@ fn record_child_edge_creases(
     idx: usize,
     sharpness: f64,
 ) {
-    let child = (sharpness - 1.0).max(0.0);
+    let child = child_sharpness(sharpness);
     if child > 0.0 {
         creases.insert(canonical_edge(a, idx), child);
         creases.insert(canonical_edge(idx, b), child);
+    }
+}
+
+/// A full crease stays in each level, thus it is an edge of the limit surface. A part of a crease
+/// has an effect on one level only. Without the first rule, a full crease was a small round (#4405).
+fn child_sharpness(sharpness: f64) -> f64 {
+    if sharpness >= FULL_CREASE {
+        sharpness
+    } else {
+        0.0
     }
 }
 
@@ -128,7 +138,7 @@ fn build_updated_vertices(
     let mut creases = BTreeMap::new();
     for vi in 0..cage.vertices.len() {
         verts.push(compute_vertex_point(vi, cage, adj, face_points));
-        let child = (cage.vertex_sharpness(vi) - 1.0).max(0.0);
+        let child = child_sharpness(cage.vertex_sharpness(vi));
         if child > 0.0 {
             creases.insert(vi, child);
         }

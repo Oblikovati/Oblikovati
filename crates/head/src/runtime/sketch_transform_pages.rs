@@ -39,6 +39,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let on = PanelValue::Toggle(true);
                 let answer = ANSWERS[usize::from(accepts)];
                 self.workspace.edit_active_tool_field(answer, on);
+                self.start_rotation_angle();
             }
             TransformPage::Refused => self.start_transform_again(),
         }

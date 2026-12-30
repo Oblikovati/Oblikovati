@@ -2,6 +2,7 @@
 //! The cage of a profile curve that turns about an axis through the origin (#4405).
 use super::{
     CurveEditRecipe, SurfacingOperation,
+    cage_thicken::refresh_thick_cage,
     resolve::ResolveCtx,
     resolve_mesh_subd::{CageTuple, refresh_subd_surface},
 };
@@ -59,11 +60,18 @@ impl CageRevolve {
 /// The vertices, the faces and the subdivision levels of a cage.
 type LeveledCage = (Vec<[f64; 3]>, Vec<Vec<usize>>, usize);
 
-/// Make the cage of a subdivision body again from its profile curve or its source surface.
+/// Make the cage of a subdivision body again from its profile curve or its source body.
 pub(super) fn refresh_cage(
     op: &mut SurfacingOperation,
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
+    match refresh_thick_cage(op, ctx)? {
+        true => Ok(()),
+        false => refresh_plain_cage(op, ctx),
+    }
+}
+
+fn refresh_plain_cage(op: &mut SurfacingOperation, ctx: &ResolveCtx<'_>) -> Result<(), String> {
     if let SurfacingOperation::SubdSurface {
         vertices,
         faces,

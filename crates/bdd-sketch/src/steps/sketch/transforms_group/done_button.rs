@@ -19,7 +19,6 @@ const TRANSFORM_PANELS: [&str; 5] = ["Move", "Copy", "Rotate", "Scale", "Stretch
 /// # Example
 /// `done_button::click(world)`
 #[when("Done is clicked")]
-#[when("Done is clicked without editing a parameter")]
 pub(super) fn click(world: &mut BddWorld) {
     let before = world.query_widgets().expect("accessible widgets");
     let label = if before.iter().any(|n| n.name == "Done") {
@@ -41,27 +40,44 @@ pub(super) fn click(world: &mut BddWorld) {
     expect::dialog_absent(world, &panel.name);
 }
 
+/// The Parameters window can cover the panel of the tool, which also has a Done button (rotate-12).
+#[when("Done is clicked without editing a parameter")]
+fn close_parameters(world: &mut BddWorld) {
+    press_in_panel(world, "Done", Some("Parameters"));
+}
+
 /// Click Close of the open panel, and see that this panel closes. The window of the application has
 /// a button with the same name, and that one ends the application (snap-to-grid-09).
 ///
 /// # Example
 /// `done_button::close_panel(world)`
 pub(in crate::steps::sketch) fn close_panel(world: &mut BddWorld) {
-    let (button, panel) = eventually("Close in a panel", || {
+    press_in_panel(world, "Close", None);
+}
+
+/// Click the button `name` of the panel `wanted`, or of the only panel that has it, and see that
+/// this panel closes.
+fn press_in_panel(world: &mut BddWorld, name: &str, wanted: Option<&str>) {
+    let (button, panel) = eventually("button in a panel", || {
         let nodes = world.query_widgets()?;
-        let found = close_in_panel(&nodes);
-        found.ok_or_else(|| "button \"Close\": expected it in an open panel".to_owned())
+        let found = button_in_panel(&nodes, name, wanted);
+        found.ok_or_else(|| format!("button {name:?}: expected it in the open panel {wanted:?}"))
     });
     click_node(world, &button);
     expect::dialog_absent(world, &panel);
 }
 
-/// The enabled Close button that is in a dialog, and the name of the dialog.
-fn close_in_panel(nodes: &[A11yNode]) -> Option<(A11yNode, String)> {
-    let is_close = |node: &&A11yNode| node.role == "button" && node.name == "Close" && node.enabled;
-    nodes.iter().filter(is_close).find_map(|button| {
+/// The enabled button `name` that is in a dialog, and the name of the dialog.
+fn button_in_panel(
+    nodes: &[A11yNode],
+    name: &str,
+    wanted: Option<&str>,
+) -> Option<(A11yNode, String)> {
+    let is_named = |node: &&A11yNode| node.role == "button" && node.name == name && node.enabled;
+    nodes.iter().filter(is_named).find_map(|button| {
         let panel = panel_of(nodes, button)?;
-        Some((button.clone(), panel.name.clone()))
+        let is_wanted = wanted.is_none_or(|title| title == panel.name);
+        is_wanted.then(|| (button.clone(), panel.name.clone()))
     })
 }
 

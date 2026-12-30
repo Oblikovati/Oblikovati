@@ -36,7 +36,7 @@ fn precise_enabled_abs_reset_origin(world: &mut BddWorld) {
     rotate_tool::set_option(world, rotate_tool::PRECISE, true);
     // A second click on the check box closes the window again.
     precise_tool::choose_first_mode(world);
-    ops::click_ui(world, "Relative reference");
+    precise_tool::press(world, "Relative reference");
     ops::click_ui(world, "Absolute");
     ops::click_ui(world, "Reset to Origin");
 }
@@ -56,7 +56,7 @@ fn toolbar_retains_x0_y0_angle_blank(world: &mut BddWorld) {
 
 #[when("the toolbar settings menu is opened")]
 fn open_toolbar_settings_menu(world: &mut BddWorld) {
-    ops::click_ui(world, "Options");
+    precise_tool::press(world, "Options");
 }
 
 #[then("Pin Mini-Toolbar Position and Auto Fade and Close are listed")]

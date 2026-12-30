@@ -137,6 +137,7 @@ fn flatten_spec() -> PropertyPanelSpec {
         vec![
             selector("vertices", "Vertices", SelectorKind::Vertex, 4),
             choice("direction", "Direction", &["Fit", "Parallel Plane"]),
+            toggle("lock_ends", "Lock Ends", false),
         ],
     )
 }
