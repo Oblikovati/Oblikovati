@@ -105,8 +105,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn run_passive_browser_choice(&self, choice: &GuiBrowserChoice) -> Result<(), String> {
+    fn run_passive_browser_choice(&mut self, choice: &GuiBrowserChoice) -> Result<(), String> {
         match choice {
+            GuiBrowserChoice::SketchDimensionsShown { sketch, shown } => {
+                self.show_sketch_dimensions(*sketch, *shown)
+            }
             GuiBrowserChoice::ShowFeatureDimensions(None)
             | GuiBrowserChoice::HoverDatumFeature(_) => Ok(()),
             other => Err(unavailable(other)),

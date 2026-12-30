@@ -5,6 +5,7 @@
 
 pub(super) mod asset_choices;
 pub(super) mod browser_rows;
+pub(super) mod dimension_visibility;
 mod drawing_sheets;
 mod representations;
 mod work_features;
@@ -80,6 +81,7 @@ impl DocumentProjection {
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Read the active document again if it changed since the last frame.
     pub(super) fn refresh_document_projection(&mut self) {
+        self.drop_hidden_dimensions();
         let key = self.current_projection_key();
         if self.frame.projection.key == key {
             return;
@@ -92,6 +94,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.projection = projection;
         self.refresh_component_properties();
         self.refresh_dimension_properties();
+        self.follow_document_items();
         if let Some(issue) = issues.first() {
             self.status_message = format!("Model browser is not complete: {issue}");
         }
@@ -308,7 +311,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some((id, info, self.block_rows_for_sketch(id)))
         };
         let sketches = sketches.into_iter().filter_map(identity).collect();
-        browser_rows::sketches(sketches, features)
+        let mut rows = browser_rows::sketches(sketches, features);
+        self.mark_hidden_dimensions(&mut rows);
+        rows
     }
 
     fn block_rows_for_sketch(
