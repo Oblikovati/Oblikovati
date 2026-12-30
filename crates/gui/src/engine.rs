@@ -224,6 +224,12 @@ impl GuiFrameEngine {
     ) -> Result<bool, String> {
         self.parameter_editor.set_snapshot(snapshot)
     }
+    /// Tell the editor its document before the first frame with that document, thus the editor
+    /// takes the rows of a document that was just opened.
+    /// Example: `engine.set_parameter_document(Some(document))?` before the snapshot.
+    pub fn set_parameter_document(&mut self, document: Option<u64>) -> Result<(), String> {
+        self.parameter_editor.synchronize_document(document)
+    }
     /// Open the tolerance window for a parameter of the last snapshot.
     /// Example: `engine.edit_parameter_tolerance(document, parameter)?`.
     pub fn edit_parameter_tolerance(

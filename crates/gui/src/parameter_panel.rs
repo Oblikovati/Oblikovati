@@ -6,6 +6,8 @@ use crate::{
     GuiParameterTextEdit, GuiParameterTextField, GuiParameterTextTarget,
 };
 use imgui::{Condition, Ui};
+#[path = "parameter_panel/actions.rs"]
+mod actions;
 #[path = "parameter_panel/control_identity.rs"]
 mod control_identity;
 #[path = "parameter_panel/create.rs"]
@@ -16,8 +18,20 @@ mod export_xml;
 mod group;
 #[path = "parameter_panel/group_manager.rs"]
 mod group_manager;
+#[path = "parameter_panel/import_xml.rs"]
+mod import_xml;
 #[path = "parameter_panel/linked_tables.rs"]
 mod linked_tables;
+#[path = "parameter_panel/property_format.rs"]
+mod property_format;
+#[path = "parameter_panel/purge_unused.rs"]
+mod purge_unused;
+#[path = "parameter_panel/row_filter.rs"]
+mod row_filter;
+pub use actions::{
+    GuiParameterAction, GuiParameterGroupAction, GuiParameterLinkEdit, GuiParameterRowOperation,
+    GuiParameterToggleField,
+};
 use control_identity::parameter_controls_identity;
 pub use group::GuiParameterGroupEdit;
 #[path = "parameter_panel/request_state.rs"]
@@ -28,170 +42,18 @@ mod rows;
 mod tolerance;
 #[path = "parameter_panel/tolerance_format.rs"]
 mod tolerance_format;
+#[path = "parameter_panel/tool_bar.rs"]
+mod tool_bar;
 #[path = "parameter_panel/value_list.rs"]
 mod value_list;
 pub use create::{GuiParameterCreation, GuiParameterInitialValue};
+pub use property_format::GuiParameterPropertyFormatEdit;
 pub use tolerance::GuiParameterToleranceEdit;
 pub use value_list::GuiParameterChoiceEdit;
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GuiParameterLinkEdit {
-    pub document: u64,
-    pub source_document: u64,
-    pub request: u64,
-    pub linked: Vec<u64>,
-}
-impl GuiParameterLinkEdit {
-    /// Check the owned source selection before a link command; example: `edit.validate()?`.
-    pub fn validate(&self) -> Result<(), String> {
-        let valid_docs = self.document != 0
-            && self.source_document != 0
-            && self.document != self.source_document
-            && self.request != 0;
-        if !valid_docs {
-            return Err(format!(
-                "GUI link edit {self:?}: expected distinct nonzero document identities and a positive request"
-            ));
-        }
-        let unique: std::collections::BTreeSet<_> = self.linked.iter().collect();
-        if unique.len() != self.linked.len() {
-            return Err(format!(
-                "GUI link edit {:?}: expected unique source parameter identities",
-                self.linked
-            ));
-        }
-        Ok(())
-    }
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GuiParameterToggleField {
-    Boolean,
-    Key,
-    Export,
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GuiParameterRowOperation {
-    CopyToUser,
-    Delete,
-    EditValueList,
-    EditTolerance,
-    AddToGroup,
-    RemoveFromGroups,
-    ClearValueList,
-}
-#[derive(Clone, Debug, PartialEq)]
-pub enum GuiParameterAction {
-    GroupManagement(GuiParameterGroupAction),
-    Link(GuiParameterLinkEdit),
-    DeleteLinkedTable {
-        document: u64,
-        table: i64,
-    },
-    Add(GuiParameterCreation),
-    Row {
-        document: u64,
-        parameter: u64,
-        operation: GuiParameterRowOperation,
-    },
-    Text(GuiParameterTextEdit),
-    Choices(GuiParameterChoiceEdit),
-    Tolerance(GuiParameterToleranceEdit),
-    Group(GuiParameterGroupEdit),
-    Toggle {
-        document: u64,
-        parameter: u64,
-        field: GuiParameterToggleField,
-        value: bool,
-    },
-    ExportXml {
-        document: u64,
-        filename: String,
-        key_only: bool,
-    },
-}
-/// A document-level change to immutable-keyed parameter groups.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum GuiParameterGroupAction {
-    Create {
-        document: u64,
-        internal_name: String,
-        display_name: String,
-        client_id: String,
-    },
-    Rename {
-        document: u64,
-        internal_name: String,
-        display_name: String,
-    },
-    Delete {
-        document: u64,
-        internal_name: String,
-        delete_parameters: bool,
-    },
-    RemoveMember {
-        document: u64,
-        internal_name: String,
-        parameter: u64,
-    },
-}
-type GroupActionParts<'a> = (u64, &'a str, Option<&'a str>, Option<&'a str>);
-
-impl GuiParameterGroupAction {
-    /// Reject malformed names before they reach the document owner; example: `action.validate()?`.
-    pub fn validate(&self) -> Result<(), String> {
-        let (document, key, display, client) = self.validation_parts()?;
-        let bad = document == 0
-            || key.is_empty()
-            || key.contains('\0')
-            || display.is_some_and(|v| v.is_empty() || v.contains('\0'))
-            || client.is_some_and(|v| v.contains('\0'));
-        if bad {
-            return Err(format!(
-                "GUI parameter group action {self:?}: expected a nonzero document, nonempty NUL-free key and valid presentation text"
-            ));
-        }
-        Ok(())
-    }
-    fn validation_parts(&self) -> Result<GroupActionParts<'_>, String> {
-        if matches!(self, Self::RemoveMember { parameter: 0, .. }) {
-            return Err(format!(
-                "GUI parameter group action {self:?}: expected a nonzero member identity"
-            ));
-        }
-        let (display, client) = match self {
-            Self::Create {
-                display_name: n,
-                client_id: c,
-                ..
-            } => (Some(n.as_str()), Some(c.as_str())),
-            Self::Rename {
-                display_name: n, ..
-            } => (Some(n.as_str()), None),
-            Self::Delete { .. } | Self::RemoveMember { .. } => (None, None),
-        };
-        Ok((self.document(), self.internal_name(), display, client))
-    }
-    fn internal_name(&self) -> &str {
-        match self {
-            Self::Create { internal_name, .. }
-            | Self::Rename { internal_name, .. }
-            | Self::Delete { internal_name, .. }
-            | Self::RemoveMember { internal_name, .. } => internal_name,
-        }
-    }
-    /// Returns the target document identifier for this parameter group action.
-    pub fn document(&self) -> u64 {
-        match self {
-            Self::Create { document, .. }
-            | Self::Rename { document, .. }
-            | Self::Delete { document, .. }
-            | Self::RemoveMember { document, .. } => *document,
-        }
-    }
-}
 pub(crate) struct ParameterPanel {
     open: crate::dockable_lifecycle::DockableState,
     snapshot: Option<GuiParameterSnapshot>,
-    search: String,
+    search: row_filter::RowSearch,
     drafts: GuiParameterDrafts,
     issue: Option<String>,
     metadata_issue: Option<String>,
@@ -201,7 +63,8 @@ pub(crate) struct ParameterPanel {
     group: group::ParameterGroupEditor,
     group_manager: group_manager::ParameterGroupManager,
     link_picker: linked_tables::LinkPicker,
-    export_xml: export_xml::ParameterExportXml,
+    tools: tool_bar::ParameterTools,
+    property_format: property_format::ParameterPropertyFormatEditor,
     pan_status_active: bool,
 }
 impl DockableWindow for ParameterPanel {}
@@ -214,13 +77,14 @@ impl ParameterPanel {
         self.group.register_dockable(registry)?;
         self.tolerance.register_dockable(registry)?;
         self.value_list.register_dockable(registry)?;
+        self.property_format.register_dockable(registry)?;
         self.link_picker.register_dockable(registry)
     }
     pub(crate) fn new() -> Result<Self, String> {
         Ok(Self {
             open: Default::default(),
             snapshot: None,
-            search: String::new(),
+            search: Default::default(),
             drafts: GuiParameterDrafts::new(1024 * 1024, 4096)?,
             issue: None,
             metadata_issue: None,
@@ -230,7 +94,8 @@ impl ParameterPanel {
             group: Default::default(),
             group_manager: Default::default(),
             link_picker: Default::default(),
-            export_xml: Default::default(),
+            tools: Default::default(),
+            property_format: Default::default(),
             pan_status_active: false,
         })
     }
@@ -245,6 +110,7 @@ impl ParameterPanel {
         self.creation
             .synchronize(snapshot.as_ref().map(|view| view.document));
         self.value_list.synchronize(snapshot.as_ref());
+        self.property_format.synchronize(snapshot.as_ref());
         self.tolerance.synchronize(snapshot.as_ref());
         self.group.synchronize(snapshot.as_ref());
         self.group_manager.synchronize(snapshot.as_ref());
@@ -285,13 +151,13 @@ impl ParameterPanel {
             GuiParameterAction::Group(e) => _ = self.group.acknowledge(e, res),
             GuiParameterAction::Tolerance(e) => _ = self.tolerance.acknowledge(e, res),
             GuiParameterAction::Choices(e) => _ = self.value_list.acknowledge(e, res),
+            GuiParameterAction::PropertyFormat(e) => _ = self.property_format.acknowledge(e, res),
             GuiParameterAction::Add(c) => _ = self.creation.acknowledge(c, res),
             GuiParameterAction::Link(e) => self.link_picker.acknowledge(e, res),
             GuiParameterAction::Text(e) => _ = self.acknowledge(e, res),
             GuiParameterAction::GroupManagement(e) => {
-                if let Some(issue) = self.group_manager.acknowledge(e, res) {
-                    self.issue = Some(issue);
-                }
+                let issue = self.group_manager.acknowledge(e, res);
+                self.issue = issue.or(self.issue.take());
             }
             _ => self.issue = res.err(),
         }
@@ -305,6 +171,7 @@ impl ParameterPanel {
         self.draw_main_window(ui, &mut actions);
         self.consume_editor_actions(&mut actions);
         self.value_list.draw(ui, &mut actions);
+        self.property_format.draw(ui, &mut actions);
         self.tolerance.draw(ui, &mut actions);
         self.group.draw(ui, &mut actions);
         self.link_picker
@@ -357,31 +224,29 @@ impl ParameterPanel {
     ) -> Result<(), String> {
         let row = find_parameter_row(self.snapshot.as_ref(), document, parameter)?;
         match operation {
-            GuiParameterRowOperation::AddToGroup => {
-                self.group.open(document, row);
-                Ok(())
-            }
+            GuiParameterRowOperation::AddToGroup => self.group.open(document, row),
             GuiParameterRowOperation::EditValueList => self.value_list.open(document, row),
             GuiParameterRowOperation::EditTolerance => self.tolerance.open(document, row),
+            GuiParameterRowOperation::EditPropertyFormat => {
+                self.property_format.open(document, row)
+            }
             found => Err(format!(
                 "GUI row editor operation {found:?}: expected a value-list, tolerance, or group editor"
             )),
         }
     }
     fn draw_body(&mut self, ui: &Ui, actions: &mut Vec<GuiParameterAction>) {
-        self.draw_search_bar(ui);
+        self.search.draw(ui);
         if let Some(issue) = &self.metadata_issue {
             ui.plain_text("Parameter view unavailable:");
             return ui.plain_text_wrapped(issue.replace('\0', "\\0"));
         }
-        let Some((doc, name)) = self
-            .snapshot
-            .as_ref()
-            .map(|s| (s.document, s.document_name.clone()))
-        else {
+        let Some(view) = &self.snapshot else {
             return ui.plain_text("Open a part or assembly to edit parameters.");
         };
-        self.draw_body_toolbar(ui, doc, &name, actions);
+        if self.tools.draw(ui, view, actions) {
+            self.open.set_open(false);
+        }
         self.draw_parameter_sections(ui, actions);
         self.draw_body_footer(ui, actions);
     }
@@ -395,34 +260,10 @@ impl ParameterPanel {
             ui.plain_text_wrapped(issue.replace('\0', "\\0"));
         }
     }
-    fn draw_search_bar(&mut self, ui: &Ui) {
-        ui.set_next_item_width(-1.);
-        ui.input_text("##parameter-search", &mut self.search)
-            .build();
-        ui.tell_field("Search parameters", &self.search);
-    }
-    fn draw_body_toolbar(
-        &mut self,
-        ui: &Ui,
-        document: u64,
-        document_name: &str,
-        actions: &mut Vec<GuiParameterAction>,
-    ) {
-        if crate::widget_abi::button(ui, "Export to XML...", [0.; 2]) {
-            self.export_xml
-                .request(document, format!("{document_name}-params.xml"));
-        }
-        self.export_xml.draw(ui, actions);
-        ui.same_line();
-        if crate::widget_abi::button(ui, "Done", [0.; 2]) {
-            self.open.set_open(false);
-        }
-    }
     fn draw_parameter_sections(&mut self, ui: &Ui, actions: &mut Vec<GuiParameterAction>) {
         let Some(snap) = &self.snapshot else {
             return;
         };
-        let filter = self.search.trim().to_lowercase();
         let has_ref = snap
             .rows
             .iter()
@@ -430,7 +271,8 @@ impl ParameterPanel {
         for (title, kind, show) in parameter_sections(has_ref) {
             if show {
                 let d = &mut self.drafts;
-                export_xml::draw_parameter_section(ui, (title, kind), snap, &filter, d, actions);
+                let search = &self.search;
+                export_xml::draw_parameter_section(ui, (title, kind), snap, search, d, actions);
             }
         }
     }
@@ -461,22 +303,9 @@ fn is_row_editor_operation(op: GuiParameterRowOperation) -> bool {
         op,
         GuiParameterRowOperation::EditValueList
             | GuiParameterRowOperation::EditTolerance
+            | GuiParameterRowOperation::EditPropertyFormat
             | GuiParameterRowOperation::AddToGroup
     )
-}
-#[cfg(test)]
-fn parameter_matches(row: &GuiParameterRow, user: bool, filter: &str) -> bool {
-    let information = &row.detail.parameter_info;
-    if (information.kind == "user") != user {
-        return false;
-    }
-    [
-        &information.name,
-        &information.expression,
-        &row.detail.comment,
-    ]
-    .iter()
-    .any(|text| text.to_lowercase().contains(filter))
 }
 #[cfg(test)]
 #[path = "parameter_panel/tests.rs"]

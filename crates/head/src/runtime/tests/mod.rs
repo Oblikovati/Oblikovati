@@ -75,6 +75,7 @@ mod panel_parameter_tests;
 mod panel_patch_tests;
 mod panel_presets_tests;
 mod parameter_editor_tests;
+mod parameter_window_tests;
 mod part_analysis_tests;
 pub(super) mod part_panel_picks_tests;
 mod part_panels_tests;

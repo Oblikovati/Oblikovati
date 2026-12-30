@@ -2,7 +2,7 @@
 use super::*;
 use crate::{GuiFrameEngine, GuiFrameRequest};
 use oblikovati_api::wire::{ParameterDetail, ParameterInfo, ToleranceInfo};
-fn parameter_view() -> GuiParameterSnapshot {
+pub(super) fn parameter_view() -> GuiParameterSnapshot {
     let mut numeric = parameter_row(11, "width", "user", "4 cm", "mm");
     numeric.detail.expression_list = Some(Box::new(oblikovati_api::wire::ExpressionListInfo {
         expressions: Some(vec!["4 cm".into(), "8 cm".into()]),
@@ -27,7 +27,7 @@ fn parameter_view() -> GuiParameterSnapshot {
         ],
     }
 }
-fn parameter_row(
+pub(super) fn parameter_row(
     parameter: u64,
     name: &str,
     kind: &str,
@@ -93,16 +93,6 @@ fn parameter_table_builds_owned_draws_with_each_value_family_and_model_user_sect
     engine.frame(&panel_request()).unwrap();
     assert_eq!(open.draws, retained);
     assert!(!engine.parameters_open());
-}
-#[test]
-fn search_matches_name_equation_and_comment_without_changing_section_identity() {
-    let view = parameter_view();
-    assert!(parameter_matches(&view.rows[0], true, "width"));
-    assert!(parameter_matches(&view.rows[0], true, "4 cm"));
-    assert!(parameter_matches(&view.rows[0], true, "searchable"));
-    assert!(!parameter_matches(&view.rows[0], false, ""));
-    assert!(parameter_matches(&view.rows[3], false, "reference"));
-    assert!(!parameter_matches(&view.rows[0], true, "missing"));
 }
 #[test]
 fn invalid_parameter_projection_does_not_replace_the_previous_panel() {
