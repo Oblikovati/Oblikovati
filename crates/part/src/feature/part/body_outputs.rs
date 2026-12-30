@@ -7,20 +7,24 @@ use crate::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
-/// One body of a feature, and the body whose place it takes. Several outputs can take the place of
+/// One body of a feature, and the bodies whose place it takes. Several outputs can take the place of
 /// one body, and an output that replaces nothing is a new body.
 pub(super) struct BodyOutput {
     /// The number of the output in its feature. It must not change when another output goes away.
     output: u32,
-    replaces: Option<BodySlot>,
+    replaces: Vec<BodySlot>,
     body: NamedSolid,
 }
 
 impl BodyOutput {
-    pub(super) fn new(output: u32, replaces: Option<BodySlot>, body: NamedSolid) -> Self {
+    pub(super) fn new(
+        output: u32,
+        replaces: impl IntoIterator<Item = BodySlot>,
+        body: NamedSolid,
+    ) -> Self {
         Self {
             output,
-            replaces,
+            replaces: replaces.into_iter().collect(),
             body,
         }
     }
@@ -75,9 +79,9 @@ fn replaced_slots(
 ) -> Vec<(BodySlot, BTreeSet<BodySlot>)> {
     let mut replaced = BTreeMap::<BodySlot, BTreeSet<BodySlot>>::new();
     for output in outputs {
-        if let Some(source) = output.replaces {
+        for source in &output.replaces {
             replaced
-                .entry(source)
+                .entry(*source)
                 .or_default()
                 .insert(output.slot(feature));
         }

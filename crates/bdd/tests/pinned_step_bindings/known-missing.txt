@@ -7,7 +7,6 @@ Given a disposable copy of `fixtures/cad/loft/three-section-constrained.opd` is 
 Given a fresh copy of `fixtures/cad/extrusion/curved-planar-target-candidate.opd` is open
 Given a fresh copy of `fixtures/cad/extrusion/curved-termination-candidate.opd` is open
 Given a fresh copy of `fixtures/cad/extrusion/extrusion-base-circle.opd` is open in a new solid extrusion from its circular sketch
-Given a fresh copy of `fixtures/cad/extrusion/extrusion-rect-20mm.opd` is open with its top planar face visible
 Given a fresh copy of `fixtures/cad/extrusion/face-extension-candidate.opd` is open
 Given a fresh copy of `fixtures/cad/extrusion/open-profile-midplane-candidate.opd` is open
 Given a new empty metric part document
@@ -79,19 +78,16 @@ Then the complete profile terminates on the plane of that face
 Then the cut preview terminates at that reference
 Then the expanded loft still has a child entry for that sketch
 Then the expanded update details list Fillet1 and Sketch3 problems
-Then the face boundary supplies the profile
 Then the final part volume is within 1 percent of 128.189 cm^3 (126.91 to 129.47 cm^3)
 Then the loft definition opens with three section rows and two rail rows
 Then the loft dialog closes and the 3D sketch remains visible
 Then the loft dialog closes and the developed part is visible
 Then the loft row is selected and the solid's edges are highlighted in the viewport
-Then the lower preview displays a 6 mm dimension
 Then the option to extend the face is active
 Then the preview can use the extended face as its boundary
 Then the preview follows the selected side of the profile to the solid boundary
 Then the preview is not clipped to the original face boundary
 Then the preview no longer uses the extended boundary
-Then the preview originates at the selected face
 Then the preview shows the rails curving through the changed middle profile
 Then the preview terminates on the farther side
 Then the preview terminates on the nearer side of the cylindrical face
@@ -132,7 +128,6 @@ When the user opens the same context menu and chooses Share Sketch
 When the user replaces To with the block's planar face at X=30 mm
 When the user selects Loft1 in the browser
 When the user selects an edge of the second loop
-When the user selects that face and starts Extrude
 When the user selects the Conditions tab
 When the user selects the From face and the To plane
 When the user selects the Transition tab

@@ -20,6 +20,7 @@ const IDLE_WAIT: Duration = Duration::from_millis(250);
 pub(super) struct FramePace {
     quiet_frames: u8,
     waits_for_effect: bool,
+    has_input: bool,
 }
 
 impl FramePace {
@@ -37,11 +38,19 @@ impl FramePace {
     /// Example: `pace.note_frame(presented, output.activity)` after the presentation.
     pub(super) fn note_frame(&mut self, is_new: bool, activity: GuiFrameActivity) {
         self.waits_for_effect = activity.needs_frame();
+        self.has_input = activity.queued_input;
         self.quiet_frames = if is_new || activity.queued_input {
             0
         } else {
             self.quiet_frames.saturating_add(1)
         };
+    }
+
+    /// The GUI still has input for its next frames.
+    ///
+    /// Example: true after a click, which needs one frame for the press and one for the release.
+    pub(super) fn has_input(&self) -> bool {
+        self.has_input
     }
 
     /// The longest time to the next frame; an event ends the wait before it.

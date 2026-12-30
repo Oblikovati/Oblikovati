@@ -4,6 +4,7 @@
 
 pub mod analytic_promote;
 mod analytic_promote_sketch;
+mod attach;
 mod cage_revolve;
 mod cage_thicken;
 mod curve_shapes;

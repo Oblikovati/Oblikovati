@@ -81,6 +81,7 @@ pub(crate) struct NativeWindow {
     /// The last button press on the screen, where a drag of the window or an edge starts.
     frame_press: Cell<[i32; 2]>,
     frame_extent: Cell<[i32; 2]>,
+    press_clock: crate::press_clock::PressClock,
     state_atom: xlib::Atom,
     display_scale: dpi::DisplayScale,
     published_title: TitlePublication,

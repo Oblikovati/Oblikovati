@@ -50,7 +50,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn open_analysis_panel(&mut self, spec: PropertyPanelSpec) {
         self.frame.in_shape_generator = true;
-        self.frame.freeform_preview_drawn = false;
         self.dismiss_all_domain_panels(true);
         self.status_message = format!("{} panel", spec.title);
         self.shell.open_property_panel(spec);

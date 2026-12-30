@@ -3,26 +3,24 @@
 use super::{
     super::{
         curve_input::followed_curves,
-        keep_source::{KEEP_ORIGINALS, replaces_source},
+        keep_source::KEEP_ORIGINALS,
         source_args::SourceArgs,
+        surface_source::{refuse_kept_source, selected_surface},
     },
     DIRECTIONS, KIND_DETACH,
 };
 use crate::{
     feature::surfacing_feature::{
-        DetachRecipe, SurfacingEvalOptions, SurfacingFeatureDefinition, SurfacingGeometryRef,
-        SurfacingInputRefs, SurfacingOperation, surface_and_trim,
+        DetachRecipe, SurfacingEvalOptions, SurfacingFeatureDefinition, SurfacingInputRefs,
+        SurfacingOperation, surface_and_trim,
     },
     features::{
         add_registry::AddedFeature,
         arg_schema::{ArgTable, NO_ARGS},
         spec::prelude::*,
-        wire_surfacing_refs::{
-            finalize_surfacing_def, live_sources, single_body_refs, surface_reference,
-        },
+        wire_surfacing_refs::{finalize_surfacing_def, live_sources, single_body_refs},
     },
 };
-use oblikovati_api::wire::featureargs::SurfacingEntityRef;
 use serde_json::Value;
 
 const NAME: &str = "Detach";
@@ -49,7 +47,7 @@ pub(crate) fn add_detach(
         kind: KIND_DETACH,
     };
     let made = detached(doc, eval, source)?;
-    require_replaceable((doc, eval), source, &made)?;
+    refuse_kept_source((doc, eval), source, &made)?;
     Ok((
         NAME.into(),
         PartFeatureDefinition::Surfacing(Box::new(made)),
@@ -110,87 +108,11 @@ fn surface_piece(
     detach: DetachRecipe,
 ) -> Result<FirstPiece, DomainError> {
     let label = source.label("surface");
-    let surface = selected_surface(doc, eval, source)?;
+    let surface = selected_surface(doc, eval, source, "surface")?;
     let sources = live_sources(doc, eval)?;
     let found = surface_and_trim(&sources, &surface, doc.first_rolled_back());
     let (patch, trimmed) = found.map_err(|cause| wire_err(label, cause))?;
     let pieces = detach.patches((&patch, trimmed.as_deref()));
     let mut pieces = pieces.map_err(|cause| wire_err(source.label("at"), cause))?;
     Ok((pieces.remove(0), single_body_refs(Some(surface))))
-}
-
-fn selected_surface(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    source: SourceArgs<'_>,
-) -> Result<SurfacingGeometryRef, DomainError> {
-    let label = source.label("surface");
-    let selector = SurfacingEntityRef {
-        reference_key: source.required("surface")?.to_owned(),
-        ..Default::default()
-    };
-    let surface = surface_reference(doc, eval, &selector, &label)?;
-    refuse_subdivision(doc, &surface, &label)?;
-    Ok(surface)
-}
-
-/// A subdivision body shows many small patches as one face. The pieces of one of them would replace
-/// the complete body.
-fn refuse_subdivision(
-    doc: &PartDocument,
-    surface: &SurfacingGeometryRef,
-    label: &str,
-) -> Result<(), DomainError> {
-    let made_by = surface.bound_feature_id();
-    let made_by = made_by.and_then(|id| doc.features().get(id).ok());
-    let is_subdivision = made_by.is_some_and(|feature| match feature.definition() {
-        PartFeatureDefinition::Freeform(_) => true,
-        PartFeatureDefinition::Surfacing(made) => {
-            matches!(made.operation(), SurfacingOperation::SubdSurface { .. })
-        }
-        _ => false,
-    });
-    match is_subdivision {
-        true => Err(wire_err(label, "a NURBS surface, not a subdivision body")),
-        false => Ok(()),
-    }
-}
-
-/// The pieces of one face cannot take the place of a body with more faces. A sketch and a solid
-/// always keep their curves.
-fn require_replaceable(
-    (doc, eval): (&mut PartDocument, &mut PartEvaluationService),
-    source: SourceArgs<'_>,
-    made: &SurfacingFeatureDefinition,
-) -> Result<(), DomainError> {
-    let Some(replaced) = made.replaced_source() else {
-        return Ok(());
-    };
-    if replaces_source(made, doc) && face_count(doc, eval, replaced)? <= 1 {
-        return Ok(());
-    }
-    let subject = format!("{} false", source.label(KEEP_ORIGINALS));
-    let expected = "a curve of a surface tool or a surface with one face; the part keeps others";
-    Err(wire_err(subject, expected))
-}
-
-/// The number of faces of the body that `reference` names.
-fn face_count(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    reference: &SurfacingGeometryRef,
-) -> Result<usize, DomainError> {
-    let evaluated = eval.evaluate(doc)?;
-    let place: (&crate::history::DocumentEditHistory, _) =
-        (evaluated.scope(), evaluated.document_guid());
-    let feature = reference.bound_feature_id();
-    let mut slots = evaluated.evaluation().ordered_body_slots();
-    let body = slots.find(|((made_by, _), body)| {
-        Some(*made_by) == feature && reference.names_body(body, place)
-    });
-    let keys = body.map(|(_, body)| body.face_reference_keys(place.0, place.1));
-    let keys = keys.transpose();
-    Ok(keys
-        .map_err(|cause| wire_err(KIND_DETACH, cause))?
-        .map_or(0, |keys| keys.len()))
 }

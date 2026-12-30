@@ -51,6 +51,7 @@ fn a_move_and_a_click_in_one_slow_frame_open_the_ribbon_tab() {
     for event in [motion(view), button(view, true), button(view, false)] {
         desktop.push_viewport_event(event);
     }
+    assert!(desktop.has_waiting_events());
     (0..6).for_each(|_| step(&mut desktop));
     assert!(
         place_of(&desktop, "Switch").is_some(),
@@ -85,9 +86,9 @@ fn a_move_off_a_panel_and_a_wheel_turn_in_one_slow_frame_zoom_the_view() {
 fn a_press_waits_one_frame_only_after_a_move() {
     let place = [40, 50];
     let mut moved = vec![motion(place), button(place, true), button(place, false)];
-    let first = crate::runtime::events::take_frame_events(&mut moved);
+    let first = crate::runtime::frame_events::take_frame_events(&mut moved);
     assert_eq!(first, [motion(place)]);
-    let second = crate::runtime::events::take_frame_events(&mut moved);
+    let second = crate::runtime::frame_events::take_frame_events(&mut moved);
     assert_eq!(second, [button(place, true), button(place, false)]);
     assert!(moved.is_empty());
 }
@@ -97,8 +98,29 @@ fn a_press_waits_one_frame_only_after_a_move() {
 fn a_release_waits_for_the_last_part_of_a_drag() {
     let (start, end) = ([40, 50], [80, 90]);
     let mut events = vec![button(start, true), motion(end), button(end, false)];
-    let first = crate::runtime::events::take_frame_events(&mut events);
+    let first = crate::runtime::frame_events::take_frame_events(&mut events);
     assert_eq!(first, [button(start, true), motion(end)]);
-    let second = crate::runtime::events::take_frame_events(&mut events);
+    let second = crate::runtime::frame_events::take_frame_events(&mut events);
     assert_eq!(second, [button(end, false)]);
+}
+
+fn repeated(repeated: bool) -> ViewportEvent {
+    ViewportEvent::Input(ViewportInput::RepeatedPress(repeated))
+}
+
+#[test]
+fn a_second_press_waits_for_its_own_frame() {
+    let place = [40, 50];
+    let click = |is_second| {
+        [
+            repeated(is_second),
+            button(place, true),
+            button(place, false),
+        ]
+    };
+    let mut events = [click(false), click(true)].concat();
+    let first = crate::runtime::frame_events::take_frame_events(&mut events);
+    assert_eq!(first, click(false));
+    let second = crate::runtime::frame_events::take_frame_events(&mut events);
+    assert_eq!(second, click(true));
 }

@@ -23,7 +23,10 @@ pub(super) fn extract_boundary_curve(
     }
 }
 
-fn extract_u_boundary(patch: &NurbsSurfacePatch, iu: usize) -> Result<NurbsCurve3D, String> {
+pub(super) fn extract_u_boundary(
+    patch: &NurbsSurfacePatch,
+    iu: usize,
+) -> Result<NurbsCurve3D, String> {
     let cvs = patch.cv_grid[iu].clone();
     let ws = patch.weights.as_ref().map(|wg| wg[iu].clone());
     NurbsCurve3D::from_explicit(patch.v_degree, cvs, ws, patch.v_knots.clone())
@@ -234,7 +237,7 @@ fn assemble_v_rows(rows: &[NurbsCurve3D], has_weights: bool) -> SurfacePoleGrid 
     (grid, weights)
 }
 
-fn elevate_surface_degree(
+pub(super) fn elevate_surface_degree(
     patch: &NurbsSurfacePatch,
     in_u: bool,
     target_degree: usize,
@@ -253,7 +256,7 @@ fn elevate_surface_degree(
     })
 }
 
-fn insert_surface_knot(
+pub(super) fn insert_surface_knot(
     patch: &NurbsSurfacePatch,
     in_u: bool,
     u: f64,

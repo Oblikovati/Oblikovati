@@ -9,9 +9,11 @@ use crate::{
             await_absent, await_control, click, click_menu_row, control, eventually, expect_mark,
         },
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_bdd_core::steps::shell::live_controls::PATIENCE;
 
 const MODEL: &str = "Model";
 const LOG: &str = "Log";
@@ -25,6 +27,7 @@ const CORNER: i16 = 60;
 
 /// Close a panel with the mark on its tab, which is there while the tab is in front.
 fn close_tab(world: &mut BddWorld, name: &str) {
+    layout::change_layout(world);
     // A second click on the tab in front could be a double-click, thus it gets none.
     if !await_control(world, "tab", name).checked {
         click(world, "tab", name);
@@ -138,6 +141,7 @@ fn browser_is_offered(world: &mut BddWorld) {
 #[when("the user selects Model Browser")]
 #[when("I select Model Browser")]
 fn add_browser(world: &mut BddWorld) {
+    layout::change_layout(world);
     click_menu_row(world, BROWSER_ROW);
 }
 
@@ -209,9 +213,9 @@ pub(in crate::steps::shell) fn browser_starts_left(world: &mut BddWorld) {
     docking::is_left(world);
 }
 
-/// Open the browser again when a scenario before closed it.
+/// Open the browser when it is closed. A window that just opened has no tabs in its first frames.
 fn start_shown(world: &mut BddWorld) {
-    if control(world, "tab", MODEL).is_err() {
+    if wait_for(PATIENCE, || control(world, "tab", MODEL).ok()).is_none() {
         open_panel_menu(world);
         click_menu_row(world, BROWSER_ROW);
     }
@@ -231,6 +235,7 @@ fn log_is_available(world: &mut BddWorld) {
 #[when("the user adds the log panel from the plus menu")]
 #[when("I add the log panel from the plus menu")]
 pub(in crate::steps::shell) fn add_log(world: &mut BddWorld) {
+    layout::change_layout(world);
     open_panel_menu(world);
     click_menu_row(world, "Log Panel");
 }
@@ -293,6 +298,7 @@ fn open_interface_menu(world: &mut BddWorld) {
 #[when("the user selects the Model Browser option again")]
 #[when("I select the Model Browser option again")]
 fn switch_browser(world: &mut BddWorld) {
+    layout::change_layout(world);
     click_menu_row(world, BROWSER_ROW);
 }
 

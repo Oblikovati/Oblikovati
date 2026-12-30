@@ -28,6 +28,8 @@ mod live_clipping;
 mod plane_frame;
 pub use plane_frame::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportPlaneFrame};
 mod presentation;
+#[cfg(target_os = "linux")]
+mod press_clock;
 mod scene_placement;
 pub use live_clipping::clip_scene_with_planes;
 mod view_ray;

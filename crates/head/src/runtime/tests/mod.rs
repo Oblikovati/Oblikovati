@@ -78,6 +78,7 @@ mod parameter_editor_tests;
 mod part_analysis_tests;
 pub(super) mod part_panel_picks_tests;
 mod part_panels_tests;
+mod pattern_menu_tests;
 mod place_component_tests;
 mod placement_guides_tests;
 mod point_cloud_tests;
