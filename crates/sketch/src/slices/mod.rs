@@ -17,6 +17,7 @@ mod dimension_edit_tests;
 mod dimension_measure;
 mod dimension_operands;
 mod doctor;
+mod equation_shape;
 mod fillet_memory;
 mod line_inference;
 mod pattern_circular;

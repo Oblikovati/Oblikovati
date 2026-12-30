@@ -5,7 +5,7 @@
 use super::{
     SketchToolKind, block_stage,
     chamfer_shape::{self, follow_field},
-    pattern_stage,
+    equation_shape, pattern_stage,
     polygon_shape::{CIRCUMSCRIBED, is_circumscribed, wrong_sides},
     tool_fields::{ToolPicks, fields_for, picks_for, typed_shape, unknown_choice},
     tool_meta::meta_for,
@@ -266,6 +266,7 @@ impl SketchInteractiveTool {
         self.dim_focused = self.takes_typed_size();
         self.recipe.fields.insert(id.into(), value);
         follow_field(&mut self.recipe, id);
+        equation_shape::follow_field(&mut self.recipe, id);
         self.proceed("Value changed")
     }
 

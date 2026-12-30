@@ -4,6 +4,7 @@
 use super::{
     SketchToolKind, SketchToolSlice,
     click_preview::{picked_entity, recipe_after},
+    equation_shape::equation_check,
     pattern_stage::is_pattern,
     tool_fields::fields_for,
     tool_panel::blends_corner,
@@ -48,8 +49,9 @@ impl SketchToolSlice {
             return SketchPickCheck::Fits;
         }
         let before = SketchToolRecipe::from_values(self.kind(), values);
-        let after = recipe_after(self.kind(), values, pick);
-        check_pick(&before, &after, sketch, parameters)
+        let after = || recipe_after(self.kind(), values, pick);
+        equation_check(&before, parameters)
+            .unwrap_or_else(|| check_pick(&before, &after(), sketch, parameters))
     }
 
     /// True when the next click is a position, thus a sketch point is better than a curve.

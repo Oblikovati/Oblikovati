@@ -241,6 +241,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.restore_transform_settings(command);
         self.restore_polygon_settings(command);
         self.restore_chamfer_settings(command);
+        self.restore_equation_settings(command);
     }
 
     fn reload_sketch_text_fields(&mut self) {

@@ -5,6 +5,7 @@ use super::{
     SketchToolKind,
     block_stage::{finish_block_panel, pick_switches},
     chamfer_shape::{dimensions_switch, hides_value, method_choice},
+    equation_shape::equation_controls,
     fillet_memory::{OWN_RADIUS, has_own_radius},
     pattern_panel::{finish_pattern_panel, pattern_controls},
     pattern_stage::is_pattern,
@@ -82,7 +83,10 @@ fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
         controls.extend(pick_switches(recipe));
     }
     controls.extend(method_choice(recipe));
-    controls.extend(value_controls(recipe));
+    match equation_controls(recipe) {
+        Some(inputs) => controls.extend(inputs),
+        None => controls.extend(value_controls(recipe)),
+    }
     append_tool_toggles(recipe, &mut controls);
     if recipe.kind == SketchToolKind::Text {
         controls.push(update_button(recipe));

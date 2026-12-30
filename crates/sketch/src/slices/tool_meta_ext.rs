@@ -320,7 +320,7 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         primary_word: "EQUATIONCURVE",
         aliases: &["EQC"],
         syntax: "EQUATIONCURVE <x(t)> <y(t)> <t0> <t1>",
-        prompt: "Specify parametric x(t), y(t) equations and bounds",
+        prompt: "Specify the equation and its bounds",
         options: &["Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_ENTITY,

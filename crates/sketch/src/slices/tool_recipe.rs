@@ -465,7 +465,7 @@ pub(super) fn typed_parts(raw: &str) -> (&str, [Option<&str>; 2]) {
     }
 }
 
-fn default_tool_fields(kind: SketchToolKind) -> BTreeMap<String, String> {
+pub(super) fn default_tool_fields(kind: SketchToolKind) -> BTreeMap<String, String> {
     let fields = fields_for(kind).iter();
     fields
         .map(|field| (field.id.into(), field.default.into()))

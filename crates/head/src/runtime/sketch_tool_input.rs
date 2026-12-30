@@ -9,6 +9,7 @@ use super::{
     DesktopRuntime,
     part_panels::point_hits_any_widget,
     sketch_chamfer::{CHAMFER_DIMENSIONS, CHAMFER_METHOD},
+    sketch_equation::{EQUATION_FORM, EQUATION_SYSTEM, EQUATION_WARNING},
     sketch_polygon::POLYGON_MODE,
     sketch_typed_sizes::SizeTyping,
 };
@@ -59,6 +60,8 @@ pub(super) struct SketchToolInput {
     pub(super) polygon: Vec<(String, PanelValue)>,
     /// The method, the switch, and the values of the last chamfer.
     pub(super) chamfer: BTreeMap<String, PanelValue>,
+    /// The form and the coordinates of the last equation curve.
+    pub(super) equation: Vec<(String, PanelValue)>,
     /// The failure that the window tells after the message about the range.
     pub(super) failed_polygon: Option<oblikovati_gui::GuiConstraintDialogKind>,
     /// Line-command AutoProject toggle (enabled by default).
@@ -261,6 +264,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.commit_panel_tool(true);
                 true
             }
+            (EQUATION_WARNING, _) => self.show_equation_error(),
             ("calculate", Some("Sketch.RegionProperties")) => self.calculate_region_loop(),
             _ => false,
         }
@@ -448,7 +452,8 @@ fn kept_value(control: PanelControlSpec) -> Option<(String, PanelValue)> {
             Some((id, PanelValue::Toggle(checked)))
         }
         PanelControlSpec::EnumChoice { id, selected, .. }
-            if id == POLYGON_MODE || id == CHAMFER_METHOD =>
+            if [POLYGON_MODE, CHAMFER_METHOD, EQUATION_FORM, EQUATION_SYSTEM]
+                .contains(&id.as_str()) =>
         {
             Some((id, PanelValue::Choice(selected)))
         }
