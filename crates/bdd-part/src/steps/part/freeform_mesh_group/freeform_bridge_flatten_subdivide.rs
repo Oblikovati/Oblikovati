@@ -43,9 +43,9 @@ fn ff_bridge_given_bridge_is_open(world: &mut BddWorld) {
 
 #[when("the user selects a face set for Side 1, activates Side 2, and selects another face set")]
 fn ff_bridge_when_selects_both_sides(world: &mut BddWorld) {
-    select_refs(world, &["freeform/0/face/0"]);
+    select_on_form(world, &["face/0"]);
     click_part_widget(world, "Side2");
-    select_refs(world, &["freeform/0/face/1"]);
+    select_on_form(world, &["face/1"]);
 }
 
 #[then("both selections are highlighted")]

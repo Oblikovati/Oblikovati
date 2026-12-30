@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Make the `features.add` request of the Extrude panel.
-use super::{ends, output, terminator};
+use super::{end_faces, ends, output, terminator};
 use crate::features::panel_input::{PanelInput, PanelRequest};
 use oblikovati_api::wire::featureargs;
 use oblikovati_foundation::DomainError;
@@ -10,6 +10,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     let mut args = output::profile_arguments(input)?;
     args.extend(boolean_arguments(input)?);
     args.extend(ends::arguments(input)?);
+    args.extend(end_faces::arguments(input)?);
     terminator::require_ahead(input, &args)?;
     Ok(PanelRequest::feature(
         featureargs::KIND_EXTRUDE,

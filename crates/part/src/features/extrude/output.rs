@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The body that the Extrude panel makes: a solid, or a surface of open curves (#4432).
-use super::face_profile;
+use super::{end_faces, face_profile};
 use crate::{
     document::PartDocument,
     eval::default_part_policy,
@@ -64,7 +64,7 @@ pub(super) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
         "boolean" | "flip_side" | "solids" | MATCH_SHAPE if is_on(SURFACE) => false,
         "flip_side" => operation == "Cut",
         "solids" => operation != NEW_SOLID,
-        _ => true,
+        _ => end_faces::is_shown(field, values),
     }
 }
 

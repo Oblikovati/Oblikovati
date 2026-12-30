@@ -4,6 +4,9 @@
 
 pub mod cage;
 pub mod catmull_clark;
+mod edge_match;
+mod edge_match_part;
+mod edge_samples;
 mod flatten;
 mod patch_points;
 pub mod primitives_ext;

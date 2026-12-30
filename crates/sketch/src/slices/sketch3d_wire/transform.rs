@@ -68,6 +68,7 @@ fn run_move_op(
     selection: &[u64],
     request: &Transform3DArgs,
 ) -> Result<Vec<u64>, Error> {
+    refuse_equation_curves(recipe, selection, "move")?;
     translate_selection(recipe, selection, require_vec3(&request.vector, "vector")?);
     Ok(Vec::new())
 }
@@ -78,11 +79,27 @@ fn run_rotate_op(
     selection: &[u64],
     request: &Transform3DArgs,
 ) -> Result<Vec<u64>, Error> {
+    refuse_equation_curves(recipe, selection, "rotate")?;
     let center = require_vec3(&request.center, "center")?;
     let axis = vec3_opt(&request.axis, "axis", [0.0, 0.0, 1.0])?;
     let angle = eval_angle_rad(params, "angle", &request.angle)?;
     rotate_selection(recipe, selection, center, axis, angle)?;
     Ok(Vec::new())
+}
+
+/// The equations give the place of the curve, thus no movement can change it.
+fn refuse_equation_curves(
+    recipe: &SpatialSketchRecipe,
+    selection: &[u64],
+    op: &str,
+) -> Result<(), Error> {
+    let mut curves = recipe.equation_curves.iter().map(|curve| curve.id.0);
+    match curves.find(|id| selection.contains(id)) {
+        None => Ok(()),
+        Some(id) => Err(Error(format!(
+            "sketch3d.transform: cannot {op} equation curve {id} (expected geometry that has points)"
+        ))),
+    }
 }
 
 fn require_vec3(values: &Option<Vec<f64>>, field: &str) -> Result<[f64; 3], Error> {
@@ -277,13 +294,33 @@ fn rotate_selection(
     for p in recipe.points.iter_mut().filter(|p| pts.contains(&p.id)) {
         p.position = rodrigues_rotate(p.position, center, k, angle);
     }
+    rotate_round_curves(
+        recipe,
+        selection,
+        |place| rodrigues_rotate(place, center, k, angle),
+        |way| rodrigues_rotate(way, [0.0; 3], k, angle),
+    );
+    Ok(())
+}
+
+/// Circles and helices keep their place in the curve and not in points.
+fn rotate_round_curves(
+    recipe: &mut SpatialSketchRecipe,
+    selection: &[u64],
+    place: impl Fn([f64; 3]) -> [f64; 3],
+    way: impl Fn([f64; 3]) -> [f64; 3],
+) {
     let sel: BTreeSet<_> = selection.iter().map(|&id| SketchEntityId(id)).collect();
     for c in recipe.circles.iter_mut().filter(|c| sel.contains(&c.id)) {
-        c.center = rodrigues_rotate(c.center, center, k, angle);
-        c.normal = rodrigues_rotate(c.normal, [0.0; 3], k, angle);
-        c.x_axis = rodrigues_rotate(c.x_axis, [0.0; 3], k, angle);
+        c.center = place(c.center);
+        c.normal = way(c.normal);
+        c.x_axis = way(c.x_axis);
     }
-    Ok(())
+    for h in recipe.helices.iter_mut().filter(|h| sel.contains(&h.id)) {
+        h.axis_start = place(h.axis_start);
+        h.axis_end = place(h.axis_end);
+        h.start_point = place(h.start_point);
+    }
 }
 
 fn normalize_rotate_axis(axis: [f64; 3]) -> Result<[f64; 3], Error> {

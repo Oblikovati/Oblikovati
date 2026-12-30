@@ -189,6 +189,19 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     // Assembly Bill of Materials transient configuration, renumbering, sort, and export modals.
     // The cue follows the click that it belongs to.
     ("declarative/sketch_pick_cue.rs", "WINDOW"),
+    // The toolbar, the fields, and the tip of 3D Transform stay at their places in the view.
+    (
+        "declarative/sketch3d_panels/transform_bar.rs",
+        "##spatial-transform-bar",
+    ),
+    (
+        "declarative/sketch3d_panels/transform_bar.rs",
+        "##spatial-transform-fields",
+    ),
+    (
+        "declarative/sketch3d_panels/transform_bar.rs",
+        "##spatial-transform-tip",
+    ),
     // 3D Sketch Line transient error modal and viewport overlays.
     // Interpolation spline transient tension dialog, completion mini-toolbar, and creation error modal.
     // Dimension Properties failure modal and Parameters Export to XML modals.

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The preview of the Freeform panels (#4405).
-use super::{super::super::tests::call_wire, CHANGED_RGBA};
+use super::super::super::tests::call_wire;
 use crate::runtime::{DesktopRuntime, tests::lock_gui_runtime};
 use oblikovati_api::wire::{METHOD_DOCUMENTS_CREATE, METHOD_FEATURES_ADD, METHOD_MODEL_SELECT};
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::PropertyPanelEvent;
-use oblikovati_workspace::MemoryDocumentFiles;
+use oblikovati_workspace::{MemoryDocumentFiles, WorkspaceDisplaySnapshot};
 use serde_json::{Value, json};
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
@@ -36,7 +36,12 @@ fn select(rt: &mut Runtime, items: &[String]) {
 fn shows_preview(rt: &Runtime) -> bool {
     let green = |triangle: &oblikovati_viewport::ViewportTriangle| {
         let close = |(a, b): (&f32, &f32)| (a - b).abs() < 1e-3;
-        triangle.color.iter().zip(&CHANGED_RGBA).take(3).all(close)
+        triangle
+            .color
+            .iter()
+            .zip(&WorkspaceDisplaySnapshot::ADDED_RGBA)
+            .take(3)
+            .all(close)
     };
     rt.current_scene.triangles.iter().any(green)
 }

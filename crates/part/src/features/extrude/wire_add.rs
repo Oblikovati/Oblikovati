@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! `features.add` for `extrude`: the contract arguments and the SolidWorks extents (#4228, #4308).
 use super::{
-    boolean_target,
+    boolean_target, end_faces,
     extent::{ExtentRequest, ExtrudedProfile},
     face_profile,
 };
@@ -166,7 +166,8 @@ fn with_output(
     let prism = prism.with_flip_side_to_cut(flip);
     let prism = prism.map_err(|cause| wire_err("extrude flipSideToCut", cause))?;
     let output = prism.with_surface_output(surface);
-    output.map_err(|cause| wire_err("extrude surface", cause))
+    let output = output.map_err(|cause| wire_err("extrude surface", cause))?;
+    end_faces::with_end_faces(output, args)
 }
 
 /// Read `profileIndices`, or the one `profileIndex`.
@@ -226,6 +227,8 @@ const WRAPPED_PLANAR_ONLY: &[&str] = &[
     "fromFaceGeom",
     "profileIndices",
     "flipSideToCut",
+    "extendFace",
+    "alternateSolution",
     "targetBodies",
     "bodyKey",
     "bodyFeature",

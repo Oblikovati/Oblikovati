@@ -19,6 +19,9 @@ use oblikovati_viewport::{
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 
+#[path = "sketch3d_transform_tests.rs"]
+mod transform;
+
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 /// A click has an error of less than one pixel, which is about 0.013 cm in this view.
 const PIXEL: f64 = 0.02;

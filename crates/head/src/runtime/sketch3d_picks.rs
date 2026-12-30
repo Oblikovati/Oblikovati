@@ -36,6 +36,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn route_sketch3d_input(&mut self, kind: Sketch3DPanelKind, input: &ViewportInput) -> bool {
+        if kind == Sketch3DPanelKind::Transform {
+            return self.route_spatial_transform(input);
+        }
         match input {
             ViewportInput::Motion { position, .. } => self.drag_sketch3d_triad(*position),
             ViewportInput::Button {
@@ -263,7 +266,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .unwrap_or_default()
     }
 
-    fn pick_spatial_at(
+    pub(super) fn pick_spatial_at(
         &mut self,
         wanted: SelectorKind,
         position: [i32; 2],
@@ -289,6 +292,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let hit = on_face.ok_or("Fit Points: click on the target face")?;
         let [u, v] = hit.uv;
         Ok((format!("uv:{u},{v}"), hit.point))
+    }
+
+    /// The panel refuses a field that it does not have.
+    pub(super) fn set_shown_sketch3d_field(&mut self, field_id: &str, value: &PanelValue) -> bool {
+        let panel = self.shell.property_panel_mut();
+        let is_known = panel.edit_field(field_id, value.clone()).is_some();
+        if is_known {
+            panel.clear_diagnostics();
+        }
+        is_known
+    }
+
+    pub(super) fn sync_sketch3d_selection_field(&mut self, field_id: &str, value: &PanelValue) {
+        let PanelValue::Selection(refs) = value else {
+            return;
+        };
+        let max_count = self
+            .shell
+            .property_panel()
+            .active_spec()
+            .and_then(|s| {
+                super::sketch3d_panels_commit::selector_slots(s)
+                    .into_iter()
+                    .find(|c| c.id == field_id)
+            })
+            .and_then(|c| c.max_count);
+        self.sketch3d_panels
+            .set_selector_picks(field_id, refs, max_count);
     }
 
     /// The selected items in the text of a panel item; a point is its position.

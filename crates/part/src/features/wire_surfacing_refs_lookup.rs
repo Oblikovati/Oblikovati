@@ -16,6 +16,7 @@ use crate::{
 };
 use oblikovati_api::wire::featureargs::SurfacingEntityRef;
 use oblikovati_foundation::{Dimension, DomainError};
+use std::collections::BTreeSet;
 
 use super::ResolvedCurveInput;
 
@@ -297,28 +298,36 @@ fn verify_feature_match(
     ))
 }
 
+/// Whether the body of `expected_fid` became a body of `start`, also through other features.
 fn has_ancestor_target(doc: &PartDocument, start: FeatureId, expected_fid: u64) -> bool {
-    let mut cursor = start;
-    for _ in 0..32 {
-        let Some(parent) = parent_target_feature(doc, cursor) else {
-            return false;
-        };
-        if parent.0 == expected_fid {
-            return true;
+    let (mut open, mut seen) = (vec![start], BTreeSet::from([start]));
+    while let Some(id) = open.pop() {
+        for source in replaced_features(doc, id) {
+            if source.0 == expected_fid {
+                return true;
+            }
+            if seen.insert(source) {
+                open.push(source);
+            }
         }
-        cursor = parent;
     }
     false
 }
 
-fn parent_target_feature(doc: &PartDocument, id: FeatureId) -> Option<FeatureId> {
-    let feat = doc.features().get(id).ok()?;
-    let PartFeatureDefinition::Surfacing(def) = feat.definition() else {
-        return None;
+/// The features whose bodies `id` replaces: Attach takes the place of two (#4405).
+fn replaced_features(doc: &PartDocument, id: FeatureId) -> Vec<FeatureId> {
+    let feature = doc.features().get(id).ok();
+    let Some(PartFeatureDefinition::Surfacing(def)) = feature.map(|found| found.definition())
+    else {
+        return Vec::new();
     };
-    let target = def.in_place_target_feature_id()?;
-    let source = doc.features().get(target).ok()?;
-    def.can_replace(source.definition()).then_some(target)
+    let sources = def.replacements();
+    let sources = sources.filter_map(|(_, source)| source.bound_feature_id());
+    let is_replaced = |source: &FeatureId| {
+        let source = doc.features().get(*source);
+        source.is_ok_and(|source| def.can_replace(source.definition()))
+    };
+    sources.filter(is_replaced).collect()
 }
 
 /// Evaluate a required unitless scalar expression string against `doc.parameters()`.

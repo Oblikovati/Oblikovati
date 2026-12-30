@@ -31,6 +31,9 @@ use oblikovati_api::wire::{
 };
 use oblikovati_foundation::{DatumFeatureId, DomainError};
 
+/// The health of a feature with a body.
+const HEALTHY: &str = "healthy";
+
 /// Dispatch `freeform.*` wire methods on a live [`PartDocument`].
 pub(super) fn try_dispatch_freeform(
     doc: &mut PartDocument,
@@ -39,16 +42,45 @@ pub(super) fn try_dispatch_freeform(
     json: &str,
 ) -> Option<Result<String, DomainError>> {
     Some(match method {
-        METHOD_FREEFORM_SET_LEVEL => handle_set_level(doc, json),
-        METHOD_FREEFORM_MOVE_VERTICES => handle_move_vertices(doc, json),
-        METHOD_FREEFORM_CREASE_EDGES => handle_crease_edges(doc, json),
+        METHOD_FREEFORM_SET_LEVEL => handle_set_level(doc, eval, json),
+        METHOD_FREEFORM_MOVE_VERTICES => handle_move_vertices(doc, eval, json),
+        METHOD_FREEFORM_CREASE_EDGES => handle_crease_edges(doc, eval, json),
         METHOD_FREEFORM_GET_CAGE => handle_get_cage(doc, json),
         METHOD_FREEFORM_CONVERT_TO_NURBS => handle_convert_to_nurbs(doc, eval, json),
         _ => return None,
     })
 }
 
-fn handle_set_level(doc: &mut PartDocument, json: &str) -> Result<String, DomainError> {
+/// The reply to a changed cage. Its health names the cause when the cage gives no body, for example
+/// after a move of vertices onto other vertices (#4405).
+fn edited_cage_reply(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    mut feature: FeatureDetail,
+) -> Result<String, DomainError> {
+    feature.feature_info.health = cage_health(doc, eval, feature.feature_info.id)?;
+    encode_json(&FeatureDetailResult { feature })
+}
+
+fn cage_health(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    id: u64,
+) -> Result<String, DomainError> {
+    let cause = eval
+        .evaluate(doc)?
+        .feature_health_summary(DatumFeatureId(id));
+    Ok(match cause.is_empty() {
+        true => HEALTHY.to_owned(),
+        false => cause,
+    })
+}
+
+fn handle_set_level(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    json: &str,
+) -> Result<String, DomainError> {
     let args: SetFreeformLevelArgs = decode_json(METHOD_FREEFORM_SET_LEVEL, json)?;
     let (detail, _) = resolve_freeform(doc, args.id, METHOD_FREEFORM_SET_LEVEL)?;
     if !(0..=6).contains(&args.level) {
@@ -58,10 +90,14 @@ fn handle_set_level(doc: &mut PartDocument, json: &str) -> Result<String, Domain
         ));
     }
     doc.mutate_freeform_cage(args.id, |st| st.level = args.level);
-    encode_json(&FeatureDetailResult { feature: detail })
+    edited_cage_reply(doc, eval, detail)
 }
 
-fn handle_move_vertices(doc: &mut PartDocument, json: &str) -> Result<String, DomainError> {
+fn handle_move_vertices(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    json: &str,
+) -> Result<String, DomainError> {
     let args: MoveFreeformVerticesArgs = decode_json(METHOD_FREEFORM_MOVE_VERTICES, json)?;
     validate_translation(&args.translation, METHOD_FREEFORM_MOVE_VERTICES)?;
     let (detail, def) = resolve_freeform(doc, args.id, METHOD_FREEFORM_MOVE_VERTICES)?;
@@ -75,7 +111,7 @@ fn handle_move_vertices(doc: &mut PartDocument, json: &str) -> Result<String, Do
     doc.mutate_freeform_cage(args.id, |st| {
         apply_vertex_offsets(st, &indices, args.translation);
     });
-    encode_json(&FeatureDetailResult { feature: detail })
+    edited_cage_reply(doc, eval, detail)
 }
 
 fn validate_translation(delta: &[f64; 3], method: &str) -> Result<(), DomainError> {
@@ -97,7 +133,11 @@ fn apply_vertex_offsets(st: &mut FreeformCageEdits, indices: &[usize], delta: [f
     }
 }
 
-fn handle_crease_edges(doc: &mut PartDocument, json: &str) -> Result<String, DomainError> {
+fn handle_crease_edges(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    json: &str,
+) -> Result<String, DomainError> {
     let args: CreaseFreeformEdgesArgs = decode_json(METHOD_FREEFORM_CREASE_EDGES, json)?;
     validate_crease_sharpness(args.sharpness)?;
     let (detail, def) = resolve_freeform(doc, args.id, METHOD_FREEFORM_CREASE_EDGES)?;
@@ -109,7 +149,7 @@ fn handle_crease_edges(doc: &mut PartDocument, json: &str) -> Result<String, Dom
             st.edge_creases.insert(pair, args.sharpness);
         }
     });
-    encode_json(&FeatureDetailResult { feature: detail })
+    edited_cage_reply(doc, eval, detail)
 }
 
 fn validate_crease_sharpness(sharpness: f64) -> Result<(), DomainError> {
@@ -325,6 +365,7 @@ fn build_convert_reply(
     let mut outputs = build_feature_outputs(new_fid, &evaluated);
     outputs.superseded_body_keys = superseded.map(|k| vec![k]);
     let mut detail = build_feature_detail_entry(feat, index);
+    detail.feature_info.health = cage_health(doc, eval, new_fid.0)?;
     detail.outputs = Some(Box::new(outputs.clone()));
     encode_json(&FreeformConvertToNurbsResult {
         feature: detail,
@@ -404,7 +445,7 @@ fn build_feature_detail_entry(
             name: feature.name().to_owned(),
             kind: feature.definition().kind().to_owned(),
             suppressed: feature.suppressed(),
-            health: "healthy".to_owned(),
+            health: HEALTHY.to_owned(),
         },
         index: index as i64,
         ..FeatureDetail::default()

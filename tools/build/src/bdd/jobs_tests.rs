@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Tests of the parallel run with fake processes.
 
-use super::{JobCommand, JobLauncher, QueueContext, SystemJobs, run_queue};
+use super::{JobCommand, JobLauncher, QueueContext, run_queue};
 use crate::{
     bdd::args::parse_run,
     display_broker::BrokerPlan,
@@ -184,9 +184,9 @@ fn a_real_job_writes_its_log_and_gives_its_exit_status() {
         variables: vec![("WORD".into(), "hello".into())],
         reports: tree.root().join("job-01"),
     };
-    SystemJobs.launch(&job("echo $WORD")).unwrap();
+    super::SystemJobs.launch(&job("echo $WORD")).unwrap();
     let log = std::fs::read_to_string(tree.root().join("job-01.log")).unwrap();
     assert_eq!(log, "hello\n");
-    let failure = SystemJobs.launch(&job("exit 3")).unwrap_err();
+    let failure = super::SystemJobs.launch(&job("exit 3")).unwrap_err();
     assert!(failure.contains("job-01.log"), "{failure}");
 }
