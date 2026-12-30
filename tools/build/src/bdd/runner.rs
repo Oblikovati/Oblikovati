@@ -5,7 +5,10 @@ use super::{
     application::build_application,
     args::{BddArea, CaptureOptions, Compositor, RunOptions, StepsOptions},
     compositor::{CompositorRun, run_under_compositor},
+    jobs::{QueueContext, SystemJobs, run_queue},
     ledger::python_bin,
+    machine_slots::slot_variables,
+    summary::report_summary,
 };
 use crate::{
     display_broker::{self, BrokerPlan, DisplayCommand},
@@ -66,6 +69,16 @@ pub(crate) fn run_native(root: &Path, runner: &dyn Runner, opts: &RunOptions) ->
     let force_headless = nested && !opts.desktop;
     let broker = display_broker::plan_single_display(root, force_headless, opts.software_vulkan)?;
     let environment = |name: &str| std::env::var(name).ok();
+    if opts.uses_queue() {
+        let context = QueueContext {
+            root,
+            runner,
+            launcher: &SystemJobs,
+            broker: &broker,
+            environment: &environment,
+        };
+        return run_queue(&context, opts);
+    }
     run_native_with_plan((root, runner), opts, &broker, &environment)
 }
 
@@ -79,21 +92,44 @@ pub(crate) fn run_native_with_plan(
     let cargo_args = native_test_args(root, runner, resolve_bdd_package(root), opts)?;
     let application = build_application(root, runner, environment)?;
     let reports = allocate_native_reports(root, opts)?;
-    let mut env_owned = build_run_env(&reports, opts);
-    env_owned.extend(application);
+    let env_owned = serial_variables(root, &reports, opts, environment);
+    let env_owned: Vec<_> = env_owned.into_iter().chain(application).collect();
     let ctx = CompositorRun {
         root,
         broker,
         cargo_args: &cargo_args,
         env_pairs: &env_owned,
     };
-    run_under_compositor(runner, opts.compositor, &ctx)?;
-    require_a_run(&reports, opts)
+    let end = run_under_compositor(runner, opts.compositor, &ctx);
+    end_native_run(end, &reports, opts)
 }
 
-fn allocate_native_reports(root: &Path, opts: &RunOptions) -> BuildResult<PathBuf> {
-    let folder = opts.area.map_or("selected-tests", BddArea::as_str);
-    let tag = opts.test.as_deref().or(opts.feature.as_deref());
+fn serial_variables(
+    root: &Path,
+    reports: &Path,
+    opts: &RunOptions,
+    environment: &dyn Fn(&str) -> Option<String>,
+) -> Vec<(String, String)> {
+    let mut variables = run_variables(reports, opts);
+    // The time limit of one selected test does not permit a wait for a slot.
+    if opts.test.is_none() {
+        variables.extend(slot_variables(root, environment));
+    }
+    variables
+}
+
+/// Print the summary also after a failure, because it tells which scenarios failed.
+fn end_native_run(end: BuildResult<()>, reports: &Path, opts: &RunOptions) -> BuildResult<()> {
+    if reports.join("cucumber.json").is_file() {
+        report_summary(reports, &[])?;
+    }
+    end?;
+    require_a_run(reports, opts)
+}
+
+pub(super) fn allocate_native_reports(root: &Path, opts: &RunOptions) -> BuildResult<PathBuf> {
+    let folder = opts.area().map_or("selected-tests", BddArea::as_str);
+    let tag = opts.test.as_deref().or(opts.feature());
     let reports = allocate_fresh_report_dir(root, folder, tag)?;
     println!("BDD reports directory: {}", reports.display());
     Ok(reports)
@@ -108,7 +144,8 @@ fn require_a_run(reports: &Path, opts: &RunOptions) -> BuildResult<()> {
     Err(format!(
         "bdd run: --feature {:?} --scenario {:?} started no scenario: expected the folder or the \
          path of a feature in the area",
-        opts.feature, opts.scenario
+        opts.feature(),
+        opts.scenario
     ))
 }
 
@@ -237,7 +274,7 @@ fn native_test_args(
     pkg: &str,
     opts: &RunOptions,
 ) -> BuildResult<Vec<String>> {
-    let test = match (&opts.test, opts.area) {
+    let test = match (&opts.test, opts.area()) {
         (Some(test), _) => test,
         (None, Some(area)) => return Ok(cargo_test_args(pkg, native_test_name(pkg, area))),
         (None, None) => return Err("bdd run: expected --test <name> or --area <area>".into()),
@@ -292,10 +329,13 @@ fn build_steps_env(reports: &Path, opts: &StepsOptions) -> Vec<(String, String)>
     env
 }
 
-fn build_run_env(reports: &Path, opts: &RunOptions) -> Vec<(String, String)> {
-    let mut env = base_bdd_env(reports, opts.area);
+/// The variables of a serial run, or of one job. A job reads its features from the queue.
+pub(super) fn run_variables(reports: &Path, opts: &RunOptions) -> Vec<(String, String)> {
+    let single = !opts.uses_queue();
+    let mut env = base_bdd_env(reports, opts.area().filter(|_| single));
     env.push(("XMODIFIERS".into(), "@im=none".into()));
-    push_opt(&mut env, "OBK_BDD_FEATURE", opts.feature.as_deref());
+    let feature = opts.feature().filter(|_| single);
+    push_opt(&mut env, "OBK_BDD_FEATURE", feature);
     push_opt(&mut env, "OBK_BDD_SCENARIO", opts.scenario.as_deref());
     push_opt(&mut env, "OBK_BDD_ROOT", opts.root_override.as_deref());
     if opts.diagnostic {
