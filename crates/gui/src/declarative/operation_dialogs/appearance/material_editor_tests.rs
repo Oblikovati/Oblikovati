@@ -184,6 +184,18 @@ fn an_orthotropic_material_has_a_value_for_each_direction() {
     }
 }
 
+/// The head converts with 1e6 for each meter: 1.2e-5 shows as 12.
+#[test]
+fn a_thermal_expansion_shows_the_unit_of_its_number() {
+    let mut store = FakeMaterialStore::new();
+    let editor = store.editor.as_mut().unwrap();
+    editor.material.physical.behavior = GuiMaterialBehavior::Orthotropic;
+    editor.material.physical.thermal_expansion = [12.; 3];
+    store.click(Role::Button, "Physical");
+    let field = store.widget(Role::TextInput, "Thermal Expansion Z");
+    assert_eq!(field.value.as_deref(), Some("12.00 µm/(m*C)"));
+}
+
 #[test]
 fn the_look_of_the_appearance_is_only_shown() {
     let mut store = FakeMaterialStore::new();

@@ -14,6 +14,7 @@ fn native_setup_runs_before_the_window_is_visible() {
     for system_frame in [false, true] {
         let visited = Cell::new(false);
         let hidden = |handle| {
+            // SAFETY: the window is live during its setup, and the call only reads its state.
             assert_eq!(unsafe { IsWindowVisible(handle as HWND) }, 0);
             visited.set(true);
         };
@@ -22,6 +23,7 @@ fn native_setup_runs_before_the_window_is_visible() {
             NativeWindow::create_with_setup("setup visibility", extent, system_frame, hidden)
                 .expect("create a native test window");
         assert!(visited.get());
+        // SAFETY: `native` owns the window, and the call only reads its state.
         assert_ne!(unsafe { IsWindowVisible(native.hwnd) }, 0);
         assert_eq!(native.style == WS_OVERLAPPEDWINDOW, system_frame);
     }

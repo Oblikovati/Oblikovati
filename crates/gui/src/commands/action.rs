@@ -18,6 +18,8 @@ pub enum GuiShellAction {
     OpenInferenceScope,
     /// Open the window that takes exact coordinates for the active sketch tool.
     OpenPreciseInput,
+    /// Close this window, for example when the tool panel switches the exact coordinates off.
+    ClosePreciseInput,
     /// Give a typed position to the active sketch tool.
     EnterPrecisePoint(crate::GuiPrecisePoint),
     /// Move the triad from which the typed positions start.

@@ -109,3 +109,21 @@ fn an_expression_in_a_list_drives_its_feature() {
     let ratio = removed(&mut part) / small;
     assert!((ratio - 4.0).abs() < 1.0e-6, "{ratio}"); // tol:test
 }
+
+/// The text of the refusal had the name of the new parameter, for example `d1`.
+#[test]
+fn a_refused_size_is_named_as_the_user_typed_it() {
+    let mut part = fixture();
+    let args = json!({ "sketchIndex": 0, "distance": "10 mm", "thinThickness": "-2 mm" });
+    let before = parameter_count(&part);
+    let added = crate::features::add_registry::add_feature_definition(
+        &mut part.doc,
+        &mut part.eval,
+        "extrude",
+        &args,
+        super::linked_args::SizeLinks::Make,
+    );
+    let refused = added.map(drop).unwrap_err().to_string();
+    assert!(refused.contains("-2 mm"), "{refused}");
+    assert_eq!(parameter_count(&part), before);
+}

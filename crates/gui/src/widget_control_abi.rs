@@ -199,6 +199,9 @@ fn trim_nul_terminator(buf: &mut String) {
     }
 }
 
+/// # Safety
+/// `data` must be the live callback record of an input whose `UserData` is a
+/// `MultilineUserData<F>`.
 unsafe extern "C" fn multiline_callback<F: FnMut(&mut MultilineCallbackData)>(
     data: *mut sys::ImGuiInputTextCallbackData,
 ) -> c_int {

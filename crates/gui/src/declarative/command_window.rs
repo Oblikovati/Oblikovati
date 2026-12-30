@@ -5,7 +5,7 @@
 #[path = "command_window_draw.rs"]
 mod draw;
 
-use super::DeclarativeGuiEvent;
+use super::{DeclarativeGuiEvent, alias_notice::AliasNotice};
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
@@ -31,6 +31,7 @@ pub struct DeclarativeCommandWindow {
     /// The input had the keyboard in the last frame. The input widget drops it on Escape.
     pub(super) keyboard_before: bool,
     pub(super) last_scrollback_len: usize,
+    alias_notice: AliasNotice,
 }
 
 impl Default for DeclarativeCommandWindow {
@@ -50,6 +51,7 @@ impl Default for DeclarativeCommandWindow {
             had_keyboard: false,
             keyboard_before: false,
             last_scrollback_len: 0,
+            alias_notice: AliasNotice::default(),
         }
     }
 }
@@ -115,6 +117,15 @@ impl DeclarativeCommandWindow {
     pub fn typed_alias(&self) -> Option<&str> {
         let is_typing = self.had_keyboard || self.focus_input_next;
         Some(self.input.as_str()).filter(|text| is_typing && !text.is_empty())
+    }
+
+    /// The typed alias for the status bar; a new result of the host takes its place (#4429).
+    /// Example: `window.shown_alias(request.status.as_deref())`.
+    pub(super) fn shown_alias(&mut self, status: Option<&str>) -> Option<&str> {
+        let mut notice = std::mem::take(&mut self.alias_notice);
+        let shows = notice.follow(self.typed_alias(), status).is_some();
+        self.alias_notice = notice;
+        self.typed_alias().filter(|_| shows)
     }
 
     /// Replace the command input buffer text.

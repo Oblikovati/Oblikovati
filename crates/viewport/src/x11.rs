@@ -52,6 +52,7 @@ fn load_threaded_xlib() -> Result<InitializedXlib, String> {
     let api = xlib::Xlib::open()
         .map_err(|cause| format!("X11 runtime: expected loadable Xlib: {cause}"))?;
     // Xlib's thread contract: https://www.x.org/releases/current/doc/libX11/libX11/libX11.html
+    // SAFETY: this is the first call to Xlib from this loader, and it has no parameters.
     require_threaded_xlib(unsafe { (api.XInitThreads)() })?;
     let input_locale = text::configure_input_locale(&api);
     Ok(InitializedXlib {
@@ -146,7 +147,8 @@ impl NativeWindow {
             .display
             .get_atom(AspectXAtom::DeleteWindow)
             .map_err(|error| error.to_string())?;
-        // The connection/window handles stay owned until view removal; no raw handle escapes.
+        // SAFETY: the connection/window handles stay owned until view removal; no raw handle
+        // escapes.
         unsafe {
             (self.x11.api.XSetWMProtocols)(
                 self.pointer(),
@@ -159,6 +161,7 @@ impl NativeWindow {
         Ok(())
     }
     fn select_events(&self) {
+        // SAFETY: `self` owns the connection and the window, and the mask is a number.
         unsafe {
             (self.x11.api.XSelectInput)(
                 self.pointer(),
@@ -180,6 +183,7 @@ impl NativeWindow {
     }
     /// Flush the X11 request queue and wait for server processing.
     pub fn sync(&self) {
+        // SAFETY: `self` owns the connection during the call.
         unsafe {
             (self.x11.api.XSync)(self.pointer(), 0);
         }
@@ -187,6 +191,8 @@ impl NativeWindow {
     /// Resize the X11 window to `extent` and synchronize the kernel window state.
     pub fn resize(&self, extent: [u32; 2]) -> Result<(), String> {
         valid_extent(extent)?;
+        // SAFETY: `self` owns the connection and the window, and `valid_extent` refused a zero
+        // size.
         unsafe {
             (self.x11.api.XResizeWindow)(
                 self.pointer(),
@@ -208,6 +214,7 @@ impl NativeWindow {
         if mapped {
             self.window.map();
         } else {
+            // SAFETY: `self` owns the connection and the window during the call.
             unsafe {
                 (self.x11.api.XUnmapWindow)(self.pointer(), self.window.native_handle());
             }
@@ -231,16 +238,18 @@ impl NativeWindow {
     }
     pub(crate) fn has_pending_input(&self) -> bool {
         !self.copied_input.borrow().is_empty()
+            // SAFETY: `self` owns the connection during the call.
             || unsafe { (self.x11.api.XPending)(self.pointer()) } != 0
     }
     pub(crate) fn connection_descriptor(&self) -> Result<rustix::fd::BorrowedFd<'_>, String> {
+        // SAFETY: `self` owns the connection, and the call only reads its descriptor.
         let descriptor = unsafe { (self.x11.api.XConnectionNumber)(self.pointer()) };
         if descriptor < 0 {
             return Err(format!(
                 "X11 descriptor {descriptor}: expected a live connection"
             ));
         }
-        // The borrowed connection stays owned by this native target throughout the wait.
+        // SAFETY: the borrowed connection stays owned by this native target throughout the wait.
         Ok(unsafe { rustix::fd::BorrowedFd::borrow_raw(descriptor) })
     }
     /// Drain up to `limit` pending X11 events translated into viewport events.
@@ -251,31 +260,37 @@ impl NativeWindow {
                 events.push(event);
                 continue;
             }
-            if unsafe { (self.x11.api.XPending)(self.pointer()) } == 0 {
+            let Some(event) = self.next_event() else {
                 break;
-            }
-            let mut event = std::mem::MaybeUninit::<xlib::XEvent>::uninit();
-            unsafe {
-                (self.x11.api.XNextEvent)(self.pointer(), event.as_mut_ptr());
-            }
-            self.copied_input
-                .borrow_mut()
-                .extend(self.copy_event(unsafe { event.assume_init() })?);
+            };
+            let copied = self.copy_event(event)?;
+            self.copied_input.borrow_mut().extend(copied);
         }
         Ok(events)
     }
+    fn next_event(&self) -> Option<xlib::XEvent> {
+        // SAFETY: `self` owns the connection during the call.
+        if unsafe { (self.x11.api.XPending)(self.pointer()) } == 0 {
+            return None;
+        }
+        let mut event = std::mem::MaybeUninit::<xlib::XEvent>::uninit();
+        // SAFETY: `event` has the space for one `XEvent`, and Xlib writes a full one.
+        unsafe { (self.x11.api.XNextEvent)(self.pointer(), event.as_mut_ptr()) };
+        // SAFETY: `XNextEvent` filled the event above.
+        Some(unsafe { event.assume_init() })
+    }
     fn translate(&self, event: xlib::XEvent) -> Option<ViewportEvent> {
+        // SAFETY: the event is from Xlib, and `any` is the common start of the union members.
         if unsafe { event.any.window } != self.window.native_handle() {
             return None;
         }
         match event.get_type() {
             xlib::Expose => Some(ViewportEvent::Expose),
-            xlib::PropertyNotify if unsafe { event.property.atom } == self.state_atom => {
-                Some(ViewportEvent::Expose)
-            }
+            xlib::PropertyNotify if self.changes_state(event) => Some(ViewportEvent::Expose),
             xlib::FocusIn | xlib::FocusOut => {
                 Some(ViewportEvent::Focus(event.get_type() == xlib::FocusIn))
             }
+            // SAFETY: the type of the event is `ConfigureNotify`, thus Xlib filled `configure`.
             xlib::ConfigureNotify => self.resize_event(unsafe { event.configure }),
             xlib::MapNotify | xlib::UnmapNotify => {
                 Some(ViewportEvent::Mapped(event.get_type() == xlib::MapNotify))
@@ -283,6 +298,10 @@ impl NativeWindow {
             xlib::ClientMessage => self.close_event(event),
             _ => input::translate_native_pointer(self.pointer(), event).map(ViewportEvent::Input),
         }
+    }
+    fn changes_state(&self, event: xlib::XEvent) -> bool {
+        // SAFETY: the caller matched the type `PropertyNotify`, thus Xlib filled `property`.
+        unsafe { event.property.atom == self.state_atom }
     }
     fn resize_event(&self, event: xlib::XConfigureEvent) -> Option<ViewportEvent> {
         if event.window != self.window.native_handle() || event.width <= 0 || event.height <= 0 {
@@ -298,8 +317,10 @@ impl NativeWindow {
     }
     fn close_event(&self, event: xlib::XEvent) -> Option<ViewportEvent> {
         let atom = self.display.get_atom(AspectXAtom::DeleteWindow).ok()?;
+        // SAFETY: the caller matched the type `ClientMessage`, thus Xlib filled `client_message`.
         let message = unsafe { event.client_message };
         let protocols =
+            // SAFETY: `self` owns the connection, and the name is a static, terminated text.
             unsafe { (self.x11.api.XInternAtom)(self.pointer(), c"WM_PROTOCOLS".as_ptr(), 0) };
         (message.format == 32
             && message.message_type == protocols
@@ -320,11 +341,14 @@ impl NativeWindow {
             .read_drawable_rgba(self.window.native_handle())
     }
     fn capture_display_name(&self) -> Result<String, String> {
-        // XDisplayString reads the owned connection's client metadata, not another native resource.
+        // SAFETY: XDisplayString reads the owned connection's client metadata, not another native
+        // resource.
         let name = unsafe { (self.x11.api.XDisplayString)(self.pointer()) };
         if name.is_null() {
             return Err("native capture display pointer 0: expected an owned display name".into());
         }
+        // SAFETY: the name is not null and is terminated. It belongs to the connection, which
+        // `self` keeps open.
         let name = unsafe { CStr::from_ptr(name) };
         name.to_str().map(str::to_owned).map_err(|cause| {
             format!(
@@ -426,6 +450,8 @@ impl NativeWindow {
             let name = CString::new(title).map_err(|cause| {
                 format!("viewport title {title:?}: expected NUL-free text: {cause}")
             })?;
+            // SAFETY: `self` owns the connection, `window` is its window, and `name` stays live
+            // during the calls.
             unsafe {
                 (self.x11.api.XStoreName)(self.pointer(), window, name.as_ptr());
                 (self.x11.api.XFlush)(self.pointer());
@@ -436,7 +462,11 @@ impl NativeWindow {
     /// Read the current title stored on the X11 window.
     pub fn title(&self) -> Result<String, String> {
         let pointer = self.title_pointer()?;
+        // SAFETY: `title_pointer` gives a terminated text that is not null and that this function
+        // owns.
         let bytes = unsafe { CStr::from_ptr(pointer) }.to_bytes().to_vec();
+        // SAFETY: Xlib allocated this text, the bytes are copied, and nothing uses the pointer
+        // after this.
         unsafe {
             (self.x11.api.XFree)(pointer.cast());
         }
@@ -449,6 +479,8 @@ impl NativeWindow {
     }
     fn title_pointer(&self) -> Result<*mut std::ffi::c_char, String> {
         let mut pointer = std::ptr::null_mut();
+        // SAFETY: `self` owns the connection and the window, and `pointer` is a live, writable
+        // pointer.
         let found = unsafe {
             (self.x11.api.XFetchName)(
                 self.pointer(),

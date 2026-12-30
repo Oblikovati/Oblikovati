@@ -86,15 +86,20 @@ fn decode_mouse_button(msg: u32) -> (ViewportButton, bool) {
 
 fn update_mouse_capture(events: &WindowEvents, hwnd: HWND, pressed: bool, wparam: WPARAM) {
     if pressed {
+        // SAFETY: `hwnd` is the window that gets this message, on its own thread.
         unsafe { SetCapture(hwnd) };
+    // SAFETY: the call has no parameters, and the result is only compared.
     } else if wparam & MOUSE_BUTTONS == 0 && unsafe { GetCapture() } == hwnd {
         // ReleaseCapture synchronously dispatches WM_CAPTURECHANGED to this window.
         events.releasing_capture.set(true);
+        // SAFETY: the call has no parameters. The message that it sends finds only shared borrows
+        // of the events.
         unsafe { ReleaseCapture() };
         events.releasing_capture.set(false);
     }
 }
 
+// SAFETY of `ScreenToClient`: `hwnd` gets this message, and `point` is a live, writable `POINT`.
 fn wheel(
     events: &WindowEvents,
     hwnd: HWND,
@@ -118,6 +123,8 @@ fn wheel(
 
 fn modifiers() -> ViewportModifiers {
     fn down(key: u16) -> bool {
+        // SAFETY: the parameter is a number, and the call only reads the keyboard state of this
+        // thread.
         unsafe { GetKeyState(i32::from(key)) < 0 }
     }
     ViewportModifiers {
@@ -131,14 +138,14 @@ fn modifiers() -> ViewportModifiers {
 fn keyboard(msg: u32, vk: u16, flags: LPARAM) -> Option<ViewportInput> {
     let scan = ((flags >> 16) & 0xff) as u32 | if flags & (1 << 24) != 0 { 0xe000 } else { 0 };
     let vk = match vk {
+        // SAFETY: both parameters are numbers, and the call only reads the keyboard layout.
         VK_CONTROL | VK_MENU | VK_SHIFT => unsafe {
             MapVirtualKeyW(scan, MAPVK_VSC_TO_VK_EX) as u16
         },
         vk => vk,
     };
     let layout_key = virtual_key(vk, scan)?;
-    // Translate physical positions using the standard US scan-code table.
-    let physical = physical_key(scan).unwrap_or(layout_key);
+    let physical = physical_key(scan).unwrap_or(layout_key); // The standard US scan-code table.
     let modifiers = modifiers();
     Some(ViewportInput::PhysicalKey {
         key: physical,

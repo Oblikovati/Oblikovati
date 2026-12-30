@@ -30,6 +30,7 @@ fn choose(requested: i32) -> (i32, &'static [u8]) {
 /// The icon handles stay valid for the life of the process, as the window class uses them.
 pub(super) fn apply(hwnd: HWND, dpi: u32) {
     for (kind, metric) in [(ICON_BIG, SM_CXICON), (ICON_SMALL, SM_CXSMICON)] {
+        // SAFETY: both parameters are numbers, and the call only reads a value of the system.
         let (size, bytes) = choose(unsafe { GetSystemMetricsForDpi(metric, dpi) });
         if let Some(icon) = create_icon(size, bytes) {
             // SAFETY: `hwnd` is the live window created by the caller.

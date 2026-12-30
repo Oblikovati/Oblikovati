@@ -258,6 +258,25 @@ fn scan_request(choice: &GuiBrowserChoice) -> Option<Request> {
     })
 }
 
+fn layer_request(choice: &GuiBrowserChoice) -> Option<Request> {
+    let (id, visible, locked) = match choice {
+        GuiBrowserChoice::LayerVisible { id, visible } => (id, Some(*visible), None),
+        GuiBrowserChoice::LayerLocked { id, locked } => (id, None, Some(*locked)),
+        GuiBrowserChoice::DeleteLayer(id) => {
+            let args = CollectionsDeleteArgs { id: id.clone() };
+            return Some(WireRequest::new(METHOD_COLLECTIONS_DELETE, &args));
+        }
+        _ => return None,
+    };
+    let args = CollectionsSetPropertiesArgs {
+        id: id.clone(),
+        visible: visible.map(Box::new),
+        color: None,
+        reference_lock: locked.map(Box::new),
+    };
+    Some(WireRequest::new(METHOD_COLLECTIONS_SET_PROPERTIES, &args))
+}
+
 fn visibility_request(choice: &GuiBrowserChoice) -> Option<Request> {
     let (ref_, visible) = match choice {
         GuiBrowserChoice::OriginVisible { item, visible } => {
@@ -275,6 +294,7 @@ fn simple_browser_request(choice: &GuiBrowserChoice) -> Option<Request> {
     model_state_request(choice)
         .or_else(|| visibility_request(choice))
         .or_else(|| scan_request(choice))
+        .or_else(|| layer_request(choice))
 }
 
 fn occ_req(

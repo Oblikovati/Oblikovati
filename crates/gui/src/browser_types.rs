@@ -246,13 +246,12 @@ pub struct GuiBrowserFeature {
 /// One Display Layer / Collection entry rendered under `Collections / Layers` in the browser.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiBrowserLayer {
-    pub id: u32,
+    /// The identity of the collection in the API.
+    pub id: String,
     pub name: String,
     pub visible: bool,
-    pub pick_state_label: String,
-    pub is_reference: bool,
+    /// The bodies of the collection are only a reference; a pick does not take them.
     pub is_locked: bool,
-    pub active: bool,
     pub member_count: usize,
 }
 

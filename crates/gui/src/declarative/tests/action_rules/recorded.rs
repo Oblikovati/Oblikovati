@@ -144,6 +144,7 @@ pub(super) const RULES: &str = "\
 ......#....... OpenInferenceScope
 ......#....... SetInferenceScope
 ........#..... OpenPreciseInput
+......###..... ClosePreciseInput
 ......#.#..... EnterPrecisePoint
 ......#.#..... PreciseTriad
 ......#.#..... Line

@@ -346,6 +346,7 @@ fn sketch_edit() -> Vec<GuiShellAction> {
         GuiShellAction::OpenInferenceScope,
         GuiShellAction::SetInferenceScope(Default::default()),
         GuiShellAction::OpenPreciseInput,
+        GuiShellAction::ClosePreciseInput,
         GuiShellAction::EnterPrecisePoint(GuiPrecisePoint {
             at: [0.; 2],
             from_triad: false,

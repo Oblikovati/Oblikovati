@@ -10,6 +10,9 @@ fn allocation_layout(size: usize) -> Option<Layout> {
 }
 
 /// Allocate `size` bytes from Rust's global allocator with a 16-byte size header.
+///
+/// # Safety
+/// This function has no condition for the caller; C++ calls it through the C ABI.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn malloc(size: usize) -> *mut u8 {
     let Some(layout) = allocation_layout(size) else {
@@ -28,6 +31,9 @@ pub unsafe extern "C" fn malloc(size: usize) -> *mut u8 {
 }
 
 /// Allocate zero-initialized memory from Rust's global allocator.
+///
+/// # Safety
+/// This function has no condition for the caller; C++ calls it through the C ABI.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn calloc(count: usize, elem_size: usize) -> *mut u8 {
     let Some(size) = count.checked_mul(elem_size) else {
@@ -49,6 +55,9 @@ pub unsafe extern "C" fn calloc(count: usize, elem_size: usize) -> *mut u8 {
 }
 
 /// Free a pointer previously allocated by `malloc`, `calloc`, or `realloc`.
+///
+/// # Safety
+/// `ptr` must be null or a live pointer from `malloc`, `calloc`, or `realloc` of this module.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn free(ptr: *mut u8) {
     if ptr.is_null() {
@@ -65,6 +74,9 @@ pub unsafe extern "C" fn free(ptr: *mut u8) {
 }
 
 /// Reallocate a pointer previously allocated by `malloc`, `calloc`, or `realloc`.
+///
+/// # Safety
+/// `ptr` must be null or a live pointer from `malloc`, `calloc`, or `realloc` of this module.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn realloc(ptr: *mut u8, new_size: usize) -> *mut u8 {
     if ptr.is_null() {
@@ -75,19 +87,23 @@ pub unsafe extern "C" fn realloc(ptr: *mut u8, new_size: usize) -> *mut u8 {
     unsafe { realloc_existing(ptr, new_size) }
 }
 
+/// # Safety
+/// `ptr` must be a live pointer from `malloc`, `calloc`, or `realloc` of this module.
 unsafe fn realloc_existing(ptr: *mut u8, new_size: usize) -> *mut u8 {
+    // SAFETY: the live pointer is `HEADER_BYTES` after the start of its allocation.
     let base = unsafe { ptr.sub(HEADER_BYTES) };
+    // SAFETY: the allocation starts with the aligned size that `malloc` or `calloc` wrote.
     let old_size = unsafe { base.cast::<usize>().read() };
-    let (Some(old_layout), Some(new_total)) = (
-        allocation_layout(old_size),
-        new_size.checked_add(HEADER_BYTES),
-    ) else {
+    let new_total = new_size.checked_add(HEADER_BYTES);
+    let Some((old_layout, new_total)) = allocation_layout(old_size).zip(new_total) else {
         return std::ptr::null_mut();
     };
+    // SAFETY: `base` was allocated with `old_layout`, and `new_total` is not less than the header.
     let next = unsafe { std_realloc(base, old_layout, new_total) };
     if next.is_null() {
         return std::ptr::null_mut();
     }
+    // SAFETY: `next` is not null, is 16-byte aligned, and has space for the header.
     unsafe {
         next.cast::<usize>().write(new_size);
         next.add(HEADER_BYTES)
@@ -95,6 +111,9 @@ unsafe fn realloc_existing(ptr: *mut u8, new_size: usize) -> *mut u8 {
 }
 
 /// C++ `operator new(size_t)` routed to the shared Rust global allocator.
+///
+/// # Safety
+/// This function has no condition for the caller; C++ calls it through the C ABI.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn _Znwm(size: usize) -> *mut u8 {
     // SAFETY: delegates to our `malloc` entrypoint.
@@ -102,6 +121,9 @@ pub unsafe extern "C" fn _Znwm(size: usize) -> *mut u8 {
 }
 
 /// C++ `operator new[](size_t)` routed to the shared Rust global allocator.
+///
+/// # Safety
+/// This function has no condition for the caller; C++ calls it through the C ABI.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn _Znam(size: usize) -> *mut u8 {
     // SAFETY: delegates to our `malloc` entrypoint.
@@ -109,6 +131,9 @@ pub unsafe extern "C" fn _Znam(size: usize) -> *mut u8 {
 }
 
 /// C++ `operator delete(void*)` routed to the shared Rust global allocator.
+///
+/// # Safety
+/// `ptr` must be null or a live pointer from `operator new` of this module.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn _ZdlPv(ptr: *mut u8) {
     // SAFETY: delegates to our `free` entrypoint.
@@ -116,6 +141,9 @@ pub unsafe extern "C" fn _ZdlPv(ptr: *mut u8) {
 }
 
 /// C++ `operator delete[](void*)` routed to the shared Rust global allocator.
+///
+/// # Safety
+/// `ptr` must be null or a live pointer from `operator new[]` of this module.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn _ZdaPv(ptr: *mut u8) {
     // SAFETY: delegates to our `free` entrypoint.

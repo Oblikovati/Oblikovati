@@ -11,6 +11,8 @@ use crate::declarative::accessible_values::record_last_value;
 use crate::widget_abi::{button, scroll_region};
 use imgui::Ui;
 
+/// The host gives a thermal expansion in micrometers for each meter and degree (#4429).
+pub(super) const EXPANSION_UNIT: &str = "µm/(m*C)";
 const APPEARANCE_NOTE: &str = "The Appearance Editor changes these values.";
 
 pub(super) fn draw_identity(
@@ -237,9 +239,9 @@ fn draw_orthotropic_thermal(ui: &Ui, phys: &mut GuiMaterialPhysics) {
         0.05,
     );
     let exp = &mut phys.thermal_expansion;
-    stepper_row(ui, "Thermal Expansion X", "ul/C", &mut exp[0], 0.5);
-    stepper_row(ui, "Thermal Expansion Y", "ul/C", &mut exp[1], 0.5);
-    stepper_row(ui, "Thermal Expansion Z", "ul/C", &mut exp[2], 0.5);
+    stepper_row(ui, "Thermal Expansion X", EXPANSION_UNIT, &mut exp[0], 0.5);
+    stepper_row(ui, "Thermal Expansion Y", EXPANSION_UNIT, &mut exp[1], 0.5);
+    stepper_row(ui, "Thermal Expansion Z", EXPANSION_UNIT, &mut exp[2], 0.5);
 }
 
 fn draw_isotropic_thermal(ui: &Ui, phys: &mut GuiMaterialPhysics) {
@@ -253,7 +255,7 @@ fn draw_isotropic_thermal(ui: &Ui, phys: &mut GuiMaterialPhysics) {
         &mut phys.specific_heat,
         0.05,
     );
-    stepper_row(ui, "Thermal Expansion", "ul/C", exp, 0.5);
+    stepper_row(ui, "Thermal Expansion", EXPANSION_UNIT, exp, 0.5);
 }
 
 fn draw_mechanical(ui: &Ui, phys: &mut GuiMaterialPhysics) {

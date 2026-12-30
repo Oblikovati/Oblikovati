@@ -89,6 +89,7 @@ fn assert_exhaustive(action: &Action) {
         | Action::UpdatePart
         | Action::OpenInferenceScope
         | Action::OpenPreciseInput
+        | Action::ClosePreciseInput
         | Action::EnterPrecisePoint(_)
         | Action::PreciseTriad(_)
         | Action::SetInferenceScope(_)

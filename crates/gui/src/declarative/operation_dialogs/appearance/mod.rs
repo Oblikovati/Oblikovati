@@ -22,6 +22,7 @@ mod number_field;
 mod picture;
 mod picture_chooser;
 mod question;
+mod rename;
 #[cfg(test)]
 mod tests;
 mod texture;
@@ -105,7 +106,7 @@ impl AppearanceUi {
     ) {
         let target = Target {
             has_selection: state.orientation_selection_available,
-            used: &used_appearances(state),
+            uses: &appearance_uses(state, windows),
         };
         let mut asked = Vec::new();
         self.draw_windows(ui, windows, target, &mut asked);
@@ -136,12 +137,22 @@ impl AppearanceUi {
     }
 }
 
-/// The appearances of the part and of each body.
-fn used_appearances(state: &GuiCommandState) -> Vec<&str> {
+/// Each appearance that the part, one of its bodies, or a face has, with the name of the owner.
+fn appearance_uses<'a>(
+    state: &'a GuiCommandState,
+    windows: &'a crate::GuiAppearanceWindows,
+) -> Vec<(&'a str, String)> {
+    let faces = windows.browser.iter().flat_map(|it| &it.face_uses);
+    let faces = faces.map(|(id, count)| match count {
+        1 => (id.as_str(), "1 face".to_owned()),
+        _ => (id.as_str(), format!("{count} faces")),
+    });
     let Some(part) = &state.browser else {
-        return Vec::new();
+        return faces.collect();
     };
+    let whole = part.part_appearance.as_deref();
+    let whole = whole.map(|id| (id, part.name.clone())).into_iter();
     let bodies = part.bodies.iter().chain(&part.surface_bodies);
-    let bodies = bodies.map(|body| body.appearance.as_str());
-    bodies.chain(part.part_appearance.as_deref()).collect()
+    let bodies = bodies.map(|body| (body.appearance.as_str(), body.name.clone()));
+    whole.chain(bodies).chain(faces).collect()
 }

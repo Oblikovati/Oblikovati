@@ -27,6 +27,8 @@ pub struct GuiAppearanceBrowser {
     pub library: Arc<Vec<AppearanceRow>>,
     /// The identity of the selected appearance of the document.
     pub selected: String,
+    /// The number of faces that have each appearance as their own.
+    pub face_uses: std::collections::BTreeMap<String, usize>,
 }
 
 /// The open edit of one appearance.
@@ -78,6 +80,11 @@ pub enum GuiAppearanceAction {
     },
     Select(String),
     Edit(String),
+    /// Give an appearance of the document another name.
+    Rename {
+        id: String,
+        name: String,
+    },
     /// Give the appearance to the selected bodies or to the document.
     Assign(String),
     /// Change a field of the appearance, or of the texture in `slot`.

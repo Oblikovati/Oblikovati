@@ -4,7 +4,8 @@
 
 use super::DesktopRuntime;
 use oblikovati_command_core::{
-    AppearanceEditing, AppearanceRow, PreviewLight, PreviewScene, SurfacePicture, SurfaceValue,
+    AppearanceEditing, AppearanceRow, PreviewLight, PreviewScene, SurfaceInformation,
+    SurfacePicture, SurfaceValue,
 };
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::{
@@ -12,7 +13,7 @@ use oblikovati_gui::{
     GuiSaveAnswer, GuiTextureEditor,
 };
 use oblikovati_workspace::{DocumentFiles, Workspace};
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 /// The GUI draws a picture with at most this many cells on a side.
 const PICTURE_SIDE: u32 = 64;
@@ -41,6 +42,7 @@ pub(super) struct AppearanceSession {
     refusal: String,
     rows: Arc<Vec<AppearanceRow>>,
     library: Arc<Vec<AppearanceRow>>,
+    face_uses: BTreeMap<String, usize>,
     /// The document that the rows and the windows show.
     seen: Option<(DocumentId, u64)>,
     is_stale: bool,
@@ -70,7 +72,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         };
         let ends = match action {
-            Action::Close | Action::Create(_) | Action::Duplicate { .. } => true,
+            Action::Close
+            | Action::Create(_)
+            | Action::Duplicate { .. }
+            | Action::Rename { .. } => true,
             Action::Edit(other) => self.frame.appearance.is_parked || other != id,
             _ => false,
         };
@@ -103,6 +108,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.copy_appearance(id.as_deref(), *as_generic)
             }
             Action::Edit(id) => self.edit_appearance(id),
+            Action::Rename { id, name } => self.rename_appearance(id, name),
             Action::Assign(id) => self.assign_document_appearance(id),
             Action::Change { slot, field, value } => {
                 self.change_surface(slot.as_deref(), field, value.clone())
@@ -121,10 +127,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.edit_appearance(&id)
     }
 
-    fn set_appearance_information(
-        &mut self,
-        info: &oblikovati_command_core::SurfaceInformation,
-    ) -> Result<(), String> {
+    fn set_appearance_information(&mut self, info: &SurfaceInformation) -> Result<(), String> {
         self.workspace
             .appearance_edit_mut()?
             .set_information(info.clone());
@@ -164,6 +167,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let scene = edit.map(|(_, edit)| edit.scene()).unwrap_or_default();
         self.frame.appearance.begin(id, scene);
         Ok(())
+    }
+
+    /// The workspace has one open edit, thus the edit of the window opens again after the change.
+    fn rename_appearance(&mut self, id: &str, name: &str) -> Result<(), String> {
+        let open = self.workspace.appearance_edit();
+        let open = open.map(|(open, _)| open.to_owned());
+        self.workspace.open_appearance_edit(id)?;
+        let renamed = self.apply_appearance_name(name);
+        match open {
+            Some(open) => self.workspace.open_appearance_edit(&open)?,
+            None => self.workspace.close_appearance_edit(),
+        }
+        renamed
+    }
+
+    fn apply_appearance_name(&mut self, name: &str) -> Result<(), String> {
+        let edit = self.workspace.appearance_edit_mut()?;
+        let information = SurfaceInformation {
+            name: name.to_owned(),
+            ..edit.information().clone()
+        };
+        edit.set_information(information);
+        self.apply_appearance()
     }
 
     fn copy_appearance(&mut self, id: Option<&str>, as_generic: bool) -> Result<(), String> {
@@ -244,6 +270,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Ok(rows) => session.rows = Arc::new(rows),
                 Err(cause) => session.refusal = cause,
             }
+            session.face_uses = face_uses(&self.workspace);
             // A new project or a change of its library brings other appearances.
             session.library = Arc::new(self.workspace.library_appearances());
         }
@@ -300,6 +327,7 @@ impl AppearanceSession {
             document: self.rows.clone(),
             library: self.library.clone(),
             selected: self.selected.clone(),
+            face_uses: self.face_uses.clone(),
         })
     }
 
@@ -330,6 +358,19 @@ impl AppearanceSession {
             size_mm,
         })
     }
+}
+
+/// The number of faces with their own appearance, for each appearance of the active document.
+fn face_uses<F: DocumentFiles>(workspace: &Workspace<F>) -> BTreeMap<String, usize> {
+    let assets = workspace.active_document().and_then(|it| it.assets());
+    let mut uses = BTreeMap::new();
+    for (_, id) in assets
+        .into_iter()
+        .flat_map(|it| it.assignments.face_appearances())
+    {
+        *uses.entry(id.to_owned()).or_default() += 1;
+    }
+    uses
 }
 
 fn appearance_kind_names<F: DocumentFiles>() -> Vec<String> {
