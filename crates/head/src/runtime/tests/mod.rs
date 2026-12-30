@@ -44,6 +44,7 @@ mod event_branch_tests;
 mod express_producer_tests;
 mod extrude_side_tests;
 mod feature_preview_tests;
+mod format_text_tests;
 mod frame_command_guard_tests;
 mod free_move_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]

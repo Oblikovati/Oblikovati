@@ -85,10 +85,21 @@ pub struct GuiTextPresets {
     pub new_text: GuiNewTextPreset,
 }
 
-pub(super) const NO_PRESET: &str = "No Preset";
-pub(super) const LAST_USED: &str = "Last Used";
+pub(super) const NO_PRESET: &str = GuiTextPresets::NO_PRESET;
+pub(super) const LAST_USED: &str = GuiTextPresets::LAST_USED;
+pub(super) const CURRENT_PRESET: &str = GuiTextPresets::CURRENT_PRESET;
+pub(super) const NAME_ORDER: &str = GuiTextPresets::NAME_ORDER;
 
 impl GuiTextPresets {
+    /// The row for a text without a preset.
+    pub const NO_PRESET: &'static str = "No Preset";
+    /// The row for the content and the format of the last accepted text.
+    pub const LAST_USED: &'static str = "Last Used";
+    /// The row that makes the selected preset the start of a new text.
+    pub const CURRENT_PRESET: &'static str = "Use Current Preset";
+    /// The row that sorts the presets by name.
+    pub const NAME_ORDER: &'static str = "Name";
+
     /// The selected preset as the closed list shows it.
     ///
     /// # Example

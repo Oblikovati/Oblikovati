@@ -3,8 +3,8 @@
 
 use super::GuiTextEdit;
 use super::sketch_controls::{
-    GuiNewTextPreset as NewText, GuiSketchTextChoice as Choice, GuiTextPresetOrder as Order,
-    GuiTextPresets, LAST_USED, NO_PRESET,
+    CURRENT_PRESET, GuiNewTextPreset as NewText, GuiSketchTextChoice as Choice,
+    GuiTextPresetOrder as Order, GuiTextPresets, LAST_USED, NAME_ORDER, NO_PRESET,
 };
 use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
@@ -144,7 +144,7 @@ fn choose_row<'a>(
 fn order_rows(ui: &Ui, presets: &GuiTextPresets) -> Option<GuiTextEdit> {
     let rows = [
         ("Recently Used", presets.order == Order::RecentlyUsed),
-        ("Name", presets.order == Order::Name),
+        (NAME_ORDER, presets.order == Order::Name),
     ];
     marked_rows(ui, rows, true).map(|row| GuiTextEdit::Choose(Choice::PRESET_ORDER, row))
 }
@@ -158,11 +158,7 @@ fn new_text_rows(ui: &Ui, presets: &GuiTextPresets) -> Option<GuiTextEdit> {
     ];
     let row = marked_rows(ui, fixed, true);
     let has_preset = !presets.selected.is_empty();
-    let row = row.or(marked_rows(
-        ui,
-        [("Use Current Preset", current)],
-        has_preset,
-    ));
+    let row = row.or(marked_rows(ui, [(CURRENT_PRESET, current)], has_preset));
     row.map(|row| GuiTextEdit::Choose(Choice::NEW_TEXT_PRESET, row))
 }
 

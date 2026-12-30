@@ -39,7 +39,7 @@ pub use sketch_controls::{
 use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction};
 use draft::TextDraft;
-use imgui::{Condition, StyleColor, Ui};
+use imgui::{Condition, Ui};
 
 const TITLE: &str = "Format Text";
 const FIELD_WIDTH: f32 = 170.;
@@ -88,6 +88,8 @@ pub enum GuiTextEdit {
     Text(GuiRichText),
     /// A list, and the option that the user selected.
     Choose(&'static str, String),
+    /// Open the window for the text of the open sketch that has this identity.
+    Open(u64),
     Accept,
     Cancel,
 }
@@ -104,6 +106,7 @@ pub(crate) struct FormatTextUi {
     presets: presets::PresetUi,
     /// No list was open in the frame before: Escape closes an open list first.
     had_keyboard: bool,
+    veil: crate::widget_abi::ModalVeil,
 }
 
 /// The parts of the window for one frame.
@@ -120,16 +123,18 @@ impl FormatTextUi {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let Some(editor) = &state.text_editor else {
-            self.is_open = false;
-            return;
-        };
         let sketch = state.sketch_text.as_ref();
-        self.follow(ui, &ShownText { editor, sketch });
+        let editor = state.text_editor.as_ref();
+        let shown = editor.map(|editor| ShownText { editor, sketch });
+        if let Some(shown) = &shown {
+            self.follow(ui, shown);
+            place_beside_text(ui, shown.editor.is_text_at_left);
+        }
+        // The host can refuse an accepted text; the next frame then opens the window again.
+        let is_open = self.is_open && self.draw_modal_body(ui, shown.as_ref(), actions);
+        self.is_open = shown.is_some() && is_open;
         // The user reads the result on the sheet behind the window.
-        let _clear = crate::widget_abi::push_style_color(ui, StyleColor::ModalWindowDimBg, [0.; 4]);
-        place_beside_text(ui, editor.is_text_at_left);
-        self.draw_modal_body(ui, &ShownText { editor, sketch }, actions);
+        self.veil.lift(ui, self.is_open);
     }
 
     /// Open the window, or take a text that the host replaced.
@@ -147,22 +152,29 @@ impl FormatTextUi {
         (self.is_open, self.revision) = (true, revision);
     }
 
+    /// False when the user or the host ended the window.
     fn draw_modal_body(
         &mut self,
         ui: &Ui,
-        shown: &ShownText<'_>,
+        shown: Option<&ShownText<'_>>,
         actions: &mut Vec<GuiShellAction>,
-    ) {
+    ) -> bool {
         let window = ui.modal_popup_config(TITLE).always_auto_resize(true);
         let Some(_modal) = window.begin_popup() else {
-            return;
+            return false;
         };
+        let edit = shown.map_or(Some(GuiTextEdit::Cancel), |shown| self.edited(ui, shown));
+        let ends = matches!(edit, Some(GuiTextEdit::Accept | GuiTextEdit::Cancel));
+        // An open window takes the keys and the clicks of the user from the view.
+        ends.then(|| ui.close_current_popup());
+        let wanted = edit.filter(|_| shown.is_some());
+        actions.extend(wanted.map(GuiShellAction::EditText));
+        !ends
+    }
+
+    fn edited(&mut self, ui: &Ui, shown: &ShownText<'_>) -> Option<GuiTextEdit> {
         crate::accessibility::record_dialog(ui, TITLE);
-        let edit = self.escape(ui).or(self.contents(ui, shown));
-        if matches!(edit, Some(GuiTextEdit::Accept | GuiTextEdit::Cancel)) {
-            ui.close_current_popup();
-        }
-        actions.extend(edit.map(GuiShellAction::EditText));
+        self.escape(ui).or(self.contents(ui, shown))
     }
 
     /// The host gives no key to a command while a window is in front, thus the window reads Escape.
