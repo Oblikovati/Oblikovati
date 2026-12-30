@@ -3,8 +3,8 @@
 
 use super::{
     call_wire,
-    sketch_marks_tests::{center, mark},
-    sketch_tool_input_tests::{Runtime, click, frame, open_sketch, press},
+    sketch_marks_tests::{center, click_mark, mark},
+    sketch_tool_input_tests::{Runtime, click, frame, open_sketch, pixel, press},
     viewport_menu_tests::{choose, right_click},
 };
 use oblikovati_api::wire::*;
@@ -43,6 +43,20 @@ fn a_new_relation_shows_its_mark_until_the_user_hides_it() {
     assert_eq!(texts(&rt), Vec::<String>::new());
     add_line(&mut rt, [[1.0, 2.0], [1.0, 4.0]]);
     assert_eq!(texts(&rt), ["V"], "only the mark of the newest line");
+}
+
+/// `sketch/constraint-glyph-hover`: the user selects a mark, and opens the menu on a free place.
+#[test]
+fn hide_on_a_free_place_hides_only_the_selected_mark() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = level_line();
+    add_line(&mut rt, [[1.0, 2.0], [1.0, 4.0]]);
+    let free = pixel(&rt, [-2.0, -2.0]);
+    let level = mark(&rt, "H");
+    click_mark(&mut rt, level);
+    right_click(&mut rt, free);
+    choose(&mut rt, "Hide");
+    assert_eq!(texts(&rt), ["V"]);
 }
 
 #[test]
