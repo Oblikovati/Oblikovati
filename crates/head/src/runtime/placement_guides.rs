@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The triad, the plane markers, and the Ortho guide lines of the 3D Line command (#4430).
+//! The triad, the plane markers, and the Ortho guide lines of the 3D Line and 3D Arc commands
+//! (#4430).
 //!
 //! They show where the next free point goes. Shift+Space selects the plane of that point, and
 //! Ctrl+R shows or hides the guide lines.
@@ -84,7 +85,10 @@ pub(super) struct ShownGuides {
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     fn has_placement_guides(&self) -> bool {
-        self.sketch3d_panels.active_panel() == Some(Sketch3DPanelKind::Line)
+        matches!(
+            self.sketch3d_panels.active_panel(),
+            Some(Sketch3DPanelKind::Line | Sketch3DPanelKind::Arc)
+        )
     }
 
     /// Run a command of the guides; false for each other command.
