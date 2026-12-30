@@ -20,7 +20,9 @@ mod view;
 pub(super) use chooser::{
     candidate_count, choose_candidate, chooser_closed, chooser_lists, chooser_open, cue_is_shown,
 };
-pub(super) use framing::{from_view, look_at_area, look_at_curves, look_at_sketch, to_view};
+pub(super) use framing::{
+    from_view, look_at_area, look_at_curves, look_at_scale, look_at_sketch, to_view,
+};
 pub(super) use glyph::{
     click_former_lower_glyph, click_glyph, click_other_horizontal_glyph, click_other_top_glyph,
     click_same_glyph, hide_glyph, right_click_glyph,

@@ -84,6 +84,14 @@ pub(in crate::steps::sketch) fn look_at_area(world: &BddWorld, middle: [f64; 2],
     look_at(world, (middle, size));
 }
 
+/// Look at right angles at `middle`, in centimeters, with `pixels` for each millimeter.
+///
+/// # Example
+/// `pick::look_at_scale(world, [0.0, 0.0], 200.0)`
+pub(in crate::steps::sketch) fn look_at_scale(world: &BddWorld, middle: [f64; 2], pixels: f64) {
+    look_at(world, (middle, SKETCH_PIXELS / (pixels * 10.0)));
+}
+
 /// Look at the first curve of the wire kind `kind`, so that its center and its outline are far
 /// apart on the screen. A user turns the mouse wheel for that.
 ///
