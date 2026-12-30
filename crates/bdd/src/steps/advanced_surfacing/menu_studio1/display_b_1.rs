@@ -9,7 +9,7 @@ use crate::steps::advanced_surfacing::{
         saved_visibility::hide_surface,
     },
     domain_checks::create_keypoint_line,
-    drawn_marks::{assert_marks, remember_places, steps_across, window_area},
+    drawn_marks::{assert_marks, remember_places, steps_across, view_area, window_area},
     eval::blackbox::ensure_part_doc,
     geometry_probe::Point3,
     locator_text::assert_label_at,
@@ -106,11 +106,6 @@ fn when_toggle_visibility(world: &mut BddWorld) {
 fn then_visibility_swapped(world: &mut BddWorld) {
     assert_drawn(world, PAIR[0], false);
     assert_drawn(world, PAIR[1], true);
-}
-
-/// The full view of the model.
-fn view_area(world: &BddWorld) -> [i16; 4] {
-    window_area(world, "Viewport")
 }
 
 #[given("the grid is displayed")]

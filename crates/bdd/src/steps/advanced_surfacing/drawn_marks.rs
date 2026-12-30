@@ -23,6 +23,12 @@ const VISIBLE: u8 = 12;
 const REACH: i16 = 15;
 /// The picture follows a change of the display with a delay.
 const DRAWN: Duration = Duration::from_millis(500);
+/// Width in pixels of the browser at the left side of the view.
+const BROWSER_PX: i16 = 365;
+/// Height in pixels of the ribbon above the view.
+const RIBBON_PX: i16 = 155;
+/// Height in pixels of the document tabs and the status bar below the view.
+const BELOW_PX: i16 = 55;
 
 fn differs(a: [u8; 3], b: [u8; 3]) -> bool {
     a.iter().zip(b).any(|(a, b)| a.abs_diff(b) >= VISIBLE)
@@ -104,6 +110,20 @@ pub(crate) fn window_area(world: &BddWorld, name: &str) -> [i16; 4] {
     largest.unwrap_or_else(|| panic!("expected a view window with the title {name:?}"))
 }
 
+/// The part of the screen that shows the model. The view has no accessible node of its own.
+///
+/// # Example
+/// `let [left, top, width, height] = view_area(world);`
+pub(crate) fn view_area(world: &BddWorld) -> [i16; 4] {
+    let window = world.window_bounds().expect("bounds of the window");
+    inside(window)
+}
+
+fn inside([left, top, width, height]: [i16; 4]) -> [i16; 4] {
+    let size = [width - BROWSER_PX, height - RIBBON_PX - BELOW_PX];
+    [left + BROWSER_PX, top + RIBBON_PX, size[0], size[1]]
+}
+
 /// Number of steps between dark and bright along the middle row of `area`. Each line of a grid that
 /// goes up makes two steps, and an empty view makes none.
 ///
@@ -125,7 +145,7 @@ pub(crate) fn steps_across(world: &mut BddWorld, [left, top, width, height]: [i1
 pub(crate) fn height_of_line(world: &mut BddWorld, middle: Point3) -> usize {
     std::thread::sleep(DRAWN);
     let [x, y] = pixel_of(world, middle);
-    let above = y - window_area(world, "Viewport")[1];
+    let above = y - view_area(world)[1];
     let side = above as usize;
     let picture = pictures_at(world, &[[x, y - above, 1, above]], side).remove(0);
     let column: Vec<_> = picture.into_iter().step_by(side).rev().collect();
@@ -138,6 +158,11 @@ mod tests {
     use super::*;
 
     const DARK: [u8; 3] = [20; 3];
+
+    #[test]
+    fn the_view_is_between_the_browser_and_the_bars() {
+        assert_eq!(inside([240, 90, 1440, 900]), [605, 245, 1075, 690]);
+    }
     const BRIGHT: [u8; 3] = [200; 3];
 
     #[test]
