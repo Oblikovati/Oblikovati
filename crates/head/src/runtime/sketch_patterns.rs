@@ -84,6 +84,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         points.collect()
     }
 
+    /// Tell one time what the open of the file changed in its sketches. A pattern of an old file can
+    /// be normal geometry now, and the user must not find that later.
+    pub(super) fn tell_open_notes(&mut self) {
+        let document = self.workspace.active_document();
+        let part = document
+            .as_ref()
+            .and_then(|it| Some((it.id(), it.as_part()?)));
+        let Some((document, part)) = part else { return };
+        let notes = part.document().sketches().open_notes().iter();
+        let notes: Vec<_> = notes.map(|note| note.message.clone()).collect();
+        // A different message is open: the next frame looks again.
+        let waits = notes.is_empty() || self.frame.sheet_notice.is_some();
+        if waits || !self.frame.sketch_preview.tells_first_time(document) {
+            return;
+        }
+        self.frame.sheet_notice = Some(GuiSheetNotice {
+            title: "Sketch Pattern",
+            text: notes.join("\n\n"),
+            answer: "OK",
+        });
+    }
+
     fn waits_for_pick(&self) -> bool {
         let spec = self.active_tool_panel_spec();
         spec.is_some_and(|spec| !spec.actions.can_ok)

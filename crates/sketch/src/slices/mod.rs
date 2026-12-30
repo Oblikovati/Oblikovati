@@ -40,7 +40,7 @@ mod sketch3d_slice;
 mod sketch3d_tool_tests;
 mod sketch3d_wire;
 #[cfg(test)]
-mod test_pattern_support;
+pub(crate) mod test_pattern_support;
 mod text_markup;
 mod tool_arc;
 #[cfg(test)]

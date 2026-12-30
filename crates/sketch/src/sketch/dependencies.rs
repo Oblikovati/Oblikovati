@@ -87,6 +87,9 @@ impl Sketch2D {
         for term in self.pattern_offsets.iter().flat_map(|o| &o.terms) {
             push_unique(&mut deps, term.parameter);
         }
+        for parameter in self.pattern_spacing_parameters() {
+            push_unique(&mut deps, parameter);
+        }
         deps
     }
 }

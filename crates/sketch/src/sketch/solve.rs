@@ -289,9 +289,10 @@ impl Sketch2D {
         parameters: &ParameterCollection<u64>,
         prepared: grounded::GroundedSketch,
         anchors: &[SketchPoint2D],
-        candidate: Sketch2D,
+        mut candidate: Sketch2D,
         numerical: NonlinearResult,
     ) -> Result<SketchSolveOutcome, SketchError> {
+        candidate.refresh_pattern_spacing(parameters);
         let operands = residual_operands(self, &prepared, &numerical.values, anchors)?;
         let equations = prepared.equation_evidence(self);
         let deps = prepared.parameter_dependencies;

@@ -181,15 +181,6 @@ fn an_edit_of_one_column_shows_two() {
     assert_eq!(shown.text(COUNT), "2 ul");
 }
 
-#[test]
-fn a_record_of_an_old_version_is_refused() {
-    let mut sketch = sketch();
-    place(&mut sketch, &grid_values(&[])).unwrap();
-    let mut recipe = sketch.recipe();
-    recipe.version = 16;
-    assert!(Sketch2D::from_recipe(&recipe).is_err());
-}
-
 /// The browser numbers the patterns by their order, thus an edit keeps it.
 #[test]
 fn an_edited_pattern_keeps_its_place_in_the_list() {

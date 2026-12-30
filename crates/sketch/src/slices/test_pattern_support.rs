@@ -24,7 +24,7 @@ const PLACES: [[f64; 2]; 6] = [
 
 /// A rectangle with the corners (-4, -3) and (4, 3) and the lines 11 to 14, a point 5 at (1, 0),
 /// and a construction circle 7 with its center 6 at (4, 0) and the radius 0.5.
-pub(super) fn sketch() -> Sketch2D {
+pub(crate) fn sketch() -> Sketch2D {
     let mut sketch = Sketch2D::default();
     for (id, at) in (1..).map(SketchEntityId).zip(PLACES) {
         sketch.add_defining_point(id, at).unwrap();

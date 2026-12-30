@@ -34,8 +34,11 @@ pub(crate) use pattern_boundary::{
     SketchPatternBoundary, SketchPatternBoundaryMode, SketchPatternBoundaryRegion, rotate_point,
     seed_centroid,
 };
+mod earlier_pattern;
+pub(crate) use earlier_pattern::{EARLIER_PATTERN_VERSIONS, EarlierRectangularPattern};
 mod pattern_record;
 pub use pattern_record::SketchPattern;
+pub(crate) use pattern_record::SketchPatternMember;
 pub(crate) use pattern_record::{PatternDefinition, PatternPlace};
 mod compile;
 mod constraint;
@@ -345,7 +348,9 @@ mod line_endpoint;
 pub use line_endpoint::{SketchLineEnd, SketchLineEndpointReport};
 mod rectangular_pattern;
 pub use rectangular_pattern::SketchRectangularPattern;
-pub(crate) use rectangular_pattern::{SketchPatternDirection, SketchRectangularPatternDefinition};
+pub(crate) use rectangular_pattern::{
+    SketchPatternDirection, SketchRectangularPatternDefinition, length_of,
+};
 mod pattern_radius_link;
 pub use pattern_radius_link::SketchPatternRadiusLink;
 mod pattern_offset;

@@ -191,7 +191,7 @@ impl Sketch2D {
     }
 
     /// Take the saved records of a document.
-    pub(super) fn adopt_patterns<I: Copy + Ord, D: PatternDefinition<I>>(
+    pub(crate) fn adopt_patterns<I: Copy + Ord, D: PatternDefinition<I>>(
         &mut self,
         patterns: &[SketchPattern<D, I>],
     ) -> Result<(), SketchError>

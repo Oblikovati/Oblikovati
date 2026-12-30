@@ -5,10 +5,11 @@ use super::{
     PatternDefinition, PatternPlace, Sketch2D, SketchEntityId, SketchError, SketchPattern,
     SketchPatternBoundary, SketchRecipe, geometry::require_position,
 };
+use crate::parameter::ParameterCollection;
 use std::collections::BTreeSet;
 
-/// The version that added these patterns and the boundaries with more than one region. Version 16
-/// had patterns with parameter identities, which no command made.
+/// The version that added these patterns and the boundaries with more than one region. The codec
+/// changes the records of the versions 16 to 26, see `earlier_pattern`.
 const RECTANGULAR_PATTERN_RECIPE_VERSION: u32 = 27;
 
 /// One direction of the grid.
@@ -25,6 +26,9 @@ pub struct SketchPatternDirection {
     pub reverse: bool,
     #[serde(default)]
     pub symmetric: bool,
+    /// The parameter that gives `spacing` in a pattern of a file from before version 27.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parameter: Option<u64>,
 }
 
 impl SketchPatternDirection {
@@ -159,6 +163,24 @@ impl Sketch2D {
         &self.rectangular_patterns
     }
 
+    /// The parameters that give the distances of the patterns.
+    pub(super) fn pattern_spacing_parameters(&self) -> impl Iterator<Item = u64> + '_ {
+        let patterns = self.rectangular_patterns.iter();
+        let directions = patterns.flat_map(|pattern| &pattern.definition.directions);
+        directions.filter_map(|direction| direction.parameter)
+    }
+
+    /// Give the patterns the present values of their parameters. The solver moved the copies to
+    /// these distances, thus the record must have the same ones. A pattern cannot have a distance
+    /// of 0, thus the record then keeps its last distance.
+    pub(super) fn refresh_pattern_spacing(&mut self, parameters: &ParameterCollection<u64>) {
+        let patterns = self.rectangular_patterns.iter_mut();
+        for direction in patterns.flat_map(|pattern| &mut pattern.definition.directions) {
+            let length = direction.parameter.and_then(|id| length_of(parameters, id));
+            direction.spacing = length.unwrap_or(direction.spacing);
+        }
+    }
+
     pub(super) fn capture_rectangular_patterns(&self, recipe: &mut SketchRecipe) {
         let mut boundaries = self.circular_patterns.iter();
         let mut boundaries = boundaries
@@ -188,4 +210,12 @@ impl Sketch2D {
             (_, Some(patterns)) => self.adopt_patterns(patterns),
         }
     }
+}
+
+/// The value of a length parameter in centimeters when a pattern can use it.
+/// Example: `length_of(&parameters, 4)` is 1.0 for "10 mm".
+pub(crate) fn length_of(parameters: &ParameterCollection<u64>, id: u64) -> Option<f64> {
+    let value = parameters.model_value(id).ok()?;
+    let is_length = value.dimension == crate::quantity::Dimension::Length;
+    (is_length && value.value.is_finite() && value.value > 0.0).then_some(value.value)
 }

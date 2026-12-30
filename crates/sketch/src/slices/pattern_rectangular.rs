@@ -78,6 +78,7 @@ fn direction_of(
         spacing: recipe.value(fields.spacing, sheet)?,
         reverse: has_option(recipe, fields.reverse.0),
         symmetric: has_option(recipe, fields.symmetric.0),
+        parameter: None,
     })
 }
 

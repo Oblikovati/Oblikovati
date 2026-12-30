@@ -182,3 +182,29 @@ fn an_edit_hides_the_points_of_the_replaced_copies() {
     assert_eq!(copies.len(), 2);
     assert_eq!(rt.points_of_copies(&copies).len(), 4);
 }
+
+/// A file of recipe version 16 with a pattern that the present version cannot have: the user reads
+/// which pattern is normal geometry now, and reads it one time.
+#[test]
+fn an_opened_file_tells_about_a_pattern_that_is_geometry_now() {
+    let _lease = crate::test_context::acquire();
+    let saved = include_str!(
+        "../../../../../test-utilities/fixtures/sketch-pattern/rectangular-recipe-16.opd"
+    );
+    let options = "suppressed: []\n              options: {count_values: [2.3, 2.0]}";
+    let refused = saved.replace("suppressed: []", options);
+    let mut files = oblikovati_workspace::MemoryDocumentFiles::default();
+    files.insert("/mem/new.opd", saved.into()).unwrap();
+    files.insert("/mem/old.opd", refused.into()).unwrap();
+    let mut rt = Runtime::new(files, "0.170.0").unwrap();
+    rt.open_initial_paths(&["/mem/new.opd".into()]).unwrap();
+    frame(&mut rt);
+    assert_eq!(notice(&rt), None);
+    rt.open_initial_paths(&["/mem/old.opd".into()]).unwrap();
+    frame(&mut rt);
+    let text = notice(&rt).expect("a message");
+    assert!(text.contains("Rectangular Pattern1 of Sketch1"), "{text}");
+    assert!(rt.close_sheet_notice());
+    frame(&mut rt);
+    assert_eq!(notice(&rt), None);
+}

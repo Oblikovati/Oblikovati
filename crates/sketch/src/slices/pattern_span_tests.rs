@@ -61,6 +61,7 @@ fn grid(fitted: bool) -> Vec<SketchDimensionLabel> {
         spacing,
         reverse: false,
         symmetric: false,
+        parameter: None,
     };
     let pattern = SketchRectangularPatternDefinition {
         seed: vec![SketchEntityId(7)],

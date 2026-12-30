@@ -11,7 +11,10 @@ use oblikovati_command_core::{
 use oblikovati_foundation::{DocumentId, SketchLocalEntityId as SketchEntityId};
 use oblikovati_viewport::{ViewportCamera, ViewportPlaneFrame, ViewportSketchPreviewSource};
 use oblikovati_workspace::DocumentFiles;
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 /// tol:metric — a point this near to the plane of a sketch, in centimeters, belongs to its view.
 const ON_PLANE: f64 = 1.0e-3;
@@ -41,9 +44,16 @@ pub(super) struct SketchPreviewState {
     dirty: bool,
     /// The sizes at the cursor, for the fields of the active tool.
     sizes: BTreeMap<String, String>,
+    /// The documents whose messages about their file the user has.
+    told: BTreeSet<DocumentId>,
 }
 
 impl SketchPreviewState {
+    /// True the first time for each document.
+    pub(super) fn tells_first_time(&mut self, document: DocumentId) -> bool {
+        self.told.insert(document)
+    }
+
     pub(super) fn sizes(&self) -> &BTreeMap<String, String> {
         &self.sizes
     }
@@ -90,6 +100,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.follow_precise_window();
         self.end_triad_pick_with_tool();
         self.show_block_geometry();
+        self.tell_open_notes();
         let key = self.preview_key();
         if key == self.frame.sketch_preview.key {
             return;
