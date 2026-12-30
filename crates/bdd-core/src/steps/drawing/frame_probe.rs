@@ -78,7 +78,8 @@ pub fn has_rectangular_frame(img: &RgbaImage, rect: [i32; 4], scale: f32) -> boo
     let [x, y, w, h] = rect;
     let bg = local_background(img, rect, scale);
     let pad = scaled_px(3, scale);
-    let inner = scaled_px(2, scale);
+    // The window tells the area of the label with its backdrop, and the frame is one pixel outside.
+    let inner = 1;
     let outer_x = scaled_px(7, scale);
     let outer_y = scaled_px(8, scale);
     let x_span = [x - pad, x + w + pad];
