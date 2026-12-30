@@ -117,7 +117,33 @@ fn ff_insert_edge_given_insert_edge_open_without_selection(world: &mut BddWorld)
 
 #[when("the user selects a vertical freeform edge")]
 fn ff_insert_edge_when_user_selects_vertical_edge(world: &mut BddWorld) {
-    select_on_form(world, &["edge/0"]);
+    let edge = format!("edge/{}", vertical_edge(world));
+    select_on_form(world, &[&edge]);
+}
+
+/// The number of the first edge whose ends differ only in height. An edge has the number of its
+/// first use in the order of the faces.
+fn vertical_edge(world: &mut BddWorld) -> usize {
+    let cage = form_shape::FormShape::read(world).cage;
+    let places = cage.vertices.unwrap_or_default();
+    let place = |vertex: i64| places[usize::try_from(vertex).expect("a vertex number")];
+    let mut edges = Vec::new();
+    for face in cage.faces.iter().flatten() {
+        let corners = face.vertices.as_deref().unwrap_or_default();
+        for (at, start) in corners.iter().enumerate() {
+            let end = corners[(at + 1) % corners.len()];
+            let edge = [*start.min(&end), *start.max(&end)];
+            if !edges.contains(&edge) {
+                edges.push(edge);
+            }
+        }
+    }
+    let is_vertical = |[a, b]: &[i64; 2]| {
+        let (a, b) = (place(*a), place(*b));
+        a[..2] == b[..2] && a[2] != b[2]
+    };
+    let found = edges.iter().position(is_vertical);
+    found.unwrap_or_else(|| panic!("expected a vertical edge in {edges:?} of {places:?}"))
 }
 
 #[then("OK becomes enabled and green preview lines appear")]

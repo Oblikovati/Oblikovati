@@ -29,6 +29,21 @@ impl FormShape {
         self.cage.faces.as_ref().map_or(0, Vec::len)
     }
 
+    /// A tool that adds a feature gives the form a new number, and that is no change of its shape.
+    fn has_same_shape(&self, other: &Self) -> bool {
+        let shape = |form: &Self| {
+            let cage = &form.cage;
+            serde_json::json!([
+                cage.level,
+                cage.vertices,
+                cage.faces,
+                cage.creased_edges,
+                form.bodies
+            ])
+        };
+        shape(self) == shape(other)
+    }
+
     fn as_text(&self) -> String {
         serde_json::json!([self.cage, self.bodies]).to_string()
     }
@@ -87,9 +102,7 @@ pub(super) fn becomes(
 /// # Example
 /// `form_shape::changed(world)`
 pub(super) fn changed(world: &mut BddWorld) {
-    becomes(world, "another cage", |old, new| {
-        old.as_text() != new.as_text()
-    });
+    becomes(world, "another cage", |old, new| !old.has_same_shape(new));
 }
 
 /// The form is as it was before the tool.

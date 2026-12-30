@@ -118,7 +118,9 @@ fn ff_convert_then_dialog_closes_and_returns_to_ready(world: &mut BddWorld) {
 fn ff_make_uniform_given_edge_inserted_at_0_3(world: &mut BddWorld) {
     click_part_widget(world, "Insert Edge");
     select_on_form(world, &["edge/0"]);
+    panel::enter(world, "Location", "0.3");
     click_part_widget(world, "OK");
+    form_shape::becomes(world, "more faces", |old, new| new.faces() > old.faces());
 }
 
 #[when("Make Uniform is opened")]
