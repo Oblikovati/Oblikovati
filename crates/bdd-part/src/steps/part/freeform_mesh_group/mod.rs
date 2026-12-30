@@ -22,16 +22,22 @@ mod shape_generator_c;
 mod shape_generator_output;
 
 use super::patterns_work_group::ops::{model_tree, select_refs};
-use crate::world::BddWorld;
+use crate::{wait::wait_for, world::BddWorld};
+use std::time::Duration;
+
+/// OK of a panel returns before the body is in the part.
+const BODY_TIME: Duration = Duration::from_secs(10);
 
 /// The identity of the newest freeform body.
 fn newest_form(world: &BddWorld) -> u64 {
-    let features = model_tree(world).features.unwrap_or_default();
-    let kinds: Vec<_> = features.iter().map(|it| (it.id, &it.kind)).collect();
-    let is_form = |(_, kind): &&(u64, &String)| kind.to_lowercase().starts_with("freeform");
-    let form = kinds.iter().rev().find(is_form);
-    let (form, _) = form.unwrap_or_else(|| panic!("expected a freeform body, got {kinds:?}"));
-    *form
+    let mut kinds = Vec::new();
+    let form = wait_for(BODY_TIME, || {
+        let features = model_tree(world).features.unwrap_or_default();
+        kinds = features.into_iter().map(|it| (it.id, it.kind)).collect();
+        let is_form = |(_, kind): &&(u64, String)| kind.to_lowercase().starts_with("freeform");
+        kinds.iter().rev().find(is_form).map(|(id, _)| *id)
+    });
+    form.unwrap_or_else(|| panic!("expected a freeform body, got {kinds:?}"))
 }
 
 /// Select parts of the newest freeform body, such as `edge/0`. An empty name selects the body.

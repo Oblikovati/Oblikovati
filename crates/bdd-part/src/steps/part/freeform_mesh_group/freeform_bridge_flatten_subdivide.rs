@@ -193,7 +193,7 @@ fn ff_subdivide_given_subdivide_open_no_face(world: &mut BddWorld) {
 
 #[when("the user selects a freeform face")]
 fn ff_subdivide_when_user_selects_freeform_face(world: &mut BddWorld) {
-    select_refs(world, &["freeform/0/face/0"]);
+    select_on_form(world, &["face/0"]);
 }
 
 #[then("OK is enabled and a subdivision preview appears")]
@@ -239,12 +239,13 @@ fn ff_subdivide_given_prior_subdivision_accepted(world: &mut BddWorld) {
     ff_subdivide_given_subdivide_open_no_face(world);
     ff_subdivide_when_user_selects_freeform_face(world);
     click_part_widget(world, "OK");
+    expect::dialog_open(world, false);
 }
 
 #[given("Subdivide is reopened with another face selected")]
 fn ff_subdivide_given_subdivide_reopened_another_face(world: &mut BddWorld) {
     click_part_widget(world, "Subdivide");
-    select_refs(world, &["freeform/0/face/1"]);
+    select_on_form(world, &["face/1"]);
 }
 
 #[then("the prior form remains visible")]
