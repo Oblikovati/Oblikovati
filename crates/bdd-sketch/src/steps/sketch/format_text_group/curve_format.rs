@@ -41,7 +41,11 @@ pub(super) fn apply(world: &mut BddWorld, target: Target, format: &str) {
 ///
 /// # Example
 /// `curve_format::apply_and_clear(world, Target::CirclePerimeter, "Construction")`
-pub(super) fn apply_and_clear(world: &mut BddWorld, target: Target, format: &str) {
+pub(in crate::steps::sketch) fn apply_and_clear(
+    world: &mut BddWorld,
+    target: Target,
+    format: &str,
+) {
     apply(world, target, format);
     clear_selection(world);
 }

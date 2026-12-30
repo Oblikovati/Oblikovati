@@ -132,10 +132,14 @@ fn open_rotated_ellipse_writable(world: &mut BddWorld) {
 #[given("the user selects the ellipse, enables Construction and clears the selection")]
 fn select_ellipse_construction_and_clear(world: &mut BddWorld) {
     ellipse_pick::ready(world);
-    ellipse_pick::click_curve(world);
-    expect::selected(world, 1);
-    ops::set_format_mode(world, Some(true), None, None);
-    ops::tap_key(world, "Escape");
+    let curve = ellipse_pick::on_curve(world);
+    super::curve_format::apply_and_clear(world, curve, "Construction");
+    let rows = trace::shapes(world);
+    let source = rows.iter().find(|row| row.kind == "ellipse");
+    assert!(
+        source.is_some_and(|row| row.construction),
+        "format: got {source:?}"
+    );
 }
 
 #[when("the user starts General Dimension")]
