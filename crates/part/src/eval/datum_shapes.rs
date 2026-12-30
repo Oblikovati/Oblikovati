@@ -19,6 +19,8 @@ pub(super) const UCS_REFERENCE: &str = "ucs/";
 const EMPTY_PART_REACH: f64 = 5.0;
 /// An axis goes past the model by this part of the model length along it.
 const AXIS_MARGIN_RATIO: f64 = 0.35;
+/// A plane that follows the model goes past it by this part of the longest side.
+const PLANE_MARGIN_RATIO: f64 = 0.1;
 /// The shortest model length and margin of an axis, in centimeters.
 const SHORTEST_AXIS_SPAN: f64 = 0.5;
 const SHORTEST_AXIS_MARGIN: f64 = 0.3;
@@ -48,12 +50,23 @@ impl EvaluatedPart {
             .collect()
     }
 
+    /// Two opposite corners of the rectangle that the view shows for the plane `id`, in cm.
+    pub(crate) fn plane_size(&self, part: &PartDocument, id: FeatureId) -> Option<[[f64; 3]; 2]> {
+        let snapshot = part.to_eval_snapshot();
+        let settings = plane_settings(&snapshot, id);
+        let reach = settings.auto_resize().then(|| self.model_corners(part));
+        let frame = self.datum_plane(id).ok()?;
+        let ring = plane_corners(&snapshot, frame, &settings, reach.flatten())?;
+        let scale = snapshot.parameters.units().working_scale();
+        Some([ring[0], ring[2]].map(|corner| corner.map(|value| value * scale)))
+    }
+
     pub(super) fn datum_shapes(&self, part: &PartDocument) -> Vec<DatumShape> {
         let snapshot = part.to_eval_snapshot();
         let datums = self.evaluation().datum_evaluation();
         let reach = self.model_corners(part);
         let mut shapes = origin_shapes(part, &snapshot, reach);
-        append_work_plane_shapes(&snapshot, &datums, &mut shapes);
+        append_work_plane_shapes(&snapshot, &datums, reach, &mut shapes);
         append_work_axis_point_shapes(&snapshot, &datums, reach, &mut shapes);
         append_ucs_datum_shapes(&snapshot, &datums, &mut shapes);
         shapes
@@ -98,7 +111,7 @@ fn origin_plane_shapes(part: &PartDocument, snapshot: &PartEvalSnapshot) -> Vec<
     specs
         .into_iter()
         .filter_map(|(item, name, frame)| {
-            let corners = plane_corners(snapshot, frame, &settings)?;
+            let corners = plane_corners(snapshot, frame, &settings, None)?;
             Some((
                 format!("origin/plane/{name}"),
                 vis.is_visible(item),
@@ -136,7 +149,7 @@ fn ucs_is_visible(snapshot: &PartEvalSnapshot, id: FeatureId) -> bool {
 fn ucs_shapes(snapshot: &PartEvalSnapshot, ucs: ResolvedUcs) -> Vec<(&'static str, Vec<[f64; 3]>)> {
     let settings = WorkPlaneDisplaySettings::default();
     let plane = |name, frame: Result<SketchPlane, String>| {
-        Some((name, plane_corners(snapshot, frame.ok()?, &settings)?))
+        Some((name, plane_corners(snapshot, frame.ok()?, &settings, None)?))
     };
     let planes = [
         plane("plane/yz", ucs.yz_plane()),
@@ -162,19 +175,44 @@ fn plane_corners(
     snapshot: &PartEvalSnapshot,
     frame: SketchPlane,
     settings: &WorkPlaneDisplaySettings,
+    model: Option<[[f64; 3]; 2]>,
 ) -> Option<Vec<[f64; 3]>> {
     let units = snapshot.parameters.units();
-    let corners = settings.current_corners(Some(frame), units).ok()??;
-    let on_plane = |corner: [f64; 3]| {
-        let corner = corner.map(|value| value / units.working_scale());
-        frame.to_sketch(corner).ok()
-    };
-    let ([x0, y0], [x1, y1]) = (on_plane(corners[0])?, on_plane(corners[1])?);
-    if x0 == x1 || y0 == y1 {
-        return None;
+    if settings.auto_resize()
+        && let Some(around) = model.and_then(|it| around_model(frame, it, units.working_scale()))
+    {
+        return ring(frame, around);
     }
+    let corners = settings.current_corners(Some(frame), units).ok()??;
+    let scale = units.working_scale();
+    let on_plane = |corner: [f64; 3]| frame.to_sketch(corner.map(|value| value / scale)).ok();
+    let ([x0, y0], [x1, y1]) = (on_plane(corners[0])?, on_plane(corners[1])?);
+    let has_area = x0 != x1 && y0 != y1;
+    has_area.then(|| ring(frame, [[x0, y0], [x1, y1]]))?
+}
+
+fn ring(frame: SketchPlane, [[x0, y0], [x1, y1]]: [[f64; 2]; 2]) -> Option<Vec<[f64; 3]>> {
     let ring = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
     ring.into_iter().map(|at| frame.to_model(at).ok()).collect()
+}
+
+/// The rectangle on the plane that covers the box of the model, with a margin.
+fn around_model(
+    frame: SketchPlane,
+    model: [[f64; 3]; 2],
+    working_scale: f64,
+) -> Option<[[f64; 2]; 2]> {
+    let mut low = [f64::INFINITY; 2];
+    let mut high = [f64::NEG_INFINITY; 2];
+    for corner in 0..8 {
+        let place = std::array::from_fn(|i| model[(corner >> i) & 1][i] / working_scale);
+        let at = frame.to_sketch(place).ok()?;
+        low = std::array::from_fn(|i| low[i].min(at[i]));
+        high = std::array::from_fn(|i| high[i].max(at[i]));
+    }
+    let span = (high[0] - low[0]).max(high[1] - low[1]);
+    let margin = (span * PLANE_MARGIN_RATIO).max(SHORTEST_AXIS_MARGIN / working_scale);
+    Some([low.map(|it| it - margin), high.map(|it| it + margin)])
 }
 
 /// An axis has no ends; the shown part goes a little past the model.
@@ -202,19 +240,21 @@ fn datum_is_shown(snapshot: &PartEvalSnapshot, id: FeatureId) -> bool {
         .is_ok_and(|feature| feature.is_visible())
 }
 
+fn plane_settings(snapshot: &PartEvalSnapshot, id: FeatureId) -> WorkPlaneDisplaySettings {
+    let feature = snapshot.work_geometry.get(id).ok();
+    let settings = feature.map(|feature| feature.plane_display_settings().clone());
+    settings.unwrap_or_default()
+}
+
 fn append_work_plane_shapes(
     snapshot: &PartEvalSnapshot,
     datums: &crate::feature::work_geometry::WorkGeometryEvaluation,
+    reach: Option<[[f64; 3]; 2]>,
     shapes: &mut Vec<DatumShape>,
 ) {
     for (id, frame) in datums.planes() {
-        let settings = snapshot
-            .work_geometry
-            .get(id)
-            .ok()
-            .map(|feature| feature.plane_display_settings().clone())
-            .unwrap_or_default();
-        let corners = plane_corners(snapshot, frame, &settings);
+        let settings = plane_settings(snapshot, id);
+        let corners = plane_corners(snapshot, frame, &settings, reach);
         let visible = datum_is_shown(snapshot, id);
         shapes.extend(corners.map(|it| (format!("plane/{}", id.0), visible, it)));
     }

@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Bend Part, Sketch Driven Pattern, and UCS from the API and from their panels (#4424).
 use super::{
-    PartFeatureKind as Kind,
+    PartFeatureKind as Kind, PartFeatureSlice,
     test_args_fixture::{Fixture, ON, fixture, selected, typed},
     test_modify_fixture::{add_lines, block},
 };
 use crate::feature::{
-    part::PartFeatureDefinition, sketch_driven_pattern::SketchDrivenPatternBasePoint,
-    ucs::UcsDefinition,
+    part::PartFeatureDefinition,
+    sketch_driven_pattern::SketchDrivenPatternBasePoint,
+    ucs::{UcsDefinition, UcsPoint},
 };
 use oblikovati_api::wire::METHOD_WORK_FEATURES_SET_VISIBLE;
 use oblikovati_command_core::{PanelValue, SelectorKind};
@@ -337,4 +338,54 @@ fn a_click_on_a_ucs_gives_its_center() {
     assert_eq!(center.as_deref(), Some("1,2,3"));
     assert_eq!(pick(SelectorKind::Axis, [2.0, 2.0]), None);
     assert_eq!(pick(SelectorKind::WorkPlane, [1.5, 2.5]), None);
+}
+
+/// The frame kept its old place when the box became higher.
+#[test]
+fn a_ucs_follows_the_vertices_and_the_work_point_that_define_it() {
+    let mut part = fixture();
+    part.add_box();
+    part.panel(Kind::WorkPointCoordinates, &[("x", typed("9 cm"))]);
+    let point = format!("point/{}", part.doc.features().features()[1].id().0);
+    let values = [
+        ("origin", selected(["2,1,2"])),
+        ("x_point", selected([point.as_str()])),
+        ("y_point", selected(["2,0,2"])),
+    ];
+    part.panel(Kind::Ucs, &values);
+    let id = part.doc.features().features()[2].id();
+    let frame = |part: &mut Fixture| {
+        let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+        evaluated.evaluation().datum_evaluation().ucs(id).unwrap()
+    };
+    assert_eq!(frame(&mut part).origin, [2.0, 1.0, 2.0]);
+    let higher = [("distance".to_owned(), typed("30 mm"))].into();
+    let solid = part.doc.features().features()[0].id();
+    PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, solid, &higher).unwrap();
+    let moved = frame(&mut part);
+    assert_eq!(moved.origin, [2.0, 1.0, 3.0]);
+    assert!(moved.y_dir[1] < 0.0, "Y stays on its side: {moved:?}");
+    assert!(moved.x_dir[2] < 0.0, "X goes down to the point: {moved:?}");
+    let saved = serde_json::to_string(&ucs(&part).recipe()).unwrap();
+    let opened = UcsDefinition::from_recipe(serde_json::from_str(&saved).unwrap()).unwrap();
+    assert!(opened.same_recipe(ucs(&part)));
+    let place = json!({ "args": { "origin": [4.0, 0.0, 0.0] } });
+    part.edit_last(place).unwrap();
+    assert_eq!(frame(&mut part).origin, [4.0, 0.0, 0.0]);
+}
+
+/// The panel changed a number of the API into a link when a vertex was at the same place.
+#[test]
+fn a_ucs_of_numbers_on_a_vertex_stays_a_ucs_of_numbers_in_the_panel() {
+    let mut part = fixture();
+    part.add_box();
+    part.add("ucs", json!({ "origin": [2.0, 1.0, 2.0] }));
+    part.assert_panel_shows_all_inputs();
+    let id = part.doc.features().features()[1].id();
+    let values = [("x_point".to_owned(), selected(["1,1,2"]))].into();
+    PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &values).unwrap();
+    let points = ucs(&part).points().expect("a link to the vertex").clone();
+    assert_eq!(points.origin, Some(UcsPoint::At([2.0, 1.0, 2.0])));
+    assert!(matches!(points.on_x, Some(UcsPoint::On(_))), "{points:?}");
+    part.assert_panel_shows_all_inputs();
 }

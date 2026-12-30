@@ -209,7 +209,7 @@ impl SurfacingInputRefs {
             .chain(&mut self.body_refs)
             .chain(&mut self.face_refs);
         for r in refs {
-            r.bind_ids(&part);
+            r.bind_ids(&*part);
         }
         let mut param_set: BTreeSet<ParameterId> = self.parameter_ids.iter().copied().collect();
         collect_expression_param_ids(&self.parameter_expressions, &part, &mut param_set);

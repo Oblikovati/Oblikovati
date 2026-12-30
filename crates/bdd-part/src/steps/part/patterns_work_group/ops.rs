@@ -8,8 +8,7 @@ use oblikovati_api::{
     types::WORK_PLANE_LINE_PLANE_ANGLE,
     wire::{
         BodyFaceGeometryArgs, BodyPhysicalPropertiesArgs, BodySetVisibleArgs, BodyTopology,
-        CreateWorkAxisArgs, CreateWorkPlaneArgs, CreateWorkPointArgs, ModelTreeResult, SelectArgs,
-        ValidateBodyArgs, featureargs,
+        CreateWorkPlaneArgs, ModelTreeResult, SelectArgs, ValidateBodyArgs, featureargs,
     },
 };
 use serde_json::json;
@@ -347,66 +346,6 @@ pub(in crate::steps::part) fn work_plane_count(world: &BddWorld) -> usize {
         .list()
         .unwrap_or_else(|e| panic!("workPlanes.list failed: {e}"))
         .planes
-        .unwrap_or_default()
-        .len()
-}
-
-/// Create a work axis via `workAxes.create`.
-pub(in crate::steps::part) fn create_work_axis(world: &BddWorld, kind: &str, refs: &[&str]) {
-    world
-        .client()
-        .expect("wire client")
-        .work_axes()
-        .create(&CreateWorkAxisArgs {
-            kind: kind.to_owned(),
-            refs: Some(refs.iter().map(|s| (*s).to_owned()).collect()),
-            ..Default::default()
-        })
-        .unwrap_or_else(|e| panic!("workAxes.create({kind:?}) failed: {e}"));
-}
-
-/// Return the live work axis count via `workAxes.list`.
-pub(in crate::steps::part) fn work_axis_count(world: &BddWorld) -> usize {
-    world
-        .client()
-        .expect("wire client")
-        .work_axes()
-        .list()
-        .unwrap_or_else(|e| panic!("workAxes.list failed: {e}"))
-        .axes
-        .unwrap_or_default()
-        .len()
-}
-
-/// Create a work point via `workPoints.create`.
-pub(in crate::steps::part) fn create_work_point(
-    world: &BddWorld,
-    kind: &str,
-    refs: &[&str],
-    at: Option<Vec<f64>>,
-) {
-    world
-        .client()
-        .expect("wire client")
-        .work_points()
-        .create(&CreateWorkPointArgs {
-            kind: kind.to_owned(),
-            refs: Some(refs.iter().map(|s| (*s).to_owned()).collect()),
-            at,
-            ..Default::default()
-        })
-        .unwrap_or_else(|e| panic!("workPoints.create({kind:?}) failed: {e}"));
-}
-
-/// Return the live work point count via `workPoints.list`.
-pub(in crate::steps::part) fn work_point_count(world: &BddWorld) -> usize {
-    world
-        .client()
-        .expect("wire client")
-        .work_points()
-        .list()
-        .unwrap_or_else(|e| panic!("workPoints.list failed: {e}"))
-        .points
         .unwrap_or_default()
         .len()
 }

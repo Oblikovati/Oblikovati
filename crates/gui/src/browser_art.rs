@@ -103,7 +103,7 @@ const FEATURE_GLYPHS: &[(&str, IconGlyph)] = &[
     ("Work Point", IconGlyph::WorkPoint),
     ("Delete Body", IconGlyph::Delete),
     ("Work Feature", IconGlyph::WorkCoordinateSystem),
-    ("User Coordinate System", IconGlyph::WorkCoordinateSystem),
+    ("UCS", IconGlyph::WorkCoordinateSystem),
 ];
 
 pub(crate) fn feature_glyph(kind: &str) -> Option<IconGlyph> {

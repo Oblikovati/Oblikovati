@@ -3,7 +3,10 @@
 
 use super::{PartDocument, PartFeatureGraph, invariants, validation_err};
 use crate::{
-    feature::{AuthoredFeature, FeatureId, part::PartFeatureDefinition},
+    feature::{
+        AuthoredFeature, FeatureId, part::PartFeatureDefinition,
+        work_geometry::WorkPlaneDisplaySettings,
+    },
     ipart_factory::IpartFactory,
     origin_visibility::OriginItem,
     shape_generator::ShapeGeneratorStudy,
@@ -294,6 +297,19 @@ impl PartDocument {
         self.features
             .set_datum_visible(id, visible)
             .map_err(|e| validation_err("datum visibility", e))?;
+        self.bump_generation();
+        Ok(())
+    }
+
+    /// Change the size that the view shows for the work plane `id` (#1851).
+    pub(crate) fn set_plane_display(
+        &mut self,
+        id: FeatureId,
+        settings: WorkPlaneDisplaySettings,
+    ) -> Result<(), DomainError> {
+        self.features
+            .set_plane_display(id, settings)
+            .map_err(|e| validation_err("plane display", e))?;
         self.bump_generation();
         Ok(())
     }

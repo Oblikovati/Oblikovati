@@ -40,6 +40,7 @@ fn feature_requires_named_part_replay(definition: &PartFeatureDefinition) -> boo
     match definition {
         PartFeatureDefinition::WorkPoint(d) => d.requires_named_part_replay(),
         PartFeatureDefinition::WorkAxis(d) => d.requires_topology(),
+        PartFeatureDefinition::Ucs(d) => d.requires_topology(),
         PartFeatureDefinition::WorkPlaneExtended(d) => d.requires_topology(),
         PartFeatureDefinition::Offset { base, .. } => is_face_plane_ref(base),
         PartFeatureDefinition::ParallelThroughPoint(s) => is_face_plane_ref(&s.base),

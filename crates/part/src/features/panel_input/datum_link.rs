@@ -5,8 +5,11 @@
 //! `face:`, `edge:`, or `vertex:` with its key.
 use super::PanelInput;
 use crate::{
-    identity::ReferenceEnvelope, kernel::body_queries::hex_key,
-    tolerances::GEOMETRIC_COINCIDENCE_TOL, vec3,
+    features::datum_refs::{edge_key_link, vertex_key_link},
+    identity::ReferenceEnvelope,
+    kernel::{body_queries::hex_key, prism::AnalyticEdgeAxisKind},
+    tolerances::GEOMETRIC_COINCIDENCE_TOL,
+    vec3,
 };
 use oblikovati_command_core::{GeometryKind, ModelItem, WorkFeatureKind};
 use oblikovati_foundation::DomainError;
@@ -18,7 +21,7 @@ fn is_datum(item: &str, kind: WorkFeatureKind) -> bool {
     ModelItem::of(item).datum_kind() == Some(kind)
 }
 
-fn is_geometry(item: &str, kind: GeometryKind) -> bool {
+pub(super) fn is_geometry(item: &str, kind: GeometryKind) -> bool {
     matches!(ModelItem::of(item), ModelItem::Geometry(it) if it.kind == kind)
 }
 
@@ -67,6 +70,19 @@ impl PanelInput<'_> {
     pub(crate) fn point_links(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
         let items = self.picks(id)?;
         items.iter().map(|item| self.point_link(id, item)).collect()
+    }
+
+    /// True for a straight edge, and false for a circle or an ellipse.
+    pub(crate) fn is_straight(&self, id: &str, edge: &str) -> Result<bool, DomainError> {
+        let refuse = |cause: String| self.refuse(id, cause);
+        let key = edge_key_link(edge)?;
+        let (scope, guid) = (self.part.scope(), self.part.document_guid());
+        let bodies = self.part.evaluation().ordered_bodies();
+        let mut kinds = bodies.filter_map(|body| body.edge_axis(scope, guid, key.key()).ok());
+        match kinds.next().flatten() {
+            Some(axis) => Ok(axis.kind == AnalyticEdgeAxisKind::Straight),
+            None => Err(refuse("a straight or a round edge".into())),
+        }
     }
 
     /// An optional point: a vertex keeps its name, and other points give their coordinates.
@@ -120,6 +136,15 @@ impl PanelInput<'_> {
     fn entity_link(&self, id: &str, item: &str, kind: &str) -> Result<String, DomainError> {
         let key = self.entity_key(id, item, kind)?;
         Ok(format!("{kind}:{key}"))
+    }
+
+    /// The current place of a vertex that a field holds by its name.
+    pub(super) fn vertex_place(&self, id: &str, item: &str) -> Result<[f64; 3], DomainError> {
+        let key = vertex_key_link(&self.entity_link(id, item, "vertex")?)?;
+        let (scope, guid) = (self.part.scope(), self.part.document_guid());
+        let mut bodies = self.part.evaluation().ordered_bodies();
+        let place = bodies.find_map(|body| body.subentity_point(scope, guid, key.key()).ok());
+        place.ok_or_else(|| self.refuse(id, "a vertex that the part has now"))
     }
 
     fn vertex_at(&self, id: &str, at: [f64; 3]) -> Result<Option<Vec<u8>>, DomainError> {

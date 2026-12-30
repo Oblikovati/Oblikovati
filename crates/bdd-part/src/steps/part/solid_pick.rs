@@ -90,7 +90,7 @@ pub(super) fn zoom_in_on(world: &mut BddWorld, place: Space, notches: i16) {
 }
 
 /// The pixel of a place that is in the view and not below a widget.
-fn free_pixel(world: &BddWorld, place: Space) -> [i16; 2] {
+pub(super) fn free_pixel(world: &BddWorld, place: Space) -> [i16; 2] {
     first_free(world, &[place])
 }
 
@@ -295,7 +295,7 @@ pub(super) fn middle_of(world: &BddWorld, body: usize, key: &str) -> Space {
     middle(&edge_places(world, body, key))
 }
 
-fn middle(places: &[Space]) -> Space {
+pub(super) fn middle(places: &[Space]) -> Space {
     let count = f64::from(u32::try_from(places.len()).expect("a few places"));
     std::array::from_fn(|i| places.iter().map(|place| place[i]).sum::<f64>() / count)
 }
@@ -380,7 +380,7 @@ fn double_area([a, b, c]: &[Space; 3]) -> f64 {
     x.hypot(y).hypot(u[0] * v[1] - u[1] * v[0])
 }
 
-fn edge_places(world: &BddWorld, body: usize, key: &str) -> Vec<Space> {
+pub(super) fn edge_places(world: &BddWorld, body: usize, key: &str) -> Vec<Space> {
     let evaluate = |inputs: Option<Vec<f64>>| {
         let args = BodyEdgeEvaluateArgs {
             body_index: wire_index(body),

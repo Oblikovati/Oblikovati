@@ -2,7 +2,10 @@
 //! Typed wire create, redefine, list, scalar, and edit handlers for all 7 WorkPlane constructors.
 
 use super::linked;
-use super::wire_add::{parse_plane_def, redefined};
+use super::{
+    wire_add::{parse_plane_def, redefine_plane},
+    wire_display::{new_settings, require_rectangle, with_display},
+};
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
@@ -12,6 +15,9 @@ use crate::{
         work_geometry::{DatumAngle, WorkPlaneLineAngle},
     },
     features::{
+        linked_args::SizeLinks,
+        sized_datum::{size_text, with_sizes},
+        wire_ext::{decode_json, encode_json},
         wire_helpers::{scalar, wire_err},
         wire_index::WorkList,
     },
@@ -24,12 +30,13 @@ use oblikovati_api::{
     },
     wire::{
         CreateWorkPlaneArgs, CreateWorkPlaneResult, FeatureScalar, FlipWorkPlaneArgs,
-        FlipWorkPlaneResult, ListWorkPlanesResult, RedefineWorkPlaneArgs, RedefineWorkPlaneResult,
-        WorkPlaneInfo,
+        FlipWorkPlaneResult, ListWorkPlanesResult, METHOD_WORK_PLANES_CREATE,
+        RedefineWorkPlaneArgs, RedefineWorkPlaneResult, WorkPlaneInfo,
     },
 };
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
+use serde_json::{Value, json};
 
 /// Create a datum work plane from any of the 7 `WorkPlane` constructors and return its evaluated health.
 pub(crate) fn create(
@@ -37,11 +44,58 @@ pub(crate) fn create(
     eval: &mut PartEvaluationService,
     req: &CreateWorkPlaneArgs,
 ) -> Result<CreateWorkPlaneResult, DomainError> {
-    let def = parse_plane_def(doc, req)?;
-    let name = format!("Work Plane {}", doc.features().features().len() + 1);
+    create_sized(doc, eval, req, SizeLinks::Make)
+}
+
+/// Answer the request of the panel of a work plane.
+pub(crate) fn create_from_json(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    body: &Value,
+    links: SizeLinks,
+) -> Result<String, DomainError> {
+    let req = decode_json(METHOD_WORK_PLANES_CREATE, &body.to_string())?;
+    encode_json(&create_sized(doc, eval, &req, links)?)
+}
+
+fn create_sized(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    req: &CreateWorkPlaneArgs,
+    links: SizeLinks,
+) -> Result<CreateWorkPlaneResult, DomainError> {
+    let sizes = json!({
+        "offset": size_text(doc, &req.offset, Dimension::Length),
+        "angle": size_text(doc, &req.angle, Dimension::Angle),
+    });
+    let def = with_sizes(doc, &sizes, links, |doc, sizes| {
+        sized_plane(doc, req, sizes)
+    })?;
+    place(doc, eval, def, req.visible.as_deref().copied())
+}
+
+/// The plane of `req` with the texts in `sizes` for its numbers.
+fn sized_plane(
+    doc: &PartDocument,
+    req: &CreateWorkPlaneArgs,
+    sizes: &Value,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let text = |key: &str| sizes[key].as_str().unwrap_or_default().to_owned();
+    let mut sized = req.clone();
+    (sized.offset, sized.angle) = (text("offset"), text("angle"));
+    parse_plane_def(doc, &sized)
+}
+
+fn place(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    def: PartFeatureDefinition,
+    visible: Option<bool>,
+) -> Result<CreateWorkPlaneResult, DomainError> {
+    let name = WorkList::Planes.next_name(doc);
     let id = doc.append_feature(&name, def)?;
-    if let Some(visible) = req.visible.as_deref() {
-        doc.set_datum_visible(id, *visible)?;
+    if let Some(visible) = visible {
+        doc.set_datum_visible(id, visible)?;
     }
     let evaluated = eval.evaluate(doc)?;
     Ok(CreateWorkPlaneResult {
@@ -59,18 +113,27 @@ pub(crate) fn redefine(
     req: &RedefineWorkPlaneArgs,
 ) -> Result<RedefineWorkPlaneResult, DomainError> {
     let id = WorkList::Planes.feature_at(doc, req.index)?;
-    let current = doc
-        .features()
-        .get(id)
-        .map_err(|e| wire_err("redefine work plane", e))?
-        .definition()
-        .clone();
-    let changed = redefined(doc, &current, req)?;
-    doc.replace_feature(id, changed)?;
-    let evaluated = eval.evaluate(doc)?;
-    Ok(RedefineWorkPlaneResult {
-        plane: plane_info(doc, &evaluated, id)?,
-    })
+    // A refused value must not change the part.
+    let mut edited = doc.clone();
+    redefine_inputs(&mut edited, id, req)?;
+    let evaluated = eval.evaluate(&mut edited)?;
+    require_rectangle(&edited, &evaluated, id)?;
+    let plane = plane_info(&edited, &evaluated, id)?;
+    *doc = edited;
+    Ok(RedefineWorkPlaneResult { plane })
+}
+
+fn redefine_inputs(
+    doc: &mut PartDocument,
+    id: FeatureId,
+    req: &RedefineWorkPlaneArgs,
+) -> Result<(), DomainError> {
+    let placed = doc.features().get(id);
+    let placed = placed.map_err(|e| wire_err("redefine work plane", e))?;
+    let current = placed.definition().clone();
+    let settings = new_settings(placed.plane_display_settings(), req)?;
+    redefine_plane(doc, id, &current, req)?;
+    settings.map_or(Ok(()), |settings| doc.set_plane_display(id, settings))
 }
 
 /// Reverse a placed work plane's normal orientation and return its updated frame.
@@ -122,14 +185,14 @@ pub(crate) fn angle_scalars(
     def: &PartFeatureDefinition,
     params: &ParameterSheet,
 ) -> Vec<FeatureScalar> {
-    let PartFeatureDefinition::AtAngleAboutAxis(a) = def else {
+    let Some(angle) = linked::angle(def) else {
         return Vec::new();
     };
     vec![scalar(
         0,
         "Angle",
         "deg",
-        a.angle.resolve(params).unwrap_or(0.0).to_degrees(),
+        angle.resolve(params).unwrap_or(0.0).to_degrees(),
     )]
 }
 
@@ -168,11 +231,13 @@ fn plane_info(
         .features()
         .get(id)
         .map_err(|e| wire_err("workPlane", e))?;
-    Ok(WorkPlaneInfo {
+    let info = WorkPlaneInfo {
         index: WorkList::Planes.index_of(doc, id)?,
         visible: feat.is_visible(),
         ..build_plane_info(id, feat.name(), feat.definition(), eval)
-    })
+    };
+    let settings = feat.plane_display_settings();
+    Ok(with_display(info, doc, eval, (id, settings)))
 }
 
 fn build_plane_info(
@@ -205,7 +270,7 @@ fn plane_eval_fields(
             true,
             String::new(),
         ),
-        Err(err) => (None, None, false, err.to_string()),
+        Err(err) => (None, None, false, eval.datum_reason(id, &err)),
     }
 }
 

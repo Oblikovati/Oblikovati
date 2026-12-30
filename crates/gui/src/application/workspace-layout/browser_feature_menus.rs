@@ -72,6 +72,7 @@ fn feature_menu_property_items(
         view.feature_properties.request(feature);
     }
     edit::datum_visibility_menu_item(ctx.ui, ctx.state, ctx.browser, feature, actions);
+    edit::plane_auto_resize_menu_item(ctx.ui, ctx.state, ctx.browser, feature, actions);
 }
 
 fn feature_menu_tail_items(

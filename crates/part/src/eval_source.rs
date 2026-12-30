@@ -11,6 +11,7 @@ use crate::{
 use oblikovati_foundation::{EvaluationScope, HasEvaluationScope};
 use oblikovati_parameters::ParameterCollection;
 use oblikovati_sketch::{DocumentSketchId, DocumentSketches, SketchError};
+use std::borrow::Cow;
 
 /// Numerical solver limits forwarded into `oblikovati-sketch` without exposing `oblikovati-solve`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -72,9 +73,10 @@ pub trait PartEvalSource {
     /// Borrow optional iPart factory overrides.
     fn ipart_factory(&self) -> Option<&IpartFactory>;
 
-    /// Project into an owned `PartEvalSnapshot` for checkpointing and freshness evidence.
-    fn to_part_eval_snapshot(&self) -> PartEvalSnapshot {
-        PartEvalSnapshot {
+    /// Project into a `PartEvalSnapshot` for checkpointing and freshness evidence. A snapshot gives
+    /// itself: each feature asks for it, and a copy for each of them made a long history slow (#4432).
+    fn to_part_eval_snapshot(&self) -> Cow<'_, PartEvalSnapshot> {
+        Cow::Owned(PartEvalSnapshot {
             parameters: self.parameters().clone(),
             sketches: self.sketches().clone(),
             work_geometry: self.work_geometry().clone(),
@@ -82,7 +84,7 @@ pub trait PartEvalSource {
             ipart_factory: self.ipart_factory().cloned(),
             freeform_cages: std::collections::BTreeMap::new(),
             live_inputs: Default::default(),
-        }
+        })
     }
 }
 
@@ -146,8 +148,8 @@ impl PartEvalSource for PartEvalSnapshot {
     fn ipart_factory(&self) -> Option<&IpartFactory> {
         self.ipart_factory.as_ref()
     }
-    fn to_part_eval_snapshot(&self) -> PartEvalSnapshot {
-        self.clone()
+    fn to_part_eval_snapshot(&self) -> Cow<'_, PartEvalSnapshot> {
+        Cow::Borrowed(self)
     }
 }
 

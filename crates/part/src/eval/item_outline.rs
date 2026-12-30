@@ -73,9 +73,13 @@ impl EvaluatedPart {
         }
     }
 
+    /// The browser row of a work feature is `feature:7`, and a click in the view gives `axis/7`.
     fn datum_outline(&self, part: &PartDocument, item: &str) -> Option<Segments> {
+        let row = item.strip_prefix("feature:");
+        let names = row.map(|id| ["plane", "axis", "point"].map(|kind| format!("{kind}/{id}")));
+        let is_item = |name: &String| name == item || names.iter().flatten().any(|it| it == name);
         let mut datums = self.datum_shapes(part).into_iter();
-        let (_, _, shape) = datums.find(|(reference, _, _)| reference == item)?;
+        let (_, _, shape) = datums.find(|(reference, _, _)| is_item(reference))?;
         Some(match shape.as_slice() {
             [at] => vec![[*at, *at]],
             [start, end] => vec![[*start, *end]],

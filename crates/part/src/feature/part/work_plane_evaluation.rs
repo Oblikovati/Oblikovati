@@ -2,19 +2,23 @@
 //! Evaluate topology-aware extended Work Plane features during ordered Part replay (#3918).
 
 use super::{
-    PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodyLineageIndex,
-    body_resolution::resolve_body_face,
+    PartFeatureEvaluation, PartFeatureFailure,
+    body_lineage::BodyLineageIndex,
+    body_resolution::{resolve_body_face, resolve_body_frame_origin},
 };
 use crate::kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
 use crate::{
+    document_sketch::SketchFrameTopologyOrigin,
     feature::{
         FeatureId,
+        ucs::UcsDefinition,
         work_axis::{WorkAxisConstruction, WorkAxisLine},
         work_geometry::{WorkGeometryError, WorkGeometryEvaluation},
         work_plane::{
             WorkPlaneExtendedDefinition, WorkPlaneExtendedResolver, WorkPlaneFaceReference,
             WorkPlaneResolver, WorkPlaneSurfaceReference, WorkPlaneTopologyRef,
         },
+        work_point::WorkPointDefinition,
     },
     history::DocumentSnapshot,
     sketch::SketchPlane,
@@ -49,9 +53,37 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         id: FeatureId,
         definition: &WorkAxisConstruction,
     ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
-        let axis = definition.evaluate(&self.work_geometry_resolver(snapshot, backend));
+        let resolver = self.work_geometry_resolver(snapshot, backend);
+        let axis = definition.evaluate(&snapshot.parameters, &resolver);
         let axis = axis.map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))?;
         self.datums.insert_evaluated_axis(id, axis);
+        Ok(())
+    }
+
+    pub(super) fn evaluate_work_point(
+        &mut self,
+        snapshot: &DocumentSnapshot,
+        backend: &PartKernelEvaluator<'_>,
+        id: FeatureId,
+        definition: &WorkPointDefinition,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        let resolver = self.work_geometry_resolver(snapshot, backend);
+        let point = definition.evaluate(&snapshot.parameters, &resolver);
+        let point = point.map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))?;
+        self.datums.insert_evaluated_point(id, point);
+        Ok(())
+    }
+
+    pub(super) fn evaluate_ucs(
+        &mut self,
+        snapshot: &DocumentSnapshot,
+        backend: &PartKernelEvaluator<'_>,
+        id: FeatureId,
+        definition: &UcsDefinition,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        let frame = definition.evaluate(&self.work_geometry_resolver(snapshot, backend));
+        let frame = frame.map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))?;
+        self.datums.insert_evaluated_ucs(id, frame);
         Ok(())
     }
 
@@ -78,6 +110,30 @@ struct PartWorkPlaneResolver<'a> {
     backend: &'a PartKernelEvaluator<'a>,
 }
 
+impl PartWorkPlaneResolver<'_> {
+    /// Name the feature that does not give the geometry now. The bytes of the key tell the user
+    /// nothing (#4432).
+    fn lost_source(
+        &self,
+        source: FeatureId,
+        key: &[u8],
+        cause: &impl std::fmt::Display,
+    ) -> WorkGeometryError {
+        let feature = self.snapshot.work_geometry.get(source).ok();
+        let name = feature.map_or("a deleted feature", |feature| feature.name());
+        let why = match self.lineage.candidates(source).next() {
+            None => "the feature is suppressed or has no body".to_owned(),
+            Some(_) => {
+                let bytes = format!("reference {key:?}, ");
+                cause.to_string().replacen(&bytes, "", 1)
+            }
+        };
+        WorkGeometryError::BodyReference(format!(
+            "expected a face, an edge, or a vertex of {name}: {why}"
+        ))
+    }
+}
+
 impl WorkPlaneResolver for PartWorkPlaneResolver<'_> {
     fn axis(&self, feature: FeatureId) -> Result<WorkAxisLine, WorkGeometryError> {
         self.datums.axis(feature)
@@ -86,10 +142,18 @@ impl WorkPlaneResolver for PartWorkPlaneResolver<'_> {
         WorkPlaneResolver::plane(self.datums, feature)
     }
     fn face(&self, reference: &WorkPlaneFaceReference) -> Result<SketchPlane, WorkGeometryError> {
-        resolve_body_face(self.bodies, self.lineage, self.backend, reference)
+        let plane = resolve_body_face(self.bodies, self.lineage, self.backend, reference);
+        plane.map_err(|cause| self.lost_source(reference.source(), reference.key(), &cause))
     }
     fn point(&self, feature: FeatureId) -> Result<[f64; 3], WorkGeometryError> {
         self.datums.point(feature)
+    }
+    fn topology_origin(
+        &self,
+        reference: &SketchFrameTopologyOrigin,
+    ) -> Result<[f64; 3], WorkGeometryError> {
+        let place = resolve_body_frame_origin(self.bodies, self.lineage, self.backend, reference);
+        place.map_err(|cause| self.lost_source(reference.source(), reference.key(), &cause))
     }
 }
 
@@ -115,6 +179,21 @@ impl WorkPlaneExtendedResolver for PartWorkPlaneResolver<'_> {
     fn edge_axis(&self, edge: &WorkPlaneTopologyRef) -> Result<WorkAxisLine, WorkGeometryError> {
         resolve_body_entity(self, edge.source(), edge.key(), |body| {
             self.backend.resolve_edge_axis(body, edge.key())
+        })
+    }
+
+    fn edge_midpoint(&self, edge: &WorkPlaneTopologyRef) -> Result<[f64; 3], WorkGeometryError> {
+        resolve_body_entity(self, edge.source(), edge.key(), |body| {
+            self.backend.resolve_edge_midpoint(body, edge.key())
+        })
+    }
+
+    fn face_center(
+        &self,
+        surface: &WorkPlaneSurfaceReference,
+    ) -> Result<[f64; 3], WorkGeometryError> {
+        resolve_body_entity(self, surface.face.source(), surface.face.key(), |body| {
+            self.backend.resolve_face_center(body, surface.face.key())
         })
     }
 
@@ -247,5 +326,5 @@ fn resolve_body_entity<T>(
         key,
         query,
     )
-    .map_err(WorkGeometryError::BodyReference)
+    .map_err(|cause| resolver.lost_source(source, key, &cause))
 }
