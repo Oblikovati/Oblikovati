@@ -311,7 +311,12 @@ fn missing_options(
     if let Err(cause) = world.click_widget(name) {
         return Some(format!("{name:?}: the list does not open: {cause}"));
     }
-    let missing = absent(&nodes(world));
+    // The list shows its options some frames after the click.
+    let is_open = || absent(&nodes(world)).is_empty().then_some(());
+    let missing = match wait_for(PANEL_OPENS, is_open) {
+        Some(()) => Vec::new(),
+        None => absent(&nodes(world)),
+    };
     super::shared::send_key(world, "Escape");
     (!missing.is_empty()).then(|| format!("{name:?}: the list has no {missing:?}"))
 }

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Opens the live Edit Feature panel of a feature from its row in the Model Browser (#4405).
 
-use crate::{steps::expect, world::BddWorld};
+use crate::{
+    steps::{expect, shell::live_controls::click},
+    world::BddWorld,
+};
 
 /// Open the Edit Feature panel of `name` from the context menu of its browser row.
 ///
@@ -43,10 +46,11 @@ pub(super) fn set_choice(world: &mut BddWorld, name: &str, field: &str, option: 
 /// # Example
 /// `edit_panel::set_open_choice(world, "Continuity", "G0");`
 pub(super) fn set_open_choice(world: &mut BddWorld, field: &str, option: &str) {
-    for label in [field, option] {
-        world
-            .click_widget(label)
-            .unwrap_or_else(|e| panic!("set {field:?} to {option:?}: click {label:?}: {e}"));
-    }
+    world
+        .click_widget(field)
+        .unwrap_or_else(|e| panic!("set {field:?} to {option:?}: open the list: {e}"));
+    // Only the complete name is the option: before the list opens, a search for "XZ" gives the row
+    // "XZ Plane" of the Model Browser, and that click closes the list without a choice (#4405).
+    click(world, "list item", option);
     expect::field_value(world, field, option);
 }
