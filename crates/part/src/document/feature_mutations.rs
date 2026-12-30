@@ -96,7 +96,8 @@ impl PartDocument {
         self.validate_reads(&definition)?;
         let reads = definition.reads();
         self.features
-            .replace(id, definition, reads)
+            .release_grounded_plane(id)
+            .and_then(|()| self.features.replace(id, definition, reads))
             .map_err(|e| validation_err("replace feature", e))?;
         self.refresh_feature_reads()?;
         self.bump_generation();

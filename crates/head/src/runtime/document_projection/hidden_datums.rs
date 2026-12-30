@@ -41,18 +41,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Only a part keeps the display settings of its work planes.
-    pub(super) fn read_plane_auto_resize(&self, browser: &mut GuiModelBrowser) {
+    pub(super) fn read_plane_settings(&self, browser: &mut GuiModelBrowser) {
         let part = self.workspace.active_document().and_then(|it| it.as_part());
         let Some(part) = part else { return };
         browser.fixed_origin_planes = Some(part.document().origin_fixed_sizes().clone());
         let features = part.document().features();
         let rows = browser.features.iter();
         let planes = rows.filter(|row| row.kind == "Work Plane");
-        let automatic = planes.filter_map(|row| {
+        let settings = planes.filter_map(|row| {
             let plane = features.get(row.id).ok()?;
-            Some((row.id, plane.plane_display_settings().auto_resize()))
+            Some((row.id, plane.plane_display_settings()))
         });
+        let settings: Vec<_> = settings.collect();
+        let automatic = settings.iter().map(|(id, it)| (*id, it.auto_resize()));
         browser.plane_auto_resize = automatic.collect();
+        let grounded = settings.iter().filter(|(_, it)| it.grounded());
+        browser.grounded_planes = grounded.map(|(id, _)| *id).collect();
     }
 
     /// An assembly tells only which work features it shows. A feature with a problem has no shape,

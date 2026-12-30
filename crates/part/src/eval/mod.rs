@@ -235,6 +235,7 @@ impl PartEvaluationService {
         self.total_feature_evaluations += kernel_evals;
         let result = self.build_result(doc, &checkpoints, evaluated_features);
         self.publish_evaluation(doc, checkpoints, &result);
+        doc.hold_grounded_planes(&result);
         Ok(result)
     }
 

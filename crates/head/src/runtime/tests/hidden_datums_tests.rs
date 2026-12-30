@@ -4,7 +4,10 @@ use super::{
     call_wire,
     model_selection_tests::{Runtime, runtime_over_box},
 };
-use oblikovati_api::wire::{METHOD_FEATURES_ADD, METHOD_WORK_PLANES_CREATE};
+use oblikovati_api::wire::{
+    METHOD_FEATURES_ADD, METHOD_WORK_PLANES_CREATE, METHOD_WORK_PLANES_LIST,
+    METHOD_WORK_PLANES_REDEFINE,
+};
 use oblikovati_command_core::OriginItem;
 use oblikovati_foundation::DatumFeatureId;
 use oblikovati_gui::{GuiBrowserChoice, GuiModelBrowser, GuiShellAction};
@@ -121,5 +124,45 @@ fn an_origin_plane_keeps_a_constant_size_in_the_document() {
         );
         let fixed = browser(&mut rt).fixed_origin_planes.unwrap();
         assert_eq!(fixed.contains(&item), !automatic, "{}", rt.status_message);
+    }
+}
+
+fn heights(rt: &mut Runtime) -> Vec<f64> {
+    let list = call_wire(rt, METHOD_WORK_PLANES_LIST, json!({}));
+    let planes = list["planes"].as_array().expect("planes").iter();
+    let own = planes.filter(|plane| plane["isOrigin"] != true);
+    own.map(|plane| plane["origin"][2].as_f64().expect("a height"))
+        .collect()
+}
+
+/// The flag had no row, and a grounded plane moved with its source (#4432).
+#[test]
+fn a_grounded_plane_stays_until_undo_removes_the_flag() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let low = json!({"kind": "plane-offset", "refs": ["origin/plane/xy"], "offset": "5 mm"});
+    let low = call_wire(&mut rt, METHOD_WORK_PLANES_CREATE, low);
+    let high = json!({"kind": "plane-offset", "refs": [low["ref"]], "offset": "5 mm"});
+    call_wire(&mut rt, METHOD_WORK_PLANES_CREATE, high);
+    let feature = row(&mut rt, "Work Plane");
+    let grounded = true;
+    choose(
+        &mut rt,
+        GuiBrowserChoice::PlaneGrounded { feature, grounded },
+    );
+    assert!(browser(&mut rt).grounded_planes.contains(&feature));
+    let raised = json!({"index": low["index"], "scalars": [{"index": 0, "value": "2 cm"}]});
+    call_wire(&mut rt, METHOD_WORK_PLANES_REDEFINE, raised.clone());
+    assert_eq!(heights(&mut rt), [2.0, 1.0]);
+    for (command, grounded, expected) in [
+        ("Edit.Undo", true, [0.5, 1.0]),
+        ("Edit.Undo", false, [0.5, 1.0]),
+        ("Edit.Redo", true, [0.5, 1.0]),
+        ("Edit.Redo", true, [2.0, 1.0]),
+    ] {
+        rt.start_command(command).expect(command);
+        assert_eq!(heights(&mut rt), expected, "{command}");
+        let shown = browser(&mut rt).grounded_planes;
+        assert_eq!(shown.contains(&feature), grounded, "{command}");
     }
 }

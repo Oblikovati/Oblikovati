@@ -7,7 +7,8 @@ use crate::features::{
 };
 use oblikovati_api::wire::{
     METHOD_FEATURES_DELETE, METHOD_FEATURES_GET, METHOD_WORK_AXES_LIST, METHOD_WORK_PLANES_CREATE,
-    METHOD_WORK_PLANES_LIST, METHOD_WORK_PLANES_REDEFINE as REDEFINE, METHOD_WORK_POINTS_LIST,
+    METHOD_WORK_PLANES_FLIP_NORMAL, METHOD_WORK_PLANES_LIST,
+    METHOD_WORK_PLANES_REDEFINE as REDEFINE, METHOD_WORK_POINTS_LIST,
 };
 use serde_json::{Value, json};
 
@@ -70,6 +71,32 @@ fn a_plane_keeps_its_size_and_flags_in_the_file() {
     );
     let automatic = redefined(&mut part, json!({ "autoResize": true })).unwrap();
     assert_ne!(automatic["size"], size);
+}
+
+fn height(plane: &Value) -> &Value {
+    &plane["origin"][2]
+}
+
+/// A new offset moves the plane although it is grounded, and the plane then stays there.
+#[test]
+fn a_grounded_plane_takes_new_inputs_and_a_flip_and_stays_again() {
+    let mut part = plane_over_box();
+    redefined(&mut part, json!({ "grounded": true })).unwrap();
+    let up = last_plane(&mut part)["normal"].clone();
+    let offset = json!({ "scalars": [{ "index": 0, "value": "3 cm" }] });
+    let moved = redefined(&mut part, offset).unwrap();
+    assert_eq!(
+        (height(&moved), &moved["grounded"]),
+        (&json!(3.0), &json!(true))
+    );
+    let index = json!({ "index": moved["index"] });
+    part.request(METHOD_WORK_PLANES_FLIP_NORMAL, &index)
+        .unwrap();
+    let flipped = last_plane(&mut part);
+    assert_eq!(height(&flipped), &json!(3.0));
+    assert_ne!(flipped["normal"], up);
+    let resized = redefined(&mut part, json!({ "autoResize": true })).unwrap();
+    assert_eq!(resized["normal"], flipped["normal"]);
 }
 
 #[test]

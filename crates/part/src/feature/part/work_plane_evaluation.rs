@@ -42,13 +42,11 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         definition: &WorkPlaneExtendedDefinition,
     ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
         let feature = require_work_plane_feature(snapshot, id)?;
-        feature
-            .validate_plane_metadata()
-            .map_err(|cause| PartFeatureFailure::Metadata(Box::new(cause)))?;
+        let checked = feature.validate_plane_metadata();
+        checked.map_err(|cause| PartFeatureFailure::Metadata(Box::new(cause)))?;
         let resolver = self.work_geometry_resolver(snapshot, backend);
-        let plane = definition
-            .evaluate(&snapshot.parameters, &resolver)
-            .map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))?;
+        let plane = feature.grounded_or(|| definition.evaluate(&snapshot.parameters, &resolver));
+        let plane = plane.map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))?;
         self.datums
             .insert_evaluated_plane(id, feature, plane)
             .map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))

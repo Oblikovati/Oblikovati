@@ -62,17 +62,35 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         use GuiBrowserChoice as C;
         match choice {
             C::DatumVisible { feature, visible } => self.show_datum(*feature, *visible),
-            C::PlaneAutoResize { feature, automatic } => self
-                .datum_reference(*feature)
-                .and_then(|plane| self.resize_plane(&plane, *automatic)),
-            C::OriginAutoResize { item, automatic } => {
-                self.resize_plane(item.reference(), *automatic)
+            C::PlaneAutoResize { .. } | C::PlaneGrounded { .. } | C::OriginAutoResize { .. } => {
+                self.run_plane_choice(choice)
             }
             C::ActivateIpartMember(m) => self.activate_ipart_member(*m),
             C::BodyVisible { key, visible } => self.show_body(key, *visible),
             C::DeleteItems { sketches, features } => self.delete_browser_items(sketches, features),
             _ => self.run_selection_browser_choice(document, choice),
         }
+    }
+
+    fn run_plane_choice(&mut self, choice: &GuiBrowserChoice) -> Result<(), String> {
+        use GuiBrowserChoice as C;
+        let resized = |automatic: bool| RedefineWorkPlaneArgs {
+            auto_resize: Some(Box::new(automatic)),
+            ..Default::default()
+        };
+        let (plane, change) = match choice {
+            C::PlaneAutoResize { feature, automatic } => {
+                (self.datum_reference(*feature)?, resized(*automatic))
+            }
+            C::OriginAutoResize { item, automatic } => {
+                (item.reference().to_owned(), resized(*automatic))
+            }
+            C::PlaneGrounded { feature, grounded } => {
+                (self.datum_reference(*feature)?, grounded_plane(*grounded))
+            }
+            _ => return Err(unavailable(choice)),
+        };
+        self.change_plane(&plane, change)
     }
 
     fn run_selection_browser_choice(
@@ -161,7 +179,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The API has the display settings of a plane at its place in the list.
-    fn resize_plane(&mut self, wanted: &str, automatic: bool) -> Result<(), String> {
+    fn change_plane(&mut self, wanted: &str, change: RedefineWorkPlaneArgs) -> Result<(), String> {
         let list = WireRequest::new(METHOD_WORK_PLANES_LIST, &serde_json::json!({}))?;
         let reply = self.request_reply(&list)?;
         let reply: ListWorkPlanesResult = serde_json::from_slice(&reply)
@@ -171,8 +189,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let plane = plane.ok_or_else(|| format!("{wanted}: expected a work plane of the part"))?;
         let args = RedefineWorkPlaneArgs {
             index: plane.index,
-            auto_resize: Some(Box::new(automatic)),
-            ..Default::default()
+            ..change
         };
         self.run_request(&WireRequest::new(METHOD_WORK_PLANES_REDEFINE, &args)?)
     }
@@ -328,6 +345,13 @@ fn visibility_request(choice: &GuiBrowserChoice) -> Option<Request> {
 fn ucs_item(feature: DatumFeatureId, item: OriginItem) -> String {
     let own = item.reference().trim_start_matches("origin/");
     format!("ucs/{}/{own}", feature.0)
+}
+
+fn grounded_plane(grounded: bool) -> RedefineWorkPlaneArgs {
+    RedefineWorkPlaneArgs {
+        grounded: Some(Box::new(grounded)),
+        ..Default::default()
+    }
 }
 
 type OccurrenceRequest = Box<dyn FnOnce(u64) -> Request>;

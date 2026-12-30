@@ -78,6 +78,8 @@ pub struct GuiModelBrowser {
     pub hidden_datums: std::collections::BTreeSet<FeatureId>,
     /// The work planes that can follow the size of the model, and whether each one does.
     pub plane_auto_resize: std::collections::BTreeMap<FeatureId, bool>,
+    /// The work planes that stay in their place when a source changes.
+    pub grounded_planes: std::collections::BTreeSet<FeatureId>,
     /// The origin planes with a constant size; `None` when the document does not keep the setting.
     pub fixed_origin_planes:
         Option<std::collections::BTreeSet<oblikovati_command_core::OriginItem>>,
