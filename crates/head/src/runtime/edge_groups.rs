@@ -20,6 +20,8 @@ const CHAIN: &str = "chain";
 /// The Chamfer panel also has a choice; "Single" takes only the edges that the user clicked.
 const CHAIN_CHOICE: &str = "edge_chain";
 const SINGLE_EDGES: &str = "Single";
+/// The toggle of Boundary Patch. Its field also takes the curves of a sketch.
+const BOUNDARY_CHAIN: &str = "automaticEdgeChain";
 const FACE_CHAIN_TOGGLES: [&str; 4] = [
     "automatic_face_chain",
     "auto_face_chain",
@@ -64,16 +66,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         mode.filter(|mode| field.kind == SelectorKind::Edge && mode != "Edge")
     }
 
-    /// Add the edges that continue `items` smoothly, when the panel asks for them.
+    /// Add the edges or the sketch curves that continue `items`, when the panel asks for them.
     pub(super) fn with_edge_chain(
         &mut self,
         field: &SelectorField,
         items: Vec<String>,
     ) -> Result<Vec<String>, String> {
-        if field.kind != SelectorKind::Edge || !self.edge_chain_is_on() {
-            return Ok(items);
-        }
-        let chain = self.workspace.edge_group(&items, "Chain", [0.0; 3]);
+        let chain = match field.kind {
+            SelectorKind::Edge if self.edge_chain_is_on() => {
+                self.workspace.edge_group(&items, "Chain", [0.0; 3])
+            }
+            SelectorKind::AnyEntity if self.is_checked(BOUNDARY_CHAIN) => {
+                self.workspace.boundary_chain(&items)
+            }
+            _ => return Ok(items),
+        };
         chain.map_err(|cause| cause.to_string())
     }
 
@@ -175,10 +182,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn follow_edge_chain(&mut self, changed: &str) {
-        if ![CHAIN, CHAIN_CHOICE, "type"].contains(&changed) || self.shown_control(MODE).is_none() {
-            return;
-        }
-        if let Err(reason) = self.refresh_edge_chain_field() {
+        let kind = match changed {
+            BOUNDARY_CHAIN => SelectorKind::AnyEntity,
+            CHAIN | CHAIN_CHOICE | "type" if self.shown_control(MODE).is_some() => {
+                SelectorKind::Edge
+            }
+            _ => return,
+        };
+        if let Err(reason) = self.refresh_edge_chain_field(kind) {
             self.status_message = reason;
         }
     }
@@ -193,8 +204,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn refresh_edge_chain_field(&mut self) -> Result<(), String> {
-        let Some(field) = self.edge_field() else {
+    fn refresh_edge_chain_field(&mut self, kind: SelectorKind) -> Result<(), String> {
+        let Some(field) = self.field_of_kind(kind) else {
             return Ok(());
         };
         let selected = self.selected_items(&field.id);
@@ -209,7 +220,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn refresh_face_chain_field(&mut self) -> Result<(), String> {
-        let Some(field) = self.face_field() else {
+        let Some(field) = self.field_of_kind(SelectorKind::Face) else {
             return Ok(());
         };
         let selected = self.selected_items(&field.id);
@@ -230,18 +241,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.shown_control(CHAIN_CHOICE),
             Some(PanelControlSpec::EnumChoice { selected, .. }) if selected == SINGLE_EDGES
         );
-        let toggle = self.shown_control(CHAIN);
-        !takes_single_edges
-            && matches!(toggle, Some(PanelControlSpec::Toggle { checked: true, .. }))
+        !takes_single_edges && self.is_checked(CHAIN)
     }
 
     fn face_chain_is_on(&self) -> bool {
-        FACE_CHAIN_TOGGLES.iter().any(|id| {
-            matches!(
-                self.shown_control(id),
-                Some(PanelControlSpec::Toggle { checked: true, .. })
-            )
-        })
+        FACE_CHAIN_TOGGLES.iter().any(|id| self.is_checked(id))
+    }
+
+    fn is_checked(&self, toggle: &str) -> bool {
+        let shown = self.shown_control(toggle);
+        matches!(shown, Some(PanelControlSpec::Toggle { checked: true, .. }))
     }
 
     fn shown_control(&self, id: &str) -> Option<&PanelControlSpec> {

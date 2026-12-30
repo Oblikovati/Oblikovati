@@ -38,6 +38,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) spatial_tools: super::sketch3d_panels::dynamic::SpatialToolState,
     pub(super) placement_guides: super::placement_guides::PlacementGuides,
     pub(super) popup_open: bool,
+    /// The item that the last click in the model found, and the pixel of the click.
+    pub(super) last_model_pick: Option<(String, [i32; 2])>,
     /// A chosen row of the browser follows the arrow keys.
     pub(super) browser_has_arrows: bool,
     pub(super) frames_rendered: u64,

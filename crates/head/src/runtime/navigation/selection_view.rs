@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Views of the selected items: Zoom Selected, View Face, and the lock of the orientation control.
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, camera_math::plane_along_edge};
 use oblikovati_command_core::SelectorKind;
 use oblikovati_gui::{GuiCommandState, GuiShellAction};
 use oblikovati_viewport::ViewportPlaneFrame;
@@ -39,22 +39,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    /// Turn the view to the plane of the open sketch, or of the one selected item.
+    /// Turn the view to the plane of the open sketch, or of the one selected item. A straight edge
+    /// is then level on the screen.
     fn look_at_selection(&mut self) -> Result<(), String> {
         if self.frame.in_sketch {
             let plane = self.edited_sketch_plane()?;
             return self.face_plane(plane);
         }
         let [item] = self.selected_model_items() else {
-            return Err("View Face: select one flat face, work plane, or sketch".into());
+            return Err("View Face: select one flat face, work plane, sketch, or edge".into());
         };
         let item = item.clone();
-        let axes = self.workspace.item_axes(&item);
-        let [origin, x_axis, y_axis] = axes.map_err(|cause| cause.to_string())?;
+        let [origin, x_axis, y_axis] = self.view_axes_of(&item)?;
         self.face_plane(ViewportPlaneFrame::new(origin, x_axis, y_axis)?)?;
         let points = self.outline_points(&[item])?;
         self.fit_points(points);
         Ok(())
+    }
+
+    fn view_axes_of(&mut self, item: &str) -> Result<[[f64; 3]; 3], String> {
+        if !item.starts_with("edge:") {
+            let axes = self.workspace.item_axes(item);
+            return axes.map_err(|cause| cause.to_string());
+        }
+        let outline = self.workspace.item_outline(item);
+        let outline = outline.map_err(|cause| cause.to_string())?;
+        let straight = <[[[f64; 3]; 2]; 1]>::try_from(outline).ok();
+        let camera = self.workspace.camera();
+        straight
+            .and_then(|[ends]| plane_along_edge(camera, ends))
+            .ok_or_else(|| "View Face: the edge is curved; select a straight edge".into())
     }
 
     /// While the lock is on, each turn of the orientation control shows the locked items.
@@ -103,7 +117,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(in crate::runtime) fn apply_selection_view(&self, commands: &mut GuiCommandState) {
         let items = self.selected_model_items();
-        let flat = ["face:", "plane/", "origin/plane/", "sketch:"];
+        let flat = ["face:", "plane/", "origin/plane/", "sketch:", "edge:"];
         let is_flat = |item: &String| flat.iter().any(|kind| item.starts_with(kind));
         commands.look_at_available =
             self.frame.in_sketch || matches!(items, [only] if is_flat(only));

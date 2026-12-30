@@ -80,6 +80,7 @@ mod relationship_window_tests;
 mod ribbon_area_tests;
 mod ribbon_command_guard_tests;
 mod runtime_source_tests;
+mod selected_item_menu_tests;
 pub(super) mod sheet_view_tests;
 mod shell_actions_tests;
 mod shell_panels_failure_tests;

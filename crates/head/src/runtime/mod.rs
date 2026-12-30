@@ -89,6 +89,7 @@ pub mod scene_upload;
 mod script_run;
 mod section_view_modals;
 mod section_view_picking;
+mod selected_item_menu;
 mod selection_presentation;
 pub(crate) mod shell_actions;
 mod shell_panel_apply;
