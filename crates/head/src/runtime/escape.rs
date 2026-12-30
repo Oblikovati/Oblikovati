@@ -147,6 +147,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.is_head_owned_contextual_panel() {
             return false;
         }
+        self.cancel_mirror_panel();
         self.shell.close_property_panel();
         self.status_message = "Ready".into();
         true

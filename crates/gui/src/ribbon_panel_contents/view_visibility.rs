@@ -14,6 +14,8 @@ const VISIBILITY_ENTRIES: &[(&str, &str)] = &[
     ("Invisible", "View.Invisible"),
     ("Hide Unselected", "View.HideUnselected"),
     ("Toggle Visibility", "View.ToggleVisibility"),
+    ("View Flip", "View.Flip"),
+    ("View Both", "View.Both"),
 ];
 
 const INSPECT_ANALYSIS_ENTRIES: &[(&str, &str)] = &[

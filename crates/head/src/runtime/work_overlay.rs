@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Work planes, work axes, work points, and the outline of the selected items (#4308).
 
-use super::{DesktopRuntime, curve_overlay::ShownCurves, placement_guides::ShownGuides};
+use super::{
+    DesktopRuntime, curve_overlay::ShownCurves, placement_guides::ShownGuides,
+    view_mirror::ViewMirror,
+};
 use oblikovati_api::{
     types::{Rgba, TOKEN_PLANE_FAINT, TOKEN_PLANE_FILL, TOKEN_PLANE_SELECTED, ThemeToken},
     wire::ObjectVisibilityView,
@@ -39,6 +42,7 @@ const CROSS_RATIO: f64 = 0.008;
 struct OverlayKey {
     document: Option<(DocumentId, u64)>,
     curves: ShownCurves,
+    mirror: ViewMirror,
     selected: Vec<String>,
     /// The color and the items of the highlight sets of the add-ins.
     highlighted: Vec<(Rgba, Vec<String>)>,
@@ -96,6 +100,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         OverlayKey {
             document: document.map(|document| (document.id(), document.generation())),
             curves: self.shown_curves(),
+            mirror: self.view_mirror(),
             selected: self.outlined_items(),
             highlighted: self.workspace.highlighted_items(),
             theme: self.frame.theme_revision,
@@ -155,7 +160,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(guides) = &key.guides {
             guides.add_to(&mut overlay, self.current_camera.scale);
         }
-        Ok(overlay)
+        Ok(key.mirror.overlay(overlay))
     }
 
     fn add_workspace_datums(

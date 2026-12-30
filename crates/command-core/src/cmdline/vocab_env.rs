@@ -108,6 +108,8 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("View.Visible", "VISIBLE", &[], CommandCategory::View, CommandContext::Global, "Show the hidden surfaces, solids and curves again.", "VISIBLE"),
     CommandSpec::new("View.HideUnselected", "HIDEUNSELECTED", &[], CommandCategory::View, CommandContext::Global, "Hide all surfaces, solids and curves that are not picked.", "HIDEUNSELECTED"),
     CommandSpec::new("View.ToggleVisibility", "TOGGLEVISIBILITY", &[], CommandCategory::View, CommandContext::Global, "Hide the visible surfaces, solids and curves, and show the hidden ones.", "TOGGLEVISIBILITY"),
+    CommandSpec::new("View.Flip", "VIEWFLIP", &[], CommandCategory::View, CommandContext::Global, "Show the mirror image of the model across an origin plane.", "VIEWFLIP"),
+    CommandSpec::new("View.Both", "VIEWBOTH", &[], CommandCategory::View, CommandContext::Global, "Show the model together with its mirror image across an origin plane.", "VIEWBOTH"),
     CommandSpec::new("View.CommandWindow", "COMMANDLINE", &["CMDBAR"], CommandCategory::View, CommandContext::Global, "Toggle the Command Window.", "COMMANDLINE"),
     CommandSpec::new("View.Orient.Front", "FRONT", &["View.Front"], CommandCategory::View, CommandContext::Global, "Orient to the front view.", "FRONT"),
     CommandSpec::new("View.Orient.Back", "BACK", &["View.Back"], CommandCategory::View, CommandContext::Global, "Orient to the back view.", "BACK"),

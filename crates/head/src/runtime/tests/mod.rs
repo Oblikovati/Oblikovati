@@ -122,6 +122,7 @@ mod template_catalog_tests;
 mod theme_files_tests;
 mod updater_wire_tests;
 mod view_look_tests;
+mod view_mirror_tests;
 mod viewport_menu_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod viewport_pick_tests;

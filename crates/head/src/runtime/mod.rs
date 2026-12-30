@@ -129,6 +129,7 @@ mod update_events;
 pub mod updater_bridge;
 mod updater_wire;
 pub(crate) mod view_look;
+mod view_mirror;
 pub(crate) mod view_upload;
 mod viewport_pick;
 mod window_state;

@@ -155,6 +155,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) scene_bounds: Option<[[f64; 3]; 2]>,
     pub(super) work_overlay: work_overlay::WorkOverlayState,
     pub(super) sampled_curves: super::curve_overlay::SampledCurves,
+    pub(super) view_mirror: super::view_mirror::ViewMirrorState,
     pub(super) outlines: selection_presentation::ItemOutlines,
     pub(super) client_graphics: client_graphics::ClientGraphicsState,
     pub(super) point_clouds: super::point_clouds::DrawnPointClouds,

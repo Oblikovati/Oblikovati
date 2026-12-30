@@ -60,13 +60,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     || s.command_id.starts_with("Analysis.")
                     || s.command_id == VISIBLE
             })
+            || self.mirror_panel_is_open()
     }
 
     pub(super) fn commit_head_owned_contextual_panel(&mut self, keep_open: bool) -> bool {
         if !self.is_head_owned_contextual_panel() {
             return false;
         }
-        if self.commit_visible_panel(keep_open).is_some() || self.commit_analysis_panel(keep_open) {
+        if self.commit_visible_panel(keep_open).is_some()
+            || self.commit_mirror_panel(keep_open)
+            || self.commit_analysis_panel(keep_open)
+        {
             return true;
         }
         self.commit_freeform_panel(keep_open)
