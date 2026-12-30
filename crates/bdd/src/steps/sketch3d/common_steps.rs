@@ -44,6 +44,9 @@ fn when_right_click_empty_viewport_space(world: &mut BddWorld) {
     if !world.is_sketch3d() {
         return crate::steps::sketch::right_click_free_place(world);
     }
+    if super::shared_tool_lifecycle::open_menu_beside_items(world) {
+        return;
+    }
     super::shared_live::right_click_viewport_offset(world, 140, 80);
 }
 

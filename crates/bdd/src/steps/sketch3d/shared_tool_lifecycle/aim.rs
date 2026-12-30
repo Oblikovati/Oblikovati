@@ -3,6 +3,7 @@
 //!
 //! The view shows a line along each axis as a line. A view along an axis shows it as a point.
 
+use super::length_dimension;
 use crate::steps::camera_view::Space;
 use crate::steps::expect;
 use crate::steps::sketch::{annotation, pixel_has_selection_color, pixel_is_green};
@@ -28,12 +29,8 @@ const EMPTY: [i16; 2] = [300, 200];
 const FREE_HALF: [i16; 2] = [500, 360];
 /// The distance from the eye to the crossing, in centimeters.
 const SIGHT: f64 = 25.0;
-/// The text of the length dimension that the scenarios add.
-const LENGTH: &str = "30";
 /// The text of the dimension of the planar rectangle.
 const PLANAR_LENGTH: &str = "40";
-/// The part of the way from the text to the end of the dimension line.
-const BESIDE_TEXT: f64 = 0.7;
 
 /// An item that a scenario points at.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -167,7 +164,8 @@ pub(super) fn has_selection_color(world: &mut BddWorld, aim: Aim, chosen: bool) 
             body::line_has_selection_color(world, line, chosen);
         }
         Aim::Length | Aim::LengthLine | Aim::LengthExtension => {
-            annotation::has_selection_color(world, LENGTH, chosen);
+            let line = measured(world);
+            length_dimension::has_selection_color(world, line, chosen);
         }
         Aim::PlanarLength => annotation::has_selection_color(world, PLANAR_LENGTH, chosen),
         _ => {
@@ -213,13 +211,21 @@ fn left_edge(world: &BddWorld) -> Space {
     [x, y, 0.0]
 }
 
-/// Turn the view to the oblique direction. A view that has it stays, because a new view can close
-/// an open menu.
-fn frame(world: &mut BddWorld) {
+/// The view has the oblique direction.
+///
+/// # Example
+/// `aim::is_framed(world)`
+pub(super) fn is_framed(world: &BddWorld) -> bool {
     let camera = world.client().expect("wire client").view().camera();
     let eye = camera.expect("view.getCamera").eye;
     let eye = [eye.x, eye.y, eye.z];
-    if is_same(eye, NEAR_EYE) || is_same(eye, FAR_EYE) {
+    is_same(eye, NEAR_EYE) || is_same(eye, FAR_EYE)
+}
+
+/// Turn the view to the oblique direction. A view that has it stays, because a new view can close
+/// an open menu.
+fn frame(world: &mut BddWorld) {
+    if is_framed(world) {
         return;
     }
     set_camera_view(world, NEAR_EYE, TARGET, "aim-oblique");
@@ -272,9 +278,9 @@ fn place(world: &mut BddWorld, aim: Aim) -> [i16; 2] {
             pixel_of(world, center)
         }
         Aim::Point => newest_point(world),
-        Aim::Length => annotation::place(world, LENGTH),
-        Aim::LengthLine => beside_text(world),
-        Aim::LengthExtension => on_extension(world),
+        Aim::Length => length_dimension::text(world),
+        Aim::LengthLine => length_dimension::on_line(world, measured(world)),
+        Aim::LengthExtension => length_dimension::on_extension(world, measured(world)),
         Aim::Mark(index) => marks::place(world, index),
         Aim::Planar([x, y]) => pixel_of(world, [x, y, 0.0]),
         Aim::PlanarLength => annotation::place(world, PLANAR_LENGTH),
@@ -312,45 +318,17 @@ fn first_points(world: &BddWorld, kind: &str, nth: usize) -> [Space; 2] {
     [*first, *second]
 }
 
-/// The dimension line is parallel to its line, and the text is in its middle.
-fn beside_text(world: &BddWorld) -> [i16; 2] {
-    let [start, end] = ends(world, 0).map(|at| pixel_of(world, at));
-    let text = annotation::place(world, LENGTH);
-    part_way(text, half(start, end), BESIDE_TEXT)
-}
-
-/// The extension line goes from the start of the line to the end of the dimension line.
-fn on_extension(world: &BddWorld) -> [i16; 2] {
-    let [start, end] = ends(world, 0).map(|at| pixel_of(world, at));
-    let text = annotation::place(world, LENGTH);
-    let corner = part_way(text, half(end, start), 1.0);
-    part_way(start, [corner[0] - start[0], corner[1] - start[1]], 0.5)
-}
-
-/// Half of the way from `from` to `to`.
-fn half(from: [i16; 2], to: [i16; 2]) -> [i16; 2] {
-    [(to[0] - from[0]) / 2, (to[1] - from[1]) / 2]
-}
-
-fn part_way(from: [i16; 2], way: [i16; 2], part: f64) -> [i16; 2] {
-    let along = |axis: usize| from[axis] + (f64::from(way[axis]) * part).round() as i16;
-    [along(0), along(1)]
+/// The ends of the first line, which has the length dimension, in the view.
+fn measured(world: &BddWorld) -> [[i16; 2]; 2] {
+    ends(world, 0).map(|at| pixel_of(world, at))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{FAR_EYE, NEAR_EYE, half, is_same, part_way};
+    use super::{FAR_EYE, NEAR_EYE, is_same};
 
     #[test]
     fn each_view_is_known_again() {
         assert!(is_same(NEAR_EYE, NEAR_EYE) && !is_same(NEAR_EYE, FAR_EYE));
-    }
-
-    #[test]
-    fn the_dimension_line_goes_on_beside_its_text() {
-        let way = half([0, 100], [80, 60]);
-        assert_eq!(way, [40, -20]);
-        assert_eq!(part_way([40, 50], way, 0.5), [60, 40]);
-        assert_eq!(part_way([40, 50], way, 1.0), [80, 30]);
     }
 }
