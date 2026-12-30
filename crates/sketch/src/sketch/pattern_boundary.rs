@@ -57,7 +57,7 @@ impl SketchPatternBoundary {
         seed: &[SketchEntityId],
         place: PatternPlace,
     ) -> bool {
-        let is_in = |point: [f64; 2]| self.contains(place.from_seed(point));
+        let is_in = |point: [f64; 2]| self.contains(place.copy_of_point(point));
         match self.mode {
             SketchPatternBoundaryMode::BasePoint => self.base_point.is_some_and(is_in),
             SketchPatternBoundaryMode::Centroids => seed_centroid(sketch, seed).is_some_and(is_in),

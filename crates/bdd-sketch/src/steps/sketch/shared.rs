@@ -245,7 +245,6 @@ pub(super) fn solve_active(world: &mut BddWorld) {
     world.sketch.last_dof = Some(solved.dof);
 }
 
-
 pub(super) fn seed_line(world: &mut BddWorld, p0: [f64; 2], p1: [f64; 2]) -> u64 {
     let sid = ensure_active_sketch(world);
     let reply = world

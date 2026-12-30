@@ -18,7 +18,7 @@ pub(crate) enum PatternPlace {
 
 impl PatternPlace {
     /// Where a point of the seed is in the copy.
-    pub(crate) fn from_seed(self, point: [f64; 2]) -> [f64; 2] {
+    pub(crate) fn copy_of_point(self, point: [f64; 2]) -> [f64; 2] {
         match self {
             Self::Turn { center, radians } => rotate_point(point, center, radians),
             Self::Shift([x, y]) => [point[0] + x, point[1] + y],

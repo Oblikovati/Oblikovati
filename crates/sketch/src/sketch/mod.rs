@@ -35,8 +35,8 @@ pub(crate) use pattern_boundary::{
     seed_centroid,
 };
 mod pattern_record;
-pub(crate) use pattern_record::{PatternDefinition, PatternPlace};
 pub use pattern_record::SketchPattern;
+pub(crate) use pattern_record::{PatternDefinition, PatternPlace};
 mod compile;
 mod constraint;
 mod construction;

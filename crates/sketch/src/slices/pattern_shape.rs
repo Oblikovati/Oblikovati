@@ -100,7 +100,7 @@ fn base_points<I: Copy + Ord>(
         return Vec::new();
     };
     let copies = pattern.occurrences(sketch, false).into_iter();
-    let copies = copies.map(|(_, place)| place.from_seed(base));
+    let copies = copies.map(|(_, place)| place.copy_of_point(base));
     std::iter::once(base).chain(copies).collect()
 }
 
