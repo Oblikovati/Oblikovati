@@ -3,7 +3,7 @@ use super::*;
 use crate::ViewportClipboard;
 use std::rc::Weak;
 use windows_sys::Win32::{
-    Foundation::{GlobalFree, HGLOBAL},
+    Foundation::{GlobalFree, HANDLE, HGLOBAL},
     System::{
         DataExchange::{
             CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable,
