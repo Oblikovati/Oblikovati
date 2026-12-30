@@ -2,7 +2,9 @@
 //! The preview of the Freeform panels (#4405).
 use super::super::super::tests::call_wire;
 use crate::runtime::{DesktopRuntime, tests::lock_gui_runtime};
-use oblikovati_api::wire::{METHOD_DOCUMENTS_CREATE, METHOD_FEATURES_ADD, METHOD_MODEL_SELECT};
+use oblikovati_api::wire::{
+    METHOD_DOCUMENTS_CREATE, METHOD_FEATURES_ADD, METHOD_FREEFORM_SET_LEVEL, METHOD_MODEL_SELECT,
+};
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::PropertyPanelEvent;
 use oblikovati_workspace::{MemoryDocumentFiles, WorkspaceDisplaySnapshot};
@@ -33,17 +35,15 @@ fn select(rt: &mut Runtime, items: &[String]) {
     frame(rt);
 }
 
+fn is_green(triangle: &oblikovati_viewport::ViewportTriangle) -> bool {
+    let close = |(a, b): (&f32, &f32)| (a - b).abs() < 1e-3;
+    let expected = &WorkspaceDisplaySnapshot::ADDED_RGBA;
+    let mut parts = triangle.color.iter().zip(expected).take(3);
+    parts.all(close)
+}
+
 fn shows_preview(rt: &Runtime) -> bool {
-    let green = |triangle: &oblikovati_viewport::ViewportTriangle| {
-        let close = |(a, b): (&f32, &f32)| (a - b).abs() < 1e-3;
-        triangle
-            .color
-            .iter()
-            .zip(&WorkspaceDisplaySnapshot::ADDED_RGBA)
-            .take(3)
-            .all(close)
-    };
-    rt.current_scene.triangles.iter().any(green)
+    rt.current_scene.triangles.iter().any(is_green)
 }
 
 fn history(rt: &Runtime) -> (u64, bool) {
@@ -72,6 +72,23 @@ fn thicken_shows_its_result_and_cancel_shows_the_sheet_again() {
     frame(&mut rt);
     assert!(!shows_preview(&rt));
     assert_eq!((history(&rt), rt.current_scene.triangles.len()), before);
+}
+
+/// A centered form is its own image. The view shows one of them: the image.
+#[test]
+fn the_image_of_a_symmetric_form_hides_the_form() {
+    let _guard = lock_gui_runtime();
+    let size = json!({ "sizeX": "4 cm", "sizeY": "4 cm", "sizeZ": "2 cm" });
+    let (mut rt, id) = runtime_with("freeformBox", &size);
+    // A box without an edit has rounded edges, which are not the surface of its cage.
+    let level = json!({ "id": id, "level": 1 });
+    call_wire(&mut rt, METHOD_FREEFORM_SET_LEVEL, level);
+    rt.start_command("Freeform.Mirror").unwrap();
+    select(
+        &mut rt,
+        &[format!("freeform/{id}"), "origin/plane/yz".into()],
+    );
+    assert!(rt.current_scene.triangles.iter().all(is_green));
 }
 
 #[test]

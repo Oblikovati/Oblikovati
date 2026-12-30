@@ -9,24 +9,30 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::{METHOD_TRANSACTION_ABORT, METHOD_TRANSACTION_BEGIN};
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::DocumentId;
-use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
+use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot, WorkspaceFaceMesh};
 use serde_json::json;
 use std::collections::BTreeMap;
 
 /// The panels whose OK changes the shape of a body.
-const CHANGES_SHAPE: [&str; 8] = [
+const CHANGES_SHAPE: [&str; 10] = [
     "Freeform.Subdivide",
     "Freeform.Crease",
     "Freeform.Uncrease",
     "Freeform.ModifyCrease",
     "Freeform.Flatten",
     "Freeform.Thicken",
+    "Freeform.Bridge",
+    "Freeform.Mirror",
     "Freeform.MatchEdge",
     ALIGN_FORM,
 ];
 
 /// This panel belongs to the command line, thus its selections are not in the shell.
 const ALIGN_FORM: &str = "Freeform.AlignForm";
+
+/// Faces nearer than this look the same in the view.
+// tol:display
+const SAME_PLACE_CM: f64 = 1.0e-6;
 
 /// Everything that can change the preview.
 #[derive(Clone, Debug, PartialEq)]
@@ -35,6 +41,7 @@ struct PreviewKey {
     clipping: u64,
     panel: PropertyPanelSpec,
     items: Vec<String>,
+    selectors: BTreeMap<String, String>,
     values: BTreeMap<String, PanelValue>,
 }
 
@@ -42,6 +49,20 @@ struct PreviewKey {
 pub(in crate::runtime) struct FreeformPreviewState {
     key: Option<PreviewKey>,
     is_drawn: bool,
+    /// The selection of the panel that took each item. The user can go back to an earlier
+    /// selection, thus the order of the items does not tell it.
+    selectors: BTreeMap<String, String>,
+}
+
+impl FreeformPreviewState {
+    /// The selection of the panel that has this item.
+    pub(in crate::runtime) fn selector_of(&self, item: &str) -> Option<&str> {
+        self.selectors.get(item).map(String::as_str)
+    }
+
+    pub(super) fn keep_selectors(&mut self, taken: Vec<(String, String)>) {
+        self.selectors.extend(taken);
+    }
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -72,6 +93,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             clipping: self.workspace.live_clipping().1,
             panel: panel.clone(),
             items: self.frame.pending_freeform_refs.clone(),
+            selectors: self.frame.freeform_preview.selectors.clone(),
             values: self.command_line_values(),
         })
     }
@@ -124,10 +146,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let changed = changed.and_then(|_| self.present_snapshot());
         self.call_freeform_wire(METHOD_TRANSACTION_ABORT, &json!({}))?;
         let mut changed = changed?;
-        match changed.tint_added_faces(&before) {
-            0 => Err("the change gives no new face".into()),
-            _ => Ok(changed),
+        if changed.tint_added_faces(&before) == 0 {
+            return Err("the change gives no new face".into());
         }
+        drop_covered_faces(&mut changed.faces);
+        Ok(changed)
     }
 
     fn present_snapshot(&mut self) -> Result<WorkspaceDisplaySnapshot, String> {
@@ -135,6 +158,38 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let shown = shown.map_err(|cause| cause.to_string())?;
         shown.ok_or_else(|| "expected an open document".into())
     }
+}
+
+/// The image of a symmetric form is at the place of the form, and then the view can draw either of
+/// them. Take the unchanged faces away that are at the place of a changed face.
+fn drop_covered_faces(faces: &mut Vec<WorkspaceFaceMesh>) {
+    let is_changed =
+        |face: &WorkspaceFaceMesh| face.color == Some(WorkspaceDisplaySnapshot::ADDED_RGBA);
+    let changed = faces.iter().filter(|face| is_changed(face));
+    let places: Vec<_> = changed.map(place_of).collect();
+    let is_covered = |face: &WorkspaceFaceMesh| {
+        let own = place_of(face);
+        places.iter().any(|place| {
+            let mut corners = place.1.iter().zip(&own.1);
+            place.0 == own.0 && corners.all(|(a, b)| (a - b).abs() <= SAME_PLACE_CM)
+        })
+    };
+    faces.retain(|face| is_changed(face) || face.is_overlay || !is_covered(face));
+}
+
+/// The number of triangles of a face, and the lowest and highest values of its coordinates.
+fn place_of(face: &WorkspaceFaceMesh) -> (usize, [f64; 6]) {
+    let mut place = [f64::MAX, f64::MAX, f64::MAX, f64::MIN, f64::MIN, f64::MIN];
+    for (axis, value) in face
+        .triangles
+        .iter()
+        .flatten()
+        .flat_map(|at| at.iter().enumerate())
+    {
+        place[axis] = place[axis].min(*value);
+        place[axis + 3] = place[axis + 3].max(*value);
+    }
+    (face.triangles.len(), place)
 }
 
 #[cfg(test)]

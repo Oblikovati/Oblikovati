@@ -2,6 +2,7 @@
 //! Contextual Freeform environment mode, display toggles, and command panels (#4432).
 
 mod body_check;
+mod bridge_mirror;
 mod crease;
 mod flatten;
 mod match_edge;
@@ -115,6 +116,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Freeform.AddDistance" => self.commit_freeform_add_distance(),
             "Freeform.Flatten" => self.commit_freeform_flatten(spec),
             "Freeform.Thicken" => self.commit_freeform_thicken(spec),
+            "Freeform.Bridge" | "Freeform.Mirror" => self.commit_combined_form(spec),
             "Freeform.MatchEdge" => self.commit_freeform_match_edge(spec),
             other => Err(format!(
                 "{other} is not yet implemented for direct panel commit"
