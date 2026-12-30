@@ -11,7 +11,7 @@ use crate::{
     world::BddWorld,
 };
 use oblikovati_api::{
-    types::TOP_VIEW_ORIENTATION,
+    types::FRONT_VIEW_ORIENTATION,
     wire::{AddSketchEntityArgs, CreateSketchArgs, SketchArgs},
 };
 
@@ -20,14 +20,15 @@ type Curve = (&'static str, &'static [[f64; 2]], &'static str);
 
 /// The first two curves are left of the others, with free space between them.
 const CURVES: [Curve; 5] = [
-    ("line", &[[-40., -5.], [-25., -5.]], ""),
-    ("circle", &[[-32., 6.]], "5 mm"),
+    ("line", &[[-25., -20.], [-10., -20.]], ""),
+    ("circle", &[[-18., -8.]], "5 mm"),
     ("line", &[[10., -10.], [30., -10.]], ""),
     ("arc", &[[20., 0.], [28., 0.], [20., 8.]], "8 mm"),
     ("circle", &[[40., 5.]], "4 mm"),
 ];
-/// Opposite corners of a window around the first two curves only.
-const WINDOW: [[f64; 2]; 2] = [[-46., 16.], [-10., -14.]];
+/// Opposite corners of a window around the first two curves only. All of it is in the view: a
+/// drag that starts on a docked panel does not go to the sketch.
+const WINDOW: [[f64; 2]; 2] = [[-29., 3.], [-5., -27.]];
 /// The curves of `WINDOW`.
 const IN_WINDOW: [&str; 2] = ["line", "circle"];
 
@@ -50,7 +51,8 @@ pub(super) fn open_sketch(world: &mut BddWorld) {
     let sketch = SketchArgs { sketch_index };
     client.sketch().edit(&sketch).expect("sketch.edit");
     world.sketch.active_sketch_index = Some(sketch_index);
-    set_view_orientation(world, TOP_VIEW_ORIENTATION);
+    // The front view looks at the XY plane.
+    set_view_orientation(world, FRONT_VIEW_ORIENTATION);
     crate::steps::shell::verify::selection_count(world, 0);
 }
 
