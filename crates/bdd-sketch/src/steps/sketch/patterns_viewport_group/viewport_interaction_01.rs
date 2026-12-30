@@ -6,7 +6,6 @@ use super::viewport_checks as view;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::pick::{self, Side, Target};
-use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 

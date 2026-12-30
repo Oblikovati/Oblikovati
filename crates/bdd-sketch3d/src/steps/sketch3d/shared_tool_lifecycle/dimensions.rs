@@ -6,7 +6,6 @@ use super::state::{
     BLANK_PART_FIXTURE, add_length_dim, assert_menu_absent, assert_menu_has, open_fixture,
     setup_two_segments, start_3d_sketch, toggle_constraints_key,
 };
-use crate::steps::expect;
 use crate::steps::sketch::equation_planar;
 use crate::steps::sketch::pick::{Target, planar};
 use crate::steps::sketch3d::assertions::{

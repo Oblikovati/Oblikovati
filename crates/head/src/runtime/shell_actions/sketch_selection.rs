@@ -47,7 +47,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let near = self.workspace.sketch_entities_near(point, radius);
         match (self.leader_before(&near, position), near.first()) {
             (Some(dimension), _) => {
-                drop(self.workspace.select_sketch_constraint(dimension, extend));
+                self.workspace.select_sketch_constraint(dimension, extend);
             }
             (None, Some((entity, _))) => {
                 self.workspace.select_sketch_entity(*entity, extend);
