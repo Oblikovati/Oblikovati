@@ -193,7 +193,8 @@ fn run_sketch_solver(
     let placed = ctx.sketches.get(id).map_err(|e| Error(e.to_string()))?;
     let structure = placed.structure_of(out.candidate(), &ctx.host.parameters, SOLVE_TOL_CM);
     let structure = structure.map_err(|e| Error(e.to_string()))?;
-    let (dof, status) = (structure.degrees_of_freedom as i64, structure.status);
+    let dof = (structure.degrees_of_freedom + placed.image_freedom()) as i64;
+    let status = structure.status;
     let conv = out.numerical().termination == SolveTermination::Converged;
     ctx.sketches
         .replace_geometry(id, out.into_candidate())
@@ -384,7 +385,7 @@ fn sketch_dof_and_health(ctx: &SketchWireContext<'_>, placed: &PlacedSketch) -> 
     );
     match placed.structure_of(placed.geometry(), &ctx.host.parameters, SOLVE_TOL_CM) {
         Ok(a) => (
-            a.degrees_of_freedom as i64,
+            (a.degrees_of_freedom + placed.image_freedom()) as i64,
             !failed_eval && a.status != ConstraintStatus::OverConstrained,
         ),
         Err(_) => (0, false),

@@ -3,6 +3,9 @@
 use super::*;
 use crate::sketch::SketchEntityId;
 
+/// An image has a place, a size, and an angle, and its sides keep their proportion.
+const IMAGE_FREEDOM: usize = 4;
+
 /// Dihedral orientation of a placed sketch image (90-degree CCW turns followed by horizontal flip).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SketchImageOrientation {
@@ -226,9 +229,28 @@ impl SketchImage {
         [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
     }
 
+    /// The corners after the rotation of the image about its anchor, in the order of [`Self::corners`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{SketchEntityId, SketchImage};
+    /// let quarter = std::f64::consts::FRAC_PI_2;
+    /// let image = SketchImage::new(SketchEntityId(1), "a.png".into(), [1.0, 1.0], 2.0, 1.0, quarter, 1.0);
+    /// let [_, right, ..] = image.outline();
+    /// assert!((right[0] - 1.0).abs() < 1e-12 && (right[1] - 3.0).abs() < 1e-12);
+    /// ```
+    pub fn outline(&self) -> [[f64; 2]; 4] {
+        let (sin, cos) = self.rotation.sin_cos();
+        let [x, y] = self.anchor;
+        self.corners().map(|corner| {
+            let [along, up] = [corner[0] - x, corner[1] - y];
+            [x + along * cos - up * sin, y + along * sin + up * cos]
+        })
+    }
+
     /// Four boundary edges `[bottom, right, top, left]` in sketch cm.
     pub fn boundary_edges(&self) -> [([f64; 2], [f64; 2]); 4] {
-        let [bl, br, tr, tl] = self.corners();
+        let [bl, br, tr, tl] = self.outline();
         [(bl, br), (br, tr), (tr, tl), (tl, bl)]
     }
 
@@ -290,6 +312,19 @@ impl PlacedSketch {
     /// Inspect inserted raster images on this sketch in authored order.
     pub fn images(&self) -> &[SketchImage] {
         &self.images
+    }
+
+    /// The free sizes of the images: each one has two for its place, one for its size, and one for
+    /// its angle.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn free(sketch: &oblikovati_sketch::PlacedSketch) -> usize {
+    ///     sketch.image_freedom()
+    /// }
+    /// ```
+    pub fn image_freedom(&self) -> usize {
+        self.images.len() * IMAGE_FREEDOM
     }
 
     /// Look up one placed raster image by entity ID.
