@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use super::*;
-use oblikovati_foundation::Dimension;
+use oblikovati_foundation::{Dimension, Quantity};
+
+/// The order of the multiplications changes only the last bits of a number.
+const ROUNDING: f64 = 4.0 * f64::EPSILON;
+
+fn same_quantity(left: Quantity, right: Quantity) -> bool {
+    let difference = (left.value - right.value).abs();
+    left.dimension == right.dimension && difference <= ROUNDING * right.value.abs()
+}
 
 impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
     /// Attach display units to unitless input; for example `parameters.qualify_authored("7", Dimension::Length)`.
@@ -15,7 +23,21 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         if trimmed.parse::<f64>().is_ok() {
             return format!("{trimmed} {unit}");
         }
-        format!("({trimmed}) * 1 {unit}")
+        self.promoted_source(trimmed, unit, dimension)
+            .unwrap_or_else(|| format!("({trimmed}) * 1 {unit}"))
+    }
+
+    /// A calculation with numbers only gets its unit at the first number: `2*6` is
+    /// `2 mm * 6 ul`. `None` when the value then differs, as for `1 + 2`.
+    fn promoted_source(&self, source: &str, unit: &str, dimension: Dimension) -> Option<String> {
+        let expression = Expression::parse(source, &self.units).ok()?;
+        if !expression.references().is_empty() {
+            return None;
+        }
+        let number = expression.evaluate().ok()?.value;
+        let promoted = expression.scalar_display(&self.units, unit, true);
+        let value = self.evaluate_expression(&promoted).ok()?;
+        same_quantity(value, self.units.from_preferred(number, dimension)).then_some(promoted)
     }
 
     /// Add user-authored numeric input; for example `parameters.insert_authored_expression(id, "width", USER_PARAM, "7", Dimension::Length)`.

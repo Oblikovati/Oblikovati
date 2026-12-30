@@ -23,7 +23,7 @@ fn frequency_labels_durability_and_suppression_cover_all_variants() {
 }
 
 #[test]
-fn prompt_preferences_update_read_and_validate_all_six_prompts() {
+fn prompt_preferences_update_read_and_validate_all_prompts() {
     let mut prefs = PromptPreferences::default();
     for prompt in P::ALL {
         assert_eq!(prefs.frequency(prompt), F::AlwaysShow);
@@ -43,7 +43,8 @@ fn for_persistence_strips_session_only_across_all_prompts() {
         .with(P::ExistingSectionView, F::OncePerOperation)
         .with(P::DuplicateSketchConstraint, F::SuppressForSession)
         .with(P::OverConstrainedSketch, F::SuppressPermanently)
-        .with(P::RemoveSketchConstraintsOnMove, F::SuppressForSession);
+        .with(P::RemoveSketchConstraintsOnMove, F::SuppressForSession)
+        .with(P::UpdateCenterOfGravity, F::SuppressForSession);
     let persisted = prefs.for_persistence();
     assert_eq!(persisted.save_changes, F::SuppressPermanently);
     assert_eq!(persisted.exit_environment, F::AlwaysShow);
@@ -51,5 +52,6 @@ fn for_persistence_strips_session_only_across_all_prompts() {
     assert_eq!(persisted.duplicate_sketch_constraint, F::AlwaysShow);
     assert_eq!(persisted.over_constrained_sketch, F::SuppressPermanently);
     assert_eq!(persisted.remove_sketch_constraints_on_move, F::AlwaysShow);
+    assert_eq!(persisted.update_center_of_gravity, F::AlwaysShow);
     assert!(persisted.validate_stored().is_ok());
 }

@@ -12,6 +12,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.refine_mirror_panel(&mut spec);
         self.refine_region_properties_panel(&mut spec);
         self.refine_transform_panel(&mut spec);
+        self.refine_equation_panel(&mut spec);
+        self.refine_auto_dimension_panel(&mut spec);
         Some(spec)
     }
 

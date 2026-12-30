@@ -4,6 +4,7 @@
 
 use super::{
     SketchToolKind, SketchToolSlice, SketchWireSession,
+    equation_shape::equation_preview,
     line_inference::LineInference,
     pattern_region::fill_lines,
     pattern_shape::{Copies, PatternPreview, edited_pattern, pattern_preview, skipped_copies},
@@ -159,7 +160,8 @@ fn preview_result(
         .flatten()
 }
 
-/// The typed angle gives the shape after the center of Rotate, and not the pointer.
+/// The typed angle gives the shape after the center of Rotate, and the equations give their curve,
+/// and not the pointer.
 fn recipe_at_pointer(
     kind: SketchToolKind,
     values: &PanelValues,
@@ -167,7 +169,7 @@ fn recipe_at_pointer(
     (sketch, parameters): (&Sketch2D, &ParameterSheet),
 ) -> Option<SketchToolRecipe> {
     let before = SketchToolRecipe::from_values(kind, values);
-    if has_center(&before) {
+    if has_center(&before) || kind == SketchToolKind::EquationCurve {
         return Some(before);
     }
     let after = recipe_after(kind, values, pick?);
@@ -246,7 +248,7 @@ fn shape_of(
         return guide_line(recipe, &points);
     }
     if uses_contract(recipe.kind) {
-        return Ok(None);
+        return Ok(equation_preview(recipe, parameters));
     }
     let points = align_preview_points(recipe, sketch, points, parameters, inference)?;
     complete_shape(recipe, sketch, points, parameters)

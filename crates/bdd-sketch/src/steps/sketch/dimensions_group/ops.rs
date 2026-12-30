@@ -134,28 +134,6 @@ pub(super) fn warn_of_over_constraint(world: &BddWorld) {
     set.expect("document.setSketchSettings");
 }
 
-pub(super) fn auto_dimension(world: &mut BddWorld) {
-    let idx = ensure_active_sketch(world);
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .auto_dimension(&SketchArgs { sketch_index: idx })
-        .expect("sketch.autoDimension");
-}
-
-pub(super) fn assert_dimensions_present(world: &BddWorld) {
-    let idx = active_sketch_index(world);
-    let dims = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .dimensions(&SketchArgs { sketch_index: idx })
-        .expect("sketch.dimensions");
-    let count = dims.dimensions.as_deref().map_or(0, <[_]>::len);
-    assert!(count > 0, "expected at least one sketch dimension");
-}
-
 pub(super) fn assert_dimension_matches(world: &BddWorld, needle: &str) {
     let idx = active_sketch_index(world);
     let dims = world

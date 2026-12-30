@@ -171,7 +171,7 @@ pub(crate) fn place(
     over_constrained: OverConstrainedDimensionBehavior,
 ) -> Result<Vec<u64>, WorkspaceError> {
     let session = tool_session(state, document)?;
-    let keeps_sizes = state.shell.sketch_options.create_dimensions_on_value_input;
+    let keeps_sizes = keeps_sizes_of(state, &tool);
     let (made, _) = state.edit_part(document, tool.undo_step_name(), |part| {
         let (made, sizes) = match tool.turned_dimension_policy(values) {
             Some(policy) => turn(part, sketch, (tool, values, &session), &policy)?,
@@ -183,6 +183,13 @@ pub(crate) fn place(
         Ok(made)
     })?;
     note_fillet(state, (document, sketch), (&tool, values), made)
+}
+
+/// The sizes of the tool become dimensions. The option is about sizes that the user types while
+/// drawing; the dimensions of Auto Dimension are its result, thus they always stay (#4430).
+fn keeps_sizes_of(state: &WorkspaceState, tool: &SketchToolSlice) -> bool {
+    tool.kind() == SketchToolKind::AutoDimension
+        || state.shell.sketch_options.create_dimensions_on_value_input
 }
 
 /// Let the contract method of the tool do its work; returns what the user sees.

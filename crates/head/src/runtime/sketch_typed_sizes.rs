@@ -43,7 +43,8 @@ struct SizeField {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// Put one key into the size field of the active tool; false when no sketch tool takes keys.
+    /// Put one key into the size field of the active tool; false when no sketch tool takes keys, and
+    /// for the release of a key, which the window must always get to end its key repeat.
     pub(super) fn type_into_sketch_tool(&mut self, event: &KeyInputEvent) -> bool {
         if self.active_sketch_tool().is_none() {
             return false;
@@ -54,7 +55,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if event.pressed && !is_covered {
             self.handle_sketch_tool_key(event);
         }
-        true
+        event.pressed
     }
 
     fn handle_sketch_tool_key(&mut self, event: &KeyInputEvent) {

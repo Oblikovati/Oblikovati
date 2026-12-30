@@ -49,7 +49,7 @@ for prerequisites, platform details, and other build commands.
 
 On Linux, set `OBLIKOVATI_VSYNC=0` before launching the desktop to prefer
 immediate Vulkan presentation on X11. Set `OBLIKOVATI_VULKAN_VALIDATION=1`
-to collect Vulkan diagnostics in a release build.
+to collect Vulkan diagnostics in each build.
 
 ## Desktop appearance
 

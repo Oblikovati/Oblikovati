@@ -15,6 +15,7 @@ pub mod drawing_prompt;
 mod export_options;
 pub mod format_text;
 pub(crate) mod inference_scope;
+pub mod layout_component;
 mod marking_flick;
 pub(crate) mod modal_frame;
 pub mod motion_windows;
@@ -69,6 +70,7 @@ pub(crate) struct OperationDialogs {
     style_editor: style_editor::StyleEditorUi,
     table_editor: table_editor::TableEditorUi,
     place_component: place_component::PlaceComponentUi,
+    layout_component: layout_component::LayoutComponentUi,
     relationship: relationship_window::RelationshipWindowUi,
     appearance: appearance::AppearanceUi,
     drive: motion_windows::DriveWindowUi,
@@ -227,5 +229,6 @@ impl OperationDialogs {
         self.style_editor.draw(ui, state, actions);
         self.table_editor.draw(ui, state, actions);
         self.place_component.draw(ui, state, actions);
+        self.layout_component.draw(ui, state, actions);
     }
 }

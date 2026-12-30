@@ -58,6 +58,7 @@ super::request_state::impl_parameter_modal_methods! {
     draw_fields: |this, ui| {
         ui.plain_text("One value per line (or comma-separated):");
         crate::widget_abi::input_text_multiline(ui, "##value-list", &mut this.text, [-1., 100.]);
+        ui.tell_field("Values", &this.text);
         ui.check_row("Allow custom values", &mut this.allow_custom);
     }
 }

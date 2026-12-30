@@ -11,6 +11,7 @@ mod arc_sweep;
 mod arc_sweep_preserve;
 mod authoring;
 mod auto_dimension;
+mod auto_dimension_rank;
 pub use auto_dimension::{
     AutoDimensionEntry, AutoDimensionOptions, AutoDimensionPlan, plan_auto_dimension,
 };
@@ -87,6 +88,7 @@ mod entity_order;
 mod equation_curve;
 mod equation_curve_solve;
 pub(crate) mod equation_expr;
+pub(crate) use equation_curve::equation_range;
 pub use equation_curve::{
     SKETCH_ENTITY_EQUATION_CURVE, SketchEquationCoordinateSystem, SketchEquationCurve2D,
     SketchEquationCurveEvaluation, SketchEquationCurveInput, SketchEquationRepresentation,

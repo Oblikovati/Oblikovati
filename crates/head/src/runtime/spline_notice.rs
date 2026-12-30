@@ -52,6 +52,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.active_sketch_tool().is_some() {
             self.frame.popup_open = false;
             self.show_sketch_tool_panel();
+            self.select_refused_chamfer_value();
         }
         self.show_failed_polygon();
         true

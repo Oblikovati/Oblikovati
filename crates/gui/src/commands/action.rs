@@ -196,6 +196,10 @@ pub enum GuiShellAction {
     NewPart,
     CreateDocument(crate::GuiDocumentTemplate),
     CreateProjectTemplate(crate::GuiProjectTemplate),
+    /// Ask for the component that the views of this drawing template show.
+    ChooseLayoutComponent(crate::GuiProjectTemplate),
+    /// The answer to that question.
+    LayoutComponent(crate::GuiLayoutAnswer),
     /// Load this project file and make it the active project.
     OpenProject(std::path::PathBuf),
     /// Write the file of a new project. The active project stays.

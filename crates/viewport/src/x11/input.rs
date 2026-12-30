@@ -69,10 +69,8 @@ pub(super) fn repeated_press(
     }
     // SAFETY: the type of the event is `ButtonPress`, thus Xlib filled `button`.
     let press = unsafe { event.button };
-    let button = copied_button(press.button)?;
     // The protocol has a time of 32 bits in a longer C type.
-    let is_repeated = clock.is_repeated(button, press.time as u32);
-    Some(ViewportInput::RepeatedPress(is_repeated))
+    clock.before_button(copied_button(press.button)?, true, press.time as u32)
 }
 #[cfg(test)]
 mod tests;

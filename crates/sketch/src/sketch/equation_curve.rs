@@ -2,6 +2,7 @@
 //! 2D Sketch Equation Curve model, sampling, validation, and recipe serialization.
 #[path = "equation_curve_eval.rs"]
 mod eval;
+pub(crate) use eval::equation_range;
 pub use eval::evaluate_sketch_equation_curve;
 
 use super::equation_expr::EquationExprStatus;

@@ -3,10 +3,11 @@
 //! until the user answers.
 
 use crate::accessible_controls::AccessibleControls;
+use crate::declarative::prompt_frequency::WaitingFrequency;
 use crate::widget_abi::button;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_command_core::{ApplicationPrompt, PromptFrequency};
+use oblikovati_command_core::ApplicationPrompt;
 
 const TITLE: &str = "Suppression";
 const NOTICE: &str = "Suppressed components do not participate in the Bill of Materials.";
@@ -15,7 +16,7 @@ const PROMPT: ApplicationPrompt = ApplicationPrompt::SuppressComponent;
 #[derive(Default)]
 pub(crate) struct SuppressionNoticeUi {
     open: bool,
-    frequency: PromptFrequency,
+    frequency: WaitingFrequency,
 }
 
 impl SuppressionNoticeUi {
@@ -26,7 +27,7 @@ impl SuppressionNoticeUi {
         actions: &mut Vec<GuiShellAction>,
     ) {
         if state.suppression_notice && !self.open {
-            self.frequency = state.prompts.frequency(PROMPT);
+            self.frequency = WaitingFrequency::of(state, PROMPT);
             ui.open_popup(TITLE);
         }
         self.open = state.suppression_notice;
@@ -48,32 +49,11 @@ impl SuppressionNoticeUi {
     ) {
         crate::accessibility::record_dialog(ui, TITLE);
         ui.plain_text(NOTICE);
-        self.frequency_choice(ui);
+        self.frequency.draw(ui, PROMPT);
         if let Some(accepted) = answer(ui) {
-            let is_changed = self.frequency != state.prompts.frequency(PROMPT);
-            actions.extend((accepted && is_changed).then(|| self.new_frequency()));
+            let changed = self.frequency.accepted(state, PROMPT);
+            actions.extend(changed.filter(|_| accepted));
             actions.push(GuiShellAction::AnswerSuppression(accepted));
-        }
-    }
-
-    fn new_frequency(&self) -> GuiShellAction {
-        GuiShellAction::SetPromptFrequency {
-            prompt: PROMPT,
-            frequency: self.frequency,
-        }
-    }
-
-    fn frequency_choice(&mut self, ui: &Ui) {
-        let shown = self.frequency.label();
-        let list = ui.drop_list("##suppression-frequency", shown);
-        let Some(_list) = list.name(shown).open() else {
-            return;
-        };
-        for frequency in PromptFrequency::ALL {
-            let row = ui.choice_row_config(frequency.label());
-            if row.selected(frequency == self.frequency).build() {
-                self.frequency = frequency;
-            }
         }
     }
 }

@@ -112,22 +112,6 @@ pub(super) fn verify_undo_state(world: &mut BddWorld) {
     );
 }
 
-pub(super) fn verify_dof_within_bound(world: &mut BddWorld, max_dof: usize) {
-    let sid = ensure_active_sketch(world);
-    let status = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .constraint_status(&SketchArgs { sketch_index: sid })
-        .expect("sketch.constraintStatus");
-    world.sketch.last_dof = Some(status.dof);
-    assert!(
-        status.dof >= 0 && (status.dof as usize) <= max_dof,
-        "expected 0 <= DOF <= {max_dof}, got {}",
-        status.dof
-    );
-}
-
 pub(super) fn verify_sketch_glyphs_visible(world: &BddWorld, expected: bool) {
     let sid = active_sketch_index(world);
     let vis = world

@@ -79,6 +79,15 @@ fn analyze_input_expressions(
     (status_a, status_b)
 }
 
+/// The first and the last value of the variable in preferred units; `None` when they give no range.
+pub(crate) fn equation_range(
+    input: &SketchEquationCurveInput,
+    parameters: &ParameterCollection<u64>,
+) -> Option<[f64; 2]> {
+    let unit = field_spec(input.representation, input.coordinate_system).bound_unit;
+    valid_bounds(input, unit, parameters).map(|(low, high)| [low, high])
+}
+
 fn valid_bounds(
     input: &SketchEquationCurveInput,
     bound_unit: ExpectedEquationUnit,

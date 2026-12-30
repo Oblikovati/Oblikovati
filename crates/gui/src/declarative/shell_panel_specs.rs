@@ -7,7 +7,10 @@ use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec}
 /// Build a populated [`PropertyPanelSpec`] with real sections and controls for `kind`.
 pub(super) fn build_shell_panel_spec(kind: ShellPanelKind) -> PropertyPanelSpec {
     let mut spec = PropertyPanelSpec::new(kind.command_id(), kind.title());
-    spec.has_pages = kind == ShellPanelKind::DocumentSettings;
+    spec.has_pages = matches!(
+        kind,
+        ShellPanelKind::DocumentSettings | ShellPanelKind::ConstraintSettings
+    );
     spec.sections = sections_for_kind(kind);
     spec
 }
@@ -19,7 +22,7 @@ fn sections_for_kind(kind: ShellPanelKind) -> Vec<PanelSection> {
         K::Projects => projects_sections(),
         K::DocumentSettings => document_settings_default_sections(),
         K::ApplicationOptions => application_options_sections(),
-        K::SketchOptions => sketch_options_default_sections(),
+        K::SketchOptions | K::ConstraintSettings => sketch_sections(kind),
         K::RibbonCustomization => ribbon_customization_sections(),
         K::KeyboardMarkingMenu => keyboard_marking_menu_sections(),
         K::ThemeColorScheme => theme_color_scheme_sections(),
@@ -36,7 +39,14 @@ fn document_settings_default_sections() -> Vec<PanelSection> {
     super::document_settings_panel::document_settings_pages(&Default::default())
 }
 
-fn sketch_options_default_sections() -> Vec<PanelSection> {
+fn sketch_sections(kind: ShellPanelKind) -> Vec<PanelSection> {
+    if kind == ShellPanelKind::ConstraintSettings {
+        let start = oblikovati_command_core::default_sketch_settings();
+        return super::constraint_settings_panel::constraint_settings_pages(&(
+            Default::default(),
+            start,
+        ));
+    }
     super::sketch_options_panel::sketch_options_sections(&Default::default(), None)
 }
 

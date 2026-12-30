@@ -3,7 +3,10 @@
 
 use super::{
     SketchToolKind,
+    auto_dimension_tool::{auto_dimension_controls, finish_auto_dimension_panel},
     block_stage::{finish_block_panel, pick_switches},
+    chamfer_shape::{dimensions_switch, hides_value, method_choice},
+    equation_shape::equation_controls,
     fillet_memory::{OWN_RADIUS, has_own_radius},
     pattern_panel::{finish_pattern_panel, pattern_controls},
     pattern_stage::is_pattern,
@@ -32,6 +35,7 @@ pub(crate) fn build_tool_panel(recipe: &SketchToolRecipe) -> PropertyPanelSpec {
     finish_staged_panel(recipe, &mut spec);
     finish_block_panel(recipe, &mut spec);
     finish_pattern_panel(recipe, &mut spec);
+    finish_auto_dimension_panel(recipe, &mut spec);
     spec
 }
 
@@ -72,24 +76,42 @@ pub(crate) fn panel_has_control(spec: &PropertyPanelSpec, field_id: &str) -> boo
 }
 
 fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
-    if is_pattern(recipe.kind) {
-        return pattern_controls(recipe);
+    match recipe.kind {
+        SketchToolKind::AutoDimension => auto_dimension_controls(recipe),
+        kind if is_pattern(kind) => pattern_controls(recipe),
+        _ => field_controls(recipe),
     }
+}
+
+fn field_controls(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
     let mut controls = Vec::new();
     controls.extend(selector(recipe));
     if recipe.kind == SketchToolKind::CreateBlock {
         controls.extend(pick_switches(recipe));
     }
-    let shown = step_fields(recipe).filter(|field| !hides_field(recipe, field.id));
-    controls.extend(shown.map(|field| {
-        let value = display_field_value(recipe, field);
-        field_control(field, value)
-    }));
+    controls.extend(method_choice(recipe));
+    match equation_controls(recipe) {
+        Some(inputs) => controls.extend(inputs),
+        None => controls.extend(value_controls(recipe)),
+    }
     append_tool_toggles(recipe, &mut controls);
     if recipe.kind == SketchToolKind::Text {
         controls.push(update_button(recipe));
     }
     controls
+}
+
+fn value_controls(recipe: &SketchToolRecipe) -> impl Iterator<Item = PanelControlSpec> {
+    let hides = |id| hides_field(recipe, id) || hides_value(recipe, id);
+    let shown = step_fields(recipe).filter(move |field| !hides(field.id));
+    shown.map(|field| {
+        let value = recipe.fields.get(field.id).cloned().unwrap_or_default();
+        match recipe.kind {
+            // The method shows only the values that it needs, thus none of them is optional.
+            SketchToolKind::Chamfer => quantity_control(field, value),
+            _ => field_control(field, value),
+        }
+    })
 }
 
 /// Update shows the text in the sketch, thus it needs a text.
@@ -99,14 +121,6 @@ fn update_button(recipe: &SketchToolRecipe) -> PanelControlSpec {
         label: "Update".into(),
         enabled: !recipe.text("text").trim().is_empty(),
     }
-}
-
-fn display_field_value(recipe: &SketchToolRecipe, field: &ToolField) -> String {
-    let raw = recipe.fields.get(field.id).cloned().unwrap_or_default();
-    if recipe.kind == SketchToolKind::Chamfer && field.id == "angle" && raw.is_empty() {
-        return "45 deg".into();
-    }
-    raw
 }
 
 fn append_tool_toggles(recipe: &SketchToolRecipe, controls: &mut Vec<PanelControlSpec>) {
@@ -129,26 +143,32 @@ fn kind_specific_toggle(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {
         K::Move | K::Scale | K::Stretch => toggle("copy", "Copy", recipe.copy),
         K::Line => toggle("arc", "Next segment is a tangent arc", recipe.arc),
         K::Fillet => toggle(OWN_RADIUS, "Equal", has_own_radius(recipe)),
+        K::Chamfer => dimensions_switch(recipe),
         K::Mirror => toggle("self_symmetric", "Self Symmetric", recipe.self_symmetric),
         _ => return None,
     })
 }
 
 fn selector(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {
-    let min_count = picks_for(recipe.kind).entities;
+    let picks = picks_for(recipe.kind).entities;
     let optional = recipe.kind == SketchToolKind::Centerline;
     let label = match recipe.kind {
         SketchToolKind::CreateBlock => "Geometry",
         _ => "Selection",
     };
-    (min_count > 0 || optional).then(|| PanelControlSpec::Selector {
+    (picks > 0 || optional).then(|| PanelControlSpec::Selector {
         id: "entities".into(),
         label: label.into(),
         kind: SelectorKind::SketchEntity,
-        min_count,
+        // OK closes these tools also without a pick, because each corner is complete at its last pick.
+        min_count: picks * usize::from(!blends_corner(recipe.kind)),
         max_count: None,
         selected_count: recipe.entities.len(),
     })
+}
+
+pub(super) fn blends_corner(kind: SketchToolKind) -> bool {
+    matches!(kind, SketchToolKind::Fillet | SketchToolKind::Chamfer)
 }
 
 fn quantity_control(field: &ToolField, expression: String) -> PanelControlSpec {

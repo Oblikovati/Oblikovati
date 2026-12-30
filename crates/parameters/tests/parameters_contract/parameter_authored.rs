@@ -13,12 +13,14 @@ fn qualification_matches_go_source_examples() {
     for (source, expected) in [
         ("7", "7 mm"),
         (" 7 ", "7 mm"),
-        ("3*2", "(3*2) * 1 mm"),
+        ("3*2", "3 mm * 2 ul"),
+        ("3+2", "(3+2) * 1 mm"),
+        ("6/2", "6 mm / 2 ul"),
         ("7 mm", "7 mm"),
         ("1 cm", "1 cm"),
         ("width/2", "width/2"),
         ("-2.5e2", "-2.5e2 mm"),
-        ("(1/8)", "((1/8)) * 1 mm"),
+        ("(1/8)", "( 1 mm / 8 ul )"),
     ] {
         assert_eq!(
             parameters.qualify_authored(source, Dimension::Length),
@@ -50,9 +52,11 @@ fn bare_and_compound_edits_use_display_units_at_each_working_scale() {
         parameters
             .set_authored_expression(1, "3*2", Dimension::Length)
             .unwrap();
-        assert_eq!(
-            parameters.model_value(1).unwrap().value,
-            6.0 * (0.1 / scale)
+        let expected = 6.0 * (0.1 / scale);
+        let found = parameters.model_value(1).unwrap().value;
+        assert!(
+            (found - expected).abs() <= 1e-15 * expected,
+            "{found} {expected}"
         );
         parameters
             .set_authored_expression(1, "1 cm", Dimension::Length)

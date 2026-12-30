@@ -88,6 +88,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The windows that edit one item of the document.
     fn apply_editor_windows(&self, commands: &mut GuiCommandState) {
+        commands.layout_component = self.shown_layout_file();
         commands.sketch_text = self.shown_sketch_text_controls();
         commands.appearance.clone_from(&self.frame.appearance.shown);
         let material = self.frame.material_editor.as_ref();

@@ -8,7 +8,7 @@ use super::{
         primitives_group::rect_tool,
         shared_asserts::active_sketch_entities,
     },
-    common, fillet_b, slot_variants,
+    chamfer_tool, common, fillet_b, fillet_tool, slot_variants,
 };
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
@@ -218,6 +218,7 @@ fn when_invoke_fillet_enter_0_5(world: &mut BddWorld) {
 
 #[when("the user click the equals-marked control before selecting both bottom corners")]
 fn when_click_equals_select_bottom_corners(world: &mut BddWorld) {
+    fillet_tool::make_fillets_independent(world);
     fillet_b::click_rect_corner_edges(world, "bottom", "left");
     fillet_b::click_rect_corner_edges(world, "bottom", "right");
 }
@@ -225,6 +226,7 @@ fn when_click_equals_select_bottom_corners(world: &mut BddWorld) {
 #[then("each new fillet has its own radius leader")]
 fn then_each_fillet_own_leader(world: &mut BddWorld) {
     assertions::assert_sketch_kind(world, "arc", 2);
+    fillet_tool::has_radius_sizes(world, &[0.5, 0.5]);
 }
 
 #[when("the user exit Fillet and open the bottom-left radius with General Dimension")]
@@ -285,17 +287,25 @@ fn when_open_bottom_right_radius(world: &mut BddWorld) {
     "the user creates a 2 mm fillet on the separate L corner, then creates two independent 0.5 mm fillets on the rectangle with the equals-marked control selected, and exits Fillet in this session"
 )]
 fn given_history_2mm_and_independent_0_5mm(world: &mut BddWorld) {
-    common::seed_rectangle(world, "20 mm", "10 mm");
+    fillet_b::set_fillet_radius(world, "2");
+    fillet_b::fillet_shared_l_corner(world);
+    rect_tool::leave(world);
+    fillet_b::set_fillet_radius(world, "0.5");
+    fillet_tool::make_fillets_independent(world);
+    fillet_b::click_rect_corner_edges(world, "bottom", "left");
+    fillet_b::click_rect_corner_edges(world, "bottom", "right");
+    rect_tool::leave(world);
 }
 
 #[given("two independent fillets were created with a 0.5 mm radius")]
 fn given_two_independent_0_5mm(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    fillet_tool::has_radius_sizes(world, &[0.5, 0.5, 2.0]);
 }
 
 #[given("the equals-marked control was selected in that Fillet session")]
 fn given_equals_was_selected(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    // An equal fillet has a relation and no radius of its own.
+    fillet_tool::has_radius_sizes(world, &[0.5, 0.5, 2.0]);
 }
 
 #[when("the user reopen Fillet in the same session")]
@@ -311,19 +321,20 @@ fn then_field_0_500_equals_highlighted(world: &mut BddWorld) {
 
 #[when("the user open the radius dropdown")]
 fn when_open_radius_dropdown(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Fillet");
+    chamfer_tool::open_value_menu(world, "Radius");
 }
 
 #[then("Parameters and recent radius entries are visible")]
 fn then_params_and_recent_radii_visible(world: &mut BddWorld) {
     expect::menu_open(world, true);
     curve_format::row_is_offered(world, "Parameters");
-    curve_format::row_is_offered(world, "1 mm");
+    curve_format::row_is_offered(world, "0.5");
+    curve_format::row_is_offered(world, "2");
 }
 
 #[when("the user choose the recent 2.000 millimeter entry")]
 fn when_choose_recent_2_000(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Fillet");
+    curve_format::choose_row(world, "2");
 }
 
 #[then("the radius field changes to 2.000 millimeters")]
@@ -334,7 +345,7 @@ fn then_radius_changes_to_2_000(world: &mut BddWorld) {
 #[then("Fillet closes and the existing outline remains")]
 fn then_fillet_closes_existing_remains(world: &mut BddWorld) {
     expect::panel_open(world, &["Fillet"], false);
-    trace::is_unchanged(world);
+    fillet_tool::has_radius_sizes(world, &[0.5, 0.5, 2.0]);
 }
 
 #[given("the user opens Fillet and enters a 2 mm radius")]
@@ -349,7 +360,8 @@ fn given_fillet_has_2000(world: &mut BddWorld) {
 
 #[when("the user open the radius dropdown and choose Parameters")]
 fn when_open_dropdown_choose_parameters(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Fillet");
+    chamfer_tool::open_value_menu(world, "Radius");
+    curve_format::choose_row(world, "Parameters");
 }
 
 #[then("the Parameters window opens with its model parameter table and controls visible")]
@@ -360,7 +372,7 @@ fn then_parameters_window_visible(world: &mut BddWorld) {
 
 #[when("the user click Done without editing values")]
 fn when_click_done_no_edits(world: &mut BddWorld) {
-    common::solve_active(world);
+    common::click_ui(world, "Done");
 }
 
 #[then("Fillet returns with radius 2.000 millimeters")]

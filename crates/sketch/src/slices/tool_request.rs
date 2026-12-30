@@ -4,14 +4,15 @@
 
 use super::{
     SketchToolKind,
+    equation_shape::equation_request,
     text_markup::read_marks,
     tool_frame::frame_request,
     tool_recipe::{SketchToolRecipe, ToolEntity, ToolPoint},
 };
 use oblikovati_api::wire::{
     METHOD_SKETCH_ADD_BLOCK_INSTANCE, METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_ADD_TEXT,
-    METHOD_SKETCH_AUTO_DIMENSION, METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE, METHOD_SKETCH_OFFSET,
-    METHOD_SKETCH_PROJECT, METHOD_SKETCH_REGION_PROPERTIES, METHOD_SKETCH_TRANSFORM,
+    METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE, METHOD_SKETCH_OFFSET, METHOD_SKETCH_PROJECT,
+    METHOD_SKETCH_REGION_PROPERTIES, METHOD_SKETCH_TRANSFORM,
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
@@ -33,7 +34,6 @@ fn uses_creation_contract(kind: SketchToolKind) -> bool {
             | K::EquationCurve
             | K::BridgeCurve
             | K::Offset
-            | K::AutoDimension
             | K::ProjectGeometry
             | K::RegionProperties
             | K::EditCoordinateSystem
@@ -59,7 +59,7 @@ pub(super) fn tool_request(
     let ids: Vec<u64> = entities.iter().map(|entity| entity.id.0).collect();
     match recipe.kind {
         K::Text => text(recipe, point(recipe, points, 0)?, sheet),
-        K::EquationCurve => equation_curve(recipe, sheet),
+        K::EquationCurve => equation_request(recipe, sheet),
         K::BridgeCurve => bridge_curve(recipe, entities),
         K::Offset => offset_request(recipe, &ids, sheet),
         K::Move | K::Copy => move_or_copy(recipe, points, &ids),
@@ -112,7 +112,6 @@ fn block_request(
 ) -> Result<ToolRequest, DomainError> {
     use SketchToolKind as K;
     match recipe.kind {
-        K::AutoDimension => Ok((METHOD_SKETCH_AUTO_DIMENSION, json!({}))),
         K::PlaceBlock => place_block(recipe, points),
         K::ExplodeBlock => explode_block(recipe, ids),
         other => Err(recipe.refused(&format!("a tool with a contract method, got {other:?}"))),
@@ -213,25 +212,6 @@ fn text_request_args(
         }
     }
     args
-}
-
-fn equation_curve(
-    recipe: &SketchToolRecipe,
-    sheet: &ParameterSheet,
-) -> Result<ToolRequest, DomainError> {
-    let raw = recipe.text("text");
-    let (x, y) = raw
-        .split_once(';')
-        .ok_or_else(|| recipe.refused(&format!("two equations \"x(t); y(t)\", got {raw:?}")))?;
-    let (t0, t1) = (
-        recipe.value("primary", sheet)?,
-        recipe.value("secondary", sheet)?,
-    );
-    let args = json!({
-        "kind": "equationCurve", "variant": "parametric", "xExpr": x.trim(),
-        "yExpr": y.trim(), "t0": t0, "t1": t1, "construction": recipe.construction,
-    });
-    Ok((METHOD_SKETCH_ADD_ENTITY, args))
 }
 
 /// The picked positions select the ends of the curves that the bridge connects.

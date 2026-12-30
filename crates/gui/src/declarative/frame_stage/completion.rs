@@ -35,6 +35,7 @@ impl FrameStage<'_> {
                 | GuiShellAction::OpenDeferredDrawing(_)
                 | GuiShellAction::CreateDocument(_)
                 | GuiShellAction::CreateProjectTemplate(_)
+                | GuiShellAction::LayoutComponent(crate::GuiLayoutAnswer::Accept)
                 | GuiShellAction::NewPart => self.panels.home.active = false,
                 _ => {}
             }
