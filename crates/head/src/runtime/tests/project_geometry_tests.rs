@@ -99,6 +99,19 @@ fn projected_ends(rt: &mut Runtime) -> Vec<serde_json::Value> {
 }
 
 #[test]
+fn the_menu_of_the_command_has_ok_and_ok_ends_the_command() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = projecting();
+    assert!(rt.open_projection_menu(top_pixel(&rt, [1.0, 1.0])));
+    let menu = rt.viewport_menu().expect("a menu");
+    let ok = menu.sectors.iter().find(|sector| sector.row.label == "OK");
+    let action = ok.expect("OK").row.action.clone();
+    rt.handle_shell_action(&action);
+    assert!(!is_active(&rt));
+    assert!(!rt.open_projection_menu(top_pixel(&rt, [1.0, 1.0])));
+}
+
+#[test]
 fn projections_follow_a_moved_curve_of_the_source_sketch_and_its_solid() {
     let _lease = crate::test_context::acquire();
     let mut rt = projecting();

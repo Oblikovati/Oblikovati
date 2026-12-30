@@ -37,6 +37,8 @@ pub(super) enum OpenMenu {
     SnapControls,
     /// The controls of the command that adds points to a spline.
     SplineInsert,
+    /// OK and Cancel of Project Geometry.
+    Projection,
     Assembly,
     /// The controls of the component that follows the cursor.
     Placement,
@@ -81,7 +83,11 @@ impl ViewportMenuState {
 
     /// True when Escape in the open menu also ends its command.
     pub(super) fn ends_its_tool(&self) -> bool {
-        matches!(self.open, Some(OpenMenu::Trim | OpenMenu::SplineInsert))
+        let menu = self.open;
+        matches!(
+            menu,
+            Some(OpenMenu::Trim | OpenMenu::SplineInsert | OpenMenu::Projection)
+        )
     }
 }
 
@@ -148,6 +154,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The menu of a command that also has a panel or a component at the cursor.
     fn panel_command_menu(&self, open: OpenMenu) -> Option<GuiViewportMenu> {
         match open {
+            OpenMenu::Projection if self.takes_projection_sources() => {
+                Some(self.menu_of(cancel_sectors("Cancel (ESC)"), Vec::new()))
+            }
             OpenMenu::Placement if self.places_component() => {
                 Some(self.menu_of(self.placement_sectors(), self.view_and_help_rows()))
             }
