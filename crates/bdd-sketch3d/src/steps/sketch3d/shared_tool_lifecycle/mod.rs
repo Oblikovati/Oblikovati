@@ -22,6 +22,7 @@ mod standalone_points;
 mod state;
 
 use crate::world::BddWorld;
+pub(super) use solid_aim::click_front_of_box;
 
 /// Open the menu at a free place of the oblique view, where it leaves a part of each item visible.
 /// False when the view has a different direction.

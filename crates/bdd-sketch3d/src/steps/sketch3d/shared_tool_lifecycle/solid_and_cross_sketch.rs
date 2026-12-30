@@ -149,6 +149,10 @@ fn shown_curve_is_plain(world: &mut BddWorld) {
 #[when("the user opens the pick cue dropdown")]
 #[when("opens the pick cue dropdown")]
 fn when_open_pick_cue_dropdown(world: &mut BddWorld) {
+    // Select Other opened the list already.
+    if solid_aim::list_is_open(world) {
+        return;
+    }
     sketch::chooser_open(world);
 }
 
