@@ -26,7 +26,7 @@ use std::{
     time::Instant,
 };
 
-const TEST_BINARY: &str = "bdd_suite";
+pub(super) const TEST_BINARY: &str = "bdd_suite";
 const QUEUE_TEST: &str = "queued_scenarios_use_the_native_window";
 /// The last lines of a log that tell why a job did not start.
 const LOG_TAIL: usize = 15;
