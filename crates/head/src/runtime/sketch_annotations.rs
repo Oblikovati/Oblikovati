@@ -12,7 +12,7 @@ use oblikovati_foundation::{DocumentSketchId, SketchConstraintId, SketchLocalEnt
 use oblikovati_gui::{
     GuiCommandState, GuiConstraintGlyph, GuiDimensionEdit, GuiDimensionLabel,
     GuiDimensionLabelRole, GuiFreedomMark,
-    declarative::view_models::sketch::GuiFreedomIndicatorKind,
+    declarative::view_models::sketch::GuiFreedomIndicatorKind, with_decimal_comma,
 };
 use oblikovati_viewport::ViewportCamera;
 use oblikovati_workspace::DocumentFiles;
@@ -90,6 +90,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             dragged: self.dragged_label(),
             spatial: &self.frame.spatial_marks,
             created: &self.frame.created_marks,
+            decimal_comma: self.workspace.sketch_options().decimal_comma,
         }
     }
 
@@ -224,6 +225,7 @@ struct MarkProjection<'a> {
     dragged: Option<(u64, [i32; 2])>,
     spatial: &'a SpatialMarks,
     created: &'a CreatedMarks,
+    decimal_comma: bool,
 }
 
 impl MarkProjection<'_> {
@@ -247,11 +249,18 @@ impl MarkProjection<'_> {
             bend: label.bend.iter().filter_map(|at| self.pixel(*at)).collect(),
             witnesses: self.segment(label.witnesses),
             unit: Some(label.unit.clone()).filter(|unit| !unit.is_empty()),
-            text: label.text.clone(),
+            text: self.localized(&label.text),
             basic_box: label.basic_box,
             role: dimension_label_role(label.driven),
             edit: self.editor(label),
         })
+    }
+
+    fn localized(&self, text: &str) -> String {
+        if self.decimal_comma {
+            return with_decimal_comma(text);
+        }
+        text.to_owned()
     }
 
     fn placed_label(&self, label: &SketchDimensionLabel) -> Option<PlacedLabel> {

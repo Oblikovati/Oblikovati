@@ -3,12 +3,15 @@
 
 mod display_steps;
 mod document_steps;
+mod evaluated_steps;
 mod export_steps;
 mod fit_steps;
 mod limit_steps;
+mod locale_steps;
 mod name_steps;
 mod open_steps;
 mod standard_steps;
 mod tables;
+mod tolerance_steps;
 mod value_steps;
 mod window;

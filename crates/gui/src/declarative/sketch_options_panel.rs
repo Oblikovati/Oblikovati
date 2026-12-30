@@ -27,7 +27,7 @@ type CountField = (
     fn(&mut SketchSettings) -> &mut i64,
 );
 
-const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 8] = [
+const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 9] = [
     ("grid_visible", "Show Grid", |options| {
         &mut options.grid_visible
     }),
@@ -58,6 +58,9 @@ const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 8] = [
         "Show Constraints of Selected Objects",
         |options| &mut options.show_constraints_for_selected_objects,
     ),
+    ("decimal_comma", "Decimal Comma in Dimensions", |options| {
+        &mut options.decimal_comma
+    }),
 ];
 
 /// The switches of the options that all documents share, for the Application Options.

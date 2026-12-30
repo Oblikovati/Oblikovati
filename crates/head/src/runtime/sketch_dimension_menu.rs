@@ -56,7 +56,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiDimensionAction::SetSelectionPriority(priority) => {
                 self.frame.marks.priority = *priority;
             }
-            GuiDimensionAction::CloseProperties => self.frame.dimension_properties = None,
+            GuiDimensionAction::CloseProperties => self.close_dimension_properties(),
             GuiDimensionAction::DismissRefusal => self.forget_dimension_refusal(),
             _ => {}
         }

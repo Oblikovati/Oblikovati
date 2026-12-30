@@ -29,6 +29,12 @@ impl PartDocument {
         name
     }
 
+    /// Keep the names that dimensions of `live` had: an undone dimension does not free its name.
+    pub(super) fn keep_dimension_names_of(&mut self, live: &Self) {
+        let given = &live.extras.dimension_names;
+        self.extras.dimension_names.keep_marks_of(given);
+    }
+
     /// Refuse parameters that give a dimension a value which it cannot have: the sketch could not
     /// be solved or read again. A dimension that has such a value already does not block a change
     /// of the other parameters.

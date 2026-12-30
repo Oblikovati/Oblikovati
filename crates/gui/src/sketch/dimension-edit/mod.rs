@@ -47,6 +47,8 @@ pub(crate) struct GuiDimensionValueEditor {
     warning_requested: bool,
     warning_active: bool,
     refusal: String,
+    /// The user reads and types a decimal comma.
+    decimal_comma: bool,
     position: [f32; 2],
     overlap_chooser: overlap::DimensionChooser,
 }
@@ -81,7 +83,7 @@ impl GuiDimensionValueEditor {
         if edit.sketch != value.sketch || edit.constraint != value.constraint {
             return;
         }
-        self.text.clone_from(&value.expression);
+        self.text = self.window_text(&value.expression);
         self.refusal = cause.to_owned();
         self.set_edit(Some(edit));
         self.warning_requested = true;
@@ -121,6 +123,8 @@ impl GuiDimensionValueEditor {
         dimension_positions: &[Option<crate::dimension_labels::LabelPosition>],
     ) {
         self.closed_this_frame = false;
+        let options = request.commands.sketch_options.as_ref();
+        self.decimal_comma = options.is_some_and(|options| options.decimal_comma);
         self.open_at_pointer(ui, request, dimension_positions);
         self.open_requested(request, dimension_positions);
         if let Some((edit, position)) = self.overlap_chooser.panel(ui, &request.commands) {
@@ -170,7 +174,7 @@ impl GuiDimensionValueEditor {
         if refocus {
             ui.set_keyboard_focus_here();
         }
-        let invalid = !edit.driven && !expression_syntax_valid(&self.text);
+        let invalid = !edit.driven && !expression_syntax_valid(&self.document_text());
         let _red = invalid.then(|| ui.push_style_color(imgui::StyleColor::Text, INVALID_TEXT));
         let _gray = edit
             .driven
@@ -184,6 +188,18 @@ impl GuiDimensionValueEditor {
         self.focus |= refocus && !ui.is_item_active();
         is_enter_accepted(ui, self.warning_active)
     }
+    fn window_text(&self, expression: &str) -> String {
+        if self.decimal_comma {
+            return crate::with_decimal_comma(expression);
+        }
+        expression.to_owned()
+    }
+    fn document_text(&self) -> String {
+        if self.decimal_comma {
+            return crate::decimal_comma::with_decimal_point(&self.text);
+        }
+        self.text.clone()
+    }
     fn submit_edit(
         &mut self,
         state: &GuiCommandState,
@@ -193,7 +209,7 @@ impl GuiDimensionValueEditor {
         let value = GuiDimensionValue {
             sketch: edit.sketch,
             constraint: edit.constraint,
-            expression: self.text.clone(),
+            expression: self.document_text(),
         };
         let action = GuiShellAction::EditDimensionValue(value);
         if !action.dispatchable(state) {
@@ -210,7 +226,7 @@ impl GuiDimensionValueEditor {
         crate::widget_abi::release_keyboard_focus(ui);
     }
     fn start(&mut self, edit: GuiDimensionEdit, position: [f32; 2]) {
-        self.text.clone_from(&edit.expression);
+        self.text = self.window_text(&edit.expression);
         self.set_edit(Some(edit));
         self.focus = true;
         self.position = position;
@@ -245,7 +261,7 @@ impl GuiDimensionValueEditor {
             return false;
         };
         ui.plain_text("Failed to edit dimension value.");
-        if !expression_syntax_valid(&self.text) {
+        if !expression_syntax_valid(&self.document_text()) {
             ui.plain_text("The expression cannot be evaluated.");
         } else {
             ui.plain_text_wrapped(&self.refusal);
@@ -339,6 +355,18 @@ mod tests {
         editor.sync_before_docking(&crate::GuiCommandState::default());
         assert!(editor.open.is_none());
         assert!(!editor.driving_dock.is_requested());
+    }
+
+    #[test]
+    fn a_decimal_comma_is_only_in_the_text_of_the_editor() {
+        let mut editor = super::GuiDimensionValueEditor {
+            decimal_comma: true,
+            ..Default::default()
+        };
+        editor.text = editor.window_text("7.5 mm * 2");
+        assert_eq!(editor.text, "7,5 mm * 2");
+        assert_eq!(editor.document_text(), "7.5 mm * 2");
+        assert!(super::expression_syntax_valid(&editor.document_text()));
     }
 
     use super::expression_syntax_valid;

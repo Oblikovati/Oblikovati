@@ -22,7 +22,7 @@ use super::{
 use crate::{
     annotation::{half_axis, held_axis},
     kernel::{SketchKernelService, planar_curve::sketch::placement_geometry},
-    presentation::SketchClickStrokes,
+    presentation::{SketchClickStrokes, with_above},
     sketch::{Sketch2D, SketchEntityId, SketchPlacementRecipe},
 };
 use oblikovati_command_core::{
@@ -86,6 +86,28 @@ impl SketchKernelService {
         };
         Arc::new(with_pointer(strokes, command, pick))
     }
+
+    /// The strokes `under` with `entities` above them in the color of the item below the pointer.
+    /// The pointer on the mark of a relation shows the geometry of that relation this way.
+    ///
+    /// # Example
+    /// `SketchKernelService::point_out(strokes, plane, &sketch, &[7])`
+    pub fn point_out(
+        under: Arc<dyn SketchOverlaySampler>,
+        plane: SketchRenderPlane,
+        sketch: &Sketch2D,
+        entities: &[u64],
+    ) -> Arc<dyn SketchOverlaySampler> {
+        let index = sketch.read_index();
+        let entities = entities.iter().copied().map(SketchEntityId);
+        let hovered = entities.filter(|id| index.entity_ids().contains(id));
+        let above = SketchClickStrokes {
+            used: (sketch.clone(), Vec::new()),
+            hovered: hovered.collect(),
+            ..no_strokes(plane)
+        };
+        with_above(under, above)
+    }
 }
 
 /// Add the entity below the pointer, and the axis that the relation command takes from it. A
@@ -112,11 +134,21 @@ fn pattern_strokes(
 ) -> SketchClickStrokes {
     let (pattern, skipped) = open_pattern(command, sketch, parameters);
     SketchClickStrokes {
-        plane,
         result: pattern.copies,
         skipped,
         fill: pattern.regions.iter().flat_map(fill_lines).collect(),
         markers: pattern.markers,
+        ..no_strokes(plane)
+    }
+}
+
+fn no_strokes(plane: SketchRenderPlane) -> SketchClickStrokes {
+    SketchClickStrokes {
+        plane,
+        result: None,
+        skipped: Vec::new(),
+        fill: Vec::new(),
+        markers: Vec::new(),
         used: Default::default(),
         hovered: Default::default(),
         hovered_axis: None,

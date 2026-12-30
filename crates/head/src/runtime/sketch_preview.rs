@@ -36,6 +36,8 @@ struct PreviewKey {
     spline_parts: Vec<(SketchEntityId, usize)>,
     /// The entities of the marks that the user points at or selected.
     marked: Vec<u64>,
+    /// The entities of the mark below the pointer.
+    pointed: Vec<u64>,
     /// The number of loops in Region Properties; the list only becomes longer.
     regions: usize,
 }
@@ -145,6 +147,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             blocks: self.workspace.selected_sketch_blocks(),
             spline_parts: self.workspace.selected_spline_parts(),
             marked: self.entities_of_marks(),
+            pointed: self.entities_of_hovered_mark(),
             regions: self.frame.sketch_input.regions.count(),
         })
     }
@@ -184,6 +187,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let strokes = self
             .workspace
             .preview_sketch_click(cursor, plane, &key.marked)?;
+        let strokes = self
+            .workspace
+            .point_out_sketch_entities(strokes, plane, &key.pointed);
         Some(self.shade_region_loops(strokes, plane))
     }
 

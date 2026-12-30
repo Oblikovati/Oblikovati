@@ -86,8 +86,10 @@ fn the_mouse_shows_and_selects_a_relation_and_delete_removes_only_the_relation()
     assert_eq!(glyph(&rt), Some((false, false)));
     motion(&mut rt, center(level));
     assert_eq!(glyph(&rt), Some((true, false)));
-    assert_eq!(rt.entities_of_marks().len(), 1, "the line is marked");
+    assert_eq!(rt.entities_of_hovered_mark().len(), 1, "the line is green");
+    assert_eq!(rt.entities_of_marks().len(), 0, "nothing is selected");
     click_mark(&mut rt, level);
+    assert_eq!(rt.entities_of_marks(), rt.entities_of_hovered_mark());
     assert_eq!(glyph(&rt), Some((true, true)));
     assert_eq!(rt.status_message(), "1 sketch constraint selected");
     press(&mut rt, &[ViewportPhysicalKey::Delete]);

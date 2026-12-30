@@ -356,6 +356,10 @@ impl Document for PartDocument {
         self.bump_generation();
         Ok(())
     }
+
+    fn keep_reservations_of(&mut self, live: &Self) {
+        self.keep_dimension_names_of(live);
+    }
 }
 
 /// Seeded or restored model-state members share the document recipe namespace, so reserve them.
