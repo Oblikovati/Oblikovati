@@ -293,6 +293,11 @@ pub(crate) fn focus_current_window(_: &Ui) {
     // SAFETY: the borrowed UI keeps the current window and its context live during the call.
     unsafe { imgui::sys::igSetWindowFocus_Nil() };
 }
+/// End the edit of a field; its window keeps the keyboard. Example: a function key in a cell.
+pub(crate) fn end_text_edit(_: &Ui) {
+    // SAFETY: the borrowed UI keeps its context live, and the call has no arguments.
+    unsafe { imgui::sys::igClearActiveID() };
+}
 /// Leave no window focused; example: after the panel that held the keyboard has closed.
 pub(crate) fn release_keyboard_focus(_: &Ui) {
     // SAFETY: a null name is the documented form for removing focus; no string crosses the ABI.

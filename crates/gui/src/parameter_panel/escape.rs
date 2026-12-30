@@ -5,6 +5,14 @@
 use super::ParameterPanel;
 use imgui::{Key, Ui};
 
+/// Who has the keyboard after the last frame.
+#[derive(Default)]
+pub(super) struct KeyboardUse {
+    pub(super) has_focus: bool,
+    /// A popup or a cell of the window has the keys.
+    pub(super) is_busy_inside: bool,
+}
+
 /// A popup or a cell uses the Escape of this frame. Ask before the window is drawn, because the
 /// question and the cell close during the drawing.
 pub(super) fn is_used_inside(ui: &Ui) -> bool {
@@ -23,7 +31,12 @@ impl ParameterPanel {
 
     /// The window or one of its editors has the keyboard, thus Escape is not for the active tool.
     pub(crate) fn takes_escape(&self) -> bool {
-        self.open.is_open() && (self.has_focus || self.has_open_editor())
+        self.open.is_open() && (self.keyboard.has_focus || self.has_open_editor())
+    }
+
+    /// The next Escape closes the window itself, because nothing in it uses the key.
+    pub(crate) fn closes_on_escape(&self) -> bool {
+        self.takes_escape() && !self.keyboard.is_busy_inside && !self.has_open_editor()
     }
 
     fn has_open_editor(&self) -> bool {

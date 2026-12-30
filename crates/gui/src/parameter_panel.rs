@@ -70,7 +70,7 @@ pub(crate) struct ParameterPanel {
     tools: tool_bar::ParameterTools,
     property_format: property_format::ParameterPropertyFormatEditor,
     pan_status_active: bool,
-    has_focus: bool,
+    keyboard: escape::KeyboardUse,
 }
 impl DockableWindow for ParameterPanel {}
 impl ParameterPanel {
@@ -102,7 +102,7 @@ impl ParameterPanel {
             tools: Default::default(),
             property_format: Default::default(),
             pan_status_active: false,
-            has_focus: false,
+            keyboard: Default::default(),
         })
     }
     pub(crate) fn status_prompt(&self) -> Option<&'static str> {
@@ -178,6 +178,7 @@ impl ParameterPanel {
         let is_used_inside = escape::is_used_inside(ui);
         self.draw_main_window(ui, &mut actions);
         self.close_on_escape(ui, is_used_inside);
+        self.keyboard.is_busy_inside = escape::is_used_inside(ui);
         self.consume_editor_actions(&mut actions);
         self.value_list.draw(ui, &mut actions);
         self.property_format.draw(ui, &mut actions);
@@ -195,8 +196,10 @@ impl ParameterPanel {
             self.draw_body(ui, actions);
             ui.is_window_focused_with_flags(family)
         });
-        self.has_focus = focus.unwrap_or(false);
+        self.keyboard.has_focus = focus.unwrap_or(false);
         if ui.is_key_pressed_no_repeat(imgui::Key::F2) {
+            // The key is for the view, thus a cell does not keep the keyboard.
+            crate::widget_abi::end_text_edit(ui);
             self.pan_status_active = true;
         }
         if !open {

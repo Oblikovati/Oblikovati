@@ -259,6 +259,11 @@ impl GuiFrameEngine {
     pub fn parameters_take_escape(&self) -> bool {
         self.parameter_editor.takes_escape()
     }
+    /// The next Escape closes the Parameters window itself, not a cell or a list in it.
+    /// Example: `engine.parameters_close_on_escape()` before the tool of a field ends too.
+    pub fn parameters_close_on_escape(&self) -> bool {
+        self.parameter_editor.closes_on_escape()
+    }
     /// Request current rows while a tool consumes them. Example: `engine.parameter_metadata_requested()`.
     pub fn parameter_metadata_requested(&self) -> bool {
         self.parameter_editor.needs_snapshot()
