@@ -4,7 +4,7 @@
 
 use super::DesktopRuntime;
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
-use oblikovati_gui::{CONSTRAINT_SETTINGS_BUTTON, ShellPanelAction, ShellPanelKind};
+use oblikovati_gui::{ShellPanelAction, ShellPanelKind};
 use oblikovati_workspace::DocumentFiles;
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
@@ -27,7 +27,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn open_shell_panel(&mut self, kind: ShellPanelKind) -> ShellPanelAction {
         self.dismiss_all_domain_panels(true);
-        self.frame.options.below = None;
         self.shell.open_shell_panel(kind);
         match kind {
             ShellPanelKind::Projects => self.fill_projects_panel(),
@@ -138,7 +137,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if !keep_open {
             self.shell.close_shell_panel();
-            self.return_to_options();
             return;
         }
         // The panel stays, and shows the values that it applied.
@@ -146,7 +144,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some(ShellPanelKind::DocumentSettings) => self.fill_document_settings_panel(),
             Some(ShellPanelKind::SketchOptions) => self.fill_sketch_options_panel(),
             Some(ShellPanelKind::ConstraintSettings) => self.fill_constraint_settings_panel(),
-            Some(ShellPanelKind::ApplicationOptions) => self.fill_application_options_panel(),
             _ => {}
         }
     }
@@ -157,9 +154,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let (true, "filter", PanelValue::Text(filter)) = (is_assets, field_id, &value) {
             self.set_shell_panel_filter(filter);
             return self.fill_asset_panel(filter);
-        }
-        if field_id == CONSTRAINT_SETTINGS_BUTTON {
-            return self.open_settings_of_options();
         }
         let _ = self.shell.property_panel_mut().edit_field(field_id, value);
         self.shell.shell_panel_interaction_mut().mark_dirty();
@@ -172,10 +166,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if kind == Some(K::ConstraintSettings) {
             self.follow_constraint_settings_edit(field_id);
         }
-        if let Some(
-            K::DocumentSettings | K::SketchOptions | K::ConstraintSettings | K::ApplicationOptions,
-        ) = kind
-        {
+        if let Some(K::DocumentSettings | K::SketchOptions | K::ConstraintSettings) = kind {
             self.offer_changed_settings();
         }
     }
@@ -196,7 +187,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .or_else(|| self.shell.take_cancelled_shell_panel());
         self.shell.close_shell_panel();
         self.set_shell_status("Ready".into());
-        self.return_to_options();
         ShellPanelAction::Cancelled(prior)
     }
 
