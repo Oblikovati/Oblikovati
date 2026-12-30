@@ -70,6 +70,23 @@ impl<F: DocumentFiles> Workspace<F> {
         fixes.map(|relation| relation.0).collect()
     }
 
+    /// True when all selected points are center points; `None` without a selected point.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(ws.selected_points_are_centers(), None);
+    /// ```
+    pub fn selected_points_are_centers(&self) -> Option<bool> {
+        let sketch = self.edited_geometry()?;
+        let selected = self.selected_sketch_entities().into_iter();
+        let mut points = selected.map(SketchEntityId).collect::<Vec<_>>();
+        points.retain(|id| sketch.entity_kind(*id) == Ok(SKETCH_ENTITY_POINT));
+        let is_center = |id: &SketchEntityId| sketch.is_center_point(*id);
+        (!points.is_empty()).then(|| points.iter().all(is_center))
+    }
+
     /// How many points and how many curves of the open sketch are selected.
     ///
     /// # Example
