@@ -108,6 +108,7 @@ mod spatial_sketch_tests;
 mod spline_insert_tests;
 mod spline_part_tests;
 mod surface_shading_tests;
+mod sweep_selection_tests;
 mod template_catalog_tests;
 mod theme_files_tests;
 mod updater_wire_tests;
