@@ -137,6 +137,32 @@ fn a_later_tool_follows_both_replaced_sources() {
     }
 }
 
+/// A request can have the number of a replaced source with the key of the joined body. The number
+/// of the second source was refused (#4405).
+#[test]
+fn a_replaced_source_and_the_key_of_the_joined_curve_are_one_object() {
+    for source in 0..2 {
+        let mut part = fixture();
+        let lines = [line(&mut part, 0.0, 4.0), line(&mut part, 4.0, 9.0)];
+        let curves = ("curves", selected([&lines[0], &lines[1]]));
+        part.panel(Kind::Attach, &[curves]);
+        let replaced = lines[source].trim_start_matches("feature:");
+        let replaced: u64 = replaced.parse().unwrap();
+        let joined = joined_body_key(&mut part);
+        let curve = json!({ "featureId": replaced, "referenceKey": joined });
+        part.add("detach", json!({ "curve": curve }));
+        assert_eq!(part.body_count(), 2, "source {source}");
+    }
+}
+
+fn joined_body_key(part: &mut Fixture) -> String {
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    let mut slots = evaluated.evaluation().ordered_body_slots();
+    let (_, body) = slots.next().unwrap();
+    hex_key(body.body_reference_key(scope, guid).unwrap())
+}
+
 /// The two pieces of a detach are bodies of one feature, and the attach replaces both.
 #[test]
 fn the_pieces_of_a_detach_become_one_again() {
