@@ -6,7 +6,10 @@ use super::shared::{
     create_nurbs_primitive, ensure_part_doc, exec_cmd, list_model_features, start_named_tool,
 };
 use super::{
-    audit::drawn_panels::click_panel, nav_pick::view_pick::assert_reported, surfaces_ext::shells,
+    audit::drawn_panels::click_panel,
+    nav_pick::view_pick::assert_reported,
+    subd_mesh_ext::{cage_faces, mesh_ops_a, mesh_ops_c, mesh_repair, subd_ops_c},
+    surfaces_ext::shells,
 };
 use crate::{
     a11y::{collect_accessible_text, find_widget_by_name},
@@ -146,8 +149,11 @@ fn when_pair_surfacing_op(world: &mut BddWorld, verb: String) {
     if has("PlaneA") {
         return shells::intersect_planes(world);
     }
-    assert!(!verb.is_empty());
-    super::eval::blackbox::rebuild_live_document(world);
+    match (verb == "bridge", has("BaseSubD")) {
+        (true, true) => cage_faces::bridge_picked_edges(world),
+        (true, false) => mesh_ops_a::bridge_runs(world),
+        (false, _) => mesh_ops_c::intersect_mesh(world, has("FarMesh")),
+    }
 }
 
 #[when("I click the mirrored half")]
@@ -169,7 +175,11 @@ fn when_delete_it(world: &mut BddWorld) {
 
 #[when("I fill the hole")]
 fn when_fill_the_hole(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.MeshHoleFill");
+    let features = list_model_features(world);
+    if features.iter().any(|feature| feature.name == "BaseSubD") {
+        return subd_ops_c::fill_cage_hole(world);
+    }
+    mesh_repair::fill_hole(world);
 }
 
 #[when("I select P1 and P2")]

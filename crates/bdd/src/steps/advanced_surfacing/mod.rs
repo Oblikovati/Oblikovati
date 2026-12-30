@@ -24,7 +24,6 @@ mod nav_pick;
 mod ops;
 mod primary;
 mod studio;
-mod subd_mesh;
 mod subd_mesh_ext;
 mod surfaces_ext;
 mod tool_picks;
