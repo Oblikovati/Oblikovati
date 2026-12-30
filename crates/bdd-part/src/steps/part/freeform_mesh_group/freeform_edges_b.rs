@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Match Edge and Weld Vertices (#4305).
 
+use super::{select_on_form, select_on_form_with};
 use crate::steps::expect;
 use crate::{
     steps::part::{
-        patterns_work_group::ops::{assert_body_count_at_least, select_refs},
+        patterns_work_group::ops::assert_body_count_at_least,
         preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
@@ -36,7 +37,7 @@ fn ff_match_edge_given_freeform_and_model_edges_exist(world: &mut BddWorld) {
 
 #[when("the freeform edge and model edge are selected")]
 fn ff_match_edge_when_freeform_and_model_edges_selected(world: &mut BddWorld) {
-    select_refs(world, &["freeform/0/edge/0", "body/0/edge/0"]);
+    select_on_form_with(world, &["edge/0"], &["body/0/edge/0"]);
 }
 
 #[then("a preview is displayed and OK becomes available")]
@@ -159,7 +160,7 @@ fn ff_weld_vertices_given_vertex_to_midpoint_selected(world: &mut BddWorld) {
 
 #[when("the user selects two freeform vertices")]
 fn ff_weld_vertices_when_selects_two_freeform_vertices(world: &mut BddWorld) {
-    select_refs(world, &["freeform/0/vertex/0", "freeform/0/vertex/1"]);
+    select_on_form(world, &["vertex/0", "vertex/1"]);
 }
 
 #[then("the displayed form grid changes")]

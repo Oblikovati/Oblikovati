@@ -51,3 +51,9 @@ fn select_on_form(world: &BddWorld, parts: &[&str]) {
     let refs: Vec<&str> = refs.iter().map(String::as_str).collect();
     select_refs(world, &refs);
 }
+
+/// Select parts of the newest freeform body together with `others`, such as an origin plane.
+fn select_on_form_with(world: &BddWorld, parts: &[&str], others: &[&str]) {
+    select_on_form(world, parts);
+    select_refs(world, others);
+}
