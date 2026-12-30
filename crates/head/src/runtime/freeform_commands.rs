@@ -9,6 +9,8 @@ mod flatten;
 mod match_edge;
 mod thicken;
 
+pub(super) use flatten::shown_choice;
+
 use super::{DesktopRuntime, freeform_specs, shell_actions::body_visibility::VISIBLE};
 use oblikovati_api::wire::{
     FreeformConvertToNurbsArgs, FreeformGetCageArgs, FreeformGetCageResult,

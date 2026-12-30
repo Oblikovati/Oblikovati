@@ -4,8 +4,9 @@ use super::super::super::tests::call_wire;
 use crate::runtime::{DesktopRuntime, tests::lock_gui_runtime};
 use oblikovati_api::wire::{
     METHOD_DOCUMENTS_CREATE, METHOD_FEATURES_ADD, METHOD_FREEFORM_SET_LEVEL, METHOD_MODEL_SELECT,
+    METHOD_VIEW_SET_CAMERA,
 };
-use oblikovati_command_core::PanelValue;
+use oblikovati_command_core::{PanelValue, SelectorKind};
 use oblikovati_gui::PropertyPanelEvent;
 use oblikovati_workspace::{MemoryDocumentFiles, WorkspaceDisplaySnapshot};
 use serde_json::{Value, json};
@@ -205,4 +206,35 @@ fn align_form_shows_the_moved_form_and_follows_flip() {
     frame(&mut rt);
     assert!(!shows_preview(&rt));
     assert_eq!(history(&rt), before);
+}
+
+/// The view does not draw the vertices of a form, thus a click takes the nearest one (#4405).
+#[test]
+fn a_click_on_the_form_gives_its_nearest_vertex_to_align_form() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, id) = runtime_with("freeformBox", &json!({}));
+    let camera = json!({"eye": [0, 0, 40], "target": [0, 0, 0], "up": [0, 1, 0], "fov": 0.4});
+    call_wire(&mut rt, METHOD_VIEW_SET_CAMERA, camera);
+    rt.start_command("Freeform.AlignForm").unwrap();
+    frame(&mut rt);
+    let mut click = |mode: &str| {
+        rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
+            field_id: "mode".into(),
+            value: PanelValue::Choice(mode.into()),
+        });
+        let field = rt.field_of_kind(SelectorKind::AnyEntity).expect("Geometry");
+        let pixel = rt.view_pixel([0.0; 3]).expect("a pixel of the form");
+        rt.items_for_click(&field, pixel).unwrap().expect("an item")
+    };
+    let vertex = click("Vertex");
+    assert_eq!(vertex.len(), 1);
+    assert!(
+        vertex[0].starts_with(&format!("freeform/{id}/vertex/")),
+        "{vertex:?}"
+    );
+    let other = click("Symmetry Plane");
+    assert!(
+        !other.iter().any(|item| item.contains("/vertex/")),
+        "{other:?}"
+    );
 }

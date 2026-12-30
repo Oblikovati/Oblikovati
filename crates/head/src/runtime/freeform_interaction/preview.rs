@@ -31,7 +31,7 @@ const CHANGES_SHAPE: [&str; 13] = [
 ];
 
 /// This panel belongs to the command line, thus its selections are not in the shell.
-const ALIGN_FORM: &str = "Freeform.AlignForm";
+pub(super) const ALIGN_FORM: &str = "Freeform.AlignForm";
 
 /// Faces nearer than this look the same in the view.
 // tol:display
