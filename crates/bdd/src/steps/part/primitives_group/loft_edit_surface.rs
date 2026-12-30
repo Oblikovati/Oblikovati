@@ -7,10 +7,7 @@ use super::loft_inputs::{
 use crate::{
     steps::{
         expect,
-        part::{
-            panel, preview_view,
-            shared::{assert_widget_disabled, cancel_part_panel, click_part_widget},
-        },
+        part::{panel, preview_view, shared::cancel_part_panel},
     },
     world::BddWorld,
 };
@@ -154,12 +151,13 @@ fn default_mapping_shows_both_point_rows(world: &mut BddWorld) {
 
 #[when("Click to add is selected")]
 fn add_an_incomplete_point_set(world: &mut BddWorld) {
-    click_part_widget(world, "Loft");
+    panel::press(world, "Click to add", "button");
 }
 
 #[then("sets 2 appears with starred map-point rows and OK is disabled")]
 fn new_point_rows_are_incomplete(world: &mut BddWorld) {
-    assert_widget_disabled(world, "OK");
+    expect::text_shown(world, &["Set 2"]);
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("the incomplete edit is cancelled")]
