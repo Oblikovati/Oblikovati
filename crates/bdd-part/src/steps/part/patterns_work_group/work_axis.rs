@@ -1,24 +1,33 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for Work Axis creation (#4305).
+//! Black-box Cucumber steps for Work Axis creation (#4305, #4432).
 
+use super::datum_check::{
+    ORIGIN, X, Z, asks_for, axis_is_correct, axis_is_highlighted, circle, cylinder_face,
+    expect_item, minus, near_corners, own_axes, pick_corners, select_row, straight_edge,
+};
 use crate::{
-    steps::part::{
-        patterns_work_group::ops::{
-            assert_body_count_at_least, create_work_axis, create_work_point, edge_keys, face_keys,
-            planar_faces, select_refs, work_axis_count,
-        },
-        shared::{
-            assert_panel_closed, assert_text_visible, click_part_widget, execute_part_command,
-            open_part_fixture, tap_part_key,
+    steps::{
+        expect,
+        part::{
+            panel,
+            patterns_work_group::ops::{assert_body_count_at_least, edge_keys},
+            shared::{assert_panel_closed, open_part_fixture},
+            solid_pick,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::types::{
-    WORK_AXIS_ANALYTIC_EDGE, WORK_AXIS_LINE_AND_POINT, WORK_AXIS_PLANE_INTERSECTION,
-    WORK_AXIS_POINT_AND_PLANE, WORK_AXIS_REVOLVED_FACE, WORK_AXIS_TWO_POINTS, WORK_POINT_POSITION,
-};
+
+const TITLE: &str = "Work Axis from Geometry";
+const TWO_POINTS: &str = "Work Axis through Two Points";
+/// The radius (cm) of the hole of 3 mm, and of the inside wall of 9 mm.
+const HOLE_RADIUS: f64 = 0.15;
+const WALL_RADIUS: f64 = 0.45;
+
+fn open_panel(world: &mut BddWorld) {
+    panel::open(world, "WorkAxis.FromGeometry", TITLE);
+}
 
 #[given(
     "a writable copy of `fixtures/cad/docking-visible-solid-current.opd` is open with two distinct solid vertices visible"
@@ -58,7 +67,7 @@ fn open_hole_seven_axes(world: &mut BddWorld) {
         world,
         "fixtures/cad/work-axis/hole-seven-axes-unique-candidate.opd",
     );
-    assert!(work_axis_count(world) >= 7, "expected 7 work axes");
+    seven_axes(world);
 }
 
 #[given(
@@ -66,12 +75,18 @@ fn open_hole_seven_axes(world: &mut BddWorld) {
 )]
 fn open_internal_wall_seven_axes(world: &mut BddWorld) {
     open_part_fixture(world, "fixtures/cad/work-axis/internal-wall-seven-axes.opd");
-    assert!(work_axis_count(world) >= 7, "expected 7 work axes");
+    seven_axes(world);
+}
+
+fn seven_axes(world: &BddWorld) {
+    let names: Vec<_> = own_axes(world).into_iter().map(|axis| axis.name).collect();
+    let expected: Vec<_> = (1..=7).map(|number| format!("Work Axis{number}")).collect();
+    assert_eq!(names, expected, "work axes of the file");
 }
 
 #[given("the XY Plane and XZ Plane are available in Origin")]
 fn origin_xy_and_xz_available(world: &mut BddWorld) {
-    select_refs(world, &["origin/plane/xy", "origin/plane/xz"]);
+    expect::browser_rows(world, &["XY Plane", "XZ Plane"], true);
 }
 
 #[given("the XY Plane and a solid vertex are available")]
@@ -97,159 +112,180 @@ fn internal_cylindrical_surface_visible(world: &mut BddWorld) {
 
 #[when("the user chooses Through Two Points and selects both vertices")]
 fn choose_through_two_points_and_select(world: &mut BddWorld) {
-    create_work_point(
-        world,
-        &WORK_POINT_POSITION.0,
-        &[],
-        Some(vec![1.0, 0.0, 0.0]),
-    );
-    let points = world
-        .client()
-        .expect("wire client")
-        .work_points()
-        .list()
-        .expect("workPoints.list")
-        .points
-        .unwrap_or_default();
-    let wp_ref = points.last().expect("created work point").ref_.clone();
-    create_work_axis(
-        world,
-        &WORK_AXIS_TWO_POINTS.0,
-        &["origin/point/center", &wp_ref],
-    );
+    panel::open(world, "WorkAxis.ThroughPoints", TWO_POINTS);
+    let [_, b, c] = near_corners(world);
+    pick_corners(world, "Two Points", &[b, c]);
+    panel::accept(world, TWO_POINTS);
+    expect_item(world, b, minus(c, b));
 }
 
 #[when("the user chooses On Line or Edge and selects the edge")]
 fn choose_on_line_or_edge_and_select(world: &mut BddWorld) {
-    let edges = edge_keys(world, 0);
-    let edge = edges.first().expect("solid edge");
-    create_work_axis(world, &WORK_AXIS_ANALYTIC_EDGE.0, &[edge.as_str()]);
+    let edge = solid_pick::edge_toward(world, 0, [1.0, 0.0, 1.0]);
+    pick_edge(world, &edge);
+    let [place, along] = straight_edge(world, &edge);
+    expect_item(world, place, along);
+}
+
+fn pick_edge(world: &mut BddWorld, edge: &str) {
+    open_panel(world);
+    panel::press(world, "Edge", "button");
+    solid_pick::click_edge(world, 0, edge);
+    panel::field_holds(world, "Edge", "1/1");
+    panel::accept(world, TITLE);
 }
 
 #[when("the user chooses Intersection of Two Planes and selects XY Plane and XZ Plane")]
 fn choose_plane_intersection_and_select(world: &mut BddWorld) {
-    create_work_axis(
-        world,
-        &WORK_AXIS_PLANE_INTERSECTION.0,
-        &["origin/plane/xy", "origin/plane/xz"],
-    );
+    open_panel(world);
+    for (count, plane) in ["XY Plane", "XZ Plane"].into_iter().enumerate() {
+        panel::pick_row(world, "Planes", plane);
+        panel::field_holds(world, "Planes", &format!("{}/2", count + 1));
+    }
+    panel::accept(world, TITLE);
+    expect_item(world, ORIGIN, X);
+}
+
+/// One of the two circular edges of the cylinder.
+fn circular_edge(world: &BddWorld) -> String {
+    let edges = edge_keys(world, 0).into_iter();
+    let mut circles = edges.filter(|key| is_closed(world, key));
+    circles.next().expect("a circular edge")
+}
+
+/// A straight edge has all its places on one line.
+fn is_closed(world: &BddWorld, key: &str) -> bool {
+    let places = solid_pick::edge_places(world, 0, key);
+    let (u, v) = (minus(places[1], places[0]), minus(places[2], places[0]));
+    let off = super::datum_check::cross(u, v);
+    off.iter().any(|value| value.abs() > 1.0e-6) // tol:display
 }
 
 #[when("the user chooses Through Center of Circular or Elliptical Edge and selects the edge")]
 fn choose_circular_edge_and_select(world: &mut BddWorld) {
-    let edges = edge_keys(world, 0);
-    let edge = edges.first().expect("circular edge");
-    create_work_axis(world, &WORK_AXIS_ANALYTIC_EDGE.0, &[edge.as_str()]);
+    let edge = circular_edge(world);
+    pick_edge(world, &edge);
+    let [center, normal] = circle(world, &edge);
+    expect_item(world, center, normal);
 }
 
 #[when("the user chooses Normal to Plane through Point and selects XY Plane and the vertex")]
 fn choose_normal_to_plane_and_select(world: &mut BddWorld) {
-    create_work_axis(
-        world,
-        &WORK_AXIS_POINT_AND_PLANE.0,
-        &["origin/point/center", "origin/plane/xy"],
-    );
+    open_panel(world);
+    panel::pick_row(world, "Planes", "XY Plane");
+    accept_with_corner(world);
+}
+
+/// Select a corner of the block, and accept an axis along Z through it.
+fn accept_with_corner(world: &mut BddWorld) {
+    let [corner, ..] = near_corners(world);
+    pick_corners(world, "Point", &[corner]);
+    panel::accept(world, TITLE);
+    expect_item(world, corner, Z);
 }
 
 #[when("the user chooses Parallel to Line through Point")]
 fn choose_parallel_to_line(world: &mut BddWorld) {
-    execute_part_command(world, "WorkAxis.Line");
+    open_panel(world);
 }
 
 #[when("the user selects Z Axis and the vertex")]
 fn select_z_axis_and_vertex(world: &mut BddWorld) {
-    tap_part_key(world, "Escape");
-    create_work_point(
-        world,
-        &WORK_POINT_POSITION.0,
-        &[],
-        Some(vec![1.0, 0.0, 0.0]),
-    );
-    let points = world
-        .client()
-        .expect("wire client")
-        .work_points()
-        .list()
-        .expect("workPoints.list")
-        .points
-        .unwrap_or_default();
-    let wp_ref = points.last().expect("created work point").ref_.clone();
-    create_work_axis(
-        world,
-        &WORK_AXIS_LINE_AND_POINT.0,
-        &["origin/axis/z", &wp_ref],
-    );
+    panel::pick_row(world, "Axis", "Z Axis");
+    accept_with_corner(world);
+    axis_is_correct(world);
 }
 
 #[when("the user chooses Through Revolved Face or Feature and selects the surface")]
 fn choose_revolved_face_and_select_outer_surface(world: &mut BddWorld) {
-    let flat: Vec<String> = planar_faces(world, 0).into_iter().map(|f| f.key).collect();
-    let curved = face_keys(world, 0)
-        .into_iter()
-        .find(|key| !flat.contains(key))
-        .expect("cylindrical face");
-    create_work_axis(world, &WORK_AXIS_REVOLVED_FACE.0, &[curved.as_str()]);
+    let [center, normal] = circle(world, &circular_edge(world));
+    let [lowest, highest] = solid_pick::body_box(world, 0);
+    // The box across the axis of a cylinder has the size of its diameter.
+    let across = (0..3).find(|i| normal[*i].abs() < 0.5); // tol:pick
+    let across = across.expect("a direction across the axis");
+    choose_through_revolved_face(world);
+    pick_cylinder(world, (highest[across] - lowest[across]) / 2.0);
+    expect_item(world, center, normal);
+    axis_is_correct(world);
+}
+
+/// Click the round face with `radius` (cm), accept, and keep its axis as the expected result.
+fn pick_cylinder(world: &mut BddWorld, radius: f64) {
+    let (face, [place, axis]) = cylinder_face(world, radius);
+    panel::press(world, "Revolved Face", "button");
+    solid_pick::click_face(world, 0, &face);
+    panel::field_holds(world, "Revolved Face", "1/1");
+    panel::accept(world, TITLE);
+    expect_item(world, place, axis);
 }
 
 #[when("the user chooses Axis from the Axis menu")]
 fn choose_general_axis_from_menu(world: &mut BddWorld) {
-    execute_part_command(world, "WorkAxis.Line");
+    open_panel(world);
 }
 
 #[when("the user chooses Through Revolved Face or Feature")]
 fn choose_through_revolved_face(world: &mut BddWorld) {
-    execute_part_command(world, "WorkAxis.Line");
+    open_panel(world);
 }
 
 #[when("the user clicks Hole1 in the browser")]
 fn click_hole1_in_browser(world: &mut BddWorld) {
-    click_part_widget(world, "Hole1");
+    panel::pick_row(world, "Revolved Face", "Hole1");
 }
 
 #[when("the user selects the curved surface inside the hole")]
 fn select_curved_surface_inside_hole(world: &mut BddWorld) {
-    select_refs(world, &["body/0/face/1"]);
+    pick_cylinder(world, HOLE_RADIUS);
 }
 
 #[when("the user selects the curved inside wall")]
 fn select_curved_inside_wall(world: &mut BddWorld) {
-    select_refs(world, &["body/0/face/1"]);
+    pick_cylinder(world, WALL_RADIUS);
 }
 
 #[when("the user selects Work Axis8")]
 fn select_work_axis8(world: &mut BddWorld) {
-    select_refs(world, &["axis/8"]);
+    select_row(world, "Work Axis8");
 }
 
 #[then("a work axis appears in the model browser")]
 #[then("a new work axis appears in the model browser")]
 fn work_axis_appears_in_browser(world: &mut BddWorld) {
-    assert!(work_axis_count(world) >= 1, "expected work axis");
+    expect::browser_rows(world, &["Work Axis1"], true);
+    axis_is_correct(world);
 }
 
 #[then("the MCAD Software returns to Ready and displays an axis")]
 fn returns_to_ready_and_displays_axis(world: &mut BddWorld) {
-    assert_panel_closed(world, "Work Axis");
-    assert!(work_axis_count(world) >= 1, "expected work axis");
+    assert_panel_closed(world, TITLE);
+    expect::status(world, &["Ready"]);
+    axis_is_correct(world);
 }
 
 #[then("the MCAD Software prompts me to define the axis by selecting geometry")]
 fn prompts_to_define_axis(world: &mut BddWorld) {
-    assert_text_visible(world, "axis");
+    asks_for(world, TITLE, "Select two planes, a plane and a point");
 }
 
 #[then("the MCAD Software continues to prompt for a cylindrical or revolved surface")]
 fn continues_prompting_for_revolved_surface(world: &mut BddWorld) {
-    assert_text_visible(world, "axis");
+    expect::panel_open(world, &[TITLE], true);
+    panel::field_holds(world, "Revolved Face", "0/1");
+    seven_axes(world);
 }
 
 #[then("the MCAD Software returns to Ready and Work Axis8 appears in the browser")]
 fn returns_to_ready_and_work_axis8_appears(world: &mut BddWorld) {
-    assert!(work_axis_count(world) >= 8, "expected Work Axis8");
+    expect::status(world, &["Ready"]);
+    expect::browser_rows(world, &["Work Axis8"], true);
+    assert_eq!(own_axes(world).len(), 8, "work axes of the user");
+    axis_is_correct(world);
 }
 
 #[then("an axis through the hole is highlighted")]
 #[then("an axis through the internal wall is highlighted")]
 fn work_axis8_is_highlighted(world: &mut BddWorld) {
-    assert!(work_axis_count(world) >= 8, "expected Work Axis8");
+    let axis = own_axes(world).pop().expect("Work Axis8");
+    axis_is_highlighted(world, &axis);
 }

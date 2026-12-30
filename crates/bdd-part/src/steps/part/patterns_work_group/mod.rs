@@ -8,6 +8,7 @@ mod circular_pattern_2;
 mod content_center_and_factory;
 mod create_ipart;
 mod create_ipart_2;
+mod datum_check;
 mod extract_ifeature;
 pub(in crate::steps::part) mod feature_properties_core;
 mod feature_properties_core_2;
