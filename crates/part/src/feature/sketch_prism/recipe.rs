@@ -38,6 +38,8 @@ pub struct SketchPrismRecipe {
     pub surface: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thin_feature: Option<ThinFeatureSpec>,
+    #[serde(default, skip_serializing_if = "EndFaceUse::is_default")]
+    pub end_faces: EndFaceUse,
 }
 impl SketchPrismDefinition {
     fn recipe_version(&self, has_intersect: bool, has_multibody: bool) -> u32 {
@@ -52,6 +54,7 @@ impl SketchPrismDefinition {
             multibody: has_multibody,
             surface: self.surface,
             thin: self.thin_feature.is_some(),
+            end_faces: !self.end_faces.is_default(),
         })
     }
 
@@ -99,13 +102,17 @@ impl SketchPrismDefinition {
         recipe.flip_side_to_cut = self.flip_side_to_cut;
         recipe.surface = self.surface;
         recipe.thin_feature = self.thin_feature;
+        recipe.end_faces = self.end_faces;
+    }
+
+    fn has_saved_boolean(recipe: &SketchPrismRecipe) -> bool {
+        recipe.cut_target.is_some()
+            || recipe.join_target.is_some()
+            || recipe.intersection_target.is_some()
+            || recipe.auto_boolean_operation.is_some()
     }
 
     fn expected_recipe_version(recipe: &SketchPrismRecipe) -> u32 {
-        let has_boolean = recipe.cut_target.is_some()
-            || recipe.join_target.is_some()
-            || recipe.intersection_target.is_some()
-            || recipe.auto_boolean_operation.is_some();
         let has_multibody =
             !recipe.additional_target_bodies.is_empty() || recipe.auto_boolean_operation.is_some();
         prism_recipe_version(&VersionedInputs {
@@ -114,11 +121,12 @@ impl SketchPrismDefinition {
             two_tapers: recipe.second_taper.is_some(),
             intersects: recipe.intersection_target.is_some(),
             additional_outputs: !recipe.additional_outputs.is_empty(),
-            boolean: has_boolean,
+            boolean: Self::has_saved_boolean(recipe),
             flip_side_to_cut: recipe.flip_side_to_cut,
             multibody: has_multibody,
             surface: recipe.surface,
             thin: recipe.thin_feature.is_some(),
+            end_faces: !recipe.end_faces.is_default(),
         })
     }
 
@@ -159,7 +167,8 @@ impl SketchPrismDefinition {
     fn with_saved_output(self, recipe: &SketchPrismRecipe) -> Result<Self, SketchPrismError> {
         self.with_flip_side_to_cut(recipe.flip_side_to_cut)?
             .with_thin_feature(recipe.thin_feature)?
-            .with_surface_output(recipe.surface)
+            .with_surface_output(recipe.surface)?
+            .with_end_faces(recipe.end_faces)
     }
     fn with_saved_target(self, recipe: &SketchPrismRecipe) -> Result<Self, SketchPrismError> {
         let explicit = extract_explicit_recipe_target(recipe)
@@ -314,11 +323,13 @@ struct VersionedInputs<'a> {
     multibody: bool,
     surface: bool,
     thin: bool,
+    end_faces: bool,
 }
 
 /// The first version of the recipe that can save these inputs.
 fn prism_recipe_version(inputs: &VersionedInputs<'_>) -> u32 {
     [
+        (inputs.end_faces, 11),
         (inputs.surface, 10),
         (inputs.two_tapers, 9),
         (inputs.thin, 8),

@@ -76,6 +76,7 @@ fn box_part(x0: f64, x1: f64, y0: f64, y1: f64, height: f64) -> DocumentEditHist
         holes: Vec::new(),
     };
     let prism = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
         version: 1,
         sketch: DocumentSketchId(1),
         selection,
