@@ -118,6 +118,7 @@ mod sketch_overlay_tests;
 mod sketch_patterns_tests;
 mod sketch_pick_cue_tests;
 mod sketch_polygon_tests;
+mod sketch_relax_drag_tests;
 mod sketch_report_tests;
 mod sketch_rotate_tests;
 pub(super) mod sketch_tool_input_tests;

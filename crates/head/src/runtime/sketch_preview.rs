@@ -137,6 +137,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn strokes_at(&mut self, key: &PreviewKey) -> Option<Arc<dyn SketchOverlaySampler>> {
+        if let Some(held) = self.held_geometry_strokes() {
+            return Some(held);
+        }
         // A view that cannot take a click has no preview; the click tells the reason.
         let cursor = key
             .cursor
@@ -224,7 +227,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-fn render_plane(plane: ViewportPlaneFrame) -> SketchRenderPlane {
+pub(super) fn render_plane(plane: ViewportPlaneFrame) -> SketchRenderPlane {
     SketchRenderPlane {
         origin: plane.origin,
         x_axis: plane.x_axis,

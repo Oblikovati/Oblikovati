@@ -4,13 +4,10 @@
 use super::sketch_drag::{DragCertificateTuple, run_certified_drag};
 use oblikovati_api::{
     Error,
-    types::{
-        SKETCH_MOVE_DIMENSION_IF_NO_EQUATION, SKETCH_MOVE_DIMENSION_NEVER,
-        SKETCH_MOVE_DIMENSION_PROMPT, SKETCH_MOVE_GEOMETRIC_NEVER, SKETCH_MOVE_GEOMETRIC_PROMPT,
-        SketchMoveDimensionPolicy, SketchMoveGeometricPolicy,
-    },
-    wire::{SketchMoveDimensionChange, SketchMoveGeometricChange},
+    types::*,
+    wire::{PlanSketchMoveArgs, SketchMoveDimensionChange, SketchMoveGeometricChange},
 };
+use oblikovati_command_core::SketchApplicationOptions;
 use oblikovati_foundation::Quantity;
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPoint2D};
@@ -22,6 +19,76 @@ pub(super) struct PlannedMoveRelaxation {
     pub(super) geometric_changes: Vec<SketchMoveGeometricChange>,
     pub(super) requires_dim_approval: bool,
     pub(super) requires_geom_approval: bool,
+}
+
+/// What a move may change when the relations of the sketch stop it.
+pub(super) struct MoveRelaxation {
+    dimensions: SketchMoveDimensionPolicy,
+    geometric: SketchMoveGeometricPolicy,
+    /// The relations that Relax Mode can remove. A request can remove each relation.
+    relaxed: Option<SketchRelaxTypes>,
+}
+
+impl MoveRelaxation {
+    /// The caller of the API decides.
+    pub(super) fn of_request(args: &PlanSketchMoveArgs) -> Self {
+        Self {
+            dimensions: args.dimension_policy.clone(),
+            geometric: args.geometric_policy.clone(),
+            relaxed: None,
+        }
+    }
+
+    /// Relax Mode of the document decides. Without it, each relation stays.
+    pub(super) fn of_settings(settings: &SketchSettings) -> Self {
+        let is_on = settings.enable_relax_mode;
+        let dimensions = match settings.keep_dimensions_with_equation_in_relax_mode {
+            _ if !is_on => SKETCH_MOVE_DIMENSION_NEVER,
+            true => SKETCH_MOVE_DIMENSION_IF_NO_EQUATION,
+            false => SKETCH_MOVE_DIMENSION_ALWAYS,
+        };
+        let geometric = [SKETCH_MOVE_GEOMETRIC_NEVER, SKETCH_MOVE_GEOMETRIC_ALWAYS];
+        Self {
+            dimensions,
+            geometric: geometric[usize::from(is_on)].clone(),
+            relaxed: Some(SketchApplicationOptions::relaxed_types(settings)),
+        }
+    }
+
+    fn can_remove(&self, kind: &str) -> bool {
+        self.relaxed.is_none_or(|types| {
+            relax_type_of(kind).is_some_and(|relation| types.0 & relation.0 != 0)
+        })
+    }
+}
+
+/// The choice of Relax Mode for each kind of relation. Offsets and patterns have none, thus they
+/// stay.
+const RELAX_CHOICES: [(GeometricConstraintKind, SketchRelaxTypes); 19] = [
+    (GEO_CONSTRAINT_COINCIDENT, SKETCH_RELAX_COINCIDENT),
+    (GEO_CONSTRAINT_MIDPOINT, SKETCH_RELAX_COINCIDENT),
+    (GEO_CONSTRAINT_POINT_ON_LINE, SKETCH_RELAX_COINCIDENT),
+    (GEO_CONSTRAINT_POINT_ON_CIRCLE, SKETCH_RELAX_COINCIDENT),
+    (GEO_CONSTRAINT_COLLINEAR, SKETCH_RELAX_COLLINEAR),
+    (GEO_CONSTRAINT_CONCENTRIC, SKETCH_RELAX_CONCENTRIC),
+    (GEO_CONSTRAINT_FIX, SKETCH_RELAX_FIX),
+    (GEO_CONSTRAINT_GROUND, SKETCH_RELAX_FIX),
+    (GEO_CONSTRAINT_PARALLEL, SKETCH_RELAX_PARALLEL),
+    (GEO_CONSTRAINT_PERPENDICULAR, SKETCH_RELAX_PERPENDICULAR),
+    (GEO_CONSTRAINT_HORIZONTAL, SKETCH_RELAX_HORIZONTAL),
+    (GEO_CONSTRAINT_HORIZONTAL_ALIGN, SKETCH_RELAX_HORIZONTAL),
+    (GEO_CONSTRAINT_VERTICAL, SKETCH_RELAX_VERTICAL),
+    (GEO_CONSTRAINT_VERTICAL_ALIGN, SKETCH_RELAX_VERTICAL),
+    (GEO_CONSTRAINT_TANGENT, SKETCH_RELAX_TANGENT),
+    (GEO_CONSTRAINT_SMOOTH, SKETCH_RELAX_SMOOTH),
+    (GEO_CONSTRAINT_SYMMETRY, SKETCH_RELAX_SYMMETRIC),
+    (GEO_CONSTRAINT_EQUAL_LENGTH, SKETCH_RELAX_EQUAL),
+    (GEO_CONSTRAINT_EQUAL_RADIUS, SKETCH_RELAX_EQUAL),
+];
+
+fn relax_type_of(kind: &str) -> Option<SketchRelaxTypes> {
+    let mut choices = RELAX_CHOICES.into_iter();
+    choices.find_map(|(known, choice)| (known.0 == kind).then_some(choice))
 }
 
 pub(super) struct DragEvalContext<'a> {
@@ -58,22 +125,21 @@ const REACHED_CM: f64 = 1.0e-6; // tol:metric
 
 pub(super) fn certify_move_with_policies(
     ctx: &DragEvalContext<'_>,
-    dim_policy: &SketchMoveDimensionPolicy,
-    geom_policy: &SketchMoveGeometricPolicy,
+    rules: &MoveRelaxation,
 ) -> Result<PlannedMoveRelaxation, Error> {
     let strict = ctx.run_drag(ctx.doc.parameters(), ctx.geom);
     if (strict.as_ref()).is_ok_and(|cert| ctx.reaches_targets(&cert.0)) {
         return strict.map(unmodified_relaxation);
     }
     let target_ids: Vec<SketchEntityId> = ctx.targets.iter().map(|p| p.id).collect();
-    let relaxed = match try_relax_dimensions(ctx, &target_ids, dim_policy) {
+    let relaxed = match try_relax_dimensions(ctx, &target_ids, &rules.dimensions) {
         Err(cause) if strict.is_err() => return Err(cause),
         relaxed => relaxed.ok().flatten(),
     };
-    if let Some(relaxed) = relaxed.or_else(|| try_relax_geometric(ctx, &target_ids, geom_policy)) {
-        return Ok(relaxed);
-    }
-    strict.map(unmodified_relaxation)
+    let relaxed = relaxed
+        .or_else(|| try_relax_geometric(ctx, &target_ids, rules))
+        .or_else(|| try_relax_both(ctx, &target_ids, rules));
+    relaxed.map_or_else(|| strict.map(unmodified_relaxation), Ok)
 }
 
 fn unmodified_relaxation(cert: DragCertificateTuple) -> PlannedMoveRelaxation {
@@ -269,21 +335,78 @@ type GeomCandidate = (usize, u64, String, Vec<u64>);
 fn try_relax_geometric(
     ctx: &DragEvalContext<'_>,
     target_ids: &[SketchEntityId],
-    geom_policy: &SketchMoveGeometricPolicy,
+    rules: &MoveRelaxation,
 ) -> Option<PlannedMoveRelaxation> {
-    if geom_policy.0 == SKETCH_MOVE_GEOMETRIC_NEVER.0 {
-        return None;
+    let candidates = removable_relations(ctx, target_ids, rules);
+    let approval_required = rules.geometric.0 == SKETCH_MOVE_GEOMETRIC_PROMPT.0;
+    smallest_removal(&candidates, |subset| {
+        try_remove_subset(ctx, subset, approval_required)
+    })
+}
+
+/// A dimension and a relation can stop the same drag. Only Relax Mode changes both, because Move
+/// asks the user about one of them.
+fn try_relax_both(
+    ctx: &DragEvalContext<'_>,
+    target_ids: &[SketchEntityId],
+    rules: &MoveRelaxation,
+) -> Option<PlannedMoveRelaxation> {
+    rules.relaxed?;
+    let candidates = removable_relations(ctx, target_ids, rules);
+    smallest_removal(&candidates, |subset| {
+        let freed = without_relations(ctx.geom, subset)?;
+        let free = DragEvalContext {
+            geom: &freed,
+            ..*ctx
+        };
+        let relaxed = try_relax_dimensions(&free, target_ids, &rules.dimensions);
+        let mut plan = relaxed.ok().flatten()?;
+        plan.geometric_changes = build_geometric_changes(subset, false);
+        Some(plan)
+    })
+}
+
+fn removable_relations(
+    ctx: &DragEvalContext<'_>,
+    target_ids: &[SketchEntityId],
+    rules: &MoveRelaxation,
+) -> Vec<GeomCandidate> {
+    if rules.geometric.0 == SKETCH_MOVE_GEOMETRIC_NEVER.0 {
+        return Vec::new();
     }
-    let candidates = ctx.geom.geometric_constraints_touching(target_ids);
-    let approval_required = geom_policy.0 == SKETCH_MOVE_GEOMETRIC_PROMPT.0;
-    candidates
-        .iter()
-        .find_map(|c| try_remove_subset(ctx, std::slice::from_ref(c), approval_required))
-        .or_else(|| {
-            (candidates.len() > 1)
-                .then(|| try_remove_subset(ctx, &candidates, approval_required))
-                .flatten()
-        })
+    let mut relations = ctx.geom.geometric_constraints_touching(target_ids);
+    relations.retain(|(_, _, kind, _)| rules.can_remove(kind));
+    relations
+}
+
+/// The first single relation that is sufficient. Otherwise all of them, without those that can
+/// stay: a drag must not remove a relation that does not stop it.
+fn smallest_removal(
+    candidates: &[GeomCandidate],
+    attempt: impl Fn(&[GeomCandidate]) -> Option<PlannedMoveRelaxation>,
+) -> Option<PlannedMoveRelaxation> {
+    let mut each = candidates.iter();
+    if let Some(plan) = each.find_map(|one| attempt(std::slice::from_ref(one))) {
+        return Some(plan);
+    }
+    let mut removed = candidates.to_vec();
+    let mut plan = (removed.len() > 1).then(|| attempt(&removed)).flatten()?;
+    for relation in candidates {
+        let mut fewer = removed.clone();
+        fewer.retain(|(_, id, ..)| *id != relation.1);
+        if let Some(smaller) = attempt(&fewer) {
+            (plan, removed) = (smaller, fewer);
+        }
+    }
+    Some(plan)
+}
+
+fn without_relations(geometry: &Sketch2D, subset: &[GeomCandidate]) -> Option<Sketch2D> {
+    let mut freed = geometry.clone();
+    for (_, id, ..) in subset {
+        freed.remove_constraint_raw(*id, false).ok()?;
+    }
+    Some(freed)
 }
 
 fn try_remove_subset(
@@ -291,10 +414,7 @@ fn try_remove_subset(
     subset: &[GeomCandidate],
     approval_required: bool,
 ) -> Option<PlannedMoveRelaxation> {
-    let mut relaxed = ctx.geom.clone();
-    for (_, cid, _, _) in subset {
-        relaxed.remove_constraint_raw(*cid, false).ok()?;
-    }
+    let relaxed = without_relations(ctx.geom, subset)?;
     let cert = ctx.run_drag(ctx.doc.parameters(), &relaxed).ok()?;
     if !ctx.reaches_targets(&cert.0) {
         return None;

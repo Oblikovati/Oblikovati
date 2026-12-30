@@ -3,7 +3,7 @@
 //! Selection of sketch entities in the viewport, and the actions that use it (#4308).
 
 use super::requests::WireRequest;
-use crate::runtime::{DesktopRuntime, sketch_marks::DRAG_START_PIXELS};
+use crate::runtime::{DesktopRuntime, sketch_relax_drag::is_drag};
 use oblikovati_api::{
     types::SketchFormatModes,
     wire::{METHOD_SKETCH_GET_FORMAT_MODES, METHOD_SKETCH_SET_FORMAT_MODES, SketchFormatModesView},
@@ -73,14 +73,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The left button goes up at `position`. When the pointer moved from the entity of the press,
     /// the user did not click it, thus it does not stay selected (#4430).
     pub(in crate::runtime) fn release_sketch_entity(&mut self, position: [i32; 2]) {
+        let is_dropped = self.drop_held_geometry(position);
         let Some(press) = self.frame.sketch_input.entity_press.take() else {
             return;
         };
-        let is_drag = (0..2).any(|axis| (position[axis] - press[axis]).abs() >= DRAG_START_PIXELS);
-        if !is_drag {
+        if !is_drag(press, position) {
             return;
         }
         self.close_sketch_pick_list();
+        if is_dropped {
+            return;
+        }
         self.workspace.clear_selection();
         self.report_sketch_selection();
     }

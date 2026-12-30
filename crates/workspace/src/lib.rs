@@ -107,6 +107,7 @@ mod workspace_sketch_blocks;
 mod workspace_sketch_choice;
 mod workspace_sketch_clipboard;
 mod workspace_sketch_commit;
+mod workspace_sketch_drag;
 mod workspace_sketch_fillet;
 mod workspace_sketch_format;
 mod workspace_sketch_items;

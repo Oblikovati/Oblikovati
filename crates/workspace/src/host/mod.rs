@@ -87,6 +87,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use std::{cell::RefCell, collections::BTreeSet};
 
 pub use sketch_drag::CertifiedMovePreview;
+pub(crate) use sketch_drag::{commit_pointer_drag, plan_pointer_drag};
 
 /// Decode canonical JSON object or null wire arguments.
 ///
