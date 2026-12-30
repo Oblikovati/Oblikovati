@@ -28,6 +28,8 @@ pub struct BddWorld {
     pub part: PartBddState,
     pub assembly: AssemblyBddState,
     pub drawing: DrawingBddState,
+    /// The permission to load this machine with a live application (#4429).
+    pub(crate) machine_slot: Option<crate::machine_slots::MachineSlot>,
 }
 
 impl fmt::Debug for BddWorld {
@@ -55,6 +57,8 @@ impl BddWorld {
     pub fn new() -> Self {
         let checkout_root = crate::snapshot::resolve_verified_root()
             .unwrap_or_else(|e| panic!("pinned MCAD-Scenarios snapshot: {e}"));
+        let machine_slot = crate::machine_slots::acquire_from_env()
+            .unwrap_or_else(|e| panic!("slot of this machine: {e}"));
         Self {
             area: crate::cucumber_runner::current_active_bdd_area(),
             process: None,
@@ -66,6 +70,7 @@ impl BddWorld {
             part: PartBddState::default(),
             assembly: AssemblyBddState::default(),
             drawing: DrawingBddState::default(),
+            machine_slot,
         }
     }
 
