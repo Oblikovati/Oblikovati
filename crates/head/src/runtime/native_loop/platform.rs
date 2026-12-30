@@ -7,6 +7,14 @@ use oblikovati_viewport::{
 };
 
 const DEFAULT_WINDOW_EXTENT: [u32; 2] = [1440, 900];
+const VALIDATION_SWITCH: &str = "OBLIKOVATI_VULKAN_VALIDATION";
+
+/// The Vulkan validation layer used 25 of the 28 ms of processor time of each new picture, and the
+/// window does not read its messages. Thus only the value `1` starts it, also in a debug build
+/// (#4430). The tests of the viewport crate start it and check that it has no message.
+fn asks_for_validation(switch: Option<&std::ffi::OsStr>) -> bool {
+    switch.is_some_and(|value| value == "1")
+}
 
 #[cfg(target_os = "linux")]
 pub(super) type PlatformAccessibility = crate::accessibility::unix::UnixFrameAccessibility;
@@ -29,9 +37,7 @@ pub(super) type NativeViewportParts = (
 #[cfg(target_os = "linux")]
 pub(super) fn open_native_viewport() -> Result<NativeViewportParts, String> {
     let options = ViewportOptions {
-        validation: cfg!(debug_assertions)
-            && std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
-                != Some(std::ffi::OsStr::new("0")),
+        validation: asks_for_validation(std::env::var_os(VALIDATION_SWITCH).as_deref()),
         ..ViewportOptions::default()
     };
     let runtime = ViewportRuntime::new(options)?;
@@ -47,8 +53,7 @@ pub(super) fn open_native_viewport() -> Result<NativeViewportParts, String> {
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 pub(super) fn open_native_viewport() -> Result<NativeViewportParts, String> {
     let options = ViewportOptions {
-        validation: std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
-            == Some(std::ffi::OsStr::new("1")),
+        validation: asks_for_validation(std::env::var_os(VALIDATION_SWITCH).as_deref()),
         ..ViewportOptions::default()
     };
     let runtime = ViewportRuntime::new(options)?;
@@ -162,8 +167,20 @@ pub(super) fn update_accessibility(
     Ok(())
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
+    use super::asks_for_validation;
+    use std::ffi::OsStr;
+
+    #[test]
+    fn only_the_value_1_starts_the_validation_layer() {
+        assert!(asks_for_validation(Some(OsStr::new("1"))));
+        for switch in [None, Some(OsStr::new("0")), Some(OsStr::new(""))] {
+            assert!(!asks_for_validation(switch), "{switch:?}");
+        }
+    }
+
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_window_away_from_the_corner_keeps_its_size() {
         let bounds = super::screen_rect([100, 50, 900, 650]);
