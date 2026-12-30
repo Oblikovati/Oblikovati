@@ -437,7 +437,7 @@ impl SketchToolRecipe {
         self.entities.iter().map(resolve).collect()
     }
 
-    fn entity_id(&self, raw: &str) -> Result<SketchEntityId, DomainError> {
+    pub(super) fn entity_id(&self, raw: &str) -> Result<SketchEntityId, DomainError> {
         raw.trim()
             .parse::<u64>()
             .map(SketchEntityId)

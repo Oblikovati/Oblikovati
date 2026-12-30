@@ -2,6 +2,29 @@
 //! Solver residual compilation for 2D Sketch Equation Curve rigid endpoints.
 use super::residual::{PlanarEquation, PreparedConstraint};
 use super::{DistanceMeasure, Sketch2D, SketchError, SketchRelationId};
+use oblikovati_solve::diagnostics::{ConstraintStatus, ConstraintStructure};
+
+impl Sketch2D {
+    /// A closed curve has no points for the solver, but its place and its rotation are free. The
+    /// count of the free sizes must include them.
+    pub(super) fn with_equation_curve_freedom(
+        &self,
+        structure: ConstraintStructure,
+    ) -> ConstraintStructure {
+        let free = self.equation_curve_extra_dof();
+        let is_done = structure.status == ConstraintStatus::WellConstrained;
+        let status = match is_done && free > 0 {
+            true => ConstraintStatus::UnderConstrained,
+            false => structure.status,
+        };
+        ConstraintStructure {
+            variables: structure.variables + free,
+            degrees_of_freedom: structure.degrees_of_freedom + free,
+            status,
+            ..structure
+        }
+    }
+}
 
 pub(super) fn append_equation_curve_sources(
     sketch: &Sketch2D,

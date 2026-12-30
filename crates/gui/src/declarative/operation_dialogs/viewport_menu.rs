@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The menu of the right mouse button in the viewport. The host owns its commands (#4308, #4422).
 
-use super::marking_flick::MarkingFlick;
+use super::{marking_flick::MarkingFlick, menu_place::MenuPlace};
 use crate::accessible_controls::AccessibleControls;
 use crate::icons::GuiRibbonIcons;
 use crate::{GuiCommandState, GuiShellAction};
-use imgui::{Condition, Ui};
+use imgui::Ui;
 use oblikovati_command_core::MarkingMenuStyle;
 
 const POPUP: &str = "##viewport-menu";
@@ -96,7 +96,7 @@ pub(crate) struct ViewportMenuUi {
     opened: Option<u64>,
     is_shown: bool,
     repeat_wheel_requested: bool,
-    anchor: [f32; 2],
+    place: MenuPlace,
     flick: MarkingFlick,
 }
 
@@ -140,8 +140,8 @@ impl ViewportMenuUi {
         actions: &mut Vec<GuiShellAction>,
     ) {
         let flicked = menu.and_then(|menu| self.flicked_action(state, menu, look));
-        let radial = menu.filter(|menu| shows_directions(state, menu, look));
-        self.place(ui, is_new, radial);
+        let radial = menu.is_some_and(|menu| shows_directions(state, menu, look));
+        self.place.prepare(ui, is_new, radial.then_some(ROW_HEIGHT));
         if is_new && flicked.is_none() {
             ui.open_popup(POPUP);
         }
@@ -149,7 +149,8 @@ impl ViewportMenuUi {
         let menu = menu.filter(|_| flicked.is_none());
         actions.extend(flicked);
         let repeat = &mut self.repeat_wheel_requested;
-        self.is_shown = draw_popup(ui, state, menu, look, repeat, actions);
+        let size = draw_popup(ui, state, menu, look, repeat, actions);
+        self.is_shown = self.place.note_size(size);
     }
 
     /// The command that a drag of the right button starts. The classic menu has no directions.
@@ -163,20 +164,6 @@ impl ViewportMenuUi {
         let starts = shows_directions(state, menu, look) && is_enabled(row, state);
         starts.then(|| row.action.clone())
     }
-
-    /// Keep the cursor of a new menu, and put the center of the sectors there.
-    fn place(&mut self, ui: &Ui, is_new: bool, radial: Option<&GuiViewportMenu>) {
-        if is_new {
-            self.anchor = ui.io().mouse_pos;
-        }
-        if radial.is_none() {
-            return;
-        }
-        let row = ROW_HEIGHT + ui.clone_style().item_spacing[1];
-        let top = self.anchor[1] - 1.5 * row;
-        let at = [self.anchor[0], top.max(0.)];
-        crate::widget_abi::window_position_with_pivot(ui, at, [0.5, 0.], Condition::Appearing);
-    }
 }
 
 /// A menu without rows and sectors would be an empty window.
@@ -188,6 +175,7 @@ fn usable_menu<'a>(
     menu.filter(|menu| shows_sectors(menu, look) || !menu.rows.is_empty())
 }
 
+/// The answer is the size of the menu window; `None` when the menu is closed.
 fn draw_popup(
     ui: &Ui,
     state: &GuiCommandState,
@@ -195,16 +183,17 @@ fn draw_popup(
     look: &ViewportMenuLook<'_>,
     repeat_wheel: &mut bool,
     actions: &mut Vec<GuiShellAction>,
-) -> bool {
-    let Some(_popup) = ui.popup_menu(POPUP) else {
-        return false;
-    };
+) -> Option<[f32; 2]> {
+    let _popup = ui.popup_menu(POPUP)?;
     let Some(menu) = menu else {
         ui.close_current_popup();
-        return false;
+        return None;
     };
+    let body = ui.begin_group();
     draw_popup_body(ui, state, menu, look, repeat_wheel, actions);
-    true
+    body.end();
+    let (rows, border) = (ui.item_rect_size(), ui.clone_style().window_padding);
+    Some([0, 1].map(|axis| rows[axis] + 2. * border[axis]))
 }
 
 fn draw_popup_body(

@@ -208,6 +208,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         browser.sketches = self.read_sketch_rows(&browser.features, issues);
         self.read_block_rows(browser);
         self.read_pattern_rows(browser);
+        self.read_equation_rows(browser);
         let spatial: Option<ListSketches3DResult> = self.query(METHOD_SKETCH3_D_LIST, issues);
         let spatial = spatial.and_then(|r| r.sketches).unwrap_or_default();
         let spatial = browser_rows::spatial_sketches(spatial, &self.spatial_sketches());

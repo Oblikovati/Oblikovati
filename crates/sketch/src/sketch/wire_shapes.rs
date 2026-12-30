@@ -145,18 +145,19 @@ impl Sketch2D {
         alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
     ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
         let input = build_equation_input(spec)?;
-        let eval = evaluate_sketch_equation_curve(&input, parameters);
-        validate_equation_eval(spec, &eval)?;
-        self.register_equation_curve(input, eval, spec.construction, alloc)
+        self.insert_equation_input(input, spec.construction, parameters, alloc)
     }
 
-    fn register_equation_curve(
+    /// Add the curve of `input`, and its two ends when it is open.
+    pub(crate) fn insert_equation_input(
         &mut self,
         input: super::equation_curve::SketchEquationCurveInput,
-        eval: super::equation_curve::SketchEquationCurveEvaluation,
         construction: bool,
+        parameters: &ParameterCollection<u64>,
         mut alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
     ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
+        let eval = evaluate_sketch_equation_curve(&input, parameters);
+        validate_equation_eval(&input, &eval)?;
         let (endpoints, pt_ids) =
             self.equation_endpoints(&eval.samples, eval.closed, &mut alloc)?;
         let id = alloc()?;
@@ -272,7 +273,7 @@ impl Sketch2D {
         Ok((pt_ids, edges))
     }
 
-    fn equation_endpoints(
+    pub(super) fn equation_endpoints(
         &mut self,
         samples: &[[f64; 2]],
         closed: bool,

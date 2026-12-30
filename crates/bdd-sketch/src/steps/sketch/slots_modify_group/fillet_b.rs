@@ -11,24 +11,17 @@ use super::{
         },
         shared_asserts::{active_sketch_entities, entity_points_cm},
     },
-    common, slot_variants,
+    common, fillet_corner, slot_variants,
 };
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
-use crate::steps::sketch::dimensions_group::annotation;
+use crate::steps::sketch::dimensions_group::{annotation, round_tool};
 use crate::steps::sketch::trace;
 use crate::{wait::wait_for, world::BddWorld};
 use cucumber::{given, then, when};
 
 /// Two ends at one place, in centimeters.
 const SAME_PLACE_CM: f64 = 1.0e-4; // tol:test
-
-pub(super) fn set_fillet_radius(world: &mut BddWorld, radius: &str) {
-    common::invoke_tool(world, "Sketch.Fillet");
-    if world.click_widget("Radius").is_ok() {
-        rect_tool::replace_all(world, radius);
-    }
-}
 
 pub(super) fn rect_edge_mid(world: &BddWorld, which: &str) -> [f64; 2] {
     let [a, b] = rect_edge(world, which);
@@ -134,17 +127,19 @@ fn measure_newest_arc(world: &mut BddWorld) {
 
 #[given("the user creates a 2 mm fillet on the separate L corner and exits Fillet in this session")]
 fn given_history_l_corner_2mm(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    fillet_corner::open_with_radius(world, "2");
+    fillet_corner::click_shared(world);
+    rect_tool::leave(world);
 }
 
 #[given("an editable sketch contains the observed T-junction fixture")]
 fn given_t_junction_fixture(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    fillet_corner::t_junction(world);
 }
 
 #[given("the recorded session radius is 2 mm")]
 fn given_recorded_radius_2mm(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    fillet_corner::are_rounded(world, &[2.0]);
 }
 
 #[when("the user invoke Fillet")]
@@ -154,109 +149,68 @@ fn when_invoke_fillet(world: &mut BddWorld) {
 
 #[then("the radius field displays 2 mm")]
 fn then_radius_displays_2mm(world: &mut BddWorld) {
-    expect::text_shown(world, &["2 mm"]);
+    expect::field_value(world, "Radius", "2 mm");
 }
 
 #[when("the user select the horizontal segment and then the upper vertical segment")]
 fn when_select_t_junction_segments(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Fillet");
+    fillet_corner::click_t_legs(world);
 }
 
 #[then("a rounded corner appears immediately and the dialog stays open")]
 fn then_rounded_corner_and_open(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
+    fillet_corner::are_rounded_beside_line(world, &[2.0, 2.0]);
+    then_fillet_dialog_remains_open(world);
+}
+
+fn fillet_is_closed(world: &BddWorld) {
+    expect::panel_open(world, &[fillet_corner::PANEL], false);
 }
 
 #[then("the dialog closes and the rounded result remains")]
 fn then_dialog_closes_rounded_remains(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
-}
-
-/// Round the first corner where two lines meet, with the open Fillet or a new one.
-///
-/// # Example
-/// `fillet_b::fillet_shared_l_corner(world)`
-pub(super) fn fillet_shared_l_corner(world: &mut BddWorld) {
-    pick::look_at_sketch(world);
-    let lines: Vec<([f64; 2], [f64; 2])> = common::active_sketch_entities(world)
-        .into_iter()
-        .filter(|e| e.kind == "line")
-        .filter_map(|e| {
-            let pts = common::entity_points_cm(&e);
-            (pts.len() >= 2).then_some((pts[0], pts[1]))
-        })
-        .collect();
-    let pair = lines.iter().enumerate().find_map(|(i, &(a0, a1))| {
-        lines[i + 1..].iter().find_map(|&(b0, b1)| {
-            let adj = [a0, a1].iter().any(|p| {
-                [b0, b1]
-                    .iter()
-                    .any(|q| (p[0] - q[0]).hypot(p[1] - q[1]) < 1e-2)
-            });
-            adj.then_some((
-                [(a0[0] + a1[0]) * 0.5, (a0[1] + a1[1]) * 0.5],
-                [(b0[0] + b1[0]) * 0.5, (b0[1] + b1[1]) * 0.5],
-            ))
-        })
-    });
-    let already_open = world
-        .client()
-        .expect("wire client")
-        .interaction()
-        .state()
-        .ok()
-        .is_some_and(|s| s.active_command == "Sketch.Fillet");
-    if !already_open {
-        common::invoke_tool(world, "Sketch.Fillet");
-    }
-    let before = common::active_sketch_entities(world)
-        .into_iter()
-        .filter(|e| e.kind == "arc")
-        .count();
-    if let Some((m0, m1)) = pair {
-        pick::click(world, Target::At(m0));
-        pick::click(world, Target::At(m1));
-        let _ = wait_for(CHANGE_TIME, || {
-            let now = common::active_sketch_entities(world)
-                .into_iter()
-                .filter(|e| e.kind == "arc")
-                .count();
-            (now > before).then_some(())
-        });
-    }
+    fillet_is_closed(world);
+    fillet_corner::are_rounded_beside_line(world, &[2.0, 2.0]);
 }
 
 #[given("the user opens Fillet, enters a 2 mm radius and selects the shared L-corner point")]
 fn given_fillet_2mm_isolated_corner(world: &mut BddWorld) {
-    set_fillet_radius(world, "2");
-    fillet_shared_l_corner(world);
+    fillet_corner::open_with_radius(world, "2");
+    fillet_corner::click_shared(world);
 }
 
 #[given("the isolated L corner has been rounded by point selection while Fillet remains open")]
 fn given_isolated_corner_rounded_open(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    fillet_corner::are_rounded(world, &[2.0]);
+    then_fillet_dialog_remains_open(world);
 }
 
 #[then("the square corner returns")]
 fn then_square_corner_returns(world: &mut BddWorld) {
-    trace::is_reverted(world);
+    fillet_corner::is_square_again(world);
 }
 
 #[given(
     "the user creates a 2 mm fillet on the L corner, edits its radius to 1 mm, exits Dimension, and creates a separate rectangle in this session"
 )]
 fn given_fillet_edit_and_rectangle(world: &mut BddWorld) {
-    common::seed_rectangle(world, "20 mm", "10 mm");
+    fillet_corner::open_with_radius(world, "2");
+    fillet_corner::click_shared(world);
+    rect_tool::leave(world);
+    round_tool::change(world, "2", "1");
+    fillet_corner::draw_separate_rectangle(world);
 }
 
 #[given("an L-corner radius has been edited to 1 millimeter")]
 fn given_l_corner_edited_1mm(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    fillet_corner::are_rounded(world, &[1.0]);
 }
 
 #[given("another rectangle has been created in the same sketch")]
 fn given_another_rectangle_created(world: &mut BddWorld) {
-    common::seed_rectangle(world, "20 mm", "10 mm");
+    for side in ["top", "right", "bottom", "left"] {
+        rect_edge(world, side);
+    }
 }
 
 #[then("the command radius field shows 2.000 millimeters")]
@@ -275,12 +229,14 @@ fn given_square_rectangle(world: &mut BddWorld) {
 #[when("the user open Fillet and cancel before selecting geometry")]
 fn when_open_fillet_cancel_before_pick(world: &mut BddWorld) {
     common::invoke_tool(world, "Sketch.Fillet");
+    then_fillet_dialog_remains_open(world);
     common::tap_key_step(world, "Escape");
 }
 
 #[then("the dialog closes and no geometry change is visible")]
 fn then_dialog_closes_no_change(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
+    fillet_is_closed(world);
+    trace::is_unchanged(world);
 }
 
 #[when("the user reopen Fillet and select only the top rectangle edge")]
@@ -293,18 +249,19 @@ fn when_reopen_fillet_select_top(world: &mut BddWorld) {
 
 #[then("the dialog closes and the corner remains square")]
 fn then_dialog_closes_corner_square(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
+    fillet_is_closed(world);
+    trace::is_unchanged(world);
 }
 
 #[given("the user opens Fillet and cancels it without selecting geometry")]
 fn given_open_cancel_fillet(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Fillet");
-    common::tap_key_step(world, "Escape");
+    when_open_fillet_cancel_before_pick(world);
+    fillet_is_closed(world);
 }
 
 #[when("the user reopen Fillet and replace the selected radius with the single key 1")]
 fn when_reopen_fillet_key_1(world: &mut BddWorld) {
-    set_fillet_radius(world, "1");
+    fillet_corner::open_with_radius(world, "1");
 }
 
 #[when("the user select the top then right rectangle edges")]
@@ -314,23 +271,26 @@ fn when_select_top_then_right(world: &mut BddWorld) {
 
 #[then("the corner rounds immediately and Fillet stays open")]
 fn then_corner_rounds_fillet_open(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "arc", 1);
+    fillet_corner::are_rounded(world, &[1.0]);
+    then_fillet_dialog_remains_open(world);
 }
 
 #[then("the rounded result remains")]
 fn then_rounded_result_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "arc", 1);
+    fillet_is_closed(world);
+    fillet_corner::are_rounded(world, &[1.0]);
 }
 
 #[when("the user undo and redo the operation")]
 fn when_undo_and_redo(world: &mut BddWorld) {
     common::undo_step(world);
+    fillet_corner::is_square_again(world);
     common::redo_step(world);
 }
 
 #[then("the square corner is restored and then rounded again")]
 fn then_square_restored_then_rounded(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "arc", 1);
+    fillet_corner::are_rounded(world, &[1.0]);
 }
 
 #[when("the user enlarge and select the arc in Measure")]
@@ -355,7 +315,7 @@ fn then_measure_1mm_length_angle(world: &mut BddWorld) {
     "the user creates a 1 mm fillet on its top-right corner, finishes the sketch, saves the part and re-enters Sketch1 in the same session"
 )]
 fn given_1mm_fillet_save_reenter(world: &mut BddWorld) {
-    set_fillet_radius(world, "1");
+    fillet_corner::open_with_radius(world, "1");
     click_rect_corner_edges(world, "top", "right");
     rect_tool::leave(world);
 }
@@ -382,7 +342,7 @@ fn then_remembered_radius_1mm(world: &mut BddWorld) {
 
 #[when("the user type 2 then 0 into the selected radius field")]
 fn when_type_2_then_0(world: &mut BddWorld) {
-    set_fillet_radius(world, "20");
+    fillet_corner::open_with_radius(world, "20");
 }
 
 #[when("the user select the top then left rectangle edges")]
@@ -434,7 +394,7 @@ fn given_isolated_l_corner(world: &mut BddWorld) {
 
 #[when("the user invoke Fillet with radius 2.000 millimeters")]
 fn when_invoke_fillet_2000(world: &mut BddWorld) {
-    set_fillet_radius(world, "2");
+    fillet_corner::open_with_radius(world, "2");
 }
 
 #[when("the user pause over its shared corner")]
@@ -449,12 +409,12 @@ fn then_no_rounded_preview(world: &mut BddWorld) {
 
 #[when("the user click the shared corner once")]
 fn when_click_shared_corner_once(world: &mut BddWorld) {
-    fillet_shared_l_corner(world);
+    fillet_corner::click_shared(world);
 }
 
 #[then("a rounded corner replaces the square intersection and both legs are trimmed")]
 fn then_rounded_replaces_square(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "arc", 1);
+    fillet_corner::are_rounded(world, &[2.0]);
 }
 
 #[then("the Fillet dialog remains open")]

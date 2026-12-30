@@ -18,8 +18,8 @@ pub type Place = [f64; 2];
 pub const BODY: f64 = 0.8;
 
 /// More parts for the colors: a menu can cover some of them, but not all.
-pub const PARTS: [f64; 15] = [
-    0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.86, 0.92,
+pub const PARTS: [f64; 17] = [
+    0.06, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.86, 0.92,
 ];
 
 pub const FORMAT_TIME: Duration = Duration::from_millis(2000);

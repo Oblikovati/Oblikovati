@@ -5,6 +5,7 @@ use crate::{
     workspace::Workspace,
     workspace_sketch_commit::{PanelValues, tool_of},
 };
+use oblikovati_command_core::PanelValue;
 use oblikovati_parameters::ParameterSheet;
 use oblikovati_sketch::{Sketch2D, SketchToolSlice};
 use oblikovati_storage::DocumentFiles;
@@ -37,6 +38,34 @@ impl<F: DocumentFiles> Workspace<F> {
         self.with_active_tool(|tool, values, (_, parameters)| {
             tool.refused_field(values, parameters)
         })?
+    }
+
+    /// The values with which Equation Curve edits the curve `id` of the open sketch.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.equation_curve_values(4).is_none());
+    /// ```
+    pub fn equation_curve_values(&self, id: u64) -> Option<Vec<(String, PanelValue)>> {
+        SketchToolSlice::equation_curve_values(self.edited_geometry()?, id)
+    }
+
+    /// The texts that the panel of Equation Curve shows in place of the values of its fields; see
+    /// [`SketchToolSlice::equation_panel_texts`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.equation_panel_texts().is_empty());
+    /// ```
+    pub fn equation_panel_texts(&self) -> Vec<(&'static str, String)> {
+        let texts = self.with_active_tool(|tool, values, (sketch, parameters)| {
+            tool.equation_panel_texts(values, sketch, parameters)
+        });
+        texts.unwrap_or_default()
     }
 
     /// `Less` when Polygon has too few sides and `Greater` when it has too many; `None` for a good

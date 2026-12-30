@@ -5,6 +5,7 @@ use crate::{
     sketch::{PlanarConstraint, SketchConstraintId, SketchSpline2D},
     units::UnitsOfMeasure,
 };
+use oblikovati_api::types::SPLINE_FIT_CHORD;
 use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
 
 fn add_fit_spline(sketch: &mut Sketch2D, id: u64, pts: &[(u64, [f64; 2])]) -> SketchEntityId {
