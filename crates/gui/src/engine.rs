@@ -57,7 +57,7 @@ pub use frame_types::{GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindo
 #[derive(Default)]
 pub(crate) struct EnginePanels {
     pub(crate) dock_lifecycle: crate::dockable_lifecycle::DockRegistry,
-    pub(crate) preferences: crate::ui_scale::GuiScalePreferences,
+    pub(crate) preferences: crate::application_options_ui::GuiScalePreferences,
     pub(crate) metadata: crate::application::document_metadata::MetadataEditor,
     pub(crate) home: crate::application::home_recent_documents::HomeWorkspace,
     pub(crate) plane_selection:
@@ -278,6 +278,18 @@ impl GuiFrameEngine {
         self.panels
             .preferences
             .acknowledge_constraint_settings(action, active_document, result);
+    }
+    /// Close the Application Options without the edits that are not applied; false when they are
+    /// not open. The host uses it for Escape, because Dear ImGui does not get that key.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// assert!(!engine.dismiss_application_options());
+    /// ```
+    pub fn dismiss_application_options(&mut self) -> bool {
+        self.panels.preferences.dismiss()
     }
     /// Attach owner-thread clipboard I/O; example: `GuiFrameEngine::with_clipboard(clipboard)?`.
     pub fn with_clipboard(clipboard: crate::GuiClipboard) -> Result<Self, String> {

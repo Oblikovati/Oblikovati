@@ -278,7 +278,7 @@ type OwnerScalars<'a> = (
 );
 type OwnerEditors<'a> = (
     &'a mut crate::parameters::GuiParameterEditor,
-    &'a mut crate::ui_scale::GuiScalePreferences,
+    &'a mut crate::application_options_ui::GuiScalePreferences,
     &'a mut crate::theme_editor::GuiThemeEditor,
     &'a mut crate::application::workspace_layout::WorkspaceLayout,
 );

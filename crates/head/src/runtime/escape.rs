@@ -111,6 +111,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.close_table_editor()
             || self.end_sheet_drag()
             || self.dismiss_active_domain_panel()
+            || self.shell.dismiss_application_options()
             || self.end_sheet_command()
             || self.dismiss_insert_cue()
             || self.stop_triad()
