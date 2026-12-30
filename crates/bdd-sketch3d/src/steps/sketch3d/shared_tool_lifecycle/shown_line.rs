@@ -45,6 +45,16 @@ pub(super) fn is_green(world: &mut BddWorld) {
     expect::selected(world, 1);
 }
 
+/// The line is the selected item, and the view shows it in blue.
+///
+/// # Example
+/// `shown_line::is_blue(world)`
+pub(super) fn is_blue(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    let line = ends(world);
+    body::line_has_selection_color(world, line, true);
+}
+
 /// Nothing is selected, and the line has its usual color.
 ///
 /// # Example

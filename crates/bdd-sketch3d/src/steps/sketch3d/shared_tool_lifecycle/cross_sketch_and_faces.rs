@@ -1,15 +1,26 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box step bindings for cross-sketch point targets and solid face/edge/vertex menus (#4303).
 
-use super::state::{
-    assert_menu_has, edit_3d_sketch, open_fixture, right_click_viewport_offset, sketch3d_count,
+use super::{
+    shown_line,
+    solid_aim::{self, CORNER, FRONT, OBLIQUE},
+    state::{assert_menu_has, edit_3d_sketch, open_fixture, sketch3d_count},
 };
-use crate::{
-    steps::sketch3d::shared_live::{assert_accessible_contains, click_viewport_offset},
-    world::BddWorld,
+use crate::steps::{
+    camera_view::Space,
+    expect,
+    sketch3d::shared_live::{assert_accessible_contains, click_viewport_offset, viewport_offset},
 };
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::json::EmptyObject;
+
+/// The line of 3D Sketch1 in the fixture with 3D Sketch7, in centimeters.
+const LONG_LINE: [Space; 2] = [[-20.0, 0.0, 0.0], [0.0; 3]];
+/// The free end of the isolated line in the planar sketch.
+const PLANAR_END: Space = [-8.0, -2.0, 0.0];
+/// A point of the planar sketch on a work plane that is parallel to the YZ plane.
+const STATION_POINT: Space = [0.0, 2.0, 3.0];
 
 #[given(
     "`features/sketch3d/shared-tool-lifecycle/spatial-sketch7-cross-candidates.opd` is open with 3D Sketch7 active"
@@ -34,10 +45,20 @@ fn given_sketch1_ep_visible(world: &mut BddWorld) {
 
 #[when("the user clicks the target point from 3D Sketch1")]
 #[when("the user clicks the visible endpoint")]
+fn click_far_endpoint(world: &mut BddWorld) {
+    shown_line::note(world, LONG_LINE);
+    solid_aim::look(world, [-10.0, 0.0, 0.0], [0.0, -25.0, 40.0]);
+    solid_aim::click_shown(world, LONG_LINE[0]);
+}
+
 #[when("the user clicks an exposed endpoint of the planar line")]
+fn click_planar_endpoint(world: &mut BddWorld) {
+    solid_aim::click(world, PLANAR_END, [0.0, -5.0, 15.0]);
+}
+
 #[when("the user clicks the target point from Sketch1")]
-fn when_click_cross_sketch_target(world: &mut BddWorld) {
-    click_viewport_offset(world, -40, 0);
+fn click_station_point(world: &mut BddWorld) {
+    solid_aim::click(world, STATION_POINT, [12.0, -4.0, 6.0]);
 }
 
 #[then("the viewport identifies a point from 3D Sketch1")]
@@ -80,10 +101,15 @@ fn given_edit_saved_3d_sketch1(world: &mut BddWorld) {
 }
 
 #[then("the viewport identifies the candidate as \"1. Point (Sketch1)\"")]
-#[then("the planar line is highlighted at the candidate")]
 #[then("the viewport identifies a point from Sketch1")]
 fn then_identifies_planar_point_sketch1(world: &mut BddWorld) {
     assert_accessible_contains(world, "1. Point (Sketch1)");
+    expect::selected(world, 1);
+}
+
+#[then("the planar line is highlighted at the candidate")]
+fn planar_end_is_green(world: &mut BddWorld) {
+    solid_aim::place_is_green(world, PLANAR_END);
 }
 
 #[given(
@@ -100,14 +126,21 @@ fn given_open_docking_solid(world: &mut BddWorld) {
 
 #[when("the user clicks an unoccupied region of the solid face")]
 #[when("the user clicks an unoccupied region of the solid front face")]
-#[when("the user clicks an unoccupied region of the front face")]
 fn when_click_solid_face(world: &mut BddWorld) {
     click_viewport_offset(world, 0, 0);
 }
 
+#[when("the user clicks an unoccupied region of the front face")]
+fn click_front_face(world: &mut BddWorld) {
+    solid_aim::click(world, [1.0, 0.0, 0.7], FRONT);
+}
+
+/// The menu opens at the click that selected the face.
 #[when("right-clicks the selected face")]
 fn when_rclick_selected_face(world: &mut BddWorld) {
-    right_click_viewport_offset(world, 0, 0);
+    let clicked = solid_aim::clicked_pixel(world);
+    let at = clicked.unwrap_or_else(|| viewport_offset(world, 0, 0));
+    world.right_click_at(at).expect("right-click the face");
 }
 
 #[then("the face is tinted teal")]
@@ -134,14 +167,20 @@ fn then_pick_label_1_face(world: &mut BddWorld) {
     assert_accessible_contains(world, "1. Face");
 }
 
+/// The items of 3D Sketch3 are on the top of the box.
+#[then("the solid face is highlighted green beneath the cue")]
+fn top_is_green_below_cue(world: &mut BddWorld) {
+    solid_aim::side_is_green(world, solid_aim::Side::Top);
+}
+
 #[when("the user clicks the solid edge")]
 fn when_click_solid_edge(world: &mut BddWorld) {
-    click_viewport_offset(world, 30, 0);
+    solid_aim::click(world, [2.0, 0.0, 2.0], OBLIQUE);
 }
 
 #[when("the user clicks the solid vertex")]
 fn when_click_solid_vertex(world: &mut BddWorld) {
-    click_viewport_offset(world, 30, -30);
+    solid_aim::click(world, CORNER, OBLIQUE);
 }
 
 #[then(
@@ -184,17 +223,16 @@ fn given_open_rect_solid_candidates(world: &mut BddWorld) {
 
 #[when("the user clicks a solid face near an edge shared with a second visible face")]
 fn when_click_face_near_edge(world: &mut BddWorld) {
-    click_viewport_offset(world, 25, 0);
+    solid_aim::click_top_beside(world, [2.0, 0.0, 2.0], [0.0, 1.0, 0.0]);
 }
 
 #[when("the user clicks a solid face near a visible corner shared by three faces")]
 fn when_click_face_near_corner(world: &mut BddWorld) {
-    click_viewport_offset(world, 25, -25);
+    solid_aim::click_top_beside(world, CORNER, [-1.0, 1.0, 0.0]);
 }
 
 #[when("chooses Select Other from the marking menu")]
 fn when_choose_select_other(world: &mut BddWorld) {
-    world
-        .click_widget("Show candidates")
-        .expect("choose Select Other from marking menu");
+    let chosen = world.click_widget("Select Other...");
+    chosen.expect("choose Select Other from the marking menu");
 }
