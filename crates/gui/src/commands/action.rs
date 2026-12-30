@@ -186,6 +186,8 @@ pub enum GuiShellAction {
     NewPart,
     CreateDocument(crate::GuiDocumentTemplate),
     CreateProjectTemplate(crate::GuiProjectTemplate),
+    /// Load this project file and make it the active project.
+    OpenProject(std::path::PathBuf),
     /// The New window opens and shows the template files of this moment.
     ReadProjectTemplates,
     CaptureWindowPreview,

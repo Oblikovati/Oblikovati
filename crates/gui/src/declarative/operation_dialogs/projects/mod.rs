@@ -2,6 +2,7 @@
 //! The Projects dialog, with the wizard for a new project and its folder browser (#4429).
 
 mod folders;
+mod project_file;
 #[cfg(test)]
 mod tests;
 mod wizard;
@@ -9,9 +10,10 @@ mod wizard;
 use super::modal_frame::ModalFrame;
 use crate::accessible_controls::AccessibleControls;
 use crate::application::file_system::{GuiFolders, NativeFolders};
-use crate::{GuiCommandState, GuiProject};
+use crate::{GuiCommandState, GuiProject, GuiShellAction};
 use imgui::{Key, SelectableFlags, Ui};
-use std::rc::Rc;
+use project_file::ProjectFileWindow;
+use std::{path::PathBuf, rc::Rc};
 use wizard::ProjectWizard;
 
 const PROJECTS_TITLE: &str = "Projects";
@@ -31,6 +33,9 @@ pub(crate) struct ProjectsDialog {
     selected_group: Option<usize>,
     expanded: [bool; 4],
     wizard: Option<ProjectWizard>,
+    file: Option<ProjectFileWindow>,
+    /// The project file that the host must open and make active.
+    chosen: Option<PathBuf>,
 }
 
 impl Default for ProjectsDialog {
@@ -49,6 +54,8 @@ impl ProjectsDialog {
             selected_group: None,
             expanded: [false; 4],
             wizard: None,
+            file: None,
+            chosen: None,
         }
     }
 
@@ -58,22 +65,35 @@ impl ProjectsDialog {
         self.selected_group = None;
         self.expanded = [false; 4];
         self.wizard = None;
+        self.file = None;
     }
 
     pub(crate) fn needs_frame(&self) -> bool {
-        self.requested || self.wizard.as_ref().is_some_and(ProjectWizard::needs_frame)
+        let file_is_new = self.file.as_ref().is_some_and(|it| it.is_new);
+        self.requested
+            || file_is_new
+            || self.wizard.as_ref().is_some_and(ProjectWizard::needs_frame)
     }
 
-    /// Draw the Projects dialog and any child wizard/folder modals.
-    /// Returns `true` on the frame the Projects dialog transitions from open to closed.
-    pub(crate) fn draw(&mut self, ui: &Ui, state: &GuiCommandState) -> bool {
+    /// Draw the Projects dialog and any child wizard/folder modals; a chosen project file goes to
+    /// `actions`. Returns `true` on the frame the Projects dialog transitions from open to closed.
+    pub(crate) fn draw(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> bool {
         let is_new = std::mem::take(&mut self.requested);
-        if is_new {
-            self.open = true;
-        }
+        self.open |= is_new;
         if !self.open {
             return false;
         }
+        let closed = self.draw_window(ui, state, is_new);
+        actions.extend(self.chosen.take().map(GuiShellAction::OpenProject));
+        closed
+    }
+
+    fn draw_window(&mut self, ui: &Ui, state: &GuiCommandState, is_new: bool) -> bool {
         let frame = ModalFrame {
             title: PROJECTS_TITLE,
             size: [720., 460.],
@@ -94,6 +114,20 @@ impl ProjectsDialog {
         ui.separator();
         self.draw_footer_buttons(ui, state);
         self.draw_wizard_modal(ui);
+        self.draw_file_window(ui);
+    }
+
+    /// No window is in front of the dialog, thus the keys are for it.
+    fn has_keys(&self) -> bool {
+        self.wizard.is_none() && self.file.is_none()
+    }
+
+    fn draw_file_window(&mut self, ui: &Ui) {
+        let answer = self.file.as_mut().and_then(|window| window.draw(ui));
+        if let Some(file) = answer {
+            self.file = None;
+            self.chosen = file;
+        }
     }
 
     fn draw_project_list(&mut self, ui: &Ui, state: &GuiCommandState) {
@@ -143,7 +177,7 @@ impl ProjectsDialog {
     }
 
     fn handle_tree_keys(&mut self, ui: &Ui) {
-        let Some(idx) = self.selected_group.filter(|_| self.wizard.is_none()) else {
+        let Some(idx) = self.selected_group.filter(|_| self.has_keys()) else {
             return;
         };
         if ui.is_key_pressed_no_repeat(Key::RightArrow) {
@@ -161,7 +195,7 @@ impl ProjectsDialog {
         }
         record_item(ui, crate::GuiAccessibleRole::TreeItem, group);
         if self.expanded[idx] {
-            draw_group_children(ui, idx, project);
+            draw_group_children(ui, group, project);
         }
     }
 
@@ -171,14 +205,27 @@ impl ProjectsDialog {
             self.wizard = Some(ProjectWizard::new(folder));
         }
         ui.same_line();
-        // The host has no call that opens, saves or activates a project.
-        for name in ["Browse", "Save", "Apply"] {
-            let _ = record_btn(ui, name, false);
-            ui.same_line();
+        if record_btn(ui, "Browse", true) {
+            let folder = new_project_folder(state, self.folders.as_ref());
+            self.file = Some(ProjectFileWindow::new(folder));
         }
-        let esc = self.wizard.is_none() && ui.is_key_pressed_no_repeat(Key::Escape);
+        ui.same_line();
+        self.draw_apply(ui, state);
+        ui.same_line();
+        let esc = self.has_keys() && ui.is_key_pressed_no_repeat(Key::Escape);
         if record_btn(ui, "Done", true) || esc {
             self.open = false;
+        }
+    }
+
+    fn draw_apply(&mut self, ui: &Ui, state: &GuiCommandState) {
+        // The host has no call that writes a project file.
+        let _ = record_btn(ui, "Save", false);
+        ui.same_line();
+        let inactive = state.projects.get(self.selected_index);
+        let inactive = inactive.filter(|project| !project.active);
+        if record_btn(ui, "Apply", inactive.is_some()) {
+            self.chosen = inactive.map(|project| PathBuf::from(&project.location));
         }
     }
 
@@ -219,33 +266,16 @@ fn draw_project_columns(ui: &Ui) {
     ui.separator();
 }
 
-fn draw_group_children(ui: &Ui, idx: usize, project: Option<&GuiProject>) {
+fn draw_group_children(ui: &Ui, label: &str, project: Option<&GuiProject>) {
+    let mut groups = project.iter().flat_map(|project| &project.groups);
+    let rows = groups.find(|group| group.label == label);
+    let rows = rows.map_or(&[][..], |group| &group.rows);
     ui.indent_by(18.);
-    match idx {
-        0 => draw_folder_options(ui, project),
-        1 => draw_project_options(ui),
-        2 => ui.plain_text("Project Appearance Library"),
-        3 => ui.plain_text("Project Material Library"),
-        _ => {}
+    if rows.is_empty() {
+        ui.plain_text("(empty)");
     }
+    rows.iter().for_each(|row| ui.plain_text(row));
     ui.unindent_by(18.);
-}
-
-fn draw_folder_options(ui: &Ui, project: Option<&GuiProject>) {
-    let tpl = non_empty(project.map(|p| p.settings.templates.as_str()));
-    let dd = non_empty(project.map(|p| p.settings.design_data.as_str()));
-    ui.plain_text(format!("Templates = {tpl}"));
-    ui.plain_text(format!("Design Data = {dd}"));
-    ui.plain_text("Presets = Default");
-}
-
-fn draw_project_options(ui: &Ui) {
-    ui.plain_text("Old Versions To Keep On Save = 1");
-    ui.plain_text("Use Unique File Names = Yes");
-}
-
-fn non_empty(val: Option<&str>) -> &str {
-    val.filter(|s| !s.is_empty()).unwrap_or("Default")
 }
 
 fn keep_open_selectable(ui: &Ui, label: &str, selected: bool) -> bool {

@@ -65,6 +65,7 @@ pub(super) const RULES: &str = "\
 ############## NewPart
 ##.####.###.## CreateDocument
 ##.####.###.## CreateProjectTemplate
+##.####.###.## OpenProject
 .............. ReadProjectTemplates
 ############## InspectFile
 ############## KeepDocumentPicture

@@ -113,3 +113,54 @@ fn the_built_in_templates_have_a_size_and_a_material_without_a_project() {
     assert_eq!(commands.template_size_issue, None);
     assert_eq!(commands.template_materials.len(), 4);
 }
+
+#[test]
+fn apply_makes_the_other_project_active_and_browse_adds_one() {
+    let _guard = lock_gui_runtime();
+    let (folder, mut rt) = project_with_a_template();
+    let empty = folder.path().join("empty.opj");
+    rt.handle_shell_action(&GuiShellAction::OpenProject(empty));
+    let active = |rt: &DesktopRuntime<NativeDocumentFiles>| {
+        let projects = rt.build_frame_commands().projects.into_iter();
+        let marks = projects.map(|project| (project.name, project.active));
+        marks.collect::<Vec<_>>()
+    };
+    assert_eq!(
+        active(&rt),
+        [("Shop".into(), false), ("Empty".into(), true)]
+    );
+    assert!(rt.build_frame_commands().project_templates.is_empty());
+    let third = folder.path().join("third.opj");
+    std::fs::write(&third, "schemaVersion: 1\nname: Third\n").unwrap();
+    rt.handle_shell_action(&GuiShellAction::OpenProject(third));
+    assert_eq!(active(&rt)[2], ("Third".into(), true));
+    let missing = folder.path().join("missing.opj");
+    let refused = rt.run_action(&GuiShellAction::OpenProject(missing));
+    assert!(refused.unwrap_err().contains("missing.opj"));
+    assert_eq!(rt.workspace.project().name(), "Third");
+}
+
+#[test]
+fn the_tree_of_a_project_shows_its_folders_and_the_save_options() {
+    let _guard = lock_gui_runtime();
+    let (_folder, mut rt) = project_with_a_template();
+    let mut saved = rt.workspace.saved_options().unwrap();
+    saved["save"]["oldVersionsToKeep"] = json!(4);
+    rt.workspace.restore_options(saved).unwrap();
+    rt.read_template_catalog();
+    let project = rt.build_frame_commands().projects.remove(0);
+    let rows = |label: &str| {
+        let group = project.groups.iter().find(|group| group.label == label);
+        group
+            .unwrap_or_else(|| panic!("no group {label:?}"))
+            .rows
+            .clone()
+    };
+    assert!(rows("Folder Options")[0].ends_with("templates"));
+    assert_eq!(rows("Folder Options")[1], "Design Data = Default");
+    assert_eq!(rows("Options")[0], "Old Versions To Keep On Save = 4");
+    assert!(
+        rows("Appearance Libraries").is_empty(),
+        "the project has no design data"
+    );
+}

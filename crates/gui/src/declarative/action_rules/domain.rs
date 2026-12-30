@@ -127,6 +127,7 @@ fn is_document_meta_action(action: &Action) -> bool {
             | Action::NewPart
             | Action::CreateDocument(_)
             | Action::CreateProjectTemplate(_)
+            | Action::OpenProject(_)
             | Action::ReadProjectTemplates
             | Action::Recent(_)
     )

@@ -59,6 +59,7 @@ struct ProjectsUser {
     context: crate::test_context::TestContext,
     dialog: ProjectsDialog,
     state: GuiCommandState,
+    actions: Vec<GuiShellAction>,
 }
 
 impl ProjectsUser {
@@ -78,6 +79,7 @@ impl ProjectsUser {
             context,
             dialog,
             state,
+            actions: Vec::new(),
         }
     }
 
@@ -86,7 +88,8 @@ impl ProjectsUser {
             crate::input::apply_input(self.context.io_mut(), event, [1.; 2]);
         }
         let guard = crate::accessibility::begin_frame_capture();
-        self.dialog.draw(self.context.frame(), &self.state);
+        self.dialog
+            .draw(self.context.frame(), &self.state, &mut self.actions);
         self.context.render();
         crate::accessibility::finish_frame_capture(guard, [1.; 2])
     }
@@ -137,7 +140,7 @@ fn the_active_project_has_a_banner_and_a_mark() {
 #[test]
 fn a_button_that_the_host_cannot_serve_is_not_available() {
     let mut user = ProjectsUser::new(vec![project("Fixture", true)]);
-    for name in ["Browse", "Save", "Apply"] {
+    for name in ["Save", "Apply"] {
         assert!(!user.widget(Role::Button, name).enabled, "{name}");
     }
     user.click(Role::Button, "New");
@@ -187,4 +190,43 @@ fn a_folder_that_cannot_be_read_gives_its_cause_and_is_not_accepted() {
     user.click(Role::TreeItem, "Locked");
     assert!(user.shows("folder \"/locked\": expected a readable folder"));
     assert!(!user.widget(Role::Button, "OK").enabled);
+}
+
+#[test]
+fn apply_asks_for_the_selected_project_that_is_not_active() {
+    let mut user = ProjectsUser::new(vec![project("Fixture", true), project("Other", false)]);
+    user.click(Role::ListItem, "Other");
+    assert!(user.actions.is_empty(), "a selection activates nothing");
+    user.click(Role::Button, "Apply");
+    let file = PathBuf::from("/work/Other/Other.opj");
+    assert_eq!(user.actions, [GuiShellAction::OpenProject(file)]);
+}
+
+#[test]
+fn browse_opens_a_file_window_that_can_be_canceled() {
+    let mut user = ProjectsUser::new(vec![project("Fixture", true)]);
+    user.click(Role::Button, "Browse");
+    assert!(user.shows("Open Project"));
+    let escape = |pressed| GuiInputEvent::Key {
+        key: crate::GuiKey::Escape,
+        pressed,
+    };
+    user.click(Role::Button, "Cancel");
+    assert!(!user.shows("Open Project") && user.shows(PROJECTS_TITLE));
+    user.frame(&[escape(true)]);
+    user.frame(&[escape(false)]);
+    assert!(!user.shows(PROJECTS_TITLE) && user.actions.is_empty());
+}
+
+#[test]
+fn a_group_shows_the_rows_that_the_host_gives() {
+    let mut fixture = project("Fixture", true);
+    fixture.groups = vec![crate::GuiProjectGroup {
+        label: "Options".into(),
+        rows: vec!["Old Versions To Keep On Save = 4".into()],
+    }];
+    let mut user = ProjectsUser::new(vec![fixture]);
+    user.dialog.expanded = [false, true, true, false];
+    assert!(user.shows("Old Versions To Keep On Save = 4"));
+    assert!(user.shows("(empty)"), "a group without rows says so");
 }

@@ -170,6 +170,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.frame.sheet_tool.point_at(*at);
                 Ok(())
             }
+            GuiShellAction::OpenProject(file) => self.open_project(file),
             _ => self.run_file_action(action),
         }
     }

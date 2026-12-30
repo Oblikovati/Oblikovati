@@ -17,7 +17,8 @@ pub(super) fn offers(action: &Action, state: &GuiCommandState) -> Option<bool> {
         Action::OpenDocument(_)
         | Action::OpenDeferredDrawing(_)
         | Action::CreateDocument(_)
-        | Action::CreateProjectTemplate(_) => idle,
+        | Action::CreateProjectTemplate(_)
+        | Action::OpenProject(_) => idle,
         Action::OpenIProperties => state.document.is_some(),
         Action::Save => !state.active_express(),
         _ => return of_document(action, state),
