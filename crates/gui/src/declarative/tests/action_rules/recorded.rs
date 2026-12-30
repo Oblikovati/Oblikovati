@@ -175,6 +175,7 @@ pub(super) const RULES: &str = "\
 ......#.##.... SetConstraintFilters
 ......#.##.... CloseConstraintFilters
 ......#.##.... CurvatureSettings
+......#.##.... SplineTension
 ############## DismissConstraintDialog
 ############## MakeRefusedDimensionDriven
 ......#.#..... Dimension

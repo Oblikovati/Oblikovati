@@ -469,6 +469,9 @@ fn the_curvature_sliders_show_a_preview_and_the_applied_look_has_no_apply() {
     assert!(!changes.contains(&GuiCurvatureChange::Apply(applied)));
 }
 
+#[path = "spline_tension_tests.rs"]
+mod spline_tension_tests;
+
 #[path = "sketch_move_tests.rs"]
 mod sketch_move_tests;
 

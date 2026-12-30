@@ -31,6 +31,7 @@ pub mod section_view;
 pub mod sheet_notice;
 pub mod simplify_window;
 pub mod sketch_move;
+pub(super) mod spline_tension;
 pub mod style_editor;
 mod suppression_notice;
 pub mod table_editor;
@@ -57,6 +58,7 @@ pub(crate) struct OperationDialogs {
     constraint: constraint_dialog::ConstraintDialogUi,
     visibility: constraint_visibility::ConstraintVisibilityUi,
     curvature: curvature_settings::CurvatureSettingsUi,
+    tension: spline_tension::SplineTensionUi,
     drawing_prompt: drawing_prompt::DrawingPromptUi,
     format_text: format_text::FormatTextUi,
     sketch_move: sketch_move::SketchMoveUi,
@@ -181,13 +183,23 @@ impl OperationDialogs {
         self.section_view.draw(ui, state, actions);
         self.constraint.draw(ui, state, actions);
         self.visibility.draw(ui, state, actions);
-        self.curvature.draw(ui, state, actions);
+        self.draw_spline_dialogs(ui, state, actions);
         self.drawing_prompt.draw(ui, state, actions);
         self.format_text.draw(ui, state, actions);
         self.apply_precise_toggle(self.sketch_move.draw(ui, state, actions));
         self.viewport_menu.draw(ui, state, look, actions);
         self.inference_scope.draw(ui, state, actions);
         self.precise_input.draw(ui, request, look.icons, actions);
+    }
+
+    fn draw_spline_dialogs(
+        &mut self,
+        ui: &imgui::Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        self.curvature.draw(ui, state, actions);
+        self.tension.draw(ui, state, actions);
     }
 
     fn apply_precise_toggle(&self, toggled: Option<bool>) {

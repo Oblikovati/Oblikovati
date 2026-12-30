@@ -44,6 +44,7 @@ pub(in crate::runtime) mod spatial_marks;
 pub(in crate::runtime) mod spatial_pick_cue;
 pub(in crate::runtime) mod spatial_relations;
 mod spatial_sketches;
+mod spline_tension;
 mod themes;
 mod view_commands;
 pub(super) use view_commands::CenterOfGravity;
@@ -139,6 +140,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.selection_action(action)
             .or_else(|| self.sketch_selection_action(action))
             .or_else(|| self.curvature_settings_action(action))
+            .or_else(|| self.spline_tension_action(action))
             .or_else(|| self.relation_mark_action(action))
             .or_else(|| self.property_action(action))
             .or_else(|| self.pick_filter_action(action))

@@ -105,6 +105,10 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "modal:TITLE",
     ),
     (
+        "declarative/operation_dialogs/spline_tension.rs",
+        "modal:TITLE",
+    ),
+    (
         "declarative/operation_dialogs/simplify_window/mod.rs",
         "modal:Simplify",
     ),

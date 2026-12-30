@@ -88,6 +88,8 @@ pub enum GuiShellAction {
     CloseConstraintFilters,
     /// Open the Curvature Settings window, or use one of its controls.
     CurvatureSettings(crate::GuiCurvatureChange),
+    /// Use a control of the Spline Tension window.
+    SplineTension(crate::GuiTensionChange),
     EditDimensionValue(crate::GuiDimensionValue),
     SetTheme(String),
     EditThemeColor {

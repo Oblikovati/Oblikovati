@@ -38,6 +38,8 @@ struct PreviewKey {
     marked: Vec<u64>,
     /// The number of loops in Region Properties; the list only becomes longer.
     regions: usize,
+    /// The tension in the open Spline Tension window.
+    tension: Option<u8>,
 }
 
 /// The strokes to show, and whether the window has them already.
@@ -125,6 +127,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.follow_precise_window();
         self.end_triad_pick_with_tool();
         self.end_region_selection_with_tool();
+        self.end_tension_without_spline();
         self.show_block_geometry();
         self.tell_open_notes();
         self.note_circle_tool();
@@ -146,6 +149,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             spline_parts: self.workspace.selected_spline_parts(),
             marked: self.entities_of_marks(),
             regions: self.frame.sketch_input.regions.count(),
+            tension: self.frame.spline_tension,
         })
     }
 
@@ -173,6 +177,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(held) = self.held_geometry_strokes() {
             return Some(held);
         }
+        let plane = render_plane(self.edited_sketch_plane().ok()?);
+        if let Some(tight) = self.tension_strokes(plane) {
+            return Some(tight);
+        }
         // A view that cannot take a click has no preview; the click tells the reason.
         let cursor = match key.typed {
             Some(place) => Some((place, 0.0)),
@@ -180,7 +188,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .cursor
                 .and_then(|cursor| self.sketch_position(cursor).ok()),
         };
-        let plane = render_plane(self.edited_sketch_plane().ok()?);
         let strokes = self
             .workspace
             .preview_sketch_click(cursor, plane, &key.marked)?;

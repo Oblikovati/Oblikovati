@@ -74,10 +74,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch.SplineHandleCurvature" => self.set_spline_handle_mode("Curvature"),
             "Sketch.SplineHandleFlat" => self.set_spline_handle_mode("Flat"),
             "Sketch.SplineResetHandle" => self.reset_selected_spline_handle().map(|()| true),
-            "Sketch.SplineTension" => {
-                self.status_message = "Spline Tension".into();
-                Ok(true)
-            }
+            "Sketch.SplineTension" => self.open_spline_tension().map(|()| true),
             _ => Ok(false),
         }
     }

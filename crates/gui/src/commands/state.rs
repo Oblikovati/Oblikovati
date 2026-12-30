@@ -190,6 +190,8 @@ pub struct GuiCommandState {
     pub constraint_filters: Option<crate::GuiConstraintFilters>,
     /// The applied look of the curvature combs, while the Curvature Settings window is open.
     pub curvature_settings: Option<oblikovati_command_core::CurvatureCombLook>,
+    /// The accepted tension of the selected spline, while the Spline Tension window is open.
+    pub spline_tension: Option<u8>,
     /// The menu of the right mouse button in the viewport.
     pub viewport_menu: Option<crate::GuiViewportMenu>,
     pub sketch_move: Option<crate::GuiSketchMoveStatus>,

@@ -63,6 +63,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) created_marks: shell_actions::created_marks::CreatedMarks,
     /// The applied look of the combs, while the Curvature Settings window is open.
     pub(super) curvature_settings: Option<oblikovati_command_core::CurvatureCombLook>,
+    /// The tension in the open Spline Tension window.
+    pub(super) spline_tension: Option<u8>,
     pub(super) spatial_pick: Option<shell_actions::spatial_pick_cue::SpatialPick>,
     pub(super) prompt_prefs_path: Option<std::path::PathBuf>,
     /// The window has a renderer that can draw a picture of the model.
