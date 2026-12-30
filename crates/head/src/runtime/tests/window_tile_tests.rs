@@ -6,7 +6,7 @@ use oblikovati_api::wire::{
     METHOD_CLIENT_GRAPHICS_SET, METHOD_DOCUMENTS_ACTIVATE, METHOD_WORK_PLANES_CREATE,
 };
 use oblikovati_gui::{GuiShellAction, GuiWindowArrangement, GuiWindowTile};
-use oblikovati_viewport::{ViewportOptions, ViewportRuntime};
+use oblikovati_viewport::ViewportRuntime;
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
@@ -72,7 +72,7 @@ fn a_model_behind_the_front_window_is_complete_in_its_tile() {
 }
 
 fn picture_of(rt: &mut Runtime, tile: &GuiWindowTile) -> oblikovati_gui::GuiAtlas {
-    let renderer = ViewportRuntime::new(ViewportOptions::default()).unwrap();
+    let renderer = ViewportRuntime::new(super::model_pictures_tests::viewport_options()).unwrap();
     let state = rt.picture_state(tile).unwrap();
     rt.render_window(&renderer, tile.window, &state).unwrap()
 }
