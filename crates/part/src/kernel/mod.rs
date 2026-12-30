@@ -51,8 +51,9 @@ pub use analytic_body::AnalyticBodyProperties;
 pub use body_queries::{
     BodyEdgeEvaluateOutput, FaceCurvatureSample, FaceDifferentialOutput, FaceSecondDerivativeSample,
 };
+pub use boundary_patch::chain_sketch_boundary_loop;
 #[cfg(test)]
-pub use boundary_patch::{chain_sketch_boundary_loop, is_interior_diagonal_curve};
+pub use boundary_patch::is_interior_diagonal_curve;
 pub use evaluation_failure::{
     EvaluationEntity, EvaluationFailure, EvaluationFailureKind, EvaluationPhase,
 };

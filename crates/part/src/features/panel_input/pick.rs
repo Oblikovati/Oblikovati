@@ -78,7 +78,7 @@ impl PanelInput<'_> {
         item.ok_or_else(|| self.refuse(id, "one selected item"))
     }
 
-    pub(super) fn required_picks(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
+    pub(crate) fn required_picks(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
         let items = self.picks(id)?;
         match items.is_empty() {
             true => Err(self.refuse(id, "at least one selected item")),
