@@ -23,6 +23,8 @@ pub(crate) struct ScopedOptions {
     pub(crate) fix: bool,
     pub(crate) test_mode: TestMode,
     pub(crate) filter: Option<String>,
+    /// The one integration test program to build. Without it, a change in the step crate links each of them.
+    pub(crate) test_program: Option<String>,
     /// Open the windows of display tests on the desktop of the user.
     pub(crate) desktop: bool,
     pub(crate) software_vulkan: bool,
@@ -46,6 +48,7 @@ struct ParseState {
     fix: bool,
     test_mode: Option<TestMode>,
     filter: Option<String>,
+    test_program: Option<String>,
     desktop: bool,
     software_vulkan: bool,
 }
@@ -53,14 +56,25 @@ struct ParseState {
 impl ParseState {
     fn finish(self, command: &str) -> BuildResult<ScopedOptions> {
         let target = self.resolve_target(command)?;
+        self.refuse_mode_with_program()?;
         Ok(ScopedOptions {
             target,
             fix: self.fix,
             test_mode: self.test_mode.unwrap_or(TestMode::All),
             filter: self.filter,
+            test_program: self.test_program,
             desktop: self.desktop,
             software_vulkan: self.software_vulkan,
         })
+    }
+
+    fn refuse_mode_with_program(&self) -> BuildResult<()> {
+        match (&self.test_program, self.test_mode) {
+            (Some(program), Some(mode)) => Err(format!(
+                "test --test {program:?}: expected no {mode:?} mode flag with it"
+            )),
+            _ => Ok(()),
+        }
     }
 
     fn resolve_target(&self, command: &str) -> BuildResult<ScopeTarget> {
@@ -114,17 +128,23 @@ fn consume_test_arg(
     idx: usize,
     state: &mut ParseState,
 ) -> BuildResult<usize> {
-    if cmd == "test" && matches!(args[idx], "--unit" | "--integration" | "--doc") {
-        set_test_mode(args[idx], state)?;
-        return Ok(idx + 1);
+    match args[idx] {
+        flag @ ("--unit" | "--integration" | "--doc") if cmd == "test" => {
+            set_test_mode(flag, state)?;
+            Ok(idx + 1)
+        }
+        "--filter" if cmd == "test" => {
+            consume_value(args, idx, "--filter", |v| state.filter = Some(v.into()))
+        }
+        "--test" if cmd == "test" => {
+            consume_value(args, idx, "--test", |v| state.test_program = Some(v.into()))
+        }
+        _ => Err(unexpected_flag(cmd, args[idx])),
     }
-    if cmd == "test" && args[idx] == "--filter" {
-        return consume_value(args, idx, "--filter", |v| state.filter = Some(v.into()));
-    }
-    Err(format!(
-        "{cmd} {:?}: unexpected flag; expected -p <crate> or --affected",
-        args[idx]
-    ))
+}
+
+fn unexpected_flag(cmd: &str, flag: &str) -> String {
+    format!("{cmd} {flag:?}: unexpected flag; expected -p <crate> or --affected")
 }
 
 fn consume_value(
