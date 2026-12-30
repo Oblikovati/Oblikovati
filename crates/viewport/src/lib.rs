@@ -28,7 +28,7 @@ mod live_clipping;
 mod plane_frame;
 pub use plane_frame::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportPlaneFrame};
 mod presentation;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod press_clock;
 mod scene_placement;
 pub use live_clipping::clip_scene_with_planes;
@@ -80,8 +80,8 @@ pub use web_clipboard::WebClipboard;
 mod macos_input;
 pub use macos_input::{
     MACOS_FLAG_COMMAND, MACOS_FLAG_CONTROL, MACOS_FLAG_OPTION, MACOS_FLAG_SHIFT, ScrollAccumulator,
-    appkit_point_to_physical, is_supported_open_document, macos_keycode_to_physical,
-    macos_modifier_flags, macos_text_chars, physical_to_logical_size,
+    appkit_point_to_physical, is_supported_open_document, macos_event_milliseconds,
+    macos_keycode_to_physical, macos_modifier_flags, macos_text_chars, physical_to_logical_size,
 };
 #[cfg(target_os = "linux")]
 mod linux;

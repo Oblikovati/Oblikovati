@@ -96,12 +96,16 @@ macro_rules! impl_parameter_modal_methods {
                 }
             }
 
-            fn close(&mut self) {
+            pub(super) fn close(&mut self) {
                 self.target = None;
                 self.dock_state.set_open(false);
                 self.request.retire();
                 let $s_clr = self;
                 $clear_extra;
+            }
+
+            pub(super) fn is_shown(&self) -> bool {
+                self.target.is_some()
             }
 
             pub(super) fn acknowledge(

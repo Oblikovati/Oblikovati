@@ -4,6 +4,7 @@ use super::call_wire;
 use super::model_selection_tests::{Runtime, runtime_over_box};
 use oblikovati_api::types::{WORK_PLANE_OFFSET, WORK_REF_XY_PLANE};
 use oblikovati_api::wire::METHOD_WORK_PLANES_CREATE;
+use oblikovati_foundation::{ApplicationPrompt, PromptFrequency};
 use serde_json::json;
 
 fn update(rt: &mut Runtime) {
@@ -39,4 +40,18 @@ fn a_change_of_the_part_makes_the_center_out_of_date() {
     let plane = json!({"kind": WORK_PLANE_OFFSET.0, "refs": [WORK_REF_XY_PLANE], "offset": "9 mm"});
     call_wire(&mut rt, METHOD_WORK_PLANES_CREATE, plane);
     update(&mut rt);
+}
+
+/// The choice in the message had no effect: the message came back each time.
+#[test]
+fn a_suppressed_question_updates_the_center_at_once() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    rt.handle_shell_action(&oblikovati_gui::GuiShellAction::SetPromptFrequency {
+        prompt: ApplicationPrompt::UpdateCenterOfGravity,
+        frequency: PromptFrequency::SuppressForSession,
+    });
+    rt.start_command("View.CenterOfGravity").expect("show");
+    assert!(rt.frame.sheet_notice.is_none() && rt.frame.cog_visible);
+    assert!(rt.shown_center_of_gravity().is_some());
 }

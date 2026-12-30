@@ -130,6 +130,10 @@ fn a_name_that_is_in_use_or_not_valid_is_refused_in_the_window() {
         change.close = true;
         apply(&mut rt, change);
         assert_eq!(shown(&rt).refusal.as_deref(), Some(cause));
+        // An add-in that reads the document does not close the window of the refusal.
+        call_wire(&mut rt, METHOD_PARAMETERS_LIST, json!({}));
+        frame(&mut rt);
+        assert_eq!(shown(&rt).refusal.as_deref(), Some(cause));
         act(&mut rt, GuiDimensionAction::DismissRefusal);
         assert_eq!(shown(&rt).refusal, None);
     }

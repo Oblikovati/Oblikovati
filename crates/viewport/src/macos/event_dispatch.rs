@@ -4,7 +4,8 @@ use super::WindowEvents;
 use crate::{
     ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers,
     macos_input::{
-        appkit_point_to_physical, macos_keycode_to_physical, macos_modifier_flags, macos_text_chars,
+        appkit_point_to_physical, macos_event_milliseconds, macos_keycode_to_physical,
+        macos_modifier_flags, macos_text_chars,
     },
 };
 use objc2_app_kit::{NSEvent, NSEventType, NSView, NSWindow};
@@ -46,6 +47,7 @@ fn dispatch_pointer_kind(
     if is_pointer_motion(event_type) {
         push_motion(events, position, modifiers);
     } else if let Some((button, pressed)) = pointer_button(event_type) {
+        push_press_time(events, event, button, pressed);
         push_button(events, button, pressed, position, modifiers);
     } else if event_type == NSEventType::ScrollWheel {
         push_scroll(events, event, position);
@@ -100,6 +102,13 @@ fn dispatch_keyboard(events: &WindowEvents, event: &NSEvent, event_type: NSEvent
             false
         }
         _ => false,
+    }
+}
+
+fn push_press_time(events: &WindowEvents, event: &NSEvent, button: ViewportButton, pressed: bool) {
+    let time_ms = macos_event_milliseconds(event.timestamp());
+    if let Some(repeated) = events.press_clock.before_button(button, pressed, time_ms) {
+        events.push(ViewportEvent::Input(repeated));
     }
 }
 

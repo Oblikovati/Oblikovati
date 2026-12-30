@@ -187,6 +187,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn open_document_shell_action(&mut self, req: &OpenDocumentArgs) {
         if self.frame.drawing_prompt.chooses_model {
+            if self.give_layout_file(&req.full_document_name) {
+                return;
+            }
             if let Err(cause) = self.give_model_file(&req.full_document_name) {
                 self.status_message = cause;
             }
@@ -199,7 +202,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn open_workspace_document(&mut self, path: &Path, express: bool) -> Result<(), String> {
+    pub(super) fn open_workspace_document(
+        &mut self,
+        path: &Path,
+        express: bool,
+    ) -> Result<(), String> {
         self.workspace
             .open_document_with_options(path, express, &self.version, &mut self.guids)
             .map_err(|err| format!("Open {path:?}: {err}"))?;

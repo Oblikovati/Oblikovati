@@ -4,9 +4,27 @@ use super::{
     request_state::ParameterEditRequest,
 };
 use crate::accessible_controls::AccessibleControls;
+use oblikovati_foundation::Dimension;
+
+const UNIT_TYPES: [(&str, Option<Dimension>); 8] = [
+    ("From Value", None),
+    ("Length", Some(Dimension::Length)),
+    ("Angle", Some(Dimension::Angle)),
+    ("Unitless", Some(Dimension::Unitless)),
+    ("Area", Some(Dimension::Area)),
+    ("Volume", Some(Dimension::Volume)),
+    ("Mass", Some(Dimension::Mass)),
+    ("Time", Some(Dimension::Time)),
+];
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuiParameterInitialValue {
     Numeric(String),
+    /// A number without a unit has the unit that the document uses for the dimension.
+    Quantity {
+        source: String,
+        dimension: Dimension,
+    },
     Text(String),
     Boolean(bool),
 }
@@ -21,6 +39,8 @@ pub struct GuiParameterCreation {
 pub(super) struct ParameterCreationForm {
     document: Option<u64>,
     kind: usize,
+    /// The index in `UNIT_TYPES`; zero takes the unit from the value.
+    unit: usize,
     name: String,
     expression: String,
     boolean: bool,
@@ -77,7 +97,14 @@ impl ParameterCreationForm {
         match self.kind {
             1 => GuiParameterInitialValue::Text(self.expression.clone()),
             2 => GuiParameterInitialValue::Boolean(self.boolean),
-            _ => GuiParameterInitialValue::Numeric(self.expression.clone()),
+            _ => self.numeric_value(),
+        }
+    }
+    fn numeric_value(&self) -> GuiParameterInitialValue {
+        let source = self.expression.clone();
+        match UNIT_TYPES[self.unit].1 {
+            Some(dimension) => GuiParameterInitialValue::Quantity { source, dimension },
+            None => GuiParameterInitialValue::Numeric(source),
         }
     }
     pub(super) fn draw(&mut self, ui: &Ui, actions: &mut Vec<GuiParameterAction>) {
@@ -130,6 +157,17 @@ impl ParameterCreationForm {
         ui.set_next_item_width(140.);
         ui.input_text("##add-value", &mut self.expression).build();
         ui.tell_field("New parameter value", &self.expression);
+        if self.kind == 0 {
+            ui.same_line();
+            self.draw_unit(ui);
+        }
+    }
+    fn draw_unit(&mut self, ui: &Ui) {
+        ui.set_next_item_width(120.);
+        let names = UNIT_TYPES.map(|(name, _)| name);
+        ui.drop_list("##add-unit", names[self.unit])
+            .name("Unit Type")
+            .choose(&mut self.unit, &names);
     }
     fn enqueue(&mut self, actions: &mut Vec<GuiParameterAction>) {
         match self.submit() {

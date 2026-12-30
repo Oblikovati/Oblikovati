@@ -2,6 +2,7 @@
 //! Rows of the Parameters editor for the active document (#4308).
 
 use super::DesktopRuntime;
+use oblikovati_api::wire::ParameterDetail;
 use oblikovati_foundation::{DatumFeatureId, Dimension, FeatureReadKey, UnitsOfMeasure};
 use oblikovati_gui::{
     GuiParameterEngineering, GuiParameterGroup, GuiParameterLinkParameter, GuiParameterLinkSource,
@@ -26,14 +27,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if key.is_some() && self.frame.parameter_rows_key == key {
             return;
         }
-        let shown = self
-            .parameter_snapshot()
-            .and_then(|snapshot| self.shell.set_parameter_snapshot(snapshot))
-            .or_else(|issue| self.shell.report_parameter_view_issue(issue));
-        if let Err(issue) = shown {
+        let document = key.map(|(document, _, _)| document.raw());
+        if let Err(issue) = self.show_parameter_rows(document) {
             self.status_message = issue;
         }
         self.frame.parameter_rows_key = key;
+    }
+
+    fn show_parameter_rows(&mut self, document: Option<u64>) -> Result<bool, String> {
+        self.shell
+            .set_parameter_document(document)
+            .and_then(|()| self.parameter_snapshot())
+            .and_then(|snapshot| self.shell.set_parameter_snapshot(snapshot))
+            .or_else(|issue| self.shell.report_parameter_view_issue(issue))
     }
 
     fn parameter_rows_key(&self) -> Option<(oblikovati_foundation::DocumentId, u64, u64)> {
@@ -101,7 +107,7 @@ fn parameter_row(
     let groups = sheet.groups_of(id).map_err(|e| e.to_string())?;
     Ok(GuiParameterRow {
         parameter: id,
-        detail: sheet.detail(id).map_err(|cause| cause.0)?,
+        detail: shown_detail(sheet, id)?,
         tolerance_text: sheet.tolerance_text(id)?,
         model_value_text: sheet.model_value_text(id)?,
         has_groups: !groups.is_empty(),
@@ -109,6 +115,19 @@ fn parameter_row(
         feature_consumers: consumers.get(&id).cloned().unwrap_or_default(),
         engineering: engineering(sheet, id, units),
     })
+}
+
+/// The API view of a parameter, with its value written for the table.
+fn shown_detail(sheet: &ParameterSheet, id: u64) -> Result<ParameterDetail, String> {
+    let mut detail = sheet.detail(id).map_err(|cause| cause.0)?;
+    if let Some(nominal) = sheet.nominal_value_text(id)? {
+        detail.parameter_info.value = nominal;
+    }
+    if let Ok(text) = sheet.text_value(id) {
+        // The user writes a text without the quotes of its stored equation.
+        detail.parameter_info.expression = text.to_owned();
+    }
+    Ok(detail)
 }
 
 /// The nominal value and the precision that the tolerance editor starts with.

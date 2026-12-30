@@ -40,6 +40,7 @@ mod document_settings;
 mod drawing_canvas;
 mod drawing_prompts;
 mod gizmos;
+mod layout_component;
 pub use drawing_canvas::DrawingViewEditTarget;
 mod analysis_commands;
 mod analysis_specs;
@@ -300,7 +301,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn prepare_frame_inputs(&mut self) -> Result<Vec<oblikovati_gui::GuiInputEvent>, String> {
-        let raw_events = frame_events::take_frame_events(&mut self.frame.pending_events);
+        let raw_events = self.take_next_events();
         let raw_events = self.take_sketch_text_presses(raw_events);
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();
@@ -387,6 +388,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .clone_from(&output.accessible_widgets);
         self.frame.marks.shown.clone_from(&output.sketch_marks);
         self.frame.close_prompt.clone_from(&output.close_prompt);
+        self.frame.has_open_click &= output.activity.queued_input;
         self.frame.frames_rendered = self.frame.frames_rendered.saturating_add(1);
     }
 

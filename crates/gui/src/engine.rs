@@ -224,6 +224,12 @@ impl GuiFrameEngine {
     ) -> Result<bool, String> {
         self.parameter_editor.set_snapshot(snapshot)
     }
+    /// Tell the editor its document before the first frame with that document, thus the editor
+    /// takes the rows of a document that was just opened.
+    /// Example: `engine.set_parameter_document(Some(document))?` before the snapshot.
+    pub fn set_parameter_document(&mut self, document: Option<u64>) -> Result<(), String> {
+        self.parameter_editor.synchronize_document(document)
+    }
     /// Open the tolerance window for a parameter of the last snapshot.
     /// Example: `engine.edit_parameter_tolerance(document, parameter)?`.
     pub fn edit_parameter_tolerance(
@@ -247,6 +253,16 @@ impl GuiFrameEngine {
     /// Example: `engine.parameters_open()` before reading parameter rows.
     pub fn parameters_open(&self) -> bool {
         self.parameter_editor.is_open()
+    }
+    /// Escape closes a part of the Parameters window, and does not cancel the active tool.
+    /// Example: `engine.parameters_take_escape()` before the key goes to the tool.
+    pub fn parameters_take_escape(&self) -> bool {
+        self.parameter_editor.takes_escape()
+    }
+    /// The next Escape closes the Parameters window itself, not a cell or a list in it.
+    /// Example: `engine.parameters_close_on_escape()` before the tool of a field ends too.
+    pub fn parameters_close_on_escape(&self) -> bool {
+        self.parameter_editor.closes_on_escape()
     }
     /// Request current rows while a tool consumes them. Example: `engine.parameter_metadata_requested()`.
     pub fn parameter_metadata_requested(&self) -> bool {

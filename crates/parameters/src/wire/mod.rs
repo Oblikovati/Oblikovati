@@ -110,6 +110,14 @@ impl ParameterWireService {
         parameter_exchange::export(sheet)
     }
 
+    /// Write the parameters of each kind as an XML file; example: `export_file(&sheet, false)?`.
+    pub(crate) fn export_file(
+        sheet: &ParameterCollection<u64>,
+        key_only: bool,
+    ) -> Result<String, Error> {
+        parameter_exchange::export_file(sheet, key_only)
+    }
+
     /// Resolve a parameter name to its stable numeric ID.
     pub fn resolve(sheet: &ParameterCollection<u64>, name: &str) -> Result<u64, Error> {
         parameters::resolve(sheet, name)

@@ -177,7 +177,9 @@ pub struct GuiCommandState {
     pub model_state_table: Option<std::sync::Arc<crate::GuiModelStateTable>>,
     /// The format of that text when it is a text of a sketch; a note has none.
     pub sketch_text: Option<crate::GuiSketchTextControls>,
-    /// The panel of a base view waits for the file of its model.
+    /// The file of the component for a drawing layout, while its dialog is open.
+    pub layout_component: Option<String>,
+    /// The panel of a base view or the dialog of a layout waits for the file of a model.
     pub chooses_model_file: bool,
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
