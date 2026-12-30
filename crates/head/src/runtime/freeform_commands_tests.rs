@@ -7,12 +7,12 @@ use oblikovati_api::{
     types::{WORK_PLANE_OFFSET, WORK_REF_XY_PLANE},
     wire::{
         CreateWorkPlaneArgs, CreateWorkPlaneResult, FreeformGetCageResult, METHOD_DOCUMENTS_CREATE,
-        METHOD_FEATURES_ADD, METHOD_FREEFORM_GET_CAGE, METHOD_MODEL_SELECT,
+        METHOD_FEATURES_ADD, METHOD_FREEFORM_GET_CAGE, METHOD_MODEL_SELECT, METHOD_VIEW_SET_CAMERA,
         METHOD_WORK_PLANES_CREATE,
     },
 };
 use oblikovati_command_core::PanelValue;
-use oblikovati_gui::{GuiAuthoringContext, PropertyPanelEvent};
+use oblikovati_gui::{GuiAuthoringContext, GuiShellAction, PropertyPanelEvent};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 
@@ -92,8 +92,8 @@ fn freeform_flatten_and_thicken_dynamic_selectors_and_validation() {
     );
     assert!(panel_valid(&rt));
     rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
-    assert!(rt.status_message().contains("Freeform.Flatten"));
-    assert!(rt.status_message().contains("not yet implemented"));
+    assert!(rt.status_message().contains("Freeform.Flatten: "));
+    assert!(rt.shell().property_panel().is_open(), "there is no body 0");
 
     rt.start_command("Freeform.Thicken").unwrap();
     assert!(!panel_valid(&rt));
@@ -209,6 +209,158 @@ fn freeform_subdivide_crease_add_distance_and_convert_dispatch_real_workspace_op
         .features()
         .len();
     assert_eq!(after_count, before_count + 1);
+}
+
+/// A sheet of 4 x 4 cm with 2 x 2 cage faces under a camera that looks down.
+fn runtime_over_sheet() -> (DesktopRuntime<MemoryDocumentFiles>, u64) {
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+    call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
+    let sheet = json!({
+        "kind": "freeformPlane",
+        "args": { "sizeX": "4 cm", "sizeY": "4 cm", "level": 2 }
+    });
+    let id = call_wire(&mut rt, METHOD_FEATURES_ADD, sheet)["id"].as_u64();
+    let camera = json!({"eye": [0, 0, 20], "target": [0, 0, 0], "up": [0, 1, 0], "fov": 0.4});
+    call_wire(&mut rt, METHOD_VIEW_SET_CAMERA, camera);
+    frame(&mut rt);
+    (rt, id.unwrap())
+}
+
+fn frame(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
+    rt.step_frame([1280, 800], [1.0; 2], 0.016).expect("frame");
+}
+
+fn click_at(rt: &mut DesktopRuntime<MemoryDocumentFiles>, at: [f64; 3], toggle: bool) {
+    let action = GuiShellAction::ClickModel {
+        document: rt.workspace().active_document_id().unwrap().raw(),
+        pixel: rt.view_pixel(at).expect("a place in the view"),
+        toggle,
+        extrude_profile: None,
+    };
+    rt.handle_shell_action(&action);
+}
+
+/// The selection of Crease Edges stayed at 0 after a click, thus OK stayed disabled (#4405).
+#[test]
+fn a_click_in_the_view_fills_the_selection_of_a_freeform_panel() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, id) = runtime_over_sheet();
+    rt.start_command("Freeform.Crease").unwrap();
+    click_at(&mut rt, [1.0, 0.1, 0.0], false);
+    assert!(panel_valid(&rt), "one edge is sufficient");
+    assert!(rt.selected_model_items().is_empty());
+    click_at(&mut rt, [1.0, 0.1, 0.0], true);
+    assert!(!panel_valid(&rt), "a second click takes the edge out");
+    click_at(&mut rt, [1.0, 0.1, 0.0], false);
+    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
+    assert!(!rt.shell().property_panel().is_open());
+    let cage = get_cage(&mut rt, id);
+    let creased = &cage.creased_edges.expect("a crease")[0];
+    let vertices = cage.vertices.unwrap();
+    let ends = [creased.a, creased.b].map(|end| vertices[end as usize]);
+    assert!(
+        ends.iter()
+            .all(|end| end[1].abs() < 1e-9 && end[0] >= -1e-9)
+    );
+}
+
+#[test]
+fn a_click_without_a_freeform_panel_or_beside_the_body_selects_as_before() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, _) = runtime_over_sheet();
+    click_at(&mut rt, [1.0, 0.5, 0.0], false);
+    assert_eq!(rt.selected_model_items().len(), 1);
+    rt.start_command("Freeform.Crease").unwrap();
+    click_at(&mut rt, [2.8, 2.8, 0.0], false);
+    assert!(!panel_valid(&rt));
+    assert!(
+        rt.selected_model_items().is_empty(),
+        "an empty place clears the selection"
+    );
+}
+
+#[test]
+fn picked_items_end_with_their_freeform_panel_and_their_document() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, _) = runtime_over_sheet();
+    rt.start_command("Freeform.Crease").unwrap();
+    click_at(&mut rt, [1.0, 0.1, 0.0], false);
+    rt.handle_property_panel_event(&PropertyPanelEvent::Cancel);
+    rt.start_command("Freeform.Uncrease").unwrap();
+    assert!(!panel_valid(&rt), "the cancelled panel keeps its edge");
+    click_at(&mut rt, [1.0, 0.1, 0.0], false);
+    rt.start_command("Freeform.Crease").unwrap();
+    assert!(!panel_valid(&rt), "the replaced panel keeps its edge");
+    click_at(&mut rt, [1.0, 0.1, 0.0], false);
+    call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
+    frame(&mut rt);
+    let panel = rt.shell().property_panel();
+    assert!(
+        !panel.is_open() || !panel_valid(&rt),
+        "an edge of another document"
+    );
+}
+
+#[test]
+fn flatten_moves_the_picked_vertices_onto_one_plane_in_one_undo_step() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, id) = runtime_over_sheet();
+    let row = [[-2.0, 0.0], [0.0, 0.0], [2.0, 0.0], [0.0, 2.0]].map(|[x, y]| [x, y, 0.0]);
+    let vertices = get_cage(&mut rt, id).vertices.unwrap();
+    let middle = vertices.iter().position(|at| *at == row[1]).unwrap();
+    let up = json!({"id": id, "vertices": [middle], "translation": [0, 0, 0.5]});
+    call_wire(&mut rt, "freeform.moveVertices", up);
+    frame(&mut rt);
+    rt.start_command("Freeform.Flatten").unwrap();
+    for at in row {
+        click_at(&mut rt, at, false);
+    }
+    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
+    assert!(
+        !rt.shell().property_panel().is_open(),
+        "{}",
+        rt.status_message()
+    );
+    let heights = |rt: &mut _| -> Vec<f64> {
+        let cage = get_cage(rt, id).vertices.unwrap();
+        let of = |at: &[f64; 3]| cage[vertices.iter().position(|v| v == at).unwrap()][2];
+        row.iter().map(of).collect()
+    };
+    let [left, middle, right, _] = heights(&mut rt)[..] else {
+        panic!("expected four vertices")
+    };
+    assert!(
+        (left + right - 2.0 * middle).abs() < 0.05,
+        "{left} {middle} {right}"
+    );
+    let document = rt.workspace().active_document_id().unwrap();
+    rt.workspace_mut().undo(document).unwrap();
+    assert_eq!(heights(&mut rt), [0.0, 0.5, 0.0, 0.0]);
+}
+
+#[test]
+fn thicken_makes_a_body_that_takes_the_place_of_the_sheet() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, sheet) = runtime_over_sheet();
+    rt.start_command("Freeform.Thicken").unwrap();
+    click_at(&mut rt, [1.0, 1.0, 0.0], false);
+    let mut choose = |field: &str, value| {
+        rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
+            field_id: field.into(),
+            value,
+        });
+    };
+    choose("thickness", PanelValue::Text("3 mm".into()));
+    choose("direction", PanelValue::Choice("Axis".into()));
+    choose("flip", PanelValue::Toggle(true));
+    let axis = json!({"refs": ["origin/axis/z"]});
+    call_wire(&mut rt, METHOD_MODEL_SELECT, axis);
+    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
+    let message = rt.status_message().to_owned();
+    assert!(!rt.shell().property_panel().is_open(), "{message}");
+    let heights = get_cage(&mut rt, sheet + 1).vertices.unwrap();
+    let heights = heights.iter().map(|at| at[2]);
+    assert!((heights.fold(0.0, f64::min) + 0.3).abs() < 1e-9);
 }
 
 #[test]
