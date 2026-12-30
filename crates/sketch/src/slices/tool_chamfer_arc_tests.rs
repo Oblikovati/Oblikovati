@@ -9,7 +9,7 @@ use oblikovati_api::{
     wire::AddConstraintArgs,
 };
 use oblikovati_command_core::{
-    CommandSlice, PanelControlSpec, PanelValue, SketchPickCheck, ToolLaunchMode, ToolPick,
+    CommandSlice, PanelValue, SketchPickCheck, ToolLaunchMode, ToolPick,
 };
 use oblikovati_foundation::RecipeIdAllocator;
 use oblikovati_parameters::ParameterSheet;
@@ -54,43 +54,6 @@ fn apply_emitted_dims(
         .solve(sheet, SolveOptions::default(), || false)
         .expect("solve chamfered sketch");
     assert_eq!(solved.numerical().termination, SolveTermination::Converged);
-}
-
-#[test]
-fn chamfer_panel_exposes_distance_2mm_and_angle_45_deg() {
-    let slice = SketchToolSlice::new(SketchToolKind::Chamfer);
-    let tool = slice
-        .start_tool(ToolLaunchMode::Create)
-        .into_option()
-        .unwrap();
-    let spec = tool.panel_spec();
-    let controls: Vec<&PanelControlSpec> = spec.sections.iter().flat_map(|s| &s.controls).collect();
-
-    let has_dist = controls.iter().any(|c| {
-        matches!(
-            c,
-            PanelControlSpec::QuantityInput {
-                id,
-                label,
-                expression,
-                ..
-            } if id == "primary" && label == "Distance" && expression == "2 mm"
-        )
-    });
-    assert!(has_dist, "Chamfer panel must expose Distance = 2 mm");
-
-    let has_angle = controls.iter().any(|c| {
-        matches!(
-            c,
-            PanelControlSpec::TextInput {
-                id,
-                label,
-                value,
-                ..
-            } if id == "angle" && label == "Angle" && value == "45 deg"
-        )
-    });
-    assert!(has_angle, "Chamfer panel must expose Angle = 45 deg");
 }
 
 #[test]

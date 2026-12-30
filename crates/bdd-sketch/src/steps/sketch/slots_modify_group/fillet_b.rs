@@ -20,6 +20,9 @@ use crate::steps::sketch::trace;
 use crate::{wait::wait_for, world::BddWorld};
 use cucumber::{given, then, when};
 
+/// Two ends at one place, in centimeters.
+const SAME_PLACE_CM: f64 = 1.0e-4; // tol:test
+
 pub(super) fn set_fillet_radius(world: &mut BddWorld, radius: &str) {
     common::invoke_tool(world, "Sketch.Fillet");
     if world.click_widget("Radius").is_ok() {
@@ -32,15 +35,37 @@ pub(super) fn rect_edge_mid(world: &BddWorld, which: &str) -> [f64; 2] {
     [0, 1].map(|axis| (a[axis] + b[axis]) * 0.5)
 }
 
+/// The ends of all lines and arcs of the sketch.
+fn ends_that_meet(world: &BddWorld) -> Vec<[f64; 2]> {
+    let rows = active_sketch_entities(world).into_iter();
+    let ends = rows.map(|row| match row.kind.as_str() {
+        "line" => entity_points_cm(&row),
+        // The first point of an arc is its center.
+        "arc" => entity_points_cm(&row).split_off(1),
+        _ => Vec::new(),
+    });
+    ends.flatten().collect()
+}
+
+/// A side of a rectangle has a neighbor at each end; the L corner in the same sketch does not.
+fn meets_a_curve(ends: &[[f64; 2]], place: [f64; 2]) -> bool {
+    let is_here = |end: &&[f64; 2]| (end[0] - place[0]).hypot(end[1] - place[1]) < SAME_PLACE_CM;
+    ends.iter().filter(is_here).count() > 1
+}
+
 /// The two ends of a side of the rectangle, such as "top".
 ///
 /// # Example
 /// `let [from, to] = fillet_b::rect_edge(world, "top");`
 pub(super) fn rect_edge(world: &BddWorld, which: &str) -> [[f64; 2]; 2] {
     let rows = lines(world);
+    let closed = ends_that_meet(world);
     let mut best: Option<([[f64; 2]; 2], f64)> = None;
     for line in rows.iter().filter(|l| !l.construction) {
         let [a, b] = ends_of(line);
+        if ![a, b].iter().all(|end| meets_a_curve(&closed, *end)) {
+            continue;
+        }
         let mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
         let dx = (b[0] - a[0]).abs();
         let dy = (b[1] - a[1]).abs();
@@ -147,7 +172,11 @@ fn then_dialog_closes_rounded_remains(world: &mut BddWorld) {
     expect::dialog_open(world, false);
 }
 
-fn fillet_shared_l_corner(world: &mut BddWorld) {
+/// Round the first corner where two lines meet, with the open Fillet or a new one.
+///
+/// # Example
+/// `fillet_b::fillet_shared_l_corner(world)`
+pub(super) fn fillet_shared_l_corner(world: &mut BddWorld) {
     pick::look_at_sketch(world);
     let lines: Vec<([f64; 2], [f64; 2])> = common::active_sketch_entities(world)
         .into_iter()

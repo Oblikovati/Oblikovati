@@ -6,7 +6,10 @@
 //! the tool, thus the user can type a size between two clicks.
 
 use super::{
-    DesktopRuntime, part_panels::point_hits_any_widget, sketch_polygon::POLYGON_MODE,
+    DesktopRuntime,
+    part_panels::point_hits_any_widget,
+    sketch_chamfer::{CHAMFER_DIMENSIONS, CHAMFER_METHOD},
+    sketch_polygon::POLYGON_MODE,
     sketch_typed_sizes::SizeTyping,
 };
 use oblikovati_api::wire::CommandLineResult;
@@ -15,6 +18,7 @@ use oblikovati_foundation::{DocumentId, DocumentSketchId};
 use oblikovati_gui::GuiSketchTool;
 use oblikovati_viewport::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportPlaneFrame};
 use oblikovati_workspace::DocumentFiles;
+use std::collections::BTreeMap;
 
 /// A click at most this far from an entity selects it.
 const PICK_RADIUS_PIXELS: i32 = 8;
@@ -53,6 +57,8 @@ pub(super) struct SketchToolInput {
     pub(super) refused: Vec<u64>,
     /// The sides and the mode of the last polygon.
     pub(super) polygon: Vec<(String, PanelValue)>,
+    /// The method, the switch, and the values of the last chamfer.
+    pub(super) chamfer: BTreeMap<String, PanelValue>,
     /// The failure that the window tells after the message about the range.
     pub(super) failed_polygon: Option<oblikovati_gui::GuiConstraintDialogKind>,
     /// Line-command AutoProject toggle (enabled by default).
@@ -220,9 +226,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.pick_region_loop_at(point, radius);
             return;
         }
-        if !self.refuses_polygon(&command) && !self.stops_sketch_step(&command, (point, radius)) {
+        if !self.stops_tool_pick(&command, (point, radius)) {
             self.pick_active_sketch_tool(&command, point, radius);
         }
+    }
+
+    /// A wrong value of the tool or the step of the tool does not take this pick.
+    fn stops_tool_pick(&mut self, command: &str, pick: ([f64; 2], f64)) -> bool {
+        self.refuses_polygon(command)
+            || self.refuses_chamfer(command)
+            || self.stops_sketch_step(command, pick)
     }
 
     fn pick_region_loop_at(&mut self, point: [f64; 2], radius: f64) {
@@ -403,6 +416,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.answer_transform_page(true)
             || self.refuses_short_spline(&command)
             || self.refuses_pattern_value(&command)
+            || (!keep_open && self.closes_corner_tool(&command))
         {
             return;
         }
@@ -427,11 +441,15 @@ fn kept_value(control: PanelControlSpec) -> Option<(String, PanelValue)> {
         PanelControlSpec::QuantityInput { id, expression, .. } => {
             Some((id, PanelValue::Expression(expression)))
         }
-        // Fillets stay independent until the user changes the switch.
-        PanelControlSpec::Toggle { id, checked, .. } if id == OWN_RADIUS => {
+        // Fillets stay independent, and chamfers without dimensions, until the user changes that.
+        PanelControlSpec::Toggle { id, checked, .. }
+            if id == OWN_RADIUS || id == CHAMFER_DIMENSIONS =>
+        {
             Some((id, PanelValue::Toggle(checked)))
         }
-        PanelControlSpec::EnumChoice { id, selected, .. } if id == POLYGON_MODE => {
+        PanelControlSpec::EnumChoice { id, selected, .. }
+            if id == POLYGON_MODE || id == CHAMFER_METHOD =>
+        {
             Some((id, PanelValue::Choice(selected)))
         }
         _ => None,

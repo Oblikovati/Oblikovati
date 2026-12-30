@@ -4,6 +4,7 @@
 use super::{
     SketchToolKind,
     block_stage::{DESCRIPTION, NAME},
+    chamfer_shape::{METHOD, METHODS},
     doctor::SKETCH_CHECKS,
     tool_format::LINE_TYPES,
 };
@@ -322,4 +323,20 @@ pub(crate) fn typed_shape(kind: SketchToolKind) -> &'static [&'static str] {
         K::Rectangle | K::CenterRectangle | K::Ellipse => &["primary", "secondary"],
         _ => &[],
     }
+}
+
+/// The values that a list field has, when `value` is not one of them.
+pub(super) fn unknown_choice(
+    kind: SketchToolKind,
+    id: &str,
+    value: &str,
+) -> Option<&'static [&'static str]> {
+    if kind == SketchToolKind::Chamfer && id == METHOD {
+        return (!METHODS.contains(&value)).then_some(METHODS);
+    }
+    let options = fields_for(kind)
+        .iter()
+        .find(|field| field.id == id)?
+        .options;
+    (!options.is_empty() && !options.contains(&value)).then_some(options)
 }

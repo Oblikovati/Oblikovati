@@ -4,6 +4,7 @@
 
 use super::{
     SketchToolKind, SketchToolSlice,
+    chamfer_shape::refused_size,
     pattern_shape::refused_value,
     pattern_stage::is_pattern,
     polygon_shape::SIDES,
@@ -93,6 +94,9 @@ impl SketchToolSlice {
         let recipe = SketchToolRecipe::from_values(self.kind(), values);
         if is_pattern(self.kind()) {
             return refused_value(&recipe, parameters);
+        }
+        if self.kind() == SketchToolKind::Chamfer {
+            return refused_size(&recipe, parameters);
         }
         if self.polygon_refusal(values).is_some() {
             return Some(SIDES);

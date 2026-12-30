@@ -6,6 +6,7 @@ use super::{
     click_preview::{picked_entity, recipe_after},
     pattern_stage::is_pattern,
     tool_fields::fields_for,
+    tool_panel::blends_corner,
     tool_recipe::SketchToolRecipe,
     tool_steps::{check_pick, shown_sizes},
     transform_stage::selection_ended,
@@ -61,7 +62,8 @@ impl SketchToolSlice {
     /// ```
     pub fn takes_positions(&self, values: &BTreeMap<String, PanelValue>) -> bool {
         let recipe = SketchToolRecipe::from_values(self.kind(), values);
-        self.draws_geometry() || selection_ended(&recipe)
+        // A corner point gives Fillet and Chamfer both of its curves.
+        self.draws_geometry() || selection_ended(&recipe) || blends_corner(self.kind())
     }
 
     /// The places of the picks of the tool, in centimeters. A refused pick gives no places.

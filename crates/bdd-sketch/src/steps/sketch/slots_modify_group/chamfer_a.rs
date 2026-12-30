@@ -17,6 +17,8 @@ use cucumber::{given, then, when};
 fn given_chamfer_1mm_dims_off(world: &mut BddWorld) {
     chamfer_tool::open(world);
     chamfer_tool::enter(world, &[(DISTANCE, "1")]);
+    common::click_ui(world, "Create Dimensions");
+    expect::widget_checked(world, &["Create Dimensions"], false);
 }
 
 #[when("the user select the left edge followed by the bottom edge")]
@@ -68,8 +70,7 @@ fn when_invoke_dim_click_fx1(world: &mut BddWorld) {
 
 #[then("Edit Dimension identifies d54 with expression d53")]
 fn then_edit_dim_d54_d53(world: &mut BddWorld) {
-    expect::panel_open(world, &["Edit Dimension : d54"], true);
-    expect::field_value(world, "Value", "d53");
+    round_tool::editor_holds(world, "d54", "d53");
 }
 
 #[when("the user replace that expression with 2 and press Return")]
@@ -80,13 +81,12 @@ fn when_replace_expr_with_2_return(world: &mut BddWorld) {
 #[then("the upper endpoint of the diagonal shifts to the right and the annotation shows 2")]
 fn then_upper_endpoint_shifts_right_shows_2(world: &mut BddWorld) {
     trace::is_changed(world);
-    annotation::shown(world, &["2"]);
+    annotation::note_text(world, "2");
 }
 
 #[then("Edit Dimension shows d54 with value 2 mm")]
 fn then_edit_dim_d54_2mm(world: &mut BddWorld) {
-    expect::panel_open(world, &["Edit Dimension : d54"], true);
-    expect::text_shown(world, &["2 mm"]);
+    round_tool::editor_holds(world, "d54", "2 mm");
 }
 
 #[when("the user press Escape to close the editor and Escape to exit Dimension")]
@@ -123,7 +123,25 @@ fn when_close_dialog_and_zoom_out(world: &mut BddWorld) {
 
 #[then("the long diagonal and extended source segments are visible")]
 fn then_long_diagonal_visible(world: &mut BddWorld) {
-    trace::has_result(world);
+    let [diagonals, sides] = chamfer_tool::lengths(world);
+    let [diagonal] = diagonals[..] else {
+        panic!("sketch: expected one diagonal, got the lengths {diagonals:?} cm");
+    };
+    // Both setbacks are 20 mm.
+    let long = 2.0 * std::f64::consts::SQRT_2;
+    assert!(
+        (diagonal - long).abs() < 0.001,
+        "diagonal: expected {long} cm, got {diagonal} cm"
+    );
+    let before = trace::start_lines(world).into_iter();
+    let longest = before
+        .map(|[a, b]| (a[0] - b[0]).hypot(a[1] - b[1]))
+        .fold(0.0, f64::max);
+    let extended = sides.iter().filter(|side| **side > longest).count();
+    assert_eq!(
+        extended, 2,
+        "sides longer than {longest} cm: got the lengths {sides:?} cm"
+    );
 }
 
 #[when("the user undo and then redo the operation")]
@@ -153,7 +171,7 @@ fn given_chamfer_reopened(world: &mut BddWorld) {
 
 #[when("the user open the distance dropdown")]
 fn when_open_distance_dropdown(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Chamfer");
+    chamfer_tool::open_value_menu(world, DISTANCE);
 }
 
 #[then("it contains Parameters and recent values 20, 1, and 2 mm")]
@@ -162,7 +180,7 @@ fn then_dropdown_has_params_and_recent(world: &mut BddWorld) {
     curve_format::row_is_offered(world, "Parameters");
     curve_format::row_is_offered(world, "20");
     curve_format::row_is_offered(world, "1");
-    curve_format::row_is_offered(world, "2 mm");
+    curve_format::row_is_offered(world, "2");
 }
 
 #[when("the user choose Parameters")]
@@ -188,7 +206,7 @@ fn then_return_chamfer_distance_20(world: &mut BddWorld) {
 
 #[when("the user reopen the dropdown and select 1")]
 fn when_reopen_dropdown_select_1(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Chamfer");
+    chamfer_tool::choose_recent(world, DISTANCE, "1");
 }
 
 #[then("the distance field contains 1")]
@@ -221,10 +239,25 @@ fn then_both_upper_corners_replaced(world: &mut BddWorld) {
 
 #[when("the user close Chamfer and edit right driver d57 to 2")]
 fn when_close_chamfer_edit_d57_to_2(world: &mut BddWorld) {
-    common::solve_active(world);
+    chamfer_tool::edit_named(world, "d57", "1");
+    annotation::type_value(world, "2");
+    round_tool::leave(world);
 }
 
 #[then("only the right diagonal enlarges")]
 fn then_only_right_diagonal_enlarges(world: &mut BddWorld) {
-    trace::has_moved(world, 3);
+    let [diagonals, _] = chamfer_tool::lengths(world);
+    let [left, right] = diagonals[..] else {
+        panic!("sketch: expected two diagonals, got the lengths {diagonals:?} cm");
+    };
+    let first = 0.1 * std::f64::consts::SQRT_2;
+    assert!(
+        (left - first).abs() < 0.001,
+        "left diagonal: expected {first} cm, got {left} cm"
+    );
+    // One of its two setbacks grows from 1 mm to 2 mm.
+    assert!(
+        right > first + 0.05,
+        "right diagonal: expected more than {first} cm, got {right} cm"
+    );
 }

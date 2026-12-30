@@ -4,6 +4,7 @@
 mod block_stage;
 #[cfg(test)]
 mod block_stage_tests;
+mod chamfer_shape;
 mod click_preview;
 mod constraint_meta;
 mod constraint_session;

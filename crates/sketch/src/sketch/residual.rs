@@ -49,6 +49,7 @@ pub(super) enum PlanarEquation {
     PointOnLine,
     CornerLine {
         trimmed_first: bool,
+        may_extend: bool,
     },
     CornerTangent {
         side: LineContactSide,
