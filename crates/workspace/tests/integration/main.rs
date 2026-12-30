@@ -96,6 +96,7 @@ mod sketch_annotations;
 mod sketch_api_inference;
 mod sketch_associative_entity;
 mod sketch_bench;
+mod sketch_boundary_chain;
 mod sketch_chain_and_copy;
 mod sketch_contract_tools;
 mod sketch_corners_host;

@@ -60,7 +60,7 @@ impl Groups {
 }
 
 /// How the ends of the curves are joined.
-struct Joints {
+pub(super) struct Joints {
     /// Each end as (curve, end of that curve).
     ends: Vec<(usize, usize)>,
     places: Vec<[f64; 2]>,
@@ -71,7 +71,7 @@ struct Joints {
 }
 
 impl Joints {
-    fn of(sketch: &Sketch2D, curves: &[ProfileCurve]) -> Self {
+    pub(super) fn of(sketch: &Sketch2D, curves: &[ProfileCurve]) -> Self {
         let mut ends = Vec::new();
         for (curve, item) in curves.iter().enumerate() {
             ends.extend((0..item.ends.len()).map(|end| (curve, end)));
@@ -90,6 +90,16 @@ impl Joints {
             constrained,
             joined,
         }
+    }
+
+    /// The curves at each place where ends are joined.
+    pub(super) fn meetings(&self) -> BTreeMap<usize, Vec<usize>> {
+        let mut meetings: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        for (end, (curve, _)) in self.ends.iter().enumerate() {
+            let place = self.joined.of(end);
+            meetings.entry(place).or_default().push(*curve);
+        }
+        meetings
     }
 
     /// The loops and the open chains; each curve has the number of its chain.

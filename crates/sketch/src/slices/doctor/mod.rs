@@ -3,6 +3,7 @@
 
 mod checks;
 mod contacts;
+mod continuation;
 mod curves;
 
 use crate::sketch::{Sketch2D, SketchEntityId};
