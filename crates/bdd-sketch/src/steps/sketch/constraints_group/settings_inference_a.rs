@@ -1,129 +1,154 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box 2D Sketch `constraint-settings` (settings_inference_a) Cucumber steps (#4306).
+//! Steps of the page Inference: `sketch/constraint-settings` 01 and 03 (#4430).
 
-use super::common;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::constraint_settings::{
+    self as settings, BULK, INFER, INFERENCE, PERSIST,
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-#[given("Constraint Settings > Inference shows Infer constraints and Persist constraints checked")]
-fn inference_settings_are_open(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+const TYPES: [&str; 9] = [
+    "Horizontal",
+    "Vertical",
+    "Parallel",
+    "Perpendicular",
+    "Intersection",
+    "Midpoint",
+    "On Curve",
+    "Tangent",
+    "Coincident",
+];
+const RELATIVE: &str = "Parallel and Perpendicular";
+const AXIAL: &str = "Horizontal and Vertical";
+
+#[given("Infer constraints and Persist constraints are checked")]
+fn both_are_on(world: &mut BddWorld) {
+    settings::open(world, INFERENCE);
+    settings::are_checked(world, &[INFER, PERSIST], true);
+    settings::cancel(world);
+}
+
+#[when("the user open Constraint Settings to Inference")]
+fn open_page(world: &mut BddWorld) {
+    settings::open(world, INFERENCE);
+}
+
+#[when("the user choose Inference")]
+fn choose_page(world: &mut BddWorld) {
+    settings::open(world, INFERENCE);
 }
 
 #[when("the user clear Infer constraints and accept")]
-fn clear_inference(world: &mut BddWorld) {
-    common::set_inference_options(world, false, false);
+fn accept_without_inference(world: &mut BddWorld) {
+    settings::set(world, INFER, false);
+    settings::accept(world);
 }
 
 #[when("the user reopen the Inference tab")]
-fn reopen_inference(world: &mut BddWorld) {
-    common::set_inference_options(world, true, true);
+fn reopen_page(world: &mut BddWorld) {
+    settings::reopen(world, INFERENCE);
 }
 
-#[then("Infer constraints is unchecked and Persist constraints is unchecked and disabled")]
-fn inference_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_constraints(world, 1);
+#[then("Infer constraints is unchecked")]
+fn inference_is_off(world: &mut BddWorld) {
+    settings::are_checked(world, &[INFER], false);
+}
+
+#[then("Persist constraints is unchecked and disabled")]
+fn persistence_is_off(world: &mut BddWorld) {
+    settings::are_checked(world, &[PERSIST], false);
+    settings::are_enabled(world, &[PERSIST], false);
 }
 
 #[when("the user enable Infer constraints")]
 fn enable_inference(world: &mut BddWorld) {
-    common::set_inference_options(world, true, true);
+    settings::set(world, INFER, true);
 }
 
 #[then("Persist constraints becomes available and remains unchecked")]
-fn persistence_enabled_unchecked(world: &mut BddWorld) {
-    assertions::assert_sketch_constraints(world, 1);
+fn persistence_waits(world: &mut BddWorld) {
+    settings::are_enabled(world, &[PERSIST], true);
+    settings::are_checked(world, &[PERSIST], false);
 }
 
 #[when("the user check Persist constraints and accept")]
-fn restore_persistence(world: &mut BddWorld) {
-    common::set_inference_options(world, true, true);
+fn accept_persistence(world: &mut BddWorld) {
+    settings::set(world, PERSIST, true);
+    settings::accept(world);
 }
 
 #[then("both settings are restored")]
-fn settings_restored(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Infer constraints", "Persist constraints"], true);
+fn both_are_on_again(world: &mut BddWorld) {
+    settings::reopen(world, INFERENCE);
+    settings::are_checked(world, &[INFER, PERSIST], true);
 }
 
-#[given("Infer constraints and Persist constraints and all nine inference types are checked")]
-fn all_inference_types_checked(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+#[given(
+    "the user establishes Infer constraints, Persist constraints and all nine inference types as checked"
+)]
+fn all_are_on_at_first(world: &mut BddWorld) {
+    settings::open(world, INFERENCE);
+    for label in [INFER, PERSIST] {
+        settings::set(world, label, true);
+    }
+    settings::press(world, "Select All");
+    settings::are_checked(world, &TYPES, true);
 }
 
-#[given("Parallel and perpendicular priority is selected")]
 #[given("the user selects Parallel and perpendicular priority")]
-fn select_relative_priority(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+fn accept_relative_priority(world: &mut BddWorld) {
+    settings::press(world, RELATIVE);
+    expect::radio_chosen(world, RELATIVE);
+    settings::accept(world);
 }
 
-#[when("the user click Clear All")]
-fn clear_all_types(world: &mut BddWorld) {
-    common::set_inference_options(world, false, false);
+#[when("the user open Constraint Settings to Inference and click Clear All")]
+fn open_and_clear(world: &mut BddWorld) {
+    settings::reopen(world, INFERENCE);
+    settings::press(world, "Clear All");
 }
 
 #[then("all nine inference types are unchecked")]
-fn all_types_unchecked(world: &mut BddWorld) {
-    expect::widget_checked(
-        world,
-        &[
-            "Coincident",
-            "Tangent",
-            "Smooth(G2)",
-            "Horizontal",
-            "Vertical",
-            "Parallel",
-            "Perpendicular",
-            "Collinear",
-            "Symmetric",
-        ],
-        false,
-    );
+fn no_type_is_on(world: &mut BddWorld) {
+    settings::are_checked(world, &TYPES, false);
 }
 
-#[when("the user click Select All and then clear Infer constraints")]
-fn select_all_and_clear_inference(world: &mut BddWorld) {
-    common::set_inference_options(world, false, false);
+#[when("the user click Select All and clear Infer constraints")]
+fn select_all_without_inference(world: &mut BddWorld) {
+    settings::press(world, "Select All");
+    settings::set(world, INFER, false);
 }
 
-#[then(
-    "Persist constraints and the checked inference type controls and bulk-selection buttons are disabled"
-)]
-fn disabled_inference_controls(world: &mut BddWorld) {
-    assertions::assert_sketch_constraints(world, 1);
+#[then("Persist constraints, the checked inference types and bulk-selection buttons are disabled")]
+fn dependents_wait(world: &mut BddWorld) {
+    settings::are_enabled(world, &[PERSIST], false);
+    settings::are_checked(world, &TYPES, true);
+    settings::are_enabled(world, &TYPES, false);
+    settings::are_enabled(world, &BULK, false);
 }
 
 #[then("the priority choices remain available")]
-fn priority_stays_available(world: &mut BddWorld) {
-    expect::widget_enabled(
-        world,
-        &["Parallel and perpendicular", "Horizontal and vertical"],
-        true,
-    );
+fn priority_is_available(world: &mut BddWorld) {
+    settings::are_enabled(world, &[RELATIVE, AXIAL], true);
 }
 
-#[when("the user click Cancel and reopen Constraint Settings > Inference")]
+#[when("the user click Cancel and reopen Constraint Settings to Inference")]
 fn cancel_and_reopen(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
+    settings::cancel(world);
+    settings::reopen(world, INFERENCE);
 }
 
-#[then("Infer constraints and Persist constraints and all nine inference types are checked")]
-fn all_types_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_constraints(world, 1);
+#[then("Infer constraints, Persist constraints and all nine inference types are checked")]
+#[then("Infer constraints and Persist constraints and all nine types are checked")]
+fn all_are_on(world: &mut BddWorld) {
+    settings::are_checked(world, &[INFER, PERSIST], true);
+    settings::are_checked(world, &TYPES, true);
 }
 
 #[then("Parallel and perpendicular priority remains selected")]
-fn relative_priority_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
-}
-
-#[given("Infer constraints and Persist constraints are checked")]
-fn prepare_inference_baseline(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
-}
-
-#[when("the user open Constraint Settings to Inference")]
-fn open_inference_from_sketch(world: &mut BddWorld) {
-    common::set_inference_options(world, true, true);
+#[then("Parallel and perpendicular priority is selected")]
+fn relative_priority_is_kept(world: &mut BddWorld) {
+    settings::are_enabled(world, &[RELATIVE], true);
+    expect::radio_chosen(world, RELATIVE);
 }

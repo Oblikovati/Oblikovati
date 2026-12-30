@@ -58,6 +58,7 @@ fn the_menu_of_a_relation_hides_it_and_shows_all_again() {
             "Show Degrees of Freedom",
             "Snap to Grid",
             "Sketch Options...",
+            "Constraint Settings...",
             "Finish 2D Sketch"
         ]
     );

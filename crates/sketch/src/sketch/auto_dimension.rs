@@ -3,9 +3,10 @@
 use super::{
     DistanceMeasure, MeasuredDimensionOperands, PlanarConstraint, Sketch2D,
     SketchDimensionalConstraintCreation, SketchEntityId, SketchError,
-    SketchGeometricConstraintCreation,
+    SketchGeometricConstraintCreation, auto_dimension_rank::keep_independent,
 };
 use crate::{
+    parameter::ParameterCollection,
     quantity::{Dimension, Quantity},
     units::UnitsOfMeasure,
 };
@@ -33,14 +34,14 @@ pub struct AutoDimensionPlan {
     pub dimensions: Vec<AutoDimensionEntry>,
 }
 
-impl AutoDimensionPlan {}
-
-/// Plan automatic geometric constraints and dimensions for the target curves in a sketch.
-/// Example: `let plan = plan_auto_dimension(&sketch, &options, &units)?;`.
+/// Plan automatic geometric constraints and dimensions for the target curves in a sketch. The plan
+/// has only additions that take freedom from the sketch, because the others over-constrain it.
+/// Example: `let plan = plan_auto_dimension(&sketch, &options, &units, &parameters)?;`.
 pub fn plan_auto_dimension(
     geometry: &Sketch2D,
     options: &AutoDimensionOptions,
     units: &UnitsOfMeasure,
+    parameters: &ParameterCollection<u64>,
 ) -> Result<AutoDimensionPlan, SketchError> {
     let mut plan = AutoDimensionPlan::default();
     if !options.dimensions && !options.constraints {
@@ -53,7 +54,7 @@ pub fn plan_auto_dimension(
     if options.dimensions {
         collect_dimensions(geometry, &targets, units, &mut plan.dimensions)?;
     }
-    Ok(plan)
+    keep_independent(geometry, parameters, plan)
 }
 
 fn target_curves(geometry: &Sketch2D, selected: &[SketchEntityId]) -> Vec<SketchEntityId> {

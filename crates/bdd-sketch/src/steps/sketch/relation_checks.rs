@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The relations of the sketch geometry and what the user sees of them (#4430).
 
+use super::constraint_settings;
 use super::pick::{self, Side, Target};
 use super::shared::active_sketch_index;
 use super::shared_asserts::{active_sketch_entities, distance, entity_points_cm};
@@ -28,7 +29,7 @@ const CHOICES: [&str; 4] = [
     "Suppress permanently",
 ];
 /// The relations that Relax Mode can remove.
-const REMOVAL: [&str; 12] = [
+pub(super) const REMOVAL: [&str; 12] = [
     "Coincident",
     "Collinear",
     "Concentric",
@@ -98,8 +99,8 @@ pub(super) fn offers_other_choices(world: &BddWorld) {
 ///
 /// # Example
 /// `relation_checks::removal_choices_are(world, false)`
-pub(super) fn removal_choices_are(world: &BddWorld, checked: bool) {
-    expect::widget_checked(world, &REMOVAL, checked);
+pub(super) fn removal_choices_are(world: &mut BddWorld, checked: bool) {
+    constraint_settings::are_checked(world, &REMOVAL, checked);
 }
 
 /// The sides of the rectangle have the green color of the geometry below the pointer.

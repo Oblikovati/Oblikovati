@@ -12,6 +12,7 @@ mod arc_length_2;
 mod arc_length_3;
 mod auto_dim_1;
 mod auto_dim_2;
+mod auto_dim_tool;
 mod creation_settings;
 mod diameter_1;
 mod diameter_2;

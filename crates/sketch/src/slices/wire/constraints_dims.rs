@@ -256,7 +256,7 @@ fn auto_dimension(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec
         dimensions: true,
         constraints: true,
     };
-    let plan = plan_auto_dimension(&geom, &opts, &ctx.units)
+    let plan = plan_auto_dimension(&geom, &opts, &ctx.units, &ctx.host.parameters)
         .map_err(|e| Error(format!("autoDimension sketch {}: {e}", id.0)))?;
     let added = apply_auto_dimension_plan(ctx, &mut geom, &plan)?;
     let dof = analyze_dof(ctx, &geom);
