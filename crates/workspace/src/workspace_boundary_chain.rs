@@ -8,6 +8,8 @@ use std::collections::BTreeSet;
 const EDGE: &str = "edge:";
 /// The text before the number of a sketch.
 const SKETCH: &str = "sketch:";
+/// The text before the number of a curve; a profile of a sketch has none.
+const CURVE: &str = "/entity/";
 
 impl<F: DocumentFiles> Workspace<F> {
     /// Add to each edge and to each sketch curve of `items` the ones that continue it. An edge has
@@ -52,7 +54,7 @@ impl<F: DocumentFiles> Workspace<F> {
         if item.starts_with(EDGE) {
             return self.edge_group(std::slice::from_ref(item), "Chain", [0.0; 3]);
         }
-        if !item.starts_with(SKETCH) {
+        if !(item.starts_with(SKETCH) && item.contains(CURVE)) {
             return Ok(vec![item.clone()]);
         }
         let part = self.state.require_part(self.picked_part()?)?.document();
