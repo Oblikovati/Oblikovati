@@ -22,7 +22,9 @@ fn desktop_runtime_starts_and_cancels_all_declarative_sketch3d_panels() {
             .expect("start_command opens declarative 3D sketch panel");
         assert_eq!(rt.active_sketch3d_panel(), Some(kind));
         assert_eq!(rt.active_sketch3d_prompt(), Some(kind.prompt()));
-        assert!(rt.shell().property_panel().is_open());
+        // 3D Transform has a toolbar in the view.
+        let has_panel = kind != Sketch3DPanelKind::Transform;
+        assert_eq!(rt.shell().property_panel().is_open(), has_panel, "{kind:?}");
     }
 
     rt.start_command("Sketch3D.Helix")
@@ -57,14 +59,14 @@ fn desktop_runtime_routes_sketch3d_picks_triad_drag_and_apply_ok_commit() {
     );
     assert!(!rt.begin_sketch3d_triad_drag(Sketch3DTriadAxis::X, [0.0; 3]));
 
-    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Bend, ToolLaunchMode::Create);
     let pick = rt
         .handle_sketch3d_viewport_pick("line:10", [1.0, 2.0, 3.0])
         .expect("active panel records viewport pick");
     assert_eq!(
         pick,
         Sketch3DViewportAction::Pick {
-            kind: Sketch3DPanelKind::Transform,
+            kind: Sketch3DPanelKind::Bend,
             entity: "line:10".into(),
             point: [1.0, 2.0, 3.0],
             pick_count: 1,
@@ -78,7 +80,7 @@ fn desktop_runtime_routes_sketch3d_picks_triad_drag_and_apply_ok_commit() {
     assert_eq!(
         drag,
         Sketch3DViewportAction::TriadDrag {
-            kind: Sketch3DPanelKind::Transform,
+            kind: Sketch3DPanelKind::Bend,
             axis: Sketch3DTriadAxis::Xy,
             delta: [3.0, 5.0, 0.0],
         }
@@ -89,17 +91,14 @@ fn desktop_runtime_routes_sketch3d_picks_triad_drag_and_apply_ok_commit() {
     // Without a part nothing can be committed, thus Apply and OK keep the panel and tell why.
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
         PropertyPanelEvent::FieldChanged {
-            field_id: "angle".into(),
-            value: PanelValue::Expression("45 deg".into()),
+            field_id: "radius".into(),
+            value: PanelValue::Expression("4 mm".into()),
         },
     ));
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
         PropertyPanelEvent::Apply,
     ));
-    assert_eq!(
-        rt.active_sketch3d_panel(),
-        Some(Sketch3DPanelKind::Transform)
-    );
+    assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Bend));
     assert!(rt.shell().property_panel().is_open());
 
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
@@ -225,14 +224,14 @@ fn opening_sketch3d_panel_clears_unclosed_assembly_panel_for_edits_and_commit() 
         oblikovati_gui::AssemblyPanelKind::Replace,
         ToolLaunchMode::Create,
     );
-    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Bend, ToolLaunchMode::Create);
     assert_eq!(rt.active_assembly_panel(), None);
     let edit = PropertyPanelEvent::FieldChanged {
-        field_id: "angle".into(),
-        value: PanelValue::Expression("30 deg".into()),
+        field_id: "radius".into(),
+        value: PanelValue::Expression("4 mm".into()),
     };
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(edit));
-    assert!(rt.status_message().contains("updated angle"));
+    assert!(rt.status_message().contains("updated radius"));
     // The 3D sketch tool gets the OK, not the assembly panel that was open before.
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
     assert!(rt.status_message().contains("needs a part"));
@@ -308,19 +307,19 @@ fn all_selector_counts(rt: &DesktopRuntime<MemoryDocumentFiles>) -> Vec<usize> {
 fn domain_panels_and_repl_tools_symmetrically_cancel_sketch3d_panel() {
     let _guard = super::lock_gui_runtime();
     let mut rt = part_runtime("SymIsoPart");
-    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Bend, ToolLaunchMode::Create);
     rt.open_assembly_panel(
         oblikovati_gui::AssemblyPanelKind::Replace,
         ToolLaunchMode::Create,
     );
     assert_eq!(rt.active_sketch3d_panel(), None);
-    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Bend, ToolLaunchMode::Create);
     rt.open_drawing_panel(
         oblikovati_gui::DrawingPanelKind::BaseView,
         ToolLaunchMode::Create,
     );
     assert_eq!(rt.active_sketch3d_panel(), None);
-    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Bend, ToolLaunchMode::Create);
     rt.start_command("Create.Revolve").expect("start repl tool");
     assert_eq!(rt.active_sketch3d_panel(), None);
 }
@@ -329,12 +328,12 @@ fn domain_panels_and_repl_tools_symmetrically_cancel_sketch3d_panel() {
 fn command_window_repl_launch_and_fallback_dismiss_sketch3d_panel() {
     let _guard = super::lock_gui_runtime();
     let mut rt = part_runtime("CmdWinDismissPart");
-    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Bend, ToolLaunchMode::Create);
     let submit = DeclarativeGuiEvent::SubmitCommandLine("Create.Revolve".into());
     rt.handle_gui_event(&submit);
     assert_eq!(rt.active_sketch3d_panel(), None);
     assert!(rt.workspace().repl().active_tool().is_some());
-    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Bend, ToolLaunchMode::Create);
     rt.execute_command_line_fallback("Create.Revolve")
         .expect("fallback repl launch");
     assert_eq!(rt.active_sketch3d_panel(), None);
@@ -446,10 +445,10 @@ fn apply_resets_sketch3d_selector_counts_and_rearms_first_selector() {
 fn repl_sync_clears_sketch3d_shell_tag_on_valid_repl_tool() {
     let _guard = super::lock_gui_runtime();
     let mut rt = part_runtime("ReplSyncPart");
-    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Bend, ToolLaunchMode::Create);
     assert_eq!(
         rt.shell().active_sketch3d_panel(),
-        Some(Sketch3DPanelKind::Transform)
+        Some(Sketch3DPanelKind::Bend)
     );
     rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
         "Create.Revolve".into(),
@@ -467,14 +466,11 @@ fn repl_sync_clears_sketch3d_shell_tag_on_valid_repl_tool() {
 fn repl_typo_keeps_sketch3d_panel_open_while_fallback_none_tool_dismisses() {
     let _guard = super::lock_gui_runtime();
     let mut rt = part_runtime("ReplTypoPart");
-    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Bend, ToolLaunchMode::Create);
     rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
         "NotACommand".into(),
     ));
-    assert_eq!(
-        rt.active_sketch3d_panel(),
-        Some(Sketch3DPanelKind::Transform)
-    );
+    assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Bend));
     assert!(rt.shell().property_panel().is_open());
     rt.execute_command_line_fallback("")
         .expect("empty fallback succeeds with no active tool");

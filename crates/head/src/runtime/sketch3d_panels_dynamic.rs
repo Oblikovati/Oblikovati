@@ -10,6 +10,9 @@ use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_gui::{Sketch3DPanelKind, Sketch3DTriadDrag, Sketch3DViewportAction};
 use oblikovati_workspace::DocumentFiles;
 
+#[path = "sketch3d_transform.rs"]
+pub(in crate::runtime) mod transform;
+
 const VEC3_NORM_TOL: f64 = 1e-12;
 
 /// The choices of the user for the 3D sketch tools. Each window has its own.
@@ -20,6 +23,7 @@ pub(in crate::runtime) struct SpatialToolState {
     /// The point that the Point tool made last, for the cue after the tool ends.
     last_point_vertex: Option<u64>,
     pub(in crate::runtime) face_curve_press: LastPress,
+    transform: transform::SpatialTransformTool,
 }
 
 impl Default for SpatialToolState {
@@ -30,6 +34,7 @@ impl Default for SpatialToolState {
             arc_center_mode: false,
             last_point_vertex: None,
             face_curve_press: LastPress::default(),
+            transform: Default::default(),
         }
     }
 }
@@ -147,7 +152,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let by_selector = self.sketch3d_panels.all_selector_picks();
         let bundled = Sketch3DPicks::new(by_selector);
-        self.is_typed_dynamic_commit(kind, &bundled)
+        self.has_spatial_transform_value() || self.is_typed_dynamic_commit(kind, &bundled)
     }
 
     pub(in crate::runtime) fn is_typed_dynamic_commit(

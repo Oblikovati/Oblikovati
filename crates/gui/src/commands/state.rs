@@ -150,6 +150,9 @@ pub struct GuiCommandState {
     pub selection_window: Option<crate::GuiSelectionWindow>,
     /// The start of the typed positions, while a sketch tool can take one.
     pub sketch_triad: Option<crate::GuiSketchTriad>,
+    /// The toolbar and the triad of 3D Transform.
+    pub spatial_transform:
+        Option<crate::declarative::sketch3d_panels::transform_bar::GuiTransformBar>,
     /// The report of the running Measure command.
     pub measure_panel: Option<crate::GuiMeasurePanel>,
     /// Projected by the frame, which owns the camera.
