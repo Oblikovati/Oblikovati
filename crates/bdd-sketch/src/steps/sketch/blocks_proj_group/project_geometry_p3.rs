@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `project-geometry` (#4306).
 
-use super::ops;
+use super::{ops, projection_tool};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::dimensions_group::annotation;
 use crate::steps::sketch::model_checks;
 use crate::steps::sketch::trace;
-use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -98,37 +97,26 @@ fn source_20_and_finished_projection_return(world: &mut BddWorld) {
 
 #[given("destination Sketch3 reports Fully Constrained")]
 fn dest_sketch3_fully_constrained(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    model_checks::edited_sketch_is(world, "Sketch3");
+    expect::dimensions_needed(world, 0);
 }
 
 #[when("the user right-click the projected line and choose Break Link")]
 #[given("the user chooses Break Link on the projected line in this session")]
 fn right_click_projected_line_break_link(world: &mut BddWorld) {
-    let line_ref = ops::active_sketch_entities(world)
-        .into_iter()
-        .find(|e| e.kind == "line" && e.reference)
-        .map(|e| e.reference_key)
-        .expect("Break Link: expected a projected reference line in active sketch");
-    world
-        .client()
-        .expect("wire client")
-        .model()
-        .select(&oblikovati_api::wire::SelectArgs {
-            refs: Some(vec![line_ref]),
-            mode: "replace".into(),
-        })
-        .expect("model.select(projected line)");
-    ops::invoke_command(world, "Sketch.BreakLink");
+    projection_tool::break_line(world);
 }
 
 #[then("the line remains at its recorded location and becomes purple")]
 fn line_remains_at_location_and_becomes_purple(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    trace::is_unchanged(world);
+    projection_tool::free_line_is_purple(world);
 }
 
 #[then("the arc remains yellow")]
 fn arc_remains_yellow(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "arc", 1);
+    projection_tool::has_links(world, "arc", 1);
+    projection_tool::is_yellow(world);
 }
 
 #[then("the status reports 4 dimensions needed")]
@@ -138,22 +126,27 @@ fn status_reports_4_dimensions_needed(world: &mut BddWorld) {
 
 #[given("the line is purple")]
 fn given_line_is_purple(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    projection_tool::has_links(world, "line", 0);
+    projection_tool::free_line_is_purple(world);
 }
 
 #[then("the line becomes yellow and the sketch reports Fully Constrained")]
 fn line_becomes_yellow_and_fully_constrained(world: &mut BddWorld) {
+    projection_tool::has_links(world, "line", 1);
+    projection_tool::is_yellow(world);
     expect::dimensions_needed(world, 0);
 }
 
 #[then("the purple line and 4 dimensions needed state return")]
 fn purple_line_and_4_dims_return(world: &mut BddWorld) {
+    given_line_is_purple(world);
     expect::dimensions_needed(world, 4);
 }
 
 #[then("the linked state is restored for the retained fixture")]
 fn linked_state_restored(world: &mut BddWorld) {
-    view_colors::shows(world, view_colors::YELLOW, true);
+    projection_tool::has_links(world, "line", 1);
+    projection_tool::is_yellow(world);
 }
 
 #[given("the linked line context menu offers Replace Reference")]

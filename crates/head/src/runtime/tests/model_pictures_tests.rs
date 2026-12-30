@@ -8,6 +8,14 @@ use oblikovati_viewport::{ViewportOptions, ViewportRuntime};
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
+/// Homebrew has no Vulkan validation layer for macOS, thus only the other systems use it.
+pub(super) fn viewport_options() -> ViewportOptions {
+    ViewportOptions {
+        validation: !cfg!(target_os = "macos"),
+        ..ViewportOptions::default()
+    }
+}
+
 fn part() -> (Runtime, u64) {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     author_extruded_part(&mut rt, "Pictures", "10 mm");
@@ -28,7 +36,7 @@ fn model_pixels(image: &GuiPreviewImage) -> usize {
 fn the_isometric_picture_shows_the_model_of_the_active_document() {
     let _guard = lock_gui_runtime();
     let (mut rt, document) = part();
-    let renderer = ViewportRuntime::new(ViewportOptions::default()).unwrap();
+    let renderer = ViewportRuntime::new(viewport_options()).unwrap();
     let isometric = ModelPicture::Isometric { document };
     let image = rt.draw_picture(&renderer, isometric).unwrap();
     assert_eq!(image.extent, [256, 144]);

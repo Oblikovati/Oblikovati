@@ -9,6 +9,7 @@ mod geometry_ops;
 mod lifecycle;
 mod line_types;
 mod pattern_offset;
+mod projection_axes;
 mod projection_conics;
 mod projection_curves;
 pub(crate) mod queries;

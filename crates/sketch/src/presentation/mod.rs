@@ -24,4 +24,4 @@ mod spline_mark_tests;
 
 pub(crate) use committed::ResolvedFrame;
 
-pub(crate) use preview::SketchClickStrokes;
+pub(crate) use preview::{SketchClickStrokes, fill_strokes, with_fill};

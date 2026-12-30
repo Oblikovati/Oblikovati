@@ -14,6 +14,7 @@ use crate::kernel::planar_curve::sketch::{
 use crate::sketch::{Sketch2D, SketchEntityId};
 use oblikovati_api::types::Rgba;
 use oblikovati_command_core::SketchOverlaySampler;
+use std::sync::Arc;
 
 const MAXIMUM_CURVE_POINTS: u32 = 4096;
 /// The color of a copy that a pattern leaves out.
@@ -71,7 +72,7 @@ impl SketchOverlaySampler for SketchClickStrokes {
             maximum_curve_points: MAXIMUM_CURVE_POINTS,
         };
         let mut batch = SketchRenderBatch::default();
-        batch.items.extend(self.fill_item());
+        batch.items.extend(fill_strokes(self.plane, &self.fill));
         self.append_skipped(&mut batch, options)?;
         self.append_groups(&mut batch, options, palette)?;
         self.append_marks(&mut batch, palette);
@@ -97,19 +98,6 @@ impl SketchClickStrokes {
         let lines = lines.map(|line| SketchDisplayPrimitive::Curve(line.to_vec()));
         let ends = self.handle_ends.iter().copied();
         lines.chain(ends.map(SketchDisplayPrimitive::Point))
-    }
-
-    fn fill_item(&self) -> Option<SketchRenderItem> {
-        let paths = self.fill.iter().map(|line| line.to_vec()).collect();
-        let fill = SketchRenderPrimitive::Paths2D {
-            plane: self.plane,
-            paths,
-            color: FILL,
-            line_style: SketchLineStyle::Solid,
-            width: 1.0,
-            transient: true,
-        };
-        (!self.fill.is_empty()).then_some(transient_item(fill))
     }
 
     /// The user must see each copy that is not there, to restore it.
@@ -165,6 +153,48 @@ impl SketchClickStrokes {
     fn item(&self, member: &PlacementPreviewMember, color: &Rgba) -> SketchRenderItem {
         transient_item(build_member(self.plane, member, color))
     }
+}
+
+/// Parallel lines in the color of a fill; `None` without lines.
+pub(crate) fn fill_strokes(
+    plane: SketchRenderPlane,
+    lines: &[[[f64; 2]; 2]],
+) -> Option<SketchRenderItem> {
+    let fill = SketchRenderPrimitive::Paths2D {
+        plane,
+        paths: lines.iter().map(|line| line.to_vec()).collect(),
+        color: FILL,
+        line_style: SketchLineStyle::Solid,
+        width: 1.0,
+        transient: true,
+    };
+    (!lines.is_empty()).then_some(transient_item(fill))
+}
+
+/// Strokes with a fill below them.
+#[derive(Debug)]
+struct FilledStrokes {
+    fill: SketchRenderItem,
+    strokes: Arc<dyn SketchOverlaySampler>,
+}
+
+impl SketchOverlaySampler for FilledStrokes {
+    fn sample(
+        &self,
+        deflection: f64,
+        palette: &SketchOverlayPalette,
+    ) -> Result<SketchRenderBatch, String> {
+        let mut batch = self.strokes.sample(deflection, palette)?;
+        batch.items.insert(0, self.fill.clone());
+        Ok(batch)
+    }
+}
+
+pub(crate) fn with_fill(
+    fill: SketchRenderItem,
+    strokes: Arc<dyn SketchOverlaySampler>,
+) -> Arc<dyn SketchOverlaySampler> {
+    Arc::new(FilledStrokes { fill, strokes })
 }
 
 fn transient_item(primitive: SketchRenderPrimitive) -> SketchRenderItem {

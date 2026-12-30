@@ -250,6 +250,23 @@ fn project_geometry_projects_circles_arcs_ellipses_and_splines() {
     assert_eq!(res_xz.created.as_deref().map(<[_]>::len), Some(4));
 }
 
+#[test]
+fn project_geometry_gives_a_line_for_an_origin_axis_and_a_point_for_a_normal_one() {
+    let mut h = Harness::new();
+    let target = add_empty_test_sketch(&mut h, "Axes", SketchPlane::xy());
+    for (axis, lines) in [("origin/axis/x", 1), ("origin/axis/z", 1)] {
+        let args = ProjectGeometryArgs {
+            sketch_index: target,
+            refs: Some(vec![axis.into()]),
+            ..Default::default()
+        };
+        let made: ProjectGeometryResult = h.call(METHOD_SKETCH_PROJECT, &args);
+        assert_eq!(made.created.as_deref().map(<[_]>::len), Some(1), "{axis}");
+        let placed = h.sketches.at_wire_index(target).expect("the sketch");
+        assert_eq!(placed.geometry().lines().len(), lines, "{axis}");
+    }
+}
+
 fn seed_rich_curves_for_projection(h: &mut Harness, sk: i64) -> Vec<u64> {
     let c = seed_circle_entity(h, sk, [2.0, 1.0], 1.5);
     let a = seed_arc_entity(h, sk);

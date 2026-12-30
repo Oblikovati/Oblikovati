@@ -62,6 +62,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.cancel_drawing_prompt()
             || self.cancel_text()
             || self.cancel_viewport_pick()
+            || self.shell.cancel_plane_choice()
             || self.cancel_base_plane()
             || self.cancel_primitive_plane()
     }

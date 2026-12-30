@@ -162,10 +162,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         template: &GuiProjectTemplate,
     ) -> Result<(), String> {
-        let name = self.unused_name(new_document_names(template.kind).1);
+        let prefix = new_document_names(template.kind).1;
+        let name = self.unused_name(prefix);
         self.workspace
             .create_from_template(&template.path, &name, &self.version, &mut self.guids)
             .map_err(|cause| format!("template {:?}: {cause}", template.title))?;
+        self.note_used_name(prefix, &name);
         self.sync_display_from_workspace()?;
         self.status_message = format!("Created {name} from {}", template.title);
         Ok(())

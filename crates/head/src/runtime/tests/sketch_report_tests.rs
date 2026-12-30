@@ -158,11 +158,66 @@ fn region_properties_picks_loop_and_calculates_area() {
         )),
         "expected enabled Calculate button in {controls:?}"
     );
+    assert!(region_notes(&rt).iter().all(|note| !note.contains("area")));
     rt.apply_panel_field_change("calculate", PanelValue::Toggle(true));
-    assert!(
-        rt.status_message().contains("8.113"),
-        "expected 8.113 in {}",
-        rt.status_message()
+    let notes = region_notes(&rt);
+    assert!(notes.contains(&"area 8.113 mm^2".to_owned()), "{notes:?}");
+    assert!(!spec.actions.can_ok, "only Done closes the panel");
+}
+
+/// The texts of the open Region Properties panel.
+fn region_notes(rt: &Runtime) -> Vec<String> {
+    use oblikovati_command_core::PanelControlSpec;
+    let spec = rt.active_tool_panel_spec().expect("region panel");
+    let controls = spec.sections.into_iter().flat_map(|it| it.controls);
+    let notes = controls.filter_map(|it| match it {
+        PanelControlSpec::Note { text, .. } => Some(text),
+        _ => None,
+    });
+    notes.collect()
+}
+
+#[test]
+fn region_properties_adds_each_loop_one_time_and_has_a_second_unit() {
+    use super::sketch_tool_input_tests::click;
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    for corner in [0.0, 0.5] {
+        let points = json!([[corner, 0.0], [corner + 0.4, 0.4]]);
+        let square = json!({"sketchIndex": 0, "kind": "rectangle", "points": points});
+        call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, square);
+    }
+    rt.handle_shell_action(&GuiShellAction::Command("Sketch.RegionProperties"));
+    for at in [[0.2, 0.2], [0.2, 0.2], [0.7, 0.2]] {
+        click(&mut rt, at);
+    }
+    let notes = region_notes(&rt);
+    assert_eq!(notes, ["Sketch Loop1", "Sketch Loop2", "Click to add"]);
+    rt.apply_panel_field_change("dual_units", PanelValue::Choice("Inch".into()));
+    rt.apply_panel_field_change("calculate", PanelValue::Toggle(true));
+    let notes = region_notes(&rt);
+    for line in ["area 32 mm^2", "perimeter 32 mm", "area 0.05 in^2"] {
+        assert!(notes.contains(&line.to_owned()), "{line}: {notes:?}");
+    }
+    rt.apply_panel_field_change("dual_units", PanelValue::Choice("None".into()));
+    let notes = region_notes(&rt);
+    assert!(notes.contains(&"area 32 mm^2".to_owned()), "{notes:?}");
+    assert!(notes.iter().all(|note| !note.contains("in^2")), "{notes:?}");
+    rt.start_command("Sketch.RegionProperties").unwrap();
+    assert_eq!(
+        region_notes(&rt),
+        ["Click to add"],
+        "a new start has no loop"
+    );
+    click(&mut rt, [0.2, 0.2]);
+    rt.refresh_sketch_preview();
+    assert_eq!(rt.frame.sketch_input.regions.count(), 1);
+    rt.handle_shell_action(&GuiShellAction::Command("Tool.Cancel"));
+    rt.refresh_sketch_preview();
+    assert_eq!(
+        rt.frame.sketch_input.regions.count(),
+        0,
+        "Done takes the shade away"
     );
 }
 
