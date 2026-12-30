@@ -212,6 +212,11 @@ pub enum GuiBrowserChoice {
         feature: oblikovati_foundation::DatumFeatureId,
         visible: bool,
     },
+    /// Choose a plane, an axis, or the center point of a coordinate system of the part (#4432).
+    UcsItem {
+        feature: oblikovati_foundation::DatumFeatureId,
+        item: oblikovati_command_core::OriginItem,
+    },
     /// Track the hovered Work Plane / Work Axis / Work Point row for viewport highlighting (#4194).
     HoverDatumFeature(Option<oblikovati_foundation::DatumFeatureId>),
     /// Change one built-in origin item's document-owned visibility.

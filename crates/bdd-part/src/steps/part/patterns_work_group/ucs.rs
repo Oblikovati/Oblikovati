@@ -7,9 +7,10 @@ use crate::{
         part::{
             panel,
             patterns_work_group::ops::assert_body_count_at_least,
-            shared::{assert_panel_closed, click_part_widget, right_click_part_widget},
+            shared::{assert_panel_closed, click_part_widget},
             solid_pick,
         },
+        shell::live_controls::expect_mark,
     },
     world::BddWorld,
 };
@@ -17,6 +18,8 @@ use cucumber::{given, then, when};
 
 const CMD: &str = "Work.UCS";
 const TITLE: &str = "UCS";
+/// The distance (pixels) from the left border of a browser row to the middle of its arrow.
+const ARROW_CENTER: i16 = 8;
 
 #[given("the rectangular solid has a selectable model vertex")]
 fn rectangular_solid_has_selectable_vertex(world: &mut BddWorld) {
@@ -98,25 +101,30 @@ fn returns_ready_and_ucs1_in_browser(world: &mut BddWorld) {
 
 #[when("the user expands UCS1")]
 fn user_expands_ucs1(world: &mut BddWorld) {
-    let row = panel::feature_row(world, "UCS1");
-    world.click_at(row).expect("click UCS1 row");
+    let [_, middle] = panel::feature_row(world, "UCS1");
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let mut rows = nodes.iter().filter(|node| node.role == "tree item");
+    let row = rows.find(|node| node.name == "UCS1");
+    let [left, ..] = row.and_then(|node| node.bounds).expect("the UCS1 row");
+    let arrow = [left + ARROW_CENTER, middle];
+    world.click_at(arrow).expect("click the arrow of UCS1");
 }
 
 #[then("the browser lists its YZ, XZ, and XY planes, X, Y, and Z axes, and center point")]
 fn browser_lists_ucs_children(world: &mut BddWorld) {
-    expect::browser_rows(
-        world,
-        &[
-            "YZ Plane",
-            "XZ Plane",
-            "XY Plane",
-            "X Axis",
-            "Y Axis",
-            "Z Axis",
-            "Center Point",
-        ],
-        true,
-    );
+    // The origin of the part has rows with the same names, thus the name tells the owner.
+    let items = [
+        "YZ Plane",
+        "XZ Plane",
+        "XY Plane",
+        "X Axis",
+        "Y Axis",
+        "Z Axis",
+        "Center Point",
+    ];
+    for item in items {
+        let _ = panel::feature_row(world, &format!("{item} (UCS1)"));
+    }
 }
 
 #[given("the user starts UCS at a selectable solid vertex")]
@@ -135,7 +143,8 @@ fn select_x_then_y_to_create_ucs1(world: &mut BddWorld) {
 
 #[given("UCS1 is visible and expanded in the browser")]
 fn ucs1_visible_and_expanded(world: &mut BddWorld) {
-    expect::browser_rows(world, &["UCS1"], true);
+    user_expands_ucs1(world);
+    browser_lists_ucs_children(world);
 }
 
 #[when("the user opens its context menu and clicks Visibility")]
@@ -147,13 +156,15 @@ fn open_ucs_menu_and_click_visibility(world: &mut BddWorld) {
 
 #[when("the user clicks Visibility again")]
 fn click_visibility_again(world: &mut BddWorld) {
-    right_click_part_widget(world, "UCS1");
+    // The menu from the last check is still open.
     click_part_widget(world, "Visibility");
 }
 
 #[then("the UCS triad is visible in the part display")]
 fn ucs_triad_visible_in_part_display(world: &mut BddWorld) {
-    expect::browser_rows(world, &["UCS1"], true);
+    let row = panel::feature_row(world, "UCS1");
+    world.right_click_at(row).expect("right-click UCS1");
+    expect_mark(world, "Visibility", true);
 }
 
 #[given("UCS1 exists in the browser")]

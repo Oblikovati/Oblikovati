@@ -2,8 +2,11 @@
 //! Choices in the Model browser: visibility, choice, and deletion.
 
 use super::{WireRequest, representations::model_state_request, unavailable};
-use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
+use crate::runtime::{
+    DesktopRuntime, document_projection::hidden_datums::datum_prefix, model_selection::ClickMode,
+};
 use oblikovati_api::wire::*;
+use oblikovati_command_core::OriginItem;
 use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
 use oblikovati_gui::{GuiBrowserChoice, GuiOccurrencePath};
 use oblikovati_workspace::DocumentFiles;
@@ -72,16 +75,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match choice {
             C::Body { key, toggle, .. } => self.choose_body(document, key, *toggle),
             C::Origin(it) => self.click_row(document, it.reference().into(), ClickMode::Replace),
+            C::UcsItem { feature, item } => {
+                self.click_row(document, ucs_item(*feature, *item), ClickMode::Replace)
+            }
             C::ToggleFeatureSelection(f) => {
                 self.click_row(document, format!("feature:{}", f.0), ClickMode::Toggle)
             }
-            C::Root => {
-                self.select_whole_document();
-                Ok(())
-            }
+            C::Root => self.select_root(),
             C::Nothing => self.clear_browser_selection(),
             _ => self.run_assembly_browser_choice(document, choice),
         }
+    }
+
+    fn select_root(&mut self) -> Result<(), String> {
+        self.select_whole_document();
+        Ok(())
     }
 
     fn clear_browser_selection(&mut self) -> Result<(), String> {
@@ -148,17 +156,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let rows = self.frame.projection.browser_features();
         let row = rows.iter().find(|row| row.id == feature);
         let kind = row.map(|row| row.kind);
-        let prefix = match kind {
-            Some("Work Plane") => "plane",
-            Some("Work Axis") => "axis",
-            Some("Work Point") => "point",
-            other => {
-                return Err(format!(
-                    "feature {} of kind {other:?}: expected a work plane, axis, or point",
-                    feature.0
-                ));
-            }
-        };
+        let prefix = kind.and_then(datum_prefix).ok_or_else(|| {
+            let number = feature.0;
+            format!(
+                "feature {number} of kind {kind:?}: expected a work plane, axis, point, or \
+                 coordinate system"
+            )
+        })?;
         Ok(format!("{prefix}/{}", feature.0))
     }
 
@@ -291,6 +295,13 @@ fn visibility_request(choice: &GuiBrowserChoice) -> Option<Request> {
     };
     let args = SetWorkFeatureVisibleArgs { ref_, visible };
     Some(WireRequest::new(METHOD_WORK_FEATURES_SET_VISIBLE, &args))
+}
+
+/// The items of a coordinate system have the names of the origin items, such as
+/// `ucs/3/plane/xy` for `origin/plane/xy`.
+fn ucs_item(feature: DatumFeatureId, item: OriginItem) -> String {
+    let own = item.reference().trim_start_matches("origin/");
+    format!("ucs/{}/{own}", feature.0)
 }
 
 type OccurrenceRequest = Box<dyn FnOnce(u64) -> Request>;

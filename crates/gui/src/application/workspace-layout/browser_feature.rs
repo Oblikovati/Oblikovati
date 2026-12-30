@@ -11,6 +11,8 @@ pub(crate) mod edit;
 mod menus;
 #[path = "browser_feature_states.rs"]
 mod states;
+#[path = "browser_feature/ucs_items.rs"]
+pub(crate) mod ucs_items;
 pub(crate) use menus::{bodies_menu, selection_toolbar};
 pub(super) const FEATURE_MENU: &str = "##feature-menu";
 pub(super) const BODIES_MENU: &str = "##bodies-menu";
@@ -208,7 +210,7 @@ fn build_feature_node<'ui>(
     feature: &GuiBrowserFeature,
     (selected, opened, expansion): (bool, bool, Option<bool>),
 ) -> Option<imgui::TreeNodeToken<'ui>> {
-    let default_open = feature.kind != "User Coordinate System";
+    let default_open = feature.kind != ucs_items::UCS_KIND;
     let node = ui
         .tree_node_config("feature-row")
         .label::<&str, &str>(label)
