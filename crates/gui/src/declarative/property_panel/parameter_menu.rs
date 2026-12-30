@@ -75,6 +75,8 @@ pub(super) fn draw_parameter_menu(
     }
     if let Some(_popup) = ui.popup_menu(&popup) {
         draw_parameter_popup(ui, (id, label, dimension), fields.parameters, events);
+        // The field cannot take a value yet, thus the menu only shows the recent ones.
+        let _waits = ui.begin_disabled(fields.disabled.contains(id));
         let recent = fields.hints.recent.and_then(|recent| recent.get(id));
         draw_recent_values(ui, id, recent.map_or(&[], Vec::as_slice), events);
     }
@@ -103,7 +105,8 @@ fn draw_parameter_popup(
     draw_tool_row(ui, id, QuantityTool::Measure, events);
     draw_tool_row(ui, id, QuantityTool::FeatureDimension, events);
     if ui.menu_row("Parameters") {
-        events.push(PropertyPanelEvent::OpenParameters);
+        let field_id = id.to_owned();
+        events.push(PropertyPanelEvent::OpenParameters { field_id });
     }
     draw_tool_row(ui, id, QuantityTool::Tolerance, events);
     if let Some(_list) = ui.sub_menu("List Parameters") {

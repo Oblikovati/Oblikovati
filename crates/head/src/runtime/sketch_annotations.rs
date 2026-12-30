@@ -49,18 +49,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let spatial = self.selected_spatial_dimensions();
         commands.selected_sketch_dimensions.extend(spatial);
         let rows = &self.frame.annotations;
-        let preview = self.dimension_under_cursor();
-        let preview = preview.and_then(|label| marks.preview(label));
-        let labels = rows.iter().filter_map(|row| marks.label(row));
-        let patterns = self.pattern_labels().into_iter();
-        let patterns = patterns.filter_map(|label| marks.preview(label));
-        commands.dimension_labels = labels.chain(preview).chain(patterns).collect();
+        commands.dimension_labels = self.shown_dimension_labels(&marks);
         commands.constraint_glyphs = rows.iter().filter_map(|row| marks.glyph(row)).collect();
         commands.freedom_marks = rows.iter().filter_map(|row| marks.freedom(row)).collect();
         [
             commands.sketch_constraints_shown,
             commands.degrees_of_freedom_shown,
         ] = self.workspace.sketch_marks_shown();
+    }
+
+    /// The labels of the sketch, of the dimension below the cursor, and of the open pattern.
+    fn shown_dimension_labels(&self, marks: &MarkProjection<'_>) -> Vec<GuiDimensionLabel> {
+        let labels = self.frame.annotations.iter();
+        let labels = labels.filter_map(|row| marks.label(row));
+        let preview = self.dimension_under_cursor();
+        let preview = preview.and_then(|label| marks.preview(label));
+        let patterns = self.pattern_labels().into_iter();
+        let patterns = patterns.filter_map(|label| marks.preview(label));
+        labels.chain(preview).chain(patterns).collect()
     }
 
     fn mark_projection(&self) -> MarkProjection<'_> {
@@ -105,6 +111,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 pixel: shown.pixel,
                 text: shown.text,
                 parameter: label.parameter.clone(),
+                in_open_sketch: marks.open == Some(label.sketch),
             })
         });
         texts.collect()

@@ -27,7 +27,7 @@ const LISTS: [&str; 6] = [
     "Command type",
 ];
 /// The names that the reference gives to commands which have a different name here.
-const LOCATION_NAMES: [(&str, &str); 2] = [("Work Plane", "Offset"), ("New Sketch", "Sketch")];
+const LOCATION_NAMES: [(&str, &str); 1] = [("Work Plane", "Offset")];
 
 #[when(
     regex = r#"^the user (?:selects|returns to) the "?(?:Ribbon|Keyboard|Marking Menu)"?(?: customization)? tab$"#

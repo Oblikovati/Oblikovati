@@ -16,6 +16,7 @@ use oblikovati_workspace::DocumentFiles;
 mod start;
 
 const SILHOUETTE_CHILD_TAG: u64 = 1 << 60;
+pub(super) const CONSTRUCTION: &str = "Sketch3D.Construction";
 const PROJECT_CHILD_TAG: u64 = 1 << 61;
 // tol:numerical — collinearity dot-product threshold for matching canonical X/Y/Z axes.
 const AXIS_COLLINEAR_DOT: f64 = 1.0 - 1e-6;
@@ -71,7 +72,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch3D.Edit" => self.edit_chosen_spatial_sketch()?,
             "Sketch3D.Finish" => self.finish_spatial_sketch()?,
             EDIT_PLANAR_OWNER => self.edit_planar_owner()?,
-            "Sketch3D.Construction" => self.toggle_spatial_construction()?,
+            CONSTRUCTION => self.toggle_spatial_construction()?,
             "Sketch3D.PolygonVisibility" => self.toggle_spatial_polygon_visibility()?,
             "Sketch3D.DrivenDimension" => self.toggle_spatial_driven_dimension()?,
             "Sketch3D.DynamicDimension" => self.toggle_spatial_dynamic_dimension(),
@@ -226,11 +227,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.open_spatial_sketch().is_none() {
             return Err("Construction: expected an open 3D sketch".into());
         }
-        let ids: Vec<u64> = self
-            .selected_model_items()
-            .iter()
-            .filter_map(|item| item.strip_prefix("entity:")?.parse().ok())
-            .collect();
+        self.note_construction_command();
+        let items = self.selected_model_items().iter();
+        let entity = |item: &String| item.strip_prefix("entity:")?.parse().ok();
+        let ids: Vec<u64> = items.filter_map(entity).collect();
         if !ids.is_empty()
             && self
                 .workspace

@@ -18,6 +18,8 @@ pub(super) struct DimensionPick {
     /// The command of the panel. Another panel does not continue the tool.
     command: String,
     takes_features: bool,
+    /// The tool only offers itself: a click that is not on a dimension goes to the panel.
+    yields: bool,
     /// The names that the tool put into the field.
     picked: String,
 }
@@ -44,14 +46,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = format!("{}: open the panel of a feature first", tool.label());
             return;
         };
-        let pick = DimensionPick {
+        self.wait_for_dimension(DimensionPick {
             field: field.to_owned(),
             command,
             takes_features: tool == QuantityTool::FeatureDimension,
+            yields: false,
             picked: String::new(),
-        };
+        });
+    }
+
+    fn wait_for_dimension(&mut self, pick: DimensionPick) {
         self.status_message = pick.prompt().into();
         self.frame.dimension_pick = Some(pick);
+    }
+
+    /// Show the parameters for the quantity field `field`. The user looks for a parameter there,
+    /// thus the next click can also take the one of a dimension (rotate-12).
+    pub(super) fn show_parameters_for(&mut self, field: &str) {
+        self.end_dimension_pick();
+        self.run_command_or_status("Manage.Parameters");
+        if let Some(command) = self.panel_command() {
+            self.wait_for_dimension(DimensionPick {
+                field: field.to_owned(),
+                command,
+                takes_features: false,
+                yields: true,
+                picked: String::new(),
+            });
+        }
     }
 
     /// Enter does not end a sketch tool or a panel that the window owns.
@@ -77,6 +99,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.edit_parameter_tolerance(document, parameter)
     }
 
+    /// The active tool took a click, thus the offer of a dimension ends.
+    pub(super) fn end_offered_dimension(&mut self) {
+        let offer = self.frame.dimension_pick.as_ref();
+        if offer.is_some_and(|pick| pick.yields) {
+            self.end_dimension_pick();
+        }
+    }
+
     pub(super) fn end_dimension_pick(&mut self) {
         let ended = self.frame.dimension_pick.take();
         if ended.is_some_and(|pick| pick.takes_features) {
@@ -98,11 +128,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.end_dimension_pick();
             return false;
         }
-        if let Some(name) = self.parameter_at(position) {
-            self.put_dimension_into_field(pick, &name);
-        } else if self.view_is_covered(position) {
+        self.give_dimension_click(pick, position)
+    }
+
+    fn give_dimension_click(&mut self, pick: DimensionPick, position: [i32; 2]) -> bool {
+        if let Some(text) = self.dimension_text_at(position) {
+            self.take_dimension(pick, &text);
+            return true;
+        }
+        if self.view_is_covered(position) || pick.yields {
+            self.end_offered_dimension();
             return false;
-        } else if pick.takes_features {
+        }
+        if pick.takes_features {
             self.status_message = self.show_dimensions_at(position).unwrap_or_else(|e| e);
         } else {
             self.status_message = format!("No dimension at this point. {}", pick.prompt());
@@ -110,9 +148,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    /// The parameter of the dimension text at the pixel. The frame tells the place of each text;
+    /// The open sketch is not a feature yet, thus its dimensions are not feature dimensions
+    /// (rotate-19).
+    fn take_dimension(&mut self, pick: DimensionPick, text: &DimensionText) {
+        if pick.takes_features && text.in_open_sketch {
+            let prompt = pick.prompt();
+            self.status_message = format!("{} is in the open sketch. {prompt}", text.parameter);
+            return;
+        }
+        self.put_dimension_into_field(pick, &text.parameter);
+    }
+
+    /// The dimension text at the pixel. The frame tells the place of each text;
     /// another widget at the same place covers it.
-    fn parameter_at(&self, position: [i32; 2]) -> Option<String> {
+    fn dimension_text_at(&self, position: [i32; 2]) -> Option<DimensionText> {
         let widgets = self.frame.accessible_widgets.iter();
         let there: Vec<_> = widgets
             .filter(|widget| bounds_contain(widget.bounds, position))
@@ -127,8 +176,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut texts: Vec<_> = texts.filter(|it| is_text(&it.text)).collect();
         let distance = |at: [i32; 2]| at[0].abs_diff(position[0]) + at[1].abs_diff(position[1]);
         texts.sort_by_key(|it| distance(it.pixel));
-        let nearest = texts.into_iter().next().filter(|_| !there.is_empty());
-        nearest.map(|it| it.parameter)
+        texts.into_iter().next().filter(|_| !there.is_empty())
     }
 
     /// The first dimension replaces the value of the field. The next ones continue the expression,
@@ -171,4 +219,5 @@ pub(super) struct DimensionText {
     pub(super) pixel: [i32; 2],
     pub(super) text: String,
     pub(super) parameter: String,
+    pub(super) in_open_sketch: bool,
 }

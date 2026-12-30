@@ -88,7 +88,7 @@ pub fn default_sketch_settings() -> oblikovati_api::types::SketchSettings {
         constraint_priority: oblikovati_api::types::PRIORITY_HORIZONTAL_VERTICAL,
         x_snap_spacing: 0.1,
         y_snap_spacing: 0.1,
-        snaps_per_minor_grid: 1,
+        snaps_per_minor_grid: 2,
         minor_lines_per_major_grid_line: 10,
         persist_inferred_constraints: true,
         display_constraints_on_creation: true,

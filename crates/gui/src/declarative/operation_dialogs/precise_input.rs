@@ -33,6 +33,8 @@ pub(crate) struct PreciseInputUi {
     wanted: Cell<bool>,
     coordinates: Coordinates,
     from_triad: bool,
+    /// The step of the tool in the last frame.
+    triad_step: Option<u64>,
     values: [String; 2],
     /// The first field takes the keys in the next frame.
     focus: bool,
@@ -51,6 +53,7 @@ impl Default for PreciseInputUi {
             wanted: Cell::new(false),
             coordinates: Coordinates::default(),
             from_triad: true,
+            triad_step: None,
             values: Default::default(),
             focus: false,
             is_shown: false,
@@ -107,8 +110,19 @@ impl PreciseInputUi {
         if !self.is_shown {
             return;
         }
+        self.follow_tool_step(request.commands.sketch_triad);
         draw_triad(ui, request);
         self.draw_window(ui, was_shown, icons, actions);
+    }
+
+    /// The next position is a distance from the last one, thus a step of the tool ends Absolute
+    /// (copy-14).
+    fn follow_tool_step(&mut self, triad: Option<GuiSketchTriad>) {
+        let step = triad.map(|triad| triad.step);
+        let last = std::mem::replace(&mut self.triad_step, step);
+        if last.is_some() && step.is_some() && last != step {
+            self.from_triad = true;
+        }
     }
 
     fn draw_window(
@@ -142,7 +156,7 @@ impl PreciseInputUi {
         if is_reduced {
             ui.dummy([0., self.mode_height]);
         } else {
-            self.mode_controls(ui, icons);
+            self.mode_controls(ui, icons, actions);
         }
         self.value_fields(ui, actions);
         if !is_reduced {
@@ -150,7 +164,10 @@ impl PreciseInputUi {
         }
     }
 
+    /// The triad of a new use is at the place of the tool and not at the origin, thus the window
+    /// does not start with the Absolute of an earlier use (copy-14).
     fn start(&mut self, ui: &Ui) {
+        self.from_triad = true;
         self.values = Default::default();
         self.focus = true;
         self.options.show_all(ui);
@@ -164,16 +181,26 @@ impl PreciseInputUi {
         }
     }
 
-    fn mode_controls(&mut self, ui: &Ui, icons: &GuiRibbonIcons) {
+    fn mode_controls(
+        &mut self,
+        ui: &Ui,
+        icons: &GuiRibbonIcons,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         ui.group(|| {
-            self.draw_reference_menu(ui, icons);
+            self.draw_reference_menu(ui, icons, actions);
             ui.same_line();
             self.draw_coordinate_mode(ui);
         });
         self.mode_height = ui.item_rect_size()[1];
     }
 
-    fn draw_reference_menu(&mut self, ui: &Ui, icons: &GuiRibbonIcons) {
+    fn draw_reference_menu(
+        &mut self,
+        ui: &Ui,
+        icons: &GuiRibbonIcons,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         let (shown, glyph) = if self.from_triad {
             ("Relative", IconGlyph::WorkCoordinateSystem)
         } else {
@@ -182,10 +209,10 @@ impl PreciseInputUi {
         if icons.compact_button(ui, &format!("{shown} reference"), glyph) {
             ui.open_popup(REFERENCES);
         }
-        self.draw_reference_popup(ui);
+        self.draw_reference_popup(ui, actions);
     }
 
-    fn draw_reference_popup(&mut self, ui: &Ui) {
+    fn draw_reference_popup(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
         let Some(_menu) = ui.popup_menu(REFERENCES) else {
             return;
         };
@@ -195,8 +222,16 @@ impl PreciseInputUi {
                 .selected(from_triad == self.from_triad)
                 .build()
             {
-                self.from_triad = from_triad;
+                self.choose_reference(from_triad, actions);
             }
+        }
+    }
+
+    /// Absolute positions start at the origin of the sketch, and the triad shows this place.
+    fn choose_reference(&mut self, from_triad: bool, actions: &mut Vec<GuiShellAction>) {
+        self.from_triad = from_triad;
+        if !from_triad {
+            actions.push(GuiShellAction::PreciseTriad(GuiTriadStep::Reset));
         }
     }
 
@@ -308,7 +343,7 @@ fn draw_coordinate_field(ui: &Ui, label: &str, value: &mut String) -> bool {
 
 /// The axes from which the typed values start.
 fn draw_triad(ui: &Ui, request: &GuiFrameRequest) {
-    let Some(GuiSketchTriad { center, ends }) = request.commands.sketch_triad else {
+    let Some(GuiSketchTriad { center, ends, .. }) = request.commands.sketch_triad else {
         return;
     };
     let scale = request.layout_scale();

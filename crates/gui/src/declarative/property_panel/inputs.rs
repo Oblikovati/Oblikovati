@@ -20,6 +20,34 @@ pub(super) struct PanelHints<'a> {
     pub(super) recent: Option<&'a FieldValues>,
     /// The field that gets the keyboard in this frame.
     pub(super) focus: Option<&'a str>,
+    pub(super) trail: Option<&'a super::left_field::FieldTrail>,
+}
+
+impl<'a> PanelHints<'a> {
+    pub(super) fn of_frame(
+        recent: Option<&'a FieldValues>,
+        focus: Option<&'a str>,
+        trail: &'a super::left_field::FieldTrail,
+    ) -> Self {
+        Self {
+            recent,
+            focus,
+            trail: Some(trail),
+        }
+    }
+
+    /// Give the keyboard to the field that comes next, when it must have it.
+    fn give_focus(&self, ui: &Ui, field: &str) {
+        if self.focus == Some(field) {
+            ui.set_keyboard_focus_here();
+        }
+    }
+
+    fn note(&self, ui: &Ui, field: &str) {
+        if let Some(trail) = self.trail {
+            trail.note(ui, field);
+        }
+    }
 }
 
 /// What the owner of the panel says about its fields.
@@ -88,13 +116,12 @@ fn render_text_input(
     let live = fields.live.get(id).map_or("", String::as_str);
     let name = format!("{label}{}##txt-{id}", if required { " *" } else { "" });
     let enabled = !fields.disabled.contains(id);
-    if fields.hints.focus == Some(id) {
-        ui.set_keyboard_focus_here();
-    }
+    fields.hints.give_focus(ui, id);
     if text_field(ui, (&name, label), live, value, enabled) {
         let text = PanelValue::Text(value.clone());
         events.push(PropertyPanelEvent::changed(id, text));
     }
+    fields.hints.note(ui, id);
     finish_text_input(ui, (id, label, live), value, fields, events);
 }
 
@@ -191,6 +218,18 @@ pub(super) fn draw_quantity_input(
     true
 }
 
+fn draw_field_menu(
+    ui: &Ui,
+    (id, label, dimension): (&str, &str, Dimension),
+    has_value: bool,
+    fields: &FieldStates<'_>,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    // An empty field waits for a step of the tool, and its menu already helps (rotate-12).
+    let _off = ui.begin_disabled(fields.disabled.contains(id) && has_value);
+    draw_parameter_menu(ui, (id, label, dimension), fields, events);
+}
+
 fn render_quantity_input(
     ui: &Ui,
     (id, label, dimension, parameter_menu): (&str, &str, Dimension, bool),
@@ -198,25 +237,30 @@ fn render_quantity_input(
     fields: &FieldStates<'_>,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    let button = if parameter_menu { fx_width(ui) } else { 0.0 };
-    let width = field_width(ui, label, button);
+    let width = field_width(ui, label, if parameter_menu { fx_width(ui) } else { 0.0 });
+    edit_quantity(ui, (id, label, width), expression, fields, events);
+    if parameter_menu {
+        let has_value = !expression.is_empty();
+        draw_field_menu(ui, (id, label, dimension), has_value, fields, events);
+    }
+}
+
+fn edit_quantity(
+    ui: &Ui,
+    (id, label, width): (&str, &str, f32),
+    expression: &mut String,
+    fields: &FieldStates<'_>,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
     let enabled = !fields.disabled.contains(id);
-    focus_wanted(ui, id, fields);
+    let _off = ui.begin_disabled(!enabled);
+    fields.hints.give_focus(ui, id);
     if quantity_field(ui, (id, label), width, expression, enabled) {
         let val = PanelValue::Expression(expression.clone());
         events.push(PropertyPanelEvent::changed(id, val));
     }
+    fields.hints.note(ui, id);
     push_confirm(ui, events);
-    if parameter_menu {
-        draw_parameter_menu(ui, (id, label, dimension), fields, events);
-    }
-}
-
-/// The next field gets the keyboard when the owner of the panel asked for it.
-fn focus_wanted(ui: &Ui, id: &str, fields: &FieldStates<'_>) {
-    if fields.hints.focus == Some(id) {
-        ui.set_keyboard_focus_here();
-    }
 }
 
 fn quantity_field(

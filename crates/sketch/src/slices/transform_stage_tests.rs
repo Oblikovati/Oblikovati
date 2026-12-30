@@ -101,8 +101,10 @@ fn enter_ends_the_selection_and_not_the_command() {
 fn rotate_asks_for_the_angle_after_the_center() {
     let mut rotate = tool(SketchToolKind::Rotate);
     pick(&mut rotate, "4@1 cm,0 cm", "curve");
-    assert_eq!(angle(&rotate), None);
-    assert!(!rotate.panel_spec().actions.can_apply);
+    // The angle has its menu before the center, but the user cannot change it.
+    assert_eq!(angle(&rotate).as_deref(), Some(""));
+    let spec = rotate.panel_spec();
+    assert!(!spec.actions.can_apply && spec.disabled_fields.contains("primary"));
     let step = pick(&mut rotate, "7", "point");
     assert!(matches!(step, ToolStepOutcome::Continue { .. }), "{step:?}");
     assert_eq!(angle(&rotate).as_deref(), Some("0"));

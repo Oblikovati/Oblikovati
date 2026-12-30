@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Done button of the open panel; other areas use the same step text (#4432).
 
-use crate::{a11y::A11yNode, steps::expect, world::BddWorld};
+use crate::{
+    a11y::A11yNode,
+    steps::{
+        expect,
+        shell::live_controls::{click_node, eventually},
+    },
+    world::BddWorld,
+};
 use cucumber::when;
 
 /// Sketch transform tool panels whose footer closes the command with `Cancel`.
@@ -32,6 +39,30 @@ pub(super) fn click(world: &mut BddWorld) {
     let panel = panel_of(&before, &button);
     let panel = panel.unwrap_or_else(|| panic!("{label} at {:?}: expected a panel", button.bounds));
     expect::dialog_absent(world, &panel.name);
+}
+
+/// Click Close of the open panel, and see that this panel closes. The window of the application has
+/// a button with the same name, and that one ends the application (snap-to-grid-09).
+///
+/// # Example
+/// `done_button::close_panel(world)`
+pub(in crate::steps::sketch) fn close_panel(world: &mut BddWorld) {
+    let (button, panel) = eventually("Close in a panel", || {
+        let nodes = world.query_widgets()?;
+        let found = close_in_panel(&nodes);
+        found.ok_or_else(|| "button \"Close\": expected it in an open panel".to_owned())
+    });
+    click_node(world, &button);
+    expect::dialog_absent(world, &panel);
+}
+
+/// The enabled Close button that is in a dialog, and the name of the dialog.
+fn close_in_panel(nodes: &[A11yNode]) -> Option<(A11yNode, String)> {
+    let is_close = |node: &&A11yNode| node.role == "button" && node.name == "Close" && node.enabled;
+    nodes.iter().filter(is_close).find_map(|button| {
+        let panel = panel_of(nodes, button)?;
+        Some((button.clone(), panel.name.clone()))
+    })
 }
 
 /// The smallest dialog around the button.

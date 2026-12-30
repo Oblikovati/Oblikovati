@@ -79,7 +79,9 @@ fn draw_one_control(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let disabled = fields.disabled.contains(control.id());
-    let _state = ui.begin_disabled(disabled);
+    // A quantity field disables itself, because its menu can be available before its value.
+    let is_quantity = matches!(control, PanelControlSpec::QuantityInput { .. });
+    let _state = ui.begin_disabled(disabled && !is_quantity);
     let _refused = fields.refusal_color(ui, control.id());
     let drawn = draw_text_input(ui, control, fields, events)
         || draw_quantity_input(ui, control, fields, events)

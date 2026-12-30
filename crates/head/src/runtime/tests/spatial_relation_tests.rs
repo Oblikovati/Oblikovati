@@ -345,7 +345,13 @@ fn construction_toggles_selected_3d_line_and_shows_checked_in_menu() {
     let mut rt = runtime_with_lines();
     click_at(&mut rt, [3.0, 1.0]);
     assert_eq!(rt.selected_model_items().len(), 1);
+    let offers = |rt: &Runtime, label: &str| {
+        let rows = rt.spatial_mark_rows();
+        rows.iter().any(|row| row.label == label)
+    };
+    assert!(!offers(&rt, "Repeat Construction"));
     rt.start_command("Sketch3D.Construction").expect("toggle");
+    assert!(offers(&rt, "Repeat Construction") && !offers(&rt, "Repeat Line"));
     let ents = call_wire(
         &mut rt,
         METHOD_SKETCH3_D_ENTITIES,

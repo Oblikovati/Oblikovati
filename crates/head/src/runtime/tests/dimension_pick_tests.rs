@@ -4,7 +4,8 @@
 use super::{
     call_wire,
     part_panel_picks_tests::{frame, runtime_over_box},
-    sketch_tool_input_tests::entities,
+    sketch_tool_input_tests::{click, entities},
+    sketch_transform_tests::{started, switch},
 };
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::METHOD_SKETCH_ADD_DIMENSION;
@@ -106,4 +107,53 @@ fn only_a_size_with_a_parameter_has_a_tolerance() {
     start(&mut rt, QuantityTool::Tolerance);
     assert_eq!(rt.status_message(), "Tolerance");
     assert!(super::ribbon_area_tests::bounds(&rt, "Hole").is_some());
+}
+
+/// Rotate with the upper of two lines and its start as the center. The lower line has a length.
+fn rotate_beside_a_length() -> Runtime {
+    let mut rt = started("Sketch.Rotate");
+    let line = &entities(&mut rt, "line")[0]["id"];
+    let length = json!({"sketchIndex": 0, "kind": "distance", "entities": [line],
+        "expression": "30 mm", "textPoint": [1.5, -0.6]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_DIMENSION, length);
+    rt.sync_display_from_workspace().unwrap();
+    switch(&mut rt, "optimize", true);
+    click(&mut rt, [1.5, 1.0]);
+    click(&mut rt, [0.0, 1.0]);
+    frame(&mut rt);
+    rt
+}
+
+fn sketch_angle(rt: &Runtime) -> Option<PanelValue> {
+    let tool = rt.workspace().repl().active_tool().expect("Rotate");
+    tool.commit_values().remove("primary")
+}
+
+#[test]
+fn a_dimension_of_the_open_sketch_is_not_a_feature_dimension() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = rotate_beside_a_length();
+    let before = sketch_angle(&rt);
+    let (field_id, tool) = ("primary".into(), QuantityTool::FeatureDimension);
+    rt.handle_property_panel_event(&PropertyPanelEvent::QuantityTool { field_id, tool });
+    frame(&mut rt);
+    let label = rt.dimension_texts()[0].text.clone();
+    super::ribbon_area_tests::click_on(&mut rt, label.trim());
+    assert_eq!(sketch_angle(&rt), before);
+    let status = rt.status_message();
+    assert!(status.contains("in the open sketch"), "{status}");
+}
+
+#[test]
+fn a_click_beside_the_dimensions_goes_to_the_tool_after_the_parameters() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = started("Sketch.Rotate");
+    let field_id = "primary".into();
+    rt.handle_property_panel_event(&PropertyPanelEvent::OpenParameters { field_id });
+    assert!(rt.status_message().contains("Select a dimension"));
+    rt.shell_mut().set_parameters_open(false);
+    frame(&mut rt);
+    click(&mut rt, [1.5, 1.0]);
+    assert_eq!(rt.sketch_picks("entities").len(), 1);
+    assert!(rt.frame.dimension_pick.is_none());
 }

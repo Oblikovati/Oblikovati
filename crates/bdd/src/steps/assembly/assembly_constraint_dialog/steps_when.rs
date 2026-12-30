@@ -157,13 +157,21 @@ fn when_open_offset_dropdown(world: &mut BddWorld) {
 }
 
 #[when("the user opens the relationship context menu")]
-#[when("the user reopens the context menu")]
 #[when("the user opens the Insert relationship context menu")]
 #[when("the user reopens the Insert context menu")]
 #[when("the user opens the Tangent context menu")]
 #[when("the user reopens the Symmetry context menu")]
 #[when("the user opens the constraint browser entry's context menu")]
 fn when_open_relationship_menu(world: &mut BddWorld) {
+    open_last_context_menu(world);
+}
+
+#[when("the user reopens the context menu")]
+fn when_reopen_context_menu(world: &mut BddWorld) {
+    // Sketch scenarios use the same words for the menu at a free place of the sketch.
+    if crate::steps::sketch::reopen_sketch_menu(world) {
+        return;
+    }
     open_last_context_menu(world);
 }
 

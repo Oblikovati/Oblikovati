@@ -3,8 +3,9 @@
 //! The menu of the right mouse button in the open sketch, and the Sketch Options panel (#4308).
 
 use super::{
-    DesktopRuntime, marking_menu::OpenMenu, shell_actions::sketch_spline_menu::SPLINE_INSERT,
-    sketch_polygon::POLYGON, spline_notice::draws_spline,
+    DesktopRuntime, document_settings::unchanged_actions, marking_menu::OpenMenu,
+    shell_actions::sketch_spline_menu::SPLINE_INSERT, sketch_polygon::POLYGON,
+    spline_notice::draws_spline,
 };
 use oblikovati_api::types::{SKETCH_ENVIRONMENT, SketchSettings};
 use oblikovati_api::wire::{
@@ -14,8 +15,8 @@ use oblikovati_api::wire::{
 };
 use oblikovati_command_core::{PropertyPanelSpec, SketchApplicationOptions};
 use oblikovati_gui::{
-    GuiLineChoice, GuiMarkingSector, GuiShellAction, GuiViewportMenuRow, ShellPanelKind,
-    read_sketch_options, sketch_options_sections,
+    DocumentSketchOptions, GuiLineChoice, GuiMarkingSector, GuiShellAction, GuiViewportMenuRow,
+    ShellPanelKind, fill_sketch_options, read_sketch_options,
 };
 use oblikovati_workspace::DocumentFiles;
 
@@ -261,9 +262,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn fill_sketch_options_panel(&mut self) {
         let kind = ShellPanelKind::SketchOptions;
         let mut spec = PropertyPanelSpec::new(kind.command_id(), kind.title());
-        let document = self.active_sketch_settings();
-        spec.sections = sketch_options_sections(self.workspace.sketch_options(), document.as_ref());
+        let document = self.document_sketch_options();
+        fill_sketch_options(
+            &mut spec,
+            self.workspace.sketch_options(),
+            document.as_ref(),
+        );
+        spec.actions = unchanged_actions();
         self.shell.update_property_panel(spec);
+    }
+
+    /// The panel can open or refresh before a frame shows the last change, thus it reads the
+    /// document and not the frame.
+    fn document_sketch_options(&mut self) -> Option<DocumentSketchOptions> {
+        let settings = self.read_active_sketch_settings();
+        let settings = settings.unwrap_or_else(|reason| {
+            self.status_message = reason;
+            None
+        })?;
+        Some((settings, self.active_document_units().unwrap_or_default()))
     }
 
     pub(super) fn apply_sketch_options(
@@ -271,8 +288,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         panel: Option<&PropertyPanelSpec>,
     ) -> Result<String, String> {
         let panel = panel.ok_or("Sketch Options: expected an open panel, got none")?;
-        let before = self.active_sketch_settings();
-        let current = (self.workspace.sketch_options().clone(), before.clone());
+        let document = self.document_sketch_options();
+        let before = document.as_ref().map(|(settings, _)| settings.clone());
+        let current = (self.workspace.sketch_options().clone(), document);
         let (options, settings) = read_sketch_options(panel, current)?;
         if let Some(settings) = settings.filter(|settings| Some(settings) != before.as_ref()) {
             self.store_sketch_settings(settings)?;

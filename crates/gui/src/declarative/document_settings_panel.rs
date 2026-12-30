@@ -3,8 +3,12 @@
 //!
 //! Each control is a setting that the document has. A page without such a setting says so.
 
-use super::sketch_options_panel::{
-    Switch, document_sketch_controls, read_document_sketch_control, section, set_switch, switches,
+use super::{
+    sketch_options_panel::{
+        Switch, document_sketch_controls, read_document_sketch_control, section, set_switch,
+        switches,
+    },
+    snap_spacing::LengthFormat,
 };
 use oblikovati_api::{
     types::{
@@ -92,7 +96,9 @@ pub struct GuiDocumentSettings {
 /// assert_eq!(pages[0].title, "Standard");
 /// ```
 pub fn document_settings_pages(settings: &GuiDocumentSettings) -> Vec<PanelSection> {
-    let sketch = settings.sketch.as_ref().map(document_sketch_controls);
+    let lengths = LengthFormat::of(&settings.units);
+    let sketch = settings.sketch.as_ref();
+    let sketch = sketch.map(|sketch| document_sketch_controls(sketch, &lengths));
     let tolerance = settings.tolerances.as_ref().map(tolerance_controls);
     let recompute = toggle(RECOMPUTE, "Auto Recompute Downstream", settings.recompute);
     let bill = or_note(None, "bill of materials");
@@ -126,7 +132,7 @@ pub fn read_document_settings(
     for control in panel.sections.iter().flat_map(|page| &page.controls) {
         read_control(control, &mut settings)?;
         if let Some(sketch) = settings.sketch.as_mut() {
-            read_document_sketch_control(control, sketch)?;
+            read_document_sketch_control(control, sketch, &LengthFormat::of(&settings.units))?;
         }
     }
     Ok(settings)

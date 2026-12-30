@@ -148,7 +148,7 @@ fn a_right_click_in_a_3d_sketch_opens_its_own_menu() {
     rt.start_command("Sketch3D.Start").unwrap();
     let menu = right_click(&mut rt).expect("a menu");
     let shown = sectors(&menu);
-    assert!(shown.contains(&(0, "Line", true)), "{shown:?}");
+    assert!(shown.contains(&(0, "Create 3D Line", true)), "{shown:?}");
     assert!(shown.contains(&(4, "Finish 3D Sketch", true)), "{shown:?}");
     let line = menu.sectors.iter().find(|it| it.quadrant == 0).unwrap();
     rt.handle_shell_action(&line.row.action);

@@ -77,6 +77,7 @@ pub mod sketch3d_interaction;
 pub mod sketch3d_panels;
 mod sketch_options_panel;
 pub(crate) mod sketch_pick_cue;
+mod snap_spacing;
 pub mod software_update;
 pub mod view_models;
 mod viewport_legends;
@@ -160,7 +161,9 @@ pub use property_panel::{
 };
 pub use sheet_motion::GuiSheetDrag;
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
-pub use sketch_options_panel::{read_sketch_options, sketch_options_sections};
+pub use sketch_options_panel::{
+    DocumentSketchOptions, fill_sketch_options, read_sketch_options, sketch_options_sections,
+};
 pub use sketch3d_equation::{EQUATION_SYSTEM, equation_in_system};
 pub use sketch3d_interaction::{
     Sketch3DPanelInteraction, Sketch3DTriadAxis, Sketch3DTriadDrag, Sketch3DViewportAction,

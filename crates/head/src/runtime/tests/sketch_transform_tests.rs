@@ -162,3 +162,31 @@ fn a_typed_destination_starts_at_the_base_point_of_copy() {
     assert_eq!(made[2]["points"], json!([[0.0, 2.0], [3.0, 2.0]]));
     assert_eq!(rt.status_message(), "Specify the destination");
 }
+
+/// Copy-16: a second document has a sketch with the same identity, and its triad is at the origin.
+#[test]
+fn the_triad_of_one_document_is_not_in_another_document() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = started("Sketch.Copy");
+    let origin = rt.sketch_triad().expect("a triad").center;
+    rt.set_triad_place([2.0, 1.0]);
+    assert_ne!(rt.sketch_triad().expect("a triad").center, origin);
+    let edited = rt.frame.edited_sketch.as_mut().expect("an open sketch");
+    edited.document = oblikovati_foundation::DocumentId::MAX;
+    assert_eq!(rt.triad_place(), [0.0; 2]);
+}
+
+#[test]
+fn a_triad_that_waits_for_a_click_does_not_take_the_click_of_the_next_tool() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = started("Sketch.Copy");
+    rt.handle_shell_action(&GuiShellAction::PreciseTriad(
+        oblikovati_gui::GuiTriadStep::Reposition,
+    ));
+    rt.handle_property_panel_event(&oblikovati_gui::PropertyPanelEvent::Cancel);
+    frame(&mut rt);
+    rt.start_command("Sketch.Copy").expect("Copy");
+    frame(&mut rt);
+    click(&mut rt, [1.5, 1.0]);
+    assert_eq!(rt.sketch_picks("entities").len(), 1);
+}

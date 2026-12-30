@@ -119,6 +119,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !waits {
             return self.select_in_sketch(position, extend);
         }
+        self.end_offered_dimension();
         if !self.give_triad_click(position) && !self.holds_last_corner(position) {
             self.give_sketch_click(position);
         }
@@ -380,59 +381,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.update_property_panel(spec);
     }
 
-    /// Build the active REPL tool's property panel spec, refined with live sketch context.
-    pub(super) fn active_tool_panel_spec(&self) -> Option<PropertyPanelSpec> {
-        let mut spec = self.workspace.repl().active_tool()?.panel_spec();
-        self.refine_mirror_panel(&mut spec);
-        self.refine_region_properties_panel(&mut spec);
-        self.refine_transform_panel(&mut spec);
-        Some(spec)
-    }
-
-    fn refine_region_properties_panel(&self, spec: &mut PropertyPanelSpec) {
-        if spec.command_id != "Sketch.RegionProperties" {
-            return;
-        }
-        if let Some(section) = spec.sections.first_mut() {
-            section.controls.extend(region_loop_controls(
-                self.frame.sketch_input.region_loop.as_ref(),
-            ));
-        }
-    }
-
-    fn refine_mirror_panel(&self, spec: &mut PropertyPanelSpec) {
-        if spec.command_id != "Sketch.Mirror" {
-            return;
-        }
-        let ids: Vec<u64> = self
-            .sketch_picks("entities")
-            .iter()
-            .filter_map(|raw| raw.split('@').next()?.parse::<u64>().ok())
-            .collect();
-        let allowed = self.mirror_selection_allows_self_symmetric(&ids);
-        spec.set_enabled("self_symmetric", allowed);
-    }
-
-    fn mirror_selection_allows_self_symmetric(&self, ids: &[u64]) -> bool {
-        if ids.len() < 2 {
-            return false;
-        }
-        let Some(placed) = self.active_sketch().and_then(|sid| {
-            let part = self.workspace.active_document()?.as_part()?;
-            part.document().sketches().get(sid).ok()
-        }) else {
-            return false;
-        };
-        let geom = placed.geometry();
-        let has_spline = ids.iter().any(|&id| {
-            geom.splines()
-                .iter()
-                .any(|s| s.id().0 == id || s.points().iter().any(|p| p.0 == id))
-        });
-        has_spline
-            || (!geom.splines().is_empty() && geom.lines().iter().any(|l| ids.contains(&l.id.0)))
-    }
-
     /// OK, Apply, or Enter: finish the tool with the picks that it has.
     pub(super) fn finish_sketch_tool(&mut self, keep_open: bool) {
         let Some(command) = self.active_sketch_tool() else {
@@ -457,29 +405,6 @@ pub(super) fn panel_controls(spec: PropertyPanelSpec) -> impl Iterator<Item = Pa
     spec.sections
         .into_iter()
         .flat_map(|section| section.controls)
-}
-
-fn region_loop_controls(selected: Option<&RegionLoopSelection>) -> Vec<PanelControlSpec> {
-    let calc = |enabled| PanelControlSpec::Button {
-        id: "calculate".into(),
-        label: "Calculate".into(),
-        enabled,
-    };
-    let Some(loop_sel) = selected else {
-        return vec![calc(false)];
-    };
-    let mut controls = vec![region_note("selected_loop", &loop_sel.label), calc(true)];
-    if let Some(report) = &loop_sel.calculated_report {
-        controls.push(region_note("region_report", report));
-    }
-    controls
-}
-
-fn region_note(id: &str, text: &str) -> PanelControlSpec {
-    PanelControlSpec::Note {
-        id: id.into(),
-        text: text.into(),
-    }
 }
 
 /// The value of a control that stays for the next use of its tool.

@@ -4,9 +4,15 @@
 //! The panel has only the options that change the behaviour of this application. The API keeps the
 //! other options for the add-ins that read them.
 
-use oblikovati_api::types::{
-    OVER_CONSTRAINED_APPLY_DRIVEN, OVER_CONSTRAINED_APPLY_DRIVING, OVER_CONSTRAINED_PROMPT,
-    OverConstrainedDimensionBehavior, SketchSettings,
+use super::snap_spacing::{
+    LengthFormat, read_snap_spacing, snap_spacing_controls, snap_spacing_texts,
+};
+use oblikovati_api::{
+    types::{
+        OVER_CONSTRAINED_APPLY_DRIVEN, OVER_CONSTRAINED_APPLY_DRIVING, OVER_CONSTRAINED_PROMPT,
+        OverConstrainedDimensionBehavior, SketchSettings,
+    },
+    wire::DocumentUnitsInfo,
 };
 use oblikovati_command_core::{
     PanelControlSpec, PanelSection, PropertyPanelSpec, SketchApplicationOptions,
@@ -15,10 +21,10 @@ use oblikovati_command_core::{
 pub(super) type Switch<Settings> = (&'static str, &'static str, fn(&mut Settings) -> &mut bool);
 
 /// The identity and the label of a number field, and the setting that it edits.
-type Field<Number> = (
+type CountField = (
     &'static str,
     &'static str,
-    fn(&mut SketchSettings) -> &mut Number,
+    fn(&mut SketchSettings) -> &mut i64,
 );
 
 const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 8] = [
@@ -73,18 +79,7 @@ const DOCUMENT_SWITCHES: [Switch<SketchSettings>; 4] = [
     ),
 ];
 
-/// The grid steps of the document, in centimeters. The document always has them, thus the panel
-/// does not show the grid steps of the application.
-const STEPS: [Field<f64>; 2] = [
-    ("x_snap_spacing", "X Snap Spacing (cm)", |settings| {
-        &mut settings.x_snap_spacing
-    }),
-    ("y_snap_spacing", "Y Snap Spacing (cm)", |settings| {
-        &mut settings.y_snap_spacing
-    }),
-];
-
-const COUNTS: [Field<i64>; 2] = [
+const COUNTS: [CountField; 2] = [
     ("snaps_per_minor", "Snaps per Minor Line", |settings| {
         &mut settings.snaps_per_minor_grid
     }),
@@ -102,6 +97,30 @@ const OVER_CONSTRAINED_CHOICES: [(&str, OverConstrainedDimensionBehavior); 3] = 
     ("Apply as Driving", OVER_CONSTRAINED_APPLY_DRIVING),
 ];
 
+/// The sketch settings of a document, and the units that its lengths have on the screen.
+pub type DocumentSketchOptions = (SketchSettings, DocumentUnitsInfo);
+
+/// Fill the open panel with the current values. A document without sketches has no `document`
+/// settings.
+///
+/// # Example
+/// ```
+/// use oblikovati_command_core::{PropertyPanelSpec, SketchApplicationOptions};
+/// use oblikovati_gui::fill_sketch_options;
+/// let mut panel = PropertyPanelSpec::new("Shell.SketchOptions", "Sketch Options");
+/// fill_sketch_options(&mut panel, &SketchApplicationOptions::default(), None);
+/// assert_eq!(panel.sections.len(), 1);
+/// ```
+pub fn fill_sketch_options(
+    panel: &mut PropertyPanelSpec,
+    options: &SketchApplicationOptions,
+    document: Option<&DocumentSketchOptions>,
+) {
+    panel.sections = sketch_options_sections(options, document);
+    // This panel has no field for the unit, thus these texts tell the unit of the document.
+    panel.live_values = snap_spacing_texts(&panel.sections);
+}
+
 /// The sections of the panel with the current values. A document without sketches has no
 /// `document` settings.
 ///
@@ -114,23 +133,27 @@ const OVER_CONSTRAINED_CHOICES: [(&str, OverConstrainedDimensionBehavior); 3] = 
 /// ```
 pub fn sketch_options_sections(
     options: &SketchApplicationOptions,
-    document: Option<&SketchSettings>,
+    document: Option<&DocumentSketchOptions>,
 ) -> Vec<PanelSection> {
     let controls = switches(&APPLICATION_SWITCHES, options);
     let application = section("sketch_application", "Sketch", controls);
-    let document = document.map(|settings| {
-        let controls = document_sketch_controls(settings);
+    let document = document.map(|(settings, units)| {
+        let controls = document_sketch_controls(settings, &LengthFormat::of(units));
         section("sketch_document", "Active Document", controls)
     });
     std::iter::once(application).chain(document).collect()
 }
 
 /// The sketch settings that the document keeps in its file.
-pub(super) fn document_sketch_controls(settings: &SketchSettings) -> Vec<PanelControlSpec> {
+/// It always has the grid steps, thus the panel does not show the steps of the application.
+pub(super) fn document_sketch_controls(
+    settings: &SketchSettings,
+    lengths: &LengthFormat,
+) -> Vec<PanelControlSpec> {
     let mut controls = vec![over_constrained_choice(settings.over_constrained_behavior)];
     controls.extend(switches(&DOCUMENT_SWITCHES, settings));
-    controls.extend(numbers(&STEPS, settings));
-    controls.extend(numbers(&COUNTS, settings));
+    controls.extend(snap_spacing_controls(settings, lengths));
+    controls.extend(counts(settings));
     controls
 }
 
@@ -138,12 +161,16 @@ pub(super) fn document_sketch_controls(settings: &SketchSettings) -> Vec<PanelCo
 pub(super) fn read_document_sketch_control(
     control: &PanelControlSpec,
     settings: &mut SketchSettings,
+    lengths: &LengthFormat,
 ) -> Result<(), String> {
     match control {
         PanelControlSpec::Toggle { id, checked, .. } => {
             set_switch(&DOCUMENT_SWITCHES, settings, id, *checked);
         }
-        PanelControlSpec::TextInput { id, value, .. } => read_grid(settings, id, value)?,
+        PanelControlSpec::TextInput { id, value, .. } => read_count(settings, id, value)?,
+        PanelControlSpec::QuantityInput { id, expression, .. } => {
+            read_snap_spacing(settings, (id, expression), lengths)?;
+        }
         PanelControlSpec::EnumChoice { id, selected, .. } if id == OVER_CONSTRAINED => {
             settings.over_constrained_behavior = over_constrained_behavior(selected)?;
         }
@@ -165,18 +192,18 @@ pub(super) fn read_document_sketch_control(
 /// ```
 pub fn read_sketch_options(
     panel: &PropertyPanelSpec,
-    (mut options, mut document): (SketchApplicationOptions, Option<SketchSettings>),
+    (mut options, mut document): (SketchApplicationOptions, Option<DocumentSketchOptions>),
 ) -> Result<(SketchApplicationOptions, Option<SketchSettings>), String> {
     for control in panel.sections.iter().flat_map(|section| &section.controls) {
         if let PanelControlSpec::Toggle { id, checked, .. } = control {
             set_switch(&APPLICATION_SWITCHES, &mut options, id, *checked);
         }
-        if let Some(settings) = document.as_mut() {
-            read_document_sketch_control(control, settings)?;
+        if let Some((settings, units)) = document.as_mut() {
+            read_document_sketch_control(control, settings, &LengthFormat::of(units))?;
         }
     }
     options.validate()?;
-    Ok((options, document))
+    Ok((options, document.map(|(settings, _)| settings)))
 }
 
 pub(super) fn switches<Settings: Clone>(
@@ -207,12 +234,9 @@ pub(super) fn set_switch<Settings>(
     }
 }
 
-fn numbers<Number: ToString>(
-    table: &[Field<Number>],
-    settings: &SketchSettings,
-) -> Vec<PanelControlSpec> {
+fn counts(settings: &SketchSettings) -> Vec<PanelControlSpec> {
     let mut settings = settings.clone();
-    let rows = table.iter();
+    let rows = COUNTS.iter();
     rows.map(|(id, label, value)| PanelControlSpec::TextInput {
         id: (*id).into(),
         label: (*label).into(),
@@ -222,13 +246,7 @@ fn numbers<Number: ToString>(
     .collect()
 }
 
-fn read_grid(settings: &mut SketchSettings, id: &str, text: &str) -> Result<(), String> {
-    if let Some((_, label, value)) = STEPS.iter().find(|(row, ..)| *row == id) {
-        let number = text.trim().replace(',', ".").parse().ok();
-        let step = number.filter(|step: &f64| step.is_finite() && *step > 0.0);
-        *value(settings) =
-            step.ok_or_else(|| format!("{label} {text:?}: expected a positive number"))?;
-    }
+fn read_count(settings: &mut SketchSettings, id: &str, text: &str) -> Result<(), String> {
     if let Some((_, label, value)) = COUNTS.iter().find(|(row, ..)| *row == id) {
         let count = text.trim().parse().ok().filter(|count: &i64| *count >= 1);
         *value(settings) =

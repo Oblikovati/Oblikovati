@@ -146,3 +146,26 @@ fn a_click_on_a_diagonal_adds_nothing_to_the_boundary() {
     let status = rt.status_message();
     assert!(status.contains("inside the boundary"), "{status}");
 }
+
+fn scene_colors(rt: &Runtime) -> Vec<[f32; 4]> {
+    let triangles = rt.current_scene().triangles.iter();
+    triangles.map(|it| it.color).collect()
+}
+
+/// Viewport-entity-selection: a selected face looked like all other faces.
+#[test]
+fn a_selected_face_has_the_color_until_the_selection_ends() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let own = scene_colors(&rt);
+    click_at(&mut rt, [1.0, 0.5]);
+    assert!(rt.has_selected_face(), "{:?}", rt.selected_model_items());
+    rt.refresh_selected_outlines();
+    let shown = scene_colors(&rt);
+    let changed = own.iter().zip(&shown).filter(|(own, shown)| own != shown);
+    // The top of the box is a rectangle.
+    assert_eq!(changed.count(), 2);
+    assert!(rt.clear_model_selection());
+    rt.refresh_selected_outlines();
+    assert_eq!(scene_colors(&rt), own);
+}

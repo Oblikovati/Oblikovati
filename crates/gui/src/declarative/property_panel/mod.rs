@@ -8,6 +8,7 @@ pub(super) mod diagnostics;
 mod icons;
 mod inputs;
 mod layout_norm;
+mod left_field;
 mod pages;
 mod parameter_menu;
 mod preset_row;
@@ -49,8 +50,10 @@ pub enum PropertyPanelEvent {
         field_id: String,
         is_list: bool,
     },
-    /// Show the table with the parameters of the document.
-    OpenParameters,
+    /// Show the table with the parameters of the document for the quantity field `field_id`.
+    OpenParameters {
+        field_id: String,
+    },
     /// Give the quantity field `field_id` its value, or its tolerance, with a tool.
     QuantityTool {
         field_id: String,
@@ -106,6 +109,7 @@ pub struct GenericPropertyPanel {
     table_cell_active: bool,
     /// The field that gets the keyboard in the next frame.
     pending_focus: Option<String>,
+    warning: left_field::ValueWarning,
 }
 
 impl DockableWindow for GenericPropertyPanel {}
@@ -229,6 +233,7 @@ impl GenericPropertyPanel {
         self.bounds = None;
         self.active_selector = None;
         self.presets = preset_row::PresetControls::default();
+        self.warning = left_field::ValueWarning::default();
         self.table_cell_active = false;
         self.open.set_open(false);
     }
@@ -456,12 +461,11 @@ impl GenericPropertyPanel {
         table::reset_frame_cell_active();
         let sel = &mut self.active_selector;
         let focus = self.pending_focus.take();
-        let hints = inputs::PanelHints {
-            recent: self.recent.of(spec),
-            focus: focus.as_deref(),
-        };
+        let trail = left_field::FieldTrail::default();
+        let hints = inputs::PanelHints::of_frame(self.recent.of(spec), focus.as_deref(), &trail);
         renderer::draw_with_hints(ui, spec, sel, (custom_drawer, hints), events);
         self.table_cell_active |= table::frame_cell_active();
+        self.settle_left_field(ui, trail, events);
         self.finish_events(events);
     }
 

@@ -20,7 +20,7 @@ const PART: &[(&str, &str)] = &[
     ("Pattern.Circular", "Circular Pattern"),
     ("Pattern.Mirror", "Mirror"),
     ("WorkPlane.Offset", "Offset Plane"),
-    ("Sketch.Create2D", "Start 2D Sketch"),
+    ("Sketch.Create2D", "New Sketch"),
     ("Inspect.Measure", "Measure"),
     ("Manage.Parameters", "Parameters"),
     ("View.Home", "Home View"),
@@ -52,7 +52,7 @@ const SKETCH: &[(&str, &str)] = &[
 ];
 
 const SKETCH_3D: &[(&str, &str)] = &[
-    ("Sketch3D.Line", "Line"),
+    ("Sketch3D.Line", "Create 3D Line"),
     ("Sketch3D.Bend", "Bend"),
     ("Sketch3D.Arc", "Three Point Arc"),
     ("edit.undo", "Undo"),

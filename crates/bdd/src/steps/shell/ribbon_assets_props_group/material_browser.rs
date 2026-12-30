@@ -5,7 +5,7 @@ use super::common::*;
 use crate::steps::{
     expect,
     shell::{
-        appearance::{asset_windows as assets, await_window},
+        appearance::asset_windows as assets,
         live_controls::{await_menu_row, click, click_until, eventually, has_selection, nodes},
     },
 };
@@ -182,7 +182,8 @@ fn top_appearance_and_solid(world: &mut BddWorld) {
 
 #[then("the browser remains open")]
 fn remains_open(world: &mut BddWorld) {
-    await_window(world, assets::MATERIALS);
+    // The scenarios of the Material Browser and of the Appearance Browser use these words.
+    assets::shown(world);
 }
 
 #[when("I open the document materials display menu")]

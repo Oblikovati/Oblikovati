@@ -60,7 +60,8 @@ fn the_menu_of_a_quantity_opens_the_parameter_table() {
     let (mut panel, mut ctx) = (open_panel(), small_context());
     click(&mut panel, &mut ctx, "Distance menu");
     let events = click_events(&mut panel, &mut ctx, "Parameters");
-    assert_eq!(events, [PropertyPanelEvent::OpenParameters]);
+    let field_id = "distance".into();
+    assert_eq!(events, [PropertyPanelEvent::OpenParameters { field_id }]);
 }
 
 #[test]

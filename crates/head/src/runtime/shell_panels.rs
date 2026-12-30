@@ -136,8 +136,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if !keep_open {
             self.shell.close_shell_panel();
-        } else if self.shell.active_shell_panel() == Some(ShellPanelKind::DocumentSettings) {
-            self.fill_document_settings_panel();
+            return;
+        }
+        // The panel stays, and shows the values that it applied.
+        match self.shell.active_shell_panel() {
+            Some(ShellPanelKind::DocumentSettings) => self.fill_document_settings_panel(),
+            Some(ShellPanelKind::SketchOptions) => self.fill_sketch_options_panel(),
+            _ => {}
         }
     }
 
@@ -150,8 +155,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let _ = self.shell.property_panel_mut().edit_field(field_id, value);
         self.shell.shell_panel_interaction_mut().mark_dirty();
-        if self.shell.active_shell_panel() == Some(ShellPanelKind::DocumentSettings) {
-            self.offer_changed_document_settings();
+        let settings = [
+            ShellPanelKind::DocumentSettings,
+            ShellPanelKind::SketchOptions,
+        ];
+        let kind = self.shell.active_shell_panel();
+        if kind.is_some_and(|kind| settings.contains(&kind)) {
+            self.offer_changed_settings();
         }
     }
 

@@ -41,9 +41,10 @@ fn an_open_sketch_shows_the_grid_and_the_axes_in_its_plane() {
     };
     assert!(has_line(x_axis, [[-20.0, 0.0], [20.0, 0.0]]));
     assert!(has_line(y_axis, [[0.0, -20.0], [0.0, 20.0]]));
-    // 25 major lines in each direction, 1 cm apart; 10 minor steps for each of them.
+    // 25 major lines in each direction, 2 cm apart; 10 minor steps for each of them, and 2 snaps
+    // of 1 mm for each minor step.
     assert_eq!((major.lines.len(), minor.lines.len()), (50, 180));
-    assert!(has_line(major, [[2.0, -12.0], [2.0, 12.0]]));
+    assert!(has_line(major, [[2.0, -24.0], [2.0, 24.0]]));
     assert!(rt.take_sketch_grid().is_none(), "nothing changed");
     rt.current_camera.scale *= 2.0;
     assert!(
