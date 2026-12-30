@@ -145,6 +145,24 @@ pub(super) fn reports_near(world: &BddWorld, title: &str, expected: f64) {
     );
 }
 
+/// The first selected curve has its center at the text `place`, such as "(0.000, 1.500, 2.000) mm".
+///
+/// # Example
+/// `measure_tool::first_center_is(world, "(0.000, 1.500, 2.000) mm")`
+pub(super) fn first_center_is(world: &BddWorld, place: &str) {
+    let center = || {
+        let mut rows = rows(world).into_iter();
+        let row = rows.find_map(|row| Some(row.strip_prefix("Center Point ")?.to_owned()));
+        row.unwrap_or_default()
+    };
+    let complete = wait_for(PANEL_TIME, || (center() == place).then_some(()));
+    assert!(
+        complete.is_some(),
+        "Measure: expected the first center {place:?}, found {:?}",
+        rows(world)
+    );
+}
+
 /// The panel must have the row `expected` `count` times, such as the same length of two curves.
 ///
 /// # Example

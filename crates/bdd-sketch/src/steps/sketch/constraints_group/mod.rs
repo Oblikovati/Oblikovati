@@ -12,6 +12,7 @@ mod collinear_ellipse;
 mod concentric_core_a;
 mod concentric_core_b;
 mod concentric_curves;
+mod concentric_tool;
 mod degrees_of_freedom;
 mod equal_arcs;
 mod equal_core;
