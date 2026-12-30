@@ -20,10 +20,36 @@ use std::collections::BTreeSet;
 
 pub(super) const SURFACE: &str = "surface";
 const PRIMITIVE: &str = "primitive";
+pub(super) const DEFAULT_DISTANCE: &str = "10 mm";
+const MATCH_SHAPE: &str = "match_shape";
 
 pub(super) const SURFACE_FIELD: FieldBlueprint = toggle(SURFACE, "Surface Output", false);
 /// The panel never shows this. A primitive command sets it, and a primitive is always a solid.
 pub(super) const PRIMITIVE_FIELD: FieldBlueprint = toggle(PRIMITIVE, "Primitive", false);
+
+/// Through All keeps the distance for the time when the user selects a distance again. The panel
+/// shows it in parentheses, because it does not drive the extrusion.
+pub(crate) fn kept_distance(values: &InitialPanelValues) -> Option<(&'static str, String)> {
+    let through_all = PanelValue::Choice("Through All".into());
+    if values.get("extent") != Some(&through_all) {
+        return None;
+    }
+    let distance = match values.get("distance") {
+        Some(PanelValue::Expression(distance)) => distance.trim(),
+        _ => DEFAULT_DISTANCE,
+    };
+    Some(("extent", format!("Distance ({distance})")))
+}
+
+/// If the solid continues an open profile to the faces around it. A closed profile is complete,
+/// thus the user sees the choice but cannot change it.
+pub(super) const MATCH_SHAPE_FIELD: FieldBlueprint = toggle(MATCH_SHAPE, "Match Shape", true);
+
+/// The fields that a closed profile fixes. A surface has no such field, and a solid takes no
+/// other profile.
+pub(crate) const fn disabled() -> &'static [&'static str] {
+    &[MATCH_SHAPE]
+}
 
 pub(super) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
     let is_on = |toggle: &str| values.get(toggle) == Some(&PanelValue::Toggle(true));
@@ -35,7 +61,7 @@ pub(super) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
         SURFACE => !is_on(PRIMITIVE),
         PRIMITIVE => false,
         // A surface changes no solid.
-        "boolean" | "flip_side" | "solids" if is_on(SURFACE) => false,
+        "boolean" | "flip_side" | "solids" | MATCH_SHAPE if is_on(SURFACE) => false,
         "flip_side" => operation == "Cut",
         "solids" => operation != NEW_SOLID,
         _ => true,
@@ -46,6 +72,7 @@ pub(super) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
 pub(super) fn profile_arguments(
     input: &mut PanelInput<'_>,
 ) -> Result<Map<String, Value>, DomainError> {
+    input.not_applicable(&[MATCH_SHAPE]);
     let picks = input.picks("profiles")?;
     if picks.iter().any(|item| item.starts_with("face:")) {
         return face_argument(input, &picks);

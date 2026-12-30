@@ -6,8 +6,9 @@ mod direction;
 pub(crate) mod ends;
 mod extent;
 mod face_profile;
-mod output;
+pub(crate) mod output;
 mod panel;
+mod terminator;
 mod wire_add;
 
 use crate::features::panel_values::{
@@ -78,7 +79,7 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         id: "distance",
         label: "Distance",
         dimension: Dimension::Length,
-        default_expr: "10 mm",
+        default_expr: output::DEFAULT_DISTANCE,
     },
     ends::END_FACE,
     ends::END_BODY,
@@ -128,6 +129,7 @@ const ADVANCED_FIELDS: &[FieldBlueprint] = &[
         press: direction::reverse_taper,
     },
     ends::SECOND_TAPER,
+    output::MATCH_SHAPE_FIELD,
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[
