@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
 [cache]
 local_only = true
-local_max_size = "32GiB"
+# 32 GiB held less than one day of work in five worktrees: 587 results were compiled again in 24 hours
+# after their eviction, 2.4 hours of compilation (#4429).
+local_max_size = "100GiB"
 # Bound cache entries even when Cargo retains their output links.
 gc_evict_shared = true
 cache_executables = true

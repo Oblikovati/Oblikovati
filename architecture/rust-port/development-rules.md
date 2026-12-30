@@ -80,6 +80,12 @@
   `--affected` (`make verify` runs `cargo xtask verify --affected`),
   `cargo xtask docs [--changed] [paths...]`, `cargo xtask slice-audit`, and
   `cargo xtask git-check [--base <ref>]`.
+- Build only what the test uses: `--unit` for tests in `src/`, `--test <program>`
+  for one program in `tests/` (for example
+  `cargo xtask test -p oblikovati-bdd --test pinned_step_bindings`). `--filter`
+  alone selects the tests that run, but it builds all targets of the crate.
+- Use a worktree again for the next task (`git switch -c <branch>`): its build is
+  warm, and the first build of a new worktree takes some minutes.
 - Headless crates run in parallel via `nextest` without `$DISPLAY` or `Xvfb`;
   display isolation is required/provisioned only for crates declaring
   `requires-display = true` (plus `oblikovati-head`).
