@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The body that the Extrude panel makes: a solid, or a surface of open curves (#4432).
+use super::face_profile;
 use crate::{
     document::PartDocument,
     eval::default_part_policy,
@@ -14,6 +15,7 @@ use crate::{
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DomainError;
 use oblikovati_sketch::DocumentSketchId;
+use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 
 pub(super) const SURFACE: &str = "surface";
@@ -40,11 +42,38 @@ pub(super) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
     }
 }
 
+/// The profiles of one sketch, or a planar face whose boundary is the profile.
+pub(super) fn profile_arguments(
+    input: &mut PanelInput<'_>,
+) -> Result<Map<String, Value>, DomainError> {
+    let picks = input.picks("profiles")?;
+    if picks.iter().any(|item| item.starts_with("face:")) {
+        return face_argument(input, &picks);
+    }
+    let (sketch, profiles) = profiles(input)?;
+    Ok(Map::from_iter([
+        ("sketchIndex".to_owned(), json!(sketch.index)),
+        ("profileIndices".to_owned(), json!(profiles)),
+    ]))
+}
+
+fn face_argument(
+    input: &mut PanelInput<'_>,
+    picks: &[String],
+) -> Result<Map<String, Value>, DomainError> {
+    let [face] = picks else {
+        return Err(input.refuse("profiles", "one planar face, or profiles of one sketch"));
+    };
+    input.not_applicable(&[PRIMITIVE]);
+    let face = input.face_key("profiles", face)?;
+    input.plane_normal("profiles", &face)?;
+    let argument = face_profile::ARGUMENT.to_owned();
+    Ok(Map::from_iter([(argument, json!(face))]))
+}
+
 /// The sketch and the numbers of its profiles. A surface can also have an open chain of curves,
 /// and one curve stands for all of its chain. The chains have the numbers after the profiles.
-pub(super) fn profiles(
-    input: &mut PanelInput<'_>,
-) -> Result<(PickedSketch, Vec<u64>), DomainError> {
+fn profiles(input: &mut PanelInput<'_>) -> Result<(PickedSketch, Vec<u64>), DomainError> {
     input.not_applicable(&[PRIMITIVE]);
     let is_curve = |item: &String| item.contains("/entity/");
     if !input.toggle(SURFACE)? || !input.picks("profiles")?.iter().any(is_curve) {

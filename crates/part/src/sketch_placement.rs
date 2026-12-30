@@ -189,6 +189,17 @@ impl DocumentSnapshot {
             .map_err(DocumentSketchPlacementError::Sketch)?;
         self.verified_sketch(id, plane, points, RequiredSolve::Converged)
     }
+    /// Resolve current solved geometry in the coordinates of the sketch, without its place in the part.
+    /// Example: `snapshot.require_converged_sketch_in_own_plane(id)?` for a sketch on a face.
+    pub(crate) fn require_converged_sketch_in_own_plane(
+        &self,
+        id: DocumentSketchId,
+    ) -> Result<ResolvedDocumentSketch<'_>, DocumentSketchPlacementError> {
+        let points = self
+            .resolve_sketch_projected_points(id)
+            .map_err(DocumentSketchPlacementError::Sketch)?;
+        self.verified_sketch(id, SketchPlane::xy(), points, RequiredSolve::Converged)
+    }
     /// Resolve converged geometry with the current named Part placement.
     /// Example: `snapshot.require_converged_resolved_sketch_with_datums(id, datums)?`.
     pub fn require_converged_resolved_sketch_with_datums(

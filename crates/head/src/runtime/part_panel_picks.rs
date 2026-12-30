@@ -194,7 +194,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let spec = self.shell.property_panel().active_spec();
         let fields = spec.map(selector_fields).unwrap_or_default();
         for field in fields.iter().filter(|field| !field.is_full()) {
-            if let Ok(item) = self.workspace.row_item(field.kind, item) {
+            let own = self.workspace.row_item(field.kind, item).ok();
+            let of_face = || {
+                (item.starts_with("face:") && self.takes_face_profile(field))
+                    .then(|| item.to_owned())
+            };
+            if let Some(item) = own.or_else(of_face) {
                 self.toggle_item(field, item);
                 return true;
             }

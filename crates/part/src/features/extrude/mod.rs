@@ -5,6 +5,7 @@ mod boolean_target;
 mod direction;
 pub(crate) mod ends;
 mod extent;
+mod face_profile;
 mod output;
 mod panel;
 mod wire_add;
@@ -292,6 +293,8 @@ fn unit_displacement(d: &SketchPrismDefinition, params: &ParameterSheet) -> [f64
 
 #[cfg(test)]
 mod extent_tests;
+#[cfg(test)]
+mod face_profile_tests;
 #[cfg(test)]
 mod output_tests;
 #[cfg(test)]

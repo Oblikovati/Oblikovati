@@ -7,11 +7,7 @@ use oblikovati_foundation::DomainError;
 use serde_json::{Map, Value, json};
 
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let (sketch, profiles) = output::profiles(input)?;
-    let mut args = Map::from_iter([
-        ("sketchIndex".to_owned(), json!(sketch.index)),
-        ("profileIndices".to_owned(), json!(profiles)),
-    ]);
+    let mut args = output::profile_arguments(input)?;
     args.extend(boolean_arguments(input)?);
     args.extend(ends::arguments(input)?);
     Ok(PanelRequest::feature(

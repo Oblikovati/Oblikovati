@@ -68,8 +68,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         at: [i32; 2],
     ) -> Result<Option<String>, String> {
         let item = self.item_at(field.kind, at);
-        if matches!(item, Ok(Some(_))) || !self.takes_open_curve(field) {
+        if matches!(item, Ok(Some(_))) {
             return item;
+        }
+        if !self.takes_open_curve(field) {
+            return self.face_as_profile(field, at).unwrap_or(item);
         }
         // A sketch with a free end has no certified profile, and the search for one then fails.
         match self.item_at(SelectorKind::SketchEntity, at)? {
@@ -78,12 +81,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// An extruded surface needs no closed profile (#4432).
-    fn takes_open_curve(&self, field: &SelectorField) -> bool {
+    /// The face at the cursor, when no profile is there and the field has no other item.
+    fn face_as_profile(
+        &mut self,
+        field: &SelectorField,
+        at: [i32; 2],
+    ) -> Option<Result<Option<String>, String>> {
+        let is_free = self.takes_face_profile(field) && self.selected_items(&field.id).is_empty();
+        let face = is_free.then(|| self.item_at(SelectorKind::Face, at))?;
+        matches!(face, Ok(Some(_))).then_some(face)
+    }
+
+    /// Only Extrude draws the boundary of a planar face as its profile (#4432).
+    pub(super) fn takes_face_profile(&self, field: &SelectorField) -> bool {
         let spec = self.shell.property_panel().active_spec();
         field.kind == SelectorKind::Profile
             && spec.is_some_and(|spec| spec.command_id == EXTRUDE_COMMAND)
-            && self.is_checked(SURFACE_OUTPUT)
+    }
+
+    /// An extruded surface needs no closed profile (#4432).
+    fn takes_open_curve(&self, field: &SelectorField) -> bool {
+        self.takes_face_profile(field) && self.is_checked(SURFACE_OUTPUT)
     }
 
     /// "Loop", "Feature", or "Solid"; nothing when a click selects one item.
