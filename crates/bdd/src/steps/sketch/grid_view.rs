@@ -34,8 +34,16 @@ fn crossings(row: &[Color]) -> usize {
     lit.windows(2).filter(|pair| !pair[0] && pair[1]).count()
 }
 
+/// The right part of the view. A panel with options covers the middle, and its border looks like a
+/// line.
+fn free_area(world: &BddWorld) -> [i16; 4] {
+    let [_, top, _, height] = view_colors::middle(world);
+    let [left, _, width, _] = world.window_bounds().expect("bounds of the window");
+    [left + width * 11 / 20, top, width * 7 / 20, height]
+}
+
 fn lines(world: &mut BddWorld) -> usize {
-    let area = view_colors::middle(world);
+    let area = free_area(world);
     let picture = pictures_at(world, &[area], PROBES).swap_remove(0);
     let rows = picture.chunks(PROBES).step_by(PROBES / ROWS);
     let mut counts: Vec<usize> = rows.map(crossings).collect();

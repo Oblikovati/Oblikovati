@@ -50,6 +50,19 @@ pub(crate) fn right_click_free_place(world: &mut crate::world::BddWorld) {
     }
 }
 
+/// Open the menu at a free place of the edited 2D sketch; false when the active document is not a
+/// part, because its menu is another one.
+///
+/// # Example
+/// `sketch::reopen_sketch_menu(world)`
+pub(crate) fn reopen_sketch_menu(world: &mut crate::world::BddWorld) -> bool {
+    let is_part = crate::steps::shell::active_document_type(world).as_deref() == Some("part");
+    if is_part {
+        format_text_group::snap_tool::open_menu(world);
+    }
+    is_part
+}
+
 mod blocks_proj_group;
 mod constraints_group;
 mod dimensions_group;
