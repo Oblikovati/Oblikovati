@@ -4,7 +4,7 @@
 
 use super::{
     DesktopRuntime,
-    assembly_panels_helpers::{spec_choice, spec_qty_expr, spec_toggle},
+    assembly_panels_helpers::{spec_choice, spec_toggle},
     sketch3d_panels_helpers::{
         Sketch3DPicks, basic_entity_payload, build_bend_entity_args, build_equation_entity_args,
         build_helix_entity_args, build_surface_curve_requests, is_non_point_entity_ref,
@@ -14,8 +14,7 @@ use super::{
 use oblikovati_api::wire::{
     AddSketch3DConstraintArgs, AddSketch3DEntityArgs, IncludeSketch3DArgs,
     METHOD_SKETCH3_D_ADD_CONSTRAINT, METHOD_SKETCH3_D_ADD_ENTITY,
-    METHOD_SKETCH3_D_ADD_SURFACE_CURVE, METHOD_SKETCH3_D_INCLUDE, METHOD_SKETCH3_D_TRANSFORM,
-    Transform3DArgs,
+    METHOD_SKETCH3_D_ADD_SURFACE_CURVE, METHOD_SKETCH3_D_INCLUDE,
 };
 use oblikovati_command_core::{
     PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind, ToolLaunchMode, ToolPick,
@@ -39,6 +38,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let spec = self.active_sketch3d_spec_or_default(kind);
         match kind {
             Sketch3DPanelKind::Dimension => self.commit_spatial_dimension(&spec, picks),
+            Sketch3DPanelKind::Transform => self.commit_spatial_transform(),
             _ => self.commit_panel_batch(kind, &spec, picks, triad_delta),
         }
     }
@@ -127,7 +127,7 @@ fn build_sketch3d_panel_commands(
         K::IntersectionCurve | K::ProjectToSurface | K::CurveOnFace | K::SilhouetteCurve => {
             build_surface_curve_batch(sid, kind, spec, picks)
         }
-        _ => build_relation_or_transform_batch(sid, kind, spec, picks, triad_delta),
+        _ => build_relation_batch(sid, kind, picks),
     }
 }
 
@@ -198,17 +198,18 @@ fn build_surface_curve_batch(
         .collect()
 }
 
-fn build_relation_or_transform_batch(
+fn build_relation_batch(
     sid: i64,
     kind: Sketch3DPanelKind,
-    spec: &PropertyPanelSpec,
     picks: &Sketch3DPicks<'_>,
-    triad_delta: [f64; 3],
 ) -> Result<WireBatch, String> {
     match kind {
         Sketch3DPanelKind::SmoothG2 => build_smooth_batch(sid, picks),
         Sketch3DPanelKind::IncludeGeometry => build_include_batch(sid, picks),
-        _ => build_transform_batch(sid, spec, picks, triad_delta),
+        _ => Err(format!(
+            "{}: expected a relation or a reference",
+            kind.title()
+        )),
     }
 }
 
@@ -244,25 +245,6 @@ fn build_include_batch(sid: i64, picks: &Sketch3DPicks<'_>) -> Result<WireBatch,
         refs: Some(refs),
     };
     Ok(vec![encode_wire_cmd(METHOD_SKETCH3_D_INCLUDE, &args)?])
-}
-
-fn build_transform_batch(
-    sid: i64,
-    spec: &PropertyPanelSpec,
-    picks: &Sketch3DPicks<'_>,
-    triad_delta: [f64; 3],
-) -> Result<WireBatch, String> {
-    let ids = picked_entity_ids(picks.for_selector("entities"), "3D Transform", 1)?;
-    let args = Transform3DArgs {
-        sketch_index: sid,
-        op: spec_choice(spec, "op", "Move").to_ascii_lowercase(),
-        entities: Some(ids),
-        vector: Some(triad_delta.to_vec()),
-        center: Some(vec![0.0, 0.0, 0.0]),
-        axis: Some(vec![0.0, 0.0, 1.0]),
-        angle: spec_qty_expr(spec, "angle", "0 deg"),
-    };
-    Ok(vec![encode_wire_cmd(METHOD_SKETCH3_D_TRANSFORM, &args)?])
 }
 
 pub(super) fn encode_wire_cmd<T: Serialize>(

@@ -7,6 +7,8 @@ use oblikovati_command_core::{
 };
 use oblikovati_foundation::Dimension;
 
+pub mod transform_bar;
+
 /// Interactive 3D Sketch tool panels wired to `DesktopRuntime` and `GenericPropertyPanel`.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Sketch3DPanelKind {
@@ -109,7 +111,7 @@ const SKETCH3D_PANEL_META: &[(&str, &str, &str)] = &[
     (
         "Sketch3D.Transform",
         "Transform 3D",
-        "Select 3D sketch entities and enter transform vector or angle",
+        "Select 3D sketch entities",
     ),
 ];
 
@@ -419,11 +421,14 @@ fn dim_transform_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
             toggle("driven", "Driven", false),
         ];
     }
-    vec![
-        selector("entities", "Entities", SelectorKind::Edge, 1, None),
-        enum_choice("op", "Operation", &["Move", "Copy", "Rotate", "Delete"]),
-        qty("angle", "Angle", Dimension::Angle, "0 deg"),
-    ]
+    // The toolbar in the view has the other controls of 3D Transform.
+    vec![selector(
+        "entities",
+        "Entities",
+        SelectorKind::Edge,
+        1,
+        None,
+    )]
 }
 
 fn selector(
