@@ -5,7 +5,10 @@ use super::{
     SketchWireContext, alloc_entity, current_plane, projection_axes, projection_conics as conics,
 };
 use crate::{
-    document_sketch::{DocumentSketchId, SketchProjectionSource},
+    document_sketch::{
+        DocumentSketchId, SketchProjectionSource,
+        solid_projection_refresh::{fit_places, is_closed, places_on_plane},
+    },
     feature::FeatureId,
     sketch::{
         Sketch2D, SketchEllipse2D, SketchEntityId, SketchPlane, SketchSpline2D, SketchSplineKind,
@@ -13,10 +16,12 @@ use crate::{
 };
 use oblikovati_api::Error;
 
-// tol:geometric — minimum 2D chord / radius threshold (cm) before collapsing to a point or line.
-pub(super) const PROJ_MIN_LEN_CM: f64 = 1.0e-5;
-// tol:geometric — collinearity chord deviation tolerance (cm) for projected 3D polylines.
-pub(super) const PROJ_COLLINEAR_TOL_CM: f64 = 1.0e-4;
+pub(super) use crate::document_sketch::solid_projection_refresh::{
+    PROJ_COLLINEAR_TOL_CM, PROJ_MIN_LEN_CM,
+};
+
+/// A projected curve has at most this number of fit points.
+const FIT_POINTS: usize = 16;
 
 pub(super) fn project_single_ref(
     ctx: &mut SketchWireContext<'_>,
@@ -100,29 +105,11 @@ fn project_brep_polylines(
 ) -> Result<Vec<u64>, Error> {
     let mut created = Vec::new();
     for line3d in polylines {
-        let pts2 = dedup_projected_polyline(target_plane, line3d)?;
+        let places = places_on_plane(target_plane, line3d);
+        let pts2 = places.map_err(|e| Error(e.to_string()))?;
         created.extend(insert_projected_polyline(ctx, dst, &pts2)?);
     }
     Ok(created)
-}
-
-fn dedup_projected_polyline(
-    target_plane: SketchPlane,
-    line3d: &[[f64; 3]],
-) -> Result<Vec<[f64; 2]>, Error> {
-    let mut pts2: Vec<[f64; 2]> = Vec::with_capacity(line3d.len());
-    for &p3 in line3d {
-        let p2 = target_plane
-            .to_sketch(p3)
-            .map_err(|e| Error(e.to_string()))?;
-        if pts2
-            .last()
-            .is_none_or(|prev| dist2(*prev, p2) >= PROJ_MIN_LEN_CM)
-        {
-            pts2.push(p2);
-        }
-    }
-    Ok(pts2)
 }
 
 pub(super) fn insert_projected_polyline(
@@ -145,16 +132,11 @@ fn insert_projected_spline(
     dst: &mut Sketch2D,
     pts2: &[[f64; 2]],
 ) -> Result<Vec<u64>, Error> {
-    let closed = pts2.len() >= 4 && dist2(pts2[0], pts2[pts2.len() - 1]) < PROJ_COLLINEAR_TOL_CM;
-    let fit = if closed {
-        &pts2[..pts2.len() - 1]
-    } else {
-        pts2
-    };
     let kind = SketchSplineKind::Fit {
         method: oblikovati_api::types::SPLINE_FIT_SMOOTH,
     };
-    insert_spline(ctx, dst, &downsample(fit, 16), closed, kind)
+    let fit = fit_places(pts2, FIT_POINTS);
+    insert_spline(ctx, dst, &fit, is_closed(pts2), kind)
 }
 
 fn project_sketch_entity_ref(
@@ -432,16 +414,6 @@ fn is_collinear_2d(pts: &[[f64; 2]]) -> bool {
         && pts.iter().all(|&p| {
             ((p[0] - a[0]) * dy - (p[1] - a[1]) * dx).abs() / len <= PROJ_COLLINEAR_TOL_CM
         })
-}
-
-fn downsample(pts: &[[f64; 2]], max_pts: usize) -> Vec<[f64; 2]> {
-    if pts.len() <= max_pts {
-        return pts.to_vec();
-    }
-    let last = pts.len() - 1;
-    (0..max_pts)
-        .map(|i| pts[(i * last) / (max_pts - 1)])
-        .collect()
 }
 
 pub(super) fn dist2(a: [f64; 2], b: [f64; 2]) -> f64 {

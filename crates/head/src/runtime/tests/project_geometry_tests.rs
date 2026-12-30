@@ -4,7 +4,8 @@ use super::call_wire;
 use super::model_selection_tests::{Runtime, runtime_over_box};
 use crate::runtime::project_geometry::PROJECT_GEOMETRY;
 use oblikovati_api::wire::{
-    METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_CREATE, METHOD_SKETCH_ENTITIES,
+    METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_CREATE, METHOD_SKETCH_ENTITIES, METHOD_SKETCH_PROJECT,
+    METHOD_SKETCH_TRANSFORM,
 };
 use serde_json::json;
 
@@ -87,4 +88,41 @@ fn an_edge_and_a_vertex_of_the_solid_go_onto_the_sketch() {
     let pixel = top_pixel(&rt, middle);
     assert!(rt.project_item_at(pixel));
     assert_eq!(kinds(&mut rt)[0], 1, "the same edge is projected one time");
+}
+
+/// The ends of the lines of sketch 1, in centimeters.
+fn projected_ends(rt: &mut Runtime) -> Vec<serde_json::Value> {
+    let listed = call_wire(rt, METHOD_SKETCH_ENTITIES, json!({"sketchIndex": 1}));
+    let rows = listed["entities"].as_array().expect("entities");
+    let lines = rows.iter().filter(|row| row["kind"] == "line");
+    lines.map(|row| row["points"].clone()).collect()
+}
+
+#[test]
+fn projections_follow_a_moved_curve_of_the_source_sketch_and_its_solid() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = projecting();
+    let pixel = top_pixel(&rt, [1.0, 1.0]);
+    assert!(rt.project_item_at(pixel));
+    let listed = call_wire(&mut rt, METHOD_SKETCH_ENTITIES, json!({"sketchIndex": 0}));
+    let rows = listed["entities"].as_array().expect("entities").clone();
+    // The origin holds the lower corner of the rectangle, thus only its top line moves.
+    let is_top = |row: &&serde_json::Value| {
+        row["kind"] == "line" && row["points"][1][1] == 1.0 && row["points"][0][1] == 1.0
+    };
+    let line = rows.iter().find(is_top);
+    let curve = json!({"sketchIndex": 1, "refs": [line.expect("a line")["id"].to_string()]});
+    call_wire(&mut rt, METHOD_SKETCH_PROJECT, curve);
+    let before = projected_ends(&mut rt);
+    assert_eq!(before.len(), 2);
+
+    let ids: Vec<_> = rows.iter().map(|row| row["id"].clone()).collect();
+    let moved = json!({"sketchIndex": 0, "op": "move", "entities": ids, "vector": [0.0, 1.0]});
+    call_wire(&mut rt, METHOD_SKETCH_TRANSFORM, moved);
+    let after = projected_ends(&mut rt);
+    for (was, now) in before.iter().zip(&after) {
+        let height = |line: &serde_json::Value| line[0][1].as_f64().expect("a number");
+        let rise = height(now) - height(was);
+        assert!((rise - 1.0).abs() < 1.0e-6, "{was} to {now}");
+    }
 }

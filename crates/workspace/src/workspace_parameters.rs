@@ -97,16 +97,7 @@ fn replace_part_params(
     part: &mut oblikovati_part::PartDocument,
     sheet: ParameterSheet,
 ) -> Result<(), DomainError> {
-    part.replace_parameters(sheet)?;
-    part.edit_sketches(|sketches, _, _| {
-        sketches
-            .refresh_sketch_entity_projections(&std::collections::BTreeMap::new())
-            .map(|_| ())
-            .map_err(|cause| DomainError::Validation {
-                subject: "refresh sketch projections".into(),
-                expected: cause.to_string(),
-            })
-    })
+    part.replace_parameters(sheet)
 }
 
 fn last_identity(document: &OpenDocument) -> u64 {

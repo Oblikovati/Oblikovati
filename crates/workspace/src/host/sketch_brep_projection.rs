@@ -7,7 +7,7 @@ use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::wire::*;
 use oblikovati_foundation::{DocumentId, PlanarCurve};
 use oblikovati_part::{PartDocument, PartEvaluationService, PartFeatureSlice};
-use oblikovati_sketch::{SketchPlane, SketchWireSession};
+use oblikovati_sketch::{DocumentSketchId, SketchPlane, SketchWireSession};
 use std::collections::BTreeMap;
 
 // tol:geometric — B-Rep stroke/facet chordal deflection tolerance (cm) for 2D sketch projection.
@@ -48,21 +48,43 @@ fn current_sketch_planes(
         .collect()
 }
 
+/// The curves in the model for each reference of `sketch.project`.
+type ModelStrokes = BTreeMap<String, Vec<Vec<[f64; 3]>>>;
+
+/// The planes of the sketches, and the curves of the projected edges and vertices.
+pub(crate) type ProjectionSources = (BTreeMap<DocumentSketchId, SketchPlane>, ModelStrokes);
+
+/// The current planes of the sketches of a part, and the current curves of the edges and vertices
+/// that its sketches have as linked projections.
+pub(crate) fn projection_sources(ws: &mut WorkspaceState, doc_id: DocumentId) -> ProjectionSources {
+    let planes = current_sketch_planes(ws, doc_id).into_iter();
+    let planes = planes.map(|(id, plane)| (DocumentSketchId(id), plane));
+    let sketches = ws.sketches_of(doc_id);
+    let refs = sketches.map(|sketches| sketches.solid_projection_refs());
+    let strokes = strokes_of_refs(ws, doc_id, &refs.unwrap_or_default());
+    (planes.collect(), strokes)
+}
+
 fn collect_project_polylines(
     ws: &mut WorkspaceState,
     doc_id: DocumentId,
     request: &[u8],
-) -> BTreeMap<String, Vec<Vec<[f64; 3]>>> {
-    let Ok(args) = decode_wire_arguments::<ProjectGeometryArgs>(METHOD_SKETCH_PROJECT, request)
-    else {
+) -> ModelStrokes {
+    let args = decode_wire_arguments::<ProjectGeometryArgs>(METHOD_SKETCH_PROJECT, request);
+    let refs = args.ok().and_then(|args| args.refs).unwrap_or_default();
+    strokes_of_refs(ws, doc_id, &refs)
+}
+
+fn strokes_of_refs(ws: &mut WorkspaceState, doc_id: DocumentId, refs: &[String]) -> ModelStrokes {
+    if refs.is_empty() {
         return BTreeMap::new();
-    };
+    }
     let Some(mut doc) = clone_part(ws, doc_id) else {
         return BTreeMap::new();
     };
     let svc = ws.part_service_mut(doc_id);
     let bodies = list_body_topologies(&mut doc, svc);
-    resolve_ref_map(&mut doc, svc, &bodies, &args.refs.unwrap_or_default())
+    resolve_ref_map(&mut doc, svc, &bodies, refs)
 }
 
 fn resolve_ref_map(
@@ -70,7 +92,7 @@ fn resolve_ref_map(
     svc: &mut PartEvaluationService,
     bodies: &[BodyTopology],
     refs: &[String],
-) -> BTreeMap<String, Vec<Vec<[f64; 3]>>> {
+) -> ModelStrokes {
     let mut map = BTreeMap::new();
     for raw in refs {
         let trimmed = raw.trim();
