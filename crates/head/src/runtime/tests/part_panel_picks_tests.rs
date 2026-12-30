@@ -197,8 +197,10 @@ fn a_work_plane_is_in_the_view_before_ok_and_goes_away_with_the_panel() {
 fn an_empty_panel_of_a_work_feature_keeps_its_prompt() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_box();
-    start(&mut rt, "WorkPoint.AtReference");
+    rt.start_command("WorkPoint.AtReference").unwrap();
+    frame(&mut rt);
     let prompt = rt.status_message.clone();
+    assert!(prompt.contains("Select a point or a vertex"), "{prompt}");
     rt.take_work_overlay().expect("first overlay");
     assert_eq!(rt.status_message, prompt);
 }
