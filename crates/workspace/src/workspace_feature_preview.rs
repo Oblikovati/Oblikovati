@@ -15,7 +15,7 @@ use oblikovati_command_core::{InteractiveTool, PanelValue, ToolLaunchMode};
 use oblikovati_foundation::{
     DatumFeatureId, DocumentId, DocumentKind, FeatureId, ReferenceEnvelope,
 };
-use oblikovati_part::{EvaluatedPart, PartDocument, PartFeatureKind};
+use oblikovati_part::{EvaluatedPart, PartDocument, PartFeatureKind, PartFeatureSlice};
 use oblikovati_storage::DocumentFiles;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -83,6 +83,27 @@ impl<F: DocumentFiles> Workspace<F> {
         let eval = self.state.dependencies.part_service_mut(request.document);
         let way = (&request.command as &str, request.mode);
         refused_values(&mut copy, eval, way, &request.values, source)
+    }
+
+    /// The document and the parameter of a size in the panel of an existing feature. A new feature
+    /// gets its parameters with OK, thus it has none here.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.panel_field_parameter("distance").is_none(), "no panel is open");
+    /// ```
+    pub fn panel_field_parameter(&self, field: &str) -> Option<(u64, u64)> {
+        let active = self.active_document()?;
+        let part = active.as_part()?.document();
+        let ToolLaunchMode::Edit { target_id } = self.state.repl.active_tool()?.launch_mode()
+        else {
+            return None;
+        };
+        let feature = DatumFeatureId(target_id.raw());
+        let parameter = PartFeatureSlice::field_parameter(part, feature, field)?;
+        Some((active.id().raw(), parameter))
     }
 
     /// The kind of feature that OK in the open panel makes or changes in the active part.

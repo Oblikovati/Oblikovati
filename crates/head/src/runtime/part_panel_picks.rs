@@ -38,9 +38,7 @@ impl SelectorField {
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Give a click to the active selector of the open panel; false when the click is not for it.
     pub(super) fn try_route_panel_click(&mut self, position: [i32; 2]) -> bool {
-        let over_ui = self.frame.popup_open
-            || point_hits_any_widget(&self.frame.accessible_widgets, position);
-        if over_ui {
+        if self.view_is_covered(position) {
             return false;
         }
         if self.try_route_assembly_window_click(position) {
@@ -51,6 +49,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.apply_panel_field_click(position);
         true
+    }
+
+    /// Whether a menu or a panel is at the pixel, thus the view does not get the click.
+    pub(super) fn view_is_covered(&self, position: [i32; 2]) -> bool {
+        self.frame.popup_open || point_hits_any_widget(&self.frame.accessible_widgets, position)
     }
 
     fn try_route_assembly_window_click(&mut self, position: [i32; 2]) -> bool {

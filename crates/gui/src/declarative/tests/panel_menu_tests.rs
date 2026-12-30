@@ -58,6 +58,25 @@ fn the_menu_of_a_quantity_opens_the_parameter_table() {
 }
 
 #[test]
+fn the_menu_of_a_quantity_starts_a_tool_for_its_field() {
+    let (mut panel, mut ctx) = (open_panel(), small_context());
+    let tools = [
+        QuantityTool::Measure,
+        QuantityTool::FeatureDimension,
+        QuantityTool::Tolerance,
+    ];
+    for tool in tools {
+        click(&mut panel, &mut ctx, "Distance menu");
+        let events = click_events(&mut panel, &mut ctx, tool.label());
+        let field_id = "distance".into();
+        assert_eq!(
+            events,
+            [PropertyPanelEvent::QuantityTool { field_id, tool }]
+        );
+    }
+}
+
+#[test]
 fn a_row_of_icons_becomes_a_list_and_stays_one_for_the_next_feature() {
     let (mut panel, mut ctx) = (open_panel(), small_context());
     click(&mut panel, &mut ctx, "Operation menu");

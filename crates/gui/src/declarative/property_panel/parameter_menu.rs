@@ -8,6 +8,38 @@ use imgui::Ui;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::Dimension;
 
+/// A row in the menu of a quantity field that starts a tool (#4432).
+///
+/// ```
+/// use oblikovati_gui::declarative::QuantityTool;
+/// assert_eq!(QuantityTool::Tolerance.label(), "Tolerance");
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QuantityTool {
+    /// Take the parameter of a dimension that the view shows.
+    Measure,
+    /// Show the dimensions of a feature first, then take the parameter of one of them.
+    FeatureDimension,
+    /// Edit the tolerance of the parameter that the field has.
+    Tolerance,
+}
+
+impl QuantityTool {
+    /// The text of the menu row.
+    ///
+    /// ```
+    /// use oblikovati_gui::declarative::QuantityTool;
+    /// assert_eq!(QuantityTool::Measure.label(), "Measure");
+    /// ```
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Measure => "Measure",
+            Self::FeatureDimension => "Select Feature Dimension",
+            Self::Tolerance => "Tolerance",
+        }
+    }
+}
+
 impl super::GenericPropertyPanel {
     /// Give the parameters that a quantity field can name: name, dimension, and value.
     ///
@@ -66,9 +98,12 @@ fn draw_parameter_popup(
     parameters: &[(String, Dimension, String)],
     events: &mut Vec<PropertyPanelEvent>,
 ) {
+    draw_tool_row(ui, id, QuantityTool::Measure, events);
+    draw_tool_row(ui, id, QuantityTool::FeatureDimension, events);
     if ui.menu_row("Parameters") {
         events.push(PropertyPanelEvent::OpenParameters);
     }
+    draw_tool_row(ui, id, QuantityTool::Tolerance, events);
     let Some(_list) = ui.sub_menu("List Parameters") else {
         return;
     };
@@ -77,6 +112,13 @@ fn draw_parameter_popup(
         ui.muted_text(format!("No parameter for {label}: expected {dimension:?}"));
     }
     draw_parameters(ui, id, &fitting, events);
+}
+
+fn draw_tool_row(ui: &Ui, id: &str, tool: QuantityTool, events: &mut Vec<PropertyPanelEvent>) {
+    if ui.menu_row(tool.label()) {
+        let field_id = id.to_owned();
+        events.push(PropertyPanelEvent::QuantityTool { field_id, tool });
+    }
 }
 
 fn draw_parameters(

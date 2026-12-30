@@ -67,6 +67,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let is_taken = self.try_route_pick_click(position)
             || self.try_pick_base_plane(position)
             || self.try_route_sketch_click(position, input_routing::extends_selection(event))
+            || self.try_route_dimension_click(position)
             || self.try_route_panel_click(position);
         if is_taken {
             self.shell.note_view_press();
@@ -270,12 +271,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             PropertyPanelEvent::Apply => self.commit_panel_tool(true),
             PropertyPanelEvent::Cancel => self.escape_active_interaction(),
             PropertyPanelEvent::OpenParameters => self.run_command_or_status("Manage.Parameters"),
+            PropertyPanelEvent::QuantityTool { field_id, tool } => {
+                self.start_quantity_tool(field_id, *tool);
+            }
             PropertyPanelEvent::Preset(action) => self.apply_preset_action(action),
             PropertyPanelEvent::SelectorStyle { .. } => {}
         }
     }
 
     fn activate_panel_selector(&mut self, field_id: &str) {
+        self.end_dimension_pick();
         let selector = Some(field_id.to_owned());
         self.shell
             .property_panel_mut()
@@ -320,7 +325,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn forward_repl_field_change(&mut self, field_id: &str, value: PanelValue) {
+    pub(super) fn forward_repl_field_change(&mut self, field_id: &str, value: PanelValue) {
         let res = self.workspace.edit_active_tool_field(field_id, value);
         self.follow_transform_tool();
         if let Some(spec) = self.active_tool_panel_spec() {

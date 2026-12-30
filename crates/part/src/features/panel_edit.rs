@@ -86,6 +86,24 @@ impl PartFeatureSlice {
         }
     }
 
+    /// The parameter that the field `field` of the feature `id` reads; `None` for a plain value.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{DatumFeatureId, DocumentId};
+    /// use oblikovati_part::{PartDocument, PartFeatureSlice};
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let parameter = PartFeatureSlice::field_parameter(&doc, DatumFeatureId(7), "distance");
+    /// assert_eq!(parameter, None, "the part has no feature 7");
+    /// ```
+    pub fn field_parameter(doc: &PartDocument, id: FeatureId, field: &str) -> Option<u64> {
+        let (_, linked) = linked_values(doc, id).ok()?;
+        match linked.get(field)? {
+            PanelValue::Expression(name) => doc.parameters().find(name),
+            _ => None,
+        }
+    }
+
     fn apply_panel_replacement(
         &self,
         doc: &mut PartDocument,

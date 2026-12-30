@@ -21,9 +21,15 @@ pub(in crate::runtime) struct FeatureDimensions {
     labels: Vec<SketchAnnotation>,
 }
 
+impl FeatureDimensions {
+    pub(in crate::runtime) const fn has_labels(&self) -> bool {
+        !self.labels.is_empty()
+    }
+}
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Show the dimensions of a feature, or take them away.
-    pub(super) fn show_feature_dimensions(
+    pub(in crate::runtime) fn show_feature_dimensions(
         &mut self,
         feature: Option<DatumFeatureId>,
     ) -> Result<(), String> {

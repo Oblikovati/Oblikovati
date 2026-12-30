@@ -48,6 +48,17 @@ fn an_edit_changes_only_the_edited_input_of_an_earlier_feature() {
     part.face([1.5, 0.5, -1.5], [0.0, 0.0, -1.0]);
 }
 
+#[test]
+fn a_size_of_a_feature_reads_its_own_parameter() {
+    let mut part = fixture();
+    part.panel(Kind::Extrude, &[("distance", typed("8 mm"))]);
+    let id = newest(&part);
+    let read = |field| PartFeatureSlice::field_parameter(&part.doc, id, field);
+    let size = read("distance").expect("the parameter of the distance");
+    assert_eq!(part.doc.parameters().get(size).unwrap().source, "8 mm");
+    assert_eq!(read("direction"), None);
+}
+
 /// The panel shows the reason before OK, and the part stays as it was (#4432).
 #[test]
 fn a_panel_tells_which_values_describe_no_feature() {

@@ -220,6 +220,15 @@ impl GuiFrameEngine {
     ) -> Result<bool, String> {
         self.parameter_editor.set_snapshot(snapshot)
     }
+    /// Open the tolerance window for a parameter of the last snapshot.
+    /// Example: `engine.edit_parameter_tolerance(document, parameter)?`.
+    pub fn edit_parameter_tolerance(
+        &mut self,
+        document: u64,
+        parameter: u64,
+    ) -> Result<(), String> {
+        self.parameter_editor.edit_tolerance(document, parameter)
+    }
     /// Show a parameter metadata error and discard stale rows.
     /// Example: `engine.report_parameter_view_issue(issue)?`.
     pub fn report_parameter_view_issue(&mut self, issue: String) -> Result<bool, String> {
