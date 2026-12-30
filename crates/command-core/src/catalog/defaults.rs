@@ -149,6 +149,8 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Sketch3D.Edit", "Edit 3D Sketch"),
     ("Sketch3D.EquationCurve", "Equation Curve"),
     ("View.ConstructionSurfaces", "Construction Surfaces"),
+    ("View.BoundingBox", "Bounding Box"),
+    ("View.DrawStyle", "Draw Style"),
     ("View.Flip", "View Flip"),
     ("View.Both", "View Both"),
     ("View.HideUnselected", "Hide Unselected"),

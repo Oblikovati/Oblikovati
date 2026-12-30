@@ -14,6 +14,9 @@ const VISIBILITY_ENTRIES: &[(&str, &str)] = &[
     ("Invisible", "View.Invisible"),
     ("Hide Unselected", "View.HideUnselected"),
     ("Toggle Visibility", "View.ToggleVisibility"),
+    ("Bounding Box", "View.BoundingBox"),
+    ("Transparency", "View.Transparency"),
+    ("Draw Style", "View.DrawStyle"),
     ("View Flip", "View.Flip"),
     ("View Both", "View.Both"),
 ];

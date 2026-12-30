@@ -23,6 +23,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "View.SketchVisibility" => self.toggle_all_sketches()?,
             _ => {
                 return Ok(self.try_mirror_command(command)?
+                    || self.try_object_look_command(command)?
                     || self.try_body_visibility_command(command)?);
             }
         }

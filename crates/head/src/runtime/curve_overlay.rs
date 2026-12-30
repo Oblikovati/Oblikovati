@@ -12,7 +12,7 @@ type Segments = Vec<[[f64; 3]; 2]>;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct ShownCurves {
     document: Option<(DocumentId, u64)>,
-    items: Vec<String>,
+    pub(super) items: Vec<String>,
 }
 
 /// The lines of the curves. A zoom draws the overlay again, but it does not change the curves.

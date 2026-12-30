@@ -61,6 +61,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     || s.command_id == VISIBLE
             })
             || self.mirror_panel_is_open()
+            || self.object_look_panel_is_open()
     }
 
     pub(super) fn commit_head_owned_contextual_panel(&mut self, keep_open: bool) -> bool {
@@ -69,6 +70,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if self.commit_visible_panel(keep_open).is_some()
             || self.commit_mirror_panel(keep_open)
+            || self.commit_object_look_panel(keep_open)
             || self.commit_analysis_panel(keep_open)
         {
             return true;

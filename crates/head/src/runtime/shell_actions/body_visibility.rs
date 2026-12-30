@@ -67,7 +67,7 @@ impl Change {
 }
 
 /// An item of the selection is the body, a part of its boundary, or the row of its feature.
-fn is_picked(body: &BodyInfo, items: &[String]) -> bool {
+pub(in crate::runtime) fn is_picked(body: &BodyInfo, items: &[String]) -> bool {
     let has = |keys: &Option<Vec<String>>, key: &str| keys.iter().flatten().any(|it| it == key);
     items.iter().any(|item| match ModelItem::of(item) {
         ModelItem::FeatureRow(feature) => body.feature_id == feature,
@@ -184,13 +184,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The items that the user or an add-in picked.
-    fn picked_items(&mut self) -> Result<Vec<String>, String> {
+    pub(in crate::runtime) fn picked_items(&mut self) -> Result<Vec<String>, String> {
         let reply: SelectionResult = self.listed(METHOD_MODEL_SELECTION)?;
         Ok(reply.refs.unwrap_or_default())
     }
 
+    pub(in crate::runtime) fn picked_bodies(&mut self) -> Result<Vec<BodyInfo>, String> {
+        let items = self.picked_items()?;
+        let bodies = self.listed_bodies()?.into_iter();
+        Ok(bodies.filter(|body| is_picked(body, &items)).collect())
+    }
+
     /// The bodies with the keys of their faces and edges, which the rows of the browser do not have.
-    fn listed_bodies(&mut self) -> Result<Vec<BodyInfo>, String> {
+    pub(in crate::runtime) fn listed_bodies(&mut self) -> Result<Vec<BodyInfo>, String> {
         let reply: BodyListResult = self.listed(METHOD_BODY_LIST)?;
         Ok(reply.bodies.unwrap_or_default())
     }
