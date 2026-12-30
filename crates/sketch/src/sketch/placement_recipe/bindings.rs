@@ -8,7 +8,6 @@ use crate::sketch::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SketchPlacementRelation {
     LineHorizontal(usize),
-    LineVertical(usize),
     Parallel([usize; 2]),
     Perpendicular([usize; 2]),
     EqualLength([usize; 2]),
@@ -27,8 +26,7 @@ impl SketchPlacementRelation {
     ) -> Result<SketchGeometricConstraintCreation, SketchError> {
         use crate::sketch::LineRelation as LR;
         match self {
-            Self::LineHorizontal(l) => resolve_line_axis(members, l, false),
-            Self::LineVertical(l) => resolve_line_axis(members, l, true),
+            Self::LineHorizontal(l) => resolve_line_horizontal(members, l),
             Self::Parallel(pair) => resolve_line_pair(members, pair, LR::Parallel),
             Self::Perpendicular(pair) => resolve_line_pair(members, pair, LR::Perpendicular),
             Self::EqualLength(pair) => resolve_line_pair(members, pair, LR::EqualLength),
@@ -59,18 +57,13 @@ fn resolve_circular_tangent(
     })
 }
 
-fn resolve_line_axis(
+fn resolve_line_horizontal(
     members: &[SketchEntityId],
     index: usize,
-    vertical: bool,
 ) -> Result<SketchGeometricConstraintCreation, SketchError> {
     let line = indexed_entity(members, index)?;
-    let rel = if vertical {
-        PlanarConstraint::LineVertical { line }
-    } else {
-        PlanarConstraint::LineHorizontal { line }
-    };
-    Ok(SketchGeometricConstraintCreation::Relation(rel))
+    let relation = PlanarConstraint::LineHorizontal { line };
+    Ok(SketchGeometricConstraintCreation::Relation(relation))
 }
 
 fn resolve_line_pair(
