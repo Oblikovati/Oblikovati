@@ -18,6 +18,8 @@ fn shown(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues 
     let mut values = selector_values(linked::described(def).1);
     if let Some(angle) = linked::angle(def) {
         values.insert("angle".to_owned(), angle_value(&angle, doc));
+        let direction = PanelValue::Choice("CounterClockwise".into());
+        values.insert("direction".to_owned(), direction);
     }
     values
 }

@@ -10,7 +10,9 @@ use super::{
     own_sizes::OwnSizes,
     wire_ext::encode_json,
     wire_helpers::wire_err,
-    work_axis, work_plane, work_point,
+    work_axis,
+    work_plane::{self, direction},
+    work_point,
 };
 use crate::{
     document::PartDocument,
@@ -185,10 +187,10 @@ pub(super) fn with_opposite_size(
     let state = state.ok_or_else(|| wire_err(format!("parameter {parameter}"), "a parameter"))?;
     let (name, source) = (state.name.clone(), state.source.clone());
     if doc.size_parameters(id).contains(&parameter) {
-        doc.set_parameter_expression(&name, &format!("-({source})"))?;
+        doc.set_parameter_expression(&name, &direction::turned(&source))?;
         return Ok(plane.clone());
     }
-    let size = json!({ "size": format!("-({name})") });
+    let size = json!({ "size": direction::opposite(&name) });
     with_sizes(doc, &size, SizeLinks::Make, |doc, sizes| {
         work_plane::with_number(doc, plane, sizes["size"].as_str().unwrap_or_default())
     })
