@@ -32,8 +32,7 @@ pub(crate) fn define_with_sizes(
     let (tried, ids) = with_parameters(&mut trial, args, &found)?;
     let made = match build(&mut trial, &tried) {
         Ok(made) => made,
-        // The refusal names `d1`, which the user never saw; the typed text gives the same refusal.
-        Err(cause) => return Err(build(&mut doc.clone(), args).err().unwrap_or(cause)),
+        Err(cause) => return Err(as_typed(cause, build(&mut doc.clone(), args))),
     };
     let kept = filter_read_sizes(&found, ids, &made.1);
     if kept.len() == found.len() {
@@ -42,6 +41,12 @@ pub(crate) fn define_with_sizes(
     }
     let (args, _) = with_parameters(doc, args, &kept)?;
     build(doc, &args)
+}
+
+/// The refusal of a trial names `d1`, which the user never saw. The typed text gives the same
+/// refusal with the value of the user.
+fn as_typed(cause: DomainError, typed: AddedFeature) -> DomainError {
+    typed.err().unwrap_or(cause)
 }
 
 fn filter_read_sizes(
