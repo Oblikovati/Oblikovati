@@ -56,6 +56,20 @@ fn apply(rt: &mut Runtime, change: GuiDimensionPropertiesChange) {
     act(rt, GuiDimensionAction::ApplyProperties(Box::new(change)));
 }
 
+/// The name of the change stayed in the status bar after Cancel (dimension-settings-09, #4430).
+#[test]
+fn the_status_is_ready_after_a_change_and_the_close_of_the_window() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_window();
+    let mut change = change_of(&shown(&rt));
+    change.dimension.as_mut().unwrap().tolerance.type_ = TOLERANCE_SYMMETRIC;
+    apply(&mut rt, change);
+    assert_eq!(rt.status_message, "Set Dimension and Tolerance Settings");
+    act(&mut rt, GuiDimensionAction::CloseProperties);
+    assert!(rt.build_frame_commands().dimension_properties.is_none());
+    assert_eq!(rt.status_message, "Ready");
+}
+
 #[test]
 fn a_tolerance_of_the_window_is_stored_in_model_units() {
     let _lease = crate::test_context::acquire();
