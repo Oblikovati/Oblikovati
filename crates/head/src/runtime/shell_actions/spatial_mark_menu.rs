@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of the context menu for the relations of the open 3D sketch (#4431).
 
-use super::spatial_delete::DELETE_IN_SPATIAL_SKETCH;
+use super::{spatial_delete::DELETE_IN_SPATIAL_SKETCH, spatial_sketches::CONSTRUCTION};
 use crate::runtime::{DesktopRuntime, surface_shading::CURVATURE_COMB};
 use oblikovati_command_core::SketchAnnotation;
 use oblikovati_gui::{GuiDimensionAction, GuiPickCueChoice, GuiShellAction, GuiViewportMenuRow};
@@ -10,6 +10,12 @@ use oblikovati_workspace::DocumentFiles;
 const TRANSFORM: &str = "Sketch3D.Transform";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// The command has no tool that records it, and the menu must offer it again.
+    pub(super) fn note_construction_command(&mut self) {
+        let window = self.workspace.repl_mut().window_mut();
+        window.scrollback_mut().record_command(CONSTRUCTION);
+    }
+
     /// The rows for the clicked mark or the clicked item, and the rows for all marks.
     pub(in crate::runtime) fn spatial_mark_rows(&self) -> Vec<GuiViewportMenuRow> {
         let mut rows = match self.active_mark_for_menu() {
@@ -106,6 +112,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn repeat_spatial_entity_row(&self, id: u64, is_point: bool) -> Option<GuiViewportMenuRow> {
+        let repl = self.workspace.repl();
+        if repl.scrollback().last_command() == Some(CONSTRUCTION) {
+            let again = GuiShellAction::Command(CONSTRUCTION);
+            return Some(row("Repeat Construction", again));
+        }
         let (label, cmd) = if is_point {
             self.repeat_point_label_and_cmd(id)?
         } else {
@@ -348,7 +359,7 @@ fn push_format_rows(
     rows: &mut Vec<GuiViewportMenuRow>,
 ) {
     if let Some(checked) = construction {
-        let cmd = GuiShellAction::Command("Sketch3D.Construction");
+        let cmd = GuiShellAction::Command(CONSTRUCTION);
         rows.push(checked_row("Construction", cmd, checked));
     }
     if has_curv {
@@ -389,7 +400,7 @@ fn checked_row(label: &str, action: GuiShellAction, checked: bool) -> GuiViewpor
 }
 
 fn construction_aux_rows(is_polygon: bool) -> Vec<GuiViewportMenuRow> {
-    let constr = GuiShellAction::Command("Sketch3D.Construction");
+    let constr = GuiShellAction::Command(CONSTRUCTION);
     let mut rows = vec![checked_row("Construction", constr, true)];
     if is_polygon {
         let poly = GuiShellAction::Command("Sketch3D.PolygonVisibility");
