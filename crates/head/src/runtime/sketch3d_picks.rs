@@ -17,6 +17,9 @@ use oblikovati_viewport::{
 };
 use oblikovati_workspace::DocumentFiles;
 
+#[path = "sketch3d_face_curve.rs"]
+pub(super) mod face_curve;
+
 /// The text that a selector shows for an item, and the position of the item.
 type SpatialPick = (String, [f64; 3]);
 
@@ -107,6 +110,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             return false;
         }
+        if kind == Sketch3DPanelKind::CurveOnFace && self.end_face_curve_at(position) {
+            return true;
+        }
         if let Err(reason) = self.apply_sketch3d_press(kind, position, modifiers) {
             self.status_message = reason;
         }
@@ -144,7 +150,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.handle_sketch3d_viewport_pick(&item, at);
         self.maybe_note_line_overlap_cue(kind, position, at);
-        Ok(())
+        self.start_face_curve_at(kind, &field.id, position)
     }
 
     fn maybe_note_line_overlap_cue(

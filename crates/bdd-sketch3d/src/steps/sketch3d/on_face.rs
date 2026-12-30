@@ -57,6 +57,9 @@ fn click_on_face_line_endpoint(world: &mut BddWorld) {
 
 #[when("the user clicks the solid face")]
 fn click_on_face_solid_face(world: &mut BddWorld) {
+    if super::shared_tool_lifecycle::click_front_of_box(world) {
+        return;
+    }
     aim_and_click_3d_point(world, [-2.5, -1.25, 0.0]);
 }
 

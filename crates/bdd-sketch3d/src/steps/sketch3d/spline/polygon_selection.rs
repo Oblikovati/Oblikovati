@@ -8,6 +8,7 @@ use crate::{
         count_kind, ensure_active_sketch3d, record_entity_baseline, right_click_viewport,
         tap_key_checked, verify_frame,
     },
+    steps::sketch3d::shared_tool_lifecycle::list_row,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -298,7 +299,7 @@ fn when_choose_first_curve_candidate(world: &mut BddWorld) {
     if !world.is_sketch3d() {
         return cv_planar::choose_candidate(world, "Curve", 0);
     }
-    click_control(world, "Curve");
+    list_row::choose_candidate(world, "Curve", 0);
 }
 
 #[then("the chooser closes and the entire spline curve is selected in blue")]
@@ -317,14 +318,14 @@ fn when_choose_second_curve_candidate(world: &mut BddWorld) {
         crate::steps::sketch::choose_second_curve_candidate(world);
         return;
     }
-    click_control(world, "3. Curve (3D Sketch1)");
+    list_row::choose_candidate(world, "Curve", 1);
 }
 
 #[when(
     "the user chooses the second Curve candidate and turns off Polygon Visibility from its context menu"
 )]
 fn when_choose_second_curve_and_hide_polygon(world: &mut BddWorld) {
-    click_control(world, "3. Curve (3D Sketch1)");
+    list_row::choose_candidate(world, "Curve", 1);
     right_click_viewport(world, -140, -140);
     click_control(world, "Polygon Visibility");
 }

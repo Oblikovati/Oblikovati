@@ -13,6 +13,7 @@ mod environment_loft;
 mod junctions_and_choosers;
 mod length_dimension;
 mod lifecycle_and_nav;
+pub(super) mod list_row;
 mod navigation;
 mod planar_cross_selection;
 mod shown_line;
@@ -22,6 +23,7 @@ mod standalone_points;
 mod state;
 
 use crate::world::BddWorld;
+pub(super) use solid_aim::click_front_of_box;
 
 /// Open the menu at a free place of the oblique view, where it leaves a part of each item visible.
 /// False when the view has a different direction.

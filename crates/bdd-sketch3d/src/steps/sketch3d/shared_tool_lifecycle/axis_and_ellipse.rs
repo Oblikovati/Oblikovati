@@ -156,13 +156,19 @@ fn given_2d_ellipse_and_3d_z_line(world: &mut BddWorld) {
     regex = r"^the (Parallel to X axis|Parallel to Z axis) relation is the only selected object$"
 )]
 fn given_first_relation(world: &mut BddWorld, target: String) {
-    click_named_target(world, target.clone());
+    given_only_selected_target(world, target.clone());
     world.sketch.kv.insert(FIRST_RELATION.into(), target);
 }
 
+/// The next click must not come before the window has the selection of this one.
 #[given(
     regex = r"^the (arc|planar ellipse|spatial arc|planar ellipse center|spatial axis constraint) is the only selected object$"
 )]
+fn given_only_selected_target(world: &mut BddWorld, target: String) {
+    click_named_target(world, target.clone());
+    then_target_sole_selected(world, target);
+}
+
 #[when(
     regex = r"^the user clicks the (Parallel to X axis|Parallel to Z axis) glyph without a modifier$"
 )]
