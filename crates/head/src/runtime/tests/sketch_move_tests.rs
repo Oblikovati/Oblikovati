@@ -8,6 +8,7 @@ use super::{
     sketch_tool_input_tests::{Runtime, entities, press},
 };
 use oblikovati_api::wire::METHOD_SKETCH_ADD_CONSTRAINT;
+use oblikovati_foundation::{ApplicationPrompt, PromptFrequency};
 use oblikovati_gui::{
     GuiPrecisePoint, GuiShellAction, GuiSketchMoveAction as Action,
     GuiSketchMoveGeomPolicy as Relations, GuiSketchMoveStage as Stage, GuiTriadStep,
@@ -54,6 +55,28 @@ fn line_is_at(rt: &mut Runtime, ends: [[f64; 2]; 2]) {
             assert!((at - place[axis]).abs() < 1.0e-6, "{line}: {ends:?}");
         }
     }
+}
+
+/// `sketch/fix-05`: No holds for this move, also when the user stops the question for later.
+#[test]
+fn no_refuses_the_move_although_the_question_is_suppressed() {
+    let mut rt = dimensioned_line();
+    fix_start(&mut rt);
+    act(&mut rt, Action::Start);
+    for place in [MIDDLE, MIDDLE] {
+        rt.give_sketch_point(place, NEAR);
+    }
+    let before = entities(&mut rt, "line");
+    assert_eq!(stage(&rt), Some(Stage::ConfirmConstraintRemoval));
+    rt.handle_shell_action(&GuiShellAction::SetPromptFrequency {
+        prompt: ApplicationPrompt::RemoveSketchConstraintsOnMove,
+        frequency: PromptFrequency::SuppressForSession,
+    });
+    act(&mut rt, Action::RespondConstraintRemoval(false));
+    assert_eq!(stage(&rt), Some(Stage::Target));
+    rt.give_sketch_point([2.0, 3.0], NEAR);
+    assert_eq!(stage(&rt), Some(Stage::ConstrainedRejection));
+    assert_eq!(entities(&mut rt, "line"), before);
 }
 
 #[test]

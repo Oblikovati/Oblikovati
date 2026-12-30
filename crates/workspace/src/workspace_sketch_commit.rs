@@ -16,7 +16,10 @@ use crate::{
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::{
-    types::{OVER_CONSTRAINED_PROMPT, OverConstrainedDimensionBehavior, SketchMoveDimensionPolicy},
+    types::{
+        GEO_CONSTRAINT_SYMMETRY, OVER_CONSTRAINED_PROMPT, OverConstrainedDimensionBehavior,
+        SketchMoveDimensionPolicy,
+    },
     wire::{
         AddConstraintArgs, AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT,
         METHOD_SKETCH_ADD_DIMENSION,
@@ -345,16 +348,28 @@ fn add_new_constraint(
 ) -> Result<(), DomainError> {
     let entities = request.entities.clone().unwrap_or_default();
     let placed = part.sketches().get(sketch).map_err(sketch_error)?;
-    let is_fixed = placed.has_only_fixed_geometry(&entities);
-    let added = part.add_new_sketch_constraint(sketch, request);
-    added.map(drop).map_err(|cause| {
-        let repeats = cause.to_string().contains("already exists");
-        if repeats || !is_fixed {
-            return cause;
-        }
-        let subject = format!("sketch constraint {:?} of {entities:?}", request.kind);
-        crate::workspace_tool_commit::domain_err(&subject, FIXED_GEOMETRY)
-    })
+    let is_fixed = placed.has_only_fixed_geometry(moved_by(request, &entities));
+    let turns_axis = is_fixed && request.kind == GEO_CONSTRAINT_SYMMETRY.0;
+    match part.add_new_sketch_constraint(sketch, request) {
+        Ok(_) if turns_axis => Err(fixed_geometry(request, &entities)),
+        Ok(_) => Ok(()),
+        Err(cause) if !is_fixed || cause.to_string().contains("already exists") => Err(cause),
+        Err(_) => Err(fixed_geometry(request, &entities)),
+    }
+}
+
+fn fixed_geometry(request: &AddConstraintArgs, entities: &[u64]) -> DomainError {
+    let subject = format!("sketch constraint {:?} of {entities:?}", request.kind);
+    crate::workspace_tool_commit::domain_err(&subject, FIXED_GEOMETRY)
+}
+
+/// The geometry that the relation moves. The axis of Symmetric comes last; the user compares the
+/// other two with it, thus it must not move to them (symmetric-02).
+fn moved_by<'a>(request: &AddConstraintArgs, entities: &'a [u64]) -> &'a [u64] {
+    match entities {
+        [first_two @ .., _axis] if request.kind == GEO_CONSTRAINT_SYMMETRY.0 => first_two,
+        all => all,
+    }
 }
 
 const FIXED_GEOMETRY: &str =

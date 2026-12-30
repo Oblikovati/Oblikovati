@@ -250,6 +250,11 @@ jobs:
           else
             cargo xtask ci-native "$TARGET_TRIPLE"
           fi
+      - name: Print the macOS crash reports
+        # An abort inside a system framework writes no message to the test log.
+        if: failure() && runner.os == 'macOS' && steps.native-workspaces.conclusion == 'failure'
+        timeout-minutes: 3
+        run: python3 -I tools/bootstrap/macos_crash_reports.py
       - name: Capture Windows ARM64 GUI assertion stack
         if: failure() && matrix.target == 'aarch64-pc-windows-msvc' && steps.native-workspaces.conclusion == 'failure'
         timeout-minutes: 6

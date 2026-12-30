@@ -169,6 +169,35 @@ impl Sketch2D {
     }
 }
 
+/// tol:ratio — a line that keeps less than this part of its length has no direction any more.
+const COLLAPSED_PART: f64 = 1.0e-6;
+
+impl Sketch2D {
+    /// The first line that had a length in `before` and has none now. Horizontal and Vertical on one
+    /// line are two independent equations, and only a line without a length satisfies both (#4430).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::Sketch2D;
+    /// let sketch = Sketch2D::default();
+    /// assert_eq!(sketch.collapsed_line(&sketch), None);
+    /// ```
+    pub fn collapsed_line(&self, before: &Self) -> Option<SketchEntityId> {
+        let length = |sketch: &Self, id: SketchEntityId| {
+            let [from, to] = sketch.line(id).ok()?.endpoints;
+            let [from, to] = [sketch.point(from).ok()?, sketch.point(to).ok()?];
+            let along = [0, 1].map(|axis| to.position[axis] - from.position[axis]);
+            Some(along[0].hypot(along[1]))
+        };
+        let is_collapsed = |id: SketchEntityId| {
+            let lengths = length(before, id).zip(length(self, id));
+            lengths.is_some_and(|(old, new)| new < old * COLLAPSED_PART)
+        };
+        let mut lines = self.lines().iter().map(|line| line.id);
+        lines.find(|id| is_collapsed(*id))
+    }
+}
+
 fn classify_columns(columns: &[usize], free: &[bool]) -> SketchEntityConstraintState {
     if !columns.is_empty()
         && columns

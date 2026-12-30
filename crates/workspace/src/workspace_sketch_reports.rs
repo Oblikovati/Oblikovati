@@ -10,9 +10,11 @@ use crate::{
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::wire::RegionPropertiesResult;
+use oblikovati_command_core::{SketchOverlaySampler, SketchRenderPlane};
 use oblikovati_foundation::{Dimension, DocumentId, Quantity, UnitsOfMeasure};
 use oblikovati_sketch::{DocumentSketchId, SketchKernelService, SketchToolKind, SketchToolSlice};
 use oblikovati_storage::DocumentFiles;
+use std::sync::Arc;
 
 /// The open sketch; `Sketch.EditCoordinateSystem` changes a finished sketch that the user names.
 pub(crate) fn target_sketch(
@@ -68,53 +70,107 @@ pub(crate) fn region_report(
             "region properties: expected its API result: {cause}"
         ))
     })?;
-    let unit = units.preferred_name(Dimension::Length);
-    let scale = units.to_preferred(Quantity::new(1.0, Dimension::Length));
-    Ok(format_region_report(&region, unit, scale))
+    let lines = report_lines(&region, length_scale(units)).join(", ");
+    Ok(format!("Region Properties: {lines}"))
 }
 
+/// The name of the length unit of a document, and how many of them are one centimeter.
+fn length_scale(units: &UnitsOfMeasure) -> (&str, f64) {
+    let scale = units.to_preferred(Quantity::new(1.0, Dimension::Length));
+    (units.preferred_name(Dimension::Length), scale)
+}
+
+/// The smallest closed region at a click: its measures, and its outline as short lines.
+pub type PickedSketchRegion = (RegionPropertiesResult, Vec<[[f64; 2]; 2]>);
+
 impl<F: DocumentFiles> Workspace<F> {
-    /// Pick the smallest closed 2D profile region containing or within `radius` (cm) of `point`
-    /// in the edited sketch, and format its region properties report in the document's units.
+    /// The smallest closed region of the edited sketch at `point`, or at most `radius` (cm) away.
     ///
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// assert_eq!(Workspace::new(MemoryDocumentFiles::default()).pick_sketch_region_report([0.0, 0.0], 0.1), None);
+    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(workspace.pick_sketch_region([0.0, 0.0], 0.1), None);
     /// ```
-    pub fn pick_sketch_region_report(&self, point: [f64; 2], radius: f64) -> Option<String> {
-        let document = self.state.active_document_id()?;
-        let part = self.state.require_part(document).ok()?.document();
-        let sketch = self.edited_geometry()?;
-        let pick = SketchKernelService::pick_profile_at(sketch, point, radius)
-            .ok()
-            .flatten()?;
-        let units = part.parameters().units();
-        let unit = units.preferred_name(Dimension::Length);
-        let scale = units.to_preferred(Quantity::new(1.0, Dimension::Length));
-        let region = RegionPropertiesResult {
-            area: pick.measure.area,
-            perimeter: pick.measure.perimeter,
-            centroid: Some(vec![pick.measure.centroid[0], pick.measure.centroid[1]]),
-            moments_of_inertia: Some(pick.inertia.to_vec()),
-            ..RegionPropertiesResult::default()
+    pub fn pick_sketch_region(&self, point: [f64; 2], radius: f64) -> Option<PickedSketchRegion> {
+        SketchKernelService::region_at(self.edited_geometry()?, point, radius)
+    }
+
+    /// The report about all `regions` as one area, one line for each measure. It is in the length
+    /// unit of the document, or in `unit` when the user wants a second report.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.sketch_regions_report(&[], None).is_empty());
+    /// ```
+    pub fn sketch_regions_report(
+        &self,
+        regions: &[RegionPropertiesResult],
+        unit: Option<&str>,
+    ) -> Vec<String> {
+        let part = self.active_document().and_then(|it| it.as_part());
+        let total = SketchKernelService::total_of_regions(regions);
+        let Some((part, total)) = part.zip(total) else {
+            return Vec::new();
         };
-        Some(format_region_report(&region, unit, scale))
+        let own = length_scale(part.document().parameters().units());
+        report_lines(&total, unit.and_then(scale_of).unwrap_or(own))
+    }
+
+    /// The strokes at the pointer on a shade of the regions that Region Properties measures.
+    ///
+    /// # Example
+    /// `workspace.shade_sketch_regions(strokes, plane, &[&outline])`
+    pub fn shade_sketch_regions(
+        &self,
+        strokes: Arc<dyn SketchOverlaySampler>,
+        plane: SketchRenderPlane,
+        outlines: &[&[[[f64; 2]; 2]]],
+    ) -> Arc<dyn SketchOverlaySampler> {
+        SketchKernelService::shade_regions(strokes, plane, outlines)
     }
 }
 
-fn format_region_report(region: &RegionPropertiesResult, unit: &str, scale: f64) -> String {
-    format!(
-        "Region Properties: area {} {unit}^2, perimeter {} {unit}, centroid ({}) {unit}, \
-         moments of inertia Ixx, Iyy, Ixy ({}) {unit}^4, \
-         principal moments ({}) {unit}^4 at {} deg",
-        rounded(region.area * scale.powi(2)),
-        rounded(region.perimeter * scale),
-        scaled_csv(&region.centroid, scale, 1),
-        scaled_csv(&region.moments_of_inertia, scale, 4),
-        scaled_csv(&region.principal_moments, scale, 4),
-        rounded(region.rotation_angle.to_degrees()),
-    )
+/// The length unit named `unit`, for example "in".
+fn scale_of(unit: &str) -> Option<(&str, f64)> {
+    let mut units = UnitsOfMeasure::default();
+    units.set_preferred(Dimension::Length, unit).ok()?;
+    Some((unit, length_scale(&units).1))
+}
+
+fn report_lines(region: &RegionPropertiesResult, (unit, scale): (&str, f64)) -> Vec<String> {
+    let mut lines = size_lines(region, (unit, scale));
+    let axes = rounded(region.rotation_angle.to_degrees());
+    let radii = gyration_radii(region, scale);
+    lines.push(format!("principal axes at {axes} deg"));
+    lines.push(format!("radii of gyration {radii} {unit}"));
+    lines
+}
+
+fn size_lines(region: &RegionPropertiesResult, (unit, scale): (&str, f64)) -> Vec<String> {
+    let area = rounded(region.area * scale.powi(2));
+    let perimeter = rounded(region.perimeter * scale);
+    let center = scaled_csv(&region.centroid, scale, 1);
+    let moments = scaled_csv(&region.moments_of_inertia, scale, 4);
+    let principal = scaled_csv(&region.principal_moments, scale, 4);
+    vec![
+        format!("area {area} {unit}^2"),
+        format!("perimeter {perimeter} {unit}"),
+        format!("centroid ({center}) {unit}"),
+        format!("moments of inertia Ixx, Iyy, Ixy ({moments}) {unit}^4"),
+        format!("principal moments ({principal}) {unit}^4"),
+    ]
+}
+
+/// The radius for each principal axis: `R1 20, R2 20`.
+fn gyration_radii(region: &RegionPropertiesResult, scale: f64) -> String {
+    let moments = region.principal_moments.iter().flatten();
+    let radii = moments.map(|moment| (moment / region.area).sqrt() * scale);
+    let named = radii.enumerate();
+    let named = named.map(|(axis, radius)| format!("R{} {}", axis + 1, rounded(radius)));
+    named.collect::<Vec<_>>().join(", ")
 }
 
 fn scaled_csv(values: &Option<Vec<f64>>, scale: f64, power: i32) -> String {
@@ -126,9 +182,9 @@ fn scaled_csv(values: &Option<Vec<f64>>, scale: f64, power: i32) -> String {
         .join(", ")
 }
 
-/// At most four decimals, without zeros at the end.
+/// At most three decimals, without zeros at the end.
 fn rounded(value: f64) -> String {
-    let text = format!("{value:.4}");
+    let text = format!("{value:.3}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
     if text == "-0" {
         "0".into()

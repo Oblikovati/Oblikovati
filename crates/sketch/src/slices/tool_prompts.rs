@@ -4,6 +4,7 @@
 use super::{
     SketchToolKind,
     block_stage::takes_insertion,
+    offset_stage::offset_prompt,
     pattern_stage::{is_pattern, pattern_prompt},
     tool_meta::meta_for,
     tool_recipe::SketchToolRecipe,
@@ -40,12 +41,19 @@ pub(super) fn next_prompt(recipe: &SketchToolRecipe) -> &'static str {
     if takes_insertion(recipe) {
         return "Select the insertion point of the block";
     }
+    if let Some(prompt) = offset_prompt(recipe) {
+        return prompt;
+    }
     if is_pattern(recipe.kind) {
         return pattern_prompt(recipe);
     }
     if is_staged(recipe.kind) {
         return staged_prompt(recipe);
     }
+    pick_prompt(recipe)
+}
+
+fn pick_prompt(recipe: &SketchToolRecipe) -> &'static str {
     // The segments of a line chain are in the sketch, and only their corners are here.
     let chain = recipe.chain.len().saturating_sub(1);
     let segments = if recipe.points.is_empty() { 0 } else { chain };
@@ -100,9 +108,7 @@ fn later_modify_prompts(kind: SketchToolKind) -> &'static [&'static str] {
         K::TangentCircle => &["Select second line", "Select third line"],
         K::Move => MOVE_STEPS,
         K::Mirror => &["Select the mirror line", "Press Enter to finish"],
-        K::Offset | K::ProjectGeometry | K::Construction | K::CreateBlock | K::Format => {
-            MORE_GEOMETRY
-        }
+        K::ProjectGeometry | K::Construction | K::CreateBlock | K::Format => MORE_GEOMETRY,
         _ => &[],
     }
 }

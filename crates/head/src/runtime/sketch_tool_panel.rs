@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The property panel of the active 2D sketch tool, with the state of the live sketch.
 
-use super::{DesktopRuntime, sketch_tool_input::RegionLoopSelection};
-use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
+use super::DesktopRuntime;
+use oblikovati_command_core::PropertyPanelSpec;
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -15,17 +15,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.refine_equation_panel(&mut spec);
         self.refine_auto_dimension_panel(&mut spec);
         Some(spec)
-    }
-
-    fn refine_region_properties_panel(&self, spec: &mut PropertyPanelSpec) {
-        if spec.command_id != "Sketch.RegionProperties" {
-            return;
-        }
-        if let Some(section) = spec.sections.first_mut() {
-            section.controls.extend(region_loop_controls(
-                self.frame.sketch_input.region_loop.as_ref(),
-            ));
-        }
     }
 
     fn refine_mirror_panel(&self, spec: &mut PropertyPanelSpec) {
@@ -59,28 +48,5 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         });
         has_spline
             || (!geom.splines().is_empty() && geom.lines().iter().any(|l| ids.contains(&l.id.0)))
-    }
-}
-
-fn region_loop_controls(selected: Option<&RegionLoopSelection>) -> Vec<PanelControlSpec> {
-    let calc = |enabled| PanelControlSpec::Button {
-        id: "calculate".into(),
-        label: "Calculate".into(),
-        enabled,
-    };
-    let Some(loop_sel) = selected else {
-        return vec![calc(false)];
-    };
-    let mut controls = vec![region_note("selected_loop", &loop_sel.label), calc(true)];
-    if let Some(report) = &loop_sel.calculated_report {
-        controls.push(region_note("region_report", report));
-    }
-    controls
-}
-
-fn region_note(id: &str, text: &str) -> PanelControlSpec {
-    PanelControlSpec::Note {
-        id: id.into(),
-        text: text.into(),
     }
 }

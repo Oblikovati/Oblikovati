@@ -8,7 +8,8 @@ use super::types::{
     ViewportSketchSelection, WrappedCylinderFrame,
 };
 use crate::document_sketch::{
-    DocumentSketchId, DocumentSketches, SketchBlockInstance, SketchLineStyle as Style,
+    DocumentSketchId, DocumentSketches, SketchBlockInstance, SketchGeometryProjection,
+    SketchLineStyle as Style, SketchProjectionSource,
 };
 use crate::sketch::{Sketch2D, SketchEntityId as Id, SketchPlane};
 use crate::tests::shape_fixture::no_parameters;
@@ -32,6 +33,7 @@ fn palette() -> SketchOverlayPalette {
     SketchOverlayPalette {
         geometry: gray(0.1),
         selected: gray(0.9),
+        projected: gray(0.5),
         ..Default::default()
     }
 }
@@ -155,6 +157,31 @@ fn the_line_color_of_the_sketch_colors_its_curves() {
     sketches.set_line_style(SKETCH, red).expect("style");
     let (shown, ..) = curve(&sample(&sketches, None), Id(3));
     assert_eq!((shown.r, shown.g, shown.a), (1.0, 0.0, 1.0));
+}
+
+/// A projection is fully constrained too; the earlier picture showed only that (#4430).
+#[test]
+fn a_projected_curve_has_the_projected_color_until_its_link_is_broken() {
+    let palette = palette();
+    let mut sketches = document();
+    let (plain, ..) = curve(&sample(&sketches, None), Id(3));
+    assert_eq!(plain, palette.geometry);
+    let link = SketchGeometryProjection {
+        entity: Id(3),
+        points: vec![Id(1), Id(2)],
+        ground_constraint: None,
+        source: SketchProjectionSource::OriginCenterPoint,
+    };
+    sketches
+        .set_geometry_projections(SKETCH, vec![link])
+        .expect("link");
+    let (linked, ..) = curve(&sample(&sketches, None), Id(3));
+    assert_eq!(linked, palette.projected);
+    sketches
+        .break_geometry_projection_link(SKETCH, Id(3))
+        .expect("break the link");
+    let (free, ..) = curve(&sample(&sketches, None), Id(3));
+    assert_eq!(free, palette.geometry);
 }
 
 #[test]

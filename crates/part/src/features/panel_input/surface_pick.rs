@@ -2,7 +2,10 @@
 //! The selections of the surface tools: surfaces, curves, and points in space.
 use super::{PanelInput, PickedSketch, datum_link::is_geometry};
 use crate::{
-    feature::{surfacing_feature::sketch2d_curves, work_geometry::WorkPointReference},
+    feature::{
+        surfacing_feature::sketch2d_curves, work_geometry::WorkPointReference,
+        work_point::cloud_anchor::cloud_of_item,
+    },
     features::wire_helpers::{dto::resolve_body_selector, point_ref},
     kernel::body_queries::hex_key,
     sketch::{SketchEntityId, SketchPlane},
@@ -108,6 +111,10 @@ impl PanelInput<'_> {
     }
 
     pub(super) fn point(&self, id: &str, item: &str) -> Result<[f64; 3], DomainError> {
+        if let Some((cloud, index)) = cloud_of_item(item) {
+            let anchor = self.doc.cloud_anchor(cloud, index)?;
+            return anchor.resolve().map_err(|cause| self.refuse(id, cause));
+        }
         if item.contains(',') {
             return point_of_text(item).ok_or_else(|| self.refuse(id, "x,y,z in cm"));
         }

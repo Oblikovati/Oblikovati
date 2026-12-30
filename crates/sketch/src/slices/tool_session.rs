@@ -5,16 +5,16 @@
 use super::{
     SketchToolKind, block_stage,
     chamfer_shape::{self, follow_field},
-    equation_shape, pattern_stage,
+    equation_shape, offset_stage, pattern_stage,
     polygon_shape::{CIRCUMSCRIBED, is_circumscribed, wrong_sides},
-    tool_fields::{ToolPicks, fields_for, picks_for, typed_shape, unknown_choice},
+    tool_fields::{ToolPicks, fields_for, picks_for, unknown_choice},
     tool_meta::meta_for,
     tool_panel::{blends_corner, build_tool_panel, panel_has_control},
     tool_prompts::next_prompt,
     tool_recipe::{
         CHAIN, MOUSE_POSITION, ON_CURVE, SketchToolRecipe, TANGENT_ARC, TYPED_ANGLE, TYPED_LENGTH,
     },
-    tool_steps::{has_typed_width, step_fields},
+    tool_steps::{missing_picks, step_fields},
     transform_policy::{keep_base_policies, takes_base_policy},
     transform_stage as stage,
 };
@@ -86,7 +86,8 @@ impl SketchInteractiveTool {
     /// A free position is of no use for this step. A click on empty space then keeps the prompt.
     fn needs_entity(&self) -> bool {
         let has_no_base = self.picks.points == 0 || stage::needs_geometry(&self.recipe);
-        has_no_base && !block_stage::takes_insertion(&self.recipe)
+        offset_stage::takes_source(&self.recipe)
+            || (has_no_base && !block_stage::takes_insertion(&self.recipe))
     }
 
     fn add_point(&mut self, point: String) -> ToolStepOutcome {
@@ -236,28 +237,16 @@ impl SketchInteractiveTool {
 
     /// What the tool still needs, or `None` when it can finish.
     fn missing(&self) -> Option<String> {
-        Self::missing_in(&self.recipe)
+        missing_picks(&self.recipe)
     }
 
-    pub(super) fn missing_in(recipe: &SketchToolRecipe) -> Option<String> {
-        let picks = picks_for(recipe.kind);
-        let (entities, points) = (recipe.entities.len(), recipe.points.len());
-        // Centerline changes the selected lines, or draws a new one.
-        if recipe.kind == SketchToolKind::Centerline && entities > 0 {
-            return None;
+    /// Enter ends the selection of a tool that needs a position after it.
+    fn end_selection(&mut self) -> Option<ToolStepOutcome> {
+        if stage::takes_geometry(&self.recipe) && !self.recipe.entities.is_empty() {
+            stage::switch(&mut self.recipe, stage::BASE_POINT, true);
+            return Some(self.proceed("Selection ended"));
         }
-        if entities < picks.entities {
-            let expected = picks.entities;
-            return Some(format!("{expected} selected entities, got {entities}"));
-        }
-        // Typed sizes replace all points after the first.
-        let sizes = typed_shape(recipe.kind);
-        let typed = !sizes.is_empty() && sizes.iter().all(|id| !recipe.text(id).is_empty());
-        let expected = match typed {
-            true => 1,
-            false => picks.points - usize::from(has_typed_width(recipe)),
-        };
-        (points < expected).then(|| format!("{expected} points, got {points}"))
+        offset_stage::ends_source(&mut self.recipe).then(|| self.after_pick("Source selected"))
     }
 
     fn set_field(&mut self, id: &str, value: String) -> ToolStepOutcome {
@@ -342,6 +331,7 @@ impl SketchInteractiveTool {
     }
 
     fn undo_pick(&mut self) -> ToolStepOutcome {
+        offset_stage::reopen_source(&mut self.recipe);
         if stage::is_staged(self.kind()) {
             stage::undo_selection_end(&mut self.recipe);
         }
@@ -430,12 +420,8 @@ impl InteractiveTool for SketchInteractiveTool {
     }
 
     fn on_enter(&mut self) -> ToolStepOutcome {
-        if let Some(ended) = self.end_chain() {
+        if let Some(ended) = self.end_chain().or_else(|| self.end_selection()) {
             return ended;
-        }
-        if stage::takes_geometry(&self.recipe) && !self.recipe.entities.is_empty() {
-            stage::switch(&mut self.recipe, stage::BASE_POINT, true);
-            return self.proceed("Selection ended");
         }
         if let Some(missing) = self.missing() {
             return self.reject(format_args!("expected {missing}"));

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `parallel` (parallel_ellipse) Cucumber steps (#4306).
 
-use super::{common, relation_tool};
+use super::{common, relation_flow, relation_tool};
 use crate::steps::expect;
 use crate::steps::sketch::{assertions, pick, relation_checks, trace};
 use crate::world::BddWorld;
@@ -45,7 +45,7 @@ fn fixed_line_in_place_and_first_prompt(world: &mut BddWorld) {
 #[then("Ready returns with the relation retained")]
 fn ready_returns_with_relation_retained(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
-    relation_checks::relation_count(world, "parallel", 1);
+    relation_flow::last_or(world, "Parallel");
 }
 
 #[when("the user invoke Parallel and select the fixed line followed by the ellipse boundary")]

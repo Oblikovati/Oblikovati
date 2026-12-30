@@ -12,6 +12,8 @@ pub(crate) use oblikovati_bdd_core::steps::sketch::pick::framing::{
 const CLOSE: f64 = 0.65;
 /// The part of the sketch size that the view goes down, for a menu below the sketch.
 const MENU_ROOM: f64 = 0.4;
+/// The length of a line in the view that is longer than the width of a menu.
+const BESIDE_PIXELS: f64 = 620.0;
 /// The part of the usual size for a look at a line below a menu.
 const MENU_ZOOM: f64 = 0.8;
 
@@ -25,6 +27,27 @@ pub(in crate::steps::sketch) fn look_above_menu(world: &BddWorld) {
         // The menu is wider than the sketch in the usual view.
         let size = size * MENU_ZOOM;
         look_at(world, ([x, y - size * MENU_ROOM], size));
+    }
+}
+
+/// Look at the open sketch so close that the ends of the line `from` to `to`, in centimeters, are
+/// beside a menu that a click on its middle opens.
+///
+/// # Example
+/// `pick::look_beside_menu(world, [[0.0, 0.0], [2.0, 0.0]])`
+pub(in crate::steps::sketch) fn look_beside_menu(world: &BddWorld, [from, to]: [[f64; 2]; 2]) {
+    let middle = [0, 1].map(|axis| (from[axis] + to[axis]) * 0.5);
+    let length = (to[0] - from[0]).hypot(to[1] - from[1]);
+    look_at(world, (middle, length * SKETCH_PIXELS / BESIDE_PIXELS));
+}
+
+/// Look at the open sketch `closer` times as near as usual: more of its curves are then beside a menu.
+///
+/// # Example
+/// `pick::look_closer(world, 2.0)`
+pub(in crate::steps::sketch) fn look_closer(world: &BddWorld, closer: f64) {
+    if let Some((middle, size)) = extent(&active_sketch_entities(world)) {
+        look_at(world, (middle, size / closer));
     }
 }
 

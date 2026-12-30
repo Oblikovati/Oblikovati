@@ -205,6 +205,7 @@ fn point_clouds_all_17_methods_round_trip() {
         })
         .expect("fit_plane");
     assert!((fitted.normal.z - 1.0).abs() < 1e-6 && (fitted.origin.z - 13.0).abs() < 1e-6);
+    assert_eq!(fitted.work_plane, "Work Plane1");
     let tree = client.model().tree().expect("model.tree");
     let features = tree.features.unwrap_or_default();
     assert!(

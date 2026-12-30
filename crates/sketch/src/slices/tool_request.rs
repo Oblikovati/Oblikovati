@@ -10,8 +10,8 @@ use super::{
 };
 use oblikovati_api::wire::{
     METHOD_SKETCH_ADD_BLOCK_INSTANCE, METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_ADD_TEXT,
-    METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE, METHOD_SKETCH_OFFSET, METHOD_SKETCH_PROJECT,
-    METHOD_SKETCH_REGION_PROPERTIES, METHOD_SKETCH_TRANSFORM,
+    METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE, METHOD_SKETCH_PROJECT, METHOD_SKETCH_REGION_PROPERTIES,
+    METHOD_SKETCH_TRANSFORM,
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
@@ -31,7 +31,6 @@ fn uses_creation_contract(kind: SketchToolKind) -> bool {
         kind,
         K::Text
             | K::BridgeCurve
-            | K::Offset
             | K::ProjectGeometry
             | K::RegionProperties
             | K::EditCoordinateSystem
@@ -58,25 +57,12 @@ pub(super) fn tool_request(
     match recipe.kind {
         K::Text => text(recipe, point(recipe, points, 0)?, sheet),
         K::BridgeCurve => bridge_curve(recipe, entities),
-        K::Offset => offset_request(recipe, &ids, sheet),
         K::Move | K::Copy => move_or_copy(recipe, points, &ids),
         K::Mirror => mirror(recipe, &ids),
         K::RegionProperties => region_properties_request(recipe),
         K::EditCoordinateSystem => frame_request(recipe, sheet),
         _ => block_request(recipe, points, &ids),
     }
-}
-
-fn offset_request(
-    recipe: &SketchToolRecipe,
-    ids: &[u64],
-    sheet: &ParameterSheet,
-) -> Result<ToolRequest, DomainError> {
-    let distance = format!("{} cm", recipe.value("primary", sheet)?);
-    Ok((
-        METHOD_SKETCH_OFFSET,
-        json!({"entities": ids, "distance": distance}),
-    ))
 }
 
 fn move_or_copy(

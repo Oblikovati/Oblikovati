@@ -101,6 +101,8 @@ fn construction_color(light_bg: bool) -> Rgba {
     }
 }
 
+/// Yellow tells that a curve follows its source. After Break Link the curve has the color of the
+/// other geometry again (project-geometry-09).
 fn projected_color(light_bg: bool) -> Rgba {
     if light_bg {
         Rgba {
@@ -111,9 +113,9 @@ fn projected_color(light_bg: bool) -> Rgba {
         }
     } else {
         Rgba {
-            r: 0.80,
-            g: 0.42,
-            b: 0.96,
+            r: 1.0,
+            g: 1.0,
+            b: 0.0,
             a: 1.0,
         }
     }

@@ -36,6 +36,8 @@ struct PreviewKey {
     spline_parts: Vec<(SketchEntityId, usize)>,
     /// The entities of the marks that the user points at or selected.
     marked: Vec<u64>,
+    /// The number of loops in Region Properties; the list only becomes longer.
+    regions: usize,
 }
 
 /// The strokes to show, and whether the window has them already.
@@ -102,11 +104,7 @@ pub(super) type SketchPreviewUpdate = Option<Box<dyn ViewportSketchPreviewSource
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Make the strokes for the cursor again when the cursor, the view, or the tool changed.
     pub(super) fn refresh_sketch_preview(&mut self) {
-        self.follow_precise_window();
-        self.end_triad_pick_with_tool();
-        self.show_block_geometry();
-        self.tell_open_notes();
-        self.note_circle_tool();
+        self.follow_sketch_tool();
         let key = self.preview_key();
         if key == self.frame.sketch_preview.key {
             return;
@@ -122,15 +120,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.sketch_preview.show(strokes);
     }
 
+    /// Bring the parts that depend on the active tool to its state.
+    fn follow_sketch_tool(&mut self) {
+        self.follow_precise_window();
+        self.end_triad_pick_with_tool();
+        self.end_region_selection_with_tool();
+        self.show_block_geometry();
+        self.tell_open_notes();
+        self.note_circle_tool();
+    }
+
     /// `None` when no sketch is open. The cursor is `None` while it is not over the model.
     fn preview_key(&self) -> Option<PreviewKey> {
         self.active_sketch()?;
         let tool = self.workspace.repl().active_tool();
         let document = self.workspace.active_document();
         Some(PreviewKey {
-            cursor: self
-                .cursor_over_model()
-                .filter(|_| self.hovered_mark().is_none()),
+            cursor: self.previewed_cursor(),
             typed: self.typed_preview_place(),
             camera: self.current_camera,
             document: document.map(|document| (document.id(), document.generation())),
@@ -139,6 +145,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             blocks: self.workspace.selected_sketch_blocks(),
             spline_parts: self.workspace.selected_spline_parts(),
             marked: self.entities_of_marks(),
+            regions: self.frame.sketch_input.regions.count(),
         })
     }
 
@@ -149,6 +156,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let place = self.typed_place(typed).ok()?;
         let units = self.sketch_units().ok()?;
         Some(place.map(|at| units.from_preferred(at, Dimension::Length).value))
+    }
+
+    /// The preview of Offset stays while its menu is open, because its switches are about it.
+    fn previewed_cursor(&self) -> Option<[i32; 2]> {
+        // The state of a menu can stay after its last choice; the popup tells what is visible.
+        let has_menu = self.frame.popup_open && self.viewport_menu().is_some();
+        if self.offset_is_active() && has_menu {
+            return self.frame.sketch_preview.key.as_ref()?.cursor;
+        }
+        let cursor = self.cursor_over_model();
+        cursor.filter(|_| self.hovered_mark().is_none())
     }
 
     fn strokes_at(&mut self, key: &PreviewKey) -> Option<Arc<dyn SketchOverlaySampler>> {
@@ -163,8 +181,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .and_then(|cursor| self.sketch_position(cursor).ok()),
         };
         let plane = render_plane(self.edited_sketch_plane().ok()?);
-        self.workspace
-            .preview_sketch_click(cursor, plane, &key.marked)
+        let strokes = self
+            .workspace
+            .preview_sketch_click(cursor, plane, &key.marked)?;
+        Some(self.shade_region_loops(strokes, plane))
     }
 
     /// While the pointer is over a panel, the fields keep the sizes of its last position.

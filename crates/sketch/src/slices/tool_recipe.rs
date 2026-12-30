@@ -2,8 +2,8 @@
 //! What the user gave to one 2D sketch tool: picks and typed values, before evaluation.
 
 use super::{
-    SketchToolKind, chamfer_shape::first_switches, tool_direction::typed_end,
-    tool_fields::fields_for,
+    SketchToolKind, chamfer_shape::first_switches, offset_stage::first_offset_switches,
+    tool_direction::typed_end, tool_fields::fields_for,
 };
 use crate::sketch::{Sketch2D, SketchEntityId};
 use oblikovati_command_core::PanelValue;
@@ -470,6 +470,7 @@ pub(super) fn default_tool_fields(kind: SketchToolKind) -> BTreeMap<String, Stri
     fields
         .map(|field| (field.id.into(), field.default.into()))
         .chain(first_switches(kind))
+        .chain(first_offset_switches(kind))
         .collect()
 }
 

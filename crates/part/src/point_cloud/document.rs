@@ -27,6 +27,7 @@ impl PartDocument {
         let info = clouds.attach(name, source, bytes).map(wire::cloud_info);
         let info = info.map_err(refused)?;
         self.mark_mutated();
+        self.follow_point_clouds()?;
         Ok(info)
     }
 
@@ -80,6 +81,9 @@ impl PartDocument {
         let reply = wire::edit(self.point_clouds_mut(), method, json)?;
         if !Arc::ptr_eq(&before, self.point_clouds().stamp()) {
             self.mark_mutated();
+            if let Err(cause) = self.follow_point_clouds() {
+                return Some(Err(cause));
+            }
         }
         Some(reply)
     }
@@ -165,6 +169,6 @@ impl PartDocument {
     }
 }
 
-fn refused(cause: String) -> DomainError {
+pub(super) fn refused(cause: String) -> DomainError {
     crate::features::wire_helpers::wire_err("point cloud", cause)
 }

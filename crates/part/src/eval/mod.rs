@@ -55,6 +55,7 @@ mod surface_pick;
 #[cfg(test)]
 mod surface_pick_tests;
 mod text_item;
+mod vertex_point;
 mod view_cut_curves;
 #[cfg(test)]
 mod view_edges_tests;

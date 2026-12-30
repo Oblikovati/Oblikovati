@@ -114,7 +114,7 @@ fn fit_plane(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> 
 }
 
 fn add_plane(doc: &mut PartDocument, plane: SketchPlane) -> Result<String, DomainError> {
-    let name = format!("Work Plane {}", doc.features().features().len() + 1);
+    let name = doc.next_work_plane_name();
     doc.append_feature(&name, PartFeatureDefinition::work_plane_fixed(plane))?;
     Ok(name)
 }

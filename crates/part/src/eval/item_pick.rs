@@ -13,6 +13,7 @@ use super::{
 use crate::{
     document::PartDocument,
     eval_source::PartEvalSnapshot,
+    feature::work_point::cloud_anchor::cloud_item,
     kernel::{
         NamedSolid, SKETCH_PROJECTION_MIN_NORMAL_COSINE, body_queries::hex_key,
         sketch_prism::pick_sketch_region_index, sketch_projection,
@@ -305,7 +306,9 @@ impl EvaluatedPart {
         }
         let points = self.candidate_pick_points(sight)?;
         let nearest = self.nearest_seen_point(sight, points)?;
-        Ok(nearest.map(crate::features::panel_input::point_text))
+        let point = nearest.map(crate::features::panel_input::point_text);
+        // A scan has many points beside each corner of a body, thus the corner is first.
+        Ok(point.or_else(|| scan_point_item(sight)))
     }
 
     fn candidate_pick_points(&self, sight: &Sight<'_>) -> Result<Vec<[f64; 3]>, DomainError> {
@@ -425,6 +428,15 @@ impl EvaluatedPart {
         seen.sort_by(|a, b| a.reach.total_cmp(&b.reach).then(a.id.cmp(&b.id)));
         seen
     }
+}
+
+fn scan_point_item(sight: &Sight<'_>) -> Option<String> {
+    let hit = sight
+        .part
+        .pick_point_cloud(sight.line, sight.spans, sight.aperture);
+    let (event, _) = hit?;
+    let index = event.point_indices?.first().copied()?;
+    Some(cloud_item(&event.point_cloud, usize::try_from(index).ok()?))
 }
 
 fn profile_or_text_hit(

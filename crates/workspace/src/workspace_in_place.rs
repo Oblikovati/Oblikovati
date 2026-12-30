@@ -123,6 +123,21 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state.redo_step()
     }
 
+    /// The number of the last change of the document in front, and the number that the next new
+    /// change gets. Undo makes the first one smaller, and only a new change makes the second one
+    /// larger.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert_eq!(oblikovati_workspace::Workspace::new(files).history_place(), None);
+    /// ```
+    pub fn history_place(&self) -> Option<(Option<u64>, u64)> {
+        let document = self.active_document()?;
+        let last = document.undo_labels().last().map(|label| label.id);
+        Some((last, document.next_change()))
+    }
+
     /// The steps between levels that Undo and Redo would do now; `None` when a change of the
     /// document in front is next.
     ///

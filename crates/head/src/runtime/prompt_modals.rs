@@ -330,12 +330,20 @@ pub(super) fn constraint_dialog_kind_for_error(message: &str) -> Option<GuiConst
     }
     let tells = |cause: &str| lower.contains(cause) && lower.contains("constraint");
     if lower.contains("already exists") || tells("duplicate") {
-        return Some(GuiConstraintDialogKind::AlreadyExists);
+        return Some(duplicate_notice(&lower));
     }
     if lower.contains("over-constrain") || lower.contains("overconstrain") || tells("conflict") {
         return Some(GuiConstraintDialogKind::OverConstrained);
     }
     None
+}
+
+/// Fix on fixed geometry gives a tip, because the geometry has the state that the user wants.
+fn duplicate_notice(lower: &str) -> GuiConstraintDialogKind {
+    match lower.contains("sketch constraint \"ground\"") {
+        true => GuiConstraintDialogKind::AlreadyFixed,
+        false => GuiConstraintDialogKind::AlreadyExists,
+    }
 }
 
 fn is_slot_creation_failure(lower: &str) -> bool {
@@ -362,7 +370,7 @@ fn starts_tool_again(kind: &GuiConstraintDialogKind) -> bool {
 fn suppressible_prompt(kind: GuiConstraintDialogKind) -> Option<ApplicationPrompt> {
     use GuiConstraintDialogKind as K;
     match kind {
-        K::AlreadyExists => Some(ApplicationPrompt::DuplicateSketchConstraint),
+        K::AlreadyExists | K::AlreadyFixed => Some(ApplicationPrompt::DuplicateSketchConstraint),
         K::OverConstrained => Some(ApplicationPrompt::OverConstrainedSketch),
         K::FixedOrReference
         | K::OverConstrainedDimension(_)

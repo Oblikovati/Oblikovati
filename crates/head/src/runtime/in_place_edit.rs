@@ -57,6 +57,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(true);
         }
         let [step, _] = self.workspace.in_place_steps();
+        if step.is_none() && self.undo_finished_sketch()? {
+            return Ok(true);
+        }
         self.run_history_step(step.is_some(), Workspace::undo_step)?;
         self.status_message = self.resting_status();
         Ok(true)
@@ -64,7 +67,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn builtin_redo(&mut self) -> Result<bool, String> {
         let [_, step] = self.workspace.in_place_steps();
+        if step.is_none() && self.redo_finished_sketch() {
+            return Ok(true);
+        }
         self.run_history_step(step.is_some(), Workspace::redo_step)?;
+        self.follow_redone_change()?;
         self.status_message = self.resting_status();
         Ok(true)
     }
@@ -78,6 +85,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return self.change_level(step);
         }
         step(&mut self.workspace).map_err(|cause| cause.to_string())?;
+        // The step can remove the open sketch, for example Undo of its creation (#4430).
+        if self.active_sketch().is_some() && self.active_sketch_index().is_none() {
+            self.frame.edited_sketch = None;
+            self.follow_sketch_environment();
+        }
         self.sync_display_from_workspace().map(drop)
     }
 

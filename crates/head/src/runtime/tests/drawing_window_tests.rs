@@ -48,7 +48,7 @@ fn main_window() -> (ViewportRuntime, Viewport) {
 fn window_on(physical_device: Option<usize>) -> Result<(ViewportRuntime, Viewport), String> {
     let renderer = ViewportRuntime::new(ViewportOptions {
         physical_device,
-        ..ViewportOptions::default()
+        ..super::model_pictures_tests::viewport_options()
     })?;
     let mut main = renderer.open_window("Main", [640, 480])?;
     main.redraw()?;

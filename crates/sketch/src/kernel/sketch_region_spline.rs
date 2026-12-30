@@ -178,18 +178,36 @@ fn measure_ring_pick(ring: &[[f64; 2]]) -> Option<SketchRegionPick> {
         return None;
     }
     let sign = if twice_area >= 0.0 { 1.0 } else { -1.0 };
-    let (cx, cy) = (cx_sum / (3.0 * twice_area), cy_sum / (3.0 * twice_area));
+    let [cx, cy] = [cx_sum, cy_sum].map(|sum| sum / (3.0 * twice_area));
     let inertia = [
         (sign * ixx0 / 12.0) - area * cy * cy,
         (sign * iyy0 / 12.0) - area * cx * cx,
         (sign * ixy0 / 24.0) - area * cx * cy,
     ];
+    Some(ring_pick(ring, [area, perimeter, cx, cy], inertia))
+}
+
+fn ring_pick(
+    ring: &[[f64; 2]],
+    [area, perimeter, x, y]: [f64; 4],
+    inertia: [f64; 3],
+) -> SketchRegionPick {
     let measure = SketchRegionMeasure {
         area,
         perimeter,
-        centroid: [cx, cy],
+        centroid: [x, y],
     };
-    Some(SketchRegionPick { measure, inertia })
+    SketchRegionPick {
+        measure,
+        inertia,
+        outline: lines_of(ring),
+    }
+}
+
+/// The lines between the corners of a closed ring.
+fn lines_of(ring: &[[f64; 2]]) -> Vec<[[f64; 2]; 2]> {
+    let next = ring.iter().cycle().skip(1);
+    ring.iter().zip(next).map(|(a, b)| [*a, *b]).collect()
 }
 
 fn ring_moments(ring: &[[f64; 2]]) -> (f64, f64, f64, f64, f64, f64, f64) {

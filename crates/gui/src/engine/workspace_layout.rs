@@ -4,6 +4,32 @@ use super::{GuiFrameEngine, GuiFrameRequest, GuiInputEvent};
 use crate::application::workspace_docking::persistence::WorkspaceDockSettings;
 
 impl GuiFrameEngine {
+    /// Ask for the plane of a new sketch, as Start 2D Sketch does when no plane is selected.
+    ///
+    /// # Examples
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// engine.ask_for_plane();
+    /// assert!(engine.cancel_plane_choice());
+    /// ```
+    pub fn ask_for_plane(&mut self) {
+        self.panels.plane_selection.active = true;
+    }
+
+    /// Stop the choice of a plane for a new sketch; false when the window does not ask for one.
+    /// The host takes the Escape key, thus the window does not see it.
+    ///
+    /// # Examples
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// assert!(!engine.cancel_plane_choice());
+    /// ```
+    pub fn cancel_plane_choice(&mut self) -> bool {
+        std::mem::take(&mut self.panels.plane_selection.active)
+    }
+
     /// Keep a window's picture for its tab; example: after each completed presentation.
     pub fn note_presented_frame(&mut self, extent: [u32; 2], rgba: &[u8]) {
         self.panels.document_tabs.previews.note_frame(extent, rgba);

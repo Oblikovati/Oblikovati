@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! 2D sketch entity and 3D B-Rep curve/face projection onto target [`SketchPlane`]s (#4306).
 
-use super::{SketchWireContext, alloc_entity, current_plane, projection_conics as conics};
+use super::{
+    SketchWireContext, alloc_entity, current_plane, projection_axes, projection_conics as conics,
+};
 use crate::{
     document_sketch::{DocumentSketchId, SketchProjectionSource},
     feature::FeatureId,
@@ -23,9 +25,8 @@ pub(super) fn project_single_ref(
     raw_ref: &str,
 ) -> Result<(Vec<u64>, SketchProjectionSource), Error> {
     let trimmed = validate_non_empty_ref(raw_ref)?;
-    if trimmed.eq_ignore_ascii_case("origin") || trimmed.starts_with("origin/") {
-        let ids = project_model_point(ctx, target_plane, dst, [0.0, 0.0, 0.0])?;
-        return Ok((ids, SketchProjectionSource::OriginCenterPoint));
+    if let Some(projected) = project_origin_ref(ctx, target_plane, dst, trimmed)? {
+        return Ok(projected);
     }
     if let Some(polylines) = ctx.host.brep_polylines.get(trimmed).cloned()
         && !polylines.is_empty()
@@ -33,6 +34,24 @@ pub(super) fn project_single_ref(
         return project_brep_ref(ctx, target_plane, dst, trimmed, &polylines);
     }
     project_sketch_entity_ref(ctx, target_plane, dst, trimmed)
+}
+
+/// An axis or the center point of the origin; `None` for each other reference.
+fn project_origin_ref(
+    ctx: &mut SketchWireContext<'_>,
+    target_plane: SketchPlane,
+    dst: &mut Sketch2D,
+    trimmed: &str,
+) -> Result<Option<(Vec<u64>, SketchProjectionSource)>, Error> {
+    if let Some(axis) = projection_axes::origin_axis(trimmed) {
+        let ids = projection_axes::project_axis(ctx, target_plane, dst, axis)?;
+        return Ok(Some((ids, SketchProjectionSource::OriginAxis(axis))));
+    }
+    if ["origin", "origin/center"].contains(&trimmed.to_ascii_lowercase().as_str()) {
+        let ids = project_model_point(ctx, target_plane, dst, [0.0, 0.0, 0.0])?;
+        return Ok(Some((ids, SketchProjectionSource::OriginCenterPoint)));
+    }
+    Ok(None)
 }
 
 fn project_brep_ref(
@@ -43,14 +62,12 @@ fn project_brep_ref(
     polylines: &[Vec<[f64; 3]>],
 ) -> Result<(Vec<u64>, SketchProjectionSource), Error> {
     let ids = project_brep_polylines(ctx, target_plane, dst, polylines)?;
-    let key = trimmed.as_bytes().to_vec();
-    Ok((
-        ids,
-        SketchProjectionSource::SolidEdge {
-            feature: FeatureId(0),
-            key,
-        },
-    ))
+    let (feature, key) = (FeatureId(0), trimmed.as_bytes().to_vec());
+    let source = match trimmed.starts_with("vertex:") {
+        true => SketchProjectionSource::SolidVertex { feature, key },
+        false => SketchProjectionSource::SolidEdge { feature, key },
+    };
+    Ok((ids, source))
 }
 
 fn validate_non_empty_ref(raw_ref: &str) -> Result<&str, Error> {
