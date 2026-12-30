@@ -173,7 +173,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let middle = || self.workspace.middle_of_sketch_entities(sources);
         let place = base.or_else(|| middle().filter(|_| selection_ended));
         if let Some(place) = place {
-            self.set_triad_place(place);
+            self.put_triad_at_tool_step(place);
         }
     }
 

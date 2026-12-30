@@ -39,3 +39,26 @@ fn the_end_of_the_sketch_clears_the_window_and_its_check_box() {
     dialogs.sync_before_docking(&GuiCommandState::default());
     assert!(!dialogs.precise_input.is_open() && !dialogs.sketch_move.precise_input_checked());
 }
+
+/// Absolute puts the triad on the origin, and the next step of the tool ends it (copy-14).
+#[test]
+fn absolute_moves_the_triad_and_stays_until_the_next_step_of_the_tool() {
+    let mut window = PreciseInputUi::default();
+    let at_step = |step| {
+        let ends = [[440, 300], [400, 260]];
+        let center = [400, 300];
+        Some(GuiSketchTriad { center, ends, step })
+    };
+    let mut actions = Vec::new();
+    window.follow_tool_step(at_step(1));
+    window.choose_reference(false, &mut actions);
+    let reset = GuiShellAction::PreciseTriad(GuiTriadStep::Reset);
+    assert_eq!(actions, [reset]);
+    window.follow_tool_step(at_step(1));
+    assert!(!window.from_triad);
+    window.follow_tool_step(None);
+    window.follow_tool_step(at_step(2));
+    assert!(!window.from_triad, "the tool is a new one");
+    window.follow_tool_step(at_step(3));
+    assert!(window.from_triad);
+}

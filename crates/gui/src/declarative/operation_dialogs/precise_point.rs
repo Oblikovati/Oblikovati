@@ -26,13 +26,16 @@ pub enum GuiTriadStep {
 ///
 /// # Example
 /// ```
-/// let triad = oblikovati_gui::GuiSketchTriad { center: [400, 300], ends: [[440, 300], [400, 260]] };
+/// let ends = [[440, 300], [400, 260]];
+/// let triad = oblikovati_gui::GuiSketchTriad { center: [400, 300], ends, step: 0 };
 /// assert_eq!(triad.ends[0][1], triad.center[1]);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GuiSketchTriad {
     pub center: [i32; 2],
     pub ends: [[i32; 2]; 2],
+    /// How many times the tool itself moved the triad, for example to the base point.
+    pub step: u64,
 }
 
 /// Which two values the user types.

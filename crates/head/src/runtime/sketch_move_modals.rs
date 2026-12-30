@@ -103,9 +103,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         status.selection_count = self.frame.sketch_move_picked.len();
-        if status.optimize_single && status.stage == GuiSketchMoveStage::Geometry {
-            status.stage = GuiSketchMoveStage::Base;
-            self.status_message = "Select base point".into();
+        if status.optimize_single {
+            self.advance_sketch_move_to_base();
         }
     }
 
@@ -133,7 +132,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn pick_sketch_move_base(&mut self, point_cm: [f64; 2]) {
         self.frame.sketch_move_base = Some(point_cm);
         // The typed end point is a displacement from the base point.
-        self.set_triad_place(point_cm);
+        self.put_triad_at_tool_step(point_cm);
         if self.ask_before_move() {
             return;
         }
@@ -217,12 +216,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(status) = self.frame.sketch_move.as_mut() else {
             return;
         };
-        if status.selection_count == 0 {
+        if status.selection_count == 0 || status.stage != GuiSketchMoveStage::Geometry {
             return;
         }
-        if status.stage == GuiSketchMoveStage::Geometry {
-            status.stage = GuiSketchMoveStage::Base;
-            self.status_message = "Select base point".into();
+        status.stage = GuiSketchMoveStage::Base;
+        self.status_message = "Select base point".into();
+        // The triad marks the geometry until the user gives the base point, as in Copy (move-14).
+        let picked = &self.frame.sketch_move_picked;
+        if let Some(middle) = self.workspace.middle_of_sketch_entities(picked) {
+            self.put_triad_at_tool_step(middle);
         }
     }
 

@@ -17,6 +17,8 @@ pub(super) struct PreciseTriad {
     sketch: Option<DocumentSketchId>,
     place: [f64; 2],
     moving: Option<TriadPick>,
+    /// How many times a tool moved the triad to the place of its step.
+    tool_steps: u64,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -35,7 +37,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn step_triad(&mut self, step: GuiTriadStep) {
         match step {
             GuiTriadStep::Reset => {
-                self.frame.precise_triad = PreciseTriad::default();
+                self.frame.precise_triad = PreciseTriad {
+                    tool_steps: self.frame.precise_triad.tool_steps,
+                    ..PreciseTriad::default()
+                };
                 self.show_sketch_tool_panel();
             }
             GuiTriadStep::Reposition => {
@@ -121,7 +126,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             sketch: self.active_sketch(),
             place,
             moving: None,
+            tool_steps: self.frame.precise_triad.tool_steps,
         };
+    }
+
+    /// The tool has a new step, and typed positions start at its place, in centimeters.
+    pub(super) fn put_triad_at_tool_step(&mut self, place: [f64; 2]) {
+        self.set_triad_place(place);
+        self.frame.precise_triad.tool_steps += 1;
     }
 
     /// The triad in pixels while a tool or Move session can take a position.
@@ -139,6 +151,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(GuiSketchTriad {
             center,
             ends: [end(0)?, end(1)?],
+            step: self.frame.precise_triad.tool_steps,
         })
     }
 }

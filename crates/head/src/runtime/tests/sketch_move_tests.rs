@@ -10,7 +10,7 @@ use super::{
 use oblikovati_api::wire::METHOD_SKETCH_ADD_CONSTRAINT;
 use oblikovati_gui::{
     GuiPrecisePoint, GuiShellAction, GuiSketchMoveAction as Action,
-    GuiSketchMoveGeomPolicy as Relations, GuiSketchMoveStage as Stage,
+    GuiSketchMoveGeomPolicy as Relations, GuiSketchMoveStage as Stage, GuiTriadStep,
 };
 use oblikovati_viewport::ViewportPhysicalKey;
 use serde_json::json;
@@ -149,4 +149,22 @@ fn the_settings_stay_for_the_next_move() {
     assert_eq!((status.stage, status.selection_count), (Stage::Geometry, 0));
     assert_eq!(status.geom_policy, Relations::Always);
     assert!(!status.optimize_single);
+}
+
+/// Move-14: the triad is at the geometry, and then at the base point; Absolute needs its reset.
+#[test]
+fn the_triad_follows_the_steps_of_move() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = moving(&[]);
+    let triad = |rt: &Runtime| rt.build_frame_commands().sketch_triad.expect("a triad");
+    let first = triad(&rt);
+    rt.give_sketch_point(MIDDLE, NEAR);
+    let at_line = triad(&rt);
+    assert_ne!(first.center, at_line.center);
+    rt.handle_shell_action(&GuiShellAction::PreciseTriad(GuiTriadStep::Reset));
+    let reset = triad(&rt);
+    assert_eq!((reset.center, reset.step), (first.center, at_line.step));
+    rt.give_sketch_point(END, NEAR);
+    let at_end = triad(&rt);
+    assert!(at_end.step > reset.step && at_end.center[0] > at_line.center[0]);
 }
