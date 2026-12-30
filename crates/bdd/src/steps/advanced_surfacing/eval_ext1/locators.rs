@@ -1,125 +1,173 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluation locator and measurement steps (#4304).
 
-use crate::steps::advanced_surfacing::assertions::assert_bodies_finite;
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
+use crate::steps::advanced_surfacing::{
+    audit::{
+        collections::{add_flat_patch, add_level_patch, body_box},
+        drawn_panels::{area_at, click_place, look_down_at, pixel_of},
+        notes::{recall, remember},
+    },
+    domain_checks::create_keypoint_circle,
+    eval::blackbox::ensure_surface_patch,
+    eval_ext2::locators::{add_points, measure},
+    geometry_probe::{Point3, edge_samples, edit_arguments},
+    locator_text::{DEGREES, MM, assert_label_at, assert_value_shown, shown_with_unit},
+    shared::{add_named_feature, click_ui_widget, create_cv_curve, start_named_tool},
+    tool_picks::{assert_nothing_made, keep_features},
+    tool_windows::{fill_field, open_tool},
 };
-use crate::steps::advanced_surfacing::shared::{
-    click_ui_widget, create_cv_curve, start_named_tool,
-};
-use crate::steps::expect;
+use crate::steps::{drawing::frame_probe::pictures_at, expect};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use serde_json::json;
+
+const SIDES: [&str; 2] = ["CreaseSideA", "CreaseSideB"];
+/// Middle in cm of the common edge of the two sides.
+const ON_CREASE: Point3 = [5.0, 5.0, 0.0];
+const NOTED: &str = "NotedSrf";
+/// Place in cm of the annotation on the surface.
+const NOTED_AT: Point3 = [2.0, 5.0, 0.0];
+/// Distance in cm that the surface goes along X.
+const MOVE_CM: f64 = 3.0;
+const CIRCLE: &str = "SourceCircle";
+/// Two places in cm on the shaded model.
+const HOVERED: [Point3; 2] = [[-3.0, 0.0, 0.0], [2.0, 0.0, 0.0]];
+const GAP_EDGES: [&str; 2] = ["GapSideA", "GapSideB"];
+
+/// Add the first side flat, and the second one with a slope of `degrees` from the common edge.
+fn add_crease(world: &mut BddWorld, degrees: f64) {
+    add_flat_patch(world, SIDES[0], [0.0, 5.0], [0.0, 10.0]);
+    let slope = degrees.to_radians().tan();
+    let row = |y: f64| [5.0, 7.5, 10.0].map(|x| [x, y, (x - 5.0) * slope]);
+    let args = json!({ "uCurves": [row(0.0), row(5.0), row(10.0)] });
+    add_named_feature(world, "networkSurface", args, SIDES[1]);
+}
 
 #[given(regex = r"^two (?:patches|surfaces) meeting at (?:a )?([0-9.]+) degrees?(?: crease)?$")]
 fn given_two_patches_meeting_at_angle(world: &mut BddWorld, angle_deg: f64) {
-    ensure_surface_patch(world, "BasePatch");
-    assert!(angle_deg.is_finite(), "expected finite numeric parameter");
+    add_crease(world, angle_deg);
+}
+
+fn check_crease(world: &mut BddWorld) {
+    measure(world, "Angular Deviation", &[ON_CREASE]);
 }
 
 #[when("I add an angular deviation locator on their shared edge")]
 fn when_add_angular_deviation_locator(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    check_crease(world);
 }
 
 #[then(regex = r"^the locator reports about ([0-9.]+) degrees$")]
 fn then_locator_reports_degrees(world: &mut BddWorld, expected_deg: f64) {
-    let want = format!("{expected_deg}");
-    expect::text_shown(world, &[want.as_str()]);
+    assert_value_shown(world, expected_deg, DEGREES);
 }
 
+/// The scenario has no step that makes the locator, thus this step does it.
 #[then(regex = r"^the samples are flagged red against the ([0-9.]+) degree threshold$")]
 fn then_samples_flagged_red(world: &mut BddWorld, threshold_deg: f64) {
-    assert!(threshold_deg.is_finite());
-    assert_bodies_finite(world, 1);
+    check_crease(world);
+    fill_field(world, "Threshold", &threshold_deg.to_string());
+    click_ui_widget(world, "OK");
+    look_down_at(world, ON_CREASE);
+    let area = area_at(world, ON_CREASE);
+    let red = red_places(world, area);
+    assert!(red > 0, "expected red samples at the edge, got none");
+}
+
+/// Number of places in `area` that are clearly red.
+fn red_places(world: &mut BddWorld, area: [i16; 4]) -> usize {
+    let colours = pictures_at(world, &[area], 40).remove(0);
+    let is_red = |[red, green, blue]: &&[u8; 3]| *red > 150 && *green < 90 && *blue < 90;
+    colours.iter().filter(is_red).count()
 }
 
 #[given("a surface")]
 fn given_a_surface(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_flat_patch(world, NOTED, [0.0, 10.0], [0.0, 10.0]);
+}
+
+fn annotate(world: &mut BddWorld, text: &str) {
+    measure(world, "Annotate", &[NOTED_AT]);
+    fill_field(world, "Text", text);
+    click_ui_widget(world, "OK");
 }
 
 #[when(regex = r#"^I annotate a point on it with "([^"]+)"$"#)]
 fn when_annotate_point_on_surface(world: &mut BddWorld, text: String) {
-    click_ui(world, "OK");
-    assert!(!text.is_empty(), "expected non-empty step parameter");
+    annotate(world, &text);
 }
 
 #[then(regex = r#"^a label reading "([^"]+)" is shown with a leader to the point$"#)]
 fn then_label_reading_shown(world: &mut BddWorld, expected: String) {
-    expect::text_shown(world, &[expected.as_str()]);
+    assert_label_at(world, &expected, NOTED_AT);
 }
 
 #[given("an annotation anchored on a surface")]
 fn given_annotation_anchored_on_surface(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    given_a_surface(world);
+    annotate(world, "datum A");
 }
 
 #[when("I move the surface")]
 fn when_move_the_surface(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    let row = |y: f64| [0.0, 5.0, 10.0].map(|x| [x + MOVE_CM, y, 0.0]);
+    let args = json!({ "uCurves": [row(0.0), row(5.0), row(10.0)] });
+    edit_arguments(world, NOTED, &args);
+    let start = body_box(world, NOTED)[0][0];
+    assert!(
+        (start - MOVE_CM).abs() < 1e-6,
+        "surface starts at {start} cm"
+    );
 }
 
 #[then("the leader start moves with it")]
 fn then_leader_start_moves_with_it(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
+    let [x, y, z] = NOTED_AT;
+    assert_label_at(world, "datum A", [x + MOVE_CM, y, z]);
 }
 
 #[given(regex = r"^a construction point ([0-9.]+) mm above a plane surface$")]
 fn given_point_above_plane(world: &mut BddWorld, height_mm: f64) {
-    ensure_surface_patch(world, "BasePatch");
-    assert!(height_mm.is_finite(), "expected finite numeric parameter");
+    given_a_surface(world);
+    add_points(world, &[[5.0, 5.0, height_mm / 10.0]]);
 }
 
+/// The first click is on the point, and the second one on the surface away from the point.
 #[when("I add a closest-point locator between them")]
 fn when_add_closest_point_locator(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    measure(world, "Closest Point", &[[5.0, 5.0, 0.5], NOTED_AT]);
 }
 
 #[then(regex = r"^a locator displays ([0-9.]+) mm and marks the foot point on the surface$")]
 fn then_locator_displays_distance_and_foot(world: &mut BddWorld, expected_mm: f64) {
-    let want = format!("{expected_mm}");
-    expect::text_shown(world, &[want.as_str()]);
+    assert_value_shown(world, expected_mm, MM);
+    assert_label_at(world, "mm", [5.0, 5.0, 0.0]);
 }
 
 #[given("the centre of a circle as source")]
 fn given_centre_of_circle_as_source(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    create_keypoint_circle(world, CIRCLE, "20 mm");
+    add_points(world, &[[0.0; 3]]);
 }
 
 #[when("I measure the closest point to the circle")]
 fn when_measure_closest_point_to_circle(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    let on_circle = edge_samples(world, CIRCLE, 0, 9)[2];
+    measure(world, "Closest Point", &[[0.0; 3], on_circle]);
 }
 
+/// Each point of the circle is 20 mm from its centre.
 #[then("the label is marked with an asterisk")]
 fn then_label_marked_with_asterisk(world: &mut BddWorld) {
+    assert_value_shown(world, 20.0, MM);
     expect::text_shown(world, &["*"]);
 }
 
 #[given("two nearly coincident curves")]
 fn given_two_nearly_coincident_curves(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "DevCrvA01",
-        &[
-            [0.0, 0.0, 0.0],
-            [3.3, 0.0, 0.0],
-            [6.6, 0.0, 0.0],
-            [10.0, 0.0, 0.0],
-        ],
-    );
-    create_cv_curve(
-        world,
-        "DevCrvB01",
-        &[
-            [0.0, 0.0, 0.05],
-            [3.3, 0.0, 0.05],
-            [6.6, 0.0, 0.05],
-            [10.0, 0.0, 0.05],
-        ],
-    );
+    let line = |z: f64| [0.0, 3.3, 6.6, 10.0].map(|x| [x, 0.0, z]);
+    create_cv_curve(world, "DevCrvA01", &line(0.0));
+    create_cv_curve(world, "DevCrvB01", &line(0.05));
 }
 
 #[when("I add a deviation locator")]
@@ -133,7 +181,7 @@ fn when_add_deviation_locator(world: &mut BddWorld) {
 #[then("a locator displays the distance between the curves at the chosen location")]
 fn then_locator_displays_curve_distance(world: &mut BddWorld) {
     // The second curve is 0.05 cm above the first one at each location.
-    expect::text_shown(world, &["0.5 mm"]);
+    assert_value_shown(world, 0.5, MM);
 }
 
 #[given(regex = r"^a curve ([0-9.]+) mm above a surface$")]
@@ -146,68 +194,120 @@ fn given_curve_above_surface(world: &mut BddWorld, height_mm: f64) {
 
 #[when("I pick a point on the curve then the surface")]
 fn when_pick_point_on_curve_then_surface(world: &mut BddWorld) {
-    start_named_tool(world, "Curve to Surface Deviation");
+    start_named_tool(world, "Deviation");
     click_ui_widget(world, "BaseCurve");
     click_ui_widget(world, "DeviationSrf");
 }
 
 #[then(regex = r"^the deviation shows ([0-9.]+)$")]
 fn then_deviation_shows(world: &mut BddWorld, expected: f64) {
-    expect::text_shown(world, &[&format!("{expected} mm")]);
+    assert_value_shown(world, expected, MM);
 }
 
+/// Click the first place, and move the pointer to the second one.
 #[when("I hover between two surface points with Dynamic Measurement")]
 fn when_hover_dynamic_measurement(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    keep_features(world);
+    measure(world, "Dynamic Measurement", &HOVERED[..1]);
+    let [x, y] = pixel_of(world, HOVERED[1]);
+    let moved = world.hover_at([x, y]);
+    moved.unwrap_or_else(|e| panic!("hover at [{x}, {y}]: {e}"));
+}
+
+/// A pointer stops at a full pixel, thus the distance can differ by a small part.
+fn assert_hovered_distance(world: &BddWorld) {
+    let expected = 10.0 * (HOVERED[1][0] - HOVERED[0][0]);
+    let shown = shown_with_unit(world, MM);
+    let is_near = |value: &f64| (value - expected).abs() < 1.0;
+    assert!(
+        shown.iter().any(is_near),
+        "expected {expected} mm, got {shown:?}"
+    );
 }
 
 #[then("the distance between them is shown live and nothing is added to the scene")]
-fn then_dynamic_distance_shown_nothing_added(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented(
-        "the distance between them is shown live and nothing is added to the scene",
-    );
+fn then_dynamic_distance_shown_nothing_added(world: &mut BddWorld) {
+    assert_hovered_distance(world);
+    assert_nothing_made(world);
 }
 
 #[given("an anchored measurement between two surface points")]
 fn given_anchored_measurement(world: &mut BddWorld) {
     ensure_surface_patch(world, "BasePatch");
+    measure(world, "Dynamic Measurement", &HOVERED);
+    assert_hovered_distance(world);
+    let shown = shown_with_unit(world, MM);
+    remember(world, "anchored-measurement", &shown);
 }
 
 #[then("the measurement remains with the same value")]
 fn then_measurement_remains_same(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
+    assert_hovered_distance(world);
+    let before = recall(world, "anchored-measurement");
+    assert_eq!(shown_with_unit(world, MM), before, "lengths in the window");
+}
+
+/// The second panel starts `start` cm away from the first one, and it ends `end` cm away.
+fn add_panels_with_gap(world: &mut BddWorld, [start, end]: [f64; 2]) {
+    add_level_patch(world, GAP_EDGES[0], [[0.0, 10.0], [-5.0, 0.0]], 0.0);
+    let row = |part: f64| {
+        [0.0, 5.0, 10.0].map(|x| {
+            let near = start + (end - start) * x / 10.0;
+            [x, near + (5.0 - near) * part, 0.0]
+        })
+    };
+    let args = json!({ "uCurves": [row(0.0), row(0.5), row(1.0)] });
+    add_named_feature(world, "networkSurface", args, GAP_EDGES[1]);
 }
 
 #[given(regex = r"^two panels separated by a ([0-9.]+) to ([0-9.]+) mm gap$")]
 fn given_two_panels_varying_gap(world: &mut BddWorld, min_mm: f64, max_mm: f64) {
-    ensure_part_doc(world);
-    assert!(min_mm.is_finite(), "expected finite numeric parameter");
-    assert!(max_mm.is_finite(), "expected finite numeric parameter");
+    add_panels_with_gap(world, [min_mm / 10.0, max_mm / 10.0]);
+}
+
+fn check_gap(world: &mut BddWorld) {
+    open_tool(world, "Gap Check");
+    look_down_at(world, [5.0, 0.0, 0.0]);
+    for y in [-3.0, 3.0] {
+        click_place(world, [5.0, y, 0.0]);
+    }
+    click_ui_widget(world, "OK");
 }
 
 #[when("I add a gap check between them")]
 fn when_add_gap_check(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    check_gap(world);
 }
 
+fn assert_gap(world: &BddWorld, [least, most]: [f64; 2]) {
+    let shown = shown_with_unit(world, MM);
+    for expected in [least, most] {
+        let is_near = |value: &f64| (value - expected).abs() <= 0.05;
+        assert!(
+            shown.iter().any(is_near),
+            "expected {expected} mm, got {shown:?}"
+        );
+    }
+}
+
+/// The gap is smallest at the start of the edge, and it is largest at its end.
 #[then(
     regex = r"^a comb locator displays the gap along the edge with minimum about ([0-9.]+) mm and maximum about ([0-9.]+) mm$"
 )]
 fn then_comb_displays_gap_min_max(world: &mut BddWorld, min_mm: f64, max_mm: f64) {
-    let lo = format!("{min_mm}");
-    let hi = format!("{max_mm}");
-    expect::text_shown(world, &[lo.as_str(), hi.as_str()]);
+    assert_gap(world, [min_mm, max_mm]);
+    assert_label_at(world, "Min", [0.0; 3]);
+    assert_label_at(world, "Max", [10.0, 0.0, 0.0]);
 }
 
 #[given(regex = r"^two edges ([0-9.]+) mm apart everywhere$")]
 fn given_two_edges_uniform_gap(world: &mut BddWorld, gap_mm: f64) {
-    ensure_surface_patch(world, "BasePatch");
-    assert!(gap_mm.is_finite(), "expected finite numeric parameter");
+    add_panels_with_gap(world, [gap_mm / 10.0; 2]);
 }
 
+/// The scenario has no step that makes the locator, thus this step does it.
 #[then(regex = r"^the gap check shows min ([0-9.]+) and max ([0-9.]+)$")]
 fn then_gap_check_shows_exact(world: &mut BddWorld, min_mm: f64, max_mm: f64) {
-    let lo = format!("{min_mm}");
-    let hi = format!("{max_mm}");
-    expect::text_shown(world, &[lo.as_str(), hi.as_str()]);
+    check_gap(world);
+    assert_gap(world, [min_mm, max_mm]);
 }

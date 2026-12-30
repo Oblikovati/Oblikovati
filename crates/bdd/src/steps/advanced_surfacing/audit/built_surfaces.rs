@@ -6,11 +6,13 @@ use super::super::{
     assertions::live_bodies,
     domain_checks::{create_aligned_patch_pair, create_keypoint_line},
     edit_panel,
+    eval_ext1::misc::convert_cloud,
     geometry_probe::{
         Point3, SAME_POINT_CM, edge_key, edge_samples, edit_arguments, face_key, feature_body,
         feature_id, gaps, largest, nearest_on_surface,
     },
-    shared::{add_named_feature, create_cv_curve, exec_cmd, list_model_features},
+    shared::{add_named_feature, click_ui_widget, create_cv_curve, list_model_features},
+    tool_picks::{accept, begin, made},
     visible_region::drawn_triangles,
 };
 use super::{
@@ -29,7 +31,6 @@ const SWEEP: &str = "EdgeSweep";
 const PATH: &str = "ExtrusionPath";
 const EXTRUSION: &str = "PathExtrusion";
 const CURVED_PATCH: &str = "CurvedPatch";
-const MESH: &str = "PatchMesh";
 const TRIMMED: &str = "NaturalTrim";
 const OFFSET: &str = "TrimmedOffset";
 const COPIES: [&str; 3] = ["Copy1", "Copy2", "Copy3"];
@@ -184,23 +185,25 @@ fn given_curved_patch(world: &mut BddWorld) {
     add_named_feature(world, "networkSurface", args, CURVED_PATCH);
 }
 
-/// Convert the curved patch of the scenario. A cage or a point cloud has only the command.
+/// Convert the newest object in the window. A point cloud is not a feature, and has its own tool.
 #[when("I convert it to a mesh")]
 fn when_convert_to_mesh(world: &mut BddWorld) {
     let features = list_model_features(world);
-    if !features.iter().any(|f| f.name == CURVED_PATCH) {
-        exec_cmd(world, "Surface.NurbsToMesh");
+    let Some(source) = features.last() else {
+        convert_cloud(world);
         return;
-    }
-    let args = json!({ "surface": face_key(world, CURVED_PATCH), "operation": "convert" });
-    add_named_feature(world, "editMesh", args, MESH);
+    };
+    begin(world, "Surface.NurbsToMesh");
+    click_ui_widget(world, &source.name);
+    accept(world);
 }
 
 /// A flat face with more than three corners is drawn with more than one triangle.
 #[then("every face of the mesh is a triangle")]
 fn then_each_face_is_a_triangle(world: &mut BddWorld) {
-    let faces = drawn_triangles(world, MESH);
-    let count = usize::try_from(feature_body(world, MESH).faces).expect("a count of faces");
+    let mesh = made(world);
+    let faces = drawn_triangles(world, &mesh);
+    let count = usize::try_from(feature_body(world, &mesh).faces).expect("a count of faces");
     assert!(
         count > 1 && faces.len() == count,
         "{} of {count} faces",

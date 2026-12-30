@@ -9,8 +9,8 @@ use oblikovati_api::{
     types::{DisplayModeEnum, LightDefinitionTypeEnum, ViewOrientationTypeEnum},
     wire::{
         AddLightArgs, CreateAppearanceArgs, DiagnosticShadingArgs, FeatureInfo, FreeformCageFace,
-        FreeformGetCageArgs, SetDisplayModeArgs, SetEnvironmentArgs, SetNormalDebugArgs,
-        SetOrientationArgs, SymmetrySetArgs, UpdateDocumentArgs, featureargs,
+        FreeformGetCageArgs, SetDisplayModeArgs, SetNormalDebugArgs, SetOrientationArgs,
+        SymmetrySetArgs, UpdateDocumentArgs, featureargs,
     },
 };
 use serde_json::json;
@@ -348,23 +348,6 @@ pub(crate) fn add_studio_light(world: &mut BddWorld, kind: LightDefinitionTypeEn
     assert!(info.index >= 0);
 }
 
-/// Configure live studio environment preset via `environment.set`.
-pub(crate) fn set_studio_environment(world: &mut BddWorld, preset: &str) {
-    ensure_part_doc(world);
-    let env = world
-        .client()
-        .expect("wire client")
-        .environment()
-        .set(&SetEnvironmentArgs {
-            preset: preset.to_owned(),
-            rotation: 0.0,
-            intensity: 1.0,
-            show_image: true,
-        })
-        .expect("environment.set");
-    assert!(!env.preset.is_empty());
-}
-
 /// Create a live appearance/shader via `appearances.create`.
 pub(crate) fn create_studio_appearance(world: &mut BddWorld, name: &str) {
     ensure_part_doc(world);
@@ -446,15 +429,4 @@ pub(crate) fn rebuild_live_document(world: &mut BddWorld) {
         .documents()
         .rebuild(&UpdateDocumentArgs::default())
         .expect("documents.rebuild");
-}
-
-/// Clear the active selection via `model.clearSelection`.
-pub(crate) fn clear_live_selection(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    world
-        .client()
-        .expect("wire client")
-        .model()
-        .clear_selection()
-        .expect("model.clearSelection");
 }
