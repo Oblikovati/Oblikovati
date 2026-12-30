@@ -2,15 +2,19 @@
 //! The radius and the group of equal arcs that the fillet tool keeps, for each document and sketch.
 
 use crate::{
-    types::WorkspaceError, workspace::Workspace, workspace_sketch_commit::PanelValues,
+    types::WorkspaceError,
+    workspace::Workspace,
+    workspace_sketch_commit::{PanelValues, sketch_error},
     workspace_state::WorkspaceState,
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DocumentId;
-use oblikovati_sketch::{DocumentSketchId, SketchEntityId, SketchToolSlice};
+use oblikovati_sketch::{DocumentSketchId, SketchEntityId, SketchToolSlice, SketchWireSession};
 use oblikovati_storage::DocumentFiles;
 
 const FILLET: &str = "Sketch.Fillet";
+/// The switch of the tool for fillets that are not equal to the other ones.
+const OWN_RADIUS: &str = "equal";
 
 /// Keep a fillet after its commit, and return the entities `made`. A refused commit does not come
 /// here, thus it leaves no arc that a later one can use.
@@ -25,13 +29,19 @@ pub(crate) fn note_fillet(
     let Some((arc, radius)) = made.first().copied().zip(radius) else {
         return Ok(made);
     };
-    let placed = part.sketches().get(sketch);
-    let placed = placed.map_err(crate::workspace_sketch_commit::sketch_error)?;
+    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
     let geometry = placed.geometry().clone();
-    let sessions = &mut state.session_scalars.sketch.sketch_wire_sessions;
-    let session = sessions.entry(document).or_default();
-    session.note_fillet(sketch.0, &geometry, (SketchEntityId(arc), radius));
+    let session = sketch_session(state, document);
+    match tool.makes_independent_fillet(values) {
+        true => session.note_independent_fillet(sketch.0, radius),
+        false => session.note_fillet(sketch.0, &geometry, (SketchEntityId(arc), radius)),
+    }
     Ok(made)
+}
+
+fn sketch_session(state: &mut WorkspaceState, document: DocumentId) -> &mut SketchWireSession {
+    let sessions = &mut state.session_scalars.sketch.sketch_wire_sessions;
+    sessions.entry(document).or_default()
 }
 
 impl<F: DocumentFiles> Workspace<F> {
@@ -46,7 +56,8 @@ impl<F: DocumentFiles> Workspace<F> {
         tool.is_some_and(|tool| tool.command_id() == FILLET)
     }
 
-    /// A new fillet tool gets the last radius of the open sketch. Each other tool ends the group.
+    /// A new fillet tool gets the last radius of the open sketch, and fillets stay independent.
+    /// Each other tool ends the group.
     pub(crate) fn follow_tool_start(&mut self) {
         if !self.fillet_is_active() {
             return self.end_fillet_groups();
@@ -55,10 +66,15 @@ impl<F: DocumentFiles> Workspace<F> {
             return;
         };
         let sessions = &self.state.session_scalars.sketch.sketch_wire_sessions;
-        let session = sessions.get(&document);
-        let radius = session.and_then(|session| session.fillet_radius(sketch.0));
-        if let Some(radius) = radius.map(|radius| PanelValue::Expression(radius.to_owned())) {
-            let _ = self.state.repl.apply_panel_edit("primary", radius);
+        let Some(session) = sessions.get(&document) else {
+            return;
+        };
+        let radius = session.fillet_radius(sketch.0).map(str::to_owned);
+        let is_independent = session.fillets_are_independent(sketch.0);
+        let radius = radius.map(|radius| ("primary", PanelValue::Expression(radius)));
+        let switch = is_independent.then_some((OWN_RADIUS, PanelValue::Toggle(true)));
+        for (field, value) in radius.into_iter().chain(switch) {
+            let _ = self.state.repl.apply_panel_edit(field, value);
         }
     }
 

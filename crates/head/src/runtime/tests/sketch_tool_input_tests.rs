@@ -205,6 +205,30 @@ fn a_fillet_keeps_its_radius_for_the_next_corner() {
     }
 }
 
+/// The tool starts again after each corner, and the Parameters window does not end it.
+#[test]
+fn a_fillet_keeps_its_own_radius_switch_and_stays_with_the_parameters() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Rectangle")
+        .expect("rectangle tool");
+    click(&mut rt, [-2.0, -1.0]);
+    click(&mut rt, [2.0, 1.0]);
+    rt.start_command("Sketch.Fillet").expect("fillet tool");
+    let own = oblikovati_command_core::PanelValue::Toggle(true);
+    rt.workspace.edit_active_tool_field("equal", own);
+    click(&mut rt, [0.0, 1.0]);
+    click(&mut rt, [-2.0, 0.0]);
+    assert_eq!(entities(&mut rt, "arc").len(), 1);
+    let open = oblikovati_gui::PropertyPanelEvent::OpenParameters;
+    rt.handle_property_panel_event(&open);
+    assert_eq!(rt.status_message(), "Parameters");
+    let tool = rt.workspace.repl().active_tool().expect("the fillet tool");
+    let switch = tool.commit_values().remove("equal");
+    let on = oblikovati_command_core::PanelValue::Text("on".into());
+    assert_eq!(switch, Some(on));
+}
+
 #[test]
 fn a_tool_without_an_open_sketch_refuses_the_click() {
     let _lease = crate::test_context::acquire();

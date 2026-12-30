@@ -16,6 +16,8 @@ use oblikovati_workspace::DocumentFiles;
 const PICK_RADIUS_PIXELS: i32 = 8;
 const TOOL_PREFIX: &str = "Sketch.";
 pub(super) const LINE: &str = "Sketch.Line";
+/// The switch of the fillet tool for a radius that no other fillet follows.
+const OWN_RADIUS: &str = "equal";
 /// These commands change nothing; their result is a text that the user must see.
 const REPORT_COMMANDS: [&str; 2] = ["Sketch.Doctor", "Sketch.RegionProperties"];
 
@@ -282,6 +284,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let size = |control: PanelControlSpec| match control {
             PanelControlSpec::QuantityInput { id, expression, .. } => {
                 Some((id, PanelValue::Expression(expression)))
+            }
+            // Fillets stay independent until the user changes the switch.
+            PanelControlSpec::Toggle { id, checked, .. } if id == OWN_RADIUS => {
+                Some((id, PanelValue::Toggle(checked)))
             }
             _ => None,
         };
