@@ -126,6 +126,45 @@ fn a_new_tangency_moves_circles_and_keeps_their_radii() {
     near(distance(at(&sketch, 10), at(&sketch, 12)), 2.5);
 }
 
+/// The curves met halfway before (concentric-06).
+#[test]
+fn concentric_moves_the_first_curve_to_the_center_of_the_second() {
+    for (second, center) in [(BIG_CIRCLE, 12), (ELLIPSE, 18)] {
+        let place = at(&sketch_of_each_shape(), center);
+        let sketch = applied("concentric", &[CIRCLE, second]);
+        near(distance(at(&sketch, center), place), 0.0);
+        near(distance(at(&sketch, 10), place), 0.0);
+        let circle = sketch.circle(SketchEntityId(CIRCLE)).expect("circle");
+        near(circle.radius, 1.0);
+    }
+}
+
+#[test]
+fn a_concentric_arc_moves_as_one_piece() {
+    let before = sketch_of_each_shape();
+    let after = applied("concentric", &[ARC, CIRCLE]);
+    near(distance(at(&after, 10), at(&before, 10)), 0.0);
+    let center = before.arc(SketchEntityId(ARC)).expect("arc").center.0;
+    for point in [14, 15, 16] {
+        let reach = |sketch: &Sketch2D| {
+            [0, 1].map(|axis| at(sketch, point)[axis] - at(sketch, center)[axis])
+        };
+        near(distance(reach(&after), reach(&before)), 0.0);
+    }
+}
+
+#[test]
+fn a_fixed_first_curve_lets_the_second_one_come_to_it() {
+    let mut sketch = sketch_of_each_shape();
+    add(&mut sketch, &request("fix", &[CIRCLE])).expect("fix");
+    let more = request("concentric", &[CIRCLE, BIG_CIRCLE]);
+    SketchConstraintSlice::add_constraint(&mut sketch, &more, 91, &no_parameters(), &[])
+        .expect("concentric");
+    let sketch = solved(&sketch, &no_parameters());
+    near(distance(at(&sketch, 10), [12.0, 0.0]), 0.0);
+    near(distance(at(&sketch, 12), [12.0, 0.0]), 0.0);
+}
+
 #[test]
 fn an_ellipse_uses_the_axis_of_the_request() {
     let mut sketch = sketch_of_each_shape();

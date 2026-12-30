@@ -56,6 +56,9 @@ fn keep_alignment_place(
         PlanarConstraint::Horizontal { points } | PlanarConstraint::Vertical { points } => {
             keep_point_place(sketch, points[1], params, anchors)
         }
+        PlanarConstraint::Concentric { curves } => {
+            keep_second_curve_place(sketch, *curves, params, anchors)
+        }
         _ => Ok(None),
     }
 }
@@ -79,6 +82,42 @@ fn keep_point_place(
     };
     let converged = outcome.numerical().termination == SolveTermination::Converged;
     Ok(converged.then(|| outcome.into_candidate()))
+}
+
+/// The first curve moves as one piece to the center of the second one, as the user expects from
+/// the order of the clicks (concentric-06). The places are preferences, thus a first curve that
+/// cannot move lets the second one move.
+fn keep_second_curve_place(
+    sketch: &Sketch2D,
+    [first, second]: [SketchEntityId; 2],
+    parameters: &ParameterSheet,
+    anchors: &[SketchPoint2D],
+) -> Result<Option<Sketch2D>, SketchError> {
+    let (mut moved, kept) = (points_of(sketch, first)?, points_of(sketch, second)?);
+    let (from, to) = (moved[0].position, kept[0].position);
+    for point in &mut moved {
+        point.position = [0, 1].map(|axis| point.position[axis] + to[axis] - from[axis]);
+    }
+    let targets: Vec<_> = kept.into_iter().chain(moved).collect();
+    let opts = SolveOptions::default();
+    let solved = sketch.solve_with_point_preferences(parameters, anchors, &targets, opts, || false);
+    let Ok((outcome, _)) = solved else {
+        return Ok(None);
+    };
+    let converged = outcome.numerical().termination == SolveTermination::Converged;
+    Ok(converged.then(|| outcome.into_candidate()))
+}
+
+/// The points that hold the curve `id` in its place, its center first.
+fn points_of(sketch: &Sketch2D, id: SketchEntityId) -> Result<Vec<SketchPoint2D>, SketchError> {
+    let ids = match (sketch.circle(id), sketch.arc(id)) {
+        (Ok(circle), _) => vec![circle.center],
+        (_, Ok(arc)) => vec![arc.center, arc.start, arc.end],
+        _ => vec![sketch.ellipse(id)?.center()],
+    };
+    ids.into_iter()
+        .map(|id| sketch.point(id).copied())
+        .collect()
 }
 
 /// A collinear line slides as little as possible.

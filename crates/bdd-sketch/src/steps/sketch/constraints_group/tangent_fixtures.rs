@@ -10,6 +10,9 @@ use crate::steps::sketch::{relation_checks, trace, widget_state};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
+/// The radius of the circle in the two fixtures with a circle that cannot move.
+const CIRCLE_RADIUS_CM: f64 = 0.36;
+
 #[given(
     "a writable copy of `fixtures/cad/tangent/midpoint-line-oblique.opd` is open with Sketch1 being edited in RIGHT view"
 )]
@@ -50,9 +53,8 @@ fn tangent_requests_first_curve(world: &mut BddWorld) {
 fn finite_segment_does_not_meet_circle(world: &mut BddWorld) {
     let [from, to] = line_tool::ends(world, 0);
     let center = relation_tool::center_of(world, "circle");
-    let radius = 0.36;
     assert!(
-        distance_to_segment(center, [from, to]) > radius + 1.0e-3,
+        distance_to_segment(center, [from, to]) > CIRCLE_RADIUS_CM + 1.0e-3,
         "line: expected it away from the circle at {center:?}, got {from:?} to {to:?} (cm)"
     );
 }
@@ -97,9 +99,12 @@ fn verify_incompatible_positions(world: &mut BddWorld) {
     let ends = line_tool::ends(world, 0);
     let gap = distance_to_segment(relation_tool::center_of(world, "circle"), ends);
     assert!(
-        (gap - 0.36).abs() > 1.0e-3,
+        (gap - CIRCLE_RADIUS_CM).abs() > 1.0e-3,
         "line: expected it not tangent to the circle, got the distance {gap} cm to its center"
     );
+    pick::look_at_sketch(world);
+    // The question shades the view, thus the color of the background comes from before it.
+    pick::note_background(world, ends[0]);
 }
 
 #[when("the user displays constraints for the circle")]
@@ -115,9 +120,13 @@ fn lock_glyph_visible_on_circle(world: &mut BddWorld) {
 
 #[then("both selected objects are highlighted blue")]
 fn both_selected_objects_highlighted_blue(world: &mut BddWorld) {
-    let line = line_tool::curve(world, 0);
-    for target in [line, Target::CirclePerimeter] {
-        pick::target_has_selection_color(world, target, true);
+    let [from, to] = line_tool::ends(world, 0);
+    // The last click left its cue on the circle, and the question is on the other side.
+    let on_line = [0, 1].map(|axis| from[axis] * 0.8 + to[axis] * 0.2);
+    let [x, y] = relation_tool::center_of(world, "circle");
+    let part = CIRCLE_RADIUS_CM / f64::sqrt(2.0);
+    for place in [on_line, [x + part, y - part]] {
+        pick::has_selection_tint(world, place);
     }
 }
 
