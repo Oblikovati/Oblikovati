@@ -68,6 +68,7 @@ pub(crate) struct SketchSessionScalars {
     pub(crate) next_move_token: u64,
     pub(crate) sketch_wire_sessions: BTreeMap<DocumentId, oblikovati_sketch::SketchWireSession>,
     pub(crate) refused_dimension: Option<crate::workspace_sketch_choice::RefusedDimension>,
+    pub(crate) measure: Option<crate::workspace_sketch_measure::SketchMeasure>,
 }
 
 /// Scalar flags and auxiliary session maps held inside [`crate::workspace_state::WorkspaceState`].
@@ -91,7 +92,8 @@ pub(crate) struct WorkspaceSessionScalars {
     pub(crate) background_documents: BTreeSet<DocumentId>,
     pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
     pub(crate) sketch: SketchSessionScalars,
-    pub(crate) sketch_measure: Option<crate::workspace_sketch_measure::SketchMeasure>,
+    /// A changed parameter waits for an update by the user.
+    pub(crate) defers_updates: bool,
 }
 
 impl Default for WorkspaceSessionScalars {
@@ -112,7 +114,7 @@ impl Default for WorkspaceSessionScalars {
             background_documents: BTreeSet::new(),
             producer_digest_provider: None,
             sketch: SketchSessionScalars::default(),
-            sketch_measure: None,
+            defers_updates: false,
         }
     }
 }

@@ -205,7 +205,7 @@ fn run_preview_click(
 }
 
 impl<F: DocumentFiles> Workspace<F> {
-    fn preview_click_context(
+    pub(crate) fn preview_click_context(
         &self,
     ) -> Option<(
         &Sketch2D,
@@ -249,7 +249,7 @@ impl<F: DocumentFiles> Workspace<F> {
         strong
     }
 
-    fn active_sketch_document(&self) -> Result<DocumentId, WorkspaceError> {
+    pub(crate) fn active_sketch_document(&self) -> Result<DocumentId, WorkspaceError> {
         self.state.active_document_id().ok_or_else(|| {
             WorkspaceError::Invalid("edited sketch: expected an active part, got none".into())
         })

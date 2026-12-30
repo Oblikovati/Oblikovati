@@ -8,6 +8,7 @@ mod image_view;
 mod live_dof;
 mod measure_tool;
 mod model_checks;
+mod options_page;
 mod panel_checks;
 mod pick;
 mod relation_checks;

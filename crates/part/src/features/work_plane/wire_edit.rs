@@ -3,21 +3,27 @@
 //! legacy `args.refs` arrays and panel `Selector` control IDs.
 
 use super::{
+    linked,
     wire::update_angle_plane,
-    wire_add::{parse_line_point, parse_parallel, parse_three_points, parse_two_axes},
+    wire_add::{
+        linked_from_slots, parse_line_point, parse_parallel, parse_three_points, parse_two_axes,
+    },
 };
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
-        part::PartFeatureDefinition, work_geometry::WorkPlaneLinePoint,
-        work_plane::WorkPlaneDistance,
+        FeatureId,
+        part::PartFeatureDefinition,
+        work_geometry::{DatumAngle, WorkPlaneLineAngle, WorkPlaneLinePoint},
+        work_plane::{WorkPlaneDistance, WorkPlaneExtendedDefinition, WorkPlaneReference},
     },
     features::wire_helpers::{
         axis_ref,
         dto::{json_selector_str, reject_unsupported_choice},
         first_scalar_f64, json_str_list, plane_ref, point_ref, wire_err,
     },
+    features::{datum_refs::line_text, sized_datum::with_opposite_size},
 };
 use oblikovati_api::wire::EditFeatureArgs;
 use oblikovati_foundation::DomainError;
@@ -34,13 +40,39 @@ pub(crate) fn edit_offset(
     };
     let (base_arg, flip) = parse_offset_args(req)?;
     let has_scalar = has_nonempty_scalars(req);
-    if !has_scalar && base_arg.is_none() && flip.is_none() {
-        let msg = "scalar distance or base_plane/direction args";
-        return Err(wire_err("edit workPlane", msg));
-    }
-    let distance = resolve_offset_distance(doc, distance, req, has_scalar, flip)?;
+    require_change(
+        has_scalar || base_arg.is_some() || flip.is_some(),
+        EXPECTED_OFFSET_EDIT,
+    )?;
     let base = base_arg.unwrap_or_else(|| base.clone());
+    finish_offset(doc, req, (base, *distance), flip)
+}
+
+fn finish_offset(
+    doc: &mut PartDocument,
+    req: &EditFeatureArgs,
+    (base, distance): (WorkPlaneReference, WorkPlaneDistance),
+    flip: Option<bool>,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let has_scalar = has_nonempty_scalars(req);
+    if let Some(parameter) = turned_parameter(flip, has_scalar, distance.parameter()) {
+        let plane = PartFeatureDefinition::Offset { base, distance };
+        return with_opposite_size(doc, FeatureId(req.id), parameter, &plane);
+    }
+    let distance = resolve_offset_distance(doc, &distance, req, has_scalar, flip)?;
     Ok(PartFeatureDefinition::Offset { base, distance })
+}
+
+const EXPECTED_OFFSET_EDIT: &str = "scalar distance or base_plane/direction args";
+
+fn require_change(has_change: bool, expected: &str) -> Result<(), DomainError> {
+    let refuse = || wire_err("edit workPlane", expected);
+    has_change.then_some(()).ok_or_else(refuse)
+}
+
+/// The parameter of a number that gets only the opposite sign.
+fn turned_parameter(flip: Option<bool>, has_scalar: bool, parameter: Option<u64>) -> Option<u64> {
+    parameter.filter(|_| flip == Some(true) && !has_scalar)
 }
 
 fn has_nonempty_scalars(req: &EditFeatureArgs) -> bool {
@@ -56,13 +88,7 @@ fn expected_plane_err(expected: &str, def: &PartFeatureDefinition) -> DomainErro
 
 fn parse_offset_args(
     req: &EditFeatureArgs,
-) -> Result<
-    (
-        Option<crate::feature::work_plane::WorkPlaneReference>,
-        Option<bool>,
-    ),
-    DomainError,
-> {
+) -> Result<(Option<WorkPlaneReference>, Option<bool>), DomainError> {
     let Some(v) = req.args.0.as_ref().filter(|v| !v.is_null()) else {
         return Ok((None, None));
     };
@@ -106,11 +132,12 @@ fn resolve_offset_distance(
     if sign > 0.0 {
         return Ok(*current);
     }
-    let cur = current
-        .resolve(doc.parameters())
-        .map_err(|e| wire_err("edit workPlane", e))?;
-    Ok(WorkPlaneDistance::Constant(-cur))
+    let distance = current.resolve(doc.parameters());
+    let distance = distance.map_err(|e| wire_err("edit workPlane", e))?;
+    Ok(WorkPlaneDistance::Constant(-distance))
 }
+
+const EXPECTED_ANGLE_EDIT: &str = "scalar angle or axis/base_plane/direction args";
 
 pub(crate) fn edit_angle_axis(
     doc: &mut PartDocument,
@@ -118,23 +145,63 @@ pub(crate) fn edit_angle_axis(
     def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let PartFeatureDefinition::AtAngleAboutAxis(a) = def else {
+    if let PartFeatureDefinition::WorkPlaneExtended(plane) = def {
+        return edit_edge_angle(def, plane, req);
+    }
+    let PartFeatureDefinition::AtAngleAboutAxis(plane) = def else {
         return Err(expected_plane_err("angle work plane", def));
     };
-    let mut next = a.clone();
+    edit_axis_angle(doc, plane, req)
+}
+
+fn edit_axis_angle(
+    doc: &mut PartDocument,
+    plane: &WorkPlaneLineAngle,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let mut next = plane.clone();
     let (changed_arg, flip) = apply_angle_args(&mut next, req)?;
     let has_scalar = has_nonempty_scalars(req);
-    if !has_scalar && !changed_arg && flip.is_none() {
-        return Err(wire_err(
-            "edit workPlane",
-            "scalar angle or axis/base_plane/direction args",
-        ));
+    require_change(
+        has_scalar || changed_arg || flip.is_some(),
+        EXPECTED_ANGLE_EDIT,
+    )?;
+    let parameter = turned_parameter(flip, has_scalar, next.angle.parameter_id());
+    if let Some(parameter) = parameter {
+        return turn_linked_angle(doc, req, parameter, next);
     }
     resolve_angle_plane(doc, &next, req, has_scalar, flip)
 }
 
+fn turn_linked_angle(
+    doc: &mut PartDocument,
+    req: &EditFeatureArgs,
+    parameter: u64,
+    plane: WorkPlaneLineAngle,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let plane = PartFeatureDefinition::AtAngleAboutAxis(plane);
+    with_opposite_size(doc, FeatureId(req.id), parameter, &plane)
+}
+
+/// A plane that turns around an edge gets a new angle, or `refs` with a new edge and plane.
+fn edit_edge_angle(
+    def: &PartFeatureDefinition,
+    plane: &WorkPlaneExtendedDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    if !has_nonempty_scalars(req) {
+        return linked_from_slots(def, plane, &json_str_list(edit_args_obj(req)?, "refs")?);
+    }
+    let WorkPlaneExtendedDefinition::AngleToPlaneAroundEdge { base, edge, .. } = plane else {
+        return Err(expected_plane_err("angle work plane", def));
+    };
+    let angle = DatumAngle::constant(first_scalar_f64(req)?.to_radians());
+    let angle = angle.map_err(|cause| wire_err("plane angle", cause))?;
+    linked::angle_around_edge(&line_text(edge), base.clone(), angle)
+}
+
 fn apply_angle_args(
-    next: &mut crate::feature::work_geometry::WorkPlaneLineAngle,
+    next: &mut WorkPlaneLineAngle,
     req: &EditFeatureArgs,
 ) -> Result<(bool, Option<bool>), DomainError> {
     let Some(v) = req.args.0.as_ref().filter(|v| !v.is_null()) else {
@@ -155,7 +222,7 @@ fn apply_angle_args(
 
 fn resolve_angle_plane(
     doc: &PartDocument,
-    next: &crate::feature::work_geometry::WorkPlaneLineAngle,
+    next: &WorkPlaneLineAngle,
     req: &EditFeatureArgs,
     has_scalar: bool,
     flip: Option<bool>,

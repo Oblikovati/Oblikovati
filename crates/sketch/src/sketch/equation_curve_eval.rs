@@ -88,6 +88,78 @@ pub(crate) fn equation_range(
     valid_bounds(input, unit, parameters).map(|(low, high)| [low, high])
 }
 
+/// The two equations and the two bounds with all their units. An input that is not correct has no
+/// such text.
+pub(crate) fn equation_texts(
+    input: &SketchEquationCurveInput,
+    parameters: &ParameterCollection<u64>,
+) -> [Option<String>; 4] {
+    let spec = field_spec(input.representation, input.coordinate_system);
+    let no_variable = EquationVarSpec {
+        name: "",
+        ..spec.var
+    };
+    let text =
+        |source: &str, variable, expected| text_with_units(source, variable, expected, parameters);
+    let second = input.expr_b.as_deref().zip(spec.field_b);
+    [
+        text(&input.expr_a, spec.var, spec.expected_a),
+        second.and_then(|(source, (_, expected))| text(source, spec.var, expected)),
+        text(&input.min_expr, no_variable, spec.bound_unit),
+        text(&input.max_expr, no_variable, spec.bound_unit),
+    ]
+}
+
+fn text_with_units(
+    source: &str,
+    variable: EquationVarSpec,
+    expected: ExpectedEquationUnit,
+    parameters: &ParameterCollection<u64>,
+) -> Option<String> {
+    literal_with_unit(source, expected, parameters).or_else(|| {
+        match analyze_equation_expr("", source, variable, expected, parameters) {
+            EquationExprStatus::Valid { with_units, .. } => Some(with_units),
+            _ => None,
+        }
+    })
+}
+
+/// Give each plain number its unit, thus the editor of the curve shows it. An expression stays as
+/// the user typed it.
+pub(crate) fn name_literal_units(
+    input: &mut SketchEquationCurveInput,
+    parameters: &ParameterCollection<u64>,
+) {
+    let spec = field_spec(input.representation, input.coordinate_system);
+    let name = |source: &mut String, expected| {
+        if let Some(text) = literal_with_unit(source, expected, parameters) {
+            *source = text;
+        }
+    };
+    name(&mut input.expr_a, spec.expected_a);
+    if let Some((source, (_, expected))) = input.expr_b.as_mut().zip(spec.field_b) {
+        name(source, expected);
+    }
+    name(&mut input.min_expr, spec.bound_unit);
+    name(&mut input.max_expr, spec.bound_unit);
+}
+
+fn literal_with_unit(
+    source: &str,
+    expected: ExpectedEquationUnit,
+    parameters: &ParameterCollection<u64>,
+) -> Option<String> {
+    let number = source.trim();
+    number.parse::<f64>().ok()?;
+    let units = parameters.units();
+    let unit = match expected {
+        ExpectedEquationUnit::Length => units.preferred_name(Dimension::Length),
+        ExpectedEquationUnit::Angle => units.preferred_name(Dimension::Angle),
+        ExpectedEquationUnit::Dimensionless => "ul",
+    };
+    Some(format!("{number} {unit}"))
+}
+
 fn valid_bounds(
     input: &SketchEquationCurveInput,
     bound_unit: ExpectedEquationUnit,

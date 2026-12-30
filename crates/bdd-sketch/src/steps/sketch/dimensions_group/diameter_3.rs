@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-diameter` part 3 (#4306).
 
-use super::super::pick::{self, Target};
+use super::super::{
+    options_page,
+    pick::{self, Target},
+};
 use super::{annotation, ops, round_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -115,13 +118,13 @@ fn editor_and_d_close_ready(world: &mut BddWorld) {
     "the user opens Application Options, selects Sketch, enables Auto scale sketch geometries on initial dimension, and applies the setting"
 )]
 fn enable_auto_scale_in_application_options(world: &mut BddWorld) {
-    const OPTION: &str = "Auto scale sketch geometries on initial dimension";
-    ops::open_ribbon_tool(world, "Tools", "Application Options");
-    ops::click_ui(world, "Sketch");
-    expect::text_shown(world, &[OPTION]);
-    ops::click_ui(world, OPTION);
-    expect::widget_checked(world, &[OPTION], true);
-    ops::click_ui(world, "OK");
+    // The application starts here, because the fixture of the scenario opens later.
+    if world.app().is_err() {
+        world.launch_app(&[]).expect("start the application");
+    }
+    options_page::open(world);
+    options_page::set(world, options_page::AUTO_SCALE, true);
+    options_page::accept(world);
 }
 
 #[given("the sketch contains a center-point circle and other geometry")]

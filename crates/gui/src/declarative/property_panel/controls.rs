@@ -339,8 +339,17 @@ fn draw_action_button(
     // An open list, such as the one of the ribbon panels, takes the first press for itself.
     let pressed = crate::popup_press::pressed(ui);
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::Button, label, enabled);
+    explain_apply(ui, &event);
     if clicked || pressed {
         events.push(event);
+    }
+}
+
+/// The other buttons have a usual name. Apply differs from OK, thus it tells its name.
+fn explain_apply(ui: &Ui, event: &PropertyPanelEvent) {
+    let explains = *event == PropertyPanelEvent::Apply;
+    if explains && crate::widget_abi::disabled_item_mouse_hovered(ui) {
+        ui.tip_text("Apply");
     }
 }
 

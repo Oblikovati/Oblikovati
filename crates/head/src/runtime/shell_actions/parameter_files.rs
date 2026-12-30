@@ -30,6 +30,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.run_wire_change(METHOD_PARAMETERS_DERIVED_TABLES_ADD, &args)
     }
 
+    /// The file dialog of Link Parameters; it needs a document that takes the parameters.
+    pub(super) fn browse_link_source(&mut self) -> Result<(), String> {
+        self.frame.chooses_link_source = true;
+        Ok(())
+    }
+
+    /// The file of the dialog is a source for Link Parameters; `false` when no link waits for it.
+    pub(in crate::runtime) fn give_link_source_file(&mut self, file: &str) -> bool {
+        if !std::mem::take(&mut self.frame.chooses_link_source) {
+            return false;
+        }
+        let file = std::path::Path::new(file);
+        let opened = self
+            .workspace
+            .open_link_source(file, &self.version, &mut self.guids);
+        self.frame.parameter_rows_key = None;
+        let shown = self.sync_display_from_workspace();
+        if let Err(cause) = opened.map_err(|cause| cause.to_string()).and(shown) {
+            self.status_message = cause;
+        }
+        true
+    }
+
     /// Write the parameters as XML. A relative name is in the folder of the document.
     pub(super) fn export_parameters(&self, filename: &str, key_only: bool) -> Result<(), String> {
         let document = self.workspace.active_document();

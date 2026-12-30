@@ -3,4 +3,4 @@
 
 pub mod sketch;
 
-use oblikovati_bdd_core::steps::{assembly, drawing, expect, live_checks, part, shell, sketch3d};
+use oblikovati_bdd_core::steps::{assembly, drawing, expect, part, shell, sketch3d};

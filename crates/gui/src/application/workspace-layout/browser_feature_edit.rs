@@ -27,6 +27,27 @@ pub(super) fn datum_visibility_menu_item(
     }
 }
 
+pub(super) fn plane_auto_resize_menu_item(
+    ui: &imgui::Ui,
+    state: &crate::GuiCommandState,
+    browser: &GuiModelBrowser,
+    feature: &GuiBrowserFeature,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let Some(&automatic) = browser.plane_auto_resize.get(&feature.id) else {
+        return;
+    };
+    let row = ui.menu_row_config("Auto-Resize").selected(automatic);
+    if row.build() {
+        let choice = crate::GuiBrowserChoice::PlaneAutoResize {
+            feature: feature.id,
+            automatic: !automatic,
+        };
+        let document = state.document.unwrap_or(0);
+        actions.push(GuiShellAction::BrowserChoice { document, choice });
+    }
+}
+
 pub(super) fn is_feature_selected(
     browser: &GuiModelBrowser,
     feature: oblikovati_foundation::DatumFeatureId,

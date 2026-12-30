@@ -385,6 +385,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !is_sketch {
             self.clear_active_sketch_for_part_feature();
         }
+        // The command stops, thus the window waits for the next one, as after a cancel.
+        let msg = match is_sketch || keep_open {
+            true => msg,
+            false => format!("Ready. {msg}"),
+        };
         self.on_panel_commit_ok(msg, keep_open);
         self.continue_dimensions();
     }

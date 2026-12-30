@@ -1,8 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Authored User Coordinate System (UCS) datum feature (#3918).
 use crate::{
-    feature::{FeatureReadFootprint, work_axis::WorkAxisLine},
+    feature::{
+        FeatureReadFootprint,
+        work_axis::WorkAxisLine,
+        work_geometry::WorkGeometryError,
+        work_plane::{
+            PlainPlaneResolver, WorkPlaneExtendedResolver, WorkPlaneResolver,
+            WorkPlaneVertexReference,
+        },
+    },
     sketch::{SketchPlane, SketchPlaneOptions},
+    vec3,
 };
 
 const BASIS_EPSILON: f64 = 1e-12;
@@ -22,6 +31,70 @@ pub struct UcsRecipe {
     pub vertex_ref: Option<Vec<u8>>,
     #[serde(default = "default_visible")]
     pub visible: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub points: Option<UcsPoints>,
+}
+
+/// A point that sets the place or a direction of a coordinate system.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum UcsPoint {
+    /// A place that does not change.
+    At([f64; 3]),
+    /// A work point or a vertex, which the coordinate system follows.
+    On(WorkPlaneVertexReference),
+}
+
+/// The points that define a coordinate system. An absent point gives the origin or the direction
+/// of the part.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UcsPoints {
+    pub origin: Option<UcsPoint>,
+    pub on_x: Option<UcsPoint>,
+    pub on_y_side: Option<UcsPoint>,
+}
+
+impl UcsPoint {
+    fn resolve(
+        &self,
+        resolver: &impl WorkPlaneExtendedResolver,
+    ) -> Result<[f64; 3], WorkGeometryError> {
+        match self {
+            Self::At(place) => Ok(*place),
+            Self::On(reference) => reference.resolve(resolver),
+        }
+    }
+
+    fn reference(&self) -> Option<&WorkPlaneVertexReference> {
+        match self {
+            Self::At(_) => None,
+            Self::On(reference) => Some(reference),
+        }
+    }
+}
+
+impl UcsPoints {
+    fn references(&self) -> impl Iterator<Item = &WorkPlaneVertexReference> {
+        let points = [&self.origin, &self.on_x, &self.on_y_side];
+        points.into_iter().flatten().filter_map(UcsPoint::reference)
+    }
+
+    /// The current frame; example: `points.frame(&resolver)?`.
+    pub fn frame(
+        &self,
+        resolver: &impl WorkPlaneExtendedResolver,
+    ) -> Result<ResolvedUcs, WorkGeometryError> {
+        let place = |point: &Option<UcsPoint>| {
+            let place = point.as_ref().map(|point| point.resolve(resolver));
+            place.transpose()
+        };
+        let origin = place(&self.origin)?.unwrap_or_default();
+        let toward =
+            |end: Option<[f64; 3]>, default| end.map_or(default, |end| vec3::sub(end, origin));
+        let x = toward(place(&self.on_x)?, [1.0, 0.0, 0.0]);
+        let y = toward(place(&self.on_y_side)?, [0.0, 1.0, 0.0]);
+        ResolvedUcs::new(origin, x, y).map_err(WorkGeometryError::BodyReference)
+    }
 }
 
 /// Evaluated orthonormal coordinate frame for a User Coordinate System.
@@ -34,6 +107,16 @@ pub struct ResolvedUcs {
 }
 
 impl ResolvedUcs {
+    fn new(origin: [f64; 3], x: [f64; 3], y: [f64; 3]) -> Result<Self, String> {
+        let (x_dir, y_dir, z_dir) = orthonormalize_axes(x, y)?;
+        Ok(Self {
+            origin,
+            x_dir,
+            y_dir,
+            z_dir,
+        })
+    }
+
     /// Local YZ plane (normal along +X); example: `ucs.yz_plane()?`.
     pub fn yz_plane(&self) -> Result<SketchPlane, String> {
         SketchPlane::from_axis_directions(
@@ -89,7 +172,7 @@ impl ResolvedUcs {
 }
 
 /// Validated authored User Coordinate System definition with orthonormal right-handed basis.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct UcsDefinition {
     origin: [f64; 3],
     x_dir: [f64; 3],
@@ -97,6 +180,16 @@ pub struct UcsDefinition {
     z_dir: [f64; 3],
     vertex_ref: Option<Vec<u8>>,
     visible: bool,
+    points: Option<UcsPoints>,
+}
+
+/// The numbers of a system that follows points are only the frame at the last edit.
+impl PartialEq for UcsDefinition {
+    fn eq(&self, other: &Self) -> bool {
+        let numbers = |ucs: &Self| (ucs.origin, ucs.x_dir, ucs.y_dir, ucs.vertex_ref.clone());
+        let same_frame = self.points.is_some() || numbers(self) == numbers(other);
+        same_frame && self.points == other.points && self.visible == other.visible
+    }
 }
 
 type OrthoAxes = ([f64; 3], [f64; 3], [f64; 3]);
@@ -131,19 +224,70 @@ impl UcsDefinition {
             z_dir,
             vertex_ref,
             visible,
+            points: None,
         })
+    }
+
+    /// Make a system that follows `points`; example: `UcsDefinition::following(points, frame)`.
+    /// `frame` is the frame that the points give now.
+    pub fn following(points: UcsPoints, frame: ResolvedUcs) -> Self {
+        Self {
+            origin: frame.origin,
+            x_dir: frame.x_dir,
+            y_dir: frame.y_dir,
+            z_dir: frame.z_dir,
+            vertex_ref: None,
+            visible: true,
+            points: Some(points),
+        }
+    }
+
+    /// The points that the system follows; example: `def.points()`.
+    pub fn points(&self) -> Option<&UcsPoints> {
+        self.points.as_ref()
+    }
+
+    /// True when the system needs a vertex of a body; example: `def.requires_topology()`.
+    pub fn requires_topology(&self) -> bool {
+        let mut references = self.points.iter().flat_map(UcsPoints::references);
+        references.any(WorkPlaneVertexReference::requires_topology)
+    }
+
+    /// The current frame; example: `def.evaluate(&resolver)?`.
+    pub fn evaluate(
+        &self,
+        resolver: &impl WorkPlaneExtendedResolver,
+    ) -> Result<ResolvedUcs, WorkGeometryError> {
+        match &self.points {
+            Some(points) => points.frame(resolver),
+            None => Ok(self.resolved()),
+        }
+    }
+
+    /// The current frame of a system that needs no body; example: `def.evaluate_plain(&datums)?`.
+    pub fn evaluate_plain(
+        &self,
+        resolver: &impl WorkPlaneResolver,
+    ) -> Result<ResolvedUcs, WorkGeometryError> {
+        self.evaluate(&PlainPlaneResolver(resolver))
     }
 
     /// Restore a validated UCS definition from its serialized recipe.
     /// Example: `UcsDefinition::from_recipe(recipe)?`.
     pub fn from_recipe(recipe: UcsRecipe) -> Result<Self, String> {
-        Self::new(
-            recipe.origin,
-            recipe.x_dir,
-            recipe.y_dir,
-            recipe.vertex_ref,
-            recipe.visible,
-        )
+        let UcsRecipe {
+            origin,
+            x_dir,
+            y_dir,
+            vertex_ref,
+            visible,
+            points,
+        } = recipe;
+        let definition = Self::new(origin, x_dir, y_dir, vertex_ref, visible)?;
+        Ok(Self {
+            points,
+            ..definition
+        })
     }
 
     /// Capture the serialized recipe without evaluated caches; example: `def.recipe()`.
@@ -154,6 +298,7 @@ impl UcsDefinition {
             y_dir: self.y_dir,
             vertex_ref: self.vertex_ref.clone(),
             visible: self.visible,
+            points: self.points.clone(),
         }
     }
 
@@ -165,14 +310,17 @@ impl UcsDefinition {
             && same_vec3(self.z_dir, other.z_dir)
             && self.vertex_ref == other.vertex_ref
             && self.visible == other.visible
+            && self.points == other.points
     }
 
     /// Attribute read footprint for program ordering; example: `def.reads()`.
     pub fn reads(&self) -> FeatureReadFootprint {
-        FeatureReadFootprint::new(Vec::new(), false)
+        let references = self.points.iter().flat_map(UcsPoints::references);
+        let keys = references.filter_map(WorkPlaneVertexReference::read_key);
+        FeatureReadFootprint::new(keys.collect::<Vec<_>>(), false)
     }
 
-    /// Evaluated orthonormal coordinate frame; example: `def.resolved()`.
+    /// The frame at the last edit; a system that follows points needs [`Self::evaluate`].
     pub fn resolved(&self) -> ResolvedUcs {
         ResolvedUcs {
             origin: self.origin,

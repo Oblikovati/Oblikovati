@@ -60,12 +60,24 @@ impl GuiParameterRow {
         )
     }
 }
+/// When a changed parameter goes into the model.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiModelUpdate {
+    /// Each change goes into the model at once.
+    #[default]
+    Immediate,
+    /// Changes wait for an update, and no change waits now.
+    Deferred,
+    /// The model does not show the last change.
+    Waiting,
+}
 /// One document's immutable parameter view; edits retain document and parameter identities.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiParameterSnapshot {
     pub document: u64,
     /// The name without the file ending; an exported file gets its name from it.
     pub document_name: String,
+    pub update: GuiModelUpdate,
     pub rows: Vec<GuiParameterRow>,
     pub linked_tables: Vec<oblikovati_api::wire::DerivedParameterTableInfo>,
     pub link_sources: Vec<GuiParameterLinkSource>,

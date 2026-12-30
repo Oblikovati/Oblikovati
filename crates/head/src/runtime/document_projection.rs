@@ -8,6 +8,7 @@ pub(super) mod browser_rows;
 mod component_rows;
 pub(super) mod dimension_visibility;
 mod drawing_sheets;
+pub(super) mod hidden_datums;
 mod layers;
 mod representations;
 mod work_features;
@@ -184,6 +185,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             DocumentKind::Drawing | DocumentKind::Presentation => {}
         }
+        self.read_hidden_datums(&mut browser);
+        self.read_plane_auto_resize(&mut browser);
         Some(browser)
     }
 
@@ -205,6 +208,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         browser.sketches = self.read_sketch_rows(&browser.features, issues);
         self.read_block_rows(browser);
         self.read_pattern_rows(browser);
+        self.read_equation_rows(browser);
         let spatial: Option<ListSketches3DResult> = self.query(METHOD_SKETCH3_D_LIST, issues);
         let spatial = spatial.and_then(|r| r.sketches).unwrap_or_default();
         let spatial = browser_rows::spatial_sketches(spatial, &self.spatial_sketches());

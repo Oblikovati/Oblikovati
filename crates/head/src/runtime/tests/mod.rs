@@ -61,6 +61,7 @@ mod free_move_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod front_picture_tests;
 mod gizmo_tests;
+mod hidden_datums_tests;
 mod in_place_edit_tests;
 mod joint_corner_tests;
 mod joint_manipulator_tests;
@@ -123,6 +124,7 @@ mod sketch_overlay_tests;
 mod sketch_patterns_tests;
 mod sketch_pick_cue_tests;
 mod sketch_polygon_tests;
+mod sketch_relax_drag_tests;
 mod sketch_report_tests;
 mod sketch_rotate_tests;
 pub(super) mod sketch_tool_input_tests;

@@ -121,13 +121,15 @@ fn oriented_rectangle_fields(
     ]
 }
 fn axis_rectangle(points: Vec<[f64; 2]>) -> Result<SketchPlacementRecipe, SketchError> {
-    use SketchPlacementRelation::{LineHorizontal, LineVertical};
+    use SketchPlacementRelation::{LineHorizontal, Parallel, Perpendicular};
     let fields = axis_rectangle_fields([points[0], points[1], points[2]]);
+    // The marks beside the edges are Parallel (constraint-glyph-hover, #4430). One horizontal edge
+    // and one right angle give the direction of the other three.
     let relations = vec![
         LineHorizontal(0),
-        LineHorizontal(2),
-        LineVertical(1),
-        LineVertical(3),
+        Perpendicular([0, 1]),
+        Parallel([0, 2]),
+        Parallel([1, 3]),
     ];
     checked_rectangle(SketchPlacementRecipe {
         picked_points: Default::default(),

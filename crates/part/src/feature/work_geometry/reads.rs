@@ -156,7 +156,7 @@ fn line_angle_keys(source: super::WorkPlaneLineAngle) -> Vec<FeatureReadKey> {
         .collect()
 }
 
-fn coordinate_keys(coordinates: &[DatumLength; 3]) -> Vec<FeatureReadKey> {
+pub(crate) fn coordinate_keys(coordinates: &[DatumLength; 3]) -> Vec<FeatureReadKey> {
     coordinates.iter().copied().filter_map(length_key).collect()
 }
 fn point_pair_keys(points: super::WorkAxisPoints) -> Vec<FeatureReadKey> {

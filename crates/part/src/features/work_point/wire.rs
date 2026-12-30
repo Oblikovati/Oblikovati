@@ -29,7 +29,16 @@ pub(crate) fn create(
     req: &CreateWorkPointArgs,
 ) -> Result<CreateWorkPointResult, DomainError> {
     let def = parse_point_def(req)?;
-    let name = format!("Work Point {}", doc.features().features().len() + 1);
+    place(doc, eval, def)
+}
+
+/// Add the point to the part.
+pub(crate) fn place(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    def: PartFeatureDefinition,
+) -> Result<CreateWorkPointResult, DomainError> {
+    let name = WorkList::Points.next_name(doc);
     let id = doc.append_feature(&name, def)?;
     let evaluated = eval.evaluate(doc)?;
     let (healthy, reason) = point_health(&evaluated, id);

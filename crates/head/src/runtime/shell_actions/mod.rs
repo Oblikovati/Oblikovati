@@ -190,6 +190,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match action {
             GuiShellAction::CancelModelFile => {
                 self.frame.drawing_prompt.chooses_model = false;
+                self.frame.chooses_link_source = false;
                 Ok(())
             }
             GuiShellAction::PointAtSheet(drawing, at) => self.point_at_sheet(*drawing, *at),

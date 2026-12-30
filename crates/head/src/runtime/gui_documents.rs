@@ -71,8 +71,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.constraint_dialog = self.frame.constraint_dialog;
         commands.edits_sketch_block = self.edits_sketch_block();
         commands.text_editor = self.shown_text_editor();
-        commands.drawing_prompt = self.frame.drawing_prompt.shown.clone();
-        commands.chooses_model_file = self.frame.drawing_prompt.chooses_model;
+        commands.chooses_model_file = self.chooses_file_of_model();
         commands.document_loading = self.loading_file();
         commands.sketch_move = self.frame.sketch_move;
         commands.viewport_menu = self.viewport_menu();
@@ -86,10 +85,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_editor_windows(commands);
     }
 
+    /// The file dialog gives the model of a view, or the document of linked parameters.
+    fn chooses_file_of_model(&self) -> bool {
+        self.frame.drawing_prompt.chooses_model || self.frame.chooses_link_source
+    }
+
     /// The windows that edit one item of the document.
     fn apply_editor_windows(&self, commands: &mut GuiCommandState) {
         commands.layout_component = self.shown_layout_file();
         commands.sketch_text = self.shown_sketch_text_controls();
+        commands.drawing_prompt = self.frame.drawing_prompt.shown.clone();
         commands.appearance.clone_from(&self.frame.appearance.shown);
         let material = self.frame.material_editor.as_ref();
         commands.material_editor = material.map(|open| open.shown.clone());

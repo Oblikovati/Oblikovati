@@ -7,7 +7,7 @@ use crate::steps::expect;
 use crate::steps::sketch::{
     constraint_settings::{self as settings, GENERAL},
     dimensions_group::annotation,
-    pick,
+    options_page, pick,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -27,9 +27,9 @@ fn open_fixture_with_tools(world: &mut BddWorld) {
 
 #[when("the user open Application Options to Sketch and Constraint Settings")]
 fn open_options_to_sketch(world: &mut BddWorld) {
-    common::open_ribbon_tool(world, "Tools", "Application Options");
-    common::click_ui(world, "Sketch");
-    common::click_ui(world, "Constraint Settings");
+    options_page::open(world);
+    options_page::press(world, "Constraint Settings");
+    expect::panel_open(world, &["Constraint Settings"], true);
 }
 
 #[then("Edit dimension when created and Create dimensions from input values are checked")]
@@ -50,8 +50,8 @@ fn warning_is_selected(world: &mut BddWorld) {
 #[when("the user click Cancel and close Application Options")]
 fn cancel_and_close_options(world: &mut BddWorld) {
     settings::cancel(world);
-    common::tap_key_step(world, "Escape");
-    expect::panel_open(world, &["Application Options"], false);
+    options_page::is_open(world, true);
+    options_page::close(world);
 }
 
 #[then("the sketch returns to Ready")]

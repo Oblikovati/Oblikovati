@@ -3,11 +3,14 @@
 
 use crate::runtime::{DesktopRuntime, surface_shading::CURVATURE_COMB};
 use oblikovati_command_core::SketchAnnotation;
-use oblikovati_gui::{GuiCurvatureChange, GuiShellAction, GuiViewportMenuRow};
+use oblikovati_foundation::SketchLocalEntityId;
+use oblikovati_gui::{GuiBrowserChoice, GuiCurvatureChange, GuiShellAction, GuiViewportMenuRow};
 use oblikovati_workspace::DocumentFiles;
 
 /// The commands of the 2D sketch have identities with this start.
 const SKETCH_COMMAND: &str = "Sketch.";
+/// Keep the selected geometry for Paste.
+const COPY: &str = "Edit.Copy";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The row that starts the last sketch tool again, such as "Repeat Three Point Arc" or
@@ -36,6 +39,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             enabled: self.selection_can_be_deleted(),
             ..row("Delete", GuiShellAction::DeleteSketchSelection)
         }];
+        // A relation has no geometry to copy.
+        let has_geometry = !self.workspace.selected_sketch_entities().is_empty();
+        rows.extend(has_geometry.then(|| row("Copy", GuiShellAction::Command(COPY))));
+        rows.extend(self.edit_equation_row());
         rows.extend(self.format_rows());
         rows.extend(self.curvature_rows());
         rows.extend(self.spline_item_rows());
@@ -43,6 +50,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         rows.extend(self.projection_rows());
         rows.extend(self.relation_rows());
         rows
+    }
+
+    /// The editor of an equation curve needs exactly one curve.
+    fn edit_equation_row(&self) -> Option<GuiViewportMenuRow> {
+        let [curve] = self.workspace.selected_sketch_entities()[..] else {
+            return None;
+        };
+        self.workspace.equation_curve_values(curve)?;
+        let document = self.workspace.active_document_id()?.raw();
+        let choice = GuiBrowserChoice::EditEquationCurve(SketchLocalEntityId(curve));
+        let edit = GuiShellAction::BrowserChoice { document, choice };
+        Some(row("Edit Equation Curve", edit))
+    }
+
+    /// Keep the selected geometry for Paste. Its middle comes to the pointer then.
+    fn copy_selected_geometry(&mut self) -> Result<bool, String> {
+        let selected = self.workspace.selected_sketch_entities();
+        let Some(middle) = self.workspace.middle_of_sketch_entities(&selected) else {
+            return Ok(false);
+        };
+        let copied = self.workspace.copy_sketch_geometry(&selected, middle);
+        copied.map_err(|cause| cause.to_string())?;
+        self.status_message = format!("Copied {} sketch entities", selected.len());
+        Ok(true)
     }
 
     fn relation_rows(&self) -> Vec<GuiViewportMenuRow> {
@@ -146,6 +177,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         command_id: &str,
     ) -> Result<bool, String> {
         match command_id {
+            COPY => self.copy_selected_geometry(),
             "Sketch.BreakLink" => self.break_selected_projection_links().map(|()| true),
             "Sketch.ReplaceReference" => self.start_replace_projection_reference().map(|()| true),
             "Sketch.CloseLoop" => self.start_close_loop().map(|()| true),

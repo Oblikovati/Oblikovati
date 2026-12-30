@@ -6,7 +6,7 @@ use super::{
 use crate::accessible_controls::AccessibleControls;
 use oblikovati_foundation::Dimension;
 
-const UNIT_TYPES: [(&str, Option<Dimension>); 8] = [
+pub(super) const UNIT_TYPES: [(&str, Option<Dimension>); 8] = [
     ("From Value", None),
     ("Length", Some(Dimension::Length)),
     ("Angle", Some(Dimension::Angle)),

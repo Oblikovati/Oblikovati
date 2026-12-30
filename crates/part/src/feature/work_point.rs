@@ -4,9 +4,13 @@ use crate::{
     document_sketch::SketchFrameTopologyOrigin,
     feature::{
         FeatureReadFootprint, FeatureReadKey,
-        work_axis::{WorkAxisLine, WorkAxisReference, WorkAxisReferenceExt},
+        work_axis::WorkAxisLine,
         work_geometry::{DatumLength, WorkGeometryError, plane_key, validate_position},
-        work_plane::{WorkPlaneReference, WorkPlaneReferenceExt, WorkPlaneResolver},
+        work_plane::{
+            PlainPlaneResolver, WorkPlaneEdgeReference, WorkPlaneExtendedResolver,
+            WorkPlaneReference, WorkPlaneReferenceExt, WorkPlaneResolver,
+            WorkPlaneSurfaceReference, WorkPlaneTopologyRef,
+        },
     },
     parameter::ParameterCollection,
     sketch::SketchPlane,
@@ -21,14 +25,18 @@ const SKEW_LINE_TOLERANCE: f64 = 1.0e-5;
 pub enum WorkPointConstruction {
     OnVertex(SketchFrameTopologyOrigin),
     LoopCenter(SketchFrameTopologyOrigin),
+    /// The middle of a straight edge or of an arc.
+    MidpointOfEdge(WorkPlaneTopologyRef),
+    /// The center of a sphere or a torus.
+    FaceCenter(WorkPlaneSurfaceReference),
     Grounded([DatumLength; 3]),
     TwoLines {
-        first: WorkAxisReference,
-        second: WorkAxisReference,
+        first: WorkPlaneEdgeReference,
+        second: WorkPlaneEdgeReference,
     },
     PlaneAndLine {
         plane: WorkPlaneReference,
-        line: WorkAxisReference,
+        line: WorkPlaneEdgeReference,
     },
     ThreePlanes([WorkPlaneReference; 3]),
 }
@@ -90,13 +98,15 @@ impl WorkPointDefinition {
 
     /// True when this work point depends on named solid topology or planar face references.
     pub fn requires_named_part_replay(&self) -> bool {
+        use WorkPointConstruction as C;
         match &self.construction {
-            WorkPointConstruction::OnVertex(_) | WorkPointConstruction::LoopCenter(_) => true,
-            WorkPointConstruction::PlaneAndLine { plane, .. } => plane.is_face(),
-            WorkPointConstruction::ThreePlanes(planes) => {
-                planes.iter().any(WorkPlaneReference::is_face)
+            C::OnVertex(_) | C::LoopCenter(_) | C::MidpointOfEdge(_) | C::FaceCenter(_) => true,
+            C::PlaneAndLine { plane, line } => plane.is_face() || line.requires_topology(),
+            C::ThreePlanes(planes) => planes.iter().any(WorkPlaneReference::is_face),
+            C::TwoLines { first, second } => {
+                first.requires_topology() || second.requires_topology()
             }
-            WorkPointConstruction::Grounded(_) | WorkPointConstruction::TwoLines { .. } => false,
+            C::Grounded(_) => false,
         }
     }
 
@@ -115,13 +125,13 @@ impl WorkPointDefinition {
                 c.iter()
                     .filter_map(|l| l.parameter().map(FeatureReadKey::Parameter)),
             ),
+            C::MidpointOfEdge(edge) => keys.push(FeatureReadKey::Feature(edge.source())),
+            C::FaceCenter(face) => keys.push(face.read_key()),
             C::TwoLines { first, second } => {
-                push_axis_key(keys, *first);
-                push_axis_key(keys, *second);
+                keys.extend(first.read_key().into_iter().chain(second.read_key()));
             }
             C::PlaneAndLine { plane, line } => {
-                keys.extend(plane_key(plane));
-                push_axis_key(keys, *line);
+                keys.extend(plane_key(plane).into_iter().chain(line.read_key()));
             }
             C::ThreePlanes(p) => keys.extend(p.iter().filter_map(plane_key)),
         }
@@ -131,21 +141,31 @@ impl WorkPointDefinition {
     pub fn evaluate(
         &self,
         parameters: &ParameterCollection<u64>,
+        resolver: &impl WorkPlaneExtendedResolver,
+    ) -> Result<[f64; 3], WorkGeometryError> {
+        use WorkPointConstruction as C;
+        match &self.construction {
+            C::OnVertex(entity) | C::LoopCenter(entity) => resolver.topology_origin(entity),
+            C::MidpointOfEdge(edge) => resolver.edge_midpoint(edge),
+            C::FaceCenter(face) => resolver.face_center(face),
+            C::Grounded(c) => resolve_grounded(*c, parameters),
+            C::TwoLines { first, second } => {
+                intersect_two_lines(first.resolve(resolver)?, second.resolve(resolver)?)
+            }
+            C::PlaneAndLine { plane, line } => {
+                intersect_plane_and_line(plane.clone().frame(resolver)?, line.resolve(resolver)?)
+            }
+            C::ThreePlanes(p) => evaluate_three_planes(p, resolver),
+        }
+    }
+
+    /// Calculate a point that needs no line, midpoint, or center of a body; example: `definition.evaluate_plain(&params, &resolver)?`.
+    pub fn evaluate_plain(
+        &self,
+        parameters: &ParameterCollection<u64>,
         resolver: &impl WorkPlaneResolver,
     ) -> Result<[f64; 3], WorkGeometryError> {
-        match &self.construction {
-            WorkPointConstruction::OnVertex(o) | WorkPointConstruction::LoopCenter(o) => {
-                resolver.topology_origin(o)
-            }
-            WorkPointConstruction::Grounded(c) => resolve_grounded(*c, parameters),
-            WorkPointConstruction::TwoLines { first, second } => {
-                intersect_two_lines(first.line(resolver)?, second.line(resolver)?)
-            }
-            WorkPointConstruction::PlaneAndLine { plane, line } => {
-                intersect_plane_and_line(plane.clone().frame(resolver)?, line.line(resolver)?)
-            }
-            WorkPointConstruction::ThreePlanes(p) => evaluate_three_planes(p, resolver),
-        }
+        self.evaluate(parameters, &PlainPlaneResolver(resolver))
     }
 }
 
@@ -158,12 +178,6 @@ fn evaluate_three_planes(
         planes[1].clone().frame(resolver)?,
         planes[2].clone().frame(resolver)?,
     ])
-}
-
-fn push_axis_key(keys: &mut Vec<FeatureReadKey>, reference: WorkAxisReference) {
-    if let WorkAxisReference::Feature(id) = reference {
-        keys.push(FeatureReadKey::Feature(id));
-    }
 }
 
 fn resolve_grounded(

@@ -3,7 +3,9 @@
 
 use super::super::dimensions_group::annotation;
 use super::{
-    common, equation_preview,
+    common,
+    equation_curve_editing_steps_b::look_at_polygon,
+    equation_preview,
     equation_tool::{self, QUARTER},
 };
 use crate::{
@@ -172,12 +174,14 @@ fn edited_radius_is_selected(world: &mut BddWorld) {
 
 #[when("the user click the recorded polygon dimension annotation")]
 fn click_dimension(world: &mut BddWorld) {
+    look_at_polygon(world);
     annotation::click(world, "1");
 }
 
 #[then("d37 is inserted into the radius equation and the dimension is highlighted")]
 fn dimension_is_inserted(world: &mut BddWorld) {
     expect::field_value(world, RADIUS, "d37");
+    annotation::has_selection_color(world, "1", true);
 }
 
 #[when("the user tab to the angle equation and enter t")]

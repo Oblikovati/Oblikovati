@@ -68,7 +68,7 @@ fn motion(rt: &mut Runtime, position: [i32; 2]) {
     frame(rt);
 }
 
-fn click_mark(rt: &mut Runtime, mark: GuiSketchMark) {
+pub(super) fn click_mark(rt: &mut Runtime, mark: GuiSketchMark) {
     button(rt, center(mark), true);
     button(rt, center(mark), false);
 }

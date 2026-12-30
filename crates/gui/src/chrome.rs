@@ -38,7 +38,7 @@ pub(crate) struct RibbonDrawOwners<'a> {
     pub parameters: &'a mut crate::parameters::GuiParameterEditor,
     pub files: &'a mut crate::files::GuiDocumentFiles,
     pub theme_editor: &'a mut crate::theme_editor::GuiThemeEditor,
-    pub preferences: &'a mut crate::ui_scale::GuiScalePreferences,
+    pub preferences: &'a mut crate::application_options_ui::GuiScalePreferences,
     pub workspace: &'a mut crate::application::workspace_layout::WorkspaceLayout,
     pub quick_access: &'a mut crate::application::quick_access_toolbar::QuickAccessToolbar,
     pub command_search: &'a mut crate::declarative::CatalogCommandSearch,

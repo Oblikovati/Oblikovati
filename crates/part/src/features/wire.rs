@@ -12,6 +12,7 @@ use crate::{
         delete_body,
         linked_args::SizeLinks,
         own_sizes::OwnSizes,
+        sized_datum::edit_expression,
         source_files, spec_for,
         wire_ext::{decode_json, encode_json},
         wire_helpers::{require_non_empty_edit, wire_err},
@@ -312,6 +313,7 @@ fn edit_linked_scalars(
     for edit in req.scalars.take().into_iter().flatten() {
         match scalar_driver(doc, sizes, &current, edit.index) {
             Some(name) => sizes.set_scalar(doc, name, &edit.value)?,
+            None if edit_expression(doc, FeatureId(req.id), (edit.index, &edit.value))? => {}
             None => others.push(edit),
         }
     }

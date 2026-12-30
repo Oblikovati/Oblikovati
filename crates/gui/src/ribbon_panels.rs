@@ -61,7 +61,7 @@ pub(crate) struct RibbonPanelOwners<'a> {
     pub home_active: bool,
     pub icons: &'a crate::icons::GuiRibbonIcons,
     pub parameters: &'a mut crate::parameters::GuiParameterEditor,
-    pub preferences: &'a mut crate::ui_scale::GuiScalePreferences,
+    pub preferences: &'a mut crate::application_options_ui::GuiScalePreferences,
     pub editor: &'a mut crate::theme_editor::GuiThemeEditor,
     pub workspace: &'a mut crate::application::workspace_layout::WorkspaceLayout,
     pub quick_access: &'a mut crate::application::quick_access_toolbar::QuickAccessToolbar,

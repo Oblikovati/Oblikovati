@@ -107,6 +107,16 @@ impl WorkGeometryEvaluation {
     ) {
         self.datums.insert(id, WorkGeometryResult::Axis(axis));
     }
+    pub(crate) fn insert_evaluated_point(&mut self, id: FeatureId, point: [f64; 3]) {
+        self.datums.insert(id, WorkGeometryResult::Point(point));
+    }
+    pub(crate) fn insert_evaluated_ucs(
+        &mut self,
+        id: FeatureId,
+        frame: crate::feature::ucs::ResolvedUcs,
+    ) {
+        self.datums.insert(id, WorkGeometryResult::Ucs(frame));
+    }
     pub(crate) fn insert_sketch_face(
         &mut self,
         reference: &crate::feature::work_plane::WorkPlaneFaceReference,

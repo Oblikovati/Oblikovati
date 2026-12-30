@@ -8,6 +8,7 @@ use crate::steps::sketch::pick::{self, Target};
 use crate::steps::sketch::{measure_tool, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_bdd_core::steps::shell::live_controls;
 
 const FOUR_CIRCUMSCRIBED: polygon_tool::Shape = polygon_tool::Shape {
     sides: "4",
@@ -16,7 +17,8 @@ const FOUR_CIRCUMSCRIBED: polygon_tool::Shape = polygon_tool::Shape {
 
 #[when("the user select that Equation cell and press F2")]
 fn when_select_equation_press_f2(world: &mut BddWorld) {
-    ops::click_ui(world, "3 mm");
+    // The filter keeps only the row of d36, thus the table has one field for an equation.
+    live_controls::click(world, "text", "Equation");
     ops::tap_key(world, "F2");
 }
 

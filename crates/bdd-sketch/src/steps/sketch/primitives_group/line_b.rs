@@ -6,6 +6,7 @@ use super::{common, line_arc_history, line_draw, line_fixture, rect_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given, then, when};
+use oblikovati_bdd_core::steps::sketch::splines_ellipse_group::equation_tool;
 
 #[then("radius is 2.580 mm, diameter is 5.160 mm, length is 4.200 mm and sweep is 93.27 degrees")]
 fn then_arc_rows_commas(world: &mut BddWorld) {
@@ -174,7 +175,11 @@ fn last_segment_gone(world: &mut BddWorld) {
 
 #[then("the segment returns")]
 fn segment_back(world: &mut BddWorld) {
-    line_draw::added(world, 1);
+    match equation_tool::states(world).is_empty() {
+        true => line_draw::added(world, 1),
+        // The segment of the scenario is an equation curve.
+        false => equation_tool::is_at(world, 0),
+    }
 }
 
 #[when("the user redo")]

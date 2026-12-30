@@ -38,7 +38,7 @@ impl WorkPointReferenceExt for WorkPointReference {
         }
     }
 }
-pub(super) fn resolve_position(
+pub(crate) fn resolve_position(
     coordinates: [DatumLength; 3],
     parameters: &ParameterCollection<u64>,
 ) -> Result<[f64; 3], WorkGeometryError> {

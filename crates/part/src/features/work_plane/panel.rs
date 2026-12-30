@@ -2,7 +2,7 @@
 //! The panels of the work planes as `workPlanes.create` arguments.
 use crate::features::{
     panel_input::{PanelInput, PanelRequest},
-    wire_helpers::plane_ref,
+    wire_helpers::{plane_ref, wire_err},
 };
 use oblikovati_api::{
     types::{
@@ -52,31 +52,49 @@ pub(super) fn offset(input: &mut PanelInput<'_>) -> Request {
     Ok(request)
 }
 
+/// The one axis or edge of the panel.
+fn line(input: &mut PanelInput<'_>) -> Result<String, DomainError> {
+    let mut lines = input.axis_links("axis")?;
+    lines.extend(input.edge_links("edge")?);
+    match lines.len() {
+        1 => Ok(lines.remove(0)),
+        count => Err(wire_err(
+            format!("{count} lines"),
+            "one axis or one straight edge",
+        )),
+    }
+}
+
+/// The one work point or vertex of the panel.
+fn point(input: &mut PanelInput<'_>) -> Result<String, DomainError> {
+    input.single_pick("point")?;
+    Ok(input.point_links("point")?.remove(0))
+}
+
 pub(super) fn angle(input: &mut PanelInput<'_>) -> Request {
-    let refs = json!([input.single_pick("axis")?, base_plane(input)?]);
+    let refs = json!([line(input)?, base_plane(input)?]);
     let mut request = create(WORK_PLANE_LINE_PLANE_ANGLE.0.as_ref(), refs);
     request.body["angle"] = json!(directed(input, "angle", "Clockwise")?);
     Ok(request)
 }
 
 pub(super) fn parallel(input: &mut PanelInput<'_>) -> Request {
-    let refs = json!([base_plane(input)?, input.single_pick("point")?]);
+    let refs = json!([base_plane(input)?, point(input)?]);
     Ok(create(WORK_PLANE_PLANE_AND_POINT.0.as_ref(), refs))
 }
 
 pub(super) fn line_point(input: &mut PanelInput<'_>) -> Request {
-    let refs = json!([input.single_pick("axis")?, input.single_pick("point")?]);
+    let refs = json!([line(input)?, point(input)?]);
     Ok(create(WORK_PLANE_LINE_AND_POINT.0.as_ref(), refs))
 }
 
 pub(super) fn normal_axis(input: &mut PanelInput<'_>) -> Request {
-    let refs = json!([input.single_pick("axis")?, input.single_pick("point")?]);
+    let refs = json!([line(input)?, point(input)?]);
     Ok(create(WORK_PLANE_NORMAL_TO_CURVE.0.as_ref(), refs))
 }
 
 /// The order of the last two references sets the side of the normal.
-fn ordered(input: &mut PanelInput<'_>, id: &'static str) -> Result<Value, DomainError> {
-    let mut refs = input.picks(id)?;
+fn ordered(input: &mut PanelInput<'_>, mut refs: Vec<String>) -> Result<Value, DomainError> {
     if input.choice("normal")? == "Flip" && refs.len() > 1 {
         let last = refs.len() - 1;
         refs.swap(last - 1, last);
@@ -85,11 +103,13 @@ fn ordered(input: &mut PanelInput<'_>, id: &'static str) -> Result<Value, Domain
 }
 
 pub(super) fn three_points(input: &mut PanelInput<'_>) -> Request {
-    let refs = ordered(input, "points")?;
+    let points = input.point_links("points")?;
+    let refs = ordered(input, points)?;
     Ok(create(WORK_PLANE_THREE_POINTS.0.as_ref(), refs))
 }
 
 pub(super) fn two_axes(input: &mut PanelInput<'_>) -> Request {
-    let refs = ordered(input, "axes")?;
+    let axes = input.axis_links("axes")?;
+    let refs = ordered(input, axes)?;
     Ok(create(WORK_PLANE_TWO_LINES.0.as_ref(), refs))
 }

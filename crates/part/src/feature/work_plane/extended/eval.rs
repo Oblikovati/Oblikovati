@@ -38,6 +38,20 @@ pub trait WorkPlaneExtendedResolver: WorkPlaneResolver {
     fn edge_axis(&self, reference: &WorkPlaneTopologyRef) -> Result<WorkAxisLine, WorkPlaneError> {
         self.topology_edge(reference)
     }
+    /// The middle of a straight edge or of an arc.
+    fn edge_midpoint(&self, reference: &WorkPlaneTopologyRef) -> Result<[f64; 3], WorkPlaneError> {
+        Err(WorkPlaneError::BodyReference(format!(
+            "edge key {:?}: expected a current edge-midpoint resolver",
+            reference.key()
+        )))
+    }
+    /// The center of a sphere or a torus.
+    fn face_center(&self, surface: &WorkPlaneSurfaceReference) -> Result<[f64; 3], WorkPlaneError> {
+        Err(WorkPlaneError::BodyReference(format!(
+            "face key {:?}: expected a current face-center resolver",
+            surface.face.key()
+        )))
+    }
     /// The center axis of a revolved face.
     fn revolved_face_axis(
         &self,
@@ -128,6 +142,12 @@ impl<R: WorkPlaneResolver> WorkPlaneResolver for PlainPlaneResolver<'_, R> {
     fn point(&self, feature: FeatureId) -> Result<[f64; 3], WorkPlaneError> {
         self.0.point(feature)
     }
+    fn topology_origin(
+        &self,
+        reference: &crate::document_sketch::SketchFrameTopologyOrigin,
+    ) -> Result<[f64; 3], WorkPlaneError> {
+        self.0.topology_origin(reference)
+    }
 }
 
 impl<R: WorkPlaneResolver> WorkPlaneExtendedResolver for PlainPlaneResolver<'_, R> {}
@@ -155,6 +175,7 @@ impl WorkPlaneExtendedDefinition {
                 eval_parallel_through_point(base, point, r)
             }
             Self::NormalToAxisThroughPoint { axis, point } => eval_normal_to_axis(axis, point, r),
+            Self::LineAndPoint { line, point } => eval_line_and_point(line, point, r),
             Self::AngleToPlaneAroundEdge { base, edge, angle } => {
                 eval_angle_around_edge(base, edge, *angle, params, r)
             }
@@ -251,6 +272,18 @@ fn eval_normal_to_axis(
     let line = axis.resolve(resolver)?;
     let origin = point.resolve(resolver)?;
     SketchPlane::from_origin_normal(origin, line.direction(), SketchPlaneOptions::default())
+        .map_err(WorkPlaneError::Frame)
+}
+
+fn eval_line_and_point(
+    line: &super::WorkPlaneEdgeReference,
+    point: &super::WorkPlaneVertexReference,
+    resolver: &impl WorkPlaneExtendedResolver,
+) -> Result<SketchPlane, WorkPlaneError> {
+    let line = line.resolve(resolver)?;
+    let (origin, direction) = (line.origin(), line.direction());
+    let point = point.resolve(resolver)?;
+    SketchPlane::through_line_and_point(origin, direction, point, SketchPlaneOptions::default())
         .map_err(WorkPlaneError::Frame)
 }
 

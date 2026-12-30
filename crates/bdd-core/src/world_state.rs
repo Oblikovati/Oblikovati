@@ -74,6 +74,9 @@ pub struct PartBddState {
     /// The names of the presets that the scenario saved.
     pub presets: Vec<String>,
     pub last_feature_count: Option<usize>,
+    /// The work plane, axis, or point that the picks of the scenario must give: a place on it (cm)
+    /// and its direction.
+    pub expected_datum: Option<[[f64; 3]; 2]>,
     pub active_dialog: Option<String>,
     pub last_face_count: Option<i64>,
     pub verified_planar_faces: usize,

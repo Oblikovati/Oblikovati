@@ -2,8 +2,8 @@
 //! Black-box Cucumber steps for 2D Sketch Viewport Entity Interaction (part 7) (#4306).
 
 use super::ops;
+use super::viewport_checks as view;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
 use crate::steps::sketch::pick::{self, Side, Target};
 use crate::steps::sketch::trace;
 use crate::world::BddWorld;
@@ -11,7 +11,7 @@ use cucumber::{given, then, when};
 
 #[then("a nearby pick cue identifies 1 Point in Sketch1")]
 fn cue_identifies_point(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    pick::cue_is_shown(world, "Point");
 }
 
 #[given("the sketch is ready for input")]
@@ -22,6 +22,7 @@ fn sketch_ready_for_input(world: &mut BddWorld) {
 #[then("the line appears blue while the context menu is open")]
 fn line_blue_with_menu(world: &mut BddWorld) {
     expect::menu_open(world, true);
+    view::selected(world, Target::Line);
 }
 
 #[when("the user presses Escape and clicks empty sketch space")]
@@ -34,6 +35,7 @@ fn escape_and_click_empty(world: &mut BddWorld) {
 #[given("the user creates a separate Two Point Rectangle and exits the command")]
 fn create_separate_rect_exit(world: &mut BddWorld) {
     pick::seed_rectangle(world);
+    trace::note_start(world);
 }
 
 #[given("that rectangle is visible and no command is active")]
@@ -49,13 +51,13 @@ fn click_rect_top_edge(world: &mut BddWorld) {
 
 #[then("the picked edge is highlighted blue")]
 fn picked_edge_blue(world: &mut BddWorld) {
-    // Blue is the color of the selection.
     expect::selected(world, 1);
+    view::selected(world, Target::Edge(Side::Top));
 }
 
 #[then("a nearby pick cue identifies a constraint target")]
 fn cue_identifies_target(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    view::cue_names(world, "Constraint");
 }
 
 #[then("the marking menu includes Finish 2D Sketch and Construction")]
@@ -93,6 +95,7 @@ fn click_rect_right_edge(world: &mut BddWorld) {
 #[then("the right edge appears blue while the context menu is open")]
 fn right_edge_blue_with_menu(world: &mut BddWorld) {
     expect::menu_open(world, true);
+    view::selected(world, Target::Edge(Side::Right));
 }
 
 #[then("the top edge appears purple rather than selected blue")]
@@ -108,17 +111,18 @@ fn rect_geometry_unchanged(world: &mut BddWorld) {
 
 #[given("the user hides all constraint glyphs")]
 fn hide_all_glyphs(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    view::show_marks(world, false);
 }
 
 #[given("the user shows all constraint glyphs")]
 fn show_all_glyphs(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    view::show_marks(world, true);
 }
 
 #[given("all constraint glyphs are hidden and no edge is selected")]
 fn glyphs_hidden_none_selected(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    view::show_marks(world, false);
+    expect::selected(world, 0);
 }
 
 #[when("the user clicks the rectangle's upper-left corner and opens the nearby pick chooser")]
@@ -129,7 +133,7 @@ fn click_ul_corner_open_chooser(world: &mut BddWorld) {
 
 #[then(r#"the chooser lists "1. Point (Sketch1)", "2. Constraint", "3. Curve (Sketch1)", and "4. Curve (Sketch1)""#)]
 fn chooser_lists_corner_four_items(world: &mut BddWorld) {
-    pick::chooser_lists(world, &["Point", "Constraint", "Curve", "Curve"]);
+    view::list_at_junction(world, 2);
 }
 
 #[then("the chooser closes and the rectangle remains visible")]

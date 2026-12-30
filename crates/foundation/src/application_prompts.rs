@@ -17,11 +17,13 @@ pub enum ApplicationPrompt {
     SuppressComponent,
     /// The center of gravity is of an earlier state of the model.
     UpdateCenterOfGravity,
+    /// A new drawing shows a component whose changed parameters wait for an update.
+    OutdatedComponent,
 }
 
 impl ApplicationPrompt {
     /// All guarded application prompts in canonical order.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::SaveChanges,
         Self::ExitEnvironment,
         Self::ExistingSectionView,
@@ -30,6 +32,7 @@ impl ApplicationPrompt {
         Self::RemoveSketchConstraintsOnMove,
         Self::SuppressComponent,
         Self::UpdateCenterOfGravity,
+        Self::OutdatedComponent,
     ];
 }
 
@@ -115,6 +118,7 @@ pub struct PromptPreferences {
     pub remove_sketch_constraints_on_move: PromptFrequency,
     pub suppress_component: PromptFrequency,
     pub update_center_of_gravity: PromptFrequency,
+    pub outdated_component: PromptFrequency,
 }
 
 impl PromptPreferences {
@@ -141,6 +145,7 @@ impl PromptPreferences {
             }
             ApplicationPrompt::SuppressComponent => self.suppress_component,
             ApplicationPrompt::UpdateCenterOfGravity => self.update_center_of_gravity,
+            ApplicationPrompt::OutdatedComponent => self.outdated_component,
         }
     }
 
@@ -170,6 +175,7 @@ impl PromptPreferences {
             }
             ApplicationPrompt::SuppressComponent => self.suppress_component = frequency,
             ApplicationPrompt::UpdateCenterOfGravity => self.update_center_of_gravity = frequency,
+            ApplicationPrompt::OutdatedComponent => self.outdated_component = frequency,
         }
         self
     }
@@ -217,6 +223,7 @@ impl PromptPreferences {
             ),
             suppress_component: strip_session_only(self.suppress_component),
             update_center_of_gravity: strip_session_only(self.update_center_of_gravity),
+            outdated_component: strip_session_only(self.outdated_component),
         }
     }
 }

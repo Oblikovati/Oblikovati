@@ -119,6 +119,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn try_route_sketch_click(&mut self, position: [i32; 2], extend: bool) -> bool {
+        // The text of a dimension is also a mark that a click selects.
+        if self.give_dimension_to_equation(position) {
+            return true;
+        }
         if let Some(taken) = self.press_sketch_mark(position, extend) {
             self.note_cursor(position);
             return taken;
@@ -244,6 +248,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.switch_transform_option(field_id, value) || self.use_region_field(field_id, value) {
             return true;
         }
+        self.keep_equation_focus(field_id);
         if !matches!(value, PanelValue::Toggle(true)) {
             return false;
         }

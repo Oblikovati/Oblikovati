@@ -126,7 +126,7 @@ fn value_kind_error<Id>(
     }
 }
 
-fn quote_text(text: &str) -> String {
+pub(super) fn quote_text(text: &str) -> String {
     // #3575: JSON literals preserve Unicode and controls without interpreting formula tokens.
     serde_json::to_string(text).expect("serializing a string cannot fail")
 }

@@ -60,6 +60,8 @@ pub enum GuiBrowserChoice {
     EditBlock(oblikovati_foundation::SketchLocalEntityId),
     /// Change a circular or rectangular pattern of the open sketch.
     EditSketchPattern(oblikovati_foundation::SketchLocalEntityId),
+    /// Change the equations of an equation curve of the open sketch.
+    EditEquationCurve(oblikovati_foundation::SketchLocalEntityId),
     /// Edit or suppress a feature of the open assembly.
     AssemblyFeature {
         id: u64,
@@ -211,6 +213,16 @@ pub enum GuiBrowserChoice {
     DatumVisible {
         feature: oblikovati_foundation::DatumFeatureId,
         visible: bool,
+    },
+    /// Let a work plane follow the size of the model, or keep its own size (#4432).
+    PlaneAutoResize {
+        feature: oblikovati_foundation::DatumFeatureId,
+        automatic: bool,
+    },
+    /// Choose a plane, an axis, or the center point of a coordinate system of the part (#4432).
+    UcsItem {
+        feature: oblikovati_foundation::DatumFeatureId,
+        item: oblikovati_command_core::OriginItem,
     },
     /// Track the hovered Work Plane / Work Axis / Work Point row for viewport highlighting (#4194).
     HoverDatumFeature(Option<oblikovati_foundation::DatumFeatureId>),

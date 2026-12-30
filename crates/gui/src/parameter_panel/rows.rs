@@ -317,6 +317,7 @@ fn draw_parameter_row_menu(
     };
     draw_parameter_row_menu_items(ui, document, row.parameter, editable, actions);
     draw_parameter_value_menu(ui, document, row, editable, actions);
+    super::value_type_menu::draw(ui, document, row, actions);
     draw_parameter_tolerance_menu(ui, document, row, editable, actions);
     draw_parameter_group_menu(ui, document, row, actions);
 }

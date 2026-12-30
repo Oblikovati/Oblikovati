@@ -179,3 +179,43 @@ fn find_gives_the_keys_to_the_field_each_time() {
         }
     }
 }
+
+/// A work plane had no row to let it follow the size of the model (#4432).
+#[test]
+fn a_work_plane_has_a_row_for_auto_resize() {
+    let id = oblikovati_foundation::DatumFeatureId(7);
+    let plane = crate::GuiBrowserFeature {
+        id,
+        name: "Work Plane1".into(),
+        suppressed: false,
+        extended: None,
+        kind: "Work Plane",
+        perf_summary: None,
+    };
+    let mut browser = Browser::new();
+    browser.request.commands.browser = Some(crate::GuiModelBrowser {
+        features: vec![plane],
+        plane_auto_resize: [(id, false)].into(),
+        ..Default::default()
+    });
+    browser.send(Vec::new());
+    let output = browser.engine.frame(&browser.request).expect("frame");
+    let row = output.accessible_widgets.iter();
+    let row = row
+        .clone()
+        .find(|it| it.label == "Work Plane1")
+        .expect("the row");
+    let [left, top, right, bottom] = row.bounds;
+    let place = [(left + right) / 2., (top + bottom) / 2.];
+    browser.send(vec![GuiInputEvent::PointerMoved(place)]);
+    let button = GuiPointerButton::Right;
+    for pressed in [true, false] {
+        browser.send(vec![GuiInputEvent::PointerButton { button, pressed }]);
+    }
+    let output = browser.engine.frame(&browser.request).expect("frame");
+    let mut widgets = output.accessible_widgets.iter();
+    let item = widgets
+        .find(|it| it.label == "Auto-Resize")
+        .expect("the menu row");
+    assert_ne!(item.checked, Some(true), "{item:?}");
+}
