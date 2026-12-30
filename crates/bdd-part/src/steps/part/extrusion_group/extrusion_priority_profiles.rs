@@ -9,8 +9,8 @@ use crate::{
     mm_point,
     steps::part::{
         drawn_part::{
-            arc, base_sketch, draw, extrude, ground, level_sketch, line, profiles, rectangle,
-            sketch_info,
+            arc, base_sketch, constrain, draw, extrude, ground, keep_apart, level_sketch, line,
+            profiles, rectangle, remove_constraints, sketch_info,
         },
         panel,
         patterns_work_group::ops::body_volume_cm3,
@@ -69,41 +69,87 @@ fn given_sketch_tangent_arc_loop(world: &mut BddWorld) {
     extrude(world, block, json!({ "distance": "10 mm" }));
     keep_volume(world);
     let sketch = base_sketch(world);
-    for point in draw_outline(world, sketch) {
-        ground(world, sketch, point);
-    }
+    draw_outline(world, sketch).hold(world, sketch);
     world.sketch.active_sketch_index = Some(sketch);
 }
 
-/// Draw the eight curves counterclockwise; the result has the numbers of their points.
-fn draw_outline(world: &BddWorld, sketch: i64) -> Vec<u64> {
+/// The numbers of the points of the rounded outline.
+#[derive(Default)]
+struct DrawnOutline {
+    /// The start and the end of each curve, counterclockwise.
+    curves: Vec<[u64; 2]>,
+    centers: Vec<u64>,
+    /// The ends of each arc, and the length between them (mm).
+    chords: Vec<([u64; 2], f64)>,
+}
+
+impl DrawnOutline {
+    fn add_line(&mut self, world: &BddWorld, sketch: i64, ends: [[f64; 2]; 2]) {
+        self.curves.push(numbers(line(world, sketch, ends)));
+    }
+
+    fn add_arc(&mut self, world: &BddWorld, sketch: i64, center: [f64; 2], ends: [[f64; 2]; 2]) {
+        let [center, start, end] = numbers(arc(world, sketch, center, ends));
+        let [from, to] = ends;
+        let length = (to[0] - from[0]).hypot(to[1] - from[1]);
+        self.curves.push([start, end]);
+        self.centers.push(center);
+        self.chords.push(([start, end], length));
+    }
+
+    /// Each curve starts where the curve before it ends.
+    fn join_ends(&self, world: &BddWorld, sketch: i64) {
+        let next = self.curves.iter().cycle().skip(1);
+        for ([_, end], [start, _]) in self.curves.iter().zip(next) {
+            if end != start {
+                constrain(world, sketch, "coincident", &[*end, *start]);
+            }
+        }
+    }
+
+    /// Fix each degree of freedom one time. An arc already keeps its two ends at the same distance
+    /// from its center, thus a hold of all its points constrains the sketch too much.
+    fn hold(mut self, world: &BddWorld, sketch: i64) {
+        // The line touches the top of an arc, thus the arc alone keeps the line level.
+        remove_constraints(world, sketch, "horizontal");
+        self.join_ends(world, sketch);
+        self.centers.sort_unstable();
+        self.centers.dedup();
+        // The first curve of each half is a large arc.
+        let ends = self.curves.chunks(4).map(|half| half[0][1]);
+        for point in self.centers.into_iter().chain(ends) {
+            ground(world, sketch, point);
+        }
+        for (ends, length) in self.chords {
+            keep_apart(world, sketch, ends, length);
+        }
+    }
+}
+
+fn numbers<const N: usize>(points: Vec<u64>) -> [u64; N] {
+    let numbers = points.try_into();
+    numbers.unwrap_or_else(|all| panic!("points of a curve: expected {N}, got {all:?}"))
+}
+
+/// Draw the eight curves counterclockwise.
+fn draw_outline(world: &BddWorld, sketch: i64) -> DrawnOutline {
     let turned = |[x, y]: [f64; 2]| [-x, -y];
     let [center, on_round, on_line] = corner_arc();
     let left = |[x, y]: [f64; 2]| [-x, y];
-    let mut points = Vec::new();
+    let below = [on_round[0], -on_round[1]];
+    let mut outline = DrawnOutline::default();
     // The left half is the right half after a turn of 180 degrees.
-    for half in [|at: [f64; 2]| at, turned] {
-        let place = |at: [f64; 2]| half(at);
-        let below = [on_round[0], -on_round[1]];
-        points.extend(arc(
-            world,
-            sketch,
-            [0.0; 2],
-            [place(below), place(on_round)],
-        ));
-        points.extend(arc(
-            world,
-            sketch,
-            place(center),
-            [place(on_round), place(on_line)],
-        ));
-        points.extend(line(world, sketch, [place(on_line), place(left(on_line))]));
-        let corner = [place(left(on_line)), place(left(on_round))];
-        points.extend(arc(world, sketch, place(left(center)), corner));
+    for place in [|at: [f64; 2]| at, turned] {
+        let mut add = |center, ends: [[f64; 2]; 2]| {
+            outline.add_arc(world, sketch, place(center), ends.map(place));
+        };
+        add([0.0; 2], [below, on_round]);
+        add(center, [on_round, on_line]);
+        outline.add_line(world, sketch, [on_line, left(on_line)].map(place));
+        let corner = [left(on_line), left(on_round)].map(place);
+        outline.add_arc(world, sketch, place(left(center)), corner);
     }
-    points.sort_unstable();
-    points.dedup();
-    points
+    outline
 }
 
 #[given("the sketch reports Fully Constrained")]

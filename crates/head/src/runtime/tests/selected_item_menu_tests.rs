@@ -49,7 +49,8 @@ fn a_selected_edge_has_a_cue_and_the_view_commands() {
     let mut rt = runtime_over_box();
     select_front_edge(&mut rt);
     let cue = rt.build_frame_commands().sketch_pick_cue.expect("a cue");
-    assert_eq!(cue.candidates, ["1. Edge"]);
+    // The filter is off for sketch items, thus the list does not offer the line at this place.
+    assert_eq!(cue.candidates, ["1. Edge", "2. Face", "3. Extrusion1"]);
     let empty = pixel_at(&rt, [2.5, 1.5]);
     rt.filtered_item_at(empty).unwrap();
     let kept = rt.build_frame_commands().sketch_pick_cue.expect("a cue");

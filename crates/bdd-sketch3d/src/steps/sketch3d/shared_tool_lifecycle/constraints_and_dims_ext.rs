@@ -22,6 +22,9 @@ use oblikovati_api::types::{
     GEO3_D_PARALLEL_TO_X_AXIS, GEO3_D_PARALLEL_TO_Z_AXIS, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE,
 };
 
+/// The captured relation of the first segment.
+const AXIS_RELATION: &str = "Parallel to X Axis";
+
 #[given("the user creates and edits a 3D sketch")]
 fn given_create_empty_3d(world: &mut BddWorld) {
     start_3d_sketch(world, "3D Sketch1");
@@ -303,6 +306,8 @@ fn then_context_hide_and_hide_all(world: &mut BddWorld) {
 #[when("the user right-clicks the first segment's constraint glyph and chooses Hide")]
 #[when("the user hides the first segment's constraint using its context menu")]
 fn when_rclick_glyph1_and_hide(world: &mut BddWorld) {
-    aim::right_click(world, Aim::Mark(0));
+    let mark = aim::mark_named(world, AXIS_RELATION);
+    aim::right_click(world, mark);
     world.click_widget("Hide").expect("choose Hide");
+    marks::is_shown(world, AXIS_RELATION, false);
 }

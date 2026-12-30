@@ -11,9 +11,9 @@ use super::{
 };
 use crate::{mm_point, world::BddWorld};
 use oblikovati_api::wire::{
-    AddConstraintArgs, AddSketchEntityArgs, BodyFaceGeometryArgs, CreateSketchArgs,
-    CreateWorkPlaneArgs, ProfileInfo, SetWorkFeatureVisibleArgs, SketchArgs, SketchEntityInfo,
-    SketchInfo,
+    AddConstraintArgs, AddDimensionArgs, AddSketchEntityArgs, BodyFaceGeometryArgs,
+    CreateSketchArgs, CreateWorkPlaneArgs, DeleteConstraintArgs, ProfileInfo,
+    SetWorkFeatureVisibleArgs, SketchArgs, SketchEntityInfo, SketchInfo,
 };
 use serde_json::{Value, json};
 
@@ -137,15 +137,51 @@ pub(super) fn draw(world: &BddWorld, sketch: i64, mut shape: AddSketchEntityArgs
 
 /// Hold a sketch point at its place.
 pub(super) fn ground(world: &BddWorld, sketch: i64, point: u64) {
+    constrain(world, sketch, "ground", &[point]);
+}
+
+/// Add a geometric constraint between points or curves.
+pub(super) fn constrain(world: &BddWorld, sketch: i64, kind: &str, items: &[u64]) {
     let args = AddConstraintArgs {
         sketch_index: sketch,
-        kind: "ground".into(),
-        entities: Some(vec![point]),
+        kind: kind.into(),
+        entities: Some(items.to_vec()),
         ..Default::default()
     };
     let client = world.client().expect("wire client");
     let added = client.constrain().add(&args);
     added.unwrap_or_else(|cause| panic!("sketch.addConstraint({args:?}): {cause}"));
+}
+
+/// Remove the constraints of this kind that the application added by itself.
+pub(super) fn remove_constraints(world: &BddWorld, sketch: i64, kind: &str) {
+    let client = world.client().expect("wire client");
+    let sketch_index = sketch;
+    let all = client.sketch().constraints(&SketchArgs { sketch_index });
+    let all = all.expect("sketch.constraints").constraints;
+    // From the last one, because a removal changes the numbers after it.
+    for found in all.iter().flatten().rev().filter(|it| it.kind == kind) {
+        let constraint_index = found.index;
+        let removed = client.constrain().delete(&DeleteConstraintArgs {
+            sketch_index,
+            constraint_index,
+        });
+        removed.expect("sketch.deleteConstraint");
+    }
+}
+
+/// Keep two sketch points this far from each other (mm).
+pub(super) fn keep_apart(world: &BddWorld, sketch: i64, points: [u64; 2], length: f64) {
+    let args = AddDimensionArgs {
+        sketch_index: sketch,
+        kind: "distance".into(),
+        entities: Some(points.to_vec()),
+        expression: format!("{length:.12} mm"),
+        ..Default::default()
+    };
+    let client = world.client().expect("wire client");
+    let added = client.dimension().add(&args);
+    added.unwrap_or_else(|cause| panic!("sketch.addDimension({args:?}): {cause}"));
 }
 
 /// The closed regions of a sketch.

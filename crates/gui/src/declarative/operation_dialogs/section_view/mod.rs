@@ -17,6 +17,8 @@ const MENU_POPUP: &str = "##section-view-menu";
 pub(crate) const EXISTING_PROMPT_TITLE: &str = "Section View";
 pub(crate) const TOOLBAR_WINDOW: &str = "Section View Toolbar##section-view-toolbar";
 const RING_COLOR: [f32; 4] = [0.22, 0.72, 1.0, 0.92];
+const PLANE_BORDER: [f32; 4] = [0.95, 0.72, 0.2, 1.0];
+const PLANE_FILL: [f32; 4] = [0.95, 0.72, 0.2, 0.18];
 
 #[derive(Debug, Default)]
 pub(crate) struct SectionViewUi {
@@ -56,16 +58,11 @@ impl SectionViewUi {
         actions: &mut Vec<GuiShellAction>,
     ) {
         draw_existing_prompt(ui, commands, &mut self.prompt_open, actions);
-        let session = commands.section_view.session.as_ref().filter(|s| {
-            matches!(
-                s.stage,
-                GuiSectionStage::EditPlane1 | GuiSectionStage::EditTwoPlanes
-            )
-        });
-        let Some(session) = session else {
+        let Some(session) = edited_section(commands) else {
             self.synced_key = None;
             return;
         };
+        draw_section_plane(ui, session);
         draw_rotate_manipulator(ui, session);
         self.draw_toolbar(ui, session, actions);
     }
@@ -326,25 +323,41 @@ fn draw_rotate_manipulator(ui: &Ui, session: &GuiSectionViewSession) {
     if session.manipulation != GuiSectionManipulationMode::Rotate || session.rotate_ring.len() < 3 {
         return;
     }
-    let [sx, sy] = framebuffer_scale(ui);
-    let pts: Vec<_> = session
-        .rotate_ring
-        .iter()
-        .map(|&[x, y]| [x as f32 / sx, y as f32 / sy])
-        .collect();
-    draw_closed_ring(&ui.get_background_draw_list(), &pts);
+    let pts = window_points(ui, &session.rotate_ring);
+    draw_closed_ring(&ui.get_background_draw_list(), &pts, RING_COLOR);
 }
 
-fn draw_closed_ring(list: &imgui::DrawListMut<'_>, pts: &[[f32; 2]]) {
+fn edited_section(commands: &GuiCommandState) -> Option<&GuiSectionViewSession> {
+    commands.section_view.session.as_ref().filter(|session| {
+        matches!(
+            session.stage,
+            GuiSectionStage::EditPlane1 | GuiSectionStage::EditTwoPlanes
+        )
+    })
+}
+
+/// The plane is translucent, thus the user sees the cut behind it.
+fn draw_section_plane(ui: &Ui, session: &GuiSectionViewSession) {
+    let pts = window_points(ui, &session.plane_outline);
+    let list = ui.get_background_draw_list();
+    draw_closed_ring(&list, &pts, PLANE_BORDER);
+    list.add_polyline(pts, PLANE_FILL).filled(true).build();
+}
+
+fn window_points(ui: &Ui, pixels: &[[i32; 2]]) -> Vec<[f32; 2]> {
+    let [sx, sy] = framebuffer_scale(ui);
+    let point = |&[x, y]: &[i32; 2]| [x as f32 / sx, y as f32 / sy];
+    pixels.iter().map(point).collect()
+}
+
+fn draw_closed_ring(list: &imgui::DrawListMut<'_>, pts: &[[f32; 2]], color: [f32; 4]) {
     for pair in pts.windows(2) {
-        list.add_line(pair[0], pair[1], RING_COLOR)
+        list.add_line(pair[0], pair[1], color)
             .thickness(2.0)
             .build();
     }
     if let (Some(&first), Some(&last)) = (pts.first(), pts.last()) {
-        list.add_line(last, first, RING_COLOR)
-            .thickness(2.0)
-            .build();
+        list.add_line(last, first, color).thickness(2.0).build();
     }
 }
 

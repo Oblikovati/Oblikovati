@@ -8,9 +8,12 @@ use crate::kernel::{
         EdgeCurve, along_vector_on_face, closest_on_face, edge_path, face_section, plane_section,
         uv_on_face, wrapped_on_face,
     },
+    edge_projection::project_edge,
+    face_outline::border_edges,
 };
+use crate::{sketch::SketchPlane, tolerances::OUTLINE_CHORD_CM};
 use martensite_tkbrep::topods::Shape;
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{DomainError, PlanarCurve};
 
 type Vec3 = [f64; 3];
 type Path = Vec<Vec3>;
@@ -117,6 +120,25 @@ impl EvaluatedPart {
     pub fn face_face_section(&self, first: &[u8], second: &[u8]) -> Result<Vec<Path>, DomainError> {
         let (first, second) = (self.face_of(first)?, self.face_of(second)?);
         face_section(&first, &second).map_err(|cause| eval_err("section of two faces", cause))
+    }
+
+    /// The edges around the face `key` in the coordinates of `plane`, the holes included.
+    ///
+    /// # Example
+    /// ```ignore
+    /// let curves = part.face_border_curves(&key, part.sketch_plane(&doc, sketch)?)?;
+    /// ```
+    pub(crate) fn face_border_curves(
+        &self,
+        key: &[u8],
+        plane: SketchPlane,
+    ) -> Result<Vec<PlanarCurve>, DomainError> {
+        let refuse = |cause: String| eval_err("boundary of a face", cause);
+        let map = |point| plane.to_sketch(point).map_err(|cause| cause.to_string());
+        let edges = border_edges(&self.face_of(key)?).map_err(refuse)?;
+        let edges = edges.iter();
+        let curves = edges.map(|edge| project_edge(edge, &map, OUTLINE_CHORD_CM));
+        curves.collect::<Result<_, _>>().map_err(refuse)
     }
 
     fn face_of(&self, key: &[u8]) -> Result<Shape, DomainError> {

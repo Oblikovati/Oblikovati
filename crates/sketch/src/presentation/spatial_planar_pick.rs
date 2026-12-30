@@ -2,15 +2,16 @@
 //! Which points and curves of the visible 2D sketches are at the cursor (#4430).
 
 use crate::{
-    document_sketch::{
-        DocumentSketchId, DocumentSketches, PlacedSketch, SketchPlacement, SketchPlaneResolver,
-    },
+    document_sketch::{DocumentSketchId, DocumentSketches, PlacedSketch, SketchPlacement},
     kernel::planar_curve::{PlanarPickOptionsV1, sketch::SketchPickQuery},
     sketch::{Sketch2D, SketchPlane},
 };
 
 /// tol:angular - the view line must not be parallel to the plane of a sketch.
 const MIN_SIGHT_COSINE: f64 = 1.0e-9;
+
+/// Finds the plane of a sketch on a face or on a work plane, which only the model knows.
+type PlaneOf<'a> = &'a dyn Fn(&PlacedSketch) -> Option<SketchPlane>;
 
 impl DocumentSketches {
     /// All curves of the visible 2D sketches that a click on the view line `line` can select, each
@@ -23,12 +24,12 @@ impl DocumentSketches {
     /// use oblikovati_sketch::DocumentSketches;
     /// let sketches = DocumentSketches::default();
     /// let line = [[0.0, 0.0, 9.0], [0.0, 0.0, -1.0]];
-    /// assert!(sketches.visible_planar_curves_at(line, None, |_| Some(0.0)).is_empty());
+    /// assert!(sketches.visible_planar_curves_at(line, &|_| None, |_| Some(0.0)).is_empty());
     /// ```
     pub fn visible_planar_curves_at(
         &self,
         line: [[f64; 3]; 2],
-        planes: Option<&dyn SketchPlaneResolver>,
+        planes: PlaneOf<'_>,
         near: impl Fn([f64; 3]) -> Option<f64>,
     ) -> Vec<(DocumentSketchId, String, u64, f64)> {
         let mut found = Vec::new();
@@ -47,11 +48,11 @@ impl DocumentSketches {
     /// ```
     /// use oblikovati_sketch::DocumentSketches;
     /// let sketches = DocumentSketches::default();
-    /// assert!(sketches.visible_planar_points_at(None, |_| Some(0.0)).is_empty());
+    /// assert!(sketches.visible_planar_points_at(&|_| None, |_| Some(0.0)).is_empty());
     /// ```
     pub fn visible_planar_points_at(
         &self,
-        planes: Option<&dyn SketchPlaneResolver>,
+        planes: PlaneOf<'_>,
         near: impl Fn([f64; 3]) -> Option<f64>,
     ) -> Vec<(DocumentSketchId, String, u64, [f64; 3])> {
         let places = self.planar_places(planes);
@@ -64,21 +65,18 @@ impl DocumentSketches {
 
     fn planar_places<'a>(
         &'a self,
-        planes: Option<&'a dyn SketchPlaneResolver>,
+        planes: PlaneOf<'a>,
     ) -> impl Iterator<Item = (&'a PlacedSketch, SketchPlane)> {
         let shown = self.sketches().iter().filter(|placed| placed.visible());
         shown.filter_map(move |placed| Some((placed, plane_of(placed, planes)?)))
     }
 }
 
-fn plane_of(
-    placed: &PlacedSketch,
-    planes: Option<&dyn SketchPlaneResolver>,
-) -> Option<SketchPlane> {
+fn plane_of(placed: &PlacedSketch, planes: PlaneOf<'_>) -> Option<SketchPlane> {
     match placed.placement() {
         SketchPlacement::Fixed(plane) => Some(plane),
         SketchPlacement::OriginPlane(origin) => Some(SketchPlane::from_origin(origin)),
-        SketchPlacement::WorkPlane(_) | SketchPlacement::Face(_) => placed.plane(planes).ok(),
+        SketchPlacement::WorkPlane(_) | SketchPlacement::Face(_) => planes(placed),
         SketchPlacement::WrappedCylinder(_) => None,
     }
 }

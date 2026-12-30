@@ -110,7 +110,7 @@ fn then_auxiliary_extent_sets_inward_cut(world: &mut BddWorld) {
 
 #[then("the displayed distance is parenthesized")]
 fn then_retained_distance_is_parenthesized(world: &mut BddWorld) {
-    expect::text_shown(world, &["("]);
+    expect::text_shown(world, &["Distance (10 mm)"]);
 }
 
 #[then("the opening is retained")]

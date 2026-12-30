@@ -7,7 +7,6 @@ use crate::{
     steps::shell::live_shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
     world::BddWorld,
 };
-use cucumber::gherkin::Step;
 use oblikovati_api::wire::OpenDocumentArgs;
 pub(crate) use oblikovati_bdd_core::steps::shell::shared::{
     click_control, create_document, ensure_app_running, ensure_live_part, ensure_open_document,
@@ -206,24 +205,6 @@ pub(crate) fn assert_status_contains_any(world: &BddWorld, terms: &[&str], conte
             ))
         }
     });
-}
-
-pub(crate) fn assert_table_in_a11y(world: &BddWorld, step: &Step) {
-    let nodes = world.query_widgets().expect("query AT-SPI widgets");
-    let text = collect_accessible_text(&nodes).to_ascii_lowercase();
-    assert!(!nodes.is_empty(), "expected live accessible UI tree");
-    let Some(table) = &step.table else {
-        return;
-    };
-    for row in table.rows.iter().skip(1) {
-        let Some(first) = row.first().map(|s| s.trim()).filter(|s| !s.is_empty()) else {
-            continue;
-        };
-        assert!(
-            text.contains(&first.to_ascii_lowercase()),
-            "expected table item {first:?} in accessible UI"
-        );
-    }
 }
 
 pub(crate) fn capture_viewport_frame(world: &mut BddWorld, tag: &str) {

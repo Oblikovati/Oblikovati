@@ -68,7 +68,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         scale: &PixelScale,
         pixel: &impl Fn(&[f64; 3]) -> Option<[i32; 2]>,
     ) {
-        let center = cog_center(self.frame.scene_bounds);
+        let Some(center) = self.shown_center_of_gravity() else {
+            return;
+        };
         let arm = (scale.at(center) * 36.0).max(1.0);
         for (tip, color, label) in cog_axis_specs(center, arm) {
             if let (Some(p0), Some(p1)) = (pixel(&center), pixel(&tip)) {
@@ -172,16 +174,6 @@ fn drag_context_from_ray(
         ctrl: modifiers.control,
         ..DragContext::default()
     }
-}
-
-fn cog_center(bounds: Option<[[f64; 3]; 2]>) -> [f64; 3] {
-    bounds.map_or([0.0, 0.0, 0.0], |[lo, hi]| {
-        [
-            0.5 * (lo[0] + hi[0]),
-            0.5 * (lo[1] + hi[1]),
-            0.5 * (lo[2] + hi[2]),
-        ]
-    })
 }
 
 fn cog_axis_specs(c: [f64; 3], arm: f64) -> [([f64; 3], [f32; 4], &'static str); 3] {

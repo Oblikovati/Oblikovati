@@ -45,6 +45,7 @@ pub(in crate::runtime) mod spatial_relations;
 mod spatial_sketches;
 mod themes;
 mod view_commands;
+pub(super) use view_commands::CenterOfGravity;
 
 use super::DesktopRuntime;
 use oblikovati_api::wire::{

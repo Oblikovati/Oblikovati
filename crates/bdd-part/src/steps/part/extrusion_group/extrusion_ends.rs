@@ -283,6 +283,7 @@ fn then_four_values_restored(world: &mut BddWorld) {
 
 #[when("Distance B is changed to 6 mm")]
 fn when_change_second_distance(world: &mut BddWorld) {
+    keep_preview(world);
     panel::enter(world, "Distance B", "6 mm");
 }
 
