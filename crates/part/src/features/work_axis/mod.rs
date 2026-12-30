@@ -9,6 +9,7 @@ use crate::document::PartDocument;
 use crate::{
     feature::part::PartFeatureDefinition,
     features::{
+        datum_refs::ref_texts,
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map, sel_val,
@@ -146,7 +147,7 @@ pub(crate) const THROUGH_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
         primary_word: "AXIS2P",
         aliases: &["WA2P"],
         syntax: "AXIS2P (p1) (p2) [Forward|Flip]",
-        prompt: "Select two distinct work points",
+        prompt: "Select two different work points or vertices",
         options: &["Forward", "Flip"],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
@@ -195,10 +196,12 @@ fn hydrate_line(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPane
 }
 
 fn hydrate_through_points(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
-    let PartFeatureDefinition::AxisThroughPoints(d) = def else {
-        return InitialPanelValues::new();
+    let pts = match def {
+        PartFeatureDefinition::AxisThroughPoints(d) => {
+            vec![format_point_ref(d.first), format_point_ref(d.second)]
+        }
+        _ => ref_texts(linked::described(def).1),
     };
-    let pts = vec![format_point_ref(d.first), format_point_ref(d.second)];
     panel_map([
         ("points", sel_val(pts)),
         ("direction", PanelValue::Choice("Forward".into())),

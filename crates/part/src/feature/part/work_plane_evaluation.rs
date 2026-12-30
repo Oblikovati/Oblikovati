@@ -2,11 +2,13 @@
 //! Evaluate topology-aware extended Work Plane features during ordered Part replay (#3918).
 
 use super::{
-    PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodyLineageIndex,
-    body_resolution::resolve_body_face,
+    PartFeatureEvaluation, PartFeatureFailure,
+    body_lineage::BodyLineageIndex,
+    body_resolution::{resolve_body_face, resolve_body_frame_origin},
 };
 use crate::kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
 use crate::{
+    document_sketch::SketchFrameTopologyOrigin,
     feature::{
         FeatureId,
         work_axis::{WorkAxisConstruction, WorkAxisLine},
@@ -15,6 +17,7 @@ use crate::{
             WorkPlaneExtendedDefinition, WorkPlaneExtendedResolver, WorkPlaneFaceReference,
             WorkPlaneResolver, WorkPlaneSurfaceReference, WorkPlaneTopologyRef,
         },
+        work_point::WorkPointDefinition,
     },
     history::DocumentSnapshot,
     sketch::SketchPlane,
@@ -55,6 +58,20 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         Ok(())
     }
 
+    pub(super) fn evaluate_work_point(
+        &mut self,
+        snapshot: &DocumentSnapshot,
+        backend: &PartKernelEvaluator<'_>,
+        id: FeatureId,
+        definition: &WorkPointDefinition,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        let resolver = self.work_geometry_resolver(snapshot, backend);
+        let point = definition.evaluate(&snapshot.parameters, &resolver);
+        let point = point.map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))?;
+        self.datums.insert_evaluated_point(id, point);
+        Ok(())
+    }
+
     fn work_geometry_resolver<'a>(
         &'a self,
         snapshot: &'a DocumentSnapshot,
@@ -91,6 +108,12 @@ impl WorkPlaneResolver for PartWorkPlaneResolver<'_> {
     fn point(&self, feature: FeatureId) -> Result<[f64; 3], WorkGeometryError> {
         self.datums.point(feature)
     }
+    fn topology_origin(
+        &self,
+        reference: &SketchFrameTopologyOrigin,
+    ) -> Result<[f64; 3], WorkGeometryError> {
+        resolve_body_frame_origin(self.bodies, self.lineage, self.backend, reference)
+    }
 }
 
 impl WorkPlaneExtendedResolver for PartWorkPlaneResolver<'_> {
@@ -115,6 +138,21 @@ impl WorkPlaneExtendedResolver for PartWorkPlaneResolver<'_> {
     fn edge_axis(&self, edge: &WorkPlaneTopologyRef) -> Result<WorkAxisLine, WorkGeometryError> {
         resolve_body_entity(self, edge.source(), edge.key(), |body| {
             self.backend.resolve_edge_axis(body, edge.key())
+        })
+    }
+
+    fn edge_midpoint(&self, edge: &WorkPlaneTopologyRef) -> Result<[f64; 3], WorkGeometryError> {
+        resolve_body_entity(self, edge.source(), edge.key(), |body| {
+            self.backend.resolve_edge_midpoint(body, edge.key())
+        })
+    }
+
+    fn face_center(
+        &self,
+        surface: &WorkPlaneSurfaceReference,
+    ) -> Result<[f64; 3], WorkGeometryError> {
+        resolve_body_entity(self, surface.face.source(), surface.face.key(), |body| {
+            self.backend.resolve_face_center(body, surface.face.key())
         })
     }
 

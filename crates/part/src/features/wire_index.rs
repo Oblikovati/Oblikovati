@@ -33,6 +33,19 @@ impl WorkList {
         }
     }
 
+    /// The name of a new feature: `Work Plane2` after `Work Plane1`, whatever other features exist.
+    pub(crate) fn next_name(self, doc: &PartDocument) -> String {
+        let label = match self {
+            Self::Planes => "Work Plane",
+            Self::Axes => "Work Axis",
+            Self::Points => "Work Point",
+        };
+        let number = |name: &str| name.strip_prefix(label)?.trim().parse::<u32>().ok();
+        let features = doc.features().features().iter();
+        let last = features.filter_map(|feature| number(feature.name())).max();
+        format!("{label}{}", last.unwrap_or(0).saturating_add(1))
+    }
+
     fn user_features(self, doc: &PartDocument) -> impl Iterator<Item = FeatureId> + '_ {
         let all = doc.features().features().iter();
         all.filter(move |feature| feature.definition().kind() == self.kind())

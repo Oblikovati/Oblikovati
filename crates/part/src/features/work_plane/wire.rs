@@ -38,7 +38,7 @@ pub(crate) fn create(
     req: &CreateWorkPlaneArgs,
 ) -> Result<CreateWorkPlaneResult, DomainError> {
     let def = parse_plane_def(doc, req)?;
-    let name = format!("Work Plane {}", doc.features().features().len() + 1);
+    let name = WorkList::Planes.next_name(doc);
     let id = doc.append_feature(&name, def)?;
     if let Some(visible) = req.visible.as_deref() {
         doc.set_datum_visible(id, *visible)?;
@@ -122,14 +122,14 @@ pub(crate) fn angle_scalars(
     def: &PartFeatureDefinition,
     params: &ParameterSheet,
 ) -> Vec<FeatureScalar> {
-    let PartFeatureDefinition::AtAngleAboutAxis(a) = def else {
+    let Some(angle) = linked::angle(def) else {
         return Vec::new();
     };
     vec![scalar(
         0,
         "Angle",
         "deg",
-        a.angle.resolve(params).unwrap_or(0.0).to_degrees(),
+        angle.resolve(params).unwrap_or(0.0).to_degrees(),
     )]
 }
 

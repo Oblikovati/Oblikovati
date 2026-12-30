@@ -34,7 +34,7 @@ fn custom_direction(input: &mut PanelInput<'_>) -> Result<[f64; 3], DomainError>
 }
 
 pub(super) fn through_points(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let mut points = input.picks("points")?;
+    let mut points = input.point_links("points")?;
     if input.choice("direction")? == "Flip" {
         points.reverse();
     }

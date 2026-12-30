@@ -12,7 +12,7 @@ use crate::{
     features::wire_helpers::{
         json_str_list, point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
     },
-    features::{feature_args::refuse_unused, wire_index::WorkList},
+    features::{datum_refs::ref_texts, feature_args::refuse_unused, wire_index::WorkList},
 };
 use oblikovati_api::{
     types::{WORK_AXIS_LINE, WORK_AXIS_TWO_POINTS},
@@ -31,7 +31,7 @@ pub(crate) fn create(
     req: &CreateWorkAxisArgs,
 ) -> Result<CreateWorkAxisResult, DomainError> {
     let def = parse_axis_def(req)?;
-    let name = format!("Work Axis {}", doc.features().features().len() + 1);
+    let name = WorkList::Axes.next_name(doc);
     let id = doc.append_feature(&name, def)?;
     let evaluated = eval.evaluate(doc)?;
     let (healthy, reason) = axis_health(&evaluated, id);
@@ -177,19 +177,31 @@ fn flip_axis_direction(
     def: &PartFeatureDefinition,
     raw: &serde_json::Value,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let PartFeatureDefinition::AxisThroughPoints(d) = def else {
-        let msg = format!("AxisThroughPoints, got {:?}", def.kind());
-        return Err(wire_err("edit workAxis", msg));
-    };
     match raw.as_str().map(str::to_ascii_lowercase).as_deref() {
-        Some("forward") => Ok(PartFeatureDefinition::AxisThroughPoints(*d)),
-        Some("flip") => Ok(PartFeatureDefinition::AxisThroughPoints(WorkAxisPoints {
-            first: d.second,
-            second: d.first,
-        })),
+        Some("forward") => Ok(def.clone()),
+        Some("flip") => reversed_axis(def),
         _ => Err(wire_err(
             "edit workAxis direction",
             format!("Forward or Flip, got {raw}"),
+        )),
+    }
+}
+
+fn reversed_axis(def: &PartFeatureDefinition) -> Result<PartFeatureDefinition, DomainError> {
+    match def {
+        PartFeatureDefinition::AxisThroughPoints(axis) => {
+            let (first, second) = (axis.second, axis.first);
+            let axis = WorkAxisPoints { first, second };
+            Ok(PartFeatureDefinition::AxisThroughPoints(axis))
+        }
+        PartFeatureDefinition::WorkAxis(_) => {
+            let mut points = ref_texts(linked::described(def).1);
+            points.reverse();
+            parse_axis_points(&points)
+        }
+        _ => Err(wire_err(
+            "edit workAxis",
+            format!("an axis through two points, got {:?}", def.kind()),
         )),
     }
 }
@@ -218,6 +230,9 @@ fn parse_axis_points(refs: &[String]) -> Result<PartFeatureDefinition, DomainErr
     let [p1, p2] = refs else {
         return Err(wire_err("create axis two points", "2 point refs"));
     };
+    if point_ref(p1).is_err() || point_ref(p2).is_err() {
+        return linked::parse(&WORK_AXIS_TWO_POINTS.0, refs);
+    }
     Ok(PartFeatureDefinition::AxisThroughPoints(WorkAxisPoints {
         first: point_ref(p1)?,
         second: point_ref(p2)?,

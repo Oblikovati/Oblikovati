@@ -10,6 +10,7 @@ use crate::{
     feature::part::PartFeatureDefinition,
     features::{
         datum_refs::selector_values,
+        field::picks,
         panel_values::length_value,
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
@@ -35,7 +36,18 @@ const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_EDIT, "Edit a Work Point feature"),
 ];
 
+/// The coordinates start at the vertex, or at the origin without one. The point is grounded: it does
+/// not follow the vertex later.
+const START_FIELD: &str = "start";
+
 const COORD_FIELDS: &[FieldBlueprint] = &[
+    picks(
+        START_FIELD,
+        "Start at Vertex",
+        SelectorKind::Vertex,
+        0,
+        Some(1),
+    ),
     FieldBlueprint::Quantity {
         id: "x",
         label: "X",
@@ -56,13 +68,17 @@ const COORD_FIELDS: &[FieldBlueprint] = &[
     },
 ];
 
-const REF_FIELDS: &[FieldBlueprint] = &[FieldBlueprint::Selector {
-    id: "reference",
-    label: "Point, Vertex, or Round Edge",
-    kind: SelectorKind::Vertex,
-    min_count: 1,
-    max_count: Some(1),
-}];
+const REF_FIELDS: &[FieldBlueprint] = &[
+    picks(
+        "reference",
+        "Point or Vertex",
+        SelectorKind::Vertex,
+        0,
+        Some(1),
+    ),
+    picks("edge", "Edge", SelectorKind::Edge, 0, Some(1)),
+    picks("face", "Sphere or Torus", SelectorKind::Face, 0, Some(1)),
+];
 
 const COORD_SEC: &[SectionBlueprint] = &[SectionBlueprint {
     id: "work_point_coordinates",
@@ -115,7 +131,7 @@ pub(crate) const AT_REFERENCE_SPEC: PartSliceSpec = PartSliceSpec {
         primary_word: "POINTATREF",
         aliases: &["WPREF"],
         syntax: "POINTATREF (point)",
-        prompt: "Select reference point, vertex, torus, or sphere",
+        prompt: "Select a point or a vertex, an edge, or a sphere or torus",
         options: &[],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,

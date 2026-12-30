@@ -177,6 +177,27 @@ fn the_row_of_a_coordinate_system_has_its_axes_as_outline() {
     assert!(outline(&mut part, "feature:9999").is_err());
 }
 
+/// The view did not show which work axis the selected row was, and the status bar had an error.
+#[test]
+fn the_row_of_a_work_feature_has_the_outline_of_its_item() {
+    let mut part = fixture();
+    part.add_box();
+    let base = [("base_plane", selected(["origin/plane/xy"]))];
+    let planes = [("planes", selected(["origin/plane/xy", "origin/plane/xz"]))];
+    let place = [("x", typed("1 cm"))];
+    let made = [
+        (Kind::WorkPlaneOffset, &base[..], "plane"),
+        (Kind::WorkAxisFromGeometry, &planes[..], "axis"),
+        (Kind::WorkPointCoordinates, &place[..], "point"),
+    ];
+    for (kind, values, name) in made {
+        part.panel(kind, values);
+        let id = part.doc.features().features().last().unwrap().id().0;
+        let row = outline(&mut part, &format!("feature:{id}")).unwrap();
+        assert_eq!(row, outline(&mut part, &format!("{name}/{id}")).unwrap());
+    }
+}
+
 #[test]
 fn a_browser_row_becomes_the_item_that_a_field_takes() {
     let mut part = fixture();

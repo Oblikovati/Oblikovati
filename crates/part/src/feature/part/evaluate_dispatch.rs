@@ -173,6 +173,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             d @ D::RectangularPattern(_) => self.evaluate_extrusion_pattern(s, b, id, d),
             D::WorkPlaneExtended(d) => self.evaluate_work_plane_extended(s, b, id, d),
             D::WorkAxis(d) => self.evaluate_work_axis(s, b, id, d),
+            D::WorkPoint(d) => self.evaluate_work_point(s, b, id, d),
             _ => self.evaluate_datum_entry(s, b, id),
         }
     }

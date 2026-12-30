@@ -3,16 +3,21 @@
 //! legacy `args.refs` arrays and panel `Selector` control IDs.
 
 use super::{
+    linked,
     wire::update_angle_plane,
-    wire_add::{parse_line_point, parse_parallel, parse_three_points, parse_two_axes},
+    wire_add::{
+        linked_from_slots, parse_line_point, parse_parallel, parse_three_points, parse_two_axes,
+    },
 };
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
-        part::PartFeatureDefinition, work_geometry::WorkPlaneLinePoint,
-        work_plane::WorkPlaneDistance,
+        part::PartFeatureDefinition,
+        work_geometry::{DatumAngle, WorkPlaneLinePoint},
+        work_plane::{WorkPlaneDistance, WorkPlaneExtendedDefinition},
     },
+    features::datum_refs::line_text,
     features::wire_helpers::{
         axis_ref,
         dto::{json_selector_str, reject_unsupported_choice},
@@ -112,25 +117,44 @@ fn resolve_offset_distance(
     Ok(WorkPlaneDistance::Constant(-cur))
 }
 
+const EXPECTED_ANGLE_EDIT: &str = "scalar angle or axis/base_plane/direction args";
+
 pub(crate) fn edit_angle_axis(
     doc: &mut PartDocument,
     _eval: &mut PartEvaluationService,
     def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let PartFeatureDefinition::AtAngleAboutAxis(a) = def else {
+    if let PartFeatureDefinition::WorkPlaneExtended(plane) = def {
+        return edit_edge_angle(def, plane, req);
+    }
+    let PartFeatureDefinition::AtAngleAboutAxis(plane) = def else {
         return Err(expected_plane_err("angle work plane", def));
     };
-    let mut next = a.clone();
+    let mut next = plane.clone();
     let (changed_arg, flip) = apply_angle_args(&mut next, req)?;
     let has_scalar = has_nonempty_scalars(req);
-    if !has_scalar && !changed_arg && flip.is_none() {
-        return Err(wire_err(
-            "edit workPlane",
-            "scalar angle or axis/base_plane/direction args",
-        ));
+    if !(has_scalar || changed_arg || flip.is_some()) {
+        return Err(wire_err("edit workPlane", EXPECTED_ANGLE_EDIT));
     }
     resolve_angle_plane(doc, &next, req, has_scalar, flip)
+}
+
+/// A plane that turns around an edge gets a new angle, or `refs` with a new edge and plane.
+fn edit_edge_angle(
+    def: &PartFeatureDefinition,
+    plane: &WorkPlaneExtendedDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    if !has_nonempty_scalars(req) {
+        return linked_from_slots(def, plane, &json_str_list(edit_args_obj(req)?, "refs")?);
+    }
+    let WorkPlaneExtendedDefinition::AngleToPlaneAroundEdge { base, edge, .. } = plane else {
+        return Err(expected_plane_err("angle work plane", def));
+    };
+    let angle = DatumAngle::constant(first_scalar_f64(req)?.to_radians());
+    let angle = angle.map_err(|cause| wire_err("plane angle", cause))?;
+    linked::angle_around_edge(&line_text(edge), base.clone(), angle)
 }
 
 fn apply_angle_args(
