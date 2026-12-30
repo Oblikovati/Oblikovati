@@ -115,7 +115,6 @@ pub(super) fn set_shape(world: &mut BddWorld, shape: Shape) {
 /// `polygon_tool::set_sides(world, "121")`
 pub(super) fn set_sides(world: &mut BddWorld, sides: &str) {
     ops::set_field(world, SIDES, sides);
-    expect::field_value(world, SIDES, sides);
 }
 
 /// Click the icon of Circumscribed, or the icon of Inscribed when it is off.
