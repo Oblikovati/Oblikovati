@@ -21,8 +21,8 @@ pub use fit_nurbs::fit_nurbs_patch_to_points;
 pub use io::TriangleMesh;
 pub use ops_ext::mesh_offset;
 pub use repair::{
-    decimate_mesh_shortest_edge, fill_planar_boundary_holes_with_max_size, taubin_smooth_mesh,
-    weld_duplicate_vertices,
+    HoleFillReport, decimate_mesh_shortest_edge, fill_planar_boundary_holes_with_max_size,
+    taubin_smooth_mesh, weld_duplicate_vertices,
 };
 
 use super::primary_surfaces::PrimarySurfaceError;
