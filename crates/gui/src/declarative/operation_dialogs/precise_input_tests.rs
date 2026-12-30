@@ -47,7 +47,12 @@ fn absolute_moves_the_triad_and_stays_until_the_next_step_of_the_tool() {
     let at_step = |step| {
         let ends = [[440, 300], [400, 260]];
         let center = [400, 300];
-        Some(GuiSketchTriad { center, ends, step })
+        Some(GuiSketchTriad {
+            center,
+            ends,
+            step,
+            is_last: false,
+        })
     };
     let mut actions = Vec::new();
     window.follow_tool_step(at_step(1));
@@ -61,6 +66,23 @@ fn absolute_moves_the_triad_and_stays_until_the_next_step_of_the_tool() {
     assert!(!window.from_triad, "the tool is a new one");
     window.follow_tool_step(at_step(3));
     assert!(window.from_triad);
+}
+
+/// Rotate needs one position, thus its center stays in the fields until the next rotation.
+#[test]
+fn the_last_position_of_a_tool_stays_in_the_fields() {
+    let mut window = PreciseInputUi {
+        given: ["0", "5"].map(str::to_owned),
+        ..Default::default()
+    };
+    window.show_last_position(false);
+    assert_eq!(window.values, ["", ""]);
+    window.show_last_position(true);
+    assert_eq!(window.values, ["0", "5"]);
+    window.show_last_position(true);
+    assert_eq!(window.values, ["0", "5"]);
+    window.show_last_position(false);
+    assert_eq!(window.values, ["", ""]);
 }
 
 /// The triad starts at the place of the tool, thus the first position is relative to it (copy-14).

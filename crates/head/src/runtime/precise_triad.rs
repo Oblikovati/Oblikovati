@@ -119,7 +119,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.sketch_move.is_some() {
             return self.give_typed_place_to_move([x, y]);
         }
-        self.enter_precise_point(&format!("{x},{y}"))
+        let had_center = self.waits_for_rotation_angle();
+        self.enter_precise_point(&format!("{x},{y}"))?;
+        if !had_center {
+            self.hold_rotation_angle();
+        }
+        Ok(())
     }
 
     pub(super) fn sketch_units(&self) -> Result<UnitsOfMeasure, String> {
@@ -161,6 +166,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             center,
             ends: [end(0)?, end(1)?],
             step: self.frame.precise_triad.tool_steps,
+            is_last: self.waits_for_rotation_angle(),
         })
     }
 }

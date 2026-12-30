@@ -2,11 +2,11 @@
 //! Black-box Cucumber steps for 2D Sketch copy (ellipse_steps part b) (#4306, #4430).
 
 use super::{
-    ops, rotate_state,
+    rotate_state,
     shift_precise::{self, XY},
     shift_tool::{self, COPY},
 };
-use crate::steps::expect;
+use crate::steps::{expect, sketch::format_text_group::precise_tool};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -38,7 +38,7 @@ fn trial_origin_copy_disappears(world: &mut BddWorld) {
 
 #[when("Reposition Triad is activated")]
 fn activate_reposition_triad(world: &mut BddWorld) {
-    ops::click_ui(world, "Reposition Triad");
+    precise_tool::press(world, "Reposition Triad");
 }
 
 #[when("the triad center and recorded remote canvas point are clicked")]
@@ -74,7 +74,7 @@ fn setup_after_reposition_attempt(world: &mut BddWorld) {
 
 #[when("Reset to Origin is clicked")]
 fn click_reset_to_origin(world: &mut BddWorld) {
-    ops::click_ui(world, "Reset to Origin");
+    precise_tool::press(world, "Reset to Origin");
 }
 
 #[then("the triad moves to the visible sketch origin and X/Y fields clear")]

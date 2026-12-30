@@ -44,7 +44,7 @@ pub(super) fn draw_with_hints(
     extras: (Option<CustomViewDrawer<'_>>, PanelHints<'_>),
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    let diagnostics = diagnostics::of_enabled_fields(spec);
+    let diagnostics = spec.validate();
     let (faults, hints) = diagnostics::faults_and_hints(&diagnostics);
     let footer = diagnostics::footer_height(ui, &faults);
     crate::widget_abi::scrolling_fields(ui, c"##panel-fields", footer, || {
