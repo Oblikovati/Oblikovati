@@ -178,3 +178,67 @@ fn a_menu_stays_open_when_earlier_clicks_arrive_with_it() {
     }
     assert_eq!(fixture.choose([90., 0.]), run("Create.Revolve"));
 }
+
+/// Each label of the menu with its area, in each frame after the menu opened at `cursor`.
+fn frames_at(cursor: [f32; 2]) -> Vec<Vec<(String, [f32; 4])>> {
+    let mut fixture = opened(MarkingMenuStyle::IconAndText);
+    fixture.dialogs = OperationDialogs::default();
+    let mut none = Vec::new();
+    let menu = fixture.request.commands.viewport_menu.take();
+    fixture.frame(&[GuiInputEvent::PointerMoved(cursor)], &mut none);
+    fixture.request.commands.viewport_menu = menu;
+    let frame = |_| {
+        let guard = crate::accessibility::begin_frame_capture();
+        fixture.frame(&[], &mut Vec::new());
+        let shown = crate::accessibility::finish_frame_capture(guard, [1., 1.]);
+        let rows = shown.into_iter().filter(|it| it.label.contains('.'));
+        rows.map(|it| (it.label, it.bounds)).collect()
+    };
+    // The library hides the first frame, because it measures the menu there.
+    (0..5).map(frame).skip(1).collect()
+}
+
+/// A menu near a side of the window moves into the window before the user sees it (#4430).
+#[test]
+fn the_whole_menu_is_in_the_window_from_its_first_visible_frame() {
+    let [width, height] = DISPLAY;
+    let sides = [
+        [2., 300.],
+        [width - 2., 300.],
+        [600., 2.],
+        [600., height - 2.],
+        [width - 2., height - 2.],
+    ];
+    for cursor in sides {
+        let frames = frames_at(cursor);
+        for rows in &frames {
+            assert_eq!(rows, &frames[0], "the menu jumps at {cursor:?}");
+            assert_eq!(rows.len(), 5, "at {cursor:?}: {rows:?}");
+            let inside = |[left, top, right, bottom]: [f32; 4]| {
+                left >= 0. && top >= 0. && right <= width && bottom <= height && bottom - top > 10.
+            };
+            assert!(rows.iter().all(|it| inside(it.1)), "{cursor:?}: {rows:?}");
+        }
+    }
+}
+
+/// The labels and their areas keep their distances, thus a click starts the command of its label.
+#[test]
+fn a_moved_menu_starts_the_command_under_each_label() {
+    let cursor = [DISPLAY[0] - 2., DISPLAY[1] - 2.];
+    for (label, [left, top, right, bottom]) in frames_at(cursor).pop().expect("a frame") {
+        if label == "Inspect.Measure" {
+            continue;
+        }
+        let mut fixture = opened(MarkingMenuStyle::IconAndText);
+        fixture.dialogs = OperationDialogs::default();
+        let mut none = Vec::new();
+        fixture.frame(&[GuiInputEvent::PointerMoved(cursor)], &mut none);
+        for _ in 0..3 {
+            fixture.frame(&[], &mut none);
+        }
+        let middle = [0.5 * (left + right), 0.5 * (top + bottom)];
+        let offset = [middle[0] - CURSOR[0], middle[1] - CURSOR[1]];
+        assert_eq!(fixture.choose(offset), run(&label));
+    }
+}
