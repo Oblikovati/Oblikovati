@@ -2,8 +2,8 @@
 
 //! The triad of Precise Input: the place in the sketch from which typed positions start (#4430).
 
-use super::DesktopRuntime;
-use oblikovati_foundation::{Dimension, DocumentSketchId, Quantity, UnitsOfMeasure};
+use super::{DesktopRuntime, edited_sketch::EditedSketch};
+use oblikovati_foundation::{Dimension, Quantity, UnitsOfMeasure};
 use oblikovati_gui::{GuiPrecisePoint, GuiSketchTriad, GuiTriadStep};
 use oblikovati_workspace::DocumentFiles;
 
@@ -11,10 +11,11 @@ const AXIS_PIXELS: f64 = 40.0;
 const FIRST_PROMPT: &str = "Select the triad";
 const SECOND_PROMPT: &str = "Select a point for the triad";
 
-/// The place of the triad in one sketch, in centimeters. Another sketch starts at its origin.
+/// The place of the triad in one sketch, in centimeters. Another sketch starts at its origin, also
+/// when it has the same identity in another document (copy-16).
 #[derive(Default)]
 pub(super) struct PreciseTriad {
-    sketch: Option<DocumentSketchId>,
+    sketch: Option<EditedSketch>,
     place: [f64; 2],
     moving: Option<TriadPick>,
     /// How many times a tool moved the triad to the place of its step.
@@ -28,9 +29,9 @@ enum TriadPick {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    fn triad_place(&self) -> [f64; 2] {
+    pub(super) fn triad_place(&self) -> [f64; 2] {
         let triad = &self.frame.precise_triad;
-        let is_here = triad.sketch.is_some() && triad.sketch == self.active_sketch();
+        let is_here = triad.sketch.is_some() && triad.sketch == self.frame.edited_sketch;
         if is_here { triad.place } else { [0.0; 2] }
     }
 
@@ -88,6 +89,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.show_sketch_tool_panel();
     }
 
+    /// The end of the tool also ends the movement of the triad. Without this, the triad took the
+    /// first click of the next tool.
+    pub(super) fn end_triad_pick_with_tool(&mut self) {
+        if self.active_sketch_tool().is_none() && self.frame.sketch_move.is_none() {
+            self.frame.precise_triad.moving = None;
+        }
+    }
+
     /// Stop the movement of the triad; false when it does not move.
     pub(super) fn stop_triad(&mut self) -> bool {
         let was_moving = self.frame.precise_triad.moving.take().is_some();
@@ -123,7 +132,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Typed positions now start at `place`, in centimeters.
     pub(super) fn set_triad_place(&mut self, place: [f64; 2]) {
         self.frame.precise_triad = PreciseTriad {
-            sketch: self.active_sketch(),
+            sketch: self.frame.edited_sketch,
             place,
             moving: None,
             tool_steps: self.frame.precise_triad.tool_steps,

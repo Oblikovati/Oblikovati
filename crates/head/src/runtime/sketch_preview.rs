@@ -88,6 +88,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Make the strokes for the cursor again when the cursor, the view, or the tool changed.
     pub(super) fn refresh_sketch_preview(&mut self) {
         self.follow_precise_window();
+        self.end_triad_pick_with_tool();
         self.show_block_geometry();
         let key = self.preview_key();
         if key == self.frame.sketch_preview.key {

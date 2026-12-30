@@ -186,6 +186,8 @@ fn setup_unpinned(world: &mut BddWorld) {
 )]
 fn setup_pinned_without_fade(world: &mut BddWorld) {
     open_at_precise_base(world);
+    // The window keeps the mode of an earlier use, and the scenario looks at X and Y.
+    shift_precise::choose_mode(world, shift_precise::XY);
     shift_precise::set_row(world, PIN, true);
     shift_precise::set_row(world, FADE, false);
 }

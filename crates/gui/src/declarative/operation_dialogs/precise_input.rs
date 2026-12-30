@@ -164,7 +164,10 @@ impl PreciseInputUi {
         }
     }
 
+    /// The triad of a new use is at the place of the tool and not at the origin, thus the window
+    /// does not start with the Absolute of an earlier use (copy-14).
     fn start(&mut self, ui: &Ui) {
+        self.from_triad = true;
         self.values = Default::default();
         self.focus = true;
         self.options.show_all(ui);

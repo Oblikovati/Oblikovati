@@ -62,3 +62,16 @@ fn absolute_moves_the_triad_and_stays_until_the_next_step_of_the_tool() {
     window.follow_tool_step(at_step(3));
     assert!(window.from_triad);
 }
+
+/// The triad starts at the place of the tool, thus the first position is relative to it (copy-14).
+#[test]
+fn a_window_that_opens_again_does_not_keep_absolute() {
+    let mut window = PreciseInputUi::default();
+    window.choose_reference(false, &mut Vec::new());
+    let mut ctx = crate::test_context::create();
+    ctx.io_mut().display_size = [1024., 768.];
+    ctx.fonts().build_rgba32_texture();
+    window.start(ctx.frame());
+    ctx.render();
+    assert!(window.from_triad);
+}
