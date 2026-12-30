@@ -209,3 +209,29 @@ fn a_dimension_that_conflicts_with_another_one_over_constrains() {
     let refused = s.measure("distance", &[line], "20 mm").unwrap_err();
     assert!(refused.contains("over-constrains"), "{refused}");
 }
+
+/// `sketch/vertical-13`: only a line without a length is horizontal and also vertical.
+#[test]
+fn a_relation_that_collapses_a_line_over_constrains() {
+    let mut s = Shapes::new();
+    let line = s.lines[1];
+    s.constrain("horizontal", &[line]).expect("horizontal");
+    let before = s.bench.entities();
+    let refused = s.constrain("vertical", &[line]).unwrap_err();
+    assert!(refused.contains("over-constrains"), "{refused}");
+    assert_eq!(s.bench.entities(), before);
+}
+
+/// `sketch/symmetric-02`: the user compares the points with the axis, thus the axis must not move.
+#[test]
+fn symmetric_refuses_two_fixed_points_with_a_free_axis() {
+    let mut s = Shapes::new();
+    let ([p, q, _], axis) = (s.points, s.lines[2]);
+    for point in [p, q] {
+        s.constrain("fix", &[point]).expect("fix");
+    }
+    let before = s.bench.entities();
+    let refused = s.bench.apply("GCSYMMETRIC", &[p, q, axis]).unwrap_err();
+    assert!(refused.contains("reference or fixed geometry"), "{refused}");
+    assert_eq!(s.bench.entities(), before);
+}

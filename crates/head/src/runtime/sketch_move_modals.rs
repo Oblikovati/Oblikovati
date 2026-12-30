@@ -155,12 +155,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             );
             return;
         }
-        let approve = self.frame.sketch_move_approved_geom
-            || self.is_prompt_suppressed(ApplicationPrompt::RemoveSketchConstraintsOnMove);
+        let approve = self.move_may_remove_relations();
         match self.execute_sketch_move_plan_and_commit(sk, delta_cm, approve) {
             Ok(()) => self.reset_sketch_move_to_geometry(),
             Err(err) => self.reject_sketch_move(GuiSketchMoveStage::ConstrainedRejection, err),
         }
+    }
+
+    /// The user can answer No and also keep the question away: this answer is then still No.
+    fn move_may_remove_relations(&self) -> bool {
+        let suppressed =
+            self.is_prompt_suppressed(ApplicationPrompt::RemoveSketchConstraintsOnMove);
+        self.frame.sketch_move_approved_geom
+            || (suppressed && !self.frame.sketch_move_declined_geom)
     }
 
     fn reject_sketch_move(&mut self, stage: GuiSketchMoveStage, message: String) {
@@ -192,14 +199,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiSketchMoveAction::Done => self.finish_sketch_move_session(),
             GuiSketchMoveAction::CancelRejection => self.reset_sketch_move_to_geometry(),
             GuiSketchMoveAction::RespondConstraintRemoval(confirm) => {
-                // Only this answer permits Move to remove a relation.
-                self.frame.sketch_move_approved_geom = confirm;
-                self.advance_sketch_move_stage(confirm);
+                self.answer_constraint_removal(confirm);
             }
             GuiSketchMoveAction::RespondDimRelax(confirm) => {
                 self.advance_sketch_move_stage(confirm);
             }
             other => self.apply_sketch_move_option(other),
+        }
+    }
+
+    /// Only Yes permits Move to remove a relation. After No the user still gives the end point, and
+    /// Move tells then that the relations hold the geometry (fix-05).
+    fn answer_constraint_removal(&mut self, confirm: bool) {
+        self.frame.sketch_move_approved_geom = confirm;
+        self.frame.sketch_move_declined_geom = !confirm;
+        if confirm {
+            self.consume_once_prompt(ApplicationPrompt::RemoveSketchConstraintsOnMove);
+        }
+        if let Some(status) = self.frame.sketch_move.as_mut() {
+            status.stage = GuiSketchMoveStage::Target;
+            self.status_message = "Select endpoint for Move".into();
         }
     }
 

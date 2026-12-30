@@ -2,7 +2,7 @@
 //! The geometric relation commands in the live window (#4430). Each relation comes from clicks on
 //! the curves, and the marks in the view show it. No relation comes from the API.
 
-use super::common;
+use super::{common, relation_flow};
 use crate::steps::expect;
 use crate::steps::sketch::dimensions_group::{annotation, line_tool, round_tool};
 use crate::steps::sketch::pick::{self, Target};
@@ -99,7 +99,7 @@ pub(super) fn cancel_question(world: &mut BddWorld) {
 /// `relation_tool::marks_are_shown(world, "Parallel", 2)`
 pub(super) fn marks_are_shown(world: &mut BddWorld, tool: &str, count: usize) {
     common::tap_key_step(world, "F8");
-    widget_state::label_count(world, &mark(tool), count);
+    relation_flow::marks_are(world, tool, count);
 }
 
 /// No mark of the relation `tool` is in the view when all marks are on.
@@ -147,12 +147,22 @@ pub(super) fn is_highlighted(world: &mut BddWorld, tool: &str, targets: &[Target
 /// # Example
 /// `relation_tool::beside_mark(world)`
 pub(super) fn beside_mark(world: &BddWorld) -> Target {
-    let [from, to] = line_tool::ends(world, 0);
+    beside_mark_of(world, 0)
+}
+
+/// A place on the line `number` that no menu and no cue covers.
+///
+/// # Example
+/// `relation_tool::beside_mark_of(world, 1)`
+pub(super) fn beside_mark_of(world: &BddWorld, number: usize) -> Target {
+    let [from, to] = line_tool::ends(world, number);
     let along = |part: f64| [0, 1].map(|axis| from[axis] + (to[axis] - from[axis]) * part);
     let areas = covered_areas(world);
     let mut places = BESIDE_MARK.map(along).into_iter();
     let free = places.find(|at| !is_covered(&areas, pick::pixel_at(world, *at)));
-    Target::At(free.expect("first line: expected a place that no menu covers"))
+    Target::At(
+        free.unwrap_or_else(|| panic!("line {number}: expected a place that no menu covers")),
+    )
 }
 
 /// The line has one relation, "Parallel" or "Perpendicular", with the axis of the ellipse.

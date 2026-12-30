@@ -111,7 +111,11 @@ fn sketch_move_hit_tests_transitions_base_and_preserves_once_on_cancel() {
     rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::RespondConstraintRemoval(
         false,
     )));
-    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Geometry));
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Target));
+    rt.give_sketch_point([0.05, 0.2], 0.02);
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::ConstrainedRejection));
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::CancelRejection));
+    rt.give_sketch_point([0.05, 0.0], 0.02);
     rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::ChooseBase));
     rt.give_sketch_point([0.05, 0.0], 0.02);
     assert_eq!(
