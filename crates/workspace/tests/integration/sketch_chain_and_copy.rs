@@ -142,3 +142,43 @@ fn move_can_leave_the_selection_and_shift_a_copy() {
     assert_lines(&run_on_line("MOVE", false, "0,0 10,0"), &[shifted]);
     assert_lines(&run_on_line("MOVE", true, "0,0 10,0"), &[source, shifted]);
 }
+
+/// The clipboard has the geometry as it was at the copy, and each paste is one undo step (#4430).
+#[test]
+fn copied_geometry_goes_to_each_paste_place_as_one_undo_step() {
+    let mut bench = SketchBench::open();
+    let refused = bench.workspace.paste_sketch_geometry([0.0; 2]);
+    let refused = refused.expect_err("nothing was copied").to_string();
+    assert!(
+        refused.contains("expected copied sketch geometry"),
+        "{refused}"
+    );
+    let line = bench.add("line", json!({"points": [[1, 0], [2, 0]]}));
+    let middle = bench.workspace.middle_of_sketch_entities(&[line]);
+    assert_eq!(middle, Some([1.5, 0.0]));
+    let copied = bench.workspace.copy_sketch_geometry(&[line], [1.0, 0.0]);
+    copied.expect("a copy");
+    for place in [[0.0, 3.0], [0.0, 5.0]] {
+        let made = bench.workspace.paste_sketch_geometry(place);
+        assert_eq!(made.expect("a paste").len(), 1);
+    }
+    let lines: Vec<_> = bench.of_kind("line").iter().map(positions).collect();
+    let source = [[1.0, 0.0], [2.0, 0.0]];
+    let pasted = [[0.0, 3.0], [1.0, 3.0]];
+    assert_lines(&lines, &[source, pasted, [[0.0, 5.0], [1.0, 5.0]]]);
+    let part = bench.workspace.active_document().expect("the part").id();
+    bench.workspace.undo(part).expect("undo");
+    assert_eq!(bench.of_kind("line").len(), 2);
+}
+
+/// The middle of a round curve is its center, and of a spline the middle of its points.
+#[test]
+fn the_middle_of_a_selection_uses_all_its_points() {
+    let mut bench = SketchBench::open();
+    let circle = bench.add("circle", json!({"points": [[4, 1]], "radius": "2 cm"}));
+    let spline = bench.add("spline", json!({"points": [[0, 0], [1, 4], [2, 0]]}));
+    let middle = |ids: &[u64]| bench.workspace.middle_of_sketch_entities(ids);
+    assert_eq!(middle(&[circle]), Some([4.0, 1.0]));
+    assert_eq!(middle(&[spline]), Some([1.0, 2.0]));
+    assert_eq!(middle(&[999]), None);
+}

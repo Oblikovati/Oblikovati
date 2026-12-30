@@ -138,7 +138,22 @@ pub(crate) fn expand_entity_ids(geom: &Sketch2D, entity_ids: &[u64]) -> Vec<Sket
             out.extend_from_slice(&[arc.center, arc.start, arc.end]);
         }
     }
+    add_smooth_curve_points(geom, entity_ids, &mut out);
     out
+}
+
+/// The centers of ellipses and the points of splines.
+fn add_smooth_curve_points(geom: &Sketch2D, entity_ids: &[u64], out: &mut Vec<SketchEntityId>) {
+    for ellipse in geom.ellipses() {
+        if entity_ids.contains(&ellipse.id().0) {
+            out.push(ellipse.center());
+        }
+    }
+    for spline in geom.splines() {
+        if entity_ids.contains(&spline.id().0) {
+            out.extend_from_slice(spline.points());
+        }
+    }
 }
 
 fn build_section_recipe(

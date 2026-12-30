@@ -100,6 +100,7 @@ mod workspace_sketch3d_commit;
 mod workspace_sketch3d_edit;
 mod workspace_sketch_annotations;
 mod workspace_sketch_choice;
+mod workspace_sketch_clipboard;
 mod workspace_sketch_commit;
 mod workspace_sketch_format;
 mod workspace_sketch_items;
