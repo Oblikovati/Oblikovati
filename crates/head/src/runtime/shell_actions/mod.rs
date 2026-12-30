@@ -6,6 +6,7 @@
 pub(in crate::runtime) mod assembly_menu;
 mod browser;
 mod catalog_dispatch;
+mod closed_sketch_pick;
 pub(in crate::runtime) mod command_names;
 pub(super) mod components;
 pub(in crate::runtime) mod created_marks;

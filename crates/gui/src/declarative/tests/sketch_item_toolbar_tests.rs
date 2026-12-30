@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The toolbar beside a clicked item of a 3D sketch that is not open (#4429).
+
+use super::browser_rows_tests::Probe;
+use crate::{GuiCommandState, GuiPointerButton::Left, GuiShellAction, GuiSketchItemPlace};
+use oblikovati_foundation::DocumentSketchId;
+
+#[test]
+fn the_toolbar_opens_the_sketch_of_the_item() {
+    let _lease = crate::test_context::acquire();
+    let sketch = DocumentSketchId(7);
+    let pixel = [400, 300];
+    let mut probe = Probe::new(GuiCommandState {
+        document: Some(1),
+        sketch_item_place: Some(GuiSketchItemPlace { pixel, sketch }),
+        ..Default::default()
+    });
+    let asked = probe.press("Edit 3D Sketch", Left);
+    let edit = GuiShellAction::EditSketch {
+        document: 1,
+        sketch,
+    };
+    assert!(asked.contains(&edit), "{asked:?}");
+}

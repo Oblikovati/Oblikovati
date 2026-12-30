@@ -52,6 +52,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         commands.selection_corner = self.selection_corner();
+        commands.sketch_item_place = self.closed_sketch_item_place();
         let point = self.selected_face_point();
         commands.face_toolbar_anchor = point.and_then(|point| self.view_pixel(point));
     }

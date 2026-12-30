@@ -4,7 +4,7 @@
 
 use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
 use oblikovati_command_core::{SelectorKind, SketchAnnotation};
-use oblikovati_foundation::DocumentId;
+use oblikovati_foundation::{DocumentId, DocumentSketchId};
 use oblikovati_gui::{GuiPickCueChoice, GuiSketchPickCue, Sketch3DPanelKind};
 use oblikovati_workspace::DocumentFiles;
 
@@ -312,7 +312,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn spatial_sketch_name(&self) -> String {
-        let open = self.edited_spatial_sketch();
+        self.name_of_spatial_sketch(self.edited_spatial_sketch())
+    }
+
+    pub(super) fn name_of_spatial_sketch(&self, open: Option<DocumentSketchId>) -> String {
         let browser = self.frame.projection.browser();
         let mut rows = browser.iter().flat_map(|browser| &browser.sketches);
         if let Some(row) = rows.find(|row| Some(row.id) == open) {

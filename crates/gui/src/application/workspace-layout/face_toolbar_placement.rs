@@ -5,9 +5,12 @@ use imgui::Ui;
 pub(super) const ZOOM_LABEL: &str = "Zoom Selected";
 const PICK_GAP: f32 = 8.;
 
-/// Place the mini toolbar near a projected face pick. Example: `near_pick(ui, request)`.
-pub(super) fn near_pick(ui: &Ui, request: &GuiFrameRequest) -> Option<([f32; 2], [f32; 2])> {
-    let point = request.commands.face_toolbar_anchor?;
+/// Place the mini toolbar near a pick. Example: `near_pick(ui, request, [400, 300])`.
+pub(super) fn near_pick(
+    ui: &Ui,
+    request: &GuiFrameRequest,
+    point: [i32; 2],
+) -> Option<([f32; 2], [f32; 2])> {
     let scale = request.layout_scale();
     let anchor = std::array::from_fn(|axis| point[axis] as f32 / scale[axis]);
     let display = ui.io().display_size;

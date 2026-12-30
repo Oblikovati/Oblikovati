@@ -25,6 +25,12 @@ pub struct GuiProjectSettings {
     pub templates: String,
     pub design_data: String,
 }
+/// Where the user clicked an item of a 3D sketch, and the sketch that has the item.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GuiSketchItemPlace {
+    pub pixel: [i32; 2],
+    pub sketch: oblikovati_foundation::DocumentSketchId,
+}
 /// The project that the user wants in a file.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GuiProjectDraft {

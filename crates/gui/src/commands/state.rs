@@ -37,6 +37,8 @@ pub struct GuiCommandState {
     pub sketch_inference_scope: Option<oblikovati_api::wire::SketchInferenceScopeView>,
     /// The pixel of the click that selected a face; the face label and the toolbar are beside it.
     pub face_toolbar_anchor: Option<[i32; 2]>,
+    /// The clicked point or curve of a 3D sketch that is not open.
+    pub sketch_item_place: Option<GuiSketchItemPlace>,
     /// The host provides the rectangular sketch-pattern command.
     pub sketch_pattern_available: bool,
     pub active_sketch: Option<oblikovati_foundation::DocumentSketchId>,

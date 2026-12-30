@@ -22,6 +22,7 @@ mod camera_tests;
 mod client_graphics_tests;
 mod client_leftovers_tests;
 mod close_prompt_tests;
+mod closed_sketch_pick_tests;
 mod color_scheme_tests;
 mod command_words_tests;
 mod component_copies_tests;

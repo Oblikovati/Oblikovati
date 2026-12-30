@@ -14,7 +14,7 @@ pub use super::line_style::{GuiSketchEntityFormatState, GuiSketchLineStyle};
 pub use super::misc::GuiSelectionMode;
 pub use super::presentation::{
     GuiDocumentStorage, GuiPreviewImage, GuiProject, GuiProjectDraft, GuiProjectGroup,
-    GuiProjectReply, GuiProjectSettings,
+    GuiProjectReply, GuiProjectSettings, GuiSketchItemPlace,
 };
 pub use super::state::{GuiAuthoringContext, GuiCommandState, GuiFreeformDisplay, GuiWindowChrome};
 #[cfg(test)]
