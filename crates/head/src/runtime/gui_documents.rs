@@ -66,7 +66,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn apply_frame_dialogs_and_menus(&self, commands: &mut GuiCommandState) {
-        commands.section_view = self.frame.section_view.clone();
+        commands.section_view = self.shown_section_view();
         commands.analysis_visible = self.surface_shader().is_some();
         commands.constraint_dialog = self.frame.constraint_dialog;
         commands.edits_sketch_block = self.edits_sketch_block();

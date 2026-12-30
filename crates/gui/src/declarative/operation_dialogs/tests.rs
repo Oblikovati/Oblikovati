@@ -285,6 +285,7 @@ fn section(stage: Stage, manipulation: Manipulation) -> GuiCommandState {
         flipped: false,
         toolbar_anchor: Some([600, 300]),
         rotate_ring: vec![[600, 300], [640, 300], [640, 340]],
+        plane_outline: vec![[500, 200], [700, 200], [700, 400], [500, 400]],
     });
     state
 }

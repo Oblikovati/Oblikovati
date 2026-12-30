@@ -3,7 +3,7 @@
 
 use super::{
     client_graphics, document_projection, edited_sketch, marking_menu, model_selection, navigation,
-    section_view_modals, selection_presentation, shell_actions, sketch_marks, sketch_overlay,
+    section_view_planes, selection_presentation, shell_actions, sketch_marks, sketch_overlay,
     sketch_preview, sketch_tool_input, viewport_pick, work_overlay,
 };
 use oblikovati_foundation::{Defect, DocumentId};
@@ -110,7 +110,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) edge_clicks: super::edge_groups::EdgeClicks,
     pub(super) face_clicks: super::edge_groups::EdgeClicks,
     pub(super) section_view: oblikovati_gui::GuiSectionViewState,
-    pub(super) section_planes: [section_view_modals::SectionPlaneDraft; 2],
+    pub(super) section_planes: [section_view_planes::SectionPlaneDraft; 2],
     pub(super) component_creation: super::component_creation::ComponentCreation,
     pub(super) component_properties: Option<super::component_properties::OpenComponent>,
     pub(super) appearance: super::appearance_windows::AppearanceSession,
