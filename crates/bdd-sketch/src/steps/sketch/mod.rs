@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber step modules covering all 94 `sketch/*` suites (#4306).
 
 pub(crate) mod assertions;
+mod constraint_settings;
 mod grid_view;
 mod image_view;
 mod live_dof;
