@@ -66,4 +66,16 @@ impl GenericPropertyPanel {
     pub fn focus_field(&mut self, field_id: &str) {
         self.pending_focus = Some(field_id.to_owned());
     }
+
+    /// The field that had the keyboard last. A click in the view takes the keyboard away, and the
+    /// host can put a value into this field.
+    ///
+    /// # Example
+    /// ```
+    /// let panel = oblikovati_gui::GenericPropertyPanel::default();
+    /// assert_eq!(panel.last_field(), None);
+    /// ```
+    pub fn last_field(&self) -> Option<&str> {
+        self.last_field.as_deref()
+    }
 }
