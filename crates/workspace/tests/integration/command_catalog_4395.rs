@@ -202,6 +202,21 @@ fn shading_and_display_mode_commands_are_in_the_catalog() {
     }
 }
 
+/// The Freeform tab had these tools, but the search and the Command Window did not find them.
+#[test]
+fn freeform_edit_tools_are_in_the_catalog() {
+    let (ws, _, _) = part_workspace("Part");
+    for (name, id) in [
+        ("FREEFORMEDIT", "Freeform.EditForm"),
+        ("FREEFORMBRIDGE", "Freeform.Bridge"),
+        ("FREEFORMCREASE", "Freeform.Crease"),
+        ("FREEFORMTONURBS", "Freeform.ConvertToNurbs"),
+    ] {
+        let found = ws.catalog().resolve_id_or_alias(name);
+        assert_eq!(found.map(|it| it.id.as_str()), Some(id), "{name}");
+    }
+}
+
 #[test]
 fn every_bdd_step_command_id_is_in_live_catalog_or_explicitly_unavailable() {
     let (ws, _, _) = part_workspace("Part");
