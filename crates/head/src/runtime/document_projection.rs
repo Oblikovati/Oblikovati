@@ -186,6 +186,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             DocumentKind::Drawing | DocumentKind::Presentation => {}
         }
         self.read_hidden_datums(&mut browser);
+        self.read_plane_auto_resize(&mut browser);
         Some(browser)
     }
 

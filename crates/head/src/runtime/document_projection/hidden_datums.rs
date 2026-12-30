@@ -40,6 +40,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
     }
 
+    /// Only a part keeps the display settings of its work planes.
+    pub(super) fn read_plane_auto_resize(&self, browser: &mut GuiModelBrowser) {
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        let Some(part) = part else { return };
+        let features = part.document().features();
+        let rows = browser.features.iter();
+        let planes = rows.filter(|row| row.kind == "Work Plane");
+        let automatic = planes.filter_map(|row| {
+            let plane = features.get(row.id).ok()?;
+            Some((row.id, plane.plane_display_settings().auto_resize()))
+        });
+        browser.plane_auto_resize = automatic.collect();
+    }
+
     /// An assembly tells only which work features it shows. A feature with a problem has no shape,
     /// and this does not make it hidden.
     fn hidden_in_assembly<'a>(

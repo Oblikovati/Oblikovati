@@ -212,6 +212,11 @@ pub enum GuiBrowserChoice {
         feature: oblikovati_foundation::DatumFeatureId,
         visible: bool,
     },
+    /// Let a work plane follow the size of the model, or keep its own size (#4432).
+    PlaneAutoResize {
+        feature: oblikovati_foundation::DatumFeatureId,
+        automatic: bool,
+    },
     /// Choose a plane, an axis, or the center point of a coordinate system of the part (#4432).
     UcsItem {
         feature: oblikovati_foundation::DatumFeatureId,

@@ -68,3 +68,43 @@ fn a_coordinate_system_can_be_hidden_and_its_items_can_be_selected() {
         rt.status_message
     );
 }
+
+/// The size that the view shows for the first work plane of the part.
+fn shown_width(rt: &mut Runtime, plane: DatumFeatureId) -> f64 {
+    let shown = rt
+        .workspace
+        .shown_datums()
+        .expect("the shown work features");
+    let name = format!("plane/{}", plane.0);
+    let found = shown.iter().find(|(reference, _)| *reference == name);
+    let (_, corners) = found.unwrap_or_else(|| panic!("no {name} in {shown:?}"));
+    (corners[2][0] - corners[0][0]).abs()
+}
+
+#[test]
+fn a_work_plane_follows_the_model_after_auto_resize_and_stops_again() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let plane = json!({"kind": "plane-offset", "refs": ["origin/plane/xy"], "offset": "5 mm"});
+    call_wire(&mut rt, METHOD_WORK_PLANES_CREATE, plane);
+    let feature = row(&mut rt, "Work Plane");
+    let fixed = shown_width(&mut rt, feature);
+    assert_eq!(
+        browser(&mut rt).plane_auto_resize.get(&feature),
+        Some(&false)
+    );
+    for automatic in [true, false] {
+        choose(
+            &mut rt,
+            GuiBrowserChoice::PlaneAutoResize { feature, automatic },
+        );
+        let shown = browser(&mut rt).plane_auto_resize;
+        assert_eq!(
+            shown.get(&feature),
+            Some(&automatic),
+            "{}",
+            rt.status_message
+        );
+        assert_eq!(shown_width(&mut rt, feature) == fixed, !automatic);
+    }
+}

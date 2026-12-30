@@ -59,6 +59,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         use GuiBrowserChoice as C;
         match choice {
             C::DatumVisible { feature, visible } => self.show_datum(*feature, *visible),
+            C::PlaneAutoResize { feature, automatic } => self.resize_plane(*feature, *automatic),
             C::ActivateIpartMember(m) => self.activate_ipart_member(*m),
             C::BodyVisible { key, visible } => self.show_body(key, *visible),
             C::DeleteItems { sketches, features } => self.delete_browser_items(sketches, features),
@@ -149,6 +150,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let ref_ = self.datum_reference(feature)?;
         let args = SetWorkFeatureVisibleArgs { ref_, visible };
         self.run_request(&WireRequest::new(METHOD_WORK_FEATURES_SET_VISIBLE, &args)?)
+    }
+
+    /// The API has the display settings of a plane at its place in the list.
+    fn resize_plane(&mut self, feature: DatumFeatureId, automatic: bool) -> Result<(), String> {
+        let list = WireRequest::new(METHOD_WORK_PLANES_LIST, &serde_json::json!({}))?;
+        let reply = self.request_reply(&list)?;
+        let reply: ListWorkPlanesResult = serde_json::from_slice(&reply)
+            .map_err(|cause| format!("{METHOD_WORK_PLANES_LIST} reply: {cause}"))?;
+        let wanted = self.datum_reference(feature)?;
+        let mut planes = reply.planes.into_iter().flatten();
+        let plane = planes.find(|plane| plane.ref_ == wanted);
+        let plane = plane.ok_or_else(|| format!("{wanted}: expected a work plane of the part"))?;
+        let args = RedefineWorkPlaneArgs {
+            index: plane.index,
+            auto_resize: Some(Box::new(automatic)),
+            ..Default::default()
+        };
+        self.run_request(&WireRequest::new(METHOD_WORK_PLANES_REDEFINE, &args)?)
     }
 
     /// The API text of a work feature, such as `plane/4`.
