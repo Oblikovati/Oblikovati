@@ -74,11 +74,10 @@ fn given_shared_branch_coincident(world: &mut BddWorld) {
 #[when("the user clicks the shared endpoint and opens the five-item selection chooser")]
 #[when("the user clicks the shared endpoint and opens its five-item selection chooser")]
 fn when_open_junction_candidates(world: &mut BddWorld) {
-    if world.is_sketch3d() {
-        aim::click(world, Aim::Joint);
-    } else {
-        crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [0.0, 0.0, 0.0]);
+    if !world.is_sketch3d() {
+        return sketch::pick::planar::open_junction_list(world);
     }
+    aim::click(world, Aim::Joint);
     sketch::chooser_open(world);
 }
 

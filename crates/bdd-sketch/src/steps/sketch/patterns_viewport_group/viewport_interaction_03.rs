@@ -144,12 +144,13 @@ fn both_crossing_curves_unselected(world: &mut BddWorld) {
 )]
 #[given("the user creates a rectangle and adds a length dimension to its top edge")]
 fn create_rect_and_top_dim(world: &mut BddWorld) {
-    pick::seed_rectangle(world);
+    pick::draw_rectangle(world);
+    pick::dimension_top_side(world);
 }
 
 #[given("the user adds a length dimension to the top edge and exits the Dimension command")]
 fn add_dim_and_exit(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::dimension_top_side(world);
 }
 
 #[given("the user accepts the measured value and exits Dimension")]

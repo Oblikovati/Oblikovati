@@ -2,12 +2,17 @@
 //! The sketch curves that the steps "the user creates ..." of the viewport suite name (#4401).
 
 use super::super::{
+    dimensions_group::annotation,
+    primitives_group::rect_tool,
     shared::{ensure_active_sketch, seed_line},
-    shared_asserts::{active_sketch_entities, entity_points_cm},
+    trace::note_start,
 };
-use crate::{mm_point, world::BddWorld};
+use super::{
+    Side, Target, click, look_at_area, look_at_sketch, rounded, screen_sketch, shapes::part_of,
+};
+use crate::{mm_point, steps::expect, world::BddWorld};
 use oblikovati_api::wire::{
-    AddConstraintArgs, AddDimensionArgs, AddSketchEntityArgs, SketchEntityInfo, SketchRectangleArgs,
+    AddConstraintArgs, AddDimensionArgs, AddSketchEntityArgs, SketchRectangleArgs,
 };
 
 /// A rectangle of 40 mm by 30 mm from the origin, with its two size dimensions.
@@ -25,31 +30,56 @@ pub(in crate::steps::sketch) fn seed_rectangle(world: &mut BddWorld) {
     client.sketch().rectangle(&size).expect("sketch.rectangle");
 }
 
-/// The rectangle, and a horizontal line that crosses its two vertical sides.
+/// Two corners in centimeters. No edge is on an axis, and the first side is the top one in the Front
+/// view.
+const DRAWN: [[f64; 2]; 2] = [[0.5, 3.5], [4.5, 0.5]];
+
+/// Between the top side and the text of its dimension, in pixels.
+const ABOVE_TOP: i16 = 44;
+
+/// Draw a rectangle with the Two Point Rectangle command and leave the command. The two sides of each
+/// pair are Parallel, and the first side is Horizontal.
+///
+/// # Example
+/// `pick::draw_rectangle(world)`
+pub(in crate::steps::sketch) fn draw_rectangle(world: &mut BddWorld) {
+    ensure_active_sketch(world);
+    rect_tool::start(world, rect_tool::TWO_POINT);
+    look_at_area(world, [2.5, 2.0], 6.0);
+    let [first, opposite] = DRAWN;
+    click(world, Target::At(first));
+    rect_tool::asks_for_second(world, rect_tool::TWO_POINT);
+    click(world, Target::At(opposite));
+    rect_tool::asks_for_first(world);
+    rect_tool::leave(world);
+    note_start(world);
+}
+
+/// Measure the top side with General Dimension, accept the value, and leave the command.
+///
+/// # Example
+/// `pick::dimension_top_side(world)`
+pub(in crate::steps::sketch) fn dimension_top_side(world: &mut BddWorld) {
+    annotation::start_tool(world);
+    click(world, Target::Edge(Side::Top));
+    expect::status(world, &["Click the place of the text"]);
+    let top = screen_sketch(world).0.edge_line(Side::Top);
+    let [x, y] = rounded(part_of(top.expect("top side"), 0.5));
+    let placed = world.click_at([x, y - ABOVE_TOP]);
+    placed.expect("click the place of the text");
+    annotation::type_value(world, "");
+    rect_tool::leave(world);
+}
+
+/// The drawn rectangle, and a horizontal line that crosses its two vertical sides.
 ///
 /// # Example
 /// `pick::seed_crossed_rectangle(world)`
 pub(in crate::steps::sketch) fn seed_crossed_rectangle(world: &mut BddWorld) {
-    seed_rectangle(world);
-    seed_line(world, [-20.0, 12.0], [60.0, 12.0]);
-}
-
-/// The rectangle with a Parallel relation between the two sides of each pair.
-///
-/// # Example
-/// `pick::seed_parallel_rectangle(world)`
-pub(in crate::steps::sketch) fn seed_parallel_rectangle(world: &mut BddWorld) {
-    seed_rectangle(world);
-    let lines = active_sketch_entities(world).into_iter();
-    let lines: Vec<_> = lines.filter(|row| row.kind == "line").collect();
-    let is_level = |row: &SketchEntityInfo| {
-        let ends = entity_points_cm(row);
-        (ends[0][1] - ends[1][1]).abs() < 1e-6
-    };
-    let (level, upright): (Vec<_>, Vec<_>) = lines.iter().partition(|row| is_level(row));
-    for pair in [level, upright] {
-        relate(world, "parallel", pair.iter().map(|row| row.id).collect());
-    }
+    draw_rectangle(world);
+    seed_line(world, [-15.0, 14.0], [65.0, 14.0]);
+    look_at_sketch(world);
+    note_start(world);
 }
 
 /// An ellipse of 40 mm by 20 mm around the origin, with a Horizontal relation on its long axis.
@@ -96,6 +126,8 @@ pub(in crate::steps::sketch) fn seed_circle(world: &mut BddWorld) {
         ..Default::default()
     };
     add(world, circle);
+    look_at_sketch(world);
+    note_start(world);
 }
 
 /// A separate line.
@@ -148,6 +180,7 @@ pub(in crate::steps::sketch) fn seed_dimensioned_arc_at(world: &mut BddWorld, ce
         .dimension()
         .add(&radius)
         .expect("dimension.add(radius)");
+    note_start(world);
 }
 
 fn add(world: &mut BddWorld, shape: AddSketchEntityArgs) -> u64 {

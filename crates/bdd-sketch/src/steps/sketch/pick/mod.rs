@@ -34,8 +34,8 @@ pub(super) use ink::{
     point_is_cross, target_has_selection_color, target_is_green,
 };
 pub(super) use seed::{
-    seed_circle, seed_crossed_rectangle, seed_dimensioned_arc, seed_dimensioned_arc_at,
-    seed_level_ellipse, seed_parallel_rectangle, seed_rectangle, seed_separate_line,
+    dimension_top_side, draw_rectangle, seed_circle, seed_crossed_rectangle, seed_dimensioned_arc,
+    seed_dimensioned_arc_at, seed_level_ellipse, seed_rectangle, seed_separate_line,
 };
 pub(super) use shapes::Side;
 pub(super) use tint::{has_selection_tint, note_background};

@@ -132,8 +132,7 @@ fn chooser_closed_arc_blue(world: &mut BddWorld) {
     "the user creates a rectangle with separate Parallel relations between each pair of opposite sides"
 )]
 fn create_rect_with_parallels(world: &mut BddWorld) {
-    pick::seed_parallel_rectangle(world);
-    trace::note_start(world);
+    pick::draw_rectangle(world);
 }
 
 #[given("geometric constraint glyphs are visible and no sketch command is active")]

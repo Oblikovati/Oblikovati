@@ -11,6 +11,7 @@ pub use crate::steps::sketch::pick::chooser::{
     candidate_count, choose_candidate, choose_row, chooser_closed, chooser_counts, chooser_lists,
     chooser_open,
 };
+pub use crate::steps::sketch::pick::dimension::{dimension_node, on_dimension};
 pub use crate::steps::sketch::pick::framing::{look_at_area, look_at_sketch};
 pub use crate::steps::sketch::pick::ink::{
     area_has_selection_color, has_selection_color, pixel_has_selection_color, pixel_is_green,
@@ -18,24 +19,25 @@ pub use crate::steps::sketch::pick::ink::{
 };
 use crate::steps::sketch::pick::shapes::ScreenSketch;
 pub use crate::steps::sketch::pick::shapes::Side;
+pub use crate::steps::sketch::pick::uncovered::{places_on, target_has_selection_color};
 use crate::steps::sketch::pick::view::SketchView;
 use crate::steps::sketch::shared::active_sketch_index;
 use crate::steps::sketch::shared_asserts::active_sketch_entities;
 use crate::world::BddWorld;
-use oblikovati_api::wire::{SketchArgs, SketchCoordinateFrameArgs};
+use oblikovati_api::wire::SketchCoordinateFrameArgs;
 
 pub mod chooser;
+pub mod dimension;
 pub mod framing;
 pub mod ink;
+pub mod planar;
 pub mod sector;
 pub mod shapes;
+pub mod uncovered;
 pub mod view;
 
 #[cfg(test)]
 mod tests;
-
-/// Space between the text of a dimension and the pick on its line, in pixels.
-pub const BESIDE_TEXT: f64 = 14.0;
 
 /// A place of the active sketch that a step names.
 #[derive(Clone, Copy, Debug)]
@@ -61,6 +63,8 @@ pub enum Target {
     DimensionText,
     /// The line of a linear dimension, beside its text.
     DimensionLine,
+    /// The left one of the two lines from the measured curve to the line of a level dimension.
+    DimensionExtension,
     /// The radius leader, between its text and the arc.
     RadiusLeader,
     /// The place where the radius leader touches the arc.
@@ -153,7 +157,7 @@ pub fn locate(world: &BddWorld, target: Target) -> [i16; 2] {
         Target::Sector(degrees) => {
             shapes.place_in_sector(view.window(), &label_places(world), degrees)
         }
-        _ => on_dimension(world, &shapes, target),
+        _ => on_dimension(world, (&shapes, &view), target),
     };
     rounded(place.unwrap_or_else(|cause| panic!("{target:?}: {cause}")))
 }
@@ -174,56 +178,6 @@ pub fn label_places(world: &BddWorld) -> Vec<Pixel> {
 pub fn clear_place(world: &BddWorld, bounds: [i16; 4]) -> [i16; 2] {
     let (shapes, _) = screen_sketch(world);
     rounded(shapes.clear_place(bounds.map(f64::from)))
-}
-
-pub fn on_dimension(
-    world: &BddWorld,
-    shapes: &ScreenSketch,
-    target: Target,
-) -> Result<Pixel, String> {
-    let [x, y, width, height] = dimension_bounds(world)?;
-    let text = [x + width * 0.5, y + height * 0.5];
-    match target {
-        Target::DimensionLine => Ok([x + width + BESIDE_TEXT, text[1]]),
-        Target::RadiusLeaderEnd => shapes.leader_end(shapes.leader_start(text, [width, height])?),
-        Target::RadiusLeader => {
-            let start = shapes.leader_start(text, [width, height])?;
-            let end = shapes.leader_end(start)?;
-            Ok([0, 1].map(|i| (start[i] + end[i]) * 0.5))
-        }
-        _ => Ok(text),
-    }
-}
-
-/// The screen bounds of the text of the first dimension of the active sketch.
-pub fn dimension_bounds(world: &BddWorld) -> Result<[f64; 4], String> {
-    let sketch_index = active_sketch_index(world);
-    let client = world.client()?;
-    let listed = client.sketch().dimensions(&SketchArgs { sketch_index });
-    let listed = listed.map_err(|cause| format!("sketch.dimensions: {cause}"))?;
-    let dimensions = listed.dimensions.unwrap_or_default();
-    let first = dimensions.first();
-    let first = first.ok_or("active sketch: expected a dimension, got none")?;
-    let millimetres = first.value * 10.0;
-    let nodes = world.query_widgets()?;
-    let bounds = dimension_node(&nodes, millimetres).and_then(|node| node.bounds);
-    let missing = || {
-        format!(
-            "dimension {}: expected the text {millimetres} mm",
-            first.name
-        )
-    };
-    bounds.map(|b| b.map(f64::from)).ok_or_else(missing)
-}
-
-/// The label of the canvas that shows the length `millimetres`.
-pub fn dimension_node(nodes: &[A11yNode], millimetres: f64) -> Option<&A11yNode> {
-    nodes.iter().find(|node| {
-        let number = node.name.trim_matches(|c: char| !c.is_ascii_digit());
-        let shown = number.parse::<f64>().ok();
-        let near = shown.is_some_and(|shown| (shown - millimetres).abs() < 0.01);
-        near && node.role != "button" && node.center().is_some()
-    })
 }
 
 pub fn screen_sketch(world: &BddWorld) -> (ScreenSketch, SketchView) {
