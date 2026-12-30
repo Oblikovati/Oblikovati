@@ -185,20 +185,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(tight) = self.tension_strokes(plane) {
             return Some(tight);
         }
-        // A view that cannot take a click has no preview; the click tells the reason.
-        let cursor = match key.typed {
-            Some(place) => Some((place, 0.0)),
-            None => key
-                .cursor
-                .and_then(|cursor| self.sketch_position(cursor).ok()),
-        };
-        let strokes = self
-            .workspace
-            .preview_sketch_click(cursor, plane, &key.marked)?;
-        let strokes = self
-            .workspace
-            .point_out_sketch_entities(strokes, plane, &key.pointed);
+        let place = self.previewed_place(key);
+        let workspace = &self.workspace;
+        let strokes = workspace.preview_sketch_click(place, plane, &key.marked)?;
+        let strokes = workspace.point_out_sketch_entities(strokes, plane, &key.pointed);
         Some(self.shade_region_loops(strokes, plane))
+    }
+
+    /// The typed place, else the one below the pointer. A view that cannot take a click has no
+    /// preview; the click tells the reason.
+    fn previewed_place(&mut self, key: &PreviewKey) -> Option<([f64; 2], f64)> {
+        match key.typed {
+            Some(place) => Some((place, 0.0)),
+            None => self.sketch_position(key.cursor?).ok(),
+        }
     }
 
     /// While the pointer is over a panel, the fields keep the sizes of its last position.
