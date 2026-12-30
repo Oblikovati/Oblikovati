@@ -8,6 +8,8 @@ use crate::{
 };
 use std::time::Duration;
 
+/// The next typed letter shows in this time.
+const KEY_TIME: Duration = Duration::from_secs(3);
 /// The color of a value follows a change in this time.
 const COLOR_TIME: Duration = Duration::from_secs(3);
 
@@ -27,9 +29,21 @@ pub(in crate::steps::sketch) fn set_field(world: &mut BddWorld, label: &str, val
     world
         .type_text(value)
         .unwrap_or_else(|e| panic!("type {value:?} into {label:?}: {e}"));
-    // The window takes the keys one at a time. While it is slow, a click after the last key comes
-    // before the value is complete, and OK then refuses it (pattern-circular-09).
+    typed_text_arrives(world, label, value);
     expect::field_value(world, label, value);
+}
+
+/// The window takes one change of a key in each frame, and a new picture can need more than 0.1 s.
+/// A click after the last key thus comes before the value is complete, and OK then refuses it
+/// (pattern-circular-09). Wait while the value still changes.
+fn typed_text_arrives(world: &BddWorld, label: &str, value: &str) {
+    let shown = || world.find_widget(label).map(|field| field.value).ok();
+    let mut last = shown();
+    while last.as_deref() != Some(value) {
+        let next = wait_for(KEY_TIME, || Some(shown()).filter(|next| *next != last));
+        let Some(next) = next else { return };
+        last = next;
+    }
 }
 
 /// The value in the field `name` is red or not. The color follows the keys after some frames.
