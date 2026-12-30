@@ -72,18 +72,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-fn controls(spec: &PropertyPanelSpec) -> impl Iterator<Item = &PanelControlSpec> {
+pub(super) fn controls(spec: &PropertyPanelSpec) -> impl Iterator<Item = &PanelControlSpec> {
     spec.sections.iter().flat_map(|section| &section.controls)
 }
 
-fn shown_choice<'a>(spec: &'a PropertyPanelSpec, field: &str) -> Option<&'a str> {
+pub(super) fn shown_choice<'a>(spec: &'a PropertyPanelSpec, field: &str) -> Option<&'a str> {
     controls(spec).find_map(|control| match control {
         PanelControlSpec::EnumChoice { id, selected, .. } if id == field => Some(selected.as_str()),
         _ => None,
     })
 }
 
-fn is_on(spec: &PropertyPanelSpec, field: &str) -> bool {
+pub(super) fn is_on(spec: &PropertyPanelSpec, field: &str) -> bool {
     controls(spec).any(|control| match control {
         PanelControlSpec::Toggle { id, checked, .. } => id == field && *checked,
         _ => false,

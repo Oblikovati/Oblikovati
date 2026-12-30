@@ -339,6 +339,31 @@ fn flatten_moves_the_picked_vertices_onto_one_plane_in_one_undo_step() {
 }
 
 #[test]
+fn thicken_makes_a_body_that_takes_the_place_of_the_sheet() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, sheet) = runtime_over_sheet();
+    rt.start_command("Freeform.Thicken").unwrap();
+    click_at(&mut rt, [1.0, 1.0, 0.0], false);
+    let mut choose = |field: &str, value| {
+        rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
+            field_id: field.into(),
+            value,
+        });
+    };
+    choose("thickness", PanelValue::Text("3 mm".into()));
+    choose("direction", PanelValue::Choice("Axis".into()));
+    choose("flip", PanelValue::Toggle(true));
+    let axis = json!({"refs": ["origin/axis/z"]});
+    call_wire(&mut rt, METHOD_MODEL_SELECT, axis);
+    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
+    let message = rt.status_message().to_owned();
+    assert!(!rt.shell().property_panel().is_open(), "{message}");
+    let heights = get_cage(&mut rt, sheet + 1).vertices.unwrap();
+    let heights = heights.iter().map(|at| at[2]);
+    assert!((heights.fold(0.0, f64::min) + 0.3).abs() < 1e-9);
+}
+
+#[test]
 fn freeform_match_edge_checks_real_geometry_without_hardcoded_position_branch() {
     let _guard = lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();

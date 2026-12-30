@@ -24,6 +24,7 @@ pub(crate) mod freeform_face;
 mod freeform_mesh;
 mod freeform_panels;
 pub(crate) mod freeform_round;
+pub(crate) mod freeform_thicken;
 mod keep_source;
 pub(crate) mod keypoint_curve;
 mod modify;
@@ -163,8 +164,13 @@ fn surface_tool_kind(tool: &str, operation: &SurfacingOperation) -> PartFeatureK
 
 /// Two tools can make the same operation; the tool of the feature then selects the panel.
 fn tool_kind(tool: &str) -> Option<PartFeatureKind> {
+    let found = TOOL_KINDS.iter().find(|(name, _)| *name == tool);
+    found.map(|(_, kind)| *kind)
+}
+
+const TOOL_KINDS: &[(&str, PartFeatureKind)] = {
     use PartFeatureKind as Kind;
-    let kinds = [
+    &[
         (curve_surface::KIND_RAIL, Kind::RailSurface),
         (curve_surface::KIND_SQUARE, Kind::SquareSurface),
         (curve_surface::KIND_REVOLVE, Kind::RevolvedSurface),
@@ -173,15 +179,17 @@ fn tool_kind(tool: &str) -> Option<PartFeatureKind> {
         (curve_fillet::KIND_CURVE_FILLET, Kind::CurveFillet),
         (detach::KIND_DETACH, Kind::Detach),
         (subdiv_revolve::KIND_SUBDIV_REVOLVE, Kind::SubdivRevolve),
+        (
+            freeform_thicken::KIND_FREEFORM_THICKEN,
+            Kind::FreeformThicken,
+        ),
         (keypoint_curve::KIND_KEYPOINT_CURVE, Kind::KeypointCurve),
         (freeform_face::KIND_FACE, Kind::FreeformFace),
         (freeform_face::KIND_CONVERT, Kind::FreeformConvert),
         (surface_repair::KIND_UNTRIM, Kind::UntrimSurface),
         (surface_repair::KIND_EDIT_MESH, Kind::EditMesh),
-    ];
-    let found = kinds.into_iter().find(|(name, _)| *name == tool);
-    found.map(|(_, kind)| kind)
-}
+    ]
+};
 
 fn edited_curve_kind(op: &SurfacingOperation) -> PartFeatureKind {
     match op {

@@ -216,6 +216,10 @@ pub enum CurveEditRecipe {
     CageRevolve {
         revolve: super::CageRevolve,
     },
+    /// The freeform cage of the source body with a thickness.
+    CageThicken {
+        thicken: super::CageThicken,
+    },
     Snapped {
         is_edit_point: bool,
         base_points: Vec<[f64; 3]>,

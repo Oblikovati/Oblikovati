@@ -2,6 +2,7 @@
 //! Contextual Freeform environment mode, display toggles, and command panels (#4432).
 
 mod flatten;
+mod thicken;
 
 use super::{DesktopRuntime, freeform_specs, shell_actions::body_visibility::VISIBLE};
 use oblikovati_api::wire::{
@@ -100,6 +101,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Freeform.ConvertToNurbs" => self.commit_freeform_convert_to_nurbs(),
             "Freeform.AddDistance" => self.commit_freeform_add_distance(),
             "Freeform.Flatten" => self.commit_freeform_flatten(spec),
+            "Freeform.Thicken" => self.commit_freeform_thicken(spec),
             "Freeform.MatchEdge" => self.commit_freeform_match_edge(),
             other => Err(format!(
                 "{other} is not yet implemented for direct panel commit"
