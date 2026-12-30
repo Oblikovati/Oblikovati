@@ -87,6 +87,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) freeform_preview_drawn: bool,
     /// Pre-selected entity references captured from `model.select` before a Freeform panel opens.
     pub(super) pending_freeform_refs: Vec<String>,
+    /// The document of the Freeform panel that took these refs. They end with their panel.
+    pub(super) freeform_refs_document: Option<oblikovati_foundation::DocumentId>,
     /// The user is inside the contextual Shape Generator (Analysis) environment.
     pub(super) in_shape_generator: bool,
     /// Whether the Shape Generator triangular mesh overlay is toggled on.

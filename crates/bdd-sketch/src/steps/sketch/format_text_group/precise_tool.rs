@@ -9,7 +9,7 @@ use super::super::{
     shared::{click_ui, open_ribbon_tool, press_ctrl, tap_key, type_value},
     shared_asserts::active_sketch_entities,
 };
-use crate::{steps::expect, wait::wait_for, world::BddWorld};
+use crate::{a11y::A11yNode, steps::expect, wait::wait_for, world::BddWorld};
 pub(crate) use oblikovati_bdd_core::steps::sketch::format_text_group::precise_tool::{
     CHANGE_TIME, MM_PER_CM, Place, SAME_CM, TRIAD_NOTE, TYPED, ends_of, is_same, point_is_there,
     points,
@@ -23,6 +23,8 @@ const TOOL: &str = "Point";
 const TRIAD: &str = "Coordinate triad";
 /// The window tells the triad to screen readers this far to the right of and below its center.
 const TRIAD_OFFSET: i16 = 10;
+/// From the top of a window to the middle of its title, in pixels.
+const TITLE_MIDDLE: i16 = 10;
 const PROMPT: &str = "Select center point";
 
 /// Start Point from the ribbon.
@@ -49,11 +51,36 @@ pub(in crate::steps::sketch) fn open(world: &mut BddWorld) {
     choose_first_mode(world);
 }
 
+/// Put the pointer on the window and see all its rows. Auto Fade is a choice of the user that an
+/// earlier scenario can leave on, and then the window shows only its values without the pointer.
+///
+/// # Example
+/// `precise_tool::point_at_window(world)`
+pub(in crate::steps::sketch) fn point_at_window(world: &mut BddWorld) {
+    expect::panel_open(world, &[WINDOW], true);
+    let nodes = world.query_widgets().expect("query widgets");
+    let is_window = |node: &&A11yNode| node.role == "dialog" && node.name == WINDOW;
+    let bounds = nodes.iter().find(is_window).and_then(|node| node.bounds);
+    let [left, top, width, _] = bounds.expect("the place of Precise Input");
+    // The title is visible in each state of the window, and it takes no click of a tool.
+    let title = [left + width / 2, top + TITLE_MIDDLE];
+    world.hover_at(title).expect("pointer over Precise Input");
+    expect::text_shown(world, &[MODE_LIST]);
+}
+
+/// Click the control `label` of the window, also when the window hides it without the pointer.
+///
+/// # Example
+/// `precise_tool::press(world, "Reset to Origin")`
+pub(in crate::steps::sketch) fn press(world: &mut BddWorld, label: &str) {
+    point_at_window(world);
+    click_ui(world, label);
+}
+
 /// The window opens or is open. Choose its first mode, and remember the place of the triad.
 pub(in crate::steps::sketch) fn choose_first_mode(world: &mut BddWorld) {
-    expect::panel_open(world, &[WINDOW], true);
     // The window keeps the mode of the user, thus an earlier scenario can leave another one.
-    click_ui(world, MODE_LIST);
+    press(world, MODE_LIST);
     click_ui(world, FIRST_MODE);
     let [x, y] = triad(world);
     world
@@ -96,7 +123,7 @@ pub(super) fn triad_is_at_start(world: &BddWorld, at_start: bool) {
 
 /// Select a row of the reference list or of the options list.
 pub(in crate::steps::sketch) fn choose_reference(world: &mut BddWorld, from: &str, to: &str) {
-    click_ui(world, &format!("{from} reference"));
+    press(world, &format!("{from} reference"));
     expect::text_shown(world, &[to]);
     click_ui(world, to);
     expect::text_shown(world, &[&format!("{to} reference")]);
@@ -144,7 +171,7 @@ pub(super) fn leave(world: &mut BddWorld) {
 /// # Example
 /// `precise_tool::close(world)`
 pub(in crate::steps::sketch) fn close(world: &mut BddWorld) {
-    click_ui(world, "Options");
+    press(world, "Options");
     expect::text_shown(world, &["Pin Mini-Toolbar Position"]);
     click_ui(world, "Close");
     expect::panel_open(world, &[WINDOW], false);

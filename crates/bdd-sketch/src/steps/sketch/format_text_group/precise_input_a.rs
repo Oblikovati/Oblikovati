@@ -53,7 +53,7 @@ fn open_reference(world: &mut BddWorld) {
     if !tool::is_open(world) {
         tool::open(world);
     }
-    click_ui(world, "Relative reference");
+    tool::press(world, "Relative reference");
 }
 
 #[then("Relative and Absolute are listed")]

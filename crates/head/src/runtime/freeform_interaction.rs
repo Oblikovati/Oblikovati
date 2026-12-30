@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Selection syncing, dynamic controls, preview rendering, and commit logic for Freeform panels (#4432).
 
+mod view_picks;
+
 use super::{DesktopRuntime, freeform_specs};
 use oblikovati_api::wire::{
     METHOD_DOCUMENTS_CLOSE, METHOD_DOCUMENTS_OPEN, METHOD_MODEL_CLEAR_SELECTION,
@@ -31,19 +33,78 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn record_or_apply_freeform_refs(&mut self, refs: Vec<String>) {
-        if self.is_head_owned_contextual_panel() {
-            for item in &refs {
-                if !self.frame.pending_freeform_refs.contains(item) {
-                    self.frame.pending_freeform_refs.push(item.clone());
-                }
-            }
-            self.apply_refs_to_freeform_panel(&refs);
-        } else {
+        if !self.is_head_owned_contextual_panel() {
             self.frame.pending_freeform_refs = refs;
+            self.frame.freeform_refs_document = None;
+            return;
+        }
+        let known = &mut self.frame.pending_freeform_refs;
+        let is_new = |item: &&String| !known.contains(item);
+        let new: Vec<String> = refs.iter().filter(is_new).cloned().collect();
+        known.extend_from_slice(&new);
+        // A Freeform panel adds to its selection, thus an item that it has already counts once.
+        let adds = self.active_freeform_command();
+        self.give_refs_to_freeform_panel();
+        self.apply_refs_to_freeform_panel(if adds { &new } else { &refs });
+    }
+
+    /// The refs end when their panel goes away, thus the next panel does not start with them.
+    fn give_refs_to_freeform_panel(&mut self) {
+        if self.active_freeform_command() {
+            self.frame.freeform_refs_document = self.workspace.active_document_id();
         }
     }
 
+    /// Another document has other cages, thus the open panel starts again without items.
+    fn drop_refs_of_other_document(&mut self) {
+        let owner = self.frame.freeform_refs_document;
+        if owner.is_none() || owner == self.workspace.active_document_id() {
+            return;
+        }
+        self.forget_freeform_refs();
+        let spec = self.shell.property_panel().active_spec().cloned();
+        if let Some(mut spec) = spec.filter(is_freeform) {
+            let slots = collect_selectors(&spec).into_iter();
+            apply_selector_counts(&mut spec, &slots.map(|slot| (slot.0, 0)).collect());
+            self.shell.update_property_panel(spec);
+        }
+    }
+
+    fn forget_freeform_refs(&mut self) {
+        self.frame.pending_freeform_refs.clear();
+        self.frame.freeform_refs_document = None;
+    }
+
+    fn active_freeform_command(&self) -> bool {
+        let spec = self.shell.property_panel().active_spec();
+        spec.is_some_and(is_freeform)
+    }
+
+    /// Put an item into the selection of the open Freeform panel, or take it out.
+    fn toggle_freeform_ref(&mut self, item: String) {
+        let known = &mut self.frame.pending_freeform_refs;
+        let Some(at) = known.iter().position(|other| *other == item) else {
+            return self.record_or_apply_freeform_refs(vec![item]);
+        };
+        known.remove(at);
+        let panel = self.shell.property_panel();
+        let Some(mut spec) = panel.active_spec().cloned() else {
+            return;
+        };
+        let slots = collect_selectors(&spec);
+        let slot = pick_selector_for_ref(&spec.command_id, &slots, panel.active_selector(), &item);
+        if let Some(slot) = slot {
+            take_from_selector(&mut spec, &slot);
+        }
+        self.shell.update_property_panel(spec);
+    }
+
     pub(super) fn consume_pending_freeform_refs(&mut self) {
+        // An earlier panel took these refs, and it is not open now.
+        if self.frame.freeform_refs_document.is_some() {
+            self.forget_freeform_refs();
+        }
+        self.give_refs_to_freeform_panel();
         let refs = self.frame.pending_freeform_refs.clone();
         if !refs.is_empty() {
             self.apply_refs_to_freeform_panel(&refs);
@@ -117,6 +178,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn refresh_freeform_preview(&mut self) -> Result<bool, String> {
+        self.drop_refs_of_other_document();
         if self.frame.freeform_preview_drawn {
             self.frame.freeform_preview_drawn = false;
             self.show_accepted_scene()?;
@@ -133,8 +195,8 @@ fn route_refs_into_spec(
     if refs.is_empty() {
         return None;
     }
-    let mut counts: std::collections::BTreeMap<String, usize> = Default::default();
     let slots = collect_selectors(spec);
+    let mut counts = selected_before(spec, &slots);
     for item in refs {
         if let Some(id) = pick_selector_for_ref(&spec.command_id, &slots, active, item) {
             *counts.entry(id).or_default() += 1;
@@ -142,6 +204,31 @@ fn route_refs_into_spec(
     }
     apply_selector_counts(spec, &counts);
     next_unfilled_selector(spec)
+}
+
+fn is_freeform(spec: &PropertyPanelSpec) -> bool {
+    spec.command_id.starts_with("Freeform.")
+}
+
+/// The numbers to which new items are added. An Analysis panel starts again with each selection.
+fn selected_before(
+    spec: &PropertyPanelSpec,
+    slots: &[(String, SelectorKind, usize, usize)],
+) -> std::collections::BTreeMap<String, usize> {
+    let kept = slots.iter().filter(|_| is_freeform(spec));
+    kept.map(|slot| (slot.0.clone(), slot.3)).collect()
+}
+
+/// The selection fields of the panel with the kind of item that each takes.
+fn selector_kinds(spec: &PropertyPanelSpec) -> Vec<(String, SelectorKind)> {
+    let slots = collect_selectors(spec).into_iter();
+    slots.map(|slot| (slot.0, slot.1)).collect()
+}
+
+fn take_from_selector(spec: &mut PropertyPanelSpec, target_id: &str) {
+    let left = selector_count(spec, target_id).saturating_sub(1);
+    let counts = [(target_id.to_owned(), left)].into();
+    apply_selector_counts(spec, &counts);
 }
 
 fn collect_selectors(spec: &PropertyPanelSpec) -> Vec<(String, SelectorKind, usize, usize)> {
