@@ -96,6 +96,8 @@ fn a_press_tells_if_it_came_fast_after_the_last_one() {
         let mut event = fixture.event(kind);
         event.button.button = number;
         event.button.time = time;
+        // The edge of the window takes a press for itself, to change the size.
+        (event.button.x, event.button.y) = (32, 24);
         let events = fixture.window.copy_event(event).unwrap();
         match events.first() {
             Some(ViewportEvent::Input(ViewportInput::RepeatedPress(repeated))) => Some(*repeated),
