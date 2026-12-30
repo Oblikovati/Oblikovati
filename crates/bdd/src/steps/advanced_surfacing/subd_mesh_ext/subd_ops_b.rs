@@ -230,10 +230,11 @@ fn add_profile(world: &mut BddWorld) {
 
 fn revolve_profile(world: &mut BddWorld, segments: &str) {
     begin(world, REVOLVE);
-    pick_edge_near(world, "Curves", [4.0, 0.0, 3.0]);
+    pick_edge_near(world, "Curve", [4.0, 0.0, 3.0]);
     set_open_choice(world, "Axis", "Z");
-    fill_field(world, "Sweep Angle", "360 deg");
-    fill_field(world, "Segments", segments);
+    fill_field(world, "Sweep Start", "0 deg");
+    fill_field(world, "Sweep End", "360 deg");
+    fill_field(world, "Radial Segments", segments);
     accept(world);
 }
 

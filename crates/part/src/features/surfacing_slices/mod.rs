@@ -34,6 +34,7 @@ mod refine_panels;
 mod shape_panels;
 mod sketch_loop;
 mod source_args;
+pub(crate) mod subdiv_revolve;
 pub(crate) mod surface_primitive;
 pub(crate) mod surface_repair;
 
@@ -165,6 +166,7 @@ fn tool_kind(tool: &str) -> Option<PartFeatureKind> {
         (curve_surface::KIND_REVOLVE, Kind::RevolvedSurface),
         (surface_primitive::KIND_PRIMITIVE, Kind::SurfacePrimitive),
         (planarize::KIND_PLANARIZE, Kind::PlanarizeCurve),
+        (subdiv_revolve::KIND_SUBDIV_REVOLVE, Kind::SubdivRevolve),
         (keypoint_curve::KIND_KEYPOINT_CURVE, Kind::KeypointCurve),
         (freeform_face::KIND_FACE, Kind::FreeformFace),
         (freeform_face::KIND_CONVERT, Kind::FreeformConvert),

@@ -4,6 +4,7 @@
 
 pub mod analytic_promote;
 mod analytic_promote_sketch;
+mod cage_revolve;
 mod curve_shapes;
 pub mod cv_sculpt;
 mod definition;
@@ -41,6 +42,7 @@ mod tests_mesh_square;
 #[cfg(test)]
 mod tests_s1_s28;
 
+pub use cage_revolve::CageRevolve;
 pub use curve_shapes::KeypointShape;
 pub use cv_sculpt::{CvSculptOffset, local_cv_uvn_frame};
 pub use definition::{

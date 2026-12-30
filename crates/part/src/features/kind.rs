@@ -102,6 +102,7 @@ pub enum PartFeatureKind {
     FreeformConvert,
     Decal,
     PlanarizeCurve,
+    SubdivRevolve,
 }
 
 impl PartFeatureKind {
@@ -201,6 +202,7 @@ impl PartFeatureKind {
         Self::FreeformConvert,
         Self::Decal,
         Self::PlanarizeCurve,
+        Self::SubdivRevolve,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

@@ -5,6 +5,7 @@
 
 pub use super::resolve_params::apply_parameter_expressions;
 
+use super::cage_revolve::refresh_cage;
 use super::inputs::{
     SurfacingGeometryRef, resolve_curve_ref_before, resolve_surface_body_ref_before,
     resolve_work_plane_ref,
@@ -13,7 +14,7 @@ use super::network::{
     refresh_network, refresh_rail_curves, refresh_ruled_profile, refresh_skin_sections,
 };
 use super::resolve_curves::refresh_curve3d;
-use super::resolve_mesh_subd::{refresh_mesh_surface, refresh_subd_surface};
+use super::resolve_mesh_subd::refresh_mesh_surface;
 use super::resolve_offset::refresh_offset_source;
 use super::{
     CurveEditRecipe, SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingInputRefs,
@@ -441,10 +442,7 @@ fn refresh_trim_or_curve_inputs(
         SurfacingOperation::Curve3D { kind, curve } => refresh_curve3d(*kind, curve, ctx),
         SurfacingOperation::UntrimSurface { body, .. } => refresh_trimmed_body(body, ctx),
         SurfacingOperation::MeshSurface { mesh, .. } => refresh_mesh_surface(mesh, ctx),
-        SurfacingOperation::SubdSurface {
-            vertices, faces, ..
-        } => refresh_subd_surface(vertices, faces, ctx),
-        _ => Ok(()),
+        _ => refresh_cage(op, ctx),
     }
 }
 

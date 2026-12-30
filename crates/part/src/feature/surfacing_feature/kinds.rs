@@ -190,6 +190,10 @@ pub enum CurveEditRecipe {
     FreeformGrid {
         faces: [usize; 2],
     },
+    /// A freeform cage of a profile curve that turns about an axis.
+    CageRevolve {
+        revolve: super::CageRevolve,
+    },
     Snapped {
         is_edit_point: bool,
         base_points: Vec<[f64; 3]>,
