@@ -113,17 +113,21 @@ fn a_work_plane_follows_the_model_after_auto_resize_and_stops_again() {
 }
 
 #[test]
-fn an_origin_plane_keeps_a_constant_size_in_the_document() {
+fn an_origin_plane_and_an_origin_axis_keep_a_constant_size_in_the_document() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_box();
-    let item = oblikovati_command_core::OriginItem::XyPlane;
-    for automatic in [false, true] {
+    let items = [OriginItem::XyPlane, OriginItem::XAxis];
+    for (item, automatic) in items.into_iter().flat_map(|it| [(it, false), (it, true)]) {
         choose(
             &mut rt,
             GuiBrowserChoice::OriginAutoResize { item, automatic },
         );
-        let fixed = browser(&mut rt).fixed_origin_planes.unwrap();
+        let fixed = browser(&mut rt).fixed_origin_items.unwrap();
         assert_eq!(fixed.contains(&item), !automatic, "{}", rt.status_message);
+        rt.start_command("Edit.Undo").expect("undo");
+        let fixed = browser(&mut rt).fixed_origin_items.unwrap();
+        assert_eq!(fixed.contains(&item), automatic, "Undo of {item:?}");
+        rt.start_command("Edit.Redo").expect("redo");
     }
 }
 

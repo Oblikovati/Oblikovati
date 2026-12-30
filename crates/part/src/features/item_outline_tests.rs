@@ -134,10 +134,31 @@ fn a_face_wins_over_the_inner_area_of_a_plane_and_the_border_wins_over_a_face() 
     part.doc.set_origin_visible(OriginItem::XyPlane, true);
     let face = pick(&mut part, S::WorkPlane, 1.5, 0.5).expect("face");
     assert!(face.starts_with("face:"), "{face}");
-    let plane = pick(&mut part, S::WorkPlane, 5.0, 0.5);
+    let plane = pick(&mut part, S::WorkPlane, 6.0, 0.5);
     assert_eq!(plane.as_deref(), Some("origin/plane/xy"));
     let inner = pick(&mut part, S::WorkPlane, 3.0, 0.5);
     assert_eq!(inner.as_deref(), Some("origin/plane/xy"));
+}
+
+/// A click used a rectangle of 10 cm, but the window drew the plane around the model (#4432).
+#[test]
+fn a_click_finds_an_origin_item_at_the_size_that_the_view_shows() {
+    let mut part = fixture();
+    let long =
+        serde_json::json!({ "kind": "block", "min": [0.0, 0.0, -2.0], "max": [20.0, 1.0, -1.0] });
+    part.add_primitive(&long);
+    let (plane, axis) = (OriginItem::XyPlane, OriginItem::XAxis);
+    part.doc.set_origin_visible(plane, true);
+    part.doc.set_origin_visible(axis, true);
+    for (automatic, wide, narrow) in [(true, true, false), (false, false, true)] {
+        part.doc.set_origin_auto_resize(plane, automatic);
+        part.doc.set_origin_auto_resize(axis, automatic);
+        let at = |part: &mut Fixture, x| pick(part, S::WorkPlane, x, 3.0).is_some();
+        assert_eq!(at(&mut part, 21.9), wide, "a plane of 22 cm");
+        assert!(at(&mut part, 5.9), "each plane has 6 cm or more");
+        let ends = outline(&mut part, "origin/axis/x").unwrap();
+        assert_eq!((length(&ends) - 12.0).abs() < 1.0e-9, narrow, "{ends:?}"); // tol:display
+    }
 }
 
 #[test]

@@ -80,9 +80,8 @@ pub struct GuiModelBrowser {
     pub plane_auto_resize: std::collections::BTreeMap<FeatureId, bool>,
     /// The work planes that stay in their place when a source changes.
     pub grounded_planes: std::collections::BTreeSet<FeatureId>,
-    /// The origin planes with a constant size; `None` when the document does not keep the setting.
-    pub fixed_origin_planes:
-        Option<std::collections::BTreeSet<oblikovati_command_core::OriginItem>>,
+    /// The origin planes and axes with a constant size; `None` when the document does not keep the setting.
+    pub fixed_origin_items: Option<std::collections::BTreeSet<oblikovati_command_core::OriginItem>>,
     /// Sketches whose single-body target lies on the +normal side (Cut stays Positive).
     pub sketch_cut_positive: Vec<DocumentSketchId>,
     /// Display layers / collections shown in the Model Browser Collections / Layers branch (#4260).

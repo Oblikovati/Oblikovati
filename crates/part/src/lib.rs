@@ -91,7 +91,7 @@ mod history {
 pub use codec::PartCodec;
 pub use design_view::{PartDesignViewSection, SectionPlaneSpec, SectionViewMode};
 pub use document::{PartDocument, PartFeatureGraph};
-pub use eval::{AssemblyBodySummary, EvaluatedPart, PartEvaluationService};
+pub use eval::{AssemblyBodySummary, EvaluatedPart, PartEvaluationService, origin_item_reach};
 pub use feature::{
     AuthoredFeature, FeatureEvaluationStatus, FeatureHealthRecord,
     part::{PartFeatureDefinition, PartFeatureProgramRecipe},

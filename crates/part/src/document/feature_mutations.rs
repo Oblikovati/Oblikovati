@@ -287,8 +287,18 @@ impl PartDocument {
         self.bump_generation();
     }
 
-    /// Let an origin plane follow the size of the model in the view, or keep a constant size.
-    pub(crate) fn set_origin_auto_resize(&mut self, item: OriginItem, automatic: bool) {
+    /// Let an origin plane or an origin axis follow the size of the model in the view, or keep a
+    /// constant size.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{OriginItem, PartDocument};
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// doc.set_origin_auto_resize(OriginItem::XAxis, false);
+    /// assert!(doc.origin_fixed_sizes().contains(&OriginItem::XAxis));
+    /// ```
+    pub fn set_origin_auto_resize(&mut self, item: OriginItem, automatic: bool) {
         let fixed = &mut self.extras.origin_fixed_sizes;
         let changed = match automatic {
             true => fixed.remove(&item),

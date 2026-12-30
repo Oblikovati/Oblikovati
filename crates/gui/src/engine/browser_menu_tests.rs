@@ -228,7 +228,7 @@ fn the_document_decides_and_receives_auto_resize_of_an_origin_plane() {
     let mut browser = Browser::new();
     browser.request.commands.browser = Some(crate::GuiModelBrowser {
         has_origin: true,
-        fixed_origin_planes: Some([item].into()),
+        fixed_origin_items: Some([item].into()),
         ..Default::default()
     });
     browser.send(Vec::new());

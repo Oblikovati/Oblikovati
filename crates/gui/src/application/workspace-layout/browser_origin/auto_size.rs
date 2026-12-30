@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Auto-Resize setting of an origin plane or an origin axis (#4432).
-use super::{BrowserView, origin_plane_at_row};
+use super::BrowserView;
 use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
@@ -27,13 +27,12 @@ pub(super) fn auto_resize_row(
     actions.push(GuiShellAction::BrowserChoice { document, choice });
 }
 
-/// The plane of the row with its setting in the document; `None` when only the window has it.
+/// The item of the row with its setting in the document; `None` when only the window has it.
 fn saved_size(
     state: &GuiCommandState,
     row: usize,
 ) -> Option<(oblikovati_command_core::OriginItem, bool)> {
-    origin_plane_at_row(row)?;
-    let fixed = state.browser.as_ref()?.fixed_origin_planes.as_ref()?;
+    let fixed = state.browser.as_ref()?.fixed_origin_items.as_ref()?;
     let item = *oblikovati_command_core::OriginItem::ALL.get(row)?;
     Some((item, !fixed.contains(&item)))
 }

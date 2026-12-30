@@ -83,7 +83,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 (self.datum_reference(*feature)?, resized(*automatic))
             }
             C::OriginAutoResize { item, automatic } => {
-                (item.reference().to_owned(), resized(*automatic))
+                let changed = self.workspace.set_origin_auto_resize(*item, *automatic);
+                return changed.map_err(|cause| cause.to_string());
             }
             C::PlaneGrounded { feature, grounded } => {
                 (self.datum_reference(*feature)?, grounded_plane(*grounded))
