@@ -23,6 +23,19 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
+/// Measure shows three digits after the point.
+const LAST_DIGIT: f64 = 0.0015;
+
+/// The three coordinates, in millimeters, in the row of Measure that starts with `title`.
+fn measured_place(world: &BddWorld, title: &str) -> [f64; 3] {
+    let rows = measure_tool::rows(world);
+    let row = rows.iter().find_map(|row| row.strip_prefix(title));
+    let row = row.unwrap_or_else(|| panic!("Measure: expected {title:?} in {rows:?}"));
+    let numbers = row.trim_end_matches(") mm").split(", ");
+    let numbers: Vec<f64> = numbers.map(|it| it.parse().expect("a number")).collect();
+    numbers.try_into().expect("three coordinates")
+}
+
 /// Select the outline of the circle nearest to the origin and the target that depends on it.
 fn measure_circle(world: &mut BddWorld, other: impl Fn(Place, f64) -> Target) {
     let (center, radius) = tool::circle_near(world, ORIGIN);
@@ -124,14 +137,20 @@ fn then_measure_center_dist_10(world: &mut BddWorld) {
 
 #[then("the selected point has the same X and Y as the circle center and Z differs by 10 mm")]
 fn then_point_z_differs_10(world: &mut BddWorld) {
-    line_tool::deltas(world, &[("X", "0.000"), ("Y", "0.000"), ("Z", "10.000")]);
+    let [center, point] = ["Center Point (", "Point ("].map(|title| measured_place(world, title));
+    let gaps = [0, 1, 2].map(|axis| (point[axis] - center[axis]).abs());
+    let is_right = gaps[0] < LAST_DIGIT && gaps[1] < LAST_DIGIT;
+    assert!(
+        is_right && (gaps[2] - 10.0).abs() < LAST_DIGIT,
+        "Measure: expected 10 mm along Z from {center:?}, got {point:?}"
+    );
 }
 
 #[when(
     "the user start a fresh Measure session and select the top-left and lower-left circle curves"
 )]
 fn when_measure_top_and_lower_left(world: &mut BddWorld) {
-    measure_circle(world, |[x, y], radius| Target::At([x - 0.5 + radius, y]));
+    measure_circle(world, |[x, y], radius| Target::At([x + 0.5 + radius, y]));
 }
 
 #[then("Measure reports Center Distance 5.000 mm")]

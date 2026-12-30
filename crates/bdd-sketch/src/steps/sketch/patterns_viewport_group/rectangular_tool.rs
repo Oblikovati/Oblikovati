@@ -261,6 +261,8 @@ pub(super) fn looks(world: &mut BddWorld, seed: Place, steps: &[Place], look: Lo
 pub(super) fn has_markers(world: &mut BddWorld, base: Place, steps: &[Place]) {
     let places = moved(base, steps);
     look_at_places(world, base, &places, 0.5);
+    // The point below the pointer has a different color.
+    pick::hover(world, Target::Empty);
     for place in places {
         pick::target_is_green(world, Target::At(place));
     }
