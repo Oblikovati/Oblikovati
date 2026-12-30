@@ -23,19 +23,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match action {
             GuiShellAction::NewPart => self.create_from_template(&metric_part()),
             GuiShellAction::CreateDocument(template) => self.create_from_template(template),
-            GuiShellAction::CreateProjectTemplate(template) => {
-                self.create_from_project_template(template)
-            }
-            GuiShellAction::ReadProjectTemplates => {
-                self.read_template_catalog();
-                Ok(())
-            }
             GuiShellAction::Undo => self.start_command("Edit.Undo"),
             GuiShellAction::Redo => self.start_command("Edit.Redo"),
             GuiShellAction::OpenDeferredDrawing(path) => self.open_deferred_drawing(path),
             GuiShellAction::NewDocumentWindow => self.open_document_window(),
             GuiShellAction::ActivateWindow(id) => self.activate_document_window(*id),
             GuiShellAction::CloseDocumentWindow(id) => self.close_document_window(*id),
+            _ => self.run_template_action(action),
+        }
+    }
+
+    fn run_template_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
+        match action {
+            GuiShellAction::CreateProjectTemplate(template) => {
+                self.create_from_project_template(template)
+            }
+            GuiShellAction::ChooseLayoutComponent(template) => {
+                self.ask_layout_component(template);
+                Ok(())
+            }
+            GuiShellAction::LayoutComponent(answer) => self.answer_layout_component(*answer),
+            GuiShellAction::ReadProjectTemplates => {
+                self.read_template_catalog();
+                Ok(())
+            }
             _ => self.run_workspace_file_action(action),
         }
     }

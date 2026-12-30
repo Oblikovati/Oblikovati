@@ -43,6 +43,8 @@ fn assert_exhaustive(action: &Action) {
         | Action::NewPart
         | Action::CreateDocument(_)
         | Action::CreateProjectTemplate(_)
+        | Action::ChooseLayoutComponent(_)
+        | Action::LayoutComponent(_)
         | Action::OpenProject(_)
         | Action::CreateProject(_)
         | Action::SaveProject(_)

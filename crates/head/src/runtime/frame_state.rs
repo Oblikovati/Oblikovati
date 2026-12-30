@@ -197,6 +197,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) text_session: Option<shell_actions::sheet_tools::text_editor::TextSession>,
     pub(super) sketch_text: shell_actions::sketch_text::SketchTextState,
     pub(super) drawing_prompt: super::drawing_prompts::DrawingPromptState,
+    pub(super) layout_question: Option<super::layout_component::LayoutQuestion>,
     pub(super) projection: document_projection::DocumentProjection,
     pub(super) theme: Option<oblikovati_gui::GuiThemeState>,
     pub(super) theme_revision: Option<u64>,

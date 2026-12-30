@@ -210,3 +210,31 @@ fn the_center_of_gravity_message_keeps_the_frequency_only_with_ok() {
         assert!(actions.contains(&GuiShellAction::CloseSheetNotice));
     }
 }
+
+#[test]
+fn the_layout_dialog_shows_its_component_and_gives_each_answer() {
+    let _lease = crate::test_context::acquire();
+    let answers = [
+        ("Browse", GuiLayoutAnswer::Browse),
+        ("OK", GuiLayoutAnswer::Accept),
+        ("Cancel", GuiLayoutAnswer::Cancel),
+    ];
+    for (label, answer) in answers {
+        let mut probe = assembly();
+        probe.request.commands.layout_component = Some("/work/Bolt.opd".into());
+        let name = probe.find("Document Name");
+        assert_eq!(name.value.as_deref(), Some("/work/Bolt.opd"));
+        let actions = probe.press(label, GuiPointerButton::Left);
+        let wanted = GuiShellAction::LayoutComponent(answer);
+        assert!(actions.contains(&wanted), "{actions:?}");
+    }
+}
+
+#[test]
+fn the_layout_dialog_without_a_component_cannot_be_accepted() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    probe.request.commands.layout_component = Some(String::new());
+    assert!(!probe.find("OK").enabled);
+    assert!(probe.find("Browse").enabled);
+}

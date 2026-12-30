@@ -65,6 +65,8 @@ pub(super) const RULES: &str = "\
 ############## NewPart
 ##.####.###.## CreateDocument
 ##.####.###.## CreateProjectTemplate
+##.####.###.## ChooseLayoutComponent
+.............. LayoutComponent
 ##.####.###.## OpenProject
 ##.####.###.## CreateProject
 ##.####.###.## SaveProject

@@ -139,6 +139,7 @@ pub use operation_dialogs::format_text::{
     GuiTextEdit, GuiTextEditor, GuiTextEmphasis, GuiTextField, GuiTextPresetOrder, GuiTextPresets,
     GuiTextRun,
 };
+pub use operation_dialogs::layout_component::GuiLayoutAnswer;
 pub use operation_dialogs::motion_windows::*;
 pub use operation_dialogs::pattern_window::*;
 pub use operation_dialogs::place_component::GuiPlacementAction;
