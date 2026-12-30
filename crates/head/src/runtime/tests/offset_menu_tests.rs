@@ -117,7 +117,8 @@ fn one_escape_ends_the_tool_after_a_refused_distance() {
     let _lease = crate::test_context::acquire();
     let mut rt = started();
     click(&mut rt, [1.0, 0.0]);
-    press(&mut rt, &[Key::Alpha3, Key::Enter]);
+    // The circle has a radius of 10 mm, thus no circle is 30 mm inside it.
+    press(&mut rt, &[Key::Alpha3, Key::Alpha0, Key::Enter]);
     assert!(rt.offset_waits_for_position());
     press(&mut rt, &[Key::Escape]);
     assert!(!rt.offset_is_active());
