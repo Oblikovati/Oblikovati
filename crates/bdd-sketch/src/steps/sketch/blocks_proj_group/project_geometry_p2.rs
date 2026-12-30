@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `project-geometry` (#4306).
 
-use super::ops;
+use super::{ops, projection_tool};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::image_view;
-use crate::steps::sketch::view_colors;
+use crate::steps::sketch::model_checks;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,27 +22,42 @@ fn open_arc_line_sketch3(world: &mut BddWorld) {
 
 #[given("Sketch2 is visible and contains the arc and 10 mm d0 line")]
 fn sketch2_visible_arc_and_line(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    model_checks::sketch_is_shown(world, "Sketch2", true);
+    let rows = assertions::sketch_entities(world, ops::sketch_index_named(world, "Sketch2"));
+    for kind in ["arc", "line"] {
+        assert!(
+            rows.iter().any(|row| row.kind == kind),
+            "Sketch2 has no {kind}: {rows:?}"
+        );
+    }
 }
 
 #[given("Sketch3 uses the same YZ plane")]
 fn sketch3_uses_yz_plane(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    model_checks::edited_sketch_is(world, "Sketch3");
+    for sketch in ["Sketch2", "Sketch3"] {
+        projection_tool::is_on_yz(world, sketch);
+    }
 }
 
 #[when("the user select the upper arc and then the line with Project Geometry")]
 fn select_upper_arc_and_line(world: &mut BddWorld) {
-    ops::project_geometry(world, "edge");
+    projection_tool::start(world);
+    projection_tool::project_curve(world, "Sketch2", "arc");
+    projection_tool::project_curve(world, "Sketch2", "line");
 }
 
 #[when("the user press Escape and hide source Sketch2")]
 fn escape_and_hide_sketch2(world: &mut BddWorld) {
-    ops::tap_key(world, "Escape");
+    projection_tool::leave(world);
+    projection_tool::hide(world, "Sketch2");
 }
 
 #[then("the yellow arc, center point and line remain visible")]
 fn yellow_arc_center_and_line_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "arc", 1);
+    projection_tool::has_links(world, "arc", 1);
+    projection_tool::has_links(world, "line", 1);
+    projection_tool::is_yellow(world);
 }
 
 #[then("Sketch3 reports Fully Constrained")]
@@ -108,7 +123,7 @@ fn exit_command_and_hide_source(world: &mut BddWorld) {
 #[then("no bitmap outline or bitmap content appears among the isolated yellow projections")]
 fn no_bitmap_among_projections(world: &mut BddWorld) {
     image_view::is_shown(world, false);
-    view_colors::shows(world, view_colors::YELLOW, true);
+    projection_tool::is_yellow(world);
 }
 
 #[given("the user projects the arc and line into Sketch3, exits the command and hides Sketch2")]
@@ -116,8 +131,7 @@ fn no_bitmap_among_projections(world: &mut BddWorld) {
     "the user projects the visible Sketch2 arc and dimensioned line into Sketch3, exits the command and hides Sketch2"
 )]
 fn project_arc_and_line_exit_hide(world: &mut BddWorld) {
-    ops::project_geometry(world, "edge");
-    ops::tap_key(world, "Escape");
+    projection_tool::isolate_arc_and_line(world);
 }
 
 #[given("the isolated projected line measures 10.000 mm")]

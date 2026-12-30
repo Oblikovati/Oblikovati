@@ -245,7 +245,7 @@ fn plane_prompt(shape: PrimitiveShape) -> String {
 }
 
 /// The name of a selected plane for a new sketch.
-fn sketch_plane(item: &str) -> &str {
+pub(super) fn sketch_plane(item: &str) -> &str {
     match item {
         "origin/plane/xy" => "XY",
         "origin/plane/xz" => "XZ",

@@ -239,18 +239,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let finished_sketch = self.active_sketch();
-        // A feature command that waits for the profile of the open sketch continues after it.
-        let waiting = self.active_part_panel();
-        self.frame.pending_part_panel = self.frame.pending_part_panel.take().or(waiting);
+        let finished = self.frame.edited_sketch;
+        self.keep_waiting_part_panel();
         let left = self.leave_edited_sketch();
         self.stop_sketch_tools();
-        match left {
-            Err(err) => {
-                self.frame.pending_part_panel = None;
-                self.status_message = err;
-            }
-            Ok(()) => self.reopen_pending_part_panel(finished_sketch),
+        if let Err(err) = left {
+            self.frame.pending_part_panel = None;
+            self.status_message = err;
+            return;
         }
+        self.note_finished_sketch(finished);
+        self.reopen_pending_part_panel(finished_sketch);
+    }
+
+    /// A feature command that waits for the profile of the open sketch continues after it.
+    fn keep_waiting_part_panel(&mut self) {
+        let waiting = self.active_part_panel();
+        self.frame.pending_part_panel = self.frame.pending_part_panel.take().or(waiting);
     }
 
     fn stop_sketch_tools(&mut self) {

@@ -110,6 +110,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let (type_, prefix) = new_document_names(template.kind);
         let args = self.create_document_args(type_, prefix, template.kind);
         self.run_request(&WireRequest::new(METHOD_DOCUMENTS_CREATE, &args)?)?;
+        self.note_used_name(prefix, &args.name);
         if template.units == GuiTemplateUnits::Inch {
             self.set_document_inch_units()?;
         }
@@ -146,10 +147,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.run_request(&WireRequest::new(METHOD_DOCUMENTS_SET_UNITS, &units)?)
     }
 
-    /// `Part1`, or the next number that no open document uses.
+    /// A name stays used after its document closes, thus two parts of one session never have the
+    /// same name (new-sketch-09).
+    pub(in crate::runtime) fn note_used_name(&mut self, prefix: &'static str, name: &str) {
+        let number = name.strip_prefix(prefix).and_then(|it| it.parse().ok());
+        if let Some(number) = number {
+            self.frame.used_name_numbers.insert(prefix, number);
+        }
+    }
+
+    /// `Part1`, or the next number that no document of this session uses.
     pub(in crate::runtime) fn unused_name(&self, prefix: &str) -> String {
         let open = self.workspace.documents();
-        (1_u32..)
+        let used = self.frame.used_name_numbers.get(prefix).copied();
+        (used.unwrap_or_default() + 1..)
             .map(|number| format!("{prefix}{number}"))
             .find(|name| open.values().all(|doc| doc.display_name() != name))
             .unwrap_or_else(|| prefix.to_owned())

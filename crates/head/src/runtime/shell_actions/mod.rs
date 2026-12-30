@@ -232,7 +232,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Call the API as an add-in does, then show the result.
-    fn run_request(&mut self, request: &WireRequest) -> Result<(), String> {
+    pub(in crate::runtime) fn run_request(&mut self, request: &WireRequest) -> Result<(), String> {
         self.request_reply(request)?;
         self.sync_display_from_workspace().map(|_| ())
     }
