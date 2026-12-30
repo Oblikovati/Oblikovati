@@ -152,6 +152,18 @@ fn choose_origin_row(
     view.origin_folder_chosen = false;
     actions.push(origin_choice(state, Some(row)));
 }
+/// The arrow keys then start at the folder. The row that was chosen under it lets go.
+pub(crate) fn choose_origin_folder(
+    state: &GuiCommandState,
+    view: &mut BrowserView,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    view.origin_folder_chosen = true;
+    view.focused_origin_row = None;
+    if view.selected_origin_row.take().is_some() {
+        actions.push(origin_choice(state, None));
+    }
+}
 fn origin_choice(state: &GuiCommandState, row: Option<usize>) -> GuiShellAction {
     let item = row.and_then(|row| oblikovati_command_core::OriginItem::ALL.get(row));
     let origin = item.copied().map(crate::GuiBrowserChoice::Origin);
