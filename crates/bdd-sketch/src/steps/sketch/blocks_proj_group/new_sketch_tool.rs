@@ -54,11 +54,22 @@ pub(super) fn start(world: &mut BddWorld) {
 ///
 /// # Example
 /// `new_sketch_tool::start_on(world, "XZ Plane")`
-pub(super) fn start_on(world: &mut BddWorld, plane: &str) {
+pub(in crate::steps::sketch) fn start_on(world: &mut BddWorld, plane: &str) {
     show_origin(world);
     start(world);
     tree::choose(world, plane);
     is_in_edit(world, true);
+    note_open_sketch(world);
+}
+
+/// The later steps are about the new sketch, and not about the first one of the document.
+fn note_open_sketch(world: &mut BddWorld) {
+    let client = world.client().expect("wire client");
+    let listed = client.sketch().list().expect("sketch.list").sketches;
+    let rows = listed.unwrap_or_default();
+    let open = rows.iter().find(|row| row.editing);
+    let open = open.unwrap_or_else(|| panic!("sketches: expected one in edit, got {rows:?}"));
+    world.sketch.active_sketch_index = Some(open.index);
 }
 
 /// Click a plane in the browser, then start the command. The user gives no plane after it.
@@ -119,7 +130,7 @@ pub(super) fn is_in_edit(world: &BddWorld, editing: bool) {
 ///
 /// # Example
 /// `new_sketch_tool::finish(world)`
-pub(super) fn finish(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn finish(world: &mut BddWorld) {
     ops::open_ribbon_tool(world, "Sketch", FINISH);
     is_in_edit(world, false);
 }
@@ -128,7 +139,7 @@ pub(super) fn finish(world: &mut BddWorld) {
 ///
 /// # Example
 /// `new_sketch_tool::is_new(world, "Sketch2")`
-pub(super) fn is_new(world: &BddWorld, name: &str) {
+pub(in crate::steps::sketch) fn is_new(world: &BddWorld, name: &str) {
     is_in_edit(world, true);
     expect::browser_rows(world, &[name], true);
     model_checks::edited_sketch_is(world, name);
