@@ -105,7 +105,7 @@ fn given_zoom_view_for_separated_handle(world: &mut BddWorld) {
 fn given_select_interp_spline_only(world: &mut BddWorld) {
     crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [2.0, 1.5, 0.0]);
     crate::steps::sketch3d::arc::live::click_control(world, "Show candidates");
-    crate::steps::sketch3d::arc::live::click_control(world, "Curve (");
+    crate::steps::sketch3d::shared_tool_lifecycle::list_row::choose_candidate(world, "Curve", 0);
     expect::selected(world, 1);
 }
 

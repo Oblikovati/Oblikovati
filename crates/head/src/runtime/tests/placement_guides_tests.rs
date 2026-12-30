@@ -52,6 +52,26 @@ fn the_guides_are_in_the_view_only_while_line_is_active() {
     assert_eq!((after.planes.len(), after.lines.len()), (0, 0));
 }
 
+/// The origin of the triad must follow the last point of the arc also (arc:11).
+#[test]
+fn the_guides_of_an_arc_are_at_its_last_point() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    rt.start_command("Sketch3D.Arc").expect("3D Arc");
+    frame(&mut rt);
+    let first = overlay(&mut rt);
+    assert_eq!((first.planes.len(), first.lines.len()), (3, 5));
+    click_at(&mut rt, [3.0, 0.5]);
+    frame(&mut rt);
+    let next = overlay(&mut rt);
+    let moved = next.planes[0].corners[0][0] - first.planes[0].corners[0][0];
+    // The click has the place of its pixel.
+    assert!((moved - 3.0).abs() < 0.02, "{moved}");
+    rt.escape_active_interaction();
+    rt.escape_active_interaction();
+    assert!(overlay(&mut rt).planes.is_empty());
+}
+
 #[test]
 fn shift_space_selects_each_plane_and_comes_back() {
     let _lease = crate::test_context::acquire();

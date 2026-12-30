@@ -374,6 +374,12 @@ impl<D: Document> DocumentSession<D> {
         Ok(generation)
     }
 
+    /// Drop the undone changes. The document and its undo steps stay.
+    pub(crate) fn forget_redo(&mut self) {
+        self.history.forget_redo();
+        self.redo_labels.clear();
+    }
+
     /// Redo the latest undone transaction and return the updated generation.
     pub fn redo(&mut self) -> Result<u64, DomainError> {
         self.evaluated.changes += 1;

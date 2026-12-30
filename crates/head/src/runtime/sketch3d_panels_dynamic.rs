@@ -4,6 +4,7 @@
 
 use crate::runtime::{
     DesktopRuntime, assembly_panels_helpers::spec_text, sketch3d_panels_helpers::Sketch3DPicks,
+    sketch3d_picks::face_curve::LastPress,
 };
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_gui::{Sketch3DPanelKind, Sketch3DTriadDrag, Sketch3DViewportAction};
@@ -18,6 +19,7 @@ pub(in crate::runtime) struct SpatialToolState {
     arc_center_mode: bool,
     /// The point that the Point tool made last, for the cue after the tool ends.
     last_point_vertex: Option<u64>,
+    pub(in crate::runtime) face_curve_press: LastPress,
 }
 
 impl Default for SpatialToolState {
@@ -27,6 +29,7 @@ impl Default for SpatialToolState {
             infer_constraints: true,
             arc_center_mode: false,
             last_point_vertex: None,
+            face_curve_press: LastPress::default(),
         }
     }
 }

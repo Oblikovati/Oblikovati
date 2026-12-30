@@ -38,6 +38,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let is_grid = self.has_rectangular_pattern(id);
         let command = [CIRCULAR_PATTERN, RECTANGULAR_PATTERN][usize::from(is_grid)];
         drop(self.workspace.escape_command_line());
+        // Cancel keeps the pattern as it is now, and Redo after it must not change it (#4430).
+        self.workspace.forget_undone_changes();
         self.start_tool_with(command, values)?;
         self.frame.scene_dirty = true;
         self.show_sketch_tool_panel();
@@ -106,7 +108,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         });
     }
 
-    fn waits_for_pick(&self) -> bool {
+    pub(super) fn waits_for_pick(&self) -> bool {
         let spec = self.active_tool_panel_spec();
         spec.is_some_and(|spec| !spec.actions.can_ok)
     }
@@ -114,11 +116,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Leave the open pattern tool without a change, because the user looks at the relations now.
     /// Returns `true` when there was one.
     pub(super) fn leave_sketch_pattern(&mut self) -> bool {
-        let tool = self.active_sketch_tool();
-        if !matches!(
-            tool.as_deref(),
-            Some(CIRCULAR_PATTERN | RECTANGULAR_PATTERN)
-        ) {
+        if !self.sketch_pattern_is_active() {
             return false;
         }
         drop(self.workspace.escape_command_line());

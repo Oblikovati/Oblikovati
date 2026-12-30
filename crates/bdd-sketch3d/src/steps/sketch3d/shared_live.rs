@@ -19,6 +19,8 @@ pub(crate) use oblikovati_bdd_core::steps::sketch3d::shared_live::{
     list_sketches3d, right_click_viewport_offset, sketch3d_entities, status_text, viewport_offset,
 };
 
+const MENU_TIME: std::time::Duration = std::time::Duration::from_secs(3);
+
 pub(crate) fn ensure_active_sketch3d(world: &mut BddWorld, name: Option<&str>) -> i64 {
     let sketches = list_sketches3d(world);
     if let Some(found) = find_matching_sketch(&sketches, name) {
@@ -154,8 +156,10 @@ fn find_checkable_widget(world: &BddWorld, query: &str) -> crate::a11y::A11yNode
         .unwrap_or_else(|e| panic!("expected accessible widget {query:?}: {e}"))
 }
 
+/// A menu needs some frames to open. Before that, only the ribbon has a control with this name.
 pub(crate) fn assert_widget_checked(world: &BddWorld, query: &str) {
-    let node = find_checkable_widget(world, query);
+    let find = || find_checkable_widget(world, query);
+    let node = crate::wait::wait_until_or_last(MENU_TIME, find, |node| node.checked);
     assert!(
         node.checked,
         "expected widget {query:?} checked, got {node:?}"

@@ -89,7 +89,7 @@ const SKETCH3D_PANEL_META: &[(&str, &str, &str)] = &[
     (
         "Sketch3D.CurveOnFace",
         "Curve on Face",
-        "Select face and pick UV points for curve on face",
+        "Select first point on face or vertex on face",
     ),
     (
         "Sketch3D.SilhouetteCurve",

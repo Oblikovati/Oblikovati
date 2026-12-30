@@ -210,7 +210,12 @@ impl NativeWindow {
                 filtered,
             );
         }
-        Ok(self.translate(original).into_iter().collect())
+        Ok(self.pointer_events(original))
+    }
+    fn pointer_events(&self, event: xlib::XEvent) -> Vec<ViewportEvent> {
+        let repeated = super::input::repeated_press(&self.press_clock, event);
+        let repeated = repeated.map(ViewportEvent::Input).into_iter();
+        repeated.chain(self.translate(event)).collect()
     }
     fn admit_input_event(&self, event: &mut xlib::XEvent) -> Result<bool, String> {
         // SAFETY: the event is from Xlib, and `any` is the common start of each member of the

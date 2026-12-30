@@ -217,6 +217,7 @@ fn is_sketch_input_action(action: &Action) -> bool {
             | Action::DismissConstraintDialog
             | Action::MakeRefusedDimensionDriven
             | Action::Line(_)
+            | Action::SketchPattern(_)
             | Action::SketchPickCue(_)
             | Action::Measure(_)
     )

@@ -3,13 +3,20 @@
 
 use super::constraint_ops::{
     active_sketch3d, assert_tooltip_any, assert_ui_absent, assert_ui_contains, bodies_list,
-    create_named_sketch3d, ids_of_kind, start_tool, status_text,
+    create_named_sketch3d, ids_of_kind, set_camera_view, start_tool, status_text,
 };
+use super::pick_colour;
 use crate::steps::expect;
+use crate::wait::wait_until_or_last;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::{types::SKETCH3_D_ENTITY_ON_FACE, wire::AddSketch3DSurfaceCurveArgs};
 
+/// The places of the points after the first one, from the middle of the window.
+const ADDITIONAL_POINTS: [[i16; 2]; 2] = [[-24, 6], [-8, -14]];
+/// A place over the face of the solid that looks to positive Z.
+const FACE_PLACE: [f64; 3] = [-2.5, -1.25, 0.0];
+const CURVE_TIME: std::time::Duration = std::time::Duration::from_secs(3);
 const DUP_POINT_ERR: &str = "Failed to create a spline because two adjoining points were the same";
 
 #[given("the user creates and enters an empty 3D Sketch3")]
@@ -31,17 +38,33 @@ fn when_click_curve_on_face_in_draw_panel(world: &mut BddWorld) {
 
 #[then("the command prompts for a first point on a face or a face vertex")]
 fn then_prompts_for_first_point_on_face(world: &mut BddWorld) {
-    let prompt = status_text(world).to_ascii_lowercase();
-    assert!(
-        prompt.contains("first point") && prompt.contains("face"),
-        "got {prompt:?}"
-    );
+    let is_prompt = |text: &String| {
+        let text = text.to_ascii_lowercase();
+        text.contains("first point") && text.contains("face")
+    };
+    let prompt = wait_until_or_last(CURVE_TIME, || status_text(world), is_prompt);
+    assert!(is_prompt(&prompt), "got {prompt:?}");
 }
 
 #[when("the user clicks a point on the face")]
-#[when("the user clicks additional points on the face")]
-fn when_click_on_face_viewport(world: &mut BddWorld) {
+fn when_click_first_point_on_face(world: &mut BddWorld) {
+    look_at_face(world);
+    pick_colour::note(world);
     super::shared_live::click_viewport_offset(world, 0, 0);
+}
+
+/// The middle of the window is then on the face, and not on a corner of the solid.
+fn look_at_face(world: &mut BddWorld) {
+    let [x, y, z] = FACE_PLACE;
+    set_camera_view(world, [x, y, z + 15.0], FACE_PLACE, "curve-on-face");
+}
+
+/// Each point is at a different place, because two equal points in sequence make no curve.
+#[when("the user clicks additional points on the face")]
+fn when_click_additional_points_on_face(world: &mut BddWorld) {
+    for [x, y] in ADDITIONAL_POINTS {
+        super::shared_live::click_viewport_offset(world, x, y);
+    }
 }
 
 #[when("the user clicks along Curve On Face1 away from a visible point marker")]
@@ -67,6 +90,10 @@ fn when_click_along_curve_on_face_body(world: &mut BddWorld) {
 }
 
 #[then("the face is highlighted green")]
+fn then_face_is_highlighted(world: &mut BddWorld) {
+    pick_colour::is_highlighted(world);
+}
+
 #[then("a spline preview follows the selected points on the face")]
 #[then("cyan point markers appear at the selected points")]
 #[then("the second point is the current spline endpoint")]
@@ -81,7 +108,24 @@ fn when_double_click_endpoint_on_face(world: &mut BddWorld) {
     super::shared_live::double_click_viewport_offset(world, 20, 0);
 }
 
+/// The first click, the additional clicks, and the double-click give one point each.
 #[then("a Curve On Face1 entry appears under 3D Sketch3")]
+fn then_curve_on_face1_has_the_clicked_points(world: &mut BddWorld) {
+    let sid = active_sketch3d(world);
+    let kind = SKETCH3_D_ENTITY_ON_FACE.0.as_ref();
+    let wanted = ADDITIONAL_POINTS.len() + 2;
+    let points = || {
+        let curves = super::shared_live::sketch3d_entities(world, sid).into_iter();
+        let mut curves = curves.filter(|entity| entity.kind == kind);
+        curves
+            .next()
+            .and_then(|curve| curve.points)
+            .map(|it| it.len())
+    };
+    let made = wait_until_or_last(CURVE_TIME, points, |count| *count == Some(wanted));
+    assert_eq!(made, Some(wanted), "points of Curve On Face1");
+}
+
 #[then("Curve On Face1 appears under 3D Sketch3")]
 #[then("the curve remains visible on the face")]
 #[then("Curve On Face1 is visible on Solid1")]
@@ -110,6 +154,7 @@ fn given_sketch3_empty_and_top_face_visible(world: &mut BddWorld) {
 
 #[when("the user clicks two distinct points on the face")]
 fn when_click_two_distinct_points_on_face(world: &mut BddWorld) {
+    look_at_face(world);
     super::shared_live::click_viewport_offset(world, -20, 0);
     super::shared_live::click_viewport_offset(world, 20, 0);
 }

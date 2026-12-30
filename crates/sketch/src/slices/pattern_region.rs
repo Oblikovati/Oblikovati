@@ -97,7 +97,7 @@ fn open_paths(sketch: &Sketch2D) -> Vec<Path> {
 }
 
 /// Join the paths from end to end. A chain that does not come back to its start bounds nothing.
-fn closed_loops(mut paths: Vec<Path>) -> Vec<Path> {
+pub(super) fn closed_loops(mut paths: Vec<Path>) -> Vec<Path> {
     let mut loops = Vec::new();
     while let Some(mut chain) = paths.pop() {
         while !is_closed(&chain) {
@@ -132,7 +132,7 @@ fn take_next(paths: &mut Vec<Path>, end: [f64; 2]) -> Option<Path> {
     Some(next)
 }
 
-fn area(region: &Region) -> f64 {
+pub(super) fn area(region: &Region) -> f64 {
     let disk = |radius: f64| std::f64::consts::PI * radius * radius;
     match region {
         Region::Circle { radius, .. } => disk(*radius),
@@ -141,11 +141,14 @@ fn area(region: &Region) -> f64 {
             inner_radius,
             ..
         } => disk(*outer_radius) - disk(*inner_radius),
-        Region::Polygon(corners) => {
-            let double: f64 = sides(corners).map(|[a, b]| a[0] * b[1] - a[1] * b[0]).sum();
-            double.abs() / 2.0
-        }
+        Region::Polygon(corners) => turned_area(corners).abs(),
     }
+}
+
+/// The area, more than zero when the corners go counterclockwise.
+pub(super) fn turned_area(corners: &[[f64; 2]]) -> f64 {
+    let double: f64 = sides(corners).map(|[a, b]| a[0] * b[1] - a[1] * b[0]).sum();
+    double / 2.0
 }
 
 fn sides(corners: &[[f64; 2]]) -> impl Iterator<Item = Segment> + '_ {
@@ -170,7 +173,7 @@ fn with_hole(outer: &Region, regions: &[Region]) -> Region {
     }
 }
 
-fn ring(center: [f64; 2], [outer_radius, inner_radius]: [f64; 2]) -> Region {
+pub(super) fn ring(center: [f64; 2], [outer_radius, inner_radius]: [f64; 2]) -> Region {
     Region::Annulus {
         center,
         outer_radius,

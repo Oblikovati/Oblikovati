@@ -59,5 +59,20 @@ fn button_input(pointer: xlib::XButtonEvent) -> Option<ViewportInput> {
         modifiers: copied_modifiers(pointer.state),
     })
 }
+/// What the time of a press tells; the wheel has buttons too, but no clicks.
+pub(super) fn repeated_press(
+    clock: &crate::press_clock::PressClock,
+    event: xlib::XEvent,
+) -> Option<ViewportInput> {
+    if event.get_type() != xlib::ButtonPress {
+        return None;
+    }
+    // SAFETY: the type of the event is `ButtonPress`, thus Xlib filled `button`.
+    let press = unsafe { event.button };
+    let button = copied_button(press.button)?;
+    // The protocol has a time of 32 bits in a longer C type.
+    let is_repeated = clock.is_repeated(button, press.time as u32);
+    Some(ViewportInput::RepeatedPress(is_repeated))
+}
 #[cfg(test)]
 mod tests;

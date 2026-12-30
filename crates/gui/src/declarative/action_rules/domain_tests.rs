@@ -100,6 +100,7 @@ fn assert_exhaustive(action: &Action) {
         | Action::DismissConstraintDialog
         | Action::MakeRefusedDimensionDriven
         | Action::Line(_)
+        | Action::SketchPattern(_)
         | Action::HideSketchConstraint(_)
         | Action::RemoveSpatialRelations(_)
         | Action::RemoveSketchRelations(_)

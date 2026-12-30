@@ -6,10 +6,14 @@ use crate::{
         active_sketch3d_index, add_line_3d, assert_accessible_contains, assert_widget_visible,
         click_viewport_offset, ensure_active_sketch3d, sketch3d_entities, status_text,
     },
+    wait::wait_until_or_last,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::{types::SKETCH3_D_ENTITY_POINT, wire::AddSketch3DEntityArgs};
+use oblikovati_bdd_core::steps::sketch3d::shared_live::is_idle_text;
+
+const COMMAND_TIME: std::time::Duration = std::time::Duration::from_secs(5);
 
 pub(super) fn start_3d_transform(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
@@ -95,7 +99,12 @@ fn transform_active_with_segment_selected(world: &mut BddWorld) {
 #[given("3D Transform was the most recently invoked command and is no longer active")]
 fn transform_was_last_command(world: &mut BddWorld) {
     start_3d_transform(world);
+    // A key that comes before the command starts does not end it.
+    let started = wait_until_or_last(COMMAND_TIME, || status_text(world), |it| !is_idle_text(it));
+    assert!(!is_idle_text(&started), "3D Transform: got {started:?}");
     world.tap_key("Escape").expect("cancel 3D Transform");
+    let ended = wait_until_or_last(COMMAND_TIME, || status_text(world), |it| is_idle_text(it));
+    assert!(is_idle_text(&ended), "end of 3D Transform: got {ended:?}");
 }
 
 #[given("the in-canvas toolbar shows its red X cancel control")]

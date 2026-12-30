@@ -335,6 +335,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.document_generation = projection.key.as_ref().map(|key| key.generation);
         commands.extrude_available = self.is_active_part();
         commands.sketch_pattern_available = self.is_active_part();
+        commands.last_circle_tool = self.frame.sketch_input.circle_tool;
         if let Some((id, drawing)) = commands.document.zip(projection.drawing.clone()) {
             commands.drawing_documents.insert(id, drawing);
         }

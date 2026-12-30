@@ -89,6 +89,38 @@ fn a_selected_face_offers_tangencies_in_the_ring_and_not_fillet() {
     assert!(!ring.contains(&"Fillet"), "{ring:?}");
 }
 
+/// Select Other opened the Selection Filter and no list (shared-tool-lifecycle:1112, :1141).
+#[test]
+fn select_other_opens_the_candidates_of_a_face() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    click_at(&mut rt, [1.0, 0.5]);
+    let menu = menu(&mut rt);
+    let sectors = menu.sectors.iter().map(|it| &it.row);
+    let mut rows = sectors.chain(&menu.rows);
+    let row = rows.find(|row| row.label == "Select Other...").unwrap();
+    let action = row.action.clone();
+    let commands = rt.build_frame_commands();
+    // The menu shows a row in gray when the rules refuse its action.
+    assert!(action.enabled(&commands), "{action:?}");
+    rt.handle_shell_action(&action);
+    let cue = rt.build_frame_commands().sketch_pick_cue.expect("a cue");
+    assert!(cue.list_open);
+    assert_eq!(cue.candidates[0], "1. Face");
+    assert!(cue.candidates.len() > 1, "{:?}", cue.candidates);
+}
+
+#[test]
+fn a_selected_face_offers_the_view_commands() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    click_at(&mut rt, [1.0, 0.5]);
+    let menu = menu(&mut rt);
+    let rows = row_labels(&menu);
+    let has = |label| rows.contains(&label);
+    assert!(has("Look At") && has("Home View"), "{rows:?}");
+}
+
 #[test]
 fn select_tangencies_adds_the_faces_beside_a_round_one() {
     let _lease = crate::test_context::acquire();

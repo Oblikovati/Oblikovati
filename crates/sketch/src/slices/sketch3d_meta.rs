@@ -149,7 +149,7 @@ pub(super) const SKETCH3D_META: &[Sketch3DMeta] = &[
     entry(
         ("Sketch3D.CurveOnFace", "Curve On Face", "SURFACECURVE"),
         &["SURFACECURVE", "Sketch3D.SurfaceCurve"],
-        "Select face and pick UV points for curve on face",
+        "Select first point on face or vertex on face",
         "SURFACECURVE",
         (0, None),
         METHOD_SKETCH3_D_ADD_SURFACE_CURVE,

@@ -17,6 +17,7 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{gherkin::Step, given, when};
+use oblikovati_bdd_core::steps::shell::browser_tree::layout::change_layout;
 
 const OPTIONS: &str = "Ribbon Display Options";
 const CYCLE: &str = "Cycle through All";
@@ -27,6 +28,7 @@ const ROWS: [&str; 3] = [
 ];
 
 fn choose_row(world: &mut BddWorld, row: &str) {
+    change_layout(world);
     remember(world);
     if control(world, "list item", ROWS[0]).is_err() {
         click(world, "button", OPTIONS);

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pure wire-payload builders for [`super::sketch3d_panels_commit`] (#4303).
 
-use super::assembly_panels_helpers::{
-    spec_choice, spec_qty_expr, spec_scalar_cm, spec_text, spec_toggle,
+use super::{
+    assembly_panels_helpers::{spec_choice, spec_qty_expr, spec_scalar_cm, spec_text, spec_toggle},
+    sketch3d_picks::face_curve::face_curve_parameters,
 };
 use oblikovati_api::{
     types::{
@@ -421,38 +422,13 @@ fn build_on_face_args(
     picks: &Sketch3DPicks<'_>,
 ) -> Result<AddSketch3DSurfaceCurveArgs, String> {
     let faces = required_selector_refs(picks, "face", "Curve on Face")?;
-    let uv = parse_on_face_uv(picks.for_selector("points"))?;
+    let uv = face_curve_parameters(picks.for_selector("points"))?;
     Ok(AddSketch3DSurfaceCurveArgs {
         sketch_index: sid,
         kind: "onFace".into(),
         face_refs: Some(faces),
         uv: Some(uv),
         ..Default::default()
-    })
-}
-
-fn parse_on_face_uv(pt_picks: &[([f64; 3], String)]) -> Result<Vec<f64>, String> {
-    if pt_picks.len() < 2 {
-        return Err(format!(
-            "Curve on Face: expected >= 2 fit-point picks, got {}",
-            pt_picks.len()
-        ));
-    }
-    let uv: Result<Vec<[f64; 2]>, String> = pt_picks
-        .iter()
-        .map(|(_, item)| face_parameters(item))
-        .collect();
-    Ok(uv?.concat())
-}
-
-/// Read the `uv:<u>,<v>` of a click on the target face.
-fn face_parameters(item: &str) -> Result<[f64; 2], String> {
-    let text = item
-        .strip_prefix("uv:")
-        .and_then(|pair| pair.split_once(','));
-    let numbers = text.and_then(|(u, v)| Some([u.parse().ok()?, v.parse().ok()?]));
-    numbers.ok_or_else(|| {
-        format!("Curve on Face: invalid fit point {item:?} (expected \"uv:<u>,<v>\")")
     })
 }
 

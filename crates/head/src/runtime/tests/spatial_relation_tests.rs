@@ -371,3 +371,16 @@ fn construction_toggles_selected_3d_line_and_shows_checked_in_menu() {
         .expect("Construction row");
     assert!(cons.checked);
 }
+
+#[test]
+fn the_menu_of_a_curve_offers_the_transform_again() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    rt.start_command("Sketch3D.Transform").expect("transform");
+    assert!(rt.cancel_sketch3d_panel());
+    click_at(&mut rt, [3.0, 1.0]);
+    let rows = rt.spatial_mark_rows();
+    let labels: Vec<_> = rows.iter().map(|row| row.label.as_str()).collect();
+    assert!(labels.contains(&"Repeat 3D Transform"), "{labels:?}");
+    assert!(!labels.contains(&"Repeat Line"), "{labels:?}");
+}
