@@ -102,6 +102,8 @@ fn click_planar_rect_edge(world: &mut BddWorld) {
 #[given("the user selects the planar linear dimension")]
 fn given_select_planar_dim(world: &mut BddWorld) {
     aim::click(world, Aim::PlanarLength);
+    // The window can get a click and the next key in one frame.
+    aim::is_selected(world, Aim::PlanarLength);
 }
 
 #[when(
