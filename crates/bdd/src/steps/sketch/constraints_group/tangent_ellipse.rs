@@ -3,7 +3,8 @@
 
 use super::relation_tool;
 use crate::steps::sketch::dimensions_group::line_tool;
-use crate::steps::sketch::{relation_checks, trace};
+use crate::steps::sketch::shared::active_sketch_index;
+use crate::steps::sketch::{assertions, relation_checks, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -73,7 +74,14 @@ fn glyph_disappears_without_movement(world: &mut BddWorld) {
 
 #[then("the fixed-line lock remains visible")]
 fn fixed_line_lock_remains_visible(world: &mut BddWorld) {
-    relation_tool::marks_are_shown(world, "Fix", 2);
+    // A fixed line has one lock, and two fixed ends have two.
+    let rows = assertions::sketch_constraints(world, active_sketch_index(world));
+    let locks = rows
+        .iter()
+        .filter(|row| ["fix", "ground"].contains(&row.kind.as_str()));
+    let locks = locks.count();
+    assert!(locks > 0, "relations: expected a lock in {rows:?}");
+    relation_tool::marks_are_shown(world, "Fix", locks);
 }
 
 #[when("the user undoes and redo removal")]

@@ -8,12 +8,13 @@ use crate::steps::sketch::dimensions_group::{annotation, line_tool, round_tool};
 use crate::steps::sketch::pick::{self, Target};
 use crate::steps::sketch::shared::active_sketch_index;
 use crate::steps::sketch::shared_asserts::{active_sketch_entities, entity_points_cm};
+use crate::steps::sketch::splines_ellipse_group::ellipse_pick::{covered_areas, is_covered};
 use crate::steps::sketch::{assertions, relation_checks, trace, widget_state};
 use crate::world::BddWorld;
 
-/// The part of the line from its start to the place for a check of its color. The menu of the
-/// mark goes down from the middle of the line, and the line goes up.
-const BESIDE_MARK: f64 = 0.85;
+/// Places on the line, as parts of its length, for a check of its color. A menu can cover all but
+/// the ends.
+const BESIDE_MARK: [f64; 6] = [0.15, 0.85, 0.05, 0.95, 0.02, 0.98];
 const FIRST_PROMPT: &str = "Select sketch entities to constrain";
 const SECOND_PROMPT: &str = "Select the next entity";
 /// From the center of an ellipse to a place on its boundary, away from the ends of its axes, in
@@ -123,13 +124,17 @@ pub(super) fn is_highlighted(world: &mut BddWorld, tool: &str, targets: &[Target
     }
 }
 
-/// A place on the first line that its mark and the cue of the mark do not cover.
+/// A place on the first line that no menu and no cue covers.
 ///
 /// # Example
 /// `relation_tool::beside_mark(world)`
 pub(super) fn beside_mark(world: &BddWorld) -> Target {
     let [from, to] = line_tool::ends(world, 0);
-    Target::At([0, 1].map(|axis| from[axis] + (to[axis] - from[axis]) * BESIDE_MARK))
+    let along = |part: f64| [0, 1].map(|axis| from[axis] + (to[axis] - from[axis]) * part);
+    let areas = covered_areas(world);
+    let mut places = BESIDE_MARK.map(along).into_iter();
+    let free = places.find(|at| !is_covered(&areas, pick::pixel_at(world, *at)));
+    Target::At(free.expect("first line: expected a place that no menu covers"))
 }
 
 /// The line has one relation, "Parallel" or "Perpendicular", with the axis of the ellipse.
