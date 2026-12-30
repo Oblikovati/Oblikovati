@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Contextual Freeform environment mode, display toggles, and command panels (#4432).
 
+mod crease;
 mod flatten;
 mod thicken;
 
 use super::{DesktopRuntime, freeform_specs, shell_actions::body_visibility::VISIBLE};
 use oblikovati_api::wire::{
-    CreaseFreeformEdgesArgs, FreeformConvertToNurbsArgs, FreeformGetCageArgs,
-    FreeformGetCageResult, METHOD_FREEFORM_CONVERT_TO_NURBS, METHOD_FREEFORM_CREASE_EDGES,
-    METHOD_FREEFORM_GET_CAGE, METHOD_FREEFORM_SET_LEVEL, SetFreeformLevelArgs,
+    FreeformConvertToNurbsArgs, FreeformGetCageArgs, FreeformGetCageResult,
+    METHOD_FREEFORM_CONVERT_TO_NURBS, METHOD_FREEFORM_GET_CAGE, METHOD_FREEFORM_SET_LEVEL,
+    SetFreeformLevelArgs,
 };
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_foundation::{Diagnostic, Severity, Vec3};
@@ -93,11 +94,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    fn dispatch_freeform_commit(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
+    fn dispatch_freeform_commit(
+        &mut self,
+        spec: &PropertyPanelSpec,
+    ) -> Result<String, String> {
         match spec.command_id.as_str() {
             "Freeform.Subdivide" => self.commit_freeform_subdivide(),
             "Freeform.Crease" => self.commit_freeform_crease(1.0),
-            "Freeform.Uncrease" => self.commit_freeform_crease(0.0),
+            "Freeform.Uncrease" => self.commit_freeform_uncrease(),
             "Freeform.ConvertToNurbs" => self.commit_freeform_convert_to_nurbs(),
             "Freeform.AddDistance" => self.commit_freeform_add_distance(),
             "Freeform.Flatten" => self.commit_freeform_flatten(spec),
@@ -145,24 +149,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(format!(
             "Subdivided freeform feature {id} to level {next_level}"
         ))
-    }
-
-    fn commit_freeform_crease(&mut self, sharpness: f64) -> Result<String, String> {
-        let id = self.resolve_freeform_feature_id()?;
-        let cage = self.query_freeform_cage(id)?;
-        let edges = selected_cage_edges(&self.frame.pending_freeform_refs, &cage)?;
-        let args = CreaseFreeformEdgesArgs {
-            id,
-            edges: Some(edges),
-            sharpness,
-        };
-        self.call_freeform_wire(METHOD_FREEFORM_CREASE_EDGES, &args)?;
-        let verb = if sharpness > 0.0 {
-            "Creased"
-        } else {
-            "Uncreased"
-        };
-        Ok(format!("{verb} edges on freeform feature {id}"))
     }
 
     fn commit_freeform_convert_to_nurbs(&mut self) -> Result<String, String> {
@@ -347,27 +333,6 @@ pub(super) fn cage_edges_list(cage: &FreeformGetCageResult) -> Vec<[i64; 2]> {
         }
     }
     out
-}
-
-fn selected_cage_edges(
-    refs: &[String],
-    cage: &FreeformGetCageResult,
-) -> Result<Vec<[i64; 2]>, String> {
-    let all = cage_edges_list(cage);
-    let mut picked = Vec::new();
-    for item in refs {
-        if let Some(idx) = parse_ref_tail_index(item, "/edge/") {
-            let pair = all
-                .get(idx)
-                .copied()
-                .ok_or_else(|| format!("Freeform edge index {idx} out of range"))?;
-            picked.push(pair);
-        }
-    }
-    if picked.is_empty() {
-        return Err("Select at least one freeform cage edge".into());
-    }
-    Ok(picked)
 }
 
 fn resolve_cage_edge(item: &str, cage: &FreeformGetCageResult) -> Result<[i64; 2], String> {
