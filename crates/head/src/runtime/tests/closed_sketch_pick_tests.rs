@@ -39,6 +39,20 @@ fn the_end_of_a_line_is_a_point_with_a_cue_and_a_toolbar() {
 }
 
 #[test]
+fn a_curve_of_a_closed_sketch_is_selected_and_has_an_outline() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_a_line();
+    let at = rt.view_pixel([4.0, 0.5, 0.0]).expect("pixel");
+    click_model(&mut rt, at, false);
+    frame(&mut rt);
+    let shown = rt.build_frame_commands();
+    let cue = shown.sketch_pick_cue.expect("a cue");
+    assert_eq!(cue.candidates, ["1. Curve (3D Sketch1)"]);
+    assert!(rt.selected_model_items()[0].starts_with("entity:"));
+    assert!(!rt.status_message().contains("cannot be shown"));
+}
+
+#[test]
 fn a_click_on_nothing_takes_the_cue_and_the_toolbar_away() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_with_a_line();

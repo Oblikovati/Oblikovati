@@ -227,7 +227,7 @@ fn near(x: f64, y: f64) -> impl Fn([f64; 3]) -> Option<f64> {
 }
 
 #[test]
-fn a_click_finds_the_nearest_curve_of_the_edited_sketch() {
+fn a_click_finds_the_nearest_curve_of_the_open_or_of_a_visible_sketch() {
     let view = |x, y| [[x, y, 50.], [0., 0., -1.]];
     let sketches = document(true);
     let (id, at) = sketches
@@ -242,7 +242,19 @@ fn a_click_finds_the_nearest_curve_of_the_edited_sketch() {
         None
     );
     let closed = document(false);
-    assert_eq!(closed.spatial_curve_at(view(2., 2.), near(2., 2.)), None);
+    let found = closed.spatial_curve_at(view(2., 2.), near(2., 2.));
+    assert_eq!(found.map(|hit| hit.0), Some(10));
+}
+
+#[test]
+fn a_hidden_sketch_gives_no_curve() {
+    let mut hidden = DocumentSketches::default();
+    hidden
+        .add_spatial(sketch().with_visible(false))
+        .expect("3D sketch");
+    let view = [[2., 2., 50.], [0., 0., -1.]];
+    assert_eq!(hidden.spatial_curve_at(view, near(2., 2.)), None);
+    assert_eq!(hidden.spatial_curve_path(15), None);
 }
 
 /// Two lines from (0, 0, 5): the line 10 of the common sketch, and the newer line 20.
@@ -278,11 +290,12 @@ fn the_newest_curve_at_a_common_end_comes_first() {
 }
 
 #[test]
-fn a_curve_path_is_for_an_entity_of_the_edited_sketch() {
+fn a_curve_path_is_for_an_entity_of_a_shown_sketch() {
     let sketches = document(true);
     assert_eq!(sketches.spatial_curve_path(15), Some(included().samples));
     assert_eq!(sketches.spatial_curve_path(99), None);
-    assert_eq!(document(false).spatial_curve_path(15), None);
+    let closed = document(false);
+    assert_eq!(closed.spatial_curve_path(15), Some(included().samples));
 }
 
 #[test]

@@ -15,8 +15,9 @@ const PICK_DEFLECTION: f64 = 0.01;
 type SpatialHit = (u64, [f64; 3]);
 
 impl DocumentSketches {
-    /// The curve of the edited 3D sketch that is nearest to a view line. The dimensions, the
-    /// relations, and the changes of an entity are possible only in the edited sketch.
+    /// The curve of the edited 3D sketch that is nearest to a view line, or the one of all visible
+    /// 3D sketches when no 3D sketch is open. The dimensions, the relations, and the changes of an
+    /// entity are possible only in the edited sketch, thus it hides the other ones.
     /// `near` gives the distance of a position from the line when a click there selects it.
     ///
     /// # Example
@@ -31,17 +32,12 @@ impl DocumentSketches {
         line: [[f64; 3]; 2],
         near: impl Fn([f64; 3]) -> Option<f64>,
     ) -> Option<SpatialHit> {
-        let sketch = self.spatial_sketches().iter().find(|it| it.editing())?;
-        let mut hits = Vec::new();
-        for (entity, stroke) in SpatialStrokes::capture(sketch).strokes(PICK_DEFLECTION) {
-            // A curve without a shape is not drawn, thus no click can find it.
-            let Ok(path) = stroke else { continue };
-            for pair in path.windows(2) {
-                let at = SketchKernelService::nearest_on_segment(line, pair[0], pair[1]);
-                hits.extend(near(at).map(|distance| (distance, (entity.0, at))));
-            }
-        }
-        nearest(hits)
+        let all = self.spatial_sketches();
+        let edited = all.iter().find(|it| it.editing());
+        let shown = all.iter().filter(|it| edited.is_none() && it.visible());
+        let hits = edited.into_iter().chain(shown);
+        let hits = hits.flat_map(|sketch| curve_hits(sketch, line, &near));
+        nearest(hits.map(|row| (row.distance, row.hit)).collect())
     }
 
     /// All curves of the edited 3D sketch within `near`: first the curves that end there, the
@@ -62,12 +58,7 @@ impl DocumentSketches {
         let Some(sketch) = self.spatial_sketches().iter().find(|it| it.editing()) else {
             return Vec::new();
         };
-        let strokes = SpatialStrokes::capture(sketch).strokes(PICK_DEFLECTION);
-        let drawn = strokes
-            .into_iter()
-            .filter_map(|(id, path)| Some((id.0, path.ok()?)));
-        let hits = drawn.filter_map(|(id, path)| curve_hit(id, &path, line, &near));
-        in_pick_order(hits.collect())
+        in_pick_order(curve_hits(sketch, line, &near))
     }
 
     /// The dotted axis segment of a helical curve in the edited 3D sketch nearest to `line`.
@@ -147,7 +138,8 @@ impl DocumentSketches {
         nearest(hits)
     }
 
-    /// The chords of one curve of the edited 3D sketch; `None` when the sketch has no such curve.
+    /// The chords of one curve of the edited 3D sketch or of a visible one; `None` when these
+    /// sketches have no such curve.
     ///
     /// # Example
     /// ```
@@ -155,8 +147,9 @@ impl DocumentSketches {
     /// assert!(DocumentSketches::default().spatial_curve_path(1).is_none());
     /// ```
     pub fn spatial_curve_path(&self, id: u64) -> Option<Vec<[f64; 3]>> {
-        let sketch = self.spatial_sketches().iter().find(|it| it.editing())?;
-        sketch.curve_path(id, PICK_DEFLECTION)
+        let shown = self.spatial_sketches().iter();
+        let mut shown = shown.filter(|sketch| sketch.editing() || sketch.visible());
+        shown.find_map(|sketch| sketch.curve_path(id, PICK_DEFLECTION))
     }
 
     /// The chords of each curve of the 3D sketch `id`; `None` when no 3D sketch has this identity.
@@ -352,6 +345,20 @@ struct CurveHit {
     distance: f64,
     hit: SpatialHit,
     ends_here: bool,
+}
+
+/// A curve without a shape is not drawn, thus no click can find it.
+fn curve_hits(
+    sketch: &SpatialSketch,
+    line: [[f64; 3]; 2],
+    near: &impl Fn([f64; 3]) -> Option<f64>,
+) -> Vec<CurveHit> {
+    let strokes = SpatialStrokes::capture(sketch).strokes(PICK_DEFLECTION);
+    let drawn = strokes
+        .into_iter()
+        .filter_map(|(id, path)| Some((id.0, path.ok()?)));
+    let hits = drawn.filter_map(|(id, path)| curve_hit(id, &path, line, near));
+    hits.collect()
 }
 
 fn curve_hit(
