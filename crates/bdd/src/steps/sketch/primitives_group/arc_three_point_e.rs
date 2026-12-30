@@ -5,6 +5,8 @@ use super::super::dimensions_group::annotation;
 use super::super::dimensions_group::round_tool;
 use super::super::measure_tool;
 use super::super::pick::Target;
+use super::super::shared_asserts::active_sketch_entities;
+use super::super::trace;
 use super::arc_draw;
 use super::arc_draw::Side;
 use super::common;
@@ -15,7 +17,15 @@ use cucumber::{given, then, when};
 
 #[when("the user measure its curve")]
 fn measure_its_curve(world: &mut BddWorld) {
-    round_tool::measure(world, Target::ArcNearStart);
+    let rows = active_sketch_entities(world);
+    let has_arc = rows.iter().any(|row| row.kind == "arc");
+    // A curve in a block is not an entity of the sketch, but it is where the user drew it.
+    let line = || trace::start_lines(world)[0];
+    let curve = match has_arc {
+        true => Target::ArcNearStart,
+        false => Target::At(trace::place_on(line())),
+    };
+    round_tool::measure(world, curve);
 }
 
 #[then("length is 9.459 mm and sweep is 90.33 degrees")]

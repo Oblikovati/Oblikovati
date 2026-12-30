@@ -46,7 +46,7 @@ fn then_blocks_and_block1_1_appear(world: &mut BddWorld) {
 
 #[then("the four selected rectangle edges remain in their original visible positions")]
 fn then_four_edges_remain_visible(world: &mut BddWorld) {
-    trace::is_unchanged(world);
+    block_tool::has_start_lines(world, "Block1:1");
 }
 
 #[then("the separate circle is excluded")]
