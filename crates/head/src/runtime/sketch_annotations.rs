@@ -70,7 +70,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             open_spatial: self.edited_spatial_sketch().map(|sketch| sketch.0),
             selected: self.marks_of_selection(),
             chosen: self.workspace.selected_sketch_constraints(),
-            hovered: self.hovered_mark(),
+            hovered: self.hovered_mark().or(self.hovered_spatial_mark()),
             dragged: self.dragged_label(),
             spatial: &self.frame.spatial_marks,
             created: &self.frame.created_marks,

@@ -2,6 +2,7 @@
 //! The colors of a spatial equation curve in the picture of the window (#4430).
 
 use crate::{
+    a11y::A11yNode,
     steps::{
         camera_view::{ScreenCamera, Space},
         sketch::{menu_covers, pixel_has_selection_color, pixel_is_green},
@@ -17,6 +18,9 @@ const BODY_PARTS: [f64; 6] = [0.1, 0.2, 0.3, 0.7, 0.8, 0.9];
 /// Places along a line. A menu can cover most of a line, thus these go nearer to its ends. The
 /// mark of a selected end point covers the outer places of the short equation curve.
 const LINE_PARTS: [f64; 8] = [0.05, 0.1, 0.2, 0.3, 0.7, 0.8, 0.9, 0.95];
+
+/// The free space around the buttons of a small toolbar, in pixels.
+const TOOLBAR_BORDER: i16 = 12;
 
 /// The two ends of the equation curve, in centimeters. The curve of the scenarios is straight.
 ///
@@ -59,17 +63,39 @@ fn colors_fit(world: &mut BddWorld, line: [Space; 2], parts: &[f64], chosen: boo
 
 /// The places of the line that no menu and no cue covers.
 fn free_places(world: &BddWorld, line: [Space; 2], parts: &[f64]) -> Vec<[i16; 2]> {
-    let places = parts
-        .iter()
-        .map(|part| pixel_of(world, between(line, *part)));
+    let places: Vec<Space> = parts.iter().map(|part| between(line, *part)).collect();
+    free_pixels(world, &places)
+}
+
+/// The pixels of the places that no menu, no cue, and no button of a small toolbar covers.
+fn free_pixels(world: &BddWorld, places: &[Space]) -> Vec<[i16; 2]> {
+    let places = places.iter().map(|at| pixel_of(world, *at));
     let places: Vec<[i16; 2]> = places.collect();
-    let free = places.iter().copied().filter(|at| !menu_covers(world, *at));
+    let nodes = world.query_widgets().expect("accessible widgets");
+    let buttons = nodes.iter().filter(|node| is_toolbar_button(node));
+    let buttons: Vec<[i16; 4]> = buttons.filter_map(|node| node.bounds).collect();
+    let is_free = |at: &[i16; 2]| !menu_covers(world, *at) && !has_button(&buttons, *at);
+    let free = places.iter().copied().filter(is_free);
     let free: Vec<[i16; 2]> = free.collect();
     assert!(
         !free.is_empty(),
         "curve: a menu or a cue covers all of {places:?}"
     );
     free
+}
+
+/// The mark of a relation is also a button, but it is small and lies beside its curve.
+fn is_toolbar_button(node: &A11yNode) -> bool {
+    node.role == "button" && !node.name.ends_with(" constraint")
+}
+
+/// One of the buttons, with the border of its toolbar, holds the pixel.
+fn has_button(buttons: &[[i16; 4]], [x, y]: [i16; 2]) -> bool {
+    let holds = |at: i16, from: i16, size: i16| {
+        at >= from - TOOLBAR_BORDER && at <= from + size + TOOLBAR_BORDER
+    };
+    let mut buttons = buttons.iter();
+    buttons.any(|[left, top, width, height]| holds(x, *left, *width) && holds(y, *top, *height))
 }
 
 /// Each visible place of the line from `start` to `end`, in centimeters, has the color of the
@@ -90,7 +116,15 @@ pub(in crate::steps::sketch3d) fn line_has_selection_color(
 /// # Example
 /// `body::line_is_green(world, [[0.0; 3], [4.0, 0.0, 0.0]])`
 pub(in crate::steps::sketch3d) fn line_is_green(world: &mut BddWorld, line: [Space; 2]) {
-    for at in free_places(world, line, &LINE_PARTS) {
+    curve_is_green(world, &LINE_PARTS.map(|part| between(line, part)));
+}
+
+/// Each visible one of the `places` on a curve, in centimeters, is green.
+///
+/// # Example
+/// `body::curve_is_green(world, &[[1.0, 0.0, 0.0]])`
+pub(in crate::steps::sketch3d) fn curve_is_green(world: &mut BddWorld, places: &[Space]) {
+    for at in free_pixels(world, places) {
         pixel_is_green(world, at);
     }
 }
@@ -110,7 +144,14 @@ pub(in crate::steps::sketch3d) fn pixel_of(world: &BddWorld, at: Space) -> [i16;
 
 #[cfg(test)]
 mod tests {
-    use super::between;
+    use super::{between, has_button};
+
+    #[test]
+    fn a_button_covers_its_place_and_the_border_of_its_toolbar() {
+        let buttons = [[100, 50, 80, 20]];
+        assert!(has_button(&buttons, [140, 60]) && has_button(&buttons, [90, 42]));
+        assert!(!has_button(&buttons, [80, 60]) && !has_button(&buttons, [140, 90]));
+    }
 
     #[test]
     fn a_part_of_the_curve_is_between_its_ends() {

@@ -8,6 +8,7 @@ use super::{
 use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
 use oblikovati_api::wire::*;
 use oblikovati_gui::{GuiConstraintFilters, GuiPickCueChoice, GuiShellAction};
+use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportModifiers};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 
@@ -204,6 +205,68 @@ fn a_coincident_relation_outlines_its_point_and_not_its_curve() {
     rt.choose_spatial_mark(mark.constraint.0);
     let outlined = rt.items_of_spatial_mark();
     assert_eq!(outlined, Some(vec![format!("point:{}", ends[0])]));
+}
+
+/// The pointer moves to `at`, and the view gets the strokes for the item there.
+fn hover(rt: &mut Runtime, at: [i32; 2]) -> usize {
+    let motion = ViewportInput::Motion {
+        position: at,
+        modifiers: ViewportModifiers::default(),
+    };
+    rt.push_viewport_event(ViewportEvent::Input(motion));
+    frame(rt);
+    rt.take_sketch_overlay();
+    rt.frame.sketches.hover.strokes().len()
+}
+
+#[test]
+fn the_curve_below_the_pointer_has_hover_strokes_until_the_pointer_leaves() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_relations();
+    let at = rt.view_pixel([3.0, 1.2, 0.0]).expect("pixel");
+    assert_eq!(hover(&mut rt, at), 1);
+    assert!(
+        rt.take_sketch_overlay().is_none(),
+        "the pointer did not move"
+    );
+    assert_eq!(hover(&mut rt, [at[0], at[1] + 1]), 1);
+    assert!(rt.take_sketch_overlay().is_none(), "the same curve");
+    rt.frame.popup_open = true;
+    rt.note_cursor([1, 1]);
+    assert!(!rt.refresh_spatial_hover(), "a menu keeps the item");
+    rt.frame.popup_open = false;
+    assert!(rt.refresh_spatial_hover());
+    assert!(rt.frame.sketches.hover.strokes().is_empty());
+}
+
+#[test]
+fn a_mark_below_the_pointer_shows_its_curves_that_are_not_selected() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_relations();
+    act(&mut rt, GuiShellAction::SetSketchConstraintMarks(true));
+    frame(&mut rt);
+    let [left, top, right, bottom] = rt.frame.marks.shown[0].bounds;
+    let middle = [(left + right) / 2.0, (top + bottom) / 2.0].map(|side| side as i32);
+    assert_eq!(hover(&mut rt, middle), 1);
+    let mark = rt.hovered_spatial_mark().expect("mark");
+    let glyphs = rt.build_frame_commands().constraint_glyphs;
+    let hovered = glyphs.iter().filter(|glyph| glyph.hovered);
+    assert!(hovered.map(|glyph| glyph.constraint.0).eq([mark]));
+    rt.choose_spatial_mark(mark);
+    assert_eq!(hover(&mut rt, middle), 0, "the selection color stays");
+}
+
+#[test]
+fn a_curve_of_a_closed_3d_sketch_has_hover_strokes_and_the_box_has_none() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_relations();
+    rt.start_command("Sketch3D.Finish").expect("finish");
+    frame(&mut rt);
+    let line = rt.view_pixel([3.0, 1.2, 0.0]).expect("pixel");
+    assert_eq!(hover(&mut rt, line), 1);
+    assert!(rt.frame.last_model_pick.is_none(), "the search is no pick");
+    let face = rt.view_pixel([1.0, 0.5, 0.5]).expect("pixel");
+    assert_eq!(hover(&mut rt, face), 0);
 }
 
 #[test]

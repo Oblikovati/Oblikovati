@@ -23,12 +23,19 @@ const TARGET: Space = [1.0, 1.0, 1.0];
 const NEAR_EYE: Space = [3.7, -4.0, 5.7];
 /// The view for an arc or a planar sketch, which goes over the edge of the near view.
 const FAR_EYE: Space = [5.0, -6.5, 8.0];
+/// The view for a sketch with an arc: the arc is below the ribbon, and an item on the XY plane fits.
+const ARC_EYE: Space = [5.0, -5.9, 8.4];
+const ARC_TARGET: Space = [1.0, 1.6, 1.4];
 /// A pixel below the items of each scenario, away from the panels.
 const EMPTY: [i16; 2] = [300, 200];
 /// Half of the width and of the height of the free part of the view, in pixels.
 const FREE_HALF: [i16; 2] = [500, 360];
 /// The distance from the eye to the crossing, in centimeters.
 const SIGHT: f64 = 25.0;
+/// The place of a right click on an arc, between its middle and its end.
+const MENU_PART: f64 = 0.85;
+/// Places on the first half of an arc, for a color check: the menu covers the other half.
+const ARC_PARTS: [f64; 6] = [0.1, 0.25, 0.4, 0.55, 0.7, 0.85];
 /// The text of the dimension of the planar rectangle.
 const PLANAR_LENGTH: &str = "40";
 
@@ -73,7 +80,15 @@ pub(super) fn click(world: &mut BddWorld, aim: Aim) {
 /// # Example
 /// `aim::right_click(world, Aim::Empty)`
 pub(super) fn right_click(world: &mut BddWorld, aim: Aim) {
-    let at = place(world, aim);
+    let at = match aim {
+        // The menu opens at the click. At the middle it covers all of the arc.
+        Aim::Arc => {
+            frame(world);
+            let [_, middle, end] = arc_marks(world);
+            pixel_of(world, on_arc(world, [middle, end], MENU_PART))
+        }
+        _ => place(world, aim),
+    };
     let clicked = world.right_click_at(at);
     clicked.unwrap_or_else(|cause| panic!("right-click {aim:?} at {at:?}: {cause}"));
 }
@@ -123,6 +138,11 @@ pub(super) fn is_green(world: &mut BddWorld, aim: Aim) {
         let line = ends(world, nth);
         return body::line_is_green(world, line);
     }
+    if aim == Aim::Arc {
+        let [start, middle, _] = arc_marks(world);
+        let places = ARC_PARTS.map(|part| on_arc(world, [start, middle], part));
+        return body::curve_is_green(world, &places);
+    }
     let at = place(world, aim);
     pixel_is_green(world, at);
 }
@@ -157,6 +177,7 @@ pub(super) fn mark_named(world: &BddWorld, name: &str) -> Aim {
 /// `aim::has_selection_color(world, Aim::Segment(1), false)`
 pub(super) fn has_selection_color(world: &mut BddWorld, aim: Aim, chosen: bool) {
     frame(world);
+    leave_items(world);
     match aim {
         // The mark and the cue of a click cover the middle of a line.
         Aim::Segment(nth) => {
@@ -172,6 +193,16 @@ pub(super) fn has_selection_color(world: &mut BddWorld, aim: Aim, chosen: bool) 
             let at = place(world, aim);
             pixel_has_selection_color(world, at, chosen);
         }
+    }
+}
+
+/// The item below the pointer is green, also when it is selected. The pointer goes to an empty
+/// place, except while a menu is open, because the view then keeps the item of the menu.
+fn leave_items(world: &mut BddWorld) {
+    let nodes = world.query_widgets().expect("accessible widgets");
+    if !nodes.iter().any(|node| node.role == "menu") {
+        let at = place(world, Aim::Empty);
+        world.hover_at(at).expect("move the pointer away");
     }
 }
 
@@ -219,7 +250,9 @@ pub(super) fn is_framed(world: &BddWorld) -> bool {
     let camera = world.client().expect("wire client").view().camera();
     let eye = camera.expect("view.getCamera").eye;
     let eye = [eye.x, eye.y, eye.z];
-    is_same(eye, NEAR_EYE) || is_same(eye, FAR_EYE)
+    [NEAR_EYE, FAR_EYE, ARC_EYE]
+        .iter()
+        .any(|known| is_same(eye, *known))
 }
 
 /// Turn the view to the oblique direction. A view that has it stays, because a new view can close
@@ -228,10 +261,19 @@ fn frame(world: &mut BddWorld) {
     if is_framed(world) {
         return;
     }
+    if has_arc(world) {
+        set_camera_view(world, ARC_EYE, ARC_TARGET, "aim-oblique");
+        return;
+    }
     set_camera_view(world, NEAR_EYE, TARGET, "aim-oblique");
     if !has_only_lines(world) || !shows_all_lines(world) {
         set_camera_view(world, FAR_EYE, TARGET, "aim-oblique");
     }
+}
+
+fn has_arc(world: &BddWorld) -> bool {
+    let rows = sketch3d_entities(world, active_sketch3d_index(world));
+    rows.iter().any(|row| row.kind == "arc")
 }
 
 /// Each line of the 3D sketch is in the free part of the view, away from the panels.
@@ -274,7 +316,7 @@ fn place(world: &mut BddWorld, aim: Aim) -> [i16; 2] {
             pixel_of(world, start)
         }
         Aim::ArcCenter => {
-            let [center, _] = first_points(world, "arc", 0);
+            let [center] = first_points(world, "arc", 0);
             pixel_of(world, center)
         }
         Aim::Point => newest_point(world),
@@ -286,6 +328,26 @@ fn place(world: &mut BddWorld, aim: Aim) -> [i16; 2] {
         Aim::PlanarLength => annotation::place(world, PLANAR_LENGTH),
         Aim::Empty => viewport_offset(world, EMPTY[0], EMPTY[1]),
     }
+}
+
+/// The start, the middle, and the end of the first arc.
+fn arc_marks(world: &BddWorld) -> [Space; 3] {
+    let [_, start, end] = first_points(world, "arc", 0);
+    [start, nth_entity_click_target(world, "arc", 0), end]
+}
+
+/// A place on the first arc between two of its places: `part` is 0 at the first one.
+fn on_arc(world: &BddWorld, [from, to]: [Space; 2], part: f64) -> Space {
+    let [center] = first_points(world, "arc", 0);
+    arc_place([center, from, to], part)
+}
+
+/// A place on the chord between two places of an arc, moved to the radius of the arc.
+fn arc_place([center, from, to]: [Space; 3], part: f64) -> Space {
+    let side = [0, 1, 2].map(|i| from[i] + (to[i] - from[i]) * part - center[i]);
+    let length = |way: Space| way.iter().map(|side| side * side).sum::<f64>().sqrt();
+    let radius = length([0, 1, 2].map(|i| from[i] - center[i]));
+    [0, 1, 2].map(|i| center[i] + side[i] * radius / length(side))
 }
 
 fn entity(world: &BddWorld, kind: &str, nth: usize) -> [i16; 2] {
@@ -303,8 +365,8 @@ fn ends(world: &BddWorld, nth: usize) -> [Space; 2] {
     first_points(world, "line", nth)
 }
 
-/// The first two points of an entity.
-fn first_points(world: &BddWorld, kind: &str, nth: usize) -> [Space; 2] {
+/// The first points of an entity.
+fn first_points<const N: usize>(world: &BddWorld, kind: &str, nth: usize) -> [Space; N] {
     let rows = sketch3d_entities(world, active_sketch3d_index(world));
     let row = rows.iter().filter(|row| row.kind == kind).nth(nth);
     let row = row.unwrap_or_else(|| panic!("{kind} {nth}: expected it in {rows:?}"));
@@ -312,10 +374,8 @@ fn first_points(world: &BddWorld, kind: &str, nth: usize) -> [Space; 2] {
     let points: Vec<Space> = points
         .filter_map(|at| at.as_slice().try_into().ok())
         .collect();
-    let [first, second, ..] = points.as_slice() else {
-        panic!("{kind} {nth}: expected two points, got {points:?}");
-    };
-    [*first, *second]
+    let first = points.first_chunk();
+    *first.unwrap_or_else(|| panic!("{kind} {nth}: expected {N} points, got {points:?}"))
 }
 
 /// The ends of the first line, which has the length dimension, in the view.
@@ -325,7 +385,15 @@ fn measured(world: &BddWorld) -> [[i16; 2]; 2] {
 
 #[cfg(test)]
 mod tests {
-    use super::{FAR_EYE, NEAR_EYE, is_same};
+    use super::{FAR_EYE, NEAR_EYE, arc_place, is_same};
+
+    #[test]
+    fn a_place_on_the_arc_has_the_radius_of_the_arc() {
+        let arc = [[0.0; 3], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]];
+        let half = 2.0_f64.sqrt();
+        assert!(is_same(arc_place(arc, 0.0), arc[1]) && is_same(arc_place(arc, 1.0), arc[2]));
+        assert!(is_same(arc_place(arc, 0.5), [half, half, 0.0]));
+    }
 
     #[test]
     fn each_view_is_known_again() {

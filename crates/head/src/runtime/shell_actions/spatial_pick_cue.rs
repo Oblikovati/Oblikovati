@@ -12,6 +12,10 @@ use oblikovati_workspace::DocumentFiles;
 #[path = "spatial_pick_panel_cues.rs"]
 mod panel_cues;
 
+#[path = "spatial_hover.rs"]
+mod hover;
+pub(in crate::runtime) use hover::SpatialHover;
+
 #[derive(Clone, Debug, PartialEq)]
 enum SpatialItem {
     Mark(u64),

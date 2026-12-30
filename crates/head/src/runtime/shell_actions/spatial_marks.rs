@@ -226,6 +226,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         (!items.is_empty()).then(|| items.into_iter().collect())
     }
 
+    /// The items of the relation `constraint`, as the view outlines them.
+    pub(in crate::runtime) fn items_of_relation(&self, constraint: u64) -> Vec<String> {
+        let mut rows = self.spatial_relation_rows();
+        let row = rows.find(|(id, _)| *id == constraint);
+        row.map(|(_, related)| self.outlined(related))
+            .unwrap_or_default()
+    }
+
     /// The point of a relation tells its place, thus the curve of the relation stays plain.
     fn outlined(&self, related: &[u64]) -> Vec<String> {
         let points = related.iter().filter(|id| self.is_spatial_point(**id));

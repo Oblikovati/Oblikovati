@@ -57,7 +57,6 @@ fn menu_closes_spline_selected(world: &mut BddWorld) {
 }
 
 #[then("the context menu closes and the relation highlights remain")]
-#[then("the context actions close and the first relation remains selected")]
 fn menu_closes_relation_selected(world: &mut BddWorld) {
     expect::menu_open(world, false);
     aim::is_selected(world, Aim::Mark(0));
@@ -103,6 +102,7 @@ fn then_segment_remains_present(world: &mut BddWorld) {
 #[then("the curve appears green beneath the pointer")]
 fn spline_is_picked(world: &mut BddWorld) {
     expect::selected(world, 1);
+    aim::is_green(world, Aim::Spline);
 }
 
 #[then("the spline curve appears blue while the pointer is away")]
