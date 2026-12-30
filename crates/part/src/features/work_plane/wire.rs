@@ -2,7 +2,7 @@
 //! Typed wire create, redefine, list, scalar, and edit handlers for all 7 WorkPlane constructors.
 
 use super::linked;
-use super::wire_add::{parse_plane_def, redefined};
+use super::wire_add::{parse_plane_def, redefine_plane};
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
@@ -12,6 +12,9 @@ use crate::{
         work_geometry::{DatumAngle, WorkPlaneLineAngle},
     },
     features::{
+        linked_args::SizeLinks,
+        sized_datum::{size_text, with_sizes},
+        wire_ext::{decode_json, encode_json},
         wire_helpers::{scalar, wire_err},
         wire_index::WorkList,
     },
@@ -24,12 +27,13 @@ use oblikovati_api::{
     },
     wire::{
         CreateWorkPlaneArgs, CreateWorkPlaneResult, FeatureScalar, FlipWorkPlaneArgs,
-        FlipWorkPlaneResult, ListWorkPlanesResult, RedefineWorkPlaneArgs, RedefineWorkPlaneResult,
-        WorkPlaneInfo,
+        FlipWorkPlaneResult, ListWorkPlanesResult, METHOD_WORK_PLANES_CREATE,
+        RedefineWorkPlaneArgs, RedefineWorkPlaneResult, WorkPlaneInfo,
     },
 };
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
+use serde_json::{Value, json};
 
 /// Create a datum work plane from any of the 7 `WorkPlane` constructors and return its evaluated health.
 pub(crate) fn create(
@@ -37,11 +41,58 @@ pub(crate) fn create(
     eval: &mut PartEvaluationService,
     req: &CreateWorkPlaneArgs,
 ) -> Result<CreateWorkPlaneResult, DomainError> {
-    let def = parse_plane_def(doc, req)?;
+    create_sized(doc, eval, req, SizeLinks::Make)
+}
+
+/// Answer the request of the panel of a work plane.
+pub(crate) fn create_from_json(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    body: &Value,
+    links: SizeLinks,
+) -> Result<String, DomainError> {
+    let req = decode_json(METHOD_WORK_PLANES_CREATE, &body.to_string())?;
+    encode_json(&create_sized(doc, eval, &req, links)?)
+}
+
+fn create_sized(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    req: &CreateWorkPlaneArgs,
+    links: SizeLinks,
+) -> Result<CreateWorkPlaneResult, DomainError> {
+    let sizes = json!({
+        "offset": size_text(doc, &req.offset, Dimension::Length),
+        "angle": size_text(doc, &req.angle, Dimension::Angle),
+    });
+    let def = with_sizes(doc, &sizes, links, |doc, sizes| {
+        sized_plane(doc, req, sizes)
+    })?;
+    place(doc, eval, def, req.visible.as_deref().copied())
+}
+
+/// The plane of `req` with the texts in `sizes` for its numbers.
+fn sized_plane(
+    doc: &PartDocument,
+    req: &CreateWorkPlaneArgs,
+    sizes: &Value,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let text = |key: &str| sizes[key].as_str().unwrap_or_default().to_owned();
+    let mut sized = req.clone();
+    (sized.offset, sized.angle) = (text("offset"), text("angle"));
+    parse_plane_def(doc, &sized)
+}
+
+fn place(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    def: PartFeatureDefinition,
+    visible: Option<bool>,
+) -> Result<CreateWorkPlaneResult, DomainError> {
     let name = WorkList::Planes.next_name(doc);
     let id = doc.append_feature(&name, def)?;
-    if let Some(visible) = req.visible.as_deref() {
-        doc.set_datum_visible(id, *visible)?;
+    if let Some(visible) = visible {
+        doc.set_datum_visible(id, visible)?;
     }
     let evaluated = eval.evaluate(doc)?;
     Ok(CreateWorkPlaneResult {
@@ -65,8 +116,7 @@ pub(crate) fn redefine(
         .map_err(|e| wire_err("redefine work plane", e))?
         .definition()
         .clone();
-    let changed = redefined(doc, &current, req)?;
-    doc.replace_feature(id, changed)?;
+    redefine_plane(doc, id, &current, req)?;
     let evaluated = eval.evaluate(doc)?;
     Ok(RedefineWorkPlaneResult {
         plane: plane_info(doc, &evaluated, id)?,

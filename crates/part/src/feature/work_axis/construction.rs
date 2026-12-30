@@ -3,20 +3,25 @@
 use super::WorkAxisLine;
 use crate::feature::{
     FeatureReadFootprint, FeatureReadKey,
-    work_geometry::{WorkGeometryError, plane_key},
+    work_geometry::{DatumLength, WorkGeometryError, coordinate_keys, plane_key, resolve_position},
     work_plane::{
         PlainPlaneResolver, WorkPlaneEdgeReference, WorkPlaneExtendedResolver, WorkPlaneReference,
         WorkPlaneReferenceExt, WorkPlaneResolver, WorkPlaneSurfaceReference, WorkPlaneTopologyRef,
         WorkPlaneVertexReference,
     },
 };
-use crate::{sketch::SketchPlane, vec3};
+use crate::{parameter::ParameterCollection, sketch::SketchPlane, vec3};
 use oblikovati_foundation::ANGULAR_TOLERANCE_RAD;
 
 /// The inputs of a work axis that keeps its link to other geometry.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum WorkAxisConstruction {
+    /// A line in a known direction; a parameter can give each coordinate of its origin.
+    Located {
+        origin: [DatumLength; 3],
+        direction: [f64; 3],
+    },
     /// The line that two planes have in common.
     TwoPlanes([WorkPlaneReference; 2]),
     /// The normal of a plane through a point.
@@ -43,12 +48,17 @@ pub enum WorkAxisConstruction {
 }
 
 impl WorkAxisConstruction {
-    /// Calculate the line; example: `construction.evaluate(&resolver)?`.
+    /// Calculate the line; example: `construction.evaluate(&parameters, &resolver)?`.
     pub fn evaluate(
         &self,
+        parameters: &ParameterCollection<u64>,
         resolver: &impl WorkPlaneExtendedResolver,
     ) -> Result<WorkAxisLine, WorkGeometryError> {
         match self {
+            Self::Located { origin, direction } => {
+                let origin = resolve_position(*origin, parameters)?;
+                WorkAxisLine::new(origin, *direction).map_err(WorkGeometryError::Axis)
+            }
             Self::Edge(edge) => resolver.edge_axis(edge),
             Self::RevolvedFace(face) => resolver.revolved_face_axis(face),
             Self::LineOnPlane { line, plane } => {
@@ -76,7 +86,7 @@ impl WorkAxisConstruction {
             Self::NormalToPlane { point, .. } | Self::ParallelToLine { point, .. } => {
                 self.through_point(point.resolve(resolver)?, resolver)?
             }
-            Self::Edge(_) | Self::RevolvedFace(_) | Self::LineOnPlane { .. } => unreachable!(),
+            _ => unreachable!("`evaluate` calculates the other lines"),
         })
     }
 
@@ -98,17 +108,19 @@ impl WorkAxisConstruction {
         })
     }
 
-    /// Calculate a line that needs no body; example: `construction.evaluate_plain(&resolver)?`.
+    /// Calculate a line that needs no body; example: `construction.evaluate_plain(&parameters, &resolver)?`.
     pub fn evaluate_plain(
         &self,
+        parameters: &ParameterCollection<u64>,
         resolver: &impl WorkPlaneResolver,
     ) -> Result<WorkAxisLine, WorkGeometryError> {
-        self.evaluate(&PlainPlaneResolver(resolver))
+        self.evaluate(parameters, &PlainPlaneResolver(resolver))
     }
 
-    /// The features that the axis follows; example: `construction.reads()`.
+    /// The features and the parameters that the axis follows; example: `construction.reads()`.
     pub fn reads(&self) -> FeatureReadFootprint {
         let keys = match self {
+            Self::Located { origin, .. } => coordinate_keys(origin),
             Self::TwoPlanes(planes) => planes.iter().filter_map(plane_key).collect(),
             Self::TwoPoints(points) => points.iter().filter_map(|it| it.read_key()).collect(),
             Self::NormalToPlane { plane, point } => pair(plane_key(plane), point.read_key()),
@@ -123,6 +135,7 @@ impl WorkAxisConstruction {
     /// True when the axis needs an entity of a body; example: `construction.requires_topology()`.
     pub fn requires_topology(&self) -> bool {
         match self {
+            Self::Located { .. } => false,
             Self::TwoPlanes(planes) => planes.iter().any(WorkPlaneReference::is_face),
             Self::NormalToPlane { plane, point } => plane.is_face() || point.requires_topology(),
             Self::ParallelToLine { line, point } => {

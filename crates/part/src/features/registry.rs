@@ -114,6 +114,7 @@ pub(super) fn datum_kind_from_def(def: &PartFeatureDefinition) -> Option<PartFea
 
 fn linked_axis_kind(axis: &WorkAxisConstruction) -> PartFeatureKind {
     match axis {
+        WorkAxisConstruction::Located { .. } => PartFeatureKind::WorkAxisLine,
         WorkAxisConstruction::TwoPoints(_) => PartFeatureKind::WorkAxisThroughPoints,
         _ => PartFeatureKind::WorkAxisFromGeometry,
     }

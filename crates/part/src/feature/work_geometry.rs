@@ -11,7 +11,7 @@ mod orientation;
 pub use display::WorkPlaneDisplaySettings;
 mod point;
 mod reads;
-pub(crate) use reads::plane_key;
+pub(crate) use reads::{coordinate_keys, plane_key};
 mod result;
 mod visibility;
 pub use super::work_plane::{
@@ -27,10 +27,10 @@ pub use error::{WorkGeometryError, WorkGeometryKindMismatch};
 pub(crate) use evaluate::DatumFaceResolver;
 pub use evaluate::WorkGeometryEvaluation;
 pub use length::{DatumLength, DatumLengthError};
-pub(crate) use point::validate_position;
 pub use point::{
     WorkAxisPoints, WorkPointCoordinateError, WorkPointReference, WorkPointReferenceExt,
 };
+pub(crate) use point::{resolve_position, validate_position};
 
 /// A plane inherits the current base axes and the current point position.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

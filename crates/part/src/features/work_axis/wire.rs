@@ -6,8 +6,10 @@ use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{
-        FeatureId, part::PartFeatureDefinition, work_axis::WorkAxisLine,
-        work_geometry::WorkAxisPoints,
+        FeatureId,
+        part::PartFeatureDefinition,
+        work_axis::{WorkAxisConstruction, WorkAxisLine},
+        work_geometry::{DatumLength, WorkAxisPoints},
     },
     features::wire_helpers::{
         json_str_list, point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
@@ -31,6 +33,15 @@ pub(crate) fn create(
     req: &CreateWorkAxisArgs,
 ) -> Result<CreateWorkAxisResult, DomainError> {
     let def = parse_axis_def(req)?;
+    place(doc, eval, def)
+}
+
+/// Add the axis to the part.
+pub(crate) fn place(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    def: PartFeatureDefinition,
+) -> Result<CreateWorkAxisResult, DomainError> {
     let name = WorkList::Axes.next_name(doc);
     let id = doc.append_feature(&name, def)?;
     let evaluated = eval.evaluate(doc)?;
@@ -63,17 +74,48 @@ pub(crate) fn list(doc: &PartDocument, eval: &EvaluatedPart) -> ListWorkAxesResu
 
 pub(crate) fn line_scalars(
     def: &PartFeatureDefinition,
-    _params: &ParameterSheet,
+    params: &ParameterSheet,
 ) -> Vec<FeatureScalar> {
-    let PartFeatureDefinition::Axis(line) = def else {
+    let Some((origin, _)) = located_parts(def) else {
         return Vec::new();
     };
-    let o = line.origin();
-    vec![
-        scalar(0, "Origin X", "cm", o[0]),
-        scalar(1, "Origin Y", "cm", o[1]),
-        scalar(2, "Origin Z", "cm", o[2]),
-    ]
+    let labels = ["Origin X", "Origin Y", "Origin Z"];
+    let shown = (0..).zip(labels).zip(origin);
+    shown
+        .map(|((index, label), at)| scalar(index, label, "cm", at.resolve(params).unwrap_or(0.0)))
+        .collect()
+}
+
+/// The origin and the direction of an axis that follows no other geometry.
+pub(super) fn located_parts(def: &PartFeatureDefinition) -> Option<([DatumLength; 3], [f64; 3])> {
+    match def {
+        PartFeatureDefinition::Axis(line) => {
+            Some((line.origin().map(DatumLength::Constant), line.direction()))
+        }
+        PartFeatureDefinition::WorkAxis(axis) => match axis.as_ref() {
+            WorkAxisConstruction::Located { origin, direction } => Some((*origin, *direction)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// An axis at `origin`. Numbers make the line itself, and a parameter keeps its link.
+pub(crate) fn located(
+    origin: [DatumLength; 3],
+    direction: [f64; 3],
+) -> Result<PartFeatureDefinition, DomainError> {
+    let numbers = origin.map(|length| match length {
+        DatumLength::Constant(number) => Some(number),
+        DatumLength::Parameter(_) => None,
+    });
+    let line = WorkAxisLine::new(numbers.map(Option::unwrap_or_default), direction);
+    let line = line.map_err(|cause| wire_err("work axis line", cause))?;
+    if numbers.iter().all(Option::is_some) {
+        return Ok(PartFeatureDefinition::Axis(line));
+    }
+    let axis = WorkAxisConstruction::Located { origin, direction };
+    Ok(PartFeatureDefinition::WorkAxis(Box::new(axis)))
 }
 
 pub(crate) fn points_scalars(
@@ -89,19 +131,17 @@ pub(crate) fn edit_line(
     def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let PartFeatureDefinition::Axis(line) = def else {
+    let Some((origin, direction)) = located_parts(def) else {
         let msg = format!("Axis definition, got {:?}", def.kind());
         return Err(wire_err("edit workAxis", msg));
     };
-    let dir_arg = parse_line_direction_arg(req, line.direction())?;
-    let (origin, changed) = updated_vec3(line.origin(), req);
+    let dir_arg = parse_line_direction_arg(req, direction)?;
+    let (origin, changed) = updated_origin(origin, req);
     if !changed && dir_arg.is_none() {
         let msg = "origin scalar 0..=2 or axis_direction (X|Y|Z|Custom)";
         return Err(wire_err("edit workAxis", msg));
     }
-    WorkAxisLine::new(origin, dir_arg.unwrap_or_else(|| line.direction()))
-        .map(PartFeatureDefinition::Axis)
-        .map_err(|e| wire_err("edit workAxis", e))
+    located(origin, dir_arg.unwrap_or(direction))
 }
 
 fn parse_line_direction_arg(
@@ -124,15 +164,15 @@ fn parse_line_direction_arg(
     }
 }
 
-fn updated_vec3(mut v: [f64; 3], req: &EditFeatureArgs) -> ([f64; 3], bool) {
+fn updated_origin(mut origin: [DatumLength; 3], req: &EditFeatureArgs) -> ([DatumLength; 3], bool) {
     let mut changed = false;
-    for (idx, slot) in v.iter_mut().enumerate() {
-        if let Some(val) = scalar_f64_at(req, idx as i64) {
-            *slot = val;
+    for (index, slot) in (0..).zip(&mut origin) {
+        if let Some(number) = scalar_f64_at(req, index) {
+            *slot = DatumLength::Constant(number);
             changed = true;
         }
     }
-    (v, changed)
+    (origin, changed)
 }
 
 fn axis_edit_args(req: &EditFeatureArgs) -> Result<&serde_json::Value, DomainError> {
@@ -221,9 +261,7 @@ fn parse_axis_def(req: &CreateWorkAxisArgs) -> Result<PartFeatureDefinition, Dom
 fn parse_axis_line(req: &CreateWorkAxisArgs) -> Result<PartFeatureDefinition, DomainError> {
     let o = vec3_from(req.origin.as_deref(), [0.0, 0.0, 0.0])?;
     let d = vec3_from(req.direction.as_deref(), [0.0, 0.0, 1.0])?;
-    WorkAxisLine::new(o, d)
-        .map(PartFeatureDefinition::Axis)
-        .map_err(|e| wire_err("create axis line", e))
+    located(o.map(DatumLength::Constant), d)
 }
 
 fn parse_axis_points(refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {

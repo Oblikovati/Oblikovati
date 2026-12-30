@@ -19,12 +19,14 @@ const ONE_REFERENCE: &str = "one point, one vertex, one edge, or one sphere or t
 
 pub(super) fn coordinates(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let step = [
-        input.length_cm("x")?,
-        input.length_cm("y")?,
-        input.length_cm("z")?,
+        input.expression("x")?,
+        input.expression("y")?,
+        input.expression("z")?,
     ];
-    let start = input.points(START_FIELD)?.pop().unwrap_or_default();
-    let at: [f64; 3] = std::array::from_fn(|i| start[i] + step[i]);
+    let at = match input.points(START_FIELD)?.pop() {
+        Some(start) => std::array::from_fn(|i| format!("{} cm + ({})", start[i], step[i])),
+        None => step,
+    };
     let body = json!({ "kind": WORK_POINT_POSITION.0, "at": at });
     Ok(PanelRequest::call(METHOD_WORK_POINTS_CREATE, body))
 }

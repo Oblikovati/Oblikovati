@@ -65,6 +65,7 @@ mod selection;
 mod shell;
 mod shown_fields;
 mod simplify;
+mod sized_datum;
 mod sketch_driven_pattern;
 mod slot;
 mod source_files;
@@ -211,6 +212,8 @@ mod pattern_options_tests;
 mod repeated_cut_tests;
 #[cfg(test)]
 mod revolve_direction_tests;
+#[cfg(test)]
+mod sized_datum_tests;
 #[cfg(test)]
 mod slot_tests;
 #[cfg(test)]

@@ -52,7 +52,8 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         id: FeatureId,
         definition: &WorkAxisConstruction,
     ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
-        let axis = definition.evaluate(&self.work_geometry_resolver(snapshot, backend));
+        let resolver = self.work_geometry_resolver(snapshot, backend);
+        let axis = definition.evaluate(&snapshot.parameters, &resolver);
         let axis = axis.map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))?;
         self.datums.insert_evaluated_axis(id, axis);
         Ok(())

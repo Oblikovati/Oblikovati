@@ -4,6 +4,7 @@ use super::linked;
 use crate::{
     document::PartDocument,
     feature::{
+        FeatureId,
         part::PartFeatureDefinition,
         work_geometry::{
             DatumAngle, WorkPlaneLineAngle, WorkPlaneLinePoint, WorkPlaneThroughPoint,
@@ -12,6 +13,7 @@ use crate::{
     },
     features::{
         feature_args::{datum_angle, datum_length, refuse_unused},
+        sized_datum::{replace_size, size_text},
         wire_helpers::{
             axis_ref,
             dto::{format_axis_ref, format_plane_ref, format_point_ref},
@@ -30,7 +32,7 @@ use oblikovati_api::{
         RedefineWorkPlaneArgs,
     },
 };
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{Dimension, DomainError};
 use serde_json::json;
 
 pub(super) fn parse_plane_def(
@@ -193,19 +195,45 @@ fn parse_two_lines(refs: &[String]) -> Result<PartFeatureDefinition, DomainError
     }
 }
 
-/// The plane with new values in its number and in its reference slots.
-pub(super) fn redefined(
-    doc: &PartDocument,
-    current: &PartFeatureDefinition,
-    req: &RedefineWorkPlaneArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
+fn refuse_display(req: &RedefineWorkPlaneArgs) -> Result<(), DomainError> {
     let display = req.auto_resize.is_some() || req.grounded.is_some() || req.size.is_some();
     if display {
         let subject = format!("{REDEFINE} autoResize, grounded, or size");
         return Err(wire_err(subject, "no value; a plane has no display size"));
     }
+    Ok(())
+}
+
+/// Give the plane `id` new values in its number and in its reference slots.
+pub(super) fn redefine_plane(
+    doc: &mut PartDocument,
+    id: FeatureId,
+    current: &PartFeatureDefinition,
+    req: &RedefineWorkPlaneArgs,
+) -> Result<(), DomainError> {
+    refuse_display(req)?;
     let picked = with_slots(current, req)?;
-    with_number(doc, picked, req)
+    let Some(number) = single_scalar_value(req)? else {
+        return doc.replace_feature(id, picked);
+    };
+    let (parameter, dimension) = own_number(&picked);
+    let number = size_text(doc, number, dimension);
+    replace_size(doc, id, (parameter, &number), |doc, number| {
+        with_number(doc, &picked, number)
+    })
+}
+
+/// The parameter of the number of the plane, and its dimension.
+fn own_number(plane: &PartFeatureDefinition) -> (Option<u64>, Dimension) {
+    match (plane, linked::angle(plane)) {
+        (PartFeatureDefinition::Offset { distance, .. }, _) => {
+            (distance.parameter(), Dimension::Length)
+        }
+        (_, angle) => {
+            let parameter = angle.and_then(|angle| angle.parameter_id());
+            (parameter, Dimension::Angle)
+        }
+    }
 }
 
 fn with_slots(
@@ -285,16 +313,13 @@ pub(super) fn linked_from_slots(
 
 fn with_number(
     doc: &PartDocument,
-    plane: PartFeatureDefinition,
-    req: &RedefineWorkPlaneArgs,
+    plane: &PartFeatureDefinition,
+    number: &str,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let Some(number) = single_scalar_value(req)? else {
-        return Ok(plane);
-    };
-    let refs = slot_refs(&plane);
+    let refs = slot_refs(plane);
     match plane {
         PartFeatureDefinition::Offset { .. } => parse_offset(doc, &refs, number),
-        _ if linked::angle(&plane).is_some() => parse_angle(doc, &refs, number),
+        _ if linked::angle(plane).is_some() => parse_angle(doc, &refs, number),
         _ => Err(wire_err(
             format!("{REDEFINE} scalar {number:?}"),
             "an offset plane or an angle plane",
