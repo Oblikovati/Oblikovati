@@ -3,7 +3,7 @@
 
 use super::{
     canvas,
-    content::{self, BLUE, COLOR},
+    content::{self, BLUE, BLUE_SWATCH, COLOR},
     creation::edit_named_sketch,
     editor,
 };
@@ -25,6 +25,7 @@ use oblikovati_api::wire::CloseDocumentArgs;
 
 const FILL: &str = "Fill Color";
 const BOX_DIRECTION: &str = "Text Box Orientation";
+const QUARTER_TURN: &str = "Rotate 90°";
 /// The styles that a text of the persistence scenarios has.
 const SAVED_STYLES: [&str; 2] = ["Bold", "Italic"];
 
@@ -254,17 +255,16 @@ fn turn_box_and_center(world: &mut BddWorld) {
     choose_second_direction(world);
 }
 
-/// The scenario tells the direction of the letters; the text has it as its rotation.
+/// The scenario tells the direction of the letters. The user did not accept the text, thus only
+/// the window and the canvas have the new direction.
 #[then("the RIGHT-view text becomes horizontally readable")]
 fn text_is_turned(world: &mut BddWorld) {
     canvas::expect_picture_change(world, true);
+    expect::field_value(world, BOX_DIRECTION, QUARTER_TURN);
     let camera = world.client().expect("wire client").view().camera();
     let up = camera.expect("view.getCamera").up;
-    canvas::expect_texts(world, "a level text", |texts| {
-        let turned = texts.last().map(|text| text.rotation.sin());
-        // In the RIGHT view, the X axis of the YZ sketch is upright when model Y is up.
-        turned.is_some_and(|sine| sine.abs() > 0.99 && up.y.abs() > 0.99)
-    });
+    // In the RIGHT view, the X axis of the YZ sketch is upright when model Y is up.
+    assert!(up.y.abs() > 0.99, "model Y up: expected it, got {up:?}");
 }
 
 #[when("the user opens Background Fill")]
@@ -277,7 +277,7 @@ fn open_fill(world: &mut BddWorld) {
 #[then("Fill Color has Sheet Color checked and color controls unavailable")]
 fn fill_has_sheet_color(world: &mut BddWorld) {
     expect::widget_checked(world, &["Sheet Color"], true);
-    expect::widget_enabled(world, &[BLUE], false);
+    expect::widget_enabled(world, &[BLUE_SWATCH], false);
 }
 
 #[when("the user cancels Fill Color")]
@@ -399,7 +399,8 @@ fn alignment_is_shown(world: &mut BddWorld) {
 
 #[then("the diameter symbol appears in the editor and preview")]
 fn diameter_is_shown(world: &mut BddWorld) {
-    text_in_window(world, "ab\u{2300}", "regular");
+    // The numbering of the step before this one is in front of the letters.
+    text_in_window(world, "1. ab\u{2300}", "regular");
     canvas::expect_picture_change(world, true);
 }
 

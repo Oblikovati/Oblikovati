@@ -35,6 +35,7 @@ mod table_editor;
 #[cfg(test)]
 mod tests;
 pub(in crate::runtime) mod text_editor;
+pub(in crate::runtime::shell_actions) mod text_sources;
 mod view_panels;
 #[cfg(test)]
 mod view_panels_tests;

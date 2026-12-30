@@ -61,8 +61,7 @@ fn no_library_row(world: &mut BddWorld) {
         let has_empty_label = part.iter().any(|node| {
             node.role == "label"
                 && (node.name == BLANK
-                    || (node.name.starts_with("Library Appearances:")
-                        && node.name.contains("not found")))
+                    || (node.name.starts_with('"') && node.name.ends_with("not found")))
         });
         if !has_empty_label {
             let labels: Vec<&str> = part
@@ -77,7 +76,8 @@ fn no_library_row(world: &mut BddWorld) {
         let library_rows: Vec<&str> = part
             .iter()
             .skip_while(|node| node.name != "Library Appearances")
-            .filter(|node| node.role == "list item" && node.name != "Library")
+            // An appearance has a type and a category, "Generic, Uncategorized"; a filter has not.
+            .filter(|node| node.role == "list item" && node.value.contains(", "))
             .map(|node| node.name.as_str())
             .collect();
         if !library_rows.is_empty() {

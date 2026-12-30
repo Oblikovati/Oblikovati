@@ -55,7 +55,15 @@ impl GenericPropertyPanel {
     }
 
     /// Request keyboard focus on `field_id` during the next rendered frame.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// let mut panel = oblikovati_gui::GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Sketch3D.Line", "Line"));
+    /// panel.focus_field("length");
+    /// ```
     pub fn focus_field(&mut self, field_id: &str) {
-        super::inputs::set_pending_focus(Some(field_id.to_owned()));
+        self.pending_focus = Some(field_id.to_owned());
     }
 }

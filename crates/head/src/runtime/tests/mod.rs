@@ -33,6 +33,7 @@ mod deferred_drawing_tests;
 mod design_view_tests;
 mod dimension_placement_tests;
 mod dimension_properties_tests;
+mod dimension_visibility_tests;
 mod document_loading_tests;
 mod document_projection_tests;
 mod document_settings_tests;
@@ -43,7 +44,9 @@ mod drawing_window_tests;
 mod event_branch_tests;
 mod express_producer_tests;
 mod extrude_side_tests;
+mod feature_dimensions_tests;
 mod feature_preview_tests;
+mod format_text_tests;
 mod frame_command_guard_tests;
 mod free_move_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]

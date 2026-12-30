@@ -9,21 +9,21 @@ const COMPACT: f32 = 24.;
 
 /// The room of one row, and the widths that its entries had in the last frame.
 #[derive(Default)]
-pub(super) struct RowRoom {
+pub(crate) struct RowRoom {
     widths: BTreeMap<String, f32>,
     is_full: bool,
 }
 
 impl RowRoom {
     /// Start a row that has all its room. Example: `room.start()` before the first command.
-    pub(super) fn start(&mut self) {
+    pub(crate) fn start(&mut self) {
         self.is_full = false;
     }
 
     /// Draw an entry and stay on its line. The first entry without room ends the row, because a
     /// part of a button is not usable and the options control must stay in the window (#4429).
     /// Example: `room.draw(ui, "Save", || ui.push_button("Save"))`.
-    pub(super) fn draw(&mut self, ui: &Ui, name: &str, entry: impl FnOnce()) {
+    pub(crate) fn draw(&mut self, ui: &Ui, name: &str, entry: impl FnOnce()) {
         let style = ui.clone_style();
         let gap = style.item_spacing[0];
         let options = ui.calc_text_size("...")[0] + 2. * style.frame_padding[0];

@@ -50,8 +50,15 @@ pub(crate) fn float(world: &mut BddWorld) {
 #[when("I drag the floating browser header to the left edge of the workspace")]
 #[when("the user drags the floating browser header to the left edge of the workspace")]
 pub(crate) fn dock_left(world: &mut BddWorld) {
-    let to = [window(world)[0] + IN_TARGET, middle_row(world)];
-    drag_tab_to(world, to);
+    drag_tab_to(world, left_target(world));
+}
+
+/// The drop target that docks a panel at the left side of the workspace.
+///
+/// # Example
+/// `world.drag_between(title, left_target(world), 24)`
+pub(in crate::steps::shell) fn left_target(world: &BddWorld) -> [i16; 2] {
+    [window(world)[0] + IN_TARGET, middle_row(world)]
 }
 
 #[when("I drag the Model tab to the right edge and release it")]

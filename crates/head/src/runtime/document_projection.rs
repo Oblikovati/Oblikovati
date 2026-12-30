@@ -3,8 +3,9 @@
 //! and history (#4308). Every value comes from the same wire methods that add-ins read; the bodies
 //! come from the same rows, without the keys of their faces and edges.
 
-mod asset_choices;
+pub(super) mod asset_choices;
 pub(super) mod browser_rows;
+pub(super) mod dimension_visibility;
 mod drawing_sheets;
 mod representations;
 mod work_features;
@@ -80,6 +81,12 @@ impl DocumentProjection {
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Read the active document again if it changed since the last frame.
     pub(super) fn refresh_document_projection(&mut self) {
+        self.drop_hidden_dimensions();
+        self.follow_document_state();
+        self.follow_feature_dimensions();
+    }
+
+    fn follow_document_state(&mut self) {
         let key = self.current_projection_key();
         if self.frame.projection.key == key {
             return;
@@ -92,6 +99,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.projection = projection;
         self.refresh_component_properties();
         self.refresh_dimension_properties();
+        self.follow_document_items();
         if let Some(issue) = issues.first() {
             self.status_message = format!("Model browser is not complete: {issue}");
         }
@@ -308,7 +316,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some((id, info, self.block_rows_for_sketch(id)))
         };
         let sketches = sketches.into_iter().filter_map(identity).collect();
-        browser_rows::sketches(sketches, features)
+        let mut rows = browser_rows::sketches(sketches, features);
+        self.mark_hidden_dimensions(&mut rows);
+        rows
     }
 
     fn block_rows_for_sketch(
@@ -358,21 +368,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn read_part_assets(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
         let materials: Option<ListMaterialsResult> = self.query(METHOD_MATERIALS_LIST, issues);
         let materials = materials.and_then(|r| r.materials).unwrap_or_default();
-        browser.materials = asset_choices::materials(materials);
         let looks: Option<ListAppearancesResult> = self.query(METHOD_APPEARANCES_LIST, issues);
         let looks = looks.and_then(|r| r.appearances).unwrap_or_default();
-        browser.appearances = asset_choices::appearances(looks);
+        let swatches = asset_choices::swatches(&looks);
+        browser.materials = asset_choices::materials(materials, &swatches, &self.workspace);
+        browser.appearances = asset_choices::appearances(looks, &swatches, &self.workspace);
         let part = self.workspace.active_document().and_then(|it| it.as_part());
         if let Some(part) = part {
             let assigned = &part.document().assets().assignments;
             browser.part_material = assigned.part_material_id().map(str::to_owned);
             browser.part_appearance = assigned.part_appearance_id().map(str::to_owned);
-            asset_choices::show_body_appearances(
-                browser,
-                assigned
-                    .body_appearances()
-                    .map(|(body, id)| (body.reference_key(), id)),
-            );
+            let bodies = assigned.body_appearances();
+            let bodies = bodies.map(|(body, id)| (body.reference_key(), id));
+            asset_choices::show_body_appearances(browser, bodies);
         }
     }
 

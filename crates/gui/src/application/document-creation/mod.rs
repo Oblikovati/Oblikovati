@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 mod chooser_modal;
 mod kind_selection;
-mod projects_dialog;
 mod template_catalog;
 mod template_material;
 mod template_navigation;
@@ -49,7 +48,7 @@ pub(crate) struct TemplateChooser {
     /// A double click on a tile asks for what Create does.
     create_requested: bool,
     /// Native Projects dialog and wizard opened from the template chooser.
-    projects_dialog: projects_dialog::ProjectsDialog,
+    projects_dialog: crate::declarative::operation_dialogs::projects::ProjectsDialog,
 }
 fn size_text(bytes: Option<u64>) -> String {
     bytes.map_or_else(|| "-".to_string(), |bytes| format!("{bytes} B"))

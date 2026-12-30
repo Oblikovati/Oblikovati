@@ -29,6 +29,26 @@ fn the_menu_of_a_quantity_lists_the_parameters_of_its_dimension() {
     assert_eq!(events, [expected]);
 }
 
+/// A sweep showed only the parameters, thus the user typed the same twist again (#4432).
+#[test]
+fn the_menu_of_a_quantity_offers_the_accepted_values_again() {
+    let (mut panel, mut ctx) = (open_panel(), small_context());
+    let value = PanelValue::Expression("45 mm".into());
+    panel.edit_field("distance", value.clone());
+    let rows = click(&mut panel, &mut ctx, "Distance menu");
+    assert!(!rows.iter().any(|it| it.label == "45 mm"));
+    click(&mut panel, &mut ctx, "Distance menu");
+    click_events(&mut panel, &mut ctx, "OK");
+    panel.open(full_test_panel_spec());
+    click(&mut panel, &mut ctx, "Distance menu");
+    let events = click_events(&mut panel, &mut ctx, "45 mm");
+    let field_id = "distance".into();
+    assert_eq!(
+        events,
+        [PropertyPanelEvent::FieldChanged { field_id, value }]
+    );
+}
+
 #[test]
 fn the_menu_of_a_quantity_opens_the_parameter_table() {
     let (mut panel, mut ctx) = (open_panel(), small_context());

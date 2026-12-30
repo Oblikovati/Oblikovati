@@ -305,7 +305,7 @@ impl BrowserView {
         self.geometry.panel(ui, state, actions);
         self.feature_properties.panel(ui, state, browser, actions);
         self.sketch_delete.panel(ui, state.document, actions);
-        self.representations.dialogs(ui, actions);
+        self.representations.dialogs(ui, state, actions);
     }
     /// A row chosen in the Relationships dialog reads as chosen in the tree.
     pub(crate) fn follow_relationships(&mut self) {

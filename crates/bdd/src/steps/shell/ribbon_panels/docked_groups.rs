@@ -21,6 +21,7 @@ use crate::{
             tabs_docking_frame_group::assert_sketch_unchanged,
         },
     },
+    wait::wait_until_or_last,
     world::BddWorld,
 };
 use cucumber::{gherkin::Step, given, then, when};
@@ -304,9 +305,9 @@ fn scroll_groups(world: &mut BddWorld) {
     // The user stops when the lower groups are in the list.
     eventually("start command above the list", || {
         world.scroll_at(x, y, -1)?;
-        std::thread::sleep(std::time::Duration::from_millis(200));
-        start_is_out(world)?;
-        shows_groups(world, &LOWER_GROUPS)
+        let time = std::time::Duration::from_millis(200);
+        let shown = || start_is_out(world).and_then(|()| shows_groups(world, &LOWER_GROUPS));
+        wait_until_or_last(time, shown, Result::is_ok)
     });
 }
 

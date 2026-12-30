@@ -11,7 +11,7 @@ use crate::{
 };
 use oblikovati_api::{
     types::{SketchTextRun, SketchTextStyle},
-    wire::{GetTextArgs, SketchArgs, SketchCoordinateFrameArgs},
+    wire::{CameraView, GetTextArgs, SketchArgs, SketchCoordinateFrameArgs},
 };
 
 const TEXTS_BEFORE: &str = "sketch texts before the action";
@@ -63,6 +63,18 @@ fn placed_texts(world: &BddWorld) -> Result<Vec<PlacedText>, String> {
     texts.collect()
 }
 
+/// The camera when the view does not move. It moves for some time after the user opens a sketch.
+pub(super) fn resting_camera(world: &BddWorld) -> CameraView {
+    let mut last = None;
+    eventually("camera of the view", || {
+        let read = world.client()?.view().camera();
+        let camera = read.map_err(|cause| format!("view.getCamera: {cause}"))?;
+        let before = last.replace(camera.clone());
+        let rests = before.as_ref() == Some(&camera);
+        rests.then_some(camera).ok_or_else(|| "it moves".into())
+    })
+}
+
 /// The pixel of the last text that fits, for a text that the file already has.
 ///
 /// # Example
@@ -85,7 +97,7 @@ pub(super) fn pixel_of_text(
     let [origin, right, up] =
         [&frame.origin, &frame.x_axis, &frame.y_axis].map(|part| part.clone().unwrap_or_default());
     let model = std::array::from_fn(|axis| origin[axis] + right[axis] * x + up[axis] * y);
-    let camera = client.view().camera().expect("view.getCamera");
+    let camera = resting_camera(world);
     let window = world.window_bounds().expect("bounds of the main window");
     let camera = ScreenCamera::new(&camera, window).expect("camera of the view");
     let pixel = camera

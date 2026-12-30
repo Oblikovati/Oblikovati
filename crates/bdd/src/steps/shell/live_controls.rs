@@ -1,25 +1,71 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real pointer input on accessible controls, with waits that follow the live window (#4308).
 
-use crate::{a11y::A11yNode, wait::Patience, world::BddWorld, world_widgets::widget_center};
+use crate::{
+    a11y::A11yNode, wait::wait_until_or_last, world::BddWorld, world_widgets::widget_center,
+};
 use std::time::Duration;
 
 const PATIENCE: Duration = Duration::from_secs(4);
 const POLL: Duration = Duration::from_millis(60);
+/// The time that a click or a key has for its effect.
+const EFFECT: Duration = Duration::from_millis(400);
 
 /// Repeat `probe` until it gives a value; the last refusal becomes the failure text.
 ///
 /// # Example
 /// `eventually("the menu opens", || menu_row(world, "Close"))`
 pub(crate) fn eventually<T>(what: &str, mut probe: impl FnMut() -> Result<T, String>) -> T {
-    let mut patience = Patience::new(PATIENCE);
-    loop {
-        match probe() {
-            Ok(found) => return found,
-            Err(cause) if patience.is_over() => panic!("{what}: {cause}"),
-            Err(_) => std::thread::sleep(POLL),
+    let last = wait_until_or_last(PATIENCE, &mut probe, Result::is_ok);
+    last.unwrap_or_else(|cause| panic!("{what}: {cause}"))
+}
+
+/// Press Escape until `is_done`, three times at most; each key has time for its effect.
+///
+/// # Example
+/// `escape_until(world, |world| !has_menu(world))`
+pub(crate) fn escape_until(world: &mut BddWorld, is_done: impl Fn(&BddWorld) -> bool) {
+    for _ in 0..3 {
+        if is_done(world) {
+            return;
+        }
+        world.tap_key("Escape").expect("press Escape");
+        wait_until_or_last(EFFECT, || is_done(world), |done| *done);
+    }
+}
+
+/// Click the places one after the other until a click has its effect; the last refusal
+/// becomes the failure text.
+///
+/// # Example
+/// `click_until(world, "face", &places, |world| selected_face(world))`
+pub(crate) fn click_until(
+    world: &mut BddWorld,
+    what: &str,
+    places: &[[i16; 2]],
+    effect: impl Fn(&BddWorld) -> Result<(), String>,
+) {
+    let mut cause = "expected a place to click".to_owned();
+    for place in places {
+        world.click_at(*place).expect("click the place");
+        match wait_until_or_last(EFFECT, || effect(world), Result::is_ok) {
+            Ok(()) => return,
+            Err(refusal) => cause = refusal,
         }
     }
+    panic!("{what}: {cause} after a click at each of {places:?}")
+}
+
+/// The refusal says what the host has when no entity of the model is selected.
+///
+/// # Example
+/// `click_until(world, "a selected face", &places, has_selection)`
+pub(crate) fn has_selection(world: &BddWorld) -> Result<(), String> {
+    let client = world.client()?;
+    let selection = client.model().selection();
+    let selection = selection.map_err(|cause| format!("model.selection: {cause:?}"))?;
+    let message = || format!("expected a selected entity, got {selection:?}");
+    (selection.count > 0).then_some(()).ok_or_else(message)
 }
 
 pub(crate) fn nodes(world: &BddWorld) -> Vec<A11yNode> {
