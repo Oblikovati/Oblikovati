@@ -233,10 +233,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let waiting = self.active_part_panel();
         self.frame.pending_part_panel = self.frame.pending_part_panel.take().or(waiting);
         let left = self.leave_edited_sketch();
-        self.frame.sketch_move = None;
-        self.clear_sketch_operation_prompts();
-        drop(self.workspace.escape_command_line());
-        self.shell.close_property_panel();
+        self.stop_sketch_tools();
         match left {
             Err(err) => {
                 self.frame.pending_part_panel = None;
@@ -244,6 +241,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             Ok(()) => self.reopen_pending_part_panel(finished_sketch),
         }
+    }
+
+    fn stop_sketch_tools(&mut self) {
+        self.frame.sketch_move = None;
+        self.clear_sketch_operation_prompts();
+        drop(self.workspace.escape_command_line());
+        self.shell.close_property_panel();
     }
 
     fn reopen_pending_part_panel(
