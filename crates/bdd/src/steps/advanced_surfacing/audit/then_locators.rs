@@ -68,7 +68,6 @@ fn then_audit_group_21(world: &mut BddWorld, step: &Step) {
     the alignment definition records Modify Interior Allowed Only Start|\
     the alignment definition shows the requested continuity G3|\
     the alignment refers to the same end of the curve|\
-    the angle stations show 0 degrees at the start and 10 degrees at the end|\
     the annotation is still hidden and still listed among the locators|\
     the annotation reads \"datum A\" and its leader starts at the same point\
     )$")]
@@ -250,7 +249,6 @@ fn then_audit_group_29(world: &mut BddWorld, step: &Step) {
 }
 
 #[then(regex = "^(?:\
-    the length stations show 10 mm at the start and 20 mm at the end|\
     the limit surface is smooth across the edge|\
     the line has exactly three keypoints: its start, its end and its middle|\
     the list offers Closest, Off curve and On curve|\
