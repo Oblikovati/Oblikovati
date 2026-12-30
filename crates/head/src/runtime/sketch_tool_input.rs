@@ -7,6 +7,7 @@
 
 use super::{
     DesktopRuntime,
+    auto_dimension::{AUTO_DIMENSION, MadeDimensions},
     part_panels::point_hits_any_widget,
     sketch_chamfer::{CHAMFER_DIMENSIONS, CHAMFER_METHOD},
     sketch_equation::{EQUATION_FORM, EQUATION_SYSTEM, EQUATION_WARNING},
@@ -27,6 +28,8 @@ const TOOL_PREFIX: &str = "Sketch.";
 pub(super) const LINE: &str = "Sketch.Line";
 /// The switch of the fillet tool for a radius that no other fillet follows.
 const OWN_RADIUS: &str = "equal";
+const KEPT_SWITCHES: [&str; 4] = [OWN_RADIUS, CHAMFER_DIMENSIONS, "dimensions", "constraints"];
+const KEPT_CHOICES: [&str; 4] = [POLYGON_MODE, CHAMFER_METHOD, EQUATION_FORM, EQUATION_SYSTEM];
 /// These commands change nothing; their result is a text that the user must see.
 const REPORT_COMMANDS: [&str; 2] = ["Sketch.Doctor", "Sketch.RegionProperties"];
 
@@ -70,6 +73,7 @@ pub(super) struct SketchToolInput {
     pub(super) circle_tool: Option<GuiSketchTool>,
     /// Selected closed region loop for `Sketch.RegionProperties`.
     pub(super) region_loop: Option<RegionLoopSelection>,
+    pub(super) made_dimensions: MadeDimensions,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -266,6 +270,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             (EQUATION_WARNING, _) => self.show_equation_error(),
             ("calculate", Some("Sketch.RegionProperties")) => self.calculate_region_loop(),
+            ("remove", Some(AUTO_DIMENSION)) => self.remove_made_dimensions(),
             _ => false,
         }
     }
@@ -425,11 +430,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let sizes = keep_open.then(|| self.kept_sizes());
+        let before = self.dimensions_before_apply(&command);
         let step = self.workspace.submit_command_line("");
         if self.shows_refused_rotation(&step.error) {
             return;
         }
         self.follow_sketch_step(&command, &step, sizes);
+        self.note_made_dimensions(before);
     }
 }
 
@@ -445,15 +452,13 @@ fn kept_value(control: PanelControlSpec) -> Option<(String, PanelValue)> {
         PanelControlSpec::QuantityInput { id, expression, .. } => {
             Some((id, PanelValue::Expression(expression)))
         }
-        // Fillets stay independent, and chamfers without dimensions, until the user changes that.
-        PanelControlSpec::Toggle { id, checked, .. }
-            if id == OWN_RADIUS || id == CHAMFER_DIMENSIONS =>
-        {
+        // Fillets stay independent, and chamfers without dimensions, until the user changes the
+        // switch. Auto Dimension keeps its switches while its panel is open.
+        PanelControlSpec::Toggle { id, checked, .. } if KEPT_SWITCHES.contains(&id.as_str()) => {
             Some((id, PanelValue::Toggle(checked)))
         }
         PanelControlSpec::EnumChoice { id, selected, .. }
-            if [POLYGON_MODE, CHAMFER_METHOD, EQUATION_FORM, EQUATION_SYSTEM]
-                .contains(&id.as_str()) =>
+            if KEPT_CHOICES.contains(&id.as_str()) =>
         {
             Some((id, PanelValue::Choice(selected)))
         }

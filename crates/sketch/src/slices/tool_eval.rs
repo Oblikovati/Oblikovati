@@ -3,6 +3,7 @@
 
 use super::{
     SketchToolKind,
+    auto_dimension_tool::add_automatic,
     curve_picks::keep_on_curves,
     line_inference::LineInference,
     pattern_shape::place_pattern,
@@ -71,9 +72,19 @@ pub(crate) fn edit_sketch(
     if let Some(arc) = continued_arc(recipe) {
         return edit_sketch(&arc, ctx);
     }
+    if recipe.kind == SketchToolKind::AutoDimension {
+        return add_automatic(recipe, ctx);
+    }
     if is_pattern(recipe.kind) {
         return place_pattern(recipe, ctx);
     }
+    edit_with_points(recipe, ctx)
+}
+
+fn edit_with_points(
+    recipe: &SketchToolRecipe,
+    ctx: &mut SketchEvalContext<'_>,
+) -> Result<ToolEdit, DomainError> {
     let points = recipe.resolve_points(ctx.sketch, ctx.parameters)?;
     if draws_shape(recipe) {
         return draw_shape(recipe, points, ctx);
@@ -226,6 +237,7 @@ const NON_DRAW_TOOLS: &[SketchToolKind] = &[
     SketchToolKind::CreateBlock,
     SketchToolKind::CircularPattern,
     SketchToolKind::RectangularPattern,
+    SketchToolKind::AutoDimension,
 ];
 
 pub(super) fn draws_shape(recipe: &SketchToolRecipe) -> bool {

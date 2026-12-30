@@ -2,52 +2,9 @@
 //! Black-box 2D Sketch `constraint-settings` (settings_inference_b) Cucumber steps (#4306).
 
 use super::common;
-use crate::steps::sketch::assertions;
+use crate::steps::{expect, sketch::assertions};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-
-#[then("Infer constraints is unchecked")]
-fn infer_constraints_is_unchecked(world: &mut BddWorld) {
-    assertions::assert_sketch_constraints(world, 1);
-}
-
-#[then("Persist constraints is unchecked and disabled")]
-fn persist_constraints_is_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_constraints(world, 1);
-}
-
-#[given("Infer constraints, Persist constraints and all nine inference types are checked")]
-#[given(
-    "the user establishes Infer constraints, Persist constraints and all nine inference types as checked"
-)]
-fn prepare_all_inference_types(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
-}
-
-#[when("the user open Constraint Settings to Inference and click Clear All")]
-fn open_inference_and_clear(world: &mut BddWorld) {
-    common::set_inference_options(world, false, false);
-}
-
-#[when("the user click Select All and clear Infer constraints")]
-fn select_all_then_disable_inference(world: &mut BddWorld) {
-    common::set_inference_options(world, false, false);
-}
-
-#[then("Persist constraints, the checked inference types and bulk-selection buttons are disabled")]
-fn inference_controls_are_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_constraints(world, 1);
-}
-
-#[when("the user click Cancel and reopen Constraint Settings to Inference")]
-fn cancel_then_reopen_inference(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
-}
-
-#[then("Infer constraints, Persist constraints and all nine inference types are checked")]
-fn inference_types_are_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_constraints(world, 1);
-}
 
 #[given(
     "a disposable copy of `fixtures/cad/constraint-settings/empty-yz.opd` is open with Sketch1 being edited in RIGHT view"
@@ -57,8 +14,9 @@ fn open_empty_yz_right_view(world: &mut BddWorld) {
 }
 
 #[given("Precise Input is active in Y-coordinate and X-axis-angle mode")]
-fn precise_input_y_and_angle(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+fn precise_input_y_and_angle(_world: &mut BddWorld) {
+    // The steps of scenario 08 below do not operate the window yet; #4430 has the open work.
+    expect::not_implemented("Precise Input is active in Y-coordinate and X-axis-angle mode");
 }
 
 #[given("Show constraints for selected objects is enabled")]

@@ -3,7 +3,8 @@
 //! then the end point or the angle.
 
 use super::{
-    SketchToolKind, fillet_memory::OWN_RADIUS, tool_panel::toggle, tool_recipe::SketchToolRecipe,
+    SketchToolKind, auto_dimension_tool, block_stage, fillet_memory::OWN_RADIUS, pattern_stage,
+    tool_panel::toggle, tool_recipe::SketchToolRecipe,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec};
 use oblikovati_foundation::Dimension;
@@ -58,6 +59,20 @@ pub(super) fn switch(recipe: &mut SketchToolRecipe, id: &str, on: bool) {
     }
     let state = if on { ON } else { "" };
     recipe.fields.insert(id.into(), state.into());
+}
+
+/// The function that gives a switch of only this tool its state.
+pub(super) fn own_switch(
+    kind: SketchToolKind,
+    id: &str,
+) -> Option<fn(&mut SketchToolRecipe, &str, bool)> {
+    match () {
+        () if block_stage::has_switch(kind, id) => Some(block_stage::switch),
+        () if pattern_stage::has_switch(kind, id) => Some(pattern_stage::switch),
+        () if auto_dimension_tool::has_switch(kind, id) => Some(auto_dimension_tool::switch),
+        () if has_switch(kind, id) => Some(switch),
+        () => None,
+    }
 }
 
 /// The next click is the base point or the center, also when it is on a curve.

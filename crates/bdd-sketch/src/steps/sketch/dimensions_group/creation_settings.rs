@@ -1,46 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Steps of the options for a new dimension: `sketch/dimension-settings` 01 to 04 and 18.
-//! The Sketch Options panel of the application has the Constraint Settings of the scenarios.
 
 use super::{annotation, line_tool, ops, round_tool};
 use crate::{
-    steps::{drawing::panel_fields::choose_option, expect, sketch::pick},
+    steps::{
+        drawing::panel_fields::choose_option,
+        expect,
+        sketch::{
+            constraint_settings::{self as settings, GENERAL},
+            pick,
+        },
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
-const PANEL: &str = "Sketch Options";
 const EDIT: &str = "Edit Dimension When Created";
 const TYPED: &str = "Create Dimensions From Typed Sizes";
 const OVER_CONSTRAINED: &str = "Over-Constrained Dimension";
 const EDITOR: &str = "Edit Dimension : d28";
 
-fn is_open(world: &BddWorld) -> bool {
-    world.find_widget(EDIT).is_ok()
-}
-
 fn open(world: &mut BddWorld) {
-    if is_open(world) {
-        return;
-    }
-    round_tool::leave(world);
-    pick::right_click(world, pick::Target::Empty);
-    annotation::choose_row(world, "Sketch Options...");
-    expect::panel_open(world, &[PANEL], true);
-}
-
-fn accept(world: &mut BddWorld) {
-    ops::click_ui(world, "OK");
-    expect::panel_open(world, &[PANEL], false);
+    settings::open(world, GENERAL);
 }
 
 fn set_edit(world: &mut BddWorld, is_on: bool) {
     open(world);
-    let box_ = world.find_widget(EDIT).expect("the option");
-    if box_.checked != is_on {
-        ops::click_ui(world, EDIT);
-    }
-    edit_is(world, is_on);
+    settings::set(world, EDIT, is_on);
 }
 
 fn edit_is(world: &BddWorld, is_on: bool) {
@@ -60,7 +46,7 @@ fn first_preferences(world: &mut BddWorld) {
     other_options_are_kept(world);
     choose_option(world, OVER_CONSTRAINED, "Warn");
     warning_is_kept(world);
-    accept(world);
+    settings::accept(world);
 }
 
 #[given("Constraint Settings > General shows Edit dimension when created checked")]
@@ -73,7 +59,7 @@ fn edit_is_on_at_first(world: &mut BddWorld) {
 #[when("the user check Edit dimension when created and accept")]
 fn accept_on(world: &mut BddWorld) {
     set_edit(world, true);
-    accept(world);
+    settings::accept(world);
 }
 
 #[given("the user has accepted Edit dimension when created unchecked")]
@@ -81,7 +67,7 @@ fn accept_on(world: &mut BddWorld) {
 #[when("the user clear Edit dimension when created and accept")]
 fn accept_off(world: &mut BddWorld) {
     set_edit(world, false);
-    accept(world);
+    settings::accept(world);
 }
 
 #[when("the user clear Edit dimension when created")]
@@ -92,8 +78,7 @@ fn clear_only(world: &mut BddWorld) {
 #[when("the user reopen Constraint Settings > General")]
 #[when("the user reopen Constraint Settings")]
 fn reopen(world: &mut BddWorld) {
-    expect::panel_open(world, &[PANEL], false);
-    open(world);
+    settings::reopen(world, GENERAL);
 }
 
 #[then("Edit dimension when created is checked")]

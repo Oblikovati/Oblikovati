@@ -201,7 +201,7 @@ impl SketchInteractiveTool {
     fn add_entity(&mut self, id: &str, role: &str) -> ToolStepOutcome {
         let on_point = role == SKETCH_POINT_ROLE;
         let is_point_of_block = block_stage::takes_insertion(&self.recipe);
-        if self.kind() == SketchToolKind::CreateBlock && !is_point_of_block {
+        if block_stage::toggles_picks(self.kind()) && !is_point_of_block {
             block_stage::toggle_geometry(&mut self.recipe, id);
             return self.after_pick("Geometry selected");
         }
@@ -283,14 +283,13 @@ impl SketchInteractiveTool {
             "copy" => self.recipe.copy = on,
             "arc" => self.recipe.arc = on,
             "self_symmetric" => self.recipe.self_symmetric = on,
-            _ if block_stage::has_switch(self.kind(), id) => {
-                block_stage::switch(&mut self.recipe, id, on);
+            _ if chamfer_shape::has_switch(self.kind(), id) => {
+                stage::switch(&mut self.recipe, id, on);
             }
-            _ if pattern_stage::has_switch(self.kind(), id) => {
-                pattern_stage::switch(&mut self.recipe, id, on);
-            }
-            _ if is_text_switch(self.kind(), id) => stage::switch(&mut self.recipe, id, on),
-            _ => return self.reject(format_args!("expected a switch, got field {id:?}")),
+            _ => match stage::own_switch(self.kind(), id) {
+                Some(switch) => switch(&mut self.recipe, id, on),
+                None => return self.reject(format_args!("expected a switch, got field {id:?}")),
+            },
         }
         self.proceed("Option changed")
     }
@@ -490,9 +489,4 @@ fn has_panel_field(tool: &SketchInteractiveTool, field_id: &str) -> bool {
         || pattern_stage::has_switch(tool.kind(), field_id)
         || pattern_stage::has_state(tool.kind(), field_id)
         || panel_has_control(&tool.panel_spec(), field_id)
-}
-
-/// The recipe keeps the state of this switch as a text.
-fn is_text_switch(kind: SketchToolKind, id: &str) -> bool {
-    stage::has_switch(kind, id) || chamfer_shape::has_switch(kind, id)
 }

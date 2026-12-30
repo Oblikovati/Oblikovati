@@ -11,8 +11,8 @@ use super::{
 };
 use oblikovati_api::wire::{
     METHOD_SKETCH_ADD_BLOCK_INSTANCE, METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_ADD_TEXT,
-    METHOD_SKETCH_AUTO_DIMENSION, METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE, METHOD_SKETCH_OFFSET,
-    METHOD_SKETCH_PROJECT, METHOD_SKETCH_REGION_PROPERTIES, METHOD_SKETCH_TRANSFORM,
+    METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE, METHOD_SKETCH_OFFSET, METHOD_SKETCH_PROJECT,
+    METHOD_SKETCH_REGION_PROPERTIES, METHOD_SKETCH_TRANSFORM,
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
@@ -34,7 +34,6 @@ fn uses_creation_contract(kind: SketchToolKind) -> bool {
             | K::EquationCurve
             | K::BridgeCurve
             | K::Offset
-            | K::AutoDimension
             | K::ProjectGeometry
             | K::RegionProperties
             | K::EditCoordinateSystem
@@ -113,7 +112,6 @@ fn block_request(
 ) -> Result<ToolRequest, DomainError> {
     use SketchToolKind as K;
     match recipe.kind {
-        K::AutoDimension => Ok((METHOD_SKETCH_AUTO_DIMENSION, json!({}))),
         K::PlaceBlock => place_block(recipe, points),
         K::ExplodeBlock => explode_block(recipe, ids),
         other => Err(recipe.refused(&format!("a tool with a contract method, got {other:?}"))),

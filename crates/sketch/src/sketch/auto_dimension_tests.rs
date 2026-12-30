@@ -33,6 +33,7 @@ fn single_circle_plans_diameter_and_no_constraints() {
             constraints: true,
         },
         &units,
+        &ParameterCollection::new(UnitsOfMeasure::default()),
     )
     .unwrap();
     assert!(plan.constraints.is_empty());
@@ -52,6 +53,7 @@ fn free_horizontal_line_plans_horizontal_and_length_dimension() {
             constraints: true,
         },
         &units,
+        &ParameterCollection::new(UnitsOfMeasure::default()),
     )
     .unwrap();
     assert_eq!(
@@ -76,6 +78,7 @@ fn options_filter_dimensions_and_constraints_independently() {
             constraints: true,
         },
         &units,
+        &ParameterCollection::new(UnitsOfMeasure::default()),
     )
     .unwrap();
     assert!(constraints_only.constraints.is_empty() && constraints_only.dimensions.is_empty());
@@ -87,7 +90,52 @@ fn options_filter_dimensions_and_constraints_independently() {
             constraints: false,
         },
         &units,
+        &ParameterCollection::new(UnitsOfMeasure::default()),
     )
     .unwrap();
     assert!(neither.constraints.is_empty() && neither.dimensions.is_empty());
+}
+
+/// Four lines that share their corners, in the order bottom, right, top, left.
+fn rectangle_sketch() -> Sketch2D {
+    let mut sketch = Sketch2D::default();
+    let corners = [[0.0, 0.0], [4.0, 0.0], [4.0, 2.0], [0.0, 2.0]];
+    for (id, corner) in (1..).zip(corners) {
+        sketch.add_point(SketchEntityId(id), corner).unwrap();
+    }
+    for side in 0..4 {
+        let ends = [SketchEntityId(side + 1), SketchEntityId((side + 1) % 4 + 1)];
+        sketch.add_line(SketchEntityId(side + 5), ends).unwrap();
+    }
+    sketch
+}
+
+fn plan_all(sketch: &Sketch2D, curves: Vec<SketchEntityId>) -> AutoDimensionPlan {
+    let options = AutoDimensionOptions {
+        curves,
+        dimensions: true,
+        constraints: true,
+    };
+    let parameters = ParameterCollection::new(UnitsOfMeasure::default());
+    plan_auto_dimension(sketch, &options, &UnitsOfMeasure::default(), &parameters).unwrap()
+}
+
+/// Opposite sides of a rectangle have the same length, thus a third length over-constrains it.
+#[test]
+fn a_rectangle_gets_four_directions_and_two_lengths() {
+    let plan = plan_all(&rectangle_sketch(), Vec::new());
+    assert_eq!(plan.constraints.len(), 4);
+    let sizes = plan
+        .dimensions
+        .iter()
+        .map(|entry| entry.expression.as_str());
+    assert_eq!(sizes.collect::<Vec<_>>(), ["40 mm", "20 mm"]);
+}
+
+#[test]
+fn only_the_selected_curves_get_additions() {
+    let plan = plan_all(&rectangle_sketch(), vec![SketchEntityId(6)]);
+    assert_eq!(plan.constraints.len(), 1);
+    assert_eq!(plan.dimensions[0].expression, "20 mm");
+    assert_eq!(plan.dimensions.len(), 1);
 }

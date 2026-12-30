@@ -3,6 +3,7 @@
 
 use super::{
     SketchToolKind,
+    auto_dimension_tool::{auto_dimension_controls, finish_auto_dimension_panel},
     block_stage::{finish_block_panel, pick_switches},
     chamfer_shape::{dimensions_switch, hides_value, method_choice},
     equation_shape::equation_controls,
@@ -34,6 +35,7 @@ pub(crate) fn build_tool_panel(recipe: &SketchToolRecipe) -> PropertyPanelSpec {
     finish_staged_panel(recipe, &mut spec);
     finish_block_panel(recipe, &mut spec);
     finish_pattern_panel(recipe, &mut spec);
+    finish_auto_dimension_panel(recipe, &mut spec);
     spec
 }
 
@@ -74,9 +76,14 @@ pub(crate) fn panel_has_control(spec: &PropertyPanelSpec, field_id: &str) -> boo
 }
 
 fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
-    if is_pattern(recipe.kind) {
-        return pattern_controls(recipe);
+    match recipe.kind {
+        SketchToolKind::AutoDimension => auto_dimension_controls(recipe),
+        kind if is_pattern(kind) => pattern_controls(recipe),
+        _ => field_controls(recipe),
     }
+}
+
+fn field_controls(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
     let mut controls = Vec::new();
     controls.extend(selector(recipe));
     if recipe.kind == SketchToolKind::CreateBlock {
