@@ -2,8 +2,11 @@
 //! Work planes, work axes, work points, and the outline of the selected items (#4308).
 
 use super::{
-    DesktopRuntime, curve_overlay::ShownCurves, object_looks::ShownLines,
-    placement_guides::ShownGuides, view_mirror::ViewMirror,
+    DesktopRuntime,
+    curve_overlay::{Outline, ShownCurves},
+    object_looks::ShownLines,
+    placement_guides::ShownGuides,
+    view_mirror::ViewMirror,
 };
 use oblikovati_api::{
     types::{Rgba, TOKEN_PLANE_FAINT, TOKEN_PLANE_FILL, TOKEN_PLANE_SELECTED, ThemeToken},
@@ -153,8 +156,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.frame.in_sketch {
             self.add_workspace_datums(&mut overlay, &palette, cross)?;
         }
-        overlay.add_curves(&self.curve_lines(), key.lines.curve_width);
-        overlay.add_curves(&key.lines.boxes, BOX_WIDTH);
+        overlay.add_curves(&self.curve_outlines(), &key.lines);
+        overlay.add_lines(&key.lines.boxes, &CURVE_COLOR, BOX_WIDTH);
         // The selection is the last one, thus its color wins on a common edge.
         for (color, items) in &key.highlighted {
             self.outline_items(&mut overlay, items, (color, cross));
@@ -199,8 +202,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let style = (&palette, view_height * CROSS_RATIO);
         overlay.add_datums(&datums, self.workspace.object_visibility(), style);
         if self.window_shows_front_document(window) {
-            let width = self.frame.object_looks.shown_lines().curve_width;
-            overlay.add_curves(&self.curve_lines(), width);
+            let looks = self.frame.object_looks.shown_lines();
+            overlay.add_curves(&self.curve_outlines(), &looks);
         }
         Ok(overlay)
     }
@@ -289,11 +292,23 @@ impl WorkOverlay {
         }
     }
 
-    pub(super) fn add_curves(&mut self, lines: &[[[f64; 3]; 2]], width: f32) {
+    fn add_curves(&mut self, curves: &[Outline], looks: &ShownLines) {
+        for (item, lines) in curves {
+            let is_template = looks.templates.contains(item);
+            let color = if is_template {
+                &looks.reference
+            } else {
+                &CURVE_COLOR
+            };
+            self.add_lines(lines, color, looks.curve_width);
+        }
+    }
+
+    fn add_lines(&mut self, lines: &[[[f64; 3]; 2]], color: &Rgba, width: f32) {
         let drawn = lines.iter().filter(|[start, end]| start != end);
         self.lines.extend(drawn.map(|endpoints| ViewportDatumAxis {
             endpoints: *endpoints,
-            color: CURVE_COLOR,
+            color: color.clone(),
             width,
             // The view draws a line that is not selected as a center line, with dashes and dots.
             selected: true,

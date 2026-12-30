@@ -128,11 +128,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             return self.item_at(SelectorKind::WorkPlane, at);
         }
-        if let Some(boxed) = self.boxed_item_at(at) {
-            return Ok(Some(boxed));
+        let mut item = self.boxed_item_at(at);
+        if item.is_none() {
+            item = self.item_of_kinds(at)?;
+            item = self.seen_item(item, at);
         }
-        let item = self.item_of_kinds(at)?;
-        Ok(self.seen_item(item, at))
+        Ok(self.taken_item(item))
     }
 
     fn item_of_kinds(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {

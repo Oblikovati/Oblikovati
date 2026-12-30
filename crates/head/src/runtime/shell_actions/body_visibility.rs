@@ -207,7 +207,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map_err(|cause| format!("{method} reply: expected its API result: {cause}"))
     }
 
-    fn clear_picked_items(&mut self) -> Result<(), String> {
+    pub(in crate::runtime) fn clear_picked_items(&mut self) -> Result<(), String> {
         self.clear_model_items();
         let clear = WireRequest::without_arguments(METHOD_MODEL_CLEAR_SELECTION);
         self.request_reply(&clear).map(drop)

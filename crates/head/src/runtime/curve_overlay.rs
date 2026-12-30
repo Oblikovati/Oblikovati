@@ -8,6 +8,9 @@ use oblikovati_workspace::DocumentFiles;
 
 type Segments = Vec<[[f64; 3]; 2]>;
 
+/// A curve and its lines.
+pub(super) type Outline = (String, Segments);
+
 /// The visible curves of one state of a document.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct ShownCurves {
@@ -19,7 +22,7 @@ pub(super) struct ShownCurves {
 #[derive(Default)]
 pub(super) struct SampledCurves {
     curves: ShownCurves,
-    lines: Segments,
+    outlines: Vec<Outline>,
 }
 
 /// Each visible curve as a selected item. The rows of the browser obey Hide and the design view.
@@ -43,26 +46,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// The visible curves of the active part as lines.
-    pub(super) fn curve_lines(&mut self) -> Segments {
+    /// Each visible curve of the active part with its lines.
+    pub(super) fn curve_outlines(&mut self) -> Vec<Outline> {
         let curves = self.shown_curves();
         if self.frame.sampled_curves.curves != curves {
-            let lines = self.sample_curves(&curves.items);
-            self.frame.sampled_curves = SampledCurves { curves, lines };
+            let outlines = self.sample_curves(&curves.items);
+            self.frame.sampled_curves = SampledCurves { curves, outlines };
         }
-        self.frame.sampled_curves.lines.clone()
+        self.frame.sampled_curves.outlines.clone()
     }
 
-    fn sample_curves(&mut self, items: &[String]) -> Segments {
-        let mut lines = Segments::new();
+    fn sample_curves(&mut self, items: &[String]) -> Vec<Outline> {
+        let mut outlines = Vec::new();
         for item in items {
             match self.workspace.item_outline(item) {
-                Ok(outline) => lines.extend(outline),
+                Ok(lines) => outlines.push((item.clone(), lines)),
                 Err(cause) => {
                     self.status_message = format!("The curve {item:?} is not shown: {cause}");
                 }
             }
         }
-        lines
+        outlines
     }
 }

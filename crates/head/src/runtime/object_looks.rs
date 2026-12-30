@@ -3,7 +3,10 @@
 //! width of the curves (#4405). The document stays as it is.
 
 use super::{DesktopRuntime, scene_upload, shell_actions::requests::WireRequest};
-use oblikovati_api::wire::{BodyInfo, BodyRangeBoxArgs, BodyRangeBoxResult, METHOD_BODY_RANGE_BOX};
+use oblikovati_api::{
+    types::Rgba,
+    wire::{BodyInfo, BodyRangeBoxArgs, BodyRangeBoxResult, METHOD_BODY_RANGE_BOX},
+};
 use oblikovati_command_core::{ModelItem, PanelControlSpec, PanelSection, PropertyPanelSpec};
 use oblikovati_foundation::{Diagnostic, DocumentId, Severity};
 use oblikovati_viewport::ViewportScene;
@@ -13,10 +16,20 @@ use std::collections::BTreeSet;
 const BOUNDING_BOX: &str = "View.BoundingBox";
 const TRANSPARENCY: &str = "View.Transparency";
 const DRAW_STYLE: &str = "View.DrawStyle";
+/// The labels of the fields, which are also their names.
+const SURFACES: &str = "Surfaces";
+const LINE_WIDTH: &str = "Curve Line Width";
+const COLOR: &str = "Reference Color";
 const CURVE_WIDTH: f32 = 2.0;
 const MOST_CURVE_WIDTH: f32 = 20.0;
 /// How far from a line of a box a click still takes the box.
 const PICK_RADIUS_PIXELS: f64 = 8.0;
+const REFERENCE_COLOR: Rgba = Rgba {
+    r: 0.6,
+    g: 0.4,
+    b: 0.2,
+    a: 1.0,
+};
 
 type Segments = Vec<[[f64; 3]; 2]>;
 
@@ -38,8 +51,12 @@ pub(super) struct ObjectLooks {
     /// From 0 for opaque faces to 100 for faces that the view does not draw.
     transparency: f32,
     curve_width: f32,
+    /// The color of the templates.
+    reference: Rgba,
     boxed: BoxedBodies,
     drawn: Vec<DrawnItem>,
+    /// The templates in the picture as items of the browser.
+    templates: BTreeSet<String>,
 }
 
 impl Default for ObjectLooks {
@@ -47,8 +64,10 @@ impl Default for ObjectLooks {
         Self {
             transparency: 0.0,
             curve_width: CURVE_WIDTH,
+            reference: REFERENCE_COLOR,
             boxed: BoxedBodies::default(),
             drawn: Vec::new(),
+            templates: BTreeSet::new(),
         }
     }
 }
@@ -58,6 +77,8 @@ impl Default for ObjectLooks {
 pub(super) struct ShownLines {
     pub(super) curve_width: f32,
     pub(super) boxes: Segments,
+    pub(super) templates: BTreeSet<String>,
+    pub(super) reference: Rgba,
 }
 
 impl ObjectLooks {
@@ -66,6 +87,18 @@ impl ObjectLooks {
         ShownLines {
             curve_width: self.curve_width,
             boxes: boxes.collect(),
+            templates: self.templates.clone(),
+            reference: self.reference.clone(),
+        }
+    }
+
+    fn color_templates(&self, scene: &mut ViewportScene, faces: &BTreeSet<usize>) {
+        let is_template = |face| faces.contains(&face);
+        let &Rgba { r, g, b, .. } = &self.reference;
+        for triangle in &mut scene.triangles {
+            if triangle.face_index.is_some_and(is_template) {
+                triangle.color = [r, g, b, triangle.color[3]];
+            }
         }
     }
 
@@ -105,34 +138,78 @@ fn distance_to_line(at: [i32; 2], ends: [[i32; 2]; 2]) -> f64 {
     gap[0].hypot(gap[1])
 }
 
+fn row_of(body: &BodyInfo) -> String {
+    format!("body/{}", body.index)
+}
+
+/// The positions in the snapshot of the faces that belong to `bodies`.
+fn faces_of(bodies: &[BodyInfo], snapshot: &WorkspaceDisplaySnapshot) -> BTreeSet<usize> {
+    let keys = bodies
+        .iter()
+        .flat_map(|body| body.face_keys.iter().flatten());
+    let keys: BTreeSet<&String> = keys.collect();
+    if keys.is_empty() {
+        return BTreeSet::new();
+    }
+    let faces = snapshot.faces.iter().enumerate();
+    let own = faces.filter(|(_, face)| keys.contains(&hex(&face.face_key)));
+    own.map(|(index, _)| index).collect()
+}
+
 fn hex(key: &[u8]) -> String {
     key.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-fn number_panel(command: &str, title: &str, label: &str, value: f32) -> PropertyPanelSpec {
+fn looks_panel(command: &str, title: &str, fields: &[(&str, String)]) -> PropertyPanelSpec {
     let mut panel = PropertyPanelSpec::new(command, title);
+    let field = |(label, value): &(&str, String)| PanelControlSpec::TextInput {
+        id: (*label).into(),
+        label: (*label).into(),
+        value: value.clone(),
+        required: true,
+    };
     panel.sections.push(PanelSection {
         id: "main".into(),
         title: "Options".into(),
         collapsed: false,
-        controls: vec![PanelControlSpec::TextInput {
-            id: "value".into(),
-            label: label.into(),
-            value: value.to_string(),
-            required: true,
-        }],
+        controls: fields.iter().map(field).collect(),
     });
     panel
 }
 
-fn number_of(panel: &PropertyPanelSpec, [least, most]: [f32; 2]) -> Result<f32, String> {
+fn text_of<'a>(panel: &'a PropertyPanelSpec, field: &str) -> Result<&'a str, String> {
     let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
-    let Some(PanelControlSpec::TextInput { label, value, .. }) = controls.next() else {
-        return Err(format!("{}: expected a field with a number", panel.title));
-    };
-    let number = value.trim().parse().ok();
+    let found = controls.find_map(|control| match control {
+        PanelControlSpec::TextInput { id, value, .. } if id == field => Some(value.trim()),
+        _ => None,
+    });
+    found.ok_or_else(|| format!("{}: expected the field {field:?}", panel.title))
+}
+
+fn number_of(panel: &PropertyPanelSpec, field: &str, most: [f32; 2]) -> Result<f32, String> {
+    let [least, most] = most;
+    let value = text_of(panel, field)?;
+    let number = value.parse().ok();
     let number = number.filter(|number| (least..=most).contains(number));
-    number.ok_or_else(|| format!("{label} {value:?}: expected a number from {least} to {most}"))
+    number.ok_or_else(|| format!("{field} {value:?}: expected a number from {least} to {most}"))
+}
+
+/// Read "0 0 255" as red, green, and blue.
+fn color_of(panel: &PropertyPanelSpec, field: &str) -> Result<Rgba, String> {
+    let value = text_of(panel, field)?;
+    let parts: Result<Vec<u8>, _> = value.split_whitespace().map(str::parse).collect();
+    let Ok(&[r, g, b]) = parts.as_deref() else {
+        return Err(format!(
+            "{field} {value:?}: expected red, green and blue from 0 to 255"
+        ));
+    };
+    let [r, g, b] = [r, g, b].map(|part| f32::from(part) / 255.0);
+    Ok(Rgba { r, g, b, a: 1.0 })
+}
+
+fn color_text(color: &Rgba) -> String {
+    let parts = [color.r, color.g, color.b].map(|part| (part * 255.0).round().to_string());
+    parts.join(" ")
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -140,9 +217,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let looks = &self.frame.object_looks;
         let panel = match command {
             BOUNDING_BOX => return self.toggle_boxes().map(|()| true),
-            TRANSPARENCY => number_panel(command, "Transparency", "Surfaces", looks.transparency),
+            TRANSPARENCY => {
+                let fields = [(SURFACES, looks.transparency.to_string())];
+                looks_panel(command, "Transparency", &fields)
+            }
             DRAW_STYLE => {
-                number_panel(command, "Draw Style", "Curve Line Width", looks.curve_width)
+                let width = (LINE_WIDTH, looks.curve_width.to_string());
+                let color = (COLOR, color_text(&looks.reference));
+                looks_panel(command, "Draw Style", &[width, color])
             }
             _ => return Ok(false),
         };
@@ -204,9 +286,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn apply_object_look(&mut self, panel: &PropertyPanelSpec) -> Result<(), String> {
         let looks = &mut self.frame.object_looks;
         if panel.command_id == TRANSPARENCY {
-            looks.transparency = number_of(panel, [0.0, 100.0])?;
+            looks.transparency = number_of(panel, SURFACES, [0.0, 100.0])?;
         } else {
-            looks.curve_width = number_of(panel, [1.0, MOST_CURVE_WIDTH])?;
+            let width = number_of(panel, LINE_WIDTH, [1.0, MOST_CURVE_WIDTH])?;
+            looks.reference = color_of(panel, COLOR)?;
+            looks.curve_width = width;
         }
         self.show_accepted_scene()
     }
@@ -214,17 +298,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The scene of a snapshot with the looks of its bodies, cut by the active sections.
     pub(super) fn dressed_scene(&mut self, snapshot: &WorkspaceDisplaySnapshot) -> ViewportScene {
         let mut scene = scene_upload::build_viewport_scene(snapshot);
+        let templates = self.template_bodies();
         let boxed = self.boxed_bodies();
-        let faces = boxed
-            .iter()
-            .flat_map(|body| body.face_keys.iter().flatten());
-        let faces: BTreeSet<&String> = faces.collect();
-        if !faces.is_empty() {
-            let is_boxed = |face: usize| faces.contains(&hex(&snapshot.faces[face].face_key));
-            let triangles = &mut scene.triangles;
-            triangles.retain(|triangle| !triangle.face_index.is_some_and(is_boxed));
-        }
-        self.frame.object_looks.fade(&mut scene);
+        let looks = &mut self.frame.object_looks;
+        looks.color_templates(&mut scene, &faces_of(&templates, snapshot));
+        looks.templates = templates.iter().map(row_of).collect();
+        let faces = faces_of(&boxed, snapshot);
+        let is_boxed = |face| faces.contains(&face);
+        let triangles = &mut scene.triangles;
+        triangles.retain(|triangle| !triangle.face_index.is_some_and(is_boxed));
+        looks.fade(&mut scene);
         self.frame.object_looks.drawn = self.boxes_of(&boxed);
         self.clip_display_scene(scene)
     }
@@ -248,7 +331,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for body in bodies {
             match self.range_of(body.index) {
                 Ok(range) => drawn.push(DrawnItem {
-                    item: format!("body/{}", body.index),
+                    item: row_of(body),
                     lines: box_edges(range),
                 }),
                 Err(cause) => self.status_message = format!("Bounding Box: {cause}"),
@@ -355,9 +438,21 @@ mod tests {
 
     #[test]
     fn a_number_outside_its_range_is_refused_with_its_value() {
-        let panel = |value| number_panel(TRANSPARENCY, "Transparency", "Surfaces", value);
-        assert_eq!(number_of(&panel(50.0), [0.0, 100.0]), Ok(50.0));
-        let refused = number_of(&panel(101.0), [0.0, 100.0]).unwrap_err();
+        let panel = |value: &str| looks_panel(TRANSPARENCY, "", &[(SURFACES, value.into())]);
+        assert_eq!(number_of(&panel("50"), SURFACES, [0.0, 100.0]), Ok(50.0));
+        let refused = number_of(&panel("101"), SURFACES, [0.0, 100.0]).unwrap_err();
         assert!(refused.contains("Surfaces \"101\""), "{refused}");
+    }
+
+    #[test]
+    fn a_color_is_three_numbers_from_0_to_255() {
+        let panel = |value: &str| looks_panel(DRAW_STYLE, "", &[(COLOR, value.into())]);
+        let color = color_of(&panel("0 51 255"), COLOR).unwrap();
+        assert_eq!([color.r, color.g, color.b], [0.0, 0.2, 1.0]);
+        assert_eq!(color_text(&color), "0 51 255");
+        for wrong in ["0 0", "0 0 256", "blue"] {
+            let refused = color_of(&panel(wrong), COLOR).unwrap_err();
+            assert!(refused.contains(wrong), "{refused}");
+        }
     }
 }

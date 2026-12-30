@@ -121,6 +121,7 @@ mod sketch_typed_sizes;
 mod spline_notice;
 mod surface_shading;
 mod template_catalog;
+mod templates;
 #[cfg(test)]
 pub(crate) mod test_updater_fakes;
 #[cfg(test)]

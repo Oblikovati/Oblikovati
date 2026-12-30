@@ -5,7 +5,7 @@ use super::{
     part_panel_picks_tests::{change, click_at, frame, runtime_over_box},
 };
 use crate::runtime::DesktopRuntime;
-use oblikovati_api::wire::METHOD_FEATURES_ADD;
+use oblikovati_api::wire::{METHOD_FEATURES_ADD, METHOD_TRANSACTION_UNDO};
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent};
 use oblikovati_workspace::MemoryDocumentFiles;
@@ -18,10 +18,10 @@ fn run(rt: &mut Runtime, command: &str) {
     frame(rt);
 }
 
-/// Enter `value` in the panel of `command`, and accept it.
-fn set(rt: &mut Runtime, command: &str, value: &str) {
+/// Enter `value` in one field of the panel of `command`, and accept it.
+fn set(rt: &mut Runtime, command: &str, [field, value]: [&str; 2]) {
     run(rt, command);
-    change(rt, "value", PanelValue::Text(value.into()));
+    change(rt, field, PanelValue::Text(value.into()));
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
     frame(rt);
 }
@@ -61,12 +61,12 @@ fn a_boxed_body_shows_and_takes_clicks_only_at_the_lines_of_its_box() {
 fn the_transparency_changes_the_faces_and_a_wrong_number_is_refused() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_box();
-    set(&mut rt, "View.Transparency", "50");
+    set(&mut rt, "View.Transparency", ["Surfaces", "50"]);
     assert!(opacities(&rt).iter().all(|opacity| *opacity == 0.5));
-    set(&mut rt, "View.Transparency", "120");
+    set(&mut rt, "View.Transparency", ["Surfaces", "120"]);
     assert!(rt.status_message.contains("expected a number"));
     assert!(rt.shell.property_panel().active_spec().is_some());
-    set(&mut rt, "View.Transparency", "100");
+    set(&mut rt, "View.Transparency", ["Surfaces", "100"]);
     assert!(opacities(&rt).is_empty());
 }
 
@@ -80,7 +80,7 @@ fn a_click_goes_through_a_clear_face_to_the_curve_behind_it() {
     frame(&mut rt);
     click_and_settle(&mut rt, [1.0, 0.5]);
     assert!(rt.selected_model_items()[0].starts_with("face:"));
-    set(&mut rt, "View.Transparency", "100");
+    set(&mut rt, "View.Transparency", ["Surfaces", "100"]);
     click_and_settle(&mut rt, [1.0, 0.5]);
     assert_eq!(rt.selected_model_items(), ["body/1"]);
     click_and_settle(&mut rt, [1.0, 0.8]);
@@ -94,8 +94,45 @@ fn the_draw_style_changes_the_width_of_the_curves() {
     let args = json!({"shape": "line", "points": [[0.0, -0.5, 0.0], [2.0, -0.5, 0.0]]});
     let line = json!({"kind": "keypointCurve", "args": args});
     call_wire(&mut rt, METHOD_FEATURES_ADD, line);
-    set(&mut rt, "View.DrawStyle", "4");
+    set(&mut rt, "View.DrawStyle", ["Curve Line Width", "4"]);
     let lines = rt.take_work_overlay().expect("a new overlay").lines;
     let widths: Vec<_> = lines.iter().map(|line| line.width).collect();
     assert_eq!(widths, [4.0]);
+}
+
+#[test]
+fn a_template_has_the_reference_color_and_only_pick_template_selects_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    set(&mut rt, "View.DrawStyle", ["Reference Color", "0 0 255"]);
+    assert!(rt.start_command("View.Template").is_err(), "no pick");
+    click_and_settle(&mut rt, [1.0, 0.5]);
+    run(&mut rt, "View.Template");
+    let is_blue = |rt: &Runtime| {
+        let mut triangles = rt.current_scene().triangles.iter();
+        triangles.all(|triangle| triangle.color == [0.0, 0.0, 1.0, 1.0])
+    };
+    assert!(is_blue(&rt));
+    click_and_settle(&mut rt, [1.0, 0.5]);
+    assert!(rt.selected_model_items().is_empty(), "a template");
+    run(&mut rt, "Select.PickTemplate");
+    click_and_settle(&mut rt, [1.0, 0.5]);
+    assert!(rt.selected_model_items()[0].starts_with("face:"));
+    run(&mut rt, "View.Template");
+    assert!(!is_blue(&rt), "normal again");
+    run(&mut rt, "Select.PickObject");
+    click_and_settle(&mut rt, [1.0, 0.5]);
+    assert!(rt.selected_model_items()[0].starts_with("face:"));
+}
+
+#[test]
+fn undo_makes_a_template_normal_again() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    click_and_settle(&mut rt, [1.0, 0.5]);
+    run(&mut rt, "View.Template");
+    assert_eq!(rt.template_bodies().len(), 1);
+    call_wire(&mut rt, METHOD_TRANSACTION_UNDO, json!({}));
+    frame(&mut rt);
+    assert_eq!(rt.template_bodies(), []);
 }
