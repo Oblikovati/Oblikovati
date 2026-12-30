@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Convert to Freeform and Make Uniform (#4305).
 
-use super::select_on_form;
+use super::{form_shape, select_on_form};
 use crate::steps::expect;
 use crate::{
     steps::part::{
-        patterns_work_group::ops::{select_refs, work_surface_count},
+        panel,
+        patterns_work_group::ops::work_surface_count,
         preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
@@ -29,12 +30,15 @@ fn ff_convert_when_chooses_convert_in_create_freeform(world: &mut BddWorld) {
 
 #[then("the dialog requests faces and shows Uniform spacing for Length and Width")]
 fn ff_convert_then_dialog_requests_faces_and_uniform_spacing(world: &mut BddWorld) {
-    assert_text_visible(world, "Uniform");
+    assert_widget_visible(world, "Face");
+    panel::choice_is(world, "Length Spacing", "Uniform");
+    panel::choice_is(world, "Width Spacing", "Uniform");
 }
 
 #[then("each direction shows 4 faces")]
 fn ff_convert_then_each_direction_shows_4_faces(world: &mut BddWorld) {
-    assert_text_visible(world, "4");
+    panel::field_holds(world, "Length Faces", "4");
+    panel::field_holds(world, "Width Faces", "4");
 }
 
 #[given("Convert to Freeform is open without a selected face")]
@@ -46,7 +50,8 @@ fn ff_convert_given_convert_open_without_face(world: &mut BddWorld) {
 
 #[when("the user selects the visible planar top surface")]
 fn ff_convert_when_selects_visible_planar_top_surface(world: &mut BddWorld) {
-    select_refs(world, &["body/0/face/0"]);
+    let top = panel::top_face(world);
+    panel::pick_faces(world, "Face", &[top]);
 }
 
 #[then("a subdivided preview appears and OK is enabled")]
@@ -65,34 +70,36 @@ fn ff_convert_given_planar_top_face_selected_for_conversion(world: &mut BddWorld
 
 #[when("the user chooses Curvature for Length and Width")]
 fn ff_convert_when_chooses_curvature_for_length_and_width(world: &mut BddWorld) {
-    click_part_widget(world, "Curvature");
+    panel::choose(world, "Length Spacing", "Curvature");
+    panel::choose(world, "Width Spacing", "Curvature");
 }
 
 #[then("each direction displays a Deviation value of 1,000 mm")]
 fn ff_convert_then_each_direction_displays_deviation_1_000_mm(world: &mut BddWorld) {
-    assert_text_visible(world, "Deviation");
+    panel::field_holds(world, "Length Deviation", "1.000 mm");
+    panel::field_holds(world, "Width Deviation", "1.000 mm");
 }
 
 #[when("the user restores Uniform for Length")]
 fn ff_convert_when_restores_uniform_for_length(world: &mut BddWorld) {
-    click_part_widget(world, "Uniform");
+    panel::choose(world, "Length Spacing", "Uniform");
 }
 
 #[then("Length displays a Faces count while Width retains Deviation")]
 fn ff_convert_then_length_displays_faces_while_width_retains_deviation(world: &mut BddWorld) {
-    assert_text_visible(world, "Faces");
-    assert_text_visible(world, "Deviation");
+    panel::field_holds(world, "Length Faces", "4");
+    panel::field_holds(world, "Width Deviation", "1.000 mm");
 }
 
 #[when("the user clicks the Length increment arrow")]
 fn ff_convert_when_clicks_length_increment_arrow(world: &mut BddWorld) {
-    click_part_widget(world, "Length");
+    click_part_widget(world, "Length Faces");
     tap_part_key(world, "Up");
 }
 
 #[then("the Length count becomes 5")]
 fn ff_convert_then_length_count_becomes_5(world: &mut BddWorld) {
-    assert_text_visible(world, "5");
+    panel::field_holds(world, "Length Faces", "5");
 }
 
 #[then("the MCAD Software enters Freeform with the subdivided surface visible")]
@@ -115,7 +122,9 @@ fn ff_convert_then_dialog_closes_and_returns_to_ready(world: &mut BddWorld) {
 fn ff_make_uniform_given_edge_inserted_at_0_3(world: &mut BddWorld) {
     click_part_widget(world, "Insert Edge");
     select_on_form(world, &["edge/0"]);
+    panel::enter(world, "Location", "0.3");
     click_part_widget(world, "OK");
+    form_shape::becomes(world, "more faces", |old, new| new.faces() > old.faces());
 }
 
 #[when("Make Uniform is opened")]
@@ -137,5 +146,5 @@ fn ff_make_uniform_when_freeform_body_selected(world: &mut BddWorld) {
 
 #[then("the displayed control mesh changes")]
 fn ff_make_uniform_then_displayed_control_mesh_changes(world: &mut BddWorld) {
-    assert_text_visible(world, "Freeform");
+    form_shape::changed(world);
 }

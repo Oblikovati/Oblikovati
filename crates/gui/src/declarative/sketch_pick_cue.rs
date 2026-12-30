@@ -3,6 +3,7 @@
 //! items at the same place (#4430).
 
 use crate::accessible_controls::AccessibleControls;
+use crate::application::document_creation::workspaces::WorkspaceArea;
 use crate::{GuiAccessibleRole, GuiFrameRequest, GuiShellAction};
 use imgui::{Condition, Ui, WindowFlags};
 
@@ -10,6 +11,8 @@ const WINDOW: &str = "##sketch-pick-cue";
 const TITLE: &str = "Select Other";
 /// The cue stands above the click, because the relation marks stand below it.
 const DISTANCE: f32 = 14.0;
+/// The arrow, the space before it, and the borders of the window and of the name.
+const BESIDE_NAME: f32 = 72.0;
 
 /// The items at the place of the last click in a sketch.
 ///
@@ -47,24 +50,46 @@ const PICK_CUE_FLAGS: WindowFlags = WindowFlags::NO_TITLE_BAR
     .union(WindowFlags::NO_FOCUS_ON_APPEARING)
     .union(WindowFlags::ALWAYS_AUTO_RESIZE);
 
-pub(crate) fn draw(ui: &Ui, request: &GuiFrameRequest, actions: &mut Vec<GuiShellAction>) {
+/// The horizontal place of the cue and its pivot: at the right of the click, or at its left when the
+/// view, which ends at `right`, has no space there (equation-curve-21).
+fn side_of_click(click: f32, width: f32, right: f32) -> (f32, f32) {
+    let has_space = click + DISTANCE + width <= right;
+    match has_space {
+        true => (click + DISTANCE, 0.0),
+        false => (click - DISTANCE, 1.0),
+    }
+}
+
+/// The widest candidate, with the arrow and the borders beside it.
+fn cue_width(ui: &Ui, cue: &GuiSketchPickCue) -> f32 {
+    let names = cue.candidates.iter().map(|name| ui.calc_text_size(name)[0]);
+    names.fold(0.0, f32::max) + BESIDE_NAME
+}
+
+pub(crate) fn draw(
+    ui: &Ui,
+    request: &GuiFrameRequest,
+    view: WorkspaceArea,
+    actions: &mut Vec<GuiShellAction>,
+) {
     let Some(cue) = &request.commands.sketch_pick_cue else {
         return;
     };
     let scale = request.layout_scale();
     let [x, y] = [0, 1].map(|axis| cue.pixel[axis] as f32 / scale[axis]);
+    let (x, pivot) = side_of_click(x, cue_width(ui, cue), view.right);
     ui.window(WINDOW)
-        .position([x + DISTANCE, y - DISTANCE], Condition::Always)
-        .position_pivot([0.0, 1.0])
+        .position([x, y - DISTANCE], Condition::Always)
+        .position_pivot([pivot, 1.0])
         .flags(PICK_CUE_FLAGS)
-        .build(|| {
-            let choice = if cue.list_open {
-                draw_list(ui, cue)
-            } else {
-                draw_cue(ui, cue)
-            };
-            actions.extend(choice.map(GuiShellAction::SketchPickCue));
-        });
+        .build(|| actions.extend(draw_content(ui, cue).map(GuiShellAction::SketchPickCue)));
+}
+
+fn draw_content(ui: &Ui, cue: &GuiSketchPickCue) -> Option<GuiPickCueChoice> {
+    match cue.list_open {
+        true => draw_list(ui, cue),
+        false => draw_cue(ui, cue),
+    }
 }
 
 fn draw_cue(ui: &Ui, cue: &GuiSketchPickCue) -> Option<GuiPickCueChoice> {
@@ -92,3 +117,7 @@ fn draw_list(ui: &Ui, cue: &GuiSketchPickCue) -> Option<GuiPickCueChoice> {
     }
     choice
 }
+
+#[cfg(test)]
+#[path = "sketch_pick_cue_tests.rs"]
+mod tests;

@@ -77,6 +77,7 @@ mod panel_parameter_tests;
 mod panel_patch_tests;
 mod panel_presets_tests;
 mod parameter_editor_tests;
+mod parameter_window_tests;
 mod part_analysis_tests;
 pub(super) mod part_panel_picks_tests;
 mod part_panels_tests;
@@ -107,7 +108,9 @@ mod sketch3d_selector_tests;
 mod sketch3d_sync_tests;
 mod sketch_annotation_tests;
 mod sketch_blocks_tests;
+mod sketch_chamfer_tests;
 mod sketch_dimension_menu_tests;
+mod sketch_equation_tests;
 mod sketch_format_rows_tests;
 mod sketch_grid_tests;
 mod sketch_item_menu_tests;
@@ -404,8 +407,12 @@ fn desktop_runtime_routes_keyboard_commands_display_host_wire_and_accesskit() {
     assert_eq!(rt.workspace().project().name(), "DemoProject");
 
     rt.push_viewport_event(ViewportEvent::CloseRequested);
-    let _ = rt.step_frame([1024, 640], [1.0, 1.0], 1.0 / 60.0).unwrap();
-    assert!(rt.exit_requested());
+    // The close comes after the click and the key above, and the key waits for the click (#4429).
+    let closed_after = (1..=6).find(|_| {
+        rt.step_frame([1024, 640], [1.0, 1.0], 1.0 / 60.0).unwrap();
+        rt.exit_requested()
+    });
+    assert!(closed_after.is_some(), "the window did not close");
 }
 
 struct DummySurface;

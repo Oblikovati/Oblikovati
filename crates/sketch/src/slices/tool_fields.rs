@@ -4,7 +4,9 @@
 use super::{
     SketchToolKind,
     block_stage::{DESCRIPTION, NAME},
+    chamfer_shape::{METHOD, METHODS},
     doctor::SKETCH_CHECKS,
+    equation_shape::{SECOND, choices},
     tool_format::LINE_TYPES,
 };
 use oblikovati_foundation::Dimension;
@@ -147,9 +149,10 @@ const TEXT_FIELDS: &[ToolField] = &[
     number("stretch", "Stretch", "100"),
 ];
 const EQUATION_FIELDS: &[ToolField] = &[
-    text("text", "x(t); y(t)", "10 mm * t; 5 mm * sin(t)"),
-    number("primary", "t min", "0"),
-    number("secondary", "t max", "1"),
+    text("text", "x(t)", "0"),
+    text(SECOND, "y(t)", "0"),
+    number("primary", "tmin", "0"),
+    number("secondary", "tmax", "1"),
 ];
 const SPLINE_FIT_METHODS: &[&str] = &["smooth", "chord", "sweet"];
 const SPLINE_FIELDS: &[ToolField] = &[choice("fitMethod", "Fit method", SPLINE_FIT_METHODS)];
@@ -322,4 +325,23 @@ pub(crate) fn typed_shape(kind: SketchToolKind) -> &'static [&'static str] {
         K::Rectangle | K::CenterRectangle | K::Ellipse => &["primary", "secondary"],
         _ => &[],
     }
+}
+
+/// The values that a list field has, when `value` is not one of them.
+pub(super) fn unknown_choice(
+    kind: SketchToolKind,
+    id: &str,
+    value: &str,
+) -> Option<&'static [&'static str]> {
+    if kind == SketchToolKind::Chamfer && id == METHOD {
+        return (!METHODS.contains(&value)).then_some(METHODS);
+    }
+    if let Some(forms) = choices(kind, id) {
+        return (!forms.contains(&value)).then_some(forms);
+    }
+    let options = fields_for(kind)
+        .iter()
+        .find(|field| field.id == id)?
+        .options;
+    (!options.is_empty() && !options.contains(&value)).then_some(options)
 }

@@ -76,6 +76,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// Escape closes the Parameters window. When a field of a panel opened it, the look for a
+    /// parameter ends with it, and the panel too (polygon-25). An open cell or list only closes.
+    pub(super) fn end_parameter_lookup(&mut self) {
+        let offers = self.frame.dimension_pick.as_ref();
+        let is_lookup = offers.is_some_and(|pick| pick.yields);
+        if is_lookup && self.shell.parameters_close_on_escape() {
+            self.end_dimension_pick();
+            self.escape_active_interaction();
+        }
+    }
+
     /// Enter does not end a sketch tool or a panel that the window owns.
     pub(super) fn confirm_panel_tool(&mut self) {
         if self.active_sketch_tool().is_none() && !self.is_head_owned_contextual_panel() {
@@ -136,7 +147,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.take_dimension(pick, &text);
             return true;
         }
-        if self.view_is_covered(position) || pick.yields {
+        // The user can filter the parameters, and click the dimension after that.
+        if self.view_is_covered(position) {
+            return false;
+        }
+        if pick.yields {
             self.end_offered_dimension();
             return false;
         }

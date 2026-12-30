@@ -151,7 +151,7 @@ impl ParameterToleranceEditor {
             None => self.close(),
         }
     }
-    fn close(&mut self) {
+    pub(super) fn close(&mut self) {
         self.target = None;
         self.inspecting = false;
         self.dock_state.set_open(false);
@@ -254,17 +254,12 @@ impl ParameterToleranceEditor {
 
     fn draw_bounds(&mut self, ui: &Ui) {
         let _bounds = ui.begin_disabled(!format::bounds_editable(self.kind));
-        ui.input_scalar("Upper", &mut self.upper)
-            .display_format("%.17g")
-            .build();
-        ui.tell_field("Upper", &self.upper.to_string());
+        let unit = format::bound_unit(self.engineering.as_ref());
+        draw_bound(ui, "Upper", &mut self.upper, &unit);
         let symmetric = self.kind == TOLERANCE_SYMMETRIC;
         let mut lower = if symmetric { -self.upper } else { self.lower };
         let _symmetric = ui.begin_disabled(symmetric);
-        ui.input_scalar("Lower", &mut lower)
-            .display_format("%.17g")
-            .build();
-        ui.tell_field("Lower", &lower.to_string());
+        draw_bound(ui, "Lower", &mut lower, &unit);
         if !symmetric {
             self.lower = lower;
         }
@@ -355,6 +350,19 @@ impl ParameterToleranceEditor {
             Err(issue) => self.request.issue = Some(issue),
         }
     }
+}
+/// The user reads and writes the bound in the unit of the document. A bound that nobody changes
+/// keeps its exact value.
+fn draw_bound(ui: &Ui, label: &str, bound: &mut f64, (scale, unit): &(f64, String)) {
+    let mut shown = *bound / scale;
+    // Fifteen digits hide the last bit of the unit conversion.
+    let field = ui.input_scalar(label, &mut shown).display_format("%.15g");
+    if field.build() {
+        *bound = shown * scale;
+    }
+    ui.tell_field(label, &shown.to_string());
+    ui.same_line();
+    ui.plain_text(unit);
 }
 fn selection_label(selection: ModelValueType) -> Result<&'static str, String> {
     MODEL_SELECTIONS

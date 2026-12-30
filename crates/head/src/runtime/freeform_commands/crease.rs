@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Crease Edges and Uncrease Edges of a freeform body (#4405).
-use super::{cage_edges_list, parse_ref_tail_index};
+use super::{cage_edges_list, parse_ref_tail_index, thicken::shown_text};
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::{
     CreaseFreeformEdgesArgs, FreeformGetCageResult, METHOD_FREEFORM_CREASE_EDGES,
 };
+use oblikovati_command_core::PropertyPanelSpec;
 use oblikovati_workspace::DocumentFiles;
+
+/// The panel shows a weight up to 10, and the cage keeps a part of 1.
+const FULL_WEIGHT: f64 = 10.0;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn commit_freeform_crease(&mut self, sharpness: f64) -> Result<String, String> {
@@ -34,6 +38,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         ))
     }
 
+    /// Give the weight of the panel to the creased edges. A smooth edge has no crease to change.
+    pub(super) fn commit_freeform_modify_crease(
+        &mut self,
+        spec: &PropertyPanelSpec,
+    ) -> Result<String, String> {
+        let weight = crease_weight(shown_text(spec, "sharpness").unwrap_or_default())?;
+        let (id, cage) = self.picked_cage()?;
+        let edges = selected_cage_edges(&self.frame.pending_freeform_refs, &cage)?;
+        if let Some([a, b]) = edges.iter().find(|edge| !is_creased(&cage, **edge)) {
+            return Err(format!(
+                "The edge between the vertices {a} and {b} is smooth: expected a creased edge"
+            ));
+        }
+        let count = edges.len();
+        self.set_crease(id, edges, weight / FULL_WEIGHT)?;
+        Ok(format!(
+            "Set sharpness {weight} on {count} edges of freeform feature {id}"
+        ))
+    }
+
     fn picked_cage(&mut self) -> Result<(u64, FreeformGetCageResult), String> {
         let id = self.resolve_freeform_feature_id()?;
         Ok((id, self.query_freeform_cage(id)?))
@@ -47,6 +71,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         self.change_form(METHOD_FREEFORM_CREASE_EDGES, &args)
     }
+}
+
+/// A number with a point or a comma, because the panels show both.
+fn crease_weight(text: &str) -> Result<f64, String> {
+    let weight = text.trim().replace(',', ".").parse::<f64>().ok();
+    let weight = weight.filter(|weight| (0.0..=FULL_WEIGHT).contains(weight));
+    weight.ok_or_else(|| format!("Sharpness {text:?}: expected a number from 0 to {FULL_WEIGHT}"))
 }
 
 fn is_creased(cage: &FreeformGetCageResult, [a, b]: [i64; 2]) -> bool {

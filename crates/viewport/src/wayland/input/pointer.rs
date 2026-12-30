@@ -44,14 +44,26 @@ impl WindowState {
             PointerEventKind::Enter { .. } => self.handle_enter(connection, position),
             PointerEventKind::Motion { .. } => self.point_at(connection, position),
             PointerEventKind::Leave { .. } => self.input.scroll_remainder = 0.,
-            PointerEventKind::Press { serial, button, .. } => {
-                self.pointer_button(seat, serial, button, true, position);
-            }
-            PointerEventKind::Release { serial, button, .. } => {
-                self.pointer_button(seat, serial, button, false, position);
-            }
             PointerEventKind::Axis { vertical, .. } => self.handle_axis(vertical, position),
+            _ => self.copy_button(seat, &event.kind, position),
         }
+    }
+
+    fn copy_button(&mut self, seat: &wl_seat::WlSeat, kind: &PointerEventKind, at: [i32; 2]) {
+        let (pressed, serial, native, time_ms) = match *kind {
+            PointerEventKind::Press {
+                serial,
+                button,
+                time,
+            } => (true, serial, button, time),
+            PointerEventKind::Release {
+                serial,
+                button,
+                time,
+            } => (false, serial, button, time),
+            _ => return,
+        };
+        self.pointer_button((seat, serial), native, (pressed, time_ms), at);
     }
 
     fn handle_enter(&mut self, connection: &Connection, position: [i32; 2]) {
@@ -84,10 +96,9 @@ impl WindowState {
 
     fn pointer_button(
         &mut self,
-        seat: &wl_seat::WlSeat,
-        serial: u32,
+        (seat, serial): (&wl_seat::WlSeat, u32),
         native: u32,
-        pressed: bool,
+        (pressed, time_ms): (bool, u32),
         position: [i32; 2],
     ) {
         let Some(button) = decode_button(native) else {
@@ -99,10 +110,19 @@ impl WindowState {
         if button == ViewportButton::Left && self.frame_press((seat, serial), pressed, position) {
             return;
         }
-        self.send_button(button, pressed, position);
+        self.send_button(button, (pressed, time_ms), position);
     }
 
-    fn send_button(&mut self, button: ViewportButton, pressed: bool, position: [i32; 2]) {
+    fn send_button(
+        &mut self,
+        button: ViewportButton,
+        (pressed, time_ms): (bool, u32),
+        position: [i32; 2],
+    ) {
+        let clock = &self.input.press_clock;
+        if let Some(repeated) = clock.before_button(button, pressed, time_ms) {
+            self.send_input(repeated);
+        }
         self.send_input(ViewportInput::Button {
             button,
             pressed,

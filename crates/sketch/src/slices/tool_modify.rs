@@ -3,6 +3,7 @@
 
 use super::{
     SketchToolKind,
+    chamfer_shape::{corner_size, lines_at_corner},
     fillet_memory::{FilletAnchor, equal_fillet, has_own_radius},
     tool_recipe::{SketchToolRecipe, ToolEntity, ToolPoint},
 };
@@ -138,28 +139,24 @@ impl SketchModification<'_> {
     }
 
     fn chamfer(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
-        let size = self.chamfer_size()?;
-        let lines = [self.entity(0)?.id, self.entity(1)?.id];
+        let size = corner_size(self.recipe, self.sheet)?;
+        let lines = self.corner_curves()?.map(|line| line.id);
         let ends = shared_line_ends(self.sketch, lines)
             .map_err(invalid)?
             .ok_or_else(|| self.recipe.refused("two lines that meet at a corner"))?;
         self.corner(lines, ends, size)
     }
 
-    fn chamfer_size(&self) -> Result<SketchCornerSize, DomainError> {
-        let first = self.recipe.value("primary", self.sheet)?;
-        let second = self.recipe.optional("secondary", self.sheet)?;
-        let angle = self.recipe.optional("angle", self.sheet)?;
-        match (second, angle) {
-            (Some(_), Some(_)) => Err(self
-                .recipe
-                .refused("either a second distance or an angle, not both")),
-            (None, Some(angle)) => Ok(SketchCornerSize::ChamferDistanceAngle {
-                distance: first,
-                angle,
-            }),
-            (second, None) => Ok(SketchCornerSize::Chamfer([first, second.unwrap_or(first)])),
+    /// The two picked curves. A pick on the corner point gives this point two times, and the lines
+    /// that end there are then the curves.
+    fn corner_curves(&self) -> Result<[ToolEntity; 2], DomainError> {
+        let [first, second] = [self.entity(0)?, self.entity(1)?];
+        if first.id != second.id {
+            return Ok([first, second]);
         }
+        let lines = lines_at_corner(self.sketch, first.id)
+            .ok_or_else(|| self.recipe.refused("a point where only two lines end"))?;
+        Ok(lines.map(|id| ToolEntity { id, at: None }))
     }
 
     fn corner(
@@ -182,7 +179,7 @@ impl SketchModification<'_> {
 
     fn fillet(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
         let radius = self.recipe.value("primary", self.sheet)?;
-        let (first, second) = (self.entity(0)?, self.entity(1)?);
+        let [first, second] = self.corner_curves()?;
         let made = match (
             self.sketch.arc(first.id).is_ok(),
             self.sketch.arc(second.id).is_ok(),

@@ -10,21 +10,33 @@ use crate::{
     steps::{
         expect,
         sketch::{
-            dimensions_group::round_tool,
+            curve_format,
+            dimensions_group::{annotation, round_tool},
             measure_tool,
             pick::{self, Target},
-            primitives_group::rect_tool,
+            primitives_group::{
+                rect_shape::{ends_of, lines},
+                rect_tool,
+            },
             trace,
         },
     },
+    wait::wait_for,
     world::BddWorld,
 };
+use std::time::Duration;
 
 pub(super) const DISTANCE: &str = "Distance";
 pub(super) const SECOND: &str = "Second distance";
 pub(super) const ANGLE: &str = "Angle";
+pub(super) const SINGLE_DISTANCE: &str = "Single Distance";
+pub(super) const TWO_DISTANCES: &str = "Two Distances";
+pub(super) const DISTANCE_ANGLE: &str = "Distance and Angle";
 /// A line is along an axis when it leaves this axis by less than this, in centimeters.
 const ALONG_CM: f64 = 1.0e-6; // tol:test
+/// The solver can turn a free side by a small angle; a chamfer has a larger slope, in centimeters.
+const SLOPE_CM: f64 = 0.01; // tol:test
+const PANEL_TIME: Duration = Duration::from_millis(3000);
 const ON_EDGE: f64 = 0.35;
 const BESIDE_TEXT: f64 = 0.2;
 
@@ -35,6 +47,79 @@ const BESIDE_TEXT: f64 = 0.2;
 pub(super) fn open(world: &mut BddWorld) {
     common::invoke_tool(world, "Sketch.Chamfer");
     expect::panel_open(world, &["Chamfer"], true);
+}
+
+/// Select the method that has all fields of `sizes`.
+///
+/// # Example
+/// `chamfer_tool::choose_method(world, &[(chamfer_tool::ANGLE, "30")])`
+pub(super) fn choose_method(world: &mut BddWorld, sizes: &[(&str, &str)]) {
+    let has = |field| sizes.iter().any(|(id, _)| *id == field);
+    let method = match (has(SECOND), has(ANGLE)) {
+        (true, _) => TWO_DISTANCES,
+        (_, true) => DISTANCE_ANGLE,
+        _ => SINGLE_DISTANCE,
+    };
+    common::click_ui(world, method);
+    expect::widget_checked(world, &[method], true);
+}
+
+/// The panel has no field with a name of `fields`.
+///
+/// # Example
+/// `chamfer_tool::has_no_field(world, &[chamfer_tool::ANGLE])`
+pub(super) fn has_no_field(world: &BddWorld, fields: &[&str]) {
+    let gone = wait_for(PANEL_TIME, || {
+        let nodes = world.query_widgets().ok()?;
+        let is_field = |name: &str| fields.contains(&name);
+        (!nodes.iter().any(|node| is_field(&node.name))).then_some(())
+    });
+    assert!(gone.is_some(), "Chamfer: expected no field of {fields:?}");
+}
+
+/// Open the menu with the parameters and the recent values of the field `field`.
+///
+/// # Example
+/// `chamfer_tool::open_value_menu(world, "Radius")`
+pub(super) fn open_value_menu(world: &mut BddWorld, field: &str) {
+    common::click_ui(world, &format!("{field} menu"));
+    expect::menu_open(world, true);
+}
+
+/// Choose the recent value `value` in the menu of the field `field`.
+///
+/// # Example
+/// `chamfer_tool::choose_recent(world, "Radius", "2")`
+pub(super) fn choose_recent(world: &mut BddWorld, field: &str, value: &str) {
+    open_value_menu(world, field);
+    curve_format::choose_row(world, value);
+}
+
+/// Start General Dimension and open the editor of the dimension `name`. More than one dimension can
+/// show the text `text`, thus each one is opened until the editor has this name.
+///
+/// # Example
+/// `chamfer_tool::edit_named(world, "d57", "1")`
+pub(super) fn edit_named(world: &mut BddWorld, name: &str, text: &str) {
+    round_tool::leave(world);
+    let nodes = world.query_widgets().expect("query widgets");
+    let shown = nodes.iter().filter(|node| annotation::is_label(node, text));
+    let places: Vec<_> = shown.filter_map(|node| node.center()).collect();
+    for at in &places {
+        round_tool::press_d(world);
+        world.click_at(*at).expect("click the dimension");
+        expect::text_shown(world, &["Edit Dimension"]);
+        let title = format!("Edit Dimension : {name}");
+        let nodes = world.query_widgets().expect("query widgets");
+        if nodes.iter().any(|node| node.name.starts_with(&title)) {
+            return;
+        }
+        round_tool::leave(world);
+    }
+    panic!(
+        "dimension {name}: expected it at one of the {} texts {text:?}",
+        places.len()
+    );
 }
 
 /// Type a value in each field of `sizes`.
@@ -89,6 +174,7 @@ pub(super) fn click_corners(world: &mut BddWorld, side: &str) {
 /// `chamfer_tool::create(world, &[(chamfer_tool::DISTANCE, "2")], ["top", "left"])`
 pub(super) fn create(world: &mut BddWorld, sizes: &[(&str, &str)], [first, second]: [&str; 2]) {
     open(world);
+    choose_method(world, sizes);
     enter(world, sizes);
     click_edges(world, first, second);
     trace::has_more(world, "line", 1);
@@ -97,6 +183,26 @@ pub(super) fn create(world: &mut BddWorld, sizes: &[(&str, &str)], [first, secon
 
 /// A place on the newest line that is not along an axis: the diagonal of the chamfer.
 /// The text of its dimension can cover the middle.
+fn is_diagonal([from, to]: &[[f64; 2]; 2]) -> bool {
+    (0..2).all(|axis| (from[axis] - to[axis]).abs() > SLOPE_CM)
+}
+
+/// The lengths of the diagonals from left to right, and of all other lines, in centimeters.
+///
+/// # Example
+/// `let [diagonals, sides] = chamfer_tool::lengths(world);`
+pub(super) fn lengths(world: &BddWorld) -> [Vec<f64>; 2] {
+    let mut ends: Vec<_> = lines(world).iter().map(ends_of).collect();
+    ends.sort_by(|a, b| (a[0][0] + a[1][0]).total_cmp(&(b[0][0] + b[1][0])));
+    let (diagonals, sides): (Vec<_>, Vec<_>) = ends.into_iter().partition(is_diagonal);
+    [diagonals, sides].map(|group| {
+        group
+            .iter()
+            .map(|[a, b]| (a[0] - b[0]).hypot(a[1] - b[1]))
+            .collect()
+    })
+}
+
 fn diagonal(world: &BddWorld) -> Target {
     let rows = common::active_sketch_entities(world);
     let lines = rows.iter().filter(|row| row.kind == "line");

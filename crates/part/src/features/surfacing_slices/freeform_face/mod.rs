@@ -7,13 +7,16 @@ mod wire_add;
 
 use super::{SurfacingSliceConfig, panel_parts::operation, surfacing_slice_spec};
 use crate::{
-    feature::surfacing_feature::{CurveEditRecipe, SurfacingOperation},
+    feature::surfacing_feature::SurfacingOperation,
     features::{arg_edit::edit_with_args, spec::prelude::*},
 };
+pub(crate) use panel::convert_shows;
 pub(crate) use wire_add::{CONVERT_ARGS, FACE_ARGS, add_converted, add_face};
 
 pub(crate) const KIND_FACE: &str = "freeformFace";
 pub(crate) const KIND_CONVERT: &str = "freeformConvert";
+
+pub(crate) const CONVERT_COMMAND: &str = "Freeform.Convert";
 
 const FACE_CONFIG: SurfacingSliceConfig = SurfacingSliceConfig {
     command_id: "Freeform.Face",
@@ -40,7 +43,7 @@ const FACE_CONFIG: SurfacingSliceConfig = SurfacingSliceConfig {
 pub(crate) const FACE_SPEC: PartSliceSpec = surfacing_slice_spec(FACE_CONFIG);
 
 pub(crate) const CONVERT_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
-    command_id: "Freeform.Convert",
+    command_id: CONVERT_COMMAND,
     label: "Convert to Freeform",
     alias: "FFCO",
     primary_word: "FREEFORMCONVERT",
@@ -61,14 +64,13 @@ fn face_corners(def: &PartFeatureDefinition) -> Option<&[[f64; 3]]> {
     }
 }
 
-fn grid_faces(def: &PartFeatureDefinition) -> Option<[usize; 2]> {
+/// The number of faces and the deviation in cm of each direction.
+fn grid_spacing(def: &PartFeatureDefinition) -> Option<[(usize, Option<f64>); 2]> {
     let PartFeatureDefinition::Surfacing(cage) = def else {
         return None;
     };
-    match cage.curve_edit_recipe()? {
-        CurveEditRecipe::FreeformGrid { faces } => Some(*faces),
-        _ => None,
-    }
+    let (faces, deviation_cm) = cage.curve_edit_recipe()?.grid_spacing()?;
+    Some([0, 1].map(|axis| (faces[axis], deviation_cm[axis])))
 }
 
 fn apply_edit(

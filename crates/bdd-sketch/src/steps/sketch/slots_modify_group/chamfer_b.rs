@@ -6,7 +6,7 @@ use super::{
     common,
 };
 use crate::steps::expect;
-use crate::steps::sketch::dimensions_group::annotation;
+use crate::steps::sketch::dimensions_group::{annotation, round_tool};
 use crate::steps::sketch::panel_checks;
 use crate::steps::sketch::trace;
 use crate::world::BddWorld;
@@ -14,7 +14,7 @@ use cucumber::{given, then, when};
 
 #[when("the user inspect left driver d55")]
 fn when_inspect_d55(world: &mut BddWorld) {
-    common::solve_active(world);
+    chamfer_tool::edit_named(world, "d55", "1");
 }
 
 #[then("its editor shows 1 mm")]
@@ -43,22 +43,26 @@ fn then_both_lower_chamfers_appear(world: &mut BddWorld) {
 
 #[when("the user inspect the lower-right dimensions")]
 fn when_inspect_lower_right_dims(world: &mut BddWorld) {
-    common::solve_active(world);
+    // The fixture has d59; the linked dimensions show the sign for a reference.
+    chamfer_tool::edit_named(world, "d62", "fx:1");
 }
 
 #[then("d62 contains expression d61 and d61 contains expression d59")]
 fn then_d62_d61_d59_chain(world: &mut BddWorld) {
-    expect::text_shown(world, &["d62", "d61", "d59"]);
+    round_tool::editor_holds(world, "d62", "d61");
+    chamfer_tool::edit_named(world, "d61", "fx:1");
+    round_tool::editor_holds(world, "d61", "d59");
 }
 
 #[when("the user select the separate lower-left annotation confirmed as d59")]
 fn when_select_d59(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Chamfer");
+    round_tool::leave(world);
+    chamfer_tool::edit_named(world, "d59", "1");
 }
 
 #[when("the user replace 1 mm with 2 and accept")]
 fn when_replace_1mm_with_2_accept(world: &mut BddWorld) {
-    common::solve_active(world);
+    annotation::type_value(world, "2");
 }
 
 #[then("both lower chamfers enlarge and dependent annotations show fx:2")]
@@ -91,12 +95,12 @@ fn when_open_chamfer(world: &mut BddWorld) {
 #[then("the single-distance method shows Distance 2 mm")]
 fn then_single_distance_2mm(world: &mut BddWorld) {
     panel_checks::number_is(world, "Distance", 2.0);
-    expect::text_absent(world, &["Second distance", "Angle"]);
+    chamfer_tool::has_no_field(world, &[SECOND, ANGLE]);
 }
 
 #[when("the user select the two-distance method")]
 fn when_select_two_distance(world: &mut BddWorld) {
-    common::click_ui(world, "Two Distances");
+    common::click_ui(world, chamfer_tool::TWO_DISTANCES);
 }
 
 #[then("Distance1 and Distance2 each show 2 mm")]
@@ -107,7 +111,7 @@ fn then_two_distance_2mm(world: &mut BddWorld) {
 
 #[when("the user select the distance-and-angle method")]
 fn when_select_distance_angle(world: &mut BddWorld) {
-    common::click_ui(world, "Distance and Angle");
+    common::click_ui(world, chamfer_tool::DISTANCE_ANGLE);
 }
 
 #[then("Distance shows 2 mm and Angle shows 45 degrees")]
@@ -118,13 +122,13 @@ fn then_distance_2_angle_45(world: &mut BddWorld) {
 
 #[when("the user return to the single-distance method")]
 fn when_return_single_distance(world: &mut BddWorld) {
-    common::click_ui(world, "Distance");
+    common::click_ui(world, chamfer_tool::SINGLE_DISTANCE);
 }
 
 #[then("the single Distance control is displayed")]
 fn then_single_distance_displayed(world: &mut BddWorld) {
     expect::text_shown(world, &["Distance"]);
-    expect::text_absent(world, &["Second distance", "Angle"]);
+    chamfer_tool::has_no_field(world, &[SECOND, ANGLE]);
 }
 
 #[given("the upper-left rectangular junction is square")]
@@ -210,6 +214,7 @@ fn when_reopen_chamfer(world: &mut BddWorld) {
 
 #[then("the distance-and-angle method shows Distance 2 mm and Angle 30 degrees")]
 fn then_distance_2_angle_30(world: &mut BddWorld) {
+    expect::widget_checked(world, &[chamfer_tool::DISTANCE_ANGLE], true);
     panel_checks::number_is(world, "Distance", 2.0);
     panel_checks::number_is(world, "Angle", 30.0);
 }

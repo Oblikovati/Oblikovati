@@ -19,6 +19,7 @@ pub(crate) mod appearance;
 pub(super) mod browser_tree;
 mod documents_file_group;
 mod model_browser_group;
+mod parameters_window;
 mod ribbon_assets_props_group;
 mod ribbon_custom_group;
 mod ribbon_layout_section_group;

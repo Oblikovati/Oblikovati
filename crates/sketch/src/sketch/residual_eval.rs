@@ -53,7 +53,10 @@ macro_rules! dispatch_residual {
                 side,
                 trimmed_first,
             } => corner_setback::tangent(vars, *side, *trimmed_first),
-            E::CornerLine { trimmed_first } => corner_setback::bounded_line(vars, *trimmed_first),
+            E::CornerLine {
+                trimmed_first,
+                may_extend,
+            } => corner_setback::bounded_line(vars, *trimmed_first, *may_extend),
             E::CornerSetback { target } => {
                 corner_setback::measure(vars).and_then(|m| Ok(vec![m.shifted(-*target)?]))
             }

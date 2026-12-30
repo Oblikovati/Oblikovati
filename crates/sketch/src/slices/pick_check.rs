@@ -4,8 +4,10 @@
 use super::{
     SketchToolKind, SketchToolSlice,
     click_preview::{picked_entity, recipe_after},
+    equation_shape::equation_check,
     pattern_stage::is_pattern,
     tool_fields::fields_for,
+    tool_panel::blends_corner,
     tool_recipe::SketchToolRecipe,
     tool_steps::{check_pick, shown_sizes},
     transform_stage::selection_ended,
@@ -47,8 +49,9 @@ impl SketchToolSlice {
             return SketchPickCheck::Fits;
         }
         let before = SketchToolRecipe::from_values(self.kind(), values);
-        let after = recipe_after(self.kind(), values, pick);
-        check_pick(&before, &after, sketch, parameters)
+        let after = || recipe_after(self.kind(), values, pick);
+        equation_check(&before, parameters)
+            .unwrap_or_else(|| check_pick(&before, &after(), sketch, parameters))
     }
 
     /// True when the next click is a position, thus a sketch point is better than a curve.
@@ -61,7 +64,8 @@ impl SketchToolSlice {
     /// ```
     pub fn takes_positions(&self, values: &BTreeMap<String, PanelValue>) -> bool {
         let recipe = SketchToolRecipe::from_values(self.kind(), values);
-        self.draws_geometry() || selection_ended(&recipe)
+        // A corner point gives Fillet and Chamfer both of its curves.
+        self.draws_geometry() || selection_ended(&recipe) || blends_corner(self.kind())
     }
 
     /// The places of the picks of the tool, in centimeters. A refused pick gives no places.

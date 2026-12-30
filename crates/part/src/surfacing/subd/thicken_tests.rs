@@ -1,33 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The two layers of a thick cage and its border (#4405).
-use super::*;
+use super::{super::cage_checks::*, *};
 use ThickenBorder::{NoEdge, Sharp, Soft};
 
 fn sheet() -> SubdCage {
     SubdCage::plane_grid(2, 2, 4.0, 4.0).unwrap()
-}
-
-/// Volume in the closed cage: positive when the faces look out.
-fn volume(cage: &SubdCage) -> f64 {
-    let at = |id: usize| cage.vertices[id];
-    let of_face = |face: &Vec<usize>| -> f64 {
-        let fans = (1..face.len() - 1).map(|i| [face[0], face[i], face[i + 1]].map(at));
-        fans.map(|[a, b, c]| vec3::dot(a, vec3::cross(b, c)) / 6.0)
-            .sum()
-    };
-    cage.faces.iter().map(of_face).sum()
-}
-
-/// Each edge of a closed cage has two faces, which use it in opposite directions.
-fn assert_closed(cage: &SubdCage) {
-    let edges = cage.faces.iter().flat_map(|face| {
-        let ends = |at: usize| (face[at], face[(at + 1) % face.len()]);
-        (0..face.len()).map(ends)
-    });
-    let edges: std::collections::BTreeSet<_> = edges.collect();
-    let sides: usize = cage.faces.iter().map(Vec::len).sum();
-    assert_eq!(edges.len(), sides, "a direction of an edge has two faces");
-    assert!(edges.iter().all(|(a, b)| edges.contains(&(*b, *a))));
 }
 
 #[test]

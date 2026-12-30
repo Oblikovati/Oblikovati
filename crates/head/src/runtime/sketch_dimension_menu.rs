@@ -57,11 +57,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.frame.marks.priority = *priority;
             }
             GuiDimensionAction::CloseProperties => self.frame.dimension_properties = None,
-            GuiDimensionAction::DismissRefusal => {
-                if let Some(open) = &mut self.frame.dimension_properties {
-                    open.refusal = None;
-                }
-            }
+            GuiDimensionAction::DismissRefusal => self.forget_dimension_refusal(),
             _ => {}
         }
     }

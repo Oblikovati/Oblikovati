@@ -3,6 +3,7 @@
 use super::{
     SubdCage,
     catmull_clark::subdivide_with_chain,
+    keep_surface::cubic_shares,
     patch_points::{PatchPoints, Rim},
 };
 use crate::vec3;
@@ -40,8 +41,7 @@ pub(super) fn edge_samples(
 
 /// The cubic with the control points of the rim at `t` from 0 to 1.
 fn sample(rim: &Rim, t: f64) -> EdgeSample {
-    let s = 1.0 - t;
-    let shares = [s * s * s, 3.0 * s * s * t, 3.0 * s * t * t, t * t * t];
+    let shares = cubic_shares(t);
     let mix = |points: &[[f64; 3]; 4]| {
         let terms = points.iter().zip(shares);
         terms.fold([0.0; 3], |sum, (point, share)| {

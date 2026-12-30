@@ -7,17 +7,16 @@ mod surface_mesh;
 use self::surface_mesh::{mesh_of_patch, mesh_of_sheet};
 use super::eval::is_in_place_mesh;
 use super::eval_mesh_edit::edited_mesh;
-use super::freeform_grid::grid_cage;
 use super::freeform_promote::freeform_to_subd_cage;
 use super::inputs::{SurfacingGeometryRef, resolve_surface_body_ref_before};
 use super::inputs_resolve::feature_prefix_slice;
-use super::kinds::CurveEditRecipe;
 use super::replacement_chain::follow_surfacing_chain;
 use super::resolve::ResolveCtx;
 use crate::feature::{FeatureId, work_geometry::WorkGeometryDefinition};
 use crate::history::DocumentSnapshot;
 use crate::surfacing::mesh::TriangleMesh;
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
+use crate::surfacing::subd::spaced_cage;
 
 /// Deterministically sample a [`NurbsSurfacePatch`] into an `nu x nv` [`TriangleMesh`].
 pub(crate) fn patch_to_triangle_mesh(
@@ -126,14 +125,14 @@ pub(super) fn refresh_subd_surface(
     };
     let resolve_patch =
         || Ok::<_, String>(resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?.0);
-    (*vertices, *faces) =
-        if let Some(CurveEditRecipe::FreeformGrid { faces: grid }) = ctx.curve_edit_recipe {
-            grid_cage(&resolve_patch()?, *grid)?
-        } else if let Some(cage) = find_upstream_subd_cage(ctx.snapshot, r, ctx.self_id)? {
-            cage
-        } else {
-            patch_to_quad_cage(&resolve_patch()?)?
-        };
+    let recipe = ctx.curve_edit_recipe;
+    (*vertices, *faces) = if let Some(spacing) = recipe.and_then(|it| it.grid_spacing()) {
+        spaced_cage(&resolve_patch()?, spacing)?
+    } else if let Some(cage) = find_upstream_subd_cage(ctx.snapshot, r, ctx.self_id)? {
+        cage
+    } else {
+        patch_to_quad_cage(&resolve_patch()?)?
+    };
     Ok(())
 }
 

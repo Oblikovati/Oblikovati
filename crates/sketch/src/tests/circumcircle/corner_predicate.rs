@@ -27,7 +27,7 @@ fn injected_corner_constructor_refuses_degenerate_and_unrepresentable_inputs() {
     for size in [
         SketchCornerSize::Fillet(0.),
         SketchCornerSize::Fillet(5.),
-        SketchCornerSize::Chamfer([1., 5.]),
+        SketchCornerSize::Chamfer([1., 0.]),
         SketchCornerSize::Chamfer([f64::NAN, 1.]),
     ] {
         assert!(backend.construct_corner(points, size, 0.).is_err());
@@ -46,6 +46,19 @@ fn injected_corner_constructor_refuses_degenerate_and_unrepresentable_inputs() {
             .construct_corner(points, SketchCornerSize::Fillet(1.), f64::NAN)
             .is_err()
     );
+}
+
+/// The sides then become longer, as in chamfer-12. A fillet of this size has no contact (#4430).
+#[test]
+fn a_chamfer_can_be_as_long_as_its_side_or_longer() {
+    use crate::tests::model_compat::sketch::{SketchCornerConstruction, SketchCornerSize};
+    let points = [[0., 0.], [4., 0.], [0., 5.]];
+    let size = SketchCornerSize::Chamfer([6., 5.]);
+    let seed = MartensiteSketchConstruction
+        .construct_corner(points, size, 0.)
+        .unwrap();
+    assert_eq!(seed.endpoints, [[6., 0.], [0., 5.]]);
+    assert!(seed.arc.is_none());
 }
 
 #[test]

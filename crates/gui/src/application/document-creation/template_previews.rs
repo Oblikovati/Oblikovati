@@ -55,6 +55,10 @@ impl GuiTemplateSheet {
         }
     }
 
+    fn has_views(&self) -> bool {
+        !self.views.is_empty()
+    }
+
     /// Capture thumbnail data from a validated drawing sheet.
     /// Example: `GuiTemplateSheet::from_recipe(&drawing.sheets()[drawing.active_sheet()])`.
     pub fn from_recipe(sheet: &DrawingSheetRecipe) -> Option<Self> {
@@ -80,24 +84,45 @@ static DEFAULT_SHEET: LazyLock<GuiTemplateSheet> = LazyLock::new(|| {
         .expect("default template has valid sheet dimensions")
 });
 
-const NO_LAYOUT: &str = "This version makes an empty sheet. Add the views after Create.";
+const NO_LAYOUT: &str = "This template has no views. Add the views after Create.";
+const SHEET: &str = "Use Template";
+const LAYOUT: &str = "Assembly Layout";
 
-pub(super) fn show(ui: &Ui, template: &TemplateChoice, accepted: &mut bool) {
+/// The preview of a drawing template that the user accepted.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum SheetChoice {
+    #[default]
+    Waiting,
+    Sheet,
+    /// The views and lists of the template show a component that the user selects.
+    Layout,
+}
+
+pub(super) fn show(ui: &Ui, template: &TemplateChoice, choice: &mut SheetChoice) {
     let sheet = match template {
         TemplateChoice::Project(template) => {
             template.sheet_preview.as_deref().unwrap_or(&DEFAULT_SHEET)
         }
         TemplateChoice::BuiltIn(_) => &DEFAULT_SHEET,
     };
-    *accepted |= card(ui, "Use Template", *accepted);
-    draw_thumbnail(ui, sheet, "Use Template", false);
-    let disabled = ui.begin_disabled(true);
-    card(ui, "Assembly Layout", false);
-    draw_thumbnail(ui, sheet, "Assembly Layout", true);
+    preview_card(ui, sheet, SheetChoice::Sheet, choice);
+    let disabled = ui.begin_disabled(!sheet.has_views());
+    preview_card(ui, sheet, SheetChoice::Layout, choice);
     drop(disabled);
-    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+    if !sheet.has_views()
+        && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
+    {
         ui.tip_text(NO_LAYOUT);
     }
+}
+
+fn preview_card(ui: &Ui, sheet: &GuiTemplateSheet, offered: SheetChoice, choice: &mut SheetChoice) {
+    let is_layout = offered == SheetChoice::Layout;
+    let label = if is_layout { LAYOUT } else { SHEET };
+    if card(ui, label, *choice == offered) {
+        *choice = offered;
+    }
+    draw_thumbnail(ui, sheet, label, is_layout);
 }
 
 fn card(ui: &Ui, label: &str, selected: bool) -> bool {

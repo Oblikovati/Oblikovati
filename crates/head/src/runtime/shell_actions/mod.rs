@@ -20,6 +20,7 @@ pub(in crate::runtime) mod material_editor;
 pub(in crate::runtime) mod model_measure;
 pub(in crate::runtime) mod model_state_table;
 mod panels;
+mod parameter_files;
 pub(super) mod parameters;
 mod part_analysis;
 pub(in crate::runtime) mod pictures;

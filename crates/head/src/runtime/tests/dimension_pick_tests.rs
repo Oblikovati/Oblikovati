@@ -11,6 +11,7 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::METHOD_SKETCH_ADD_DIMENSION;
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{PropertyPanelEvent, declarative::QuantityTool};
+use oblikovati_viewport::ViewportPhysicalKey;
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 
@@ -156,4 +157,24 @@ fn a_click_beside_the_dimensions_goes_to_the_tool_after_the_parameters() {
     click(&mut rt, [1.5, 1.0]);
     assert_eq!(rt.sketch_picks("entities").len(), 1);
     assert!(rt.frame.dimension_pick.is_none());
+}
+
+#[test]
+fn escape_in_the_parameters_ends_the_tool_that_opened_them() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = started("Sketch.Rotate");
+    let field_id = "primary".into();
+    rt.handle_property_panel_event(&PropertyPanelEvent::OpenParameters { field_id });
+    for _ in 0..4 {
+        frame(&mut rt);
+    }
+    assert!(rt.shell().parameters_open());
+    // F2 ends the edit of the field, thus one Escape is sufficient.
+    super::ribbon_area_tests::click_on(&mut rt, "Keyword");
+    assert!(rt.frame.want_text_input);
+    let keys = [ViewportPhysicalKey::F2, ViewportPhysicalKey::Escape];
+    super::sketch_tool_input_tests::press(&mut rt, &keys);
+    frame(&mut rt);
+    assert!(!rt.shell().parameters_open());
+    assert_eq!(rt.status_message(), "Ready");
 }

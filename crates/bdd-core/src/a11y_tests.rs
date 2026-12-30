@@ -230,6 +230,29 @@ fn retry_with_state_stops_when_ready_and_bounds_attempts() {
 }
 
 #[test]
+fn red_text_is_red_also_behind_the_veil_of_a_modal_window() {
+    use crate::steps::drawing::frame_probe::{RgbaImage, red_pixels};
+    // Dear ImGui puts 35% of a light gray on the window behind a modal window.
+    let veiled = |part: u8| (f32::from(part) * 0.65 + 204. * 0.35).round() as u8;
+    let count = |[r, g, b]: [u8; 3]| {
+        let img = RgbaImage {
+            width: 1,
+            height: 1,
+            pixels: vec![r, g, b, 255],
+        };
+        red_pixels(&img, [0, 0, 1, 1])
+    };
+    let red_texts = [[0xF4, 0x3F, 0x5E], [0xE1, 0x1D, 0x48], [0xFB, 0x71, 0x85]];
+    let other = [[230, 230, 235], [20, 20, 24], [255, 165, 0], [59, 130, 246]];
+    for (colors, wanted) in [(&red_texts[..], 1), (&other[..], 0)] {
+        for color in colors {
+            assert_eq!(count(*color), wanted, "{color:?}");
+            assert_eq!(count(color.map(veiled)), wanted, "veiled {color:?}");
+        }
+    }
+}
+
+#[test]
 fn red_pixels_are_counted_only_in_the_given_place() {
     use crate::steps::drawing::frame_probe::{RgbaImage, red_pixels};
     let (gray, red) = ([200_u8, 200, 200, 255], [240_u8, 50, 50, 255]);

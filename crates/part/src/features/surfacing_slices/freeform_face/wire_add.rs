@@ -6,8 +6,8 @@ use super::{
 };
 use crate::{
     feature::surfacing_feature::{
-        CurveEditRecipe, SurfacingEvalOptions, SurfacingGeometryRef, SurfacingInputRefs,
-        SurfacingOperation, grid_cage,
+        CurveEditRecipe, GridSpacing, SurfacingEvalOptions, SurfacingGeometryRef,
+        SurfacingInputRefs, SurfacingOperation,
     },
     features::{
         add_registry::AddedFeature,
@@ -15,6 +15,7 @@ use crate::{
         spec::prelude::*,
         wire_surfacing_refs::{ResolvedSurfaceInput, resolve_canonical_surface, single_body_refs},
     },
+    surfacing::subd::spaced_cage,
     vec3,
 };
 use serde_json::Value;
@@ -26,7 +27,7 @@ pub(crate) const FACE_ARGS: ArgTable = ArgTable {
 
 pub(crate) const CONVERT_ARGS: ArgTable = ArgTable {
     integer: &["facesLength", "facesWidth"],
-    text: &["surface"],
+    text: &["surface", "deviationLength", "deviationWidth"],
     ..NO_ARGS
 };
 
@@ -85,11 +86,38 @@ fn goes_around(corners: &[[f64; 3]; 4]) -> bool {
     })
 }
 
-fn grid_faces(source: &SourceArgs<'_>) -> Result<[usize; 2], DomainError> {
-    Ok([
-        source.count("facesLength", GRID_FACES)?,
-        source.count("facesWidth", GRID_FACES)?,
-    ])
+/// The number of faces and the deviation in cm of one direction. It has one of them.
+fn direction_spacing(
+    doc: &PartDocument,
+    source: SourceArgs<'_>,
+    [count, deviation]: [&str; 2],
+) -> Result<(usize, Option<f64>), DomainError> {
+    let faces = source.count(count, GRID_FACES)?;
+    if source.text(deviation).is_none() {
+        return Ok((faces, None));
+    }
+    let limit = source.length(doc, deviation)?;
+    let refused = |expected: &str| wire_err(source.label(deviation), expected);
+    if source.args.get(count).is_some_and(|given| !given.is_null()) {
+        return Err(refused(&format!("no value together with {count}")));
+    }
+    if limit <= 0.0 {
+        return Err(refused(&format!("more than 0, not {limit} cm")));
+    }
+    Ok((faces, Some(limit)))
+}
+
+fn grid_spacing(doc: &PartDocument, source: SourceArgs<'_>) -> Result<GridSpacing, DomainError> {
+    let length = direction_spacing(doc, source, ["facesLength", "deviationLength"])?;
+    let width = direction_spacing(doc, source, ["facesWidth", "deviationWidth"])?;
+    Ok(([length.0, width.0], [length.1, width.1]))
+}
+
+const fn grid_recipe((faces, deviation_cm): GridSpacing) -> CurveEditRecipe {
+    CurveEditRecipe::FreeformGrid {
+        faces,
+        deviation_cm,
+    }
 }
 
 /// Make a cage whose smooth surface goes through points of the selected face.
@@ -102,13 +130,13 @@ pub(crate) fn add_converted(
         args,
         kind: KIND_CONVERT,
     };
-    let faces = grid_faces(&source)?;
+    let spacing = grid_spacing(doc, source)?;
     let label = source.label("surface");
     let surface = resolve_untrimmed_surface(doc, eval, &source, &label)?;
-    let (verts, cage_faces) = grid_cage(&surface.patch, faces).map_err(|e| wire_err(&label, e))?;
+    let made = spaced_cage(&surface.patch, spacing);
+    let (verts, cage_faces) = made.map_err(|cause| wire_err(&label, cause))?;
     let refs = single_body_refs(surface.geom_ref);
-    let recipe = Some(CurveEditRecipe::FreeformGrid { faces });
-    let opts = (recipe, SurfacingEvalOptions::default());
+    let opts = (Some(grid_recipe(spacing)), SurfacingEvalOptions::default());
     let cage = cage(verts, cage_faces);
     finalize_from_sources((doc, eval), KIND_CONVERT, cage, refs, opts)
 }

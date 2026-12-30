@@ -318,3 +318,20 @@ fn switching_tolerance_parameters_does_not_reuse_the_old_active_scalar_input() {
     assert_eq!(fixture.editor.upper, 0.2);
     assert_eq!(fixture.editor.lower, -0.1);
 }
+#[test]
+fn a_typed_bound_is_in_the_unit_of_the_document() {
+    use oblikovati_foundation::{Dimension, Quantity};
+    let mut fixture = ToleranceScalarWidgetFixture::new();
+    let units = oblikovati_foundation::UnitsOfMeasure::default();
+    let one = units.from_preferred(1., Dimension::Length).value;
+    fixture.editor.engineering = Some(crate::GuiParameterEngineering {
+        nominal: Quantity::new(2., Dimension::Length),
+        units: std::sync::Arc::new(units),
+        default_precision: 3,
+    });
+    fixture.frame(None, &[]);
+    assert_eq!(fixture.editor.upper, 0.2);
+    fixture.type_scalar(0, "0.5");
+    assert_eq!(fixture.editor.upper, 0.5 * one);
+    assert_eq!(fixture.editor.lower, -0.1);
+}

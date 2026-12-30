@@ -6,6 +6,7 @@ use super::{
 };
 use crate::origin_visibility::OriginItem;
 use oblikovati_command_core::SelectorKind as S;
+use serde_json::json;
 
 const DOWN: [f64; 3] = [0.0, 0.0, -1.0];
 
@@ -211,4 +212,30 @@ fn a_browser_row_becomes_the_item_that_a_field_takes() {
         .expect("whole sketch");
     // The square and the construction line beside it.
     near(length(&lines), 5.0);
+}
+
+/// A click gives Align Form a vertex of the form, and the view then showed an error (#4405).
+#[test]
+fn a_part_of_a_form_has_an_outline_also_after_a_tool_changed_the_form() {
+    let mut part = fixture();
+    part.add("freeformBox", json!({}));
+    let form = part.doc.features().features().last().unwrap().id().0;
+    let vertex = outline(&mut part, &format!("freeform/{form}/vertex/0")).unwrap();
+    assert_eq!(vertex[0][0], vertex[0][1]);
+    let edge = outline(&mut part, &format!("freeform/{form}/edge/0")).unwrap();
+    assert!(length(&edge) > 0.0);
+    part.add(
+        "freeformSubdivide",
+        json!({ "body": format!("#{form}"), "faces": [0], "length": 2, "width": 2 }),
+    );
+    let made = part.doc.features().features().last().unwrap().id().0;
+    assert_eq!(
+        outline(&mut part, &format!("freeform/{made}/face/0"))
+            .unwrap()
+            .len(),
+        4
+    );
+    let missing = outline(&mut part, &format!("freeform/{form}/vertex/999"));
+    let reason = missing.unwrap_err();
+    assert!(reason.contains("vertex/999"), "{reason}");
 }
