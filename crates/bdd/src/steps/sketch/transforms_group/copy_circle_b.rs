@@ -6,11 +6,16 @@ use super::{
     shift_tool::{self, COPY},
 };
 use crate::steps::expect;
-use crate::steps::sketch::measure_tool;
+use crate::steps::sketch::{
+    measure_tool,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 const CIRCLE: &str = "circle";
+/// Both circles are in the view at this scale, in pixels for each millimeter.
+const PAIR_SCALE: f64 = 6.0;
 
 #[when("the user press Escape and dismiss the transient point selector")]
 fn escape_after_accepted_copy(world: &mut BddWorld) {
@@ -52,6 +57,13 @@ fn copy_circle_59_338_and_undo_redo(world: &mut BddWorld) {
 #[when("the user measure its circumference and the source circumference as Curves")]
 fn measure_pair_as_curves(world: &mut BddWorld) {
     let pair = ops::circle_pair(world);
+    let [Target::At(source), Target::At(copy)] = pair else {
+        panic!("circles: expected two places on them, got {pair:?}");
+    };
+    measure_tool::open(world);
+    // The copy is outside the view at the usual scale, thus the user turns the mouse wheel.
+    let middle = [0, 1].map(|axis| f64::midpoint(source[axis], copy[axis]));
+    pick::look_at_scale(world, middle, PAIR_SCALE);
     measure_tool::select(world, &pair);
 }
 

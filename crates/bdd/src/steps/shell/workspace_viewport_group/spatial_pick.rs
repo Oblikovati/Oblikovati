@@ -65,14 +65,16 @@ pub(super) fn click_end(world: &mut BddWorld, name: &str) {
 pub(super) fn click_span(world: &mut BddWorld, name: &str) {
     let line = line_of(world, name);
     let ends = places(&line);
-    let place = pixel_of(world, middle(&[middle(&ends), ends[ends.len() - 1]]));
+    let span = middle(&[middle(&ends), ends[ends.len() - 1]]);
+    // The line is longer than the view, thus the user moves the view to the place of the click.
+    look_at(world, span);
+    let place = pixel_of(world, span);
     click_item(world, place);
     eventually("selection of the line", || {
         let reply = world.client()?.model().selection();
         let refs = reply.map_err(|cause| format!("model.selection: {cause}"))?;
         let refs = refs.refs.unwrap_or_default();
-        let end = format!("/{}", line.id);
-        let is_line = refs.len() == 1 && refs[0].contains("entity") && refs[0].ends_with(&end);
+        let is_line = refs == [format!("entity:{}", line.id)];
         let message = || format!("expected the entity {} only, got {refs:?}", line.id);
         is_line.then_some(()).ok_or_else(message)
     });
