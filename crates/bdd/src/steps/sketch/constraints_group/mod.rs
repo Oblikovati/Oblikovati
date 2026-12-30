@@ -31,6 +31,7 @@ mod parallel_ellipse;
 mod perpendicular_core;
 mod perpendicular_ellipse;
 mod point_pair;
+mod relation_tool;
 mod settings_inference_a;
 mod settings_inference_b;
 mod settings_options;

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `tangent` (tangent_ellipse) Cucumber steps (#4306).
 
-use super::common;
-use crate::steps::sketch::assertions;
+use super::relation_tool;
+use crate::steps::sketch::dimensions_group::line_tool;
+use crate::steps::sketch::{relation_checks, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -10,72 +11,77 @@ use cucumber::{given, then, when};
     "the independent oblique line is fixed and the rotated ellipse has no Perpendicular relation"
 )]
 fn verify_fixed_line_and_free_ellipse(world: &mut BddWorld) {
-    common::ensure_fix_on_lines(world);
+    relation_checks::relation_count(world, "fix", 2);
+    relation_checks::relation_count(world, "perpendicular", 0);
 }
 
 #[when("the user invokes Tangent and select the fixed lower line then ellipse boundary")]
 fn tangent_select_fixed_line_then_ellipse(world: &mut BddWorld) {
-    common::apply_constraint(world, "ground", 1);
-    common::invoke_tool(world, "Sketch.Tangent");
+    let targets = relation_tool::line_and_ellipse(world, relation_tool::ON_OBLIQUE_ELLIPSE);
+    relation_tool::select(world, "Tangent", &targets);
 }
 
 #[then("the ellipse moves and a Tangent glyph appears near the visible contact")]
 fn ellipse_moves_with_contact_glyph(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, true);
+    trace::has_moved(world, 1);
+    relation_tool::marks_appear(world, "Tangent", 1);
 }
 
 #[then("the fixed line stays visibly in place")]
 fn fixed_line_stays_in_place(world: &mut BddWorld) {
-    assertions::assert_sketch_constraint_kind(world, "fix", 1);
+    trace::has_moved(world, 1);
+    relation_checks::relation_count(world, "fix", 2);
 }
 
 #[then("the preceding and accepted ellipse placements return in turn")]
 fn preceding_and_accepted_ellipse_return(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "ellipse", 1);
+    trace::came_back(world);
 }
 
 #[given("the user applies Tangent to the fixed line followed by the ellipse in this session")]
 fn given_apply_tangent_line_ellipse(world: &mut BddWorld) {
-    common::ensure_fix_on_lines(world);
+    let targets = relation_tool::line_and_ellipse(world, relation_tool::ON_OBLIQUE_ELLIPSE);
+    relation_tool::apply(world, "Tangent", targets);
 }
 
 #[given("the accepted line-ellipse Tangent relation has an isolated contact glyph")]
 fn verify_isolated_contact_glyph(world: &mut BddWorld) {
-    common::set_all_glyphs(world, true);
+    relation_tool::marks_are_shown(world, "Tangent", 1);
 }
 
 #[when("the user rights-click its contact glyph")]
 fn right_click_contact_glyph(world: &mut BddWorld) {
-    common::set_all_glyphs(world, true);
+    relation_tool::open_mark_menu(world, "Tangent");
 }
 
 #[then("the line and ellipse highlight blue and the contact glyph highlights red")]
 fn line_ellipse_blue_and_glyph_red(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, true);
+    let line = line_tool::curve(world, 0);
+    relation_tool::is_highlighted(world, "Tangent", &[line]);
 }
 
 #[when("the user chooses Delete")]
 fn choose_delete_on_glyph(world: &mut BddWorld) {
-    common::delete_last_constraint_kind(world, &["tangent"]);
+    relation_tool::delete(world);
 }
 
 #[then("the glyph disappears without visible geometry movement")]
 fn glyph_disappears_without_movement(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, false);
+    trace::is_unchanged(world);
+    relation_tool::marks_are_gone(world, "Tangent");
 }
 
 #[then("the fixed-line lock remains visible")]
 fn fixed_line_lock_remains_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_constraint_kind(world, "fix", 1);
+    relation_tool::marks_are_shown(world, "Fix", 2);
 }
 
 #[when("the user undoes and redo removal")]
 fn undo_and_redo_removal(world: &mut BddWorld) {
-    common::undo_step(world);
-    common::redo_step(world);
+    relation_tool::undo_and_redo(world, "Tangent", [1, 0]);
 }
 
 #[then("the glyph returns and disappears in turn")]
 fn glyph_returns_and_disappears(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, false);
+    relation_tool::marks_are_gone(world, "Tangent");
 }

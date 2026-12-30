@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `perpendicular` (perpendicular_core) Cucumber steps (#4306).
 
-use super::super::{
-    dimensions_group::{angle_tool, line_tool, round_tool},
-    measure_tool, pick,
-};
 use super::common;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
-use crate::steps::sketch::trace;
+use crate::steps::sketch::dimensions_group::{angle_tool, annotation, line_tool, round_tool};
+use crate::steps::sketch::{assertions, measure_tool, pick, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -77,11 +73,13 @@ fn measure_reports_90_and_48_240(world: &mut BddWorld) {
 
 #[given("the user applies Parallel to the upper then lower line and exits the command")]
 fn apply_parallel_and_exit(world: &mut BddWorld) {
+    annotation::note_shape(world);
     common::invoke_tool(world, "Sketch.Parallel");
     let lines = angle_tool::both_lines(world);
     pick::click(world, lines[0]);
     pick::click(world, lines[1]);
     common::tap_key_step(world, "Escape");
+    annotation::shape_changed(world);
 }
 
 #[when("the user invoke Perpendicular and select both segments")]
@@ -115,7 +113,7 @@ fn undo_preceding_parallel(world: &mut BddWorld) {
 
 #[then("both independent segment slopes return")]
 fn independent_segment_slopes_return(world: &mut BddWorld) {
-    trace::is_reverted(world);
+    annotation::shape_unmoved(world);
 }
 
 #[when("the user invoke Perpendicular, select the first then second segment and press Escape")]
@@ -170,6 +168,8 @@ fn verify_both_lines_have_fix(world: &mut BddWorld) {
 
 #[when("the user invoke Perpendicular and select their visible interiors")]
 fn invoke_perpendicular_select_visible_interiors(world: &mut BddWorld) {
+    let [from, _] = line_tool::ends(world, 0);
+    pick::note_background(world, from);
     common::invoke_tool(world, "Sketch.Perpendicular");
     let lines = angle_tool::both_lines(world);
     pick::click(world, lines[0]);
