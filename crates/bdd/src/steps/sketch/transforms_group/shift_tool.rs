@@ -3,17 +3,15 @@
 //! point and the end point, and Precise Input takes the typed positions. The checks compare the
 //! curves of the sketch with the noted ones.
 
-use super::super::{
-    pick::{self, Target},
-    shared::{click_ui, open_folded_tool},
-    shared_asserts::{active_sketch_entities, distance},
-};
-use super::{
-    done_button,
-    rotate_state::{self, Place},
-    rotate_tool::{self, OPTIMIZE},
-};
-use crate::{steps::expect, world::BddWorld};
+use super::done_button;
+use super::rotate_state::{self, Place};
+use super::rotate_tool::{self, OPTIMIZE};
+use crate::steps::expect;
+use crate::steps::sketch::dimensions_group::{line_tool, round_tool};
+use crate::steps::sketch::pick::{self, Target};
+use crate::steps::sketch::shared::{click_ui, open_folded_tool};
+use crate::steps::sketch::shared_asserts::{active_sketch_entities, distance};
+use crate::world::BddWorld;
 
 pub(super) const MOVE: &str = "Move";
 pub(super) const COPY: &str = "Copy";
@@ -267,6 +265,20 @@ pub(super) fn place_round(world: &mut BddWorld, panel: &str, kind: &str, by: Pla
     pick_round(world, kind);
     pick_base(world, panel, center_of(world, kind));
     pick_end(world, by);
+}
+
+/// Move only the line `number` with its start as the base point, and leave the command.
+///
+/// # Example
+/// `shift_tool::move_line(world, 0, [0.0, 1.0])`
+pub(in crate::steps::sketch) fn move_line(world: &mut BddWorld, number: usize, by: Place) {
+    open_with(world, MOVE, &[("Copy", false)]);
+    pick::click(world, line_tool::curve(world, number));
+    rotate_tool::keep_nth(world, "line", number);
+    let start = line_tool::ends(world, number)[0];
+    pick_base(world, MOVE, start);
+    pick_end(world, by);
+    round_tool::leave(world);
 }
 
 /// Click the button that ends the command, and see that the panel closes.
