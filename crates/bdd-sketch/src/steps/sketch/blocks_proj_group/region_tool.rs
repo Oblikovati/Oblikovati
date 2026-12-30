@@ -202,4 +202,7 @@ pub(super) fn scroll_to(world: &mut BddWorld, line: &str) {
 pub(super) fn is_closed(world: &mut BddWorld) {
     expect::panel_open(world, &[TITLE], false);
     expect::status(world, &["Ready"]);
+    if world.sketch.kv.contains_key(CLICKED) {
+        clicked_is_shaded(world, false);
+    }
 }

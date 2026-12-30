@@ -203,6 +203,22 @@ fn region_properties_adds_each_loop_one_time_and_has_a_second_unit() {
     let notes = region_notes(&rt);
     assert!(notes.contains(&"area 32 mm^2".to_owned()), "{notes:?}");
     assert!(notes.iter().all(|note| !note.contains("in^2")), "{notes:?}");
+    rt.start_command("Sketch.RegionProperties").unwrap();
+    assert_eq!(
+        region_notes(&rt),
+        ["Click to add"],
+        "a new start has no loop"
+    );
+    click(&mut rt, [0.2, 0.2]);
+    rt.refresh_sketch_preview();
+    assert_eq!(rt.frame.sketch_input.regions.count(), 1);
+    rt.handle_shell_action(&GuiShellAction::Command("Tool.Cancel"));
+    rt.refresh_sketch_preview();
+    assert_eq!(
+        rt.frame.sketch_input.regions.count(),
+        0,
+        "Done takes the shade away"
+    );
 }
 
 #[test]

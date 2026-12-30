@@ -99,11 +99,7 @@ pub(super) type SketchPreviewUpdate = Option<Box<dyn ViewportSketchPreviewSource
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Make the strokes for the cursor again when the cursor, the view, or the tool changed.
     pub(super) fn refresh_sketch_preview(&mut self) {
-        self.follow_precise_window();
-        self.end_triad_pick_with_tool();
-        self.show_block_geometry();
-        self.tell_open_notes();
-        self.note_circle_tool();
+        self.follow_sketch_tool();
         let key = self.preview_key();
         if key == self.frame.sketch_preview.key {
             return;
@@ -117,6 +113,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.show_sizes_at(cursor);
         self.frame.sketch_preview.key = key;
         self.frame.sketch_preview.show(strokes);
+    }
+
+    /// Bring the parts that depend on the active tool to its state.
+    fn follow_sketch_tool(&mut self) {
+        self.follow_precise_window();
+        self.end_triad_pick_with_tool();
+        self.end_region_selection_with_tool();
+        self.show_block_geometry();
+        self.tell_open_notes();
+        self.note_circle_tool();
     }
 
     /// `None` when no sketch is open. The cursor is `None` while it is not over the model.

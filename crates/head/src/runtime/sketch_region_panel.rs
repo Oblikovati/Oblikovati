@@ -156,6 +156,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
+    /// The loops stay in the view only while the command is active: Done takes the shade away.
+    pub(super) fn end_region_selection_with_tool(&mut self) {
+        let is_active = self.active_sketch_tool().as_deref() == Some(REGION_PROPERTIES);
+        if !is_active && self.frame.sketch_input.regions.count() > 0 {
+            self.frame.sketch_input.regions = RegionSelection::default();
+        }
+    }
+
     /// The strokes at the pointer, with a shade in each loop of the list.
     pub(super) fn shade_region_loops(
         &self,
