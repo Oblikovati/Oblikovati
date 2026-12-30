@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of the 2D sketch menu for the selected points and curves (#4430).
 
-use crate::runtime::{DesktopRuntime, surface_shading::CURVATURE_COMB};
+use crate::runtime::{
+    DesktopRuntime, cut_edges::PROJECT_CUT_EDGES, surface_shading::CURVATURE_COMB,
+};
 use oblikovati_command_core::SketchAnnotation;
 use oblikovati_foundation::SketchLocalEntityId;
 use oblikovati_gui::{GuiBrowserChoice, GuiCurvatureChange, GuiShellAction, GuiViewportMenuRow};
@@ -188,6 +190,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<bool, String> {
         match command_id {
             COPY => self.copy_selected_geometry(),
+            PROJECT_CUT_EDGES => self.project_cut_edges().map(|()| true),
             "Sketch.BreakLink" => self.break_selected_projection_links().map(|()| true),
             "Sketch.ReplaceReference" => self.start_replace_projection_reference().map(|()| true),
             "Sketch.CloseLoop" => self.start_close_loop().map(|()| true),

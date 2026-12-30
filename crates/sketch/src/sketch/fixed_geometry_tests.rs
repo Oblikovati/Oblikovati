@@ -56,6 +56,18 @@ fn a_circle_with_a_fixed_center_is_not_fixed() {
     assert!(is_fixed(&circle, &[4], &[]));
 }
 
+/// Tangent to such a circle told that the sketch would be over-constrained (tangent-11).
+#[test]
+fn a_circle_with_a_fixed_center_and_a_size_is_fixed() {
+    let size = PlanarConstraint::Diameter {
+        curve: Id(4),
+        parameter: 1,
+    };
+    let sized = sketch(&[fix(1, [0.0, 0.0]), size.clone()]);
+    assert!(is_fixed(&sized, &[4], &[]));
+    assert!(!is_fixed(&sketch(&[size]), &[4], &[]));
+}
+
 #[test]
 fn a_reference_is_fixed_without_a_relation() {
     let free = sketch(&[]);

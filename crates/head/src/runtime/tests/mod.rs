@@ -36,6 +36,7 @@ mod constraint_notice_tests;
 mod constraint_settings_tests;
 mod created_mark_tests;
 mod curve_overlay_tests;
+mod cut_edges_tests;
 mod deferred_drawing_tests;
 mod design_view_tests;
 mod dimension_pick_tests;

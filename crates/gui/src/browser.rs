@@ -256,7 +256,7 @@ impl BrowserTree<'_> {
         if !self.browser.has_origin || view.hide_work_features {
             return;
         }
-        let token = self.push_origin_node(view);
+        let token = self.push_origin_node(view, actions);
         view.origin_open = token.is_some();
         browser_origin::origin_branch_menu(self.ui, view);
         if let Some(_origin) = token {
@@ -265,20 +265,29 @@ impl BrowserTree<'_> {
             }
         }
     }
-    fn push_origin_node(&self, view: &mut BrowserView) -> Option<imgui::TreeNodeToken<'_>> {
+    fn push_origin_node(
+        &self,
+        view: &mut BrowserView,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> Option<imgui::TreeNodeToken<'_>> {
         let closed = std::mem::take(&mut view.origin_closes_on_return);
         let opened = view.take_opened_branch(BrowserBranch::Origin);
-        let keyed = view.take_origin_open();
+        let asked = (view.take_origin_open(), closed, opened, self.expansion);
         let node = self
             .ui
             .tree_node_config("Origin")
             .default_open(true)
             .selected(view.origin_folder_chosen);
-        let token = push_origin_token(node, (keyed, closed, opened, self.expansion));
-        let role = crate::GuiAccessibleRole::TreeItem;
-        let chosen = Some(view.origin_folder_chosen);
-        crate::accessibility::record_last_item_checked(self.ui, role, "Origin", true, chosen);
+        let token = push_origin_token(node, asked);
+        self.record_origin(view.origin_folder_chosen);
+        if self.ui.is_item_clicked() {
+            browser_origin::choose_origin_folder(self.state, view, actions);
+        }
         token
+    }
+    fn record_origin(&self, chosen: bool) {
+        let role = crate::GuiAccessibleRole::TreeItem;
+        crate::accessibility::record_last_item_checked(self.ui, role, "Origin", true, Some(chosen));
     }
     fn parameters(&self) {
         if let Some(_parameters) = self.branch("Parameters", false) {

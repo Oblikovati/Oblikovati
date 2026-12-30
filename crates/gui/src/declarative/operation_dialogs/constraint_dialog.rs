@@ -4,10 +4,12 @@ use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction, GuiSketchConstraint};
 use imgui::Ui;
 use oblikovati_command_core::{ApplicationPrompt, PromptFrequency};
+use oblikovati_foundation::DocumentSketchId;
 
 const TITLE: &str = "Create Constraint";
 const TIP_TITLE: &str = "Tip";
 const BLOCK_TITLE: &str = "Create Block Failure";
+const CUT_EDGES_TITLE: &str = "Project Cut Edges";
 const POLYGON_TITLE: &str = "Create Polygon";
 const FIXED_GEOMETRY: &[&str] = &["Cannot constrain or dimension reference or fixed geometry"];
 const TOO_FEW_EDGES: &[&str] = &["The polygon could not be created: too few edges were specified."];
@@ -53,6 +55,8 @@ pub enum GuiConstraintDialogKind {
     FailedToCreate,
     /// A definition of the document has the name of the new block.
     BlockNameUsed,
+    /// The plane of this sketch cuts no body.
+    NoCutEdges(DocumentSketchId),
     /// A polygon needs at least three sides.
     TooFewPolygonSides,
     /// A polygon has at most 120 sides.
@@ -66,6 +70,7 @@ impl GuiConstraintDialogKind {
             Self::DimensionStaysDriven => STYLE_TITLE,
             Self::AlreadyFixed => TIP_TITLE,
             Self::BlockNameUsed => BLOCK_TITLE,
+            Self::NoCutEdges(_) => CUT_EDGES_TITLE,
             Self::TooFewPolygonSides | Self::TooManyPolygonSides => POLYGON_TITLE,
             _ => TITLE,
         }
@@ -84,6 +89,7 @@ impl GuiConstraintDialogKind {
             Self::DimensionStaysDriven => &[],
             Self::FailedToCreate => &["Failed to create constraint"],
             Self::BlockNameUsed => &["Failed to create a block from sketch entities"],
+            Self::NoCutEdges(_) => &["Failed to project cut edges"],
             Self::TooFewPolygonSides => TOO_FEW_EDGES,
             Self::TooManyPolygonSides => TOO_MANY_EDGES,
         }
@@ -100,6 +106,7 @@ impl GuiConstraintDialogKind {
             K::DimensionStaysDriven => "Relax a conflicting constraint to make it driving.",
             K::FailedToCreate => "Select compatible sketch geometry and retry.",
             K::BlockNameUsed => "Give the new block a name that no other block has.",
+            K::NoCutEdges(_) => "Put the sketch on a plane that goes through a solid.",
             K::TooFewPolygonSides | K::TooManyPolygonSides => {
                 "Give a whole number from 3 to 120 for the sides."
             }
@@ -117,6 +124,8 @@ pub struct GuiConstraintDialogState {
 #[derive(Default)]
 pub(crate) struct ConstraintDialogUi {
     open: bool,
+    /// The notice is not drawn yet.
+    is_new: bool,
     prompts_open: bool,
     pub(super) show_help: bool,
     pub(super) staged_frequency: PromptFrequency,
@@ -136,7 +145,7 @@ impl ConstraintDialogUi {
         let prompt = prompt_for_dialog(dialog.kind);
         self.sync_open(ui, state, dialog.kind, prompt);
         if let Some(_modal) = begin_constraint_modal(ui, dialog.kind.title()) {
-            self.draw_body(ui, dialog.kind, prompt.is_some());
+            self.draw_body(ui, state, dialog.kind, prompt.is_some());
             self.draw_actions(ui, state, dialog.kind, prompt, actions);
         }
     }
@@ -154,21 +163,25 @@ impl ConstraintDialogUi {
             self.prompts_open = false;
             self.show_help = false;
             ui.open_popup(kind.title());
-            self.open = true;
+            (self.open, self.is_new) = (true, true);
         }
     }
 
-    fn draw_body(&mut self, ui: &Ui, kind: GuiConstraintDialogKind, has_prompt: bool) {
+    fn draw_body(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        kind: GuiConstraintDialogKind,
+        has_prompt: bool,
+    ) {
         crate::declarative::accessible_values::record_modal(ui, kind.title());
-        for line in kind.text() {
-            ui.plain_text(line);
-        }
+        kind.text().iter().for_each(|line| ui.plain_text(line));
         if self.show_help {
             ui.spacing();
             ui.plain_text(kind.help_text());
         }
-        if let Some((label, cause)) = failure_tree(kind) {
-            draw_failure_tree(ui, label, cause);
+        if let Some((label, cause)) = failure_tree(kind, state) {
+            draw_failure_tree(ui, [&label, cause], std::mem::take(&mut self.is_new));
         }
         if has_prompt {
             draw_prompt_frequency_selector(ui, &mut self.prompts_open, &mut self.staged_frequency);
@@ -263,21 +276,39 @@ fn draw_prompt_ok_button(
 }
 
 /// The reason is in a tree, because one operation can fail for more than one object.
-fn failure_tree(kind: GuiConstraintDialogKind) -> Option<(&'static str, &'static str)> {
+fn failure_tree(
+    kind: GuiConstraintDialogKind,
+    state: &GuiCommandState,
+) -> Option<(String, &'static str)> {
     match kind {
         GuiConstraintDialogKind::DimensionStaysDriven => Some((
-            "Errors occurred while the style was changed",
+            "Errors occurred while the style was changed".into(),
             "Changing this dimension to Normal would over-constrain the sketch",
         )),
         GuiConstraintDialogKind::BlockNameUsed => {
-            Some(("Create Block", "The new name is already used"))
+            Some(("Create Block".into(), "The new name is already used"))
         }
+        GuiConstraintDialogKind::NoCutEdges(sketch) => Some((
+            format!("Problems while building {}", sketch_name(state, sketch)),
+            "Project Cut Edges did not produce any output geometry",
+        )),
         _ => None,
     }
 }
 
-fn draw_failure_tree(ui: &Ui, label: &str, cause: &str) {
-    let node = ui.tree_node(label);
+fn sketch_name(state: &GuiCommandState, sketch: DocumentSketchId) -> &str {
+    let mut rows = state.browser.iter().flat_map(|browser| &browser.sketches);
+    let row = rows.find(|row| row.id == sketch);
+    row.map_or("the sketch", |row| &row.name)
+}
+
+fn draw_failure_tree(ui: &Ui, [label, cause]: [&str; 2], is_new: bool) {
+    // ImGui keeps the state of the row, but each new notice starts with its cause closed.
+    let row = ui.tree_node_config(label);
+    let node = match is_new {
+        true => row.opened(false, imgui::Condition::Always).push(),
+        false => row.push(),
+    };
     crate::accessibility::record_tree_item(ui, label, true);
     if let Some(_node) = node {
         ui.plain_text(cause);
@@ -292,6 +323,7 @@ fn prompt_for_dialog(kind: GuiConstraintDialogKind) -> Option<ApplicationPrompt>
         | GuiConstraintDialogKind::DimensionStaysDriven
         | GuiConstraintDialogKind::FailedToCreate
         | GuiConstraintDialogKind::BlockNameUsed
+        | GuiConstraintDialogKind::NoCutEdges(_)
         | GuiConstraintDialogKind::TooFewPolygonSides
         | GuiConstraintDialogKind::TooManyPolygonSides => None,
         GuiConstraintDialogKind::AlreadyExists | GuiConstraintDialogKind::AlreadyFixed => {

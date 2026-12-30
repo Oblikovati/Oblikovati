@@ -14,6 +14,8 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 const SINGLE_EDGE: &str = "Horizontal constraint";
+/// The factor for a near look at the rectangle.
+const CLOSER: f64 = 1.8;
 
 #[given("`fixtures/cad/empty-planar-sketch-right.opd` is open with Sketch1 being edited and Ready")]
 fn open_empty_right_ready(world: &mut BddWorld) {
@@ -169,6 +171,8 @@ fn single_edge_glyph_visible(world: &mut BddWorld) {
 #[given("the user selects a visible single-edge constraint glyph above the rectangle's top edge")]
 #[when("the user clicks that single-edge constraint glyph")]
 fn click_single_edge_glyph(world: &mut BddWorld) {
+    // The top edge is then longer than a menu and the cue of the click together.
+    pick::look_closer(world, CLOSER);
     pick::click_glyph(world, SINGLE_EDGE, Some(Side::Top));
 }
 

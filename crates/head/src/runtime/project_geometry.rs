@@ -2,7 +2,7 @@
 //! The clicks of Project Geometry: each edge, vertex, or curve of a different sketch goes onto the
 //! open sketch, and the command stays for the next one (#4430).
 
-use super::{DesktopRuntime, shell_actions::requests::WireRequest};
+use super::{DesktopRuntime, marking_menu::OpenMenu, shell_actions::requests::WireRequest};
 use oblikovati_api::wire::{METHOD_SKETCH_PROJECT, ProjectGeometryArgs};
 use oblikovati_workspace::DocumentFiles;
 
@@ -39,9 +39,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Replace Reference uses the same command, but its click changes a source.
-    fn takes_projection_sources(&self) -> bool {
+    pub(super) fn takes_projection_sources(&self) -> bool {
         self.frame.replace_projection_target.is_none()
             && self.active_sketch_tool().as_deref() == Some(PROJECT_GEOMETRY)
+    }
+
+    pub(super) fn open_projection_menu(&mut self, position: [i32; 2]) -> bool {
+        let opens = self.takes_projection_sources() && !self.pixel_is_over_ui(position);
+        if opens {
+            self.frame.viewport_menu.show(OpenMenu::Projection, None);
+        }
+        opens
     }
 
     fn projection_source_at(&mut self, pixel: [i32; 2]) -> Result<Option<String>, String> {
