@@ -287,11 +287,6 @@ fn when_start_pencil_tool(world: &mut BddWorld) {
     start_named_tool(world, "Pencil");
 }
 
-#[when("I start the turntable")]
-fn when_start_turntable(world: &mut BddWorld) {
-    when_tumble_camera(world);
-}
-
 #[then("it shows these controls with these defaults:")]
 #[then("its ribbon entry and dockable Properties panel expose the captured settings:")]
 fn then_shows_controls_with_defaults(world: &mut BddWorld, step: &Step) {

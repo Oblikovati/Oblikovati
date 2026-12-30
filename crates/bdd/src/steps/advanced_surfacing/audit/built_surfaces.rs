@@ -11,8 +11,8 @@ use super::super::{
         Point3, SAME_POINT_CM, edge_key, edge_samples, edit_arguments, face_key, feature_body,
         feature_id, gaps, largest, nearest_on_surface,
     },
-    shared::{add_named_feature, click_ui_widget, create_cv_curve, list_model_features},
-    tool_picks::{accept, begin, made},
+    shared::{add_named_feature, create_cv_curve, list_model_features},
+    tool_picks::{accept, begin, made, pick_face_near},
     visible_region::drawn_triangles,
 };
 use super::{
@@ -186,15 +186,15 @@ fn given_curved_patch(world: &mut BddWorld) {
 }
 
 /// Convert the newest object in the window. A point cloud is not a feature, and has its own tool.
+/// The panel uses the picked face only to find the body.
 #[when("I convert it to a mesh")]
 fn when_convert_to_mesh(world: &mut BddWorld) {
-    let features = list_model_features(world);
-    let Some(source) = features.last() else {
+    if list_model_features(world).is_empty() {
         convert_cloud(world);
         return;
-    };
+    }
     begin(world, "Surface.NurbsToMesh");
-    click_ui_widget(world, &source.name);
+    pick_face_near(world, "Surface", [5.0, 5.0, 10.0]);
     accept(world);
 }
 

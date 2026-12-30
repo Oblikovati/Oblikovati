@@ -260,21 +260,6 @@ pub(crate) fn assert_viewport_display_mode(world: &BddWorld, expected: Option<Di
     }
 }
 
-/// Assert `view.clipping_planes` is queryable and has at least `min` configured planes.
-pub(crate) fn assert_clipping_planes_min(world: &BddWorld, min: usize) {
-    let planes = cli(world)
-        .view()
-        .clipping_planes()
-        .expect("view.clipping_planes")
-        .planes
-        .unwrap_or_default();
-    assert!(
-        planes.len() >= min,
-        "expected >= {min} clipping planes, got {}",
-        planes.len()
-    );
-}
-
 /// Assert `views.list` returns at least `min` views.
 pub(crate) fn assert_views_min(world: &BddWorld, min: usize) {
     let views = cli(world)
