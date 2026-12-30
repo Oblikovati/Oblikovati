@@ -89,12 +89,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !spec.command_id.starts_with("Freeform.") {
             return false;
         }
-        let outcome = self.dispatch_freeform_commit(&spec);
+        let step = spec.title.clone();
+        let outcome = match spec.command_id.as_str() {
+            // Flatten moves each vertex with its own request.
+            "Freeform.Flatten" => {
+                self.as_one_step(&step, |runtime| runtime.dispatch_freeform_commit(&spec))
+            }
+            _ => self.dispatch_freeform_commit(&spec),
+        };
         self.finish_freeform_commit(&spec, outcome, keep_open);
         true
     }
 
-    fn dispatch_freeform_commit(
+    pub(super) fn dispatch_freeform_commit(
         &mut self,
         spec: &PropertyPanelSpec,
     ) -> Result<String, String> {
@@ -283,7 +290,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         serde_json::from_slice(&reply).map_err(|e| format!("{METHOD_FREEFORM_GET_CAGE} reply: {e}"))
     }
 
-    fn call_freeform_wire(
+    pub(super) fn call_freeform_wire(
         &mut self,
         method: &str,
         args: &impl serde::Serialize,

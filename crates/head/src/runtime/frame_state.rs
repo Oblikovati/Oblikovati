@@ -83,8 +83,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) in_freeform: bool,
     /// Display toggles shown on the contextual Freeform ribbon.
     pub(super) freeform_display: oblikovati_gui::GuiFreeformDisplay,
-    /// Whether a contextual Freeform panel preview tint is currently displayed.
-    pub(super) freeform_preview_drawn: bool,
+    /// The previewed input of the open Freeform panel.
+    pub(super) freeform_preview: super::freeform_interaction::preview::FreeformPreviewState,
     /// Pre-selected entity references captured from `model.select` before a Freeform panel opens.
     pub(super) pending_freeform_refs: Vec<String>,
     /// The document of the Freeform panel that took these refs. They end with their panel.

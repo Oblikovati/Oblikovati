@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Bridge, Flatten, and Subdivide (#4305).
 
+use super::{newest_form, select_on_form};
 use crate::steps::expect;
 use crate::{
     steps::part::{
@@ -15,6 +16,7 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_api::wire::FreeformGetCageArgs;
 
 #[when("the user chooses Bridge")]
 fn ff_bridge_when_chooses_bridge(world: &mut BddWorld) {
@@ -107,17 +109,31 @@ fn ff_flatten_given_flatten_open_in_auto_fit(world: &mut BddWorld) {
     assert_text_visible(world, "Fit");
 }
 
+/// Three of the highest vertices, and a lower one that is not below them. Flatten has nothing to
+/// move at one height, and vertices in one column would go to the same place.
+fn vertices_off_one_plane(world: &BddWorld) -> [String; 4] {
+    let client = world.client().expect("wire client");
+    let args = FreeformGetCageArgs {
+        id: newest_form(world),
+    };
+    let cage = client.freeform().get_cage(&args).expect("freeform.getCage");
+    let places = cage.vertices.unwrap_or_default();
+    let mut order: Vec<usize> = (0..places.len()).collect();
+    order.sort_by(|a, b| places[*b][2].total_cmp(&places[*a][2]));
+    let top = [0, 1, 2].map(|at| order[at]);
+    let is_free = |at: &&usize| {
+        let column = |vertex: usize| [places[vertex][0], places[vertex][1]];
+        places[**at][2] < places[top[0]][2] && top.iter().all(|it| column(*it) != column(**at))
+    };
+    let lower = order.iter().find(is_free).expect("a lower vertex");
+    [top[0], top[1], top[2], *lower].map(|vertex| format!("vertex/{vertex}"))
+}
+
 #[when("the user selects vertices on the form until the requirement is met")]
 fn ff_flatten_when_selects_vertices_until_met(world: &mut BddWorld) {
-    select_refs(
-        world,
-        &[
-            "freeform/0/vertex/0",
-            "freeform/0/vertex/1",
-            "freeform/0/vertex/2",
-            "freeform/0/vertex/3",
-        ],
-    );
+    let vertices = vertices_off_one_plane(world);
+    let vertices: Vec<&str> = vertices.iter().map(String::as_str).collect();
+    select_on_form(world, &vertices);
 }
 
 #[given("at least four vertices are selected in Flatten")]

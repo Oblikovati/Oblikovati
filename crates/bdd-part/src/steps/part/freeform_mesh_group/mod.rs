@@ -20,3 +20,28 @@ mod shape_generator_a;
 mod shape_generator_b;
 mod shape_generator_c;
 mod shape_generator_output;
+
+use super::patterns_work_group::ops::{model_tree, select_refs};
+use crate::world::BddWorld;
+
+/// The identity of the newest freeform body.
+fn newest_form(world: &BddWorld) -> u64 {
+    let features = model_tree(world).features.unwrap_or_default();
+    let kinds: Vec<_> = features.iter().map(|it| (it.id, &it.kind)).collect();
+    let is_form = |(_, kind): &&(u64, &String)| kind.to_lowercase().starts_with("freeform");
+    let form = kinds.iter().rev().find(is_form);
+    let (form, _) = form.unwrap_or_else(|| panic!("expected a freeform body, got {kinds:?}"));
+    *form
+}
+
+/// Select parts of the newest freeform body, such as `edge/0`. An empty name selects the body.
+fn select_on_form(world: &BddWorld, parts: &[&str]) {
+    let form = newest_form(world);
+    let named = |part: &&str| match part.is_empty() {
+        true => format!("freeform/{form}"),
+        false => format!("freeform/{form}/{part}"),
+    };
+    let refs: Vec<String> = parts.iter().map(named).collect();
+    let refs: Vec<&str> = refs.iter().map(String::as_str).collect();
+    select_refs(world, &refs);
+}

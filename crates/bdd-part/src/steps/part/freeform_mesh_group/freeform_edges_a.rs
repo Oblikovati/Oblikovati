@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Crease Edges, Insert Edge, and Merge Edges (#4305).
 
+use super::select_on_form;
 use crate::steps::expect;
 use crate::{
     steps::part::{
-        panel,
-        patterns_work_group::ops::select_refs,
-        preview_view,
+        panel, preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget, execute_part_command, tap_part_key,
@@ -28,7 +27,7 @@ fn ff_crease_edges_given_creates_default_freeform_box(world: &mut BddWorld) {
 #[given("the user has creased and accepted an edge on the freeform form")]
 fn ff_crease_edges_given_creased_and_accepted_edge(world: &mut BddWorld) {
     click_part_widget(world, "Crease Edges");
-    select_refs(world, &["freeform/0/edge/0"]);
+    select_on_form(world, &["edge/0"]);
     click_part_widget(world, "OK");
 }
 
@@ -46,7 +45,7 @@ fn ff_crease_edges_then_crease_dialog_requests_edges_and_ok_disabled(world: &mut
 #[when("the user selects a freeform edge")]
 #[when("the user selects the eligible edge")]
 fn ff_crease_edges_when_selects_freeform_edge(world: &mut BddWorld) {
-    select_refs(world, &["freeform/0/edge/0"]);
+    select_on_form(world, &["edge/0"]);
 }
 
 #[then("the dialog closes and the form remains in Freeform")]
@@ -67,7 +66,7 @@ fn ff_crease_edges_then_uncrease_dialog_requests_creased_edges(world: &mut BddWo
 
 #[when("double-clicks a freeform edge")]
 fn ff_crease_edges_when_double_clicks_freeform_edge(world: &mut BddWorld) {
-    select_refs(world, &["freeform/0/edge/0"]);
+    select_on_form(world, &["edge/0"]);
 }
 
 #[then("a loop is highlighted and OK is enabled")]
@@ -106,7 +105,7 @@ fn ff_insert_edge_given_insert_edge_open_without_selection(world: &mut BddWorld)
 
 #[when("the user selects a vertical freeform edge")]
 fn ff_insert_edge_when_user_selects_vertical_edge(world: &mut BddWorld) {
-    select_refs(world, &["freeform/0/edge/0"]);
+    select_on_form(world, &["edge/0"]);
 }
 
 #[then("OK becomes enabled and green preview lines appear")]
