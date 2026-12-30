@@ -8,7 +8,12 @@ use super::{
     geometry_probe::Point3,
     shared::{click_ui_widget, send_key, start_named_tool},
 };
-use crate::{a11y::A11yNode, steps::expect, wait::wait_for, world::BddWorld};
+use crate::{
+    a11y::A11yNode,
+    steps::{drawing::panel_fields::enter_text, expect},
+    wait::wait_for,
+    world::BddWorld,
+};
 use std::time::Duration;
 
 const SETTLE: Duration = Duration::from_secs(3);
@@ -22,15 +27,22 @@ pub(crate) fn open_tool(world: &mut BddWorld, tool: &str) {
     expect::panel_open(world, &[tool], true);
 }
 
-/// Replace the text of `field` with `value`.
+/// Replace the text of `field` with `value`, and leave the window open. The Enter key would accept
+/// the panel of a tool.
+///
+/// # Example
+/// `fill_field(world, "Radius", "5 mm");`
+pub(crate) fn fill_field(world: &mut BddWorld, field: &str, value: &str) {
+    // A double click selects one word, and the rest of a value such as "0.2 cm" would stay.
+    enter_text(world, field, value);
+}
+
+/// As `fill_field`, and press the Enter key, because some windows use a value only then.
 ///
 /// # Example
 /// `enter(world, "Start Frame", "10");`
 pub(crate) fn enter(world: &mut BddWorld, field: &str, value: &str) {
-    let clicked = world.double_click_widget(field);
-    clicked.unwrap_or_else(|e| panic!("field {field:?}: {e}"));
-    let typed = world.type_text(value);
-    typed.unwrap_or_else(|e| panic!("type {value:?} in {field:?}: {e}"));
+    fill_field(world, field, value);
     send_key(world, "Return");
 }
 
@@ -41,7 +53,7 @@ pub(crate) fn enter(world: &mut BddWorld, field: &str, value: &str) {
 pub(crate) fn fill_tool(world: &mut BddWorld, tool: &str, values: &[(&str, &str)]) {
     open_tool(world, tool);
     for (field, value) in values {
-        enter(world, field, value);
+        fill_field(world, field, value);
     }
     click_ui_widget(world, "OK");
 }

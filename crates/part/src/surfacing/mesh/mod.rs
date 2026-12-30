@@ -4,10 +4,13 @@
 
 mod decimate_large;
 pub mod fit_nurbs;
+mod hole_patch;
+mod hole_refine;
 pub mod io;
 pub mod ops_ext;
 pub mod repair;
 mod repair_helpers;
+mod thin_plate;
 
 #[cfg(test)]
 mod ops_ext_tests;

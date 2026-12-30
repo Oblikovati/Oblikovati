@@ -67,40 +67,61 @@ pub(crate) fn trace_boundary_loop(
     (loop_verts.len() >= 3).then_some(loop_verts)
 }
 
-/// The triangles that close a loop, on the plane that fits it best. A loop that crosses itself on
-/// that plane has no flat patch.
-pub(crate) fn triangulate_boundary_loop(
+/// The plane that fits a loop best, with its axes and its origin.
+pub(super) struct LoopFrame {
+    origin: [f64; 3],
+    axes: [[f64; 3]; 2],
+    pub(super) normal: [f64; 3],
+}
+
+impl LoopFrame {
+    /// Example: `let frame = LoopFrame::new(&vertices, &border)?;`
+    pub(super) fn new(verts: &[[f64; 3]], loop_verts: &[usize]) -> Result<Self, String> {
+        let normal = vec_normalize(loop_area_vector(verts, loop_verts)).ok_or_else(|| {
+            let count = loop_verts.len();
+            format!("hole with {count} border edges: expected a loop with an area")
+        })?;
+        let across = orthogonal_unit(normal);
+        Ok(Self {
+            origin: verts[loop_verts[0]],
+            axes: [across, vec_cross(normal, across)],
+            normal,
+        })
+    }
+
+    /// The place on the plane that is nearest to `at`.
+    pub(super) fn flat(&self, at: [f64; 3]) -> [f64; 2] {
+        let off = vec_sub(at, self.origin);
+        self.axes.map(|axis| vec_dot(off, axis))
+    }
+
+    /// The distance of `at` from the plane, on the side of the normal.
+    pub(super) fn height(&self, at: [f64; 3]) -> f64 {
+        vec_dot(vec_sub(at, self.origin), self.normal)
+    }
+
+    /// The place at a height over a place on the plane.
+    pub(super) fn lift(&self, [x, y]: [f64; 2], height: f64) -> [f64; 3] {
+        let parts = [(self.axes[0], x), (self.axes[1], y), (self.normal, height)];
+        let step = |at, (axis, length)| vec_add(at, vec_scale(axis, length));
+        parts.into_iter().fold(self.origin, step)
+    }
+}
+
+/// The triangles that close a loop, as positions in the loop. A loop that crosses itself on the
+/// plane has no flat patch.
+pub(super) fn triangulate_loop(
     verts: &[[f64; 3]],
     loop_verts: &[usize],
+    frame: &LoopFrame,
 ) -> Result<Vec<[usize; 3]>, String> {
-    let proj = project_loop_to_2d(verts, loop_verts)?;
-    let tris = PlanarRegion::new(proj, Vec::new())
-        .triangles()
-        .map_err(|e| e.to_string())?;
-    Ok(tris
-        .into_iter()
-        .map(|t| t.map(|at| loop_verts[at]))
-        .collect())
+    let outline = loop_verts.iter().map(|&at| frame.flat(verts[at]));
+    let region = PlanarRegion::new(outline.collect(), Vec::new());
+    region.triangles().map_err(|e| e.to_string())
 }
 
-fn project_loop_to_2d(verts: &[[f64; 3]], loop_verts: &[usize]) -> Result<Vec<[f64; 2]>, String> {
-    let (tx, ty) = loop_projection_frame(verts, loop_verts).ok_or_else(|| {
-        format!(
-            "hole with {} border edges: expected a loop with an area",
-            loop_verts.len()
-        )
-    })?;
-    let origin = verts[loop_verts[0]];
-    Ok(loop_verts
-        .iter()
-        .map(|&v| {
-            let off = vec_sub(verts[v], origin);
-            [vec_dot(off, tx), vec_dot(off, ty)]
-        })
-        .collect())
-}
-
-fn loop_projection_frame(verts: &[[f64; 3]], loop_verts: &[usize]) -> Option<([f64; 3], [f64; 3])> {
+/// The vector with the direction of the loop and two times its area (M. E. Newell).
+fn loop_area_vector(verts: &[[f64; 3]], loop_verts: &[usize]) -> [f64; 3] {
     let mut n = [0.0; 3];
     for i in 0..loop_verts.len() {
         let a = verts[loop_verts[i]];
@@ -109,10 +130,7 @@ fn loop_projection_frame(verts: &[[f64; 3]], loop_verts: &[usize]) -> Option<([f
         n[1] += (a[2] - b[2]) * (a[0] + b[0]);
         n[2] += (a[0] - b[0]) * (a[1] + b[1]);
     }
-    let unit_n = vec_normalize(n)?;
-    let tx = orthogonal_unit(unit_n);
-    let ty = vec_cross(unit_n, tx);
-    Some((tx, ty))
+    n
 }
 
 pub(crate) fn find_best_collapsible_edge(

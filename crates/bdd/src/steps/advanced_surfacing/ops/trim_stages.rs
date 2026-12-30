@@ -24,8 +24,8 @@ use serde_json::json;
 const PATCH: &str = "TrimPatch1";
 const CORNERS: [Place; 4] = [[0.3, 0.31], [9.7, 0.31], [9.7, 9.71], [0.3, 9.71]];
 /// Places inside and outside the circle with a radius of 2 cm in the middle of the patch.
-const IN_CIRCLE: [Place; 3] = [[5.0, 5.01], [5.0, 6.8], [3.3, 5.01]];
-const OUT_OF_CIRCLE: [Place; 3] = [[5.0, 7.3], [2.7, 5.01], [7.3, 5.01]];
+pub(crate) const IN_CIRCLE: [Place; 3] = [[5.0, 5.01], [5.0, 6.8], [3.3, 5.01]];
+pub(crate) const OUT_OF_CIRCLE: [Place; 3] = [[5.0, 7.3], [2.7, 5.01], [7.3, 5.01]];
 /// The first trim removes the part above X = 8 cm, and the second one the part below X = 2 cm.
 const FIRST_TRIM: &str = "TrimStage1";
 pub(crate) const SECOND_TRIM: &str = "TrimStage2";
@@ -167,7 +167,7 @@ fn then_no_trim_performed(world: &mut BddWorld) {
 }
 
 #[given("a patch trimmed with a hole")]
-fn given_patch_trimmed_with_hole(world: &mut BddWorld) {
+pub(crate) fn given_patch_trimmed_with_hole(world: &mut BddWorld) {
     given_patch_with_closed_cos(world);
     when_trim_discarding_inside(world);
     then_patch_shows_hole(world);

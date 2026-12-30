@@ -150,7 +150,7 @@ fn then_planar_surface_follows(world: &mut BddWorld) {
 #[given("an open shell of two faces with one stitched edge and six free edges")]
 fn given_stitched_shell(world: &mut BddWorld) {
     super::actions::create_adjacent_stitch_patches(world);
-    super::super::surfaces_ext::offsets_shells::stitch_adjacent_patches(world);
+    super::super::surfaces_ext::shells::stitch_adjacent_patches(world);
     assert_one_shared_edge(world);
 }
 
