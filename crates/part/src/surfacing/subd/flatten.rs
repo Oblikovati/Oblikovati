@@ -2,6 +2,7 @@
 //! Put vertices of a control cage on one plane (#4405).
 use crate::{
     PartDocument,
+    document::FreeformCageEdits,
     feature::{FeatureId, part::PartFeatureDefinition, surfacing_feature::freeform_to_subd_cage},
     surfacing::{
         curve_tools::{best_fit_plane, plane_with_locked_ends},
@@ -9,6 +10,9 @@ use crate::{
     },
     vec3,
 };
+
+/// Vertices of a cage with their moves in cm.
+pub(super) type VertexMoves = Vec<(usize, [f64; 3])>;
 
 impl PartDocument {
     /// The moves that put cage `vertices` of the freeform `feature` on one plane, in cm.
@@ -26,7 +30,7 @@ impl PartDocument {
         vertices: &[usize],
         normal: Option<[f64; 3]>,
         locks_ends: bool,
-    ) -> Result<Vec<(usize, [f64; 3])>, String> {
+    ) -> Result<VertexMoves, String> {
         let cage = self.edited_cage(feature)?.vertices;
         let place = |vertex: &usize| {
             let at = cage.get(*vertex).copied();
@@ -49,16 +53,21 @@ impl PartDocument {
             ));
         };
         let mut cage = freeform_to_subd_cage(&self.to_eval_snapshot(), body)?;
-        let edits = self.freeform_cage(feature);
-        for (index, offset) in edits.iter().flat_map(|edits| &edits.vertex_offsets) {
-            if let Some(vertex) = cage.vertices.get_mut(*index) {
-                *vertex = vec3::add(*vertex, *offset);
-            }
-        }
-        for (&[a, b], sharpness) in edits.iter().flat_map(|edits| &edits.edge_creases) {
-            cage.edge_creases.insert(canonical_edge(a, b), *sharpness);
+        if let Some(edits) = self.freeform_cage(feature) {
+            apply_edits(&mut cage, edits);
         }
         Ok(cage)
+    }
+}
+
+fn apply_edits(cage: &mut SubdCage, edits: &FreeformCageEdits) {
+    for (index, offset) in &edits.vertex_offsets {
+        if let Some(vertex) = cage.vertices.get_mut(*index) {
+            *vertex = vec3::add(*vertex, *offset);
+        }
+    }
+    for (&[a, b], sharpness) in &edits.edge_creases {
+        cage.edge_creases.insert(canonical_edge(a, b), *sharpness);
     }
 }
 

@@ -105,17 +105,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .parameters();
         let read = parameters.evaluate_expression(text);
         let read = read.map_err(|cause| format!("tolerance {text:?}: {cause}"))?;
+        let plain = |value| parameters.units().from_preferred(value, Dimension::Length);
         let length = match read.dimension {
             Dimension::Length => read.value,
-            Dimension::Unitless => {
-                let units = parameters.units();
-                units.from_preferred(read.value, Dimension::Length).value
-            }
-            other => {
-                return Err(format!(
-                    "tolerance {text:?} is {other:?}: expected a length"
-                ));
-            }
+            Dimension::Unitless => plain(read.value).value,
+            other => return Err(format!("tolerance {text:?} is {other:?}, not a length")),
         };
         match length > 0.0 {
             true => Ok(length * MM),

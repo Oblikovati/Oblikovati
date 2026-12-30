@@ -123,7 +123,7 @@ fn a_tolerance_must_be_a_length_and_curvature_is_refused_by_name() {
         (
             "tolerance",
             PanelValue::Text("3 deg".into()),
-            "expected a length",
+            "not a length",
         ),
         (
             "continuity",
