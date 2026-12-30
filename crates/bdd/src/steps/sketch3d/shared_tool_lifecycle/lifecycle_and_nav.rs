@@ -36,22 +36,6 @@ fn then_projection_changes_prompt_remains(world: &mut BddWorld) {
     );
 }
 
-#[given("Line is active with the initial triad and guide orientation visible")]
-fn given_line_active_initial_triad(world: &mut BddWorld) {
-    ensure_active_sketch3d(world, None);
-    world.click_widget("Line").expect("activate Line tool");
-}
-
-#[then("the guide orientation changes and one translucent plane marker changes to amber")]
-fn then_guide_orientation_amber(world: &mut BddWorld) {
-    let status = status_text(world);
-    assert!(
-        !status.eq_ignore_ascii_case("Ready"),
-        "expected active 3D sketch line tool after plane cycle, got {status:?}"
-    );
-    crate::steps::shell::capture_and_verify_vulkan_frame(world, "sketch3d-plane-cycle");
-}
-
 #[given("the user creates and edits 3D Sketch1 with a visible straight segment")]
 #[given("the user creates and edits 3D Sketch1 with an accepted straight segment")]
 fn given_3d_sketch1_with_straight_segment(world: &mut BddWorld) {

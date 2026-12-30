@@ -3,11 +3,11 @@
 
 use super::super::{
     pick::{self, Target},
-    shared_asserts::{active_sketch_entities, entity_points_cm},
+    shared_asserts::{active_sketch_entities, distance, entity_points_cm},
 };
 use super::common;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{assertions, widget_state};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -61,6 +61,22 @@ fn free_point_cm(world: &BddWorld) -> [f64; 2] {
         .expect("expected a standalone point in active sketch")
 }
 
+/// The first two points of the sketch that are not its origin, in centimeters.
+fn separate_points_cm(world: &BddWorld) -> [[f64; 2]; 2] {
+    let rows = active_sketch_entities(world);
+    let points = rows.iter().filter(|row| row.kind == "point");
+    let places = points.filter_map(|row| entity_points_cm(row).first().copied());
+    let places: Vec<_> = places.filter(|at| *at != [0.0; 2]).take(2).collect();
+    let found = <[[f64; 2]; 2]>::try_from(places);
+    found.unwrap_or_else(|places| panic!("sketch: expected two free points, got {places:?} (cm)"))
+}
+
+fn click_both_points(world: &mut BddWorld) {
+    for at in separate_points_cm(world) {
+        pick::click(world, Target::At(at));
+    }
+}
+
 #[given(
     regex = r"^`fixtures/cad/coincident/(overlap|overlap-related|points|oblique-separate|oblique-joined|circle-point)\.opd` is open with Sketch1 being edited$"
 )]
@@ -89,13 +105,15 @@ fn verify_oblique_joined(world: &mut BddWorld) {
 
 #[when("the user invoke Fix and select each point")]
 fn fix_both_points(world: &mut BddWorld) {
-    common::apply_constraint(world, "fix", 1);
+    pick::look_at_sketch(world);
     common::invoke_tool(world, "Sketch.Fix");
+    click_both_points(world);
 }
 
 #[then("lock glyphs appear beside both points")]
 fn lock_glyphs_appear(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, true);
+    widget_state::label_count(world, "Fix constraint", 2);
+    assertions::assert_sketch_constraint_kind(world, "fix", 2);
 }
 
 #[when("the user exit Fix and invoke Coincident")]
@@ -106,27 +124,33 @@ fn exit_fix_and_invoke_coincident(world: &mut BddWorld) {
 
 #[when("the user select the first point followed by the second")]
 fn select_both_fixed_points(world: &mut BddWorld) {
-    common::apply_constraint(world, "coincident", 2);
+    click_both_points(world);
 }
 
 #[then("both points remain separate")]
 fn both_points_remain_separate(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "point", 1);
+    let [first, second] = separate_points_cm(world);
+    assert!(
+        distance(first, second) > 1.0e-3,
+        "points: expected two places, got {first:?} and {second:?} (cm)"
+    );
 }
 
 #[when("the user click Cancel in the feedback window")]
 fn cancel_feedback_window(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
+    common::click_ui(world, "Cancel");
 }
 
 #[then("Coincident returns to its first-selection prompt")]
 fn coincident_returns_to_first_prompt(world: &mut BddWorld) {
-    assertions::assert_sketch_constraint_kind(world, "coincident", 1);
+    expect::text_absent(world, &["Create Constraint"]);
+    expect::status(world, &["Select sketch entities to constrain"]);
 }
 
 #[then("Ready returns and the separate points remain")]
 fn ready_returns_with_separate_points(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
+    both_points_remain_separate(world);
 }
 
 #[given("the user applies Fix to the circle")]
