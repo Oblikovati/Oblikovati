@@ -29,6 +29,7 @@ mod component_creation_tests;
 mod component_pattern_tests;
 mod component_properties_tests;
 mod created_mark_tests;
+mod curve_overlay_tests;
 mod deferred_drawing_tests;
 mod design_view_tests;
 mod dimension_placement_tests;

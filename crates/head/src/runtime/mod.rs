@@ -27,6 +27,7 @@ mod component_creation;
 mod component_pattern;
 mod component_placement;
 mod component_properties;
+mod curve_overlay;
 mod deferred_drawings;
 mod desktop_open;
 pub mod display_host;

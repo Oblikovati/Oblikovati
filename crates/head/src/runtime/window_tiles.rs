@@ -137,6 +137,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
+    /// A second window of the document that the user works in.
+    pub(super) fn window_shows_front_document(&self, window: u64) -> bool {
+        let mut tiles = self.frame.tiled_windows.tiles.iter();
+        let tile = tiles.find(|tile| tile.window == window);
+        tile.is_some_and(|tile| Some(tile.document) == self.active_document_number())
+    }
+
     pub(super) fn picture_state(&mut self, tile: &GuiWindowTile) -> Result<PictureState, String> {
         let view = self.workspace.window_view(tile.window);
         let (camera, mode, revision) = view.map_err(|cause| cause.to_string())?;
