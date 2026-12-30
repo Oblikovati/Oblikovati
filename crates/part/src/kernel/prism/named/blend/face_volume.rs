@@ -18,6 +18,7 @@ use martensite_tktopalgo::{
 /// about the middle of the face cancel, thus they never reach that error and the integration
 /// makes thousands of subdivisions (2 to 6 s for one conical wall). The moments about a point outside
 /// the body have one sign, and the sum of the faces does not depend on the point.
+/// Oblikovati/Martensite#722 is the kernel issue; this type is not necessary after its correction.
 pub(super) struct FaceVolumeReference {
     plane: Plane3,
     outside: Point3,
