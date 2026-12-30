@@ -33,6 +33,32 @@ impl PartFeatureSlice {
         self.make_from_panel(doc, eval, values, SizeLinks::Make)
     }
 
+    /// The reason why the values of this panel describe no feature, for example two curves that are
+    /// not a boundary. A feature that the kernel then cannot make is not refused here: the user
+    /// gets the report of that failure after OK.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService, PartFeatureKind, PartFeatureSlice};
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let mut eval = PartEvaluationService::new();
+    /// let slice = PartFeatureSlice::new(PartFeatureKind::Extrude);
+    /// let refusal = slice.panel_refusal(&mut doc, &mut eval, &Default::default());
+    /// assert!(refusal.is_some(), "no profile is selected");
+    /// ```
+    pub fn panel_refusal(
+        &self,
+        doc: &mut PartDocument,
+        eval: &mut PartEvaluationService,
+        values: &InitialPanelValues,
+    ) -> Option<DomainError> {
+        let spec = spec_for(self.kind());
+        let part = eval.evaluate(doc).ok()?;
+        let input = PanelInput::new(doc, &part, spec, values);
+        input.request(spec.panel_request).err()
+    }
+
     /// As [`Self::create_from_panel`]; `links` tells if the sizes become parameters.
     pub(super) fn make_from_panel(
         &self,

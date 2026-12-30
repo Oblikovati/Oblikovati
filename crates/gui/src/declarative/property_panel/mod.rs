@@ -12,6 +12,7 @@ mod pages;
 mod parameter_menu;
 mod preset_row;
 mod recent_values;
+mod refusal;
 mod renderer;
 mod table;
 mod triggers;
@@ -19,6 +20,7 @@ mod values;
 
 #[cfg(test)]
 pub(crate) use inputs::fitted_width;
+pub use parameter_menu::QuantityTool;
 pub use renderer::PropertyPanelRenderer;
 
 use crate::declarative::panel_presets::PresetAction;
@@ -49,6 +51,11 @@ pub enum PropertyPanelEvent {
     },
     /// Show the table with the parameters of the document.
     OpenParameters,
+    /// Give the quantity field `field_id` its value, or its tolerance, with a tool.
+    QuantityTool {
+        field_id: String,
+        tool: QuantityTool,
+    },
     Apply,
     Ok,
     /// Enter in a field of a panel that can be accepted. A sketch tool uses Enter for its sizes,

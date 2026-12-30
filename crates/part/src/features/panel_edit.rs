@@ -61,6 +61,72 @@ impl PartFeatureSlice {
         Ok(true)
     }
 
+    /// As [`Self::panel_refusal`], for the panel that changes the feature `id`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{DatumFeatureId, DocumentId};
+    /// use oblikovati_part::{PartDocument, PartEvaluationService, PartFeatureSlice};
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let mut eval = PartEvaluationService::new();
+    /// let id = DatumFeatureId(7);
+    /// let refusal = PartFeatureSlice::edit_refusal(&doc, &mut eval, id, &Default::default());
+    /// assert!(refusal.is_some(), "the part has no feature 7");
+    /// ```
+    pub fn edit_refusal(
+        doc: &PartDocument,
+        eval: &mut PartEvaluationService,
+        id: FeatureId,
+        values: &InitialPanelValues,
+    ) -> Option<DomainError> {
+        let input = values_before(doc, id, values);
+        match input {
+            Ok((slice, mut before, edited)) => slice.panel_refusal(&mut before, eval, &edited),
+            Err(cause) => Some(cause),
+        }
+    }
+
+    /// The parameter that the field `field` of the feature `id` reads; `None` for a plain value.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{DatumFeatureId, DocumentId};
+    /// use oblikovati_part::{PartDocument, PartFeatureSlice};
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let parameter = PartFeatureSlice::field_parameter(&doc, DatumFeatureId(7), "distance");
+    /// assert_eq!(parameter, None, "the part has no feature 7");
+    /// ```
+    pub fn field_parameter(doc: &PartDocument, id: FeatureId, field: &str) -> Option<u64> {
+        let (_, linked) = linked_values(doc, id).ok()?;
+        match linked.get(field)? {
+            PanelValue::Expression(name) => doc.parameters().find(name),
+            _ => None,
+        }
+    }
+
+    /// Give each plain size of the feature `id` a parameter of its own, as a new feature has. A
+    /// file from an older version has only the numbers, and a number has no tolerance.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{DatumFeatureId, DocumentId};
+    /// use oblikovati_part::{PartDocument, PartEvaluationService, PartFeatureSlice};
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let mut eval = PartEvaluationService::new();
+    /// let given = PartFeatureSlice::give_parameters(&mut doc, &mut eval, DatumFeatureId(7));
+    /// assert!(given.is_err(), "the part has no feature 7");
+    /// ```
+    pub fn give_parameters(
+        doc: &mut PartDocument,
+        eval: &mut PartEvaluationService,
+        id: FeatureId,
+    ) -> Result<(), DomainError> {
+        let (slice, linked) = linked_values(doc, id)?;
+        let mut shown = OwnSizes::of(doc, id).shown(&linked);
+        shown.remove(body_name::FIELD);
+        slice.apply_panel_replacement(doc, eval, id, &linked, shown)
+    }
+
     fn apply_panel_replacement(
         &self,
         doc: &mut PartDocument,
@@ -176,6 +242,21 @@ pub(crate) fn part_before(doc: &PartDocument, id: FeatureId) -> Result<PartDocum
     let mut before = doc.clone();
     before.set_end_of_part(position)?;
     Ok(before)
+}
+
+/// The slice of a feature, a copy of the part that stops before it, and the edited values there.
+fn values_before(
+    doc: &PartDocument,
+    id: FeatureId,
+    values: &InitialPanelValues,
+) -> Result<(PartFeatureSlice, PartDocument, InitialPanelValues), DomainError> {
+    let (slice, linked) = linked_values(doc, id)?;
+    let sizes = OwnSizes::of(doc, id);
+    let mut edited = with_shown(&sizes.shown(&linked), values);
+    edited.remove(body_name::FIELD);
+    let mut before = part_before(doc, id)?;
+    sizes.take_values(&mut before, slice.kind(), &linked, &mut edited)?;
+    Ok((slice, before, edited))
 }
 
 /// The slice of a feature, and the values that its panel shows before the user changes them.

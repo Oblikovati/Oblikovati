@@ -3,9 +3,11 @@
 
 use super::part_panel_picks_tests::{frame, runtime_over_box};
 use crate::runtime::DesktopRuntime;
+use oblikovati_api::wire::METHOD_SKETCH_EDIT;
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent};
 use oblikovati_workspace::MemoryDocumentFiles;
+use serde_json::json;
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
@@ -19,7 +21,7 @@ fn change(rt: &mut Runtime, field: &str, value: PanelValue) {
 }
 
 /// A preview waits as long as the one before it was slow.
-fn settle(rt: &mut Runtime) {
+pub(super) fn settle(rt: &mut Runtime) {
     let done = std::time::Instant::now() + std::time::Duration::from_secs(20);
     frame(rt);
     while rt.frame.feature_preview.is_waiting() {
@@ -133,6 +135,76 @@ fn picking_origin_plane_for_revolve_profile_in_empty_part_starts_sketch() {
         rt.active_part_panel(),
         Some(oblikovati_gui::PartPanelKind::Revolve)
     );
+}
+
+/// Finish Sketch closed the Extrude panel that waited for the profile (extrusion-02, #4432).
+#[test]
+fn a_panel_that_waits_for_the_open_sketch_continues_after_finish_sketch() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = super::part_panel_picks_tests::runtime_over_rectangle();
+    let edit = json!({"sketchIndex": 0});
+    super::call_wire(&mut rt, METHOD_SKETCH_EDIT, edit);
+    settle(&mut rt);
+    let extrude = oblikovati_gui::PartPanelKind::Extrude;
+    rt.open_part_panel(extrude, oblikovati_command_core::ToolLaunchMode::Create);
+    assert!(rt.active_sketch().is_some(), "the sketch is still open");
+    rt.handle_shell_action(&oblikovati_gui::GuiShellAction::FinishSketch);
+    assert_eq!(rt.active_part_panel(), Some(extrude));
+    let tool = rt.workspace().repl().active_tool().expect("the panel");
+    let profiles = tool.commit_values().remove("profiles");
+    let profile = only_item(&profiles.expect("a profile"));
+    assert!(profile.starts_with("sketch:"), "{profile}");
+}
+
+/// OK stayed enabled for values that make no feature, and only the status bar had the reason (#4432).
+#[test]
+fn a_panel_with_refused_values_stops_ok_and_tells_the_reason() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = runtime_over_box();
+    rt.start_command("Surface.BoundaryPatch").unwrap();
+    change(&mut rt, "automaticEdgeChain", PanelValue::Toggle(false));
+    let selected = |curves: &[String]| PanelValue::Selection(curves.to_vec());
+    let lines = box_curves(&rt);
+    change(&mut rt, "edges", selected(&lines[..1]));
+    let refusal = refusal_of(&rt).expect("one side of the rectangle is no boundary");
+    assert!(refusal.contains("closed loop"), "{refusal}");
+    change(&mut rt, "edges", selected(&lines));
+    assert_eq!(refusal_of(&rt), None);
+}
+
+/// The Preview box does not change which values make a feature.
+#[test]
+fn a_panel_without_a_preview_also_stops_ok() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = runtime_over_box();
+    rt.start_command("Surface.BoundaryPatch").unwrap();
+    change(&mut rt, "automaticEdgeChain", PanelValue::Toggle(false));
+    settle(&mut rt);
+    super::ribbon_area_tests::click_on(&mut rt, "Preview");
+    settle(&mut rt);
+    assert!(!rt.shell.property_panel().shows_preview());
+    let line = box_curves(&rt).remove(0);
+    change(&mut rt, "edges", PanelValue::Selection(vec![line]));
+    assert!(refusal_of(&rt).is_some());
+}
+
+fn refusal_of(rt: &Runtime) -> Option<String> {
+    let spec = rt.shell.property_panel().active_spec().expect("a panel");
+    let refused = spec
+        .diagnostics
+        .iter()
+        .find(|told| told.code == "panel.refused");
+    assert_eq!(refused.is_some(), !spec.is_valid(), "{:?}", spec.validate());
+    refused.map(|told| told.message.clone())
+}
+
+/// The lines of the sketch below the box.
+fn box_curves(rt: &Runtime) -> Vec<String> {
+    let part = rt.workspace().active_document().unwrap().as_part().unwrap();
+    let sketch = &part.document().sketches().sketches()[0];
+    let item = |line: u64| format!("sketch:{}/entity/{line}", sketch.id().0);
+    let lines = sketch.geometry().lines().iter();
+    lines.map(|line| item(line.id.0)).collect()
 }
 
 fn only_item(value: &PanelValue) -> String {

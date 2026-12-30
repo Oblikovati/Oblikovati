@@ -34,6 +34,7 @@ mod created_mark_tests;
 mod curve_overlay_tests;
 mod deferred_drawing_tests;
 mod design_view_tests;
+mod dimension_pick_tests;
 mod dimension_placement_tests;
 mod dimension_properties_tests;
 mod dimension_visibility_tests;

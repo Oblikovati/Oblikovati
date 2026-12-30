@@ -62,6 +62,19 @@ fn apply_part_commit(
     Ok(())
 }
 
+pub(crate) fn give_parameters(
+    state: &mut WorkspaceState,
+    document: DocumentId,
+    feature: FeatureId,
+) -> Result<(), WorkspaceError> {
+    let mut eval = PartEvaluationService::new();
+    let id = DatumFeatureId(feature.raw());
+    state.edit_part(document, "Make Size Parameters", |doc| {
+        PartFeatureSlice::give_parameters(doc, &mut eval, id)
+    })?;
+    state.evaluate_part(document).map(drop)
+}
+
 /// The kind of feature that a command makes; an editor and a sketch tool make none.
 pub(crate) fn feature_kind(command: &str) -> Option<PartFeatureKind> {
     let mut kinds = PartFeatureKind::ALL.iter().copied();
@@ -87,6 +100,27 @@ pub(crate) fn change_part(
     })?;
     let slice = PartFeatureSlice::new(kind);
     slice.create_from_panel(doc, eval, values).map(drop)
+}
+
+/// The reason why the values of a panel describe no feature in `doc`, which is a copy.
+pub(crate) fn refused_values(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    (command, mode): (&str, ToolLaunchMode),
+    values: &BTreeMap<String, PanelValue>,
+    source: Option<LoadedSource>,
+) -> Option<String> {
+    register(doc, source);
+    let refusal = match mode {
+        ToolLaunchMode::Edit { target_id } => {
+            PartFeatureSlice::edit_refusal(doc, eval, DatumFeatureId(target_id.raw()), values)
+        }
+        ToolLaunchMode::Create => {
+            let slice = PartFeatureSlice::new(feature_kind(command)?);
+            slice.panel_refusal(doc, eval, values)
+        }
+    };
+    refusal.map(|cause| cause.to_string())
 }
 
 /// The source of a derived part is in the same undo step as its feature.

@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified Surface Boundary Patch B-rep face/shell construction (#3918).
-#[path = "boundary_patch_chain.rs"]
-mod chain;
-
-pub use chain::chain_sketch_boundary_loop;
-#[cfg(test)]
-pub use chain::is_interior_diagonal_curve;
 
 use crate::feature::{
     FeatureId,

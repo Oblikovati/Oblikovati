@@ -5,7 +5,7 @@
 //! picture shows exactly the result that OK gives, and a cancelled panel leaves nothing behind.
 
 use crate::{
-    part_panel_commit::{change_part, feature_kind},
+    part_panel_commit::{change_part, feature_kind, give_parameters, refused_values},
     types::WorkspaceError,
     workspace::Workspace,
     workspace_desktop::{WorkspaceDisplaySnapshot, collect_part_face_meshes},
@@ -15,7 +15,7 @@ use oblikovati_command_core::{InteractiveTool, PanelValue, ToolLaunchMode};
 use oblikovati_foundation::{
     DatumFeatureId, DocumentId, DocumentKind, FeatureId, ReferenceEnvelope,
 };
-use oblikovati_part::{EvaluatedPart, PartDocument, PartFeatureKind};
+use oblikovati_part::{EvaluatedPart, PartDocument, PartFeatureKind, PartFeatureSlice};
 use oblikovati_storage::DocumentFiles;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -60,6 +60,68 @@ impl<F: DocumentFiles> Workspace<F> {
         }
         snapshot.faces = faces;
         Ok(Some(snapshot))
+    }
+
+    /// The reason why OK in the open panel cannot make its feature from these values. An empty
+    /// selection field has its own hint in the panel, thus it gives no reason here.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.panel_refusal().is_none(), "no panel is open");
+    /// ```
+    pub fn panel_refusal(&mut self) -> Option<String> {
+        let request = self.preview_request()?;
+        let source = self.panel_source(request.document, &request.command, &request.values);
+        let source = match source {
+            Ok(source) => source,
+            Err(cause) => return Some(cause.to_string()),
+        };
+        let part = self.state.require_part(request.document).ok()?;
+        let mut copy = part.document().clone();
+        let eval = self.state.dependencies.part_service_mut(request.document);
+        let way = (&request.command as &str, request.mode);
+        refused_values(&mut copy, eval, way, &request.values, source)
+    }
+
+    /// The document and the parameter of a size in the panel of an existing feature. A new feature
+    /// gets its parameters with OK, thus it has none here.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.panel_field_parameter("distance").is_none(), "no panel is open");
+    /// ```
+    pub fn panel_field_parameter(&self, field: &str) -> Option<(u64, u64)> {
+        let active = self.active_document()?;
+        let part = active.as_part()?.document();
+        let ToolLaunchMode::Edit { target_id } = self.state.repl.active_tool()?.launch_mode()
+        else {
+            return None;
+        };
+        let feature = DatumFeatureId(target_id.raw());
+        let parameter = PartFeatureSlice::field_parameter(part, feature, field)?;
+        Some((active.id().raw(), parameter))
+    }
+
+    /// Give the sizes of the feature in the open edit panel parameters of their own, in one undo
+    /// step. A panel of a new feature changes nothing.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// workspace.give_panel_parameters().expect("no panel is open");
+    /// ```
+    pub fn give_panel_parameters(&mut self) -> Result<(), WorkspaceError> {
+        let mode = self.state.repl.active_tool().map(|tool| tool.launch_mode());
+        let active = self.active_document_id();
+        let (Some(ToolLaunchMode::Edit { target_id }), Some(document)) = (mode, active) else {
+            return Ok(());
+        };
+        give_parameters(&mut self.state, document, target_id)
     }
 
     /// The kind of feature that OK in the open panel makes or changes in the active part.

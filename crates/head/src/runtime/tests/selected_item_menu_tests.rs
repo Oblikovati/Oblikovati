@@ -6,9 +6,11 @@ use super::part_panel_picks_tests::{
     change, click_at, frame, pixel_at, runtime_over_box, selection,
 };
 use crate::runtime::DesktopRuntime;
+use oblikovati_api::wire::METHOD_SKETCH_ADD_ENTITY;
 use oblikovati_command_core::{PanelValue, SelectorKind};
 use oblikovati_gui::{GuiSelectionKind, GuiShellAction, GuiViewportMenu};
 use oblikovati_workspace::MemoryDocumentFiles;
+use serde_json::json;
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
@@ -122,4 +124,25 @@ fn one_click_gives_boundary_patch_the_closed_boundary() {
     assert_eq!(selection(&rt, &field.id).len(), 1);
     change(&mut rt, "automaticEdgeChain", PanelValue::Toggle(true));
     assert_eq!(selection(&rt, &field.id).len(), 4);
+}
+
+/// The diagonal of the boundary is not a part of it (boundary-patch-05).
+#[test]
+fn a_click_on_a_diagonal_adds_nothing_to_the_boundary() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = super::part_panel_picks_tests::runtime_over_rectangle();
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[0, 0], [2, 1]]});
+    super::call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
+    rt.start_command("Surface.Patch").unwrap();
+    frame(&mut rt);
+    let field = rt.field_of_kind(SelectorKind::AnyEntity).expect("a field");
+    change(&mut rt, "automaticEdgeChain", PanelValue::Toggle(false));
+    click_at(&mut rt, [1.5, 0.0]);
+    let side = selection(&rt, &field.id);
+    assert_eq!(side.len(), 1, "{}", rt.status_message());
+    super::feature_preview_tests::settle(&mut rt);
+    click_at(&mut rt, [1.0, 0.5]);
+    assert_eq!(selection(&rt, &field.id), side);
+    let status = rt.status_message();
+    assert!(status.contains("inside the boundary"), "{status}");
 }

@@ -2,6 +2,7 @@
 //! Change a feature from its panel (#4308).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
+    linked_args::SizeLinks,
     panel_edit::{same_definition, shown_values},
     test_args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
 };
@@ -46,6 +47,61 @@ fn an_edit_changes_only_the_edited_input_of_an_earlier_feature() {
     );
     part.assert_volume(4.0);
     part.face([1.5, 0.5, -1.5], [0.0, 0.0, -1.0]);
+}
+
+#[test]
+fn a_size_of_a_feature_reads_its_own_parameter() {
+    let mut part = fixture();
+    part.panel(Kind::Extrude, &[("distance", typed("8 mm"))]);
+    let id = newest(&part);
+    let read = |field| PartFeatureSlice::field_parameter(&part.doc, id, field);
+    let size = read("distance").expect("the parameter of the distance");
+    assert_eq!(part.doc.parameters().get(size).unwrap().source, "8 mm");
+    assert_eq!(read("direction"), None);
+}
+
+/// The size of a feature in an old file is a number without a parameter.
+#[test]
+fn a_plain_size_gets_a_parameter_and_the_feature_stays() {
+    let mut part = fixture();
+    let values = [("distance".to_owned(), typed("8 mm"))].into();
+    let slice = PartFeatureSlice::new(Kind::Extrude);
+    let (doc, eval) = (&mut part.doc, &mut part.eval);
+    slice
+        .make_from_panel(doc, eval, &values, SizeLinks::Keep)
+        .unwrap();
+    let id = newest(&part);
+    let read = |part: &Fixture| PartFeatureSlice::field_parameter(&part.doc, id, "distance");
+    assert_eq!(read(&part), None);
+    PartFeatureSlice::give_parameters(&mut part.doc, &mut part.eval, id).unwrap();
+    let size = read(&part).expect("the parameter of the distance");
+    assert_eq!(part.doc.parameters().get(size).unwrap().source, "8 mm");
+    part.assert_volume(0.8);
+}
+
+/// The panel shows the reason before OK, and the part stays as it was (#4432).
+#[test]
+fn a_panel_tells_which_values_describe_no_feature() {
+    let (mut part, id) = box_part();
+    let before = part.last().clone();
+    let mut refusal = |field: &str, value| {
+        let values = [(field.to_owned(), value)].into();
+        let refused = PartFeatureSlice::edit_refusal(&part.doc, &mut part.eval, id, &values);
+        refused.map(|cause| cause.to_string())
+    };
+    assert_eq!(refusal("distance", typed("30 mm")), None);
+    let cause = refusal("profiles", selected(["sketch:99/profile/0"]));
+    let cause = cause.expect("the part has no sketch 99");
+    assert!(cause.contains("sketch:99"), "{cause}");
+    assert_eq!(part.last(), &before);
+    let slice = PartFeatureSlice::new(Kind::Extrude);
+    let empty = Default::default();
+    let refusal = slice.panel_refusal(&mut part.doc, &mut part.eval, &empty);
+    assert_eq!(
+        refusal, None,
+        "the only profile and the default sizes make a feature"
+    );
+    assert_eq!(part.doc.features().features().len(), 1);
 }
 
 #[test]

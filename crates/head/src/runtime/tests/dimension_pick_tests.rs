@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Measure, Select Feature Dimension, and Tolerance in the menu of a size (#4432).
+
+use super::{
+    call_wire,
+    part_panel_picks_tests::{frame, runtime_over_box},
+    sketch_tool_input_tests::entities,
+};
+use crate::runtime::DesktopRuntime;
+use oblikovati_api::wire::METHOD_SKETCH_ADD_DIMENSION;
+use oblikovati_command_core::PanelValue;
+use oblikovati_gui::{PropertyPanelEvent, declarative::QuantityTool};
+use oblikovati_workspace::MemoryDocumentFiles;
+use serde_json::json;
+
+type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+
+/// A box whose sketch has the width 20 mm as a dimension beside the box.
+fn box_with_a_width() -> Runtime {
+    let mut rt = runtime_over_box();
+    let line = &entities(&mut rt, "line")[0]["id"];
+    let width = json!({"sketchIndex": 0, "kind": "distance", "entities": [line],
+        "expression": "20 mm", "textPoint": [1.0, -0.4]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_DIMENSION, width);
+    rt.sync_display_from_workspace().unwrap();
+    frame(&mut rt);
+    rt
+}
+
+fn start(rt: &mut Runtime, tool: QuantityTool) {
+    let field_id = "distance".into();
+    rt.handle_property_panel_event(&PropertyPanelEvent::QuantityTool { field_id, tool });
+    frame(rt);
+}
+
+fn click_the_width(rt: &mut Runtime) -> String {
+    let texts = rt.dimension_texts();
+    let width = texts.iter().find(|it| it.text == "20");
+    let width = width.expect("the width is in the view");
+    let parameter = width.parameter.clone();
+    super::ribbon_area_tests::click_on(rt, "20");
+    parameter
+}
+
+fn distance(rt: &Runtime) -> PanelValue {
+    let tool = rt.workspace().repl().active_tool().expect("the panel");
+    let mut values = tool.commit_values();
+    let shown = values.remove("distance");
+    shown.unwrap_or_else(|| panic!("no distance: {}", rt.status_message()))
+}
+
+#[test]
+fn measure_puts_the_parameter_of_a_dimension_into_the_field() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = box_with_a_width();
+    let sketch = rt.frame.projection.browser().unwrap().sketches[0].clone();
+    if !sketch.visible {
+        let document = rt.active_document_number().unwrap();
+        let show = oblikovati_gui::GuiShellAction::SetSketchVisibility {
+            document,
+            sketch: sketch.id,
+            visible: true,
+        };
+        rt.run_action(&show).unwrap();
+        frame(&mut rt);
+    }
+    rt.start_command("Create.Extrude").unwrap();
+    frame(&mut rt);
+    start(&mut rt, QuantityTool::Measure);
+    assert!(rt.status_message().contains("Select a dimension"));
+    let parameter = click_the_width(&mut rt);
+    assert_eq!(distance(&rt), PanelValue::Expression(parameter.clone()));
+    click_the_width(&mut rt);
+    let twice = format!("{parameter}{parameter}");
+    assert_eq!(distance(&rt), PanelValue::Expression(twice));
+}
+
+#[test]
+fn a_face_shows_the_dimensions_of_its_feature_for_the_field() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = box_with_a_width();
+    rt.start_command("Create.Extrude").unwrap();
+    frame(&mut rt);
+    start(&mut rt, QuantityTool::FeatureDimension);
+    let status = rt.status_message().to_owned();
+    assert!(
+        status.contains("feature") && status.contains("dimension"),
+        "{status}"
+    );
+    super::part_panel_picks_tests::click_at(&mut rt, [1.0, 0.5]);
+    let parameter = click_the_width(&mut rt);
+    assert_eq!(distance(&rt), PanelValue::Expression(parameter));
+}
+
+#[test]
+fn only_a_size_with_a_parameter_has_a_tolerance() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    rt.start_command("Create.Extrude").unwrap();
+    start(&mut rt, QuantityTool::Tolerance);
+    let status = rt.status_message();
+    assert!(status.contains("no parameter yet"), "{status}");
+    let feature = rt.frame.projection.browser_features()[0].id;
+    let feature = oblikovati_foundation::FeatureId::new(feature.0).unwrap();
+    rt.open_feature_edit(feature).unwrap();
+    start(&mut rt, QuantityTool::Tolerance);
+    assert_eq!(rt.status_message(), "Tolerance");
+    assert!(super::ribbon_area_tests::bounds(&rt, "Hole").is_some());
+}

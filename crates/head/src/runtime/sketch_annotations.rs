@@ -4,6 +4,7 @@
 
 use super::{
     DesktopRuntime,
+    dimension_pick::DimensionText,
     shell_actions::{created_marks::CreatedMarks, spatial_marks::SpatialMarks},
 };
 use oblikovati_command_core::{SketchAnnotation, SketchDimensionLabel};
@@ -84,6 +85,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             lines.extend(label.segments().map(|line| (edit.constraint, line)));
         }
         lines
+    }
+
+    /// The dimensions in the view that have a parameter.
+    pub(super) fn dimension_texts(&self) -> Vec<DimensionText> {
+        let marks = self.mark_projection();
+        let rows = self.frame.annotations.iter();
+        let texts = rows.filter_map(|row| {
+            let SketchAnnotation::Dimension(label) = row else {
+                return None;
+            };
+            let shown = marks.label(row).filter(|_| !label.parameter.is_empty())?;
+            Some(DimensionText {
+                pixel: shown.pixel,
+                text: shown.text,
+                parameter: label.parameter.clone(),
+            })
+        });
+        texts.collect()
     }
 
     /// The relation marks of the open sketch that the window shows now.

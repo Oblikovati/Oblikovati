@@ -84,6 +84,10 @@ impl GuiParameterEditor {
         }
         self.panel.replace_snapshot(snapshot)
     }
+    pub(crate) fn edit_tolerance(&mut self, document: u64, parameter: u64) -> Result<(), String> {
+        let tolerance = crate::GuiParameterRowOperation::EditTolerance;
+        self.panel.open_row_editor(document, parameter, tolerance)
+    }
     pub(crate) fn report_issue(&mut self, issue: String) -> Result<bool, String> {
         self.panel.report_metadata_issue(issue)
     }

@@ -102,8 +102,11 @@ fn user_opens_draft_tab(world: &mut BddWorld) {
 
 #[then("Hold Thickness offers At Top and At Root and a Draft Angle field is shown")]
 fn draft_controls_shown(world: &mut BddWorld) {
-    expect::text_shown(world, &["At Top"]);
-    expect::text_shown(world, &["At Root", "Draft Angle"]);
+    // The options are below the name of the field, thus they can be below the end of the panel.
+    for control in ["At Top", "At Root", "Draft Angle"] {
+        panel::reveal(world, control);
+        expect::text_shown(world, &[control]);
+    }
 }
 
 #[when("the user selects At Root")]

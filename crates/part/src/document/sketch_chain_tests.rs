@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
+//! The text of a sketch curve in a panel (#4432).
+
 use super::*;
 
 #[test]
 fn only_a_curve_of_a_sketch_has_a_sketch_and_a_number() {
-    let curve = sketch_curve("sketch:2/entity/5").expect("a curve");
-    assert_eq!(curve_item(curve.0, curve.1), "sketch:2/entity/5");
+    let curve = (DocumentSketchId(2), SketchEntityId(5));
+    assert_eq!(sketch_curve("sketch:2/entity/5"), Some(curve));
     for other in [
         "sketch:2",
         "sketch:2/profile/0",
