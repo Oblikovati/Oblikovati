@@ -112,4 +112,6 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "declarative/operation_dialogs/style_editor.rs",
         "modal:NEW_STYLE",
     ),
+    // A panel stays behind the warning about a value that is not possible.
+    ("declarative/property_panel/left_field.rs", "modal:title"),
 ];

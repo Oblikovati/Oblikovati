@@ -39,6 +39,7 @@ mod shell_tests;
 mod sketch3d_panels_tests;
 mod sketch_item_toolbar_tests;
 mod sketch_options_tests;
+mod snap_spacing_tests;
 mod style_editor_tests;
 mod table_editor_tests;
 mod window_place_tests;

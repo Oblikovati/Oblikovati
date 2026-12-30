@@ -4,6 +4,7 @@
 //! The panel has only the options that change the behaviour of this application. The API keeps the
 //! other options for the add-ins that read them.
 
+use super::snap_spacing::{LengthFormat, read_snap_spacing, snap_spacing_controls};
 use oblikovati_api::types::{
     OVER_CONSTRAINED_APPLY_DRIVEN, OVER_CONSTRAINED_APPLY_DRIVING, OVER_CONSTRAINED_PROMPT,
     OverConstrainedDimensionBehavior, SketchSettings,
@@ -15,10 +16,10 @@ use oblikovati_command_core::{
 pub(super) type Switch<Settings> = (&'static str, &'static str, fn(&mut Settings) -> &mut bool);
 
 /// The identity and the label of a number field, and the setting that it edits.
-type Field<Number> = (
+type CountField = (
     &'static str,
     &'static str,
-    fn(&mut SketchSettings) -> &mut Number,
+    fn(&mut SketchSettings) -> &mut i64,
 );
 
 const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 8] = [
@@ -73,18 +74,7 @@ const DOCUMENT_SWITCHES: [Switch<SketchSettings>; 4] = [
     ),
 ];
 
-/// The grid steps of the document, in centimeters. The document always has them, thus the panel
-/// does not show the grid steps of the application.
-const STEPS: [Field<f64>; 2] = [
-    ("x_snap_spacing", "X Snap Spacing (cm)", |settings| {
-        &mut settings.x_snap_spacing
-    }),
-    ("y_snap_spacing", "Y Snap Spacing (cm)", |settings| {
-        &mut settings.y_snap_spacing
-    }),
-];
-
-const COUNTS: [Field<i64>; 2] = [
+const COUNTS: [CountField; 2] = [
     ("snaps_per_minor", "Snaps per Minor Line", |settings| {
         &mut settings.snaps_per_minor_grid
     }),
@@ -119,18 +109,22 @@ pub fn sketch_options_sections(
     let controls = switches(&APPLICATION_SWITCHES, options);
     let application = section("sketch_application", "Sketch", controls);
     let document = document.map(|settings| {
-        let controls = document_sketch_controls(settings);
+        let controls = document_sketch_controls(settings, &LengthFormat::default());
         section("sketch_document", "Active Document", controls)
     });
     std::iter::once(application).chain(document).collect()
 }
 
 /// The sketch settings that the document keeps in its file.
-pub(super) fn document_sketch_controls(settings: &SketchSettings) -> Vec<PanelControlSpec> {
+/// It always has the grid steps, thus the panel does not show the steps of the application.
+pub(super) fn document_sketch_controls(
+    settings: &SketchSettings,
+    lengths: &LengthFormat,
+) -> Vec<PanelControlSpec> {
     let mut controls = vec![over_constrained_choice(settings.over_constrained_behavior)];
     controls.extend(switches(&DOCUMENT_SWITCHES, settings));
-    controls.extend(numbers(&STEPS, settings));
-    controls.extend(numbers(&COUNTS, settings));
+    controls.extend(snap_spacing_controls(settings, lengths));
+    controls.extend(counts(settings));
     controls
 }
 
@@ -138,12 +132,16 @@ pub(super) fn document_sketch_controls(settings: &SketchSettings) -> Vec<PanelCo
 pub(super) fn read_document_sketch_control(
     control: &PanelControlSpec,
     settings: &mut SketchSettings,
+    lengths: &LengthFormat,
 ) -> Result<(), String> {
     match control {
         PanelControlSpec::Toggle { id, checked, .. } => {
             set_switch(&DOCUMENT_SWITCHES, settings, id, *checked);
         }
-        PanelControlSpec::TextInput { id, value, .. } => read_grid(settings, id, value)?,
+        PanelControlSpec::TextInput { id, value, .. } => read_count(settings, id, value)?,
+        PanelControlSpec::QuantityInput { id, expression, .. } => {
+            read_snap_spacing(settings, (id, expression), lengths)?;
+        }
         PanelControlSpec::EnumChoice { id, selected, .. } if id == OVER_CONSTRAINED => {
             settings.over_constrained_behavior = over_constrained_behavior(selected)?;
         }
@@ -172,7 +170,7 @@ pub fn read_sketch_options(
             set_switch(&APPLICATION_SWITCHES, &mut options, id, *checked);
         }
         if let Some(settings) = document.as_mut() {
-            read_document_sketch_control(control, settings)?;
+            read_document_sketch_control(control, settings, &LengthFormat::default())?;
         }
     }
     options.validate()?;
@@ -207,12 +205,9 @@ pub(super) fn set_switch<Settings>(
     }
 }
 
-fn numbers<Number: ToString>(
-    table: &[Field<Number>],
-    settings: &SketchSettings,
-) -> Vec<PanelControlSpec> {
+fn counts(settings: &SketchSettings) -> Vec<PanelControlSpec> {
     let mut settings = settings.clone();
-    let rows = table.iter();
+    let rows = COUNTS.iter();
     rows.map(|(id, label, value)| PanelControlSpec::TextInput {
         id: (*id).into(),
         label: (*label).into(),
@@ -222,13 +217,7 @@ fn numbers<Number: ToString>(
     .collect()
 }
 
-fn read_grid(settings: &mut SketchSettings, id: &str, text: &str) -> Result<(), String> {
-    if let Some((_, label, value)) = STEPS.iter().find(|(row, ..)| *row == id) {
-        let number = text.trim().replace(',', ".").parse().ok();
-        let step = number.filter(|step: &f64| step.is_finite() && *step > 0.0);
-        *value(settings) =
-            step.ok_or_else(|| format!("{label} {text:?}: expected a positive number"))?;
-    }
+fn read_count(settings: &mut SketchSettings, id: &str, text: &str) -> Result<(), String> {
     if let Some((_, label, value)) = COUNTS.iter().find(|(row, ..)| *row == id) {
         let count = text.trim().parse().ok().filter(|count: &i64| *count >= 1);
         *value(settings) =

@@ -53,7 +53,7 @@ fn close_options_and_open_document_settings_sketch(world: &mut BddWorld) {
 
 #[then("Snap Spacing X and Y each display 1.000 mm")]
 fn snap_spacing_displays_1mm(world: &mut BddWorld) {
-    expect::text_shown(world, &["1.000 mm"]);
+    snap_tool::steps_are(world, [1.0, 1.0]);
 }
 
 #[then("Grid Display shows 2 snaps per minor and 10 minor lines per major")]
@@ -150,7 +150,7 @@ fn modal_invalid_x_spacing(world: &mut BddWorld) {
 
 #[then("X displays 0.000 mm and Y is selected")]
 fn x_zero_and_y_selected(world: &mut BddWorld) {
-    panel_checks::number_is(world, snap_tool::STEPS[0], 0.0);
+    snap_tool::step_is(world, 0, 0.0);
     widget_state::has_focus(world, snap_tool::STEPS[1]);
 }
 
