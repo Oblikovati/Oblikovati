@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A freeform cage whose smooth surface goes through a grid of points of another surface (#4395).
+use super::kinds::CurveEditRecipe;
 use super::resolve_mesh_subd::{CageTuple, build_grid_quads, sample_patch_grid};
 use crate::{
     surfacing::primary_surfaces::{NurbsSurfacePatch, coons::COONS_CORNER_TOLERANCE},
@@ -8,6 +9,26 @@ use crate::{
 
 /// More faces than this in one direction make a cage that nobody can edit by hand.
 const MOST_FACES: usize = 64;
+
+/// The number of faces, and the largest deviation in cm when the number follows from it, in each
+/// direction of a freeform cage.
+pub(crate) type GridSpacing = ([usize; 2], [Option<f64>; 2]);
+
+impl CurveEditRecipe {
+    pub(crate) const fn grid_spacing(&self) -> Option<GridSpacing> {
+        match self {
+            Self::FreeformGrid {
+                faces,
+                deviation_cm,
+            } => Some((*faces, *deviation_cm)),
+            _ => None,
+        }
+    }
+}
+
+pub(super) fn has_no_deviation(deviation_cm: &[Option<f64>; 2]) -> bool {
+    deviation_cm.iter().all(Option::is_none)
+}
 
 /// Make a cage with `faces` along the length and the width of `patch`.
 ///

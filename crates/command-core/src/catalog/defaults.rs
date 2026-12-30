@@ -151,6 +151,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Sketch3D.Start", "Start 3D Sketch"),
     ("Sketch3D.Edit", "Edit 3D Sketch"),
     ("Sketch3D.EquationCurve", "Equation Curve"),
+    ("Freeform.ModifyCrease", "Modify Subdiv Crease"),
     ("View.ConstructionSurfaces", "Construction Surfaces"),
     ("Select.PickObject", "Pick Object"),
     ("Select.PickTemplate", "Pick Template"),

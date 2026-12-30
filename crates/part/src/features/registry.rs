@@ -16,9 +16,9 @@ use crate::{
         spec::PartSliceSpec,
         split,
         surfacing_slices::{
-            self, attach, curve_edit, curve_fillet, curve_surface, detach, freeform_face,
-            freeform_round, freeform_thicken, keypoint_curve, planarize, subdiv_revolve,
-            surface_primitive, surface_repair,
+            self, attach, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge,
+            freeform_edits, freeform_face, freeform_mirror, freeform_round, freeform_thicken,
+            keypoint_curve, planarize, subdiv_revolve, surface_primitive, surface_repair,
         },
         sweep, thicken_offset, thread, ucs, unwrap, work_axis, work_plane, work_point,
     },
@@ -372,6 +372,30 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (
         PartFeatureKind::FreeformThicken,
         &freeform_thicken::FREEFORM_THICKEN_SPEC,
+    ),
+    (
+        PartFeatureKind::FreeformBridge,
+        &freeform_bridge::FREEFORM_BRIDGE_SPEC,
+    ),
+    (
+        PartFeatureKind::FreeformMirror,
+        &freeform_mirror::FREEFORM_MIRROR_SPEC,
+    ),
+    (
+        PartFeatureKind::FreeformInsertEdge,
+        &freeform_edits::insert_edge::SPEC,
+    ),
+    (
+        PartFeatureKind::FreeformSubdivide,
+        &freeform_edits::divide_faces::SPEC,
+    ),
+    (
+        PartFeatureKind::FreeformWeldVertices,
+        &freeform_edits::weld_vertices::SPEC,
+    ),
+    (
+        PartFeatureKind::FreeformMakeUniform,
+        &freeform_edits::make_uniform::SPEC,
     ),
     (PartFeatureKind::Attach, &attach::ATTACH_SPEC),
 ];

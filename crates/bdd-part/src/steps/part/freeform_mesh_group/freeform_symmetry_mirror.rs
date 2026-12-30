@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Symmetry and Mirror (#4305).
 
-use super::{select_on_form, select_on_form_with};
+use super::{form_shape, select_on_form, select_on_form_with};
 use crate::steps::expect;
 use crate::{
     steps::part::{
@@ -45,7 +45,7 @@ fn ff_symmetry_then_dialog_activates_face2(world: &mut BddWorld) {
 
 #[then("the MCAD Software prompts for a face on the opposite side")]
 fn ff_symmetry_then_prompts_for_opposite_face(world: &mut BddWorld) {
-    assert_text_visible(world, "face");
+    expect::status(world, &["Select a face on the opposite side"]);
 }
 
 #[given("the first face selected for Face1 is the top face of the Box")]
@@ -138,7 +138,8 @@ fn ff_mirror_then_mirrored_preview_and_ok_available(world: &mut BddWorld) {
 #[given("the Mirror dialog is open with Weld checked and a tolerance displayed")]
 fn ff_mirror_given_mirror_dialog_open_with_weld_checked(world: &mut BddWorld) {
     click_part_widget(world, "Mirror");
-    assert_text_visible(world, "Weld");
+    expect::widget_checked(world, &["Weld"], true);
+    expect::field_enabled(world, "Weld Tolerance", true);
 }
 
 #[given("Weld is cleared")]
@@ -149,7 +150,7 @@ fn ff_mirror_clear_weld_checkbox(world: &mut BddWorld) {
 
 #[then("the Weld Tolerance field becomes disabled")]
 fn ff_mirror_then_weld_tolerance_disabled(world: &mut BddWorld) {
-    assert_text_visible(world, "Weld");
+    expect::field_enabled(world, "Weld Tolerance", false);
 }
 
 #[given("the Mirror dialog is open with a freeform body and YZ origin plane selected")]
@@ -161,4 +162,7 @@ fn ff_mirror_given_mirror_dialog_with_body_and_yz_plane(world: &mut BddWorld) {
 #[then("the dialog closes and mirrored geometry remains visible")]
 fn ff_mirror_then_dialog_closes_and_mirrored_geometry_visible(world: &mut BddWorld) {
     assert_panel_closed(world, "Mirror");
+    form_shape::becomes(world, "one more body", |old, new| {
+        new.bodies == old.bodies + 1
+    });
 }

@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     EvaluatedPart, PartDocument,
-    feature::FeatureId,
+    feature::{FeatureId, surfacing_feature::edge_nurbs},
     kernel::NamedSolid,
     surfacing::{NurbsCurve3D, primary_surfaces::NurbsSurfacePatch},
 };
@@ -91,12 +91,8 @@ fn curve_of(
     body: &NamedSolid,
     key: &str,
 ) -> Result<NurbsCurve3D, String> {
-    let read = body.body_edge_geometry(evaluated.scope(), evaluated.document_guid(), key, true)?;
-    let spline = read.curve.bspline;
-    let spline = spline.ok_or_else(|| format!("edge {key}: expected a curve"))?;
-    let degree = usize::try_from(spline.degree).map_err(|cause| cause.to_string())?;
-    let points = spline.poles.iter().map(|at| [at.x, at.y, at.z]).collect();
-    NurbsCurve3D::from_explicit(degree, points, spline.weights, spline.knots)
+    let curve = edge_nurbs(body, (evaluated.scope(), evaluated.document_guid()), key);
+    curve.ok_or_else(|| format!("edge {key}: expected a curve"))
 }
 
 fn faces_of(

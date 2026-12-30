@@ -125,7 +125,12 @@ fn freeform_subdivide_crease_add_distance_and_convert_dispatch_real_workspace_op
     let doc_id = rt.workspace().active_document_id().unwrap();
     assert_eq!(get_cage(&mut rt, ff_id).level, 0);
 
-    // Subdivide dispatches real freeform.setLevel transaction and participates in undo.
+    // Subdivide adds a feature that replaces the form, and undo takes it away.
+    let forms = |rt: &DesktopRuntime<MemoryDocumentFiles>| {
+        let document = rt.workspace().active_document().unwrap();
+        document.as_part().unwrap().document().shown_forms()
+    };
+    let faces = get_cage(&mut rt, ff_id).faces.unwrap().len();
     rt.start_command("Freeform.Subdivide").unwrap();
     call_wire(
         &mut rt,
@@ -134,9 +139,11 @@ fn freeform_subdivide_crease_add_distance_and_convert_dispatch_real_workspace_op
     );
     rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
     assert!(!rt.shell().property_panel().is_open());
-    assert_eq!(get_cage(&mut rt, ff_id).level, 1);
+    let made = forms(&rt)[0];
+    assert_ne!(made, ff_id);
+    assert_eq!(get_cage(&mut rt, made).faces.unwrap().len(), faces + 3);
     rt.workspace_mut().undo(doc_id).unwrap();
-    assert_eq!(get_cage(&mut rt, ff_id).level, 0);
+    assert_eq!(forms(&rt), [ff_id]);
 
     // Crease & Uncrease dispatch real freeform.creaseEdges transactions.
     rt.start_command("Freeform.Crease").unwrap();

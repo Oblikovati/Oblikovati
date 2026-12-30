@@ -62,7 +62,7 @@ pub(super) fn refresh_thick_cage(
     Ok(true)
 }
 
-fn to_operation(cage: SubdCage, subdiv_levels: usize) -> SurfacingOperation {
+pub(super) fn to_operation(cage: SubdCage, subdiv_levels: usize) -> SurfacingOperation {
     let creases = cage.edge_creases.into_iter();
     let creases = creases.map(|((v0, v1), sharpness)| SubdEdgeCrease { v0, v1, sharpness });
     SurfacingOperation::SubdSurface {
@@ -75,7 +75,7 @@ fn to_operation(cage: SubdCage, subdiv_levels: usize) -> SurfacingOperation {
 }
 
 /// The cage of a body with its edits, and its number of subdivision levels.
-fn source_cage(
+pub(super) fn source_cage(
     snapshot: &PartEvalSnapshot,
     source: &SurfacingGeometryRef,
     before: Option<FeatureId>,

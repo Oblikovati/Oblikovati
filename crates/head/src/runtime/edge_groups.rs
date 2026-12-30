@@ -67,7 +67,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         field: &SelectorField,
         at: [i32; 2],
     ) -> Result<Option<String>, String> {
-        let item = self.item_at(field.kind, at);
+        let item = self.cage_vertex_or_item_at(field, at);
         if matches!(item, Ok(Some(_))) {
             return item;
         }

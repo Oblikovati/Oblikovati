@@ -163,7 +163,7 @@ fn ff_toggle_smooth_when_form_reopened_for_editing(world: &mut BddWorld) {
 
 #[then("the smooth editing view is displayed")]
 fn ff_toggle_smooth_then_smooth_editing_view_displayed(world: &mut BddWorld) {
-    assert_text_visible(world, "Freeform");
+    expect::widget_checked(world, &["Toggle Smooth"], true);
 }
 
 #[given("the freeform is being edited in its opaque appearance")]
@@ -209,5 +209,5 @@ fn ff_toggle_translucent_then_resulting_solid_appears_opaque(world: &mut BddWorl
 
 #[then("the earlier opaque editing appearance returns")]
 fn ff_toggle_translucent_then_earlier_opaque_editing_appearance_returns(world: &mut BddWorld) {
-    assert_text_visible(world, "Freeform");
+    expect::widget_checked(world, &["Toggle Translucent"], false);
 }

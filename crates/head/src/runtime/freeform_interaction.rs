@@ -93,7 +93,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         let slots = collect_selectors(&spec);
-        let slot = pick_selector_for_ref(&spec.command_id, &slots, panel.active_selector(), &item);
+        let slot = self.frame.freeform_preview.selector_of(&item);
+        let slot = slot.map(str::to_owned).or_else(|| {
+            pick_selector_for_ref(&spec.command_id, &slots, panel.active_selector(), &item)
+        });
         if let Some(slot) = slot {
             take_from_selector(&mut spec, &slot);
         }
@@ -122,7 +125,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .active_selector()
             .map(str::to_owned);
         self.record_analysis_refs(refs);
-        let next_active = route_refs_into_spec(&mut spec, active.as_deref(), refs);
+        let next_active = self.route_refs(&mut spec, active.as_deref(), refs);
         self.update_freeform_selection_status(&spec);
         self.shell.update_property_panel(spec);
         if let Some(id) = next_active {
@@ -130,6 +133,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .property_panel_mut()
                 .set_active_selector(Some(id));
         }
+    }
+
+    /// Count the items in the panel, and give the selection that needs the next item.
+    fn route_refs(
+        &mut self,
+        spec: &mut PropertyPanelSpec,
+        active: Option<&str>,
+        refs: &[String],
+    ) -> Option<String> {
+        let taken = route_refs_into_spec(spec, active, refs);
+        self.frame.freeform_preview.keep_selectors(taken);
+        next_unfilled_selector(spec).filter(|_| !refs.is_empty())
     }
 
     fn update_freeform_selection_status(&mut self, spec: &PropertyPanelSpec) {
@@ -178,23 +193,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
+/// Count the items in the selections of the panel. It gives each item with its selection.
 fn route_refs_into_spec(
     spec: &mut PropertyPanelSpec,
     active: Option<&str>,
     refs: &[String],
-) -> Option<String> {
-    if refs.is_empty() {
-        return None;
-    }
+) -> Vec<(String, String)> {
     let slots = collect_selectors(spec);
     let mut counts = selected_before(spec, &slots);
+    let mut taken = Vec::new();
     for item in refs {
         if let Some(id) = pick_selector_for_ref(&spec.command_id, &slots, active, item) {
-            *counts.entry(id).or_default() += 1;
+            *counts.entry(id.clone()).or_default() += 1;
+            taken.push((item.clone(), id));
         }
     }
     apply_selector_counts(spec, &counts);
-    next_unfilled_selector(spec)
+    taken
 }
 
 fn is_freeform(spec: &PropertyPanelSpec) -> bool {
@@ -393,8 +408,22 @@ fn apply_contextual_field_edit(
         "Freeform.Thicken" => update_thicken_spec(spec, field_id, value, activate),
         "Freeform.InsertEdge" => update_insert_edge_spec(spec, field_id, value),
         "Freeform.MatchEdge" => update_match_edge_spec(spec, field_id, value),
+        "Freeform.Mirror" | "Freeform.WeldVertices" => enable_tolerance(spec, field_id, value),
         _ => false,
     }
+}
+
+/// A tolerance has no effect while the field beside it does not ask for a weld with one.
+fn enable_tolerance(spec: &mut PropertyPanelSpec, field_id: &str, value: &PanelValue) -> bool {
+    let (tolerance, enabled) = match (field_id, value) {
+        ("weld", PanelValue::Toggle(welds)) => ("weld_tolerance", *welds),
+        ("mode", PanelValue::Choice(mode) | PanelValue::Text(mode)) => {
+            ("tolerance", mode == freeform_specs::WELD_TO_TOLERANCE)
+        }
+        _ => return false,
+    };
+    spec.set_enabled(tolerance, enabled);
+    true
 }
 
 fn toggle_dynamic_selector(

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Attach through its panel and its `features.add` arguments (#4405).
-use super::{ATTACH_SPEC, COMMAND, KIND_ATTACH, disabled, refusal};
+use super::{ATTACH_SPEC, COMMAND, KIND_ATTACH, disabled, refusal, smoothness_note};
 use crate::{
     feature::{
         FeatureId,
@@ -14,7 +14,7 @@ use crate::{
     kernel::{NamedSolid, body_queries::hex_key},
 };
 use oblikovati_command_core::PanelValue;
-use serde_json::json;
+use serde_json::{Value, json};
 
 const TOL: f64 = 1e-6;
 
@@ -285,4 +285,40 @@ fn the_panel_tells_which_selection_it_needs() {
     assert_eq!(disabled(&joint("Connect")), ["blendBias", "insertSpans"]);
     assert!(disabled(&joint("Blend")).is_empty());
     assert_eq!(COMMAND, ATTACH_SPEC.meta.command_id);
+}
+
+/// A curve along X with the given number of points and the degree below it.
+fn arch(from: f64, points: usize) -> Value {
+    // The height follows the place, thus one curve starts where the other ends.
+    let place = |at: usize| [from + at as f64, (from + at as f64) % 2.0, 0.0];
+    let points: Vec<[f64; 3]> = (0..points).map(place).collect();
+    json!({ "points": points, "degree": points.len() - 1 })
+}
+
+#[test]
+fn a_blend_of_degree_2_tells_that_only_the_tangent_is_continuous() {
+    let note = |points: usize, joint: &str| {
+        let mut part = fixture();
+        let curves = [0.0, (points - 1) as f64].map(|from| {
+            part.add("cvCurve", arch(from, points));
+            json!({ "featureId": newest(&part).0 })
+        });
+        let args = json!({ "curve": curves[0], "secondCurve": curves[1], "type": joint });
+        part.add(KIND_ATTACH, args);
+        let shown = (ATTACH_SPEC.hydrate_edit)(part.last(), &part.doc);
+        smoothness_note(&shown).map(|(_, text)| text)
+    };
+    let text = note(3, "blend").expect("a note");
+    assert!(text.contains("degree 2: only the tangent"), "{text}");
+    assert_eq!(note(4, "blend"), None, "the curvature is continuous");
+    assert_eq!(note(3, "connect"), None, "a connection keeps its corner");
+}
+
+#[test]
+fn a_new_blend_tells_which_degree_it_needs() {
+    let joint = |name: &str| [("type".to_owned(), chosen(name))].into();
+    let (above, text) = smoothness_note(&joint("Blend")).expect("a note");
+    assert_eq!(above, "type");
+    assert!(text.contains("from degree 3"), "{text}");
+    assert_eq!(smoothness_note(&joint("Connect")), None);
 }

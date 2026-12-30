@@ -208,7 +208,8 @@ impl<'a> PatchPoints<'a> {
         self.mean_middle(vertex, &self.edge_faces[&edge])
     }
 
-    fn corner(&self, vertex: usize) -> Point {
+    /// The point of the surface at a vertex.
+    pub(super) fn corner(&self, vertex: usize) -> Point {
         let own = self.cage.vertices[vertex];
         if self.cage.vertex_sharpness(vertex) >= FULL_CREASE {
             return own;
