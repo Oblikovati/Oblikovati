@@ -61,6 +61,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_selection_view(commands);
         self.apply_constraint_filters(commands);
         commands.curvature_settings = self.frame.curvature_settings;
+        commands.sketch_image_window = self.sketch_image_window();
         commands.theme.clone_from(&self.frame.theme);
         commands.color_scheme = self.color_scheme().ok();
     }

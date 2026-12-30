@@ -84,6 +84,28 @@ const EXCHANGE_FILES: [(&str, FileFilter<'static>); 3] = [
     ),
     ("STL Files (*.stl)", FileFilter::Extension("stl")),
 ];
+const SKETCH_IMAGE_FILES: [(&str, FileFilter<'static>); 8] = [
+    (
+        "All Image Files (*.bmp;*.gif;*.jpg;*.jpeg;*.png)",
+        FileFilter::Extensions(&["bmp", "gif", "jpg", "jpeg", "png"]),
+    ),
+    ("Bitmap Files (*.bmp)", FileFilter::Extension("bmp")),
+    ("GIF Files (*.gif)", FileFilter::Extension("gif")),
+    (
+        "JPEG Files (*.jpg;*.jpeg)",
+        FileFilter::Extensions(&["jpg", "jpeg"]),
+    ),
+    ("PNG Files (*.png)", FileFilter::Extension("png")),
+    (
+        "Workbook Files (*.xls;*.xlsx)",
+        FileFilter::Extensions(&["xls", "xlsx"]),
+    ),
+    (
+        "Document Files (*.doc;*.docx)",
+        FileFilter::Extensions(&["doc", "docx"]),
+    ),
+    (ALL_FILES, FileFilter::Everything),
+];
 /// The rows a dialog's file type list offers, each with what it keeps.
 pub(crate) struct FileTypeList {
     pub(super) rows: Vec<(&'static str, FileFilter<'static>)>,
@@ -101,6 +123,13 @@ impl FileTypeList {
                 ),
                 (ALL_FILES, FileFilter::Everything),
             ],
+            declared: Vec::new(),
+        }
+    }
+    /// What the user can put into a sketch as an image; example: `FileTypeList::sketch_images()`.
+    pub(crate) fn sketch_images() -> Self {
+        Self {
+            rows: SKETCH_IMAGE_FILES.to_vec(),
             declared: Vec::new(),
         }
     }

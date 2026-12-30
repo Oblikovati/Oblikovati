@@ -139,6 +139,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.selection_action(action)
             .or_else(|| self.sketch_selection_action(action))
             .or_else(|| self.curvature_settings_action(action))
+            .or_else(|| self.sketch_image_action(action))
             .or_else(|| self.relation_mark_action(action))
             .or_else(|| self.property_action(action))
             .or_else(|| self.pick_filter_action(action))

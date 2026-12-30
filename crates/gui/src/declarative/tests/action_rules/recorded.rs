@@ -158,6 +158,7 @@ pub(super) const RULES: &str = "\
 ......#.#..... Line
 ......#.#..... SketchPattern
 ......#.#..... Offset
+......#.#..... SketchImage
 ......#.##.... ToggleCenterPointFormat
 ......#.#..... ToggleSketchFormat
 .#.##.#.##.... PlaceSketchTool

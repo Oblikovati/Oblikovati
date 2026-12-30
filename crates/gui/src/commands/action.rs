@@ -88,6 +88,8 @@ pub enum GuiShellAction {
     CloseConstraintFilters,
     /// Open the Curvature Settings window, or use one of its controls.
     CurvatureSettings(crate::GuiCurvatureChange),
+    /// Insert or change an image of the open sketch.
+    SketchImage(crate::GuiSketchImageAction),
     EditDimensionValue(crate::GuiDimensionValue),
     SetTheme(String),
     EditThemeColor {

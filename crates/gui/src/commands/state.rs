@@ -190,6 +190,8 @@ pub struct GuiCommandState {
     pub constraint_filters: Option<crate::GuiConstraintFilters>,
     /// The applied look of the curvature combs, while the Curvature Settings window is open.
     pub curvature_settings: Option<oblikovati_command_core::CurvatureCombLook>,
+    /// The open window of the sketch images.
+    pub sketch_image_window: Option<crate::GuiSketchImageWindow>,
     /// The menu of the right mouse button in the viewport.
     pub viewport_menu: Option<crate::GuiViewportMenu>,
     pub sketch_move: Option<crate::GuiSketchMoveStatus>,

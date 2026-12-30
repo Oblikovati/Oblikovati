@@ -120,6 +120,7 @@ mod sketch_dimension_menu_tests;
 mod sketch_equation_tests;
 mod sketch_format_rows_tests;
 mod sketch_grid_tests;
+mod sketch_image_tests;
 mod sketch_item_menu_tests;
 mod sketch_marks_tests;
 mod sketch_measure_tests;

@@ -38,6 +38,8 @@ struct PreviewKey {
     marked: Vec<u64>,
     /// The number of loops in Region Properties; the list only becomes longer.
     regions: usize,
+    /// A new image waits for its place.
+    places_image: bool,
 }
 
 /// The strokes to show, and whether the window has them already.
@@ -146,6 +148,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             spline_parts: self.workspace.selected_spline_parts(),
             marked: self.entities_of_marks(),
             regions: self.frame.sketch_input.regions.count(),
+            places_image: self.places_sketch_image(),
         })
     }
 
@@ -181,6 +184,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .and_then(|cursor| self.sketch_position(cursor).ok()),
         };
         let plane = render_plane(self.edited_sketch_plane().ok()?);
+        if key.places_image {
+            return self.image_outline(cursor.map(|(place, _)| place), plane);
+        }
         let strokes = self
             .workspace
             .preview_sketch_click(cursor, plane, &key.marked)?;
