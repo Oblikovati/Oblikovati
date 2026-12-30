@@ -17,6 +17,7 @@ mod create_block_p2;
 mod create_block_p3;
 mod create_block_p4;
 mod create_block_p5;
+mod cut_edges_tool;
 mod edit_coord_sys_p1;
 mod edit_coord_sys_p2;
 mod edit_coord_sys_p3;
