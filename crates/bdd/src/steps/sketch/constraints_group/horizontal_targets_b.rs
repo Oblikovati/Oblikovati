@@ -5,7 +5,7 @@ use super::super::{dimensions_group::round_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
-use crate::steps::sketch::relation_checks;
+use crate::steps::sketch::{relation_checks, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -36,7 +36,8 @@ fn other_frequency_choices_visible(world: &mut BddWorld) {
 
 #[then("the existing glyph and aligned line remain without changing a preference")]
 fn glyph_line_and_preference_unchanged(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, true);
+    expect::label_shown(world, "Horizontal constraint");
+    trace::is_unchanged(world);
 }
 
 #[given("the user applies Horizontal to the independent line in this session")]
