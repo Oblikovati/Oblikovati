@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::super::pattern_test_support::{sheet, sketch, values};
+use super::super::test_pattern_support::{sheet, sketch, values};
 use super::*;
 use crate::{
     SketchKernelService, SketchWireSession,

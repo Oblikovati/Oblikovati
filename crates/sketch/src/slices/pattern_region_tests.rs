@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::super::pattern_test_support::sketch;
+use super::super::test_pattern_support::sketch;
 use super::*;
 use crate::sketch::SketchEntityId;
 
