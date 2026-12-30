@@ -3,7 +3,9 @@ use crate::accessible_controls::AccessibleControls;
 use imgui::{ImColor32, ImString, SelectableFlags, Ui};
 pub(crate) mod context;
 pub(crate) mod focus;
+mod pointer;
 pub(crate) use focus::with_titlebar_clip_rect;
+pub(crate) use pointer::{disabled_item_mouse_hovered, double_clicked, item_mouse_hovered};
 
 #[path = "widget_dockspace.rs"]
 mod dockspace;
@@ -313,18 +315,6 @@ pub(crate) fn any_popup_open(_: &Ui) -> bool {
         (imgui::sys::ImGuiPopupFlags_AnyPopupId | imgui::sys::ImGuiPopupFlags_AnyPopupLevel) as i32;
     // SAFETY: a null identity is the documented form with AnyPopupId; no string crosses the ABI.
     unsafe { imgui::sys::igIsPopupOpen_Str(std::ptr::null(), flags) }
-}
-/// Check pointer hover even after keyboard navigation; example: `item_mouse_hovered(ui)` after a row.
-pub(crate) fn item_mouse_hovered(_: &Ui) -> bool {
-    // SAFETY: the live Ui owns the context; imgui-rs omits this scalar flag.
-    unsafe { imgui::sys::igIsItemHovered(imgui::sys::ImGuiHoveredFlags_NoNavOverride as i32) }
-}
-/// Check pointer hover on a disabled item after keyboard navigation; for example, a command tooltip.
-pub(crate) fn disabled_item_mouse_hovered(_: &Ui) -> bool {
-    let flags = imgui::sys::ImGuiHoveredFlags_NoNavOverride
-        | imgui::sys::ImGuiHoveredFlags_AllowWhenDisabled;
-    // SAFETY: the live Ui owns the context; imgui-rs omits the pointer-only flag.
-    unsafe { imgui::sys::igIsItemHovered(flags as i32) }
 }
 /// Draw literal UTF-8 in the current window; example: `literal_text(ui, point, color, "Part##1")` preserves hashes.
 pub(crate) fn literal_text(ui: &Ui, position: [f32; 2], color: [f32; 4], text: &str) {

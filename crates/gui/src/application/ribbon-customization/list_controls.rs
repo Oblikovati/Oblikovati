@@ -67,7 +67,7 @@ impl RibbonCustomization {
             self.list_focus = Some(ListFocus::Source);
         }
         self.track_source_row_visibility(ui, command);
-        let dbl = ui.is_item_hovered() && ui.is_mouse_double_clicked(imgui::MouseButton::Left);
+        let dbl = ui.is_item_hovered() && crate::widget_abi::double_clicked(ui);
         locations::show(ui, command);
         dbl
     }
@@ -161,7 +161,7 @@ impl RibbonCustomization {
             (edits.selected, edits.clear_extra) = (Some(index), true);
             self.list_focus = Some(ListFocus::Target);
         }
-        if ui.is_item_hovered() && ui.is_mouse_double_clicked(imgui::MouseButton::Left) {
+        if ui.is_item_hovered() && crate::widget_abi::double_clicked(ui) {
             (edits.selected, edits.clear_extra, edits.remove) = (Some(index), true, true);
         }
     }
