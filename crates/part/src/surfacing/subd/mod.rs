@@ -2,12 +2,17 @@
 //! Subdivision (SubD / Catmull-Clark) control cages
 //! and exact SubD-to-NURBS bicubic B-spline conversion (Milestone M49 P4, #4257).
 
+mod borders;
+mod bridge;
 pub mod cage;
+#[cfg(test)]
+mod cage_checks;
 pub mod catmull_clark;
 mod edge_match;
 mod edge_match_part;
 mod edge_samples;
 mod flatten;
+mod mirror;
 mod patch_points;
 pub mod primitives_ext;
 mod thicken;
@@ -20,8 +25,10 @@ mod revolve_sweep_tests;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use bridge::BridgePath;
 pub use cage::SubdCage;
 pub use catmull_clark::catmull_clark_subdivide;
+pub(crate) use mirror::MirrorPlane;
 pub use primitives_ext::{
     CageSweep, subd_revolve, subd_revolve_sweep, subd_sphere_cage, subd_torus_cage,
 };

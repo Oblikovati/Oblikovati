@@ -4,9 +4,9 @@ use super::{AddKind, kind};
 use crate::features::{
     arg_schema::surfaces as args,
     surfacing_slices::{
-        attach, curve_edit, curve_fillet, curve_surface, detach, freeform_face, freeform_round,
-        freeform_thicken, keypoint_curve, planarize, subdiv_revolve, surface_primitive,
-        surface_repair,
+        attach, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge, freeform_face,
+        freeform_mirror, freeform_round, freeform_thicken, keypoint_curve, planarize,
+        subdiv_revolve, surface_primitive, surface_repair,
     },
     wire_ext, wire_surfacing, wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform,
     wire_surfacing_fill, wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network,
@@ -254,6 +254,18 @@ pub(super) const KINDS: &[AddKind] = &[
         "Give a subdivision sheet a thickness; the result stays a subdivision body.",
         &freeform_thicken::FREEFORM_THICKEN_ARGS,
         freeform_thicken::add_thick_cage,
+    ),
+    kind(
+        freeform_bridge::KIND_FREEFORM_BRIDGE,
+        "Connect two sides of a subdivision body with new faces; the result replaces the body.",
+        &freeform_bridge::FREEFORM_BRIDGE_ARGS,
+        freeform_bridge::add_bridged_cage,
+    ),
+    kind(
+        freeform_mirror::KIND_FREEFORM_MIRROR,
+        "Mirror a subdivision body about a plane, and join both bodies where they meet.",
+        &freeform_mirror::FREEFORM_MIRROR_ARGS,
+        freeform_mirror::add_mirrored_cage,
     ),
     kind(
         keypoint_curve::KIND_KEYPOINT_CURVE,

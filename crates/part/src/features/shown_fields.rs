@@ -12,7 +12,9 @@ use super::{
     revolve, simplify,
     source_files::derive_panel,
     spec::InitialPanelValues,
-    surfacing_slices::{attach, curve_fillet, detach, freeform_thicken, planarize},
+    surfacing_slices::{
+        attach, curve_fillet, detach, freeform_mirror, freeform_thicken, planarize,
+    },
     sweep, thicken_offset,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
@@ -86,6 +88,7 @@ fn modify_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
                 || shown.choice("orientation", "Identical") == "Reference Face"
         }
         thicken_offset::COMMAND => thicken_shows(field, shown),
+        freeform_mirror::COMMAND => freeform_mirror::is_shown(field, shown.0),
         freeform_thicken::COMMAND => freeform_thicken::is_shown(field, shown.0),
         loft::COMMAND => loft_shows(field, shown),
         "Part.Simplify" => simplify_shows(field, shown),

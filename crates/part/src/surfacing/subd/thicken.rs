@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A cage with a second layer of vertices, which gives the body a thickness (#4405).
-use super::{SubdCage, SubdError, cage::FULL_CREASE, canonical_edge};
+use super::{SubdCage, SubdError, borders::border_edges, cage::FULL_CREASE, canonical_edge};
 use crate::{surfacing::curve_tools::GEOM_EPS, vec3};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -113,20 +113,11 @@ impl<'a> Layers<'a> {
     fn new(source: &'a SubdCage, is_above: bool) -> Self {
         let copy = source.vertices.len();
         let (top, bottom) = if is_above { (copy, 0) } else { (0, copy) };
-        let mut uses = BTreeMap::<_, (usize, [usize; 2])>::new();
-        for face in &source.faces {
-            for (at, start) in face.iter().enumerate() {
-                let edge = [*start, face[(at + 1) % face.len()]];
-                let entry = uses.entry(canonical_edge(edge[0], edge[1]));
-                entry.or_insert((0, edge)).0 += 1;
-            }
-        }
-        let border = uses.into_values().filter(|(count, _)| *count == 1);
         Self {
             source,
             top,
             bottom,
-            border: border.map(|(_, edge)| edge).collect(),
+            border: border_edges(source.faces.iter()),
         }
     }
 

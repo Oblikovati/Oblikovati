@@ -62,6 +62,18 @@ impl PartFixture {
                 let args = json!({ "body": body, "thickness": "3 mm" });
                 ("freeformThicken", args)
             }
+            PartFeatureKind::FreeformBridge => {
+                self.surfacing_wire_create(PartFeatureKind::FreeformBox);
+                let body = self.last_body_key();
+                let args = json!({ "body": body, "side1": [1], "side2": [3] });
+                ("freeformBridge", args)
+            }
+            PartFeatureKind::FreeformMirror => {
+                self.surfacing_wire_create(PartFeatureKind::FreeformBox);
+                let body = self.last_body_key();
+                let args = json!({ "body": body, "plane": "origin/plane/yz" });
+                ("freeformMirror", args)
+            }
             PartFeatureKind::KeypointCurve => (
                 "keypointCurve",
                 json!({ "shape": "circle", "points": [[0, 0, 0]], "radius": "2 cm" }),
@@ -132,6 +144,8 @@ impl PartFixture {
             PartFeatureKind::Attach => json!({ "position": "1 mm" }),
             PartFeatureKind::SubdivRevolve => json!({ "sweepEnd": "180 deg" }),
             PartFeatureKind::FreeformThicken => json!({ "thickness": "5 mm" }),
+            PartFeatureKind::FreeformBridge => json!({ "faces": 4 }),
+            PartFeatureKind::FreeformMirror => json!({ "weldTolerance": "0.02 mm" }),
             PartFeatureKind::KeypointCurve | PartFeatureKind::SurfacePrimitive => {
                 json!({ "radius": "3 cm" })
             }

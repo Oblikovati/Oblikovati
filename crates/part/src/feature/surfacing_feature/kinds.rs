@@ -220,6 +220,14 @@ pub enum CurveEditRecipe {
     CageThicken {
         thicken: super::CageThicken,
     },
+    /// The freeform cage of the source body with new faces between two of its sides.
+    CageBridge {
+        bridge: super::CageBridge,
+    },
+    /// The mirror image of the freeform cage of the source body.
+    CageMirror {
+        mirror: super::CageMirror,
+    },
     Snapped {
         is_edit_point: bool,
         base_points: Vec<[f64; 3]>,

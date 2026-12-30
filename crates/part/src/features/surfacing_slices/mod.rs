@@ -21,8 +21,10 @@ mod edits_modify;
 #[cfg(test)]
 mod edits_modify_tests;
 mod edits_stitch;
+pub(crate) mod freeform_bridge;
 pub(crate) mod freeform_face;
 mod freeform_mesh;
+pub(crate) mod freeform_mirror;
 mod freeform_panels;
 pub(crate) mod freeform_round;
 pub(crate) mod freeform_thicken;
@@ -186,6 +188,8 @@ const TOOL_KINDS: &[(&str, PartFeatureKind)] = {
             freeform_thicken::KIND_FREEFORM_THICKEN,
             Kind::FreeformThicken,
         ),
+        (freeform_bridge::KIND_FREEFORM_BRIDGE, Kind::FreeformBridge),
+        (freeform_mirror::KIND_FREEFORM_MIRROR, Kind::FreeformMirror),
         (keypoint_curve::KIND_KEYPOINT_CURVE, Kind::KeypointCurve),
         (freeform_face::KIND_FACE, Kind::FreeformFace),
         (freeform_face::KIND_CONVERT, Kind::FreeformConvert),

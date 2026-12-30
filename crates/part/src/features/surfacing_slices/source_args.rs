@@ -21,6 +21,7 @@ use crate::{
         wire_surfacing_trim::plane_reference,
     },
 };
+use oblikovati_api::wire::featureargs::SurfacingEntityRef;
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
@@ -108,6 +109,20 @@ impl<'a> SourceArgs<'a> {
 
     pub(super) fn label(self, key: &str) -> String {
         format!("{}.{key}", self.kind)
+    }
+}
+
+/// The body with this reference key, or the body of a feature for `#<id>`.
+pub(super) fn selected_body(text: &str) -> SurfacingEntityRef {
+    let id = text.strip_prefix('#').and_then(|id| id.parse().ok());
+    SurfacingEntityRef {
+        feature_id: id.unwrap_or_default(),
+        reference_key: if id.is_some() {
+            String::new()
+        } else {
+            text.to_owned()
+        },
+        ..Default::default()
     }
 }
 

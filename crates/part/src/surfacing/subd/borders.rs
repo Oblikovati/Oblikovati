@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The free borders of cage faces, and the checks of a cage that another cage makes (#4405).
+use super::{SubdCage, SubdError, canonical_edge};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The edges of a face in the direction of the face.
+pub(super) fn face_edges(face: &[usize]) -> impl Iterator<Item = [usize; 2]> + '_ {
+    let next = |at: usize| face[(at + 1) % face.len()];
+    face.iter()
+        .enumerate()
+        .map(move |(at, start)| [*start, next(at)])
+}
+
+/// The edges that only one of the faces has, in the direction of that face.
+///
+/// Example: `assert_eq!(border_edges([&vec![0, 1, 2]].into_iter()).len(), 3);`
+pub(super) fn border_edges<'a>(faces: impl Iterator<Item = &'a Vec<usize>>) -> Vec<[usize; 2]> {
+    let mut uses = BTreeMap::<_, (usize, [usize; 2])>::new();
+    for edge in faces.flat_map(|face| face_edges(face)) {
+        let entry = uses.entry(canonical_edge(edge[0], edge[1]));
+        entry.or_insert((0, edge)).0 += 1;
+    }
+    let border = uses.into_values().filter(|(count, _)| *count == 1);
+    border.map(|(_, edge)| edge).collect()
+}
+
+impl SubdCage {
+    /// Make a cage from the vertices and the creases of this cage with other faces. Vertices and
+    /// creases that no face uses go away. Two faces must use an edge in opposite directions, or
+    /// the result has no inside.
+    pub(super) fn with_faces(mut self, faces: Vec<Vec<usize>>) -> Result<SubdCage, SubdError> {
+        self.faces = faces;
+        self.check_directions()?;
+        let edges = self.faces.iter().flat_map(|face| face_edges(face));
+        let edges: BTreeSet<_> = edges.map(|[a, b]| canonical_edge(a, b)).collect();
+        self.edge_creases.retain(|edge, _| edges.contains(edge));
+        let used: BTreeSet<usize> = self.faces.iter().flatten().copied().collect();
+        self.vertex_creases.retain(|at, _| used.contains(at));
+        self.only_vertices(&used)
+    }
+
+    /// The cage with new numbers for its vertices. All faces and creases are on `used` vertices.
+    fn only_vertices(self, used: &BTreeSet<usize>) -> Result<SubdCage, SubdError> {
+        let places: BTreeMap<usize, usize> = used.iter().copied().zip(0..).collect();
+        let moved = |(a, b): (usize, usize)| canonical_edge(places[&a], places[&b]);
+        let faces = self.faces.iter();
+        let faces = faces.map(|face| face.iter().map(|vertex| places[vertex]).collect());
+        let vertices = used.iter().map(|vertex| self.vertices[*vertex]);
+        let mut cage = SubdCage::new(vertices.collect(), faces.collect())?;
+        let creases = self.edge_creases.into_iter();
+        cage.edge_creases = creases.map(|(edge, sharp)| (moved(edge), sharp)).collect();
+        let creases = self.vertex_creases.into_iter();
+        cage.vertex_creases = creases.map(|(at, sharp)| (places[&at], sharp)).collect();
+        Ok(cage)
+    }
+
+    fn check_directions(&self) -> Result<(), SubdError> {
+        let mut known = BTreeSet::new();
+        let mut edges = self.faces.iter().flat_map(|face| face_edges(face));
+        match edges.find(|edge| !known.insert(*edge)) {
+            None => Ok(()),
+            Some(edge) => Err(SubdError::InvalidCage(format!(
+                "edge {edge:?} has two faces with the same direction, expected one in each direction"
+            ))),
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "borders_tests.rs"]
+mod tests;
