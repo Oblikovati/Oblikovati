@@ -21,6 +21,14 @@ pub(super) fn note(world: &mut BddWorld) {
     world.sketch.kv.insert(KEY.into(), format!("{colors:?}"));
 }
 
+/// An earlier step clicked the item at the camera target.
+///
+/// # Example
+/// `pick_colour::is_noted(world)`
+pub(super) fn is_noted(world: &BddWorld) -> bool {
+    world.sketch.kv.contains_key(KEY)
+}
+
 /// The item at the camera target has a different color than before the click, also when the
 /// pointer is not on it.
 ///

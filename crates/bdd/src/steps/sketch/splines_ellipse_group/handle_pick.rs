@@ -3,8 +3,13 @@
 
 use super::{
     super::{
+        assertions,
         format_text_group::curve_format::drawn_share,
         pick::{self, Target},
+        primitives_group::rect_tool,
+        relation_checks,
+        shared::active_sketch_index,
+        shared_asserts::active_sketch_entities,
     },
     spline_draw,
 };
@@ -14,6 +19,8 @@ type Place = [f64; 2];
 
 /// The direction of the handle. An axis of the sketch must not cover its line.
 pub(super) const DIRECTION: Place = [0.8, -0.6];
+/// The direction of the handle with a Horizontal relation.
+const HORIZONTAL: Place = [1.0, 0.0];
 /// Places on the handle line, in centimeters from its fit point. The curve is on the other side
 /// of the point.
 const ALONG: [f64; 3] = [-0.35, -0.5, -0.65];
@@ -27,7 +34,36 @@ const MARKS: [(&str, &str); 3] = [
 
 fn on_line(world: &BddWorld) -> [Place; 3] {
     let [x, y] = spline_draw::spline_points_cm(world)[0];
-    ALONG.map(|along| [x + along * DIRECTION[0], y + along * DIRECTION[1]])
+    let direction = if is_horizontal(world) {
+        HORIZONTAL
+    } else {
+        DIRECTION
+    };
+    ALONG.map(|along| [x + along * direction[0], y + along * direction[1]])
+}
+
+fn is_horizontal(world: &BddWorld) -> bool {
+    let sketch = active_sketch_index(world);
+    let relations = assertions::sketch_constraints(world, sketch);
+    // A separate rectangle has relations of the same kind, on its lines.
+    let rows = active_sketch_entities(world);
+    let is_line = |id: &u64| rows.iter().any(|row| row.id == *id && row.kind == "line");
+    let horizontal = relations
+        .iter()
+        .filter(|row| row.kind.eq_ignore_ascii_case("horizontal"));
+    let mut items = horizontal.filter_map(|row| row.entities.as_ref());
+    items.any(|ids| !ids.iter().any(is_line))
+}
+
+/// Start Horizontal, click the handle, and leave the command. The handle gets the relation.
+///
+/// # Example
+/// `handle_pick::make_horizontal(world)`
+pub(super) fn make_horizontal(world: &mut BddWorld) {
+    super::super::shared::invoke_command(world, "Sketch.Horizontal");
+    click(world, "spline handle");
+    relation_checks::relation_count(world, "horizontal", 1);
+    rect_tool::leave(world);
 }
 
 /// The place of the object `name`, or none for the mark of a relation.

@@ -108,12 +108,6 @@ pub(crate) fn assert_unselected_entities(world: &BddWorld, min: usize) {
     assert_sketch3d_entities(world, min);
 }
 
-/// Assert exactly `count` objects are selected and no context menu is open.
-pub(crate) fn assert_selected_menu_closed(world: &BddWorld, count: i64) {
-    expect::menu_open(world, false);
-    expect::selected(world, count);
-}
-
 /// Assert at least one 3D sketch constraint glyph is currently selected.
 pub(crate) fn assert_any_glyph_selected(world: &BddWorld) {
     let settled = wait_for(FOCUS_TIMEOUT, || {

@@ -108,23 +108,6 @@ pub(crate) fn assert_sketch_dimensions(world: &BddWorld, min: usize) {
     );
 }
 
-/// Assert the active 2D sketch is open for editing and contains at least `min` entities.
-pub(crate) fn assert_sketch_editing(world: &BddWorld, min: usize) {
-    let sid = active_sketch_index(world);
-    let info = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .get(&SketchArgs { sketch_index: sid })
-        .expect("sketch.get");
-    assert!(info.editing, "expected 2D sketch {sid} active for editing");
-    let count = sketch_entities(world, sid).len();
-    assert!(
-        count >= min,
-        "2D sketch {sid}: expected at least {min} entities, got {count}"
-    );
-}
-
 /// Assert at least `min` objects are currently selected.
 pub(crate) fn assert_sketch_selected_min(world: &BddWorld, min: i64) {
     let client = world.client().expect("wire client");

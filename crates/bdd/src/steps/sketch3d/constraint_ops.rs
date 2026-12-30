@@ -2,6 +2,7 @@
 //! Shared black-box helpers for 3D Sketch constraint & surface-curve BDD step modules (#4303),
 //! delegating core sketch/a11y/input operations to [`super::shared_live`].
 
+use super::click_target::nth_entity_click_target;
 pub(super) use super::shared_live::status_text;
 use super::shared_live::{
     active_sketch3d_index, add_constraint_3d_live, add_entity_3d, assert_accessible_absent,
@@ -308,22 +309,6 @@ pub(super) fn aim_and_right_click_nth_entity(world: &mut BddWorld, kind: &str, n
     aim_and_right_click_3d_point(world, target);
 }
 
-fn nth_entity_click_target(world: &BddWorld, kind: &str, nth: usize) -> [f64; 3] {
-    let sid = current_sketch3d(world);
-    let matches: Vec<_> = entities3d(world, sid)
-        .into_iter()
-        .filter(|e| e.kind == kind)
-        .collect();
-    let ent = matches.get(nth).unwrap_or_else(|| {
-        panic!(
-            "expected a {kind:?} entity at index {nth} in 3D sketch {sid}, found {} of that kind",
-            matches.len()
-        )
-    });
-    entity_click_target(ent)
-        .unwrap_or_else(|| panic!("3D sketch entity {ent:?}: expected at least one point"))
-}
-
 /// Return `(center, start, end)` for the `nth` arc in the active 3D sketch.
 pub(super) fn arc_points_3d(world: &BddWorld, nth: usize) -> ([f64; 3], [f64; 3], [f64; 3]) {
     let sid = current_sketch3d(world);
@@ -338,58 +323,6 @@ pub(super) fn arc_points_3d(world: &BddWorld, nth: usize) -> ([f64; 3], [f64; 3]
         [p[0], p[1], p[2]]
     };
     (to_arr(0), to_arr(1), to_arr(2))
-}
-
-/// Pick point for an entity: a line's midpoint, else its second (mid/through) point, else
-/// its only point.
-fn entity_click_target(ent: &Sketch3DEntityInfo) -> Option<[f64; 3]> {
-    let pts = ent.points.as_deref().unwrap_or(&[]);
-    let first = pts.first().and_then(Option::as_deref);
-    let second = pts.get(1).and_then(Option::as_deref);
-    let third = pts.get(2).and_then(Option::as_deref);
-    let fourth = pts.get(3).and_then(Option::as_deref);
-    match (first, second) {
-        (Some(center), Some(start)) if ent.kind == "arc" => middle_of_arc(center, start, third?),
-        (Some(a0), Some(a1)) if ent.kind == "helical" => {
-            let s = third?;
-            Some(std::array::from_fn(|i| {
-                0.5 * (a0[i] + a1[i]) - (s[i] - a0[i])
-            }))
-        }
-        (Some(a), Some(b))
-            if ent.kind == "line" || (ent.kind == "includedCurve" && third.is_none()) =>
-        {
-            Some(std::array::from_fn(|i| (a[i] + b[i]) * 0.5))
-        }
-        (Some(p0), Some(p1)) if ent.kind == "controlPointSpline" => match (third, fourth) {
-            (Some(p2), Some(p3)) => Some(std::array::from_fn(|i| {
-                (p0[i] + 3.0 * p1[i] + 3.0 * p2[i] + p3[i]) * 0.125
-            })),
-            _ => Some([p1[0], p1[1], p1[2]]),
-        },
-        (_, Some(mid)) => Some([mid[0], mid[1], mid[2]]),
-        (Some(p), None) => Some([p[0], p[1], p[2]]),
-        _ => None,
-    }
-}
-
-/// The place on the arc that is as far from its start as from its end.
-fn middle_of_arc(center: &[f64], start: &[f64], end: &[f64]) -> Option<[f64; 3]> {
-    let side = |axis: usize| (start[axis] + end[axis]) * 0.5 - center[axis];
-    let radius = (0..3)
-        .map(|axis| (start[axis] - center[axis]).powi(2))
-        .sum::<f64>()
-        .sqrt();
-    let side_len = side(0).hypot(side(1)).hypot(side(2));
-    if side_len > 1e-9 {
-        let ratio = radius / side_len;
-        let place = std::array::from_fn(|axis| center[axis] + ratio * side(axis));
-        return ratio.is_finite().then_some(place);
-    }
-    // 180-degree semicircle in the XY plane: rotate (start - center) by +90 deg CCW around +Z.
-    let dx = start[0] - center[0];
-    let dy = start[1] - center[1];
-    (dx.hypot(dy) > 1e-9).then_some([center[0] - dy, center[1] + dx, center[2]])
 }
 
 pub(super) fn bodies_list(world: &BddWorld) -> Vec<BodyInfo> {
@@ -444,43 +377,10 @@ pub(crate) fn given_mcad_has_part_document_open(world: &mut BddWorld) {
         let _ = open_document_wire(world, &f);
     }
 }
+
 #[cfg(test)]
 mod tests {
-    use super::*;
-
-    fn entity(kind: &str, pts: Vec<Vec<f64>>) -> Sketch3DEntityInfo {
-        Sketch3DEntityInfo {
-            kind: kind.into(),
-            points: Some(pts.into_iter().map(Some).collect()),
-            ..Default::default()
-        }
-    }
-
-    #[test]
-    fn entity_click_target_uses_line_midpoint_arc_midpoint_or_single_point() {
-        let line = entity("line", vec![vec![0.0, 0.0, 0.0], vec![2.0, 4.0, 6.0]]);
-        assert_eq!(entity_click_target(&line), Some([1.0, 2.0, 3.0]));
-        let arc = entity(
-            "arc",
-            // The interface gives the center, the start and the end.
-            vec![vec![0.0; 3], vec![5.0, 0.0, 0.0], vec![3.0, 4.0, 0.0]],
-        );
-        let [x, y, _] = entity_click_target(&arc).expect("arc place");
-        assert!((x - 2.0 * 5_f64.sqrt()).abs() < 1e-9 && (y - 5_f64.sqrt()).abs() < 1e-9);
-        let semicircle = entity(
-            "arc",
-            vec![
-                vec![2.0, 0.0, 0.0],
-                vec![1.0, 0.0, 0.0],
-                vec![3.0, 0.0, 0.0],
-            ],
-        );
-        let [sx, sy, sz] = entity_click_target(&semicircle).expect("semicircle place");
-        assert!((sx - 2.0).abs() < 1e-9 && (sy + 1.0).abs() < 1e-9 && sz.abs() < 1e-9);
-        let point = entity("point", vec![vec![5.0, 6.0, 7.0]]);
-        assert_eq!(entity_click_target(&point), Some([5.0, 6.0, 7.0]));
-        assert_eq!(entity_click_target(&entity("point", vec![])), None);
-    }
+    use super::command_status_prompts;
 
     #[test]
     fn command_status_prompts_name_each_command_family() {

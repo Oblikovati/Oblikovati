@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box step bindings for 5-item endpoint choosers and crossing curves in `sketch3d/shared-tool-lifecycle` (#4303).
 
+use super::aim::{self, Aim};
 use super::state::{
-    add_length_dim, assert_menu_has, create_planar_sketch_with_shape, edit_3d_sketch, open_fixture,
-    right_click_viewport_offset, start_3d_sketch,
+    add_coincident_3d, add_length_dim, assert_menu_has, create_planar_sketch_with_shape,
+    edit_3d_sketch, open_fixture, start_3d_sketch,
 };
-use crate::steps::expect;
 use crate::steps::sketch3d::assertions::{
-    assert_no_glyph_selected, assert_sketch3d_constraints, assert_sketch3d_dimensions,
-    assert_sketch3d_entities, assert_unselected_entities,
+    assert_no_glyph_selected, assert_sketch3d_dimensions, assert_sketch3d_entities,
+    assert_unselected_entities,
 };
-use crate::{
-    steps::sketch3d::shared_live::{
-        active_sketch3d_index, assert_accessible_contains, click_viewport_offset, sketch3d_entities,
-    },
-    world::BddWorld,
+use crate::steps::sketch3d::marks;
+use crate::steps::sketch3d::shared_live::{
+    active_sketch3d_index, click_viewport_offset, sketch3d_entities,
 };
+use crate::steps::{expect, sketch};
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::wire::Sketch3DArgs;
 
@@ -29,11 +29,20 @@ fn given_first_seg_dim_reaches_shared(world: &mut BddWorld) {
 
 #[given("the shared point has a Coincident constraint with the second segment")]
 fn given_shared_pt_coincident_seg2(world: &mut BddWorld) {
+    join_segments(world);
+}
+
+/// The end of the first segment gets a Coincident relation with the second segment.
+fn join_segments(world: &mut BddWorld) {
     let sid = active_sketch3d_index(world);
-    assert!(
-        sketch3d_entities(world, sid).len() >= 2,
-        "expected two connected segments at shared point"
-    );
+    let rows = sketch3d_entities(world, sid);
+    let first = rows.iter().position(|row| row.kind == "line");
+    let first = first.expect("the first segment");
+    let end = rows[..first].iter().rfind(|row| row.kind == "point");
+    let second = rows.iter().filter(|row| row.kind == "line").nth(1);
+    let (end, second) = (end.expect("its end"), second.expect("the second segment"));
+    add_coincident_3d(world, sid, end.id, second.id);
+    crate::steps::sketch3d::constraint_ops::assert_has_constraint(world, sid, "coincident");
 }
 
 #[given("the first segment has the captured Parallel to X Axis relation hidden individually")]
@@ -44,10 +53,11 @@ fn given_shared_pt_coincident_seg2(world: &mut BddWorld) {
     "the first segment's captured Parallel to X Axis relation is hidden individually and another relation glyph remains visible"
 )]
 fn given_first_axis_hidden_individually(world: &mut BddWorld) {
-    right_click_viewport_offset(world, -20, 15);
+    aim::right_click(world, Aim::Mark(0));
     world
         .click_widget("Hide")
         .expect("hide first axis constraint individually");
+    marks::is_shown(world, "Parallel to X Axis", false);
 }
 
 #[given("the dimension's extension reaches the shared endpoint and no sketch command is active")]
@@ -62,6 +72,7 @@ fn given_dim_ext_reaches_shared(world: &mut BddWorld) {
         .dimensions
         .unwrap_or_default();
     assert!(!dims.is_empty(), "expected dimension on active 3D sketch");
+    join_segments(world);
 }
 
 #[then(
@@ -70,56 +81,69 @@ fn given_dim_ext_reaches_shared(world: &mut BddWorld) {
 #[then(
     "the chooser lists a Constraint, a Point, two Curves, and a second Constraint in that order"
 )]
-#[then("the chooser lists a Point, two Curves, and a Constraint in that order")]
 fn then_endpoint_chooser_lists_items(world: &mut BddWorld) {
-    assert_accessible_contains(world, "Point");
-    assert_accessible_contains(world, "Curve");
-    assert_accessible_contains(world, "Constraint");
+    sketch::chooser_lists(world, &["Constraint", "Point", "Curve"]);
+    sketch::chooser_counts(world, "Curve", 2);
+    sketch::chooser_counts(world, "Constraint", 2);
+}
+
+#[then("the chooser lists a Point, two Curves, and a Constraint in that order")]
+fn chooser_lists_constraint_last(world: &mut BddWorld) {
+    sketch::chooser_lists(world, &["Point", "Curve", "Constraint"]);
+    sketch::chooser_counts(world, "Curve", 2);
 }
 
 #[when("the user chooses the second candidate labeled Point")]
 fn when_choose_point_in_5item(world: &mut BddWorld) {
-    world
-        .click_widget("Point")
-        .expect("choose Point candidate in chooser");
+    sketch::choose_row(world, "2. Point");
 }
 
 #[when(regex = r"^the user chooses candidate (\d+) from the five-item list$")]
 #[when(regex = r"^the user chooses candidate (\d+) labeled Curve$")]
 fn when_choose_curve_in_5item(world: &mut BddWorld, n: usize) {
-    world
-        .click_widget(&format!("{n}. Curve"))
-        .unwrap_or_else(|e| panic!("choose candidate {n} labeled Curve: {e}"));
+    sketch::choose_row(world, &format!("{n}. Curve"));
 }
 
 #[when("the user chooses the first candidate labeled Constraint")]
 fn when_choose_first_constraint_5item(world: &mut BddWorld) {
-    world
-        .click_widget("1. Constraint")
-        .expect("choose first Constraint candidate");
+    sketch::choose_row(world, "1. Constraint");
 }
 
 #[when("the user chooses the fifth candidate labeled Constraint")]
+fn choose_fifth_constraint(world: &mut BddWorld) {
+    sketch::choose_row(world, "5. Constraint");
+}
+
 #[when("the user chooses the fourth candidate labeled Constraint")]
-fn when_choose_dim_constraint_item(world: &mut BddWorld) {
-    world
-        .click_widget("Constraint")
-        .expect("choose dimension Constraint candidate");
+fn choose_fourth_constraint(world: &mut BddWorld) {
+    sketch::choose_row(world, "4. Constraint");
 }
 
 #[then(
     regex = r"^the chooser closes and the (right|left) segment (?:appears selected in|is) blue$"
 )]
+fn chooser_closes_segment_selected(world: &mut BddWorld, side: String) {
+    sketch::chooser_closed(world);
+    aim::is_selected(world, segment_on(&side));
+}
+
+/// The first segment goes to the right from the origin; the second one starts at its right end.
+fn segment_on(side: &str) -> Aim {
+    match side {
+        "left" => Aim::Segment(0),
+        "right" => Aim::Segment(1),
+        other => panic!("side {other:?}: expected left or right"),
+    }
+}
+
 #[then(regex = r"^the (left|right) segment remains in its unselected color$")]
-fn then_segment_selection_after_chooser(world: &mut BddWorld, side: String) {
-    assert!(matches!(side.as_str(), "left" | "right"), "side {side:?}");
-    let sid = active_sketch3d_index(world);
-    assert!(sketch3d_entities(world, sid).len() >= 2);
+fn segment_on_side_is_plain(world: &mut BddWorld, side: String) {
+    aim::has_selection_color(world, segment_on(&side), false);
 }
 
 #[then("the selected object is the first segment's 3D line-length dimension constraint")]
 fn then_selected_is_dim_constraint(world: &mut BddWorld) {
-    expect::selected(world, 1);
+    aim::is_selected(world, Aim::Length);
     assert_sketch3d_dimensions(world, 1);
 }
 
@@ -127,8 +151,8 @@ fn then_selected_is_dim_constraint(world: &mut BddWorld) {
     "the chooser closes and the selected object is the first segment's 3D line-length dimension constraint"
 )]
 fn then_chooser_closes_dim_selected(world: &mut BddWorld) {
-    expect::dialog_absent(world, "Select Other");
-    expect::selected(world, 1);
+    sketch::chooser_closed(world);
+    aim::is_selected(world, Aim::Length);
     assert_sketch3d_dimensions(world, 1);
 }
 
@@ -136,8 +160,8 @@ fn then_chooser_closes_dim_selected(world: &mut BddWorld) {
     "the selected object is the 3D Coincident constraint between the shared point and the second segment"
 )]
 fn then_selected_is_coincident_constraint(world: &mut BddWorld) {
-    expect::selected(world, 1);
-    assert_sketch3d_constraints(world, 1);
+    let mark = aim::mark_named(world, "Coincident");
+    aim::is_selected(world, mark);
 }
 
 #[when("the user clicks the former glyph location away from the segment and other visible glyphs")]
@@ -179,17 +203,15 @@ fn then_sketch_geometry_preserved(world: &mut BddWorld) {
 #[when("the user dismisses the menu and clicks the connected endpoint")]
 fn when_dismiss_and_click_connected_ep(world: &mut BddWorld) {
     world.tap_key("Escape").expect("dismiss context menu");
-    click_viewport_offset(world, 0, 0);
+    aim::click(world, Aim::Joint);
 }
 
 #[when("the user dismisses the menu, clears the selection, and reopens the endpoint chooser")]
 fn when_dismiss_clear_reopen_ep_chooser(world: &mut BddWorld) {
     world.tap_key("Escape").expect("dismiss menu");
-    click_viewport_offset(world, -120, -120);
-    click_viewport_offset(world, 0, 0);
-    world
-        .click_widget("Show candidates")
-        .expect("reopen endpoint chooser");
+    aim::click(world, Aim::Empty);
+    aim::click(world, Aim::Joint);
+    sketch::chooser_open(world);
 }
 
 #[then("the context list offers Edit 3D Sketch")]
@@ -201,7 +223,7 @@ fn then_context_offers_edit_3d_sketch(world: &mut BddWorld) {
     "the user creates a 2D rectangle and a separate line crossing its left edge in the same planar sketch"
 )]
 fn given_2d_rect_and_crossing_line(world: &mut BddWorld) {
-    create_planar_sketch_with_shape(world, "line");
+    create_planar_sketch_with_shape(world, "crossed rectangle");
 }
 
 #[given("the user finishes that sketch and creates and edits a separate 3D sketch")]
@@ -226,41 +248,54 @@ fn given_planar_curves_visible(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the crossing of the rectangle edge and the separate line")]
+fn click_planar_crossing(world: &mut BddWorld) {
+    aim::click(world, Aim::Planar([-2.0, 0.0]));
+}
+
 #[when("the user clicks the viewport crossing away from the endpoints")]
 fn when_click_crossing(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, 0);
+    aim::click_crossing(world);
 }
 
 #[when("the user opens the nearby pick chooser")]
 fn when_open_nearby_chooser(world: &mut BddWorld) {
-    world
-        .click_widget("Show candidates")
-        .expect("open nearby pick chooser");
+    sketch::chooser_open(world);
 }
 
 #[then("the chooser lists two Curve candidates belonging to the planar sketch")]
 fn then_chooser_two_planar_curves(world: &mut BddWorld) {
-    assert_accessible_contains(world, "Curve");
+    sketch::chooser_counts(world, "Curve (Sketch1)", 2);
 }
 
 #[then(
     regex = r"^the chooser closes and the (rectangle edge|separate line|spatial|planar)(?: curve)? is blue$"
 )]
+fn chooser_closes_curve_selected(world: &mut BddWorld, which: String) {
+    sketch::chooser_closed(world);
+    match crossing_curve(&which) {
+        Some(curve) => aim::is_selected(world, curve),
+        None => expect::selected(world, 1),
+    }
+}
+
+/// A place on a curve of the crossed rectangle, away from the crossing. The curves of the native
+/// fixture have no fixed place.
+fn crossing_curve(name: &str) -> Option<Aim> {
+    match name {
+        "rectangle edge" => Some(Aim::Planar([-2.0, 1.2])),
+        "separate line" => Some(Aim::Planar([-2.8, 0.0])),
+        _ => None,
+    }
+}
+
 #[then(
     regex = r"^the (rectangle edge|separate line|spatial|planar)(?: curve)? is purple and unselected$"
 )]
-fn then_crossing_curve_state(world: &mut BddWorld, which: String) {
-    assert!(!which.trim().is_empty(), "expected curve selector");
-    let sid = active_sketch3d_index(world);
-    assert!(
-        world
-            .client()
-            .expect("wire client")
-            .sketch3_d()
-            .get(&Sketch3DArgs { sketch_index: sid })
-            .expect("sketch3d.get")
-            .editing
-    );
+fn crossing_curve_is_plain(world: &mut BddWorld, which: String) {
+    expect::selected(world, 1);
+    if let Some(curve) = crossing_curve(&which) {
+        aim::has_selection_color(world, curve, false);
+    }
 }
 
 #[given(
@@ -282,8 +317,7 @@ fn given_make_sketch1_visible_edit_3d1(world: &mut BddWorld) {
     "the chooser lists a Curve from the active 3D sketch first and a Curve from the planar sketch second"
 )]
 fn then_chooser_3d_then_planar(world: &mut BddWorld) {
-    assert_accessible_contains(world, "3D Sketch");
-    assert_accessible_contains(world, "Sketch1");
+    sketch::chooser_lists(world, &["Curve (3D Sketch1)", "Curve (Sketch1)"]);
 }
 
 #[then(regex = r"^the context menu includes (Edit 3D Sketch|Edit Sketch)$")]

@@ -6,6 +6,7 @@ pub(crate) mod shared_live;
 
 mod arc;
 mod bend;
+mod click_target;
 mod coincident;
 mod colinear;
 mod command_search;
@@ -47,3 +48,5 @@ mod split;
 mod tangent;
 mod transform_3d;
 mod trim;
+
+pub(crate) use marks::are_shown as glyphs_are_shown;

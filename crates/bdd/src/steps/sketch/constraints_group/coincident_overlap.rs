@@ -2,13 +2,13 @@
 //! Black-box 2D Sketch `coincident` steps for a free point beside two overlapping lines (#4430).
 //! The pointer selects each item, and the entities and the Measure panel give the results.
 
-use super::super::{
-    measure_tool,
-    pick::{self, Target},
-    shared_asserts::{active_sketch_entities, distance, entity_points_cm},
-};
 use super::common;
-use crate::{steps::expect, steps::sketch::assertions, wait::wait_for, world::BddWorld};
+use crate::steps::expect;
+use crate::steps::sketch::pick::{self, Target};
+use crate::steps::sketch::shared_asserts::{active_sketch_entities, distance, entity_points_cm};
+use crate::steps::sketch::{assertions, measure_tool};
+use crate::wait::wait_for;
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::GEO_CONSTRAINT_POINT_ON_LINE;
 use std::time::Duration;
@@ -63,6 +63,33 @@ fn is_on_a_line(world: &BddWorld) -> bool {
     let place = free_place(world);
     let mut lines = lines_by_length(world).into_iter();
     lines.any(|line| offset_from(line, place) < ON_LINE_CM)
+}
+
+/// The two ends of the short line as places to click.
+///
+/// # Example
+/// `measure_tool::select(world, &short_line_ends(world))`
+pub(super) fn short_line_ends(world: &BddWorld) -> [Target; 2] {
+    lines_by_length(world)[0].map(Target::At)
+}
+
+/// The short line, away from each point.
+///
+/// # Example
+/// `pick::click(world, on_short_line(world))`
+pub(super) fn on_short_line(world: &BddWorld) -> Target {
+    Target::At(along(lines_by_length(world)[0], INTERIOR))
+}
+
+/// Where the free point is beside the short line: 0 is its first end, and 1 its second end.
+///
+/// # Example
+/// `assert!(part_along_short_line(world) < 0.0)`
+pub(super) fn part_along_short_line(world: &BddWorld) -> f64 {
+    let [from, to] = lines_by_length(world)[0];
+    let at = free_place(world);
+    let [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    ((at[0] - from[0]) * dx + (at[1] - from[1]) * dy) / (dx * dx + dy * dy)
 }
 
 fn pick_free_point(world: &mut BddWorld) {

@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `create-block` (#4306).
 
-use super::ops;
+use super::{block_tool, ops};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
-use crate::steps::sketch::view_colors;
+use crate::steps::sketch::{pick, view_colors};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -29,17 +28,25 @@ fn then_disabled_and_a_remains(world: &mut BddWorld) {
 
 #[given("the user sets the separate lower-right circle color to red")]
 fn given_set_lower_right_circle_red(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::look_at_sketch(world);
+    block_tool::pick_circle(world);
+    ops::invoke_command(world, "Sketch.Format");
+    block_tool::type_field(world, "Color (#RRGGBB or Default)", "#FF0000");
+    ops::click_ui(world, "OK");
+    view_colors::shows(world, view_colors::RED, true);
 }
 
 #[given("the user opens Create Block and selects that circle")]
 fn given_open_create_block_select_that_circle(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.CreateBlock");
+    block_tool::open(world);
+    block_tool::pick_circle(world);
 }
 
 #[when("the user select all Block Name text and press BackSpace")]
 fn when_clear_block_name(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::click_ui(world, "Block Name");
+    ops::press_ctrl(world, 'a');
+    ops::tap_key(world, "BackSpace");
 }
 
 #[then("Block Name is empty and OK and Apply remain enabled")]
@@ -55,7 +62,10 @@ fn then_blank_def_and_colon_1_appear(world: &mut BddWorld) {
 
 #[then("the dialog stays open proposing Block4 with cleared selection and Description")]
 fn then_dialog_open_proposing_block4(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
+    expect::panel_open(world, &["Create Block"], true);
+    expect::field_value(world, "Block Name", "Block4");
+    expect::field_value(world, "Description", "");
+    expect::selected(world, 0);
 }
 
 #[then("the status shows 262 dimensions needed")]
@@ -65,7 +75,8 @@ fn then_status_262(world: &mut BddWorld) {
 
 #[then("the dialog closes and the blank definition and :1 instance remain")]
 fn then_dialog_closes_blank_remains(world: &mut BddWorld) {
-    ops::assert_widget_closed(world, "Cancel");
+    expect::panel_open(world, &["Create Block"], false);
+    expect::browser_rows(world, &[":1"], true);
 }
 
 #[then("those entries disappear and the parent red circle and 259 count return")]
@@ -77,7 +88,8 @@ fn then_blank_disappears_259_returns(world: &mut BddWorld) {
 
 #[then("those entries and the blue interrupted circle and 262 count return")]
 fn then_blank_returns_262(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    expect::browser_rows(world, &[":1"], true);
+    expect::dimensions_needed(world, 262);
 }
 
 #[then("the empty-name trial is removed")]

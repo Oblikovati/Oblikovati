@@ -1,23 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch `snap-to-grid` (#4306).
 
-use super::ops;
+use super::{ops, snap_tool};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
-use crate::steps::sketch::grid_view;
-use crate::steps::sketch::measure_tool;
-use crate::steps::sketch::trace;
+use crate::steps::sketch::{grid_view, measure_tool, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("Application Options Sketch shows Grid lines off and Minor grid lines on")]
 fn options_grid_off_minor_on(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    snap_tool::look_at_grid(world);
+    snap_tool::apply_switches(
+        world,
+        &[(snap_tool::GRID, false), (snap_tool::MINOR_GRID, true)],
+    );
 }
 
 #[given("Snap to grid is unchecked")]
 fn given_snap_option_unchecked(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    snap_tool::turn(world, false);
 }
 
 #[then("Snap to grid is unchecked")]
@@ -38,18 +39,21 @@ fn snap_option_unchecked(world: &mut BddWorld) {
 
 #[when("Grid lines is checked and Apply clicked")]
 fn check_grid_lines_and_apply(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    snap_tool::open_options(world);
+    snap_tool::set_switches(world, &[(snap_tool::GRID, true)]);
+    ops::click_ui(world, "Apply");
 }
 
 #[then("a dense rectangular grid is visible behind the dialog")]
 fn dense_grid_visible(world: &mut BddWorld) {
-    expect::panel_open(world, &["Document Settings"], true);
+    snap_tool::options_are_open(world, true);
     grid_view::is_dense(world);
 }
 
 #[when("Minor grid lines is cleared and Apply clicked")]
 fn clear_minor_grid_and_apply(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    snap_tool::set_switches(world, &[(snap_tool::MINOR_GRID, false)]);
+    ops::click_ui(world, "Apply");
 }
 
 #[then("fine lines disappear and a coarse rectangular grid remains")]
@@ -59,33 +63,42 @@ fn coarse_grid_visible(world: &mut BddWorld) {
 
 #[given("Grid lines on and Minor grid lines off have been applied")]
 fn grid_on_minor_off_applied(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    snap_tool::look_at_grid(world);
+    snap_tool::apply_switches(
+        world,
+        &[(snap_tool::GRID, true), (snap_tool::MINOR_GRID, false)],
+    );
 }
 
 #[when("Grid lines is cleared without Apply and Cancel clicked")]
 fn clear_grid_lines_and_cancel(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    snap_tool::open_options(world);
+    snap_tool::set_switches(world, &[(snap_tool::GRID, false)]);
+    ops::click_ui(world, "Cancel");
 }
 
 #[then("the applied coarse grid remains visible")]
 fn applied_coarse_grid_remains(world: &mut BddWorld) {
-    expect::panel_open(world, &["Document Settings"], false);
+    snap_tool::options_are_open(world, false);
     grid_view::is_coarse(world);
 }
 
 #[when("Application Options is reopened")]
 fn reopen_application_options(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    snap_tool::open_options(world);
 }
 
 #[then("Grid lines is checked and Minor grid lines is unchecked")]
 fn grid_checked_minor_unchecked(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    expect::widget_checked(world, &[snap_tool::GRID], true);
+    expect::widget_checked(world, &[snap_tool::MINOR_GRID], false);
 }
 
 #[when("Minor grid lines is checked and Grid lines cleared and Apply clicked")]
 fn check_minor_clear_grid_and_apply(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    let switches = [(snap_tool::MINOR_GRID, true), (snap_tool::GRID, false)];
+    snap_tool::set_switches(world, &switches);
+    ops::click_ui(world, "Apply");
 }
 
 #[then("the grid disappears while axes and geometry remain visible")]
@@ -97,6 +110,7 @@ fn grid_disappears_axes_and_geometry_remain(world: &mut BddWorld) {
 #[then("the sketch returns with 71 dimensions needed and snapping off")]
 fn returns_with_71_dof_snapping_off(world: &mut BddWorld) {
     expect::dimensions_needed(world, 71);
+    snap_tool::turn(world, false);
 }
 
 #[given("an active sketch with 1.000 mm X and Y snap spacing")]
@@ -156,25 +170,25 @@ fn draw_separate_4dof_rectangle(world: &mut BddWorld) {
 
 #[given("the user sets document X and Y snap spacing to 1.000 mm")]
 fn set_doc_spacing_1mm(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    snap_tool::apply_steps(world, [1.0, 1.0]);
 }
 
 #[given(
     "the viewport is calibrated so one pointer location maps to global (-85.590, 0.500, 18.673) mm with snapping disabled at the displayed measurement precision"
 )]
 fn calibrate_scenario04_pointer(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    snap_tool::look_at_pointer(world, [-8.559, -1.8673]);
 }
 
 #[when("the user creates a point at the fixture pointer location with snapping off")]
 #[when("the user creates a point at that calibrated pointer location with snapping off")]
 fn create_point_snapping_off(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    snap_tool::draw_point(world, false);
 }
 
 #[when("the user exits Point, open Measure and select the point")]
 fn exit_point_open_measure_select(world: &mut BddWorld) {
-    ops::invoke_command(world, "Inspect.Measure");
+    snap_tool::measure_newest(world);
 }
 
 #[then("Measure reports global position -85.590,0.500,18.673 millimetres")]

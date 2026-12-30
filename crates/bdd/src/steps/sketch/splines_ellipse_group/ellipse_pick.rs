@@ -166,9 +166,11 @@ pub(in crate::steps::sketch) fn is_covered(areas: &[[i16; 4]], [x, y]: [i16; 2])
     areas.any(|[left, top, width, height]| inside(x, *left, *width) && inside(y, *top, *height))
 }
 
-/// The menu, and the cue of the last click, which names the sketch.
+/// The menu, and the cue of the last click, which gives a number to the item.
 fn covers_curves(node: &A11yNode) -> bool {
-    node.role.starts_with("menu") || node.name.contains("(Sketch") || node.name == "Show candidates"
+    let number = node.name.split_once(". ").map(|(number, _)| number);
+    let is_cue = number.is_some_and(|number| number.parse::<u8>().is_ok());
+    node.role.starts_with("menu") || is_cue || node.name == "Show candidates"
 }
 
 pub(super) fn center_is_blue(world: &mut BddWorld, blue: bool) {

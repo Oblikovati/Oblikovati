@@ -2,6 +2,8 @@
 //! Black-box step bindings for viewport zoom, F6, ViewCube Top, and F5 in `sketch3d/shared-tool-lifecycle` (#4303).
 
 use super::state::{finish_3d_sketch, sketch3d_count, start_3d_sketch};
+use crate::steps::sketch3d::shared_live::CHANGE_TIME;
+use crate::wait::wait_for;
 use crate::{steps::sketch3d::shared_live::add_line_3d, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::wire::CameraView;
@@ -212,7 +214,11 @@ fn is_top_view(cam: &CameraView) -> bool {
 #[then("the ViewCube indicates TOP")]
 #[then("the solid appears in its top projection")]
 fn then_top_view(world: &mut BddWorld) {
-    let cam = current_camera(world);
+    // The view turns in some frames.
+    let turned = wait_for(CHANGE_TIME, || {
+        Some(current_camera(world)).filter(is_top_view)
+    });
+    let cam = turned.unwrap_or_else(|| current_camera(world));
     assert!(
         is_top_view(&cam),
         "expected top-view camera orientation (eye.y > target.y with lateral offset near 0), got eye={:?} target={:?}",

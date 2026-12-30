@@ -1,25 +1,26 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 7) (#4306).
 
-use super::ops;
+use super::circular_tool::Seed;
+use super::{circular_tool, ops};
 use crate::steps::expect;
-use crate::steps::sketch::panel_checks;
-use crate::steps::sketch::trace;
-use crate::steps::sketch::{
-    assertions, measure_tool,
-    pick::{self, Target},
-};
+use crate::steps::shell::browser_tree::tree;
+use crate::steps::sketch::pick::{self, Target};
+use crate::steps::sketch::transforms_group::rotate_tool::set_option;
+use crate::steps::sketch::{assertions, measure_tool, panel_checks, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("a circular pattern has count 5 ul and angle 180 degrees")]
 fn verify_open_5_180(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 5, "180 deg");
+    expect::panel_open(world, &["Circular Pattern"], true);
+    panel_checks::number_is(world, "Count", 5.0);
+    panel_checks::number_is(world, "Angle", 180.0);
 }
 
 #[when("the user replace the angle with 0")]
 fn replace_angle_with_0(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 5, "0 deg");
+    circular_tool::set_angle(world, "0");
 }
 
 #[then("the field remains black and distributed preview circles are no longer distinct")]
@@ -34,34 +35,48 @@ fn dialog_closes_no_warning_entry_remains(world: &mut BddWorld) {
 
 #[then("count is 5 ul and angle is 0.00 deg")]
 fn count_5_angle_0(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 5);
+    panel_checks::number_is(world, "Count", 5.0);
+    panel_checks::number_is(world, "Angle", 0.0);
 }
 
 #[when("the user cancel inspection and undo the edit")]
 fn cancel_and_undo_edit(world: &mut BddWorld) {
+    circular_tool::cancel(world);
     ops::undo(world);
 }
 
 #[then("count is 5 ul and angle is 180.00 deg")]
 fn count_5_angle_180_exact(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 5);
+    panel_checks::number_is(world, "Count", 5.0);
+    panel_checks::number_is(world, "Angle", 180.0);
 }
 
 #[given(
     "the user creates an unrelated rectangular pattern of the independent line, then creates an associative fitted five-occurrence 180-degree circular pattern of the crossing circle about the interior point"
 )]
 fn create_rect_and_circ_patterns(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 5, "180 deg");
+    circular_tool::create_rectangular_of_line(world);
+    circular_tool::open(world);
+    circular_tool::pick_seed(world, Seed::Circle);
+    circular_tool::pick_interior_point(world);
+    circular_tool::set_spread(world, circular_tool::FIVE_ON_HALF);
+    for option in ["Associative", "Fitted"] {
+        set_option(world, option, true);
+    }
+    circular_tool::accept(world);
 }
 
 #[when("the user edit it and clear Associative while retaining Fitted")]
 fn edit_clear_associative(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 6, "360 deg");
+    circular_tool::edit(world, 1);
+    set_option(world, "Associative", false);
+    expect::widget_checked(world, &["Fitted"], true);
 }
 
 #[then("the editor closes and the circular pattern entry disappears from the browser")]
 fn editor_closes_circular_entry_gone(world: &mut BddWorld) {
-    ops::assert_widget_closed(world, "Cancel");
+    expect::panel_open(world, &["Circular Pattern"], false);
+    panel_checks::browser_has(world, "Circular Pattern", false);
 }
 
 #[then("the unrelated rectangular pattern entry remains")]
@@ -87,17 +102,18 @@ fn circular_entry_returns(world: &mut BddWorld) {
 
 #[when("the user reopen Edit Pattern and expand options")]
 fn reopen_and_expand_options(world: &mut BddWorld) {
-    ops::add_circular_pattern(world, 6, "360 deg");
+    circular_tool::edit(world, 1);
 }
 
 #[then("count is 5 and angle is 180 degrees")]
 fn count_5_angle_180_checked(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 5);
+    panel_checks::number_is(world, "Count", 5.0);
+    panel_checks::number_is(world, "Angle", 180.0);
 }
 
 #[then("Associative and Fitted are checked")]
 fn assoc_and_fitted_checked(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 3);
+    expect::widget_checked(world, &["Associative", "Fitted"], true);
 }
 
 #[then("the restored associative pattern remains")]
@@ -117,18 +133,19 @@ fn open_fixture_step(world: &mut BddWorld, relative: String, sketch_name: String
     "the user creates an associative fitted circular pattern of the construction circle about the origin, count 5, span 180 degrees, in the direction that first decreases Z, and accepts it in this session"
 )]
 fn create_measured_5_180_decreasing_z(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    circular_tool::create_fitted(world, Seed::Circle, circular_tool::FIVE_ON_HALF);
 }
 
 #[given("the fixture sketch retains a circular pattern with count 5 and span 180 degrees")]
 #[given("its retained Associative and Fitted options are checked")]
 fn verify_retained_5_180_assoc_fitted(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    trace::has_new(world, "circle", 4);
+    panel_checks::browser_has(world, "Circular Pattern", true);
 }
 
 #[when("the user select its browser entry and open Measure")]
 fn select_browser_entry_and_open_measure(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    tree::choose(world, "Circular Pattern1");
     measure_tool::open(world);
 }
 

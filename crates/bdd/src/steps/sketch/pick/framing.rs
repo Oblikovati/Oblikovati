@@ -20,6 +20,10 @@ const ROUND_VIEW: f64 = 6.0;
 /// The part of the usual distance for a look at the curves: a menu of the window must not cover a
 /// complete curve.
 const CLOSE: f64 = 0.65;
+/// The part of the sketch size that the view goes down, for a menu below the sketch.
+const MENU_ROOM: f64 = 0.4;
+/// The part of the usual size for a look at a line below a menu.
+const MENU_ZOOM: f64 = 0.8;
 /// Two directions with this cosine are the same for a view.
 const SAME_DIRECTION: f64 = 0.999;
 type Space = [f64; 3];
@@ -60,6 +64,19 @@ pub(super) fn extent(entities: &[SketchEntityInfo]) -> Option<([f64; 2], f64)> {
 pub(in crate::steps::sketch) fn look_at_sketch(world: &BddWorld) {
     if let Some(area) = extent(&active_sketch_entities(world)) {
         look_at(world, area);
+    }
+}
+
+/// Look at the open sketch with its geometry in the upper part of the view. The menu of a click then
+/// opens below the item, and does not cover it.
+///
+/// # Example
+/// `pick::look_above_menu(world)`
+pub(in crate::steps::sketch) fn look_above_menu(world: &BddWorld) {
+    if let Some(([x, y], size)) = extent(&active_sketch_entities(world)) {
+        // The menu is wider than the sketch in the usual view.
+        let size = size * MENU_ZOOM;
+        look_at(world, ([x, y - size * MENU_ROOM], size));
     }
 }
 

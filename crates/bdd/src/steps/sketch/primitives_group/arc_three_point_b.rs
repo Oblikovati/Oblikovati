@@ -122,6 +122,9 @@ fn chooser_lists_point_then_curve(world: &mut BddWorld) {
 
 #[when(regex = r"^the user chooses candidate ([12])$")]
 fn choose_candidate(world: &mut BddWorld, index: usize) {
+    if world.is_sketch3d() {
+        return super::super::pick::choose_row(world, &format!("{index}. Curve"));
+    }
     arc_pick::choose(world, index);
 }
 

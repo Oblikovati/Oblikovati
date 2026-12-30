@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `horizontal` (horizontal_targets_a) Cucumber steps (#4306).
 
-use super::common;
+use super::{common, relation_tool};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::dimensions_group::line_tool;
+use crate::steps::sketch::shared::active_sketch_index;
+use crate::steps::sketch::shared_asserts::active_sketch_entities;
+use crate::wait::wait_for;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use std::time::Duration;
+
+/// The solver gives the new relation after the click.
+const RELATION_TIME: Duration = Duration::from_secs(3);
 
 #[given(
     "a writable copy of `fixtures/cad/horizontal/fixed-oblique-line.opd` is open with Sketch1 being edited in RIGHT view"
@@ -99,17 +107,26 @@ fn ellipse_oblique_then_aligned(world: &mut BddWorld) {
 
 #[given("an oblique segment in the RIGHT view")]
 fn verify_oblique_segment(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    oblique_line(world);
 }
 
 #[when("Horizontal selects its interior")]
 fn horizontal_select_line_interior(world: &mut BddWorld) {
-    common::apply_constraint(world, "horizontal", 1);
+    let line = oblique_line(world);
+    let line = line_tool::curve(world, line);
+    relation_tool::select(world, "Horizontal", &[line]);
 }
 
 #[then("it reorients screen-vertical with a Horizontal glyph and resets the selection prompt")]
 fn line_reorients_and_resets(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, true);
+    let line = related_line(world);
+    let [from, to] = line_tool::ends(world, line);
+    assert!(
+        (from[0] - to[0]).abs().min((from[1] - to[1]).abs()) < 1.0e-4, // tol:test
+        "line {line}: expected it along an axis, got {from:?} to {to:?}"
+    );
+    expect::label_shown(world, "Horizontal constraint");
+    relation_tool::asks_first(world);
 }
 
 #[then("Ready returns and the before and after forms are restored")]
@@ -119,5 +136,35 @@ fn ready_before_and_after_restored(world: &mut BddWorld) {
 
 #[when("Horizontal selects that aligned line")]
 fn horizontal_select_aligned_line(world: &mut BddWorld) {
-    common::apply_constraint(world, "horizontal", 1);
+    let line = related_line(world);
+    let line = line_tool::curve(world, line);
+    relation_tool::select(world, "Horizontal", &[line]);
+}
+
+/// The number of the first line that is not along an axis of the sketch.
+fn oblique_line(world: &BddWorld) -> usize {
+    let rows = active_sketch_entities(world);
+    let count = rows.iter().filter(|row| row.kind == "line").count();
+    let is_oblique = |number: &usize| {
+        let [from, to] = line_tool::ends(world, *number);
+        from.iter()
+            .zip(to)
+            .all(|(from, to)| (from - to).abs() > 1.0e-3) // tol:test
+    };
+    let found = (0..count).find(is_oblique);
+    found.unwrap_or_else(|| panic!("sketch: expected an oblique line in {rows:?}"))
+}
+
+/// The number of the line that has the newest Horizontal relation.
+fn related_line(world: &BddWorld) -> usize {
+    let newest = || {
+        let relations = assertions::sketch_constraints(world, active_sketch_index(world));
+        let relation = relations.into_iter().rfind(|row| row.kind == "horizontal");
+        relation.and_then(|row| row.entities)
+    };
+    let ids = wait_for(RELATION_TIME, newest).expect("relations: expected a Horizontal one");
+    let rows = active_sketch_entities(world);
+    let mut lines = rows.iter().filter(|row| row.kind == "line");
+    let found = lines.position(|row| ids.contains(&row.id));
+    found.unwrap_or_else(|| panic!("relations: expected Horizontal on a line, got {ids:?}"))
 }

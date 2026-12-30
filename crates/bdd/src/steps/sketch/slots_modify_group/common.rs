@@ -112,23 +112,3 @@ fn first_offsettable_or_seed_line(world: &mut BddWorld, sid: i64) -> u64 {
         .map(|e| e.id);
     found.unwrap_or_else(|| seed_line(world, [0.0, 0.0], [10.0, 0.0]))
 }
-
-pub(super) fn add_first_circle_diameter_dimension(world: &mut BddWorld, value: &str) {
-    let sid = ensure_active_sketch(world);
-    let circle_id = active_sketch_entities(world)
-        .into_iter()
-        .find(|e| e.kind == "circle")
-        .map(|e| e.id);
-    if let Some(id) = circle_id {
-        let _ = world.client().expect("wire client").dimension().add(
-            &oblikovati_api::wire::AddDimensionArgs {
-                sketch_index: sid,
-                kind: "diameter".into(),
-                entities: Some(vec![id]),
-                expression: value.into(),
-                driven: false,
-                ..Default::default()
-            },
-        );
-    }
-}

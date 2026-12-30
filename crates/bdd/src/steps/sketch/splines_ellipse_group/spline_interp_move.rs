@@ -32,6 +32,7 @@ fn open_move_unchecked(world: &mut BddWorld) {
 fn move_retry_without_changing(world: &mut BddWorld) {
     spline_move::click_point(world, MIDDLE);
     pick::chooser_open(world);
+    pick::click_chooser_area(world);
     spline_move::choose_base(world, MIDDLE, BASE_OFFSET);
 }
 

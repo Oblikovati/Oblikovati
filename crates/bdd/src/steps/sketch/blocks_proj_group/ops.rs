@@ -3,70 +3,12 @@
 
 use crate::world::BddWorld;
 use oblikovati_api::wire::{
-    AddSketchBlockArgs, AddSketchImageArgs, CreateBlockDefinitionArgs, CreateSketchArgs,
-    ExplodeSketchBlockArgs, ProjectCutEdgesArgs, ProjectGeometryArgs, SketchArgs,
+    AddSketchBlockArgs, AddSketchImageArgs, CreateSketchArgs, ExplodeSketchBlockArgs,
+    ProjectCutEdgesArgs, ProjectGeometryArgs, SketchArgs,
 };
 
 pub(super) use super::super::shared::*;
 pub(super) use super::super::shared_asserts::*;
-
-pub(super) fn create_block(world: &mut BddWorld, name: &str) {
-    let idx = ensure_active_sketch(world);
-    let ids = collect_entity_ids(world, idx);
-    let client = world.client().expect("wire client");
-    let exists = client
-        .sketch()
-        .block_definitions()
-        .ok()
-        .and_then(|r| r.definitions)
-        .unwrap_or_default()
-        .iter()
-        .any(|d| d.name == name);
-    if !exists {
-        client
-            .sketch()
-            .create_block_definition(&CreateBlockDefinitionArgs {
-                name: name.into(),
-                source_sketch_index: idx,
-                entity_refs: Some(ids),
-            })
-            .expect("sketch.createBlockDefinition");
-    }
-}
-
-pub(super) fn add_circle(world: &mut BddWorld, center: [f64; 2], radius: &str) {
-    let idx = ensure_active_sketch(world);
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .add_entity(&oblikovati_api::wire::AddSketchEntityArgs {
-            sketch_index: idx,
-            kind: "circle".into(),
-            points: Some(vec![Some(vec![center[0], center[1]])]),
-            radius: radius.into(),
-            ..Default::default()
-        })
-        .expect("sketch.addEntity(circle)");
-}
-
-pub(super) fn create_and_place_block(world: &mut BddWorld, name: &str) {
-    create_block(world, name);
-    let idx = ensure_active_sketch(world);
-    let has_instance = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .block_instances(&SketchArgs { sketch_index: idx })
-        .ok()
-        .and_then(|r| r.instances)
-        .unwrap_or_default()
-        .iter()
-        .any(|b| b.definition == name);
-    if !has_instance {
-        place_block(world, name);
-    }
-}
 
 pub(super) fn place_block(world: &mut BddWorld, name: &str) {
     let idx = ensure_active_sketch(world);
