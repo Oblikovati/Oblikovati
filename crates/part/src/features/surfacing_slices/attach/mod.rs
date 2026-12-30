@@ -9,7 +9,7 @@ use crate::features::{
     arg_edit::{ScalarArg, edit_with_args, scalar_list},
     spec::prelude::*,
 };
-pub(crate) use panel::{disabled, refusal};
+pub(crate) use panel::{disabled, refusal, smoothness_note};
 pub(crate) use wire_add::{ATTACH_ARGS, add_attach};
 
 pub(crate) const KIND_ATTACH: &str = "attach";
