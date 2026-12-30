@@ -45,6 +45,10 @@ impl EvaluatedPart {
         if let Some(lines) = spatial_item_outline(part, item)? {
             return Ok(lines);
         }
+        if item.starts_with("freeform/") {
+            let missing = || eval_err(format!("selected item {item:?}"), "a part of a form");
+            return part.form_part_lines(item).ok_or_else(missing);
+        }
         self.selected_item_outline(part, item, selected_item(part, self, item)?)
     }
 

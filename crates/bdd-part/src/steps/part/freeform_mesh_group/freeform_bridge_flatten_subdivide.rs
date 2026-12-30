@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Bridge, Flatten, and Subdivide (#4305).
 
-use super::{newest_form, select_on_form};
+use super::{form_shape, newest_form, select_on_form};
 use crate::steps::expect;
 use crate::{
     steps::part::{
@@ -27,12 +27,13 @@ fn ff_bridge_when_chooses_bridge(world: &mut BddWorld) {
 fn ff_bridge_then_dialog_shows_default_bridge_controls(world: &mut BddWorld) {
     assert_text_visible(world, "Side1");
     assert_text_visible(world, "Side2");
-    assert_text_visible(world, "2");
+    panel::field_holds(world, "Faces", "2");
+    panel::field_holds(world, "Twists", "0,00");
 }
 
 #[then("the status requests connected faces or edges for Side 1")]
 fn ff_bridge_then_status_requests_side_1(world: &mut BddWorld) {
-    assert_text_visible(world, "Side");
+    expect::status(world, &["Side 1"]);
 }
 
 #[given("Bridge is open")]
@@ -43,9 +44,11 @@ fn ff_bridge_given_bridge_is_open(world: &mut BddWorld) {
 
 #[when("the user selects a face set for Side 1, activates Side 2, and selects another face set")]
 fn ff_bridge_when_selects_both_sides(world: &mut BddWorld) {
-    select_on_form(world, &["face/0"]);
-    click_part_widget(world, "Side2");
+    // Two faces on the top of the box. A tunnel from the top to the bottom would go along a corner
+    // of the box, and Bridge refuses it.
     select_on_form(world, &["face/1"]);
+    click_part_widget(world, "Side2");
+    select_on_form(world, &["face/3"]);
 }
 
 #[then("both selections are highlighted")]
@@ -76,10 +79,12 @@ fn ff_bridge_when_increases_faces_and_clicks_ok(world: &mut BddWorld) {
 #[then("the dialog closes and the form visibly changes")]
 fn ff_bridge_then_dialog_closes_and_form_visibly_changes(world: &mut BddWorld) {
     assert_panel_closed(world, "Bridge");
+    form_shape::changed(world);
 }
 
 #[then("the MCAD Software returns to 3D Model with the changed form visible")]
 fn ff_bridge_then_returns_to_3d_model_with_changed_form(world: &mut BddWorld) {
+    form_shape::changed(world);
     assert_body_valid(world, 0);
 }
 
@@ -95,12 +100,13 @@ fn ff_flatten_when_chooses_flatten(world: &mut BddWorld) {
 
 #[then("Auto Fit is selected and OK is disabled")]
 fn ff_flatten_then_auto_fit_selected_and_ok_disabled(world: &mut BddWorld) {
-    assert_text_visible(world, "Fit");
+    panel::choice_is(world, "Direction", "Fit");
+    assert_widget_disabled(world, "OK");
 }
 
 #[then("the status requests at least four vertices")]
 fn ff_flatten_then_status_requests_at_least_four_vertices(world: &mut BddWorld) {
-    assert_text_visible(world, "vert");
+    expect::status(world, &["at least four vertices"]);
 }
 
 #[given("Flatten is open in Auto Fit mode")]
@@ -182,7 +188,9 @@ fn ff_subdivide_when_user_chooses_subdivide(world: &mut BddWorld) {
 #[then("the dialog requests Faces and shows Width 2, Length 2, and Simple mode")]
 fn ff_subdivide_then_subdivide_defaults(world: &mut BddWorld) {
     assert_text_visible(world, "Faces");
-    assert_text_visible(world, "Simple");
+    panel::field_holds(world, "Width", "2");
+    panel::field_holds(world, "Length", "2");
+    panel::choice_is(world, "Insertion Mode", "Simple");
 }
 
 #[given("Subdivide is open with no selected face")]
@@ -221,17 +229,23 @@ fn ff_subdivide_given_subdivide_open_face_w3_l2(world: &mut BddWorld) {
 
 #[when("the user selects Exact")]
 fn ff_subdivide_when_user_selects_exact(world: &mut BddWorld) {
+    preview_view::shown_on_a_side(world);
+    preview_view::keep_picture(world);
     panel::choose(world, "Insertion Mode", "Exact");
 }
 
 #[then("the displayed subdivision changes")]
 fn ff_subdivide_then_displayed_subdivision_changes(world: &mut BddWorld) {
     panel::field_holds(world, "Insertion Mode", "Exact");
+    preview_view::picture_changes(world, true);
 }
 
 #[then("the denser grid remains visible in Freeform")]
 fn ff_subdivide_then_denser_grid_remains_visible_in_freeform(world: &mut BddWorld) {
     assert_text_visible(world, "Freeform");
+    form_shape::becomes(world, "more faces or a higher level", |old, new| {
+        new.faces() > old.faces() || new.cage.level > old.cage.level
+    });
 }
 
 #[given("a prior subdivision has been accepted on the form")]
@@ -251,4 +265,5 @@ fn ff_subdivide_given_subdivide_reopened_another_face(world: &mut BddWorld) {
 #[then("the prior form remains visible")]
 fn ff_subdivide_then_prior_form_remains_visible(world: &mut BddWorld) {
     assert_text_visible(world, "Freeform");
+    form_shape::unchanged(world);
 }

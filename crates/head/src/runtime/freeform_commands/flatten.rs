@@ -83,7 +83,10 @@ pub(super) fn controls(spec: &PropertyPanelSpec) -> impl Iterator<Item = &PanelC
     spec.sections.iter().flat_map(|section| &section.controls)
 }
 
-pub(super) fn shown_choice<'a>(spec: &'a PropertyPanelSpec, field: &str) -> Option<&'a str> {
+pub(in crate::runtime) fn shown_choice<'a>(
+    spec: &'a PropertyPanelSpec,
+    field: &str,
+) -> Option<&'a str> {
     controls(spec).find_map(|control| match control {
         PanelControlSpec::EnumChoice { id, selected, .. } if id == field => Some(selected.as_str()),
         _ => None,

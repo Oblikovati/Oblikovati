@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of Freeform Thicken.
 use super::{
-    super::source_args::{SourceArgs, finalize_from_sources},
+    super::source_args::{SourceArgs, finalize_from_sources, selected_body},
     KIND_FREEFORM_THICKEN, TYPE_NAMES, TYPES,
 };
 use crate::{
@@ -13,7 +13,6 @@ use crate::{
         wire_surfacing_refs::{live_sources, single_body_refs, surface_reference},
     },
 };
-use oblikovati_api::wire::featureargs::SurfacingEntityRef;
 use serde_json::Value;
 
 pub(crate) const FREEFORM_THICKEN_ARGS: ArgTable = ArgTable {
@@ -44,20 +43,6 @@ pub(crate) fn add_thick_cage(
     let opts = (recipe, SurfacingEvalOptions::default());
     let refs = single_body_refs(Some(body));
     finalize_from_sources((doc, eval), KIND_FREEFORM_THICKEN, made, refs, opts)
-}
-
-/// The body with this reference key, or the body of a feature for `#<id>`.
-fn selected_body(text: &str) -> SurfacingEntityRef {
-    let id = text.strip_prefix('#').and_then(|id| id.parse().ok());
-    SurfacingEntityRef {
-        feature_id: id.unwrap_or_default(),
-        reference_key: if id.is_some() {
-            String::new()
-        } else {
-            text.to_owned()
-        },
-        ..Default::default()
-    }
 }
 
 fn read_thicken(doc: &PartDocument, source: SourceArgs<'_>) -> Result<CageThicken, DomainError> {

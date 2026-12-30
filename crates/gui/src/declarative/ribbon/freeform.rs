@@ -27,6 +27,7 @@ pub(crate) const FREEFORM_EDIT_ENTRIES: &[(&str, &str)] = &[
     ("Bridge", "Freeform.Bridge"),
     ("Crease Edges", "Freeform.Crease"),
     ("Uncrease Edges", "Freeform.Uncrease"),
+    ("Modify Crease", "Freeform.ModifyCrease"),
     ("Weld Vertices", "Freeform.WeldVertices"),
     ("Match Edge", "Freeform.MatchEdge"),
     ("Make Uniform", "Freeform.MakeUniform"),

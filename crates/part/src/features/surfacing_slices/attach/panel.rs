@@ -9,7 +9,7 @@ use super::{
     KIND_ATTACH, TYPES,
 };
 use crate::{
-    feature::surfacing_feature::SurfacingFeatureDefinition,
+    feature::surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},
     features::{
         field::picks,
         panel_input::{PanelInput, PanelRequest},
@@ -24,6 +24,10 @@ const TYPE: &str = "type";
 const POSITION: &str = "position";
 const BLEND_BIAS: &str = "blendBias";
 const INSERT_SPANS: &str = "insertSpans";
+/// The degree of the joined object. The user cannot change it, thus it is not a field.
+const DEGREE: &str = "degree";
+/// A lower degree has no free pole at the joint, which the curvature needs.
+const CURVATURE_DEGREE: usize = 3;
 const TWO_SOURCES: &str = "two curves or two surfaces";
 
 pub(super) const SECTION: &[SectionBlueprint] = &[open_section(
@@ -47,6 +51,25 @@ pub(crate) fn disabled(values: &InitialPanelValues) -> &'static [&'static str] {
         Some(PanelValue::Choice(joint)) if joint == TYPES[1].0 => &[BLEND_BIAS, INSERT_SPANS],
         _ => &[],
     }
+}
+
+/// The field above the note, and how smooth the blend is. An accepted feature knows its degree. A new
+/// one does not know the degree of its sources yet, thus the note tells the rule.
+pub(crate) fn smoothness_note(values: &InitialPanelValues) -> Option<(&'static str, String)> {
+    if !disabled(values).is_empty() {
+        return None;
+    }
+    let text = match values.get(DEGREE) {
+        None => format!(
+            "The curvature is continuous from degree {CURVATURE_DEGREE}. A blend of degree 2 has \
+             only a continuous tangent."
+        ),
+        Some(PanelValue::Text(degree)) => {
+            format!("The blend has degree {degree}: only the tangent is continuous.")
+        }
+        Some(_) => return None,
+    };
+    Some((TYPE, text))
 }
 
 /// Why the panel cannot join its sources yet.
@@ -120,6 +143,7 @@ fn shown_recipe(made: &SurfacingFeatureDefinition) -> InitialPanelValues {
     };
     let joint = TYPES[usize::from(attach.blend_bias.is_none())].0;
     panel_map([
+        (DEGREE, shown_degree(made.operation())),
         (TYPE, choice_value(joint)),
         (POSITION, expr_val(attach.position, "cm")),
         (BLEND_BIAS, number(attach.blend_bias.unwrap_or(0.0))),
@@ -129,4 +153,17 @@ fn shown_recipe(made: &SurfacingFeatureDefinition) -> InitialPanelValues {
             PanelValue::Toggle(made.replaced_source().is_none()),
         ),
     ])
+}
+
+/// The degree across the joint. A degree that gives a continuous curvature needs no text.
+fn shown_degree(joined: &SurfacingOperation) -> PanelValue {
+    let degree = match joined {
+        SurfacingOperation::Curve3D { curve, .. } => curve.degree,
+        SurfacingOperation::CvSculpt { base_surface, .. } => base_surface.u_degree,
+        _ => CURVATURE_DEGREE,
+    };
+    match degree < CURVATURE_DEGREE {
+        true => PanelValue::Text(degree.to_string()),
+        false => number(degree as f64),
+    }
 }

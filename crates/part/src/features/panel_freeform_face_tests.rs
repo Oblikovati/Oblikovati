@@ -3,8 +3,10 @@
 use super::PartFeatureKind as Kind;
 use super::test_args_fixture::{Fixture, fixture, selected, typed};
 use crate::feature::{
-    part::PartFeatureDefinition as Definition, surfacing_feature::SurfacingOperation,
+    part::PartFeatureDefinition as Definition,
+    surfacing_feature::{CurveEditRecipe, SurfacingOperation},
 };
+use crate::features::spec::prelude::choice_value;
 use serde_json::json;
 
 fn cage(part: &Fixture) -> (Vec<[f64; 3]>, usize) {
@@ -87,4 +89,36 @@ fn convert_refuses_a_closed_surface_and_a_wrong_number_of_faces() {
         ("length_faces", typed("65")),
     ];
     part.assert_panel_refused(Kind::FreeformConvert, &values, "1 to 64");
+}
+
+#[test]
+fn a_direction_with_curvature_spacing_has_the_faces_that_its_deviation_needs() {
+    let mut part = fixture();
+    let surface = part.add_surface(1.0, 2.0);
+    let values = [
+        ("surfaces", selected([&surface])),
+        ("length_spacing", choice_value("Curvature")),
+        ("length_deviation", typed("1.000 mm")),
+        ("width_faces", typed("5")),
+    ];
+    part.panel(Kind::FreeformConvert, &values);
+    assert_eq!(cage(&part).1, 5, "a flat direction needs one face");
+    part.assert_panel_shows_all_inputs();
+}
+
+#[test]
+fn convert_refuses_a_wrong_deviation() {
+    let mut part = fixture();
+    let surface = part.add_surface(1.0, 2.0);
+    let base = json!({ "surface": surface, "facesLength": 3 });
+    part.assert_refused("freeformConvert", &base, "deviationLength", json!("1 mm"));
+    part.assert_refused("freeformConvert", &base, "deviationWidth", json!("0 mm"));
+}
+
+/// A file from before the deviation has none, and a cage without one writes the same file.
+#[test]
+fn a_grid_without_a_deviation_has_the_form_of_an_old_file() {
+    let old = json!({ "op": "freeformGrid", "params": { "faces": [3, 5] } });
+    let read: CurveEditRecipe = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&read).unwrap(), old);
 }

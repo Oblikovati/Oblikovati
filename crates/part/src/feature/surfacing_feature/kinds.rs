@@ -211,6 +211,13 @@ pub enum CurveEditRecipe {
     /// A freeform cage with this number of faces along the length and the width of its source.
     FreeformGrid {
         faces: [usize; 2],
+        /// The largest distance in cm from the source in each direction; the number of faces
+        /// follows from it. A direction without it has its number in `faces`.
+        #[serde(
+            default,
+            skip_serializing_if = "super::freeform_grid::has_no_deviation"
+        )]
+        deviation_cm: [Option<f64>; 2],
     },
     /// A freeform cage of a profile curve that turns about an axis.
     CageRevolve {
@@ -219,6 +226,18 @@ pub enum CurveEditRecipe {
     /// The freeform cage of the source body with a thickness.
     CageThicken {
         thicken: super::CageThicken,
+    },
+    /// The freeform cage of the source body with new faces between two of its sides.
+    CageBridge {
+        bridge: super::CageBridge,
+    },
+    /// The freeform cage of the source body with other edges, faces, or vertices.
+    CageEdit {
+        edit: super::CageEdit,
+    },
+    /// The mirror image of the freeform cage of the source body.
+    CageMirror {
+        mirror: super::CageMirror,
     },
     Snapped {
         is_edit_point: bool,

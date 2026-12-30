@@ -3,8 +3,10 @@
 //!
 //! The view draws the smooth surface, not its cage. Thus a click selects the part of a cage that is
 //! nearest to the place on the surface. The panel then takes it as `model.select` gives it.
-use super::{next_unfilled_selector, selector_kinds};
-use crate::runtime::DesktopRuntime;
+use super::{next_unfilled_selector, preview::ALIGN_FORM, selector_kinds};
+use crate::runtime::{
+    DesktopRuntime, freeform_commands::shown_choice, part_panel_picks::SelectorField,
+};
 use oblikovati_api::wire::FreeformGetCageResult;
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::Vec3;
@@ -62,6 +64,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some((*kind, is_other))
     }
 
+    /// The item at a pixel, or the nearest vertex of a form when the field takes one.
+    pub(in crate::runtime) fn cage_vertex_or_item_at(
+        &mut self,
+        field: &SelectorField,
+        pixel: [i32; 2],
+    ) -> Result<Option<String>, String> {
+        match self.takes_cage_vertex(field) {
+            true => self.cage_part_at(SelectorKind::Vertex, pixel),
+            false => self.item_at(field.kind, pixel),
+        }
+    }
+
+    /// Whether the field takes a vertex of a form, which the view does not draw.
+    fn takes_cage_vertex(&self, field: &SelectorField) -> bool {
+        let spec = self.shell.property_panel().active_spec();
+        let is_align = spec.is_some_and(|spec| spec.command_id == ALIGN_FORM);
+        let mode = spec.and_then(|spec| shown_choice(spec, "mode"));
+        is_align && field.id == "geometry" && mode == Some("Vertex")
+    }
+
+    /// The part of a form that is nearest to a click.
     fn cage_part_at(
         &mut self,
         kind: SelectorKind,
