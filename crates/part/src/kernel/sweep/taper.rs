@@ -35,7 +35,7 @@ fn validate_taper_profile(
     let policy = crate::kernel::PrismResolutionPolicy::Fixed(resolution);
     let profile = crate::history::ResolvedDocumentSketch { ..input.profile };
     let regions = super::resolved_regions(profile, policy)?;
-    super::selected_region(regions.as_ref(), input.boundary).map(|_| ())
+    super::selected_region(regions.iter().flat_map(|set| set.regions()), input.boundary).map(|_| ())
 }
 
 fn tapered_end_radius(

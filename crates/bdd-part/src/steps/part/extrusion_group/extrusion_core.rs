@@ -5,6 +5,7 @@ use super::extrude_ops::{
     COMMAND, FIRST, TAPER, TITLE, accept, one_solid, open_rectangle, undo_and_redo,
 };
 use crate::{
+    KEYSYM_SHIFT_L,
     steps::{
         expect,
         part::{
@@ -13,7 +14,7 @@ use crate::{
                 assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
                 cancel_part_panel, click_part_viewport_center, click_part_widget, ensure_live_part,
                 ensure_live_sketch_rect, first_body_edge_lengths_mm, open_part_fixture,
-                open_part_panel, replace_part_field_text, tap_part_key,
+                open_part_panel, replace_part_field_text,
             },
         },
     },
@@ -116,7 +117,9 @@ fn then_cancelled_preview_keeps_sketch(world: &mut BddWorld) {
 
 #[when("the user presses E")]
 fn when_press_extrude_key(world: &mut BddWorld) {
-    tap_part_key(world, "e");
+    // The aliases of one letter need Shift: a letter alone starts to type a command name.
+    let pressed = world.key_combo(&[KEYSYM_SHIFT_L], u32::from(b'e'));
+    pressed.expect("press Shift+E for Extrude");
 }
 
 #[then("the extrusion panel reopens for the source sketch")]
