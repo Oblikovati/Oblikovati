@@ -324,6 +324,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         step: &CommandLineResult,
         again: Option<Vec<(String, PanelValue)>>,
     ) {
+        if self.advance_primitive(command, !step.awaiting) {
+            return;
+        }
         if !step.awaiting {
             self.restart_sketch_tool(command, again);
         }

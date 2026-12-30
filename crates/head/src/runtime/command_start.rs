@@ -93,7 +93,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn try_dispatch_known_command(&mut self, command_id: &str) -> Result<bool, String> {
-        Ok(self.workspace.start_addin_command(command_id)?
+        Ok(self.try_start_primitive(command_id)?
+            || self.workspace.start_addin_command(command_id)?
             || self.try_builtin_workspace_command(command_id)?
             || self.try_spatial_sketch_command(command_id)?
             || self.try_open_panel_choice(command_id)?

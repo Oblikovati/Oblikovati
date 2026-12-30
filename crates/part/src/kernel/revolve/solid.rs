@@ -290,22 +290,19 @@ fn checked_candidate(
     })
 }
 
+/// A region of curves that cross has its own curves, thus only its saved boundary finds it (#4432).
 fn selected_region<'a>(
     regions: Option<&'a ResolvedRegionList>,
     selection: &SketchPrismSelection,
 ) -> Result<&'a PlanarRegion, EvaluationFailure> {
-    let mut matches = regions
-        .into_iter()
-        .flat_map(ResolvedRegionList::iter_regions)
-        .filter(|region| super::matches_selection(region, selection));
-    if let (Some(region), None) = (matches.next(), matches.next()) {
-        return Ok(region);
-    }
-    Err(Phase::Profile.refused(
-        Kind::InvalidInput,
-        Entity::Body,
-        format!(
-            "revolve profile {selection:?}: expected one current region with the saved boundary"
-        ),
-    ))
+    let found = regions.and_then(|list| list.resolve_by_boundary(selection).ok());
+    found.map(|(_, region)| region).ok_or_else(|| {
+        Phase::Profile.refused(
+            Kind::InvalidInput,
+            Entity::Body,
+            format!(
+                "revolve profile {selection:?}: expected one current region with the saved boundary"
+            ),
+        )
+    })
 }

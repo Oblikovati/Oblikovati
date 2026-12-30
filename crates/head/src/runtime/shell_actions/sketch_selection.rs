@@ -155,6 +155,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
+    /// Make the selected curves construction geometry.
+    pub(in crate::runtime) fn make_construction(&mut self) -> Result<(), String> {
+        self.toggle_sketch_format(GuiSketchCurveFormat::Construction)
+    }
+
     /// Change the format of the selected curves, or the format of the next shapes.
     fn toggle_sketch_format(&mut self, format: GuiSketchCurveFormat) -> Result<(), String> {
         let selected = !self.workspace.selected_sketch_entities().is_empty();

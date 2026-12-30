@@ -66,6 +66,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.note_text_press(position);
         let is_taken = self.try_route_pick_click(position)
             || self.try_pick_base_plane(position)
+            || self.try_pick_primitive_plane(position)
             || self.try_route_sketch_click(position, input_routing::extends_selection(event))
             || self.try_route_dimension_click(position)
             || self.try_route_panel_click(position);
