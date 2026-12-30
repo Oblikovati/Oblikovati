@@ -54,9 +54,9 @@ pub struct GuiModelBrowser {
     pub selected_block_instances: Vec<oblikovati_foundation::SketchLocalEntityId>,
     pub block_instances: Vec<GuiBrowserBlockInstance>,
     /// Rectangular patterns owned by each sketch.
-    pub rectangular_patterns: Vec<GuiBrowserRectangularPattern>,
+    pub rectangular_patterns: Vec<GuiBrowserSketchPattern>,
     /// Circular patterns owned by each sketch.
-    pub circular_patterns: Vec<GuiBrowserCircularPattern>,
+    pub circular_patterns: Vec<GuiBrowserSketchPattern>,
     /// Curves on face owned by each 3D sketch.
     pub curves_on_face: Vec<GuiBrowserCurveOnFace>,
     /// Projected curves owned by each 3D sketch.
@@ -144,20 +144,12 @@ pub struct GuiBrowserOccurrence {
     pub relationships: Vec<GuiBrowserRelationship>,
     pub children: Vec<GuiBrowserOccurrence>,
 }
-/// Pattern identity, authored settings and spacing source text for the browser editor.
-#[derive(Clone, Debug, PartialEq)]
-pub struct GuiBrowserRectangularPattern {
+/// A pattern of a sketch, and its number in the browser.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiBrowserSketchPattern {
     pub sketch: DocumentSketchId,
     pub ordinal: usize,
-    pub pattern: crate::declarative::view_models::sketch::GuiSketchRectangularPattern,
-    pub spacing: Result<[String; 2], String>,
-}
-/// Circular sketch pattern identity and browser ordinal.
-#[derive(Clone, Debug, PartialEq)]
-pub struct GuiBrowserCircularPattern {
-    pub sketch: DocumentSketchId,
-    pub ordinal: usize,
-    pub pattern: crate::declarative::view_models::sketch::GuiSketchCircularPattern,
+    pub id: oblikovati_foundation::SketchLocalEntityId,
 }
 /// A placed block's document identity and browser caption.
 #[derive(Clone, Debug, PartialEq)]

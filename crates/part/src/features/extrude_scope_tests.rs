@@ -110,6 +110,32 @@ fn to_next_ends_at_the_selected_terminator() {
     assert!(refused.contains("in the direction"), "{refused}");
 }
 
+/// The panel tells it before OK, and not only the evaluation after OK.
+#[test]
+fn a_terminator_behind_the_sketch_is_a_refusal_of_the_panel() {
+    let mut part = fixture();
+    add_far_box(&mut part);
+    let keys = body_keys(&mut part);
+    let values = |direction| {
+        let values = [
+            ("profiles", selected(["sketch:2/profile/0"])),
+            ("boolean", chosen("New Solid")),
+            ("extent", chosen("To Next")),
+            ("direction", chosen(direction)),
+            ("to_body", selected([&keys[0]])),
+        ];
+        values.map(|(id, value)| (id.to_owned(), value)).into()
+    };
+    let slice = PartFeatureSlice::new(Kind::Extrude);
+    let mut refusal = |direction| {
+        let refused = slice.panel_refusal(&mut part.doc, &mut part.eval, &values(direction));
+        refused.map(|cause| cause.to_string())
+    };
+    assert_eq!(refusal("Default"), None);
+    let behind = refusal("Flipped").expect("the body is behind the sketch");
+    assert!(behind.contains("in the direction"), "{behind}");
+}
+
 #[test]
 fn an_edit_of_only_the_taper_keeps_the_depth() {
     let mut part = fixture();

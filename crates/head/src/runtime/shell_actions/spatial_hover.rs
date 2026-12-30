@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The item of a 3D sketch below the pointer, which the view shows in green (#4430).
 
-use super::SpatialItem;
+use super::{SpatialItem, solids::SolidBelow};
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::types::Rgba;
 use oblikovati_command_core::{SketchLineStyle, SketchPointStyle, SketchRenderPrimitive};
@@ -27,12 +27,16 @@ struct HoverKey {
     document: (DocumentId, u64),
     selected: Vec<String>,
     mark: Option<u64>,
+    /// The solid behind the selected sketch item.
+    behind: Option<(SolidBelow, String)>,
 }
 
 /// The item below the pointer, for the last position of the pointer.
 #[derive(Default)]
 pub(in crate::runtime) struct SpatialHover {
     key: Option<HoverKey>,
+    /// The point or the curve below the pointer.
+    item: Option<String>,
     mark: Option<u64>,
     strokes: Vec<SketchRenderPrimitive>,
 }
@@ -48,7 +52,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// menu keeps the item, because the menu is for the place where the user opened it.
     pub(in crate::runtime) fn refresh_spatial_hover(&mut self) -> bool {
         if self.frame.popup_open {
-            return false;
+            return self.end_hover_of_chosen_item();
         }
         let key = self.hover_key();
         if key == self.frame.sketches.hover.key {
@@ -60,14 +64,60 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         changed
     }
 
+    /// The menu of a selected item shows that item in the color of the selection.
+    fn end_hover_of_chosen_item(&mut self) -> bool {
+        let item = self.frame.sketches.hover.item.as_ref();
+        if !item.is_some_and(|item| self.selected_model_items().contains(item)) {
+            return false;
+        }
+        // Without its key, the hover comes back when the menu closes.
+        let hover = std::mem::take(&mut self.frame.sketches.hover);
+        !hover.strokes.is_empty()
+    }
+
     fn hover_at(&mut self, key: Option<HoverKey>) -> SpatialHover {
         let cursor = key.as_ref().map(|key| key.cursor);
         // A place without a view line has no item; a click there tells the reason.
         let found = cursor.and_then(|at| self.item_below_pointer(at).ok().flatten());
-        let (mark, items) = self.hovered_items(found);
-        // The outlines come from the cache of the document state.
-        let strokes = self.hover_strokes(&items);
-        SpatialHover { key, mark, strokes }
+        let (mark, mut items) = self.hovered_items(found);
+        let behind = key.as_ref().and_then(|key| key.behind.clone());
+        let (solid, front) = behind.unwrap_or_default();
+        let item = items.first().filter(|_| mark.is_none()).cloned();
+        // The selected item stays blue in front of the solid.
+        items.retain(|item| *item != front);
+        let [mut green, blue] = self.colored_solid_items(solid, &front);
+        green.append(&mut items);
+        let strokes = self.hover_strokes(&green, &blue);
+        SpatialHover {
+            key,
+            item,
+            mark,
+            strokes,
+        }
+    }
+
+    /// The outlines come from the cache of the document state.
+    fn hover_strokes(&mut self, green: &[String], blue: &[String]) -> Vec<SketchRenderPrimitive> {
+        let mut strokes = self.strokes_of_items(green, &HOVER_COLOR);
+        if let Some(color) = self.selection_color() {
+            strokes.extend(self.strokes_of_items(blue, &color));
+        }
+        strokes
+    }
+
+    /// The solid items behind the selected item `front`: the green ones, and those in the color of
+    /// the selection.
+    fn colored_solid_items(&self, solid: SolidBelow, front: &str) -> [Vec<String>; 2] {
+        let edge = Vec::from_iter(solid.edge);
+        let face = Vec::from_iter(solid.face);
+        if !front.starts_with("edge:") {
+            return [face, edge];
+        }
+        if self.open_spatial_sketch().is_some() {
+            return [Vec::new(), edge];
+        }
+        // In the part environment, an edge from the list also shows its face as chosen.
+        [Vec::new(), [edge, face].concat()]
     }
 
     /// The relation of the open 3D sketch whose mark is below the pointer.
@@ -91,7 +141,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             document: self.document_state()?,
             selected: self.selected_model_items().to_vec(),
             mark: self.selected_spatial_mark(),
+            behind: self
+                .solid_behind_cue()
+                .map(|(solid, item)| (solid.clone(), item.to_owned())),
         })
+    }
+
+    fn selection_color(&self) -> Option<Rgba> {
+        let [r, g, b, a] = self.color_scheme().ok()?.geometry_selection(false);
+        Some(Rgba { r, g, b, a })
     }
 
     fn cursor_on_mark(&self) -> Option<[i32; 2]> {
@@ -133,14 +191,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// An item without an outline, such as a dimension, has no stroke.
-    fn hover_strokes(&mut self, items: &[String]) -> Vec<SketchRenderPrimitive> {
+    fn strokes_of_items(&mut self, items: &[String], color: &Rgba) -> Vec<SketchRenderPrimitive> {
         let with_outline = items.iter().filter(|item| !item.starts_with("occurrence:"));
         let outlines: Vec<_> = with_outline
             .filter_map(|item| self.outline_of(item).ok())
             .collect();
         outlines
             .iter()
-            .flat_map(|lines| strokes_of_outline(lines))
+            .flat_map(|lines| strokes_of_outline(lines, color))
             .collect()
     }
 }
@@ -151,15 +209,15 @@ fn is_spatial(item: &str) -> bool {
 }
 
 /// A line without length is a point.
-fn strokes_of_outline(lines: &[[[f64; 3]; 2]]) -> Vec<SketchRenderPrimitive> {
+fn strokes_of_outline(lines: &[[[f64; 3]; 2]], color: &Rgba) -> Vec<SketchRenderPrimitive> {
     let points = lines.iter().filter(|[start, end]| start == end);
-    let mut strokes: Vec<_> = points.map(|[at, _]| point_stroke(*at)).collect();
+    let mut strokes: Vec<_> = points.map(|[at, _]| point_stroke(*at, color)).collect();
     let segments = lines.iter().filter(|[start, end]| start != end);
     let paths: Vec<_> = segments.map(|line| line.to_vec()).collect();
     if !paths.is_empty() {
         strokes.push(SketchRenderPrimitive::Paths3D {
             paths,
-            color: HOVER_COLOR,
+            color: color.clone(),
             line_style: SketchLineStyle::Solid,
             width: HOVER_WIDTH,
             transient: true,
@@ -168,11 +226,11 @@ fn strokes_of_outline(lines: &[[[f64; 3]; 2]]) -> Vec<SketchRenderPrimitive> {
     strokes
 }
 
-fn point_stroke(position: [f64; 3]) -> SketchRenderPrimitive {
+fn point_stroke(position: [f64; 3], color: &Rgba) -> SketchRenderPrimitive {
     SketchRenderPrimitive::Point3D {
         position,
         style: SketchPointStyle::Dot,
-        color: HOVER_COLOR,
+        color: color.clone(),
         transient: true,
     }
 }

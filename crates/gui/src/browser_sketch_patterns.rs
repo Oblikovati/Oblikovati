@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sketch circular and rectangular pattern rows in the model browser.
 use crate::accessible_controls::AccessibleControls;
-use crate::{GuiBrowserChoice, GuiCommandState, GuiShellAction};
+use crate::{GuiBrowserChoice, GuiBrowserSketchPattern, GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, StyleColor, Ui};
 use oblikovati_foundation::DocumentSketchId;
 
@@ -9,13 +9,6 @@ struct PatternKind {
     id_pfx: &'static str,
     sel_id: &'static str,
     title: &'static str,
-}
-
-/// One row: the text, and what an edit of the pattern asks for.
-struct PatternRow {
-    id: u64,
-    ordinal: usize,
-    edit: GuiShellAction,
 }
 
 const CIRCULAR: PatternKind = PatternKind {
@@ -36,22 +29,9 @@ pub(super) fn circular_patterns(
     sketch: DocumentSketchId,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let Some(browser) = &state.browser else {
-        return;
-    };
-    let document = state.document.unwrap_or(0);
-    let edit = |id| browser_choice(document, GuiBrowserChoice::EditCircularPattern(id));
-    let rows = browser.circular_patterns.iter();
-    let rows = rows.filter(|r| r.sketch == sketch).map(|r| PatternRow {
-        id: r.pattern.id.0,
-        ordinal: r.ordinal,
-        edit: edit(r.pattern.id),
-    });
+    let rows = state.browser.iter().flat_map(|it| &it.circular_patterns);
+    let rows = rows.filter(|row| row.sketch == sketch);
     draw_pattern_list(ui, state, &CIRCULAR, rows, actions);
-}
-
-fn browser_choice(document: u64, choice: GuiBrowserChoice) -> GuiShellAction {
-    GuiShellAction::BrowserChoice { document, choice }
 }
 
 pub(super) fn rectangular_patterns(
@@ -60,33 +40,26 @@ pub(super) fn rectangular_patterns(
     sketch: DocumentSketchId,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let Some(browser) = &state.browser else {
-        return;
-    };
-    let rows = browser
-        .rectangular_patterns
-        .iter()
-        .filter(|r| r.sketch == sketch)
-        .map(|r| PatternRow {
-            id: r.pattern.id.0,
-            ordinal: r.ordinal,
-            edit: GuiShellAction::Command("Sketch.RectangularPattern"),
-        });
+    let rows = state.browser.iter().flat_map(|it| &it.rectangular_patterns);
+    let rows = rows.filter(|row| row.sketch == sketch);
     draw_pattern_list(ui, state, &RECTANGULAR, rows, actions);
 }
 
-fn draw_pattern_list(
+fn draw_pattern_list<'a>(
     ui: &Ui,
     state: &GuiCommandState,
     kind: &PatternKind,
-    rows: impl Iterator<Item = PatternRow>,
+    rows: impl Iterator<Item = &'a GuiBrowserSketchPattern>,
     actions: &mut Vec<GuiShellAction>,
 ) {
+    let document = state.document.unwrap_or(0);
     ui.indent();
     for row in rows {
-        let _id = ui.push_id(format!("{}-{}", kind.id_pfx, row.id));
+        let _id = ui.push_id(format!("{}-{}", kind.id_pfx, row.id.0));
         let label = format!("{}{}", kind.title, row.ordinal);
-        draw_pattern_row(ui, state, (kind.sel_id, &label), row.edit, actions);
+        let choice = GuiBrowserChoice::EditSketchPattern(row.id);
+        let edit = GuiShellAction::BrowserChoice { document, choice };
+        draw_pattern_row(ui, state, (kind.sel_id, &label), edit, actions);
     }
     ui.unindent();
 }

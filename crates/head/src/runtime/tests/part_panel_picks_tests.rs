@@ -12,7 +12,7 @@ type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 /// The window is wide, thus an open panel at the left does not cover the model.
 const EXTENT: [u32; 2] = [1920, 800];
 
-pub(super) fn frame(rt: &mut Runtime) {
+pub(in crate::runtime) fn frame(rt: &mut Runtime) {
     rt.step_frame(EXTENT, [1.0, 1.0], 1.0 / 60.0).unwrap();
 }
 
@@ -25,7 +25,7 @@ pub(super) fn runtime_over_box() -> Runtime {
 }
 
 /// The same view of an open part that has only a sketch with the rectangle of the box.
-pub(super) fn runtime_over_rectangle() -> Runtime {
+pub(in crate::runtime) fn runtime_over_rectangle() -> Runtime {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     call_wire(
         &mut rt,

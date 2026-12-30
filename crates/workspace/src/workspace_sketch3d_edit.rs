@@ -3,7 +3,7 @@
 
 use crate::{types::WorkspaceError, workspace::Workspace};
 use oblikovati_foundation::{DocumentId, DocumentSketchId, DomainError, RecipeIdAllocator};
-use oblikovati_sketch::{Sketch3D, SketchEntityId};
+use oblikovati_sketch::{PlacedSketch, Sketch3D, SketchEntityId};
 use oblikovati_storage::DocumentFiles;
 
 const SPATIAL_EDIT_TOL: f64 = 1e-3;
@@ -93,23 +93,25 @@ impl<F: DocumentFiles> Workspace<F> {
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
     /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
     /// assert!(ws.pick_visible_planar_items(line, [0.1, 0.0]).is_empty());
     /// ```
     pub fn pick_visible_planar_items(
-        &self,
+        &mut self,
         line: [[f64; 3]; 2],
         aperture: [f64; 2],
     ) -> Vec<(String, String)> {
-        let document = self.active_document_id();
-        let Some(sketches) = document.and_then(|id| self.state.sketches_of(id)) else {
+        let part = self.picked_part();
+        let Ok((evaluated, part)) = part.and_then(|id| self.part_with_result(id)) else {
             return Vec::new();
         };
+        let sketches = part.sketches();
+        let planes = |placed: &PlacedSketch| evaluated.sketch_plane(part, placed.id()).ok();
         let near = |at| share_of_pick_radius(line, aperture, at);
-        let points = sketches.visible_planar_points_at(None, near).into_iter();
+        let points = sketches.visible_planar_points_at(&planes, near).into_iter();
         let points = points.map(|(sketch, name, id, _)| ("Point", sketch, name, id));
-        let mut curves = sketches.visible_planar_curves_at(line, None, near);
+        let mut curves = sketches.visible_planar_curves_at(line, &planes, near);
         sort_crossing_curves(&mut curves);
         let curves = curves.into_iter();
         let curves = curves.map(|(sketch, name, id, _)| ("Curve", sketch, name, id));

@@ -12,7 +12,7 @@ impl Sketch2D {
     fn same_pattern_recipes(&self, other: &Self) -> bool {
         self.owned_relations == other.owned_relations
             && self.entity_formats == other.entity_formats
-            && self.same_rectangular_patterns(other)
+            && self.rectangular_patterns == other.rectangular_patterns
             && self.same_circular_patterns(other)
             && self.same_pattern_offsets(other)
             && self.pattern_radius_links == other.pattern_radius_links
@@ -114,18 +114,6 @@ fn same_ellipses(first: &[super::SketchEllipse2D], second: &[super::SketchEllips
 }
 
 impl Sketch2D {
-    fn same_rectangular_patterns(&self, other: &Self) -> bool {
-        self.rectangular_patterns.len() == other.rectangular_patterns.len()
-            && self
-                .rectangular_patterns
-                .iter()
-                .zip(&other.rectangular_patterns)
-                .all(|(a, b)| {
-                    a.id == b.id
-                        && a.members == b.members
-                        && same_rect_def(&a.definition, &b.definition)
-                })
-    }
     fn same_circular_patterns(&self, other: &Self) -> bool {
         self.circular_patterns.len() == other.circular_patterns.len()
             && self
@@ -153,21 +141,6 @@ impl Sketch2D {
                         })
                 })
     }
-}
-
-fn same_rect_def(
-    a: &super::rectangular_pattern::SketchRectangularPatternDefinition,
-    b: &super::rectangular_pattern::SketchRectangularPatternDefinition,
-) -> bool {
-    a.seed == b.seed
-        && a.counts == b.counts
-        && a.spacing == b.spacing
-        && a.fitted == b.fitted
-        && a.suppressed == b.suppressed
-        && a.directions
-            .into_iter()
-            .zip(b.directions)
-            .all(|(x, y)| same_components(x, y))
 }
 
 fn same_circ_def(

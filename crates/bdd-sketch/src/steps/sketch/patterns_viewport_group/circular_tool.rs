@@ -3,10 +3,10 @@
 //! the axis, and the keys give the values, thus no pattern comes from the API.
 
 use super::ops;
+pub(super) use super::pattern_panel::{CIRCULAR as TITLE, accept, cancel, choose_inclusion, edit};
 use crate::{
     steps::{
         expect,
-        shell::browser_tree::tree,
         sketch::{
             dimensions_group::line_tool,
             panel_checks,
@@ -20,8 +20,6 @@ use crate::{
 
 type Place = [f64; 2];
 
-/// The title of the panel and the start of the browser rows.
-pub(super) const TITLE: &str = "Circular Pattern";
 /// From the center of the ellipse in the fixtures to one end of its long axis, in centimeters. The
 /// contract does not give the direction of the axis.
 const ELLIPSE_LONG_AXIS: Place = [0.64, 0.48];
@@ -195,24 +193,6 @@ pub(super) fn set_spread(world: &mut BddWorld, spread: Spread) {
     set_angle(world, spread.degrees);
 }
 
-/// Click OK, and see that the panel closes.
-///
-/// # Example
-/// `circular_tool::accept(world)`
-pub(super) fn accept(world: &mut BddWorld) {
-    ops::click_ui(world, "OK");
-    expect::panel_open(world, &[TITLE], false);
-}
-
-/// Click Cancel, and see that the panel closes.
-///
-/// # Example
-/// `circular_tool::cancel(world)`
-pub(super) fn cancel(world: &mut BddWorld) {
-    ops::click_ui(world, "Cancel");
-    expect::panel_open(world, &[TITLE], false);
-}
-
 /// Make a pattern with the check boxes Associative and Fitted on, and accept it.
 ///
 /// # Example
@@ -224,16 +204,6 @@ pub(super) fn create_fitted(world: &mut BddWorld, seed: Seed, spread: Spread) {
         set_option(world, option, true);
     }
     accept(world);
-}
-
-/// Choose Edit Pattern in the browser menu of the pattern `number`.
-///
-/// # Example
-/// `circular_tool::edit(world, 1)`
-pub(super) fn edit(world: &mut BddWorld, number: usize) {
-    let row = format!("{TITLE}{number}");
-    tree::choose_in_menu(world, &row, "Edit Pattern");
-    expect::panel_open(world, &[TITLE], true);
 }
 
 /// Choose Edit Pattern for the newest pattern: the second one, when the browser shows it.
@@ -258,16 +228,6 @@ pub(super) fn pick_rectangle_boundary(world: &mut BddWorld) {
     let inside = [(at[1] * 0.6 + at[2] * 0.4), (at[0] * 0.65 + at[3] * 0.35)];
     let clicked = world.click_at(inside.map(|part| part.round() as i16));
     clicked.expect("click the inside of the rectangle");
-}
-
-/// Choose the rule for the copies at the boundary.
-///
-/// # Example
-/// `circular_tool::choose_inclusion(world, "Include Centroids")`
-pub(super) fn choose_inclusion(world: &mut BddWorld, name: &str) {
-    let clicked = world.click_widget_with_role(name, "radio button");
-    clicked.unwrap_or_else(|cause| panic!("inclusion choice {name:?}: {cause}"));
-    expect::radio_chosen(world, name);
 }
 
 /// Make the pattern of the separate line about the origin, and start the pattern of the crossing
@@ -376,6 +336,8 @@ pub(super) fn move_axis_to_corner(world: &mut BddWorld) {
 pub(super) fn create_rectangular_of_line(world: &mut BddWorld) {
     pick::look_at_sketch(world);
     ops::invoke_command(world, "Sketch.RectangularPattern");
+    pick_seed(world, Seed::Line);
+    ops::click_ui(world, "Direction 1");
     pick_seed(world, Seed::Line);
     ops::click_ui(world, "OK");
     panel_checks::browser_has(world, "Rectangular Pattern", true);

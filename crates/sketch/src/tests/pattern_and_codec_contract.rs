@@ -4,9 +4,10 @@
 
 use crate::tests::legacy::document_sketch::DocumentSketchId;
 use crate::tests::legacy::sketch::{
-    DistanceMeasure, LineContactSide, PlanarConstraint, SketchCircularPatternDefinition,
-    SketchConstraintId, SketchEntityId, SketchPatternBoundary, SketchPatternBoundaryMode,
-    SketchPatternBoundaryRegion, SketchPlacementRecipe, SketchSpline2D, SketchSplineKind,
+    DistanceMeasure, LineContactSide, PatternDefinition, PlanarConstraint,
+    SketchCircularPatternDefinition, SketchConstraintId, SketchEntityId, SketchPatternBoundary,
+    SketchPatternBoundaryMode, SketchPatternBoundaryRegion, SketchPlacementRecipe, SketchSpline2D,
+    SketchSplineKind,
 };
 use crate::tests::legacy::spatial_sketch::{
     SpatialSketchControlVertexSpline, SpatialSketchPoint, SpatialSplineKind,
@@ -22,7 +23,7 @@ use oblikovati_parameters::ParameterSheet;
 use oblikovati_solve::nonlinear::SolveOptions;
 use oblikovati_storage::RawDocumentPackage;
 use std::collections::BTreeSet;
-use std::f64::consts::{FRAC_PI_2, PI, TAU};
+use std::f64::consts::{FRAC_PI_2, TAU};
 
 #[test]
 fn circular_and_rectangular_patterns_with_boundaries_and_slot_recipes() {
@@ -59,6 +60,7 @@ fn circular_and_rectangular_patterns_with_boundaries_and_slot_recipes() {
                 outer_radius: 10.0,
                 inner_radius: 2.0,
             },
+            more_regions: Vec::new(),
             mode: SketchPatternBoundaryMode::Geometry,
             base_point: Some([5.0, 0.0]),
         }),
@@ -66,14 +68,15 @@ fn circular_and_rectangular_patterns_with_boundaries_and_slot_recipes() {
     assert_eq!(circ_def.effective_count(), 6);
     assert_eq!(circ_def.display_count(), 6.0);
     assert_eq!(circ_def.occurrence_angles().len(), 5);
-    assert!(!circ_def.is_boundary_excluded(&sketch, FRAC_PI_2));
-    assert!(circ_def.is_skipped(&sketch, 2, PI / 3.0));
+    let left_out = circ_def.occurrences(&sketch, true);
+    let left_out: Vec<u32> = left_out.into_iter().map(|(index, _)| index).collect();
+    assert_eq!(left_out, [2]);
 
-    let pat = sketch
-        .add_circular_pattern(SketchEntityId(90), circ_def.clone(), &mut alloc)
+    let made = sketch
+        .add_pattern(SketchEntityId(90), circ_def.clone(), &mut alloc)
         .unwrap();
     assert_eq!(sketch.circular_patterns().len(), 1);
-    assert!(!pat.members.is_empty());
+    assert_eq!(made.len(), 4);
 
     let mut edited_def = circ_def.clone();
     edited_def.symmetric = true;
@@ -87,23 +90,23 @@ fn circular_and_rectangular_patterns_with_boundaries_and_slot_recipes() {
             [15.0, 15.0],
             [-15.0, 15.0],
         ]),
+        more_regions: Vec::new(),
         mode: SketchPatternBoundaryMode::Centroids,
         base_point: None,
     });
     sketch
-        .edit_circular_pattern(SketchEntityId(90), edited_def.clone(), true, &mut alloc)
+        .edit_pattern(SketchEntityId(90), edited_def.clone(), true, &mut alloc)
         .unwrap();
     edited_def.boundary = Some(SketchPatternBoundary {
         region: SketchPatternBoundaryRegion::Circle {
             center: [0.0, 0.0],
             radius: 12.0,
         },
+        more_regions: Vec::new(),
         mode: SketchPatternBoundaryMode::BasePoint,
         base_point: Some([5.0, 0.0]),
     });
-    let copies = sketch
-        .add_circular_pattern_nonassociative(&edited_def, &mut alloc)
-        .unwrap();
+    let copies = sketch.add_pattern_copies(&edited_def, &mut alloc).unwrap();
     assert!(!copies.is_empty());
 
     // Placement recipes: all slot & rectangle variants + preview sampling.

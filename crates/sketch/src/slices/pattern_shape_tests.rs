@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::super::test_pattern_support::{sheet, sketch, values};
+use super::super::{
+    pattern_stage::{ANGLE, COUNT, FITTED, SUPPRESSED, SYMMETRIC},
+    test_pattern_support::{sheet, sketch, values},
+};
 use super::*;
 use crate::{
     SketchKernelService, SketchWireSession,
@@ -72,7 +75,7 @@ fn a_boundary_leaves_out_the_copies_outside_it() {
         [4.0, 3.0],
         [-4.0, 3.0],
     ]);
-    let region = serde_json::to_string(&square).unwrap();
+    let region = serde_json::to_string(&[square]).unwrap();
     let quarter = [(COUNT, "4"), (REGION, region.as_str())];
     // The centers of the copies are at (0, 4), (-4, 0), and (0, -4).
     assert_eq!(preview(&quarter), [0, 3]);
@@ -138,10 +141,10 @@ fn the_sketch_shows_the_copies_that_its_patterns_leave_out() {
 
 #[test]
 fn base_points_need_a_base_point() {
-    let region = serde_json::to_string(&SketchPatternBoundaryRegion::Circle {
+    let region = serde_json::to_string(&[SketchPatternBoundaryRegion::Circle {
         center: [-4.0, 0.0],
         radius: 1.0,
-    });
+    }]);
     let region = region.unwrap();
     let rule = [
         (COUNT, "4"),

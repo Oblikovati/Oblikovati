@@ -107,10 +107,14 @@ fn the_planar_picks_find_the_plane_of_a_sketch_on_a_work_plane() {
         plane: SketchPlane::xy(),
     };
     let ray = [[2.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
-    let hits = sketches.visible_planar_curves_at(ray, Some(&resolver), |at| {
-        let d = crate::vec3::dist(at, [2.0, 0.0, 0.0]);
-        (d < 0.05).then_some(d)
-    });
+    let hits = sketches.visible_planar_curves_at(
+        ray,
+        &|placed| placed.plane(Some(&resolver)).ok(),
+        |at| {
+            let d = crate::vec3::dist(at, [2.0, 0.0, 0.0]);
+            (d < 0.05).then_some(d)
+        },
+    );
     assert_eq!(
         hits,
         vec![(
@@ -120,10 +124,11 @@ fn the_planar_picks_find_the_plane_of_a_sketch_on_a_work_plane() {
             0.0
         )]
     );
-    let point_hits = sketches.visible_planar_points_at(Some(&resolver), |at| {
-        let d = crate::vec3::dist(at, [4.0, 0.0, 0.0]);
-        (d < 0.05).then_some(d)
-    });
+    let point_hits =
+        sketches.visible_planar_points_at(&|placed| placed.plane(Some(&resolver)).ok(), |at| {
+            let d = crate::vec3::dist(at, [4.0, 0.0, 0.0]);
+            (d < 0.05).then_some(d)
+        });
     assert_eq!(
         point_hits,
         vec![(
@@ -167,15 +172,15 @@ fn the_planar_picks_find_each_curve_and_the_newest_point_at_one_place() {
         }
     };
     let ray = [[2.0, 5.0, 5.0], [0.0, -0.5_f64.sqrt(), -0.5_f64.sqrt()]];
-    let hits = sketches.visible_planar_curves_at(ray, None, near([2.0, 0.0, 0.0]));
+    let hits = sketches.visible_planar_curves_at(ray, &|_| None, near([2.0, 0.0, 0.0]));
     let hits: Vec<u64> = hits.into_iter().map(|(_, _, id, _)| id).collect();
     assert_eq!(hits, [7, 8, 9]);
-    let points = sketches.visible_planar_points_at(None, near([0.0; 3]));
+    let points = sketches.visible_planar_points_at(&|_| None, near([0.0; 3]));
     assert_eq!(points[0].2, 2, "the center of the circle, not the origin");
     let flat = [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0]];
     assert!(
         sketches
-            .visible_planar_curves_at(flat, None, |_| Some(0.0))
+            .visible_planar_curves_at(flat, &|_| None, |_| Some(0.0))
             .is_empty()
     );
 }

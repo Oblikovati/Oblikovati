@@ -51,7 +51,7 @@ pub fn build_surface_sweep(
     require_surface_inputs(&input)?;
     let resolution = policy.for_sketch(&input.profile)?;
     let regions = resolved_regions(input.profile, PrismResolutionPolicy::Fixed(resolution))?;
-    let region = selected_region(regions.as_ref(), input.boundary)?;
+    let region = selected_region(regions.iter().flat_map(|set| set.regions()), input.boundary)?;
     let path = build_planar_surface_path(input.path, input.traversal)?;
     let (mut maker, shell) = run_surface_pipe(region, &path)?;
     finish_surface_sweep(&mut maker, shell, region, &path, resolution)

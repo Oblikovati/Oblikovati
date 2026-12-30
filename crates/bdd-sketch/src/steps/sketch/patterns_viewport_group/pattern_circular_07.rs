@@ -3,7 +3,7 @@
 
 use super::circular_preview::{self, Look};
 use super::circular_tool::Seed;
-use super::{circular_tool, ops};
+use super::{circular_tool, ops, ops::assert_entity_kind_count};
 use crate::steps::expect;
 use crate::steps::shell::browser_tree::tree;
 use crate::steps::sketch::pick::{self, Target};
@@ -101,8 +101,9 @@ fn circle_geometry_remains(world: &mut BddWorld) {
 
 #[then("the circular pattern entry returns")]
 fn circular_entry_returns(world: &mut BddWorld) {
-    trace::came_back(world);
+    // The conversion kept the geometry, thus only the record comes back.
     panel_checks::browser_has(world, "Circular Pattern", true);
+    assert_entity_kind_count(world, "circle", 5);
 }
 
 #[when("the user reopen Edit Pattern and expand options")]

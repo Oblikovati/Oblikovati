@@ -13,7 +13,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn route_viewport_events(&mut self, events: &[ViewportEvent]) -> Vec<GuiInputEvent> {
         let mut gui_events = Vec::new();
         for event in events {
-            if !self.consume_runtime_viewport_event(event) {
+            if !self.keep_event_from_gui(event) {
                 gui_events.extend(input_routing::viewport_event_to_gui(event));
             }
         }
@@ -21,7 +21,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         gui_events
     }
 
-    fn consume_runtime_viewport_event(&mut self, event: &ViewportEvent) -> bool {
+    pub(super) fn consume_runtime_viewport_event(&mut self, event: &ViewportEvent) -> bool {
         if let ViewportEvent::Resized(extent) = event {
             self.sync_window_extent(*extent);
             return true;

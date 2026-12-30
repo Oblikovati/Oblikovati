@@ -52,6 +52,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         }
         self.offer_workspace_preview();
+        self.refresh_distance_handles();
         let drawn = self.refresh_workspace_preview();
         // The panel gets new fields after each change, and these do not have the reason.
         let refusal = self.frame.feature_preview.refusal.as_deref();

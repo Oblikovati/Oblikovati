@@ -77,6 +77,25 @@ impl PickFilter {
         Ok(())
     }
 
+    /// False for an item of a kind that the user switched off; the list of candidates must not offer
+    /// it. A corner and a feature are always offered, because their kinds are off by default.
+    ///
+    /// # Example
+    /// `items.retain(|item| filter.offers(item))`
+    pub(super) fn offers(&self, item: &str) -> bool {
+        const SKETCH_ITEMS: [&str; 3] = ["point:", "entity:", "sketch:"];
+        let kind = if item.starts_with("edge:") {
+            GuiSelectionKind::Edge
+        } else if ModelItem::of(item).is_own_face() {
+            GuiSelectionKind::Face
+        } else if SKETCH_ITEMS.iter().any(|word| item.starts_with(word)) {
+            GuiSelectionKind::SketchEntity
+        } else {
+            return true;
+        };
+        self.active_kinds().contains(&kind)
+    }
+
     fn active_kinds(&self) -> Vec<GuiSelectionKind> {
         let on = self.0.entries.iter().filter(|entry| entry.enabled);
         on.map(|entry| entry.kind).collect()

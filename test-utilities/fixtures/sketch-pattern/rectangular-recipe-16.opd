@@ -1,0 +1,500 @@
+schemaVersion: 3
+documentType: 1
+displayName: Scale ellipse
+partModelStates:
+  members:
+  - id: 1
+    name: Primary
+  active: 1
+  scope: SingleMember
+model:
+  planarSketches:
+    recipe:
+      version: 13
+      sketches:
+      - id: 1
+        name: Sketch1
+        plane_origin: YZ
+        point_projections:
+        - anchor: 1
+          reference: Origin
+        geometry:
+          version: 16
+          points:
+          - id: 1
+            position:
+            - 0.0
+            - 0.0
+          - id: 2
+            position:
+            - 0.1
+            - -2.0
+          - id: 4
+            position:
+            - 4.0
+            - -0.0
+          - id: 5
+            position:
+            - 4.0
+            - -4.0
+          - id: 7
+            position:
+            - 0.1
+            - -2.0
+          - id: 8
+            position:
+            - 1.5
+            - 0.0
+          - id: 9
+            position:
+            - 1.5
+            - -4.0
+          - id: 11
+            position:
+            - 8.0
+            - 8.0
+          - id: 14
+            position:
+            - 8.0
+            - 9.0
+          - id: 16
+            position:
+            - 9.0
+            - 8.0
+          - id: 18
+            position:
+            - 9.0
+            - 9.0
+          lines:
+          - id: 6
+            endpoints:
+            - 4
+            - 5
+          - id: 10
+            endpoints:
+            - 8
+            - 9
+          circles:
+          - id: 12
+            center: 11
+            radius: 0.30000000000000004
+          - id: 15
+            center: 14
+            radius: 0.30000000000000004
+          - id: 17
+            center: 16
+            radius: 0.30000000000000004
+          - id: 19
+            center: 18
+            radius: 0.30000000000000004
+          arcs: []
+          ellipses:
+          - id: 3
+            center: 2
+            major_axis:
+            - 0.0
+            - -1.0
+            radii:
+            - 1.0
+            - 0.5
+          splines: []
+          offset_splines: []
+          defining_points:
+          - 2
+          - 4
+          - 5
+          - 8
+          - 9
+          - 11
+          - 14
+          - 16
+          - 18
+          constraints:
+          - id: 1
+            relation: !line_vertical
+              line: 6
+          - id: 2
+            relation: !distance
+              points:
+              - 4
+              - 8
+              measure: horizontal
+              parameter: 1
+          - id: 3
+            relation: !fix
+              point: 7
+              position:
+              - 0.1
+              - -2.0
+          - id: 4
+            relation: !coincident
+              points:
+              - 2
+              - 7
+          - id: 5
+            relation: !ellipse_radius
+              ellipse: 3
+              parameter: 2
+          - id: 6
+            relation: !line_vertical
+              line: 10
+          pattern_point_links:
+          - source: 11
+            member: 14
+            offset:
+            - 0.0
+            - 1.0
+          - source: 11
+            member: 16
+            offset:
+            - 1.0
+            - 0.0
+          - source: 11
+            member: 18
+            offset:
+            - 1.0
+            - 1.0
+          pattern_offsets:
+          - member: 14
+            terms:
+            - parameter: 3
+              coefficient:
+              - 0.0
+              - 0.0
+            - parameter: 4
+              coefficient:
+              - 0.0
+              - 1.0
+          - member: 16
+            terms:
+            - parameter: 3
+              coefficient:
+              - 1.0
+              - 0.0
+            - parameter: 4
+              coefficient:
+              - 0.0
+              - 0.0
+          - member: 18
+            terms:
+            - parameter: 3
+              coefficient:
+              - 1.0
+              - 0.0
+            - parameter: 4
+              coefficient:
+              - 0.0
+              - 1.0
+          rectangular_patterns:
+          - id: 13
+            definition:
+              seed:
+              - 12
+              counts:
+              - 2
+              - 2
+              directions:
+              - - 1.0
+                - 0.0
+              - - 0.0
+                - 1.0
+              spacing:
+              - 3
+              - 4
+              fitted: false
+              suppressed: []
+            members:
+            - index:
+              - 0
+              - 1
+              entities:
+              - 15
+            - index:
+              - 1
+              - 0
+              entities:
+              - 17
+            - index:
+              - 1
+              - 1
+              entities:
+              - 19
+          pattern_radius_links:
+          - source: 12
+            member: 15
+          - source: 12
+            member: 17
+          - source: 12
+            member: 19
+          entity_order:
+          - 1
+          - 3
+          - 6
+          - 7
+          - 10
+          - 12
+          - 15
+          - 17
+          - 19
+          construction_curves: []
+          centerlines: []
+          dimension_placements:
+          - constraint: 2
+            position:
+            - 2.75
+            - 0.5
+          - constraint: 5
+            position:
+            - 0.3
+            - -3.2
+          reference_dimensions: []
+          dimension_limits: []
+    sketchHighWater: 1
+    entityHighWater: 19
+    constraintHighWater:
+      1: 6
+    dimensionNameOrdinals:
+      1: 4
+  properties: []
+  units:
+    angle: deg
+    angleFormat: decimal
+    anglePrecision: '2'
+    area: mm^2
+    length: mm
+    lengthFormat: decimal
+    lengthPrecision: '3'
+    mass: kg
+    time: s
+    volume: mm^3
+  parameters:
+  - name: d69
+    kind: model
+    expressionContext:
+      version: 1
+      category: length
+      bare_unit: mm
+    valueType: ''
+    expression: 25 mm
+    text: ''
+    bool: false
+    value: 0.0
+    unit: ''
+    comment: ''
+    key: false
+    export: false
+    precision: 0
+    hidden: false
+    displayFormat: decimal
+    renamed: true
+    disabledActions: []
+    expressionList: []
+    allowCustomValue: false
+    sortedValueList: false
+    customProperty:
+      propertyType: text
+      units: ''
+      precision: threeDecimalPlaces
+      showLeadingZeros: true
+      showTrailingZeros: false
+      showUnitsString: true
+    tolerance:
+      type: symmetric
+      upper: 0.1
+      lower: -0.1
+      holeTolerance: ''
+      shaftTolerance: ''
+    modelValueType: ''
+  - name: d1
+    kind: model
+    expressionContext:
+      version: 1
+      category: length
+      bare_unit: mm
+    valueType: ''
+    expression: 10 mm
+    text: ''
+    bool: false
+    value: 0.0
+    unit: ''
+    comment: ''
+    key: false
+    export: false
+    precision: 0
+    hidden: false
+    displayFormat: decimal
+    renamed: false
+    disabledActions: []
+    expressionList: []
+    allowCustomValue: false
+    sortedValueList: false
+    customProperty:
+      propertyType: text
+      units: ''
+      precision: threeDecimalPlaces
+      showLeadingZeros: true
+      showTrailingZeros: false
+      showUnitsString: true
+    tolerance: null
+    modelValueType: ''
+  - name: d2
+    kind: model
+    expressionContext:
+      version: 1
+      category: length
+      bare_unit: mm
+    valueType: ''
+    expression: 10 mm
+    text: ''
+    bool: false
+    value: 0.0
+    unit: ''
+    comment: ''
+    key: false
+    export: false
+    precision: 0
+    hidden: false
+    displayFormat: decimal
+    renamed: false
+    disabledActions: []
+    expressionList: []
+    allowCustomValue: false
+    sortedValueList: false
+    customProperty:
+      propertyType: text
+      units: ''
+      precision: threeDecimalPlaces
+      showLeadingZeros: true
+      showTrailingZeros: false
+      showUnitsString: true
+    tolerance: null
+    modelValueType: ''
+  - name: d3
+    kind: model
+    expressionContext:
+      version: 1
+      category: length
+      bare_unit: mm
+    valueType: ''
+    expression: 10 mm
+    text: ''
+    bool: false
+    value: 0.0
+    unit: ''
+    comment: ''
+    key: false
+    export: false
+    precision: 0
+    hidden: false
+    displayFormat: decimal
+    renamed: false
+    disabledActions: []
+    expressionList: []
+    allowCustomValue: false
+    sortedValueList: false
+    customProperty:
+      propertyType: text
+      units: ''
+      precision: threeDecimalPlaces
+      showLeadingZeros: true
+      showTrailingZeros: false
+      showUnitsString: true
+    tolerance: null
+    modelValueType: ''
+  parameterGroups: []
+  parameterSettings:
+    linearStandardTolerance: ''
+    angularStandardTolerance: ''
+    useStandardTolerances: false
+    exportStandardTolerances: false
+    linearDimensionPrecision: 3
+    angularDimensionPrecision: 2
+    dimensionDisplayType: value
+    displayParameterAsExpression: false
+  derivedParameterTables: []
+  parameterIds:
+    d1: 2
+    d2: 3
+    d3: 4
+    d69: 1
+  parameterHighWater: 4
+partDesignViews:
+  views:
+  - id: 1
+    name: Primary
+    built_in: true
+    active: true
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 0
+    camera: null
+    hidden_body_keys: []
+  - id: 2
+    name: Isometric
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10759
+    camera: null
+    hidden_body_keys: []
+  - id: 3
+    name: Front
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10764
+    camera: null
+    hidden_body_keys: []
+  - id: 4
+    name: Top
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10754
+    camera: null
+    hidden_body_keys: []
+  - id: 5
+    name: Right
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10755
+    camera: null
+    hidden_body_keys: []
+identity:
+  internalName: ee0b0d02-c4ed-441b-80a6-f08850314810
+  revisionId: a0edd46d-d3b2-499e-bc54-0854454aa0e2
+  databaseRevisionId: f42a44d0-74d1-4248-97a3-2fba41e2b153
+  saveCounter: 8
+  versionCreated: 0.1.0-dev
+  versionSaved: 0.1.0-dev
+  modelDigest: 74fc65e6f748f1f347eddf0dedb7ec3d279cd11d027969185fbebe60c762498a

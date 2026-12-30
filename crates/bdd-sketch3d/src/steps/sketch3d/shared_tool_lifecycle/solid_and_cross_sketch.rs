@@ -1,14 +1,28 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box step bindings for solid/sketch overlap disambiguation in `sketch3d/shared-tool-lifecycle` (#4303).
 
-use super::state::{edit_3d_sketch, open_fixture, sketch3d_count};
-use crate::steps::expect;
-use crate::{
-    steps::sketch3d::shared_live::{assert_accessible_contains, click_viewport_offset},
-    world::BddWorld,
+use super::{
+    shown_line,
+    solid_aim::{self, CORNER, FRONT, OBLIQUE, Side},
+    state::{edit_3d_sketch, open_fixture},
 };
+use crate::steps::{
+    camera_view::Space,
+    expect, sketch,
+    sketch3d::{
+        equation_curve::body,
+        shared_live::{assert_accessible_contains, list_sketches3d},
+    },
+};
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::json::EmptyObject;
+
+/// Where the line of 3D Sketch3 goes over the upper edge of the front, in centimeters.
+const CROSSING: Space = [2.0, 0.0, 2.0];
+const CROSSING_LINE: [Space; 2] = [[2.0, 1.0, 2.0], [2.0, -1.0, 2.0]];
+const UPPER_EDGE: [Space; 2] = [[0.0, 0.0, 2.0], [4.0, 0.0, 2.0]];
+/// The line of 3D Sketch3 on the top of the box.
+const FACE_LINE: [Space; 2] = [[2.0, 1.5, 2.0], [3.0, 1.5, 2.0]];
 
 #[given(
     "`features/sketch3d/shared-tool-lifecycle/curve-solid-edge-overlap.opd` is open with its 3D Sketch3 curve crossing the solid edge"
@@ -32,13 +46,37 @@ fn given_open_curve_solid_edge_overlap_editing(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the curve and solid edge intersection at (20, 0, 20) mm")]
+fn click_curve_over_edge(world: &mut BddWorld) {
+    shown_line::note(world, CROSSING_LINE);
+    solid_aim::click(world, CROSSING, OBLIQUE);
+}
+
+/// In this view, the edge is the border of only one visible side.
 #[when("the user clicks where the curve crosses the solid side face edge at (20, 0, 20) mm")]
+fn click_curve_over_side(world: &mut BddWorld) {
+    shown_line::note(world, CROSSING_LINE);
+    solid_aim::click(world, CROSSING, FRONT);
+}
+
 #[when("the user clicks the visible point")]
+fn click_point_on_face(world: &mut BddWorld) {
+    solid_aim::click(world, FACE_LINE[0], OBLIQUE);
+}
+
 #[when("the user clicks the point again")]
+fn click_point_again(world: &mut BddWorld) {
+    solid_aim::click_shown(world, FACE_LINE[0]);
+}
+
 #[when("the user clicks the midpoint of the 3D Sketch3 line from (20, 15, 20) to (30, 15, 20) mm")]
+fn click_line_on_face(world: &mut BddWorld) {
+    shown_line::note(world, FACE_LINE);
+    solid_aim::click(world, [2.5, 1.5, 2.0], OBLIQUE);
+}
+
 #[when("the user clicks the shared corner at (40, 0, 20) mm")]
-fn when_click_overlap_target(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, 0);
+fn click_crowded_corner(world: &mut BddWorld) {
+    solid_aim::click(world, CORNER, OBLIQUE);
 }
 
 #[then("a pick list appears with the entry \"1. Curve (3D Sketch3)\"")]
@@ -48,55 +86,85 @@ fn then_pick_cue_curve_sketch3(world: &mut BddWorld) {
 }
 
 #[then("the overlapping edge is highlighted blue")]
+fn overlapping_edge_is_blue(world: &mut BddWorld) {
+    body::line_has_selection_color(world, UPPER_EDGE, true);
+}
+
 #[then("the side face is highlighted green")]
+fn side_face_is_green(world: &mut BddWorld) {
+    solid_aim::side_is_green(world, Side::Front);
+}
+
 #[then("the face beneath the pick cue is highlighted green")]
-#[then("the curve is highlighted cyan-blue beneath the pointer")]
+fn face_below_cue_is_green(world: &mut BddWorld) {
+    solid_aim::side_is_green(world, Side::Top);
+}
+
 #[then("the adjacent solid face is highlighted green")]
+fn adjacent_face_is_green(world: &mut BddWorld) {
+    solid_aim::a_side_is_green(world);
+}
+
 #[then("the selected side face appears blue")]
+fn side_face_is_blue(world: &mut BddWorld) {
+    solid_aim::side_has_selection_color(world, Side::Front, true);
+}
+
 #[then("the selected solid edge is highlighted blue")]
+fn corner_edge_is_blue(world: &mut BddWorld) {
+    solid_aim::corner_edge_is_selected(world);
+}
+
 #[then("the edge selection clears")]
+fn edge_selection_clears(world: &mut BddWorld) {
+    expect::selected(world, 0);
+    expect::text_absent(world, &["2. Edge"]);
+}
+
 #[then("a face candidate remains selected")]
+fn second_face_is_selected(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    expect::label_shown(world, "2. Face");
+}
+
 #[then("the point is selected with a cyan highlight")]
+fn point_is_blue(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    solid_aim::place_is_blue(world, FACE_LINE[0]);
+    solid_aim::side_has_selection_color(world, Side::Top, false);
+}
+
+#[then("the curve is highlighted cyan-blue beneath the pointer")]
 #[then("the curve appears blue")]
 #[then("the curve appears blue as the selected candidate")]
+fn shown_curve_is_blue(world: &mut BddWorld) {
+    shown_line::is_blue(world);
+}
+
 #[then("the curve returns to purple and is no longer picked")]
-fn then_overlap_part_bodies_present(world: &mut BddWorld) {
-    let bodies = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list")
-        .bodies
-        .unwrap_or_default();
-    assert!(!bodies.is_empty(), "expected solid body present");
+fn shown_curve_is_plain(world: &mut BddWorld) {
+    shown_line::is_plain(world);
 }
 
 #[when("the user opens the pick cue dropdown")]
 #[when("opens the pick cue dropdown")]
 fn when_open_pick_cue_dropdown(world: &mut BddWorld) {
-    world
-        .click_widget("Show candidates")
-        .expect("open pick cue dropdown");
+    sketch::chooser_open(world);
 }
 
 #[then(regex = r#"^the candidate list contains "([^"]+)"$"#)]
 fn then_cand_list_contains_one(world: &mut BddWorld, expected: String) {
-    assert_accessible_contains(world, &expected);
+    solid_aim::list_has(world, &[expected]);
 }
 
 #[then(regex = r#"^the candidate list contains "([^"]+)", "([^"]+)", and "([^"]+)"$"#)]
 fn then_cand_list_contains_three(world: &mut BddWorld, a: String, b: String, c: String) {
-    for item in [a, b, c] {
-        assert_accessible_contains(world, &item);
-    }
+    solid_aim::list_has(world, &[a, b, c]);
 }
 
 #[then(regex = r#"^the candidate list contains "([^"]+)", "([^"]+)", "([^"]+)", and "([^"]+)"$"#)]
 fn then_cand_list_contains_four(world: &mut BddWorld, a: String, b: String, c: String, d: String) {
-    for item in [a, b, c, d] {
-        assert_accessible_contains(world, &item);
-    }
+    solid_aim::list_has(world, &[a, b, c, d]);
 }
 
 #[then(
@@ -110,25 +178,17 @@ fn then_cand_list_contains_five_in_order(
     d: String,
     e: String,
 ) {
-    for item in [a, b, c, d, e] {
-        assert_accessible_contains(world, &item);
-    }
+    solid_aim::list_has(world, &[a, b, c, d, e]);
 }
 
 #[when(regex = r#"^the user chooses "(\d+)\. ([^"]+)"$"#)]
 fn when_choose_numbered_overlap(world: &mut BddWorld, num: usize, label: String) {
-    let entry = format!("{num}. {label}");
-    world
-        .click_widget(&entry)
-        .unwrap_or_else(|e| panic!("choose candidate {entry:?}: {e}"));
+    sketch::choose_row(world, &format!("{num}. {label}"));
 }
 
 #[then("the candidate list closes")]
 fn then_cand_list_closes(world: &mut BddWorld) {
-    assert!(
-        world.find_widget("Select Other List").is_err(),
-        "expected candidate list closed"
-    );
+    sketch::chooser_closed(world);
 }
 
 #[then("Extrusion1 is selected in the model browser")]
@@ -163,12 +223,16 @@ fn given_open_point_curve_on_face_edit1(world: &mut BddWorld) {
 
 #[given("a visible curve from 3D Sketch3 crosses the solid face")]
 fn given_sketch3_curve_crosses_face(world: &mut BddWorld) {
-    assert!(sketch3d_count(world) >= 1, "expected 3D Sketch3 in part");
+    let sketches = list_sketches3d(world);
+    let shown = sketches
+        .iter()
+        .any(|it| it.name == "3D Sketch3" && it.visible);
+    assert!(shown, "expected a visible 3D Sketch3 in {sketches:?}");
 }
 
 #[then("the pick cue displays a dropdown arrow")]
 fn then_cue_has_dropdown_arrow(world: &mut BddWorld) {
-    assert_accessible_contains(world, "1.");
+    expect::label_shown(world, "Show candidates");
 }
 
 #[given(
