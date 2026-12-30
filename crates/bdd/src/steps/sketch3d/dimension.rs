@@ -249,11 +249,7 @@ fn double_click_dimension_annotation(world: &mut BddWorld) {
 #[then("the dimension annotation displays its rounded value")]
 #[then("the dimension annotation remains visible")]
 fn dimension_annotation_visible(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_dimensions(world, sid).is_empty(),
-        "expected at least one 3D sketch dimension"
-    );
+    wait_dimension_matching(world, "at least one 3D sketch dimension", |_| true);
 }
 
 fn wait_dimension_matching(world: &BddWorld, label: &str, pred: impl Fn(&Dimension3DInfo) -> bool) {
