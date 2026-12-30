@@ -393,8 +393,22 @@ fn apply_contextual_field_edit(
         "Freeform.Thicken" => update_thicken_spec(spec, field_id, value, activate),
         "Freeform.InsertEdge" => update_insert_edge_spec(spec, field_id, value),
         "Freeform.MatchEdge" => update_match_edge_spec(spec, field_id, value),
+        "Freeform.Mirror" | "Freeform.WeldVertices" => enable_tolerance(spec, field_id, value),
         _ => false,
     }
+}
+
+/// A tolerance has no effect while the field beside it does not ask for a weld with one.
+fn enable_tolerance(spec: &mut PropertyPanelSpec, field_id: &str, value: &PanelValue) -> bool {
+    let (tolerance, enabled) = match (field_id, value) {
+        ("weld", PanelValue::Toggle(welds)) => ("weld_tolerance", *welds),
+        ("mode", PanelValue::Choice(mode) | PanelValue::Text(mode)) => {
+            ("tolerance", mode == freeform_specs::WELD_TO_TOLERANCE)
+        }
+        _ => return false,
+    };
+    spec.set_enabled(tolerance, enabled);
+    true
 }
 
 fn toggle_dynamic_selector(

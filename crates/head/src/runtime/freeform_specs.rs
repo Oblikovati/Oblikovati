@@ -3,6 +3,9 @@
 
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec, SelectorKind};
 
+/// The only mode of Weld Vertices that uses the tolerance.
+pub(super) const WELD_TO_TOLERANCE: &str = "Weld to Tolerance";
+
 pub(super) fn freeform_panel_spec(command_id: &str) -> Option<PropertyPanelSpec> {
     Some(match command_id {
         "Freeform.EditForm" => edit_form_spec(),
@@ -171,8 +174,8 @@ fn merge_edges_spec() -> PropertyPanelSpec {
 }
 
 fn weld_vertices_spec() -> PropertyPanelSpec {
-    let modes = ["Vertex to Vertex", "Vertex to Midpoint", "Weld to Tolerance"];
-    single_section_spec(
+    let modes = ["Vertex to Vertex", "Vertex to Midpoint", WELD_TO_TOLERANCE];
+    let mut spec = single_section_spec(
         "Freeform.WeldVertices",
         "Weld Vertices",
         vec![
@@ -180,7 +183,9 @@ fn weld_vertices_spec() -> PropertyPanelSpec {
             choice("mode", "Mode", &modes),
             text_input("tolerance", "Tolerance", "0,010 mm"),
         ],
-    )
+    );
+    spec.set_enabled("tolerance", false);
+    spec
 }
 
 fn match_edge_spec() -> PropertyPanelSpec {
@@ -310,3 +315,7 @@ pub(super) fn note(id: &str, text: &str) -> PanelControlSpec {
         text: text.into(),
     }
 }
+
+#[cfg(test)]
+#[path = "freeform_specs_tests.rs"]
+mod tests;
