@@ -149,3 +149,16 @@ fn a_pair_of_controls_and_a_list_of_buttons_are_read_one_by_one() {
     ];
     assert_eq!(read, expected);
 }
+
+/// "create new" is not a button, but the list was read as if it was one (#4405).
+#[test]
+fn the_words_of_the_apply_button_are_one_button() {
+    let read = read_line("- Actions: OK, Apply and create new, Unpick (greyed) and Reset");
+    let expected = [
+        button("OK", true),
+        button("Apply", true),
+        button("Unpick", false),
+        button("Reset", true),
+    ];
+    assert_eq!(read, expected);
+}
