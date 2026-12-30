@@ -105,6 +105,7 @@ mod sketch_driven_dimensions;
 mod sketch_entity_contract_host;
 mod sketch_fillet_memory;
 mod sketch_frame_host;
+mod sketch_held_arcs;
 mod sketch_kept_sizes_host;
 mod sketch_line_inference;
 mod sketch_line_segments;
