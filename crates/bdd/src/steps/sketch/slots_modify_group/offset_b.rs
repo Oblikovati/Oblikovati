@@ -4,6 +4,11 @@
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::dimensions_group::annotation;
+use crate::steps::sketch::pick;
+use crate::steps::sketch::pick::Side;
+use crate::steps::sketch::pick::Target;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,7 +19,7 @@ fn original_ellipse_and_axis_highlighted(world: &mut BddWorld) {
 
 #[then("the offset curve remains visible")]
 fn offset_curve_remains_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_result(world);
 }
 
 #[given("the connected profile has an 11 mm right vertical edge")]
@@ -48,12 +53,13 @@ fn open_dismiss_menu_type_1(world: &mut BddWorld) {
 
 #[then("the command-alias input displays 1")]
 fn command_alias_displays_1(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "Command", "1");
 }
 
 #[then("the preview disappears and the sketch returns to Ready")]
 fn preview_disappears_ready(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::status(world, &["Ready"]);
+    trace::is_unchanged(world);
 }
 
 #[when("the user disables Loop Select in the context menu")]
@@ -106,7 +112,7 @@ fn displayed_length_11mm(world: &mut BddWorld) {
 
 #[then("the line disappears")]
 fn line_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
 }
 
 #[then("the line returns")]
@@ -121,7 +127,8 @@ fn undo_and_reopen_offset_menu(world: &mut BddWorld) {
 
 #[then("Loop Select is unchecked and Constrain Offset is checked")]
 fn loop_off_constrain_on(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::widget_checked(world, &["Loop Select"], false);
+    expect::widget_checked(world, &["Constrain Offset"], true);
 }
 
 #[when("the user enable Loop Select and reopen the menu")]
@@ -157,7 +164,8 @@ fn minimum_distance_1mm_angle_0(world: &mut BddWorld) {
 #[then("the inner profile and its annotation disappear")]
 #[then("the trial profile and annotation disappear")]
 fn inner_profile_and_annotation_disappear(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
+    annotation::absent(world, "2");
 }
 
 #[then("the inner profile and annotation return")]
@@ -173,7 +181,8 @@ fn select_right_edge_enter_4mm(world: &mut BddWorld) {
 
 #[then("no modal warning or separated inner result is visible")]
 fn no_modal_or_separated_inner_profile(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::no_dialog_except(world, &["Offset"]);
+    trace::is_unchanged(world);
 }
 
 #[when("the user replace the selected value with 1 mm and press Enter")]
@@ -199,7 +208,9 @@ fn select_horizontal_then_diagonal(world: &mut BddWorld) {
 
 #[then("only the horizontal curve is visibly selected")]
 fn only_horizontal_selected(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::selected(world, 1);
+    pick::target_has_selection_color(world, Target::Edge(Side::Top), true);
+    pick::target_has_selection_color(world, Target::Edge(Side::Left), false);
 }
 
 #[then("a parallel horizontal preview and live distance field appear")]

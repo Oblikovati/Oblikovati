@@ -4,17 +4,22 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::image_view;
+use crate::steps::sketch::panel_checks;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the unmasked original-orientation checkerboard returns with count 263")]
 fn unmasked_checkerboard_returns_263(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    image_view::is_shown(world, true);
+    expect::dimensions_needed(world, 263);
+    expect::browser_rows(world, &["Image2"], true);
 }
 
 #[then("the prior sketch is restored with count 259")]
 fn prior_sketch_259(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Image2"], false);
+    expect::dimensions_needed(world, 259);
 }
 
 #[given("the user opens the Image file chooser and navigates to `fixtures/cad/sketch-image`")]
@@ -34,7 +39,8 @@ fn select_and_open_z_bmp(world: &mut BddWorld) {
 
 #[then("a modal says that z.bmp is too large to insert")]
 fn modal_says_z_bmp_too_large(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["z.bmp", "too large"]);
 }
 
 #[when("the user acknowledge it")]
@@ -44,7 +50,8 @@ fn acknowledge_warning(world: &mut BddWorld) {
 
 #[then("the sketch returns without another image node")]
 fn returns_without_image_node(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Open"], false);
+    panel_checks::browser_has(world, "Image3", false);
 }
 
 #[given("the Image file picker is open and the PNG fixture is available")]

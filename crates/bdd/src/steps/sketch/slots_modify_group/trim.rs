@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `trim` (trim) Cucumber steps (#4306).
 
-use super::common;
+use super::{boundary, common};
 use crate::steps::expect;
+use crate::steps::sketch::trace;
 use crate::steps::sketch::{
-    assertions,
+    assertions, curve_format,
     dimensions_group::line_tool,
     measure_tool,
     pick::{self, Target},
@@ -21,24 +22,30 @@ fn open_named_trim_fixture(world: &mut BddWorld, name: String) {
 
 #[given("the YZ sketch is viewed normal to its plane")]
 fn yz_sketch_normal(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    pick::look_at_sketch(world);
 }
 
 #[given("the upper circular portion has been trimmed during scenario setup in the current session")]
 fn setup_trimmed_circle(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    trim_upper_circle_step(world);
+    upper_portion_disappears(world);
+    common::tap_key_step(world, "Escape");
+    expect::status(world, &["Ready"]);
 }
 
 #[given(
     "the portion between the vertical boundaries has been trimmed during scenario setup in the current session"
 )]
 fn setup_trimmed_controlled_line(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    trim_controlled_line_step(world);
+    controlled_line_trimmed_with_boundaries(world);
+    common::tap_key_step(world, "Escape");
+    expect::status(world, &["Ready"]);
 }
 
 #[given("the user opens Measure and selects the retained line")]
 fn setup_measure_retained_line(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+    boundary::measure(world);
 }
 
 #[when("the user invokes Trim and click the upper circular portion")]
@@ -51,32 +58,46 @@ fn trim_upper_circle_step(world: &mut BddWorld) {
 
 #[when("the user undoes then redo")]
 fn undo_then_redo_circle(world: &mut BddWorld) {
+    // The next step sees only the last state, thus this step sees the circle between the two.
     common::undo_step(world);
+    measured_circle_full_outline_returns(world);
+    common::redo_step(world);
 }
 
 #[when("the user measures the source before trimming")]
 fn measure_controlled_source(world: &mut BddWorld) {
-    common::solve_active(world);
+    boundary::measure(world);
 }
 
 #[when("the user invokes Trim and click the portion between those boundaries")]
 fn trim_controlled_line_step(world: &mut BddWorld) {
     common::invoke_tool(world, "Sketch.Trim");
+    pick::look_at_sketch(world);
+    let at = boundary::between(world);
+    pick::click(world, at);
 }
 
 #[when("the user presses Escape and measure the retained Curve")]
 fn escape_and_measure_retained_line(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    expect::status(world, &["Ready"]);
+    boundary::measure(world);
 }
 
 #[when("the user closes Measure and undo then measure the source")]
 fn close_measure_undo_and_measure(world: &mut BddWorld) {
+    boundary::close_report(world);
     common::undo_step(world);
+    boundary::is_long(world, 17.022);
+    boundary::measure(world);
 }
 
 #[when("the user closes Measure and redo then measure the source")]
 fn close_measure_redo_and_measure(world: &mut BddWorld) {
+    boundary::close_report(world);
     common::redo_step(world);
+    boundary::is_reached(world, 0);
+    boundary::measure(world);
 }
 
 #[when("the user invokes Trim and open its context menu")]
@@ -87,7 +108,7 @@ fn invoke_trim_and_open_menu(world: &mut BddWorld) {
 
 #[when("the user chooses Cancel before selecting a curve")]
 fn choose_cancel_from_trim_menu(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
+    curve_format::choose_row(world, "Cancel");
 }
 
 #[when("the user invokes Trim and click its upper-right portion")]
@@ -123,9 +144,7 @@ fn escape_and_measure_remaining_arc(world: &mut BddWorld) {
 
 #[when("the user closes Measure and undo")]
 fn close_measure_and_undo(world: &mut BddWorld) {
-    if !measure_tool::rows(world).is_empty() {
-        measure_tool::close(world);
-    }
+    boundary::close_report(world);
     common::undo_step(world);
 }
 
@@ -142,9 +161,7 @@ fn measure_isolated_line(world: &mut BddWorld) {
 
 #[when("the user closes Measure and start Trim")]
 fn close_measure_and_start_trim(world: &mut BddWorld) {
-    if !measure_tool::rows(world).is_empty() {
-        measure_tool::close(world);
-    }
+    boundary::close_report(world);
     common::invoke_tool(world, "Sketch.Trim");
 }
 
@@ -155,7 +172,7 @@ fn escape_before_selecting_line(world: &mut BddWorld) {
 
 #[then("the upper portion disappears immediately")]
 fn upper_portion_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::is_changed(world);
 }
 
 #[then("the lower arc and crossing line remain")]
@@ -165,47 +182,55 @@ fn lower_arc_and_line_remain(world: &mut BddWorld) {
 
 #[then("the full-circle outline returns followed by the lower arc")]
 fn full_circle_then_lower_arc(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    lower_arc_and_line_remain(world);
 }
 
 #[then("Measure reports the selected curve length as 17.022 mm")]
 fn measure_reports_controlled_line_length(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["17.022 mm"]);
 }
 
 #[then("that portion disappears while both vertical boundary curves remain visible")]
 fn controlled_line_trimmed_with_boundaries(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    boundary::is_reached(world, 0);
+    trace::is_changed(world);
 }
 
 #[then("its length is 12.767 mm and its endpoint is at the nearer boundary")]
 fn retained_line_measured_at_near_boundary(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["12.767 mm"]);
+    boundary::is_reached(world, 0);
 }
 
 #[then("the far endpoint and 17.022 mm length return")]
 fn far_endpoint_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    boundary::is_reached(world, 1);
+    measure_tool::reports_parts(world, &["17.022 mm"]);
 }
 
 #[then("the near endpoint and 12.767 mm length return")]
 fn near_endpoint_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    boundary::is_reached(world, 0);
+    measure_tool::reports_parts(world, &["12.767 mm"]);
 }
 
 #[then("the menu offers Extend, Trim and Split with Trim checked")]
 fn trim_context_menu_offers_items(world: &mut BddWorld) {
-    expect::menu_open(world, true);
+    for row in ["Extend", "Trim", "Split"] {
+        curve_format::row_is_offered(world, row);
+    }
+    curve_format::row_is_checked(world, "Trim");
 }
 
 #[then("the curve-portion selection prompt is visible")]
 fn trim_prompt_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["curve"]);
 }
 
 #[then("the prompt returns to Ready without a visible geometry change")]
 fn trim_cancelled_to_ready(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
+    trace::is_unchanged(world);
 }
 
 #[then("a lower arc with endpoint markers appears")]
@@ -252,5 +277,6 @@ fn measure_reports_isolated_line_length(world: &mut BddWorld) {
 
 #[then("Trim closes and the isolated line remains intact")]
 fn trim_closes_isolated_line_intact(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    expect::status(world, &["Ready"]);
+    trace::is_unchanged(world);
 }

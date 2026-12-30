@@ -15,6 +15,8 @@ use super::{
 };
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::dimensions_group::annotation;
+use crate::steps::sketch::trace;
 use crate::{wait::wait_for, world::BddWorld};
 use cucumber::{given, then, when};
 
@@ -25,9 +27,18 @@ pub(super) fn set_fillet_radius(world: &mut BddWorld, radius: &str) {
     }
 }
 
-fn rect_edge_mid(world: &BddWorld, which: &str) -> [f64; 2] {
+pub(super) fn rect_edge_mid(world: &BddWorld, which: &str) -> [f64; 2] {
+    let [a, b] = rect_edge(world, which);
+    [0, 1].map(|axis| (a[axis] + b[axis]) * 0.5)
+}
+
+/// The two ends of a side of the rectangle, such as "top".
+///
+/// # Example
+/// `let [from, to] = fillet_b::rect_edge(world, "top");`
+pub(super) fn rect_edge(world: &BddWorld, which: &str) -> [[f64; 2]; 2] {
     let rows = lines(world);
-    let mut best: Option<([f64; 2], f64)> = None;
+    let mut best: Option<([[f64; 2]; 2], f64)> = None;
     for line in rows.iter().filter(|l| !l.construction) {
         let [a, b] = ends_of(line);
         let mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
@@ -41,7 +52,7 @@ fn rect_edge_mid(world: &BddWorld, which: &str) -> [f64; 2] {
             _ => (false, f64::NEG_INFINITY),
         };
         if ok && best.is_none_or(|(_, s)| score > s) {
-            best = Some((mid, score));
+            best = Some(([a, b], score));
         }
     }
     best.unwrap_or_else(|| panic!("rectangle {which} edge: expected one in sketch"))
@@ -199,7 +210,7 @@ fn given_isolated_corner_rounded_open(world: &mut BddWorld) {
 
 #[then("the square corner returns")]
 fn then_square_corner_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[given(
@@ -378,12 +389,13 @@ fn when_close_measure_and_undo(world: &mut BddWorld) {
 
 #[then("the large arc disappears and the preceding rectangle returns")]
 fn then_large_arc_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
 }
 
 #[then("the other corner's 1 mm fillet remains")]
 fn then_other_1mm_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::sketch_has(world, "arc", 1);
+    annotation::shown(world, &["1"]);
 }
 
 #[given("an editable sketch contains the observed horizontal and vertical L-shaped corner")]

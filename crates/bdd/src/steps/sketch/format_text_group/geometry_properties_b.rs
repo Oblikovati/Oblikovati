@@ -4,6 +4,9 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,7 +17,8 @@ fn reopen_color_dropdown(world: &mut BddWorld) {
 
 #[then("a custom (12)(234)(56) entry is shown")]
 fn custom_entry_shown_in_dropdown(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, true);
+    expect::text_shown(world, &["(12)(234)(56)"]);
 }
 
 #[when("the user open Select again")]
@@ -26,7 +30,9 @@ fn open_select_again(world: &mut BddWorld) {
     "the first Custom colors swatch is green while the basic black swatch is initially highlighted"
 )]
 fn first_custom_green_basic_black_highlighted(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Color"], true);
+    expect::text_shown(world, &["Custom colors"]);
+    view_colors::shows(world, view_colors::CUSTOM, true);
 }
 
 #[when("the user select the first custom swatch and expand Define Custom Colors")]
@@ -36,7 +42,12 @@ fn select_first_custom_swatch_and_define(world: &mut BddWorld) {
 
 #[then("RGB 12, 234, 56 and Hue 88, Sat 217, Lum 118 are recalled")]
 fn rgb_and_hsl_recalled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Red", 12.0);
+    panel_checks::number_is(world, "Green", 234.0);
+    panel_checks::number_is(world, "Blue", 56.0);
+    panel_checks::number_is(world, "Hue", 88.0);
+    panel_checks::number_is(world, "Sat", 217.0);
+    panel_checks::number_is(world, "Lum", 118.0);
 }
 
 #[when("the user enter RGB 12, 234, 56, add it to Custom Colors and click OK")]
@@ -76,7 +87,7 @@ fn click_cancel_and_expand_format(world: &mut BddWorld) {
 
 #[then("the selected segment still shows its accepted color (12)(234)(56)")]
 fn selected_segment_still_shows_accepted_color(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["(12)(234)(56)"]);
 }
 
 #[when("the user expand Format and choose Default from the color dropdown")]
@@ -91,12 +102,14 @@ fn color_selector_displays_default(world: &mut BddWorld) {
 
 #[then("the segment has the purple default appearance")]
 fn segment_has_purple_default(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::CUSTOM, false);
+    view_colors::shows(world, view_colors::RED, false);
 }
 
 #[then("the Ready status remains unchanged from the fixture's initial state")]
 fn ready_status_unchanged(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["Ready"]);
+    trace::is_unchanged(world);
 }
 
 #[given("`fixtures/cad/geometry-properties/start.opd` is open with Sketch1 being edited")]

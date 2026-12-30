@@ -9,8 +9,13 @@ use super::super::{
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::shared_asserts;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+
+/// The center of the two trials, in millimeters.
+const FIXTURE_CENTER: [f64; 2] = [-79.636, 9.477];
 
 #[when("the user measure its recorded upper-right edge and center point")]
 fn when_measure_upper_right_and_center(world: &mut BddWorld) {
@@ -48,7 +53,8 @@ fn then_point_global_position(world: &mut BddWorld) {
 
 #[then("Measure closes with the polygon retained")]
 fn then_measure_closes_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Measure"], false);
+    expect::sketch_has(world, "line", 3);
 }
 
 #[then("the four-sided profile has a vertex at the size point")]
@@ -69,12 +75,13 @@ fn then_min_7_995_max_11_306(world: &mut BddWorld) {
 
 #[then("the center's displayed global coordinates match the Circumscribed trial")]
 fn then_center_matches_circumscribed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["Point"]);
+    shared_asserts::assert_point_at_mm(world, FIXTURE_CENTER);
 }
 
 #[then("the Inscribed profile remains")]
 fn then_inscribed_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_result(world);
 }
 
 #[then("Length is 3.015 millimeters")]

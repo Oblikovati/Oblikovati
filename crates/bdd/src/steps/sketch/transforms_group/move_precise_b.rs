@@ -1,41 +1,36 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for 2D Sketch move (precise part b) (#4306).
+//! Move with a copy, and Undo and Redo of an ellipse (move-07 to move-09) (#4306, #4430).
 
-use super::ops;
-use crate::steps::sketch::assertions;
+use super::{
+    move_setup, ops, rotate_state, rotate_tool,
+    shift_tool::{self, MOVE},
+};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-#[when("the base and displaced endpoint are clicked")]
-fn place_copy(world: &mut BddWorld) {
-    ops::run_transform(world, "move", [10.0, 0.0], "");
-}
-
-#[then("a second ellipse appears while the original remains")]
-#[then("both outlines remain visible")]
-fn both_ellipses(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "ellipse", 1);
-}
-
 #[given("Move Copy has created the displaced ellipse and Move is closed")]
-fn copied_ellipse(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
-}
-
-#[then("only the original ellipse remains in the pair")]
-#[then("the trial copy is removed again")]
-fn original_only(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
-}
-
-#[then("the displaced ellipse returns")]
-fn copied_again(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "ellipse", 1);
-}
-
 #[given("the precise ellipse Move has been accepted and Move closed")]
-fn accepted_precise_move(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+fn accepted_and_closed(world: &mut BddWorld) {
+    shift_tool::ended_unchanged(world, MOVE);
+}
+
+#[when("the user enables Copy and selects the original ellipse")]
+fn enable_copy_and_select(world: &mut BddWorld) {
+    rotate_tool::set_option(world, "Copy", true);
+    move_setup::pick_ellipse(world);
+}
+
+#[when("the user chooses its center as Base Point and clicks the displaced endpoint")]
+fn copy_from_center(world: &mut BddWorld) {
+    move_setup::pick_center(world);
+    move_setup::pick_displaced_end(world);
+}
+
+#[then("a displaced ellipse and the original ellipse are both visible")]
+fn copy_outlines(world: &mut BddWorld) {
+    shift_tool::is_copied(world);
+    expect::sketch_has(world, "ellipse", 2);
 }
 
 #[when("the user undoes")]
@@ -48,13 +43,8 @@ fn redo_move(world: &mut BddWorld) {
     ops::redo(world);
 }
 
-#[then("the ellipse returns to its original screen position")]
-#[then("the original fixture position is restored again")]
-fn original_precise_position(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "ellipse", 1);
-}
-
+#[then("the displaced ellipse returns")]
 #[then("the ellipse returns to its displaced screen position")]
-fn displaced_precise_position(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "ellipse", 1);
+fn displaced_again(world: &mut BddWorld) {
+    rotate_state::is_at(world, 0);
 }

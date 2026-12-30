@@ -3,7 +3,8 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -31,7 +32,7 @@ fn click_oblique_line_and_browser_y_axis(world: &mut BddWorld) {
 
 #[then("no visible replacement occurs in that selection sequence")]
 fn no_visible_replacement_occurs(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[when("the user press Escape and hide Sketch2")]
@@ -41,7 +42,8 @@ fn press_escape_and_hide_sketch2(world: &mut BddWorld) {
 
 #[then("the original horizontal yellow reference remains")]
 fn original_horizontal_yellow_reference_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
+    view_colors::shows(world, view_colors::YELLOW, true);
 }
 
 #[given("the user projects Origin Z Axis into Sketch3 and exits Project Geometry")]
@@ -96,7 +98,8 @@ fn command_returns_ready_with_4_dims(world: &mut BddWorld) {
 
 #[then("the horizontal yellow geometry remains in its recorded position")]
 fn horizontal_yellow_remains_recorded_pos(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
+    view_colors::shows(world, view_colors::YELLOW, true);
 }
 
 #[then("Fully Constrained returns")]

@@ -2,7 +2,10 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 13) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,7 +16,7 @@ fn when_reopen_p3(world: &mut BddWorld) {
 
 #[then("only its original lower boundary is shaded")]
 fn then_only_lower_shaded(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::region_is_shaded(world, true);
 }
 
 #[when("Boundary is activated and the canvas context menu opened")]
@@ -40,7 +43,8 @@ fn when_continue_chosen(world: &mut BddWorld) {
 #[then("the menu closes and the dialog retains its shaded boundary")]
 #[then("the menu closes with the selected boundary still shaded")]
 fn then_menu_closes_retains_boundary(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, false);
+    view_colors::region_is_shaded(world, true);
 }
 
 #[given(
@@ -78,7 +82,7 @@ fn when_ok_undo_redo(world: &mut BddWorld) {
 
 #[then("the prior one-sided layout and accepted symmetric layout return in sequence")]
 fn then_symmetric_layout_returned(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[then("Symmetric remains selected with count 6 ul and spacing 11.000 mm")]
@@ -112,7 +116,8 @@ fn then_two_left_excluded(world: &mut BddWorld) {
 
 #[then("four positions remain continuous")]
 fn then_four_continuous(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_new(world, "circle", 3);
+    view_colors::shows(world, view_colors::RED, false);
 }
 
 #[when("an oblique line is selected for Direction 2 and its count changed to 3")]
@@ -137,5 +142,5 @@ fn when_options_expanded(world: &mut BddWorld) {
 
 #[then("both Symmetric controls remain selected")]
 fn then_both_sym_selected(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Symmetric"], true);
 }

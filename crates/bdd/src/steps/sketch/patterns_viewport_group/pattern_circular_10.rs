@@ -2,7 +2,11 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 10) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -35,7 +39,8 @@ fn accept_and_reopen_pattern2(world: &mut BddWorld) {
 
 #[then("angle 1.50 degrees and count 2.5 are retained")]
 fn angle_1_50_count_2_5_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Angle", 1.5);
+    panel_checks::number_is(world, "Count", 2.5);
 }
 
 #[given(
@@ -67,7 +72,7 @@ fn toggle_reverse_with_symmetric(world: &mut BddWorld) {
 
 #[then("the same five positions remain distinguishable in this trial")]
 fn same_five_positions_remain(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_new(world, "circle", 4);
 }
 
 #[when("the user accept and reopen")]
@@ -77,7 +82,10 @@ fn user_accept_and_reopen(world: &mut BddWorld) {
 
 #[then("count 5 and span 120 persist with Symmetric enabled and Reverse cleared")]
 fn count_5_span_120_sym_reverse_cleared(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Count", 5.0);
+    panel_checks::number_is(world, "Angle", 120.0);
+    expect::widget_checked(world, &["Symmetric"], true);
+    expect::widget_checked(world, &["Reverse"], false);
 }
 
 #[when("the user cancel inspection and undo then redo")]
@@ -87,7 +95,7 @@ fn cancel_inspection_undo_redo(world: &mut BddWorld) {
 
 #[then("the prior fractional-angle appearance and accepted odd-count appearance return in turn")]
 fn prior_fractional_and_odd_count_return(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[given(
@@ -104,12 +112,16 @@ fn verify_five_sym_saved(world: &mut BddWorld) {
 
 #[then("count 5 and span 120 remain with Symmetric enabled and Reverse cleared")]
 fn count_5_span_120_remain_sym(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Count", 5.0);
+    panel_checks::number_is(world, "Angle", 120.0);
+    expect::widget_checked(world, &["Symmetric"], true);
+    expect::widget_checked(world, &["Reverse"], false);
 }
 
 #[then("Include Geometry and the shaded rectangular boundary remain")]
 fn include_geometry_and_rect_remain(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::radio_chosen(world, "Include Geometry");
+    view_colors::region_is_shaded(world, true);
 }
 
 #[when("the user cancel inspection")]
@@ -119,5 +131,6 @@ fn user_cancel_inspection(world: &mut BddWorld) {
 
 #[then("the accepted pattern remains")]
 fn accepted_pattern_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Circular Pattern"], false);
+    panel_checks::browser_has(world, "Circular Pattern", true);
 }

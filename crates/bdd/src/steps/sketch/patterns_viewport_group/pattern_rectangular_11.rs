@@ -2,7 +2,9 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 11) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,7 +15,8 @@ fn when_save_confirmed(world: &mut BddWorld) {
 
 #[then("the save dialogs close and the document tab displays the saved name")]
 fn then_saved_name_displayed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, false);
+    expect::text_shown(world, &[".opd"]);
 }
 
 #[when("the document-window Close button is clicked")]
@@ -23,7 +26,7 @@ fn when_close_document(world: &mut BddWorld) {
 
 #[then("the MCAD Software Home appears")]
 fn then_home_appears(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Home", "Recent"]);
 }
 
 #[when("the saved part Recent row is selected and Open Selected clicked")]
@@ -33,7 +36,8 @@ fn when_reopen_from_recent(world: &mut BddWorld) {
 
 #[then("the document opens and the saved sketch can be edited")]
 fn then_reopened_sketch_editable(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Finish Sketch"]);
+    expect::status(world, &["Ready"]);
 }
 
 #[given(
@@ -55,12 +59,14 @@ fn when_open_p2_expanded(world: &mut BddWorld) {
 
 #[then("Direction 1 shows count 3 ul and distance 100.000 mm")]
 fn then_p2_shows_3_100(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Columns", 3.0);
+    panel_checks::number_is(world, "Column spacing", 100.0);
 }
 
 #[then("Direction 2 fields remain disabled with no direction selected")]
 fn then_dir2_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_enabled(world, "Rows", false);
+    expect::field_enabled(world, "Row spacing", false);
 }
 
 #[then("the dialog closes and three large circles remain visible")]
@@ -86,7 +92,8 @@ fn then_lower_shaded_six_markers(world: &mut BddWorld) {
 
 #[then("Associative remains checked and Fitted remains cleared")]
 fn then_assoc_checked_fitted_cleared(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Associative"], true);
+    expect::widget_checked(world, &["Fitted"], false);
 }
 
 #[then("the dialog closes with the six small circles visible")]

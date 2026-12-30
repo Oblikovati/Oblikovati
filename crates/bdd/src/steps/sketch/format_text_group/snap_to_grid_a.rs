@@ -4,6 +4,9 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::grid_view;
+use crate::steps::sketch::measure_tool;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -40,7 +43,8 @@ fn check_grid_lines_and_apply(world: &mut BddWorld) {
 
 #[then("a dense rectangular grid is visible behind the dialog")]
 fn dense_grid_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Document Settings"], true);
+    grid_view::is_dense(world);
 }
 
 #[when("Minor grid lines is cleared and Apply clicked")]
@@ -50,7 +54,7 @@ fn clear_minor_grid_and_apply(world: &mut BddWorld) {
 
 #[then("fine lines disappear and a coarse rectangular grid remains")]
 fn coarse_grid_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    grid_view::is_coarse(world);
 }
 
 #[given("Grid lines on and Minor grid lines off have been applied")]
@@ -65,7 +69,8 @@ fn clear_grid_lines_and_cancel(world: &mut BddWorld) {
 
 #[then("the applied coarse grid remains visible")]
 fn applied_coarse_grid_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Document Settings"], false);
+    grid_view::is_coarse(world);
 }
 
 #[when("Application Options is reopened")]
@@ -85,7 +90,8 @@ fn check_minor_clear_grid_and_apply(world: &mut BddWorld) {
 
 #[then("the grid disappears while axes and geometry remain visible")]
 fn grid_disappears_axes_and_geometry_remain(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    grid_view::is_absent(world);
+    trace::is_unchanged(world);
 }
 
 #[then("the sketch returns with 71 dimensions needed and snapping off")]
@@ -173,5 +179,5 @@ fn exit_point_open_measure_select(world: &mut BddWorld) {
 
 #[then("Measure reports global position -85.590,0.500,18.673 millimetres")]
 fn measure_reports_scenario04_unsnapped(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["-85.590, 0.500, 18.673"]);
 }

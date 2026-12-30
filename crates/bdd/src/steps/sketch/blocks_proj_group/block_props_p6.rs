@@ -4,12 +4,16 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
 #[then("Scale is unchecked with disabled value 1 and Apply is disabled")]
 fn scale_unchecked_1_apply_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Scale"], false);
+    panel_checks::number_is(world, "Scale value", 1.0);
+    expect::field_enabled(world, "Scale value", false);
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[then("the dialog stays open with Dashed, Red and Default line weight")]
@@ -24,7 +28,8 @@ fn open_block1_2_dashed_scale(world: &mut BddWorld) {
 
 #[then("the value input and Apply become enabled")]
 fn value_input_and_apply_enabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_enabled(world, "Scale value", true);
+    expect::widget_enabled(world, &["Apply"], true);
 }
 
 #[when("the user focus Scale, select the full value and type 0")]
@@ -34,7 +39,8 @@ fn focus_select_type_0(world: &mut BddWorld) {
 
 #[then("no validation message appears and Apply becomes disabled")]
 fn no_warning_apply_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_enabled(world, &["Apply"], false);
+    expect::no_dialog_except(world, &["Geometry Properties"]);
 }
 
 #[then("the dialog remains open with 0 displayed")]

@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::trace;
 use crate::steps::sketch::{
     assertions,
     dimensions_group::line_tool,
@@ -45,12 +46,14 @@ fn displayed_length_206_514(world: &mut BddWorld) {
 
 #[then("Block1:1 and its insertion-point cross return")]
 fn block1_1_and_insertion_cross_return(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Block1:1"], true);
+    trace::is_reverted(world);
 }
 
 #[then("the instance disappears again and the line remains")]
 fn instance_disappears_again_line_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::browser_rows(world, &["Block1:1"], false);
+    expect::sketch_has(world, "line", 1);
 }
 
 #[given("Block1:1 contains the rectangle and inner circle")]
@@ -122,7 +125,7 @@ fn explode_instance(world: &mut BddWorld) {
 
 #[then("Block1:1 is absent from Sketch3")]
 fn instance_absent(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Block1:1"], false);
 }
 
 #[then("definition Block1 remains in the document Blocks folder")]

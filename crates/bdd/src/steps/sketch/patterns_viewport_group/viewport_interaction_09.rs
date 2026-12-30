@@ -5,6 +5,7 @@ use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::pick::{self, Target};
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -68,12 +69,13 @@ fn shared_junction_point_selected(world: &mut BddWorld) {
 
 #[then("context actions for the selected target are shown")]
 fn context_actions_shown(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, true);
+    expect::selected(world, 1);
 }
 
 #[then("the context actions close")]
 fn context_actions_close(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, false);
 }
 
 #[then("the branch line is the only selected item and appears in the selection color")]
@@ -99,12 +101,13 @@ fn click_overlap(world: &mut BddWorld) {
 
 #[then("the MCAD Software identifies the picked entity type")]
 fn picked_point_is_named(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::cue_is_shown(world, "Point");
 }
 
 #[then("any available pick-choice control identifies the alternatives")]
 fn select_other_identifies_and_selects_line(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::chooser_open(world);
+    pick::chooser_lists(world, &["Curve"]);
 }
 
 #[given("a sketch modification tool is requesting existing geometry")]
@@ -135,7 +138,7 @@ fn cancel_move(world: &mut BddWorld) {
 
 #[then("the original sketch geometry remains unchanged")]
 fn move_keeps_source(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[given("a sketch geometry tool is active and requesting viewport input")]
@@ -150,5 +153,5 @@ fn place_line(world: &mut BddWorld) {
 
 #[then("accepted geometry appears in the sketch")]
 fn line_is_accepted(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_new(world, "line", 1);
 }

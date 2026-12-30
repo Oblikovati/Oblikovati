@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::relation_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,7 +21,8 @@ fn when_clicks_finish(world: &mut BddWorld) {
 
 #[then("a separate Close Loop instruction window opens")]
 fn then_close_loop_instruction_opens(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Close Loop"]);
 }
 
 #[when("the user clicks OK and selects the highlighted arc")]
@@ -34,12 +37,13 @@ fn then_interactive_curve_selection_active(world: &mut BddWorld) {
 
 #[then("Ready is shown and the sketch selection is cleared")]
 fn then_ready_and_selection_cleared(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["Ready"]);
+    expect::selected(world, 0);
 }
 
 #[then("the fixture is visually unchanged")]
 fn then_fixture_visually_unchanged(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[given("three profile edges and the construction diagonal remain")]
@@ -89,7 +93,7 @@ fn when_right_click_and_marking_ok(world: &mut BddWorld) {
 
 #[then("the endpoint gap remains visible")]
 fn then_endpoint_gap_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::has_gap(world);
 }
 
 #[given(
@@ -106,7 +110,8 @@ fn when_coincident_on_upper_right_gap(world: &mut BddWorld) {
 
 #[then("the selection is accepted")]
 fn then_coincident_selection_accepted(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["Select"]);
+    expect::dialog_open(world, false);
 }
 
 #[when("the user presses Escape twice and inspect the same interior in Region Properties")]
@@ -124,7 +129,7 @@ fn then_sketch_loop1_and_calculate_enabled(world: &mut BddWorld) {
 
 #[then("calculation reports area 4956.933 square millimetres and perimeter 281.632 millimetres")]
 fn then_calculation_reports_area_and_perimeter(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["4956.933", "281.632"]);
 }
 
 #[given(
@@ -151,7 +156,7 @@ fn when_uncheck_all_except_open_loops_and_ok(world: &mut BddWorld) {
 
 #[then("the problem tree contains Open loop findings")]
 fn then_tree_contains_open_loop(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Open loop"]);
 }
 
 #[then("the first visible finding is selected and highlights an open arc")]

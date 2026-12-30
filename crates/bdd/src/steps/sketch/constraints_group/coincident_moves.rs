@@ -5,6 +5,8 @@ use super::super::pick::{self, Target};
 use super::{coincident_fixtures, common};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::relation_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -34,7 +36,7 @@ fn endpoints_meet(world: &mut BddWorld) {
 
 #[then("both segments change their visible extent or placement")]
 fn both_segments_change(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_moved(world, 2);
 }
 
 #[then("the prompt returns to first curve or point")]
@@ -45,7 +47,7 @@ fn ready_for_next_pick(world: &mut BddWorld) {
 
 #[then("the joined geometry remains")]
 fn joined_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::joint_is_there(world, true);
 }
 
 #[when("I press F8")]
@@ -83,7 +85,8 @@ fn delete_relation(world: &mut BddWorld) {
 #[then("the joint marker disappears and both lines retain their positions")]
 #[then("the marker disappears without moving either line")]
 fn deleted_without_movement(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    relation_checks::joint_is_there(world, false);
+    trace::is_unchanged(world);
 }
 
 #[when("the user move only the first segment using its start as base point")]
@@ -94,7 +97,8 @@ fn move_segment(world: &mut BddWorld) {
 #[then("it separates from the second segment which remains in place")]
 #[then("the first segment separates again")]
 fn first_separates(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::joint_is_there(world, false);
+    trace::has_moved(world, 1);
 }
 
 #[then("no constraint-relaxation or conflict dialog appears")]
@@ -110,12 +114,13 @@ fn undo(world: &mut BddWorld) {
 
 #[then("the endpoints overlap visually without the joint marker")]
 fn overlap_without_marker(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::joint_is_there(world, false);
+    relation_checks::ends_overlap(world);
 }
 
 #[then("the joint marker returns")]
 fn marker_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::joint_is_there(world, true);
 }
 
 #[when("the user redo the deletion")]

@@ -2,11 +2,20 @@
 //! Black-box 2D Sketch Cucumber step modules covering all 94 `sketch/*` suites (#4306).
 
 pub(crate) mod assertions;
+mod grid_view;
+mod image_view;
 mod live_dof;
 mod measure_tool;
+mod model_checks;
+mod panel_checks;
 mod pick;
+mod relation_checks;
 mod shared;
 mod shared_asserts;
+mod shared_keys;
+mod trace;
+mod view_colors;
+mod widget_state;
 
 pub(crate) use format_text_group::{curve_format, typed_point_returned};
 pub(crate) use pick::pixel_has_selection_color;
@@ -15,7 +24,7 @@ pub(crate) use primitives_group::{
     start_line_at_junction,
 };
 pub(crate) use shared::active_sketch_index;
-pub(crate) use splines_ellipse_group::cv_planar;
+pub(crate) use splines_ellipse_group::{cv_planar, equation_planar};
 
 /// Choose the second `Curve` candidate in the open 2D sketch `Select Other` list.
 pub(crate) fn choose_second_curve_candidate(world: &mut crate::world::BddWorld) {

@@ -5,6 +5,7 @@ use super::super::{dimensions_group::round_tool, measure_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::wait::wait_for;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -141,7 +142,8 @@ fn both_circles_retain_unequal(world: &mut BddWorld) {
 
 #[then("the command and its first selection are cancelled")]
 fn command_and_first_selection_cancelled(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::status(world, &["Ready"]);
+    expect::selected(world, 0);
 }
 
 #[given("the user applies Equal to the smaller circle and then the larger circle in this session")]
@@ -171,7 +173,7 @@ fn press_control_y(world: &mut BddWorld) {
 
 #[then("it returns to the larger visible size")]
 fn returns_to_larger_size(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[when("the user open Measure and select both circles")]
@@ -221,7 +223,7 @@ fn each_displays_length_37699(world: &mut BddWorld) {
 
 #[then("center distance remains 19.821 millimeters")]
 fn center_distance_remains_19821(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["19.821 mm"]);
 }
 
 #[given(
@@ -273,7 +275,7 @@ fn escape_open_measure_select_both(world: &mut BddWorld) {
 
 #[then("both curves display radius 4.891 mm and diameter 9.782 mm")]
 fn both_display_4891_and_9782(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["Radius 4.891 mm", "Diameter 9.782 mm"]);
 }
 
 #[then("each displays length 30.732 mm and angle 360.00 degrees")]

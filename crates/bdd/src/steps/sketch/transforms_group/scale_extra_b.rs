@@ -41,7 +41,8 @@ fn click_upper_horizontal_line(world: &mut BddWorld) {
 
 #[then("the factor field contains a red clipped value ending in mm")]
 fn factor_red_ending_in_mm(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::red_text(world, "Factor");
+    expect::text_shown(world, &["mm"]);
 }
 
 #[when("the user hover the factor field")]
@@ -51,7 +52,8 @@ fn hover_factor_field(world: &mut BddWorld) {
 
 #[then("the warning says Expected [ul] but found [mm]")]
 fn warning_expected_ul_found_mm(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Expected [ul]", "found [mm]"]);
 }
 
 #[then("Scale closes and the status returns to Ready without applying the factor")]
@@ -83,5 +85,6 @@ fn factor_stays_blank_no_dims(world: &mut BddWorld) {
 
 #[then("Scale closes while the feature-first instruction persists")]
 fn scale_closes_feature_instruction_persists(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Scale"], false);
+    expect::status(world, &["feature"]);
 }

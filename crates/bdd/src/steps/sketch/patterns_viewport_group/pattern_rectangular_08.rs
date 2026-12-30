@@ -2,7 +2,10 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 8) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -30,7 +33,8 @@ fn when_reopen_p4(world: &mut BddWorld) {
 
 #[then("count is 2 ul and distance is 10,000 mm")]
 fn then_p4_2_10(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Columns", 2.0);
+    panel_checks::number_is(world, "Column spacing", 10.0);
 }
 
 #[given(
@@ -71,7 +75,8 @@ fn when_reopen_latest_pattern(world: &mut BddWorld) {
 #[then("count 2,5 ul and distance 100.000 mm remain shown")]
 #[then("count 2,5 ul and distance 100.000 mm are retained")]
 fn then_2_5_ul_and_100_shown(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Columns", 2.5);
+    panel_checks::number_is(world, "Column spacing", 100.0);
 }
 
 #[then("the wider edit preview returns")]
@@ -98,7 +103,8 @@ fn when_count_neg_2(world: &mut BddWorld) {
 
 #[then("the count is red and additional preview circles disappear")]
 fn then_count_red_preview_gone(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::red_text(world, "Columns");
+    trace::is_unchanged(world);
 }
 
 #[when("the modal is dismissed and selected count replaced by 3")]
@@ -131,7 +137,8 @@ fn when_distance_neg_10_ok(world: &mut BddWorld) {
 #[then("the field is red and an out-of-range modal appears")]
 #[then("the same out-of-range modal appears")]
 fn then_out_of_range_modal(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::red_text(world, "Columns");
+    expect::text_shown(world, &["out of the expected range"]);
 }
 
 #[when("that modal is dismissed and Fitted cleared")]

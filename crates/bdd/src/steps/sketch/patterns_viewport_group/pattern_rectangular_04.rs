@@ -2,13 +2,18 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 4) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("that occurrence remains suppressed at its redistributed position")]
 fn then_remains_suppressed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Rectangular Pattern", true);
+    view_colors::shows(world, view_colors::RED, true);
 }
 
 #[when("the user select its suppressed outline again")]
@@ -38,17 +43,20 @@ fn then_edit_dialog_closes(world: &mut BddWorld) {
 
 #[then("Direction 1 count is 4 ul and spacing is 10 mm")]
 fn then_dir1_4_10(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Columns", 4.0);
+    panel_checks::number_is(world, "Column spacing", 10.0);
 }
 
 #[then("Direction 2 count is 2 ul and spacing is 5 mm")]
 fn then_dir2_2_5(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Rows", 2.0);
+    panel_checks::number_is(world, "Row spacing", 5.0);
 }
 
 #[then("the accepted pattern remains in the sketch")]
 fn then_pattern_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Rectangular Pattern"], false);
+    panel_checks::browser_has(world, "Rectangular Pattern", true);
 }
 
 #[when("Rectangular Pattern is opened and the circle is selected as geometry")]
@@ -58,7 +66,11 @@ fn when_open_pattern_select_circle(world: &mut BddWorld) {
 
 #[then("both direction count and spacing columns are disabled and OK is unavailable")]
 fn then_both_dirs_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_enabled(world, "Columns", false);
+    expect::field_enabled(world, "Column spacing", false);
+    expect::field_enabled(world, "Rows", false);
+    expect::field_enabled(world, "Row spacing", false);
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("the straight segment is selected as Direction 1")]
@@ -79,7 +91,8 @@ fn then_one_additional_preview(world: &mut BddWorld) {
 
 #[then("Direction 2 remains unset with its fields disabled")]
 fn then_dir2_unset(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_enabled(world, "Rows", false);
+    expect::field_enabled(world, "Row spacing", false);
 }
 
 #[given(
@@ -132,5 +145,6 @@ fn when_replace_dir1_spacing_0(world: &mut BddWorld) {
 
 #[then("the spacing field is red and additional preview circles disappear")]
 fn then_spacing_red_no_preview(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::red_text(world, "Column spacing");
+    trace::is_unchanged(world);
 }

@@ -4,6 +4,7 @@
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -92,7 +93,7 @@ fn relation_glyphs_and_first_element(world: &mut BddWorld) {
 
 #[then("the relocated oblique segment is no longer visible in its preceding location")]
 fn relocated_segment_moved(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_moved(world, 1);
 }
 
 #[when("the user presses Escape and undo")]

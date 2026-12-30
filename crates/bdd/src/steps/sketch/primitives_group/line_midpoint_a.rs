@@ -9,6 +9,7 @@ use super::super::{
 use super::{common, rect_tool};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -31,12 +32,13 @@ fn distance_twelve(world: &mut BddWorld) {
 
 #[then("their global coordinates are (0.000, 5.196, 3.000) and (0.000, -5.196, -3.000) mm")]
 fn coordinates_twelve(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["0.000, 5.196, 3.000"]);
+    measure_tool::reports_parts(world, &["0.000, -5.196, -3.000"]);
 }
 
 #[then("their displayed coordinate differences are (0.000, 10.392, 6.000) mm")]
 fn differences_twelve(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    line_tool::deltas(world, &[("X", "0.000"), ("Y", "10.392"), ("Z", "6.000")]);
 }
 
 #[when("the user close Measure and undo the accepted edit")]
@@ -94,18 +96,19 @@ fn endpoints_are_ten_millimetres_apart(world: &mut BddWorld) {
 
 #[then("their coordinates are (0.000, 4.330, 2.500) and (0.000, -4.330, -2.500) mm")]
 fn endpoint_coordinates(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["0.000, 4.330, 2.500"]);
+    measure_tool::reports_parts(world, &["0.000, -4.330, -2.500"]);
 }
 
 #[then("their displayed coordinate differences are (0.000, 8.660, 5.000) mm")]
 fn endpoint_differences(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    line_tool::deltas(world, &[("X", "0.000"), ("Y", "8.660"), ("Z", "5.000")]);
 }
 
 #[then("their average equals the chosen origin within displayed precision")]
 #[then("their average remains the origin within displayed precision")]
 fn displayed_midpoint_is_origin(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_center(world, "line", [0.0, 0.0]);
 }
 
 #[when("the user select the origin")]

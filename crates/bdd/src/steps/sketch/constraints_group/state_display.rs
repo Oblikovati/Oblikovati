@@ -4,6 +4,10 @@
 use super::common;
 use crate::mm_point;
 use crate::steps::expect;
+use crate::steps::sketch::relation_checks;
+use crate::steps::sketch::shared_asserts;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::steps::sketch::{assertions, dimensions_group::annotation, pick};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -172,7 +176,8 @@ fn each_free_entity_uses_under_constrained_color(world: &mut BddWorld) {
 
 #[then("construction geometry and projected geometry keep their own distinct colours")]
 fn construction_and_projected_keep_distinct_colors(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::has_construction_and_reference(world);
+    view_colors::shows(world, view_colors::YELLOW, true);
 }
 
 #[then("the status still reports the dimensions needed count")]
@@ -197,12 +202,14 @@ fn application_reports_conflict_or_duplicate(world: &mut BddWorld) {
 
 #[then("the sketch is not left in an unsolved state")]
 fn sketch_not_left_unsolved(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
+    shared_asserts::assert_sketch_healthy(world);
 }
 
 #[then("over-constrained geometry, if displayed, uses a colour distinct from the other two states")]
 fn over_constrained_color_distinct(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    // The view has no such color: the refused relation must leave no geometry that needs one.
+    relation_checks::has_no_redundant_relation(world);
 }
 
 #[given(
@@ -251,5 +258,5 @@ fn glyphs_displayed_and_toggle_on(world: &mut BddWorld) {
 
 #[then("pressing F8 and pressing F9 produce the same states as the toggle")]
 fn f8_and_f9_match_toggle(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::constraint_glyphs(world, false);
 }

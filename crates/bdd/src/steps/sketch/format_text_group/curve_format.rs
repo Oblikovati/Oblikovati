@@ -164,7 +164,7 @@ fn holds([left, top, width, height]: [i16; 4], [x, y]: [i16; 2]) -> bool {
 ///
 /// # Example
 /// `curve_format::line_is_broken(world, 0, true)`
-pub(super) fn line_is_broken(world: &mut BddWorld, number: usize, broken: bool) {
+pub(in crate::steps::sketch) fn line_is_broken(world: &mut BddWorld, number: usize, broken: bool) {
     let [from, to] = line_tool::ends(world, number);
     let [first, last] = LINE_PARTS;
     let at = |part: f64| {

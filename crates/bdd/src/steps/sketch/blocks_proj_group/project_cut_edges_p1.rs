@@ -2,7 +2,11 @@
 //! Black-box 2D Sketch Cucumber steps for `project-cut-edges` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::image_view;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -70,12 +74,14 @@ fn when_invoke_project_cut_edges(world: &mut BddWorld) {
 
 #[then("a yellow circular intersection appears and the status returns Ready")]
 fn yellow_circular_intersection_and_ready(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_new(world, "circle", 1);
+    view_colors::shows(world, view_colors::YELLOW, true);
+    expect::status(world, &["Ready"]);
 }
 
 #[then("no body-selection dialog is offered")]
 fn no_body_selection_dialog(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, false);
 }
 
 #[when("the user press F7")]
@@ -85,12 +91,13 @@ fn press_f7(world: &mut BddWorld) {
 
 #[then("Slice Graphics changes the section display")]
 fn slice_graphics_changes_display(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    image_view::is_changed(world, true);
 }
 
 #[then("the yellow intersection boundary is removed")]
 fn yellow_intersection_removed(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
+    view_colors::shows(world, view_colors::YELLOW, false);
 }
 
 #[then("the circle and center point reappear")]

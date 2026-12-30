@@ -3,9 +3,11 @@
 
 use crate::{
     steps::sketch3d::shared_live::{
-        active_sketch3d_index, add_line_3d, assert_accessible_contains, click_viewport_offset,
-        create_and_edit_sketch3d, ensure_active_sketch3d, sketch3d_entities, status_text,
+        CHANGE_TIME, active_sketch3d_index, add_line_3d, assert_accessible_contains,
+        click_viewport_offset, create_and_edit_sketch3d, ensure_active_sketch3d, sketch3d_entities,
+        status_text,
     },
+    wait::{wait_for, wait_until_or_last},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -72,18 +74,12 @@ fn trim_command_is_active(world: &mut BddWorld) {
 
 #[then("the Trim command ends")]
 fn trim_command_ended(world: &mut BddWorld) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-    loop {
-        let text = status_text(world);
-        if !text.contains("Select portion of curve to trim") {
-            return;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected Trim command to end, status still {text:?}"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(25));
-    }
+    let has_ended = |text: &String| !text.contains("Select portion of curve to trim");
+    let text = wait_until_or_last(CHANGE_TIME, || status_text(world), has_ended);
+    assert!(
+        has_ended(&text),
+        "expected Trim command to end, status still {text:?}"
+    );
 }
 
 #[then("both straight segments remain visible")]
@@ -117,19 +113,26 @@ fn click_horizontal_left_branch(world: &mut BddWorld) {
 #[then("the trimmed shape remains visible")]
 fn horizontal_left_branch_trimmed(world: &mut BddWorld) {
     let sid = active_sketch3d_index(world);
-    let horiz = sketch3d_entities(world, sid)
-        .into_iter()
-        .find(|e| e.kind == "line")
-        .expect("expected horizontal line after trim");
-    let min_x = horiz
-        .points
-        .as_deref()
-        .unwrap_or(&[])
-        .iter()
-        .filter_map(|p| p.as_ref()?.first().copied())
-        .fold(f64::INFINITY, f64::min);
+    // The window makes the change after the click, not in the same moment.
+    let trimmed = wait_for(CHANGE_TIME, || {
+        (horizontal_start(world, sid) >= -1e-2).then_some(())
+    });
     assert!(
-        min_x >= -1e-2,
-        "expected left horizontal branch trimmed at X >= 0 cm, got min_x = {min_x}"
+        trimmed.is_some(),
+        "expected left horizontal branch trimmed at X >= 0 cm, got min_x = {}",
+        horizontal_start(world, sid)
     );
+}
+
+/// The least X of the horizontal line, in centimeters.
+fn horizontal_start(world: &BddWorld, sketch: i64) -> f64 {
+    let mut lines = sketch3d_entities(world, sketch).into_iter();
+    let horizontal = lines.find(|entity| entity.kind == "line");
+    let points = horizontal
+        .expect("expected horizontal line after trim")
+        .points;
+    let places = points.unwrap_or_default().into_iter().flatten();
+    places
+        .filter_map(|place| place.first().copied())
+        .fold(f64::INFINITY, f64::min)
 }

@@ -111,7 +111,7 @@ pub(super) fn has(world: &BddWorld, arcs: usize, lines: usize) {
 ///
 /// # Example
 /// `line_arc_history::open_history(world)`
-pub(super) fn open_history(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn open_history(world: &mut BddWorld) {
     let undo = world.find_widget("Undo").expect("the Undo command");
     let [left, top, width, height] = undo.bounds.expect("the place of Undo");
     let at = [left + width / 2, top + height / 2];
@@ -123,7 +123,7 @@ pub(super) fn open_history(world: &mut BddWorld) {
 ///
 /// # Example
 /// `line_arc_history::lists(world, &["Create Line", "Create Tangent Arc"])`
-pub(super) fn lists(world: &BddWorld, labels: &[&str]) {
+pub(in crate::steps::sketch) fn lists(world: &BddWorld, labels: &[&str]) {
     let nodes = world.query_widgets().expect("query widgets");
     let mut rows: Vec<_> = nodes
         .iter()

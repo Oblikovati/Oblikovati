@@ -4,12 +4,13 @@
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the preview disappears without a committed offset")]
 fn preview_disappears_no_commit(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::is_unchanged(world);
 }
 
 #[given(
@@ -123,7 +124,9 @@ fn menu_closes_preview_remains(world: &mut BddWorld) {
 
 #[then("Offset ends, the preview disappears and the source circle remains")]
 fn offset_ends_preview_gone_source_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::status(world, &["Ready"]);
+    trace::is_unchanged(world);
+    expect::sketch_has(world, "circle", 1);
 }
 
 #[given("the source circle has center (-20, 0) mm and radius 6 mm")]
@@ -166,7 +169,8 @@ fn measure_outer_length_sweep(world: &mut BddWorld) {
 
 #[then("the outer circle disappears")]
 fn outer_circle_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
+    expect::sketch_has(world, "circle", 1);
 }
 
 #[then("the outer circle returns")]
@@ -217,7 +221,7 @@ fn close_measure_undo_reopen_offset_menu(world: &mut BddWorld) {
 
 #[then("Constrain Offset remains unchecked")]
 fn constrain_remains_unchecked(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::widget_checked(world, &["Constrain Offset"], false);
 }
 
 #[when("the user enable Constrain Offset and reopen the context menu")]

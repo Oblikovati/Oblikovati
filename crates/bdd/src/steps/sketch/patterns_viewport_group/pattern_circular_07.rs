@@ -3,6 +3,8 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::steps::sketch::{
     assertions, measure_tool,
     pick::{self, Target},
@@ -64,7 +66,7 @@ fn editor_closes_circular_entry_gone(world: &mut BddWorld) {
 
 #[then("the unrelated rectangular pattern entry remains")]
 fn rectangular_entry_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Rectangular Pattern", true);
 }
 
 #[when("the user zoom out to view the pattern")]
@@ -79,7 +81,8 @@ fn circle_geometry_remains(world: &mut BddWorld) {
 
 #[then("the circular pattern entry returns")]
 fn circular_entry_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
+    panel_checks::browser_has(world, "Circular Pattern", true);
 }
 
 #[when("the user reopen Edit Pattern and expand options")]
@@ -99,7 +102,7 @@ fn assoc_and_fitted_checked(world: &mut BddWorld) {
 
 #[then("the restored associative pattern remains")]
 fn restored_associative_pattern_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Circular Pattern", true);
 }
 
 #[given(

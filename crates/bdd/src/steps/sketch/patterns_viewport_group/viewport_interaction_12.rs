@@ -3,7 +3,8 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::steps::sketch::{
     pick::{self, Side, Target},
     primitives_group::line_draw,
@@ -64,7 +65,8 @@ fn reopen_chamfer(world: &mut BddWorld) {
 
 #[then("two-distance mode and the values 1 mm and 2 mm are retained")]
 fn chamfer_values_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Distance", 1.0);
+    panel_checks::number_is(world, "Second distance", 2.0);
 }
 
 #[given("the user opens Offset with Loop Select and Constrain Offset enabled")]
@@ -100,7 +102,11 @@ fn click_between_ellipses_open_chooser(_world: &mut BddWorld, step: &cucumber::g
 
 #[then(r#"the chooser lists "1. Ellipse (Sketch1)" and "2. Ellipse (Sketch1)""#)]
 fn chooser_lists_two_ellipses(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    assert_eq!(
+        pick::candidate_count(world, "Ellipse"),
+        2,
+        "ellipses in the list"
+    );
 }
 
 #[then("the outer offset ellipse is the only selected object and appears blue")]
@@ -115,5 +121,6 @@ fn inner_source_ellipse_unselected(world: &mut BddWorld) {
 
 #[then("the selection is cleared and both curves return to their resting colors")]
 fn selection_cleared_both_ellipses_resting(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::selected(world, 0);
+    trace::is_unchanged(world);
 }

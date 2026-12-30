@@ -7,10 +7,11 @@ use super::{
         pick::{self, Target},
         shared::{open_folded_tool, open_ribbon_tool},
         shared_asserts::{distance, entity_points_cm},
+        view_colors,
     },
     common, spline_draw,
 };
-use crate::steps::{drawing::frame_probe::pictures_at, expect};
+use crate::steps::expect;
 use crate::{wait::wait_for, world::BddWorld};
 use cucumber::{given, then, when};
 use std::time::Duration;
@@ -31,10 +32,6 @@ const CENTROID: Place = [0.1755, 0.1345];
 const BESIDE_SPLINE: Place = [0.27, 0.12];
 const RECTANGLE_INSIDE: Place = [11.7, 0.7];
 const BESIDE_RECTANGLE: Place = [11.7, -0.7];
-/// Color probes on each side of a picture.
-const PROBES: usize = 9;
-/// A fill changes the blue channel at least by this value.
-const FILL_BLUE: f64 = 8.0;
 /// The free ends of the spline before the relation, for the undo check.
 const FREE_ENDS: &str = "free_spline_ends";
 
@@ -117,31 +114,6 @@ fn centroid_is_shown(world: &BddWorld, x: f64, y: f64) {
     );
 }
 
-/// The place `inside` is more blue than the background at `beside`: the region has a fill.
-fn is_filled(world: &mut BddWorld, inside: Place, beside: Place) {
-    let areas = pick::pixels_at(world, &[inside, beside]);
-    let areas = areas.into_iter().map(|[x, y]| [x - 4, y - 4, 9, 9]);
-    let areas: Vec<[i16; 4]> = areas.collect();
-    let mut blue = [0.0; 2];
-    let settled = wait_for(SOLVE_TIME, || {
-        let pictures = pictures_at(world, &areas, PROBES);
-        blue = [0, 1].map(|index| mean_blue(&pictures[index]));
-        (blue[0] - blue[1] >= FILL_BLUE).then_some(())
-    });
-    assert!(
-        settled.is_some(),
-        "fill of the region: expected more blue inside than beside it, got {blue:?}"
-    );
-}
-
-/// The mean of the blue channel above the red one.
-fn mean_blue(colors: &[[u8; 3]]) -> f64 {
-    let above = colors
-        .iter()
-        .map(|color| f64::from(color[2]) - f64::from(color[0]));
-    above.sum::<f64>() / colors.len() as f64
-}
-
 /// The numbers in a text such as "centroid (1.755, 1.345) mm".
 fn shown_centroid(report: &str) -> Option<[f64; 2]> {
     let (_, rest) = report.split_once("centroid (")?;
@@ -189,13 +161,13 @@ fn select_separate_rectangle_edge_region(world: &mut BddWorld) {
 #[then("Sketch Loop1 is listed and its region fills blue")]
 fn spline_region_listed(world: &mut BddWorld) {
     expect::text_shown(world, &["Sketch Loop1"]);
-    is_filled(world, CENTROID, BESIDE_SPLINE);
+    view_colors::is_filled(world, CENTROID, BESIDE_SPLINE);
 }
 
 #[then("Sketch Loop1 is listed and that polygon fills blue")]
 #[then("only the polygon comparison remains listed and filled")]
 fn sketch_loop1_listed(world: &mut BddWorld) {
-    is_filled(world, RECTANGLE_INSIDE, BESIDE_RECTANGLE);
+    view_colors::is_filled(world, RECTANGLE_INSIDE, BESIDE_RECTANGLE);
     expect::text_shown(world, &["Sketch Loop1"]);
     expect::text_absent(world, &["Sketch Loop2"]);
 }
@@ -296,12 +268,7 @@ fn pointed_joined_returns_133(world: &mut BddWorld) {
 
 #[cfg(test)]
 mod tests {
-    use super::{mean_blue, shown_centroid};
-
-    #[test]
-    fn a_blue_fill_is_above_a_gray_background() {
-        assert!(mean_blue(&[[20, 40, 90]]) > mean_blue(&[[28, 30, 36]]) + 8.0);
-    }
+    use super::shown_centroid;
 
     #[test]
     fn the_centroid_is_read_from_the_report() {

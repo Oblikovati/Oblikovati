@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::trace;
 use crate::steps::sketch::{
     assertions,
     pick::{self, Target},
@@ -42,7 +43,8 @@ fn when_clicks_cancel_and_reopen(world: &mut BddWorld) {
 
 #[then("Block Name is Block2 and Description is empty")]
 fn then_name_block2_desc_empty(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "Block Name", "Block2");
+    expect::field_value(world, "Description", "");
 }
 
 #[then("no geometry is selected and OK and Apply are disabled")]
@@ -53,7 +55,8 @@ fn then_no_geometry_ok_apply_disabled(world: &mut BddWorld) {
 
 #[then("no a definition or a:1 instance was created")]
 fn then_no_a_created(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["a", "a:1"], false);
+    trace::is_unchanged(world);
 }
 
 #[given("Create Block is open with the separate circle selected")]
@@ -68,12 +71,13 @@ fn then_def_a_and_a_1_appear(world: &mut BddWorld) {
 
 #[then("both a browser entries disappear and the parent circle remains visible")]
 fn then_a_entries_disappear_circle_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::browser_rows(world, &["a", "a:1"], false);
+    expect::sketch_has(world, "circle", 1);
 }
 
 #[then("definition a and instance a:1 return")]
 fn then_a_and_a_1_return(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["a", "a:1"], true);
 }
 
 #[then("the accepted circle appearance returns")]
@@ -98,7 +102,8 @@ fn when_replace_block3_with_a_apply(world: &mut BddWorld) {
 
 #[then("an owned failure window says Failed to create a block from sketch entities")]
 fn then_failure_window_says_failed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Failed to create a block from sketch entities"]);
 }
 
 #[when("the user expand the failure tree")]
@@ -108,5 +113,5 @@ fn when_expand_failure_tree(world: &mut BddWorld) {
 
 #[then("the detail says The new name is already used")]
 fn then_detail_says_name_used(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["The new name is already used"]);
 }

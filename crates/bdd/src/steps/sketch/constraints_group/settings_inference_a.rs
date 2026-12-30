@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `constraint-settings` (settings_inference_a) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -43,7 +44,7 @@ fn restore_persistence(world: &mut BddWorld) {
 
 #[then("both settings are restored")]
 fn settings_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Infer constraints", "Persist constraints"], true);
 }
 
 #[given("Infer constraints and Persist constraints and all nine inference types are checked")]
@@ -64,7 +65,21 @@ fn clear_all_types(world: &mut BddWorld) {
 
 #[then("all nine inference types are unchecked")]
 fn all_types_unchecked(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(
+        world,
+        &[
+            "Coincident",
+            "Tangent",
+            "Smooth(G2)",
+            "Horizontal",
+            "Vertical",
+            "Parallel",
+            "Perpendicular",
+            "Collinear",
+            "Symmetric",
+        ],
+        false,
+    );
 }
 
 #[when("the user click Select All and then clear Infer constraints")]
@@ -81,7 +96,11 @@ fn disabled_inference_controls(world: &mut BddWorld) {
 
 #[then("the priority choices remain available")]
 fn priority_stays_available(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_enabled(
+        world,
+        &["Parallel and perpendicular", "Horizontal and vertical"],
+        true,
+    );
 }
 
 #[when("the user click Cancel and reopen Constraint Settings > Inference")]

@@ -5,6 +5,7 @@ use super::super::{measure_tool, pick};
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::relation_checks;
 use crate::wait::wait_for;
 use crate::world::BddWorld;
 use cucumber::{then, when};
@@ -86,7 +87,7 @@ fn expect_their_center_distance_zero(world: &mut BddWorld) {
 
 #[then("both original diameters and radii are retained")]
 fn expect_diameters_and_radii_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::keeps_radii(world);
 }
 
 #[then("the unequal-radius curves have minimum distance 0.159 mm")]
@@ -122,7 +123,7 @@ fn open_measure_pick_circles(world: &mut BddWorld) {
 
 #[then("Measure reports center distance 15.198 mm")]
 fn expect_center_distance_15198(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["Center Distance 15.198 mm"]);
 }
 
 #[then("the first center is (0.000, -36.678, -3.569) mm")]
@@ -142,10 +143,10 @@ fn close_measure_and_redo(world: &mut BddWorld) {
 
 #[then("Measure reports center distance 0.000 mm and curve distance 0.159 mm")]
 fn expect_zero_center_and_curve_distance(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["Center Distance 0.000 mm", "0.159 mm"]);
 }
 
 #[then("the diameters 4.095 mm and 4.413 mm remain unchanged")]
 fn expect_diameters_unchanged(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::diameters_are(world, [4.095, 4.413]);
 }

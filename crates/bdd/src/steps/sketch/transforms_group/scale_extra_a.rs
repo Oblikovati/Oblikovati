@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::curve_format;
+use crate::steps::sketch::transforms_group::shift_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,7 +21,8 @@ fn choose_parameters_from_factor_menu(world: &mut BddWorld) {
 
 #[then("Parameters displays its model parameter table")]
 fn parameters_displays_table(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Parameters"], true);
+    expect::text_shown(world, &["Model Parameters"]);
 }
 
 #[then("Scale returns with a blank factor and a dimension-reference instruction")]
@@ -34,7 +37,8 @@ fn click_spacing_dim_d69(world: &mut BddWorld) {
 
 #[then("the factor contains red d69")]
 fn factor_contains_red_d69(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "Factor", "d69");
+    expect::red_text(world, "Factor");
 }
 
 #[when("the user press slash and click the same dimension")]
@@ -44,7 +48,8 @@ fn press_slash_click_d69(world: &mut BddWorld) {
 
 #[then("the factor contains black d69/d69")]
 fn factor_contains_black_d69_over_d69(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "Factor", "d69/d69");
+    expect::normal_text(world, "Factor");
 }
 
 #[when("the user click Select and select the ellipse and its center as base")]
@@ -71,7 +76,9 @@ fn user_cancel_error(world: &mut BddWorld) {
 
 #[then("Scale returns to geometry selection with a blank factor and disabled Apply")]
 fn scale_returns_geom_blank_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_geometry(world, "Scale");
+    expect::field_value(world, "Factor", "");
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[then("the status returns to Ready with the visible ellipse unchanged")]
@@ -105,7 +112,8 @@ fn user_open_factor_menu(world: &mut BddWorld) {
 
 #[then("history includes d69/d69 despite its previous Apply failure")]
 fn history_includes_d69_over_d69(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, true);
+    curve_format::row_is_offered(world, "d69/d69");
 }
 
 #[when("the user choose Select Feature Dimension and click the d69 spacing annotation")]
@@ -130,7 +138,8 @@ fn factor_remains_blank_no_dim_set(world: &mut BddWorld) {
 
 #[then("Scale closes while the feature-selection status instruction persists")]
 fn scale_closes_feature_selection_persists(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Scale"], false);
+    expect::status(world, &["feature"]);
 }
 
 #[given("the user opens Scale with the dimension-governed oblique line visible")]

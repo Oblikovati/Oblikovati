@@ -3,6 +3,7 @@
 
 mod common;
 mod curvature_window;
+mod curve_picture;
 pub(crate) mod cv_planar;
 
 mod ellipse_alias;
@@ -26,6 +27,11 @@ mod equation_curve_polar_steps_b;
 mod equation_curve_selection_context_steps_a;
 mod equation_curve_selection_context_steps_b;
 mod equation_curve_selection_steps;
+mod equation_pick;
+pub(crate) mod equation_planar;
+mod equation_preview;
+mod equation_tool;
+mod handle_pick;
 mod handle_shape;
 mod spline_ambiguous_join;
 mod spline_close_loop;

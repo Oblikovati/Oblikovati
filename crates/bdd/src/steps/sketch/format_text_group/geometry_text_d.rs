@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,7 +16,8 @@ fn enter_stretch_50(world: &mut BddWorld) {
 
 #[then("stretch displays 50 and the glyph pair narrows")]
 fn verify_stretch_50_narrows(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Stretch", 50.0);
+    trace::is_changed(world);
 }
 
 #[given(
@@ -37,7 +40,9 @@ fn select_fit_text(world: &mut BddWorld) {
 #[then("manual stretch and alignment become unavailable")]
 #[then("manual stretch and alignment remain unavailable")]
 fn verify_fit_disables_stretch_and_alignment(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Fit Text"], true);
+    expect::field_enabled(world, "Stretch", false);
+    expect::widget_enabled(world, &["Position 1", "Position 2"], false);
 }
 
 #[then("the two glyphs spread across the selected line span")]
@@ -181,7 +186,7 @@ fn verify_reopened_persisted_fields(world: &mut BddWorld) {
 
 #[then("the Size field initially displays 6.10 mm")]
 fn verify_initial_size_610(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Height", 6.1);
 }
 
 #[given(
@@ -198,7 +203,8 @@ fn focus_and_select_all(world: &mut BddWorld) {
 
 #[then("the font field is blank and Size displays 3.05 mm")]
 fn verify_mixed_font_blank_and_size_305(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "Font", "");
+    panel_checks::number_is(world, "Height", 3.05);
 }
 
 #[when("the user choose Arial")]
@@ -208,7 +214,8 @@ fn choose_arial(world: &mut BddWorld) {
 
 #[then("the selected editor glyphs change before the canvas")]
 fn verify_arial_in_editor_before_canvas(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Arial"]);
+    trace::is_unchanged(world);
 }
 
 #[when("the user click Update and OK")]

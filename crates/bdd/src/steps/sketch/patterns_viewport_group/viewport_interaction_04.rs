@@ -4,6 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::curve_format;
 use crate::steps::sketch::pick::{self, Side, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -34,7 +35,9 @@ fn click_dim_line_right_click_empty(world: &mut BddWorld) {
 
 #[then("the rectangle edges remain purple")]
 fn rect_edges_remain_purple(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::selected(world, 0);
+    pick::target_has_selection_color(world, Target::Edge(Side::Top), false);
+    pick::target_has_selection_color(world, Target::Edge(Side::Left), false);
 }
 
 #[then("the context controls include Driven Dimension and Dimension Properties")]
@@ -82,7 +85,8 @@ fn edit_dim_value_present(world: &mut BddWorld) {
 #[then("the window provides a confirmation control")]
 #[then("the control offers confirmation and close actions")]
 fn edit_dim_confirmation_present(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Edit Dimension"], true);
+    expect::widget_enabled(world, &["OK", "Cancel"], true);
 }
 
 #[when(
@@ -101,12 +105,15 @@ fn right_edge_blue_dim_unselected(world: &mut BddWorld) {
 
 #[then("the other rectangle edges remain purple")]
 fn other_rect_edges_purple(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::selected(world, 1);
+    pick::target_has_selection_color(world, Target::Edge(Side::Left), false);
+    pick::target_has_selection_color(world, Target::Edge(Side::Bottom), false);
 }
 
 #[then("the edge context controls include Construction and Centerline")]
 fn edge_menu_construction_centerline(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    curve_format::row_is_offered(world, "Construction");
+    curve_format::row_is_offered(world, "Centerline");
 }
 
 #[then("the marking menu offers Construction and Centerline")]
@@ -150,7 +157,7 @@ fn dim_unselected_green(world: &mut BddWorld) {
 
 #[then("the relation context controls include Hide")]
 fn relation_context_includes_hide(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    curve_format::row_is_offered(world, "Hide");
 }
 
 #[then("the dimension appears blue and the rectangle edges return to purple")]

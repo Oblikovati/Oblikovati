@@ -3,13 +3,16 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::image_view;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the chooser closes without a visible new image")]
 fn chooser_closed_no_image(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Open"], false);
+    panel_checks::browser_has(world, "Image", false);
 }
 
 #[given(
@@ -38,12 +41,14 @@ fn initial_checkerboard_at_ready(world: &mut BddWorld) {
 
 #[then("the image disappears")]
 fn image_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    panel_checks::browser_has(world, "Image", false);
+    image_view::is_shown(world, false);
 }
 
 #[then("the checkerboard is restored")]
 fn checkerboard_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Image", true);
+    image_view::is_shown(world, true);
 }
 
 #[given("Sketch2 is Ready with 52 dimensions needed")]
@@ -73,7 +78,15 @@ fn image1_retained_56_dof(world: &mut BddWorld) {
 
 #[then("the colored corners distinguish its orientation from the symmetric earlier fixture")]
 fn colored_corners_distinguish_orientation(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    image_view::corners_are(
+        world,
+        [
+            view_colors::GREEN,
+            view_colors::WHITE,
+            view_colors::RED,
+            view_colors::BLUE,
+        ],
+    );
 }
 
 #[when("the user open Image and enable Link without selecting a file")]
@@ -88,7 +101,9 @@ fn link_checked_in_dialog(world: &mut BddWorld) {
 
 #[then("Open closes and the sketch returns Ready without a new image or placement outline")]
 fn open_closes_ready_no_image(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Open"], false);
+    expect::status(world, &["Ready"]);
+    panel_checks::browser_has(world, "Image", false);
 }
 
 #[when("the user reopen Image")]
@@ -98,5 +113,7 @@ fn reopen_image(world: &mut BddWorld) {
 
 #[then("Link is unchecked and the filename is blank")]
 fn link_unchecked_filename_blank(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Open"], true);
+    expect::widget_checked(world, &["Link"], false);
+    expect::field_value(world, "File name", "");
 }

@@ -8,7 +8,7 @@ use super::super::{
 };
 use super::{common, rect_tool};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -74,7 +74,7 @@ fn asks_for_endpoint(world: &mut BddWorld) {
 
 #[then("no segment is added")]
 fn no_segment_added(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[then("the displayed length is 0.000 mm")]
@@ -129,7 +129,7 @@ fn remember_retained_segment(world: &mut BddWorld) {
 
 #[then("the segment is removed")]
 fn segment_is_removed(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
 }
 
 #[when("the user measure the restored segment")]

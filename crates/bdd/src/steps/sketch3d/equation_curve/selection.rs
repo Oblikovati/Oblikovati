@@ -5,7 +5,7 @@ use super::body;
 use crate::a11y::A11yNode;
 use crate::mm_point;
 use crate::steps::expect;
-use crate::steps::sketch::curve_format;
+use crate::steps::sketch::{curve_format, equation_planar};
 use crate::{
     steps::sketch3d::{
         arc::live::{
@@ -16,6 +16,7 @@ use crate::{
         equation_curve::steps::click_field_and_type,
         shared_live::hover_viewport_offset,
     },
+    wait::wait_until_or_last,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -25,6 +26,10 @@ use oblikovati_api::{
         AddSketch3DConstraintArgs, AddSketchEntityArgs, CreateSketchArgs, Sketch3DArgs, SketchArgs,
     },
 };
+use std::time::Duration;
+
+/// A loaded computer needs more than one frame to change the format.
+const FORMAT_TIME: Duration = Duration::from_secs(3);
 
 #[given("the user starts Equation Curve in 3D Sketch1")]
 fn start_equation_curve_in_sketch1(world: &mut BddWorld) {
@@ -129,6 +134,9 @@ fn right_click_aimed_center(world: &mut BddWorld) {
 #[when("the user right-clicks an unobstructed interior portion of the equation curve")]
 #[when("the user right-clicks an unobstructed interior portion of the curve")]
 fn right_click_interior_equation_curve(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return equation_planar::right_click_body(world);
+    }
     aim_eq_interior(world);
     right_click_aimed_center(world);
 }
@@ -137,6 +145,9 @@ fn right_click_interior_equation_curve(world: &mut BddWorld) {
 #[then("the entire equation curve appears in the selection color")]
 #[then("the entire curve appears in the selection color")]
 fn full_equation_curve_in_selection_color(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return equation_planar::is_selected(world);
+    }
     expect::selected(world, 1);
     move_pointer_away(world);
     body::has_selection_color(world, true);
@@ -253,11 +264,17 @@ fn select_equation_curve_via_endpoint_candidate(world: &mut BddWorld) {
 
 #[when(regex = r"^the user presses (F8|F9) to change constraint visibility$")]
 fn press_f8_or_f9_for_constraint_visibility(world: &mut BddWorld, key: String) {
+    if !world.is_sketch3d() {
+        return equation_planar::press(world, &key);
+    }
     tap_key_checked(world, &key);
 }
 
 #[then("the equation curve loses its selection highlight but remains in place")]
 fn equation_curve_loses_selection_remains_in_place(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return equation_planar::lost_selection(world);
+    }
     expect::selected(world, 0);
     move_pointer_away(world);
     body::has_selection_color(world, false);
@@ -404,21 +421,18 @@ fn select_curve_body_and_click_construction(world: &mut BddWorld) {
 
 #[then("the selected curve changes to construction format without moving")]
 fn selected_curve_changes_to_construction(world: &mut BddWorld) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-    loop {
-        let eq = entities(world)
+    has_construction_format(world, true);
+}
+
+fn has_construction_format(world: &BddWorld, wanted: bool) {
+    let is_construction = || {
+        let curve = entities(world)
             .into_iter()
-            .find(|e| e.kind == SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref())
-            .expect("equation curve entity");
-        if eq.construction {
-            return;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected equation curve to be construction"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(25));
-    }
+            .find(|row| row.kind == SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref());
+        curve.expect("equation curve entity").construction
+    };
+    let found = wait_until_or_last(FORMAT_TIME, is_construction, |found| *found == wanted);
+    assert_eq!(found, wanted, "construction format of the equation curve");
 }
 
 #[when("the user clicks empty viewport space and then clicks the construction curve body")]
@@ -430,6 +444,9 @@ fn click_empty_then_click_construction_curve(world: &mut BddWorld) {
 
 #[then("the equation curve is the only selected object and remains in construction format")]
 fn equation_curve_only_selected_and_construction(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return equation_planar::is_selected_construction(world);
+    }
     selected_curve_changes_to_construction(world);
     expect::selected(world, 1);
     move_pointer_away(world);
@@ -438,6 +455,9 @@ fn equation_curve_only_selected_and_construction(world: &mut BddWorld) {
 
 #[then("the marking menu shows Construction checked and offers Edit Equation Curve")]
 fn marking_menu_shows_construction_checked_and_edit(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return equation_planar::menu_has_construction(world);
+    }
     menu_offers(world, &["Edit Equation Curve"]);
     curve_format::row_is_checked(world, "Construction");
 }
@@ -452,19 +472,8 @@ fn choose_construction_from_marking_menu(world: &mut BddWorld) {
 
 #[then("the selected equation curve returns to ordinary format at the same location")]
 fn equation_curve_returns_to_ordinary_format(world: &mut BddWorld) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-    loop {
-        let eq = entities(world)
-            .into_iter()
-            .find(|e| e.kind == SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref())
-            .expect("equation curve entity");
-        if !eq.construction {
-            return;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected equation curve to return to ordinary format"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(25));
+    if !world.is_sketch3d() {
+        return equation_planar::is_ordinary(world);
     }
+    has_construction_format(world, false);
 }

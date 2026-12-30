@@ -4,9 +4,10 @@
 use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
-        active_sketch3d_index, add_line_3d, assert_accessible_contains, click_viewport_offset,
-        create_and_edit_sketch3d, ensure_active_sketch3d, sketch3d_entities,
+        CHANGE_TIME, active_sketch3d_index, add_line_3d, assert_accessible_contains,
+        click_viewport_offset, create_and_edit_sketch3d, ensure_active_sketch3d, sketch3d_entities,
     },
+    wait::wait_until_or_last,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -248,27 +249,20 @@ fn double_click_dimension_annotation(world: &mut BddWorld) {
 #[then("the dimension annotation displays its rounded value")]
 #[then("the dimension annotation remains visible")]
 fn dimension_annotation_visible(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_dimensions(world, sid).is_empty(),
-        "expected at least one 3D sketch dimension"
-    );
+    wait_dimension_matching(world, "at least one 3D sketch dimension", |_| true);
 }
 
 fn wait_dimension_matching(world: &BddWorld, label: &str, pred: impl Fn(&Dimension3DInfo) -> bool) {
     let sid = active_sketch3d_index(world);
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-    loop {
-        let dims = sketch3d_dimensions(world, sid);
-        if dims.iter().any(&pred) {
-            return;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected {label} dimension, got {dims:?}"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(25));
-    }
+    let dims = wait_until_or_last(
+        CHANGE_TIME,
+        || sketch3d_dimensions(world, sid),
+        |dims| dims.iter().any(&pred),
+    );
+    assert!(
+        dims.iter().any(&pred),
+        "expected {label} dimension, got {dims:?}"
+    );
 }
 
 #[then("the dimension annotation displays 10")]

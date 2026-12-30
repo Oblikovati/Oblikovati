@@ -4,6 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -52,7 +53,8 @@ fn select_cyan_cancel(world: &mut BddWorld) {
 #[then("clearing selection shows the rectangle and inner circle in Cyan")]
 #[then("clearing selection shows the block geometry in Cyan")]
 fn clearing_selection_shows_cyan(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::selected(world, 0);
+    view_colors::shows(world, view_colors::CYAN, true);
 }
 
 #[then("the separate circle remains purple")]
@@ -62,12 +64,14 @@ fn separate_circle_remains_purple(world: &mut BddWorld) {
 
 #[then("reopening Geometry Properties shows Cyan")]
 fn reopening_shows_cyan(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Geometry Properties"], true);
+    expect::text_shown(world, &["Cyan"]);
 }
 
 #[then("reopening Geometry Properties shows Red")]
 fn reopening_shows_red(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Geometry Properties"], true);
+    expect::text_shown(world, &["Red"]);
 }
 
 #[when("the user undo and redo the accepted color change")]
@@ -77,7 +81,8 @@ fn undo_and_redo_color_change(world: &mut BddWorld) {
 
 #[then("undo displays Red and redo displays Cyan after clearing selection")]
 fn undo_red_redo_cyan(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::selected(world, 0);
+    view_colors::shows(world, view_colors::CYAN, true);
 }
 
 #[when("the user select Dashed line type")]

@@ -11,6 +11,7 @@ use super::arc_center_point_a::note_arcs;
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -169,12 +170,12 @@ fn close_measure_and_undo(world: &mut BddWorld) {
 
 #[then("the 4.386 mm radius and smaller continuation return")]
 fn smaller_continuation_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[then("the 5 mm radius and enlarged continuation return")]
 fn enlarged_continuation_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[when("the user presses F8")]

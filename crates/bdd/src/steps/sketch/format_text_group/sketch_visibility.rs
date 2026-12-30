@@ -3,7 +3,9 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::image_view;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::widget_state;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -39,12 +41,12 @@ fn hide_others_from_context_menu(world: &mut BddWorld) {
 
 #[then("the surrounding model shading disappears")]
 fn shading_hidden(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    image_view::body_is_shaded(world, false);
 }
 
 #[then("the active sketch outlines remain visible")]
 fn sketch_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[given("the surrounding model browser entries appear dim")]
@@ -54,7 +56,7 @@ fn body_dim(world: &mut BddWorld) {
 
 #[then("the surrounding model browser entries appear dim")]
 fn body_dim_2(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    widget_state::browser_is_dim(world, true);
 }
 
 #[then("Show All is available and Hide Others is disabled")]
@@ -75,12 +77,12 @@ fn show_all(world: &mut BddWorld) {
 
 #[then("surrounding model shading is visible again")]
 fn shading_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    image_view::body_is_shaded(world, true);
 }
 
 #[then("the browser entries return to their earlier appearance")]
 fn body_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    widget_state::browser_is_dim(world, false);
 }
 
 #[then("Show All is disabled and Hide Others is available")]

@@ -2,7 +2,9 @@
 //! Black-box 2D Sketch Cucumber steps for `project-geometry` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -60,5 +62,6 @@ fn finish_sketch1_and_save(world: &mut BddWorld) {
 
 #[then("the saved document retains the isolated reference display")]
 fn saved_document_retains_isolated_reference_display(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::YELLOW, true);
+    expect::sketch_has(world, "line", 1);
 }

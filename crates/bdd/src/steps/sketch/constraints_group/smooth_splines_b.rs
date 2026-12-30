@@ -4,6 +4,7 @@
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -51,7 +52,8 @@ fn b_visibly_reshapes_and_glyph_appears(world: &mut BddWorld) {
 
 #[then("A's general arch and the shared junction remain visibly in place")]
 fn a_arch_and_junction_remain(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
+    trace::keeps_a_point(world);
 }
 
 #[then("the command requests the first curve again")]
@@ -61,7 +63,8 @@ fn command_requests_first_curve_again(world: &mut BddWorld) {
 
 #[then("Ready retains the visible result")]
 fn ready_retains_visible_result(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["Ready"]);
+    trace::is_changed(world);
 }
 
 #[when("that glyph is right-clicked and the menu opens")]

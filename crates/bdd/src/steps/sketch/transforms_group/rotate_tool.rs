@@ -17,6 +17,8 @@ pub(super) const PANEL: &str = "Rotate";
 pub(super) const ANGLE: &str = "Angle";
 pub(super) const OPTIMIZE: &str = "Optimize for Single Selection";
 pub(super) const PRECISE: &str = "Precise Input";
+const CHECK_BOX: &str = "check box";
+const OPTION_TIME: Duration = Duration::from_secs(3);
 /// The question before Rotate removes a relation to other geometry.
 const QUESTION: &str = "Remove Constraints";
 const POLICY_SECTION: &str = "Constraint Policies";
@@ -48,13 +50,40 @@ pub(super) fn open(world: &mut BddWorld) {
 /// # Example
 /// `rotate_tool::set_option(world, "Copy", false)`
 pub(super) fn set_option(world: &mut BddWorld, name: &str, on: bool) {
-    let option = world.find_widget(name);
-    let option =
-        option.unwrap_or_else(|cause| panic!("check box {name:?} of the open panel: {cause}"));
-    if option.checked != on {
-        click_ui(world, name);
+    let checked = wait_for(OPTION_TIME, || option_state(world, name));
+    let checked = checked.unwrap_or_else(|| {
+        panic!("check box {name:?} of the open panel: expected one, found none")
+    });
+    if checked != on {
+        let clicked = world.click_widget_with_role(name, CHECK_BOX);
+        clicked.unwrap_or_else(|cause| panic!("click {name:?}: {cause}"));
     }
-    expect::widget_checked(world, &[name], on);
+    options_are(world, &[name], on);
+}
+
+/// The state of the check box `name`. A window can have the same name as its check box.
+fn option_state(world: &BddWorld, name: &str) -> Option<bool> {
+    let nodes = world.query_widgets().ok()?;
+    let mut boxes = nodes.iter().filter(|node| node.role == CHECK_BOX);
+    boxes
+        .find(|node| node.name == name)
+        .map(|node| node.checked)
+}
+
+/// The check boxes `names` of the open panel have the state `on`.
+///
+/// # Example
+/// `rotate_tool::options_are(world, &["Copy", PRECISE], false)`
+pub(super) fn options_are(world: &BddWorld, names: &[&str], on: bool) {
+    let states = || names.iter().map(|name| option_state(world, name));
+    let settled = wait_for(OPTION_TIME, || {
+        states().all(|state| state == Some(on)).then_some(())
+    });
+    assert!(
+        settled.is_some(),
+        "check boxes {names:?}: expected {on}, got {:?}",
+        states().collect::<Vec<_>>()
+    );
 }
 
 /// Start Rotate with all its options off.

@@ -15,8 +15,8 @@ use std::time::Duration;
 
 type Place = [f64; 2];
 
-pub(super) const WINDOW: &str = "Precise Input";
-pub(super) const MODE_LIST: &str = "Coordinate mode";
+pub(in crate::steps::sketch) const WINDOW: &str = "Precise Input";
+pub(in crate::steps::sketch) const MODE_LIST: &str = "Coordinate mode";
 const FIRST_MODE: &str = "X and Y coordinate";
 const TOOL: &str = "Point";
 /// The place of the scenarios, in millimeters.
@@ -113,7 +113,7 @@ pub(super) fn is_open(world: &BddWorld) -> bool {
 }
 
 /// The pixel of the center of the triad.
-pub(super) fn triad(world: &BddWorld) -> [i16; 2] {
+pub(in crate::steps::sketch) fn triad(world: &BddWorld) -> [i16; 2] {
     let node = world.find_widget(TRIAD).expect("the coordinate triad");
     let [x, y, ..] = node.bounds.expect("the place of the coordinate triad");
     [x - TRIAD_OFFSET, y - TRIAD_OFFSET]
@@ -139,7 +139,7 @@ pub(super) fn triad_is_at_start(world: &BddWorld, at_start: bool) {
 }
 
 /// Select a row of the reference list or of the options list.
-pub(super) fn choose_reference(world: &mut BddWorld, from: &str, to: &str) {
+pub(in crate::steps::sketch) fn choose_reference(world: &mut BddWorld, from: &str, to: &str) {
     click_ui(world, &format!("{from} reference"));
     expect::text_shown(world, &[to]);
     click_ui(world, to);

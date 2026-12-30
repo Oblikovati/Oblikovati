@@ -3,12 +3,16 @@
 
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::then;
 
 #[then("the owned dialog shows six sides and Inscribed selected")]
 fn then_dialog_six_inscribed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Polygon"], true);
+    panel_checks::number_is(world, "Sides", 6.0);
+    expect::widget_checked(world, &["Circumscribed"], false);
 }
 
 #[then("the prompt requests the polygon center")]
@@ -25,17 +29,17 @@ fn then_prompt_point_on_polygon(world: &mut BddWorld) {
 #[then("no polygon is committed at this center")]
 #[then("no polygon has been placed")]
 fn then_no_new_polygon(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::is_unchanged(world);
 }
 
 #[then("the new polygon disappears")]
 fn then_new_polygon_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
 }
 
 #[then("the polygon returns")]
 fn then_polygon_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[then("the dialog remains open and requests another center")]
@@ -46,12 +50,13 @@ fn then_dialog_open_center_prompt(world: &mut BddWorld) {
 
 #[then("the Circumscribed mode is visibly selected and the count reads 4")]
 fn then_circumscribed_4(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Circumscribed"], true);
+    panel_checks::number_is(world, "Sides", 4.0);
 }
 
 #[then("a four-sided profile appears with the size point at the right side midpoint")]
 fn then_four_sided_circumscribed_midpoint(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_new(world, "line", 4);
 }
 
 #[then("the command requests another polygon center")]
@@ -66,12 +71,12 @@ fn then_ready_shown(world: &mut BddWorld) {
 
 #[then("this four-sided profile disappears")]
 fn then_four_sided_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
 }
 
 #[then("this profile returns")]
 fn then_four_sided_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[then("its tooltip reads Circumscribed")]
@@ -92,7 +97,8 @@ fn then_polygon_closes_ready(world: &mut BddWorld) {
 
 #[then("the floating dialog retains its side-count numeric field")]
 fn then_dialog_retains_sides_field(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Polygon"], true);
+    expect::field_enabled(world, "Sides", true);
 }
 
 #[then("the menu offers Restart and Point Snaps with Autoproject checked")]
@@ -102,7 +108,8 @@ fn then_size_menu_contents(world: &mut BddWorld) {
 
 #[then("no numeric geometry-size control is visible in the dialog and menu")]
 fn then_no_numeric_size_control(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Polygon"], true);
+    expect::text_absent(world, &["Radius"]);
 }
 
 #[then("the floating dialog is visible and the prompt requests a center")]
@@ -112,7 +119,7 @@ fn then_dialog_visible_and_center_prompt(world: &mut BddWorld) {
 
 #[then("a ribbon tooltip describes a maximum of 120 sides")]
 fn then_ribbon_tooltip_120(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["120 sides"]);
 }
 
 #[then("the floating dialog disappears")]
@@ -122,7 +129,7 @@ fn then_floating_dialog_disappears(world: &mut BddWorld) {
 
 #[then("the captured main-window state still shows the center prompt beneath the tooltip")]
 fn then_center_prompt_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["center"]);
 }
 
 #[then("the status is Ready and the context menu offers Repeat Polygon")]

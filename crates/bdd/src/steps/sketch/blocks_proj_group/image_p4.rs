@@ -2,7 +2,11 @@
 //! Black-box 2D Sketch Cucumber steps for `image` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::image_view;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::primitives_group::line_arc_history;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,13 +24,15 @@ fn expand_file_type_list(world: &mut BddWorld) {
 #[then("the list includes bitmap, GIF, JPEG, PNG, workbook, document and all-files filters")]
 #[then("image, document and All Files filters are visible")]
 fn file_type_filters_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["All Image Files", "All Files"]);
 }
 
 #[then("the list closes while Open remains active with All Image Files selected")]
 #[then("only the filter list closes")]
 fn filter_list_closes_only(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::panel_open(world, &["Open"], true);
+    expect::text_shown(world, &["All Image Files"]);
+    expect::text_absent(world, &["All Files"]);
 }
 
 #[given("the sketch is Ready with count 259")]
@@ -41,7 +47,8 @@ fn open_image_and_check_link(world: &mut BddWorld) {
 
 #[then("the sketch returns Ready without a new visible image or browser node")]
 fn returns_ready_no_image_or_browser(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["Ready"]);
+    panel_checks::browser_has(world, "Image", false);
 }
 
 #[then("Link is unchecked and All Image Files remains selected")]
@@ -83,12 +90,15 @@ fn click_clear_point_and_escape(world: &mut BddWorld) {
 
 #[then("Image2 remains in the browser and checkerboard is visible with count 263")]
 fn image2_remains_263(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Image2"], true);
+    expect::dimensions_needed(world, 263);
+    image_view::is_shown(world, true);
 }
 
 #[then("no image property operations have been performed since insertion")]
 fn no_property_ops_since_insertion(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    line_arc_history::open_history(world);
+    line_arc_history::lists(world, &["Insert Image"]);
 }
 
 #[when("the user undo insertion")]
@@ -99,7 +109,8 @@ fn undo_insertion(world: &mut BddWorld) {
 #[then("Image2 and its browser node disappear and count is 259")]
 #[then("Image2 and its browser node disappear and count returns to 259")]
 fn image2_disappears_259(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::browser_rows(world, &["Image2"], false);
+    expect::dimensions_needed(world, 259);
 }
 
 #[when("the user redo insertion")]

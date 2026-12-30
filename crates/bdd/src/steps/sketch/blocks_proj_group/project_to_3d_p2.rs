@@ -2,7 +2,8 @@
 //! Black-box 2D Sketch Cucumber steps for `project-to-3d-sketch` (#4306).
 
 use super::ops;
-use crate::steps::sketch::assertions;
+use crate::steps::expect;
+use crate::steps::sketch::panel_checks;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -79,22 +80,23 @@ fn when_cancel_before_selecting_target(world: &mut BddWorld) {
 
 #[then("the browser contains `3D Sketch2` with a `Project from Sketch3` child")]
 fn then_browser_contains_3d_sketch2_and_child(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["3D Sketch2", "Project from Sketch3"], true);
 }
 
 #[then("no `Project from Sketch3` child is added to the browser")]
 fn then_no_project_from_sketch3_added(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Project from Sketch3", false);
 }
 
 #[then("the selected-face badge shows one face")]
 fn then_selected_face_badge_shows_one_face(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Project to 3D Sketch"], true);
+    expect::text_shown(world, &["1 Face"]);
 }
 
 #[then("the Faces selector is active")]
 fn then_faces_selector_active(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Faces"], true);
 }
 
 #[when("the user expands Origin and selects XZ Plane")]

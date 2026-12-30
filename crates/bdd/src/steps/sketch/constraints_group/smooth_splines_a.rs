@@ -4,6 +4,8 @@
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::curve_format;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -30,7 +32,7 @@ fn inspect_idle_smooth_tooltip(world: &mut BddWorld) {
 
 #[then("its label is \"Smooth (G2)\"")]
 fn tooltip_label_is_smooth_g2(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Smooth (G2)"]);
 }
 
 #[when("the user invoke that icon and select the lower straight line")]
@@ -91,7 +93,7 @@ fn original_first_spline_returns(world: &mut BddWorld) {
 
 #[then("the reshaped result returns")]
 fn reshaped_result_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[given("the user applies Smooth to the first spline followed by the second in this session")]
@@ -125,5 +127,7 @@ fn create_constraint_reports_failed(world: &mut BddWorld) {
 
 #[then("Cancel is available and no Prompts control is visible")]
 fn cancel_available_no_prompts(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, true);
+    curve_format::row_is_offered(world, "Cancel");
+    curve_format::row_is_absent(world, "Prompts");
 }

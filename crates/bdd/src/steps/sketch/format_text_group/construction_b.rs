@@ -8,8 +8,9 @@ use super::super::{
 use super::construction_a::CONSTRUCTION;
 use super::{curve_format, ops};
 use crate::steps::expect;
+use crate::steps::sketch::relation_checks;
 use crate::steps::sketch::{
-    assertions, measure_tool,
+    measure_tool,
     pick::{self, Side, Target},
 };
 use crate::world::BddWorld;
@@ -223,7 +224,7 @@ fn click_ribbon_format_construction(world: &mut BddWorld) {
 #[then("the edge remains visible with a broken construction pattern")]
 #[then("the edge remains in construction format")]
 fn top_edge_is_construction(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    curve_format::line_is_broken(world, 0, true);
 }
 
 #[when("the user clicks the top edge's Parallel constraint glyph without a modifier")]
@@ -238,5 +239,5 @@ fn parallel_constraint_only_selected(world: &mut BddWorld) {
 
 #[then("both parallel edges are highlighted")]
 fn both_parallel_edges_highlighted(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::edges_are_green(world, [Side::Top, Side::Bottom]);
 }

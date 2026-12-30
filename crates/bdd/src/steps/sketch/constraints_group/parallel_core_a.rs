@@ -78,7 +78,8 @@ fn first_line_rotates_and_paired_glyphs(world: &mut BddWorld) {
 
 #[then("the relation remains")]
 fn parallel_relation_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    lines_are_parallel(world, true);
+    expect::label_shown(world, "Parallel constraint");
 }
 
 #[when("the user invoke Parallel and select only the first line")]

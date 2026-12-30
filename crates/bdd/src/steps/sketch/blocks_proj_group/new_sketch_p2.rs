@@ -2,7 +2,8 @@
 //! Black-box 2D Sketch Cucumber steps for `new-sketch` (#4306).
 
 use super::ops;
-use crate::steps::sketch::assertions;
+use crate::steps::expect;
+use crate::steps::sketch::panel_checks;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -65,7 +66,8 @@ fn close_document_via_close_button(world: &mut BddWorld) {
 
 #[then("the MCAD Software Home is shown without a save prompt")]
 fn home_shown_without_save_prompt(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, false);
+    expect::text_shown(world, &["Home", "Recent"]);
 }
 
 #[when("the user open the saved native working copy from its folder using the file picker")]
@@ -75,7 +77,7 @@ fn reopen_saved_working_copy(world: &mut BddWorld) {
 
 #[then("the saved model browser and geometry load")]
 fn saved_browser_and_geometry_load(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Sketch1", "Sketch3"], true);
 }
 
 #[when("the user choose Edit Sketch on Sketch3")]
@@ -85,12 +87,14 @@ fn choose_edit_sketch3(world: &mut BddWorld) {
 
 #[then("the Sketch ribbon and editable geometry are available")]
 fn sketch_ribbon_and_geometry_available(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Finish Sketch"]);
+    expect::sketch_has(world, "circle", 1);
 }
 
 #[then("the rectangular and circular sketch pattern entries remain in Sketch3")]
 fn both_pattern_entries_remain(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::browser_has(world, "Rectangular Pattern", true);
+    panel_checks::browser_has(world, "Circular Pattern", true);
 }
 
 #[given("No new sketch is the starting preference")]

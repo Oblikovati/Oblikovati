@@ -2,7 +2,9 @@
 //! Black-box Cucumber steps for 2D Sketch scale (policy_steps part a) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -33,7 +35,9 @@ fn gap_annotation_remains_25(world: &mut BddWorld) {
 
 #[then("the operation is accepted without a question or error and the factor clears")]
 fn op_accepted_factor_clears(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
+    expect::field_value(world, "Factor", "");
+    expect::no_dialog_except(world, &["Scale"]);
 }
 
 #[then("the longer upper line remains")]
@@ -70,7 +74,8 @@ fn preview_displaced_retains_dims(world: &mut BddWorld) {
 
 #[then("no question or error appears and the factor clears")]
 fn no_question_factor_clears(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::no_dialog_except(world, &["Scale"]);
+    expect::field_value(world, "Factor", "");
 }
 
 #[then("the displaced line remains with approximately its original visible span")]
@@ -86,7 +91,8 @@ fn user_restore_prompt_and_done(world: &mut BddWorld) {
 
 #[then("the displaced result remains")]
 fn displaced_result_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Scale"], false);
+    trace::is_changed(world);
 }
 
 #[then("the line and annotations return to their original position")]
@@ -122,7 +128,8 @@ fn enter_2_and_click_apply(world: &mut BddWorld) {
 
 #[then("the factor clears without a question or error")]
 fn factor_clears_no_error(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "Factor", "");
+    expect::no_dialog_except(world, &["Scale"]);
 }
 
 #[then("the retained line displays dimensions 60 and 120 and driven length 134.164")]
@@ -141,7 +148,8 @@ fn annotation_120_no_fx(world: &mut BddWorld) {
 
 #[then("the doubled result remains")]
 fn doubled_result_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Scale"], false);
+    trace::is_changed(world);
 }
 
 #[then("the original line and expression-marked 60 annotation return")]

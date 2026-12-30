@@ -2,7 +2,10 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (measure_steps part b) (#4306).
 
 use super::{ops, stretch_measure_a};
-use crate::steps::sketch::{assertions, measure_tool};
+use crate::steps::expect;
+use crate::steps::sketch::measure_tool;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::shift_tool;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -45,7 +48,8 @@ fn return_accepts_endpoint(world: &mut BddWorld) {
 #[then("the toolbar closes and Stretch returns to selection")]
 #[then("the toolbar closes and Stretch returns to geometry selection")]
 fn toolbar_closes_returns_selection(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Precise Input"], false);
+    shift_tool::asks_for_geometry(world, "Stretch");
 }
 
 #[when("Escape closes Stretch and Measure selects the horizontal curve")]
@@ -61,7 +65,7 @@ fn displayed_length_172(world: &mut BddWorld) {
 
 #[then("the saved visible result returns")]
 fn saved_visible_result_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[when("Stretch opens and Escape is pressed before selecting geometry")]
@@ -81,7 +85,8 @@ fn isolated_diagonal_selected(world: &mut BddWorld) {
 
 #[then("Base Point becomes active and the precise toolbar appears")]
 fn base_active_precise_appears(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_base(world, "Stretch");
+    expect::panel_open(world, &["Precise Input"], true);
 }
 
 #[when("Escape is pressed before accepting a base")]
@@ -91,5 +96,5 @@ fn escape_before_base(world: &mut BddWorld) {
 
 #[then("Stretch and its toolbar close")]
 fn stretch_and_toolbar_close(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Stretch", "Precise Input"], false);
 }

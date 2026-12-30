@@ -4,6 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -78,7 +79,7 @@ fn create_points_selected_again(world: &mut BddWorld) {
 
 #[then("no imported geometry has been created")]
 fn no_imported_geometry_created(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[given("the recorded initial sketch")]

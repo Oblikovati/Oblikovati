@@ -2,7 +2,12 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (detached_steps part a) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::dimensions_group::annotation;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::shift_tool;
+use crate::steps::sketch::widget_state;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -28,17 +33,19 @@ fn base_activated_upper_left(world: &mut BddWorld) {
 
 #[then("Always show this message is displayed")]
 fn always_show_displayed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Always show this message"]);
 }
 
 #[then("Yes and No are available with No highlighted")]
 fn yes_no_available_no_highlighted(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_enabled(world, &["Yes", "No"], true);
+    widget_state::has_focus(world, "No");
 }
 
 #[then("the response is still pending at this checkpoint")]
 fn response_still_pending(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, true);
+    expect::widget_enabled(world, &["Yes", "No"], true);
 }
 
 #[given("the user opens Stretch with geometric constraint policy Prompt")]
@@ -63,19 +70,23 @@ fn yes_is_clicked(world: &mut BddWorld) {
 
 #[then("the question closes and endpoint entry displays a detached-edge preview")]
 fn question_closes_detached_preview(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::dialog_open(world, false);
+    shift_tool::asks_for_end(world, "Stretch");
+    trace::is_unchanged(world);
 }
 
 #[then(
     "Stretch returns to geometry selection with the upper edge detached above the side endpoints"
 )]
 fn returns_geom_detached_upper(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_geometry(world, "Stretch");
+    trace::is_changed(world);
 }
 
 #[then("the accepted detached edge remains")]
 fn accepted_detached_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Stretch"], false);
+    trace::is_changed(world);
 }
 
 #[given(
@@ -92,7 +103,7 @@ fn detached_accepted(world: &mut BddWorld) {
 
 #[then("the rectangle top edge returns")]
 fn rect_top_edge_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[when("a fresh Stretch selects the same edge and original base")]
@@ -112,12 +123,13 @@ fn no_clicked_escape_cancels(world: &mut BddWorld) {
 
 #[then("Stretch closes with the original rectangle visually restored")]
 fn stretch_closes_orig_rect_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Stretch"], false);
+    trace::is_unchanged(world);
 }
 
 #[then("the isolated pair still displays fx:80")]
 fn isolated_pair_still_fx80(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    annotation::shown(world, &["fx:80"]);
 }
 
 #[given(
@@ -136,12 +148,12 @@ fn remember_settings_and_drag(world: &mut BddWorld) {
 
 #[then("the toolbar remains at its earlier position initially")]
 fn toolbar_earlier_pos(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Precise Input"], true);
 }
 
 #[then("the toolbar later appears at the new position")]
 fn toolbar_new_pos(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Precise Input"], true);
 }
 
 #[when("the user clicks the remembered settings-button position")]
@@ -152,5 +164,6 @@ fn click_remembered_settings(world: &mut BddWorld) {
 
 #[then("the click sets a canvas base rather than opening settings")]
 fn click_sets_canvas_base(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, false);
+    shift_tool::asks_for_end(world, "Stretch");
 }

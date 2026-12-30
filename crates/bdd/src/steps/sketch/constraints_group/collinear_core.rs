@@ -8,6 +8,7 @@ use super::super::{
 use super::{common, overlapped_lines};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -71,7 +72,7 @@ fn verify_ready_with_original_slopes(world: &mut BddWorld) {
 
 #[then("both original slopes and separation remain unchanged")]
 fn verify_original_slopes_and_separation(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_unchanged(world);
 }
 
 #[when("the user invoke Collinear again and select the upper then lower line")]

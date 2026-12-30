@@ -2,7 +2,11 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 10) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::dimensions_group::line_tool;
+use crate::steps::sketch::measure_tool;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,7 +17,8 @@ fn when_esc_and_ctrl_z(world: &mut BddWorld) {
 
 #[then("the copied circle disappears and the seed remains")]
 fn then_copy_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
+    expect::sketch_has(world, "circle", 1);
 }
 
 #[then("the copied circle returns at its prior visible position")]
@@ -81,7 +86,8 @@ fn when_measure_seed_and_middle(world: &mut BddWorld) {
 #[then("Minimum Distance is 50.000 mm and Delta X and Y are zero")]
 #[then("Minimum Distance is 50.000 mm with Delta X and Y zero")]
 fn then_min_dist_50_delta_zero(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["Minimum Distance 50.000 mm"]);
+    line_tool::deltas(world, &[("X", "0.000"), ("Y", "0.000")]);
 }
 
 #[when("Measure is restarted and selects the seed center and final center")]
@@ -93,7 +99,8 @@ fn when_measure_seed_and_last(world: &mut BddWorld) {
 #[then("Minimum Distance is 100.000 mm and Delta X and Y are zero")]
 #[then("Minimum Distance is 100.000 mm with Delta X and Y zero")]
 fn then_min_dist_100_delta_zero(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["Minimum Distance 100.000 mm"]);
+    line_tool::deltas(world, &[("X", "0.000"), ("Y", "0.000")]);
 }
 
 #[when("Edit Pattern is opened and options expanded")]
@@ -136,5 +143,5 @@ fn when_finish_and_save(world: &mut BddWorld) {
 
 #[then("Save As opens with a proposed filename")]
 fn then_save_as_ready(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Save As"], true);
 }

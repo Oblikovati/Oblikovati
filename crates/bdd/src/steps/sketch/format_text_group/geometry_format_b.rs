@@ -4,12 +4,14 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::curve_format;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("its assigned red appearance returns when formatting is shown")]
 fn circle_red_when_shown(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::RED, true);
 }
 
 #[given("the user selects the lower circle, assigns Red, and reselects its perimeter")]
@@ -39,7 +41,7 @@ fn lower_circle_red_dashed(world: &mut BddWorld) {
 
 #[then("adjacent continuous curves remain continuous")]
 fn adjacent_curves_remain_continuous(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    curve_format::line_is_broken(world, 1, false);
 }
 
 #[given("the user assigns Red and Dashed to the lower circle, then selects its perimeter")]
@@ -64,7 +66,7 @@ fn reopen_format_panel(world: &mut BddWorld) {
 
 #[then("the fields display Dashed, Red and 0.51 mm")]
 fn fields_display_dashed_red_051(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Dashed", "Red", "0.51 mm"]);
 }
 
 #[when("the user issue the Undo twice and reselect the circle")]
@@ -75,7 +77,7 @@ fn undo_twice_and_reselect_circle(world: &mut BddWorld) {
 
 #[then("the fields show Dashed, Red and Default weight")]
 fn fields_show_dashed_red_default(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["Dashed", "Red", "Default"]);
 }
 
 #[given(
@@ -97,7 +99,7 @@ fn open_weight_dropdown_scroll_bottom(world: &mut BddWorld) {
 
 #[then("the final displayed choice is 3.99 mm")]
 fn final_displayed_choice_399(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["3.99 mm"]);
 }
 
 #[when("the user click that choice and reopen Format")]
@@ -112,7 +114,7 @@ fn selected_circle_thicker_outline(world: &mut BddWorld) {
 
 #[then("the fields display BORDER, Red and 3.99 mm")]
 fn fields_display_border_red_399(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["BORDER", "Red", "3.99 mm"]);
 }
 
 #[then("no error dialog is visible")]

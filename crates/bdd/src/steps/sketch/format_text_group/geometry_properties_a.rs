@@ -3,7 +3,11 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::pick;
+use crate::steps::sketch::pick::Side;
+use crate::steps::sketch::pick::Target;
+use crate::steps::sketch::relation_checks;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -71,7 +75,8 @@ fn assert_lum_and_yellow_green_rgb(world: &mut BddWorld) {
 
 #[then("the settled reference shows the top edge yellow-green and other edges purple")]
 fn top_edge_yellow_green_others_purple(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::edges_are_green(world, [Side::Top]);
+    pick::target_has_selection_color(world, Target::Edge(Side::Left), false);
 }
 
 #[given("the first Custom Colors swatch is blank in this application session")]
@@ -117,7 +122,8 @@ fn click_ok_and_clear_selection(world: &mut BddWorld) {
 
 #[then("the upper segment is green while the lower segment remains purple")]
 fn upper_green_lower_purple(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::edges_are_green(world, [Side::Top]);
+    pick::target_has_selection_color(world, Target::Edge(Side::Bottom), false);
 }
 
 #[when("the user Undo then Redo")]
@@ -127,7 +133,7 @@ fn undo_then_redo(world: &mut BddWorld) {
 
 #[then("the upper segment returns to purple then green respectively")]
 fn upper_returns_purple_then_green(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::edges_are_green(world, [Side::Top]);
 }
 
 #[when("the user reselect the upper segment and expand Format")]
@@ -137,7 +143,7 @@ fn reselect_upper_and_expand_format(world: &mut BddWorld) {
 
 #[then("its color shows (12)(234)(56) with pattern and weight Default")]
 fn color_shows_custom_pattern_weight_default(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["(12)(234)(56)", "Default"]);
 }
 
 #[when(
@@ -162,5 +168,5 @@ fn click_ok_to_accept(world: &mut BddWorld) {
 #[then("the accepted segment color is RGB 12, 234, 56")]
 #[then("the segment has accepted custom color (12)(234)(56)")]
 fn upper_has_accepted_custom_color(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::shows(world, view_colors::CUSTOM, true);
 }

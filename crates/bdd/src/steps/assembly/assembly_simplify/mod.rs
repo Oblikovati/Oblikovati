@@ -266,22 +266,23 @@ fn user_clicks_cancel(world: &mut BddWorld) {
         world.assembly.active_dialog = None;
         return;
     }
-    let found = wait_for(PATIENCE, || {
+    // The lookup prefers the window in front, thus a message gets the click before the panel below
+    // it. Some panels close with Done and have no Cancel.
+    let has_cancel = wait_for(PATIENCE, || {
         let nodes = world.query_widgets().ok()?;
-        let button = |label: &str| {
-            nodes
-                .iter()
-                .rev()
-                .find(|n| n.name == label && n.role == "button" && n.center().is_some())
-                .and_then(|n| n.center())
+        let has = |label: &str| {
+            let mut buttons = nodes.iter().filter(|node| node.role == "button");
+            buttons.any(|node| node.name == label && node.center().is_some())
         };
-        button("Cancel").or_else(|| button("Done"))
+        (has("Cancel") || has("Done")).then(|| has("Cancel"))
     });
-    if let Some(center) = found {
-        world.click_at(center).expect("click Cancel or Done");
+    let label = if has_cancel == Some(false) {
+        "Done"
     } else {
-        click_button(world, "Cancel");
-    }
+        "Cancel"
+    };
+    let clicked = world.click_widget(label);
+    clicked.unwrap_or_else(|cause| panic!("click {label}: {cause}"));
     expect::dialog_absent(world, SIMPLIFY_WINDOW);
     world.assembly.active_dialog = None;
 }

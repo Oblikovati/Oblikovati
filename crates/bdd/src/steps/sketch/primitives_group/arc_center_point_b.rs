@@ -99,7 +99,7 @@ fn recorded_length(world: &mut BddWorld) {
 
 #[then("its center is X 0.000 mm, Y -7.023 mm, Z -83.568 mm")]
 fn recorded_center(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    measure_tool::reports_parts(world, &["0.000, -7.023, -83.568"]);
 }
 
 #[given("Center Point Arc requests its start point after center selection")]

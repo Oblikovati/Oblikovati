@@ -3,6 +3,7 @@
 //! end, as the scenarios record it.
 
 use super::super::{
+    format_text_group::curve_format::drawn_share,
     pick,
     shared_asserts::{active_sketch_entities, entity_points_cm},
 };
@@ -13,6 +14,12 @@ type Place = [f64; 2];
 /// The place in the scenario state for the pixel of the end.
 const ORIGIN: &str = "spline_drag_origin";
 const DRAG_STEPS: usize = 10;
+/// The directions are read at this distance from the end, in pixels: the mark of the end is smaller.
+const RING: f64 = 20.0;
+/// The step from one direction to the next one, in degrees.
+const TURN: usize = 5;
+/// A line that is some pixels wide covers directions in this range, in degrees.
+const STRAIGHT: usize = 20;
 
 /// Drag from the place `end`, in centimeters, by `offset` pixels, and keep its pixel.
 ///
@@ -37,6 +44,43 @@ pub(super) fn click(world: &mut BddWorld, offset: [i16; 2]) {
     let origin: [i16; 2] = serde_json::from_str(origin).expect("pixel as JSON");
     let at = [0, 1].map(|axis| origin[axis] + offset[axis]);
     world.click_at(at).expect("click the fit point");
+}
+
+/// The curves and the handles leave the start of the last drag in directions that are not on one
+/// straight line. The contract does not give the direction of a handle, thus this reads the view.
+///
+/// # Example
+/// `spline_end_drag::has_corner(world)`
+pub(super) fn has_corner(world: &mut BddWorld) {
+    let origin = &world.sketch.kv[ORIGIN];
+    let [x, y]: [i16; 2] = serde_json::from_str(origin).expect("pixel as JSON");
+    pick::hover(world, pick::Target::Empty);
+    let on_ring = |degrees: &usize| {
+        let turn = (*degrees as f64).to_radians();
+        let part = |origin: i16, along: f64| origin + (RING * along).round() as i16;
+        [part(x, turn.cos()), part(y, turn.sin())]
+    };
+    let turns: Vec<usize> = (0..360).step_by(TURN).collect();
+    let drawn = turns
+        .into_iter()
+        .filter(|degrees| drawn_share(world, &[on_ring(degrees)]) > 0.0);
+    let drawn: Vec<usize> = drawn.collect();
+    assert!(
+        is_bent(&drawn),
+        "join: expected directions that make a corner, got {drawn:?} degrees"
+    );
+}
+
+/// Two of the directions are apart by more than a line is wide, when a line counts in both ways.
+fn is_bent(degrees: &[usize]) -> bool {
+    let apart = |a: usize, b: usize| {
+        let turn = a.abs_diff(b) % 180;
+        turn.min(180 - turn)
+    };
+    let mut pairs = degrees
+        .iter()
+        .flat_map(|a| degrees.iter().map(|b| (*a, *b)));
+    pairs.any(|(a, b)| apart(a, b) > STRAIGHT)
 }
 
 /// The active tool has one or more fit points and asks for the next one.
@@ -73,4 +117,16 @@ pub(super) fn lower_end_of_slope(world: &BddWorld) -> Place {
         ends.find(|(_, pixels)| pixels[0][0] != pixels[1][0] && pixels[0][1] != pixels[1][1]);
     let (points, pixels) = slope.expect("a sloping line in the sketch");
     points[usize::from(pixels[1][1] > pixels[0][1])]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_bent;
+
+    #[test]
+    fn a_straight_join_has_no_corner() {
+        assert!(!is_bent(&[355, 0, 5, 180, 185]));
+        assert!(is_bent(&[0, 180, 225]));
+        assert!(!is_bent(&[]));
+    }
 }

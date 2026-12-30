@@ -88,7 +88,7 @@ fn line_selected(world: &mut BddWorld) {
 
 #[then("the viewport displays a distinct selected state")]
 fn selected_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::selected(world, 1);
 }
 
 #[when("the user clicks empty sketch space")]

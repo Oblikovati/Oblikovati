@@ -2,7 +2,9 @@
 //! Black-box 2D Sketch Cucumber steps for `project-cut-edges` (#4306).
 
 use super::ops;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::model_checks;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -41,7 +43,7 @@ fn change_extrusion_depth_to_20mm(world: &mut BddWorld) {
 
 #[then("the retained contour visibly lengthens")]
 fn contour_visibly_lengthens(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
 }
 
 #[when("the user open Measure and select its depth segment")]
@@ -85,7 +87,7 @@ fn close_measure_and_undo(world: &mut BddWorld) {
 
 #[then("the contour shortens")]
 fn contour_shortens(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_reverted(world);
 }
 
 #[when("the user redo the source edit")]
@@ -95,7 +97,7 @@ fn redo_source_edit(world: &mut BddWorld) {
 
 #[then("the longer contour returns")]
 fn longer_contour_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::came_back(world);
 }
 
 #[given(
@@ -119,5 +121,6 @@ fn close_and_reopen_saved_document(world: &mut BddWorld) {
 
 #[then("the yellow contour remains visible with the source hidden")]
 fn yellow_contour_persists_with_hidden_source(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    model_checks::bodies_are_shown(world, false);
+    view_colors::shows(world, view_colors::YELLOW, true);
 }

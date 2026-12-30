@@ -17,12 +17,14 @@ fn metric_parts_created(world: &mut BddWorld) {
 #[then("x-z creates Part6 Sketch1 in TOP orientation")]
 #[then("no separate Start 2D Sketch action is needed in those routes")]
 fn observed_each_route(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Sketch1"], true);
+    expect::text_shown(world, &["Finish Sketch"]);
 }
 
 #[then("No new sketch is restored accepted and verified")]
 fn restore_startup_baseline(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::browser_rows(world, &["Sketch1"], false);
+    expect::text_absent(world, &["Finish Sketch"]);
 }
 
 #[given("Part2 has Sketch1 and the Origin browser is expanded")]
@@ -38,12 +40,13 @@ fn start_on_xz(world: &mut BddWorld) {
 
 #[then("Sketch2 is added in the Sketch editing environment")]
 fn second_sketch_active(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Sketch2"], true);
+    expect::text_shown(world, &["Finish Sketch"]);
 }
 
 #[then("the ViewCube reads TOP")]
 fn cube_reads_top(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::standard_view(world, "TOP");
 }
 
 #[then("the empty sketch status reads Fully Constrained")]
@@ -58,7 +61,8 @@ fn cancel_support_selection(world: &mut BddWorld) {
 
 #[then("the reference-plane previews disappear")]
 fn no_support_previews(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::text_absent(world, &["Select plane"]);
+    expect::panel_open(world, &["Start 2D Sketch"], false);
 }
 
 #[then("the browser still contains only Sketch1")]
@@ -90,7 +94,8 @@ fn undo_sketch_step(world: &mut BddWorld) {
 
 #[then("Sketch2 remains and its editing environment returns")]
 fn undo_finish_reenters_sketch(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Sketch2"], true);
+    expect::text_shown(world, &["Finish Sketch"]);
 }
 
 #[then("Sketch2 disappears from the model browser")]
@@ -105,5 +110,6 @@ fn redo_creation_and_finish(world: &mut BddWorld) {
 
 #[then("creation and Finish Sketch are restored in order")]
 fn redo_restores_finished_sketch(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::browser_rows(world, &["Sketch2"], true);
+    expect::text_absent(world, &["Finish Sketch"]);
 }

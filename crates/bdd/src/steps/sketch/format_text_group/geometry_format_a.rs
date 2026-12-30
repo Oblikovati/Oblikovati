@@ -4,6 +4,10 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::dimensions_group::line_tool;
+use crate::steps::sketch::pick;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -32,11 +36,15 @@ fn select_circle_choose_red_and_clear(world: &mut BddWorld) {
 #[then("the unselected circle outline is red")]
 fn unselected_circle_is_red(world: &mut BddWorld) {
     expect::selected(world, 0);
+    view_colors::shows(world, view_colors::RED, true);
 }
 
 #[then("neighboring geometry retains their existing colors")]
 fn neighboring_retains_colors(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    let line = line_tool::curve(world, 0);
+    let at = pick::locate(world, line);
+    let near = [at[0] - 2, at[1] - 2, 5, 5];
+    view_colors::area_shows(world, near, view_colors::RED, false);
 }
 
 #[then("the references show no visible circle displacement")]
@@ -83,7 +91,7 @@ fn select_new_line_and_expand_format(world: &mut BddWorld) {
 
 #[then("its fields display BORDER, Blue and 3.99 mm")]
 fn fields_display_border_blue_399(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["BORDER", "Blue", "3.99 mm"]);
 }
 
 #[when("the user select the earlier red circle and inspect Format")]
@@ -93,7 +101,7 @@ fn select_earlier_red_circle_inspect_format(world: &mut BddWorld) {
 
 #[then("its fields still display BORDER, Red and 3.99 mm")]
 fn fields_still_display_border_red_399(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["BORDER", "Red", "3.99 mm"]);
 }
 
 #[given("the user opens Format, selects the custom-color entry and expands Define Custom Colors")]
@@ -113,7 +121,8 @@ fn color_dialog_closes_sketch_visible(world: &mut BddWorld) {
 
 #[then("no new color assignment is established by this sequence")]
 fn no_new_color_assignment(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::text_absent(world, &["Color"]);
+    trace::is_unchanged(world);
 }
 
 #[given("the user assigns Red to the upper circle in this session")]

@@ -165,7 +165,7 @@ fn free_point_at_circle_center(world: &mut BddWorld) {
 
 #[then("the first-selection prompt remains in the recorded state")]
 fn first_selection_or_ready(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["first"]);
 }
 
 #[then("the free point returns to its earlier position")]
@@ -193,7 +193,8 @@ fn point_menu(world: &mut BddWorld) {
 
 #[then("marking-menu Delete is disabled")]
 fn delete_is_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, true);
+    expect::widget_enabled(world, &["Delete"], false);
 }
 
 #[when("I select the joint point and right-click it again")]

@@ -2,7 +2,9 @@
 //! Black-box 2D Sketch `collinear` (collinear_ellipse) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::relation_checks;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,7 +25,7 @@ fn invoke_collinear_fixed_line_then_ellipse(world: &mut BddWorld) {
 
 #[then("four prompt-frequency choices are visible with Always selected")]
 fn verify_four_prompt_frequency_choices(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    relation_checks::offers_four_choices(world);
 }
 
 #[when("the user remove the ellipse major-axis Horizontal relation")]
@@ -118,7 +120,7 @@ fn undo_then_redo_removal(world: &mut BddWorld) {
 
 #[then("the Collinear glyphs return and disappear in turn")]
 fn verify_collinear_glyphs_undo_redo(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::label_shown(world, "Collinear constraint");
 }
 
 #[when("the user right-click the nearby Horizontal glyph and choose Delete")]

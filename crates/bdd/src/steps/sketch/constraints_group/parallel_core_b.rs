@@ -7,8 +7,8 @@ use super::super::{
 };
 use super::{common, parallel_core_a::requests_first_line};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
 use crate::steps::sketch::splines_ellipse_group::ellipse_pick::is_covered;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -113,7 +113,8 @@ fn dialog_closes_and_parallel_first_prompt(world: &mut BddWorld) {
 
 #[then("the command exits and the existing geometry remains visible")]
 fn command_exits_and_geometry_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::status(world, &["Ready"]);
+    trace::is_unchanged(world);
 }
 
 #[given("`fixtures/cad/collinear/fixed-lines.opd` is open with Sketch1 being edited")]

@@ -3,7 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,7 +19,8 @@ fn ready_with_projected_connector(world: &mut BddWorld) {
 
 #[then("the new connector disappears and both projected sources remain")]
 fn projected_connector_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
+    expect::sketch_has(world, "spline", 2);
 }
 
 #[given(

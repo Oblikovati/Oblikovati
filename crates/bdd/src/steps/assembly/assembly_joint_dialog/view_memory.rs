@@ -18,6 +18,8 @@ use crate::{
 };
 use std::time::Duration;
 
+/// An animation can show one picture two times, thus one equal read does not prove its end.
+const QUIET_READS: usize = 3;
 /// The outline of the components that the joint moves.
 const PREVIEW: [u8; 3] = [242, 166, 38];
 /// The ring and the angle of a turn.
@@ -95,16 +97,25 @@ fn quiet_picture(world: &mut BddWorld) -> RgbaImage {
     let free = free_place(world);
     world.hover_at(free).expect("move the pointer away");
     // The camera can still move to its new place, thus the picture is ready when it does not change.
-    let mut last = capture_framebuffer(world);
-    for _ in 0..20 {
-        std::thread::sleep(Duration::from_millis(150));
-        let now = capture_framebuffer(world);
-        if now.pixels == last.pixels {
-            break;
-        }
+    let picture = || capture_framebuffer(world);
+    settled(picture, |now, last| now.pixels == last.pixels)
+        .unwrap_or_else(|last| panic!("view of {} bytes: expected no motion", last.pixels.len()))
+}
+
+/// Read again until `QUIET_READS` reads in sequence are the same; the last value when they never are.
+fn settled<T>(mut read: impl FnMut() -> T, same: impl Fn(&T, &T) -> bool) -> Result<T, T> {
+    let mut last = read();
+    let mut equal = 0;
+    let quiet = wait_for(PATIENCE, || {
+        let now = read();
+        equal = if same(&now, &last) { equal + 1 } else { 0 };
         last = now;
+        (equal >= QUIET_READS).then_some(())
+    });
+    match quiet {
+        Some(()) => Ok(last),
+        None => Err(last),
     }
-    last
 }
 
 /// The view shows the components at other places than when Drive opened, or at the same ones.
@@ -211,16 +222,9 @@ fn is_same_place(a: Option<[u32; 4]>, b: Option<[u32; 4]>) -> bool {
 
 /// The borders of the preview after its animation came to its end.
 fn settled_preview(world: &mut BddWorld) -> Option<[u32; 4]> {
-    let mut last = borders(&colored_pixels(world, PREVIEW));
-    for _ in 0..30 {
-        std::thread::sleep(Duration::from_millis(250));
-        let now = borders(&colored_pixels(world, PREVIEW));
-        if now == last {
-            return now;
-        }
-        last = now;
-    }
-    panic!("preview: expected a place that does not change, got {last:?}");
+    let place = || borders(&colored_pixels(world, PREVIEW));
+    settled(place, |now, last| now == last)
+        .unwrap_or_else(|last| panic!("preview: expected a place without motion, got {last:?}"))
 }
 
 /// Keep the place of the preview before the scenario changes it.

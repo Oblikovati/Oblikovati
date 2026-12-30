@@ -24,7 +24,7 @@ fn user_cancels_options(world: &mut BddWorld) {
 
 #[then("the parent Open dialog remains")]
 fn parent_open_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Open"], true);
 }
 
 #[when("the user cancel Open")]
@@ -54,7 +54,8 @@ fn dimension_origin_and_upper_vertically(world: &mut BddWorld) {
 
 #[then("d74 initially selects 10.0000000 mm")]
 fn d74_initially_selects_10(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Edit Dimension : d74"], true);
+    expect::text_shown(world, &["10.0000000 mm"]);
 }
 
 #[when("the user accept unchanged and dimension the upper and left Point candidates horizontally")]
@@ -64,7 +65,8 @@ fn accept_d74_and_dimension_d75(world: &mut BddWorld) {
 
 #[then("d75 initially selects 5.0000000 mm")]
 fn d75_initially_selects_5(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Edit Dimension : d75"], true);
+    expect::text_shown(world, &["5.0000000 mm"]);
 }
 
 #[when("the user accept unchanged and exit General Dimension")]

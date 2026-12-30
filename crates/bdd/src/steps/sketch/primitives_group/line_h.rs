@@ -5,6 +5,7 @@ use super::super::pick::{self, Target};
 use super::{common, line_arc_history, line_draw, line_fixture, rect_tool};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -41,7 +42,8 @@ fn undo_twice(world: &mut BddWorld) {
 
 #[then("the counts become 26 then 24")]
 fn counts_fall(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::went_away(world);
+    expect::dimensions_needed(world, 24);
 }
 
 #[when("both creations are redone")]

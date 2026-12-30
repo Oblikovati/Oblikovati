@@ -5,6 +5,7 @@ use super::super::pick;
 use super::common;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -129,7 +130,8 @@ fn line_lock_context_highlights(world: &mut BddWorld) {
 
 #[then("the lock disappears and the line becomes purple without visibly moving")]
 fn lock_disappears_line_purple(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::text_absent(world, &["Fix constraint"]);
+    trace::is_unchanged(world);
 }
 
 #[when("Undo and Redo are used")]
@@ -154,7 +156,8 @@ fn escape_undo_redo_used(world: &mut BddWorld) {
 
 #[then("Ready retains the lock before history removes and restores it")]
 fn ready_retains_lock_history_removes_restores(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::label_shown(world, "Fix constraint");
+    expect::status(world, &["Ready"]);
 }
 
 #[when("Fix is invoked and the circle edge is selected")]

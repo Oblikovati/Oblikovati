@@ -32,7 +32,8 @@ fn invoke_constrain_edit_coord(world: &mut BddWorld) {
 
 #[then("an information message requires exiting the sketch and using its context menu")]
 fn info_message_requires_exit(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Finish Sketch", "context menu"]);
 }
 
 #[when("the user dismiss the message and finish Sketch3")]

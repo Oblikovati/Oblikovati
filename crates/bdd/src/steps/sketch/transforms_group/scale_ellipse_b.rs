@@ -4,6 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::transforms_group::shift_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,7 +15,8 @@ fn enter_0_tab_0_return(world: &mut BddWorld) {
 
 #[then("the base is accepted without a question or error")]
 fn base_accepted_no_error(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::no_dialog_except(world, &["Scale", "Precise Input"]);
+    expect::widget_enabled(world, &["Apply"], true);
 }
 
 #[then("Scale Factor is selected zero and Apply is enabled")]
@@ -40,7 +42,8 @@ fn enter_2_then_slash(world: &mut BddWorld) {
 
 #[then("the incomplete expression is red and Apply is disabled")]
 fn incomplete_expr_red_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::red_text(world, "Factor");
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[when("the final 2 is entered")]
@@ -77,7 +80,7 @@ fn tooltip_1_ul_status_dim_ref(world: &mut BddWorld) {
 
 #[then("the field remains 2/2")]
 fn field_remains_2_over_2(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "Factor", "2/2");
 }
 
 #[then("Scale closes without a visibly changed ellipse")]
@@ -92,7 +95,8 @@ fn enter_2_slash_1_separately(world: &mut BddWorld) {
 
 #[then("incomplete 2/ disables Apply and complete 2/1 enables it")]
 fn incomplete_disables_complete_enables(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "Factor", "2/1");
+    expect::widget_enabled(world, &["Apply"], true);
 }
 
 #[then("the completed expression previews an enlarged ellipse")]
@@ -102,7 +106,9 @@ fn completed_expr_previews_enlarged(world: &mut BddWorld) {
 
 #[then("the factor clears without a question or error and geometry selection resumes")]
 fn factor_clears_geom_resumes(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_value(world, "Factor", "");
+    expect::no_dialog_except(world, &["Scale", "Precise Input"]);
+    shift_tool::asks_for_geometry(world, "Scale");
 }
 
 #[then("the enlarged ellipse remains")]

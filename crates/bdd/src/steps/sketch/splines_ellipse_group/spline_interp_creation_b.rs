@@ -4,6 +4,7 @@
 use super::{super::measure_tool, spline_draw, spline_end_drag};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -34,7 +35,7 @@ fn preview_disappears_ready(world: &mut BddWorld) {
 #[then("the new spline disappears")]
 #[then("the result disappears")]
 fn spline_disappears(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    trace::went_away(world);
 }
 
 #[then("the spline returns")]
@@ -111,7 +112,7 @@ fn measure_identifies_3865(world: &mut BddWorld) {
 
 #[then("no spline subtype or straightness classification is exposed")]
 fn no_spline_subtype_exposed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_absent(world, &["Subtype", "Straight"]);
 }
 
 #[then("the panel closes and the result remains")]

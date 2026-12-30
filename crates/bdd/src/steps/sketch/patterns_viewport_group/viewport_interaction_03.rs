@@ -46,7 +46,11 @@ fn click_crossing_open_chooser(world: &mut BddWorld) {
 #[then("the chooser lists two curve candidates belonging to the active sketch")]
 #[then("the expanded chooser lists two curve candidates")]
 fn chooser_lists_two_curves(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    assert_eq!(
+        pick::candidate_count(world, "Curve"),
+        2,
+        "curves in the list"
+    );
 }
 
 #[when("the user chooses the first curve candidate")]
@@ -98,12 +102,14 @@ fn reclick_left_rect_edge(world: &mut BddWorld) {
 
 #[then("the candidate list closes and the compact curve cue remains visible")]
 fn candidate_list_closes_cue_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::chooser_closed(world);
+    pick::cue_is_shown(world, "Curve");
 }
 
 #[then("the compact cue closes and the rectangle's left edge appears selected in blue")]
 fn cue_closes_left_edge_blue(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::selected(world, 1);
+    pick::target_has_selection_color(world, Target::Edge(Side::Left), true);
 }
 
 #[when("the user clicks empty viewport space outside the chooser")]
@@ -113,7 +119,8 @@ fn click_empty_outside_chooser(world: &mut BddWorld) {
 
 #[then("the expanded list and compact cue close")]
 fn expanded_list_and_cue_close(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::chooser_closed(world);
+    expect::text_absent(world, &["Curve (Sketch1)"]);
 }
 
 #[then("both crossing curves appear in their unselected color")]

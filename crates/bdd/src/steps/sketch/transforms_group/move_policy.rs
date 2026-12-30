@@ -1,10 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for 2D Sketch move (policy_steps) (#4306).
+//! Move with the constraint policies (move-18, move-23, move-24) (#4306, #4430).
 
-use super::ops;
-use crate::steps::sketch::assertions;
-use crate::world::BddWorld;
+use super::super::{
+    dimensions_group::{annotation, line_tool},
+    pick::{self, Target},
+};
+use super::{
+    move_setup::{self, PLAIN},
+    ops, rotate_state,
+    rotate_tool::{self, RELATIONS},
+    shift_tool::{self, MOVE},
+};
+use crate::{steps::expect, wait::wait_for, world::BddWorld};
 use cucumber::{given, then, when};
+use std::time::Duration;
+
+/// The displacement of the line, in centimeters: up in the front view.
+const UPWARD: [f64; 2] = [0.0, 0.8];
+/// The displacement of the spline, in centimeters: down in the right view.
+const DOWNWARD: [f64; 2] = [-0.5, 0.0];
+/// The upper line of the fixture; the lower one is the line 1.
+const UPPER: usize = 0;
+/// A click gives a place with this error, in centimeters.
+const NEAR_CM: f64 = 0.05; // tol:test
+const FAILURE: &str = "The selected geometry could not be moved";
+/// The dimension between the lines, with its tolerance.
+const SEPARATION: &str = "25 ± 1";
+const POINT_TIME: Duration = Duration::from_millis(3000);
 
 #[given(
     "a copy of `fixtures/cad/sketch-move/coupled-lines-25-tolerance.opd` is open with Sketch1 being edited in FRONT view"
@@ -19,43 +41,61 @@ fn open_coupled_lines(world: &mut BddWorld) {
 #[given(
     "the user opens Move, disables Copy and Precise Input, and enables Optimize for Single Selection"
 )]
-fn setup_move_18_options(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Move");
+fn open_plain(world: &mut BddWorld) {
+    move_setup::open(world, PLAIN);
 }
 
 #[given("the recorded fixture has two horizontal lines and their 25 +/-1 separation annotation")]
-fn ensure_coupled_lines_fixture(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+fn fixture_has_two_lines(world: &mut BddWorld) {
+    expect::sketch_has(world, "line", 2);
+    for line in [0, 1] {
+        let [from, to] = line_tool::ends(world, line);
+        assert!(
+            (from[1] - to[1]).abs() < 1.0e-6,
+            "line {line}: {from:?} to {to:?}"
+        ); // tol:test
+    }
+    annotation::shown(world, &[SEPARATION]);
 }
 
 #[given("Copy and Precise Input are off and Optimize for Single Selection is on")]
-fn move_18_verify_options(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+fn plain_options(world: &mut BddWorld) {
+    shift_tool::move_has(world, PLAIN);
 }
 
 #[when("both constraint policies are Never")]
-fn move_18_both_never(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+fn both_never(world: &mut BddWorld) {
+    rotate_tool::set_policies(world, "Never");
 }
 
 #[when("the upper line is moved from the base point to the endpoint")]
-fn move_18_move_upper_line(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+fn move_upper_line(world: &mut BddWorld) {
+    rotate_tool::pick_lines(world, &[UPPER]);
+    let [base, _] = line_tool::ends(world, UPPER);
+    shift_tool::pick_base(world, MOVE, base);
+    shift_tool::pick_end(world, UPWARD);
 }
 
-#[then("Move returns to geometry selection without an error or relaxation question")]
-fn move_18_returns_without_error(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
-}
-
+/// The dimension joins the lines, thus the lower line moves together with the selected one.
 #[then("both horizontal lines visibly shift screen-up while the separation annotation remains")]
-fn move_18_both_lines_shifted(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+fn both_lines_shifted(world: &mut BddWorld) {
+    let before = rotate_state::noted_curves(world);
+    shift_tool::is_moved_with_others(world);
+    let after = rotate_state::noted_curves(world);
+    for (line, (old, new)) in before.iter().zip(&after).enumerate() {
+        let shift = [0, 1].map(|axis| new.points[0][axis] - old.points[0][axis]);
+        let gap = (shift[0] - UPWARD[0]).hypot(shift[1] - UPWARD[1]);
+        assert!(
+            gap < NEAR_CM,
+            "line {line}: expected {UPWARD:?}, moved by {shift:?} (cm)"
+        );
+    }
+    annotation::shown(world, &[SEPARATION]);
 }
 
 #[then("the two lines return to their recorded original screen positions")]
-fn move_18_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+fn lines_restored(world: &mut BddWorld) {
+    rotate_state::is_at(world, 1);
 }
 
 #[given(
@@ -69,91 +109,102 @@ fn open_fixed_spline(world: &mut BddWorld) {
 }
 
 #[given("the user sets both Move constraint policies to Never and turns precise input off")]
-fn spline_policies_never_setup(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
-}
-
 #[given("both Move constraint policies are Never and precise input is off")]
-fn spline_policies_never(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Move");
-    if world.find_widget("Relax Dimensions").is_err() {
-        ops::click_ui(world, "Constraint Policies");
-        crate::steps::expect::text_shown(world, &["Relax Dimensions"]);
-    }
-    ops::click_ui(world, "Relax Dimensions");
-    ops::click_ui(world, "Never");
-    ops::click_ui(world, "Break Constraints");
-    ops::click_ui(world, "Never");
+fn open_with_never(world: &mut BddWorld) {
+    move_setup::open(world, PLAIN);
+    rotate_tool::set_policies(world, "Never");
 }
 
-fn first_spline_point(world: &BddWorld) -> [f64; 2] {
-    ops::active_sketch_entities(world)
-        .into_iter()
-        .find(|e| !e.reference && e.kind != "point")
-        .and_then(|e| ops::entity_points_cm(&e).into_iter().next())
-        .expect("reconstructed spline point")
+/// The first fit point of the spline. The pixels of the scenario belong to a different window.
+fn first_fit_point(world: &BddWorld) -> [f64; 2] {
+    let curves = rotate_state::curves(world);
+    let spline = curves.iter().find(|curve| curve.points.len() > 2);
+    spline.expect("sketch: expected a spline").points[0]
 }
 
+/// Select the spline and give its first fit point as the base.
 #[when(
     "the user selects the reconstructed spline at screen (640, 479) and chooses screen (605, 502) as the base"
 )]
-fn spline_select_and_base(world: &mut BddWorld) {
-    super::super::pick::look_at_sketch(world);
-    let target = first_spline_point(world);
-    super::super::pick::click(world, super::super::pick::Target::At(target));
-    ops::click_ui(world, "Base Point");
-    super::super::pick::click(world, super::super::pick::Target::At(target));
+fn select_spline_and_base(world: &mut BddWorld) {
+    let base = first_fit_point(world);
+    pick::click(world, Target::At(base));
+    let rows = ops::active_sketch_entities(world);
+    let spline = rows.iter().find(|row| ops::entity_points_cm(row).len() > 2);
+    let kind = spline.expect("sketch: expected a spline").kind.clone();
+    rotate_tool::keep_kind(world, &kind);
+    shift_tool::pick_base(world, MOVE, base);
 }
 
 #[when("the user supplies screen (605, 650) as the endpoint")]
-fn spline_supply_endpoint(world: &mut BddWorld) {
-    let base = first_spline_point(world);
-    super::super::pick::click(
-        world,
-        super::super::pick::Target::At([base[0], base[1] + 0.5]),
-    );
+fn supply_endpoint(world: &mut BddWorld) {
+    shift_tool::pick_end(world, DOWNWARD);
+}
+
+#[when("the user repeats the same selection, base and endpoint screen clicks")]
+fn try_displacement(world: &mut BddWorld) {
+    select_spline_and_base(world);
+    supply_endpoint(world);
 }
 
 #[then("the Move constraint-settings failure is displayed")]
-fn spline_failure_displayed(world: &mut BddWorld) {
-    crate::steps::expect::text_shown(world, &["The selected geometry could not be moved"]);
+fn failure_displayed(world: &mut BddWorld) {
+    expect::text_shown(world, &[FAILURE]);
 }
 
 #[then("the original white outline remains")]
-fn spline_original_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+fn spline_unchanged(world: &mut BddWorld) {
+    rotate_state::is_at(world, 0);
 }
 
 #[given(
     "the user selects screen (640, 479), chooses screen (605, 502) as the base, and supplies screen (605, 650) as the endpoint"
 )]
-fn move_24_never_attempt(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+fn attempt_with_never(world: &mut BddWorld) {
+    try_displacement(world);
 }
 
 #[given(
     "the user cancels the resulting constraint-settings failure and returns to geometry selection"
 )]
-fn move_24_cancel_failure(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+fn cancel_failure(world: &mut BddWorld) {
+    expect::text_shown(world, &[FAILURE]);
+    ops::click_ui(world, "Cancel");
+    expect::text_absent(world, &[FAILURE]);
+    shift_tool::asks_for_geometry(world, MOVE);
 }
 
 #[when("only Break Geometric Constraints is changed to Always")]
-fn move_24_geom_always(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+fn relations_always(world: &mut BddWorld) {
+    rotate_tool::set_policy(world, RELATIONS, "Always");
+    expect::field_value(world, rotate_tool::DIMENSIONS, "Never");
 }
 
-#[when("the user repeats the same selection, base and endpoint screen clicks")]
-fn move_24_repeat_clicks(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+/// The end point of the displacement has a point of the sketch, or it has none.
+fn point_at_end(world: &BddWorld, shown: bool) {
+    let base = rotate_state::picks(world).center;
+    let end = [base[0] + DOWNWARD[0], base[1] + DOWNWARD[1]];
+    let is_near = |at: &[f64; 2]| (at[0] - end[0]).hypot(at[1] - end[1]) < NEAR_CM;
+    let found = || {
+        let rows = ops::active_sketch_entities(world).into_iter();
+        let mut points = rows.filter(|row| row.kind == "point");
+        points.any(|row| ops::entity_points_cm(&row).iter().any(is_near))
+    };
+    let settled = wait_for(POINT_TIME, || (found() == shown).then_some(()));
+    assert!(
+        settled.is_some(),
+        "point at {end:?} (cm): expected shown = {shown}"
+    );
 }
 
 #[then("a displaced purple point appears while the broad curve remains in its original location")]
-fn move_24_displaced(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "point", 1);
+fn point_displaced(world: &mut BddWorld) {
+    point_at_end(world, true);
+    rotate_state::is_at(world, 0);
 }
 
 #[then("the displaced point disappears and the white outline is restored")]
-fn move_24_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+fn point_removed(world: &mut BddWorld) {
+    point_at_end(world, false);
+    rotate_state::is_at(world, 0);
 }

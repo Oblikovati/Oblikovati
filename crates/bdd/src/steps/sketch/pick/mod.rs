@@ -20,13 +20,16 @@ mod view;
 pub(super) use chooser::{
     candidate_count, choose_candidate, chooser_closed, chooser_lists, chooser_open, cue_is_shown,
 };
-pub(super) use framing::{from_view, look_at_area, look_at_sketch, to_view};
+pub(super) use framing::{from_view, look_at_area, look_at_curves, look_at_sketch, to_view};
 pub(super) use glyph::{
     click_former_lower_glyph, click_glyph, click_other_horizontal_glyph, click_other_top_glyph,
     click_same_glyph, hide_glyph, right_click_glyph,
 };
-pub(super) use ink::has_selection_color;
 pub(crate) use ink::pixel_has_selection_color;
+pub(super) use ink::{
+    area_has_selection_color, has_selection_color, newest_point_is_cross, pixel_is_selected,
+    point_is_cross, target_has_selection_color, target_is_green,
+};
 pub(super) use seed::{
     seed_crossed_rectangle, seed_dimensioned_arc, seed_rectangle, seed_rectangle_and_circle,
     seed_separate_line,
@@ -170,7 +173,7 @@ pub(super) fn click_two_places(world: &mut BddWorld) {
 /// A curve this near to its center cannot be clicked: the center takes the click.
 const SMALL_RADIUS: f64 = 24.0;
 
-fn locate(world: &BddWorld, target: Target) -> [i16; 2] {
+pub(super) fn locate(world: &BddWorld, target: Target) -> [i16; 2] {
     let round = match target {
         Target::CirclePerimeter => Some("circle"),
         Target::Arc | Target::ArcNearStart | Target::MajorArcNearStart => Some("arc"),

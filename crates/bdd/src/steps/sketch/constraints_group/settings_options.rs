@@ -49,7 +49,16 @@ fn choose_relax(world: &mut BddWorld) {
 
 #[then("Enable Relax Mode is unchecked and dependent controls are disabled")]
 fn relax_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Enable Relax Mode"], false);
+    expect::widget_enabled(
+        world,
+        &[
+            "Select All",
+            "Clear All",
+            "Preserve dimensions with equation",
+        ],
+        false,
+    );
 }
 
 #[when("the user cancel and close Application Options")]
@@ -76,7 +85,16 @@ fn open_options_to_sketch(world: &mut BddWorld) {
 
 #[then("Enable Relax Mode is unchecked and its dependent controls are disabled")]
 fn relax_and_dependents_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_checked(world, &["Enable Relax Mode"], false);
+    expect::widget_enabled(
+        world,
+        &[
+            "Select All",
+            "Clear All",
+            "Preserve dimensions with equation",
+        ],
+        false,
+    );
 }
 
 #[when("the user click Cancel and close Application Options")]

@@ -4,6 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -73,7 +74,9 @@ fn when_open_toolbar_options_menu(world: &mut BddWorld) {
 
 #[then("the command closes without a visible projection")]
 fn then_command_closes_without_projection(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Project DWG Geometry"], false);
+    expect::status(world, &["Ready"]);
+    trace::is_unchanged(world);
 }
 
 #[then("the mini-toolbar is displayed and the prompt requests drawing-underlay geometry")]

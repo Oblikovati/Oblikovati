@@ -2,9 +2,10 @@
 //! Black-box 2D Sketch `point` (point_a) Cucumber steps (#4306).
 
 use super::super::pick::{self, Target};
-use super::common;
+use super::{common, point_tool};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::curve_format;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::wire::{SelectArgs, SketchArgs};
@@ -45,7 +46,7 @@ fn press_escape_short(world: &mut BddWorld) {
 
 #[then("the pick cue closes")]
 fn pick_cue_closes(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    pick::chooser_closed(world);
 }
 
 #[then("the placed sketch point remains visible at the shared viewport location")]
@@ -212,7 +213,8 @@ fn general_sketch_marking_menu(world: &mut BddWorld) {
 #[then("the point-specific checked Center Point action is absent")]
 #[then("the point-specific Center Point action is absent")]
 fn point_specific_center_point_absent(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, true);
+    curve_format::row_is_absent(world, "Center Point");
 }
 
 #[then("the point and rectangle remain in place")]
@@ -233,10 +235,11 @@ fn open_xy_fixture_ready(world: &mut BddWorld, relative: String) {
 
 #[given("Center Point is enabled in Format")]
 fn center_point_enabled_in_format(world: &mut BddWorld) {
-    common::add_point(world, [0.0, 0.0]);
+    point_tool::set_format(world, true);
 }
 
 #[given("the user enables Center Point and starts Point in center-point mode")]
 fn enable_center_point_and_start(world: &mut BddWorld) {
-    common::add_point(world, [0.0, 0.0]);
+    point_tool::set_format(world, true);
+    point_tool::start(world);
 }

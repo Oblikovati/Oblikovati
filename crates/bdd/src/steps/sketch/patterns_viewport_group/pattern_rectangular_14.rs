@@ -2,13 +2,21 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 14) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::curve_format;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("counts 6 ul and 3 ul and spacing 11.000 mm and 10.000 mm are retained")]
 fn then_6_3_11_10_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Columns", 6.0);
+    panel_checks::number_is(world, "Rows", 3.0);
+    panel_checks::number_is(world, "Column spacing", 11.0);
+    panel_checks::number_is(world, "Row spacing", 10.0);
 }
 
 #[then("occurrence-base-point inclusion and the circular boundary remain shown")]
@@ -36,7 +44,8 @@ fn when_dir2_reverse(world: &mut BddWorld) {
 
 #[then("no visible change to the three-row positions is established")]
 fn then_no_visible_change_odd_sym(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Rows", 3.0);
+    trace::is_unchanged(world);
 }
 
 #[then("the editor closes with the accepted symmetric pattern still present")]
@@ -51,7 +60,7 @@ fn when_boundary_click_interior(world: &mut BddWorld) {
 
 #[then("the circular region remains shaded")]
 fn then_circular_remains_shaded(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    view_colors::region_is_shaded(world, true);
 }
 
 #[when("the canvas context menu is opened")]
@@ -61,5 +70,6 @@ fn when_canvas_context_menu_opened(world: &mut BddWorld) {
 
 #[then("no Clear Selection entry is visible")]
 fn then_no_clear_selection(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::menu_open(world, true);
+    curve_format::row_is_absent(world, "Clear Selection");
 }

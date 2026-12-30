@@ -5,6 +5,8 @@ use super::super::dimensions_group::round_tool;
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -30,17 +32,20 @@ fn then_dim_props_d28(world: &mut BddWorld) {
 
 #[then("its value is displayed disabled as 3.000 millimeters")]
 fn then_dim_props_value_3_000(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Dimension Properties"], true);
+    expect::text_shown(world, &["3.000"]);
+    expect::field_enabled(world, "Value", false);
 }
 
 #[then("precision is shown as 0.123 and tolerance type is Default")]
 fn then_dim_props_precision_default(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::text_shown(world, &["0.123", "Default"]);
 }
 
 #[then("the upper and lower tolerance value fields are disabled")]
 fn then_dim_props_tol_disabled(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::field_enabled(world, "Upper", false);
+    expect::field_enabled(world, "Lower", false);
 }
 
 #[then("Edit Dimension identifies d1 and displays selected value 4 millimeters")]
@@ -65,12 +70,14 @@ fn then_d37_smaller_1(world: &mut BddWorld) {
 
 #[then("the editor identifies d37 with selected value 1 mm")]
 fn then_editor_d37_1mm(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Edit Dimension : d37"], true);
+    expect::text_shown(world, &["1 mm"]);
 }
 
 #[then("its field shows 2 without a geometry change")]
 fn then_field_shows_2_no_change(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Value", 2.0);
+    trace::is_unchanged(world);
 }
 
 #[then("the pending replacement is discarded and the annotation remains 1")]

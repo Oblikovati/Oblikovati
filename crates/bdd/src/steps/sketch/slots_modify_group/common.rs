@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared black-box wire RPC and OS input helpers for 2D Sketch slots and modify steps.
 
-use crate::mm_point;
 use crate::world::BddWorld;
-use oblikovati_api::wire::{
-    AddSketchEntityArgs, OffsetSketchArgs, SketchArgs, SketchRectangleArgs,
-};
+use oblikovati_api::wire::{OffsetSketchArgs, SketchArgs, SketchRectangleArgs};
 
 pub(super) use super::super::shared::*;
 pub(super) use super::super::shared_asserts::{active_sketch_entities, entity_points_cm};
@@ -65,23 +62,6 @@ pub(super) fn first_circle_point(world: &BddWorld, radians: f64) -> [f64; 2] {
         center[0] + circle.radius * radians.cos(),
         center[1] + circle.radius * radians.sin(),
     ]
-}
-
-pub(super) fn seed_arc(world: &mut BddWorld, p0: [f64; 2], p1: [f64; 2], p2: [f64; 2]) -> u64 {
-    let sid = ensure_active_sketch(world);
-    let reply = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .add_entity(&AddSketchEntityArgs {
-            sketch_index: sid,
-            kind: "arc".into(),
-            points: Some(vec![mm_point(p0), mm_point(p1), mm_point(p2)]),
-            ..Default::default()
-        })
-        .expect("sketch.addEntity(arc)");
-    world.sketch.entity_count += 1;
-    reply.entity_id
 }
 
 pub(super) fn seed_rectangle(world: &mut BddWorld, width: &str, height: &str) -> i64 {

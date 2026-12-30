@@ -2,13 +2,15 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (policy_steps part b) (#4306).
 
 use super::ops;
-use crate::steps::sketch::assertions;
+use crate::steps::expect;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::shift_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("no dimensional constraint question appears in this path")]
 fn no_dim_question(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::no_dialog_except(world, &["Stretch"]);
 }
 
 #[given("fresh Stretch options show both policies as Prompt")]
@@ -23,17 +25,19 @@ fn geom_always_before_edge(world: &mut BddWorld) {
 
 #[then("endpoint entry begins without a constraint question")]
 fn endpoint_begins_no_question(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_end(world, "Stretch");
+    expect::no_dialog_except(world, &["Stretch", "Precise Input"]);
 }
 
 #[then("Stretch returns to geometry selection")]
 fn stretch_returns_to_geom_selection(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    shift_tool::asks_for_geometry(world, "Stretch");
 }
 
 #[then("the upper edge is visibly above the unchanged side endpoints")]
 fn upper_edge_detached_above_sides(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::is_changed(world);
+    trace::keeps_a_point(world);
 }
 
 #[when("geometric Prompt is restored and Done and Undo are invoked")]
@@ -60,5 +64,6 @@ fn no_then_escape(world: &mut BddWorld) {
 
 #[then("Stretch closes and its unaccepted preview disappears")]
 fn stretch_closes_preview_gone(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::panel_open(world, &["Stretch"], false);
+    trace::is_unchanged(world);
 }

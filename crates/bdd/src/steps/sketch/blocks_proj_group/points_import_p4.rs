@@ -4,6 +4,9 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::curve_format;
+use crate::steps::sketch::pick;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -34,7 +37,10 @@ fn context_menu_offers_spline_core_commands(world: &mut BddWorld) {
 
 #[then("it also offers curvature, handle, closure and tension commands")]
 fn context_menu_offers_curvature_handle_closure_tension(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    curve_format::row_is_offered(world, "Display Curvature");
+    curve_format::row_is_offered(world, "Activate Handle");
+    curve_format::row_is_offered(world, "Close Loop");
+    curve_format::row_is_offered(world, "Spline Tension");
 }
 
 #[when("the user dismiss the context menu")]
@@ -59,7 +65,8 @@ fn click_empty_canvas_location(world: &mut BddWorld) {
 
 #[then("the candidate selector closes without applying a context editing command")]
 fn candidate_selector_closes(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    pick::chooser_closed(world);
+    trace::is_unchanged(world);
 }
 
 #[given(

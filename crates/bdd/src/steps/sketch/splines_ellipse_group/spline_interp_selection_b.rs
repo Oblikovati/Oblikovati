@@ -3,10 +3,11 @@
 
 use super::{
     super::{pick, pick::Target},
-    common, spline_draw,
+    common, curve_picture, spline_draw,
 };
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::widget_state;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -129,7 +130,9 @@ fn selection_is_empty_2(world: &mut BddWorld) {
     "its fit-point markers remain visible while the selection-dependent handle graphics disappear"
 )]
 fn fit_markers_remain_handles_gone(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    expect::selected(world, 0);
+    curve_picture::has_markers(world);
+    widget_state::label_count(world, "Handle", 0);
 }
 
 #[then(regex = r"^the rectangle's geometric constraint glyphs are (shown|hidden)$")]

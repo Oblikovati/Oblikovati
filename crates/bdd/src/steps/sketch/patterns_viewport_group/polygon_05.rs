@@ -8,6 +8,7 @@ use super::super::{
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -133,7 +134,7 @@ fn then_six_sided_and_center_prompt(world: &mut BddWorld) {
 #[then("a six-sided closed profile appears")]
 #[then("a six-sided profile is visible")]
 fn then_six_sided_visible(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    trace::has_new(world, "line", 6);
 }
 
 #[then("the profile remains and Ready returns")]

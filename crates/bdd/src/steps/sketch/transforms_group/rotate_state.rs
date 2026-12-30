@@ -34,12 +34,12 @@ impl Curve {
         }
     }
 
-    fn has_shape_of(&self, other: &Self) -> bool {
+    fn has_shape_of(&self, other: &Self, near: f64) -> bool {
         let mut pairs = self.points.iter().zip(&other.points);
         self.kind == other.kind
             && self.points.len() == other.points.len()
             && (self.radius - other.radius).abs() < SAME_CM
-            && pairs.all(|(a, b)| distance(*a, *b) < SAME_CM)
+            && pairs.all(|(a, b)| distance(*a, *b) < near)
     }
 }
 
@@ -48,6 +48,17 @@ impl Curve {
 pub(super) struct Picks {
     pub(super) sources: Vec<u64>,
     pub(super) center: Place,
+}
+
+impl Curve {
+    /// The curve at another place, `by` centimeters away.
+    pub(super) fn shifted(&self, by: Place) -> Self {
+        let points = self.points.iter().map(|[x, y]| [x + by[0], y + by[1]]);
+        Self {
+            points: points.collect(),
+            ..self.clone()
+        }
+    }
 }
 
 fn turned_place(point: Place, center: Place, degrees: f64) -> Place {
@@ -105,6 +116,14 @@ pub(super) fn keep_picks(world: &mut BddWorld, picks: &Picks) {
     world.sketch.kv.insert(PICKS.into(), text);
 }
 
+/// The curves of the newest state.
+///
+/// # Example
+/// `rotate_state::noted_curves(world)[0].points`
+pub(super) fn noted_curves(world: &BddWorld) -> Vec<Curve> {
+    states(world).pop().unwrap_or_default()
+}
+
 /// What the user selected in Rotate.
 ///
 /// # Example
@@ -120,13 +139,21 @@ pub(super) fn picks(world: &BddWorld) -> Picks {
 /// # Example
 /// `rotate_state::turned_sources(world, 45.0)`
 pub(super) fn turned_sources(world: &BddWorld, degrees: f64) -> Vec<Curve> {
+    let center = picks(world).center;
+    let sources = sources(world).into_iter();
+    sources.map(|curve| curve.turned(center, degrees)).collect()
+}
+
+/// The selected curves in the newest state.
+///
+/// # Example
+/// `rotate_state::sources(world)`
+pub(super) fn sources(world: &BddWorld) -> Vec<Curve> {
     let picks = picks(world);
-    let newest = states(world).pop().unwrap_or_default();
-    let mut sources = newest;
+    let mut sources = states(world).pop().unwrap_or_default();
     sources.retain(|curve| picks.sources.contains(&curve.id));
     assert_eq!(sources.len(), picks.sources.len(), "sources of {picks:?}");
-    let turn = |curve: &Curve| curve.turned(picks.center, degrees);
-    sources.iter().map(turn).collect()
+    sources
 }
 
 /// Rotate moved the selected curves by `degrees`, and it moved no other curve.
@@ -135,13 +162,22 @@ pub(super) fn turned_sources(world: &BddWorld, degrees: f64) -> Vec<Curve> {
 /// `rotate_state::is_turned(world, 90.0)`
 pub(super) fn is_turned(world: &mut BddWorld, degrees: f64) {
     let turned = turned_sources(world, degrees);
+    are_replaced(world, &turned, SAME_CM);
+}
+
+/// The curves `moved` are at their new places, at most `near` centimeters away, and each other
+/// curve is where it was. The sketch becomes the newest state.
+///
+/// # Example
+/// `rotate_state::are_replaced(world, &moved, 0.01)`
+pub(super) fn are_replaced(world: &mut BddWorld, moved: &[Curve], near: f64) {
     let mut wanted = states(world).pop().unwrap_or_default();
     for curve in &mut wanted {
-        if let Some(moved) = turned.iter().find(|moved| moved.id == curve.id) {
+        if let Some(moved) = moved.iter().find(|moved| moved.id == curve.id) {
             curve.clone_from(moved);
         }
     }
-    settles_at(world, &wanted);
+    settles_near(world, &wanted, near);
     note(world);
 }
 
@@ -150,9 +186,59 @@ pub(super) fn is_turned(world: &mut BddWorld, degrees: f64) {
 /// # Example
 /// `rotate_state::is_copied(world, 90.0)`
 pub(super) fn is_copied(world: &mut BddWorld, degrees: f64) {
+    let copies = turned_sources(world, degrees);
+    are_added(world, copies, SAME_CM);
+}
+
+/// The sketch has the curves `added` more than before, at most `near` centimeters away from their
+/// places. The sketch becomes the newest state.
+///
+/// # Example
+/// `rotate_state::are_added(world, copies, 0.01)`
+pub(super) fn are_added(world: &mut BddWorld, added: Vec<Curve>, near: f64) {
     let mut wanted = states(world).pop().unwrap_or_default();
-    wanted.extend(turned_sources(world, degrees));
-    settles_at(world, &wanted);
+    wanted.extend(added);
+    settles_near(world, &wanted, near);
+    note(world);
+}
+
+/// The noted sources are at `moved`. The curves that a relation connects to them can change too. The
+/// sketch becomes the newest state.
+///
+/// # Example
+/// `rotate_state::have_moved(world, &moved, 0.02)`
+pub(super) fn have_moved(world: &mut BddWorld, moved: &[Curve], near: f64) {
+    let mut found = Vec::new();
+    let settled = wait_for(SETTLE_TIME, || {
+        found = curves(world);
+        found.retain(|curve| moved.iter().any(|wanted| wanted.id == curve.id));
+        are_same(&found, moved, near).then_some(())
+    });
+    assert!(
+        settled.is_some(),
+        "moved curves of the sketch: expected {moved:?}, got {found:?} (cm)"
+    );
+    note(world);
+}
+
+/// The sketch has `count` curves of the wire kind `kind` more than before, at any place, and each
+/// earlier curve is where it was. The sketch becomes the newest state.
+///
+/// # Example
+/// `rotate_state::has_more(world, "ellipse", 1)`
+pub(super) fn has_more(world: &mut BddWorld, kind: &str, count: usize) {
+    let before = states(world).pop().unwrap_or_default();
+    let fits = |found: &[Curve]| {
+        let added = found.iter().filter(|curve| !before.contains(curve));
+        let of_kind = added.clone().filter(|curve| curve.kind == kind).count();
+        found.len() == before.len() + count && added.count() == count && of_kind == count
+    };
+    let settled = wait_for(SETTLE_TIME, || fits(&curves(world)).then_some(()));
+    assert!(
+        settled.is_some(),
+        "sketch: expected {count} new curves of the kind {kind:?}, got {:?} after {before:?}",
+        curves(world)
+    );
     note(world);
 }
 
@@ -168,10 +254,14 @@ pub(super) fn is_at(world: &BddWorld, back: usize) {
 }
 
 fn settles_at(world: &BddWorld, wanted: &[Curve]) {
+    settles_near(world, wanted, SAME_CM);
+}
+
+fn settles_near(world: &BddWorld, wanted: &[Curve], near: f64) {
     let mut found = Vec::new();
     let settled = wait_for(SETTLE_TIME, || {
         found = curves(world);
-        are_same(&found, wanted).then_some(())
+        are_same(&found, wanted, near).then_some(())
     });
     assert!(
         settled.is_some(),
@@ -180,10 +270,12 @@ fn settles_at(world: &BddWorld, wanted: &[Curve]) {
 }
 
 /// Each wanted curve has a curve of its own. A copy has a new number, thus only the shapes count.
-fn are_same(found: &[Curve], wanted: &[Curve]) -> bool {
+fn are_same(found: &[Curve], wanted: &[Curve], near: f64) -> bool {
     let mut free: Vec<&Curve> = found.iter().collect();
     let mut take = |curve: &Curve| {
-        let at = free.iter().position(|other| other.has_shape_of(curve));
+        let at = free
+            .iter()
+            .position(|other| other.has_shape_of(curve, near));
         at.map(|at| free.swap_remove(at)).is_some()
     };
     found.len() == wanted.len() && wanted.iter().all(&mut take)
@@ -191,7 +283,7 @@ fn are_same(found: &[Curve], wanted: &[Curve]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Curve, are_same};
+    use super::{Curve, SAME_CM, are_same};
 
     fn line(id: u64, points: [[f64; 2]; 2]) -> Curve {
         Curve {
@@ -206,16 +298,33 @@ mod tests {
     fn a_quarter_turn_puts_the_x_axis_on_the_y_axis() {
         let source = line(1, [[1.0, 1.0], [3.0, 1.0]]);
         let turned = source.turned([1.0, 1.0], 90.0);
-        assert!(turned.has_shape_of(&line(1, [[1.0, 1.0], [1.0, 3.0]])));
-        assert!(!turned.has_shape_of(&source));
+        assert!(turned.has_shape_of(&line(1, [[1.0, 1.0], [1.0, 3.0]]), SAME_CM));
+        assert!(!turned.has_shape_of(&source, SAME_CM));
     }
 
     #[test]
     fn two_equal_curves_need_two_wanted_curves() {
         let [a, b] = [1, 2].map(|id| line(id, [[0.0, 0.0], [1.0, 0.0]]));
         let other = line(3, [[0.0, 0.0], [0.0, 1.0]]);
-        assert!(are_same(&[a.clone(), b.clone()], &[b.clone(), a.clone()]));
-        assert!(!are_same(&[a.clone(), other], &[a.clone(), b]));
-        assert!(!are_same(&[a.clone(), a.clone()], &[a]));
+        assert!(are_same(
+            &[a.clone(), b.clone()],
+            &[b.clone(), a.clone()],
+            SAME_CM
+        ));
+        assert!(!are_same(&[a.clone(), other], &[a.clone(), b], SAME_CM));
+        assert!(!are_same(&[a.clone(), a.clone()], &[a], SAME_CM));
+    }
+
+    #[test]
+    fn a_click_puts_a_shifted_curve_near_its_place() {
+        let source = line(1, [[0.0, 0.0], [1.0, 0.0]]);
+        let shifted = source.shifted([0.0, 1.0]);
+        let clicked = line(1, [[0.004, 1.0], [1.004, 1.0]]);
+        assert!(are_same(
+            std::slice::from_ref(&clicked),
+            std::slice::from_ref(&shifted),
+            0.01
+        ));
+        assert!(!are_same(&[clicked], &[shifted], SAME_CM));
     }
 }

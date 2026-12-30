@@ -4,6 +4,8 @@
 use super::ops;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::rotate_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -27,7 +29,8 @@ fn toolbar_settings_opened(world: &mut BddWorld) {
 
 #[then("Precise Input is unchecked and the toolbar disappears")]
 fn precise_unchecked_toolbar_gone(world: &mut BddWorld) {
-    assertions::assert_sketch_editing(world, 0);
+    rotate_tool::options_are(world, &["Precise Input"], false);
+    expect::panel_open(world, &["Precise Input"], false);
 }
 
 #[then("Stretch remains at endpoint entry with an unaccepted preview")]
@@ -42,7 +45,7 @@ fn precise_checked_again(world: &mut BddWorld) {
 
 #[then("the toolbar returns")]
 fn toolbar_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Precise Input"], true);
 }
 
 #[given(
@@ -64,7 +67,8 @@ fn triad_at_origin_xy_zero(world: &mut BddWorld) {
 
 #[then("Stretch and its toolbar close and the original visible diagonal remains")]
 fn stretch_closes_original_diag_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Stretch", "Precise Input"], false);
+    trace::is_unchanged(world);
 }
 
 #[given("the first dimension attempt produced no annotation and was canceled")]

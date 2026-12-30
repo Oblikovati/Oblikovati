@@ -2,7 +2,10 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 1) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::steps::sketch::assertions;
+use crate::steps::sketch::panel_checks;
+use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -25,7 +28,15 @@ fn select_annular_boundary(world: &mut BddWorld) {
 
 #[then("the three inclusion choices become available")]
 fn three_inclusion_choices_available(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_enabled(
+        world,
+        &[
+            "Include Geometry",
+            "Include Base Points",
+            "Include Centroids",
+        ],
+        true,
+    );
 }
 
 #[when("the user select Include using occurrence base points")]
@@ -60,12 +71,14 @@ fn ok_undo_redo_edit(world: &mut BddWorld) {
 
 #[then("Include Centroids and the enabled boundary modes are retained")]
 fn centroids_and_boundary_retained(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::radio_chosen(world, "Include Centroids");
+    view_colors::region_is_shaded(world, true);
 }
 
 #[then("count 5 and span 180 degrees remain displayed")]
 fn count_5_span_180_displayed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    panel_checks::number_is(world, "Count", 5.0);
+    panel_checks::number_is(world, "Angle", 180.0);
 }
 
 #[when("the user cancel inspection and undo the boundary edit")]
@@ -75,7 +88,15 @@ fn cancel_and_undo_boundary_edit(world: &mut BddWorld) {
 
 #[then("the boundary-dependent controls are disabled again")]
 fn boundary_controls_disabled_again(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::widget_enabled(
+        world,
+        &[
+            "Include Geometry",
+            "Include Base Points",
+            "Include Centroids",
+        ],
+        false,
+    );
 }
 
 #[then("the five construction-circle previews are visible")]
@@ -102,7 +123,8 @@ fn verify_rectangular_boundary_selected(world: &mut BddWorld) {
 
 #[then("Include Geometry shows the left crossing occurrence red and dashed")]
 fn include_geometry_left_crossing_red_dashed(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::radio_chosen(world, "Include Geometry");
+    view_colors::shows(world, view_colors::RED, true);
 }
 
 #[when("Include Centroids is selected")]
@@ -122,7 +144,9 @@ fn ok_and_reopen_pattern2(world: &mut BddWorld) {
 
 #[then("Circular Pattern2 retains Include Centroids and the continuous left occurrence")]
 fn pattern2_retains_centroids(world: &mut BddWorld) {
-    assertions::assert_sketch_entities(world, 1);
+    expect::panel_open(world, &["Circular Pattern"], true);
+    expect::radio_chosen(world, "Include Centroids");
+    view_colors::shows(world, view_colors::RED, false);
 }
 
 #[given(

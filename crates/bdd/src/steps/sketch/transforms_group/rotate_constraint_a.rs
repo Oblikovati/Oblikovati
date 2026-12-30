@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Steps of Rotate on geometry with relations to other geometry, and of the menu of its angle, in the live window (rotate-10 to rotate-12, rotate-14) (#4430).
 
-use super::{ops, rotate_picks, rotate_state, rotate_tool};
+use super::{done_button, ops, rotate_picks, rotate_state, rotate_tool};
 use crate::{
     steps::{expect, sketch::format_text_group::precise_tool},
     world::BddWorld,
@@ -109,7 +109,8 @@ fn enter_4_5_and_apply(world: &mut BddWorld) {
 #[when("both policies are restored to Prompt and Done is clicked")]
 fn policies_restored_prompt_done(world: &mut BddWorld) {
     rotate_tool::set_policies(world, "Prompt");
-    rotate_tool::finish(world);
+    done_button::click(world);
+    expect::status(world, &["Ready"]);
 }
 
 #[given("Rotate is open without selected geometry")]
