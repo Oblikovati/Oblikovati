@@ -260,6 +260,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.switch_transform_option(field_id, value) {
             return true;
         }
+        self.keep_equation_focus(field_id);
         if !matches!(value, PanelValue::Toggle(true)) {
             return false;
         }

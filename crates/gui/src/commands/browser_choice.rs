@@ -60,6 +60,8 @@ pub enum GuiBrowserChoice {
     EditBlock(oblikovati_foundation::SketchLocalEntityId),
     /// Change a circular or rectangular pattern of the open sketch.
     EditSketchPattern(oblikovati_foundation::SketchLocalEntityId),
+    /// Change the equations of an equation curve of the open sketch.
+    EditEquationCurve(oblikovati_foundation::SketchLocalEntityId),
     /// Edit or suppress a feature of the open assembly.
     AssemblyFeature {
         id: u64,

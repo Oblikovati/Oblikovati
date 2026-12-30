@@ -133,13 +133,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Give a click in the view to the tool; false when no tool waits for a dimension.
     pub(super) fn try_route_dimension_click(&mut self, position: [i32; 2]) -> bool {
         let Some(pick) = self.frame.dimension_pick.clone() else {
-            return false;
+            return self.give_dimension_to_equation(position);
         };
         if self.panel_command().as_ref() != Some(&pick.command) {
             self.end_dimension_pick();
             return false;
         }
         self.give_dimension_click(pick, position)
+    }
+
+    /// An equation curve takes the parameter of each clicked dimension, and the dimension gets the
+    /// selection color.
+    fn give_dimension_to_equation(&mut self, position: [i32; 2]) -> bool {
+        let Some(text) = self.dimension_text_at(position) else {
+            return false;
+        };
+        if !self.put_name_into_equation(&text.parameter) {
+            return false;
+        }
+        let mark = self.marks_at(position).into_iter().find(|it| it.dimension);
+        if let Some(mark) = mark {
+            self.workspace
+                .select_sketch_constraint(mark.constraint, false);
+        }
+        true
     }
 
     fn give_dimension_click(&mut self, pick: DimensionPick, position: [i32; 2]) -> bool {

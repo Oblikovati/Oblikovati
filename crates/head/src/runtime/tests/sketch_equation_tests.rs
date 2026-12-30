@@ -6,6 +6,7 @@ use crate::runtime::sketch_equation::{
     EQUATION_CURVE, EQUATION_FORM, EQUATION_SYSTEM, EQUATION_WARNING,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
+use oblikovati_gui::{GuiAccessibleRole, GuiAccessibleWidget, GuiBrowserChoice, GuiShellAction};
 
 fn start(rt: &mut Runtime) {
     rt.start_command(EQUATION_CURVE).expect("a sketch command");
@@ -79,4 +80,79 @@ fn a_warning_tells_the_units_until_the_equation_is_correct() {
     set(&mut rt, "text", "x*x/1");
     assert!(!has_warning(&rt) && can_accept(&rt));
     assert!(!rt.show_equation_error());
+}
+
+/// Add the circle with the radius 5, and open its editor from its row in the browser.
+fn edited_circle() -> Runtime {
+    let mut rt = open_sketch();
+    start(&mut rt);
+    choose(&mut rt, EQUATION_FORM, "Explicit");
+    choose(&mut rt, EQUATION_SYSTEM, "Polar");
+    set(&mut rt, "text", "5");
+    rt.finish_sketch_tool(false);
+    frame(&mut rt);
+    let browser = rt.build_frame_commands().browser.expect("a browser");
+    let row = browser.equation_curves.first().expect("a row of the curve");
+    assert_eq!(row.ordinal, 1);
+    let choice = GuiBrowserChoice::EditEquationCurve(row.id);
+    let document = rt.workspace.active_document_id().expect("a part").raw();
+    rt.handle_shell_action(&GuiShellAction::BrowserChoice { document, choice });
+    rt
+}
+
+#[test]
+fn an_edit_from_the_browser_changes_the_same_curve() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = edited_circle();
+    assert_eq!(text(&rt, "text").as_deref(), Some("5 mm"));
+    set(&mut rt, "text", "6");
+    rt.apply_panel_field_change("units", PanelValue::Toggle(true));
+    assert_eq!(text(&rt, "text").as_deref(), Some("6 mm"));
+    rt.finish_sketch_tool(false);
+    assert_eq!(entities(&mut rt, "equationCurve").len(), 1);
+    assert!(active_tool(&rt).is_none());
+}
+
+#[test]
+fn the_place_of_the_curve_is_visible_but_not_editable() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = edited_circle();
+    assert_eq!(text(&rt, "place_x"), None);
+    rt.apply_panel_field_change("transform", PanelValue::Toggle(true));
+    assert_eq!(text(&rt, "place_x").as_deref(), Some("0.000 mm"));
+    let spec = rt.active_tool_panel_spec().expect("the panel");
+    assert!(spec.disabled_fields.contains("rotation"));
+    assert!(!spec.disabled_fields.contains("text"));
+}
+
+#[test]
+fn an_edit_of_a_curve_that_does_not_exist_is_refused() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let refused = rt.edit_equation_curve(oblikovati_foundation::SketchLocalEntityId(999));
+    assert!(refused.unwrap_err().contains("999"));
+}
+
+#[test]
+fn escape_in_the_options_of_the_panel_ends_the_command() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    start(&mut rt);
+    assert!(!rt.cancel_equation_from_options(), "the options are closed");
+    rt.frame.popup_open = true;
+    rt.frame.accessible_widgets = vec![options_row()];
+    assert!(rt.cancel_equation_from_options());
+    assert!(active_tool(&rt).is_none() && !rt.frame.popup_open);
+}
+
+fn options_row() -> GuiAccessibleWidget {
+    GuiAccessibleWidget {
+        role: GuiAccessibleRole::ListItem,
+        label: "Auto Fade".into(),
+        bounds: [10., 10., 90., 30.],
+        enabled: true,
+        focused: false,
+        checked: Some(false),
+        value: None,
+    }
 }
