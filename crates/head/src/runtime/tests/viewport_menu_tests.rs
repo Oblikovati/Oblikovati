@@ -128,7 +128,7 @@ fn the_options_panel_shows_and_applies_the_current_values() {
         PanelControlSpec::EnumChoice { selected, .. } if selected == "Warn")));
 
     rt.edit_shell_panel_field("grid_visible", PanelValue::Toggle(false));
-    rt.edit_shell_panel_field("x_snap_spacing", PanelValue::Text("0,25".into()));
+    rt.edit_shell_panel_field("x_snap_spacing", PanelValue::Expression("2,5".into()));
     rt.apply_shell_panel();
     frame(&mut rt);
     let options = rt.workspace().sketch_options().clone();
@@ -144,7 +144,7 @@ fn a_bad_number_in_the_options_panel_changes_nothing() {
     let mut rt = open_sketch();
     let before = rt.active_sketch_settings();
     rt.open_shell_panel(ShellPanelKind::SketchOptions);
-    rt.edit_shell_panel_field("x_snap_spacing", PanelValue::Text("-1".into()));
+    rt.edit_shell_panel_field("x_snap_spacing", PanelValue::Expression("-1".into()));
     rt.apply_shell_panel();
     let status = rt.status_message().to_owned();
     assert!(
