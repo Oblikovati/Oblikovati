@@ -3,7 +3,7 @@
 //! words all fill the same [`SketchToolRecipe`].
 
 use super::{
-    SketchToolKind,
+    SketchToolKind, block_stage,
     tool_fields::{ToolPicks, fields_for, picks_for, typed_shape},
     tool_meta::meta_for,
     tool_panel::{build_tool_panel, panel_has_control},
@@ -82,6 +82,10 @@ impl SketchInteractiveTool {
     }
 
     fn add_point(&mut self, point: String) -> ToolStepOutcome {
+        if block_stage::takes_insertion(&self.recipe) {
+            block_stage::set_insertion(&mut self.recipe, point);
+            return self.proceed("Insertion point selected");
+        }
         if self.picks.points == 0 {
             return self.reject(format_args!(
                 "expected a selected entity, got point {point:?}"
@@ -188,13 +192,23 @@ impl SketchInteractiveTool {
 
     fn add_entity(&mut self, id: &str, role: &str) -> ToolStepOutcome {
         let on_point = role == SKETCH_POINT_ROLE;
+        let is_point_of_block = block_stage::takes_insertion(&self.recipe);
+        if self.kind() == SketchToolKind::CreateBlock && !is_point_of_block {
+            block_stage::toggle_geometry(&mut self.recipe, id);
+            return self.after_pick("Geometry selected");
+        }
         let base_point =
             !self.recipe.entities.is_empty() && (on_point || stage::selection_ended(&self.recipe));
         let takes_entities = self.picks.entities > 0 || self.kind() == SketchToolKind::Centerline;
-        if takes_entities && !(base_point && self.picks.points > 0) {
+        if takes_entities && !is_point_of_block && !(base_point && self.picks.points > 0) {
             stage::add_entity(&mut self.recipe, id);
             return self.after_pick("Entity selected");
         }
+        self.add_point_on_entity(id, on_point)
+    }
+
+    /// A pick on a sketch point, or on a place of a curve.
+    fn add_point_on_entity(&mut self, id: &str, on_point: bool) -> ToolStepOutcome {
         let (entity, position) = id.split_once('@').unwrap_or((id, ""));
         if on_point {
             return self.add_point(format!("#{entity}"));
@@ -258,6 +272,9 @@ impl SketchInteractiveTool {
             "copy" => self.recipe.copy = on,
             "arc" => self.recipe.arc = on,
             "self_symmetric" => self.recipe.self_symmetric = on,
+            _ if block_stage::has_switch(self.kind(), id) => {
+                block_stage::switch(&mut self.recipe, id, on);
+            }
             _ if stage::has_switch(self.kind(), id) => stage::switch(&mut self.recipe, id, on),
             _ => return self.reject(format_args!("expected a switch, got field {id:?}")),
         }

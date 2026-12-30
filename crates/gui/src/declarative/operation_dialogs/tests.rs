@@ -189,7 +189,11 @@ fn a_constraint_notice_closes_and_can_quiet_its_prompt() {
 
 #[test]
 fn a_notice_without_a_prompt_has_only_cancel() {
-    for kind in [Notice::FixedOrReference, Notice::FailedToCreate] {
+    for kind in [
+        Notice::FixedOrReference,
+        Notice::FailedToCreate,
+        Notice::BlockNameUsed,
+    ] {
         let mut fixture = DialogFixture::new(notice(kind));
         let found = fixture.click_all(WHOLE);
         let dismiss = |action: &GuiShellAction| *action == GuiShellAction::DismissConstraintDialog;

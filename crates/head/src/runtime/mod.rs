@@ -105,6 +105,7 @@ mod sketch3d_panels_commit;
 mod sketch3d_panels_helpers;
 mod sketch3d_picks;
 mod sketch_annotations;
+mod sketch_blocks;
 mod sketch_dimension_menu;
 mod sketch_grid;
 mod sketch_marks;

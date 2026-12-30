@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exhaustive registration and enums for all 51 2D sketch tools and 13 sketch constraints.
 
+mod block_stage;
+#[cfg(test)]
+mod block_stage_tests;
 mod click_preview;
 mod constraint_meta;
 mod constraint_session;

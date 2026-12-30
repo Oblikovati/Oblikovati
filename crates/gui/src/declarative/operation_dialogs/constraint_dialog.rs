@@ -6,6 +6,7 @@ use imgui::Ui;
 use oblikovati_command_core::{ApplicationPrompt, PromptFrequency};
 
 const TITLE: &str = "Create Constraint";
+const BLOCK_TITLE: &str = "Create Block Failure";
 const STYLE_TITLE: &str = "Change Style of Multiple Sketch Objects";
 
 /// The kind of dimension that a notice is about; it is in the title of the notice.
@@ -42,6 +43,8 @@ pub enum GuiConstraintDialogKind {
     /// A driven dimension cannot set its size again.
     DimensionStaysDriven,
     FailedToCreate,
+    /// A definition of the document has the name of the new block.
+    BlockNameUsed,
 }
 
 impl GuiConstraintDialogKind {
@@ -49,6 +52,7 @@ impl GuiConstraintDialogKind {
         match self {
             Self::OverConstrainedDimension(size) | Self::DimensionExists(size) => size.title(),
             Self::DimensionStaysDriven => STYLE_TITLE,
+            Self::BlockNameUsed => BLOCK_TITLE,
             _ => TITLE,
         }
     }
@@ -67,6 +71,7 @@ impl GuiConstraintDialogKind {
             Self::DimensionExists(_) => &["Sketch dimension already exists"],
             Self::DimensionStaysDriven => &[],
             Self::FailedToCreate => &["Failed to create constraint"],
+            Self::BlockNameUsed => &["Failed to create a block from sketch entities"],
         }
     }
     fn help_text(self) -> &'static str {
@@ -79,6 +84,7 @@ impl GuiConstraintDialogKind {
             K::DimensionExists(_) => "The selected geometry already has this dimension applied.",
             K::DimensionStaysDriven => "Relax a conflicting constraint to make it driving.",
             K::FailedToCreate => "Select compatible sketch geometry and retry.",
+            K::BlockNameUsed => "Give the new block a name that no other block has.",
         }
     }
 }
@@ -143,8 +149,8 @@ impl ConstraintDialogUi {
             ui.spacing();
             ui.plain_text(kind.help_text());
         }
-        if kind == GuiConstraintDialogKind::DimensionStaysDriven {
-            draw_style_errors(ui);
+        if let Some((label, cause)) = failure_tree(kind) {
+            draw_failure_tree(ui, label, cause);
         }
         if has_prompt {
             draw_prompt_frequency_selector(ui, &mut self.prompts_open, &mut self.staged_frequency);
@@ -238,13 +244,25 @@ fn draw_prompt_ok_button(
     }
 }
 
-/// The reason is in a tree, because one change of style can fail for more than one object.
-fn draw_style_errors(ui: &Ui) {
-    let label = "Errors occurred while the style was changed";
+/// The reason is in a tree, because one operation can fail for more than one object.
+fn failure_tree(kind: GuiConstraintDialogKind) -> Option<(&'static str, &'static str)> {
+    match kind {
+        GuiConstraintDialogKind::DimensionStaysDriven => Some((
+            "Errors occurred while the style was changed",
+            "Changing this dimension to Normal would over-constrain the sketch",
+        )),
+        GuiConstraintDialogKind::BlockNameUsed => {
+            Some(("Create Block", "The new name is already used"))
+        }
+        _ => None,
+    }
+}
+
+fn draw_failure_tree(ui: &Ui, label: &str, cause: &str) {
     let node = ui.tree_node(label);
     crate::accessibility::record_tree_item(ui, label, true);
     if let Some(_node) = node {
-        ui.plain_text("Changing this dimension to Normal would over-constrain the sketch");
+        ui.plain_text(cause);
     }
 }
 
@@ -254,7 +272,8 @@ fn prompt_for_dialog(kind: GuiConstraintDialogKind) -> Option<ApplicationPrompt>
         | GuiConstraintDialogKind::OverConstrainedDimension(_)
         | GuiConstraintDialogKind::DimensionExists(_)
         | GuiConstraintDialogKind::DimensionStaysDriven
-        | GuiConstraintDialogKind::FailedToCreate => None,
+        | GuiConstraintDialogKind::FailedToCreate
+        | GuiConstraintDialogKind::BlockNameUsed => None,
         GuiConstraintDialogKind::AlreadyExists => {
             Some(ApplicationPrompt::DuplicateSketchConstraint)
         }

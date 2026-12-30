@@ -58,6 +58,7 @@ fn sketch_children(
     rectangular_patterns(ui, state, sketch, actions);
     circular_patterns(ui, state, sketch, actions);
     curves_on_face(ui, state, sketch, actions);
+    super::block_rows::instance_rows(ui, state, sketch, actions);
 }
 fn curves_on_face(
     ui: &Ui,

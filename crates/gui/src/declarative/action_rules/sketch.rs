@@ -23,17 +23,20 @@ fn in_browser(action: &Action, state: &GuiCommandState) -> Option<bool> {
         | Action::SetSketchVisibility {
             document, sketch, ..
         } => takes_edits(state, *document) && has_sketch(state, *sketch),
-        Action::EditSketch { document, sketch } => {
-            in_front(state, *document)
-                && state.authoring != GuiAuthoringContext::Sketch
-                && has_sketch(state, *sketch)
-        }
-        Action::SetSketchLineStyle { document, .. } => takes_edits(state, *document),
+        Action::EditSketch { document, sketch } => can_open(state, *document, *sketch),
+        Action::SetSketchLineStyle { document, .. }
+        | Action::SetBlockDefinitionStyle { document, .. } => takes_edits(state, *document),
         Action::SetDocumentSketchSettings { document, .. } => {
             takes_edits(state, *document) && state.document_sketch_settings.is_some()
         }
         _ => return None,
     })
+}
+
+fn can_open(state: &GuiCommandState, document: u64, sketch: DocumentSketchId) -> bool {
+    in_front(state, document)
+        && state.authoring != GuiAuthoringContext::Sketch
+        && has_sketch(state, sketch)
 }
 
 fn has_sketch(state: &GuiCommandState, sketch: DocumentSketchId) -> bool {

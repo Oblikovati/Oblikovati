@@ -6,6 +6,7 @@ use crate::sketch::{
 use std::collections::BTreeSet;
 mod block_color;
 mod block_definitions;
+mod block_grouping;
 mod block_instances;
 mod comparison;
 mod construction;
@@ -23,6 +24,7 @@ mod measured_geometry;
 mod spatial;
 mod wire_index;
 pub use block_definitions::{SketchBlockDefinition, SketchBlockDefinitionRecipe};
+pub(crate) use block_grouping::BlockGrouping;
 pub use block_instances::SketchBlockInstance;
 pub use drafting::{SketchCustomLineType, SketchDrafting, SketchFillRegion};
 pub use images::SketchImage;

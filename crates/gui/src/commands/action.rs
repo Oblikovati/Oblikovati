@@ -119,6 +119,12 @@ pub enum GuiShellAction {
         sketch: oblikovati_foundation::DocumentSketchId,
         style: GuiSketchLineStyle,
     },
+    /// The properties of a sketch block definition; an unset part is the default.
+    SetBlockDefinitionStyle {
+        document: u64,
+        name: String,
+        style: GuiSketchLineStyle,
+    },
     BrowserChoice {
         document: u64,
         choice: GuiBrowserChoice,

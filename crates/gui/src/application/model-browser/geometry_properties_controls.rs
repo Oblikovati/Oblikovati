@@ -334,10 +334,16 @@ fn draw_answer_buttons(ui: &Ui, changed: bool) -> (bool, bool, bool) {
 fn emit_apply(state: &GuiCommandState, editing: &Editing, actions: &mut Vec<GuiShellAction>) {
     let document = state.document.unwrap_or(0);
     let style = editing.style.clone();
-    let PropertiesTarget::Sketch(sketch) = &editing.target;
-    actions.push(GuiShellAction::SetSketchLineStyle {
-        document,
-        sketch: *sketch,
-        style,
+    actions.push(match &editing.target {
+        PropertiesTarget::Sketch(sketch) => GuiShellAction::SetSketchLineStyle {
+            document,
+            sketch: *sketch,
+            style,
+        },
+        PropertiesTarget::BlockDefinition(name) => GuiShellAction::SetBlockDefinitionStyle {
+            document,
+            name: name.clone(),
+            style,
+        },
     });
 }

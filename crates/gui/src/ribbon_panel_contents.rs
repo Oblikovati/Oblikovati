@@ -229,8 +229,14 @@ fn start_sketch_command(d: &mut PanelDraw<'_, '_>) {
     );
 }
 
+/// The exit button first leaves the open block, and then the sketch (#4430).
+fn exit_label(panel: RibbonPanel, state: &GuiCommandState) -> Option<&'static str> {
+    (panel == RibbonPanel::Exit && state.edits_sketch_block).then_some("Finish Edit Block")
+}
+
 fn single_command(d: &mut PanelDraw<'_, '_>, panel: RibbonPanel) {
     if let Some((label, action)) = panel.command() {
+        let label = exit_label(panel, d.state).unwrap_or(label);
         let size = d.owners.icons.appearance.single_cell();
         d.owners
             .icons

@@ -16,7 +16,7 @@ use oblikovati_command_core::{SketchOverlaySampler, SketchRenderPlane, ToolPick}
 use oblikovati_foundation::DocumentId;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchKernelService};
 use oblikovati_storage::DocumentFiles;
-use std::sync::Arc;
+use std::{borrow::Cow, sync::Arc};
 
 /// The role of a picked sketch point; each other entity is a curve.
 const POINT_ROLE: &str = "point";
@@ -165,11 +165,14 @@ impl<F: DocumentFiles> Workspace<F> {
         marked: &[u64],
     ) -> Option<Arc<dyn SketchOverlaySampler>> {
         let (sketch, sketch_id, session, params) = self.preview_click_context()?;
+        let (sketch, copies) = self.with_selected_blocks(sketch);
+        let sketch = sketch.as_ref();
         let tool = self.state.repl.active_tool();
         let values = tool.map(|t| t.commit_values()).unwrap_or_default();
         let cmd = tool.map(|t| (t.command_id(), &values));
         let pick = cursor.map(|(point, radius)| self.sketch_pick_at(point, radius));
-        let strong = self.marked_sketch_entities(sketch, marked);
+        let mut strong = self.marked_sketch_entities(sketch, marked);
+        strong.extend(copies);
         let relations = self.selected_sketch_constraints();
         let selected: SelectedItems<'_> = (&strong, &relations, &self.selected_spline_parts());
         let meta = ((sketch, plane), params, (&session, sketch_id.0));
@@ -213,6 +216,24 @@ impl<F: DocumentFiles> Workspace<F> {
         let session = tool_session(&self.state, document).ok()?;
         let parameters = self.state.sketch_parameters(document)?;
         Some((sketch, sketch_id, session, parameters))
+    }
+
+    /// The geometry with a copy of each selected block, because a block has no entity in the
+    /// sketch that can show the selection. A tool works on the sketch itself.
+    fn with_selected_blocks<'a>(&self, sketch: &'a Sketch2D) -> (Cow<'a, Sketch2D>, Vec<u64>) {
+        let blocks = self.selected_sketch_blocks();
+        if blocks.is_empty() || self.state.repl.active_tool().is_some() {
+            return (Cow::Borrowed(sketch), Vec::new());
+        }
+        let geometry = self.state.active_document_id().and_then(|document| {
+            let edited = edited_sketch(&self.state, document).ok()?;
+            let sketches = self.state.sketches_of(document)?;
+            sketches.measure_geometry(edited).ok()
+        });
+        let shown = geometry.map(|geometry| geometry.with_blocks(&blocks));
+        shown.map_or((Cow::Borrowed(sketch), Vec::new()), |(all, copies)| {
+            (Cow::Owned(all), copies)
+        })
     }
 
     fn marked_sketch_entities(&self, sketch: &Sketch2D, marked: &[u64]) -> Vec<u64> {

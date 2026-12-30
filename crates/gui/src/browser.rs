@@ -12,6 +12,8 @@ use oblikovati_foundation::DocumentSketchId;
 #[path = "browser_types.rs"]
 mod browser_types;
 pub use browser_types::*;
+#[path = "browser_block_rows.rs"]
+mod block_rows;
 #[path = "browser_sketch_row.rs"]
 pub(crate) mod sketch_rows;
 use crate::application::workspace_layout::{
@@ -153,6 +155,7 @@ impl BrowserTree<'_> {
     fn modeling_tail(&self, end: &str, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         self.origin(view, actions);
         self.parameters();
+        self.blocks(view);
         self.sketches(view, actions);
         self.features(view, actions);
         self.layers(actions);
@@ -282,6 +285,13 @@ impl BrowserTree<'_> {
             for row in &self.state.parameters {
                 self.ui.bullet_line(format!("{} = {}", row.name, row.value));
             }
+        }
+    }
+    fn blocks(&self, view: &mut BrowserView) {
+        if !self.browser.block_definitions.is_empty()
+            && let Some(_blocks) = self.branch(block_rows::BRANCH, true)
+        {
+            block_rows::definition_rows(self.ui, self.browser, view);
         }
     }
     fn sketches(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {

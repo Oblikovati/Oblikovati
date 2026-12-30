@@ -3,6 +3,7 @@
 
 use super::{
     SketchToolKind,
+    block_stage::takes_insertion,
     tool_meta::meta_for,
     tool_recipe::SketchToolRecipe,
     transform_stage::{is_staged, staged_prompt},
@@ -35,6 +36,9 @@ const MORE_GEOMETRY: &[&str] = &["Select more geometry, or press Enter to finish
 /// The text for the next pick of the tool. The picks that the tool has give the step, thus the
 /// text is also correct after the user removes a pick.
 pub(super) fn next_prompt(recipe: &SketchToolRecipe) -> &'static str {
+    if takes_insertion(recipe) {
+        return "Select the insertion point of the block";
+    }
     if is_staged(recipe.kind) {
         return staged_prompt(recipe);
     }

@@ -48,6 +48,10 @@ pub struct GuiModelBrowser {
     pub block_definitions: Vec<String>,
     /// Effective Geometry Properties style for each block definition by name.
     pub block_definition_styles: std::collections::BTreeMap<String, crate::GuiSketchLineStyle>,
+    /// Definitions without a color of their own whose instances have one: their properties vary.
+    pub mixed_block_definitions: std::collections::BTreeSet<String>,
+    /// The row of this placed block is selected.
+    pub selected_block_instances: Vec<oblikovati_foundation::SketchLocalEntityId>,
     pub block_instances: Vec<GuiBrowserBlockInstance>,
     /// Rectangular patterns owned by each sketch.
     pub rectangular_patterns: Vec<GuiBrowserRectangularPattern>,

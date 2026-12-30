@@ -17,7 +17,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         choice: &GuiBrowserChoice,
     ) -> Result<(), String> {
         self.require_active(document)?;
-        if let Some(done) = self.try_delegated_browser_choice(document, choice) {
+        let delegated = self.block_choice(choice);
+        let delegated = delegated.or_else(|| self.try_delegated_browser_choice(document, choice));
+        if let Some(done) = delegated {
             return done;
         }
         self.run_direct_browser_choice(document, choice)

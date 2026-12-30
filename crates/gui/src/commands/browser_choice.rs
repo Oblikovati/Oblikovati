@@ -54,6 +54,10 @@ pub enum GuiPartViewOption {
 /// What a press on a browser row other than a feature or sketch asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuiBrowserChoice {
+    /// Select a placed block of the open sketch.
+    Block(oblikovati_foundation::SketchLocalEntityId),
+    /// Change the geometry of the definition of a placed block with the sketch tools.
+    EditBlock(oblikovati_foundation::SketchLocalEntityId),
     /// Edit or suppress a feature of the open assembly.
     AssemblyFeature {
         id: u64,

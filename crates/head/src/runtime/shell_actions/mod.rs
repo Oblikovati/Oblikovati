@@ -147,11 +147,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn run_direct_shell_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
         use GuiShellAction as A;
         match action {
-            A::SetSketchLineStyle {
-                document,
-                sketch,
-                style,
-            } => self.set_sketch_line_style(*document, *sketch, style),
+            A::SetSketchLineStyle { .. } | A::SetBlockDefinitionStyle { .. } => {
+                self.set_line_style(action)
+            }
             A::BrowserChoice { document, choice } => self.run_browser_choice(*document, choice),
             A::EditSketch { document, sketch } => self.edit_sketch(*document, *sketch),
             A::SetSketchOptions(opts) => self.workspace.set_sketch_options(opts.clone()),
@@ -162,6 +160,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             A::RunCommand(command) => self.start_command(command),
             A::EditDimensionValue(value) => self.edit_and_prompt_dimension(value),
             _ => self.run_misc_shell_action(action),
+        }
+    }
+
+    fn set_line_style(&mut self, action: &GuiShellAction) -> Result<(), String> {
+        use GuiShellAction as A;
+        match action {
+            A::SetSketchLineStyle {
+                document,
+                sketch,
+                style,
+            } => self.set_sketch_line_style(*document, *sketch, style),
+            A::SetBlockDefinitionStyle {
+                document,
+                name,
+                style,
+            } => self.set_block_definition_style(*document, name, style),
+            other => Err(format!(
+                "{other:?}: expected an action that sets a line style"
+            )),
         }
     }
 

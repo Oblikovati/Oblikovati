@@ -10,9 +10,9 @@ use super::{
 };
 use oblikovati_api::wire::{
     METHOD_SKETCH_ADD_BLOCK_INSTANCE, METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_ADD_PATTERN,
-    METHOD_SKETCH_ADD_TEXT, METHOD_SKETCH_AUTO_DIMENSION, METHOD_SKETCH_BLOCK_DEFINITION_CREATE,
-    METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE, METHOD_SKETCH_OFFSET, METHOD_SKETCH_PROJECT,
-    METHOD_SKETCH_REGION_PROPERTIES, METHOD_SKETCH_TRANSFORM,
+    METHOD_SKETCH_ADD_TEXT, METHOD_SKETCH_AUTO_DIMENSION, METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE,
+    METHOD_SKETCH_OFFSET, METHOD_SKETCH_PROJECT, METHOD_SKETCH_REGION_PROPERTIES,
+    METHOD_SKETCH_TRANSFORM,
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
@@ -50,7 +50,6 @@ fn uses_edit_contract(kind: SketchToolKind) -> bool {
             | K::Mirror
             | K::RectangularPattern
             | K::CircularPattern
-            | K::CreateBlock
             | K::PlaceBlock
             | K::ExplodeBlock
     )
@@ -124,10 +123,6 @@ fn pattern_or_block(
         K::RectangularPattern => rectangular_pattern(recipe, ids, sheet),
         K::CircularPattern => circular_pattern(recipe, points, ids, sheet),
         K::AutoDimension => Ok((METHOD_SKETCH_AUTO_DIMENSION, json!({}))),
-        K::CreateBlock => Ok((
-            METHOD_SKETCH_BLOCK_DEFINITION_CREATE,
-            json!({"name": recipe.text("text"), "entityRefs": ids}),
-        )),
         K::PlaceBlock => place_block(recipe, points),
         K::ExplodeBlock => explode_block(recipe, ids),
         other => Err(recipe.refused(&format!("a tool with a contract method, got {other:?}"))),
