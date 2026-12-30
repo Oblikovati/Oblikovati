@@ -370,6 +370,7 @@ fn suppressible_prompt(kind: GuiConstraintDialogKind) -> Option<ApplicationPromp
         | K::DimensionStaysDriven
         | K::FailedToCreate
         | K::BlockNameUsed
+        | K::NoCutEdges(_)
         | K::TooFewPolygonSides
         | K::TooManyPolygonSides => None,
     }

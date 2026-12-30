@@ -2,6 +2,7 @@
 //! Sketch ribbon commands keep their existing tools across appearance layouts.
 use super::*;
 use crate::accessible_controls::AccessibleControls;
+use crate::{projection_flyout::projection_button, ribbon_split::primary_size};
 
 use crate::GuiSketchConstraint::{
     Coincident, Collinear, Concentric, Equal, Fix, Horizontal, Parallel, Perpendicular, Smooth,
@@ -160,8 +161,7 @@ fn draw_sketch_create_tail(
     actions: &mut Vec<GuiShellAction>,
 ) {
     icons.cursor(ui, origin, [472., 0.]);
-    let proj = GuiShellAction::Command("Sketch.ProjectGeometry");
-    icons.command_button(ui, "Project Geometry", proj, state, [150., 20.], actions);
+    projection_button(ui, state, primary_size([150., 20.]), icons, actions);
     icons.cursor(ui, origin, [472., 22.]);
     let poly = GuiShellAction::PlaceSketchTool(crate::GuiSketchTool::Polygon);
     icons.command_button(ui, "Polygon", poly, state, [108., 20.], actions);

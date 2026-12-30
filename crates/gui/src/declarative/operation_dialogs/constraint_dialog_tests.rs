@@ -71,3 +71,12 @@ fn constraint_notice_exposes_help_and_toggles_explanation() {
         "expected inline help explanation after clicking Help"
     );
 }
+
+#[test]
+fn the_notice_of_the_cut_edges_tells_the_sketch_and_the_cause() {
+    let state = GuiCommandState::default();
+    let kind = GuiConstraintDialogKind::NoCutEdges(DocumentSketchId(4));
+    let (label, cause) = failure_tree(kind, &state).expect("a cause");
+    assert_eq!(label, "Problems while building the sketch");
+    assert!(cause.contains("did not produce any output geometry"));
+}

@@ -22,6 +22,8 @@ pub(super) type SceneStamp = (
 pub(super) struct RuntimeFrameState {
     pub(super) last_scene_stamp: Option<SceneStamp>,
     pub(super) scene_dirty: bool,
+    /// Slice Graphics cuts the view at the plane of the open sketch.
+    pub(super) slices_graphics: bool,
     /// The section cuts of the last scene that have no cap.
     pub(super) cap_defects: Vec<Defect>,
     /// The feature whose sizes the open panel changes.

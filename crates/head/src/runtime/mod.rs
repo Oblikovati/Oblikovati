@@ -30,6 +30,7 @@ mod component_placement;
 mod component_properties;
 mod constraint_settings;
 mod curve_overlay;
+mod cut_edges;
 mod deferred_drawings;
 mod desktop_open;
 pub mod display_host;
