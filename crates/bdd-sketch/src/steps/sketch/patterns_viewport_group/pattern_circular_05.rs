@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 5) (#4306).
 
 use super::circular_tool::{SIX_ON_FULL, Seed};
-use super::{circular_tool, ops};
+use super::{circular_tool, ops, pattern_panel};
 use crate::steps::expect;
 use crate::steps::sketch::dimensions_group::line_tool;
 use crate::steps::sketch::transforms_group::rotate_tool::set_option;
@@ -136,7 +136,8 @@ fn cancel_unchanged(world: &mut BddWorld) {
 #[then("the edited pattern remains in the sketch")]
 #[then("the persisted pattern remains in the sketch")]
 fn pattern_remains_in_sketch(world: &mut BddWorld) {
-    panel_checks::browser_has(world, "Circular Pattern", true);
+    let title = pattern_panel::title(world);
+    panel_checks::browser_has(world, title, true);
 }
 
 #[given(

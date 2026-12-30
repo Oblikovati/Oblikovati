@@ -182,13 +182,8 @@ fn selection_has_its_own_enablement_and_requires_a_current_row() {
 }
 
 #[test]
-fn pattern_rows_require_unique_identities_current_sketches_and_safe_text() {
-    use crate::declarative::view_models::sketch::{
-        GuiSketchRectangularPattern as SketchRectangularPattern,
-        GuiSketchRectangularPatternDefinition as SketchRectangularPatternDefinition,
-    };
+fn pattern_rows_require_unique_identities_and_current_sketches() {
     use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
-    use std::collections::BTreeSet;
     let mut browser = sample_state().browser.unwrap();
     browser.block_definitions.push("Rib".into());
     browser
@@ -200,36 +195,19 @@ fn pattern_rows_require_unique_identities_current_sketches_and_safe_text() {
             ordinal: 1,
             style: Default::default(),
         });
-    let pattern = SketchRectangularPattern {
-        id: SketchEntityId(9),
-        definition: SketchRectangularPatternDefinition {
-            seed: vec![SketchEntityId(3)],
-            counts: [1, 1],
-            directions: [[1., 0.], [0., 1.]],
-            spacing: [1, 2],
-            fitted: false,
-            suppressed: BTreeSet::new(),
-            options: Default::default(),
-        },
-        members: vec![],
+    let pattern = |id| crate::GuiBrowserSketchPattern {
+        sketch: DocumentSketchId(7),
+        ordinal: 1,
+        id: SketchEntityId(id),
     };
-    browser
-        .rectangular_patterns
-        .push(crate::GuiBrowserRectangularPattern {
-            sketch: DocumentSketchId(7),
-            ordinal: 1,
-            pattern,
-            spacing: Ok(["1 cm".into(), "2 cm".into()]),
-        });
+    browser.rectangular_patterns.push(pattern(9));
+    browser.circular_patterns.push(pattern(10));
     browser.validate().unwrap();
-    browser.rectangular_patterns[0].pattern.id = SketchEntityId(8);
+    browser.rectangular_patterns[0].id = SketchEntityId(8);
     assert!(browser.validate().unwrap_err().contains("unique identity"));
-    browser.rectangular_patterns[0].pattern.id = SketchEntityId(9);
+    browser.rectangular_patterns[0].id = SketchEntityId(9);
     browser.rectangular_patterns[0].sketch = DocumentSketchId(99);
     assert!(browser.validate().unwrap_err().contains("existing sketch"));
-    browser.rectangular_patterns[0].sketch = DocumentSketchId(7);
-    browser.rectangular_patterns[0].spacing = Ok(["bad\0text".into(), "2 cm".into()]);
-    assert!(browser.validate().unwrap_err().contains("without NUL"));
 }
 
 #[test]
