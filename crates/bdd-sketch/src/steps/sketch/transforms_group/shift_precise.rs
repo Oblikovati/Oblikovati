@@ -26,6 +26,8 @@ const REPOSITION: &str = "Reposition Triad";
 const TRIAD_TIME: Duration = Duration::from_millis(3000);
 /// The window rounds the place of the triad two times.
 const TRIAD_PIXELS: f64 = 3.0;
+/// The distance of the pointer from the window that must fade, in pixels.
+const AWAY: i16 = 40;
 
 /// Switch Precise Input on. Move has a check box for it, and Copy uses the command of the ribbon.
 ///
@@ -58,8 +60,7 @@ pub(super) fn switch_off(world: &mut BddWorld) {
 /// # Example
 /// `shift_precise::choose_mode(world, shift_precise::XY)`
 pub(super) fn choose_mode(world: &mut BddWorld, mode: &str) {
-    expect::panel_open(world, &[WINDOW], true);
-    click_ui(world, MODE_LIST);
+    precise_tool::press(world, MODE_LIST);
     expect::text_shown(world, &[mode]);
     click_ui(world, mode);
     let [first, second] = fields_of(mode);
@@ -138,6 +139,7 @@ pub(super) fn set_reference(world: &mut BddWorld, name: &str) {
         "Relative"
     };
     let wanted = format!("{name} reference");
+    precise_tool::point_at_window(world);
     let nodes = world.query_widgets().expect("query widgets");
     if !nodes.iter().any(|node| node.name == wanted) {
         precise_tool::choose_reference(world, other, name);
@@ -168,7 +170,7 @@ pub(super) fn triad_is_at(world: &BddWorld, place: Place) {
 /// # Example
 /// `shift_precise::reposition(world, [0.0; 2], [1.0, 1.0])`
 pub(super) fn reposition(world: &mut BddWorld, from: Place, to: Place) {
-    click_ui(world, REPOSITION);
+    precise_tool::press(world, REPOSITION);
     click_triad_then(world, from, to);
 }
 
@@ -196,6 +198,7 @@ pub(super) fn open_settings(world: &mut BddWorld) {
 
 /// The ribbon has a control with a similar name, thus the name and the role must be exact.
 fn click_settings(world: &mut BddWorld) {
+    precise_tool::point_at_window(world);
     let clicked = world.click_widget_with_role(SETTINGS, "button");
     clicked.unwrap_or_else(|cause| panic!("settings of Precise Input: {cause}"));
 }
@@ -239,13 +242,23 @@ pub(super) fn set_row(world: &mut BddWorld, row: &str, on: bool) {
     close_settings(world);
 }
 
-/// Switch Auto Fade on, and move the pointer away from the window to an empty place.
+/// Switch Auto Fade on, and move the pointer away from the window.
 ///
 /// # Example
 /// `shift_precise::fade_out(world)`
 pub(super) fn fade_out(world: &mut BddWorld) {
     set_row(world, FADE, true);
-    pick::hover(world, Target::Empty);
+    let nodes = world.query_widgets().expect("query widgets");
+    let is_window = |node: &&crate::a11y::A11yNode| node.role == "dialog" && node.name == WINDOW;
+    let bounds = nodes.iter().find(is_window).and_then(|node| node.bounds);
+    let away = beside(bounds.expect("the place of Precise Input"));
+    world.hover_at(away).expect("move the pointer away");
+}
+
+/// A place that is not on the window with these bounds. The free place of the sketch can be below
+/// the window, because the user can pin the window where it covers the sketch (move-22).
+fn beside([left, top, width, height]: [i16; 4]) -> [i16; 2] {
+    [left + width + AWAY, top + height / 2]
 }
 
 /// The setting `row` has the state `on` in the open settings.
@@ -292,7 +305,12 @@ pub(super) fn is_blank(world: &BddWorld, mode: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{ANGLE, DISTANCE_ANGLE, XY, fields_of};
+    use super::{ANGLE, DISTANCE_ANGLE, XY, beside, fields_of};
+
+    #[test]
+    fn the_pointer_goes_to_the_right_of_the_window() {
+        assert_eq!(beside([120, 50, 330, 190]), [490, 145]);
+    }
 
     #[test]
     fn each_mode_has_its_two_fields() {

@@ -7,6 +7,7 @@ use super::{
 };
 use crate::steps::expect;
 use crate::steps::sketch::{
+    format_text_group::precise_tool,
     measure_tool,
     pick::{self, Target},
 };
@@ -97,7 +98,7 @@ fn enable_precise_and_select_circle(world: &mut BddWorld) {
 #[when("the user activate Base Point and expose the input bar")]
 fn activate_base_and_expose_bar(world: &mut BddWorld) {
     shift_tool::request_base(world, COPY);
-    ops::click_ui(world, "Coordinate mode");
+    precise_tool::press(world, "Coordinate mode");
 }
 
 #[when("the user press Escape without accepting a base point or endpoint")]

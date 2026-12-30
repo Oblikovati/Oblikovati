@@ -2,11 +2,11 @@
 //! Move steps that move the triad and set it back (move-14) (#4306, #4430).
 
 use super::{
-    move_setup, ops, rotate_state,
+    move_setup, rotate_state,
     shift_precise::{self, DISTANCE_ANGLE},
     shift_tool,
 };
-use crate::steps::expect;
+use crate::steps::{expect, sketch::format_text_group::precise_tool};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -32,7 +32,7 @@ fn triad_away_from_origin(world: &mut BddWorld) {
 
 #[when("the user clicks Reset to Origin")]
 fn reset_triad(world: &mut BddWorld) {
-    ops::click_ui(world, "Reset to Origin");
+    precise_tool::press(world, "Reset to Origin");
 }
 
 #[then("the visible triad moves to the sketch axes intersection")]
