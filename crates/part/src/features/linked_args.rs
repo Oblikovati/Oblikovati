@@ -30,7 +30,11 @@ pub(crate) fn define_with_sizes(
 ) -> AddedFeature {
     let (found, mut trial) = (sizes(doc, args, links), doc.clone());
     let (tried, ids) = with_parameters(&mut trial, args, &found)?;
-    let made = build(&mut trial, &tried)?;
+    let made = match build(&mut trial, &tried) {
+        Ok(made) => made,
+        // The refusal names `d1`, which the user never saw; the typed text gives the same refusal.
+        Err(cause) => return Err(build(&mut doc.clone(), args).err().unwrap_or(cause)),
+    };
     let kept = filter_read_sizes(&found, ids, &made.1);
     if kept.len() == found.len() {
         *doc = trial;
