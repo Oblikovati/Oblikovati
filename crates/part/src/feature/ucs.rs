@@ -41,7 +41,10 @@ pub enum UcsPoint {
     /// A place that does not change.
     At([f64; 3]),
     /// A work point or a vertex, which the coordinate system follows.
-    On(WorkPlaneVertexReference),
+    On(
+        // A tagged value in a tagged value has no form in YAML, thus the part had no save.
+        #[serde(with = "serde_yaml_ng::with::singleton_map")] WorkPlaneVertexReference,
+    ),
 }
 
 /// The points that define a coordinate system. An absent point gives the origin or the direction

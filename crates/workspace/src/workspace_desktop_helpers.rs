@@ -247,7 +247,10 @@ pub(super) fn collect_part_browser_items(
     part: &PartDocument,
     evaluated: &EvaluatedPart,
 ) -> Vec<WorkspaceBrowserItem> {
-    (0..part.features().features().len())
+    let features = part.features().features();
+    // The row of the coordinate system already has a row for each of its items (#4432).
+    (0..features.len())
+        .filter(|index| !features[*index].definition().is_ucs_item())
         .filter_map(|index| browser_item_for_feature(part, index, evaluated))
         .collect()
 }

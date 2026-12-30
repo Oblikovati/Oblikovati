@@ -49,6 +49,11 @@ pub trait WorkPlaneResolver {
     }
     /// Resolve one available current position; example: `resolver.point(FeatureId(2))?`.
     fn point(&self, feature: FeatureId) -> Result<[f64; 3], WorkPlaneError>;
+    /// Resolve the current frame of a coordinate system; example: `resolver.ucs(FeatureId(7))?`.
+    fn ucs(&self, feature: FeatureId) -> Result<super::ucs::ResolvedUcs, WorkPlaneError> {
+        let expected = "ucs";
+        Err(WorkPlaneError::Unavailable { feature, expected })
+    }
     /// Resolve a named vertex or circular edge center; example: `resolver.topology_origin(&reference)?`.
     fn topology_origin(
         &self,

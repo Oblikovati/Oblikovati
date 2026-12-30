@@ -182,7 +182,7 @@ pub(super) fn described(definition: &PartFeatureDefinition) -> (String, Selector
     let (kind, refs) = match axis.as_ref() {
         Axis::Edge(edge) => (WORK_AXIS_ANALYTIC_EDGE, vec![("edge", edge_text(edge))]),
         Axis::RevolvedFace(face) => (WORK_AXIS_REVOLVED_FACE, vec![("face", surface_text(face))]),
-        Axis::Located { .. } => (WORK_AXIS_LINE, Vec::new()),
+        Axis::Located { .. } | Axis::OfUcs { .. } => (WORK_AXIS_LINE, Vec::new()),
         other => described_pair(other),
     };
     (kind.0.into_owned(), refs)

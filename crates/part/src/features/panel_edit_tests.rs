@@ -86,7 +86,7 @@ fn a_panel_tells_which_values_describe_no_feature() {
     let before = part.last().clone();
     let mut refusal = |field: &str, value| {
         let values = [(field.to_owned(), value)].into();
-        let refused = PartFeatureSlice::edit_refusal(&part.doc, &mut part.eval, id, &values);
+        let refused = PartFeatureSlice::edit_refusal(&mut part.doc, &mut part.eval, id, &values);
         refused.map(|cause| cause.to_string())
     };
     assert_eq!(refusal("distance", typed("30 mm")), None);

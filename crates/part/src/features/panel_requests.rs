@@ -2,7 +2,8 @@
 //! Make a feature from the values of its property panel.
 use super::{
     PartFeatureSlice, body_name, linked_args::SizeLinks, panel_input::PanelInput, sized_datum,
-    spec::InitialPanelValues, spec_for, wire, wire_helpers::wire_err, wire_index::WorkList,
+    spec::InitialPanelValues, spec_for, ucs::own_items, wire, wire_helpers::wire_err,
+    wire_index::WorkList,
 };
 use crate::{document::PartDocument, eval::PartEvaluationService, feature::FeatureId};
 use oblikovati_api::wire::METHOD_FEATURES_ADD;
@@ -30,7 +31,8 @@ impl PartFeatureSlice {
         eval: &mut PartEvaluationService,
         values: &InitialPanelValues,
     ) -> Result<String, DomainError> {
-        self.make_from_panel(doc, eval, values, SizeLinks::Make)
+        let values = own_items(doc, values)?;
+        self.make_from_panel(doc, eval, &values, SizeLinks::Make)
     }
 
     /// The reason why the values of this panel describe no feature, for example two curves that are
@@ -54,8 +56,12 @@ impl PartFeatureSlice {
         values: &InitialPanelValues,
     ) -> Option<DomainError> {
         let spec = spec_for(self.kind());
+        let values = match own_items(doc, values) {
+            Ok(values) => values,
+            Err(cause) => return Some(cause),
+        };
         let part = eval.evaluate(doc).ok()?;
-        let input = PanelInput::new(doc, &part, spec, values);
+        let input = PanelInput::new(doc, &part, spec, &values);
         input.request(spec.panel_request).err()
     }
 

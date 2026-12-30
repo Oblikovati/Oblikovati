@@ -2,7 +2,8 @@
 //! Work axes that follow planes, points, and entities of the body (#4425).
 use super::WorkAxisLine;
 use crate::feature::{
-    FeatureReadFootprint, FeatureReadKey,
+    FeatureId, FeatureReadFootprint, FeatureReadKey,
+    ucs_member::UcsAxis,
     work_geometry::{DatumLength, WorkGeometryError, coordinate_keys, plane_key, resolve_position},
     work_plane::{
         PlainPlaneResolver, WorkPlaneEdgeReference, WorkPlaneExtendedResolver, WorkPlaneReference,
@@ -50,6 +51,8 @@ pub enum WorkAxisConstruction {
     Edge(WorkPlaneTopologyRef),
     /// The center axis of a cylinder, a cone, a torus, or a revolved face.
     RevolvedFace(WorkPlaneSurfaceReference),
+    /// An axis of a user coordinate system (#4432).
+    OfUcs { ucs: FeatureId, axis: UcsAxis },
 }
 
 impl WorkAxisConstruction {
@@ -60,12 +63,12 @@ impl WorkAxisConstruction {
         resolver: &impl WorkPlaneExtendedResolver,
     ) -> Result<WorkAxisLine, WorkGeometryError> {
         match self {
-            Self::Located { origin, direction } => {
-                let origin = resolve_position(*origin, parameters)?;
-                WorkAxisLine::new(origin, *direction).map_err(WorkGeometryError::Axis)
-            }
+            Self::Located { origin, direction } => located_line(*origin, *direction, parameters),
             Self::Edge(edge) => resolver.edge_axis(edge),
             Self::RevolvedFace(face) => resolver.revolved_face_axis(face),
+            Self::OfUcs { ucs, axis } => {
+                (resolver.ucs(*ucs)?.axis(*axis)).map_err(WorkGeometryError::BodyReference)
+            }
             Self::LineOnPlane { line, plane } => {
                 project_line(line.resolve(resolver)?, plane.clone().frame(resolver)?)
             }
@@ -140,6 +143,7 @@ impl WorkAxisConstruction {
             Self::LineOnPlane { line, plane } => pair(line.read_key(), plane_key(plane)),
             Self::Edge(edge) => vec![FeatureReadKey::Feature(edge.source())],
             Self::RevolvedFace(face) => vec![face.read_key()],
+            Self::OfUcs { ucs, .. } => vec![FeatureReadKey::Feature(*ucs)],
         };
         FeatureReadFootprint::new(keys, false)
     }
@@ -147,7 +151,7 @@ impl WorkAxisConstruction {
     /// True when the axis needs an entity of a body; example: `construction.requires_topology()`.
     pub fn requires_topology(&self) -> bool {
         match self {
-            Self::Located { .. } => false,
+            Self::Located { .. } | Self::OfUcs { .. } => false,
             Self::TwoPlanes(planes) => planes.iter().any(WorkPlaneReference::is_face),
             Self::NormalToPlane { plane, point } => plane.is_face() || point.requires_topology(),
             Self::ParallelToLine { line, point } => {
@@ -160,6 +164,15 @@ impl WorkAxisConstruction {
             Self::Edge(_) | Self::RevolvedFace(_) | Self::NormalToSurface { .. } => true,
         }
     }
+}
+
+fn located_line(
+    origin: [DatumLength; 3],
+    direction: [f64; 3],
+    parameters: &ParameterCollection<u64>,
+) -> Result<WorkAxisLine, WorkGeometryError> {
+    let origin = resolve_position(origin, parameters)?;
+    WorkAxisLine::new(origin, direction).map_err(WorkGeometryError::Axis)
 }
 
 fn pair(first: Option<FeatureReadKey>, second: Option<FeatureReadKey>) -> Vec<FeatureReadKey> {
