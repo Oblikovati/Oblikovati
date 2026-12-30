@@ -12,6 +12,8 @@ mod actions;
 mod control_identity;
 #[path = "parameter_panel/create.rs"]
 mod create;
+#[path = "parameter_panel/escape.rs"]
+mod escape;
 #[path = "parameter_panel/export_xml.rs"]
 mod export_xml;
 #[path = "parameter_panel/group.rs"]
@@ -38,6 +40,8 @@ pub use group::GuiParameterGroupEdit;
 mod request_state;
 #[path = "parameter_panel/rows.rs"]
 mod rows;
+#[path = "parameter_panel/table_height.rs"]
+mod table_height;
 #[path = "parameter_panel/tolerance.rs"]
 mod tolerance;
 #[path = "parameter_panel/tolerance_format.rs"]
@@ -66,6 +70,7 @@ pub(crate) struct ParameterPanel {
     tools: tool_bar::ParameterTools,
     property_format: property_format::ParameterPropertyFormatEditor,
     pan_status_active: bool,
+    has_focus: bool,
 }
 impl DockableWindow for ParameterPanel {}
 impl ParameterPanel {
@@ -97,6 +102,7 @@ impl ParameterPanel {
             tools: Default::default(),
             property_format: Default::default(),
             pan_status_active: false,
+            has_focus: false,
         })
     }
     pub(crate) fn status_prompt(&self) -> Option<&'static str> {
@@ -165,10 +171,13 @@ impl ParameterPanel {
     pub(crate) fn draw(&mut self, ui: &Ui) -> Vec<GuiParameterAction> {
         let mut actions = Vec::new();
         if !self.open.is_open() {
+            self.pan_status_active = false;
             self.tolerance.draw(ui, &mut actions);
             return actions;
         }
+        let is_used_inside = escape::is_used_inside(ui);
         self.draw_main_window(ui, &mut actions);
+        self.close_on_escape(ui, is_used_inside);
         self.consume_editor_actions(&mut actions);
         self.value_list.draw(ui, &mut actions);
         self.property_format.draw(ui, &mut actions);
@@ -181,16 +190,17 @@ impl ParameterPanel {
     fn draw_main_window(&mut self, ui: &Ui, actions: &mut Vec<GuiParameterAction>) {
         let mut open = self.open.is_open();
         crate::widget_abi::window_size(ui, [1020., 560.], Condition::FirstUseEver);
-        Self::dockable_window(ui, "Parameters", &mut open).build(|| self.draw_body(ui, actions));
+        let family = imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS;
+        let focus = Self::dockable_window(ui, "Parameters", &mut open).build(|| {
+            self.draw_body(ui, actions);
+            ui.is_window_focused_with_flags(family)
+        });
+        self.has_focus = focus.unwrap_or(false);
         if ui.is_key_pressed_no_repeat(imgui::Key::F2) {
             self.pan_status_active = true;
         }
-        if ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-            open = false;
-        }
         if !open {
             self.open.set_open(false);
-            self.pan_status_active = false;
         }
     }
     fn consume_editor_actions(&mut self, actions: &mut Vec<GuiParameterAction>) {

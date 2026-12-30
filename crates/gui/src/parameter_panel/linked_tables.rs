@@ -33,11 +33,14 @@ impl LinkPicker {
         self.checked.clear();
         self.request.retire();
     }
-    fn close(&mut self) {
+    pub(super) fn close(&mut self) {
         self.open.set_open(false);
         self.source = None;
         self.checked.clear();
         self.request.retire();
+    }
+    pub(super) fn is_shown(&self) -> bool {
+        self.open.is_open()
     }
     pub(super) fn acknowledge(&mut self, edit: &GuiParameterLinkEdit, result: Result<(), String>) {
         if self.request.acknowledge(edit, result) == GuiParameterAck::Applied {

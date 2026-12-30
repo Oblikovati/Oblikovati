@@ -64,6 +64,9 @@ impl GuiParameterEditor {
     pub(crate) fn is_open(&self) -> bool {
         self.panel.is_open()
     }
+    pub(crate) fn takes_escape(&self) -> bool {
+        self.panel.takes_escape()
+    }
     pub(crate) fn status_prompt(&self) -> Option<&'static str> {
         self.panel.status_prompt()
     }

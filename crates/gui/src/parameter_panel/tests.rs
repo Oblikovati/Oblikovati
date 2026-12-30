@@ -60,7 +60,7 @@ pub(super) fn parameter_row(
         },
     }
 }
-fn panel_request() -> GuiFrameRequest {
+pub(super) fn panel_request() -> GuiFrameRequest {
     GuiFrameRequest {
         extent: [1000, 700],
         events: Vec::new(),

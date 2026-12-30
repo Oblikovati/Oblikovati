@@ -123,6 +123,10 @@ fn shown_detail(sheet: &ParameterSheet, id: u64) -> Result<ParameterDetail, Stri
     if let Some(nominal) = sheet.nominal_value_text(id)? {
         detail.parameter_info.value = nominal;
     }
+    if let Ok(text) = sheet.text_value(id) {
+        // The user writes a text without the quotes of its stored equation.
+        detail.parameter_info.expression = text.to_owned();
+    }
     Ok(detail)
 }
 

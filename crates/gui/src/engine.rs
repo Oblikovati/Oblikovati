@@ -254,6 +254,11 @@ impl GuiFrameEngine {
     pub fn parameters_open(&self) -> bool {
         self.parameter_editor.is_open()
     }
+    /// Escape closes a part of the Parameters window, and does not cancel the active tool.
+    /// Example: `engine.parameters_take_escape()` before the key goes to the tool.
+    pub fn parameters_take_escape(&self) -> bool {
+        self.parameter_editor.takes_escape()
+    }
     /// Request current rows while a tool consumes them. Example: `engine.parameter_metadata_requested()`.
     pub fn parameter_metadata_requested(&self) -> bool {
         self.parameter_editor.needs_snapshot()

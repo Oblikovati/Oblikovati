@@ -59,7 +59,8 @@ impl ParameterTools {
 /// Select the size that the model uses, for each parameter with a tolerance.
 fn draw_all_values(ui: &Ui, document: u64, actions: &mut Vec<GuiParameterAction>) {
     ui.set_next_item_width(150.);
-    let Some(_list) = ui.drop_list("##all-values", "Set All Values").open() else {
+    let list = ui.drop_list("##all-values", "Set All Values");
+    let Some(_list) = list.name("Set All Values").open() else {
         return;
     };
     for (label, selection) in ALL_VALUES {

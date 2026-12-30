@@ -6,6 +6,7 @@ use super::parameter_editor_tests::{
 };
 use super::part_panel_picks_tests::frame;
 use super::ribbon_area_tests::{bounds, click_on};
+use super::sketch_tool_input_tests::press;
 use super::*;
 use oblikovati_api::types::{MODEL_VALUE_UPPER, TOLERANCE_SYMMETRIC, Tolerance};
 use oblikovati_foundation::Dimension;
@@ -14,6 +15,7 @@ use oblikovati_gui::{
     GuiParameterRowOperation, GuiParameterTextField, GuiParameterTextTarget,
     GuiParameterToggleField, GuiParameterToleranceEdit, GuiShellAction,
 };
+use oblikovati_viewport::ViewportPhysicalKey;
 
 fn names(rt: &Runtime) -> Vec<String> {
     let rows = rows(rt).into_iter();
@@ -50,6 +52,22 @@ fn purge_unused_deletes_the_unread_parameters_in_one_undo_step() {
 }
 
 #[test]
+fn escape_closes_the_question_and_then_the_window() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_part();
+    add_width(&mut rt);
+    open_window(&mut rt);
+    click_on(&mut rt, "Purge Unused...");
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    frame(&mut rt);
+    assert!(bounds(&rt, "Purge Unused Parameters").is_none());
+    assert!(bounds(&rt, "Purge Unused...").is_some());
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    frame(&mut rt);
+    assert!(bounds(&rt, "Purge Unused...").is_none());
+}
+
+#[test]
 fn the_open_window_shows_the_rows_of_a_new_document() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_with_part();
@@ -62,6 +80,19 @@ fn the_open_window_shows_the_rows_of_a_new_document() {
     }
     assert!(bounds(&rt, "20.000000 mm").is_none());
     assert!(bounds(&rt, "Purge Unused...").is_some());
+}
+
+#[test]
+fn a_text_is_shown_and_edited_without_quotes() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    let steel = GuiParameterInitialValue::Text("Steel".into());
+    let material = add(&mut rt, "material", steel);
+    assert_eq!(material.detail.parameter_info.expression, "Steel");
+    let equation = GuiParameterTextField::Equation;
+    edit_text(&mut rt, material.parameter, equation, "Brass 2");
+    let shown = row(&rt, "material").detail.parameter_info;
+    assert_eq!(shown.expression, "Brass 2", "{}", rt.status_message());
 }
 
 #[test]
