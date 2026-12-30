@@ -16,14 +16,21 @@ fn material(id: &str, name: &str, category: Option<&'static str>) -> GuiAssetCho
         id: id.into(),
         name: name.into(),
         category,
+        library: Some(GuiAssetLibrary::Shipped),
         ..Default::default()
     }
 }
 
-/// Steel is assigned, brass is in the document only, and copper is a material of the project.
+/// Steel is assigned and the document has a copy, brass is in the document only, copper is a
+/// material of the project.
 fn part() -> GuiModelBrowser {
+    let steel = GuiAssetChoice {
+        document: true,
+        ..material("steel", "Steel", Some("Metal"))
+    };
     let brass = GuiAssetChoice {
         document: true,
+        library: None,
         ..material("brass", "Brass", Some("Metal"))
     };
     let copper = GuiAssetChoice {
@@ -32,7 +39,7 @@ fn part() -> GuiModelBrowser {
     };
     GuiModelBrowser {
         materials: vec![
-            material("steel", "Steel", Some("Metal")),
+            steel,
             material("oak", "Oak", Some("Wood")),
             material("generic", "Generic", None),
             brass,
@@ -63,10 +70,10 @@ fn a_library_shows_its_own_rows_by_category_and_by_search() {
     let (part, display) = (part(), RowDisplay::default());
     let found = |library, search| names(&of_library(&part, &display, library, search));
     assert_eq!(found("Project Library", ""), ["Copper"]);
-    assert_eq!(found(LIBRARY, "metal"), ["Brass", "Steel"]);
+    assert_eq!(found(LIBRARY, "metal"), ["Steel"]);
     assert_eq!(found(LIBRARY, " WOOD "), ["Oak"]);
     let all = of_library(&part, &display, LIBRARY, "");
-    let expected = [("Metal", 2), ("Other", 1), ("Wood", 1)];
+    let expected = [("Metal", 1), ("Other", 1), ("Wood", 1)];
     let expected = expected.map(|(name, count)| (name.to_owned(), count));
     assert_eq!(counted(all.iter().map(|row| row.category())), expected);
 }
@@ -76,7 +83,7 @@ fn the_rows_can_be_in_the_order_of_their_categories() {
     let (part, mut display) = (part(), RowDisplay::default());
     display.order = RowOrder::Category;
     let rows = of_library(&part, &display, LIBRARY, "");
-    assert_eq!(names(&rows), ["Brass", "Steel", "Generic", "Oak"]);
+    assert_eq!(names(&rows), ["Steel", "Generic", "Oak"]);
 }
 
 /// The host of the window in these tests: it records each request.
@@ -188,6 +195,17 @@ fn a_selected_row_of_the_document_opens_its_editor() {
     host.click(Role::Button, "Edit Material");
     let open = GuiMaterialAction::Open("steel".into());
     assert_eq!(host.actions, [GuiShellAction::Material(open)]);
+}
+
+#[test]
+fn an_assigned_material_without_a_copy_in_the_document_has_no_editor() {
+    let mut host = FakeMaterialHost::new();
+    let part = host.state.browser.as_mut().unwrap();
+    part.part_material = Some("oak".into());
+    // The document region is above the library region, thus its row comes first.
+    host.click(Role::ListItem, "Oak");
+    let widgets = host.rest();
+    assert!(widgets.iter().all(|it| it.label != "Edit Material"));
 }
 
 #[test]

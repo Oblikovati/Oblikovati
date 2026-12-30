@@ -16,16 +16,16 @@ impl MaterialRow<'_> {
         self.choice.category.unwrap_or("Other")
     }
 
+    /// Empty for a material that only the document has.
     pub(super) fn library(&self) -> &'static str {
-        library_name(self.choice.library)
+        self.choice.library.map_or("", library_name)
     }
 }
 
-/// The host tells no library for a material that comes with the application.
-pub(super) fn library_name(library: Option<GuiAssetLibrary>) -> &'static str {
+pub(super) const fn library_name(library: GuiAssetLibrary) -> &'static str {
     match library {
-        Some(GuiAssetLibrary::Project) => "Project Library",
-        Some(GuiAssetLibrary::Shipped) | None => "Oblikovati Material Library",
+        GuiAssetLibrary::Project => "Project Library",
+        GuiAssetLibrary::Shipped => "Oblikovati Material Library",
     }
 }
 

@@ -33,10 +33,7 @@ const LIBRARY_MENU: MenuParts = MenuParts {
 };
 const SEARCH_ROOM: usize = 128;
 const NO_COLOR: [u8; 3] = [128; 3];
-const LIBRARIES: [Option<GuiAssetLibrary>; 2] = [
-    Some(GuiAssetLibrary::Shipped),
-    Some(GuiAssetLibrary::Project),
-];
+const LIBRARIES: [GuiAssetLibrary; 2] = [GuiAssetLibrary::Shipped, GuiAssetLibrary::Project];
 
 /// What the user wants from the owner of the window.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -207,12 +204,14 @@ impl MaterialBrowserUi {
         region: usize,
     ) -> Option<MaterialRequest> {
         let is_library = region == 1;
+        // The editor changes only a material that the document owns.
         let is_selected = !is_library && self.selected == row.choice.id;
+        let can_edit = is_selected && row.choice.document;
         let side = self.displays[region].picture_side(ui);
         if material_row(ui, row, &facts(row, is_library), (side, is_selected)) {
             self.selected.clone_from(&row.choice.id);
         }
-        (is_selected && edit_row_button(ui)).then(|| edit_of(row))
+        (can_edit && edit_row_button(ui)).then(|| edit_of(row))
     }
 }
 
@@ -288,7 +287,10 @@ fn row_menu(ui: &Ui, row: &MaterialRow<'_>, can_assign: bool) -> Option<Material
     let _menu = ui.popup_menu(ROW_MENU)?;
     let assign = ui.menu_row_config("Assign to Selection");
     let is_assigned = assign.enabled(can_assign).build();
-    let is_edit = ui.menu_row_config("Edit").enabled(row.is_used).build();
+    let is_edit = ui
+        .menu_row_config("Edit")
+        .enabled(row.choice.document)
+        .build();
     // The host has no call for these changes of a library.
     for action in ["Rename", "Delete", "Add to"] {
         ui.menu_row_config(action).enabled(false).build();

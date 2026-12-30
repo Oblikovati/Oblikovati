@@ -3,7 +3,7 @@
 //! and history (#4308). Every value comes from the same wire methods that add-ins read; the bodies
 //! come from the same rows, without the keys of their faces and edges.
 
-mod asset_choices;
+pub(super) mod asset_choices;
 pub(super) mod browser_rows;
 mod drawing_sheets;
 mod representations;
@@ -358,21 +358,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn read_part_assets(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
         let materials: Option<ListMaterialsResult> = self.query(METHOD_MATERIALS_LIST, issues);
         let materials = materials.and_then(|r| r.materials).unwrap_or_default();
-        browser.materials = asset_choices::materials(materials);
         let looks: Option<ListAppearancesResult> = self.query(METHOD_APPEARANCES_LIST, issues);
         let looks = looks.and_then(|r| r.appearances).unwrap_or_default();
-        browser.appearances = asset_choices::appearances(looks);
+        let swatches = asset_choices::swatches(&looks);
+        browser.materials = asset_choices::materials(materials, &swatches, &self.workspace);
+        browser.appearances = asset_choices::appearances(looks, &swatches, &self.workspace);
         let part = self.workspace.active_document().and_then(|it| it.as_part());
         if let Some(part) = part {
             let assigned = &part.document().assets().assignments;
             browser.part_material = assigned.part_material_id().map(str::to_owned);
             browser.part_appearance = assigned.part_appearance_id().map(str::to_owned);
-            asset_choices::show_body_appearances(
-                browser,
-                assigned
-                    .body_appearances()
-                    .map(|(body, id)| (body.reference_key(), id)),
-            );
+            let bodies = assigned.body_appearances();
+            let bodies = bodies.map(|(body, id)| (body.reference_key(), id));
+            asset_choices::show_body_appearances(browser, bodies);
         }
     }
 
