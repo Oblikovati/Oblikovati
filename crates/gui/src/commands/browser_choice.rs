@@ -112,6 +112,18 @@ pub enum GuiBrowserChoice {
     },
     /// Remove an attached point cloud from the part.
     DeleteScan(String),
+    /// Show or hide the bodies of a collection.
+    LayerVisible {
+        id: String,
+        visible: bool,
+    },
+    /// Keep the bodies of a collection only as a reference.
+    LayerLocked {
+        id: String,
+        locked: bool,
+    },
+    /// Remove a collection; its bodies stay.
+    DeleteLayer(String),
     Root,
     /// Choose a plane, an axis, or the center point of the origin.
     Origin(oblikovati_command_core::OriginItem),

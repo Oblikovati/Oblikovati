@@ -3,8 +3,9 @@
 #[path = "boundary_patch_chain.rs"]
 mod chain;
 
+pub use chain::chain_sketch_boundary_loop;
 #[cfg(test)]
-pub use chain::{chain_sketch_boundary_loop, is_interior_diagonal_curve};
+pub use chain::is_interior_diagonal_curve;
 
 use crate::feature::{
     FeatureId,

@@ -4,6 +4,9 @@
 //! An open panel takes each item for its active selection field. Without a panel, the window
 //! keeps the items here and draws their outlines.
 
+mod api_selection;
+mod wire_bodies;
+
 use super::DesktopRuntime;
 use oblikovati_command_core::{ModelItem, OriginItem};
 use oblikovati_foundation::{DatumFeatureId, DocumentId, DocumentKind, DocumentSketchId};
@@ -24,6 +27,10 @@ pub(super) struct ModelSelection {
     face_pixel: Option<[i32; 2]>,
     /// The row that stays marked after a click beside the model, as the place in the browser.
     last_component: Option<String>,
+    /// The selection of the workspace that the window knows already.
+    known: Vec<String>,
+    /// The places of the wires that have a selected edge.
+    wire_bodies: Vec<i64>,
 }
 
 /// How a click changes the items that are selected already.
@@ -296,6 +303,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if selection.document != active {
             *selection = ModelSelection {
                 document: active,
+                known: std::mem::take(&mut selection.known),
                 ..ModelSelection::default()
             };
         }
@@ -350,12 +358,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn tell_model_selection(&mut self) {
         let items = self.selected_model_items().to_vec();
         self.workspace.show_window_selection(&items);
+        self.frame.selection.known = items;
+        self.note_wire_bodies();
     }
 
     pub(super) fn clear_model_items(&mut self) {
         let before = std::mem::take(&mut self.frame.selection);
         // The curves of an open sketch are also a selection; without a choice here they stay.
-        if !before.items.is_empty() {
+        if before.items.is_empty() {
+            self.frame.selection.known = before.known;
+        } else {
             self.workspace.show_window_selection(&[]);
         }
     }
@@ -433,7 +445,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 fn selected_body_keys(browser: &GuiModelBrowser, selection: &ModelSelection) -> Vec<String> {
-    let is_body = |index: i64| selection.items.contains(&format!("body/{index}"));
+    let is_body = |index: i64| {
+        selection.wire_bodies.contains(&index) || selection.items.contains(&format!("body/{index}"))
+    };
     browser
         .bodies
         .iter()

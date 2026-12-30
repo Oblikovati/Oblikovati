@@ -6,8 +6,9 @@
 use super::{
     PartFeatureSlice,
     add_registry::add_feature_definition,
-    linked_args::adopt_parameters,
-    panel_edit::{part_before, shown_values},
+    linked_args::{SizeLinks, adopt_parameters},
+    own_sizes::OwnSizes,
+    panel_edit::{linked_values, part_before},
     panel_input::PanelInput,
     spec_for,
     wire_helpers::wire_err,
@@ -49,15 +50,28 @@ pub(crate) fn edit_with_args(
 ) -> Result<PartFeatureDefinition, DomainError> {
     let id = FeatureId(request.id);
     let (kind, mut args) = current_args(doc, eval, id)?;
+    let linked = args.clone();
+    change_args(&mut args, request, (scalars, &kind))?;
+    let (sizes, mut before) = (OwnSizes::of(doc, id), part_before(doc, id)?);
+    sizes.take_arguments(&mut before, &linked, &mut args)?;
+    let made = add_feature_definition(&mut before, eval, &kind, &args, SizeLinks::Make)?;
+    let definition = made.1;
+    adopt_parameters(doc, &before, &definition)?;
+    sizes.follow(doc, &before)?;
+    Ok(definition)
+}
+
+/// Put the numbers and the arguments of `request` into the arguments of the feature.
+fn change_args(
+    args: &mut Value,
+    request: &EditFeatureArgs,
+    (scalars, kind): (&[ScalarArg], &str),
+) -> Result<(), DomainError> {
     for edit in request.scalars.iter().flatten() {
-        let (key, text) = scalar_text(edit, scalars, &kind)?;
+        let (key, text) = scalar_text(edit, scalars, kind)?;
         args[key] = json!(text);
     }
-    replace_args(&mut args, request.args.0.as_ref())?;
-    let mut before = part_before(doc, id)?;
-    let (_, definition) = add_feature_definition(&mut before, eval, &kind, &args)?;
-    adopt_parameters(doc, &before, &definition)?;
-    Ok(definition)
+    replace_args(args, request.args.0.as_ref())
 }
 
 /// The kind and all arguments that make the feature as it is now.
@@ -66,7 +80,7 @@ fn current_args(
     eval: &mut PartEvaluationService,
     id: FeatureId,
 ) -> Result<(String, Value), DomainError> {
-    let (slice, shown) = shown_values(doc, id)?;
+    let (slice, shown) = linked_values(doc, id)?;
     PartFeatureSlice::require_complete(&slice, doc, eval, id, &shown)?;
     let mut before = part_before(doc, id)?;
     let part = eval.evaluate(&mut before)?;

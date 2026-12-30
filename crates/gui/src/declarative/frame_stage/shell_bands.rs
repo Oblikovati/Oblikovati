@@ -125,11 +125,13 @@ impl FrameStage<'_> {
         let workspaces = self.state.workspaces.status_prompt();
         let prompt = workspaces.or_else(|| self.parameters.status_prompt());
         let badge = self.surfaces.status_bar_update_badge();
+        let status = self.request.status.as_deref();
+        let alias = self.surfaces.command_window.shown_alias(status);
         let badge_clicked = self.workspace.draw_status(
             self.ui,
             self.request,
             home_was_active,
-            (self.surfaces.command_window.typed_alias(), prompt),
+            (alias, prompt),
             badge.as_deref(),
         );
         let menu = self.panels.document_files.take_check_updates_request();

@@ -85,10 +85,8 @@ fn a_thread_names_the_arguments_that_it_cannot_do() {
     part.assert_refused("thread", &late, "offset", json!("-1 mm"));
     late["offset"] = json!("30 mm");
     part.add("thread", late);
-    assert_eq!(
-        thread(&part).offset,
-        Some(crate::feature::work_geometry::DatumLength::Constant(3.0))
-    );
+    let offset = thread(&part).offset.unwrap();
+    assert_eq!(offset.resolve(part.doc.parameters()), Ok(3.0));
 }
 
 #[test]

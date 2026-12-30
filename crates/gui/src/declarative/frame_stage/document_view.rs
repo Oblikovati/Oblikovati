@@ -63,6 +63,7 @@ impl FrameStage<'_> {
     }
 
     fn draw_utility_panels(&mut self) {
+        self.take_close_requests();
         let opened = self.take_utility_requests();
         let (ui, commands) = (self.ui, &self.request.commands);
         self.panels.metadata.panel(ui, commands, &mut self.actions);
@@ -96,6 +97,15 @@ impl FrameStage<'_> {
             false
         });
         opened
+    }
+
+    /// The host closes a window of the GUI, for example with an option of a tool panel.
+    fn take_close_requests(&mut self) {
+        let is_close = |action: &GuiShellAction| *action == GuiShellAction::ClosePreciseInput;
+        if self.actions.iter().any(is_close) {
+            self.actions.retain(|action| !is_close(action));
+            self.surfaces.operation_dialogs.close_precise_input();
+        }
     }
 
     fn draw_browser(&mut self, front: WorkspaceArea, selector_gesture: bool) {

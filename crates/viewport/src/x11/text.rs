@@ -55,6 +55,7 @@ impl NativeInputMethod {
     pub(super) fn focus(&self, focused: bool) -> Result<(), String> {
         self.require_live_context()?;
         let context = self.context.expect("live context").as_ptr();
+        // SAFETY: `require_live_context` made sure that the server did not retire this context.
         unsafe {
             if focused {
                 (self.api.api.XSetICFocus)(context);
@@ -86,28 +87,40 @@ struct OwnedInputStyles<'a> {
 }
 impl Drop for OwnedInputStyles<'_> {
     fn drop(&mut self) {
+        // SAFETY: Xlib allocated this list, this value owns it, and nothing uses it after this.
         unsafe { (self.api.XFree)(self.pointer.as_ptr().cast()) };
     }
 }
+/// Xlib copies the callback. Its data is the box `alive`, which stays at one address until
+/// `NativeInputMethod` has closed the method.
 fn register_native_retirement(
     input: &NativeInputMethod,
     callback: &mut xlib::XIMCallback,
 ) -> Result<(), String> {
-    let rejected = unsafe {
+    let rejected = raw_set_callback(input, callback);
+    if rejected.is_null() {
+        return Ok(());
+    }
+    // SAFETY: the pointer is not null, and Xlib gives the static name of the refused attribute.
+    let name = unsafe { CStr::from_ptr(rejected) };
+    Err(format!(
+        "XIM callback attribute {name:?}: expected owned retirement notification"
+    ))
+}
+fn raw_set_callback(
+    input: &NativeInputMethod,
+    callback: &mut xlib::XIMCallback,
+) -> *mut std::ffi::c_char {
+    // SAFETY: `input` owns the method, the data of the callback is live as told above, and null
+    // ends the list.
+    unsafe {
         (input.api.api.XSetIMValues)(
             input.method.as_ptr(),
             c"destroyCallback".as_ptr(),
             callback,
             std::ptr::null::<std::ffi::c_char>(),
         )
-    };
-    if !rejected.is_null() {
-        return Err(format!(
-            "XIM callback attribute {:?}: expected owned retirement notification",
-            unsafe { CStr::from_ptr(rejected) }
-        ));
     }
-    Ok(())
 }
 fn create_native_context(
     input: &NativeInputMethod,
@@ -126,6 +139,7 @@ fn raw_create_ic(
     style: std::ffi::c_ulong,
 ) -> xlib::XIC {
     let nul = std::ptr::null::<std::ffi::c_char>();
+    // SAFETY: `input` owns the method, each attribute has its XIM type, and null ends the list.
     unsafe {
         (input.api.api.XCreateIC)(
             input.method.as_ptr(),
@@ -142,6 +156,7 @@ fn raw_create_ic(
 fn native_input_styles(input: &NativeInputMethod) -> Result<Vec<std::ffi::c_ulong>, String> {
     let styles = queried_style_allocation(input)?;
     // #3794: keep nullable FFI output out of the owner and copy before native retirement.
+    // SAFETY: `styles` owns the list that Xlib filled, and it stays live until the copy is done.
     unsafe { copy_input_styles(styles.pointer.as_ref()) }
 }
 fn queried_style_allocation(input: &NativeInputMethod) -> Result<OwnedInputStyles<'_>, String> {
@@ -149,6 +164,8 @@ fn queried_style_allocation(input: &NativeInputMethod) -> Result<OwnedInputStyle
     let nul = std::ptr::null::<std::ffi::c_char>();
     let key = c"queryInputStyle".as_ptr();
     let rejected =
+        // SAFETY: `input` owns the method, `pointer` is live and writable, and the list ends with
+        // null.
         unsafe { (input.api.api.XGetIMValues)(input.method.as_ptr(), key, &mut pointer, nul) };
     let styles = OwnedInputStyles {
         api: &input.api.api,
@@ -169,11 +186,17 @@ fn require_style_pointer(
         format!("XIM style query {pointer:?}: expected a nonnull owned supported-style list")
     })
 }
+/// # Safety
+/// Only Xlib may call this function, with the `client_data` that `register_retirement` gave it.
 unsafe extern "C" fn input_method_retired(_: xlib::XIM, owner: xlib::XPointer, _: xlib::XPointer) {
+    // SAFETY: `owner` is the box `alive`, which stays until the method is closed, and it has only
+    // atomic changes.
     if let Some(alive) = unsafe { owner.cast::<AtomicBool>().as_ref() } {
         alive.store(false, Ordering::Release);
     }
 }
+/// # Safety
+/// `supported_styles` must be null or point to `count_styles` initialized values.
 unsafe fn copy_input_styles(styles: &NativeInputStyles) -> Result<Vec<std::ffi::c_ulong>, String> {
     if styles.count_styles == 0 || styles.supported_styles.is_null() {
         return Err(format!(
@@ -181,6 +204,7 @@ unsafe fn copy_input_styles(styles: &NativeInputStyles) -> Result<Vec<std::ffi::
             styles.count_styles
         ));
     }
+    // SAFETY: the pointer is not null, and the caller tells that it has `count_styles` values.
     let offered = unsafe {
         std::slice::from_raw_parts(styles.supported_styles, usize::from(styles.count_styles))
     };
@@ -203,6 +227,8 @@ impl Drop for NativeInputMethod {
         if !self.alive.swap(false, Ordering::AcqRel) {
             return;
         }
+        // SAFETY: `alive` was true, thus the server did not retire these handles. This value owns
+        // them, and the context goes before its method.
         unsafe {
             if let Some(context) = self.context.take() {
                 (self.api.api.XDestroyIC)(context.as_ptr());
@@ -221,6 +247,8 @@ trait CommittedTextLookup {
 impl CommittedTextLookup for NativeInputMethod {
     fn lookup(&self, event: &mut xlib::XKeyEvent, buffer: &mut [u8]) -> Utf8LookupReply {
         let mut status = xlib::XLookupNone;
+        // SAFETY: the callers use a live context, and `buffer` has the number of writable bytes
+        // that the call gets. The null pointer means that no key symbol is necessary.
         let count = unsafe {
             (self.api.api.Xutf8LookupString)(
                 self.context.expect("live context").as_ptr(),
@@ -281,6 +309,7 @@ fn open_native_input_method(
     owner: *mut xlib::Display,
     window: u64,
 ) -> Result<NonNull<xlib::_XIM>, String> {
+    // SAFETY: the caller keeps the connection `owner` open, and null means the default resources.
     let method = unsafe {
         (api.XOpenIM)(
             owner,
@@ -325,7 +354,9 @@ fn commit_byte_count(count: i32, capacity: usize) -> Result<usize, String> {
 pub(super) fn configure_input_locale(api: &xlib::Xlib) -> Result<(), String> {
     // LC_CTYPE is configured before native renderer threads; modelling numbers retain their locale.
     configure_character_locale()?;
+    // SAFETY: the caller configured the locale, and the call has no parameters.
     if unsafe { (api.XSupportsLocale)() } == 0
+        // SAFETY: the text is static and terminated, and the result is only compared with null.
         || unsafe { (api.XSetLocaleModifiers)(c"".as_ptr()) }.is_null()
     {
         return Err(format!(
@@ -337,6 +368,8 @@ pub(super) fn configure_input_locale(api: &xlib::Xlib) -> Result<(), String> {
     Ok(())
 }
 fn configure_character_locale() -> Result<(), String> {
+    // SAFETY: the text is static and terminated. This is before the renderer threads, thus no other
+    // thread reads the locale.
     if unsafe { libc::setlocale(libc::LC_CTYPE, c"".as_ptr()) }.is_null() {
         return Err(format!(
             "native input locale {}: expected the configured LC_CTYPE locale to be available",

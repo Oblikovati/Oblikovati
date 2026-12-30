@@ -30,6 +30,7 @@ mod primary_panels;
 mod primary_values;
 mod refine_panels;
 mod shape_panels;
+mod sketch_loop;
 mod source_args;
 pub(crate) mod surface_primitive;
 pub(crate) mod surface_repair;

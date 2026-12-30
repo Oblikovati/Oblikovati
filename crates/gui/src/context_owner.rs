@@ -3,7 +3,7 @@
 /// Example: `let mut context = create_owner_context()?;` on the GUI thread.
 pub(crate) fn create_owner_context() -> Result<imgui::Context, String> {
     // imgui-rs e246a334 Context::drop ends the current frame even for an inactive context.
-    // Only the GUI owner thread accesses this binding; the raw address never escapes or changes.
+    // SAFETY: only the GUI owner thread accesses this binding; the raw address never escapes or changes.
     if !unsafe { imgui::sys::igGetCurrentContext() }.is_null() {
         return Err(
             "GUI context occupied: expected exclusive owner activation before creation".into(),
@@ -22,14 +22,15 @@ pub(crate) fn create_owner_context() -> Result<imgui::Context, String> {
 /// Example: `queue_focus(io, false)` when the native window loses focus.
 pub(crate) fn queue_focus(io: &mut imgui::Io, focused: bool) {
     use imgui::internal::RawCast;
-    // Io implements RawCast for this exact pinned binding; the pointer is used only by this call.
+    // SAFETY: Io implements RawCast for this exact pinned binding; the pointer is used only by this
+    // call.
     unsafe { imgui::sys::ImGuiIO_AddFocusEvent(io.raw_mut(), focused) };
 }
 
 /// Copy current activity after Render without exposing the context; example: `frame_activity()?`.
 pub(crate) fn frame_activity() -> Result<crate::GuiFrameActivity, String> {
     // imgui-rs 0.12.0 omits the deferred input queue from its safe Io view.
-    // The exclusive GUI owner holds the active context; no native pointers escape this read.
+    // SAFETY: the exclusive GUI owner holds the active context; no native pointers escape this read.
     let context = unsafe { imgui::sys::igGetCurrentContext().as_ref() }
         .ok_or("GUI activity: expected a live exclusive context after Render")?;
     Ok(crate::GuiFrameActivity {
@@ -49,6 +50,8 @@ fn pending_docking(context: &imgui::sys::ImGuiContext) -> bool {
 fn pending_dimming(context: &imgui::sys::ImGuiContext) -> bool {
     // ImGui 1.89 imgui.cpp:4698 advances dimming in NewFrame. An endpoint can
     // still need a frame when this frame opened or closed the modal (#3805).
+    // SAFETY: the caller read `context` from the active context of this thread; the pointer is only
+    // tested.
     let modal = !unsafe { imgui::sys::igGetTopMostPopupModal() }.is_null();
     let windowing =
         !context.NavWindowingTarget.is_null() && context.NavWindowingHighlightAlpha > 0.;
@@ -74,7 +77,8 @@ fn pending_window_layout(context: &imgui::sys::ImGuiContext) -> Result<bool, Str
         ));
     }
     for index in 0..windows.Size as usize {
-        // ImGui owns this array and every window while the exclusive owner reads it after Render.
+        // SAFETY: ImGui owns this array and every window while the exclusive owner reads it after
+        // Render.
         let window = unsafe { (*windows.Data.add(index)).as_ref() }
             .ok_or_else(|| format!("GUI window {index}: expected a live owned window"))?;
         if window_needs_layout(window) {

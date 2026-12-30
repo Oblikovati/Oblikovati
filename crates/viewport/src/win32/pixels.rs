@@ -48,6 +48,8 @@ fn top_down_bitmap_info(width: i32, height: i32) -> BITMAPINFO {
 pub(super) fn paint(hwnd: HWND, frame: Option<&WindowFrame>) {
     let mut paint = PAINTSTRUCT::default();
     // BeginPaint validates the update region. The DIB buffer lives through EndPaint.
+    // SAFETY: `hwnd` is the window that gets `WM_PAINT`, and `paint` is live and writable. The DIB
+    // buffer lives through `EndPaint`, which releases `dc`.
     unsafe {
         let dc = BeginPaint(hwnd, &mut paint);
         match frame {
@@ -60,13 +62,19 @@ pub(super) fn paint(hwnd: HWND, frame: Option<&WindowFrame>) {
     }
 }
 
+/// # Safety
+/// `hwnd` must be a live window.
 unsafe fn client_size(hwnd: HWND) -> [i32; 2] {
     let mut client = RECT::default();
+    // SAFETY: the caller gives a live window, and `client` is a live, writable `RECT`.
     unsafe { GetClientRect(hwnd, &mut client) };
     [client.right, client.bottom]
 }
 
+/// # Safety
+/// `dc` must be a device context that stays valid during the call.
 unsafe fn paint_dib_frame(dc: HDC, [w, h]: [i32; 2], f: &WindowFrame) {
+    // SAFETY: the caller gives a valid `dc`, and `from_rgba` made the live pixels for the header.
     unsafe {
         StretchDIBits(
             dc,

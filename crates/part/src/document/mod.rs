@@ -4,12 +4,14 @@
 mod accessors;
 mod curvature_combs;
 mod derived_sources;
+mod feature_delete;
 mod feature_mutations;
 mod invariants;
 mod model_state_properties;
 mod model_states;
 mod mutations;
 mod sample;
+mod sketch_chain;
 mod sketch_delete;
 mod sketch_dimensions;
 mod sketch_marks;

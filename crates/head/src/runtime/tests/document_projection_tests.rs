@@ -3,7 +3,7 @@
 
 use super::{author_extruded_part, call_wire, lock_gui_runtime};
 use crate::runtime::DesktopRuntime;
-use oblikovati_gui::{GuiBrowserKind, GuiCommandState};
+use oblikovati_gui::{GuiBrowserChoice, GuiBrowserKind, GuiCommandState, GuiShellAction};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 
@@ -121,4 +121,36 @@ fn a_drawing_and_a_presentation_name_their_own_tree() {
         assert_eq!(state.browser.map(|browser| browser.kind), Some(tree));
         assert_eq!(rt.status_message(), "Ready", "{kind}");
     }
+}
+
+#[test]
+fn a_part_shows_its_collections_and_the_window_changes_them() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let mut rt = runtime();
+    create(&mut rt, "part");
+    let args = json!({"name": "Hull", "visible": true, "referenceLock": false});
+    call_wire(&mut rt, "collections.create", args);
+    let layers = |rt: &mut Runtime| frame_state(rt).browser.unwrap().layers;
+    let [layer] = &layers(&mut rt)[..] else {
+        panic!("expected one collection");
+    };
+    let id = layer.id.clone();
+    assert_eq!((layer.name.as_str(), layer.visible), ("Hull", true));
+    let document = rt.workspace.active_document_id().unwrap().raw();
+    let mut choose = |choice| {
+        rt.handle_shell_action(&GuiShellAction::BrowserChoice { document, choice });
+        layers(&mut rt)
+    };
+    let hide = GuiBrowserChoice::LayerVisible {
+        id: id.clone(),
+        visible: false,
+    };
+    assert!(!choose(hide)[0].visible);
+    let lock = GuiBrowserChoice::LayerLocked {
+        id: id.clone(),
+        locked: true,
+    };
+    assert!(choose(lock)[0].is_locked);
+    assert!(choose(GuiBrowserChoice::DeleteLayer(id)).is_empty());
 }

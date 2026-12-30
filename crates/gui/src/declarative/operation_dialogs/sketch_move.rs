@@ -113,6 +113,10 @@ impl SketchMoveUi {
 
     pub(crate) fn sync_before_docking(&self, state: &GuiCommandState) {
         self.dock.set_open(state.sketch_move.is_some());
+        // The Precise Input window closes with the sketch, thus its check box also clears.
+        if state.active_sketch.is_none() {
+            self.precise_input.set(false);
+        }
     }
 
     pub(crate) fn set_precise_input(&self, enabled: bool) {

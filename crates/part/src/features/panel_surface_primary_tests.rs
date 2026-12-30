@@ -94,6 +94,78 @@ fn a_boundary_patch_fills_the_selected_profile_only() {
     part.assert_panel_refused(Kind::BoundaryPatch, &crowned, "crown");
 }
 
+/// A rectangle of 2 x 1 cm and one chord of it, or no chord; gives the selector of each line.
+fn rectangle(part: &mut Fixture, chord: bool) -> Vec<String> {
+    let mut sketch = Sketch2D::default();
+    let corners = [[5.0, 0.0], [7.0, 0.0], [7.0, 1.0], [5.0, 1.0]];
+    for (id, at) in (201..).zip(corners) {
+        sketch.add_point(SketchEntityId(id), at).unwrap();
+    }
+    let sides = [[201, 202], [202, 203], [203, 204], [204, 201]];
+    let ends = sides.into_iter().chain(chord.then_some([201, 203]));
+    let lines: Vec<u64> = (211..)
+        .zip(ends)
+        .map(|(id, ends)| {
+            let ends = ends.map(SketchEntityId);
+            sketch.add_line(SketchEntityId(id), ends).unwrap();
+            id
+        })
+        .collect();
+    let sketch = part.doc.add_sketch("Rectangle", SketchPlane::xy(), sketch);
+    let sketch = sketch.unwrap().0;
+    let item = |id: &u64| format!("sketch:{sketch}/entity/{id}");
+    lines.iter().map(item).collect()
+}
+
+fn patch_edges(part: &Fixture) -> usize {
+    let Definition::BoundaryPatch(patch) = part.last() else {
+        panic!("{:?}", part.last());
+    };
+    patch.edge_sets()[0].edges.len()
+}
+
+#[test]
+fn a_boundary_patch_takes_the_loop_of_one_selected_curve() {
+    let mut part = fixture();
+    let sides = rectangle(&mut part, false);
+    let chain = part.doc.sketch_curve_chain(&sides[2]).unwrap();
+    assert_eq!((chain.len(), &chain[0]), (4, &sides[2]));
+    part.panel(Kind::BoundaryPatch, &[("edges", selected([&sides[2]]))]);
+    assert_eq!(patch_edges(&part), 4);
+    part.panel(
+        Kind::BoundaryPatch,
+        &[("edges", PanelValue::Selection(chain))],
+    );
+    assert_eq!(patch_edges(&part), 4);
+}
+
+#[test]
+fn a_boundary_patch_without_the_chain_needs_all_curves_of_the_loop() {
+    let mut part = fixture();
+    let sides = rectangle(&mut part, false);
+    let single = |edges: PanelValue| {
+        let chain = PanelValue::Toggle(false);
+        [("edges", edges), ("automaticEdgeChain", chain)]
+    };
+    let one = single(selected([&sides[0]]));
+    part.assert_panel_refused(Kind::BoundaryPatch, &one, "closed loop");
+    part.panel(
+        Kind::BoundaryPatch,
+        &single(PanelValue::Selection(sides.clone())),
+    );
+    assert_eq!(patch_edges(&part), 4);
+}
+
+#[test]
+fn the_chain_of_a_boundary_leaves_out_a_chord() {
+    let mut part = fixture();
+    let sides = rectangle(&mut part, true);
+    let chain = |item: &String| part.doc.sketch_curve_chain(item).unwrap();
+    assert!(!chain(&sides[0]).contains(&sides[4]));
+    assert_eq!(chain(&sides[0]).len(), 4);
+    assert_eq!(chain(&sides[4]), [sides[4].clone()]);
+}
+
 #[test]
 fn a_boundary_patch_holds_the_condition_weight_and_crown_at_its_edges() {
     let mut part = fixture();

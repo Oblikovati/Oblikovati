@@ -179,6 +179,36 @@ cargo xtask bdd run --area sketch --feature pattern-rectangular
 cargo xtask bdd run --area solid-model --feature extrude --scenario "blind"
 ```
 
+A run prints one line for each scenario at its end: `PASS`, or `FAIL` with the
+failed step and its reason. A `TOTAL` line follows for each feature. The same
+text is in `summary.txt` in the report directory. Do not write a script that
+reads the log.
+
+Use `--jobs` for fast feedback. The command builds one time and starts that
+number of processes. Each process has its own Xvfb display, window manager,
+accessibility bus, application, profile, and report directory. The processes
+take the scenarios from one queue. More than one `--feature` is permitted, and
+each one belongs to the `--area` before it:
+
+```sh
+cargo xtask bdd run --area sketch --feature fillet --feature trim \
+  --area solid-model --feature rib --jobs 4
+```
+
+The report directory has the joined reports in the format of a serial run. The
+log and the reports of each process are in `jobs/`. The command fails if one
+scenario fails, if one process stops, or if a scenario has no result. `--jobs`
+needs Linux and the X11 harness; it refuses `--desktop`, `--test`, and the other
+compositors. Without `--jobs` and with one feature, the scenarios run one after
+the other in one `cargo test`, as in the gate.
+
+All worktrees share one limit for the scenarios that run at the same time. The
+limit is half of the processor threads; `OBK_BDD_SLOTS` changes it for one
+command. Each scenario of `bdd run` waits for a free slot in
+`oblikovati-bdd-slots` in the common Git directory. The slot is a file lock,
+thus the system releases it when the process ends. The gate and `--test` do not
+use slots.
+
 The command builds the application before the time limit of the first test
 starts. Set `OBK_BDD_BIN` to use an application that you built.
 

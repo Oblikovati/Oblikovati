@@ -1,56 +1,86 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Model parameters for the expressions that drive a feature (#4425).
+//! Model parameters for the sizes that drive a feature (#4425, #4432).
 //!
 //! A definition stores a number or a parameter. Thus `width / 2` needs a parameter of its own; as a
-//! number it does not follow `width`.
-use super::{arg_schema::FEATURE_NAME, wire_helpers::wire_err};
+//! number it does not follow `width`. A literal such as `1 in` gets one too: the Parameters window,
+//! an expression, and a model-state table can then use its name.
+use super::{add_registry::AddedFeature, arg_schema::FEATURE_NAME, wire_helpers::wire_err};
 use crate::{document::PartDocument, feature::part::PartFeatureDefinition};
 use oblikovati_foundation::{Dimension, DomainError, FeatureReadKey};
-use oblikovati_parameters::Expression;
 use serde_json::{Value, json};
 
-/// Replace each expression that `build` keeps in its definition by a new model parameter.
-///
-/// A trial in a copy of the part shows which expressions the definition reads. All other
-/// arguments, for example the text of an engraving, stay as they are.
-pub(crate) fn link_expressions(
-    doc: &mut PartDocument,
-    args: &Value,
-    build: impl FnOnce(&mut PartDocument, &Value) -> Result<PartFeatureDefinition, DomainError>,
-) -> Result<Value, DomainError> {
-    let found = expressions(doc, args);
-    if found.is_empty() {
-        return Ok(args.clone());
-    }
-    let mut trial = doc.clone();
-    let (tried, ids) = with_parameters(&mut trial, args, &found)?;
-    let definition = build(&mut trial, &tried)?;
-    let kept = filter_read_expressions(found, ids, &definition);
-    Ok(with_parameters(doc, args, &kept)?.0)
+/// If the sizes of a request become model parameters.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum SizeLinks {
+    /// A new feature, or an edit: each size gets a parameter, as in Inventor (#4432).
+    Make,
+    /// The request must give the feature as it is, for example one of an old document.
+    Keep,
 }
 
-fn filter_read_expressions(
-    found: Vec<(String, String)>,
+/// Make a definition whose sizes are new model parameters, `d0`, `d1`, and so on.
+///
+/// A trial in a copy of the part shows which texts the definition reads as a size. All other
+/// arguments, for example the text of an engraving, stay as they are.
+pub(crate) fn define_with_sizes(
+    doc: &mut PartDocument,
+    args: &Value,
+    links: SizeLinks,
+    mut build: impl FnMut(&mut PartDocument, &Value) -> AddedFeature,
+) -> AddedFeature {
+    let (found, mut trial) = (sizes(doc, args, links), doc.clone());
+    let (tried, ids) = with_parameters(&mut trial, args, &found)?;
+    let made = match build(&mut trial, &tried) {
+        Ok(made) => made,
+        Err(cause) => return Err(as_typed(cause, build(&mut doc.clone(), args))),
+    };
+    let kept = filter_read_sizes(&found, ids, &made.1);
+    if kept.len() == found.len() {
+        *doc = trial;
+        return Ok(made);
+    }
+    let (args, _) = with_parameters(doc, args, &kept)?;
+    build(doc, &args)
+}
+
+/// The refusal of a trial names `d1`, which the user never saw. The typed text gives the same
+/// refusal with the value of the user.
+fn as_typed(cause: DomainError, typed: AddedFeature) -> DomainError {
+    typed.err().unwrap_or(cause)
+}
+
+fn filter_read_sizes(
+    found: &[(String, String)],
     ids: Vec<u64>,
     definition: &PartFeatureDefinition,
 ) -> Vec<(String, String)> {
     let reads = definition.reads();
-    found
-        .into_iter()
-        .zip(ids)
-        .filter(|(_, id)| reads.keys().contains(&FeatureReadKey::Parameter(*id)))
-        .map(|(argument, _)| argument)
-        .collect()
+    let is_read = |id: u64| reads.keys().contains(&FeatureReadKey::Parameter(id));
+    let read = found.iter().zip(ids).filter(|(_, id)| is_read(*id));
+    read.map(|(size, _)| size.clone()).collect()
 }
 
-/// The place (a JSON pointer) and the text of each length or angle that is an expression of
-/// parameters, also in the rows of a list, for example `/edgeSets/0/radius`.
-fn expressions(doc: &PartDocument, args: &Value) -> Vec<(String, String)> {
+/// The place (a JSON pointer) and the text of each length or angle, also in the rows of a list,
+/// for example `/edgeSets/0/radius`.
+fn sizes(doc: &PartDocument, args: &Value, links: SizeLinks) -> Vec<(String, String)> {
+    if links == SizeLinks::Keep {
+        return Vec::new();
+    }
     let mut texts = Vec::new();
     collect_texts(args, String::new(), &mut texts);
     let name = pointer_step(FEATURE_NAME);
-    texts.retain(|(place, text)| *place != name && is_linked_expression(doc, text));
+    let bore = is_threaded_bore(args).then(|| pointer_step("diameter"));
+    texts.retain(|(place, text)| {
+        *place != name && Some(place) != bore.as_ref() && is_size(doc, text)
+    });
     texts
+}
+
+/// The thread gives the bore of a tapped hole, thus a parameter must not change it.
+fn is_threaded_bore(args: &Value) -> bool {
+    ["tap", "designation"]
+        .iter()
+        .all(|key| args[*key].is_string())
 }
 
 /// The depth is that of the request, which the JSON reader limits.
@@ -76,26 +106,24 @@ fn pointer_step(key: &str) -> String {
     format!("/{}", key.replace('~', "~0").replace('/', "~1"))
 }
 
-fn is_linked_expression(doc: &PartDocument, text: &str) -> bool {
+/// The name of a parameter is not a size of its own: the feature follows that parameter.
+fn is_size(doc: &PartDocument, text: &str) -> bool {
     let parameters = doc.parameters();
     if parameters.find(text).is_some() {
         return false;
     }
-    let parsed = Expression::parse(text, parameters.units());
-    let has_names = parsed.is_ok_and(|expression| !expression.references().is_empty());
-    let is_size = |dimension| matches!(dimension, Dimension::Length | Dimension::Angle);
     let value = parameters.evaluate_expression(text);
-    has_names && value.is_ok_and(|quantity| is_size(quantity.dimension))
+    value.is_ok_and(|size| matches!(size.dimension, Dimension::Length | Dimension::Angle))
 }
 
 fn with_parameters(
     doc: &mut PartDocument,
     args: &Value,
-    expressions: &[(String, String)],
+    sizes: &[(String, String)],
 ) -> Result<(Value, Vec<u64>), DomainError> {
     let mut linked = args.clone();
-    let mut ids = Vec::with_capacity(expressions.len());
-    for (place, text) in expressions {
+    let mut ids = Vec::with_capacity(sizes.len());
+    for (place, text) in sizes {
         let (id, name, _) = doc.add_model_parameter(text)?;
         let argument = linked.pointer_mut(place);
         *argument.ok_or_else(|| wire_err(place, "a place in the arguments"))? = json!(name);

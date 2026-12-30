@@ -117,7 +117,8 @@ fn parses_bdd_args_and_rejects_invalid_areas_and_compositors() {
         "--software-vulkan",
     ])
     .unwrap();
-    assert_eq!(run_opts.area, Some(BddArea::SolidModel));
+    assert_eq!(run_opts.area(), Some(BddArea::SolidModel));
+    assert!(!run_opts.uses_queue());
     assert_eq!(run_opts.compositor, Compositor::WaylandWeston);
     assert!(run_opts.diagnostic && run_opts.taskbar && run_opts.software_vulkan);
 

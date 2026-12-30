@@ -65,6 +65,7 @@ impl FrameStage<'_> {
         let is_open = self.surfaces.shows_materials();
         let dialogs = &mut self.surfaces.operation_dialogs;
         dialogs.show_materials(is_open);
+        dialogs.keep_beside(self.ui, self.surfaces.property_panel.bounds());
         dialogs.draw(self.ui, self.request, &look, &mut self.actions);
         if self.surfaces.operation_dialogs.take_repeat_wheel_request() {
             self.orientation.repeat_wheel();

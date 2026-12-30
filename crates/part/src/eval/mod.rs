@@ -30,6 +30,8 @@ mod health_text;
 mod hlr_curves;
 mod item_outline;
 mod item_pick;
+#[cfg(test)]
+mod item_pick_tests;
 mod item_plane;
 mod machining;
 #[cfg(test)]

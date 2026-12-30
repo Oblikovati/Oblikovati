@@ -4,12 +4,19 @@
 //! `features.add` selects from it, `features.list` publishes it, and the error for an unknown
 //! kind names its entries. Thus the three cannot disagree (#4213, #4308).
 use super::{
-    arg_schema::ArgTable, linked_args::link_expressions, source_files, wire_helpers::wire_err,
+    arg_schema::ArgTable,
+    extrude,
+    linked_args::{SizeLinks, define_with_sizes},
+    source_files,
+    wire_helpers::wire_err,
 };
 use crate::{
     document::PartDocument, eval::PartEvaluationService, feature::part::PartFeatureDefinition,
 };
-use oblikovati_api::{json::JsonValue, wire::FeatureKindInfo};
+use oblikovati_api::{
+    json::JsonValue,
+    wire::{FeatureKindInfo, featureargs::KIND_EXTRUDE},
+};
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
@@ -66,21 +73,24 @@ fn kinds() -> impl Iterator<Item = &'static AddKind> {
 /// A kind of the previous host that this host cannot make, and the reason.
 const REFUSED_KINDS: &[(&str, &str)] = &[];
 
-/// Make the definition of one new feature.
+/// Make the definition of one new feature, with a model parameter for each of its sizes.
 pub(crate) fn add_feature_definition(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     kind: &str,
     args: &Value,
+    links: SizeLinks,
 ) -> AddedFeature {
     let entry = kinds().find(|entry| entry.kind == kind);
     let entry = entry.ok_or_else(|| unknown_kind(kind))?;
     entry.args.require_known(kind, args)?;
-    let build = |trial: &mut PartDocument, args: &Value| {
-        (entry.add)(trial, eval, args).map(|(_, definition)| definition)
-    };
-    let args = link_expressions(doc, args, build)?;
-    (entry.add)(doc, eval, &args)
+    let mut args = args.clone();
+    if (kind, links) == (KIND_EXTRUDE, SizeLinks::Make) {
+        extrude::default_tapers(doc, &mut args);
+    }
+    define_with_sizes(doc, &args, links, |part, args| {
+        (entry.add)(part, eval, args)
+    })
 }
 
 fn unknown_kind(kind: &str) -> DomainError {

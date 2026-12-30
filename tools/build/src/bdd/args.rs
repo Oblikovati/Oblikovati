@@ -76,13 +76,21 @@ pub(crate) struct StepsOptions {
     pub(crate) root_override: Option<String>,
 }
 
+/// A feature of an area; without a name it is the complete area.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct FeatureChoice {
+    pub(crate) area: BddArea,
+    pub(crate) feature: Option<String>,
+}
+
 /// Options for `cargo xtask bdd run`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RunOptions {
-    /// Without an area, `test` selects the tests of the package.
-    pub(crate) area: Option<BddArea>,
+    /// Without a choice, `test` selects the tests of the package.
+    pub(crate) choices: Vec<FeatureChoice>,
     pub(crate) test: Option<String>,
-    pub(crate) feature: Option<String>,
+    /// The number of scenarios that run at the same time, each on its own display.
+    pub(crate) jobs: Option<usize>,
     pub(crate) scenario: Option<String>,
     pub(crate) diagnostic: bool,
     pub(crate) compositor: Compositor,
@@ -90,6 +98,21 @@ pub(crate) struct RunOptions {
     pub(crate) software_vulkan: bool,
     pub(crate) desktop: bool,
     pub(crate) root_override: Option<String>,
+}
+
+impl RunOptions {
+    pub(crate) fn area(&self) -> Option<BddArea> {
+        self.choices.first().map(|choice| choice.area)
+    }
+
+    pub(crate) fn feature(&self) -> Option<&str> {
+        self.choices.first()?.feature.as_deref()
+    }
+
+    /// Several features use the queue also without `--jobs`, because one test takes one feature.
+    pub(crate) fn uses_queue(&self) -> bool {
+        self.jobs.is_some() || self.choices.len() > 1
+    }
 }
 
 /// Options for `cargo xtask bdd capture`.
@@ -147,9 +170,10 @@ fn consume_steps_arg(
 
 #[derive(Default)]
 struct RunParseState {
-    area: Option<BddArea>,
+    /// Each `--area` with the `--feature` values after it.
+    areas: Vec<(Option<BddArea>, Vec<String>)>,
     test: Option<String>,
-    feature: Option<String>,
+    jobs: Option<usize>,
     scenario: Option<String>,
     diagnostic: bool,
     compositor: Compositor,
@@ -159,6 +183,30 @@ struct RunParseState {
     root_override: Option<String>,
 }
 
+impl RunParseState {
+    /// `--feature x --area a` was always correct, thus the first area takes the features before it.
+    fn open_area(&mut self, area: BddArea) {
+        match self.areas.last_mut() {
+            Some((slot @ None, _)) => *slot = Some(area),
+            _ => self.areas.push((Some(area), Vec::new())),
+        }
+    }
+
+    fn add_feature(&mut self, feature: &str) {
+        if self.areas.is_empty() {
+            self.areas.push((None, Vec::new()));
+        }
+        if let Some((_, features)) = self.areas.last_mut() {
+            features.push(feature.to_owned());
+        }
+    }
+}
+
+fn parse_jobs(raw: &str) -> BuildResult<usize> {
+    let jobs = raw.parse().ok().filter(|jobs| *jobs > 0);
+    jobs.ok_or_else(|| format!("bdd run --jobs {raw:?}: expected a number above 0"))
+}
+
 pub(crate) fn parse_run(args: &[&str]) -> BuildResult<RunOptions> {
     let mut state = RunParseState::default();
     let mut idx = 0;
@@ -166,10 +214,17 @@ pub(crate) fn parse_run(args: &[&str]) -> BuildResult<RunOptions> {
         idx = consume_run_arg(args, idx, &mut state)?;
     }
     require_area_or_test(&state)?;
+    let options = run_options(state)?;
+    require_private_jobs(&options)?;
+    Ok(options)
+}
+
+fn run_options(state: RunParseState) -> BuildResult<RunOptions> {
+    let choices = feature_choices(&state)?;
     Ok(RunOptions {
-        area: state.area,
+        choices,
         test: state.test,
-        feature: state.feature,
+        jobs: state.jobs,
         scenario: state.scenario,
         diagnostic: state.diagnostic,
         compositor: state.compositor,
@@ -180,14 +235,42 @@ pub(crate) fn parse_run(args: &[&str]) -> BuildResult<RunOptions> {
     })
 }
 
+/// `--area a --feature x --feature y --area b` gives a/x, a/y, and all of b.
+fn feature_choices(state: &RunParseState) -> BuildResult<Vec<FeatureChoice>> {
+    let mut choices = Vec::new();
+    for (area, features) in &state.areas {
+        let area =
+            area.ok_or_else(|| format!("bdd run --feature {features:?}: expected --area"))?;
+        let named = features.iter().cloned().map(Some);
+        let all = features.is_empty().then_some(None);
+        let features = named.chain(all);
+        choices.extend(features.map(|feature| FeatureChoice { area, feature }));
+    }
+    Ok(choices)
+}
+
+/// The windows of several jobs would take the input of each other on one desktop.
+fn require_private_jobs(options: &RunOptions) -> BuildResult<()> {
+    let private = options.compositor == Compositor::X11 && !options.desktop;
+    if !options.uses_queue() || (private && options.test.is_none()) {
+        return Ok(());
+    }
+    Err(format!(
+        "bdd run with --jobs {:?} and {} feature(s): expected the compositor x11, no --desktop, \
+         and no --test",
+        options.jobs,
+        options.choices.len()
+    ))
+}
+
 /// A test name selects its own scenarios, thus a second selection has no meaning.
 fn require_area_or_test(state: &RunParseState) -> BuildResult<()> {
-    let scoped = state.area.is_some() || state.feature.is_some() || state.scenario.is_some();
-    match (&state.test, state.area) {
+    let scoped = !state.areas.is_empty() || state.scenario.is_some();
+    match (&state.test, state.areas.is_empty()) {
         (Some(test), _) if scoped => Err(format!(
             "bdd run --test {test:?}: expected no --area, --feature, or --scenario with it"
         )),
-        (None, None) => Err(
+        (None, true) => Err(
             "bdd run: expected --test <name> or --area <advanced-surfacing|application|assembly|drawing|sketch|sketch3d|solid-model>"
                 .into(),
         ),
@@ -200,13 +283,15 @@ fn consume_run_arg(args: &[&str], idx: usize, state: &mut RunParseState) -> Buil
         return Ok(idx + 1);
     }
     match args[idx] {
-        "--area" => parse_enum_flag(args, idx, "--area", BddArea::parse, |v| {
-            state.area = Some(v)
-        }),
+        "--area" => parse_enum_flag(args, idx, "--area", BddArea::parse, |v| state.open_area(v)),
+        "--jobs" => parse_enum_flag(args, idx, "--jobs", parse_jobs, |v| state.jobs = Some(v)),
         "--compositor" => parse_enum_flag(args, idx, "--compositor", Compositor::parse, |v| {
             state.compositor = v
         }),
-        "--feature" => assign_opt(args, idx, "--feature", &mut state.feature),
+        "--feature" => {
+            state.add_feature(take_value(args, idx, "--feature")?);
+            Ok(idx + 2)
+        }
         "--scenario" => assign_opt(args, idx, "--scenario", &mut state.scenario),
         "--test" => assign_opt(args, idx, "--test", &mut state.test),
         "--root" => assign_opt(args, idx, "--root", &mut state.root_override),
@@ -332,3 +417,7 @@ fn take_value<'a>(args: &[&'a str], idx: usize, flag: &str) -> BuildResult<&'a s
         .filter(|v| !v.is_empty() && !v.starts_with('-'))
         .ok_or_else(|| format!("bdd {flag}: expected a value"))
 }
+
+#[cfg(test)]
+#[path = "args_tests.rs"]
+mod tests;
