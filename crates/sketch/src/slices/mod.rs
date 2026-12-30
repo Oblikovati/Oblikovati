@@ -23,8 +23,6 @@ mod pattern_region;
 mod pattern_shape;
 mod pattern_span;
 mod pattern_stage;
-#[cfg(test)]
-mod pattern_test_support;
 mod pick_check;
 mod placed_lines;
 mod polygon_shape;
@@ -38,6 +36,8 @@ mod sketch3d_slice;
 #[cfg(test)]
 mod sketch3d_tool_tests;
 mod sketch3d_wire;
+#[cfg(test)]
+mod test_pattern_support;
 mod text_markup;
 mod tool_arc;
 #[cfg(test)]
