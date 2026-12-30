@@ -12,6 +12,9 @@ use oblikovati_foundation::{DocumentSketchId, FeatureId};
 use oblikovati_gui::{GuiShellAction, Sketch3DPanelKind};
 use oblikovati_workspace::DocumentFiles;
 
+#[path = "spatial_start.rs"]
+mod start;
+
 const SILHOUETTE_CHILD_TAG: u64 = 1 << 60;
 const PROJECT_CHILD_TAG: u64 = 1 << 61;
 // tol:numerical — collinearity dot-product threshold for matching canonical X/Y/Z axes.
@@ -79,22 +82,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(true)
     }
 
-    /// The new sketch is open at once. This is one undo step.
-    fn start_spatial_sketch(&mut self) -> Result<(), String> {
-        if !self.is_active_part() {
-            return Err("3D sketch: expected an open part document".into());
-        }
-        self.leave_edited_sketch()?;
-        let sketch_index = wire_count(self.spatial_sketches().len())?;
-        let requests = [
-            WireRequest::new(METHOD_SKETCH3_D_CREATE, &CreateSketch3DArgs::default())?,
-            open_request(sketch_index)?,
-        ];
-        self.run_as_one_step("Create 3D Sketch", &requests)?;
-        self.status_message = "Editing 3D sketch".into();
-        Ok(())
-    }
-
     fn edit_chosen_spatial_sketch(&mut self) -> Result<(), String> {
         let chosen = self.selected_browser_sketch().map(DocumentSketchId);
         if let Some(child) = chosen.and_then(|id| self.find_spatial_child(id)) {
@@ -105,7 +92,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             index.ok_or("Edit 3D Sketch: expected one 3D sketch, selected in the browser")?;
         self.leave_edited_sketch()?;
         self.run_request(&open_request(index)?)?;
-        self.status_message = "Editing 3D sketch".into();
+        self.status_message = "Ready".into();
         Ok(())
     }
 
