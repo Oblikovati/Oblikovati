@@ -42,18 +42,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         })
     }
 
-    /// The shapes for `key`. Inputs that make no work feature give none, and the status bar tells
-    /// the reason.
+    /// The shapes for `key`. Each field of these panels is optional, thus an incomplete selection
+    /// also comes here as an error. The status bar keeps its prompt for the next item, and OK
+    /// tells the reason.
     pub(super) fn previewed_datums(&mut self, key: &DatumPanelKey) -> Vec<Shape> {
         if let Some((made_for, shapes)) = &self.frame.datum_preview.made
             && made_for == key
         {
             return shapes.clone();
         }
-        let shapes = self.workspace.datum_preview().unwrap_or_else(|cause| {
-            self.status_message = format!("No preview: {cause}");
-            Vec::new()
-        });
+        let shapes = self.workspace.datum_preview().unwrap_or_default();
         self.frame.datum_preview.made = Some((key.clone(), shapes.clone()));
         shapes
     }

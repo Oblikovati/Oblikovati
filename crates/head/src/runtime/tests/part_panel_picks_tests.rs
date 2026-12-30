@@ -193,6 +193,16 @@ fn a_work_plane_is_in_the_view_before_ok_and_goes_away_with_the_panel() {
     assert!(closed.planes.is_empty(), "{closed:?}");
 }
 
+#[test]
+fn an_empty_panel_of_a_work_feature_keeps_its_prompt() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    start(&mut rt, "WorkPoint.AtReference");
+    let prompt = rt.status_message.clone();
+    rt.take_work_overlay().expect("first overlay");
+    assert_eq!(rt.status_message, prompt);
+}
+
 /// The height of the one plane of the overlay, in cm.
 fn plane_height(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> f64 {
     let overlay = rt.take_work_overlay().expect("a new preview");
