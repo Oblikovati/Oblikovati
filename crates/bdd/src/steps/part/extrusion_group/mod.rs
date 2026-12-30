@@ -23,6 +23,7 @@ mod extrusion_reuse;
 mod extrusion_solids;
 mod extrusion_taper_a;
 mod extrusion_taper_b;
+mod extrusion_terminator;
 mod extrusion_viewport_a;
 mod extrusion_viewport_b;
 mod finish;

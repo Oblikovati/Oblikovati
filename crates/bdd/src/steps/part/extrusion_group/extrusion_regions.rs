@@ -27,6 +27,12 @@ const BLOCK_AREA_CM2: f64 = 12.0;
 
 /// Click the center of a region of a sketch on the XY plane.
 pub(super) fn click_region(world: &mut BddWorld, sketch: i64, profile: i64) {
+    let [x, y] = region_center(world, sketch, profile);
+    solid_pick::click_space(world, [x, y, 0.0]);
+}
+
+/// The center (cm) of a region, in the coordinates of its sketch.
+pub(super) fn region_center(world: &BddWorld, sketch: i64, profile: i64) -> [f64; 2] {
     let args = RegionPropertiesArgs {
         sketch_index: sketch,
         profile_index: profile,
@@ -36,7 +42,7 @@ pub(super) fn click_region(world: &mut BddWorld, sketch: i64, profile: i64) {
     let region = client.sketch().region_properties(&args);
     let center = region.expect("sketch.regionProperties").centroid;
     let center = center.unwrap_or_else(|| panic!("region {profile}: expected a center"));
-    solid_pick::click_space(world, [center[0], center[1], 0.0]);
+    [center[0], center[1]]
 }
 
 /// Open Extrude without a profile, and wait for a click on one.
