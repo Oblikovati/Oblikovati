@@ -141,6 +141,19 @@ impl PartDocument {
         &self.extras.origin_visibility
     }
 
+    /// The origin planes that keep a constant size in the view; each other one follows the model.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.origin_fixed_sizes().is_empty());
+    /// ```
+    pub fn origin_fixed_sizes(&self) -> &std::collections::BTreeSet<crate::OriginItem> {
+        &self.extras.origin_fixed_sizes
+    }
+
     /// Borrow the authored iPart factory table if this document is an iPart factory.
     ///
     /// # Example

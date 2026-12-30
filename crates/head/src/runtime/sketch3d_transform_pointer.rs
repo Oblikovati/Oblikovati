@@ -176,28 +176,44 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let frame = self.followed_transform_frame();
         let origin = frame.to_model(tool.motion.shift);
-        let arm = self.pixel_scale().ok()?.at(origin) * ARM_PIXELS;
-        Some((TriadFrame { origin, ..frame }, arm))
+        Some((TriadFrame { origin, ..frame }, self.triad_arm(origin)?))
+    }
+
+    /// The length of an arm (cm) for a constant size in the window.
+    pub(in crate::runtime) fn triad_arm(&self, origin: [f64; 3]) -> Option<f64> {
+        Some(self.pixel_scale().ok()?.at(origin) * ARM_PIXELS)
     }
 
     /// The handles that the view shows, with their pixels.
     fn shown_handles(&self) -> Vec<(TriadHandle, GuiTransformHandle)> {
-        let Some((frame, arm)) = self.shown_triad() else {
+        let Some(triad) = self.shown_triad() else {
             return Vec::new();
         };
         let tool = &self.frame.spatial_tools.transform;
+        let offered = TriadHandle::ALL.into_iter();
+        let offered = offered.filter(|it| tool.offers(*it));
+        self.lines_of_handles(&triad, offered, Some(tool.handle))
+    }
+
+    /// The offered handles that are not edge-on in the view, with their pixels.
+    pub(in crate::runtime) fn lines_of_handles(
+        &self,
+        (frame, arm): &(TriadFrame, f64),
+        offered: impl Iterator<Item = TriadHandle>,
+        active: Option<TriadHandle>,
+    ) -> Vec<(TriadHandle, GuiTransformHandle)> {
         let camera = &self.current_camera;
         let view = oblikovati_foundation::Vec3::sub(camera.target, camera.eye);
-        let handles = TriadHandle::ALL.into_iter();
-        let shown = handles.filter(|it| tool.offers(*it) && it.is_open_to(&frame, view));
-        let drawn = shown.filter_map(|it| Some((it, self.handle_line(it, (&frame, arm))?)));
-        drawn.collect()
+        let shown = offered.filter(|it| it.is_open_to(frame, view));
+        let line = |it| self.handle_line(it, (frame, *arm), active == Some(it));
+        shown.filter_map(|it| Some((it, line(it)?))).collect()
     }
 
     fn handle_line(
         &self,
         handle: TriadHandle,
         (frame, arm): (&TriadFrame, f64),
+        active: bool,
     ) -> Option<GuiTransformHandle> {
         let pixel = |at: [f64; 3]| self.view_pixel(frame.to_model(at.map(|part| part * arm)));
         let path: Option<Vec<_>> = handle.path().into_iter().map(pixel).collect();
@@ -206,16 +222,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             path: path?,
             grip: pixel(handle.grip())?,
             color: AXIS_COLORS[handle.axis()],
-            active: handle == self.frame.spatial_tools.transform.handle,
+            active,
         })
     }
 
     fn triad_handle_at(&self, position: [i32; 2]) -> Option<TriadHandle> {
-        let handles = self.shown_handles().into_iter();
-        let measured = handles.map(|(handle, line)| (pixels_to_path(position, &line.path), handle));
-        let near = measured.filter(|(distance, _)| *distance <= REACH_PIXELS);
-        let nearest = near.min_by(|a, b| a.0.total_cmp(&b.0));
-        nearest.map(|(_, handle)| handle)
+        nearest_handle(self.shown_handles(), position)
     }
 
     /// The toolbar and the triad for the window; `None` when the command does not run.
@@ -224,19 +236,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return None;
         }
         let tool = &self.frame.spatial_tools.transform;
-        let triad = self.shown_triad();
-        let center = triad.and_then(|(frame, _)| self.view_pixel(frame.origin));
-        let handles = self.shown_handles().into_iter();
+        let center = self.shown_triad();
+        let center = center.and_then(|(frame, _)| self.view_pixel(frame.origin));
         let held = tool.drag.map(|_| tool.handle).or(tool.hovered);
         Some(GuiTransformBar {
             mode: tool.mode,
             space: tool.space,
             step: tool.step,
             center,
-            handles: handles.map(|(_, line)| line).collect(),
+            handles: lines_only(self.shown_handles()),
             fields: center.map_or_else(Vec::new, |_| self.transform_fields()),
             preview: self.transform_preview(),
             tip: held.map(TriadHandle::tip),
+            in_panel: false,
         })
     }
 
@@ -250,4 +262,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             lines.filter_map(|[start, end]| Some([self.view_pixel(start)?, self.view_pixel(end)?]));
         pixels.collect()
     }
+}
+
+/// The handle whose line is at the pixel.
+pub(in crate::runtime) fn nearest_handle(
+    handles: Vec<(TriadHandle, GuiTransformHandle)>,
+    position: [i32; 2],
+) -> Option<TriadHandle> {
+    let handles = handles.into_iter();
+    let measured = handles.map(|(handle, line)| (pixels_to_path(position, &line.path), handle));
+    let near = measured.filter(|(distance, _)| *distance <= REACH_PIXELS);
+    let nearest = near.min_by(|a, b| a.0.total_cmp(&b.0));
+    nearest.map(|(_, handle)| handle)
+}
+
+pub(in crate::runtime) fn lines_only(
+    handles: Vec<(TriadHandle, GuiTransformHandle)>,
+) -> Vec<GuiTransformHandle> {
+    handles.into_iter().map(|(_, line)| line).collect()
 }

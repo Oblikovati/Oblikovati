@@ -32,14 +32,14 @@ use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::DomainError;
 use serde_json::json;
 
-const EXPECTED: &str = "two planes, a plane and a point, an axis or an edge with a point or a plane, \
+const EXPECTED: &str = "two planes, two points, a plane and a point, an axis or an edge with a point or a plane, \
                         one edge, one revolved face, or a face and a point";
 
 const FIELDS: &[FieldBlueprint] = &[
     picks("planes", "Planes", SelectorKind::WorkPlane, 0, Some(2)),
     picks("axis", "Axis", SelectorKind::Axis, 0, Some(1)),
     picks("edge", "Edge", SelectorKind::Edge, 0, Some(1)),
-    picks("point", "Point", SelectorKind::Vertex, 0, Some(1)),
+    picks("point", "Points", SelectorKind::Vertex, 0, Some(2)),
     picks("face", "Face", SelectorKind::Face, 0, Some(1)),
 ];
 
@@ -59,7 +59,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
         primary_word: "AXISGEOM",
         aliases: &[],
         syntax: "AXISGEOM (planes, axis, edge, point, or face)",
-        prompt: "Select two planes, a plane and a point, a line and a point or a plane, an edge, a round face, or a face and a point",
+        prompt: "Define the work axis: select two planes, two points, a plane and a point, a line and a point or a plane, an edge, a round face, or a face and a point",
         options: &[],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
@@ -95,6 +95,7 @@ fn selected_axis(sel: [&[String]; 4]) -> Result<(WorkAxisKind, Vec<&String>), Do
         [[p], [l], [], []] => (WORK_AXIS_LINE_AND_PLANE, vec![l, p]),
         [[p], [], [pt], []] => (WORK_AXIS_POINT_AND_PLANE, vec![pt, p]),
         [[], [l], [pt], []] => (WORK_AXIS_LINE_AND_POINT, vec![l, pt]),
+        [[], [], [a, b], []] => (WORK_AXIS_TWO_POINTS, vec![a, b]),
         [[], [e], [], []] => (WORK_AXIS_ANALYTIC_EDGE, vec![e]),
         [[], [], [], [f]] => (WORK_AXIS_REVOLVED_FACE, vec![f]),
         [[], [], [pt], [f]] => (WORK_AXIS_POINT_AND_PLANE, vec![pt, f]),

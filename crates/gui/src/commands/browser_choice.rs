@@ -219,6 +219,11 @@ pub enum GuiBrowserChoice {
         feature: oblikovati_foundation::DatumFeatureId,
         automatic: bool,
     },
+    /// Let an origin plane follow the size of the model, or keep a constant size (#4432).
+    OriginAutoResize {
+        item: oblikovati_command_core::OriginItem,
+        automatic: bool,
+    },
     /// Choose a plane, an axis, or the center point of a coordinate system of the part (#4432).
     UcsItem {
         feature: oblikovati_foundation::DatumFeatureId,

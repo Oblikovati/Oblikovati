@@ -67,11 +67,33 @@ impl PartDocument {
             let subject = format!("feature {} for {member:?}", ucs.0);
             validation_err(subject, "a coordinate system of this document")
         })?;
-        let name = format!("{}: {}", features[place].name(), member.label());
+        let name = member_name(features[place].name(), member);
         let id = self.append_feature(&name, definition_of(ucs, member)?)?;
         self.reorder_feature(id, place + 1)?;
         self.set_datum_visible(id, false)?;
         Ok(id)
+    }
+
+    /// The items of the system `ucs` with their names after the system gets the name `system`. An
+    /// item with a name from the user, or with a new name that another feature has, keeps its name.
+    pub(super) fn members_to_rename(
+        &self,
+        ucs: FeatureId,
+        system: &str,
+    ) -> Vec<(FeatureId, String)> {
+        let features = self.features.features();
+        let old = features.iter().find(|it| it.id() == ucs);
+        let Some(old) = old.map(|it| it.name()) else {
+            return Vec::new();
+        };
+        let items = features.iter().filter_map(|it| {
+            let (owner, member) = it.definition().ucs_member()?;
+            let name = member_name(system, member);
+            let is_own = owner == ucs && it.name() == member_name(old, member);
+            let is_free = !features.iter().any(|other| other.name() == name);
+            (is_own && is_free).then(|| (it.id(), name))
+        });
+        items.collect()
     }
 
     /// Delete the items of the system `ucs` that nothing uses. The browser does not show them,
@@ -96,6 +118,10 @@ impl PartDocument {
         let ids = owned.map(|it| it.id());
         ids.filter(|id| !is_read(*id)).collect()
     }
+}
+
+fn member_name(system: &str, member: UcsMember) -> String {
+    format!("{system}: {}", member.label())
 }
 
 fn definition_of(ucs: FeatureId, member: UcsMember) -> Result<PartFeatureDefinition, DomainError> {

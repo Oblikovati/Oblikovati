@@ -13,6 +13,7 @@ use super::{
     spec_for,
     ucs::own_items,
     wire_helpers::wire_err,
+    work_plane::direction,
 };
 use crate::{
     document::PartDocument,
@@ -52,7 +53,7 @@ impl PartFeatureSlice {
         let (slice, linked) = linked_values(doc, id)?;
         let shown = OwnSizes::of(doc, id).shown(&linked);
         let command = spec_for(slice.kind()).meta.command_id;
-        let named = with_shown(&shown, values);
+        let named = edited_values(slice.kind(), &shown, values);
         let mut merged = named.clone();
         merged.remove(body_name::FIELD);
         if merged == shown {
@@ -254,7 +255,7 @@ fn values_before(
 ) -> Result<(PartFeatureSlice, PartDocument, InitialPanelValues), DomainError> {
     let (slice, linked) = linked_values(doc, id)?;
     let sizes = OwnSizes::of(doc, id);
-    let mut edited = with_shown(&sizes.shown(&linked), values);
+    let mut edited = edited_values(slice.kind(), &sizes.shown(&linked), values);
     edited.remove(body_name::FIELD);
     let mut before = part_before(doc, id)?;
     sizes.take_values(&mut before, slice.kind(), &linked, &mut edited)?;
@@ -267,7 +268,9 @@ pub(crate) fn shown_values(
     id: FeatureId,
 ) -> Result<(PartFeatureSlice, InitialPanelValues), DomainError> {
     let (slice, linked) = linked_values(doc, id)?;
-    Ok((slice, OwnSizes::of(doc, id).shown(&linked)))
+    let mut shown = OwnSizes::of(doc, id).shown(&linked);
+    direction::show(slice.kind(), &mut shown);
+    Ok((slice, shown))
 }
 
 /// The slice of a feature, and the values that make it. A size with a parameter has its name.
@@ -328,10 +331,17 @@ fn definition(doc: &PartDocument, id: FeatureId) -> Result<&PartFeatureDefinitio
     Ok(feature.definition())
 }
 
-/// A panel can send only the fields that the user changed.
-fn with_shown(shown: &InitialPanelValues, values: &InitialPanelValues) -> InitialPanelValues {
-    let mut merged = shown.clone();
+/// The stored values with the changes of the panel, which can send only the changed fields. The
+/// panel has the direction of a plane in a field of its own.
+fn edited_values(
+    kind: PartFeatureKind,
+    stored: &InitialPanelValues,
+    values: &InitialPanelValues,
+) -> InitialPanelValues {
+    let mut merged = stored.clone();
+    direction::show(kind, &mut merged);
     merged.extend(values.iter().map(|(id, value)| (id.clone(), value.clone())));
+    direction::store(kind, &mut merged);
     merged
 }
 

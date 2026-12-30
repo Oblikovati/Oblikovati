@@ -113,6 +113,8 @@ pub enum PartFeatureKind {
     FreeformWeldVertices,
     FreeformMakeUniform,
     Attach,
+    WorkPlaneFromGeometry,
+    WorkPointFromGeometry,
 }
 
 impl PartFeatureKind {
@@ -223,6 +225,8 @@ impl PartFeatureKind {
         Self::FreeformWeldVertices,
         Self::FreeformMakeUniform,
         Self::Attach,
+        Self::WorkPlaneFromGeometry,
+        Self::WorkPointFromGeometry,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).
@@ -270,6 +274,7 @@ impl PartFeatureKind {
                     | Self::WorkPointCoordinates
                     | Self::WorkPointAtReference
                     | Self::WorkPointIntersection
+                    | Self::WorkPointFromGeometry
             )
     }
 
@@ -287,6 +292,7 @@ impl PartFeatureKind {
                 | Self::WorkPlaneTangent
                 | Self::WorkPlaneTwoEdges
                 | Self::WorkPlaneNormalToEdge
+                | Self::WorkPlaneFromGeometry
         )
     }
 

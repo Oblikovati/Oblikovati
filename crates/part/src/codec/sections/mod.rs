@@ -15,6 +15,7 @@ mod legacy_cap_stage_validate;
 pub mod legacy_face_offset;
 pub mod legacy_part;
 pub mod model_states;
+pub mod origin_sizes;
 pub mod origin_visibility;
 pub mod part_design_views;
 pub mod shape_generator;

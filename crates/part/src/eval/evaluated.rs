@@ -61,6 +61,7 @@ pub struct EvaluatedPart {
     scope: EvaluationScope,
     evaluation: PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
     stats: EvaluationStats,
+    pub(super) names: super::health_text::FeatureNames,
 }
 
 impl EvaluatedPart {
@@ -79,6 +80,7 @@ impl EvaluatedPart {
             scope,
             evaluation,
             stats,
+            names: Default::default(),
         }
     }
 

@@ -219,3 +219,56 @@ fn a_work_plane_has_a_row_for_auto_resize() {
         .expect("the menu row");
     assert_ne!(item.checked, Some(true), "{item:?}");
 }
+
+/// The window kept the setting of an origin plane, thus the file did not have it (#4432).
+#[test]
+fn the_document_decides_and_receives_auto_resize_of_an_origin_plane() {
+    let item = oblikovati_command_core::OriginItem::YzPlane;
+    let mut browser = Browser::new();
+    browser.request.commands.browser = Some(crate::GuiModelBrowser {
+        has_origin: true,
+        fixed_origin_planes: Some([item].into()),
+        ..Default::default()
+    });
+    browser.send(Vec::new());
+    let place = middle_of_row(&mut browser, "YZ Plane").0;
+    browser.send(vec![GuiInputEvent::PointerMoved(place)]);
+    let button = GuiPointerButton::Right;
+    for pressed in [true, false] {
+        browser.send(vec![GuiInputEvent::PointerButton { button, pressed }]);
+    }
+    let (place, checked) = middle_of_row(&mut browser, "Auto-Resize");
+    assert_ne!(checked, Some(true));
+    let button = GuiPointerButton::Left;
+    let press = |pressed| GuiInputEvent::PointerButton { button, pressed };
+    let inputs = [
+        GuiInputEvent::PointerMoved(place),
+        press(true),
+        press(false),
+    ];
+    let answers = inputs.map(|input| {
+        browser.request.events = vec![input];
+        browser
+            .engine
+            .frame(&browser.request)
+            .expect("frame")
+            .actions
+    });
+    let choice = crate::GuiBrowserChoice::OriginAutoResize {
+        item,
+        automatic: true,
+    };
+    let document = 1;
+    let wanted = crate::GuiShellAction::BrowserChoice { document, choice };
+    assert!(answers.concat().contains(&wanted), "{answers:?}");
+}
+
+fn middle_of_row(browser: &mut Browser, name: &str) -> ([f32; 2], Option<bool>) {
+    let shown = browser.engine.frame(&browser.request).expect("frame");
+    let mut rows = shown.accessible_widgets.into_iter();
+    let row = rows.find(|it| it.label == name);
+    let row = row.unwrap_or_else(|| panic!("no row {name:?}"));
+    let [left, top, right, bottom] = row.bounds;
+    let place = [f32::midpoint(left, right), f32::midpoint(top, bottom)];
+    (place, row.checked)
+}

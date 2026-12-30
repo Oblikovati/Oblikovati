@@ -18,16 +18,17 @@ const EDGE_ON: f64 = 0.2;
 /// tol:angular two directions with a smaller sine are parallel.
 const PARALLEL: f64 = 1e-6;
 
-pub(super) type Line = [[f64; 3]; 2];
+pub(in crate::runtime) type Line = [[f64; 3]; 2];
 
 /// The place and the axes of the triad. The axes have the length 1 and are square to each other.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct TriadFrame {
-    pub(super) origin: [f64; 3],
-    pub(super) axes: [[f64; 3]; 3],
+pub(in crate::runtime) struct TriadFrame {
+    pub(in crate::runtime) origin: [f64; 3],
+    pub(in crate::runtime) axes: [[f64; 3]; 3],
 }
 
-pub(super) const WORLD_AXES: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+pub(in crate::runtime) const WORLD_AXES: [[f64; 3]; 3] =
+    [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 
 impl Default for TriadFrame {
     fn default() -> Self {
@@ -47,18 +48,18 @@ impl TriadFrame {
         self.vector_to_local(Vec3::sub(point, self.origin))
     }
 
-    pub(super) fn vector_to_model(&self, local: [f64; 3]) -> [f64; 3] {
+    pub(in crate::runtime) fn vector_to_model(&self, local: [f64; 3]) -> [f64; 3] {
         let parts = [0, 1, 2].map(|axis| Vec3::scale(self.axes[axis], local[axis]));
         parts.into_iter().fold([0.0; 3], Vec3::add)
     }
 
-    pub(super) fn to_model(self, local: [f64; 3]) -> [f64; 3] {
+    pub(in crate::runtime) fn to_model(self, local: [f64; 3]) -> [f64; 3] {
         Vec3::add(self.origin, self.vector_to_model(local))
     }
 }
 
 /// Axes whose X points along `direction`; `None` when it has no length.
-pub(super) fn axes_along(direction: [f64; 3]) -> Option<[[f64; 3]; 3]> {
+pub(in crate::runtime) fn axes_along(direction: [f64; 3]) -> Option<[[f64; 3]; 3]> {
     let x = Vec3::normalize(direction, PARALLEL)?;
     let beside = if x[2].abs() < FRAC_PI_4.sin() {
         [0.0, 0.0, 1.0]
@@ -72,13 +73,13 @@ pub(super) fn axes_along(direction: [f64; 3]) -> Option<[[f64; 3]; 3]> {
 /// The movement along the axes in centimeters, and the rotation about them in radians. The
 /// rotations come first, about X, Y, and then Z.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(super) struct TriadMotion {
-    pub(super) shift: [f64; 3],
-    pub(super) turn: [f64; 3],
+pub(in crate::runtime) struct TriadMotion {
+    pub(in crate::runtime) shift: [f64; 3],
+    pub(in crate::runtime) turn: [f64; 3],
 }
 
 impl TriadMotion {
-    pub(super) fn is_zero(&self) -> bool {
+    pub(in crate::runtime) fn is_zero(&self) -> bool {
         self.shift
             .iter()
             .chain(&self.turn)
@@ -86,7 +87,7 @@ impl TriadMotion {
     }
 
     /// Where `point` goes.
-    pub(super) fn apply(&self, frame: &TriadFrame, point: [f64; 3]) -> [f64; 3] {
+    pub(in crate::runtime) fn apply(&self, frame: &TriadFrame, point: [f64; 3]) -> [f64; 3] {
         let mut local = frame.to_local(point);
         for (axis, angle) in self.turn.into_iter().enumerate() {
             let (a, b) = ((axis + 1) % 3, (axis + 2) % 3);
@@ -99,14 +100,14 @@ impl TriadMotion {
     }
 
     /// The value `index`: 0 to 2 are the distances, and 3 to 5 are the angles.
-    pub(super) fn value(&self, index: usize) -> f64 {
+    pub(in crate::runtime) fn value(&self, index: usize) -> f64 {
         match index.checked_sub(3) {
             Some(axis) => self.turn[axis],
             None => self.shift[index],
         }
     }
 
-    pub(super) fn set_value(&mut self, index: usize, value: f64) {
+    pub(in crate::runtime) fn set_value(&mut self, index: usize, value: f64) {
         match index.checked_sub(3) {
             Some(axis) => self.turn[axis] = value,
             None => self.shift[index] = value,
@@ -116,14 +117,14 @@ impl TriadMotion {
 
 /// A part of the triad; the number is that of its axis or of the axis normal to its plane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum TriadHandle {
+pub(in crate::runtime) enum TriadHandle {
     Axis(usize),
     Plane(usize),
     Turn(usize),
 }
 
 impl TriadHandle {
-    pub(super) const ALL: [Self; 9] = [
+    pub(in crate::runtime) const ALL: [Self; 9] = [
         Self::Axis(0),
         Self::Axis(1),
         Self::Axis(2),
@@ -135,11 +136,11 @@ impl TriadHandle {
         Self::Turn(2),
     ];
 
-    pub(super) const fn turns(self) -> bool {
+    pub(in crate::runtime) const fn turns(self) -> bool {
         matches!(self, Self::Turn(_))
     }
 
-    pub(super) const fn tip(self) -> &'static str {
+    pub(in crate::runtime) const fn tip(self) -> &'static str {
         if self.turns() {
             "Drag to rotate"
         } else {
@@ -148,7 +149,12 @@ impl TriadHandle {
     }
 
     /// How much a drag from `held` to `now` changes the value `index`.
-    pub(super) fn change(self, index: usize, held: &TriadMotion, now: &TriadMotion) -> f64 {
+    pub(in crate::runtime) fn change(
+        self,
+        index: usize,
+        held: &TriadMotion,
+        now: &TriadMotion,
+    ) -> f64 {
         let (from, to) = (held.value(index), now.value(index));
         if self.turns() {
             turn_between(from, to)
@@ -158,13 +164,13 @@ impl TriadHandle {
     }
 
     /// The number of the axis that gives the color.
-    pub(super) const fn axis(self) -> usize {
+    pub(in crate::runtime) const fn axis(self) -> usize {
         match self {
             Self::Axis(axis) | Self::Plane(axis) | Self::Turn(axis) => axis,
         }
     }
 
-    pub(super) const fn name(self) -> &'static str {
+    pub(in crate::runtime) const fn name(self) -> &'static str {
         let [axes, planes, turns] = [
             ["Move X", "Move Y", "Move Z"],
             ["Move YZ", "Move XZ", "Move XY"],
@@ -178,7 +184,7 @@ impl TriadHandle {
     }
 
     /// The numbers of the values that a drag changes, as in [`TriadMotion::value`].
-    pub(super) fn values(self) -> Vec<usize> {
+    pub(in crate::runtime) fn values(self) -> Vec<usize> {
         match self {
             Self::Axis(axis) => vec![axis],
             Self::Plane(normal) => (0..3).filter(|axis| *axis != normal).collect(),
@@ -187,7 +193,7 @@ impl TriadHandle {
     }
 
     /// The line of the handle for arms of the length 1, along the axes of the triad.
-    pub(super) fn path(self) -> Vec<[f64; 3]> {
+    pub(in crate::runtime) fn path(self) -> Vec<[f64; 3]> {
         match self {
             Self::Axis(_) => vec![[0.0; 3], self.grip()],
             Self::Plane(normal) => {
@@ -206,7 +212,7 @@ impl TriadHandle {
     }
 
     /// The place on the line that has the grip.
-    pub(super) fn grip(self) -> [f64; 3] {
+    pub(in crate::runtime) fn grip(self) -> [f64; 3] {
         match self {
             Self::Axis(axis) => WORLD_AXES[axis],
             Self::Plane(normal) => in_plane(normal, [f64::midpoint(SQUARE[0], SQUARE[1]); 2]),
@@ -215,7 +221,7 @@ impl TriadHandle {
     }
 
     /// Whether the view shows the handle as a line or an area that the user can drag.
-    pub(super) fn is_open_to(self, frame: &TriadFrame, view: [f64; 3]) -> bool {
+    pub(in crate::runtime) fn is_open_to(self, frame: &TriadFrame, view: [f64; 3]) -> bool {
         let along = Vec3::normalize(view, PARALLEL)
             .map_or(1.0, |view| Vec3::dot(frame.axes[self.axis()], view).abs());
         match self {
@@ -226,7 +232,11 @@ impl TriadHandle {
 
     /// Where the view line `ray` holds the handle: distances along the axes, or the angle. A view
     /// line beside the plane of the handle gives no value.
-    pub(super) fn held_at(self, ray: &ViewRay, frame: &TriadFrame) -> Option<TriadMotion> {
+    pub(in crate::runtime) fn held_at(
+        self,
+        ray: &ViewRay,
+        frame: &TriadFrame,
+    ) -> Option<TriadMotion> {
         let local = ViewRay {
             origin: frame.to_local(ray.origin),
             direction: frame.vector_to_local(ray.direction),
@@ -281,7 +291,7 @@ fn on_arc(normal: usize, angle: f64) -> [f64; 3] {
 
 /// The direction of a reference from its outline: to a point, along a straight line, or normal to
 /// a plane. A curve or a face that is not planar has no direction.
-pub(super) fn direction_of(outline: &[Line], origin: [f64; 3]) -> Option<[f64; 3]> {
+pub(in crate::runtime) fn direction_of(outline: &[Line], origin: [f64; 3]) -> Option<[f64; 3]> {
     let [first, _] = *outline.first()?;
     let chords = outline.iter().map(|[start, end]| Vec3::sub(*end, *start));
     let chords: Vec<_> = chords
@@ -302,7 +312,7 @@ pub(super) fn direction_of(outline: &[Line], origin: [f64; 3]) -> Option<[f64; 3
 }
 
 /// The middle of the box around the geometry.
-pub(super) fn middle_of(outline: &[Line]) -> Option<[f64; 3]> {
+pub(in crate::runtime) fn middle_of(outline: &[Line]) -> Option<[f64; 3]> {
     let points = || outline.iter().flatten();
     points().next()?;
     Some([0, 1, 2].map(|axis| {
@@ -315,7 +325,7 @@ pub(super) fn middle_of(outline: &[Line]) -> Option<[f64; 3]> {
 }
 
 /// The distance from a pixel to a line of pixels.
-pub(super) fn pixels_to_path(at: [i32; 2], path: &[[i32; 2]]) -> f64 {
+pub(in crate::runtime) fn pixels_to_path(at: [i32; 2], path: &[[i32; 2]]) -> f64 {
     let at = at.map(f64::from);
     let distance = |ends: &[[i32; 2]]| {
         let [start, end] = [ends[0], ends[1]].map(|it| it.map(f64::from));

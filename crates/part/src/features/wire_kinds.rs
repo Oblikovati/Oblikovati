@@ -247,6 +247,14 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         freeform_edits::make_uniform::KIND,
     ),
     (PartFeatureKind::Attach, attach::KIND_ATTACH),
+    (
+        PartFeatureKind::WorkPlaneFromGeometry,
+        "workPlaneFromGeometry",
+    ),
+    (
+        PartFeatureKind::WorkPointFromGeometry,
+        "workPointFromGeometry",
+    ),
 ];
 
 const _: () = {

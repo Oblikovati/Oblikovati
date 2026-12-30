@@ -113,3 +113,18 @@ fn the_triad_and_its_field_are_at_the_geometry() {
     probe.frame(vec![GuiInputEvent::PointerMoved([680.0, 500.0])]);
     assert!(probe.labels().contains(&"Drag to move".to_owned()));
 }
+
+/// A grounded work point has its values and its answers in the panel (#4432).
+#[test]
+fn a_command_with_a_panel_has_only_the_triad_in_the_view() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = probe(GuiTransformBar {
+        fields: Vec::new(),
+        in_panel: true,
+        ..at_geometry()
+    });
+    let shown = probe.frame(Vec::new()).accessible_widgets;
+    let has = |name: &str| shown.iter().any(|it| it.label == name);
+    assert!(has("Move X") && has("Transform Triad"), "{shown:?}");
+    assert!(!has("Locate") && !has("Cancel"), "{shown:?}");
+}

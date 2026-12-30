@@ -17,9 +17,9 @@ use oblikovati_gui::declarative::sketch3d_panels::transform_bar::{
 use oblikovati_workspace::{DocumentFiles, WorkspaceError};
 
 #[path = "sketch3d_transform_pointer.rs"]
-mod pointer;
+pub(in crate::runtime) mod pointer;
 #[path = "sketch3d_transform_triad.rs"]
-mod triad;
+pub(in crate::runtime) mod triad;
 use triad::{
     Line, TriadFrame, TriadHandle, TriadMotion, WORLD_AXES, axes_along, direction_of, middle_of,
 };
@@ -405,7 +405,7 @@ fn shown_value(units: &UnitsOfMeasure, index: usize, value: f64) -> String {
 }
 
 /// A drag gives only values that the field can show.
-fn stepped_value(units: &UnitsOfMeasure, index: usize, value: f64) -> f64 {
+pub(in crate::runtime) fn stepped_value(units: &UnitsOfMeasure, index: usize, value: f64) -> f64 {
     let dimension = dimension_of(index);
     let shown = units.to_preferred(Quantity::new(value, dimension));
     let stepped = (shown * STEPS_PER_UNIT).round() / STEPS_PER_UNIT;

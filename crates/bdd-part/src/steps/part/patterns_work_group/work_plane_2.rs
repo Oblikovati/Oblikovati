@@ -3,6 +3,7 @@
 
 use super::{
     datum_check::{Z, asks_for, expect_item, own_axes, own_planes},
+    work_menu,
     work_plane::contains_x_at_angle,
 };
 use crate::{
@@ -26,6 +27,7 @@ use oblikovati_api::{
 use serde_json::json;
 
 const TWO_EDGES: &str = "Work Plane: Plane through Two Coplanar Edges";
+const GENERAL: &str = "Work Plane from Geometry";
 const TANGENT: &str = "Work Plane: Tangent Plane";
 const ANGLE: &str = "Work Plane: Angle to Plane around Edge";
 /// Allowed distance (cm) of the borders of a body from the calculated place.
@@ -53,17 +55,27 @@ fn choose_two_coplanar_edges_and_select(world: &mut BddWorld) {
 
 #[when("the user chooses Plane from the Plane menu")]
 fn choose_general_plane_from_menu(world: &mut BddWorld) {
-    panel::open(world, "WorkPlane.Offset", "Work Plane: Offset from Plane");
+    work_menu::choose(world, "Plane", "Plane");
 }
 
 #[then("the MCAD Software asks me to define the work plane by selecting geometry")]
 fn asks_to_define_plane_by_selecting_geometry(world: &mut BddWorld) {
-    asks_for(
-        world,
-        "Work Plane: Offset from Plane",
-        "Select reference plane",
-    );
-    panel::field_holds(world, "Base Plane / Face", "0/1");
+    const EMPTY: [(&str, &str); 5] = [
+        ("Planes", "0/2"),
+        ("Axes", "0/2"),
+        ("Edges", "0/2"),
+        ("Points", "0/3"),
+        ("Round Face", "0/1"),
+    ];
+    let words = (GENERAL, "Define the work plane: select planes, axes, edges");
+    work_menu::asks_for_geometry(world, words, &EMPTY);
+    // The items decide the construction: a plane gives an offset, and an axis with it an angle.
+    work_menu::give_row(world, "XY Plane", ("Planes", "1/2"));
+    panel::field_holds(world, "Offset Distance", "10 mm");
+    work_menu::give_row(world, "X Axis", ("Axes", "1/2"));
+    panel::enter(world, "Angle", "30 deg");
+    panel::accept(world, GENERAL);
+    contains_x_at_angle(world, 30.0);
 }
 
 #[when("the user chooses Midplane of Torus")]
