@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Viewport Entity Interaction (part 8) (#4306).
 
 use super::ops;
+use super::viewport_checks as view;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::pick::Side;
@@ -44,7 +45,9 @@ fn selected_edge_glyphs_visible(world: &mut BddWorld) {
 
 #[then("the chooser closes and the corner point appears blue")]
 fn chooser_closes_corner_point_blue(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "point", 1);
+    pick::chooser_closed(world);
+    expect::selected(world, 1);
+    view::selected(world, Target::UpperLeftCorner);
 }
 
 #[then("the top and left edges remain purple")]
@@ -88,6 +91,8 @@ fn user_edits_sketch1(world: &mut BddWorld) {
 )]
 fn verify_rect_and_branch(world: &mut BddWorld) {
     ops::ensure_active_sketch(world);
+    pick::look_at_sketch(world);
+    let _on_the_edge = pick::locate(world, Target::Junction);
 }
 
 #[given("the branch start point is coincident with that edge")]
@@ -116,23 +121,22 @@ fn verify_branch_point_on_line(world: &mut BddWorld) {
 #[given("no sketch command is active and geometric constraints are hidden with F9")]
 #[given("geometric constraints are hidden with F9")]
 fn hide_constraints_f9_step(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    view::show_marks(world, false);
 }
 
 #[when("the user clicks the shared junction and opens the selection candidate list")]
 fn click_shared_junction_open_list(world: &mut BddWorld) {
-    pick::click(world, Target::Junction);
-    pick::chooser_open(world);
+    view::open_junction_list(world);
 }
 
 #[then("the captured list contains Point, Constraint, Curve and Curve entries")]
 fn captured_list_two_line_junction(world: &mut BddWorld) {
-    expect::text_shown(world, &["Point", "Constraint", "Curve"]);
+    view::list_at_junction(world, 2);
 }
 
 #[then("the captured list contains one Point, one Constraint and three Curve entries")]
 fn captured_list_three_line_junction(world: &mut BddWorld) {
-    assertions::assert_sketch_constraints(world, 1);
+    view::list_at_junction(world, 3);
 }
 
 #[when("the user chooses the Curve candidate for the rectangle edge")]
@@ -147,12 +151,12 @@ fn choose_junction_first_branch(world: &mut BddWorld) {
 
 #[then("the other line remains in its unselected color")]
 fn other_junction_line_unselected(world: &mut BddWorld) {
-    expect::selected(world, 0);
+    view::one_junction_line(world);
 }
 
 #[given("the selected target is the first branch line's start-point Coincident relation")]
 fn junction_coincident_selected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+    expect::selected(world, 1);
 }
 
 #[then(
@@ -163,12 +167,14 @@ fn junction_coincident_selected(world: &mut BddWorld) {
 )]
 #[then("the first branch line's start-point Coincident relation remains selected")]
 fn junction_coincident_selected_2(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    expect::selected(world, 1);
+    view::cue_names(world, "Constraint");
 }
 
 #[then("the branch line's start-point Coincident relation remains selected")]
 fn junction_coincident_selected_3(world: &mut BddWorld) {
     expect::selected(world, 1);
+    view::cue_names(world, "Constraint");
 }
 
 #[then("the rectangle edge and branch line remain in place")]

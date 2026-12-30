@@ -129,6 +129,20 @@ fn a_leader_ends_on_the_arc_below_its_text() {
     );
 }
 
+/// A leader at 45 degrees starts below its text, although the text is a little higher (#4430).
+#[test]
+fn a_leader_at_45_degrees_starts_below_its_text() {
+    let arc = entity("arc", &[[0.0, 0.0], [5.0, 0.0], [0.0, 5.0]], 5.0);
+    let shapes = ScreenSketch::new(&[arc], &right_view());
+    let [center, _] = shapes.arcs[0];
+    let text = [center[0] - 200.0, center[1] - 205.0];
+    let start = shapes.leader_start(text, [40.0, 10.0]).unwrap();
+    assert_near(start, [text[0], text[1] + 10.0]);
+    let steep = [center[0] - 100.0, center[1] - 205.0];
+    let start = shapes.leader_start(steep, [40.0, 10.0]).unwrap();
+    assert_near(start, [steep[0] - 25.0, steep[1]]);
+}
+
 #[test]
 fn the_bottom_edge_is_the_lowest_side() {
     let shapes = ScreenSketch::new(&rectangle_and_line(), &right_view());

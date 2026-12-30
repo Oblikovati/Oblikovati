@@ -42,6 +42,13 @@ pub enum GuiParameterToggleField {
     Key,
     Export,
 }
+/// The type of the value that a user parameter gets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiParameterValueType {
+    Numeric(oblikovati_foundation::Dimension),
+    Text,
+    Boolean,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GuiParameterRowOperation {
     CopyToUser,
@@ -52,6 +59,16 @@ pub enum GuiParameterRowOperation {
     AddToGroup,
     RemoveFromGroups,
     ClearValueList,
+    /// A different unit type, or a text or a true or false value, for a user parameter.
+    ChangeType(GuiParameterValueType),
+}
+/// The tools of the window that change no parameter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiParameterWindowTool {
+    /// Select the file of a document that gives its parameters.
+    BrowseLinkSource,
+    /// Select if each change goes into the model at once.
+    ImmediateUpdate(bool),
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiParameterAction {
@@ -98,6 +115,10 @@ pub enum GuiParameterAction {
         selection: ModelValueType,
     },
     PropertyFormat(GuiParameterPropertyFormatEdit),
+    Window {
+        document: u64,
+        tool: GuiParameterWindowTool,
+    },
 }
 /// A document-level change to immutable-keyed parameter groups.
 #[derive(Clone, Debug, PartialEq, Eq)]

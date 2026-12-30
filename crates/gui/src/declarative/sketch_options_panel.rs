@@ -60,6 +60,11 @@ const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 8] = [
     ),
 ];
 
+/// The switches of the options that all documents share, for the Application Options.
+pub(crate) fn sketch_application_switches() -> &'static [Switch<SketchApplicationOptions>] {
+    &APPLICATION_SWITCHES
+}
+
 pub(super) const DOCUMENT_SWITCHES: [Switch<SketchSettings>; 4] = [
     (
         "edit_when_created",

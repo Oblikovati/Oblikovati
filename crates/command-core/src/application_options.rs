@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use oblikovati_api::types::*;
+
 /// Application preferences are independent of document history and solver policy.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
@@ -50,6 +52,27 @@ impl Default for SketchApplicationOptions {
     }
 }
 impl SketchApplicationOptions {
+    /// The relations that Relax Mode can remove. Without a set of the user it keeps the relations that
+    /// hold a shape together.
+    ///
+    /// Example: `let types = SketchApplicationOptions::relaxed_types(&default_sketch_settings());`
+    pub fn relaxed_types(settings: &SketchSettings) -> SketchRelaxTypes {
+        if settings.custom_relax_types {
+            return settings.relax_types;
+        }
+        let removed = [
+            SKETCH_RELAX_COLLINEAR,
+            SKETCH_RELAX_CONCENTRIC,
+            SKETCH_RELAX_FIX,
+            SKETCH_RELAX_PARALLEL,
+            SKETCH_RELAX_PERPENDICULAR,
+            SKETCH_RELAX_HORIZONTAL,
+            SKETCH_RELAX_VERTICAL,
+            SKETCH_RELAX_EQUAL,
+        ];
+        SketchRelaxTypes(removed.iter().fold(0, |types, one| types | one.0))
+    }
+
     /// Refuse a grid that cannot form finite model-space spacing; example: `options.validate()?`.
     pub fn validate(&self) -> Result<(), String> {
         if !self.grid_spacing_cm.is_finite() || self.grid_spacing_cm <= 0.0 {
@@ -81,11 +104,11 @@ impl Default for PartApplicationOptions {
 /// Match canonical document sketch defaults rather than zero-value API DTO fields (#3772).
 ///
 /// Example: `let defaults = default_sketch_settings();`
-pub fn default_sketch_settings() -> oblikovati_api::types::SketchSettings {
-    oblikovati_api::types::SketchSettings {
+pub fn default_sketch_settings() -> SketchSettings {
+    SketchSettings {
         infer_constraints: true,
         auto_apply_constraints: true,
-        constraint_priority: oblikovati_api::types::PRIORITY_HORIZONTAL_VERTICAL,
+        constraint_priority: PRIORITY_HORIZONTAL_VERTICAL,
         x_snap_spacing: 0.1,
         y_snap_spacing: 0.1,
         snaps_per_minor_grid: 2,
@@ -93,7 +116,7 @@ pub fn default_sketch_settings() -> oblikovati_api::types::SketchSettings {
         persist_inferred_constraints: true,
         display_constraints_on_creation: true,
         edit_dimensions_when_created: true,
-        over_constrained_behavior: oblikovati_api::types::OVER_CONSTRAINED_APPLY_DRIVEN,
+        over_constrained_behavior: OVER_CONSTRAINED_APPLY_DRIVEN,
         keep_dimensions_with_equation_in_relax_mode: true,
         ..Default::default()
     }

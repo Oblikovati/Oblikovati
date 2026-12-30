@@ -43,11 +43,13 @@ impl WorkspaceState {
         let id = self
             .active_document_id()
             .ok_or_else(|| Error(format!("{label}: no active document")))?;
+        let shown = self.part_before_deferral(id);
         let document = self
             .document_mut(id)
             .ok_or_else(|| Error("active document missing".into()))?;
         let kind = document.kind();
         let (reply, generation) = edit_sheet(document, label, edit)?;
+        self.defer_parameter_update(id, shown);
         self.after_document_mutated(id, kind, generation)
             .map_err(|cause| Error(cause.to_string()))?;
         Ok(reply)

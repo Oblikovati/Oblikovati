@@ -6,9 +6,9 @@ use crate::{
     accessible_controls::AccessibleControls as _,
     declarative::snap_spacing::{LeftSpacing, left_snap_spacing},
 };
-use imgui::Ui;
+use imgui::{MouseButton, Ui};
 use oblikovati_command_core::PanelValue;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 const SIZE: [f32; 2] = [380.0, 120.0];
 
@@ -17,11 +17,17 @@ const SIZE: [f32; 2] = [380.0, 120.0];
 pub(super) struct FieldTrail {
     left: RefCell<Option<String>>,
     entered: RefCell<Option<String>>,
+    /// The user clicked a field that only shows a value.
+    shown_only: Cell<bool>,
 }
 
 impl FieldTrail {
     /// Look at the field that was drawn last.
-    pub(super) fn note(&self, ui: &Ui, field: &str) {
+    pub(super) fn note(&self, ui: &Ui, field: &str, enabled: bool) {
+        let clicks = !enabled && ui.is_mouse_clicked(MouseButton::Left);
+        if clicks && crate::widget_abi::disabled_item_mouse_hovered(ui) {
+            self.shown_only.set(true);
+        }
         if ui.is_item_deactivated_after_edit() {
             *self.left.borrow_mut() = Some(field.to_owned());
         }
@@ -90,13 +96,25 @@ impl GenericPropertyPanel {
         trail: FieldTrail,
         events: &mut Vec<PropertyPanelEvent>,
     ) {
+        let entered = trail.entered.into_inner();
+        self.note_last_field(entered.as_ref(), trail.shown_only.get());
         if let Some(field) = trail.left.into_inner() {
-            self.check_left_field(&field, trail.entered.into_inner(), events);
+            self.check_left_field(&field, entered, events);
         }
         let title = self.spec.as_ref().map(|spec| spec.title.clone());
         if self.warning.draw(ui, title.as_deref().unwrap_or_default()) {
             // The warning took the keyboard from the field that the user went to.
             self.pending_focus = self.warning.next_field.take();
+        }
+    }
+
+    fn note_last_field(&mut self, entered: Option<&String>, clicked_shown_only: bool) {
+        if entered.is_some() {
+            self.last_field = entered.cloned();
+        }
+        if clicked_shown_only {
+            // A click on a value that nobody can change does not take the keyboard away.
+            self.pending_focus.clone_from(&self.last_field);
         }
     }
 

@@ -64,12 +64,6 @@ const RELAX_TYPES: [TypeBit; 12] = [
     ("relax_equal", "Equal", SKETCH_RELAX_EQUAL.0),
 ];
 
-/// Without a set of the user, Relax Mode keeps these relations, because they hold a shape together.
-const KEPT_BY_DEFAULT: u32 = SKETCH_RELAX_COINCIDENT.0
-    | SKETCH_RELAX_TANGENT.0
-    | SKETCH_RELAX_SMOOTH.0
-    | SKETCH_RELAX_SYMMETRIC.0;
-
 const PRIORITIES: [(&str, ConstraintInferencePriority); 3] = [
     (
         "Parallel and Perpendicular",
@@ -130,11 +124,7 @@ fn inference_bits(settings: &SketchSettings) -> u32 {
 }
 
 fn relax_bits(settings: &SketchSettings) -> u32 {
-    if settings.custom_relax_types {
-        settings.relax_types.0
-    } else {
-        all_bits(&RELAX_TYPES) & !KEPT_BY_DEFAULT
-    }
+    SketchApplicationOptions::relaxed_types(settings).0
 }
 
 /// Fill the open panel with the current values.

@@ -10,6 +10,10 @@ type Place = [f64; 2];
 const SAMPLES: usize = 24;
 /// A preview can have a gap where other geometry or a panel covers it.
 const DRAWN_PART: f64 = 0.7;
+/// The axes and other curves can cross the place of a curve that is not in the picture.
+const HIDDEN_PART: f64 = 0.3;
+/// The view for a circle with a radius of some millimeters, in centimeters.
+const CIRCLE_VIEW: f64 = 1.6;
 /// The last value of the parameter gives 1 mm, in centimeters.
 const UNIT: f64 = 0.1;
 
@@ -55,6 +59,22 @@ pub(super) fn is_drawn(world: &mut BddWorld, places: &[Place]) {
     assert!(
         share >= DRAWN_PART,
         "preview: expected a curve at {places:?} (cm), got it at {share:.2} of these places"
+    );
+}
+
+/// The view shows the circle around the origin with the radius `shown`, and not the one with the
+/// radius `hidden`, in centimeters. A closed curve has no ends, thus only the picture has its size.
+///
+/// # Example
+/// `equation_preview::has_circle(world, 0.6, 0.5)` after a change from 5 mm to 6 mm.
+pub(super) fn has_circle(world: &mut BddWorld, shown: f64, hidden: f64) {
+    pick::look_at_area(world, [0.0; 2], CIRCLE_VIEW);
+    is_drawn(world, &arc(shown, 360.0));
+    let pixels = pick::pixels_at(world, &arc(hidden, 360.0));
+    let share = drawn_share(world, &pixels);
+    assert!(
+        share <= HIDDEN_PART,
+        "circle: expected none with the radius {hidden} cm, got it at {share:.2} of its places"
     );
 }
 

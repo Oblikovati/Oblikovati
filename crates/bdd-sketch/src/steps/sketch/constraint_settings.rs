@@ -5,6 +5,7 @@ use super::{
     dimensions_group::{annotation, round_tool},
     pick,
     shared::click_ui,
+    transforms_group::done_button,
 };
 use crate::{steps::expect, world::BddWorld};
 use oblikovati_bdd_core::steps::part::panel_scroll::reveal;
@@ -57,7 +58,7 @@ pub(super) fn cancel(world: &mut BddWorld) {
 }
 
 fn close(world: &mut BddWorld, button: &str) {
-    click_ui(world, button);
+    done_button::close_with(world, PANEL, button);
     expect::panel_open(world, &[PANEL], false);
 }
 

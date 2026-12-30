@@ -79,6 +79,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn cancel_popup_escape(&mut self) -> bool {
         self.cancel_menu_and_tool()
             || self.dismiss_constraint_dialog()
+            || self.cancel_equation_from_options()
             || self.cancel_part_panel_from_preferences_menu()
     }
 

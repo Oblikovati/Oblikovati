@@ -37,7 +37,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let geometry = geometry.map_err(refused)?;
         let picks = selected.map(|id| geometry.item_of_entity(SketchEntityId(id)));
         let picks = picks.take(MOST_PICKS).collect();
-        self.state.session_scalars.sketch_measure = Some(SketchMeasure { sketch, picks });
+        self.state.session_scalars.sketch.measure = Some(SketchMeasure { sketch, picks });
         Ok(())
     }
 
@@ -63,7 +63,7 @@ impl<F: DocumentFiles> Workspace<F> {
             self.clear_sketch_measure();
             return Ok(true);
         };
-        if let Some(measure) = self.state.session_scalars.sketch_measure.as_mut() {
+        if let Some(measure) = self.state.session_scalars.sketch.measure.as_mut() {
             measure.add(pick);
             self.show_measured_items();
         }
@@ -78,7 +78,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(!Workspace::new(MemoryDocumentFiles::default()).sketch_measure_runs());
     /// ```
     pub fn sketch_measure_runs(&self) -> bool {
-        let measure = self.state.session_scalars.sketch_measure.as_ref();
+        let measure = self.state.session_scalars.sketch.measure.as_ref();
         self.state.repl.active_tool().is_none()
             && measure.is_some_and(|measure| Some(measure.sketch) == open_sketch(&self.state))
     }
@@ -93,7 +93,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn sketch_measure_report(&mut self) -> Result<Vec<String>, WorkspaceError> {
         let running = self.sketch_measure_runs();
-        let measure = self.state.session_scalars.sketch_measure.as_ref();
+        let measure = self.state.session_scalars.sketch.measure.as_ref();
         let Some(measure) = measure.filter(|_| running) else {
             return Ok(Vec::new());
         };
@@ -116,7 +116,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// Workspace::new(MemoryDocumentFiles::default()).clear_sketch_measure();
     /// ```
     pub fn clear_sketch_measure(&mut self) {
-        if let Some(measure) = self.state.session_scalars.sketch_measure.as_mut() {
+        if let Some(measure) = self.state.session_scalars.sketch.measure.as_mut() {
             measure.picks.clear();
             self.clear_selection();
         }
@@ -131,7 +131,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn end_sketch_measure(&mut self) -> bool {
         let ran = self.sketch_measure_runs();
-        self.state.session_scalars.sketch_measure = None;
+        self.state.session_scalars.sketch.measure = None;
         if ran {
             self.clear_selection();
         }
@@ -141,7 +141,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// The view shows a selected entity, thus the picked items are the selection. A curve of a
     /// block shows as its placed block.
     fn show_measured_items(&mut self) {
-        let measure = self.state.session_scalars.sketch_measure.as_ref();
+        let measure = self.state.session_scalars.sketch.measure.as_ref();
         let picks = measure.map_or_else(Vec::new, |measure| measure.picks.clone());
         self.clear_selection();
         let mut shown = Vec::with_capacity(picks.len());

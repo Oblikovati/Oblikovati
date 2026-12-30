@@ -150,6 +150,7 @@ pub use operation_dialogs::pattern_window::*;
 pub use operation_dialogs::place_component::GuiPlacementAction;
 pub use operation_dialogs::relationship_window::*;
 pub use operation_dialogs::section_view::types::*;
+pub use operation_dialogs::sheet_notice::OUTDATED_COMPONENT_TITLE;
 pub use operation_dialogs::simplify_window::*;
 pub use operation_dialogs::sketch_move::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
@@ -167,6 +168,7 @@ pub use property_panel::{
 };
 pub use sheet_motion::GuiSheetDrag;
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
+pub(crate) use sketch_options_panel::sketch_application_switches;
 pub use sketch_options_panel::{
     DocumentSketchOptions, fill_sketch_options, read_sketch_options, sketch_options_sections,
 };

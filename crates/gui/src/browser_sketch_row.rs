@@ -5,7 +5,7 @@ mod patterns;
 use super::*;
 use crate::accessible_controls::AccessibleControls;
 use crate::application::model_browser::relationships::RelatedRow;
-use patterns::{circular_patterns, rectangular_patterns};
+use patterns::{circular_patterns, equation_curves, rectangular_patterns};
 pub(super) fn sketch_row(
     ui: &Ui,
     state: &GuiCommandState,
@@ -57,6 +57,7 @@ fn sketch_children(
 ) {
     rectangular_patterns(ui, state, sketch, actions);
     circular_patterns(ui, state, sketch, actions);
+    equation_curves(ui, state, sketch, actions);
     curves_on_face(ui, state, sketch, actions);
     super::block_rows::instance_rows(ui, state, sketch, actions);
 }

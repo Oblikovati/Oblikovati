@@ -198,6 +198,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_text: shell_actions::sketch_text::SketchTextState,
     pub(super) drawing_prompt: super::drawing_prompts::DrawingPromptState,
     pub(super) layout_question: Option<super::layout_component::LayoutQuestion>,
+    /// The file dialog is open for a document that gives its parameters.
+    pub(super) chooses_link_source: bool,
     pub(super) projection: document_projection::DocumentProjection,
     pub(super) theme: Option<oblikovati_gui::GuiThemeState>,
     pub(super) theme_revision: Option<u64>,

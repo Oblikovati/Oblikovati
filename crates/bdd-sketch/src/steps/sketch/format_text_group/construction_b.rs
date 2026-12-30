@@ -3,6 +3,7 @@
 
 use super::super::{
     dimensions_group::round_tool,
+    primitives_group::rect_tool,
     shared::{click_ui, close_and_reopen, finish_and_save, open_ribbon_tool, press_ctrl},
 };
 use super::construction_a::CONSTRUCTION;
@@ -12,6 +13,7 @@ use crate::steps::sketch::relation_checks;
 use crate::steps::sketch::{
     measure_tool,
     pick::{self, Side, Target},
+    trace,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -192,9 +194,10 @@ fn open_empty_right_sketch_writable(world: &mut BddWorld) {
 
 #[given("the user creates a Two Point Rectangle and exits the command")]
 fn create_two_point_rectangle_and_exit(world: &mut BddWorld) {
-    pick::seed_rectangle(world);
+    rect_tool::draw_typed(world, rect_tool::TWO_POINT, &["4", "3"]);
     round_tool::leave(world);
     pick::look_at_sketch(world);
+    trace::note_start(world);
 }
 
 #[given("the Parallel constraint glyph for its top and bottom edges is visible")]

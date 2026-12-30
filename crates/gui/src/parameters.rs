@@ -109,6 +109,7 @@ mod tests {
     fn snapshot(document: u64) -> GuiParameterSnapshot {
         GuiParameterSnapshot {
             document_name: "Part1".into(),
+            update: Default::default(),
             document,
             rows: Vec::new(),
             linked_tables: Vec::new(),

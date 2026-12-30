@@ -15,7 +15,6 @@ const COLOR_TIME: Duration = Duration::from_secs(3);
 
 pub(super) use super::super::shared::*;
 pub(super) use super::super::shared_asserts::*;
-pub(super) use crate::steps::live_checks::assert_camera_valid;
 
 pub(super) fn scroll_viewport(world: &mut BddWorld, delta_y: i16) {
     world

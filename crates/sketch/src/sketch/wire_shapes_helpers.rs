@@ -16,7 +16,7 @@ pub(super) fn prepend_id(first: SketchEntityId, rest: Vec<SketchEntityId>) -> Ve
 }
 
 pub(super) fn validate_equation_eval(
-    spec: EquationCurveInsertSpec<'_>,
+    input: &SketchEquationCurveInput,
     eval: &SketchEquationCurveEvaluation,
 ) -> Result<(), SketchError> {
     if eval.can_accept && eval.samples.len() >= 2 {
@@ -27,7 +27,7 @@ pub(super) fn validate_equation_eval(
         .unwrap_or("valid finite equation expressions and t0 < t1 bounds");
     Err(SketchError::Definition(format!(
         "equation curve ({:?}, {:?}) [{}, {}]: expected {reason}",
-        spec.x_expr, spec.y_expr, spec.t0, spec.t1
+        input.expr_a, input.expr_b, input.min_expr, input.max_expr
     )))
 }
 
@@ -45,8 +45,8 @@ pub(super) fn build_equation_curve(
         expr_b: input.expr_b,
         min_expr: input.min_expr,
         max_expr: input.max_expr,
-        offset: [0.0, 0.0],
-        rotation_deg: 0.0,
+        offset: input.offset,
+        rotation_deg: input.rotation_deg,
         endpoints,
         samples,
     }

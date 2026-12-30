@@ -244,6 +244,27 @@ fn ribbon_customization_and_application_options_render_headlessly() {
     }
 }
 
+/// `sketch/sketch-preferences` 06: Escape closes the window, and a second Escape is not for it.
+#[test]
+fn the_application_options_have_a_sketch_page_and_close_once() {
+    let mut engine = GuiFrameEngine::new().unwrap();
+    let mut req = base_request(DOCUMENT_PART, crate::GuiAuthoringContext::Part);
+    req.commands.sketch_options =
+        Some(oblikovati_command_core::SketchApplicationOptions::default());
+    engine.panels.preferences.request();
+    let _ = engine.frame(&req).unwrap();
+    let widgets = engine.frame(&req).unwrap().accessible_widgets;
+    let tabs = widgets
+        .iter()
+        .filter(|it| it.role == crate::GuiAccessibleRole::Tab);
+    let tabs: Vec<_> = tabs.map(|it| &*it.label).collect();
+    assert!(tabs.contains(&"General"), "tabs: {tabs:?}");
+    assert!(tabs.contains(&"Sketch"), "tabs: {tabs:?}");
+    assert!(!widgets.iter().any(|it| it.label == "Show Axes"));
+    assert!(engine.dismiss_application_options());
+    assert!(!engine.dismiss_application_options());
+}
+
 #[test]
 fn declarative_drawing_panels_build_specs_and_round_trip_command_ids() {
     use crate::DrawingPanelKind as Kind;

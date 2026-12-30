@@ -6,7 +6,7 @@ use super::super::{
     pick,
 };
 use super::{
-    common,
+    common, equation_preview,
     equation_tool::{self, LINKED},
 };
 use crate::{
@@ -24,25 +24,14 @@ const HIGH: &str = "tmax";
 
 #[then("the curve is visibly larger")]
 fn curve_is_larger(world: &mut BddWorld) {
-    let before = reach(world);
-    equation_tool::last_is_changed(world);
-    let after = reach(world);
     // 5 mm to 6 mm
-    assert!(
-        (after - before - 0.1).abs() < 1.0e-6,
-        "radius: {before} then {after} (cm)"
-    ); // tol:test
-}
-
-/// The distance of the start of the newest curve from the origin, in centimeters.
-fn reach(world: &BddWorld) -> f64 {
-    let [[x, y], _] = equation_tool::noted_ends(world);
-    x.hypot(y)
+    equation_preview::has_circle(world, 0.6, 0.5);
+    equation_tool::is_at(world, 0);
 }
 
 #[then("the larger curve returns")]
 fn larger_curve_returns(world: &mut BddWorld) {
-    equation_tool::is_at(world, 0);
+    equation_preview::has_circle(world, 0.6, 0.5);
 }
 
 #[then("Equation Curve3 remains in the browser")]
@@ -52,7 +41,7 @@ fn third_in_browser(world: &mut BddWorld) {
 
 #[then("the prior smaller curve returns")]
 fn smaller_curve_returns(world: &mut BddWorld) {
-    equation_tool::is_at(world, 1);
+    equation_preview::has_circle(world, 0.5, 0.6);
 }
 
 #[when("the user reopen its equation definition")]
@@ -71,10 +60,17 @@ fn angles_kept(world: &mut BddWorld) {
     expect::field_value(world, "amax", "360 deg");
 }
 
+/// The view of the fixture does not include the text of the dimension, which is at (3, 3) mm.
+///
+/// # Example
+/// `look_at_polygon(world)` before a click on the dimension.
+pub(super) fn look_at_polygon(world: &BddWorld) {
+    pick::look_at_area(world, [0.1; 2], 0.8);
+}
+
 #[given("polygon dimension d37 is 1 mm")]
 fn dimension_is_1(world: &mut BddWorld) {
-    // The view of the fixture does not include the polygon.
-    pick::look_at_sketch(world);
+    look_at_polygon(world);
     annotation::shown(world, &["1"]);
 }
 
@@ -103,6 +99,7 @@ fn start_is_at_radius(world: &BddWorld, radius: f64) {
 #[when("the user activate Dimension and click the existing d37 annotation")]
 fn open_dimension(world: &mut BddWorld) {
     round_tool::press_d(world);
+    look_at_polygon(world);
     annotation::click(world, "1");
 }
 

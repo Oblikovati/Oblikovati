@@ -66,7 +66,7 @@ pub(super) fn draw_panel_chrome(
     if !spec.has_pages {
         draw_properties_tab_strip(ui, &spec.title);
     }
-    if spec.command_id == "Sketch3D.EquationCurve" {
+    if spec.command_id.ends_with(".EquationCurve") {
         draw_mini_toolbar_options(ui, toolbar_options);
     }
     if let Some(shown) = preview {
@@ -109,18 +109,20 @@ pub(super) fn window_for(spec: &PropertyPanelSpec) -> (&'static str, [f32; 2]) {
     let has_table = controls.any(|control| matches!(control, PanelControlSpec::Table { .. }));
     match has_table && !spec.has_small_tables {
         true => ("table-property-panel", [720., 560.]),
-        false if spec.command_id == "Sketch3D.HelicalCurve" => {
-            ("page-property-panel", [310., 420.])
-        }
-        false if spec.has_pages => ("page-property-panel", [620., 420.]),
+        false => window_of_command(spec),
+    }
+}
+
+fn window_of_command(spec: &PropertyPanelSpec) -> (&'static str, [f32; 2]) {
+    match spec.command_id.as_str() {
+        "Sketch3D.HelicalCurve" => ("page-property-panel", [310., 420.]),
+        _ if spec.has_pages => ("page-property-panel", [620., 420.]),
+        // The equations, their warning, and the place of the curve must be visible together.
+        "Sketch.EquationCurve" => ("equation-property-panel", [310., 640.]),
         // All options of the pattern tools must be visible without a scroll.
-        false if spec.command_id == "Sketch.CircularPattern" => {
-            ("pattern-property-panel", [310., 640.])
-        }
-        false if spec.command_id == "Sketch.RectangularPattern" => {
-            ("grid-property-panel", [310., 690.])
-        }
-        false => ("generic-property-panel", [310., 420.]),
+        "Sketch.CircularPattern" => ("pattern-property-panel", [310., 640.]),
+        "Sketch.RectangularPattern" => ("grid-property-panel", [310., 690.]),
+        _ => ("generic-property-panel", [310., 420.]),
     }
 }
 

@@ -2,7 +2,7 @@
 //! The editor of a polar equation curve (equation-curve-08 to -11) (#4306, #4430).
 
 use super::{
-    common,
+    common, equation_preview,
     equation_tool::{self, CIRCLE, EXPLICIT, PARAMETRIC, TRANSFORM},
 };
 use crate::{
@@ -11,6 +11,7 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
+const FIRST: &str = "Equation Curve1";
 const THIRD: &str = "Equation Curve3";
 const RADIUS: &str = "r(a)";
 const LOW: &str = "amin";
@@ -32,7 +33,7 @@ fn radius_is_5(world: &BddWorld) {
 )]
 fn create_circle_and_edit(world: &mut BddWorld) {
     equation_tool::create(world, &CIRCLE);
-    equation_tool::edit(world, equation_tool::TOOL);
+    equation_tool::edit(world, FIRST);
 }
 
 #[when("the user edit the maximum bound to zero")]
@@ -53,11 +54,7 @@ fn cancel_and_edit_again(world: &mut BddWorld) {
     equation_tool::is_open(world, false);
     let rows = world.query_widgets().expect("query widgets");
     let has_third = rows.iter().any(|node| node.name == THIRD);
-    let name = if has_third {
-        THIRD
-    } else {
-        equation_tool::TOOL
-    };
+    let name = if has_third { THIRD } else { FIRST };
     equation_tool::edit(world, name);
 }
 
@@ -108,6 +105,7 @@ fn acceptance_disabled(world: &mut BddWorld) {
 #[then("the existing curve remains visible")]
 fn curve_remains(world: &mut BddWorld) {
     equation_tool::is_at(world, 0);
+    equation_preview::has_circle(world, 0.5, 0.6);
 }
 
 #[then("the radius is 5 mm")]

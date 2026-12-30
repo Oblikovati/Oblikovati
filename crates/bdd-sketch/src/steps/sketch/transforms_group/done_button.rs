@@ -55,6 +55,27 @@ pub(in crate::steps::sketch) fn close_panel(world: &mut BddWorld) {
     press_in_panel(world, "Close", None);
 }
 
+/// Click `button` of the panel `panel`, and see that this panel closes. A different open panel can
+/// have a button with the same name.
+///
+/// # Example
+/// `done_button::close_with(world, "Constraint Settings", "Cancel")`
+pub(in crate::steps::sketch) fn close_with(world: &mut BddWorld, panel: &str, button: &str) {
+    press_in_panel(world, button, Some(panel));
+}
+
+/// The panel `panel` shows the enabled button `button`.
+///
+/// # Example
+/// `done_button::is_offered(world, "Application Options", "Close")`
+pub(in crate::steps::sketch) fn is_offered(world: &BddWorld, panel: &str, button: &str) {
+    eventually("button in a panel", || {
+        let nodes = world.query_widgets()?;
+        let found = button_in_panel(&nodes, button, Some(panel)).map(|_| ());
+        found.ok_or_else(|| format!("button {button:?}: expected it in the open panel {panel:?}"))
+    });
+}
+
 /// Click the button `name` of the panel `wanted`, or of the only panel that has it, and see that
 /// this panel closes.
 fn press_in_panel(world: &mut BddWorld, name: &str, wanted: Option<&str>) {
