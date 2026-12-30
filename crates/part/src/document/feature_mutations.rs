@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Feature-graph, model-state, visibility, and metadata mutations on [`PartDocument`].
 
-use super::{PartDocument, PartFeatureGraph, invariants, model_states, validation_err};
+use super::{PartDocument, PartFeatureGraph, invariants, validation_err};
 use crate::{
     feature::{AuthoredFeature, FeatureId, part::PartFeatureDefinition},
     ipart_factory::IpartFactory,
@@ -278,6 +278,7 @@ impl PartDocument {
     /// }
     /// ```
     pub fn add_model_state(&mut self, name: &str) -> Result<u64, DomainError> {
+        self.keep_live_properties()?;
         let id = self.allocate_id()?;
         self.extras
             .model_states
@@ -297,14 +298,12 @@ impl PartDocument {
     /// }
     /// ```
     pub fn set_active_model_state(&mut self, member_id: u64) -> Result<(), DomainError> {
+        self.keep_live_properties()?;
         self.extras
             .model_states
             .activate(member_id)
             .map_err(|e| validation_err("activate model state", e))?;
-        model_states::project_active_parameters(&self.extras.model_states, &mut self.parameters)?;
-        self.solve_dirty_sketches()?;
-        self.bump_generation();
-        Ok(())
+        self.project_active_model_state()
     }
 
     /// Toggle visibility of an Origin plane, axis, or center point.
