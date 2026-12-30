@@ -46,7 +46,8 @@ fn chooser_details_select_assembly_layout(world: &mut BddWorld) {
 
 #[then("the template chooser closes")]
 fn chooser_details_template_chooser_closed(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Template", "chooser_details_template_chooser_closed");
+    // The host creates the document first, thus the window stays for some frames.
+    expect::panel_open(world, &["New document"], false);
 }
 
 #[then("a component-selection dialog opens for a drawing view")]

@@ -75,13 +75,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.document_loading = self.loading_file();
         commands.sketch_move = self.frame.sketch_move;
         commands.viewport_menu = self.viewport_menu();
+        self.offer_text_edit(&mut commands.viewport_menu);
         commands.view_axes = self.view_axes();
         commands.suppression_notice = self.frame.waiting_suppression.is_some();
         commands.sheet_notice.clone_from(&self.frame.sheet_notice);
         commands.style_editor = self.shown_style_editor();
         commands.table_editor = self.shown_table_editor();
         commands.table_source_folder = self.table_source_folder();
+        self.apply_editor_windows(commands);
+    }
+
+    /// The windows that edit one item of the document.
+    fn apply_editor_windows(&self, commands: &mut GuiCommandState) {
+        commands.sketch_text = self.shown_sketch_text_controls();
         commands.appearance.clone_from(&self.frame.appearance.shown);
+        let material = self.frame.material_editor.as_ref();
+        commands.material_editor = material.map(|open| open.shown.clone());
+        commands.model_state_table = self.shown_state_table();
     }
 
     fn apply_frame_document_and_sketch(&self, commands: &mut GuiCommandState) {

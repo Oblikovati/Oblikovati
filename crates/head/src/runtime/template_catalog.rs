@@ -4,9 +4,9 @@
 use super::{DesktopRuntime, shell_actions::documents::new_document_names};
 use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::{
-    GuiCommandState, GuiDocumentTemplate, GuiProject, GuiProjectSettings, GuiProjectTemplate,
-    GuiTemplateFolder, GuiTemplateKind, GuiTemplateMaterial, GuiTemplateMaterialEntry,
-    GuiTemplateSheet, GuiTemplateUnits,
+    GuiCommandState, GuiDocumentTemplate, GuiProject, GuiProjectGroup, GuiProjectSettings,
+    GuiProjectTemplate, GuiTemplateFolder, GuiTemplateKind, GuiTemplateMaterial,
+    GuiTemplateMaterialEntry, GuiTemplateSheet, GuiTemplateUnits,
 };
 use oblikovati_workspace::{
     DesignProject, DocumentFiles, TemplateFile, TemplateFolder, TemplateMaterial,
@@ -31,6 +31,8 @@ pub(super) struct TemplateCatalog {
     revision: u64,
     sizes: Vec<(GuiTemplateKind, u64)>,
     size_issue: Option<String>,
+    /// The number of old versions that a save keeps.
+    old_versions: u64,
     material: Option<GuiTemplateMaterial>,
     pub(super) last_saved_template: Option<std::path::PathBuf>,
 }
@@ -46,9 +48,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn read_template_catalog(&mut self) {
         let project = self.workspace.project().clone();
         let (files, issues) = self.workspace.project_templates();
-        let (sizes, size_issue) = self
-            .built_in_sizes()
-            .map_or_else(|e| (Vec::new(), Some(e)), |s| (s, None));
+        let sizes = self.built_in_sizes();
+        let (sizes, size_issue) = sizes.map_or_else(|e| (Vec::new(), Some(e)), |s| (s, None));
         let templates: Arc<[_]> = files.into_iter().map(shown_template).collect();
         let known = &self.frame.templates;
         let changed = known.project.as_ref() != Some(&project) || known.templates != templates;
@@ -59,6 +60,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             revision: known.revision + u64::from(changed),
             sizes,
             size_issue,
+            old_versions: self.old_versions_to_keep(),
             material: Some(shown_material(self.workspace.new_part_material())),
             last_saved_template: known.last_saved_template.clone(),
         };
@@ -81,6 +83,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// The options come as one JSON value, thus only a read of the catalog reads them.
+    fn old_versions_to_keep(&self) -> u64 {
+        let options = self.workspace.saved_options().ok();
+        let kept = options.and_then(|all| all["save"]["oldVersionsToKeep"].as_u64());
+        kept.unwrap_or_default()
+    }
+
     fn built_in_sizes(&mut self) -> Result<Vec<(GuiTemplateKind, u64)>, String> {
         let mut size = |kind| {
             let bytes = self.workspace.new_document_size(document_kind(kind));
@@ -98,12 +107,55 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .into_iter()
                 .collect()
         };
+        let options = self.project_options();
+        for project in &mut commands.projects {
+            project.groups.push(options.clone());
+        }
         commands.project_templates = catalog.templates.clone();
         commands.project_template_revision = catalog.revision;
         commands.project_template_issue.clone_from(&catalog.issue);
         commands.template_sizes.clone_from(&catalog.sizes);
         commands.template_size_issue.clone_from(&catalog.size_issue);
         commands.template_materials = built_in_materials(catalog.material.as_ref());
+    }
+
+    /// The options for a save. They are options of the application, thus each project has them.
+    fn project_options(&self) -> GuiProjectGroup {
+        let kept = self.frame.templates.old_versions;
+        GuiProjectGroup {
+            label: "Options".into(),
+            rows: vec![
+                format!("Old Versions To Keep On Save = {kept}"),
+                // A reference is a path, thus two folders can have files with the same name.
+                "Use Unique File Names = No".into(),
+            ],
+        }
+    }
+
+    /// Load a project file and make it the active project of this and of the next session.
+    pub(super) fn open_project(&mut self, file: &Path) -> Result<(), String> {
+        let loaded = self.workspace.load_project_file(file);
+        loaded.map_err(|cause| format!("{}: {cause}", file.display()))?;
+        let Some(opened) = shown_project(self.workspace.project()) else {
+            return Err(format!("{}: expected a project file", file.display()));
+        };
+        let known = &mut self.frame.known_projects;
+        known.iter_mut().for_each(|project| project.active = false);
+        self.status_message = format!("Active project: {}", opened.name);
+        match known.iter_mut().find(|it| it.location == opened.location) {
+            Some(listed) => *listed = opened,
+            None => known.push(opened),
+        }
+        self.read_template_catalog();
+        self.save_active_project(file)
+    }
+
+    fn save_active_project(&self, file: &Path) -> Result<(), String> {
+        let Some(options) = self.frame.prompt_prefs_path.as_deref() else {
+            return Ok(());
+        };
+        let file = self.workspace.project().file().unwrap_or(file);
+        super::prompt_preferences::save_section(options, "active_project_file", &file)
     }
 
     pub(super) fn create_from_project_template(
@@ -155,8 +207,41 @@ pub(super) fn shown_project(project: &DesignProject) -> Option<GuiProject> {
             templates: path_text(project.template_paths().first().map(|p| p.as_path())),
             design_data: path_text(project.design_data()),
         },
-        groups: Vec::new(),
+        groups: project_groups(project),
     })
+}
+
+/// The folders of the project, and the libraries that its design data have.
+fn project_groups(project: &DesignProject) -> Vec<GuiProjectGroup> {
+    let library = |name: &str| {
+        let row = project.design_data().map(|_| name.to_owned());
+        row.into_iter().collect()
+    };
+    let group = |label: &str, rows| GuiProjectGroup {
+        label: label.into(),
+        rows,
+    };
+    vec![
+        group("Folder Options", project_folders(project)),
+        group(
+            "Appearance Libraries",
+            library("Project Appearance Library"),
+        ),
+        group("Material Libraries", library("Project Material Library")),
+    ]
+}
+
+fn project_folders(project: &DesignProject) -> Vec<String> {
+    let folder = |name: &str, path: Option<&Path>| match path {
+        Some(path) => format!("{name} = {}", path.display()),
+        None => format!("{name} = Default"),
+    };
+    let templates = project.template_paths().first().map(|it| it.as_path());
+    vec![
+        folder("Templates", templates),
+        folder("Design Data", project.design_data()),
+        folder("Presets", None),
+    ]
 }
 
 fn template_kind(kind: DocumentKind, sheet_metal: bool) -> GuiTemplateKind {

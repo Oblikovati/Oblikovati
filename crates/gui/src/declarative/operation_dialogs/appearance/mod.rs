@@ -2,13 +2,21 @@
 //! The Appearance Browser, the Appearance Editor and the Texture Editor (#4429). The host owns the
 //! open edit, and each control asks it for one change.
 
+mod asset_display;
 mod browser;
 mod browser_rows;
 mod creation_menu;
 mod editor;
 mod form;
+mod material_browser;
+#[cfg(test)]
+mod material_browser_tests;
 mod material_editor;
 mod material_editor_tabs;
+#[cfg(test)]
+mod material_editor_tests;
+mod material_rows;
+mod material_types;
 mod number;
 mod number_field;
 mod picture;
@@ -24,14 +32,21 @@ pub use types::{
     GuiSaveAnswer, GuiTextureEditor,
 };
 
+pub use material_types::{
+    GuiMaterial, GuiMaterialAction, GuiMaterialAppearance, GuiMaterialBehavior, GuiMaterialEditor,
+    GuiMaterialPhysics,
+};
+
 use crate::dockable_lifecycle::DockRegistry;
 use crate::{GuiCommandState, GuiShellAction};
+use browser::Target;
 use imgui::Ui;
 
 /// The widget state of the appearance/material windows and of their questions.
 #[derive(Default)]
 pub(crate) struct AppearanceUi {
     browser: browser::AppearanceBrowserUi,
+    materials: material_browser::MaterialBrowserUi,
     editor: editor::AppearanceEditorUi,
     material_editor: material_editor::MaterialEditorUi,
     texture: texture::TextureEditorUi,
@@ -42,9 +57,15 @@ pub(crate) struct AppearanceUi {
 impl AppearanceUi {
     pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
         self.browser.register_dockable(registry)?;
+        self.materials.register_dockable(registry)?;
         self.editor.register_dockable(registry)?;
         self.material_editor.register_dockable(registry)?;
         self.texture.register_dockable(registry)
+    }
+
+    /// The host tells which panel of the shell is open; one of them is the Material Browser.
+    pub(crate) fn show_materials(&mut self, is_open: bool) {
+        self.materials.set_open(is_open);
     }
 
     pub(crate) fn sync_before_docking(&self, state: &GuiCommandState) {
@@ -53,7 +74,8 @@ impl AppearanceUi {
         let browser = windows.and_then(|windows| windows.browser.as_ref());
         self.browser.set_open(browser.is_some());
         self.editor.set_open(editor.is_some());
-        self.material_editor.sync_dock_open();
+        self.material_editor
+            .set_open(state.material_editor.is_some());
         let texture = editor.and_then(|editor| editor.texture.as_ref());
         self.texture.set_open(texture.is_some());
     }
@@ -64,12 +86,29 @@ impl AppearanceUi {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let Some(windows) = state.appearance.as_deref() else {
-            return;
+        self.materials.draw(ui, state, actions);
+        if let Some(windows) = state.appearance.as_deref() {
+            self.draw_appearances(ui, windows, state, actions);
+        }
+        let asked = self
+            .material_editor
+            .draw(ui, state.material_editor.as_deref());
+        actions.extend(asked.map(GuiShellAction::Material));
+    }
+
+    fn draw_appearances(
+        &mut self,
+        ui: &Ui,
+        windows: &crate::GuiAppearanceWindows,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let target = Target {
+            has_selection: state.orientation_selection_available,
+            used: &used_appearances(state),
         };
         let mut asked = Vec::new();
-        let has_sel = state.orientation_selection_available;
-        self.draw_windows(ui, windows, has_sel, &mut asked);
+        self.draw_windows(ui, windows, target, &mut asked);
         let wants = windows.editor.as_ref().is_some_and(|it| it.wants_picture);
         self.chooser.draw(ui, wants, &mut asked);
         if !self.material_editor.has_save_prompt() {
@@ -82,32 +121,27 @@ impl AppearanceUi {
         &mut self,
         ui: &Ui,
         windows: &crate::GuiAppearanceWindows,
-        has_selection: bool,
+        target: Target<'_>,
         asked: &mut Vec<crate::GuiAppearanceAction>,
     ) {
-        self.draw_browser(ui, windows, has_selection, asked);
+        if let Some(browser) = &windows.browser {
+            self.browser.draw(ui, windows, browser, target, asked);
+        }
         if let Some(editor) = &windows.editor {
             self.editor.draw(ui, windows, editor, asked);
             if let Some(texture) = &editor.texture {
                 self.texture.draw(ui, texture, asked);
             }
         }
-        self.material_editor.draw(ui);
     }
+}
 
-    fn draw_browser(
-        &mut self,
-        ui: &Ui,
-        windows: &crate::GuiAppearanceWindows,
-        has_selection: bool,
-        asked: &mut Vec<crate::GuiAppearanceAction>,
-    ) {
-        if let Some(browser) = &windows.browser
-            && let Some((id, name)) = self
-                .browser
-                .draw(ui, windows, browser, has_selection, asked)
-        {
-            self.material_editor.open(&id, &name);
-        }
-    }
+/// The appearances of the part and of each body.
+fn used_appearances(state: &GuiCommandState) -> Vec<&str> {
+    let Some(part) = &state.browser else {
+        return Vec::new();
+    };
+    let bodies = part.bodies.iter().chain(&part.surface_bodies);
+    let bodies = bodies.map(|body| body.appearance.as_str());
+    bodies.chain(part.part_appearance.as_deref()).collect()
 }

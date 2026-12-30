@@ -17,9 +17,9 @@ const GAP: i16 = 14;
 const DRAG: i16 = 120;
 const DIVIDER: &str = "divider";
 
-pub(super) type Place = [i16; 4];
+pub(in crate::steps::shell) type Place = [i16; 4];
 
-pub(super) fn place(node: &A11yNode) -> Place {
+pub(in crate::steps::shell) fn place(node: &A11yNode) -> Place {
     node.bounds.expect("a node on the screen")
 }
 
@@ -28,7 +28,7 @@ pub(super) fn window(world: &BddWorld) -> Place {
 }
 
 /// The row of the document is as wide as the browser.
-pub(super) fn browser(world: &BddWorld) -> Place {
+pub(in crate::steps::shell) fn browser(world: &BddWorld) -> Place {
     let first = eventually("root of the browser", || {
         let mut rows = nodes(world).into_iter();
         // A panel that the user drags has no place for one or two frames.
@@ -65,14 +65,14 @@ fn ribbon_tab(world: &BddWorld, name: &str) -> Place {
     place(&await_control(world, "tab", name))
 }
 
-pub(super) fn status(world: &BddWorld) -> Place {
+pub(in crate::steps::shell) fn status(world: &BddWorld) -> Place {
     let all = nodes(world);
     let bar = all.iter().find(|it| it.role.contains("status"));
     place(bar.expect("a status area"))
 }
 
 /// Where the panels of the ribbon end and the workspace starts.
-pub(super) fn ribbon_end(world: &BddWorld) -> i16 {
+pub(in crate::steps::shell) fn ribbon_end(world: &BddWorld) -> i16 {
     let [_, y, _, height] = place(&await_control(world, "tool bar", "Ribbon"));
     y + height
 }

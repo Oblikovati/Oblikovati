@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The work of a user with the Text command of a sketch and with its Format Text window (#4429).
 
+use super::canvas;
 use crate::{
     steps::{
         drawing::text_ui::{FORMAT_TEXT, focus_text, text_area_holds, write_text},
@@ -105,6 +106,14 @@ pub(super) fn open_new(world: &mut BddWorld, nth: usize) {
 
 pub(super) fn expect_open(world: &BddWorld, open: bool) {
     expect::panel_open(world, &[FORMAT_TEXT], open);
+    if open {
+        // The window takes its size in its first frames, and its widgets have no place before that.
+        eventually("text area of the window", || {
+            let area = control(world, "text", "Text")?;
+            let place = area.center();
+            place.ok_or_else(|| "expected a place in the window".into())
+        });
+    }
 }
 
 /// The window is open and its text area has `content`.
@@ -180,6 +189,7 @@ pub(super) fn type_in(world: &mut BddWorld, field: &str, value: &str) {
 /// Open the window for the accepted text at the last place.
 pub(super) fn reopen(world: &mut BddWorld) {
     let at = last_place(world);
+    canvas::resting_camera(world);
     world.right_click_at(at).expect("right-click the text");
     click_menu_row(world, "Edit Text");
     expect_open(world, true);

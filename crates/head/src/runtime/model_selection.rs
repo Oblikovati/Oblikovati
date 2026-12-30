@@ -16,6 +16,8 @@ pub(super) struct ModelSelection {
     document: Option<DocumentId>,
     items: Vec<String>,
     whole_document: bool,
+    /// The visible bodies or components while the root row is the selection.
+    document_items: Vec<String>,
     /// Model position of the click that selected a face.
     face_point: Option<[f64; 3]>,
     /// Viewport pixel of the click that selected a face, for the `"1. Face"` pick cue (#4429).
@@ -45,6 +47,7 @@ impl ModelSelection {
             _ => self.items = vec![item],
         }
         self.whole_document = false;
+        self.document_items.clear();
         self.face_point = None;
         self.face_pixel = None;
         self.last_component = None;
@@ -309,6 +312,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn select_whole_document(&mut self) {
         self.clear_model_items();
         self.model_selection().whole_document = true;
+        self.follow_document_items();
+    }
+
+    /// The root row stands for each visible body of a part or component of an assembly. A change
+    /// of the document can bring others.
+    pub(super) fn follow_document_items(&mut self) {
+        if !self.model_selection().whole_document {
+            return;
+        }
+        let items = match self.is_active_part() {
+            true => self.visible_body_items(),
+            false => self.component_items(),
+        };
+        self.model_selection().document_items = items;
+    }
+
+    fn visible_body_items(&mut self) -> Vec<String> {
+        // The Model Browser reports a part whose bodies cannot be read.
+        let bodies = self.active_body_rows().unwrap_or_default().into_iter();
+        let shown = bodies.filter(|body| body.visible);
+        shown.map(|body| format!("body/{}", body.index)).collect()
+    }
+
+    fn component_items(&self) -> Vec<String> {
+        let components = self.frame.projection.components().iter();
+        components.map(|(item, _)| item.clone()).collect()
     }
 
     /// Show one item in the view and in the browser as the selected one.
@@ -354,7 +383,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn selected_model_items(&self) -> &[String] {
         let selection = &self.frame.selection;
         let is_active = selection.document == self.workspace.active_document_id();
-        if is_active { &selection.items } else { &[] }
+        match is_active {
+            true if selection.whole_document => &selection.document_items,
+            true => &selection.items,
+            false => &[],
+        }
     }
 
     pub(super) fn report_model_selection(&mut self) {

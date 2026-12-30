@@ -2,7 +2,10 @@
 //! The features, the bodies, and the appearances of a part.
 
 use super::{extrude, in_front, is_type, takes_edits};
-use crate::{GuiAppearanceAction, GuiAuthoringContext, GuiCommandState, GuiShellAction as Action};
+use crate::{
+    GuiAppearanceAction, GuiAuthoringContext, GuiCommandState, GuiMaterialAction,
+    GuiShellAction as Action,
+};
 use oblikovati_api::types::DOCUMENT_PART;
 use oblikovati_foundation::DatumFeatureId;
 
@@ -17,13 +20,23 @@ pub(super) fn offers(action: &Action, state: &GuiCommandState) -> Option<bool> {
         | Action::BrowserChoice { document, .. }
         | Action::SetBodyAppearance { document, .. } => takes_edits(state, *document),
         Action::UpdateBodyProperties { document, .. } => in_front(state, *document),
-        Action::AssignPartAsset { document, .. } | Action::OpenClearBodyAppearance { document } => {
-            takes_edits(state, *document) && in_part
-        }
+        Action::AssignPartAsset { document, .. }
+        | Action::ModelStateTable { document, .. }
+        | Action::OpenClearBodyAppearance { document } => takes_edits(state, *document) && in_part,
         Action::UpdatePart => is_type(state, DOCUMENT_PART) && idle,
-        Action::Appearance(GuiAppearanceAction::OpenBrowser) => in_part,
+        _ => return asset_window(action, state).or_else(|| new_feature(action, state)),
+    })
+}
+
+/// The windows for the appearances and for a material.
+fn asset_window(action: &Action, state: &GuiCommandState) -> Option<bool> {
+    let in_part = state.authoring == GuiAuthoringContext::Part;
+    Some(match action {
+        Action::Appearance(GuiAppearanceAction::OpenBrowser)
+        | Action::Material(GuiMaterialAction::Open(_)) => in_part,
         Action::Appearance(_) => state.appearance.is_some(),
-        _ => return new_feature(action, state),
+        Action::Material(_) => state.material_editor.is_some(),
+        _ => return None,
     })
 }
 

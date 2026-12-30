@@ -31,3 +31,4 @@ mod profile_selection_a;
 mod profile_selection_b;
 mod viewport_picking_a;
 mod viewport_picking_b;
+mod viewport_selection;

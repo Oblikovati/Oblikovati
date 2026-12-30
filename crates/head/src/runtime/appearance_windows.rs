@@ -80,7 +80,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn run_appearance_action(&mut self, action: &Action) -> Result<(), String> {
         let session = &mut self.frame.appearance;
         match action {
-            Action::OpenBrowser => self.open_appearance_browser(),
+            Action::OpenBrowser => session.has_browser = true,
             Action::CloseBrowser => session.has_browser = false,
             Action::Select(id) => self.select_appearance(id),
             Action::SetScene(scene) => session.scene = *scene,
@@ -135,13 +135,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_appearance()?;
         self.end_appearance_edit();
         Ok(())
-    }
-
-    fn open_appearance_browser(&mut self) {
-        let library = self.workspace.library_appearances();
-        let session = &mut self.frame.appearance;
-        session.library = Arc::new(library);
-        session.has_browser = true;
     }
 
     /// Another appearance hides the editor. Its changes stay until the user opens it again.
@@ -251,6 +244,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Ok(rows) => session.rows = Arc::new(rows),
                 Err(cause) => session.refusal = cause,
             }
+            // A new project or a change of its library brings other appearances.
+            session.library = Arc::new(self.workspace.library_appearances());
         }
         session.seen = now;
         session.is_stale = false;

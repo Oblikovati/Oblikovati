@@ -81,3 +81,42 @@ fn a_locked_field_has_a_lock_with_a_name() {
     spec.locked_fields.insert("primary".into());
     assert!(has_lock(spec));
 }
+
+/// Two frames of the panel: a letter goes in the second one. The answer is the changed text.
+fn type_into(
+    panel: &mut GenericPropertyPanel,
+    ctx: &mut imgui::Context,
+) -> Vec<PropertyPanelEvent> {
+    let mut events = Vec::new();
+    for letter in [None, None, Some('7'), None] {
+        if let Some(letter) = letter {
+            ctx.io_mut().add_input_character(letter);
+        }
+        panel.draw(ctx.frame(), None, &mut events);
+        ctx.render();
+    }
+    events
+}
+
+#[test]
+fn a_panel_does_not_take_the_focus_that_another_panel_asked_for() {
+    let mut ctx = crate::test_context::create();
+    ctx.set_ini_filename(None);
+    ctx.io_mut().display_size = [1024., 768.];
+    ctx.fonts().build_rgba32_texture();
+    let mut panels = [
+        GenericPropertyPanel::default(),
+        GenericPropertyPanel::default(),
+    ];
+    for panel in &mut panels {
+        panel.open(length_panel(""));
+    }
+    let [asking, other] = &mut panels;
+    asking.focus_field("primary");
+    assert_eq!(type_into(other, &mut ctx), []);
+    let typed = PropertyPanelEvent::FieldChanged {
+        field_id: "primary".into(),
+        value: PanelValue::Text("7".into()),
+    };
+    assert_eq!(type_into(asking, &mut ctx), [typed]);
+}

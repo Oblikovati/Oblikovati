@@ -31,7 +31,7 @@ fn given_material_browser_prepare_closed_browser(world: &mut BddWorld) {
 
 #[then("the browser window closes")]
 fn then_material_browser_browser_closed(world: &mut BddWorld) {
-    expect::panel_open(world, &["Material & Appearance Browser"], false);
+    crate::steps::shell::appearance::await_closed(world, "Material Browser");
 }
 
 #[when("the user selects the Material Browser quick access command")]
@@ -41,16 +41,12 @@ fn when_material_browser_open_browser(world: &mut BddWorld) {
 
 #[then("the Material Browser window opens over the part workspace")]
 fn then_material_browser_browser_open(world: &mut BddWorld) {
-    expect::panel_open(world, &["Material & Appearance Browser"], true);
+    crate::steps::shell::appearance::await_window(world, "Material Browser");
 }
 
 #[when("the user closes the Material Browser window")]
 fn when_material_browser_close_browser(world: &mut BddWorld) {
-    if crate::steps::shell::live_controls::control(world, "button", "Cancel").is_ok() {
-        crate::steps::shell::live_controls::click(world, "button", "Cancel");
-    } else {
-        ops::tap_key(world, "Escape");
-    }
+    crate::steps::shell::live_controls::click(world, "button", "Close Browser");
 }
 
 #[then(

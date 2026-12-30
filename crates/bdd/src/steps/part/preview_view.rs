@@ -24,6 +24,8 @@ const PREVIEW_TIME: Duration = Duration::from_secs(10);
 const FACE_RUN: usize = 8;
 /// A mark of the window can have a few pixels with the color of a preview, but no changed face.
 pub(super) const FACE_PIXELS: usize = 300;
+/// A smaller difference of a color channel is no change of the view.
+const COLOR_STEP: u8 = 24;
 
 /// The six sides from which a user can look at the model.
 pub(super) const SIDES: [ViewOrientationTypeEnum; 6] = [
@@ -147,7 +149,64 @@ pub(super) fn wait_until(
     found.unwrap_or_else(|| panic!("view: expected {expected}, got {last:?}"))
 }
 
+/// Keep the present picture of the view, for `picture_changes` in a later step.
+///
+/// # Example
+/// `preview_view::keep_picture(world);`
+pub(super) fn keep_picture(world: &mut BddWorld) {
+    let (_, pixels) = view_pixels(world);
+    let file = kept_picture(world);
+    std::fs::write(file, pixels.concat()).expect("keep the picture");
+}
+
+/// Whether a step of this scenario kept a picture.
+///
+/// # Example
+/// `if preview_view::has_picture(world) { preview_view::picture_changes(world, false); }`
+pub(super) fn has_picture(world: &mut BddWorld) -> bool {
+    kept_picture(world).exists()
+}
+
+fn kept_picture(world: &mut BddWorld) -> std::path::PathBuf {
+    let scratch = world.ensure_scratch_dir().expect("scenario directory");
+    scratch.join("kept-view.rgb")
+}
+
+/// Wait until the view differs from the kept picture, or until it is the same again.
+///
+/// # Example
+/// `preview_view::picture_changes(world, true);`
+pub(super) fn picture_changes(world: &mut BddWorld, changes: bool) {
+    let file = kept_picture(world);
+    let kept = std::fs::read(file).expect("a kept picture");
+    let mut other = 0;
+    let found = wait_for(PREVIEW_TIME, || {
+        other = different_pixels(&kept, &view_pixels(world).1);
+        ((other >= FACE_PIXELS) == changes).then_some(())
+    });
+    assert!(
+        found.is_some(),
+        "view: expected a change = {changes}, got {other} different pixels"
+    );
+}
+
+/// The pixels whose color differs by more than the edge of a line can.
+fn different_pixels(kept: &[u8], pixels: &[[u8; 3]]) -> usize {
+    let (kept, _) = kept.as_chunks::<3>();
+    let differs = |(old, new): &(&[u8; 3], &[u8; 3])| {
+        let mut channels = old.iter().zip(*new);
+        channels.any(|(old, new)| old.abs_diff(*new) > COLOR_STEP)
+    };
+    kept.iter().zip(pixels).filter(differs).count()
+}
+
 fn measure(world: &BddWorld) -> PreviewArea {
+    let (width, pixels) = view_pixels(world);
+    changed_area(width, &pixels)
+}
+
+/// The width of the window and its pixels, without the widgets.
+fn view_pixels(world: &BddWorld) -> (usize, Vec<[u8; 3]>) {
     let folder = tempfile::tempdir().expect("folder for a picture");
     let path = folder.path().join("view.png");
     let args = CaptureWindowArgs {
@@ -160,7 +219,7 @@ fn measure(world: &BddWorld) -> PreviewArea {
     taken.expect("viewport.captureWindow");
     let (width, mut pixels) = read_picture(&path);
     hide_widgets(world, width, &mut pixels);
-    changed_area(width, &pixels)
+    (width, pixels)
 }
 
 /// The icons of the window can have the colors of a preview, thus paint each widget black.

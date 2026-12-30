@@ -26,6 +26,7 @@ mod home_recent_08;
 mod home_recent_09;
 mod home_recent_10;
 mod ops;
+mod panel_drag;
 mod quick_access_toolbar_01;
 mod quick_access_toolbar_02;
 mod quick_access_toolbar_03;

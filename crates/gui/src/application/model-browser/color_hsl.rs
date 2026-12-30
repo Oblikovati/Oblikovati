@@ -5,6 +5,34 @@ pub(crate) const HLS_MAX: i32 = 240;
 pub(crate) const HUE_MAX: i32 = 239;
 pub(crate) const RGB_MAX: i32 = 255;
 
+const LIGHT: i32 = 216;
+const DARK: i32 = 24;
+const GRAY_SATURATION: i32 = 24;
+/// The end of each color on the circle of hues, from red.
+const HUE_NAMES: [(i32, &str); 8] = [
+    (12, "Red"),
+    (28, "Orange"),
+    (46, "Yellow"),
+    (106, "Green"),
+    (130, "Cyan"),
+    (172, "Blue"),
+    (196, "Purple"),
+    (228, "Magenta"),
+];
+
+/// The usual name of a color, for a reader that cannot see it.
+pub(crate) fn color_name(rgb: [u8; 3]) -> &'static str {
+    let [hue, saturation, luminance] = hsl_of_rgb(rgb);
+    if luminance <= DARK {
+        return "Black";
+    }
+    if saturation <= GRAY_SATURATION {
+        return if luminance >= LIGHT { "White" } else { "Gray" };
+    }
+    let named = HUE_NAMES.iter().find(|(end, _)| hue < *end);
+    named.map_or("Red", |(_, name)| name)
+}
+
 /// Convert sRGB `[0..=255; 3]` to `[Hue (0..=239), Saturation (0..=240), Luminance (0..=240)]`.
 pub(crate) fn hsl_of_rgb([red, green, blue]: [u8; 3]) -> [i32; 3] {
     let rgb = [i32::from(red), i32::from(green), i32::from(blue)];
@@ -96,6 +124,23 @@ fn hue_to_rgb(n1: i32, n2: i32, mut hue: i32) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_color_has_the_name_of_its_hue() {
+        for (color, name) in [
+            ([0, 128, 255], "Blue"),
+            ([0, 0, 255], "Blue"),
+            ([148, 87, 235], "Purple"),
+            ([255, 0, 0], "Red"),
+            ([255, 0, 20], "Red"),
+            ([0, 255, 64], "Green"),
+            ([255, 255, 255], "White"),
+            ([128, 128, 128], "Gray"),
+            ([0, 0, 0], "Black"),
+        ] {
+            assert_eq!(color_name(color), name, "{color:?}");
+        }
+    }
 
     #[test]
     fn win32_hsl_matches_primaries_and_scenario_reference_colors() {

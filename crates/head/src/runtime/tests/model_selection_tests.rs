@@ -329,3 +329,18 @@ fn an_occurrence_of_a_pattern_has_no_outline_of_its_own() {
     assert!(!has_outline("occurrence:0,1"));
     assert!(has_outline("face:0:1"));
 }
+
+/// The root row had a mark in the browser, but nothing in the view showed the selection (#4429).
+#[test]
+fn the_root_row_outlines_the_bodies_of_the_part() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    rt.select_whole_document();
+    frame(&mut rt);
+    let outline = rt.take_work_overlay().expect("outline").lines;
+    assert_eq!(outline.len(), 12, "a box has 12 edges");
+    assert!(shown(&mut rt).browser.unwrap().root_selected);
+    rt.escape_active_interaction();
+    frame(&mut rt);
+    assert!(rt.take_work_overlay().expect("no outline").lines.is_empty());
+}

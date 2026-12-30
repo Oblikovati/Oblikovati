@@ -163,10 +163,10 @@ impl FeatureProperties {
         browser: &GuiModelBrowser,
         actions: &mut Vec<GuiShellAction>,
     ) -> bool {
-        let editing = self
-            .editing
-            .as_mut()
-            .expect("expected feature properties draft");
+        // Without a feature there is nothing to show, thus the panel closes.
+        let Some(editing) = self.editing.as_mut() else {
+            return true;
+        };
         let params: Vec<String> = state.parameters.iter().map(|r| r.name.clone()).collect();
         draw_property_fields(ui, editing, &params, browser);
         let esc = ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape);

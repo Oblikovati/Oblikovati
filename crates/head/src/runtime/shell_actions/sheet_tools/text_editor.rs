@@ -4,8 +4,11 @@
 //!
 //! Each change goes to the open tool at once, thus the sheet shows the result behind the window.
 
-use super::commands::GENERAL_DIMENSION;
-use crate::runtime::DesktopRuntime;
+use super::{
+    commands::GENERAL_DIMENSION,
+    text_sources::{ValueSource, text_choice},
+};
+use crate::runtime::{DesktopRuntime, shell_actions::sketch_text::SKETCH_TEXT};
 use oblikovati_command_core::{
     InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
 };
@@ -28,33 +31,13 @@ const EDIT_LABEL: &str = "edit_label";
 
 /// The part of the sheet that a window at the left edge of the display can cover.
 const LEFT_PART: f64 = 0.3;
-const SHEET_KIND: &str = "Sheet Properties";
-const KINDS: [&str; 9] = [
-    "Parameters - Model",
-    "Parameters - Finish",
-    "Parameters - User",
-    "Standard Properties",
-    "Drawing Properties",
-    SHEET_KIND,
-    "Piping Style",
-    "Physical Properties - Model",
-    "Sheet Metal Properties",
-];
-const PARAMETER_KINDS: &str = "Parameters";
-/// The names of the numbers of decimal places, from zero.
-const PRECISIONS: [&str; 7] = ["0", "1.1", "2.12", "3.123", "4.1234", "5.12345", "6.123456"];
-const START_DIGITS: u8 = 3;
-
 /// The text in the window, and the value that the user selected for the text.
 pub(in crate::runtime) struct TextSession {
     fields: Fields,
     text: GuiRichText,
     /// What the tool had when the window opened.
     before: GuiRichText,
-    kind: &'static str,
-    /// The name of the selected property or parameter; empty when none is selected.
-    name: String,
-    digits: u8,
+    source: ValueSource,
 }
 
 pub(in crate::runtime) fn is_text_command(id: &str) -> bool {
@@ -65,7 +48,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Open the panel of a tool. A text has its own window, which opens after the click for the
     /// location; a panel in front of that window takes the keyboard and the mouse from it.
     pub(in crate::runtime) fn open_tool_panel(&mut self, spec: PropertyPanelSpec) {
-        if is_text_command(&spec.command_id) || self.keeps_panel_closed() {
+        if is_text_command(&spec.command_id)
+            || spec.command_id == SKETCH_TEXT
+            || self.keeps_panel_closed()
+            || self.sketch_text_is_open()
+        {
             self.shell.close_property_panel();
             return;
         }
@@ -156,19 +143,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         edit: &GuiTextEdit,
     ) -> Result<(), String> {
-        let session = self
-            .frame
-            .text_session
-            .as_mut()
-            .ok_or("Format Text: expected an open text, got none")?;
+        if self.sketch_text_is_open() || matches!(edit, GuiTextEdit::Open(_)) {
+            return self.edit_sketch_text(edit);
+        }
+        let session = self.frame.text_session.as_mut();
+        let session = session.ok_or("Format Text: expected an open text, got none")?;
         match edit {
             GuiTextEdit::Text(text) => {
                 session.text.clone_from(text);
                 self.give_text_to_tool()
             }
             GuiTextEdit::Choose(id, option) => self.choose_for_text(id, option),
-            GuiTextEdit::Accept => self.finish_text_edit(true),
-            GuiTextEdit::Cancel => self.finish_text_edit(false),
+            end => self.finish_text_edit(*end == GuiTextEdit::Accept),
         }
     }
 
@@ -214,18 +200,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(session) = &mut self.frame.text_session else {
             return Ok(());
         };
-        match id {
-            "kind" => choose_text_kind(session, option)?,
-            "source" => {}
-            "name" => option
-                .split(" = ")
-                .next()
-                .unwrap_or_default()
-                .clone_into(&mut session.name),
-            "precision" => choose_text_precision(session, option)?,
-            field => return self.give_text_field(field, PanelValue::Choice(option.to_owned())),
+        if session.source.choose(id, option)? {
+            return Ok(());
         }
-        Ok(())
+        self.give_text_field(id, PanelValue::Choice(option.to_owned()))
     }
 
     fn accept_text(&mut self) {
@@ -249,13 +227,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Close the window without its changes; `false` when it is not open.
     pub(in crate::runtime) fn cancel_text(&mut self) -> bool {
         let Some(session) = &mut self.frame.text_session else {
-            return false;
+            return self.cancel_sketch_text();
         };
         if session.fields == LABEL_FIELDS {
             session.text = session.before.clone();
-            if let Err(reason) = self.give_text_to_tool() {
-                self.status_message = reason;
-            }
+            let given = self.give_text_to_tool();
+            given.unwrap_or_else(|reason| self.status_message = reason);
             self.frame.text_session = None;
             return true;
         }
@@ -291,19 +268,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The window as the GUI draws it.
     pub(in crate::runtime) fn shown_text_editor(&self) -> Option<GuiTextEditor> {
+        if let Some(shown) = self.shown_sketch_text() {
+            return Some(shown);
+        }
         let session = self.frame.text_session.as_ref()?;
         let tool = self.workspace.repl().active_tool()?;
         let values = self
             .workspace
-            .drawing_text_values(session.kind, session.digits);
+            .drawing_text_values(session.source.kind, session.source.digits);
         let (source, values) = values.ok().flatten().unzip();
         let values = values.unwrap_or_default();
-        let selected = values.iter().find(|[name, ..]| *name == session.name);
         Some(GuiTextEditor {
             text: session.text.clone(),
             format: format_choices(tool, session.fields),
-            property: property_choices(session, source, &values),
-            inserted: selected.map_or_else(String::new, |[.., inserted]| inserted.clone()),
+            property: session.source.lists(source, &values),
+            inserted: session.source.inserted(&values),
             is_text_at_left: self.is_text_at_left(tool),
         })
     }
@@ -334,35 +313,17 @@ fn fields_of(tool: &dyn InteractiveTool) -> Option<Fields> {
 impl TextSession {
     fn new(fields: Fields, text: GuiRichText) -> Self {
         // A caption has no model, and the first list of a note is for the model.
-        let kind = [KINDS[0], SHEET_KIND][usize::from(fields == LABEL_FIELDS)];
+        let source = match fields == LABEL_FIELDS {
+            true => ValueSource::of_sheet(),
+            false => ValueSource::default(),
+        };
         Self {
             fields,
             before: text.clone(),
             text,
-            kind,
-            name: String::new(),
-            digits: START_DIGITS,
+            source,
         }
     }
-}
-
-fn choose_text_kind(session: &mut TextSession, option: &str) -> Result<(), String> {
-    let kind = KINDS
-        .into_iter()
-        .find(|kind| *kind == option)
-        .ok_or_else(|| format!("Type: expected one of {KINDS:?}, got {option:?}"))?;
-    session.kind = kind;
-    session.name.clear();
-    Ok(())
-}
-
-fn choose_text_precision(session: &mut TextSession, option: &str) -> Result<(), String> {
-    let digits = PRECISIONS
-        .iter()
-        .position(|name| *name == option)
-        .ok_or_else(|| format!("Precision: expected one of {PRECISIONS:?}, got {option:?}"))?;
-    session.digits = digits as u8;
-    Ok(())
 }
 
 fn text_of(
@@ -425,52 +386,6 @@ fn list_fields(panel: &PropertyPanelSpec) -> BTreeMap<String, (Vec<String>, Stri
         _ => None,
     });
     lists.collect()
-}
-
-fn property_choices(
-    session: &TextSession,
-    source: Option<String>,
-    values: &[[String; 3]],
-) -> Vec<GuiTextChoice> {
-    let source = source.unwrap_or_default();
-    let sources = [source.clone()].into_iter().filter(|name| !name.is_empty());
-    let kinds = KINDS.map(str::to_owned).into();
-    let precisions = PRECISIONS.map(str::to_owned).into();
-    let precision = PRECISIONS[usize::from(session.digits)].to_owned();
-    vec![
-        text_choice("kind", "Type", kinds, session.kind.to_owned()),
-        text_choice("source", "Source", sources.collect(), source.clone()),
-        name_choice(session, values),
-        text_choice("precision", "Precision", precisions, precision),
-    ]
-}
-
-/// The names of the properties; the row of a parameter also tells its value.
-fn name_choice(session: &TextSession, values: &[[String; 3]]) -> GuiTextChoice {
-    let is_parameter = session.kind.starts_with(PARAMETER_KINDS);
-    let names = values.iter().map(|[name, value, _]| match is_parameter {
-        true => format!("{name} = {value}"),
-        false => name.clone(),
-    });
-    let names: Vec<String> = names.collect();
-    let selected = values.iter().position(|[name, ..]| *name == session.name);
-    let selected = selected.map_or_else(String::new, |index| names[index].clone());
-    let label = ["Property", "Parameter"][usize::from(is_parameter)];
-    text_choice("name", label, names, selected)
-}
-
-const fn text_choice(
-    id: &'static str,
-    label: &'static str,
-    options: Vec<String>,
-    selected: String,
-) -> GuiTextChoice {
-    GuiTextChoice {
-        id,
-        label,
-        options,
-        selected,
-    }
 }
 
 #[cfg(test)]

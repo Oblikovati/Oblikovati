@@ -6,8 +6,8 @@ use crate::a11y::A11yNode;
 use crate::steps::{
     expect,
     shell::{
-        appearance,
-        live_controls::{click, eventually},
+        appearance::{self, asset_windows as assets},
+        live_controls::{await_menu_row, click, eventually},
         verify,
     },
 };
@@ -17,8 +17,9 @@ use cucumber::{given, then, when};
 #[given(
     regex = r#"^the user opens the (Material Browser|Appearance Browser) and selects the (built-in|project) library$"#
 )]
-fn open_browser_and_select_library(world: &mut BddWorld, _browser: String, _library: String) {
-    crate::steps::shell::appearance::open_browser(world);
+fn open_browser_and_select_library(world: &mut BddWorld, browser: String, library: String) {
+    assets::open(world, &browser);
+    assets::choose_library(world, &library);
 }
 
 #[given(
@@ -26,58 +27,76 @@ fn open_browser_and_select_library(world: &mut BddWorld, _browser: String, _libr
 )]
 fn open_browser_select_and_search(
     world: &mut BddWorld,
-    _browser: String,
-    _library: String,
+    browser: String,
+    library: String,
     term: String,
 ) {
-    crate::steps::shell::appearance::open_browser(world);
-    click_control(world, "Search Appearances");
-    type_live_text(world, &term);
+    assets::open(world, &browser);
+    assets::choose_library(world, &library);
+    assets::search(world, &term);
 }
 
 #[then("the browser has a title, close control and search field")]
 fn title_and_search(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    let title = assets::shown(world);
+    expect_controls(world, "button", &["Close Browser", "Clear search"]);
+    let field = format!("Search {}", assets::kind(title));
+    expect_controls(world, "text", &[&field]);
+}
+
+/// The browser that is open has a control with this role for each name.
+fn expect_controls(world: &BddWorld, role: &str, names: &[&str]) {
+    let title = assets::shown(world);
+    eventually("controls of the browser", || {
+        let controls = assets::controls(world, title);
+        let has = |name: &str| {
+            let mut controls = controls.iter();
+            controls.any(|it| it.role == role && it.name == name && it.bounds.is_some())
+        };
+        let absent: Vec<_> = names.iter().filter(|name| !has(name)).collect();
+        let message = || format!("{title}: expected {role} {absent:?}, got {controls:?}");
+        absent.is_empty().then_some(()).ok_or_else(message)
+    });
 }
 
 #[then("its upper region contains document assets")]
 #[then("the document assets return")]
 fn document_assets(world: &mut BddWorld) {
-    expect::text_shown(world, &["Document"]);
+    let title = assets::shown(world);
+    assets::await_rows(world, title, "Document");
 }
 
 #[then("its lower region contains a library selector, category tree and asset view")]
 #[then("the lower region returns to library browsing")]
-fn library_assets(world: &mut BddWorld) {
-    expect::text_shown(world, &["Library Appearances", "Categories"]);
-    expect::widget_enabled(world, &["Library"], true);
-    crate::steps::shell::live_controls::eventually("library asset rows visible", || {
-        let nodes = crate::steps::shell::live_controls::nodes(world);
-        let lib_y = nodes
-            .iter()
-            .find(|n| n.name == "Library Appearances")
-            .and_then(|n| n.bounds)
-            .map(|b| b[1])
-            .ok_or_else(|| "Library Appearances heading not found".to_owned())?;
-        let has_asset = nodes.iter().any(|n| {
-            n.role == "list item" && !n.name.is_empty() && n.bounds.is_some_and(|b| b[1] > lib_y)
-        });
-        has_asset
-            .then_some(())
-            .ok_or_else(|| "expected at least one library asset row below heading".to_owned())
-    });
+pub(super) fn library_assets(world: &mut BddWorld) {
+    let title = assets::shown(world);
+    expect_controls(world, "list item", &["Library"]);
+    expect_controls(world, "tree item", &[tree_name(title)]);
+    assets::await_rows(world, title, "Library");
+}
+
+/// The tree of the Material Browser has the name of its library.
+fn tree_name(title: &str) -> &'static str {
+    if title == assets::MATERIALS {
+        "Oblikovati Material Library"
+    } else {
+        "Categories"
+    }
 }
 
 #[then("each region has a display-options control")]
 fn independent_display_controls(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect_controls(world, "button", &["Document Display", "Library Display"]);
 }
 
 #[then("the model workspace remains visible behind the browser")]
 #[then("the part document and modeling workspace remain open")]
 fn workspace_visible(world: &mut BddWorld) {
-    verify::model_tree_counts(world, 0, 0);
+    expect::browser_rows(world, &["Origin"], true);
+    let document = verify::active_doc(world);
+    let tab = document.name.trim_end_matches(".opd").to_owned();
+    expect::text_shown(world, &[&tab]);
+    expect::solid_visible(world);
 }
 
 #[given("the current document has no asset matching a known library search term")]
@@ -87,9 +106,12 @@ fn no_document_match(world: &mut BddWorld) {
 }
 
 #[given(expr = "the document has no asset matching {string}")]
-fn no_document_asset_matching(world: &mut BddWorld, _term: String) {
-    ensure_live_part(world);
-    assert_appearances_listed(world);
+fn no_document_asset_matching(world: &mut BddWorld, term: String) {
+    let title = assets::shown(world);
+    let rows = assets::await_rows(world, title, "Document");
+    let has_term = |row: &&A11yNode| row.name.to_lowercase().contains(&term.to_lowercase());
+    let found: Vec<_> = rows.iter().filter(has_term).collect();
+    assert!(found.is_empty(), "{term}: expected no row, got {found:?}");
 }
 
 #[given("the active library has matching assets")]
@@ -101,14 +123,12 @@ fn library_has_matches(world: &mut BddWorld) {
 #[when("I enter the search term in the browser search field")]
 #[given("an asset search is active")]
 fn search(world: &mut BddWorld) {
-    click_control(world, "Search Appearances");
-    type_live_text(world, "brass");
+    assets::search(world, "brass");
 }
 
 #[when(expr = "I enter {string} in the browser search field")]
 fn search_term(world: &mut BddWorld, term: String) {
-    click_control(world, "Search Appearances");
-    type_live_text(world, &term);
+    assets::search(world, &term);
 }
 
 #[then("the document region reports that the term was not found in the document")]
@@ -118,13 +138,46 @@ fn document_has_no_match(world: &mut BddWorld) {
 
 #[then("the library region shows matching assets")]
 fn library_results(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect_only_matches(world);
+}
+
+/// Each row of the library has the words of the search in its name or in its facts.
+pub(super) fn expect_only_matches(world: &BddWorld) {
+    let title = assets::shown(world);
+    eventually("rows that match the search", || {
+        let field = format!("Search {}", assets::kind(title));
+        let controls = assets::controls(world, title);
+        let field = controls.iter().find(|it| it.name == field);
+        let term = field
+            .ok_or("expected the search field")?
+            .value
+            .to_lowercase();
+        let rows = assets::rows(world, title, "Library")?;
+        let is_match = |it: &A11yNode| {
+            format!("{} {}", it.name, it.value)
+                .to_lowercase()
+                .contains(&term)
+        };
+        let is_right = !term.is_empty() && !rows.is_empty() && rows.iter().all(is_match);
+        let message = || format!("{term:?}: expected only matching rows, got {rows:?}");
+        is_right.then_some(()).ok_or_else(message)
+    });
 }
 
 #[then("the library tree shows results grouped by library and category")]
-fn category_groups(world: &mut BddWorld) {
-    verify::ribbon_has_panels(world, &["Create"]);
+pub(super) fn category_groups(world: &mut BddWorld) {
+    let title = assets::shown(world);
+    expect_controls(world, "tree item", &[tree_name(title)]);
+    let row = assets::await_rows(world, title, "Library").remove(0);
+    let category = row.value.rsplit(", ").next().unwrap_or_default().to_owned();
+    let categories = eventually("categories below the tree", || {
+        let controls = assets::controls(world, title);
+        let is_it = |it: &&A11yNode| it.role == "list item" && it.name.starts_with(&category);
+        let found = controls.iter().filter(is_it).count();
+        let message = || format!("{category}: expected this category, got {controls:?}");
+        (found > 0).then_some(found).ok_or_else(message)
+    });
+    assert!(categories > 0, "expected a category");
 }
 
 #[when("I clear the search field")]
@@ -164,37 +217,51 @@ fn usage_and_view_choices(world: &mut BddWorld) {
 
 #[then("it offers sort and thumbnail-size choices")]
 fn sort_and_size(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    let sizes = [16, 24, 32, 64, 256].map(|side| format!("{side} x {side}"));
+    let orders = ["Name", "Material Color", "Category"].map(str::to_owned);
+    for row in orders.iter().chain(&sizes) {
+        await_menu_row(world, row);
+    }
 }
 
 #[given("an asset browser is open over the workspace")]
 fn open_browser(world: &mut BddWorld) {
-    crate::steps::shell::appearance::open_browser(world);
+    appearance::open_browser(world);
 }
 
 #[when("I close the asset browser")]
 fn close_browser(world: &mut BddWorld) {
-    click_control(world, "Close Browser");
+    let title = assets::shown(world);
+    world.shell.appearance.closed_browser = Some(title);
+    click(world, "button", "Close Browser");
 }
 
 #[then("its window closes")]
 fn browser_closed(world: &mut BddWorld) {
-    verify::ribbon_has_panels(world, &["Create"]);
+    let title = world
+        .shell
+        .appearance
+        .closed_browser
+        .expect("a browser that was closed");
+    appearance::await_closed(world, title);
 }
 
 #[given(
     regex = r#"^the user opens the (Material Browser|Appearance Browser) and docks it in a side pane$"#
 )]
-fn open_and_dock_browser(world: &mut BddWorld, _browser: String) {
-    appearance::open_browser(world);
-    appearance::dock_browser(world);
+fn open_and_dock_browser(world: &mut BddWorld, browser: String) {
+    assets::open(world, &browser);
+    assets::dock(world, &browser);
 }
 
 #[given("the part document has zero local document assets")]
 fn zero_document_assets(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_appearances_listed(world);
+    let title = assets::shown(world);
+    eventually("no document asset", || {
+        let rows = assets::rows(world, title, "Document")?;
+        let message = || format!("{title}: expected no row, got {rows:?}");
+        rows.is_empty().then_some(()).ok_or_else(message)
+    });
 }
 
 #[then(
@@ -220,7 +287,8 @@ const NARROW_DOCK: i16 = 250;
 
 #[when("the side dock narrows below 260px width")]
 fn narrow_side_dock(world: &mut BddWorld) {
-    appearance::narrow_browser(world, NARROW_DOCK);
+    let title = assets::shown(world);
+    assets::narrow(world, title, NARROW_DOCK);
 }
 
 #[then(
@@ -228,21 +296,26 @@ fn narrow_side_dock(world: &mut BddWorld) {
 )]
 fn category_tree_stacks_above_grid(world: &mut BddWorld) {
     expect_tree_above_rows(world);
-    click(world, "text", "Search Appearances");
-    type_live_text(world, "brass");
+    let term = if assets::shown(world) == assets::MATERIALS {
+        "steel"
+    } else {
+        "brass"
+    };
+    assets::search(world, term);
     expect_tree_above_rows(world);
 }
 
 /// The tree has its own line between the list of libraries and the first row of a library.
 fn expect_tree_above_rows(world: &BddWorld) {
+    let title = assets::shown(world);
     eventually("tree above the rows", || {
-        let controls = appearance::browser_controls(world);
+        let controls = assets::controls(world, title);
         let place = |name: &str| {
             let node = controls.iter().find(|it| it.name == name);
             let found = node.and_then(|it| it.bounds);
             found.ok_or_else(|| format!("{name}: expected a place in {controls:?}"))
         };
-        let (library, tree) = (place("Library")?, place("Categories")?);
+        let (library, tree) = (place("Library")?, place(tree_name(title))?);
         let rows = controls.iter().filter(|it| it.role == "list item");
         let tops = rows.filter_map(|it| it.bounds).map(|it| it[1]);
         let first = tops.filter(|top| *top > library[1]).min();
@@ -257,10 +330,11 @@ fn expect_tree_above_rows(world: &BddWorld) {
     "view controls, category labels, swatch captions, and footer buttons truncate with clean ellipsis rather than clipping mid-character"
 )]
 fn controls_truncate_cleanly(world: &mut BddWorld) {
-    expect::text_shown(world, &["Library Appearances"]);
+    let title = assets::shown(world);
+    expect::text_shown(world, &[&format!("Library {}", assets::kind(title))]);
     let [left, _, full, _] = world.window_bounds().expect("main window");
     let ends = |it: &A11yNode| it.bounds.map(|place| place[0] + place[2]);
-    let cut: Vec<A11yNode> = appearance::browser_controls(world)
+    let cut: Vec<A11yNode> = assets::controls(world, title)
         .into_iter()
         .filter(|it| ends(it).is_some_and(|end| end > left + full))
         .collect();

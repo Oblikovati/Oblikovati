@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Keep ImGui next-window positions, pivots and sizes scalar across the Rust boundary.
-use imgui::{Condition, Ui};
+use imgui::{Condition, StyleColor, Ui};
 
 unsafe extern "C" {
     fn oblikovati_gui_window_position(x: f32, y: f32, pivot_x: f32, pivot_y: f32, condition: i32);
@@ -47,3 +47,39 @@ pub(crate) fn input_waits(_: &Ui) -> bool {
     let context = unsafe { imgui::sys::igGetCurrentContext().as_ref() };
     context.is_some_and(|context| context.InputEventsQueue.Size > 0)
 }
+
+/// The veil over the application behind a modal window. The library draws it at the end of the
+/// frame, thus a color that a window pushes for its own drawing has no effect on it (#4429).
+#[derive(Debug, Default)]
+pub(crate) struct ModalVeil {
+    /// The color of the theme, while there is no veil.
+    lifted: Option<[f32; 4]>,
+}
+
+impl ModalVeil {
+    /// Show the application in its own colors behind the open window, or bring the veil back.
+    /// Example: `self.veil.lift(ui, self.is_open)` in each frame.
+    pub(crate) fn lift(&mut self, ui: &Ui, is_lifted: bool) {
+        let now = ui.style_color(StyleColor::ModalWindowDimBg);
+        if !is_lifted {
+            if let Some(color) = self.lifted.take() {
+                set_veil(color);
+            }
+        } else if now != [0.; 4] {
+            // The theme can change while the window is open.
+            self.lifted = Some(now);
+            set_veil([0.; 4]);
+        }
+    }
+}
+
+fn set_veil([x, y, z, w]: [f32; 4]) {
+    // The caller has the frame of the active context, and this writes one color of its style.
+    if let Some(style) = unsafe { imgui::sys::igGetStyle().as_mut() } {
+        style.Colors[StyleColor::ModalWindowDimBg as usize] = imgui::sys::ImVec4 { x, y, z, w };
+    }
+}
+
+#[cfg(test)]
+#[path = "widget_window_abi_tests.rs"]
+mod tests;

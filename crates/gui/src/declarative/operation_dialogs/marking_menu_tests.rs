@@ -140,6 +140,23 @@ fn a_drag_with_the_right_button_starts_the_command_in_its_direction() {
     }
 }
 
+/// The host keeps the menu of a sketch that closed, and tells it again for the next sketch.
+#[test]
+fn the_menu_of_a_closed_sketch_does_not_open_again_with_the_next_sketch() {
+    let mut fixture = opened(MarkingMenuStyle::IconAndText);
+    assert!(fixture.dialogs.viewport_menu_shown());
+    let menu = fixture.request.commands.viewport_menu.take();
+    fixture.open();
+    assert!(!fixture.dialogs.viewport_menu_shown());
+    fixture.request.commands.viewport_menu = menu.clone();
+    fixture.open();
+    assert!(!fixture.dialogs.viewport_menu_shown(), "the old menu");
+    let next = menu.map(|menu| GuiViewportMenu { token: 2, ..menu });
+    fixture.request.commands.viewport_menu = next;
+    fixture.open();
+    assert!(fixture.dialogs.viewport_menu_shown(), "a new menu");
+}
+
 /// A slow frame can get a click and a right-click together. The window opens the menu at once, but
 /// it shows one button change in each frame, and the later press closed the menu (#4439).
 #[test]

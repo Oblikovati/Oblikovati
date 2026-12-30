@@ -6,6 +6,8 @@ mod panel;
 mod table;
 mod tool;
 
+pub(crate) use draft::property_keys;
+
 /// The command that opens the editor; its panel is the member table.
 pub(crate) const COMMAND: &str = "Manage.CreateIPart";
 /// The value of the finished editor that has the complete table.

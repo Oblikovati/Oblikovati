@@ -182,6 +182,27 @@ pub(super) fn extrude(world: &mut BddWorld, sketch: i64, more: Value) -> i64 {
     add_feature_wire(world, "extrude", args)
 }
 
+/// The middle (cm) of the first straight line of a sketch.
+///
+/// # Example
+/// `let [x, y] = drawn_part::middle_of_first_line(world, 0);`
+pub(super) fn middle_of_first_line(world: &BddWorld, sketch: i64) -> [f64; 2] {
+    let args = SketchArgs {
+        sketch_index: sketch,
+    };
+    let client = world.client().expect("wire client");
+    let listed = client.sketch().entities(&args).expect("sketch.entities");
+    let entities = listed.entities.unwrap_or_default();
+    let mut lines = entities.iter().filter(|entity| entity.kind == "line");
+    let line = lines.next().expect("a line in the sketch");
+    let ends = line.points.iter().flatten().flatten();
+    let ends: Vec<_> = ends.map(|end| [end[0], end[1]]).collect();
+    let [[x0, y0], [x1, y1]] = ends[..] else {
+        panic!("line {}: expected two ends, got {ends:?}", line.id);
+    };
+    [(x0 + x1) / 2.0, (y0 + y1) / 2.0]
+}
+
 /// What the API tells about one sketch.
 pub(super) fn sketch_info(world: &BddWorld, sketch: i64) -> SketchInfo {
     let client = world.client().expect("wire client");

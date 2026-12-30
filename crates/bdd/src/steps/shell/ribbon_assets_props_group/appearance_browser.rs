@@ -77,8 +77,7 @@ fn document_previews_2(world: &mut BddWorld) {
 #[then("the lower library region shows a category tree and labeled appearance thumbnails")]
 #[then("the library appearances remain in their thumbnail grid")]
 fn library_previews(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    super::asset_browser::library_assets(world);
 }
 
 #[then("preview tiles can show different colors, finishes and textures")]
@@ -122,13 +121,12 @@ fn named_appearance_in_library(world: &mut BddWorld, name: String) {
 
 #[then("the library region shows matching appearance thumbnails")]
 fn brass_thumbnails(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    super::asset_browser::expect_only_matches(world);
 }
 
 #[then("the result tree groups matches by library and category")]
 fn search_group(world: &mut BddWorld) {
-    verify::ribbon_has_panels(world, &["Create"]);
+    super::asset_browser::category_groups(world);
 }
 
 #[when("I choose List View from the document appearance display menu")]
