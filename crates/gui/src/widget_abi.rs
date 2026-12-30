@@ -202,15 +202,21 @@ pub(crate) fn cursor_position(_: &Ui, position: [f32; 2]) {
 }
 /// Draw a sized command control; example: `button(ui, "Save", [0.;2])` uses natural sizing.
 pub(crate) fn button(ui: &Ui, label: &str, size: [f32; 2]) -> bool {
-    toggle_button(ui, label, size, false)
+    let clicked = raw_button(label, size, false);
+    crate::accessibility::record_button(ui, label, true);
+    clicked
 }
 /// Draw an owned mode's pressed state through scalars; example: `toggle_button(ui, "Construction", [108.,18.], true)`.
 pub(crate) fn toggle_button(ui: &Ui, label: &str, size: [f32; 2], selected: bool) -> bool {
+    let clicked = raw_button(label, size, selected);
+    let role = crate::GuiAccessibleRole::Button;
+    crate::accessibility::record_last_item_checked(ui, role, label, true, Some(selected));
+    clicked
+}
+fn raw_button(label: &str, size: [f32; 2], selected: bool) -> bool {
     let raw = ImString::new(label);
     // SAFETY: ImString owns terminated UTF-8 bytes through the call; C++ retains no label pointer.
-    let clicked = unsafe { oblikovati_gui_button(raw.as_ptr().cast(), size[0], size[1], selected) };
-    crate::accessibility::record_button(ui, label, true);
-    clicked
+    unsafe { oblikovati_gui_button(raw.as_ptr().cast(), size[0], size[1], selected) }
 }
 /// Draw a current-window row; example: `selectable(ui, "##row", true, true)` permits double-click activation.
 pub(crate) fn selectable(ui: &Ui, label: &str, selected: bool, double_click: bool) -> bool {
