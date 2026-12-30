@@ -16,8 +16,8 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
-pub(super) const COMMAND: &str = "Modify.Chamfer";
-pub(super) const TITLE: &str = "Chamfer";
+pub(in crate::steps::part) const COMMAND: &str = "Modify.Chamfer";
+pub(in crate::steps::part) const TITLE: &str = "Chamfer";
 pub(super) const DRIVEN: &str = "Set Driven Dimension";
 const ANGLE_MODE: &str = "DistanceAndAngle";
 pub(super) const TWO_DISTANCES: &str = "TwoDistances";

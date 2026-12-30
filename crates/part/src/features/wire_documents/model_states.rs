@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Canonical `modelStates.*` wire handlers over [`PartDocument`].
 
+#[path = "model_states_check.rs"]
+mod check;
 #[path = "model_states_table.rs"]
 mod table;
+#[path = "model_states_view.rs"]
+mod view;
 
 use crate::{
     document::PartDocument,
@@ -21,7 +25,8 @@ use oblikovati_api::{
     wire::*,
 };
 use oblikovati_foundation::DomainError;
-use table::{apply_table_edit, build_table_view, handle_verify_table};
+use table::apply_table_edit;
+use view::build_table_view;
 
 pub(crate) fn try_dispatch(
     doc: &mut PartDocument,
@@ -36,7 +41,7 @@ pub(crate) fn try_dispatch(
         METHOD_MODEL_STATES_COPY => handle_copy(doc, json),
         METHOD_MODEL_STATES_ACTIVATE => handle_activate(doc, json),
         METHOD_MODEL_STATES_DELETE => handle_delete(doc, json),
-        METHOD_MODEL_STATES_GET_TABLE => encode_json(&build_table_view(doc)),
+        METHOD_MODEL_STATES_GET_TABLE => build_table_view(doc).and_then(|view| encode_json(&view)),
         METHOD_MODEL_STATES_SET_TABLE => handle_set_table(doc, json),
         METHOD_MODEL_STATES_VERIFY_TABLE => handle_verify_table(doc, eval, json),
         _ => return None,
@@ -72,6 +77,8 @@ fn handle_rename(doc: &mut PartDocument, json: &str) -> Result<String, DomainErr
 
 fn handle_copy(doc: &mut PartDocument, json: &str) -> Result<String, DomainError> {
     let req: ModelStateNameArgs = decode_json(METHOD_MODEL_STATES_COPY, json)?;
+    // The copy must have the property values that the document has now.
+    doc.keep_live_properties()?;
     let id = doc.allocate_id_wire()?;
     let name = if req.name.trim().is_empty() {
         doc.model_states().generated_name("Model State")
@@ -93,6 +100,7 @@ fn handle_activate(doc: &mut PartDocument, json: &str) -> Result<String, DomainE
 
 fn handle_delete(doc: &mut PartDocument, json: &str) -> Result<String, DomainError> {
     let req: RepRef = decode_json(METHOD_MODEL_STATES_DELETE, json)?;
+    doc.keep_live_properties()?;
     doc.model_states_mut()
         .delete(req.id)
         .map_err(|e| wire_err("modelStates.delete", e))?;
@@ -102,19 +110,37 @@ fn handle_delete(doc: &mut PartDocument, json: &str) -> Result<String, DomainErr
 
 fn handle_set_table(doc: &mut PartDocument, json: &str) -> Result<String, DomainError> {
     let req: SetModelStateTableArgs = decode_json(METHOD_MODEL_STATES_SET_TABLE, json)?;
-    if req.expected_generation != 0 && req.expected_generation != doc.generation() {
-        return Err(wire_err(
-            "modelStates.setTable",
-            format!(
-                "generation {}, expected {}",
-                req.expected_generation,
-                doc.generation()
-            ),
-        ));
-    }
+    require_generation(doc, &req, METHOD_MODEL_STATES_SET_TABLE)?;
     apply_table_edit(doc, &req)?;
+    check::require_usable_values(doc)?;
     doc.project_active_model_state()?;
-    encode_json(&build_table_view(doc))
+    encode_json(&build_table_view(doc)?)
+}
+
+fn handle_verify_table(
+    doc: &PartDocument,
+    eval: &mut PartEvaluationService,
+    json: &str,
+) -> Result<String, DomainError> {
+    let req: SetModelStateTableArgs = decode_json(METHOD_MODEL_STATES_VERIFY_TABLE, json)?;
+    require_generation(doc, &req, METHOD_MODEL_STATES_VERIFY_TABLE)?;
+    encode_json(&check::verify_table(doc, eval, &req))
+}
+
+/// A client that read an older table must read it again before it writes.
+fn require_generation(
+    doc: &PartDocument,
+    req: &SetModelStateTableArgs,
+    method: &str,
+) -> Result<(), DomainError> {
+    let (given, own) = (req.expected_generation, doc.generation());
+    if given == 0 || given == own {
+        return Ok(());
+    }
+    Err(wire_err(
+        method,
+        format!("generation {given}, expected {own}"),
+    ))
 }
 
 fn member_list(members: &ModelStateMembers) -> ModelStatesResult {
@@ -177,17 +203,23 @@ fn encode_column(col: &ModelStateTableColumn) -> ModelStateTableColumnRef {
     }
 }
 
-fn decode_column(col: &ModelStateTableColumnRef) -> Option<ModelStateTableColumn> {
-    if col.kind == MODEL_STATE_TABLE_PROPERTY_COLUMN {
-        col.property
-            .as_deref()
-            .cloned()
-            .map(ModelStateTableColumn::Property)
-    } else if col.kind == MODEL_STATE_TABLE_SUPPRESSION_COLUMN {
-        Some(ModelStateTableColumn::Suppression(col.feature_id))
-    } else if col.kind == MODEL_STATE_TABLE_PARAMETER_COLUMN {
-        Some(ModelStateTableColumn::Parameter(col.parameter_id))
-    } else {
-        None
+fn decode_column(col: &ModelStateTableColumnRef) -> Result<ModelStateTableColumn, DomainError> {
+    let expected = |what: &str| wire_err(METHOD_MODEL_STATES_SET_TABLE, what);
+    match col.kind {
+        MODEL_STATE_TABLE_PROPERTY_COLUMN => {
+            let key = col.property.as_deref().cloned();
+            let key = key.ok_or_else(|| expected("property column None: expected a set and name"));
+            key.map(ModelStateTableColumn::Property)
+        }
+        MODEL_STATE_TABLE_SUPPRESSION_COLUMN => {
+            Ok(ModelStateTableColumn::Suppression(col.feature_id))
+        }
+        MODEL_STATE_TABLE_PARAMETER_COLUMN => {
+            Ok(ModelStateTableColumn::Parameter(col.parameter_id))
+        }
+        _ => Err(expected(&format!(
+            "column kind {:?}: expected property, suppression or parameter",
+            col.kind
+        ))),
     }
 }
