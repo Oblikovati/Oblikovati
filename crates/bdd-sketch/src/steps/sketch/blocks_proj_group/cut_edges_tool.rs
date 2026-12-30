@@ -9,17 +9,14 @@ use crate::{
         shell::browser_tree::tree,
         sketch::{model_checks, patterns_viewport_group::ops::set_field, trace},
     },
-    wait::wait_for,
     world::BddWorld,
 };
-use std::time::Duration;
 
 const PRIMARY: &str = "Project Geometry";
 const COMMAND: &str = "Project Cut Edges";
 const EXTRUSION: &str = "Extrusion1";
 /// The arrow touches its button; the scale of the window can add this distance, in pixels.
 const ARROW_GAP: i16 = 6;
-const REST_TIME: Duration = Duration::from_secs(3);
 
 /// Open the choices below the arrow of the button Project Geometry.
 ///
@@ -54,27 +51,6 @@ fn arrow_of(nodes: &[A11yNode]) -> Option<[i16; 2]> {
 pub(super) fn invoke(world: &mut BddWorld) {
     open_flyout(world);
     ops::click_ui(world, COMMAND);
-}
-
-/// Expand a row of the notice. The notice changes its size in the first frames, thus the click waits
-/// until the row stays at its place.
-///
-/// # Example
-/// `cut_edges_tool::expand(world, "Problems while building Sketch4")`
-pub(super) fn expand(world: &mut BddWorld, row: &str) {
-    let place = |world: &BddWorld| world.find_widget(row).ok().and_then(|node| node.bounds);
-    let mut last = None;
-    let rests = wait_for(REST_TIME, || {
-        let now = place(world);
-        let is_same = now.is_some() && now == last;
-        last = now;
-        is_same.then_some(())
-    });
-    assert!(
-        rests.is_some(),
-        "{row}: expected it at one place, got {last:?}"
-    );
-    ops::click_ui(world, row);
 }
 
 /// Hide the solid with the menu of its browser row.
