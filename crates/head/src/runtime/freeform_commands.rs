@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Contextual Freeform environment mode, display toggles, and command panels (#4432).
 
+mod flatten;
+
 use super::{DesktopRuntime, freeform_specs, shell_actions::body_visibility::VISIBLE};
 use oblikovati_api::wire::{
     CreaseFreeformEdgesArgs, FreeformConvertToNurbsArgs, FreeformGetCageArgs,
@@ -97,6 +99,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Freeform.Uncrease" => self.commit_freeform_crease(0.0),
             "Freeform.ConvertToNurbs" => self.commit_freeform_convert_to_nurbs(),
             "Freeform.AddDistance" => self.commit_freeform_add_distance(),
+            "Freeform.Flatten" => self.commit_freeform_flatten(spec),
             "Freeform.MatchEdge" => self.commit_freeform_match_edge(),
             other => Err(format!(
                 "{other} is not yet implemented for direct panel commit"
@@ -256,6 +259,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         datum_points_centroid(&pts)
     }
 
+    /// The features with a control cage that the freeform tools can change.
+    pub(super) fn freeform_feature_ids(&self) -> Vec<u64> {
+        let part = self.workspace.active_document().and_then(|d| d.as_part());
+        let features = part.map(|part| part.document().features().features());
+        let shown = features.into_iter().flatten().filter(|f| !f.suppressed());
+        let cages = shown.filter(|f| f.definition().kind().starts_with("freeform"));
+        cages.map(|f| f.id().0).collect()
+    }
+
     pub(super) fn resolve_freeform_feature_id(&self) -> Result<u64, String> {
         for item in &self.frame.pending_freeform_refs {
             if let Some(id) = parse_freeform_ref_id(item) {
@@ -319,7 +331,7 @@ fn parse_ref_tail_index(item: &str, marker: &str) -> Option<usize> {
     item.split(marker).nth(1)?.parse::<usize>().ok()
 }
 
-fn cage_edges_list(cage: &FreeformGetCageResult) -> Vec<[i64; 2]> {
+pub(super) fn cage_edges_list(cage: &FreeformGetCageResult) -> Vec<[i64; 2]> {
     let mut seen = std::collections::BTreeSet::new();
     let mut out = Vec::new();
     for face in cage.faces.as_deref().unwrap_or_default() {

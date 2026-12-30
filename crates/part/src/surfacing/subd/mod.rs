@@ -4,6 +4,7 @@
 
 pub mod cage;
 pub mod catmull_clark;
+mod flatten;
 mod patch_points;
 pub mod primitives_ext;
 pub(crate) mod to_nurbs;

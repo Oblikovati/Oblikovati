@@ -53,14 +53,30 @@ fn middle_row(cage: &Cage) -> Vec<Point3> {
         .to_vec()
 }
 
-/// A sheet whose middle row goes up and down by 5 mm.
+/// A sheet whose middle row goes up and down by 5 mm, and from side to side. A row that only goes
+/// up and down is already in one vertical plane, thus it proves nothing.
 fn add_wavy_sheet(world: &mut BddWorld) {
     add_sheet(world, BODY, 4);
     let cage = cage_of(world, BODY);
-    for (step, height) in [(-1.0, 0.5), (0.0, -0.5), (1.0, 0.5)] {
+    for (step, side, height) in [(-1.0, 0.4, 0.5), (0.0, -0.3, -0.5), (1.0, 0.1, 0.5)] {
         let vertex = vertex_near(&cage, [step * CV_STEP, 0.0, 0.0]);
-        move_vertices(world, BODY, &[vertex], [0.0, 0.0, height]);
+        move_vertices(world, BODY, &[vertex], [0.0, side, height]);
     }
+    let off = off_plane(&middle_row(&cage_of(world, BODY)));
+    assert!(off > 0.1, "expected a row that is not flat, got {off} cm");
+}
+
+/// Largest distance in cm of a place from the plane through the first, the last and the place that
+/// is most to one side of them.
+fn off_plane(row: &[Point3]) -> f64 {
+    let along = minus(row[row.len() - 1], row[0]);
+    let normals = row.iter().map(|at| cross(along, minus(*at, row[0])));
+    let size = |v: &Point3| dot(*v, *v).sqrt();
+    let widest = normals.max_by(|a, b| size(a).total_cmp(&size(b)));
+    let normal = widest.expect("a row with a place");
+    let length = size(&normal).max(f64::MIN_POSITIVE);
+    let far = |at: &Point3| (dot(minus(*at, row[0]), normal) / length).abs();
+    row.iter().map(far).fold(0.0, f64::max)
 }
 
 #[given("a wavy subdivision edge loop")]
@@ -84,17 +100,11 @@ fn when_planarize_best_fit(world: &mut BddWorld) {
     accept(world);
 }
 
-/// The CVs of the row have one Y, thus they are in one plane that is not vertical when they are on
-/// one line.
 #[then("all CVs of the loop lie in one plane")]
 fn then_all_cvs_in_one_plane(world: &mut BddWorld) {
     let row = middle_row(&cage_of(world, BODY));
-    let along = minus(row[4], row[0]);
-    let is_on = |at: &Point3| {
-        let off = cross(minus(*at, row[0]), along);
-        dot(off, off).sqrt() / dot(along, along).sqrt() < ON_CM
-    };
-    assert!(row.iter().all(is_on), "expected one plane, got {row:?}");
+    let off = off_plane(&row);
+    assert!(off < ON_CM, "{off} cm from one plane: {row:?}");
 }
 
 #[when("I planarize")]

@@ -46,11 +46,14 @@ fn catmull_clark_subdivision_counts_boundary_and_crease_decay() {
     }
     let smooth_l1 = catmull_clark_subdivide(&bx, 1).expect("smooth l1");
     let sharp_l1 = catmull_clark_subdivide(&creased, 1).expect("sharp l1");
-    assert!(sharp_l1.edge_creases.is_empty());
+    assert_eq!(sharp_l1.edge_creases.len(), 8, "a full crease stays");
     assert!((sharp_l1.vertices[4][2] - 2.0).abs() < 1e-12);
     assert!(sharp_l1.vertices[4][2] > smooth_l1.vertices[4][2] + 0.5);
     let sharp_l2 = catmull_clark_subdivide(&sharp_l1, 1).expect("sharp l2");
-    assert!(sharp_l2.vertices[4][2] < 1.95);
+    assert!((sharp_l2.vertices[4][2] - 2.0).abs() < 1e-12);
+    creased.edge_creases.values_mut().for_each(|s| *s = 0.5);
+    let soft = catmull_clark_subdivide(&creased, 1).expect("soft l1");
+    assert!(soft.edge_creases.is_empty(), "a part of a crease ends");
 }
 
 #[test]
