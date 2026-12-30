@@ -7,7 +7,7 @@ use crate::{
         click_viewport_offset, create_and_edit_sketch3d, ensure_active_sketch3d, sketch3d_entities,
         status_text,
     },
-    wait::wait_until_or_last,
+    wait::{wait_for, wait_until_or_last},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -113,19 +113,26 @@ fn click_horizontal_left_branch(world: &mut BddWorld) {
 #[then("the trimmed shape remains visible")]
 fn horizontal_left_branch_trimmed(world: &mut BddWorld) {
     let sid = active_sketch3d_index(world);
-    let horiz = sketch3d_entities(world, sid)
-        .into_iter()
-        .find(|e| e.kind == "line")
-        .expect("expected horizontal line after trim");
-    let min_x = horiz
-        .points
-        .as_deref()
-        .unwrap_or(&[])
-        .iter()
-        .filter_map(|p| p.as_ref()?.first().copied())
-        .fold(f64::INFINITY, f64::min);
+    // The window makes the change after the click, not in the same moment.
+    let trimmed = wait_for(CHANGE_TIME, || {
+        (horizontal_start(world, sid) >= -1e-2).then_some(())
+    });
     assert!(
-        min_x >= -1e-2,
-        "expected left horizontal branch trimmed at X >= 0 cm, got min_x = {min_x}"
+        trimmed.is_some(),
+        "expected left horizontal branch trimmed at X >= 0 cm, got min_x = {}",
+        horizontal_start(world, sid)
     );
+}
+
+/// The least X of the horizontal line, in centimeters.
+fn horizontal_start(world: &BddWorld, sketch: i64) -> f64 {
+    let mut lines = sketch3d_entities(world, sketch).into_iter();
+    let horizontal = lines.find(|entity| entity.kind == "line");
+    let points = horizontal
+        .expect("expected horizontal line after trim")
+        .points;
+    let places = points.unwrap_or_default().into_iter().flatten();
+    places
+        .filter_map(|place| place.first().copied())
+        .fold(f64::INFINITY, f64::min)
 }
