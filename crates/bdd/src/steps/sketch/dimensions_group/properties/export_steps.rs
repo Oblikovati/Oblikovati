@@ -5,7 +5,10 @@ use super::{
     super::{annotation, ops, round_tool},
     tables, window,
 };
-use crate::{steps::expect, world::BddWorld};
+use crate::{
+    steps::{expect, sketch::transforms_group::done_button},
+    world::BddWorld,
+};
 use cucumber::{given, then, when};
 
 use crate::{steps::shell::open_document_wire, wait::wait_for};
@@ -142,8 +145,7 @@ fn no_custom(world: &mut BddWorld) {
 
 #[when("Close is clicked")]
 fn close_properties(world: &mut BddWorld) {
-    expect::text_shown(world, &["Close"]);
-    ops::click_ui(world, "Close");
+    done_button::close_panel(world);
 }
 
 #[then("the document remains available without a Custom property edit")]

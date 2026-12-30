@@ -4,10 +4,15 @@
 //! The panel has only the options that change the behaviour of this application. The API keeps the
 //! other options for the add-ins that read them.
 
-use super::snap_spacing::{LengthFormat, read_snap_spacing, snap_spacing_controls};
-use oblikovati_api::types::{
-    OVER_CONSTRAINED_APPLY_DRIVEN, OVER_CONSTRAINED_APPLY_DRIVING, OVER_CONSTRAINED_PROMPT,
-    OverConstrainedDimensionBehavior, SketchSettings,
+use super::snap_spacing::{
+    LengthFormat, read_snap_spacing, snap_spacing_controls, snap_spacing_texts,
+};
+use oblikovati_api::{
+    types::{
+        OVER_CONSTRAINED_APPLY_DRIVEN, OVER_CONSTRAINED_APPLY_DRIVING, OVER_CONSTRAINED_PROMPT,
+        OverConstrainedDimensionBehavior, SketchSettings,
+    },
+    wire::DocumentUnitsInfo,
 };
 use oblikovati_command_core::{
     PanelControlSpec, PanelSection, PropertyPanelSpec, SketchApplicationOptions,
@@ -92,6 +97,30 @@ const OVER_CONSTRAINED_CHOICES: [(&str, OverConstrainedDimensionBehavior); 3] = 
     ("Apply as Driving", OVER_CONSTRAINED_APPLY_DRIVING),
 ];
 
+/// The sketch settings of a document, and the units that its lengths have on the screen.
+pub type DocumentSketchOptions = (SketchSettings, DocumentUnitsInfo);
+
+/// Fill the open panel with the current values. A document without sketches has no `document`
+/// settings.
+///
+/// # Example
+/// ```
+/// use oblikovati_command_core::{PropertyPanelSpec, SketchApplicationOptions};
+/// use oblikovati_gui::fill_sketch_options;
+/// let mut panel = PropertyPanelSpec::new("Shell.SketchOptions", "Sketch Options");
+/// fill_sketch_options(&mut panel, &SketchApplicationOptions::default(), None);
+/// assert_eq!(panel.sections.len(), 1);
+/// ```
+pub fn fill_sketch_options(
+    panel: &mut PropertyPanelSpec,
+    options: &SketchApplicationOptions,
+    document: Option<&DocumentSketchOptions>,
+) {
+    panel.sections = sketch_options_sections(options, document);
+    // This panel has no field for the unit, thus these texts tell the unit of the document.
+    panel.live_values = snap_spacing_texts(&panel.sections);
+}
+
 /// The sections of the panel with the current values. A document without sketches has no
 /// `document` settings.
 ///
@@ -104,12 +133,12 @@ const OVER_CONSTRAINED_CHOICES: [(&str, OverConstrainedDimensionBehavior); 3] = 
 /// ```
 pub fn sketch_options_sections(
     options: &SketchApplicationOptions,
-    document: Option<&SketchSettings>,
+    document: Option<&DocumentSketchOptions>,
 ) -> Vec<PanelSection> {
     let controls = switches(&APPLICATION_SWITCHES, options);
     let application = section("sketch_application", "Sketch", controls);
-    let document = document.map(|settings| {
-        let controls = document_sketch_controls(settings, &LengthFormat::default());
+    let document = document.map(|(settings, units)| {
+        let controls = document_sketch_controls(settings, &LengthFormat::of(units));
         section("sketch_document", "Active Document", controls)
     });
     std::iter::once(application).chain(document).collect()
@@ -163,18 +192,18 @@ pub(super) fn read_document_sketch_control(
 /// ```
 pub fn read_sketch_options(
     panel: &PropertyPanelSpec,
-    (mut options, mut document): (SketchApplicationOptions, Option<SketchSettings>),
+    (mut options, mut document): (SketchApplicationOptions, Option<DocumentSketchOptions>),
 ) -> Result<(SketchApplicationOptions, Option<SketchSettings>), String> {
     for control in panel.sections.iter().flat_map(|section| &section.controls) {
         if let PanelControlSpec::Toggle { id, checked, .. } = control {
             set_switch(&APPLICATION_SWITCHES, &mut options, id, *checked);
         }
-        if let Some(settings) = document.as_mut() {
-            read_document_sketch_control(control, settings, &LengthFormat::default())?;
+        if let Some((settings, units)) = document.as_mut() {
+            read_document_sketch_control(control, settings, &LengthFormat::of(units))?;
         }
     }
     options.validate()?;
-    Ok((options, document))
+    Ok((options, document.map(|(settings, _)| settings)))
 }
 
 pub(super) fn switches<Settings: Clone>(

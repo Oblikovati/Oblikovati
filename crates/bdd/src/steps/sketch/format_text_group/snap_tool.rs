@@ -12,7 +12,9 @@ use crate::{
             measure_tool,
             patterns_viewport_group::ops::set_field,
             pick::{self, Target},
+            primitives_group::rect_tool,
             trace,
+            transforms_group::done_button,
         },
     },
     world::BddWorld,
@@ -143,7 +145,15 @@ pub(super) fn set_switches(world: &mut BddWorld, switches: &[(&str, bool)]) {
 pub(super) fn apply_switches(world: &mut BddWorld, switches: &[(&str, bool)]) {
     open_options(world);
     set_switches(world, switches);
-    ops::click_ui(world, "OK");
+    // Without a change, the panel offers Close in place of OK.
+    let nodes = world.query_widgets().expect("accessible widgets");
+    match nodes
+        .iter()
+        .any(|node| node.role == "button" && node.name == "OK")
+    {
+        true => ops::click_ui(world, "OK"),
+        false => done_button::close_panel(world),
+    }
     options_are_open(world, false);
 }
 
@@ -229,6 +239,24 @@ pub(super) fn draw_point(world: &mut BddWorld, snaps: bool) {
     pick::click(world, Target::At(place));
     round_tool::leave(world);
     trace::has_new(world, "point", 1);
+}
+
+/// Draw a rectangle between two corners in centimeters. The snap puts the corners on the grid.
+///
+/// # Example
+/// `snap_tool::draw_rectangle(world, [[-5.0, -5.0], [-2.0, -3.0]])`
+pub(super) fn draw_rectangle(world: &mut BddWorld, corners: [[f64; 2]; 2]) {
+    let [first, second] = corners;
+    let middle = [0, 1].map(|axis| (first[axis] + second[axis]) * 0.5);
+    turn(world, true);
+    trace::note_start(world);
+    rect_tool::start(world, rect_tool::TWO_POINT);
+    pick::look_at_area(world, middle, 2.0 * (second[0] - first[0]).abs());
+    for corner in corners {
+        pick::click(world, Target::At(corner));
+    }
+    round_tool::leave(world);
+    trace::has_new(world, "line", 4);
 }
 
 /// Measure the newest point of the sketch.

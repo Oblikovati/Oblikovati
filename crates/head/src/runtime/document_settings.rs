@@ -33,7 +33,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The first change of the user gives the panel its buttons OK, Apply, and Cancel.
-    pub(super) fn offer_changed_document_settings(&mut self) {
+    pub(super) fn offer_changed_settings(&mut self) {
         if let Some(mut spec) = self.shell.property_panel().spec().cloned() {
             spec.actions = PanelLifecycleActions::default();
             self.shell.update_property_panel(spec);
@@ -155,7 +155,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             display: self.read_display_settings()?,
             display_modes: self.read_display_mode_list()?,
             units: self.read_reply(METHOD_DOCUMENTS_GET_UNITS, &nothing)?,
-            sketch: self.active_sketch_settings(),
+            sketch: self.read_active_sketch_settings()?,
             recompute,
             tolerances,
             defer_updates,
@@ -197,11 +197,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-/// Before a change there is nothing to apply and nothing to cancel, only a panel to close.
-fn unchanged_actions() -> PanelLifecycleActions {
+/// Before a change there is nothing to apply. Close and Cancel both close the panel.
+pub(super) fn unchanged_actions() -> PanelLifecycleActions {
     PanelLifecycleActions {
         can_apply: false,
-        can_cancel: false,
         ok_label: "Close",
         ..PanelLifecycleActions::default()
     }

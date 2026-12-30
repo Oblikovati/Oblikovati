@@ -410,3 +410,39 @@ fn a_command_from_the_ribbon_closes_the_open_menu() {
     assert!(rt.workspace_mut().end_sketch_measure());
     assert!(rows(&rt).is_empty(), "{:?}", rows(&rt));
 }
+
+fn shown_x_step(rt: &Runtime) -> String {
+    let spec = rt.shell.property_panel().spec().expect("panel");
+    let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
+    let step = controls.find_map(|control| match control {
+        PanelControlSpec::QuantityInput { id, expression, .. } if id == "x_snap_spacing" => {
+            Some(expression.clone())
+        }
+        _ => None,
+    });
+    step.expect("the grid step of X")
+}
+
+#[test]
+fn the_options_panel_has_the_unit_of_the_document_and_stays_current_after_apply() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let units = json!({"lengthUnit": "in", "lengthDisplayPrecision": 2});
+    let method = oblikovati_api::wire::METHOD_DOCUMENTS_SET_UNITS;
+    call_wire(&mut rt, method, units);
+    frame(&mut rt);
+    rt.open_shell_panel(ShellPanelKind::SketchOptions);
+    assert_eq!(shown_x_step(&rt), "0.04 in");
+    let label = |rt: &Runtime| rt.shell.property_panel().spec().unwrap().actions.ok_label;
+    assert_eq!(label(&rt), "Close");
+    let half = PanelValue::Expression("0.5".into());
+    rt.edit_shell_panel_field("x_snap_spacing", half);
+    assert_eq!(label(&rt), "OK");
+    rt.commit_shell_panel(true);
+    assert_eq!((shown_x_step(&rt), label(&rt)), ("0.50 in".into(), "Close"));
+    // Close keeps the applied step, also when no frame came between the two buttons.
+    rt.commit_shell_panel(false);
+    frame(&mut rt);
+    let settings = rt.active_sketch_settings().expect("part settings");
+    assert_eq!(settings.x_snap_spacing, 1.27);
+}

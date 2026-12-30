@@ -2,8 +2,9 @@
 //! The grid steps of a document as lengths in the unit of the document (#4429).
 
 use oblikovati_api::{types::SketchSettings, wire::DocumentUnitsInfo};
-use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
+use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec};
 use oblikovati_foundation::{Dimension, convert_value, numeric_prefix_len};
+use std::collections::BTreeMap;
 
 /// The unit of the stored grid steps.
 const STORED: &str = "cm";
@@ -55,9 +56,26 @@ impl LengthFormat {
         }
     }
 
-    /// The format that the fields of an open panel with a page for the units show.
+    /// The format of a length that this module wrote, such as "5.000 mm".
+    fn of_text(text: &str) -> Option<Self> {
+        let (number, unit) = text.split_at(numeric_prefix_len(text));
+        let places = number.trim().split_once('.');
+        let unit = Some(unit.trim()).filter(|unit| !unit.is_empty())?;
+        Some(Self {
+            unit: unit.to_owned(),
+            places: places.map_or(0, |(_, decimals)| decimals.len()),
+        })
+    }
+
+    /// The format that an open panel shows: its fields for the units, or the values that the
+    /// document had when the panel opened.
     fn in_panel(spec: &PropertyPanelSpec) -> Self {
-        let mut format = Self::default();
+        let written = AXES
+            .iter()
+            .find_map(|axis| spec.live_values.get(axis.field));
+        let mut format = written
+            .and_then(|text| Self::of_text(text))
+            .unwrap_or_default();
         for control in spec.sections.iter().flat_map(|page| &page.controls) {
             match control {
                 PanelControlSpec::EnumChoice { id, selected, .. } if id == "length_unit" => {
@@ -104,6 +122,17 @@ pub(super) fn snap_spacing_controls(
             parameter_menu: false,
         })
         .collect()
+}
+
+/// The text of each grid step in the sections, with the identity of its field.
+pub(super) fn snap_spacing_texts(sections: &[PanelSection]) -> BTreeMap<String, String> {
+    let controls = sections.iter().flat_map(|section| &section.controls);
+    let steps = controls.filter_map(|control| match control {
+        PanelControlSpec::QuantityInput { id, expression, .. } => Some((id, expression)),
+        _ => None,
+    });
+    let steps = steps.filter(|(id, _)| AXES.iter().any(|axis| axis.field == *id));
+    steps.map(|(id, text)| (id.clone(), text.clone())).collect()
 }
 
 /// Take the typed step of `field`; a different field changes nothing.

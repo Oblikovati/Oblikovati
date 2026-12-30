@@ -2,15 +2,28 @@
 //! The Sketch Options panel reads back what it shows (#4308).
 
 use super::*;
-use oblikovati_api::types::SketchSettings;
+use oblikovati_api::{types::SketchSettings, wire::DocumentUnitsInfo};
 use oblikovati_command_core::{
     PanelControlSpec, PanelValue, PropertyPanelSpec, SketchApplicationOptions,
 };
 
-fn panel(options: &SketchApplicationOptions, settings: &SketchSettings) -> PropertyPanelSpec {
+type Settings = (SketchApplicationOptions, Option<DocumentSketchOptions>);
+
+fn panel((options, document): &Settings) -> PropertyPanelSpec {
     let mut panel = PropertyPanelSpec::new("Shell.SketchOptions", "Sketch Options");
-    panel.sections = sketch_options_sections(options, Some(settings));
+    fill_sketch_options(&mut panel, options, document.as_ref());
     panel
+}
+
+/// The options of a new part whose lengths have this unit.
+fn start_in(length_unit: &str) -> Settings {
+    let units = DocumentUnitsInfo {
+        length_unit: length_unit.into(),
+        length_display_precision: 2,
+        ..DocumentUnitsInfo::default()
+    };
+    let document = Some((part_settings(), units));
+    (SketchApplicationOptions::default(), document)
 }
 
 fn edited(spec: &PropertyPanelSpec, field: &str, value: PanelValue) -> PropertyPanelSpec {
@@ -35,14 +48,14 @@ fn part_settings() -> SketchSettings {
 
 #[test]
 fn each_switch_changes_only_its_own_option() {
-    let start = (SketchApplicationOptions::default(), Some(part_settings()));
-    let spec = panel(&start.0, start.1.as_ref().unwrap());
+    let start = start_in("mm");
+    let spec = panel(&start);
     let controls = spec.sections.iter().flat_map(|section| &section.controls);
     let switches = controls.filter_map(|control| match control {
         PanelControlSpec::Toggle { id, checked, .. } => Some((id.clone(), *checked)),
         _ => None,
     });
-    let mut results = vec![start.clone()];
+    let mut results = vec![(start.0.clone(), Some(part_settings()))];
     for (id, checked) in switches {
         let edited = edited(&spec, &id, PanelValue::Toggle(!checked));
         let read = read_sketch_options(&edited, start.clone()).unwrap();
@@ -54,12 +67,42 @@ fn each_switch_changes_only_its_own_option() {
 
 #[test]
 fn a_bad_count_is_refused_with_its_value() {
-    let start = (SketchApplicationOptions::default(), Some(part_settings()));
-    let spec = panel(&start.0, start.1.as_ref().unwrap());
+    let start = start_in("mm");
+    let spec = panel(&start);
     let spec = edited(&spec, "snaps_per_minor", PanelValue::Text("2.5".into()));
     let refusal = read_sketch_options(&spec, start).unwrap_err();
     assert!(
         refusal.contains("2.5") && refusal.contains("whole number"),
         "{refusal}"
     );
+}
+
+fn x_step(spec: &PropertyPanelSpec) -> String {
+    let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
+    let step = controls.find_map(|control| match control {
+        PanelControlSpec::QuantityInput { id, expression, .. } if id == "x_snap_spacing" => {
+            Some(expression.clone())
+        }
+        _ => None,
+    });
+    step.expect("the grid step of X")
+}
+
+#[test]
+fn the_grid_steps_have_the_unit_of_the_document() {
+    let start = start_in("in");
+    let spec = panel(&start);
+    assert_eq!(x_step(&spec), "0.04 in");
+    let typed = PanelValue::Expression("0.5".into());
+    let spec = edited(&spec, "x_snap_spacing", typed);
+    let (_, read) = read_sketch_options(&spec, start).unwrap();
+    assert_eq!(read.expect("sketch settings").x_snap_spacing, 1.27);
+}
+
+#[test]
+fn a_left_grid_step_keeps_the_unit_of_the_document() {
+    let typed = PanelValue::Expression("3".into());
+    let spec = edited(&panel(&start_in("in")), "x_snap_spacing", typed);
+    let left = super::super::snap_spacing::left_snap_spacing(&spec, "x_snap_spacing");
+    assert_eq!(left.expect("a grid step").text.as_deref(), Some("3.00 in"));
 }

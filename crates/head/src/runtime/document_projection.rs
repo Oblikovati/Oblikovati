@@ -308,6 +308,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.projection.sketch_settings.clone()
     }
 
+    /// The sketch settings of the active document now, also before the next frame.
+    pub(super) fn read_active_sketch_settings(&mut self) -> Result<Option<SketchSettings>, String> {
+        let mut issues = Vec::new();
+        let settings = self.read_part_sketch_settings(&mut issues);
+        match issues.pop() {
+            Some(issue) => Err(issue),
+            None => Ok(settings),
+        }
+    }
+
+    /// The units of the active document, as the last frame showed them.
+    pub(super) fn active_document_units(&self) -> Option<DocumentUnitsInfo> {
+        self.frame.projection.units.clone()
+    }
+
     /// Copy the projection into the state of this frame.
     pub(super) fn apply_document_projection(&self, commands: &mut GuiCommandState) {
         let projection = &self.frame.projection;

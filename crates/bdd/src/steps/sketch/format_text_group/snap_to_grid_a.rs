@@ -165,7 +165,8 @@ fn project_flat_pattern_into_sketch2(world: &mut BddWorld) {
     "the user draws a separate axis-aligned rectangle from local (-50, -50) to (-20, -30) mm with horizontal and vertical edge constraints and no links to the projections"
 )]
 fn draw_separate_4dof_rectangle(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    snap_tool::draw_rectangle(world, [[-5.0, -5.0], [-2.0, -3.0]]);
+    expect::dimensions_needed(world, 4);
 }
 
 #[given("the user sets document X and Y snap spacing to 1.000 mm")]
