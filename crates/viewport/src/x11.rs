@@ -15,7 +15,7 @@ use martensite_tkservice::{
     aspect::{AspectDisplayConnection, AspectWindow, AspectXAtom},
     xw::XwWindow,
 };
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::VecDeque;
 use std::{
     ffi::{CStr, CString},
@@ -75,6 +75,7 @@ pub(crate) struct NativeWindow {
     display: Handle<AspectDisplayConnection>,
     x11: Rc<NativeX11>,
     capture: RefCell<Option<pixels::NativePixelReader>>,
+    frame_link: OnceCell<(x11rb::rust_connection::RustConnection, usize)>,
     maximized: Cell<bool>,
     frame_cursor: Cell<u32>,
     /// The last button press on the screen, where a drag of the window or an edge starts.
