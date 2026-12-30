@@ -9,7 +9,7 @@ use super::{
 use crate::{
     document::PartDocument,
     features::panel_input::{SelectedItem, selected_item},
-    kernel::{NamedSolid, sketch_prism::sketch_region_outline},
+    kernel::{NamedSolid, face_outline::border_edges, sketch_prism::sketch_region_outline},
     tolerances::DEFAULT_DISPLAY_CHORDAL_TOL_CM as DEFLECTION,
 };
 use oblikovati_foundation::DomainError;
@@ -110,7 +110,13 @@ impl EvaluatedPart {
     }
 
     fn face_lines(&self, body: &NamedSolid, key: &[u8]) -> Result<Segments, String> {
-        let edges = body.face_boundary_edges(self.scope(), self.document_guid(), key)?;
+        let (scope, guid) = (self.scope(), self.document_guid());
+        let border = border_edges(body.native_face(scope, guid, key)?)?;
+        let mut edges = body.edge_reference_keys(scope, guid)?;
+        edges.retain(|edge| {
+            let shape = body.native_edge(scope, guid, edge);
+            shape.is_ok_and(|shape| border.iter().any(|own| own.is_same(shape)))
+        });
         self.lines_of(body, &edges)
     }
 

@@ -58,6 +58,37 @@ fn an_edge_a_face_a_body_and_a_profile_have_their_border_as_outline() {
     assert_eq!(outline(&mut part, "1,2,3").unwrap(), [[[1.0, 2.0, 3.0]; 2]]);
 }
 
+/// A free surface has no second face at its sides, and its selection had no outline (#4405).
+#[test]
+fn a_free_surface_has_its_four_sides_as_outline() {
+    let mut part = fixture();
+    let plane = serde_json::json!({ "shape": "plane", "width": "4 cm", "depth": "2 cm" });
+    part.add("surfacePrimitive", plane);
+    let face = pick(&mut part, S::Face, 0.5, 0.5).expect("face");
+    near(length(&outline(&mut part, &face).unwrap()), 12.0);
+}
+
+/// The side of a tube has a circle at each end, and its seam is not a border.
+#[test]
+fn an_open_tube_has_its_two_circles_as_outline() {
+    let mut part = fixture();
+    let tube = serde_json::json!({ "shape": "cylinder", "radius": "1 cm", "height": "5 cm" });
+    part.add("surfacePrimitive", tube);
+    let evaluated = part.eval.evaluate(&mut part.doc).expect("part");
+    let line = [[0.3, 10.0, 2.0], [0.0, -1.0, 0.0]];
+    let all = [([0.0, f64::INFINITY], false)];
+    let face = evaluated.pick_item(&part.doc, S::Face, line, &all, [0.05, 0.0]);
+    let face = face.expect("pick").expect("face");
+    let lines = outline(&mut part, &face).unwrap();
+    assert!((length(&lines) - 4.0 * std::f64::consts::PI).abs() < 0.05);
+    assert!(
+        lines
+            .iter()
+            .flatten()
+            .all(|at| at[2] < 1.0e-6 || at[2] > 5.0 - 1.0e-6)
+    );
+}
+
 #[test]
 fn a_curve_of_a_sketch_has_an_outline_and_an_unknown_item_is_refused() {
     let mut part = fixture();
