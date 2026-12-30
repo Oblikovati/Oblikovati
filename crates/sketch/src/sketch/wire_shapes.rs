@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! High-level inherent shape constructors on [`Sketch2D`] for polygons, all five slot variants,
-//! parametric/explicit equation curves, G2 bridge curves, rectangles, and polylines (#3908).
+//! parametric/explicit equation curves, rectangles, and polylines (#3908).
 
 use super::{
     Sketch2D, SketchEntityId, SketchError, SketchPathMember, SketchPolygonSeed, SketchSlotLayout,
-    SketchSpline2D, SketchSplineKind,
     chain_layout::{line_chain_indices, require_chain_vertices},
-    evaluate_sketch_equation_curve, pick_bridge_curve_end, plan_bridge_curve,
+    evaluate_sketch_equation_curve,
     wire_shapes_helpers::{
         build_equation_curve, build_equation_input, prepend_id, rectangle_seed,
         resolve_slot_placement, validate_equation_eval,
@@ -168,59 +167,6 @@ impl Sketch2D {
             self.set_curve_construction(&[id], true)?;
         }
         Ok((id, pt_ids))
-    }
-
-    /// Insert a G2 cubic bridge spline connecting the picked ends of `curve_a` and `curve_b`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
-    /// let mut sketch = Sketch2D::default();
-    /// let mut next = 10u64;
-    /// let _ = sketch.insert_bridge_curve(
-    ///     SketchEntityId(1), SketchEntityId(2), [1.0, 0.0], [2.0, 1.0], false,
-    ///     || { let id = SketchEntityId(next); next += 1; Ok(id) },
-    /// );
-    /// ```
-    pub fn insert_bridge_curve(
-        &mut self,
-        curve_a: SketchEntityId,
-        curve_b: SketchEntityId,
-        pick_a: [f64; 2],
-        pick_b: [f64; 2],
-        construction: bool,
-        mut alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
-    ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
-        let e0 = pick_bridge_curve_end(self, curve_a, pick_a)?;
-        let e1 = pick_bridge_curve_end(self, curve_b, pick_b)?;
-        let plan = plan_bridge_curve(self, e0, e1)?;
-        self.push_bridge_spline(
-            e0.endpoint,
-            e1.endpoint,
-            &plan.control_points,
-            construction,
-            &mut alloc,
-        )
-    }
-
-    fn push_bridge_spline(
-        &mut self,
-        start: SketchEntityId,
-        end: SketchEntityId,
-        controls: &[[f64; 2]; 4],
-        construction: bool,
-        alloc: &mut impl FnMut() -> Result<SketchEntityId, SketchError>,
-    ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
-        let c1 = self.push_point(controls[1], alloc)?;
-        let c2 = self.push_point(controls[2], alloc)?;
-        let sid = alloc()?;
-        let pts = vec![start, c1, c2, end];
-        let spline = SketchSpline2D::new(sid, pts.clone(), false, SketchSplineKind::Control)?;
-        self.add_spline(spline)?;
-        if construction {
-            self.set_curve_construction(&[sid], true)?;
-        }
-        Ok((sid, pts))
     }
 
     /// Insert a rectangle (`corners`, `center`, or `threePoint`) as four shared-vertex lines.

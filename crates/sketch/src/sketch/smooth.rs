@@ -13,6 +13,9 @@ use oblikovati_solve::{
 };
 
 mod control_end;
+mod outward;
+
+pub(super) use outward::outward_shape;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SmoothSplineSpacing {
@@ -189,7 +192,10 @@ fn spline_chord_length(sketch: &Sketch2D, spline: &super::SketchSpline2D) -> f64
         .sum()
 }
 
-fn curve_endpoints(sketch: &Sketch2D, id: SketchEntityId) -> Option<[SketchEntityId; 2]> {
+pub(super) fn curve_endpoints(
+    sketch: &Sketch2D,
+    id: SketchEntityId,
+) -> Option<[SketchEntityId; 2]> {
     if let Ok(line) = sketch.line(id) {
         return Some(line.endpoints);
     }

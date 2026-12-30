@@ -16,7 +16,7 @@ pub use auto_dimension::{
     AutoDimensionEntry, AutoDimensionOptions, AutoDimensionPlan, plan_auto_dimension,
 };
 mod bridge_curve;
-pub use bridge_curve::{pick_bridge_curve_end, plan_bridge_curve};
+mod bridge_polygon;
 mod center_point;
 mod centerline;
 mod coincident_snap;
