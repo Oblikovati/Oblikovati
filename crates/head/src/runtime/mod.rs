@@ -112,6 +112,7 @@ mod sketch_overlay;
 mod sketch_pick_cue;
 mod sketch_preview;
 mod sketch_tool_input;
+mod sketch_transform_session;
 mod sketch_typed_sizes;
 mod spline_notice;
 mod surface_shading;

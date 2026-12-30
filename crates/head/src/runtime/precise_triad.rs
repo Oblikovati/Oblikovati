@@ -73,6 +73,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn place_triad_at(&mut self, point: [f64; 2], radius: f64) {
+        // The triad of Copy marks the sources; only a reset moves it (copy-16).
+        if self.active_sketch_tool().as_deref() == Some("Sketch.Copy") {
+            self.stop_triad();
+            return;
+        }
         let near = self.workspace.sketch_point_near(point, radius);
         self.set_triad_place(near.unwrap_or(point));
         self.show_sketch_tool_panel();

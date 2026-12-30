@@ -7,7 +7,7 @@
 
 use super::{DesktopRuntime, part_panels::point_hits_any_widget, sketch_typed_sizes::SizeTyping};
 use oblikovati_api::wire::CommandLineResult;
-use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{DocumentId, DocumentSketchId};
 use oblikovati_viewport::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportPlaneFrame};
 use oblikovati_workspace::DocumentFiles;
@@ -211,6 +211,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn press_sketch_tool_button(&mut self, field_id: &str, value: &PanelValue) -> bool {
+        if self.switch_transform_option(field_id, value) {
+            return true;
+        }
         if !matches!(value, PanelValue::Toggle(true)) {
             return false;
         }
@@ -271,6 +274,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The sizes that stay for the next use of the tool, such as a fillet radius.
     pub(super) fn kept_sizes(&self) -> Vec<(String, PanelValue)> {
+        if let Some(values) = self.kept_transform_values() {
+            return values;
+        }
         let tool = self.workspace.repl().active_tool();
         let controls = tool.map(|tool| panel_controls(tool.panel_spec()));
         let size = |control: PanelControlSpec| match control {
@@ -338,17 +344,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         sizes: Option<Vec<(String, PanelValue)>>,
     ) {
         let Some(sizes) = sizes else { return };
-        let mode = ToolLaunchMode::Create;
-        if let Err(reason) = self.workspace.start_command_in_repl(command, mode) {
-            self.status_message = reason.to_string();
-            return;
-        }
-        for (field, value) in sizes {
-            self.workspace.edit_active_tool_field(&field, value);
+        if let Err(reason) = self.start_tool_with(command, sizes) {
+            self.status_message = reason;
         }
     }
 
     pub(super) fn show_sketch_tool_panel(&mut self) {
+        self.follow_transform_tool();
         let prompt = self
             .workspace
             .repl()
