@@ -22,7 +22,8 @@ fn open_rotate_opt_ellipse(world: &mut BddWorld) {
 #[when("Precise Input is enabled and X/Y mode is selected")]
 fn precise_enabled_xy_mode(world: &mut BddWorld) {
     rotate_tool::set_option(world, rotate_tool::PRECISE, true);
-    precise_tool::open(world);
+    // A second click on the check box closes the window again.
+    precise_tool::choose_first_mode(world);
 }
 
 #[when("X 0 and Y 0 are entered and accepted with Return")]

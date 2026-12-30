@@ -34,7 +34,8 @@ fn diagonal_selected_requesting_center(world: &mut BddWorld) {
 #[given("the user enables Precise Input, selects Absolute and resets to the sketch origin")]
 fn precise_enabled_abs_reset_origin(world: &mut BddWorld) {
     rotate_tool::set_option(world, rotate_tool::PRECISE, true);
-    precise_tool::open(world);
+    // A second click on the check box closes the window again.
+    precise_tool::choose_first_mode(world);
     ops::click_ui(world, "Relative reference");
     ops::click_ui(world, "Absolute");
     ops::click_ui(world, "Reset to Origin");

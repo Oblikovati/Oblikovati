@@ -8,7 +8,7 @@ use crate::{
         drawing::frame_probe::colors_at,
         expect,
         sketch::{
-            dimensions_group::round_tool,
+            dimensions_group::{annotation, round_tool},
             measure_tool, panel_checks,
             patterns_viewport_group::ops::set_field,
             pick::{self, Target},
@@ -107,7 +107,8 @@ pub(super) fn look_at_grid(world: &BddWorld) {
 /// # Example
 /// `snap_tool::open_options(world)`
 pub(super) fn open_options(world: &mut BddWorld) {
-    ops::invoke_command(world, "Shell.SketchOptions");
+    pick::right_click(world, Target::Empty);
+    annotation::choose_row(world, "Sketch Options...");
     options_are_open(world, true);
 }
 
@@ -150,7 +151,7 @@ pub(super) fn apply_switches(world: &mut BddWorld, switches: &[(&str, bool)]) {
 /// # Example
 /// `snap_tool::open_document_page(world)`
 pub(super) fn open_document_page(world: &mut BddWorld) {
-    ops::invoke_command(world, "Shell.DocumentSettings");
+    ops::open_ribbon_tool(world, "Tools", "Document Settings");
     expect::panel_open(world, &[DOCUMENT], true);
     if world.find_widget(STEPS[0]).is_err() {
         world

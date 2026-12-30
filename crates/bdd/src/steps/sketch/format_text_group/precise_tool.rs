@@ -95,6 +95,11 @@ pub(in crate::steps::sketch) fn ask(world: &mut BddWorld) {
 /// Open Precise Input in its first mode, and remember the place of the triad.
 pub(in crate::steps::sketch) fn open(world: &mut BddWorld) {
     ask(world);
+    choose_first_mode(world);
+}
+
+/// The window opens or is open. Choose its first mode, and remember the place of the triad.
+pub(in crate::steps::sketch) fn choose_first_mode(world: &mut BddWorld) {
     expect::panel_open(world, &[WINDOW], true);
     // The window keeps the mode of the user, thus an earlier scenario can leave another one.
     click_ui(world, MODE_LIST);
