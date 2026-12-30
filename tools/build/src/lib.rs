@@ -5,6 +5,7 @@ mod app;
 mod archguard;
 mod archive;
 mod bdd;
+mod bdd_crates;
 mod bootstrap;
 mod cargo_tree;
 mod channel;
@@ -120,7 +121,7 @@ fn scenario_and_local_task(args: &[&str], root: &Path, runner: &dyn Runner) -> B
         ["gate-merge", dir] => gate_shards::gate_merge(root, runner, Path::new(dir)),
         ["scenarios", path] => scenarios::print_inventory(Path::new(path)),
         ["scenario-ledger", p, r] => scenarios::print_ledger(Path::new(p), r, runner),
-        ["scenario-checks", p] => scenarios::print_checks(Path::new(p), &root.join("crates/bdd")),
+        ["scenario-checks", p] => scenarios::print_checks(Path::new(p), root),
         ["scenario-local-ledger", path] => scenarios::print_local_ledger(Path::new(path)),
         ["native-validation", d, e] => {
             native_validation::prepare(root, runner, Path::new(d), Path::new(e))

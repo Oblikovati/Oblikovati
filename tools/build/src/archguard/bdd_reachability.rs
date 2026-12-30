@@ -6,7 +6,7 @@
 //! `#[path = "..."] mod foo;`, and `include!("...")`. Dead orphan files on disk are never counted.
 
 use super::step_checks::{StepCounts, count_steps};
-use crate::{process::BuildResult, tree::read_text};
+use crate::{bdd_crates::bdd_crate_dirs, process::BuildResult, tree::read_text};
 use std::{
     collections::BTreeSet,
     path::{Path, PathBuf},
@@ -21,6 +21,17 @@ use syn::{
 pub(crate) struct CompiledBddMetrics {
     pub(crate) files: usize,
     pub(crate) steps: StepCounts,
+}
+
+/// The sum of [`count_compiled_crate`] for all crates of the live scenarios in `root`.
+pub(crate) fn count_bdd_crates(root: &Path) -> BuildResult<CompiledBddMetrics> {
+    let mut total = CompiledBddMetrics::default();
+    for folder in bdd_crate_dirs(root) {
+        let metrics = count_compiled_crate(&folder)?;
+        total.files += metrics.files;
+        total.steps += metrics.steps;
+    }
+    Ok(total)
 }
 
 /// Count compiled `.rs` files and `#[given]`/`#[when]`/`#[then]` bindings for `crate_dir`.

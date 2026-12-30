@@ -3,6 +3,7 @@
 
 use crate::{
     archguard::{ast::CrateAstSummary, rules::CrateRule, step_checks::check_step_ratchets},
+    bdd_crates::is_bdd_package,
     cargo_tree::{Metadata, Package},
     process::BuildResult,
     tree::{read_text, source_files},
@@ -59,7 +60,7 @@ fn check_package_specific_hygiene(
     match package.name.as_str() {
         "oblikovati-viewport" => check_viewport_hygiene(package, summary, violations),
         "oblikovati-gui" => check_gui_hygiene(package, summary, violations),
-        "oblikovati-bdd" => check_bdd_manifest_hygiene(package, violations)?,
+        name if is_bdd_package(name) => check_bdd_manifest_hygiene(package, violations)?,
         _ => {}
     }
     Ok(())
@@ -136,20 +137,32 @@ fn check_unused_crate_deps_lint(
     Ok(())
 }
 
+/// Each setting that a crate with live scenarios must have, and if the manifest has it.
+fn bdd_manifest_settings(manifest: &toml::Value) -> [(bool, &'static str); 3] {
+    [
+        (
+            manifest_has_publish_false(manifest),
+            "`publish = false` in [package]",
+        ),
+        (
+            manifest_rust_lint_is(manifest, "unsafe_code", &["forbid"]),
+            "`unsafe_code = \"forbid\"` in [lints.rust]",
+        ),
+        (
+            manifest_denies_unused_deps(manifest),
+            "`unused_crate_dependencies = \"deny\"` in [lints.rust]",
+        ),
+    ]
+}
+
 fn check_bdd_manifest_hygiene(package: &Package, violations: &mut Vec<String>) -> BuildResult<()> {
     let manifest: toml::Value = toml::from_str(&read_text(&package.manifest_path)?)
         .map_err(|error| format!("{}: {error}", package.manifest_path.display()))?;
-    if !manifest_has_publish_false(&manifest) {
-        violations.push("Hygiene: oblikovati-bdd must set `publish = false` in [package]".into());
-    }
-    if !manifest_rust_lint_is(&manifest, "unsafe_code", &["forbid"]) {
-        violations.push(
-            "Hygiene: oblikovati-bdd must set `unsafe_code = \"forbid\"` in [lints.rust]".into(),
-        );
-    }
-    if !manifest_denies_unused_deps(&manifest) {
-        violations.push("Hygiene: oblikovati-bdd must set `unused_crate_dependencies = \"deny\"` in [lints.rust]".into());
-    }
+    let missing = bdd_manifest_settings(&manifest)
+        .into_iter()
+        .filter(|(is_set, _)| !is_set);
+    let message = |(_, setting)| format!("Hygiene: {} must set {setting}", package.name);
+    violations.extend(missing.map(message));
     Ok(())
 }
 

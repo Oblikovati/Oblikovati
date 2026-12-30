@@ -4,6 +4,7 @@ mod checks;
 mod ledger;
 mod source;
 use crate::archguard::unchecked_steps::UncheckedSteps;
+use crate::bdd_crates::bdd_crate_dirs;
 use crate::process::BuildResult;
 use serde::Serialize;
 use source::{NativeScenarioSource, ScenarioSource};
@@ -54,9 +55,9 @@ pub(crate) fn print_local_ledger(root: &Path) -> BuildResult<()> {
     Ok(())
 }
 /// Print the scenarios and the `#[then]` bindings without a check for each area of `root` (#4405).
-/// Example: `print_checks(Path::new("features-checkout"), Path::new("crates/bdd"))?`.
-pub(crate) fn print_checks(root: &Path, crate_dir: &Path) -> BuildResult<()> {
-    let unchecked = UncheckedSteps::read(crate_dir)?;
+/// Example: `print_checks(Path::new("features-checkout"), Path::new("."))?`.
+pub(crate) fn print_checks(root: &Path, repository: &Path) -> BuildResult<()> {
+    let unchecked = UncheckedSteps::read(&bdd_crate_dirs(repository))?;
     let report = checks::check_report(root, &mut NativeScenarioSource, &unchecked)?;
     println!(
         "{}",

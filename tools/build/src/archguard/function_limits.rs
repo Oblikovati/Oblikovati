@@ -4,6 +4,7 @@
 
 use crate::{
     archguard::{ast::CrateAstSummary, ast_helpers::has_cfg_test},
+    bdd_crates::is_bdd_package,
     process::{BuildResult, Runner},
     tree::{read_text, relative_name, write_text},
 };
@@ -27,9 +28,6 @@ const LIMITS_HEADER: &str = "# SPDX-License-Identifier: GPL-2.0-only
 ";
 /// More names than this do not help the reader.
 const NAMES_IN_MESSAGE: usize = 15;
-/// The crate has only tests, and `step_checks` counts its functions.
-const TEST_CRATE: &str = "oblikovati-bdd";
-
 /// One function that does not follow the rule.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct FoundFunction {
@@ -150,10 +148,11 @@ fn read_limits(root: &Path) -> BuildResult<LimitsFile> {
         .map_err(|cause| format!("{LIMITS_FILE}: {cause}"))
 }
 
+/// The crates of the live scenarios have only tests, and `step_checks` counts their functions.
 fn production_crates(
     summaries: &BTreeMap<String, CrateAstSummary>,
 ) -> impl Iterator<Item = (&String, &CrateAstSummary)> {
-    summaries.iter().filter(|(name, _)| *name != TEST_CRATE)
+    summaries.iter().filter(|(name, _)| !is_bdd_package(name))
 }
 
 /// One of the two rules, with what a crate has and what it can have.

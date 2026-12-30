@@ -4,7 +4,7 @@
 use crate::{
     archguard,
     cargo_tree::{Metadata, inventory, requires_display},
-    coverage::{self, has_bdd_package},
+    coverage::{self, has_bdd_package, is_bdd_package},
     dependencies,
     display_broker::{self, BrokerPlan},
     docs, git_check, nextest,
@@ -217,11 +217,12 @@ fn prepare_cov_report(root: &Path, tier: &str, index: usize) -> BuildResult<std:
 
 fn headless_excludes(workspace: &Metadata, display_crates: &[String]) -> Vec<String> {
     let mut excludes = display_crates.to_vec();
-    let bdd = "oblikovati-bdd";
-    let present = workspace.packages.iter().any(|p| p.name == bdd);
-    if present && !excludes.iter().any(|c| c == bdd) {
-        excludes.push(bdd.into());
-    }
+    let names = workspace.packages.iter().map(|package| &package.name);
+    let bdd: Vec<_> = names
+        .filter(|name| is_bdd_package(name) && !excludes.contains(name))
+        .cloned()
+        .collect();
+    excludes.extend(bdd);
     excludes
 }
 
@@ -352,11 +353,7 @@ fn split_workspaces<'a>(workspaces: &'a [Metadata]) -> BuildResult<Vec<Workspace
 fn partition_workspace_crates(ws: &Metadata) -> BuildResult<(Vec<String>, Vec<String>)> {
     let mut headless = Vec::new();
     let mut display = Vec::new();
-    for pkg in ws
-        .packages
-        .iter()
-        .filter(|p| !crate::coverage::is_bdd_package(&p.name))
-    {
+    for pkg in ws.packages.iter().filter(|p| !is_bdd_package(&p.name)) {
         if requires_display(pkg)? {
             display.push(pkg.name.clone());
         } else {

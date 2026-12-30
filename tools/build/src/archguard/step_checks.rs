@@ -8,7 +8,7 @@ use syn::{
     visit::{self, Visit},
 };
 
-use super::bdd_reachability::count_compiled_crate;
+use super::bdd_reachability::count_bdd_crates;
 
 /// Highest number of `#[then]` bindings whose body has only general checks. Decrease this
 /// number when you write a check; never increase it. It was 0 until the list got
@@ -252,11 +252,11 @@ pub(crate) fn check_step_ratchets(
     min_bindings: usize,
     violations: &mut Vec<String>,
 ) -> BuildResult<()> {
-    let steps = count_compiled_crate(&root.join("crates/bdd"))?.steps;
+    let steps = count_bdd_crates(root)?.steps;
     violations.extend(too_few_bindings(&steps, min_bindings));
     if steps.action_names > MAX_ACTION_NAMED_CONTROLS {
         violations.push(format!(
-            "Ratchet: {} steps in crates/bdd look for a control with the name of an action (maximum is {MAX_ACTION_NAMED_CONTROLS}); do the action with real input (#4404)",
+            "Ratchet: {} steps in crates/bdd* look for a control with the name of an action (maximum is {MAX_ACTION_NAMED_CONTROLS}); do the action with real input (#4404)",
             steps.action_names
         ));
     }
@@ -267,7 +267,7 @@ pub(crate) fn check_step_ratchets(
 fn too_few_bindings(steps: &StepCounts, minimum: usize) -> Option<String> {
     let count = steps.bindings;
     (count < minimum).then(|| {
-        format!("Ratchet: compiled Cucumber step-binding count dropped to {count} in crates/bdd (minimum is {minimum})")
+        format!("Ratchet: compiled Cucumber step-binding count dropped to {count} in crates/bdd* (minimum is {minimum})")
     })
 }
 
@@ -286,7 +286,7 @@ fn too_many_empty_checks(steps: &StepCounts) -> impl Iterator<Item = String> {
     let limits = [general, missing].into_iter();
     limits.filter(|(_, count, limit)| count > limit).map(|(what, count, limit)| {
         format!(
-            "Ratchet: {count} #[then] bindings in crates/bdd have {what} (maximum is {limit}); write a check of the step text with steps::expect (#4401)"
+            "Ratchet: {count} #[then] bindings in crates/bdd* have {what} (maximum is {limit}); write a check of the step text with steps::expect (#4401)"
         )
     })
 }

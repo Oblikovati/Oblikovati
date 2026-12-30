@@ -63,9 +63,9 @@
 - **3-tier isolated testing and coverage:** Keep Tier 1 unit tests alongside
   production modules (`*_tests.rs` / `tests/`), Tier 2 public-API integration
   tests in each crate's `tests/`, and Tier 3 live black-box desktop acceptance
-  in `crates/bdd`. `cargo xtask gate` enforces uniform, fail-closed `>80%`
+  in `crates/bdd*`. `cargo xtask gate` enforces uniform, fail-closed `>80%`
   per-crate production line coverage across every non-BDD crate (excluding
-  `crates/bdd`).
+  `crates/bdd*`).
 
 ## Testing instructions
 

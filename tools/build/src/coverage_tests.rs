@@ -171,7 +171,8 @@ fn each_test_module_of_the_workspace_is_a_test_source() {
     while let Some(folder) = open.pop() {
         for entry in std::fs::read_dir(&folder).unwrap() {
             let path = entry.unwrap().path();
-            if path.is_dir() && !path.ends_with("bdd") && !path.ends_with("target") {
+            let name = path.file_name().unwrap().to_string_lossy();
+            if path.is_dir() && !name.starts_with("bdd") && name != "target" {
                 open.push(path);
             } else if path.extension().is_some_and(|kind| kind == "rs") {
                 let files = test_module_files(&path, &std::fs::read_to_string(&path).unwrap());

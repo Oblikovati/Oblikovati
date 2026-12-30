@@ -70,6 +70,9 @@ pub(crate) const fn host_rule(
     }
 }
 
+/// The steps of one area use the driver, and never the steps of another area (#4429).
+const BDD_AREA: CrateRule = host_rule(&["oblikovati-api", "oblikovati-bdd-core"], &[], false, true);
+
 const CRATE_RULES: &[(&str, CrateRule)] = &[
     // --- Target M50 Bounded Contexts (strict from day 1, zero path escapes) ---
     (
@@ -235,8 +238,34 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
     // --- Tier-3 Black-Box BDD Runner (#4274 / T11): zero white-box crate deps ---
     (
         "oblikovati-bdd",
+        host_rule(
+            &[
+                "oblikovati-api",
+                "oblikovati-bdd-core",
+                "oblikovati-bdd-application",
+                "oblikovati-bdd-assembly",
+                "oblikovati-bdd-drawing",
+                "oblikovati-bdd-part",
+                "oblikovati-bdd-sketch",
+                "oblikovati-bdd-sketch3d",
+                "oblikovati-bdd-surface",
+            ],
+            &[],
+            false,
+            true,
+        ),
+    ),
+    (
+        "oblikovati-bdd-core",
         host_rule(&["oblikovati-api"], &[], false, true),
     ),
+    ("oblikovati-bdd-application", BDD_AREA),
+    ("oblikovati-bdd-assembly", BDD_AREA),
+    ("oblikovati-bdd-drawing", BDD_AREA),
+    ("oblikovati-bdd-part", BDD_AREA),
+    ("oblikovati-bdd-sketch", BDD_AREA),
+    ("oblikovati-bdd-sketch3d", BDD_AREA),
+    ("oblikovati-bdd-surface", BDD_AREA),
     // --- Existing non-legacy crates (strangler ratchets shrink per PR T02-T12) ---
     ("oblikovati-solve", host_rule(&[], &[], false, true)),
     (
