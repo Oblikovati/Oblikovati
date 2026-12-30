@@ -5,7 +5,9 @@ use super::shared::{
     add_feature, assert_live_ui_text, assert_min_bodies, assert_widget_present, click_ui_widget,
     create_nurbs_primitive, ensure_part_doc, exec_cmd, list_model_features, start_named_tool,
 };
-use super::{audit::drawn_panels::click_panel, nav_pick::view_pick::assert_reported};
+use super::{
+    audit::drawn_panels::click_panel, nav_pick::view_pick::assert_reported, surfaces_ext::shells,
+};
 use crate::{
     a11y::{collect_accessible_text, find_widget_by_name},
     world::BddWorld,
@@ -110,8 +112,7 @@ pub(super) fn given_templated_surface(world: &mut BddWorld) {
 
 #[given("a trimmed surface with a circular hole")]
 fn given_trimmed_surface_circular_hole(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "TrimmedSrf1");
-    super::eval::blackbox::rebuild_live_document(world);
+    super::ops::trim_stages::given_patch_trimmed_with_hole(world);
 }
 
 #[given("an animated object")]
@@ -137,6 +138,14 @@ fn when_click_action_button(world: &mut BddWorld, label: String) {
 
 #[when(regex = r"^I (bridge|intersect) them$")]
 fn when_pair_surfacing_op(world: &mut BddWorld, verb: String) {
+    let features = list_model_features(world);
+    let has = |name: &str| features.iter().any(|feature| feature.name == name);
+    if has("ShellA") {
+        return shells::intersect_shells(world);
+    }
+    if has("PlaneA") {
+        return shells::intersect_planes(world);
+    }
     assert!(!verb.is_empty());
     super::eval::blackbox::rebuild_live_document(world);
 }

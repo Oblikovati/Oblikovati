@@ -6,6 +6,7 @@ mod audit;
 mod domain_checks;
 mod edit_panel;
 mod geometry_probe;
+mod joints;
 pub(crate) mod shared;
 mod shared_steps;
 
@@ -26,6 +27,7 @@ mod studio;
 mod subd_mesh;
 mod subd_mesh_ext;
 mod surfaces_ext;
+mod tool_picks;
 mod tool_windows;
 mod transform;
 mod tree_rows;
