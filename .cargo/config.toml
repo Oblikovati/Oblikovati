@@ -21,3 +21,8 @@ rustflags = [
     "-C", "link-arg=-Wl,-rpath,/opt/homebrew/lib",
     "-C", "link-arg=-Wl,-rpath,/usr/local/lib",
 ]
+
+# kache switches incremental compilation off for each crate that it can store. A change in one step
+# then compiled all 30,000 bindings again: 270 s, against 50 s with incremental compilation (#4429).
+[env]
+KACHE_INCREMENTAL_CRATES = "oblikovati_bdd"
