@@ -254,6 +254,7 @@ fn is_sketch_geometry_action(action: &Action) -> bool {
             | Action::ChooseSketchPlane
             | Action::ChooseSketchPlaneForExtrude
             | Action::StartSketchOn(_)
+            | Action::StartSketchOnDatum(_)
             | Action::StartSketchAt { .. }
             | Action::FinishSketch
             | Action::DeleteSketchSelection

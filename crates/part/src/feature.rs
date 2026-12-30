@@ -63,6 +63,7 @@ pub mod thicken_offset;
 pub mod thin_feature;
 pub mod thread;
 pub mod ucs;
+pub mod ucs_member;
 pub mod unwrap;
 mod validation;
 pub mod work_axis;

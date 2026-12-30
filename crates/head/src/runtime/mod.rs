@@ -45,6 +45,7 @@ pub use drawing_canvas::DrawingViewEditTarget;
 mod analysis_commands;
 mod analysis_specs;
 mod analysis_study;
+mod datum_preview;
 mod dimension_pick;
 mod dimension_placement;
 mod dimension_properties;

@@ -447,6 +447,7 @@ fn sketch_plane_from_browser_row(row: &str) -> Option<&str> {
         "origin/plane/xz" | "XZ Plane" | "XZ" => Some("XZ"),
         "origin/plane/yz" | "YZ Plane" | "YZ" => Some("YZ"),
         other if other.starts_with("plane/") => Some(other),
+        other if other.starts_with("ucs/") && other.contains("/plane/") => Some(other),
         _ => None,
     }
 }

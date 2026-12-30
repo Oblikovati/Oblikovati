@@ -19,6 +19,7 @@ mod sketch_queries;
 mod sketch_regions;
 mod sketch_relations;
 mod surfacing_state;
+mod ucs_inputs;
 
 pub(crate) use derived_sources::{DerivedSource, DerivedSources};
 

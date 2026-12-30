@@ -129,7 +129,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// The face below the pointer hides an origin plane, thus the face has priority.
+    /// The face or the work plane below the pointer has priority over an origin plane.
     fn start_sketch_at(&mut self, pixel: [i32; 2], origin: Option<GuiOriginPlaneKind>) {
         let face = match self.face_plane_at(pixel) {
             Ok(face) => face,
@@ -154,8 +154,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .item_at(SelectorKind::WorkPlane, pixel)
                 .map(|item| item.filter(|it| ModelItem::of(it).component_path().is_some()));
         }
-        self.pick_surface_at(pixel)
-            .map(|pick| pick.map(|found| format!("face:{}", found.face_key)))
+        let face = self.pick_surface_at(pixel)?;
+        let face = face.map(|found| format!("face:{}", found.face_key));
+        // A visible work plane before the face or beside the model is also a place for a sketch.
+        let plane = self.item_at(SelectorKind::WorkPlane, pixel)?;
+        Ok(plane.or(face))
     }
 
     fn start_sketch_or_status(&mut self, plane: &str) {
@@ -213,6 +216,7 @@ fn origin_plane_name(kind: GuiOriginPlaneKind) -> &'static str {
 fn sketch_plane_from_shell_action(action: &GuiShellAction) -> Option<String> {
     match action {
         GuiShellAction::StartSketchOn(origin) => Some(origin_plane_name(*origin).to_owned()),
+        GuiShellAction::StartSketchOnDatum(plane) => Some(plane.clone()),
         _ => None,
     }
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Work.UCS`: a coordinate system of the user (#4424).
+mod inputs;
 mod wire_add;
 
 use crate::{
@@ -14,6 +15,7 @@ use crate::{
         spec::{FEATURE_WIRE, PartSliceMeta, open_section, prelude::*},
     },
 };
+pub(super) use inputs::own_items;
 use oblikovati_command_core::{ModelItem, WorkFeatureKind};
 use serde_json::{Value, json};
 pub(crate) use wire_add::{ARGS, wire_add};

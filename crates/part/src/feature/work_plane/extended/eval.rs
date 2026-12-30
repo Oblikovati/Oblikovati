@@ -174,6 +174,9 @@ impl<R: WorkPlaneResolver> WorkPlaneResolver for PlainPlaneResolver<'_, R> {
     fn point(&self, feature: FeatureId) -> Result<[f64; 3], WorkPlaneError> {
         self.0.point(feature)
     }
+    fn ucs(&self, feature: FeatureId) -> Result<crate::feature::ucs::ResolvedUcs, WorkPlaneError> {
+        self.0.ucs(feature)
+    }
     fn topology_origin(
         &self,
         reference: &crate::document_sketch::SketchFrameTopologyOrigin,
@@ -221,6 +224,9 @@ impl WorkPlaneExtendedDefinition {
         r: &impl WorkPlaneExtendedResolver,
     ) -> Result<SketchPlane, WorkPlaneError> {
         match self {
+            Self::OfUcs { ucs, plane } => {
+                (r.ucs(*ucs)?.plane(*plane)).map_err(WorkPlaneError::BodyReference)
+            }
             Self::MidplaneOfTorus { surface } => r.torus_midplane(surface),
             Self::NormalToEdgeAtPoint { edge, point } => {
                 r.edge_normal_plane(edge, point.resolve(r)?)

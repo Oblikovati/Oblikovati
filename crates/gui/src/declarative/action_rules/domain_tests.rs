@@ -122,6 +122,7 @@ fn assert_exhaustive(action: &Action) {
         | Action::ChooseSketchPlane
         | Action::ChooseSketchPlaneForExtrude
         | Action::StartSketchOn(_)
+        | Action::StartSketchOnDatum(_)
         | Action::StartSketchAt { .. }
         | Action::FinishSketch
         | Action::DeleteSketchSelection

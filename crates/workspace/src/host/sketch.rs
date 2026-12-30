@@ -124,13 +124,14 @@ enum SketchPlaneTarget {
 }
 
 fn resolve_sketch_plane_target(
-    doc: &PartDocument,
+    doc: &mut PartDocument,
     args: &CreateSketchArgs,
 ) -> Result<SketchPlaneTarget, DomainError> {
     if let Some(index) = args.work_plane_index.as_deref() {
         return resolve_plane_text(doc, &doc.work_plane_reference(*index)?);
     }
-    resolve_plane_text(doc, args.plane.trim())
+    let plane = doc.own_datum(args.plane.trim())?;
+    resolve_plane_text(doc, &plane)
 }
 
 fn resolve_plane_text(doc: &PartDocument, trimmed: &str) -> Result<SketchPlaneTarget, DomainError> {

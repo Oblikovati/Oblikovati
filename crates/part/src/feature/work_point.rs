@@ -3,7 +3,7 @@
 use crate::{
     document_sketch::SketchFrameTopologyOrigin,
     feature::{
-        FeatureReadFootprint, FeatureReadKey,
+        FeatureId, FeatureReadFootprint, FeatureReadKey,
         work_axis::WorkAxisLine,
         work_geometry::{DatumLength, WorkGeometryError, plane_key, validate_position},
         work_plane::{
@@ -43,7 +43,10 @@ pub enum WorkPointConstruction {
     },
     ThreePlanes([WorkPlaneReference; 3]),
     /// The center of the length of edges, or of the area of a face (#4432).
-    Centroid(CentroidSource),
+    Centroid(
+        // A tagged value in a tagged value has no form in YAML, thus the part had no save.
+        #[serde(with = "serde_yaml_ng::with::singleton_map")] CentroidSource,
+    ),
     /// Where a line or an edge meets a plane or a face (#4432).
     CurveAndEntity {
         curve: WorkPlaneEdgeReference,
@@ -53,6 +56,8 @@ pub enum WorkPointConstruction {
     },
     /// A point of an attached laser scan (#4432).
     OnCloud(CloudAnchor),
+    /// The center of a user coordinate system (#4432).
+    OfUcs(FeatureId),
 }
 
 /// What a point at a centroid measures.
@@ -155,7 +160,7 @@ impl WorkPointDefinition {
             C::TwoLines { first, second } => {
                 first.requires_topology() || second.requires_topology()
             }
-            C::Grounded(_) | C::OnCloud(_) => false,
+            C::Grounded(_) | C::OnCloud(_) | C::OfUcs(_) => false,
         }
     }
 
@@ -174,6 +179,7 @@ impl WorkPointDefinition {
                 c.iter()
                     .filter_map(|l| l.parameter().map(FeatureReadKey::Parameter)),
             ),
+            C::OfUcs(ucs) => keys.push(FeatureReadKey::Feature(*ucs)),
             C::MidpointOfEdge(edge) => keys.push(FeatureReadKey::Feature(edge.source())),
             C::FaceCenter(face) => keys.push(face.read_key()),
             C::Centroid(source) => keys.extend(source.read_keys()),
@@ -214,6 +220,7 @@ impl WorkPointDefinition {
             C::Grounded(c) => resolve_grounded(*c, parameters),
             C::Centroid(source) => resolver.centroid(source),
             C::OnCloud(anchor) => anchor.resolve(),
+            C::OfUcs(ucs) => Ok(resolver.ucs(*ucs)?.center_point()),
             C::ThreePlanes(p) => evaluate_three_planes(p, resolver),
             _ => self.evaluate_intersection(resolver),
         }
