@@ -238,6 +238,28 @@ fn horizontal_and_vertical_point_pair_anchor_second_point_and_preserve_undo_dist
 }
 
 #[test]
+fn tangent_circle_takes_only_lines() {
+    let slice = SketchToolSlice::new(SketchToolKind::TangentCircle);
+    let (mut sketch, [line, _]) = corner_sketch();
+    let circle = SketchEntityId(20);
+    sketch.add_circle(circle, SketchEntityId(1), 0.5).unwrap();
+    let sheet = ParameterSheet::new(Default::default());
+    let check = |id: SketchEntityId| {
+        let pick = ToolPick::Entity {
+            id: format!("{}@1 cm,0 cm", id.0),
+            role: "curve".into(),
+        };
+        slice.check_pick(&BTreeMap::new(), &pick, &sketch, &sheet)
+    };
+    assert_eq!(check(line), SketchPickCheck::Fits);
+    let refused = SketchPickCheck::Refused {
+        field: None,
+        reason: None,
+    };
+    assert_eq!(check(circle), refused);
+}
+
+#[test]
 fn tangent_arc_snaps_to_endpoints_and_refuses_invalid_picks() {
     let slice = SketchToolSlice::new(SketchToolKind::TangentArc);
     assert!(slice.draws_geometry());

@@ -12,7 +12,9 @@ use super::{
     tool_request::uses_contract,
 };
 use crate::{
-    sketch::{Sketch2D, SketchPointInput, can_commit_tangent_arc, has_tangent_arc_start},
+    sketch::{
+        Sketch2D, SketchEntityId, SketchPointInput, can_commit_tangent_arc, has_tangent_arc_start,
+    },
     tolerances::DIRECTION_TOL,
 };
 use oblikovati_command_core::SketchPickCheck;
@@ -159,16 +161,26 @@ pub(super) fn check_pick(
     if let Some(check) = check_typed_radius(after, sketch, sheet) {
         return check;
     }
-    if repeats_curve(before, after)
-        || has_no_circle(after, sketch, sheet)
-        || invalid_tangent_arc_pick(after, sketch, sheet)
-    {
+    if is_unusable(before, after, sketch, sheet) {
         return SketchPickCheck::Refused {
             field: None,
             reason: None,
         };
     }
     check_sizes(before, after, sketch, sheet)
+}
+
+/// True when the tool cannot use the newest pick at all.
+fn is_unusable(
+    before: &SketchToolRecipe,
+    after: &SketchToolRecipe,
+    sketch: &Sketch2D,
+    sheet: &ParameterSheet,
+) -> bool {
+    repeats_curve(before, after)
+        || needs_line(after, sketch)
+        || has_no_circle(after, sketch, sheet)
+        || invalid_tangent_arc_pick(after, sketch, sheet)
 }
 
 /// True when a `TangentArc` pick is not a valid curve endpoint (step 0) or cannot form a valid
@@ -215,6 +227,17 @@ fn repeats_curve(before: &SketchToolRecipe, after: &SketchToolRecipe) -> bool {
     let curve = |pick: &String| pick.split('@').next().map(str::to_owned);
     let newest = picked.last().and_then(curve);
     needs_different && is_new && taken.iter().any(|pick| curve(pick) == newest)
+}
+
+/// True when the newest pick of Tangent Circle is not a line, because the tool supports no other
+/// curve.
+fn needs_line(recipe: &SketchToolRecipe, sketch: &Sketch2D) -> bool {
+    let newest = recipe
+        .entities
+        .last()
+        .and_then(|pick| pick.split('@').next()?.parse().ok());
+    let is_line = |id| sketch.line(SketchEntityId(id)).is_ok();
+    recipe.kind == SketchToolKind::TangentCircle && !newest.is_none_or(is_line)
 }
 
 /// True when no circle goes through the picks of a tool with three points on its curve, or when
