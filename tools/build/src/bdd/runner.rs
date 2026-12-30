@@ -7,8 +7,8 @@ use super::{
     compositor::{CompositorRun, run_under_compositor},
     jobs::{QueueContext, SystemJobs, run_queue},
     ledger::python_bin,
+    live_results::LiveResults,
     machine_slots::slot_variables,
-    summary::report_summary,
 };
 use crate::{
     display_broker::{self, BrokerPlan, DisplayCommand},
@@ -89,11 +89,11 @@ pub(crate) fn run_native_with_plan(
     broker: &BrokerPlan,
     environment: &dyn Fn(&str) -> Option<String>,
 ) -> BuildResult<()> {
+    let live = LiveResults::open((root, runner), opts, environment)?;
     let cargo_args = native_test_args(root, runner, resolve_bdd_package(root), opts)?;
-    let application = build_application(root, runner, environment)?;
+    let mut env_owned = Vec::from_iter(build_application(root, runner, environment)?);
     let reports = allocate_native_reports(root, opts)?;
-    let env_owned = serial_variables(root, &reports, opts, environment);
-    let env_owned: Vec<_> = env_owned.into_iter().chain(application).collect();
+    env_owned.extend(serial_variables(root, &reports, opts, environment));
     let ctx = CompositorRun {
         root,
         broker,
@@ -101,7 +101,21 @@ pub(crate) fn run_native_with_plan(
         env_pairs: &env_owned,
     };
     let end = run_under_compositor(runner, opts.compositor, &ctx);
-    end_native_run(end, &reports, opts)
+    end_native_run(end, (root, runner), (&reports, opts), &live)
+}
+
+/// Print the summary also after a failure, because it tells which scenarios failed.
+fn end_native_run(
+    end: BuildResult<()>,
+    (root, runner): (&Path, &dyn Runner),
+    (reports, opts): (&Path, &RunOptions),
+    live: &LiveResults,
+) -> BuildResult<()> {
+    if reports.join("cucumber.json").is_file() {
+        live.close((root, runner), reports, &[])?;
+    }
+    end?;
+    require_a_run(reports, opts)
 }
 
 fn serial_variables(
@@ -116,15 +130,6 @@ fn serial_variables(
         variables.extend(slot_variables(root, environment));
     }
     variables
-}
-
-/// Print the summary also after a failure, because it tells which scenarios failed.
-fn end_native_run(end: BuildResult<()>, reports: &Path, opts: &RunOptions) -> BuildResult<()> {
-    if reports.join("cucumber.json").is_file() {
-        report_summary(reports, &[])?;
-    }
-    end?;
-    require_a_run(reports, opts)
 }
 
 pub(super) fn allocate_native_reports(root: &Path, opts: &RunOptions) -> BuildResult<PathBuf> {

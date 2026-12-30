@@ -202,6 +202,33 @@ needs Linux and the X11 harness; it refuses `--desktop`, `--test`, and the other
 compositors. Without `--jobs` and with one feature, the scenarios run one after
 the other in one `cargo test`, as in the gate.
 
+Each normal run of a commit without changes stores its results in
+`oblikovati-bdd-results` in the common Git directory, by commit and scenario
+revision. Thus no worktree repeats a "before" run of another one:
+
+```sh
+cargo xtask bdd run --area sketch --feature fillet --baseline HEAD --jobs 8
+cargo xtask bdd run --area sketch --feature fillet --compare 7719d60a61
+```
+
+`--baseline <commit>` prints the stored summary and runs only the scenarios
+without a result. It can run them only for `HEAD` in a tree without changes; for
+another commit, or in a changed tree, an absent result is an error. The command
+succeeds when each scenario of the baseline has a stored result, also when that
+result is a failure.
+
+`--compare <commit>` prints the scenarios with a different result: `NOW PASSES`,
+`NOW FAILS`, or `UNSTABLE BEFORE` when the stored runs of that commit do not agree.
+It also operates in a changed tree. Use both options together to compare two
+commits without a new run.
+
+A run does not store its results when the tree has changes or a new commit
+arrives during the run. `--diagnostic`, `--test`, `--desktop`, `--compositor`,
+`--root`, `OBK_BDD_ROOT`, `OBK_BDD_BIN`, and `OBK_BDD_DESKTOP_BINARY` also
+prevent it. A scenario without a result, because its job stopped, stays absent.
+A failure from a computer with too much work stays in the store: run the
+scenario again without `--baseline` to add a second result.
+
 All worktrees share one limit for the scenarios that run at the same time. The
 limit is half of the processor threads; `OBK_BDD_SLOTS` changes it for one
 command. Each scenario of `bdd run` waits for a free slot in

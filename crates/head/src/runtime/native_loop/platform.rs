@@ -121,15 +121,16 @@ pub(super) fn update_accessibility(
     semantics: FrameSemantics,
     focused: bool,
 ) -> Result<(), String> {
-    let bounds = view.window_screen_bounds()?;
-    let rect = accesskit::Rect::new(
-        f64::from(bounds[0]),
-        f64::from(bounds[1]),
-        f64::from(bounds[0] + bounds[2]),
-        f64::from(bounds[1] + bounds[3]),
-    );
-    accessibility.update(semantics, rect, focused);
+    let bounds = screen_rect(view.window_screen_bounds()?);
+    accessibility.update(semantics, bounds, focused);
     Ok(())
+}
+
+/// The view gives the four edges, not a place and a size.
+#[cfg(target_os = "linux")]
+fn screen_rect(edges: [i32; 4]) -> accesskit::Rect {
+    let [left, top, right, bottom] = edges.map(f64::from);
+    accesskit::Rect::new(left, top, right, bottom)
 }
 
 #[cfg(target_os = "linux")]
@@ -159,4 +160,13 @@ pub(super) fn update_accessibility(
         adapter.update(semantics);
     }
     Ok(())
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    #[test]
+    fn a_window_away_from_the_corner_keeps_its_size() {
+        let bounds = super::screen_rect([100, 50, 900, 650]);
+        assert_eq!([bounds.width(), bounds.height()], [800., 600.]);
+    }
 }

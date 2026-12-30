@@ -14,7 +14,7 @@ fn default_enabled() -> bool {
 pub struct A11yNode {
     pub name: String,
     pub role: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::a11y_bounds::read")]
     pub bounds: Option<[i16; 4]>,
     #[serde(default = "default_enabled")]
     pub enabled: bool,
@@ -175,75 +175,6 @@ pub fn collect_accessible_text(nodes: &[A11yNode]) -> String {
         .join("\n")
 }
 
-#[cfg(any(target_os = "linux", test))]
-pub(crate) const ATSPI_PROBE_SCRIPT: &str = r#"
-import json, sys
-import gi
-gi.require_version('Atspi', '2.0')
-from gi.repository import Atspi
-target_pid = int(sys.argv[1])
-desktop = Atspi.get_desktop(0)
-out = []
-def walk(node, depth):
-    if node is None or depth > 12:
-        return
-    bounds = None
-    try:
-        comp = node.get_component_iface()
-        if comp is not None:
-            ext = comp.get_extents(Atspi.CoordType.SCREEN)
-            if ext.width > 0 and ext.height > 0:
-                bounds = [int(ext.x), int(ext.y), int(ext.width), int(ext.height)]
-    except Exception:
-        pass
-    enabled = True
-    checked = False
-    focused = False
-    modal = False
-    try:
-        st = node.get_state_set()
-        enabled = bool(st.contains(Atspi.StateType.ENABLED))
-        modal = bool(st.contains(Atspi.StateType.MODAL))
-        # A button that stays down, for example the header of an open section, is PRESSED.
-        states = (Atspi.StateType.CHECKED, Atspi.StateType.SELECTED, Atspi.StateType.PRESSED)
-        checked = any(st.contains(state) for state in states)
-        focused = bool(st.contains(Atspi.StateType.FOCUSED))
-    except Exception:
-        pass
-    try:
-        name = node.get_name() or ""
-    except Exception:
-        name = ""
-    try:
-        role = node.get_role_name() or ""
-    except Exception:
-        role = ""
-    value = ""
-    try:
-        if role != "label" and node.get_text_iface() is not None:
-            value = Atspi.Text.get_text(node, 0, Atspi.Text.get_character_count(node)) or ""
-        else:
-            value = node.get_description() or ""
-    except Exception:
-        pass
-    out.append({"name": name, "role": role, "bounds": bounds, "enabled": enabled, "checked": checked, "focused": focused, "value": value, "modal": modal})
-    try:
-        count = node.get_child_count()
-        for i in range(count):
-            walk(node.get_child_at_index(i), depth + 1)
-    except Exception:
-        pass
-try:
-    n_apps = desktop.get_child_count()
-    for i in range(n_apps):
-        app = desktop.get_child_at_index(i)
-        if app is not None and app.get_process_id() == target_pid:
-            walk(app, 0)
-except Exception:
-    pass
-print(json.dumps(out))
-"#;
-
 #[cfg(any(target_os = "windows", test))]
 const WINDOWS_UIA_PROBE_SCRIPT: &str = r#"
 param([int]$TargetPid)
@@ -387,12 +318,7 @@ fn query_linux_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
 
 #[cfg(target_os = "linux")]
 fn query_atspi_tree(pid: u32) -> Result<Vec<A11yNode>, String> {
-    run_a11y_probe(
-        "python3",
-        &["-c", ATSPI_PROBE_SCRIPT, &pid.to_string()],
-        "AT-SPI",
-        pid,
-    )
+    parse_a11y_tree_json(&crate::atspi_reader::read_tree(pid)?)
 }
 
 #[cfg(target_os = "windows")]
@@ -427,7 +353,7 @@ pub fn query_atspi_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
     query_accessible_widgets(pid)
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 fn run_a11y_probe(
     program: &str,
     args: &[&str],
@@ -480,7 +406,7 @@ fn probe_macos_accessibility() -> bool {
 #[cfg(test)]
 pub(crate) fn probe_scripts_present() -> (bool, bool, bool) {
     (
-        !ATSPI_PROBE_SCRIPT.is_empty(),
+        !include_str!("atspi_reader.py").is_empty(),
         !WINDOWS_UIA_PROBE_SCRIPT.is_empty(),
         !MACOS_A11Y_PROBE_SCRIPT.is_empty()
             && !crate::a11y_macos::MACOS_NATIVE_AX_OBJC_SOURCE.is_empty(),

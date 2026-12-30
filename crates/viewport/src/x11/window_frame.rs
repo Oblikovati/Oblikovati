@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! ICCCM and EWMH requests for an application-owned window frame.
 use super::{
-    AspectDisplayConnection, Cell, Handle, NativeWindow, NativeX11, Rc, RefCell, TitlePublication,
-    VecDeque, XwWindow, dpi, keyboard, xlib,
+    AspectDisplayConnection, Cell, Handle, NativeWindow, NativeX11, OnceCell, Rc, RefCell,
+    TitlePublication, VecDeque, XwWindow, dpi, keyboard, xlib,
 };
 use crate::ViewportWindowAction;
 use martensite_tkservice::aspect::AspectWindow;
@@ -42,7 +42,17 @@ fn request(
     connection.flush().map_err(|error| error.to_string())
 }
 impl NativeWindow {
-    fn frame_connection(&self) -> Result<(RustConnection, usize), String> {
+    /// The connection for requests to the window manager. Each frame asks for the place of the
+    /// window, thus the window keeps one connection (#4429).
+    fn frame_connection(&self) -> Result<&(RustConnection, usize), String> {
+        if let Some(known) = self.frame_link.get() {
+            return Ok(known);
+        }
+        let opened = self.open_frame_connection()?;
+        Ok(self.frame_link.get_or_init(|| opened))
+    }
+
+    fn open_frame_connection(&self) -> Result<(RustConnection, usize), String> {
         let display_name = self.display.get_display_name();
         let display = std::str::from_utf8(display_name.as_bytes()).map_err(|cause| {
             format!(
@@ -56,7 +66,7 @@ impl NativeWindow {
     pub(super) fn set_application_frame(&self) -> Result<(), String> {
         let (connection, _) = self.frame_connection()?;
         let win = self.window.native_handle() as u32;
-        let hints = atom(&connection, b"_MOTIF_WM_HINTS")?;
+        let hints = atom(connection, b"_MOTIF_WM_HINTS")?;
         // Motif decorations=0 makes the application bar the sole caption.
         connection
             .change_property32(PropMode::REPLACE, win, hints, hints, &[2, 0, 0, 0, 0])
@@ -65,7 +75,7 @@ impl NativeWindow {
             .map_err(|e| e.to_string())?;
         let mut size = x11rb::properties::WmSizeHints::new();
         size.min_size = Some(crate::LEAST_WINDOW_SIZE.map(|points| points as i32).into());
-        size.set_normal_hints(&connection, win)
+        size.set_normal_hints(connection, win)
             .map_err(|e| e.to_string())?
             .check()
             .map_err(|e| e.to_string())?;
@@ -74,20 +84,20 @@ impl NativeWindow {
     /// Send an EWMH or ICCCM window-manager request for minimize, maximize, or move.
     pub fn window_action(&self, action: ViewportWindowAction) -> Result<(), String> {
         let (connection, screen) = self.frame_connection()?;
-        let root = connection.setup().roots[screen].root;
+        let root = connection.setup().roots[*screen].root;
         let window = self.window.native_handle() as u32;
         match action {
             ViewportWindowAction::Minimize => request(
-                &connection,
+                connection,
                 root,
                 window,
-                atom(&connection, b"WM_CHANGE_STATE")?,
+                atom(connection, b"WM_CHANGE_STATE")?,
                 [3, 0, 0, 0, 0],
             ),
-            ViewportWindowAction::ToggleMaximize => toggle_maximize(&connection, root, window),
+            ViewportWindowAction::ToggleMaximize => toggle_maximize(connection, root, window),
             ViewportWindowAction::Move => {
                 self.release_frame_pointer();
-                self.request_drag(&connection, root, MOVE)
+                self.request_drag(connection, root, MOVE)
             }
         }
     }
@@ -95,8 +105,8 @@ impl NativeWindow {
     pub fn window_screen_bounds(&self) -> Result<[i32; 4], String> {
         let (connection, screen) = self.frame_connection()?;
         let window = self.window.native_handle() as u32;
-        let root = connection.setup().roots[screen].root;
-        let [x, y] = query_window_origin(&connection, window, root)?;
+        let root = connection.setup().roots[*screen].root;
+        let [x, y] = query_window_origin(connection, window, root)?;
         let geometry = connection
             .get_geometry(window)
             .map_err(|error| error.to_string())?
@@ -112,12 +122,12 @@ impl NativeWindow {
     /// Ask the window manager to activate this window via `_NET_ACTIVE_WINDOW`.
     pub fn request_accessible_focus(&self) -> Result<(), String> {
         let (connection, screen) = self.frame_connection()?;
-        let root = connection.setup().roots[screen].root;
+        let root = connection.setup().roots[*screen].root;
         request(
-            &connection,
+            connection,
             root,
             self.window.native_handle() as u32,
-            atom(&connection, b"_NET_ACTIVE_WINDOW")?,
+            atom(connection, b"_NET_ACTIVE_WINDOW")?,
             [2, 0, 0, 0, 0],
         )
     }
@@ -127,9 +137,9 @@ impl NativeWindow {
     }
     pub(super) fn refresh_maximized(&self) -> Result<(), String> {
         let (connection, _) = self.frame_connection()?;
-        let state = atom(&connection, b"_NET_WM_STATE")?;
-        let horizontal = atom(&connection, b"_NET_WM_STATE_MAXIMIZED_HORZ")?;
-        let vertical = atom(&connection, b"_NET_WM_STATE_MAXIMIZED_VERT")?;
+        let state = atom(connection, b"_NET_WM_STATE")?;
+        let horizontal = atom(connection, b"_NET_WM_STATE_MAXIMIZED_HORZ")?;
+        let vertical = atom(connection, b"_NET_WM_STATE_MAXIMIZED_VERT")?;
         let win = self.window.native_handle() as u32;
         let reply = connection
             .get_property(false, win, state, AtomEnum::ATOM, 0, 64)
@@ -228,6 +238,7 @@ impl NativeWindow {
             keyboard: state.2,
             copied_input: RefCell::new(VecDeque::new()),
             capture: RefCell::new(None),
+            frame_link: OnceCell::new(),
             maximized: Cell::new(false),
             frame_cursor: Cell::new(0),
             frame_press: Cell::new([0; 2]),
@@ -303,8 +314,8 @@ impl NativeWindow {
     fn begin_resize(&self, direction: u32) -> Result<(), String> {
         self.release_frame_pointer();
         let (connection, screen) = self.frame_connection()?;
-        let root = connection.setup().roots[screen].root;
-        self.request_drag(&connection, root, direction)
+        let root = connection.setup().roots[*screen].root;
+        self.request_drag(connection, root, direction)
     }
     /// The window manager measures the drag from the place of the button press (EWMH). With the
     /// place of the pointer at this moment, the window stays behind by the movement before it.

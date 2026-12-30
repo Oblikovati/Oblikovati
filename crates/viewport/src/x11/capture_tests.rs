@@ -133,3 +133,24 @@ fn an_unmapped_native_capture_is_declined_and_mapping_restores_the_same_reader()
     fixture.paint([32, 24]);
     assert_eq!(fixture.window.pixels().unwrap().len(), 32 * 24 * 4);
 }
+
+/// Each frame opened a new connection to the X server for the place of the window (#4429).
+#[test]
+fn the_place_of_the_window_follows_a_move_on_one_connection() {
+    let fixture = NativeDrawableFixture::new([32, 24]);
+    let window = u32::try_from(fixture.window.window.native_handle()).unwrap();
+    let place = |x: i32, y: i32| {
+        let values = ConfigureWindowAux::new().x(x).y(y);
+        let moved = fixture.connection.configure_window(window, &values);
+        moved.unwrap().check().unwrap();
+        fixture.window.window_screen_bounds().unwrap()
+    };
+    let link = || {
+        let (connection, _) = fixture.window.frame_link.get().unwrap();
+        connection.setup().resource_id_base
+    };
+    assert_eq!(place(40, 30), [40, 30, 72, 54]);
+    let first = link();
+    assert_eq!(place(50, 60), [50, 60, 82, 84]);
+    assert_eq!(link(), first);
+}
