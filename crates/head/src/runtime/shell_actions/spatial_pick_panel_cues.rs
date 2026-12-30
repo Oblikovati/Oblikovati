@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Panel-owned 3D Sketch pick cues and overlapping 2D/3D start-point candidates (#4431).
 
-use super::{SpatialItem, SpatialPick};
+use super::SpatialItem;
 use crate::runtime::DesktopRuntime;
 use oblikovati_gui::Sketch3DPanelKind;
 use oblikovati_workspace::DocumentFiles;
@@ -10,13 +10,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The cue names the point accepted by an active 3D Sketch tool (e.g. `"1. Point (3D Sketch1)"`).
     pub(in crate::runtime) fn note_panel_point_pick(&mut self, kind: Sketch3DPanelKind) {
         let label = format!("Point ({})", self.spatial_sketch_name());
-        self.frame.spatial_pick = self.document_state().map(|state| SpatialPick {
-            state,
-            pixel: [400, 300],
-            items: vec![(SpatialItem::PanelPick(kind), label)],
-            active: 0,
-            list_open: false,
-        });
+        let items = vec![(SpatialItem::PanelPick(kind), label)];
+        self.store_spatial_pick([400, 300], items, 0);
     }
 
     /// Show overlapping 3D/2D point candidates when a 3D Line start point lands on shared geometry.
@@ -64,7 +59,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         let sketches = part.document().sketches();
-        for (_, name, _, _) in sketches.visible_planar_points_at(None, near) {
+        for (_, name, _, _) in sketches.visible_planar_points_at(&|_| None, near) {
             push_unique(labels, format!("Point ({name})"));
         }
         let all = sketches.sketches();
