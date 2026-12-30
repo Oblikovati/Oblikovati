@@ -54,7 +54,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn intercept_physical_key(&mut self, key: ViewportPhysicalKey, pressed: bool) -> bool {
-        (pressed && self.try_confirm_panel(key))
+        (pressed && is_enter(key) && self.close_sheet_notice())
+            || (pressed && self.try_confirm_panel(key))
             || (!pressed && self.release_view_key(key))
             || (pressed && key == ViewportPhysicalKey::Escape && self.cancel_popup_escape())
     }
@@ -85,10 +86,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Enter is OK for the open tool panel. A sketch tool has its own Enter for a typed size, and
     /// a text field, a menu, or a different button of the panel keeps the key.
     fn try_confirm_panel(&mut self, key: ViewportPhysicalKey) -> bool {
-        if !matches!(
-            key,
-            ViewportPhysicalKey::Enter | ViewportPhysicalKey::KeypadEnter
-        ) {
+        if !is_enter(key) {
             return false;
         }
         if !self.frame.popup_open && self.has_typed_dynamic_sketch3d_input() {
@@ -168,6 +166,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             _ => false,
         }
     }
+}
+
+fn is_enter(key: ViewportPhysicalKey) -> bool {
+    use ViewportPhysicalKey as Key;
+    matches!(key, Key::Enter | Key::KeypadEnter)
 }
 
 /// The key is a chord of the running tool.

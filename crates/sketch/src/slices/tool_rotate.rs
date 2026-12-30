@@ -4,6 +4,9 @@
 
 use super::{
     SketchToolKind, SketchToolSlice,
+    pattern_shape::refused_value,
+    pattern_stage::is_pattern,
+    polygon_shape::SIDES,
     tool_modify::SketchModification,
     tool_recipe::SketchToolRecipe,
     transform_stage::{ANGLE, BREAK, KEEP, has_center, is_on},
@@ -68,7 +71,7 @@ impl SketchToolSlice {
     }
 
     /// The field with a value that the tool cannot use: an angle that is not complete, or a full
-    /// turn, which changes nothing.
+    /// turn, which changes nothing. A pattern refuses a count below 1 and a negative angle.
     ///
     /// # Example
     /// ```
@@ -88,6 +91,12 @@ impl SketchToolSlice {
         parameters: &ParameterSheet,
     ) -> Option<&'static str> {
         let recipe = SketchToolRecipe::from_values(self.kind(), values);
+        if is_pattern(self.kind()) {
+            return refused_value(&recipe, parameters);
+        }
+        if self.polygon_refusal(values).is_some() {
+            return Some(SIDES);
+        }
         let is_refused = has_center(&recipe) && turn_of(&recipe, parameters).is_err();
         is_refused.then_some(ANGLE)
     }

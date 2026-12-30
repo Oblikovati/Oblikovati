@@ -45,13 +45,7 @@ fn uses_edit_contract(kind: SketchToolKind) -> bool {
     use SketchToolKind as K;
     matches!(
         kind,
-        K::Move
-            | K::Copy
-            | K::Mirror
-            | K::RectangularPattern
-            | K::CircularPattern
-            | K::PlaceBlock
-            | K::ExplodeBlock
+        K::Move | K::Copy | K::Mirror | K::RectangularPattern | K::PlaceBlock | K::ExplodeBlock
     )
 }
 
@@ -121,7 +115,6 @@ fn pattern_or_block(
     use SketchToolKind as K;
     match recipe.kind {
         K::RectangularPattern => rectangular_pattern(recipe, ids, sheet),
-        K::CircularPattern => circular_pattern(recipe, points, ids, sheet),
         K::AutoDimension => Ok((METHOD_SKETCH_AUTO_DIMENSION, json!({}))),
         K::PlaceBlock => place_block(recipe, points),
         K::ExplodeBlock => explode_block(recipe, ids),
@@ -137,20 +130,6 @@ fn place_block(
     Ok((
         METHOD_SKETCH_ADD_BLOCK_INSTANCE,
         json!({"definition": recipe.text("text"), "position": position}),
-    ))
-}
-
-fn circular_pattern(
-    recipe: &SketchToolRecipe,
-    points: &[ToolPoint],
-    ids: &[u64],
-    sheet: &ParameterSheet,
-) -> Result<ToolRequest, DomainError> {
-    let angle = format!("{} rad", recipe.value("primary", sheet)?);
-    let (count, center) = (recipe.count("sides", 2..=1000)?, point(recipe, points, 0)?);
-    Ok((
-        METHOD_SKETCH_ADD_PATTERN,
-        json!({"kind": "circular", "entities": ids, "count": count, "angle": angle, "center": center}),
     ))
 }
 

@@ -216,10 +216,15 @@ fn interactive_tools_reject_undeclared_panel_fields_and_unknown_keywords() {
         poly.on_panel_edit("text", PanelValue::Text("bad".into())),
         ToolStepOutcome::Rejected { .. }
     ));
+    // The field keeps a wrong number, because the user must see it in red and correct it (#4430).
+    // The refusal tells that no polygon can have it.
     assert!(matches!(
         poly.on_panel_edit("sides", PanelValue::Text("2".into())),
-        ToolStepOutcome::Rejected { .. }
+        ToolStepOutcome::Continue { .. }
     ));
+    let refusal =
+        SketchToolSlice::new(SketchToolKind::Polygon).polygon_refusal(&poly.commit_values());
+    assert_eq!(refusal, Some(std::cmp::Ordering::Less));
     assert!(matches!(
         poly.on_panel_edit("sides", PanelValue::Text("8".into())),
         ToolStepOutcome::Continue { .. }

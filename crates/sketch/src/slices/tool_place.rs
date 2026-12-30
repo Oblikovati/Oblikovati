@@ -3,6 +3,7 @@
 
 use super::{
     SketchToolKind,
+    polygon_shape::{SIDE_RANGE, SIDES},
     tool_arc::middle_at_radius,
     tool_direction::typed_end,
     tool_recipe::{SketchToolRecipe, ToolPoint},
@@ -301,7 +302,7 @@ impl Drawing<'_> {
 
     fn polygon(&self) -> Result<SketchPlacementRecipe, DomainError> {
         let center = self.at(0)?;
-        let sides = self.recipe.count("sides", 3..=120)?;
+        let sides = self.recipe.count(SIDES, SIDE_RANGE)?;
         let through = match (self.primary, self.at(1)) {
             (None, picked) => picked?,
             (Some(radius), Err(_)) => [center[0] + radius, center[1]],

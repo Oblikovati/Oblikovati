@@ -5,7 +5,10 @@
 //! A click gives the position on the sketch plane under the cursor. Keys go into the size field of
 //! the tool, thus the user can type a size between two clicks.
 
-use super::{DesktopRuntime, part_panels::point_hits_any_widget, sketch_typed_sizes::SizeTyping};
+use super::{
+    DesktopRuntime, part_panels::point_hits_any_widget, sketch_polygon::POLYGON_MODE,
+    sketch_typed_sizes::SizeTyping,
+};
 use oblikovati_api::wire::CommandLineResult;
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{DocumentId, DocumentSketchId};
@@ -47,6 +50,10 @@ pub(super) struct SketchToolInput {
     /// The entities of the last relation that the document refused. The notice of the refusal is
     /// about them, thus they keep the selection color while it is open (parallel-08).
     pub(super) refused: Vec<u64>,
+    /// The sides and the mode of the last polygon.
+    pub(super) polygon: Vec<(String, PanelValue)>,
+    /// The failure that the window tells after the message about the range.
+    pub(super) failed_polygon: Option<oblikovati_gui::GuiConstraintDialogKind>,
     /// Line-command AutoProject toggle (enabled by default).
     pub(super) autoproject_disabled: bool,
     /// Selected closed region loop for `Sketch.RegionProperties`.
@@ -198,7 +205,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.pick_region_loop_at(point, radius);
             return;
         }
-        if !self.stops_sketch_step(&command, (point, radius)) {
+        if !self.refuses_polygon(&command) && !self.stops_sketch_step(&command, (point, radius)) {
             self.pick_active_sketch_tool(&command, point, radius);
         }
     }
@@ -283,17 +290,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let tool = self.workspace.repl().active_tool();
         let controls = tool.map(|tool| panel_controls(tool.panel_spec()));
-        let size = |control: PanelControlSpec| match control {
-            PanelControlSpec::QuantityInput { id, expression, .. } => {
-                Some((id, PanelValue::Expression(expression)))
-            }
-            // Fillets stay independent until the user changes the switch.
-            PanelControlSpec::Toggle { id, checked, .. } if id == OWN_RADIUS => {
-                Some((id, PanelValue::Toggle(checked)))
-            }
-            _ => None,
-        };
-        controls.into_iter().flatten().filter_map(size).collect()
+        let controls = controls.into_iter().flatten();
+        controls.filter_map(kept_value).collect()
     }
 
     /// Show the result of one tool step. `again` starts a completed tool again with these sizes,
@@ -325,6 +323,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         again: Option<Vec<(String, PanelValue)>>,
     ) {
         if !step.awaiting {
+            self.shell.property_panel_mut().keep_recent_values();
             self.restart_sketch_tool(command, again);
         }
         self.show_sketch_tool_panel();
@@ -359,6 +358,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn show_sketch_tool_panel(&mut self) {
         self.follow_transform_tool();
+        self.keep_polygon_settings();
         let prompt = self
             .workspace
             .repl()
@@ -435,7 +435,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(command) = self.active_sketch_tool() else {
             return;
         };
-        if self.answer_transform_page(true) || self.refuses_short_spline(&command) {
+        if self.answer_transform_page(true)
+            || self.refuses_short_spline(&command)
+            || self.refuses_pattern_value(&command)
+        {
             return;
         }
         let sizes = keep_open.then(|| self.kept_sizes());
@@ -473,5 +476,22 @@ fn region_note(id: &str, text: &str) -> PanelControlSpec {
     PanelControlSpec::Note {
         id: id.into(),
         text: text.into(),
+    }
+}
+
+/// The value of a control that stays for the next use of its tool.
+fn kept_value(control: PanelControlSpec) -> Option<(String, PanelValue)> {
+    match control {
+        PanelControlSpec::QuantityInput { id, expression, .. } => {
+            Some((id, PanelValue::Expression(expression)))
+        }
+        // Fillets stay independent until the user changes the switch.
+        PanelControlSpec::Toggle { id, checked, .. } if id == OWN_RADIUS => {
+            Some((id, PanelValue::Toggle(checked)))
+        }
+        PanelControlSpec::EnumChoice { id, selected, .. } if id == POLYGON_MODE => {
+            Some((id, PanelValue::Choice(selected)))
+        }
+        _ => None,
     }
 }

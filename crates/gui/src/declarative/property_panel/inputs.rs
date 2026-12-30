@@ -5,7 +5,9 @@ use super::PropertyPanelEvent;
 use super::{
     diagnostics::error_text, parameter_menu::draw_parameter_menu, recent_values::FieldValues,
 };
-use crate::{GuiAccessibleRole, widget_abi::StyleColorGuard};
+use crate::{
+    GuiAccessibleRole, accessible_controls::AccessibleControls, widget_abi::StyleColorGuard,
+};
 use imgui::{StyleColor, Ui};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::Dimension;
@@ -199,6 +201,7 @@ fn render_quantity_input(
     let button = if parameter_menu { fx_width(ui) } else { 0.0 };
     let width = field_width(ui, label, button);
     let enabled = !fields.disabled.contains(id);
+    focus_wanted(ui, id, fields);
     if quantity_field(ui, (id, label), width, expression, enabled) {
         let val = PanelValue::Expression(expression.clone());
         events.push(PropertyPanelEvent::changed(id, val));
@@ -206,6 +209,13 @@ fn render_quantity_input(
     push_confirm(ui, events);
     if parameter_menu {
         draw_parameter_menu(ui, (id, label, dimension), fields, events);
+    }
+}
+
+/// The next field gets the keyboard when the owner of the panel asked for it.
+fn focus_wanted(ui: &Ui, id: &str, fields: &FieldStates<'_>) {
+    if fields.hints.focus == Some(id) {
+        ui.set_keyboard_focus_here();
     }
 }
 
@@ -220,7 +230,15 @@ fn quantity_field(
     let input = ui.input_text(format!("{label}##qty-{id}"), text);
     let changed = input.auto_select_all(true).build();
     crate::accessibility::record_input(ui, label, text, enabled);
+    if let Some(tip) = field_tip(label).filter(|_| ui.is_item_hovered()) {
+        ui.tip_text(tip);
+    }
     changed
+}
+
+/// The full name of a field with a short label.
+fn field_tip(label: &str) -> Option<&'static str> {
+    (label == "Sides").then_some("Number of Sides")
 }
 
 /// Enter in the field that was drawn last accepts the panel, after the change of the field.

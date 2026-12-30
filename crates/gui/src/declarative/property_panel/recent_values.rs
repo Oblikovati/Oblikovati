@@ -17,6 +17,23 @@ pub(super) struct RecentValues {
     panels: BTreeMap<String, FieldValues>,
 }
 
+impl super::GenericPropertyPanel {
+    /// Keep the values of the panel for the menus of its fields. A click in the view can finish a
+    /// command without OK.
+    ///
+    /// # Example
+    /// ```
+    /// let mut panel = oblikovati_gui::GenericPropertyPanel::default();
+    /// panel.keep_recent_values();
+    /// assert!(!panel.is_open());
+    /// ```
+    pub fn keep_recent_values(&mut self) {
+        if let Some(spec) = self.spec.as_ref() {
+            self.recent.keep(spec);
+        }
+    }
+}
+
 impl RecentValues {
     pub(super) fn of(&self, spec: &PropertyPanelSpec) -> Option<&FieldValues> {
         self.panels.get(&spec.command_id)
