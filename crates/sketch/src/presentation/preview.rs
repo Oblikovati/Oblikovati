@@ -209,6 +209,33 @@ pub(crate) fn with_fill(
     Arc::new(FilledStrokes { fill, strokes })
 }
 
+/// Strokes with other strokes above them.
+#[derive(Debug)]
+struct StackedStrokes {
+    under: Arc<dyn SketchOverlaySampler>,
+    above: SketchClickStrokes,
+}
+
+impl SketchOverlaySampler for StackedStrokes {
+    fn sample(
+        &self,
+        deflection: f64,
+        palette: &SketchOverlayPalette,
+    ) -> Result<SketchRenderBatch, String> {
+        let mut batch = self.under.sample(deflection, palette)?;
+        let above = self.above.sample(deflection, palette)?;
+        batch.items.extend(above.items);
+        Ok(batch)
+    }
+}
+
+pub(crate) fn with_above(
+    under: Arc<dyn SketchOverlaySampler>,
+    above: SketchClickStrokes,
+) -> Arc<dyn SketchOverlaySampler> {
+    Arc::new(StackedStrokes { under, above })
+}
+
 fn transient_item(primitive: SketchRenderPrimitive) -> SketchRenderItem {
     SketchRenderItem {
         entity_key: None,
