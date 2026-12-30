@@ -22,6 +22,9 @@ const CHAIN_CHOICE: &str = "edge_chain";
 const SINGLE_EDGES: &str = "Single";
 /// The toggle of Boundary Patch. Its field also takes the curves of a sketch.
 const BOUNDARY_CHAIN: &str = "automaticEdgeChain";
+/// The field of Boundary Patch that the chain is for. A guide rail is one curve, and it can go
+/// through the area of the boundary.
+const BOUNDARY_FIELD: &str = "edges";
 const FACE_CHAIN_TOGGLES: [&str; 4] = [
     "automatic_face_chain",
     "auto_face_chain",
@@ -76,7 +79,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             SelectorKind::Edge if self.edge_chain_is_on() => {
                 self.workspace.edge_group(&items, "Chain", [0.0; 3])
             }
-            SelectorKind::AnyEntity if self.shown_control(BOUNDARY_CHAIN).is_some() => {
+            SelectorKind::AnyEntity if self.has_boundary_chain(field) => {
                 self.refuse_inner_curves(field, &items)?;
                 if !self.is_checked(BOUNDARY_CHAIN) {
                     return Ok(items);
@@ -86,6 +89,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             _ => return Ok(items),
         };
         chain.map_err(|cause| cause.to_string())
+    }
+
+    fn has_boundary_chain(&self, field: &SelectorField) -> bool {
+        field.id == BOUNDARY_FIELD && self.shown_control(BOUNDARY_CHAIN).is_some()
     }
 
     fn refuse_inner_curves(&self, field: &SelectorField, items: &[String]) -> Result<(), String> {

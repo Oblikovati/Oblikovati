@@ -183,6 +183,27 @@ fn two_sides_that_meet_hold_an_open_boundary_patch() {
     );
 }
 
+/// A curve of a sketch is a guide rail, as it is a side of the patch (boundary-patch-06, #4432).
+#[test]
+fn a_sketch_curve_guides_an_open_boundary_patch() {
+    let mut part = fixture();
+    let sides = rectangle(&mut part, true);
+    let with_rail = |edges: PanelValue| {
+        [
+            ("edges", edges),
+            ("automaticEdgeChain", PanelValue::Toggle(false)),
+            ("guideRails", selected([&sides[2]])),
+        ]
+    };
+    let open = with_rail(selected([&sides[0], &sides[1]]));
+    part.panel(Kind::BoundaryPatch, &open);
+    let rails = surfacing(&part).boundary_options().unwrap();
+    assert_eq!(rails.guide_rail_refs.len(), 1);
+    assert_eq!(part.shown("guideRails"), selected([&sides[2]]));
+    let closed = with_rail(selected([sides[0].as_str(), &sides[1], &sides[4]]));
+    part.assert_panel_refused(Kind::BoundaryPatch, &closed, "no rail");
+}
+
 /// The panel of a patch from the API shows its condition and its weight (boundary-patch-04, #4432).
 #[test]
 fn the_panel_shows_a_boundary_patch_of_a_profile_with_a_condition() {

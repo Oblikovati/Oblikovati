@@ -42,7 +42,8 @@ pub(super) const BOUNDARY_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         FieldBlueprint::Selector {
             id: "guideRails",
             label: "Guide Rails",
-            kind: SelectorKind::Edge,
+            // As the boundary, a rail is an edge or a curve of a sketch (#4432).
+            kind: SelectorKind::AnyEntity,
             min_count: 0,
             max_count: None,
         },
@@ -133,10 +134,11 @@ fn boundary_edges_args(input: &mut PanelInput<'_>) -> Result<Value, DomainError>
 
 pub(super) fn boundary_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let mut args = boundary_edges_args(input)?;
-    let rails = match input.picks("guideRails")?.is_empty() {
-        true => Vec::new(),
-        false => input.edges("guideRails")?,
-    };
+    let rails = input.edge_or_curve_refs("guideRails")?;
+    // The patch of one closed profile has no sides that a rail can go between.
+    if !rails.is_empty() && args.get("edgeLoopRefs").is_none() {
+        return Err(input.refuse("guideRails", "no rail in a patch of one closed profile"));
+    }
     args["condition"] = json!(input.choice("condition")?.to_lowercase());
     args["tangentWeight"] = json!(input.number("weight")?);
     args["crown"] = json!(input.expression("crown")?);
