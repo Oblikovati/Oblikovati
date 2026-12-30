@@ -25,10 +25,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 format_row(Centerline, false),
             ];
         }
-        let [points, _] = self.workspace.selected_points_and_curves();
-        let center = GuiShellAction::ToggleCenterPointFormat;
-        let row = (points > 0).then(|| GuiViewportMenuRow::new("Center Point", center));
-        row.into_iter().collect()
+        let centers = self.workspace.selected_points_are_centers();
+        centers.map(center_point_row).into_iter().collect()
     }
 
     /// The row that frees the fixed items of the selection. A curve is also held by its fixed
@@ -39,6 +37,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let remove = GuiShellAction::RemoveSketchRelations(fixes);
             GuiViewportMenuRow::new("Remove Fix Constraints", remove)
         })
+    }
+}
+
+fn center_point_row(checked: bool) -> GuiViewportMenuRow {
+    let toggle = GuiShellAction::ToggleCenterPointFormat;
+    GuiViewportMenuRow {
+        checked,
+        ..GuiViewportMenuRow::new("Center Point", toggle)
     }
 }
 

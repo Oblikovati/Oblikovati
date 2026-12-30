@@ -273,6 +273,14 @@ fn the_edges_that_continue_smoothly_come_and_go_with_the_toggle() {
     assert_eq!(selection(&rt, "edges").len(), 1);
     change(&mut rt, "chain", PanelValue::Toggle(true));
     assert_eq!(selection(&rt, "edges").len(), 8);
+    // Chamfer has a choice also, and it must agree with the edges that the panel shows (#4430).
+    start(&mut rt, "Modify.Chamfer");
+    click_at(&mut rt, [1.0, 0.0]);
+    assert_eq!(selection(&rt, "edges").len(), 8);
+    change(&mut rt, "edge_chain", PanelValue::Choice("Single".into()));
+    assert_eq!(selection(&rt, "edges").len(), 1);
+    change(&mut rt, "edge_chain", PanelValue::Choice("Tangent".into()));
+    assert_eq!(selection(&rt, "edges").len(), 8);
 }
 
 #[test]
