@@ -2,7 +2,7 @@
 //! Black-box 2D Sketch spline, equation-curve, and ellipse Cucumber steps (#4306).
 
 mod common;
-mod curvature_window;
+pub(super) mod curvature_window;
 mod curve_picture;
 pub(crate) mod cv_planar;
 
