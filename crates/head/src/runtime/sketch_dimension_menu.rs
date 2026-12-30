@@ -230,7 +230,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 /// The window opens the value editor for a click at most this far from a dimension line.
 const LINE_RADIUS_PIXELS: f64 = 5.0;
 
-fn is_near(line: [[i32; 2]; 2], position: [i32; 2]) -> bool {
+pub(super) fn is_near(line: [[i32; 2]; 2], position: [i32; 2]) -> bool {
     let [from, to, at] = [line[0], line[1], position].map(|pixel| pixel.map(f64::from));
     let along = [to[0] - from[0], to[1] - from[1]];
     let beside = [at[0] - from[0], at[1] - from[1]];

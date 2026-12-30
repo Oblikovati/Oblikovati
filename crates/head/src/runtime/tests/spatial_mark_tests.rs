@@ -8,6 +8,7 @@ use super::{
 use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
 use oblikovati_api::wire::*;
 use oblikovati_gui::{GuiConstraintFilters, GuiPickCueChoice, GuiShellAction};
+use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportModifiers};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 
@@ -119,6 +120,153 @@ fn a_click_on_a_mark_selects_it_and_outlines_its_curves() {
     assert_eq!(rows.last().expect("row").label, "Hide All Constraints");
     assert_eq!(selects(&mut rt, [1, 1]), Ok(false));
     assert_eq!(rt.selected_spatial_mark(), None);
+}
+
+/// The first line of the 3D sketch with a length of 30 mm.
+fn runtime_with_a_length() -> (Runtime, u64) {
+    let mut rt = runtime_with_relations();
+    let sketch = json!({"sketchIndex": 0});
+    let entities = call_wire(&mut rt, METHOD_SKETCH3_D_ENTITIES, sketch);
+    let entities = entities["entities"].as_array().expect("entities").clone();
+    let line = entities.iter().find(|it| it["kind"] == "line");
+    let length = json!({"sketchIndex": 0, "kind": "lineLength",
+        "entities": [line.expect("line")["id"]], "expression": "30 mm"});
+    call_wire(&mut rt, METHOD_SKETCH3_D_ADD_DIMENSION, length);
+    frame(&mut rt);
+    let labels = rt.build_frame_commands().dimension_labels;
+    let [label] = labels.as_slice() else {
+        panic!("expected one label, got {labels:?}");
+    };
+    assert_eq!(label.text, "30");
+    (rt, label.edit.as_ref().expect("click target").constraint)
+}
+
+#[test]
+fn a_click_on_the_text_of_a_3d_dimension_selects_its_label() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, length) = runtime_with_a_length();
+    let marks = rt.frame.marks.shown.iter();
+    let text = marks.copied().find(|mark| mark.dimension).expect("text");
+    let [left, top, right, bottom] = text.bounds;
+    let middle = [(left + right) / 2.0, (top + bottom) / 2.0].map(|side| side as i32);
+    let picked = rt.select_in_spatial_sketch(middle, ClickMode::Replace);
+    assert_eq!(picked, Ok(true));
+    assert_eq!(
+        rt.selected_model_items(),
+        [format!("occurrence:dim:{length}")]
+    );
+    let commands = rt.build_frame_commands();
+    let selected: Vec<_> = commands.selected_sketch_dimensions.iter().collect();
+    assert_eq!((selected.len(), selected[0].1), (1, length));
+    let cue = commands.sketch_pick_cue.expect("cue");
+    assert_eq!(cue.candidates[0], "1. Constraint");
+}
+
+#[test]
+fn an_extension_line_comes_after_the_point_and_the_curve_where_it_starts() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, length) = runtime_with_a_length();
+    let at = rt.view_pixel([3.0, -1.0, 0.0]).expect("pixel");
+    let picked = rt.select_in_spatial_sketch(at, ClickMode::Replace);
+    assert_eq!(picked, Ok(true));
+    let cue = rt.build_frame_commands().sketch_pick_cue.expect("cue");
+    let expected = [
+        "1. Point (3D Sketch1)",
+        "2. Curve (3D Sketch1)",
+        "3. Constraint",
+    ];
+    assert_eq!(cue.candidates, expected);
+    let choose = GuiShellAction::SketchPickCue(GuiPickCueChoice::Choose(2));
+    rt.run_action(&choose).expect("choose");
+    assert_eq!(
+        rt.selected_model_items(),
+        [format!("occurrence:dim:{length}")]
+    );
+}
+
+#[test]
+fn a_coincident_relation_outlines_its_point_and_not_its_curve() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_relations();
+    let sketch = json!({"sketchIndex": 0});
+    let rows = call_wire(&mut rt, METHOD_SKETCH3_D_ENTITIES, sketch);
+    let rows = rows["entities"].as_array().expect("entities").clone();
+    let of_kind = |kind: &str| -> Vec<_> {
+        let rows = rows.iter().filter(|row| row["kind"] == kind);
+        rows.map(|row| row["id"].clone()).collect()
+    };
+    let (ends, lines) = (of_kind("point"), of_kind("line"));
+    let point = json!({"sketchIndex": 0, "kind": "coincident", "entities": [ends[0], lines[1]]});
+    call_wire(&mut rt, METHOD_SKETCH3_D_ADD_CONSTRAINT, point);
+    act(&mut rt, GuiShellAction::SetSketchConstraintMarks(true));
+    frame(&mut rt);
+    let glyphs = rt.build_frame_commands().constraint_glyphs;
+    let mark = glyphs.iter().find(|glyph| glyph.text == "C").expect("mark");
+    rt.choose_spatial_mark(mark.constraint.0);
+    let outlined = rt.items_of_spatial_mark();
+    assert_eq!(outlined, Some(vec![format!("point:{}", ends[0])]));
+}
+
+/// The pointer moves to `at`, and the view gets the strokes for the item there.
+fn hover(rt: &mut Runtime, at: [i32; 2]) -> usize {
+    let motion = ViewportInput::Motion {
+        position: at,
+        modifiers: ViewportModifiers::default(),
+    };
+    rt.push_viewport_event(ViewportEvent::Input(motion));
+    frame(rt);
+    rt.take_sketch_overlay();
+    rt.frame.sketches.hover.strokes().len()
+}
+
+#[test]
+fn the_curve_below_the_pointer_has_hover_strokes_until_the_pointer_leaves() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_relations();
+    let at = rt.view_pixel([3.0, 1.2, 0.0]).expect("pixel");
+    assert_eq!(hover(&mut rt, at), 1);
+    assert!(
+        rt.take_sketch_overlay().is_none(),
+        "the pointer did not move"
+    );
+    assert_eq!(hover(&mut rt, [at[0], at[1] + 1]), 1);
+    assert!(rt.take_sketch_overlay().is_none(), "the same curve");
+    rt.frame.popup_open = true;
+    rt.note_cursor([1, 1]);
+    assert!(!rt.refresh_spatial_hover(), "a menu keeps the item");
+    rt.frame.popup_open = false;
+    assert!(rt.refresh_spatial_hover());
+    assert!(rt.frame.sketches.hover.strokes().is_empty());
+}
+
+#[test]
+fn a_mark_below_the_pointer_shows_its_curves_that_are_not_selected() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_relations();
+    act(&mut rt, GuiShellAction::SetSketchConstraintMarks(true));
+    frame(&mut rt);
+    let [left, top, right, bottom] = rt.frame.marks.shown[0].bounds;
+    let middle = [(left + right) / 2.0, (top + bottom) / 2.0].map(|side| side as i32);
+    assert_eq!(hover(&mut rt, middle), 1);
+    let mark = rt.hovered_spatial_mark().expect("mark");
+    let glyphs = rt.build_frame_commands().constraint_glyphs;
+    let hovered = glyphs.iter().filter(|glyph| glyph.hovered);
+    assert!(hovered.map(|glyph| glyph.constraint.0).eq([mark]));
+    rt.choose_spatial_mark(mark);
+    assert_eq!(hover(&mut rt, middle), 0, "the selection color stays");
+}
+
+#[test]
+fn a_curve_of_a_closed_3d_sketch_has_hover_strokes_and_the_box_has_none() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_relations();
+    rt.start_command("Sketch3D.Finish").expect("finish");
+    frame(&mut rt);
+    let line = rt.view_pixel([3.0, 1.2, 0.0]).expect("pixel");
+    assert_eq!(hover(&mut rt, line), 1);
+    assert!(rt.frame.last_model_pick.is_none(), "the search is no pick");
+    let face = rt.view_pixel([1.0, 0.5, 0.5]).expect("pixel");
+    assert_eq!(hover(&mut rt, face), 0);
 }
 
 #[test]

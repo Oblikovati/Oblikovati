@@ -4,13 +4,16 @@
 //! The API counts the 3D sketches from zero. The browser and the selection use the identity in
 //! the document, which no 2D sketch has too.
 
-use super::{WireRequest, requests};
+use super::{WireRequest, requests, spatial_mark_menu::EDIT_PLANAR_OWNER};
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::*;
 use oblikovati_command_core::{PanelControlSpec, PanelValue, ToolLaunchMode};
 use oblikovati_foundation::{DocumentSketchId, FeatureId};
 use oblikovati_gui::{GuiShellAction, Sketch3DPanelKind};
 use oblikovati_workspace::DocumentFiles;
+
+#[path = "spatial_start.rs"]
+mod start;
 
 const SILHOUETTE_CHILD_TAG: u64 = 1 << 60;
 const PROJECT_CHILD_TAG: u64 = 1 << 61;
@@ -67,6 +70,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch3D.Start" | "Sketch.Create3D" => self.start_spatial_sketch()?,
             "Sketch3D.Edit" => self.edit_chosen_spatial_sketch()?,
             "Sketch3D.Finish" => self.finish_spatial_sketch()?,
+            EDIT_PLANAR_OWNER => self.edit_planar_owner()?,
             "Sketch3D.Construction" => self.toggle_spatial_construction()?,
             "Sketch3D.PolygonVisibility" => self.toggle_spatial_polygon_visibility()?,
             "Sketch3D.DrivenDimension" => self.toggle_spatial_driven_dimension()?,
@@ -76,22 +80,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             _ => return Ok(self.change_placement_guides(command)),
         }
         Ok(true)
-    }
-
-    /// The new sketch is open at once. This is one undo step.
-    fn start_spatial_sketch(&mut self) -> Result<(), String> {
-        if !self.is_active_part() {
-            return Err("3D sketch: expected an open part document".into());
-        }
-        self.leave_edited_sketch()?;
-        let sketch_index = wire_count(self.spatial_sketches().len())?;
-        let requests = [
-            WireRequest::new(METHOD_SKETCH3_D_CREATE, &CreateSketch3DArgs::default())?,
-            open_request(sketch_index)?,
-        ];
-        self.run_as_one_step("Create 3D Sketch", &requests)?;
-        self.status_message = "Editing 3D sketch".into();
-        Ok(())
     }
 
     fn edit_chosen_spatial_sketch(&mut self) -> Result<(), String> {
@@ -104,7 +92,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             index.ok_or("Edit 3D Sketch: expected one 3D sketch, selected in the browser")?;
         self.leave_edited_sketch()?;
         self.run_request(&open_request(index)?)?;
-        self.status_message = "Editing 3D sketch".into();
+        self.status_message = "Ready".into();
         Ok(())
     }
 
@@ -224,9 +212,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         sketch.included_curves().last().map(|c| c.id.0)
     }
 
-    fn finish_spatial_sketch(&mut self) -> Result<(), String> {
-        let open = self.edited_spatial_sketch();
-        let index = open.and_then(|id| self.spatial_index(id));
+    pub(super) fn finish_spatial_sketch(&mut self) -> Result<(), String> {
+        let index = (self.edited_spatial_sketch()).and_then(|id| self.spatial_index(id));
         let sketch_index = index.ok_or("Finish 3D Sketch: expected an open 3D sketch")?;
         self.dismiss_all_domain_panels(false);
         let args = Sketch3DArgs { sketch_index };

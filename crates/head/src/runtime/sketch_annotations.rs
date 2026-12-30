@@ -46,6 +46,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.selected_sketch_dimensions = marks.open.map_or_else(Vec::new, |sketch| {
             chosen.map(|constraint| (sketch, *constraint)).collect()
         });
+        let spatial = self.selected_spatial_dimensions();
+        commands.selected_sketch_dimensions.extend(spatial);
         let rows = &self.frame.annotations;
         let preview = self.dimension_under_cursor();
         let preview = preview.and_then(|label| marks.preview(label));
@@ -67,9 +69,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             camera: self.current_camera,
             extent: self.frame.pick.extent.unwrap_or_default(),
             open: open.map(|sketch| sketch.0),
+            open_spatial: self.edited_spatial_sketch().map(|sketch| sketch.0),
             selected: self.marks_of_selection(),
             chosen: self.workspace.selected_sketch_constraints(),
-            hovered: self.hovered_mark(),
+            hovered: self.hovered_mark().or(self.hovered_spatial_mark()),
             dragged: self.dragged_label(),
             spatial: &self.frame.spatial_marks,
             created: &self.frame.created_marks,
@@ -169,6 +172,7 @@ struct MarkProjection<'a> {
     camera: ViewportCamera,
     extent: [u32; 2],
     open: Option<u64>,
+    open_spatial: Option<u64>,
     selected: Vec<u64>,
     /// The selected dimensions and relations.
     chosen: Vec<u64>,
@@ -231,9 +235,10 @@ impl MarkProjection<'_> {
         self.open == Some(label.sketch) && label.constraint == dimension
     }
 
-    /// Only a dimension of the open sketch opens its editor.
+    /// Only a dimension of the open 2D sketch takes a click there. While a 3D sketch is open, a click
+    /// selects each visible dimension.
     fn editor(&self, label: &SketchDimensionLabel) -> Option<GuiDimensionEdit> {
-        (self.open == Some(label.sketch)).then(|| GuiDimensionEdit {
+        (self.open == Some(label.sketch) || self.open_spatial.is_some()).then(|| GuiDimensionEdit {
             sketch: label.sketch,
             constraint: label.constraint,
             name: label.parameter.clone(),

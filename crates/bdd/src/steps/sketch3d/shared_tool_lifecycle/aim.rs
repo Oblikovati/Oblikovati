@@ -3,6 +3,7 @@
 //!
 //! The view shows a line along each axis as a line. A view along an axis shows it as a point.
 
+use super::length_dimension;
 use crate::steps::camera_view::Space;
 use crate::steps::expect;
 use crate::steps::sketch::{annotation, pixel_has_selection_color, pixel_is_green};
@@ -22,18 +23,27 @@ const TARGET: Space = [1.0, 1.0, 1.0];
 const NEAR_EYE: Space = [3.7, -4.0, 5.7];
 /// The view for an arc or a planar sketch, which goes over the edge of the near view.
 const FAR_EYE: Space = [5.0, -6.5, 8.0];
+/// The view for a sketch with an arc: the arc is below the ribbon, and an item on the XY plane fits.
+const ARC_EYE: Space = [5.0, -5.9, 8.4];
+const ARC_TARGET: Space = [1.0, 1.6, 1.4];
 /// A pixel below the items of each scenario, away from the panels.
 const EMPTY: [i16; 2] = [300, 200];
 /// Half of the width and of the height of the free part of the view, in pixels.
 const FREE_HALF: [i16; 2] = [500, 360];
 /// The distance from the eye to the crossing, in centimeters.
 const SIGHT: f64 = 25.0;
-/// The text of the length dimension that the scenarios add.
-const LENGTH: &str = "30";
+/// The place of a right click on an arc, between its middle and its end.
+const MENU_PART: f64 = 0.85;
+/// Places on the first half of an arc, for a color check: the menu covers the other half.
+const ARC_PARTS: [f64; 6] = [0.1, 0.25, 0.4, 0.55, 0.7, 0.85];
+/// The direction of a click on a planar circle, in degrees, away from the axes.
+const CIRCLE_CLICK: f64 = 217.0;
+/// Directions around a planar circle for a color check, away from the axes. The menu covers some.
+const CIRCLE_ANGLES: [f64; 8] = [20.0, 65.0, 110.0, 155.0, 200.0, 245.0, 290.0, 335.0];
 /// The text of the dimension of the planar rectangle.
 const PLANAR_LENGTH: &str = "40";
-/// The part of the way from the text to the end of the dimension line.
-const BESIDE_TEXT: f64 = 0.7;
+/// The place in the scenario state that tells whether the clicked dimension is the planar one.
+const CLICKED_LENGTH: &str = "clicked_length_is_planar";
 
 /// An item that a scenario points at.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -57,6 +67,8 @@ pub(super) enum Aim {
     Mark(usize),
     /// A place in the visible 2D sketch, in centimeters.
     Planar([f64; 2]),
+    /// The circle around the origin of the visible 2D sketch, with its radius in centimeters.
+    PlanarCircle(f64),
     PlanarLength,
     Empty,
 }
@@ -69,6 +81,22 @@ pub(super) fn click(world: &mut BddWorld, aim: Aim) {
     let at = place(world, aim);
     let clicked = world.click_at(at);
     clicked.unwrap_or_else(|cause| panic!("click {aim:?} at {at:?}: {cause}"));
+    if [Aim::Length, Aim::PlanarLength].contains(&aim) {
+        let is_planar = aim == Aim::PlanarLength;
+        let state = &mut world.sketch.kv;
+        state.insert(CLICKED_LENGTH.into(), is_planar.to_string());
+    }
+}
+
+/// The dimension that the user clicked last. A scenario calls it "the dimension".
+///
+/// # Example
+/// `aim::clicked_length(world)`
+pub(super) fn clicked_length(world: &BddWorld) -> Aim {
+    match world.sketch.kv.get(CLICKED_LENGTH).map(String::as_str) {
+        Some("true") => Aim::PlanarLength,
+        _ => Aim::Length,
+    }
 }
 
 /// Click `aim` with the right button.
@@ -76,7 +104,15 @@ pub(super) fn click(world: &mut BddWorld, aim: Aim) {
 /// # Example
 /// `aim::right_click(world, Aim::Empty)`
 pub(super) fn right_click(world: &mut BddWorld, aim: Aim) {
-    let at = place(world, aim);
+    let at = match aim {
+        // The menu opens at the click. At the middle it covers all of the arc.
+        Aim::Arc => {
+            frame(world);
+            let [_, middle, end] = arc_marks(world);
+            pixel_of(world, on_arc(world, [middle, end], MENU_PART))
+        }
+        _ => place(world, aim),
+    };
     let clicked = world.right_click_at(at);
     clicked.unwrap_or_else(|cause| panic!("right-click {aim:?} at {at:?}: {cause}"));
 }
@@ -126,6 +162,15 @@ pub(super) fn is_green(world: &mut BddWorld, aim: Aim) {
         let line = ends(world, nth);
         return body::line_is_green(world, line);
     }
+    if aim == Aim::Arc {
+        let [start, middle, _] = arc_marks(world);
+        let places = ARC_PARTS.map(|part| on_arc(world, [start, middle], part));
+        return body::curve_is_green(world, &places);
+    }
+    if let Aim::PlanarCircle(radius) = aim {
+        let places = CIRCLE_ANGLES.map(|angle| on_circle(radius, angle));
+        return body::curve_is_green(world, &places);
+    }
     let at = place(world, aim);
     pixel_is_green(world, at);
 }
@@ -159,7 +204,7 @@ pub(super) fn mark_named(world: &BddWorld, name: &str) -> Aim {
 /// # Example
 /// `aim::has_selection_color(world, Aim::Segment(1), false)`
 pub(super) fn has_selection_color(world: &mut BddWorld, aim: Aim, chosen: bool) {
-    frame(world);
+    leave_items(world);
     match aim {
         // The mark and the cue of a click cover the middle of a line.
         Aim::Segment(nth) => {
@@ -167,13 +212,25 @@ pub(super) fn has_selection_color(world: &mut BddWorld, aim: Aim, chosen: bool) 
             body::line_has_selection_color(world, line, chosen);
         }
         Aim::Length | Aim::LengthLine | Aim::LengthExtension => {
-            annotation::has_selection_color(world, LENGTH, chosen);
+            let line = measured(world);
+            length_dimension::has_selection_color(world, line, chosen);
         }
         Aim::PlanarLength => annotation::has_selection_color(world, PLANAR_LENGTH, chosen),
         _ => {
             let at = place(world, aim);
             pixel_has_selection_color(world, at, chosen);
         }
+    }
+}
+
+/// The item below the pointer is green, also when it is selected. The pointer goes to an empty
+/// place, except while a menu is open: the view then keeps the item of the menu, and a turn of the
+/// view would close the menu.
+fn leave_items(world: &mut BddWorld) {
+    let nodes = world.query_widgets().expect("accessible widgets");
+    if !nodes.iter().any(|node| node.role == "menu") {
+        let at = place(world, Aim::Empty);
+        world.hover_at(at).expect("move the pointer away");
     }
 }
 
@@ -213,19 +270,38 @@ fn left_edge(world: &BddWorld) -> Space {
     [x, y, 0.0]
 }
 
-/// Turn the view to the oblique direction. A view that has it stays, because a new view can close
-/// an open menu.
-fn frame(world: &mut BddWorld) {
+/// The view has the oblique direction.
+///
+/// # Example
+/// `aim::is_framed(world)`
+pub(super) fn is_framed(world: &BddWorld) -> bool {
     let camera = world.client().expect("wire client").view().camera();
     let eye = camera.expect("view.getCamera").eye;
     let eye = [eye.x, eye.y, eye.z];
-    if is_same(eye, NEAR_EYE) || is_same(eye, FAR_EYE) {
+    [NEAR_EYE, FAR_EYE, ARC_EYE]
+        .iter()
+        .any(|known| is_same(eye, *known))
+}
+
+/// Turn the view to the oblique direction. A view that has it stays, because a new view can close
+/// an open menu.
+fn frame(world: &mut BddWorld) {
+    if is_framed(world) {
+        return;
+    }
+    if has_arc(world) {
+        set_camera_view(world, ARC_EYE, ARC_TARGET, "aim-oblique");
         return;
     }
     set_camera_view(world, NEAR_EYE, TARGET, "aim-oblique");
     if !has_only_lines(world) || !shows_all_lines(world) {
         set_camera_view(world, FAR_EYE, TARGET, "aim-oblique");
     }
+}
+
+fn has_arc(world: &BddWorld) -> bool {
+    let rows = sketch3d_entities(world, active_sketch3d_index(world));
+    rows.iter().any(|row| row.kind == "arc")
 }
 
 /// Each line of the 3D sketch is in the free part of the view, away from the panels.
@@ -268,18 +344,45 @@ fn place(world: &mut BddWorld, aim: Aim) -> [i16; 2] {
             pixel_of(world, start)
         }
         Aim::ArcCenter => {
-            let [center, _] = first_points(world, "arc", 0);
+            let [center] = first_points(world, "arc", 0);
             pixel_of(world, center)
         }
         Aim::Point => newest_point(world),
-        Aim::Length => annotation::place(world, LENGTH),
-        Aim::LengthLine => beside_text(world),
-        Aim::LengthExtension => on_extension(world),
+        Aim::Length => length_dimension::text(world),
+        Aim::LengthLine => length_dimension::on_line(world, measured(world)),
+        Aim::LengthExtension => length_dimension::on_extension(world, measured(world)),
         Aim::Mark(index) => marks::place(world, index),
         Aim::Planar([x, y]) => pixel_of(world, [x, y, 0.0]),
+        Aim::PlanarCircle(radius) => pixel_of(world, on_circle(radius, CIRCLE_CLICK)),
         Aim::PlanarLength => annotation::place(world, PLANAR_LENGTH),
         Aim::Empty => viewport_offset(world, EMPTY[0], EMPTY[1]),
     }
+}
+
+/// A place on a circle around the origin of the XY plane, `angle` degrees from the X axis.
+fn on_circle(radius: f64, angle: f64) -> Space {
+    let (sine, cosine) = angle.to_radians().sin_cos();
+    [radius * cosine, radius * sine, 0.0]
+}
+
+/// The start, the middle, and the end of the first arc.
+fn arc_marks(world: &BddWorld) -> [Space; 3] {
+    let [_, start, end] = first_points(world, "arc", 0);
+    [start, nth_entity_click_target(world, "arc", 0), end]
+}
+
+/// A place on the first arc between two of its places: `part` is 0 at the first one.
+fn on_arc(world: &BddWorld, [from, to]: [Space; 2], part: f64) -> Space {
+    let [center] = first_points(world, "arc", 0);
+    arc_place([center, from, to], part)
+}
+
+/// A place on the chord between two places of an arc, moved to the radius of the arc.
+fn arc_place([center, from, to]: [Space; 3], part: f64) -> Space {
+    let side = [0, 1, 2].map(|i| from[i] + (to[i] - from[i]) * part - center[i]);
+    let length = |way: Space| way.iter().map(|side| side * side).sum::<f64>().sqrt();
+    let radius = length([0, 1, 2].map(|i| from[i] - center[i]));
+    [0, 1, 2].map(|i| center[i] + side[i] * radius / length(side))
 }
 
 fn entity(world: &BddWorld, kind: &str, nth: usize) -> [i16; 2] {
@@ -297,8 +400,8 @@ fn ends(world: &BddWorld, nth: usize) -> [Space; 2] {
     first_points(world, "line", nth)
 }
 
-/// The first two points of an entity.
-fn first_points(world: &BddWorld, kind: &str, nth: usize) -> [Space; 2] {
+/// The first points of an entity.
+fn first_points<const N: usize>(world: &BddWorld, kind: &str, nth: usize) -> [Space; N] {
     let rows = sketch3d_entities(world, active_sketch3d_index(world));
     let row = rows.iter().filter(|row| row.kind == kind).nth(nth);
     let row = row.unwrap_or_else(|| panic!("{kind} {nth}: expected it in {rows:?}"));
@@ -306,51 +409,35 @@ fn first_points(world: &BddWorld, kind: &str, nth: usize) -> [Space; 2] {
     let points: Vec<Space> = points
         .filter_map(|at| at.as_slice().try_into().ok())
         .collect();
-    let [first, second, ..] = points.as_slice() else {
-        panic!("{kind} {nth}: expected two points, got {points:?}");
-    };
-    [*first, *second]
+    let first = points.first_chunk();
+    *first.unwrap_or_else(|| panic!("{kind} {nth}: expected {N} points, got {points:?}"))
 }
 
-/// The dimension line is parallel to its line, and the text is in its middle.
-fn beside_text(world: &BddWorld) -> [i16; 2] {
-    let [start, end] = ends(world, 0).map(|at| pixel_of(world, at));
-    let text = annotation::place(world, LENGTH);
-    part_way(text, half(start, end), BESIDE_TEXT)
-}
-
-/// The extension line goes from the start of the line to the end of the dimension line.
-fn on_extension(world: &BddWorld) -> [i16; 2] {
-    let [start, end] = ends(world, 0).map(|at| pixel_of(world, at));
-    let text = annotation::place(world, LENGTH);
-    let corner = part_way(text, half(end, start), 1.0);
-    part_way(start, [corner[0] - start[0], corner[1] - start[1]], 0.5)
-}
-
-/// Half of the way from `from` to `to`.
-fn half(from: [i16; 2], to: [i16; 2]) -> [i16; 2] {
-    [(to[0] - from[0]) / 2, (to[1] - from[1]) / 2]
-}
-
-fn part_way(from: [i16; 2], way: [i16; 2], part: f64) -> [i16; 2] {
-    let along = |axis: usize| from[axis] + (f64::from(way[axis]) * part).round() as i16;
-    [along(0), along(1)]
+/// The ends of the first line, which has the length dimension, in the view.
+fn measured(world: &BddWorld) -> [[i16; 2]; 2] {
+    ends(world, 0).map(|at| pixel_of(world, at))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{FAR_EYE, NEAR_EYE, half, is_same, part_way};
+    use super::{FAR_EYE, NEAR_EYE, arc_place, is_same, on_circle};
+
+    #[test]
+    fn a_direction_on_the_circle_starts_at_the_x_axis() {
+        assert!(is_same(on_circle(2.0, 0.0), [2.0, 0.0, 0.0]));
+        assert!(is_same(on_circle(2.0, 90.0), [0.0, 2.0, 0.0]));
+    }
+
+    #[test]
+    fn a_place_on_the_arc_has_the_radius_of_the_arc() {
+        let arc = [[0.0; 3], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]];
+        let half = 2.0_f64.sqrt();
+        assert!(is_same(arc_place(arc, 0.0), arc[1]) && is_same(arc_place(arc, 1.0), arc[2]));
+        assert!(is_same(arc_place(arc, 0.5), [half, half, 0.0]));
+    }
 
     #[test]
     fn each_view_is_known_again() {
         assert!(is_same(NEAR_EYE, NEAR_EYE) && !is_same(NEAR_EYE, FAR_EYE));
-    }
-
-    #[test]
-    fn the_dimension_line_goes_on_beside_its_text() {
-        let way = half([0, 100], [80, 60]);
-        assert_eq!(way, [40, -20]);
-        assert_eq!(part_way([40, 50], way, 0.5), [60, 40]);
-        assert_eq!(part_way([40, 50], way, 1.0), [80, 30]);
     }
 }

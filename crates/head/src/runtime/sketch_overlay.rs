@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The sketch strokes of the active document, drawn over the solids (#4308).
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, shell_actions::spatial_pick_cue::SpatialHover};
 use oblikovati_command_core::{
     SketchOverlayPalette, SketchOverlaySampler, SketchRenderBatch, SketchRenderDecline,
     SketchRenderPrimitive,
@@ -23,6 +23,7 @@ pub(super) struct SketchOverlayState {
     hidden: bool,
     /// The sketch and the entity of each stroke that the window does not show.
     left_out: BTreeSet<(u64, u64)>,
+    pub(super) hover: SpatialHover,
 }
 
 impl SketchOverlayState {
@@ -145,6 +146,8 @@ struct RevisionedSketches {
     sampler: Arc<dyn SketchOverlaySampler>,
     revision: u64,
     left_out: BTreeSet<(u64, u64)>,
+    /// The item below the pointer.
+    hover: Vec<SketchRenderPrimitive>,
 }
 
 impl ViewportSketchOverlaySource for RevisionedSketches {
@@ -169,7 +172,7 @@ impl ViewportSketchOverlaySource for RevisionedSketches {
         _deflection: f64,
         _palette: &SketchOverlayPalette,
     ) -> Result<Vec<SketchRenderPrimitive>, String> {
-        Ok(Vec::new())
+        Ok(self.hover.clone())
     }
 }
 
@@ -178,11 +181,21 @@ pub(super) fn strokes_of(
     shown: &oblikovati_workspace::WorkspaceDisplaySnapshot,
 ) -> SketchOverlayUpdate {
     let sampler = shown.sketches.clone()?;
-    Some(Box::new(RevisionedSketches {
+    Some(shown_strokes(sampler, 1, BTreeSet::new(), Vec::new()))
+}
+
+fn shown_strokes(
+    sampler: Arc<dyn SketchOverlaySampler>,
+    revision: u64,
+    left_out: BTreeSet<(u64, u64)>,
+    hover: Vec<SketchRenderPrimitive>,
+) -> Box<dyn ViewportSketchOverlaySource> {
+    Box::new(RevisionedSketches {
         sampler,
-        revision: 1,
-        left_out: BTreeSet::new(),
-    }))
+        revision,
+        left_out,
+        hover,
+    })
 }
 
 /// The new strokes for the window; the inner value is empty when the window must clear them.
@@ -193,8 +206,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn take_sketch_overlay(&mut self) -> Option<SketchOverlayUpdate> {
         // The sketch that the user edits stays in the window.
         let hidden = !self.workspace.object_visibility().sketches && !self.frame.in_sketch;
+        let hover_moved = self.refresh_spatial_hover();
         let state = &mut self.frame.sketches;
-        let changed = std::mem::replace(&mut state.hidden, hidden) != hidden;
+        let changed = std::mem::replace(&mut state.hidden, hidden) != hidden || hover_moved;
         if !std::mem::take(&mut state.dirty) && !changed {
             return None;
         }
@@ -202,13 +216,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let revision = state.revision;
         let sampler = state.sampler.clone().filter(|_| !hidden);
         let left_out = state.left_out.clone();
-        Some(sampler.map(|sampler| {
-            Box::new(RevisionedSketches {
-                sampler,
-                revision,
-                left_out,
-            }) as Box<dyn ViewportSketchOverlaySource>
-        }))
+        let hover = state.hover.strokes().to_vec();
+        Some(sampler.map(|sampler| shown_strokes(sampler, revision, left_out, hover)))
     }
 
     /// Tell the user about strokes that the window cannot draw.

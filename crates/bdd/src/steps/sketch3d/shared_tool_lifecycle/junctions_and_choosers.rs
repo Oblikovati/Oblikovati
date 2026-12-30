@@ -105,11 +105,11 @@ fn then_point_curve_identify_active_sketch(world: &mut BddWorld) {
     regex = r"^the user chooses the (Point|Curve for the newly created line|Curve for the original line) candidate$"
 )]
 fn when_choose_t_junction_target(world: &mut BddWorld, target: String) {
-    // The list has the curves in the order of their creation.
+    // The newest curve that ends at the junction comes first.
     let (kind, nth) = match target.as_str() {
         "Point" => ("Point", 0),
-        "Curve for the newly created line" => ("Curve", 1),
-        _ => ("Curve", 0),
+        "Curve for the newly created line" => ("Curve", 0),
+        _ => ("Curve", 1),
     };
     sketch::choose_candidate(world, kind, nth);
 }
@@ -216,11 +216,11 @@ fn then_constraint_entry_absent(world: &mut BddWorld) {
     regex = r"^the user chooses the Curve candidate for the (original line|first branch line|second branch line)$"
 )]
 fn when_choose_3line_curve(world: &mut BddWorld, target: String) {
-    // The list has the curves in the order of their creation.
+    // The newest curve that ends at the junction comes first.
     let nth = match target.as_str() {
-        "second branch line" => 2,
+        "second branch line" => 0,
         "first branch line" => 1,
-        _ => 0,
+        _ => 2,
     };
     sketch::choose_candidate(world, "Curve", nth);
 }

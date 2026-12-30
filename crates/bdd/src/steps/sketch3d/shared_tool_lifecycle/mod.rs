@@ -11,14 +11,29 @@ mod dimensions;
 mod environment;
 mod environment_loft;
 mod junctions_and_choosers;
+mod length_dimension;
 mod lifecycle_and_nav;
 mod navigation;
 mod planar_cross_selection;
+mod shown_line;
 mod solid_and_cross_sketch;
 mod standalone_points;
 mod state;
 
 use crate::world::BddWorld;
+
+/// Open the menu at a free place of the oblique view, where it leaves a part of each item visible.
+/// False when the view has a different direction.
+///
+/// # Example
+/// `shared_tool_lifecycle::open_menu_beside_items(world)`
+pub(super) fn open_menu_beside_items(world: &mut BddWorld) -> bool {
+    let has_view = aim::is_framed(world);
+    if has_view {
+        aim::right_click(world, aim::Aim::Empty);
+    }
+    has_view
+}
 
 /// The first line of the 3D sketch is the only selected item.
 ///

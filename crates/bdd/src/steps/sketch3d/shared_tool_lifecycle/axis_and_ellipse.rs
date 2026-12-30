@@ -21,6 +21,9 @@ use oblikovati_api::wire::Sketch3DArgs;
 /// A place on the planar ellipse with radii of 3 cm and 1.5 cm, away from the axes.
 const PLANAR_ELLIPSE: Aim = Aim::Planar([-2.4, -0.9]);
 
+/// The place in the scenario state for the name of the relation that is selected first.
+const FIRST_RELATION: &str = "first_relation";
+
 fn target_of(world: &BddWorld, name: &str) -> Aim {
     match name {
         "Parallel to X axis" => aim::axis_mark(world, "X"),
@@ -152,6 +155,11 @@ fn given_2d_ellipse_and_3d_z_line(world: &mut BddWorld) {
 #[given(
     regex = r"^the (Parallel to X axis|Parallel to Z axis) relation is the only selected object$"
 )]
+fn given_first_relation(world: &mut BddWorld, target: String) {
+    click_named_target(world, target.clone());
+    world.sketch.kv.insert(FIRST_RELATION.into(), target);
+}
+
 #[given(
     regex = r"^the (arc|planar ellipse|spatial arc|planar ellipse center|spatial axis constraint) is the only selected object$"
 )]
@@ -222,12 +230,31 @@ fn then_target_prehighlighted(world: &mut BddWorld, target: String) {
 
 #[then("the first relation's line and reference line retain their selection highlight")]
 fn first_relation_stays_selected(world: &mut BddWorld) {
-    aim::relation_is_selected(world, 0, Aim::Segment(0));
+    let first = first_relation(world);
+    aim::relation_is_selected(world, first, Aim::Segment(first));
 }
 
 #[then("the second relation's line and reference line appear in the hover color under the pointer")]
 fn line_of_second_relation_is_green(world: &mut BddWorld) {
-    aim::is_green(world, Aim::Segment(1));
+    let second = 1 - first_relation(world);
+    aim::is_green(world, Aim::Segment(second));
+}
+
+#[then("the context actions close and the first relation remains selected")]
+fn menu_closes_first_relation_selected(world: &mut BddWorld) {
+    expect::menu_open(world, false);
+    let first = first_relation(world);
+    aim::is_selected(world, Aim::Mark(first));
+}
+
+/// The number of the first relation of the scenario. The relations have the order of their lines.
+fn first_relation(world: &BddWorld) -> usize {
+    let name = world.sketch.kv.get(FIRST_RELATION);
+    let name = name.expect("the first relation: expected an earlier step that keeps it");
+    match target_of(world, name) {
+        Aim::Mark(index) => index,
+        other => panic!("{name:?}: expected a mark, got {other:?}"),
+    }
 }
 
 #[then(

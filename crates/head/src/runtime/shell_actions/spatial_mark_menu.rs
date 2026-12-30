@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of the context menu for the relations of the open 3D sketch (#4431).
 
-use super::spatial_delete::DELETE_IN_SPATIAL_SKETCH;
+use super::{
+    spatial_delete::DELETE_IN_SPATIAL_SKETCH,
+    spatial_dimensions::{PLANAR_DIMENSION, SPATIAL_DIMENSION},
+};
 use crate::runtime::{DesktopRuntime, surface_shading::CURVATURE_COMB};
 use oblikovati_command_core::SketchAnnotation;
+use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId};
 use oblikovati_gui::{GuiDimensionAction, GuiPickCueChoice, GuiShellAction, GuiViewportMenuRow};
 use oblikovati_workspace::DocumentFiles;
 
 const TRANSFORM: &str = "Sketch3D.Transform";
+/// The menu of a 3D sketch uses this command for the selected item of a 2D sketch.
+pub(super) const EDIT_PLANAR_OWNER: &str = "Sketch3D.EditPlanarSketch";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The rows for the clicked mark or the clicked item, and the rows for all marks.
@@ -59,12 +65,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(item) = self.clicked_spatial_entity() {
             self.push_relation_removal_rows(&mut rows, item);
         }
-        if !self.selected_model_items().is_empty() {
-            rows.push(row(
-                "Edit 3D Sketch",
-                GuiShellAction::Command("Sketch3D.Edit"),
-            ));
-        }
+        rows.extend(self.edit_owner_row());
         if self.has_multiple_spatial_pick_candidates() {
             let cue = GuiShellAction::SketchPickCue(GuiPickCueChoice::ShowList(true));
             rows.push(row("Select Other...", cue));
@@ -72,6 +73,53 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         rows.extend(self.center_point_rows());
         rows.extend(self.selected_spatial_entity_rows());
         rows
+    }
+
+    /// The row that opens the sketch of the selected item.
+    fn edit_owner_row(&self) -> Option<GuiViewportMenuRow> {
+        let item = self.selected_model_items().first()?;
+        Some(match planar_owner(item) {
+            Some(_) => {
+                let edit = GuiShellAction::RunCommand(EDIT_PLANAR_OWNER.into());
+                row("Edit Sketch", edit)
+            }
+            None => {
+                let edit = GuiShellAction::Command("Sketch3D.Edit");
+                row("Edit 3D Sketch", edit)
+            }
+        })
+    }
+
+    /// Open the 2D sketch of the selected item. Only one sketch can be open, thus the 3D sketch
+    /// is finished first.
+    pub(super) fn edit_planar_owner(&mut self) -> Result<(), String> {
+        let item = self.selected_model_items().first();
+        let sketch = item.and_then(|item| planar_owner(item));
+        let sketch = sketch.ok_or("Edit Sketch: expected a selected item of a 2D sketch")?;
+        let document = self.workspace.active_document_id();
+        let document = document.ok_or("Edit Sketch: expected an open document")?;
+        self.finish_spatial_sketch()?;
+        self.edit_sketch(document.raw(), sketch)
+    }
+
+    /// The rows for a point, a curve, or a dimension of a 2D sketch.
+    fn planar_item_rows(&self) -> Option<Vec<GuiViewportMenuRow>> {
+        let item = self.selected_model_items().first()?;
+        let sketch = planar_owner(item)?;
+        if item.starts_with(PLANAR_DIMENSION) {
+            let edit = GuiDimensionAction::OpenProperties;
+            let edit = GuiShellAction::Dimension(edit);
+            return Some(vec![row("Dimension Properties", edit)]);
+        }
+        let entity = item.rsplit_once('/')?.1.parse().ok()?;
+        let part = self.workspace.active_document()?.as_part()?;
+        let mut sketches = part.document().sketches().sketches().iter();
+        let geometry = sketches.find(|it| it.id() == sketch)?.geometry();
+        let entity = SketchLocalEntityId(entity);
+        let is_plain = geometry.line(entity).is_ok() || geometry.point(entity).is_ok();
+        let comb = GuiShellAction::RunCommand(CURVATURE_COMB.into());
+        let rows = (!is_plain).then(|| row("Display Curvature", comb));
+        Some(rows.into_iter().collect())
     }
 
     fn push_relation_removal_rows(&self, rows: &mut Vec<GuiViewportMenuRow>, item: u64) {
@@ -147,7 +195,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn special_selection_rows(&self) -> Option<Vec<GuiViewportMenuRow>> {
-        if self.selected_spatial_id("occurrence:dim:").is_some() {
+        if let Some(rows) = self.planar_item_rows() {
+            return Some(rows);
+        }
+        if self.selected_spatial_id(SPATIAL_DIMENSION).is_some() {
             let props = GuiShellAction::Dimension(GuiDimensionAction::OpenProperties);
             return Some(vec![row("Dimension Properties", props), delete_row()]);
         }
@@ -250,6 +301,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         Ok(())
     }
+}
+
+/// The 2D sketch that has the item, such as `sketch:2/entity/7`.
+fn planar_owner(item: &str) -> Option<DocumentSketchId> {
+    let mut kinds = ["sketch:", PLANAR_DIMENSION].iter();
+    let item = kinds.find_map(|kind| item.strip_prefix(kind))?;
+    item.split_once('/')?.0.parse().ok().map(DocumentSketchId)
 }
 
 type EntityMenuFlags = (bool, bool, bool, Option<bool>, Option<bool>, bool);

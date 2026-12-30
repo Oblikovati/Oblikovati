@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box step bindings for tool lifecycle, gallery, plane switching, and curve pick/clear (#4303).
 
+use super::aim::{self, Aim};
+use super::shown_line;
 use super::state::{
     add_arc_3d, add_cv_spline_3d, add_point_3d, assert_menu_has, finish_3d_sketch, sketch3d_count,
     start_3d_sketch,
@@ -141,6 +143,11 @@ fn when_invoke_and_place_one(world: &mut BddWorld, cmd: String, entity: String) 
             add_cv_spline_3d(world, sid);
         }
     }
+    // The list of the Arc button has the two arc commands.
+    if cmd.starts_with("Arc ") {
+        world.click_widget("Arc").expect("open the list of Arc");
+        crate::steps::expect::text_shown(world, &[&cmd]);
+    }
     world.click_widget(&cmd).unwrap_or_else(|e| {
         panic!("invoke {cmd:?} tool: {e}");
     });
@@ -212,26 +219,41 @@ fn given_create_one_curve_and_exit(world: &mut BddWorld, curve: String, cmd: Str
 
 #[when(regex = r"^the user clicks the (three-point arc|center-point arc|control vertex spline)$")]
 fn when_click_curve_kind(world: &mut BddWorld, curve: String) {
-    assert!(!curve.trim().is_empty(), "expected curve kind");
-    click_viewport_offset(world, 0, 0);
+    aim::click(world, curve_aim(&curve));
+}
+
+fn curve_aim(curve: &str) -> Aim {
+    match curve {
+        "straight segment" => Aim::Segment(0),
+        "control vertex spline" => Aim::Spline,
+        "three-point arc" | "center-point arc" => Aim::Arc,
+        other => panic!("curve {other:?}: expected a curve of the examples"),
+    }
 }
 
 #[then(
     regex = r"^the (straight segment|three-point arc|center-point arc|control vertex spline) appears bright green with a cyan tint beneath the pointer$"
 )]
+fn curve_is_green(world: &mut BddWorld, curve: String) {
+    aim::is_green(world, curve_aim(&curve));
+}
+
 #[then(
     regex = r"^the (straight segment|three-point arc|center-point arc|control vertex spline) remains blue while the pointer is away$"
 )]
 #[then(
     regex = r"^the marking menu closes and the selected (straight segment|three-point arc|center-point arc|control vertex spline) remains blue$"
 )]
+fn curve_is_selected(world: &mut BddWorld, curve: String) {
+    aim::is_selected(world, curve_aim(&curve));
+}
+
 #[then(
     regex = r"^the (straight segment|three-point arc|center-point arc|control vertex spline) returns to purple and is no longer selected$"
 )]
-fn then_curve_present_in_sketch(world: &mut BddWorld, curve: String) {
-    assert!(!curve.trim().is_empty(), "expected curve kind");
-    let sid = active_sketch3d_index(world);
-    assert!(!sketch3d_entities(world, sid).is_empty());
+fn curve_is_not_selected(world: &mut BddWorld, curve: String) {
+    aim::has_selection_color(world, curve_aim(&curve), false);
+    crate::steps::expect::selected(world, 0);
 }
 
 #[then("the 3D sketch marking menu appears")]
@@ -262,7 +284,9 @@ fn then_context_offers_measure(world: &mut BddWorld) {
 #[given("the user creates 3D Sketch1 with a straight line and finishes the sketch")]
 fn given_3d_sketch1_line_finished(world: &mut BddWorld) {
     let sid = start_3d_sketch(world, "3D Sketch1");
-    add_line_3d(world, sid, [0.0, 0.0, 0.0], [4.0, 0.0, 0.0], false);
+    let [start, end] = [[0.0; 3], [4.0, 0.0, 0.0]];
+    add_line_3d(world, sid, start, end, false);
+    shown_line::note(world, [start, end]);
     finish_3d_sketch(world);
 }
 
@@ -274,13 +298,17 @@ fn given_sketch1_curve_visible_unselected(world: &mut BddWorld) {
 
 #[when("the user clicks the displayed curve")]
 fn when_click_displayed_curve(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, 0);
+    shown_line::click(world);
 }
 
 #[then("the curve appears bright green")]
+fn displayed_curve_is_green(world: &mut BddWorld) {
+    shown_line::is_green(world);
+}
+
 #[then("the curve returns to purple and is no longer selected")]
-fn then_displayed_curve_present(world: &mut BddWorld) {
-    assert!(sketch3d_count(world) >= 1);
+fn displayed_curve_is_plain(world: &mut BddWorld) {
+    shown_line::is_plain(world);
 }
 
 #[then("a compact contextual toolbar appears beside the curve")]

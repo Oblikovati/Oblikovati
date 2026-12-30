@@ -36,11 +36,13 @@ fn given_shared_pt_coincident_seg2(world: &mut BddWorld) {
 fn join_segments(world: &mut BddWorld) {
     let sid = active_sketch3d_index(world);
     let rows = sketch3d_entities(world, sid);
-    let first = rows.iter().position(|row| row.kind == "line");
-    let first = first.expect("the first segment");
-    let end = rows[..first].iter().rfind(|row| row.kind == "point");
-    let second = rows.iter().filter(|row| row.kind == "line").nth(1);
-    let (end, second) = (end.expect("its end"), second.expect("the second segment"));
+    let mut lines = rows.iter().filter(|row| row.kind == "line");
+    let first = lines.next().expect("the first segment");
+    let second = lines.next().expect("the second segment");
+    let place = first.points.iter().flatten().last();
+    let mut points = rows.iter().filter(|row| row.kind == "point");
+    let end = points.find(|row| row.points.iter().flatten().next() == place);
+    let end = end.unwrap_or_else(|| panic!("end of {first:?}: expected its point in {rows:?}"));
     add_coincident_3d(world, sid, end.id, second.id);
     crate::steps::sketch3d::constraint_ops::assert_has_constraint(world, sid, "coincident");
 }
@@ -183,7 +185,9 @@ fn then_segments_and_dim_visible(world: &mut BddWorld) {
 
 #[then("both segments remain in their unselected color and the dimension remains visible")]
 fn then_segments_unselected_dim_visible(world: &mut BddWorld) {
-    assert_unselected_entities(world, 2);
+    for nth in 0..2 {
+        aim::has_selection_color(world, Aim::Segment(nth), false);
+    }
     assert_sketch3d_dimensions(world, 1);
 }
 

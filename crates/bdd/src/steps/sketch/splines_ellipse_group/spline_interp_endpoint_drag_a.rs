@@ -67,6 +67,9 @@ fn constraint_glyphs_visible(world: &mut BddWorld) {
 
 #[then("the constraint glyphs are hidden")]
 fn constraint_glyphs_hidden(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::marks::are_shown(world, false);
+    }
     expect::constraint_glyphs(world, false);
 }
 

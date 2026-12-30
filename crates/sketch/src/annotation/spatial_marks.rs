@@ -12,6 +12,8 @@ use crate::spatial_sketch::{
 use oblikovati_command_core::{SketchAnnotation, SketchDimensionLabel};
 use std::collections::BTreeMap;
 
+mod dimensions;
+
 /// Synthetic constraint tag for helical curve diameter annotations.
 const HELIX_DIAMETER_TAG: u64 = 1 << 59;
 
@@ -59,7 +61,8 @@ fn dimension_labels_of(sketch: &SpatialSketch) -> Vec<SketchAnnotation> {
         .helices()
         .iter()
         .map(|helix| helix_diameter_label(sketch, helix));
-    radii.chain(helices).collect()
+    let sizes = dimensions::dimension_labels(sketch).into_iter();
+    radii.chain(helices).chain(sizes).collect()
 }
 
 fn radius_dimension_label(

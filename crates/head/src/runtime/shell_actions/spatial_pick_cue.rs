@@ -2,14 +2,19 @@
 //! A click in the open 3D sketch without a command: it selects the relation mark, the point, or
 //! the curve there, and the cue beside the click offers the other ones (#4431).
 
+use super::spatial_dimensions::SPATIAL_DIMENSION;
 use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
-use oblikovati_command_core::{SelectorKind, SketchAnnotation};
+use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::{DocumentId, DocumentSketchId};
 use oblikovati_gui::{GuiPickCueChoice, GuiSketchPickCue, Sketch3DPanelKind};
 use oblikovati_workspace::DocumentFiles;
 
 #[path = "spatial_pick_panel_cues.rs"]
 mod panel_cues;
+
+#[path = "spatial_hover.rs"]
+mod hover;
+pub(in crate::runtime) use hover::SpatialHover;
 
 #[derive(Clone, Debug, PartialEq)]
 enum SpatialItem {
@@ -167,7 +172,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) {
         let items: Vec<_> = marks
             .iter()
-            .map(|&id| (SpatialItem::Mark(id), "Constraint".to_owned()))
+            .map(|&id| (SpatialItem::Mark(id), CONSTRAINT.to_owned()))
             .collect();
         self.frame.spatial_pick = (!items.is_empty())
             .then(|| self.document_state())
@@ -181,22 +186,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             });
     }
 
+    /// The text of a dimension is in front of the geometry. Its extension lines start at the
+    /// geometry, thus they come last.
     fn spatial_items_at(&mut self, pixel: [i32; 2]) -> Result<Vec<(SpatialItem, String)>, String> {
         let sketch = self.spatial_sketch_name();
         let point = self.own_spatial_item(SelectorKind::Vertex, "point:", pixel)?;
-        let mut items: Vec<_> = self
-            .spatial_dimension_at(pixel)
-            .into_iter()
-            .map(|id| entity_item("occurrence:dim:", "Dimension", &sketch, id))
-            .collect();
+        let dimensions = self.spatial_dimensions_at(pixel);
+        let mut items: Vec<_> = dimensions.texts.into_iter().map(dimension_item).collect();
         items.extend(
             self.spatial_marks_at(pixel, point)
                 .into_iter()
-                .map(|id| (SpatialItem::Mark(id), "Constraint".to_owned())),
+                .map(|id| (SpatialItem::Mark(id), CONSTRAINT.to_owned())),
         );
         items.extend(point.map(|id| entity_item("point:", "Point", &sketch, id)));
         self.append_spatial_curves(pixel, &sketch, &mut items)?;
-        self.append_planar_curve_items(pixel, &mut items);
+        self.append_planar_items(pixel, &mut items);
+        items.extend(dimensions.lines.into_iter().map(dimension_item));
         Ok(items)
     }
 
@@ -284,31 +289,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(hit.map(|(id, _)| id))
     }
 
-    fn spatial_dimension_at(&self, pixel: [i32; 2]) -> Option<u64> {
-        let open = self.edited_spatial_sketch()?.0;
-        let ((ray, _), aperture) = self.pick_sight(pixel).ok()?;
-        let line = [ray.origin, ray.direction];
-        let wide = [aperture[0] * 3.0, aperture[1] * 3.0];
-        self.frame.annotations.iter().find_map(|row| match row {
-            SketchAnnotation::Dimension(label) if label.sketch == open => {
-                ray_near(line, wide, label.at).map(|_| label.constraint)
-            }
-            _ => None,
-        })
-    }
-
-    fn append_planar_curve_items(
-        &mut self,
-        pixel: [i32; 2],
-        items: &mut Vec<(SpatialItem, String)>,
-    ) {
+    fn append_planar_items(&mut self, pixel: [i32; 2], items: &mut Vec<(SpatialItem, String)>) {
         let Ok(((ray, _), aperture)) = self.pick_sight(pixel) else {
             return;
         };
         let line = [ray.origin, ray.direction];
-        for (key, name) in self.workspace.pick_visible_planar_curves(line, aperture) {
-            items.push((SpatialItem::Entity(key), format!("Curve ({name})")));
-        }
+        let found = self.workspace.pick_visible_planar_items(line, aperture);
+        let found = found.into_iter();
+        items.extend(found.map(|(item, name)| (SpatialItem::Entity(item), name)));
     }
 
     fn spatial_sketch_name(&self) -> String {
@@ -354,7 +342,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match item {
             SpatialItem::Mark(id) => self.choose_spatial_mark(id),
             SpatialItem::Entity(item) => {
-                let is_reposition = item.starts_with("occurrence:dim:")
+                let is_reposition = item.starts_with(SPATIAL_DIMENSION)
                     || (mode == ClickMode::Replace && self.is_spatial_line_item(&item));
                 self.drop_spatial_mark();
                 self.click_model_item(item, mode);
@@ -453,11 +441,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
+/// The list calls a dimension a constraint also, as it calls a relation.
+const CONSTRAINT: &str = "Constraint";
+
 const AUX_CURVE_KEYS: [&str; 3] = [
     "occurrence:helix_axis:",
     "occurrence:spline_polygon:",
     "occurrence:spline_handle:",
 ];
+
+fn dimension_item(item: String) -> (SpatialItem, String) {
+    (SpatialItem::Entity(item), CONSTRAINT.to_owned())
+}
 
 fn entity_item(prefix: &str, word: &str, sketch: &str, id: u64) -> (SpatialItem, String) {
     (

@@ -8,6 +8,9 @@ use crate::{
     spatial_sketch::SpatialSketch,
 };
 
+#[path = "spatial_planar_pick.rs"]
+mod planar;
+
 /// Chords this near to a curve are exact enough for a click of some pixels.
 const PICK_DEFLECTION: f64 = 0.01;
 
@@ -15,8 +18,9 @@ const PICK_DEFLECTION: f64 = 0.01;
 type SpatialHit = (u64, [f64; 3]);
 
 impl DocumentSketches {
-    /// The curve of the edited 3D sketch that is nearest to a view line. The dimensions, the
-    /// relations, and the changes of an entity are possible only in the edited sketch.
+    /// The curve of the edited 3D sketch that is nearest to a view line, or the one of all visible
+    /// 3D sketches when no 3D sketch is open. The dimensions, the relations, and the changes of an
+    /// entity are possible only in the edited sketch, thus it hides the other ones.
     /// `near` gives the distance of a position from the line when a click there selects it.
     ///
     /// # Example
@@ -31,20 +35,16 @@ impl DocumentSketches {
         line: [[f64; 3]; 2],
         near: impl Fn([f64; 3]) -> Option<f64>,
     ) -> Option<SpatialHit> {
-        let sketch = self.spatial_sketches().iter().find(|it| it.editing())?;
-        let mut hits = Vec::new();
-        for (entity, stroke) in SpatialStrokes::capture(sketch).strokes(PICK_DEFLECTION) {
-            // A curve without a shape is not drawn, thus no click can find it.
-            let Ok(path) = stroke else { continue };
-            for pair in path.windows(2) {
-                let at = SketchKernelService::nearest_on_segment(line, pair[0], pair[1]);
-                hits.extend(near(at).map(|distance| (distance, (entity.0, at))));
-            }
-        }
-        nearest(hits)
+        let all = self.spatial_sketches();
+        let edited = all.iter().find(|it| it.editing());
+        let shown = all.iter().filter(|it| edited.is_none() && it.visible());
+        let hits = edited.into_iter().chain(shown);
+        let hits = hits.flat_map(|sketch| curve_hits(sketch, line, &near));
+        nearest(hits.map(|row| (row.distance, row.hit)).collect())
     }
 
-    /// All curves of the edited 3D sketch within `near`, sorted nearest-first and deduplicated.
+    /// All curves of the edited 3D sketch within `near`: first the curves that end there, the
+    /// newest one first, and then the other ones, the nearest one first.
     ///
     /// # Example
     /// ```
@@ -61,12 +61,7 @@ impl DocumentSketches {
         let Some(sketch) = self.spatial_sketches().iter().find(|it| it.editing()) else {
             return Vec::new();
         };
-        let mut best: std::collections::BTreeMap<u64, (f64, [f64; 3])> = Default::default();
-        for (entity, stroke) in SpatialStrokes::capture(sketch).strokes(PICK_DEFLECTION) {
-            let Ok(path) = stroke else { continue };
-            record_nearest_curve_hit(&mut best, entity.0, &path, line, &near);
-        }
-        sorted_hits(best)
+        in_pick_order(curve_hits(sketch, line, &near))
     }
 
     /// The dotted axis segment of a helical curve in the edited 3D sketch nearest to `line`.
@@ -146,7 +141,8 @@ impl DocumentSketches {
         nearest(hits)
     }
 
-    /// The chords of one curve of the edited 3D sketch; `None` when the sketch has no such curve.
+    /// The chords of one curve of the edited 3D sketch or of a visible one; `None` when these
+    /// sketches have no such curve.
     ///
     /// # Example
     /// ```
@@ -154,8 +150,9 @@ impl DocumentSketches {
     /// assert!(DocumentSketches::default().spatial_curve_path(1).is_none());
     /// ```
     pub fn spatial_curve_path(&self, id: u64) -> Option<Vec<[f64; 3]>> {
-        let sketch = self.spatial_sketches().iter().find(|it| it.editing())?;
-        sketch.curve_path(id, PICK_DEFLECTION)
+        let shown = self.spatial_sketches().iter();
+        let mut shown = shown.filter(|sketch| sketch.editing() || sketch.visible());
+        shown.find_map(|sketch| sketch.curve_path(id, PICK_DEFLECTION))
     }
 
     /// The chords of each curve of the 3D sketch `id`; `None` when no 3D sketch has this identity.
@@ -199,147 +196,6 @@ impl DocumentSketches {
         });
         nearest(hits.collect())
     }
-
-    /// Visible planar sketch curves intersected by `line` within `near`, for cross-sketch
-    /// Select Other disambiguation while editing a 3D sketch.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_sketch::DocumentSketches;
-    /// let sketches = DocumentSketches::default();
-    /// let line = [[0.0, 0.0, 9.0], [0.0, 0.0, -1.0]];
-    /// assert!(sketches.visible_planar_curves_at(line, |_| Some(0.0)).is_empty());
-    /// ```
-    pub fn visible_planar_curves_at(
-        &self,
-        line: [[f64; 3]; 2],
-        near: impl Fn([f64; 3]) -> Option<f64>,
-    ) -> Vec<(DocumentSketchId, String, u64)> {
-        self.visible_planar_curves_with_planes_at(line, None, near)
-    }
-
-    /// Visible planar sketch curves intersected by `line` within `near`, resolving custom work
-    /// planes and face placements through `planes` when supplied.
-    ///
-    /// # Examples
-    /// ```
-    /// use oblikovati_sketch::DocumentSketches;
-    /// let sketches = DocumentSketches::default();
-    /// let line = [[0.0, 0.0, 9.0], [0.0, 0.0, -1.0]];
-    /// assert!(sketches.visible_planar_curves_with_planes_at(line, None, |_| Some(0.0)).is_empty());
-    /// ```
-    pub fn visible_planar_curves_with_planes_at(
-        &self,
-        line: [[f64; 3]; 2],
-        planes: Option<&dyn crate::document_sketch::SketchPlaneResolver>,
-        near: impl Fn([f64; 3]) -> Option<f64>,
-    ) -> Vec<(DocumentSketchId, String, u64)> {
-        let mut out = Vec::new();
-        for placed in self.sketches() {
-            if !placed.visible() {
-                continue;
-            }
-            let Some(plane) = resolved_planar_plane(placed, planes) else {
-                continue;
-            };
-            if let Some(entity_id) = nearest_planar_line_in(placed.geometry(), plane, line, &near) {
-                out.push((placed.id(), placed.name().to_owned(), entity_id));
-            }
-        }
-        out
-    }
-
-    /// Visible planar sketch points within `near`, resolving custom work planes through `planes`
-    /// when supplied.
-    ///
-    /// # Examples
-    /// ```
-    /// use oblikovati_sketch::DocumentSketches;
-    /// let sketches = DocumentSketches::default();
-    /// assert!(sketches.visible_planar_points_at(None, |_| Some(0.0)).is_empty());
-    /// ```
-    pub fn visible_planar_points_at(
-        &self,
-        planes: Option<&dyn crate::document_sketch::SketchPlaneResolver>,
-        near: impl Fn([f64; 3]) -> Option<f64>,
-    ) -> Vec<(DocumentSketchId, String, u64, [f64; 3])> {
-        let mut out = Vec::new();
-        for placed in self.sketches() {
-            if !placed.visible() {
-                continue;
-            }
-            let Some(plane) = resolved_planar_plane(placed, planes) else {
-                continue;
-            };
-            if let Some((eid, at)) = nearest_planar_point_in(placed.geometry(), plane, &near) {
-                out.push((placed.id(), placed.name().to_owned(), eid, at));
-            }
-        }
-        out
-    }
-}
-
-fn nearest_planar_point_in(
-    sketch: &crate::sketch::Sketch2D,
-    plane: crate::sketch::SketchPlane,
-    near: &impl Fn([f64; 3]) -> Option<f64>,
-) -> Option<(u64, [f64; 3])> {
-    sketch
-        .points()
-        .iter()
-        .filter_map(|pt| {
-            let world = plane.to_model(pt.position).ok()?;
-            Some((near(world)?, pt.id.0, world))
-        })
-        .min_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, id, world)| (id, world))
-}
-
-fn resolved_planar_plane(
-    placed: &crate::document_sketch::PlacedSketch,
-    planes: Option<&dyn crate::document_sketch::SketchPlaneResolver>,
-) -> Option<crate::sketch::SketchPlane> {
-    use crate::document_sketch::SketchPlacement;
-    match placed.placement() {
-        SketchPlacement::Fixed(plane) => Some(plane),
-        SketchPlacement::OriginPlane(origin) => {
-            Some(crate::sketch::SketchPlane::from_origin(origin))
-        }
-        SketchPlacement::WorkPlane(_) | SketchPlacement::Face(_) => placed.plane(planes).ok(),
-        SketchPlacement::WrappedCylinder(_) => None,
-    }
-}
-
-fn nearest_planar_line_in(
-    sketch: &crate::sketch::Sketch2D,
-    plane: crate::sketch::SketchPlane,
-    line: [[f64; 3]; 2],
-    near: &impl Fn([f64; 3]) -> Option<f64>,
-) -> Option<u64> {
-    sketch
-        .lines()
-        .iter()
-        .filter_map(|seg| {
-            let [a, b] = planar_segment_3d(sketch, plane, seg.endpoints)?;
-            let dist = near(SketchKernelService::nearest_on_segment(line, a, b))?;
-            Some((dist, seg.id.0))
-        })
-        .min_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, id)| id)
-}
-
-fn planar_segment_3d(
-    sketch: &crate::sketch::Sketch2D,
-    plane: crate::sketch::SketchPlane,
-    endpoints: [crate::sketch::SketchEntityId; 2],
-) -> Option<[[f64; 3]; 2]> {
-    let a = plane
-        .to_model(sketch.point(endpoints[0]).ok()?.position)
-        .ok()?;
-    let b = plane
-        .to_model(sketch.point(endpoints[1]).ok()?.position)
-        .ok()?;
-    Some([a, b])
 }
 
 fn nearest(hits: Vec<(f64, SpatialHit)>) -> Option<SpatialHit> {
@@ -347,30 +203,55 @@ fn nearest(hits: Vec<(f64, SpatialHit)>) -> Option<SpatialHit> {
     first.map(|(_, hit)| hit)
 }
 
-fn record_nearest_curve_hit(
-    best: &mut std::collections::BTreeMap<u64, (f64, [f64; 3])>,
+struct CurveHit {
+    distance: f64,
+    hit: SpatialHit,
+    ends_here: bool,
+}
+
+/// A curve without a shape is not drawn, thus no click can find it.
+fn curve_hits(
+    sketch: &SpatialSketch,
+    line: [[f64; 3]; 2],
+    near: &impl Fn([f64; 3]) -> Option<f64>,
+) -> Vec<CurveHit> {
+    let strokes = SpatialStrokes::capture(sketch).strokes(PICK_DEFLECTION);
+    let drawn = strokes
+        .into_iter()
+        .filter_map(|(id, path)| Some((id.0, path.ok()?)));
+    let hits = drawn.filter_map(|(id, path)| curve_hit(id, &path, line, near));
+    hits.collect()
+}
+
+fn curve_hit(
     id: u64,
     path: &[[f64; 3]],
     line: [[f64; 3]; 2],
     near: &impl Fn([f64; 3]) -> Option<f64>,
-) {
-    for pair in path.windows(2) {
-        let at = SketchKernelService::nearest_on_segment(line, pair[0], pair[1]);
-        if let Some(dist) = near(at)
-            && best.get(&id).is_none_or(|(prev, _)| dist < *prev)
-        {
-            best.insert(id, (dist, at));
-        }
-    }
+) -> Option<CurveHit> {
+    let places = path
+        .windows(2)
+        .map(|pair| SketchKernelService::nearest_on_segment(line, pair[0], pair[1]));
+    let hits = places.filter_map(|at| Some((near(at)?, at)));
+    let (distance, at) = hits.min_by(|a, b| a.0.total_cmp(&b.0))?;
+    let ends = [path.first(), path.last()];
+    let ends_here = ends.into_iter().flatten().any(|end| near(*end).is_some());
+    Some(CurveHit {
+        distance,
+        hit: (id, at),
+        ends_here,
+    })
 }
 
-fn sorted_hits(best: std::collections::BTreeMap<u64, (f64, [f64; 3])>) -> Vec<SpatialHit> {
-    let mut ordered: Vec<(f64, SpatialHit)> = best
-        .into_iter()
-        .map(|(id, (dist, at))| (dist, (id, at)))
-        .collect();
-    ordered.sort_by(|a, b| a.0.total_cmp(&b.0));
-    ordered.into_iter().map(|(_, hit)| hit).collect()
+/// At a common end, the distances of the curves differ only by a part of a pixel, thus they tell
+/// nothing.
+fn in_pick_order(mut hits: Vec<CurveHit>) -> Vec<SpatialHit> {
+    hits.sort_by(|a, b| match (a.ends_here, b.ends_here) {
+        (true, true) => b.hit.0.cmp(&a.hit.0),
+        (false, false) => a.distance.total_cmp(&b.distance),
+        (first, second) => second.cmp(&first),
+    });
+    hits.into_iter().map(|row| row.hit).collect()
 }
 
 fn push_segment_hits(

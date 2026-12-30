@@ -89,7 +89,7 @@ impl SketchPlaneResolver for StubPlaneResolver {
 }
 
 #[test]
-fn visible_planar_curves_with_planes_at_resolves_custom_work_plane() {
+fn the_planar_picks_find_the_plane_of_a_sketch_on_a_work_plane() {
     let mut geometry = Sketch2D::default();
     let (p0, p1, line_id) = (SketchEntityId(1), SketchEntityId(2), SketchEntityId(3));
     geometry.add_point(p0, [0.0, 0.0]).expect("p0");
@@ -107,13 +107,18 @@ fn visible_planar_curves_with_planes_at_resolves_custom_work_plane() {
         plane: SketchPlane::xy(),
     };
     let ray = [[2.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
-    let hits = sketches.visible_planar_curves_with_planes_at(ray, Some(&resolver), |at| {
+    let hits = sketches.visible_planar_curves_at(ray, Some(&resolver), |at| {
         let d = crate::vec3::dist(at, [2.0, 0.0, 0.0]);
         (d < 0.05).then_some(d)
     });
     assert_eq!(
         hits,
-        vec![(DocumentSketchId(7), "WorkPlaneSketch".into(), line_id.0)]
+        vec![(
+            DocumentSketchId(7),
+            "WorkPlaneSketch".into(),
+            line_id.0,
+            0.0
+        )]
     );
     let point_hits = sketches.visible_planar_points_at(Some(&resolver), |at| {
         let d = crate::vec3::dist(at, [4.0, 0.0, 0.0]);
@@ -127,5 +132,50 @@ fn visible_planar_curves_with_planes_at_resolves_custom_work_plane() {
             p1.0,
             [4.0, 0.0, 0.0]
         )]
+    );
+}
+
+#[test]
+fn the_planar_picks_find_each_curve_and_the_newest_point_at_one_place() {
+    let mut geometry = Sketch2D::default();
+    let ids: Vec<_> = (1..=8).map(SketchEntityId).collect();
+    let places = [
+        [0.0, 0.0],
+        [0.0, 0.0],
+        [-3.0, 0.0],
+        [3.0, 0.0],
+        [2.0, -3.0],
+        [2.0, 3.0],
+    ];
+    for (id, at) in ids.iter().zip(places) {
+        geometry.add_point(*id, at).expect("point");
+    }
+    geometry.add_line(ids[6], [ids[2], ids[3]]).expect("line");
+    geometry.add_line(ids[7], [ids[4], ids[5]]).expect("line");
+    let circle = SketchEntityId(9);
+    geometry.add_circle(circle, ids[1], 2.0).expect("circle");
+    let mut sketches = DocumentSketches::default();
+    let (sketch, plane) = (DocumentSketchId(7), SketchPlane::xy());
+    sketches
+        .add(sketch, "Sketch1", plane, geometry)
+        .expect("sketch");
+
+    let near = |target: [f64; 3]| {
+        move |at| {
+            let distance = crate::vec3::dist(at, target);
+            (distance < 0.05).then_some(distance)
+        }
+    };
+    let ray = [[2.0, 5.0, 5.0], [0.0, -0.5_f64.sqrt(), -0.5_f64.sqrt()]];
+    let hits = sketches.visible_planar_curves_at(ray, None, near([2.0, 0.0, 0.0]));
+    let hits: Vec<u64> = hits.into_iter().map(|(_, _, id, _)| id).collect();
+    assert_eq!(hits, [7, 8, 9]);
+    let points = sketches.visible_planar_points_at(None, near([0.0; 3]));
+    assert_eq!(points[0].2, 2, "the center of the circle, not the origin");
+    let flat = [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0]];
+    assert!(
+        sketches
+            .visible_planar_curves_at(flat, None, |_| Some(0.0))
+            .is_empty()
     );
 }

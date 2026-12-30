@@ -7,6 +7,8 @@ use oblikovati_sketch::{Sketch3D, SketchEntityId};
 use oblikovati_storage::DocumentFiles;
 
 const SPATIAL_EDIT_TOL: f64 = 1e-3;
+/// tol:screen - a part of the pick radius of some pixels: a hand cannot point more exactly.
+const SAME_PLACE: f64 = 0.4;
 
 impl<F: DocumentFiles> Workspace<F> {
     /// Trim a 3D sketch line at `pick_point` to the nearest intersecting sketch curves as one undo
@@ -83,32 +85,35 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
-    /// Find visible planar sketch curves near the pick ray `line` within `aperture` for
-    /// cross-sketch Select Other disambiguation while editing a 3D sketch.
+    /// The points and then the curves of the visible 2D sketches near the pick ray `line`, for a
+    /// click while a 3D sketch is open. Each one has its panel reference and its name in a list.
+    /// The pick radius is `aperture[0]` at the start of the ray, and it grows by `aperture[1]`
+    /// for each centimeter.
     ///
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// let ws = Workspace::new(MemoryDocumentFiles::default());
     /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
-    /// assert!(ws.pick_visible_planar_curves(line, [0.1, 0.0]).is_empty());
+    /// assert!(ws.pick_visible_planar_items(line, [0.1, 0.0]).is_empty());
     /// ```
-    pub fn pick_visible_planar_curves(
+    pub fn pick_visible_planar_items(
         &self,
         line: [[f64; 3]; 2],
         aperture: [f64; 2],
     ) -> Vec<(String, String)> {
-        let Some(sketches) = self
-            .active_document_id()
-            .and_then(|id| self.state.sketches_of(id))
-        else {
+        let document = self.active_document_id();
+        let Some(sketches) = document.and_then(|id| self.state.sketches_of(id)) else {
             return Vec::new();
         };
-        sketches
-            .visible_planar_curves_at(line, |at| ray_aperture_distance(line, aperture, at))
-            .into_iter()
-            .map(|(sid, name, eid)| (format!("sketch:{}/entity/{eid}", sid.0), name))
-            .collect()
+        let near = |at| share_of_pick_radius(line, aperture, at);
+        let points = sketches.visible_planar_points_at(None, near).into_iter();
+        let points = points.map(|(sketch, name, id, _)| ("Point", sketch, name, id));
+        let mut curves = sketches.visible_planar_curves_at(line, None, near);
+        sort_crossing_curves(&mut curves);
+        let curves = curves.into_iter();
+        let curves = curves.map(|(sketch, name, id, _)| ("Curve", sketch, name, id));
+        points.chain(curves).map(planar_row).collect()
     }
 
     /// Return whether `a` and `b` are two lines in the open 3D sketch that share no endpoint.
@@ -269,7 +274,30 @@ fn alloc_id(ids: &mut RecipeIdAllocator) -> Result<SketchEntityId, String> {
         .map_err(|cause| cause.to_string())
 }
 
-fn ray_aperture_distance(
+/// The panel reference of a 2D sketch item and its name in a list.
+fn planar_row(item: (&str, DocumentSketchId, String, u64)) -> (String, String) {
+    let (word, sketch, name, id) = item;
+    let reference = format!("sketch:{}/entity/{id}", sketch.0);
+    (reference, format!("{word} ({name})"))
+}
+
+/// The order of the curves at a crossing must not depend on a part of a pixel, thus the curves that
+/// are almost as near as the nearest one have the order of their creation.
+fn sort_crossing_curves(curves: &mut [(DocumentSketchId, String, u64, f64)]) {
+    let nearest = curves.iter().map(|row| row.3).fold(f64::INFINITY, f64::min);
+    let rank = |distance: f64| match distance <= nearest + SAME_PLACE {
+        true => 0.0,
+        false => distance,
+    };
+    curves.sort_by(|a, b| {
+        let by_distance = rank(a.3).total_cmp(&rank(b.3));
+        by_distance.then(a.0.cmp(&b.0)).then(a.2.cmp(&b.2))
+    });
+}
+
+/// The distance of `at` from the ray as a part of the pick radius there; `None` for a position that
+/// a click does not select.
+fn share_of_pick_radius(
     [origin, dir]: [[f64; 3]; 2],
     aperture: [f64; 2],
     at: [f64; 3],
@@ -285,7 +313,8 @@ fn ray_aperture_distance(
         rel[2] - depth * dir[2],
     ];
     let dist = (perp[0] * perp[0] + perp[1] * perp[1] + perp[2] * perp[2]).sqrt();
-    (dist <= aperture[0] + depth * aperture[1]).then_some(dist)
+    let radius = aperture[0] + depth * aperture[1];
+    (dist <= radius && radius > 0.0).then_some(dist / radius)
 }
 
 fn same_endpoint(sketch: &Sketch3D, pa: SketchEntityId, pb: SketchEntityId) -> bool {
