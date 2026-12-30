@@ -40,3 +40,22 @@ fn cancel_drops_the_edits_and_apply_keeps_them() {
         Some(ShellPanelKind::ConstraintSettings)
     );
 }
+
+/// `sketch/constraint-settings` 07: the settings close first, and the options keep their edits.
+#[test]
+fn the_sketch_page_of_the_options_opens_the_settings_above_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.open_shell_panel(ShellPanelKind::ApplicationOptions);
+    set(&mut rt, "axes_visible", false);
+    set(&mut rt, "constraint_settings", true);
+    let open = rt.active_shell_panel();
+    assert_eq!(open, Some(ShellPanelKind::ConstraintSettings));
+    rt.cancel_shell_panel();
+    let open = rt.active_shell_panel();
+    assert_eq!(open, Some(ShellPanelKind::ApplicationOptions));
+    rt.commit_shell_panel(true);
+    assert!(!rt.workspace().sketch_options().axes_visible);
+    rt.cancel_shell_panel();
+    assert_eq!(rt.active_shell_panel(), None);
+}

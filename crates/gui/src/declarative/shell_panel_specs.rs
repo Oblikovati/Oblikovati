@@ -9,7 +9,9 @@ pub(super) fn build_shell_panel_spec(kind: ShellPanelKind) -> PropertyPanelSpec 
     let mut spec = PropertyPanelSpec::new(kind.command_id(), kind.title());
     spec.has_pages = matches!(
         kind,
-        ShellPanelKind::DocumentSettings | ShellPanelKind::ConstraintSettings
+        ShellPanelKind::DocumentSettings
+            | ShellPanelKind::ConstraintSettings
+            | ShellPanelKind::ApplicationOptions
     );
     spec.sections = sections_for_kind(kind);
     spec
@@ -118,7 +120,12 @@ fn projects_sections() -> Vec<PanelSection> {
 }
 
 fn application_options_sections() -> Vec<PanelSection> {
-    vec![section(
+    let sketch = super::sketch_options_panel::sketch_options_page(&Default::default());
+    vec![general_options_page(), sketch]
+}
+
+fn general_options_page() -> PanelSection {
+    section(
         "general",
         "General & Display",
         vec![
@@ -131,7 +138,7 @@ fn application_options_sections() -> Vec<PanelSection> {
             choice("theme", "UI Theme", &["Dark", "Light"], "Dark"),
             toggle("save_dependents", "Save Dependents", false),
         ],
-    )]
+    )
 }
 
 fn ribbon_customization_sections() -> Vec<PanelSection> {

@@ -144,6 +144,26 @@ pub fn sketch_options_sections(
     std::iter::once(application).chain(document).collect()
 }
 
+/// The button of the Sketch page that opens the Constraint Settings.
+pub const CONSTRAINT_SETTINGS_BUTTON: &str = "constraint_settings";
+
+/// The Sketch page of the Application Options.
+///
+/// # Example
+/// ```
+/// let page = oblikovati_gui::sketch_options_page(&Default::default());
+/// assert_eq!(page.title, "Sketch");
+/// ```
+pub fn sketch_options_page(options: &SketchApplicationOptions) -> PanelSection {
+    let mut controls = switches(&APPLICATION_SWITCHES, options);
+    controls.push(PanelControlSpec::Button {
+        id: CONSTRAINT_SETTINGS_BUTTON.into(),
+        label: "Constraint Settings".into(),
+        enabled: true,
+    });
+    section("sketch_application", "Sketch", controls)
+}
+
 /// The sketch settings that the document keeps in its file.
 /// It always has the grid steps, thus the panel does not show the steps of the application.
 pub(super) fn document_sketch_controls(

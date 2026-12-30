@@ -167,7 +167,8 @@ pub use property_panel::{
 pub use sheet_motion::GuiSheetDrag;
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
 pub use sketch_options_panel::{
-    DocumentSketchOptions, fill_sketch_options, read_sketch_options, sketch_options_sections,
+    CONSTRAINT_SETTINGS_BUTTON, DocumentSketchOptions, fill_sketch_options, read_sketch_options,
+    sketch_options_page, sketch_options_sections,
 };
 pub use sketch3d_equation::{EQUATION_SYSTEM, equation_in_system};
 pub use sketch3d_interaction::{

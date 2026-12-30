@@ -2,7 +2,9 @@
 //! The Application Options panel, the orientation control, and the options file (#4394).
 
 use super::{
-    DesktopRuntime, prompt_preferences,
+    DesktopRuntime,
+    document_settings::unchanged_actions,
+    prompt_preferences,
     shell_panel_apply::{spec_choice, spec_toggle},
 };
 use oblikovati_api::{
@@ -10,7 +12,7 @@ use oblikovati_api::{
     wire::*,
 };
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
-use oblikovati_gui::GuiShellAction;
+use oblikovati_gui::{GuiShellAction, ShellPanelKind, read_sketch_options, sketch_options_page};
 use oblikovati_viewport::{ViewportEvent, ViewportInput};
 use oblikovati_workspace::DocumentFiles;
 use std::path::Path;
@@ -28,6 +30,8 @@ pub(super) struct SeenOptions {
     wire_calls: u64,
     /// The person used a key or a button since the last check.
     touched: bool,
+    /// The Application Options below the open Constraint Settings.
+    pub(super) below: Option<PropertyPanelSpec>,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -115,6 +119,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for control in spec.sections.iter_mut().flat_map(|s| &mut s.controls) {
             update_option_control(control, &theme, startup, save);
         }
+        let sketch = sketch_options_page(self.workspace.sketch_options());
+        spec.sections.retain(|page| page.id != sketch.id);
+        spec.sections.push(sketch);
+        spec.actions = unchanged_actions();
         self.shell.update_property_panel(spec);
     }
 
@@ -138,7 +146,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(save_dependents) = spec_toggle(spec, "save_dependents") {
             self.apply_save_dependents(save_dependents)?;
         }
+        self.apply_sketch_page(spec)?;
         Ok("Applied Application Options".into())
+    }
+
+    /// The panel has no settings of the document; the Constraint Settings have them.
+    fn apply_sketch_page(&mut self, spec: Option<&PropertyPanelSpec>) -> Result<(), String> {
+        let before = self.workspace.sketch_options().clone();
+        let Some(spec) = spec else { return Ok(()) };
+        let (options, _) = read_sketch_options(spec, (before.clone(), None))?;
+        if options == before {
+            return Ok(());
+        }
+        self.run_action(&GuiShellAction::SetSketchOptions(options))
+    }
+
+    /// Open the Constraint Settings above the Application Options, which keep their edits.
+    pub(super) fn open_settings_of_options(&mut self) {
+        let options = self.shell.property_panel().spec().cloned();
+        self.open_shell_panel(ShellPanelKind::ConstraintSettings);
+        self.frame.options.below = options;
+    }
+
+    /// Show the Application Options again after the panel above them closed.
+    pub(super) fn return_to_options(&mut self) {
+        if let Some(options) = self.frame.options.below.take() {
+            self.open_shell_panel(ShellPanelKind::ApplicationOptions);
+            self.shell.update_property_panel(options);
+        }
     }
 
     fn apply_save_dependents(&mut self, save_dependents: bool) -> Result<(), String> {
@@ -203,7 +238,7 @@ fn update_option_control(
             ..
         } if id == "theme" => (*options, *selected) = theme.clone(),
         PanelControlSpec::EnumChoice { selected, .. } => *selected = startup.into(),
-        PanelControlSpec::Toggle { checked, .. } => *checked = save,
+        PanelControlSpec::Toggle { id, checked, .. } if id == "save_dependents" => *checked = save,
         _ => {}
     }
 }
