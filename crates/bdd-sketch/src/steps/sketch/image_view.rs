@@ -4,15 +4,16 @@
 
 use super::view_colors::{self, Color};
 use crate::{steps::drawing::frame_probe::pictures_at, wait::wait_for, world::BddWorld};
-use std::time::Duration;
+use std::{collections::BTreeSet, time::Duration};
 
 const PICTURE_TIME: Duration = Duration::from_secs(3);
 /// Color probes on each side of the area of the sketch.
-const PROBES: usize = 80;
-/// A channel of the bitmaps in the fixtures is brighter than this, and the background is darker.
-const BRIGHT: u8 = 130;
-/// Curves and grid lines cover a smaller part of the area than a bitmap.
-const BITMAP_PART: f64 = 0.04;
+const PROBES: usize = 160;
+/// The channels of a color of the bitmaps differ more than this. The background, the grid, and the
+/// usual curves are nearer to gray.
+const STRONG: u8 = 150;
+/// The marked origin has fewer strong places than a bitmap, and the lines of the axes have none.
+const BITMAP_PLACES: usize = 12;
 /// Each channel of a shaded face is brighter than this, and the background is darker.
 const SHADE: u8 = 60;
 /// A body covers a larger part of the view than the lines of the sketch.
@@ -22,48 +23,126 @@ const INSET: f64 = 0.12;
 /// The state of the scenario has the last seen bitmap under this name.
 const SEEN: &str = "seen_bitmap";
 
-/// The probes of the area of the sketch, one row after the other.
-fn probes(world: &mut BddWorld) -> Vec<Color> {
-    let area = view_colors::middle(world);
+/// The colors in the pictures of the fixtures.
+pub(super) const RED: Color = [240, 30, 30];
+pub(super) const GREEN: Color = [30, 210, 70];
+pub(super) const BLUE: Color = [30, 80, 240];
+pub(super) const WHITE: Color = [235, 235, 235];
+pub(super) const ORANGE: Color = [240, 180, 40];
+/// Only the changed picture has it, in the places of the orange.
+pub(super) const CYAN: Color = [20, 220, 220];
+
+/// An area of the screen: left, top, width, and height.
+pub(super) type Area = [i16; 4];
+
+/// The probes of an area, one row after the other.
+fn probes(world: &mut BddWorld, area: Area) -> Vec<Color> {
     pictures_at(world, &[area], PROBES).swap_remove(0)
 }
 
-fn is_bright(color: &Color) -> bool {
-    color.iter().any(|part| *part > BRIGHT)
+fn is_strong(color: &Color) -> bool {
+    let most = color.iter().max().expect("three channels");
+    let least = color.iter().min().expect("three channels");
+    most - least > STRONG
+}
+
+/// The rows and the columns of the probes in a strong area. A line is not wide enough for one.
+fn strong_places(colors: &[Color]) -> Vec<[usize; 2]> {
+    let is_area = |row: usize, column: usize| {
+        let around = [[0, 0], [0, 1], [1, 0], [1, 1]];
+        let mut around = around.into_iter();
+        around.all(|[down, right]| is_strong(&colors[(row + down) * PROBES + column + right]))
+    };
+    let last = PROBES - 1;
+    let places = (0..last).flat_map(|row| (0..last).map(move |column| [row, column]));
+    places
+        .filter(|[row, column]| is_area(*row, *column))
+        .collect()
 }
 
 fn has_bitmap(colors: &[Color]) -> bool {
-    let bright = colors.iter().filter(|color| is_bright(color)).count();
-    bright as f64 >= BITMAP_PART * colors.len() as f64
+    strong_places(colors).len() >= BITMAP_PLACES
 }
 
-/// The view shows a bitmap, or it shows none. A shown bitmap is noted for `is_changed`.
+/// The middle of the view shows a bitmap, or it shows none.
 ///
 /// # Example
 /// `image_view::is_shown(world, true)`
 pub(super) fn is_shown(world: &mut BddWorld, shown: bool) {
-    let mut colors = Vec::new();
-    let settled = wait_for(PICTURE_TIME, || {
-        colors = probes(world);
-        (has_bitmap(&colors) == shown).then_some(())
-    });
-    assert!(settled.is_some(), "view: expected a bitmap = {shown}");
-    if shown {
-        let text = serde_json::to_string(&colors).expect("colors as JSON");
-        world.sketch.kv.insert(SEEN.into(), text);
-    }
+    let area = view_colors::middle(world);
+    is_shown_in(world, area, shown);
 }
 
-/// The picture is different from the last noted bitmap, or it is the same.
+/// The area shows a bitmap, or it shows none.
 ///
 /// # Example
-/// `image_view::is_changed(world, true)`
-pub(super) fn is_changed(world: &mut BddWorld, changed: bool) {
+/// `image_view::is_shown_in(world, [900, 600, 90, 90], true)`
+pub(super) fn is_shown_in(world: &mut BddWorld, area: Area, shown: bool) {
+    let settled = wait_for(PICTURE_TIME, || {
+        (has_bitmap(&probes(world, area)) == shown).then_some(())
+    });
+    assert!(settled.is_some(), "view: expected a bitmap = {shown}");
+}
+
+/// The middle of the view shows this number of bitmaps that do not touch.
+///
+/// # Example
+/// `image_view::are_shown(world, 2)`
+pub(super) fn are_shown(world: &mut BddWorld, count: usize) {
+    let area = view_colors::middle(world);
+    let mut found = 0;
+    let settled = wait_for(PICTURE_TIME, || {
+        found = bitmap_count(&probes(world, area));
+        (found == count).then_some(())
+    });
+    assert!(
+        settled.is_some(),
+        "view: expected {count} bitmaps, got {found}"
+    );
+}
+
+fn bitmap_count(colors: &[Color]) -> usize {
+    let mut left: BTreeSet<[usize; 2]> = strong_places(colors).into_iter().collect();
+    let mut count = 0;
+    while let Some(first) = left.pop_first() {
+        let size = take_neighbors(&mut left, first);
+        count += usize::from(size >= BITMAP_PLACES);
+    }
+    count
+}
+
+/// Remove all places that touch `first` directly or through others, and count them.
+fn take_neighbors(left: &mut BTreeSet<[usize; 2]>, first: [usize; 2]) -> usize {
+    let mut open = vec![first];
+    let mut size = 0;
+    while let Some([row, column]) = open.pop() {
+        size += 1;
+        let near = |place: &[usize; 2]| place[0].abs_diff(row) < 3 && place[1].abs_diff(column) < 3;
+        open.extend(left.extract_if(.., |place| near(place)));
+    }
+    size
+}
+
+/// Keep the picture of the area for `is_changed`.
+///
+/// # Example
+/// `image_view::note(world, [900, 600, 90, 90])`
+pub(super) fn note(world: &mut BddWorld, area: Area) {
+    let colors = probes(world, area);
+    let text = serde_json::to_string(&colors).expect("colors as JSON");
+    world.sketch.kv.insert(SEEN.into(), text);
+}
+
+/// The picture of the area is different from the noted one, or it is the same.
+///
+/// # Example
+/// `image_view::is_changed(world, [900, 600, 90, 90], true)`
+pub(super) fn is_changed(world: &mut BddWorld, area: Area, changed: bool) {
     let noted = world.sketch.kv.get(SEEN);
     let noted = noted.expect("image: expected an earlier step that sees the bitmap");
     let noted: Vec<Color> = serde_json::from_str(noted).expect("colors as JSON");
     let settled = wait_for(PICTURE_TIME, || {
-        ((probes(world) != noted) == changed).then_some(())
+        ((probes(world, area) != noted) == changed).then_some(())
     });
     assert!(
         settled.is_some(),
@@ -76,10 +155,11 @@ pub(super) fn is_changed(world: &mut BddWorld, changed: bool) {
 /// # Example
 /// `image_view::body_is_shaded(world, false)`
 pub(super) fn body_is_shaded(world: &mut BddWorld, shaded: bool) {
+    let area = view_colors::middle(world);
     let is_shade = |color: &Color| color.iter().all(|part| *part > SHADE);
     let mut part = 0.0;
     let settled = wait_for(PICTURE_TIME, || {
-        let colors = probes(world);
+        let colors = probes(world, area);
         part = colors.iter().filter(|color| is_shade(color)).count() as f64 / colors.len() as f64;
         ((part > BODY_PART) == shaded).then_some(())
     });
@@ -89,14 +169,15 @@ pub(super) fn body_is_shaded(world: &mut BddWorld, shaded: bool) {
     );
 }
 
-/// The first and the last index with a bright probe, along the rows and along the columns.
+/// The first and the last row, and the first and the last column of the bitmap.
 fn borders(colors: &[Color]) -> Option<[[usize; 2]; 2]> {
-    let bright = (0..colors.len()).filter(|index| is_bright(&colors[*index]));
-    bright.fold(None, |found: Option<[[usize; 2]; 2]>, index| {
-        let at = [index / PROBES, index % PROBES];
-        let old = found.unwrap_or([[at[0]; 2], [at[1]; 2]]);
-        Some([0, 1].map(|axis| [old[axis][0].min(at[axis]), old[axis][1].max(at[axis])]))
-    })
+    let places = strong_places(colors);
+    let range = |axis: usize| {
+        let along = places.iter().map(|place| place[axis]);
+        // A strong place has also the next probe.
+        Some([along.clone().min()?, along.max()? + 1])
+    };
+    Some([range(0)?, range(1)?])
 }
 
 fn corners(colors: &[Color]) -> Option<[Color; 4]> {
@@ -115,11 +196,11 @@ fn corners(colors: &[Color]) -> Option<[Color; 4]> {
 /// The corners of the bitmap have these colors: the two upper ones, then the two lower ones.
 ///
 /// # Example
-/// `image_view::corners_are(world, [GREEN, WHITE, RED, BLUE])`
-pub(super) fn corners_are(world: &mut BddWorld, wanted: [Color; 4]) {
+/// `image_view::corners_are(world, [900, 600, 90, 90], [GREEN, WHITE, RED, BLUE])`
+pub(super) fn corners_are(world: &mut BddWorld, area: Area, wanted: [Color; 4]) {
     let mut found = None;
     let settled = wait_for(PICTURE_TIME, || {
-        found = corners(&probes(world));
+        found = corners(&probes(world, area));
         let mut pairs = found?.into_iter().zip(wanted);
         pairs
             .all(|(found, wanted)| view_colors::is_near(found, wanted))
@@ -133,7 +214,7 @@ pub(super) fn corners_are(world: &mut BddWorld, wanted: [Color; 4]) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Color, PROBES, corners, has_bitmap};
+    use super::{Color, PROBES, bitmap_count, corners, has_bitmap};
 
     #[test]
     fn the_corners_of_a_bitmap_have_their_own_colors() {
@@ -148,6 +229,7 @@ mod tests {
             }
         }
         assert!(has_bitmap(&colors));
+        assert_eq!(bitmap_count(&colors), 1);
         let wanted = [[255, 0, 255], [255, 0, 0], [0, 255, 255], [0, 255, 0]];
         assert_eq!(corners(&colors), Some(wanted));
     }
