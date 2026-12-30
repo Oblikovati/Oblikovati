@@ -143,6 +143,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_move_picked: Vec<u64>,
     pub(super) sketch_move_base: Option<[f64; 2]>,
     pub(super) sketch_move_approved_geom: bool,
+    /// The settings of the last Move session.
+    pub(super) sketch_move_settings: Option<oblikovati_gui::GuiSketchMoveStatus>,
     pub(super) pick: viewport_pick::ViewportPickState,
     /// Corners of the shown scene; a read of all triangles in each frame is too slow.
     pub(super) scene_bounds: Option<[[f64; 3]; 2]>,

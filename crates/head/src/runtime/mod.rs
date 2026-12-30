@@ -107,6 +107,7 @@ mod sketch_grid;
 mod sketch_marks;
 mod sketch_menu;
 mod sketch_move_modals;
+mod sketch_move_question;
 mod sketch_overlay;
 mod sketch_pick_cue;
 mod sketch_preview;

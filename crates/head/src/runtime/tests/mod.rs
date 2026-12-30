@@ -95,6 +95,7 @@ mod sketch_grid_tests;
 mod sketch_item_menu_tests;
 mod sketch_marks_tests;
 mod sketch_measure_tests;
+mod sketch_move_tests;
 mod sketch_overlay_tests;
 mod sketch_pick_cue_tests;
 mod sketch_report_tests;

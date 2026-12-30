@@ -5,22 +5,13 @@
 use super::DesktopRuntime;
 use oblikovati_api::{
     client::Caller,
-    types::{
-        SKETCH_MOVE_DIMENSION_ALWAYS, SKETCH_MOVE_DIMENSION_IF_NO_EQUATION,
-        SKETCH_MOVE_DIMENSION_NEVER, SKETCH_MOVE_DIMENSION_PROMPT, SKETCH_MOVE_GEOMETRIC_ALWAYS,
-        SKETCH_MOVE_GEOMETRIC_NEVER, SKETCH_MOVE_GEOMETRIC_PROMPT, SketchMoveDimensionPolicy,
-        SketchMoveGeometricPolicy,
-    },
     wire::{
         CommitSketchMoveArgs, METHOD_SKETCH_COMMIT_MOVE, METHOD_SKETCH_PLAN_MOVE,
         METHOD_SKETCH_TRANSFORM, PlanSketchMoveArgs, PlanSketchMoveResult, TransformSketchArgs,
     },
 };
 use oblikovati_foundation::ApplicationPrompt;
-use oblikovati_gui::{
-    GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
-    GuiSketchMoveStatus,
-};
+use oblikovati_gui::{GuiSketchMoveAction, GuiSketchMoveStage};
 use oblikovati_workspace::{DocumentFiles, WorkspaceHost};
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -42,10 +33,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } else {
             GuiSketchMoveStage::ConfirmConstraintRemoval
         };
-        let mut status = self
-            .frame
-            .sketch_move
-            .unwrap_or_else(initial_sketch_move_status);
+        let mut status = self.move_status_or_first();
         status.stage = stage;
         status.selection_count = status.selection_count.max(1);
         self.frame.sketch_move = Some(status);
@@ -74,11 +62,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn begin_sketch_move_geometry_selection(&mut self) {
-        self.frame.sketch_move = Some(initial_sketch_move_status());
-        self.frame.sketch_move_picked.clear();
-        self.frame.sketch_move_base = None;
-        self.frame.sketch_move_approved_geom = false;
-        self.frame.scene_dirty = true;
+        self.frame.sketch_move = Some(self.move_status_or_first());
+        self.clear_move_picks();
         self.status_message = "Select sketch geometry to move".into();
     }
 
@@ -88,8 +73,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         match stage {
             GuiSketchMoveStage::Geometry => self.pick_sketch_move_entity(point_cm, radius_cm),
-            GuiSketchMoveStage::Base => self.pick_sketch_move_base(point_cm),
-            GuiSketchMoveStage::Target => self.pick_sketch_move_target(point_cm),
+            GuiSketchMoveStage::Base => {
+                self.pick_sketch_move_base(self.snapped_to_point(point_cm, radius_cm));
+            }
+            GuiSketchMoveStage::Target => {
+                self.pick_sketch_move_target(self.snapped_to_point(point_cm, radius_cm));
+            }
             _ => {}
         }
     }
@@ -104,6 +93,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.frame.sketch_move_picked.contains(&hit_id) {
             self.frame.sketch_move_picked.push(hit_id);
         }
+        self.show_move_selection();
         self.advance_after_move_pick();
     }
 
@@ -137,21 +127,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(status) = self.frame.sketch_move.as_mut() {
             status.selection_count = picked.len();
         }
-        self.frame.scene_dirty = true;
+        self.show_move_selection();
     }
 
     fn pick_sketch_move_base(&mut self, point_cm: [f64; 2]) {
         self.frame.sketch_move_base = Some(point_cm);
-        // A copy leaves the picked geometry and its constraints as they are.
-        if !self.moves_a_copy() && self.picked_entities_have_constraints() {
-            let prompt_geom = self
-                .frame
-                .sketch_move
-                .is_none_or(|s| s.geom_policy == GuiSketchMoveGeomPolicy::Prompt);
-            if prompt_geom {
-                self.request_sketch_move_constraint_removal();
-                return;
-            }
+        // The typed end point is a displacement from the base point.
+        self.set_triad_place(point_cm);
+        if self.ask_before_move() {
+            return;
         }
         if let Some(status) = self.frame.sketch_move.as_mut() {
             status.stage = GuiSketchMoveStage::Target;
@@ -202,32 +186,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         })
     }
 
-    pub(super) fn picked_entities_have_constraints(&mut self) -> bool {
-        let Some(sk) = self.active_sketch_index() else {
-            return false;
-        };
-        if self.frame.sketch_move_picked.is_empty() {
-            return false;
-        }
-        self.workspace
-            .sketch_entities_have_constraints(sk, &self.frame.sketch_move_picked)
-    }
-
     pub(super) fn apply_sketch_move_shell_action(&mut self, action: GuiSketchMoveAction) {
         match action {
-            GuiSketchMoveAction::Start => {
-                self.begin_sketch_move();
-            }
+            GuiSketchMoveAction::Start => self.begin_sketch_move(),
             GuiSketchMoveAction::ChooseBase => self.advance_sketch_move_to_base(),
-            GuiSketchMoveAction::Done => {
-                self.finish_sketch_move_session();
-                self.status_message = self.resting_status();
+            GuiSketchMoveAction::Done => self.finish_sketch_move_session(),
+            GuiSketchMoveAction::CancelRejection => self.reset_sketch_move_to_geometry(),
+            GuiSketchMoveAction::RespondConstraintRemoval(confirm) => {
+                // Only this answer permits Move to remove a relation.
+                self.frame.sketch_move_approved_geom = confirm;
+                self.advance_sketch_move_stage(confirm);
             }
-            GuiSketchMoveAction::CancelRejection => {
-                self.reset_sketch_move_to_geometry();
-            }
-            GuiSketchMoveAction::RespondConstraintRemoval(confirm)
-            | GuiSketchMoveAction::RespondDimRelax(confirm) => {
+            GuiSketchMoveAction::RespondDimRelax(confirm) => {
                 self.advance_sketch_move_stage(confirm);
             }
             other => self.apply_sketch_move_option(other),
@@ -235,9 +205,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn reset_sketch_move_to_geometry(&mut self) {
-        self.frame.sketch_move_picked.clear();
-        self.frame.sketch_move_base = None;
-        self.frame.sketch_move_approved_geom = false;
+        self.clear_move_picks();
         if let Some(status) = self.frame.sketch_move.as_mut() {
             status.stage = GuiSketchMoveStage::Geometry;
             status.selection_count = 0;
@@ -256,16 +224,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             status.stage = GuiSketchMoveStage::Base;
             self.status_message = "Select base point".into();
         }
-    }
-
-    pub(super) fn finish_sketch_move_session(&mut self) {
-        self.frame.sketch_move = None;
-        self.frame.sketch_move_picked.clear();
-        self.frame.sketch_move_base = None;
-        self.frame.sketch_move_approved_geom = false;
-        self.frame
-            .shown_once_prompts
-            .remove(&ApplicationPrompt::RemoveSketchConstraintsOnMove);
     }
 
     fn apply_sketch_move_option(&mut self, action: GuiSketchMoveAction) {
@@ -287,7 +245,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         if confirm {
             status.stage = GuiSketchMoveStage::Target;
-            self.frame.sketch_move_approved_geom = true;
             self.consume_once_prompt(ApplicationPrompt::RemoveSketchConstraintsOnMove);
             self.status_message = "Select endpoint for Move".into();
         } else {
@@ -306,8 +263,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.moves_a_copy() {
             return self.commit_sketch_move_copy(sk, entities, delta_cm);
         }
-        let token = self.plan_sketch_move_token(sk, entities, delta_cm)?;
-        self.commit_planned_move(token, approve_geometric)
+        let plan = self.plan_sketch_move(sk, entities, delta_cm)?;
+        self.commit_planned_move(plan.token, approve_geometric)
     }
 
     fn commit_planned_move(
@@ -340,12 +297,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn plan_sketch_move_token(
+    pub(super) fn plan_sketch_move(
         &mut self,
         sketch_index: i64,
         entities: Vec<u64>,
         delta_cm: [f64; 2],
-    ) -> Result<String, String> {
+    ) -> Result<PlanSketchMoveResult, String> {
         let (dimension_policy, geometric_policy) = self.move_wire_policies();
         let plan_args = PlanSketchMoveArgs {
             sketch_index,
@@ -355,11 +312,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             geometric_policy,
         };
         let raw = self.call_move_method(METHOD_SKETCH_PLAN_MOVE, &plan_args)?;
-        let plan: PlanSketchMoveResult = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
-        Ok(plan.token)
+        serde_json::from_slice(&raw).map_err(|e| e.to_string())
     }
 
-    fn moves_a_copy(&self) -> bool {
+    pub(super) fn moves_a_copy(&self) -> bool {
         self.frame.sketch_move.is_some_and(|status| status.copy)
     }
 
@@ -386,35 +342,5 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(self.frame.sketch_move_picked.clone());
         }
         Err("sketch move: expected selected sketch geometry, got none".into())
-    }
-
-    fn move_wire_policies(&self) -> (SketchMoveDimensionPolicy, SketchMoveGeometricPolicy) {
-        let status = self
-            .frame
-            .sketch_move
-            .unwrap_or_else(initial_sketch_move_status);
-        let dim = match status.dim_policy {
-            GuiSketchMoveDimPolicy::Never => SKETCH_MOVE_DIMENSION_NEVER,
-            GuiSketchMoveDimPolicy::Prompt => SKETCH_MOVE_DIMENSION_PROMPT,
-            GuiSketchMoveDimPolicy::IfNoEquation => SKETCH_MOVE_DIMENSION_IF_NO_EQUATION,
-            GuiSketchMoveDimPolicy::Always => SKETCH_MOVE_DIMENSION_ALWAYS,
-        };
-        let geom = match status.geom_policy {
-            GuiSketchMoveGeomPolicy::Never => SKETCH_MOVE_GEOMETRIC_NEVER,
-            GuiSketchMoveGeomPolicy::Prompt => SKETCH_MOVE_GEOMETRIC_PROMPT,
-            GuiSketchMoveGeomPolicy::Always => SKETCH_MOVE_GEOMETRIC_ALWAYS,
-        };
-        (dim, geom)
-    }
-}
-
-fn initial_sketch_move_status() -> GuiSketchMoveStatus {
-    GuiSketchMoveStatus {
-        stage: GuiSketchMoveStage::Geometry,
-        selection_count: 0,
-        optimize_single: true,
-        copy: false,
-        dim_policy: GuiSketchMoveDimPolicy::Prompt,
-        geom_policy: GuiSketchMoveGeomPolicy::Prompt,
     }
 }
