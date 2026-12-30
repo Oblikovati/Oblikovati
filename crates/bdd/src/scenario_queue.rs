@@ -42,6 +42,13 @@ pub(crate) struct QueuedScenario {
     pub name: String,
 }
 
+/// A scenario with a stored result of this commit; the command adds that result to the summary.
+#[derive(Debug, Deserialize)]
+pub(crate) struct KnownScenario {
+    pub feature: String,
+    pub line: usize,
+}
+
 /// Run scenarios of the queue in `OBK_BDD_QUEUE` until no scenario is left.
 ///
 /// # Example
@@ -54,8 +61,14 @@ pub fn run_queued_scenarios() -> Result<(), String> {
     let root = snapshot::resolve_verified_root()?;
     let before = report::inspect_checkout_revision(&root);
     let text = std::env::var("OBK_BDD_SCENARIO").ok();
-    let plan = plan_scenarios(&root, &read_selection(&folder)?, text.as_deref())?;
+    let plan = plan_scenarios(
+        &root,
+        &read_list(&folder, "features.json")?,
+        text.as_deref(),
+    )?;
     publish_plan(&folder, &plan)?;
+    let known: Vec<KnownScenario> = read_list(&folder, "known.json")?;
+    let plan = without_known(plan, &known);
     let mut failed = 0;
     while let Some(index) = claim_next(&folder, plan.len())? {
         failed += usize::from(!run_one(&plan[index], text.as_deref(), &reports)?);
@@ -76,8 +89,20 @@ fn required_folder(variable: &str) -> Result<PathBuf, String> {
         .ok_or_else(|| format!("{variable}: expected a folder from `cargo xtask bdd run --jobs`"))
 }
 
-fn read_selection(folder: &Path) -> Result<Vec<SelectedFeature>, String> {
-    let path = folder.join("features.json");
+/// The published plan has all scenarios; the claims count only the ones that must run.
+pub(crate) fn without_known(
+    mut plan: Vec<QueuedScenario>,
+    known: &[KnownScenario],
+) -> Vec<QueuedScenario> {
+    plan.retain(|one| {
+        let is_same = |old: &KnownScenario| old.feature == one.feature && old.line == one.line;
+        !known.iter().any(is_same)
+    });
+    plan
+}
+
+fn read_list<T: serde::de::DeserializeOwned>(folder: &Path, name: &str) -> Result<Vec<T>, String> {
+    let path = folder.join(name);
     let text = std::fs::read_to_string(&path)
         .map_err(|cause| format!("read {}: {cause}", path.display()))?;
     serde_json::from_str(&text).map_err(|cause| format!("parse {}: {cause}", path.display()))

@@ -9,9 +9,10 @@ use super::{
     application::build_application,
     args::{FeatureChoice, RunOptions},
     job_reports::join_job_reports,
+    live_results::LiveResults,
     machine_slots::slot_variables,
     runner::{allocate_native_reports, resolve_bdd_package, run_variables},
-    summary::{PlannedScenario, read_json, report_summary},
+    summary::{PlannedScenario, Results, read_json},
 };
 use crate::{
     display_broker::BrokerPlan,
@@ -93,22 +94,45 @@ pub(super) struct QueueContext<'a> {
 
 /// Run the selected features with `--jobs` processes and join their reports.
 pub(super) fn run_queue(context: &QueueContext<'_>, options: &RunOptions) -> BuildResult<()> {
+    let live = LiveResults::open((context.root, context.runner), options, context.environment)?;
+    if let Some(results) = live.complete() {
+        return live.print_stored(&results);
+    }
+    run_absent(context, options, &live)
+}
+
+/// Run the scenarios that have no stored result.
+fn run_absent(
+    context: &QueueContext<'_>,
+    options: &RunOptions,
+    live: &LiveResults,
+) -> BuildResult<()> {
     let program = display_wrapper(context.root, context.broker)?;
     let application = build_application(context.root, context.runner, context.environment)?;
     let test = build_queue_test(context.root, context.runner)?;
     let reports = allocate_native_reports(context.root, options)?;
-    let mut variables = write_queue(&reports, &options.choices)?;
+    let mut variables = write_queue(&reports, &options.choices, &live.known())?;
     variables.extend(context.broker.env.iter().cloned().chain(application));
     variables.extend(slot_variables(context.root, context.environment));
-    let base = JobCommand {
+    let base = base_job(context.root, (program, &test), variables, &reports);
+    let jobs = numbered_jobs(&base, options)?;
+    finish(context, options, (&reports, &jobs), live)
+}
+
+/// What all jobs have in common.
+fn base_job(
+    root: &Path,
+    (program, test): (PathBuf, &Path),
+    variables: Vec<(String, String)>,
+    reports: &Path,
+) -> JobCommand {
+    JobCommand {
         program,
-        arguments: job_arguments(&test),
-        folder: context.root.join("crates/bdd"),
+        arguments: job_arguments(test),
+        folder: root.join("crates/bdd"),
         variables,
         reports: reports.join("jobs"),
-    };
-    let jobs = numbered_jobs(&base, options)?;
-    finish(&reports, options, &jobs, context.launcher)
+    }
 }
 
 fn numbered_jobs(base: &JobCommand, options: &RunOptions) -> BuildResult<Vec<JobCommand>> {
@@ -157,15 +181,27 @@ fn test_program(message: &str) -> Option<PathBuf> {
 }
 
 /// Write the selection of the user, and return the variable that gives its folder to the jobs.
-fn write_queue(reports: &Path, choices: &[FeatureChoice]) -> BuildResult<Vec<(String, String)>> {
+///
+/// The jobs leave out the scenarios of `known`, because the store has their results.
+fn write_queue(
+    reports: &Path,
+    choices: &[FeatureChoice],
+    known: &Results,
+) -> BuildResult<Vec<(String, String)>> {
     let queue = reports.join("queue");
     fs::create_dir_all(&queue).map_err(|cause| format!("create {}: {cause}", queue.display()))?;
     let entry = |one: &FeatureChoice| json!({"area": one.area.as_str(), "feature": one.feature});
     let features: Vec<Value> = choices.iter().map(entry).collect();
-    let path = queue.join("features.json");
-    fs::write(&path, Value::Array(features).to_string())
-        .map_err(|cause| format!("write {}: {cause}", path.display()))?;
+    let known = known.keys();
+    let known = known.map(|(feature, line)| json!({"feature": feature, "line": line}));
+    write_list(&queue.join("features.json"), features)?;
+    write_list(&queue.join("known.json"), known.collect())?;
     Ok(vec![("OBK_BDD_QUEUE".into(), text_of(&queue))])
+}
+
+fn write_list(path: &Path, list: Vec<Value>) -> BuildResult<()> {
+    fs::write(path, Value::Array(list).to_string())
+        .map_err(|cause| format!("write {}: {cause}", path.display()))
 }
 
 fn job_arguments(test: &Path) -> Vec<String> {
@@ -192,17 +228,17 @@ fn numbered_job(base: &JobCommand, options: &RunOptions, number: usize) -> Build
 }
 
 fn finish(
-    reports: &Path,
+    context: &QueueContext<'_>,
     options: &RunOptions,
-    jobs: &[JobCommand],
-    launcher: &dyn JobLauncher,
+    (reports, jobs): (&Path, &[JobCommand]),
+    live: &LiveResults,
 ) -> BuildResult<()> {
     let start = Instant::now();
-    let ends = launch_all(launcher, jobs);
+    let ends = launch_all(context.launcher, jobs);
     let folders: Vec<PathBuf> = jobs.iter().map(|job| job.reports.clone()).collect();
     join_job_reports(reports, &folders)?;
     let plan = read_plan(&reports.join("queue/plan.json"), &jobs[0], options)?;
-    let failures = report_summary(reports, &plan)?;
+    let failures = live.close((context.root, context.runner), reports, &plan)?;
     let (all, count) = (plan.len(), jobs.len());
     let seconds = start.elapsed().as_secs();
     println!("{all} scenario(s) in {seconds} s with {count} job(s)");

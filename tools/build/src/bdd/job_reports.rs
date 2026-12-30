@@ -14,6 +14,11 @@ const CLOSE_SUITES: &str = "</testsuites>";
 
 /// Join the reports of `jobs` in `reports`. A job without a scenario has no report.
 pub(super) fn join_job_reports(reports: &Path, jobs: &[PathBuf]) -> BuildResult<()> {
+    // The plan of a run without a new scenario also needs the revision of its source.
+    let revisions = read_all(jobs, "source-revision.json")?;
+    if let Some(revision) = join_revisions(&revisions) {
+        write_json(&reports.join("source-revision.json"), &revision)?;
+    }
     let features = join_features(&read_all(jobs, "cucumber.json")?);
     if features.is_empty() {
         return Ok(());
@@ -22,10 +27,6 @@ pub(super) fn join_job_reports(reports: &Path, jobs: &[PathBuf]) -> BuildResult<
     let suites = join_suites(jobs)?;
     write_text(&reports.join("junit.xml"), &suites)?;
     join_run_summaries(reports, jobs)?;
-    let revisions = read_all(jobs, "source-revision.json")?;
-    if let Some(revision) = join_revisions(&revisions) {
-        write_json(&reports.join("source-revision.json"), &revision)?;
-    }
     jobs.iter()
         .try_for_each(|job| move_tree(&job.join("scenarios"), &reports.join("scenarios")))
 }

@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Tests of the lines that a live run prints at its end.
 
-use super::{PlannedScenario, report_summary};
+use super::{PlannedScenario, add_lost_scenarios, failures, print_summary, run_results};
 use crate::tree::tests::FixtureTree;
+
+fn report_summary(tree: &FixtureTree, plan: &[PlannedScenario]) -> usize {
+    let mut results = run_results(tree.root()).unwrap();
+    add_lost_scenarios(&mut results, plan);
+    print_summary(tree.root(), &results).unwrap();
+    failures(&results)
+}
 
 /// The first scenario has a background, and the second one fails in its second step.
 const REPORT: &str = r#"[{"uri": "tmp/x/checkout/features/sketch/fillet/scenario.feature", "elements": [
@@ -19,7 +26,7 @@ const REPORT: &str = r#"[{"uri": "tmp/x/checkout/features/sketch/fillet/scenario
 fn the_summary_has_a_line_for_each_scenario_and_a_total() {
     let tree = FixtureTree::new();
     tree.put("cucumber.json", REPORT);
-    assert_eq!(report_summary(tree.root(), &[]).unwrap(), 1);
+    assert_eq!(report_summary(&tree, &[]), 1);
     let text = std::fs::read_to_string(tree.root().join("summary.txt")).unwrap();
     let wanted = "PASS sketch/fillet:5 Round
 FAIL sketch/fillet:9 Undo | line 11 Then it is gone: failed: arcs: expected 0, got 1
@@ -47,7 +54,7 @@ fn a_planned_scenario_without_a_result_is_a_failure() {
         line: 3,
         name: "Scale".into(),
     };
-    assert_eq!(report_summary(tree.root(), &[lost]).unwrap(), 1);
+    assert_eq!(report_summary(&tree, &[lost]), 1);
     let text = std::fs::read_to_string(tree.root().join("summary.txt")).unwrap();
     assert!(
         text.starts_with("FAIL drawing/view:3 Scale | no result"),

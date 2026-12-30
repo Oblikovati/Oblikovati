@@ -3,7 +3,7 @@
 
 use super::ledger::write_stdout;
 use crate::process::BuildResult;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{collections::BTreeMap, fs, path::Path};
 
@@ -11,7 +11,7 @@ use std::{collections::BTreeMap, fs, path::Path};
 const REASON_LIMIT: usize = 400;
 
 /// A scenario that the jobs had to run.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub(super) struct PlannedScenario {
     pub(super) feature: String,
     pub(super) line: u64,
@@ -19,35 +19,35 @@ pub(super) struct PlannedScenario {
 }
 
 /// The name of a scenario and its first failure.
-struct ScenarioResult {
-    name: String,
-    failure: Option<String>,
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub(super) struct ScenarioResult {
+    pub(super) name: String,
+    pub(super) failure: Option<String>,
 }
 
 /// The results by feature and source line.
-type Results = BTreeMap<(String, u64), ScenarioResult>;
+pub(super) type Results = BTreeMap<(String, u64), ScenarioResult>;
 
-/// Print the summary of `cucumber.json` and write it to `summary.txt`.
-///
-/// A scenario of `plan` without a result is a failure: its job ended too early. The return value
-/// is the number of failures.
-pub(super) fn report_summary(reports: &Path, plan: &[PlannedScenario]) -> BuildResult<usize> {
+/// The results in `cucumber.json`; a run without a scenario has no such file.
+pub(super) fn run_results(reports: &Path) -> BuildResult<Results> {
     let path = reports.join("cucumber.json");
-    let features = if path.is_file() {
-        read_json(&path)?
-    } else {
-        Value::Array(Vec::new())
-    };
-    let mut results = read_results(&features);
-    add_lost_scenarios(&mut results, plan);
-    let text = render(&results);
+    if !path.is_file() {
+        return Ok(Results::new());
+    }
+    Ok(read_results(&read_json(&path)?))
+}
+
+/// Print the results and write them to `summary.txt`.
+pub(super) fn print_summary(reports: &Path, results: &Results) -> BuildResult<()> {
+    let text = render(results);
     let target = reports.join("summary.txt");
     fs::write(&target, &text).map_err(|cause| format!("write {}: {cause}", target.display()))?;
-    write_stdout(&format!("{text}Summary: {}\n", target.display()))?;
-    Ok(results
-        .values()
-        .filter(|result| result.failure.is_some())
-        .count())
+    write_stdout(&format!("{text}Summary: {}\n", target.display()))
+}
+
+pub(super) fn failures(results: &Results) -> usize {
+    let failed = results.values().filter(|result| result.failure.is_some());
+    failed.count()
 }
 
 pub(super) fn read_json(path: &Path) -> BuildResult<Value> {
@@ -120,7 +120,8 @@ fn reason(result: &Value) -> String {
     }
 }
 
-fn add_lost_scenarios(results: &mut Results, plan: &[PlannedScenario]) {
+/// A scenario of `plan` without a result is a failure: its job ended too early.
+pub(super) fn add_lost_scenarios(results: &mut Results, plan: &[PlannedScenario]) {
     for planned in plan {
         let key = (planned.feature.clone(), planned.line);
         results.entry(key).or_insert_with(|| ScenarioResult {
@@ -130,17 +131,14 @@ fn add_lost_scenarios(results: &mut Results, plan: &[PlannedScenario]) {
     }
 }
 
-fn render(results: &Results) -> String {
+pub(super) fn render(results: &Results) -> String {
     let mut text = String::new();
     let mut totals: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
-    for ((feature, line), result) in results {
-        let total = totals.entry(feature).or_default();
+    for (key, result) in results {
+        let total = totals.entry(&key.0).or_default();
         total.1 += 1;
         total.0 += usize::from(result.failure.is_none());
-        text += &scenario_line(
-            &format!("{}:{line} {}", short(feature), result.name),
-            result,
-        );
+        text += &scenario_line(&label(key, result), result);
     }
     for (feature, (passed, all)) in totals {
         text += &format!("TOTAL {}: {passed} of {all} passed\n", short(feature));
@@ -148,7 +146,12 @@ fn render(results: &Results) -> String {
     text
 }
 
-fn scenario_line(label: &str, result: &ScenarioResult) -> String {
+/// "sketch/fillet:9 Undo" is the scenario in line 9.
+pub(super) fn label((feature, line): &(String, u64), result: &ScenarioResult) -> String {
+    format!("{}:{line} {}", short(feature), result.name)
+}
+
+pub(super) fn scenario_line(label: &str, result: &ScenarioResult) -> String {
     match &result.failure {
         None => format!("PASS {label}\n"),
         Some(failure) => format!("FAIL {label} | {failure}\n"),

@@ -33,6 +33,18 @@ fn a_feature_before_the_only_area_is_still_correct() {
 }
 
 #[test]
+fn a_baseline_uses_the_queue_and_a_comparison_does_not_need_it() {
+    let parse = |line: &str| parse_run(&line.split(' ').collect::<Vec<_>>());
+    let options = parse("--area sketch --feature fillet --baseline HEAD").unwrap();
+    assert_eq!(options.baseline.as_deref(), Some("HEAD"));
+    assert!(options.uses_queue());
+    let options = parse("--area sketch --feature fillet --compare 7719d60a61").unwrap();
+    assert_eq!(options.compare.as_deref(), Some("7719d60a61"));
+    assert!(!options.uses_queue());
+    assert!(parse("--area sketch --baseline").is_err());
+}
+
+#[test]
 fn jobs_need_a_number_and_private_displays() {
     for wrong in ["0", "many"] {
         let refusal = parse_run(&["--area", "sketch", "--jobs", wrong]).unwrap_err();

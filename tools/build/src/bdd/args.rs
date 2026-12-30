@@ -92,6 +92,10 @@ pub(crate) struct RunOptions {
     /// The number of scenarios that run at the same time, each on its own display.
     pub(crate) jobs: Option<usize>,
     pub(crate) scenario: Option<String>,
+    /// Take the stored results of this commit, and run only the scenarios without a result.
+    pub(crate) baseline: Option<String>,
+    /// Compare the results with the stored results of this commit.
+    pub(crate) compare: Option<String>,
     pub(crate) diagnostic: bool,
     pub(crate) compositor: Compositor,
     pub(crate) taskbar: bool,
@@ -110,8 +114,9 @@ impl RunOptions {
     }
 
     /// Several features use the queue also without `--jobs`, because one test takes one feature.
+    /// A baseline uses it, because only the queue can leave out one scenario.
     pub(crate) fn uses_queue(&self) -> bool {
-        self.jobs.is_some() || self.choices.len() > 1
+        self.jobs.is_some() || self.choices.len() > 1 || self.baseline.is_some()
     }
 }
 
@@ -175,6 +180,8 @@ struct RunParseState {
     test: Option<String>,
     jobs: Option<usize>,
     scenario: Option<String>,
+    baseline: Option<String>,
+    compare: Option<String>,
     diagnostic: bool,
     compositor: Compositor,
     taskbar: bool,
@@ -226,6 +233,8 @@ fn run_options(state: RunParseState) -> BuildResult<RunOptions> {
         test: state.test,
         jobs: state.jobs,
         scenario: state.scenario,
+        baseline: state.baseline,
+        compare: state.compare,
         diagnostic: state.diagnostic,
         compositor: state.compositor,
         taskbar: state.taskbar,
@@ -292,10 +301,22 @@ fn consume_run_arg(args: &[&str], idx: usize, state: &mut RunParseState) -> Buil
             state.add_feature(take_value(args, idx, "--feature")?);
             Ok(idx + 2)
         }
-        "--scenario" => assign_opt(args, idx, "--scenario", &mut state.scenario),
-        "--test" => assign_opt(args, idx, "--test", &mut state.test),
-        "--root" => assign_opt(args, idx, "--root", &mut state.root_override),
-        other => Err(format!("bdd run {other:?}: unexpected flag")),
+        other => match text_slot(other, state) {
+            Some(slot) => assign_opt(args, idx, other, slot),
+            None => Err(format!("bdd run {other:?}: unexpected flag")),
+        },
+    }
+}
+
+/// The place for the value of an option that is only a text.
+fn text_slot<'a>(flag: &str, state: &'a mut RunParseState) -> Option<&'a mut Option<String>> {
+    match flag {
+        "--scenario" => Some(&mut state.scenario),
+        "--baseline" => Some(&mut state.baseline),
+        "--compare" => Some(&mut state.compare),
+        "--test" => Some(&mut state.test),
+        "--root" => Some(&mut state.root_override),
+        _ => None,
     }
 }
 

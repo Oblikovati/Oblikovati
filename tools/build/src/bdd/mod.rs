@@ -3,11 +3,14 @@
 
 mod application;
 mod args;
+mod comparison;
 mod compositor;
 mod job_reports;
 mod jobs;
 mod ledger;
+mod live_results;
 mod machine_slots;
+mod result_store;
 mod runner;
 mod summary;
 #[cfg(test)]
