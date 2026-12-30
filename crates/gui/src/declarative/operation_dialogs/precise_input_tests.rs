@@ -97,3 +97,21 @@ fn a_window_that_opens_again_does_not_keep_absolute() {
     ctx.render();
     assert!(window.from_triad);
 }
+
+/// Stretch-33: the host gets each typed position one time, and none after the last one.
+#[test]
+fn a_typed_position_has_a_preview_until_the_fields_change() {
+    let mut window = PreciseInputUi::default();
+    let mut actions = Vec::new();
+    window.set_values(["5", "0"]);
+    let typed = window.point();
+    window.preview(typed, &mut actions);
+    window.preview(typed, &mut actions);
+    window.preview(None, &mut actions);
+    let shown = GuiPrecisePoint {
+        at: [5.0, 0.0],
+        from_triad: true,
+    };
+    let wanted = [Some(shown), None].map(GuiShellAction::PreviewPrecisePoint);
+    assert_eq!(actions, wanted);
+}

@@ -46,8 +46,11 @@ impl Stage {
 
     fn picture(&mut self) -> Vec<u8> {
         let shot = self.view.redraw().expect("redraw").rgba;
-        let errors = self.runtime.validation_errors().expect("validation");
-        assert_eq!(errors, Vec::<String>::new());
+        // The runtime above has no validation on macOS, thus it has no messages to read there.
+        if !cfg!(target_os = "macos") {
+            let errors = self.runtime.validation_errors().expect("validation");
+            assert_eq!(errors, Vec::<String>::new());
+        }
         shot
     }
 

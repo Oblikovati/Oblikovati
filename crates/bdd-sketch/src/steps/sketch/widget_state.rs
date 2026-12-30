@@ -5,8 +5,6 @@ use crate::{a11y::A11yNode, wait::wait_for, world::BddWorld};
 use std::time::Duration;
 
 const SETTLE_TIME: Duration = Duration::from_secs(3);
-/// The state of the scenario has the first seen values of the sliders under this name.
-const SLIDERS: &str = "slider_values";
 const FIT_METHODS: [&str; 3] = ["Standard", "AutoCAD", "Minimum Energy"];
 /// The problems that Sketch Doctor finds.
 const FINDINGS: [&str; 4] = [
@@ -70,35 +68,12 @@ fn sliders(world: &BddWorld) -> Vec<String> {
     sliders.map(|node| node.value).collect()
 }
 
-/// The open window has `count` sliders. Their first values are noted for `sliders_moved`.
+/// The open window has `count` sliders.
 ///
 /// # Example
 /// `widget_state::slider_count(world, 2)`
-pub(super) fn slider_count(world: &mut BddWorld, count: usize) {
+pub(super) fn slider_count(world: &BddWorld, count: usize) {
     settles(&count, "sliders", || sliders(world).len());
-    let text = serde_json::to_string(&sliders(world)).expect("values as JSON");
-    world.sketch.kv.entry(SLIDERS.into()).or_insert(text);
-}
-
-/// Each slider moved away from its first value, or each one has this value again.
-///
-/// # Example
-/// `widget_state::sliders_moved(world, true)`
-pub(super) fn sliders_moved(world: &BddWorld, moved: bool) {
-    let noted = world.sketch.kv.get(SLIDERS);
-    let noted = noted.expect("sliders: expected an earlier step that sees them");
-    let noted: Vec<String> = serde_json::from_str(noted).expect("values as JSON");
-    let settled = wait_for(SETTLE_TIME, || {
-        let now = sliders(world);
-        let mut pairs = now.iter().zip(&noted);
-        let right = now.len() == noted.len() && pairs.all(|(now, first)| (now != first) == moved);
-        right.then_some(())
-    });
-    assert!(
-        settled.is_some(),
-        "sliders: expected moved = {moved} from {noted:?}, got {:?}",
-        sliders(world)
-    );
 }
 
 /// Only the row `number` of the list Fit Method has a check mark.

@@ -25,6 +25,18 @@ fn express_mode_disables_finish_and_simplify_commands() {
 }
 
 #[test]
+fn project_cut_edges_requires_an_open_sketch() {
+    let mut state = GuiCommandState {
+        document: Some(1),
+        ..Default::default()
+    };
+    let project = GuiShellAction::Command("Sketch.ProjectCutEdges");
+    assert!(!project.enabled(&state));
+    state.active_sketch = Some(oblikovati_foundation::DocumentSketchId(1));
+    assert!(project.enabled(&state));
+}
+
+#[test]
 fn slice_graphics_requires_active_2d_or_3d_sketch() {
     let mut state = GuiCommandState {
         document: Some(1),

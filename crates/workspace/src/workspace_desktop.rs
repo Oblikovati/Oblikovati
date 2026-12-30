@@ -11,6 +11,7 @@ use crate::{
     types::{CameraState, WorkspaceError},
     workspace::Workspace,
     workspace_catalog::start_slice_tool,
+    workspace_sketch_annotations::with_shown_sketch,
     workspace_state::WorkspaceState,
 };
 use helpers::{collect_part_browser_items, non_part_browser_items};
@@ -408,18 +409,13 @@ impl WorkspaceState {
         id: DocumentId,
     ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
         let evaluated = self.evaluate_part(id)?;
-        let open = self.require_document(id)?;
-        let part = open
-            .as_part()
-            .ok_or_else(|| {
-                WorkspaceError::Invalid(format!("document {}: expected a Part", id.raw()))
-            })?
-            .document();
+        let part = self.require_part(id)?.document();
         let prefs = self.preferences();
         let assets = Some((&prefs.project_assets, &prefs.builtin_assets));
         let faces = helpers::collect_part_face_meshes_with_assets(part, &evaluated, assets)?;
-        let file_name = display_file_name(open);
-        let sketches = evaluated.sketch_overlay_sampler(part, &file_name);
+        let file_name = display_file_name(self.require_document(id)?);
+        let shown = with_shown_sketch(part, self.hidden_open_sketch(id))?;
+        let sketches = evaluated.sketch_overlay_sampler(&shown, &file_name);
         let browser = collect_part_browser_items(part, &evaluated);
         Ok((faces, Some(sketches), browser))
     }
@@ -441,8 +437,10 @@ impl WorkspaceState {
             return Ok(None);
         }
         let name = self.require_document(id)?.display_name().to_owned();
+        let opened = self.hidden_open_sketch(id);
         self.read_sketch_owner(id, |evaluated, part| {
-            Ok(Some(evaluated.sketch_overlay_sampler(part, &name)))
+            let shown = with_shown_sketch(part, opened)?;
+            Ok(Some(evaluated.sketch_overlay_sampler(&shown, &name)))
         })
     }
 }

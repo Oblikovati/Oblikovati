@@ -1,290 +1,292 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Pure 2D bridge-curve endpoint selection, outward tangent evaluation, and cubic Bézier planning.
+//! The ends that a bridge curve connects, and the insertion of the bridge with a Smooth relation at
+//! each join.
 use super::{
-    PlanarConstraint, Sketch2D, SketchArc2D, SketchEntityId, SketchError, SketchSpline2D,
-    SketchSplineKind,
+    PlanarConstraint, Sketch2D, SketchConstraintId, SketchEntityId, SketchError, SketchSpline2D,
+    SketchSplineKind, bridge_polygon, smooth,
 };
+use crate::parameter::ParameterCollection;
+use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
 
-/// One selected open-curve endpoint and its unit outward tangent in sketch coordinates.
+/// The identities of the spline and its two relations; the inner vertices come after them.
+const FIRST_VERTEX: usize = 3;
+/// The number of identities for a bridge with four vertices, and for one with six.
+const SHORT: usize = FIRST_VERTEX + 2;
+const LONG: usize = FIRST_VERTEX + 4;
+
+/// The two curves of a bridge, each with a place near the end that the bridge joins.
+pub type SketchBridgeSources = [(SketchEntityId, [f64; 2]); 2];
+
+/// One selected open-curve endpoint with the unit outward tangent and the signed curvature there.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SketchBridgeCurveEnd {
     pub curve: SketchEntityId,
     pub endpoint: SketchEntityId,
     pub position: [f64; 2],
     pub outward_tangent: [f64; 2],
+    /// Positive when the curve, extended past its end, turns to the left.
+    pub curvature: f64,
 }
 
-/// Planned cubic Bézier control points and optional unconstrained fit-spline relaxations.
-#[derive(Clone, Debug, PartialEq)]
-pub struct BridgeCurvePlan {
-    pub control_points: [[f64; 2]; 4],
-    pub fit_adjustments: Vec<(SketchEntityId, [f64; 2])>,
-}
-
-/// Resolve the endpoint of `curve` closest to `pick` along with its unit outward tangent.
+/// Resolve the endpoint of `curve` closest to `pick` along with its shape there.
 /// Example: `pick_bridge_curve_end(&sketch, arc_id, [-3.0, -2.0])?`.
 pub fn pick_bridge_curve_end(
     sketch: &Sketch2D,
     curve: SketchEntityId,
     pick: [f64; 2],
 ) -> Result<SketchBridgeCurveEnd, SketchError> {
-    if let Ok(line) = sketch.line(curve) {
-        return pick_line_end(sketch, curve, line.endpoints, pick);
+    let ends = open_curve_ends(sketch, curve)?;
+    let places = [
+        sketch.point(ends[0])?.position,
+        sketch.point(ends[1])?.position,
+    ];
+    let at_end = distance(pick, places[1]) < distance(pick, places[0]);
+    let (outward_tangent, curvature) = smooth::outward_shape(sketch, curve, at_end)?;
+    Ok(SketchBridgeCurveEnd {
+        curve,
+        endpoint: ends[usize::from(at_end)],
+        position: places[usize::from(at_end)],
+        outward_tangent,
+        curvature,
+    })
+}
+
+fn open_curve_ends(
+    sketch: &Sketch2D,
+    curve: SketchEntityId,
+) -> Result<[SketchEntityId; 2], SketchError> {
+    smooth::curve_endpoints(sketch, curve).ok_or_else(|| {
+        SketchError::Definition(format!(
+            "bridge curve source {curve:?}: expected an open line, arc, or spline with at least 3 points"
+        ))
+    })
+}
+
+impl Sketch2D {
+    /// Connect the picked ends of two curves with a control-vertex spline that has a Smooth
+    /// relation at both joins. Returns the spline and its vertices.
+    ///
+    /// A spline with four vertices has no freedom of its own after the two relations. When it can
+    /// make the joins, perhaps with a small change of a free fit spline, it is the result.
+    /// Otherwise the bridge gets two more vertices, and the two curves stay as they are. The
+    /// points in `projected` follow their source in the model, thus the bridge does not move them.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
+    /// let mut sketch = Sketch2D::default();
+    /// let parameters = oblikovati_parameters::ParameterCollection::new(Default::default());
+    /// let mut next = 10u64;
+    /// let sources = [(SketchEntityId(1), [1.0, 0.0]), (SketchEntityId(2), [2.0, 1.0])];
+    /// let _ = sketch.insert_bridge_curve(sources, false, (&parameters, &[]), || {
+    ///     next += 1;
+    ///     Ok(SketchEntityId(next))
+    /// });
+    /// ```
+    pub fn insert_bridge_curve(
+        &mut self,
+        sources: SketchBridgeSources,
+        construction: bool,
+        context: (&ParameterCollection<u64>, &[SketchEntityId]),
+        mut alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
+    ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
+        let ends = self.bridge_ends(sources)?;
+        let ids = (0..LONG).map(|_| alloc()).collect::<Result<Vec<_>, _>>()?;
+        let (short, long) = (&ids[..SHORT], bridge_polygon::long(ends));
+        let (mut made, ids) = match self.short_bridge(ends, sources, short, context) {
+            Some(settled) => (settled, short),
+            None => (self.with_bridge(ends, &long, &ids)?, &ids[..]),
+        };
+        if construction {
+            made.set_curve_construction(&ids[..1], true)?;
+        }
+        *self = made;
+        Ok((ids[0], bridge_vertices(ends, ids)))
     }
-    if let Ok(arc) = sketch.arc(curve) {
-        return pick_arc_end(sketch, *arc, pick);
+
+    fn bridge_ends(
+        &self,
+        [first, second]: SketchBridgeSources,
+    ) -> Result<[SketchBridgeCurveEnd; 2], SketchError> {
+        if first.0 == second.0 {
+            return Err(SketchError::Definition(format!(
+                "bridge curve source {:?}: expected two distinct open curves",
+                first.0
+            )));
+        }
+        let ends = [
+            pick_bridge_curve_end(self, first.0, first.1)?,
+            pick_bridge_curve_end(self, second.0, second.1)?,
+        ];
+        require_gap(ends)?;
+        Ok(ends)
     }
-    if let Ok(spline) = sketch.spline(curve) {
-        return pick_spline_end(sketch, spline, pick);
+
+    /// This sketch with a bridge through the `inner` vertices and its two relations.
+    fn with_bridge(
+        &self,
+        ends: [SketchBridgeCurveEnd; 2],
+        inner: &[[f64; 2]],
+        ids: &[SketchEntityId],
+    ) -> Result<Self, SketchError> {
+        let mut made = self.clone();
+        for (id, place) in ids[FIRST_VERTEX..].iter().zip(inner) {
+            made.add_point(*id, *place)?;
+        }
+        let vertices = bridge_vertices(ends, ids);
+        let spline = SketchSpline2D::new(ids[0], vertices, false, SketchSplineKind::Control)?;
+        made.add_spline(spline)?;
+        for (id, end) in ids[1..FIRST_VERTEX].iter().zip(ends) {
+            let curves = [end.curve, ids[0]];
+            let relation = PlanarConstraint::Smooth { curves };
+            made.add_constraint(SketchConstraintId(id.0), relation)?;
+        }
+        Ok(made)
+    }
+
+    /// The bridge with four vertices, when there is one without a loop.
+    fn short_bridge(
+        &self,
+        ends: [SketchBridgeCurveEnd; 2],
+        sources: SketchBridgeSources,
+        ids: &[SketchEntityId],
+        context: (&ParameterCollection<u64>, &[SketchEntityId]),
+    ) -> Option<Self> {
+        self.bridge_beside_fixed_curves(ends, ids, context.0)
+            .or_else(|| self.bridge_with_adapted_fit(ends, sources, ids, context))
+    }
+
+    /// A bridge with four vertices between curves that do not move.
+    fn bridge_beside_fixed_curves(
+        &self,
+        ends: [SketchBridgeCurveEnd; 2],
+        ids: &[SketchEntityId],
+        parameters: &ParameterCollection<u64>,
+    ) -> Option<Self> {
+        let seed = self.with_bridge(ends, &bridge_polygon::short(ends), ids);
+        seed.ok()?.settle_joins(ends, (ids, &[]), parameters)
+    }
+
+    /// A bridge with four vertices that also changes the free fit splines near their joins. The
+    /// search starts with fit points that lead straight to the other curve: from there it needs
+    /// only a small change, and from the original points it can end at a bridge with a loop.
+    fn bridge_with_adapted_fit(
+        &self,
+        ends: [SketchBridgeCurveEnd; 2],
+        sources: SketchBridgeSources,
+        ids: &[SketchEntityId],
+        (parameters, projected): (&ParameterCollection<u64>, &[SketchEntityId]),
+    ) -> Option<Self> {
+        let movable = ends.map(|end| self.fit_points_beside(end, projected));
+        let [first, second] = ends.map(|end| end.position);
+        let mut adapted = self.clone();
+        for (points, way) in movable.iter().zip([[first, second], [second, first]]) {
+            adapted.lead_straight(points.first(), way)?;
+        }
+        let adapts = movable.each_ref().map(|points| !points.is_empty());
+        let ends = adapted.bridge_ends(sources).ok()?;
+        let start = bridge_polygon::reaching(ends, adapts);
+        let seed = adapted.with_bridge(ends, &start, ids).ok()?;
+        seed.settle_joins(ends, (ids, &movable.concat()), parameters)
+    }
+
+    /// Put the fit point `nearest` behind the end `from`, on the line from the other end `to`. It
+    /// keeps its distance to the end.
+    fn lead_straight(
+        &mut self,
+        nearest: Option<&SketchEntityId>,
+        [from, to]: [[f64; 2]; 2],
+    ) -> Option<()> {
+        let Some(&nearest) = nearest else {
+            return Some(());
+        };
+        let span = distance(self.point(nearest).ok()?.position, from);
+        let back = span / distance(from, to);
+        let straight = [0, 1].map(|axis| from[axis] - (to[axis] - from[axis]) * back);
+        self.set_position(nearest, straight).ok()
+    }
+
+    /// Solve the two joins of a bridge with four vertices. Only its inner vertices and `movable`
+    /// can move. `None` when there is no such bridge without a loop.
+    fn settle_joins(
+        &self,
+        ends: [SketchBridgeCurveEnd; 2],
+        (ids, movable): (&[SketchEntityId], &[SketchEntityId]),
+        parameters: &ParameterCollection<u64>,
+    ) -> Option<Self> {
+        let inner = &ids[FIRST_VERTEX..];
+        let is_held = |id| !inner.contains(&id) && !movable.contains(&id);
+        let points = self.points().iter().copied();
+        let held: Vec<_> = points.filter(|point| is_held(point.id)).collect();
+        let options = SolveOptions::default();
+        let solved = self.solve_with_grounded_points(parameters, &held, options, || false);
+        let outcome = solved.ok()?;
+        let converged = outcome.numerical().termination == SolveTermination::Converged;
+        let settled = converged.then(|| outcome.into_candidate())?;
+        let place = |id| settled.point(id).ok().map(|point| point.position);
+        let places = [place(inner[0])?, place(inner[1])?];
+        bridge_polygon::is_regular(ends, places).then_some(settled)
+    }
+
+    /// The one or two inner fit points beside `end`, from the nearest one. A different curve and a
+    /// projected spline have none, because they do not follow the bridge.
+    fn fit_points_beside(
+        &self,
+        end: SketchBridgeCurveEnd,
+        projected: &[SketchEntityId],
+    ) -> Vec<SketchEntityId> {
+        let is_free = |id: &SketchEntityId| !projected.contains(id) && !self.point_is_held(*id);
+        let spline = self.spline(end.curve).ok();
+        let points = spline.map(|spline| inner_points_from(spline, end.endpoint));
+        let points = points.unwrap_or_default().into_iter();
+        points.take(2).take_while(is_free).collect()
+    }
+
+    fn point_is_held(&self, point: SketchEntityId) -> bool {
+        self.constraints().iter().any(|row| match &row.relation {
+            PlanarConstraint::Fix { point: held, .. } => *held == point,
+            PlanarConstraint::Ground { points } => points.iter().any(|held| held.id == point),
+            _ => false,
+        })
+    }
+}
+
+/// The inner points of a fit spline, from the one beside `endpoint`.
+fn inner_points_from(spline: &SketchSpline2D, endpoint: SketchEntityId) -> Vec<SketchEntityId> {
+    let (SketchSplineKind::Fit { .. }, [first, inner @ .., _]) = (spline.kind(), spline.points())
+    else {
+        return Vec::new();
+    };
+    let mut points = inner.to_vec();
+    if *first != endpoint {
+        points.reverse();
+    }
+    points
+}
+
+fn require_gap(ends: [SketchBridgeCurveEnd; 2]) -> Result<(), SketchError> {
+    let length = distance(ends[0].position, ends[1].position);
+    if length.is_finite() && length > crate::tolerances::DIRECTION_TOL {
+        return Ok(());
     }
     Err(SketchError::Definition(format!(
-        "bridge curve source {curve:?}: expected an open line, arc, or spline"
+        "bridge curve chord {length}: expected distinct non-coincident endpoints"
     )))
 }
 
-/// Plan a smooth cubic Bézier bridge between two distinct curve endpoints.
-/// Example: `plan_bridge_curve(&sketch, first, second)?`.
-pub fn plan_bridge_curve(
-    sketch: &Sketch2D,
-    first: SketchBridgeCurveEnd,
-    second: SketchBridgeCurveEnd,
-) -> Result<BridgeCurvePlan, SketchError> {
-    if first.curve == second.curve {
-        return Err(SketchError::Definition(format!(
-            "bridge curve source {:?}: expected two distinct open curves",
-            first.curve
-        )));
-    }
-    let (chord, length) = bridge_chord(first.position, second.position)?;
-    let control_points = bridge_bezier_controls(first, second, length / 3.0);
-    let fit_adjustments = collect_fit_adjustments(sketch, first, second, chord);
-    Ok(BridgeCurvePlan {
-        control_points,
-        fit_adjustments,
-    })
+fn bridge_vertices(
+    [first, second]: [SketchBridgeCurveEnd; 2],
+    ids: &[SketchEntityId],
+) -> Vec<SketchEntityId> {
+    let inner = ids[FIRST_VERTEX..].iter().copied();
+    std::iter::once(first.endpoint)
+        .chain(inner)
+        .chain([second.endpoint])
+        .collect()
 }
 
-fn bridge_chord(a: [f64; 2], b: [f64; 2]) -> Result<([f64; 2], f64), SketchError> {
-    let chord = [b[0] - a[0], b[1] - a[1]];
-    let length = chord[0].hypot(chord[1]);
-    if !length.is_finite() || length <= crate::tolerances::DIRECTION_TOL {
-        return Err(SketchError::Definition(format!(
-            "bridge curve chord {length}: expected distinct non-coincident endpoints"
-        )));
-    }
-    Ok((chord, length))
-}
-
-fn bridge_bezier_controls(
-    first: SketchBridgeCurveEnd,
-    second: SketchBridgeCurveEnd,
-    handle: f64,
-) -> [[f64; 2]; 4] {
-    let (p0, p3) = (first.position, second.position);
-    let p1 = [
-        p0[0] + first.outward_tangent[0] * handle,
-        p0[1] + first.outward_tangent[1] * handle,
-    ];
-    let p2 = [
-        p3[0] + second.outward_tangent[0] * handle,
-        p3[1] + second.outward_tangent[1] * handle,
-    ];
-    [p0, p1, p2, p3]
-}
-
-fn collect_fit_adjustments(
-    sketch: &Sketch2D,
-    first: SketchBridgeCurveEnd,
-    second: SketchBridgeCurveEnd,
-    chord: [f64; 2],
-) -> Vec<(SketchEntityId, [f64; 2])> {
-    let mut out = Vec::new();
-    if let Some(adj) = unconstrained_fit_relaxation(sketch, first, chord) {
-        out.push(adj);
-    }
-    if let Some(adj) = unconstrained_fit_relaxation(sketch, second, [-chord[0], -chord[1]]) {
-        out.push(adj);
-    }
-    out
-}
-
-fn pick_line_end(
-    sketch: &Sketch2D,
-    curve: SketchEntityId,
-    endpoints: [SketchEntityId; 2],
-    pick: [f64; 2],
-) -> Result<SketchBridgeCurveEnd, SketchError> {
-    let (a, b) = (
-        sketch.point(endpoints[0])?.position,
-        sketch.point(endpoints[1])?.position,
-    );
-    let (ep, pos, other) = nearest_endpoint(pick, (endpoints[0], a), (endpoints[1], b));
-    let dir = [pos[0] - other[0], pos[1] - other[1]];
-    bridge_end(curve, ep, pos, dir)
-}
-
-fn pick_arc_end(
-    sketch: &Sketch2D,
-    arc: SketchArc2D,
-    pick: [f64; 2],
-) -> Result<SketchBridgeCurveEnd, SketchError> {
-    let center = sketch.point(arc.center)?.position;
-    let (a, b) = (
-        sketch.point(arc.start)?.position,
-        sketch.point(arc.end)?.position,
-    );
-    let pick_start = dist_sq(pick, a) <= dist_sq(pick, b);
-    let (ep, pos) = if pick_start {
-        (arc.start, a)
-    } else {
-        (arc.end, b)
-    };
-    let outward = arc_outward_dir(center, pos, arc.counter_clockwise, pick_start);
-    bridge_end(arc.id, ep, pos, outward)
-}
-
-fn nearest_endpoint(
-    pick: [f64; 2],
-    first: (SketchEntityId, [f64; 2]),
-    second: (SketchEntityId, [f64; 2]),
-) -> (SketchEntityId, [f64; 2], [f64; 2]) {
-    if dist_sq(pick, first.1) <= dist_sq(pick, second.1) {
-        (first.0, first.1, second.1)
-    } else {
-        (second.0, second.1, first.1)
-    }
-}
-
-fn bridge_end(
-    curve: SketchEntityId,
-    endpoint: SketchEntityId,
-    position: [f64; 2],
-    raw_dir: [f64; 2],
-) -> Result<SketchBridgeCurveEnd, SketchError> {
-    let outward_tangent = unit_vector(raw_dir, curve)?;
-    Ok(SketchBridgeCurveEnd {
-        curve,
-        endpoint,
-        position,
-        outward_tangent,
-    })
-}
-
-fn arc_outward_dir(center: [f64; 2], pos: [f64; 2], ccw: bool, pick_start: bool) -> [f64; 2] {
-    let r = [pos[0] - center[0], pos[1] - center[1]];
-    let along = if ccw { [-r[1], r[0]] } else { [r[1], -r[0]] };
-    if pick_start {
-        [-along[0], -along[1]]
-    } else {
-        along
-    }
-}
-
-fn pick_spline_end(
-    sketch: &Sketch2D,
-    spline: &SketchSpline2D,
-    pick: [f64; 2],
-) -> Result<SketchBridgeCurveEnd, SketchError> {
-    let [first, second, prev_last, last] = open_spline_end_ids(spline)?;
-    let (p_first, p_last) = (sketch.point(first)?.position, sketch.point(last)?.position);
-    let (ep, pos, neighbor_id) = if dist_sq(pick, p_first) <= dist_sq(pick, p_last) {
-        (first, p_first, second)
-    } else {
-        (last, p_last, prev_last)
-    };
-    let n = sketch.point(neighbor_id)?.position;
-    bridge_end(spline.id(), ep, pos, [pos[0] - n[0], pos[1] - n[1]])
-}
-
-fn open_spline_end_ids(spline: &SketchSpline2D) -> Result<[SketchEntityId; 4], SketchError> {
-    if spline.closed() {
-        return Err(SketchError::Definition(format!(
-            "bridge curve spline {:?}: expected an open spline",
-            spline.id()
-        )));
-    }
-    let pts = spline.points();
-    if pts.len() < 2 {
-        return Err(SketchError::Definition(format!(
-            "bridge curve spline {:?}: expected at least two points",
-            spline.id()
-        )));
-    }
-    Ok([pts[0], pts[1], pts[pts.len() - 2], pts[pts.len() - 1]])
-}
-
-fn unconstrained_fit_relaxation(
-    sketch: &Sketch2D,
-    end: SketchBridgeCurveEnd,
-    chord: [f64; 2],
-) -> Option<(SketchEntityId, [f64; 2])> {
-    let neighbor_id = free_fit_neighbor(sketch, end)?;
-    let neighbor = sketch.point(neighbor_id).ok()?.position;
-    let adjusted = relaxed_neighbor_pos(end.position, neighbor, chord)?;
-    (dist_sq(neighbor, adjusted) > crate::tolerances::PARAMETRIC_TOL)
-        .then_some((neighbor_id, adjusted))
-}
-
-fn relaxed_neighbor_pos(
-    end_pos: [f64; 2],
-    neighbor: [f64; 2],
-    chord: [f64; 2],
-) -> Option<[f64; 2]> {
-    let span_len = (end_pos[0] - neighbor[0]).hypot(end_pos[1] - neighbor[1]);
-    let chord_len = chord[0].hypot(chord[1]);
-    if span_len <= crate::tolerances::DIRECTION_TOL || chord_len <= crate::tolerances::DIRECTION_TOL
-    {
-        return None;
-    }
-    let tx = end_pos[0] - (chord[0] / chord_len) * span_len;
-    let ty = end_pos[1] - (chord[1] / chord_len) * span_len;
-    Some([
-        neighbor[0] + (tx - neighbor[0]) * 0.25,
-        neighbor[1] + (ty - neighbor[1]) * 0.25,
-    ])
-}
-
-fn free_fit_neighbor(sketch: &Sketch2D, end: SketchBridgeCurveEnd) -> Option<SketchEntityId> {
-    let spline = sketch.spline(end.curve).ok()?;
-    if !matches!(spline.kind(), SketchSplineKind::Fit { .. }) || spline.closed() {
-        return None;
-    }
-    let pts = spline.points();
-    if pts.len() < 3 {
-        return None;
-    }
-    let neighbor = if pts[0] == end.endpoint {
-        pts[1]
-    } else if pts[pts.len() - 1] == end.endpoint {
-        pts[pts.len() - 2]
-    } else {
-        return None;
-    };
-    (!is_point_locked(sketch, neighbor)).then_some(neighbor)
-}
-
-fn is_point_locked(sketch: &Sketch2D, point: SketchEntityId) -> bool {
-    sketch.constraints().iter().any(|c| match &c.relation {
-        PlanarConstraint::Fix { point: id, .. } => *id == point,
-        PlanarConstraint::Ground { points } => points.iter().any(|p| p.id == point),
-        _ => false,
-    })
-}
-
-fn dist_sq(a: [f64; 2], b: [f64; 2]) -> f64 {
-    let dx = a[0] - b[0];
-    let dy = a[1] - b[1];
-    dx * dx + dy * dy
-}
-
-fn unit_vector(v: [f64; 2], entity: SketchEntityId) -> Result<[f64; 2], SketchError> {
-    let len = v[0].hypot(v[1]);
-    if !len.is_finite() || len <= crate::tolerances::DIRECTION_TOL {
-        return Err(SketchError::Definition(format!(
-            "bridge curve tangent on {entity:?}: expected a nonzero finite direction"
-        )));
-    }
-    Ok([v[0] / len, v[1] / len])
+fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
+    (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
 #[cfg(test)]

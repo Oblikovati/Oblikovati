@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The question of Rotate about relations to other geometry, and its refusal (#4430). They are
-//! pages of the panel, thus the picks and the angle stay while the user decides.
+//! The questions of Rotate, Scale, and Stretch about dimensions and relations, and their refusal
+//! (#4430). They are pages of the panel, thus the picks and the value stay while the user decides.
 
 use super::{DesktopRuntime, sketch_transform_session::TransformPage};
 use oblikovati_command_core::{
@@ -8,12 +8,14 @@ use oblikovati_command_core::{
 };
 use oblikovati_workspace::{DocumentFiles, Workspace};
 
+const DIMENSIONS: &str = "Relax Dimensions";
+const DIMENSIONS_TEXT: &str =
+    "The selected geometry has dimensions. Relax the existing dimensions if necessary?";
 const QUESTION: &str = "Remove Constraints";
 const QUESTION_TEXT: &str =
     "The selected geometry is constrained to other geometry. Remove these constraints?";
 const REFUSED_TEXT: &str = "The selected geometry could not be rotated";
-/// The switches of the tool that keep the answer.
-const ANSWERS: [&str; 2] = ["keep", "break"];
+const SCALE_REFUSED_TEXT: &str = "The selected geometry could not be scaled. See Constraint Settings for Sketch Edit Tools (Constraint Policies)";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Show the open page in place of the fields, and a value that the tool refuses in red.
@@ -35,17 +37,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         };
         match page {
-            TransformPage::RemoveRelations => {
+            TransformPage::Question(answers) => {
                 let on = PanelValue::Toggle(true);
-                let answer = ANSWERS[usize::from(accepts)];
+                let answer = answers[usize::from(accepts)];
                 self.workspace.edit_active_tool_field(answer, on);
-                self.start_rotation_angle();
+                self.ask_transform_question();
+                self.start_transform_value();
             }
             TransformPage::Refused => self.start_transform_again(),
         }
         self.frame.sketch_input.typing = Default::default();
         self.show_sketch_tool_panel();
         true
+    }
+
+    /// Open the page of the next question that the tool has.
+    pub(super) fn ask_transform_question(&mut self) {
+        if let Some(question) = self.workspace.sketch_tool_question() {
+            self.frame.transform.page = Some(TransformPage::Question(question));
+        }
     }
 
     /// After a refusal, the next try starts with the geometry.
@@ -56,9 +66,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// Tell that a relation stopped the rotation. False for each other result.
-    pub(super) fn shows_refused_rotation(&mut self, error: &str) -> bool {
-        if !Workspace::<F>::is_held_rotation(error) {
+    /// Tell that a relation stopped the rotation or the scale. False for each other result.
+    pub(super) fn shows_refused_transform(&mut self, command: &str, error: &str) -> bool {
+        // An incomplete input is not a refusal of the geometry.
+        let is_complete = self.waits_for_transform_value()
+            && self.workspace.refused_sketch_tool_field().is_none();
+        let is_scale = command == "Sketch.Scale" && !error.is_empty() && is_complete;
+        if !is_scale && !Workspace::<F>::is_held_rotation(error) {
             return false;
         }
         self.frame.transform.page = Some(TransformPage::Refused);
@@ -67,11 +81,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-fn page_spec(page: TransformPage, command: &str) -> PropertyPanelSpec {
-    let (title, text, [ok_label, cancel_label]) = match page {
-        TransformPage::RemoveRelations => (QUESTION, QUESTION_TEXT, ["Yes", "No"]),
+/// The title, the text, and the names of the two buttons.
+fn page_words(
+    page: TransformPage,
+    command: &str,
+) -> (&'static str, &'static str, [&'static str; 2]) {
+    match page {
+        TransformPage::Question([_, "relax"]) => (DIMENSIONS, DIMENSIONS_TEXT, ["Yes", "No"]),
+        TransformPage::Question(_) => (QUESTION, QUESTION_TEXT, ["Yes", "No"]),
+        TransformPage::Refused if command == "Sketch.Scale" => {
+            ("Scale", SCALE_REFUSED_TEXT, ["OK", "Cancel"])
+        }
         TransformPage::Refused => ("Rotate", REFUSED_TEXT, ["OK", "Cancel"]),
-    };
+    }
+}
+
+fn page_spec(page: TransformPage, command: &str) -> PropertyPanelSpec {
+    let (title, text, [ok_label, cancel_label]) = page_words(page, command);
     let mut spec = PropertyPanelSpec::new(command, title);
     spec.sections.push(text_section(title, text));
     spec.actions = PanelLifecycleActions {

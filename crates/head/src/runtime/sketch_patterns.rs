@@ -66,10 +66,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         placed.collect()
     }
 
-    /// The window does not show the copies that the open edit of a pattern replaces.
+    /// The window does not show the copies that the open edit of a pattern replaces, and the curves
+    /// that the preview of Scale stands for.
     pub(super) fn hide_replaced_copies(&mut self) {
         let mut replaced = self.workspace.replaced_pattern_copies();
         replaced.extend(self.points_of_copies(&replaced));
+        if let Some(sketch) = self.active_sketch() {
+            let sources = self.workspace.replaced_tool_sources().into_iter();
+            replaced.extend(sources.map(|source| (sketch.0, source)));
+        }
         self.frame.sketches.leave_out(replaced);
     }
 

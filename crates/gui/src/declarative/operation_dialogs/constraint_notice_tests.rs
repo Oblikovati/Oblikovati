@@ -21,6 +21,7 @@ fn a_notice_without_a_prompt_has_only_cancel() {
         Notice::FixedOrReference,
         Notice::FailedToCreate,
         Notice::BlockNameUsed,
+        Notice::NoCutEdges(oblikovati_foundation::DocumentSketchId(4)),
         Notice::TooFewPolygonSides,
         Notice::TooManyPolygonSides,
     ] {

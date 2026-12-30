@@ -183,20 +183,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         else {
             return Ok(false);
         };
-        if !shown && command == "Sketch.ShowConstraints" {
-            self.frame.created_marks.hide_all();
+        // The view shows the freedom marks, and the status bar keeps "Ready" (degrees-of-freedom-01).
+        if command == "Sketch.ShowConstraints" {
+            self.note_constraint_marks(shown);
         }
         self.sync_display_from_workspace()?;
-        self.status_message = marks_status_message(command, shown);
         Ok(true)
     }
-}
 
-fn marks_status_message(command: &str, shown: bool) -> String {
-    let state = if shown { "visible" } else { "hidden" };
-    match command {
-        "Sketch.ShowConstraints" => format!("Constraint marks are {state}"),
-        _ => format!("Degrees of freedom are {state}"),
+    fn note_constraint_marks(&mut self, shown: bool) {
+        if !shown {
+            self.frame.created_marks.hide_all();
+        }
+        let state = if shown { "visible" } else { "hidden" };
+        self.status_message = format!("Constraint marks are {state}");
     }
 }
 

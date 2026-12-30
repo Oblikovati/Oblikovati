@@ -1,67 +1,46 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch scale (core_steps part b) (#4306).
 
-use super::ops;
-use crate::steps::expect;
-use crate::steps::sketch::shared_asserts;
-use crate::steps::sketch::trace;
-use crate::steps::sketch::transforms_group::shift_tool;
+use super::{rotate_state, rotate_tool, scale_tool, shift_tool};
 use crate::steps::sketch::{
-    assertions, measure_tool,
-    pick::{self, Target},
+    dimensions_group::round_tool, measure_tool, pick, pick::Target, shared_asserts, trace,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("the user records the baseline circle center")]
 fn record_baseline_circle_center(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    rotate_state::note_first(world);
 }
 
 #[when("the user repeat center-based Scale with factor 2 and click Apply")]
 fn repeat_center_scale_factor_2_apply(world: &mut BddWorld) {
-    if let Some(circle) = ops::active_sketch_entities(world)
-        .into_iter()
-        .find(|e| e.kind == "circle")
-    {
-        let center = ops::entity_points_cm(&circle)
-            .into_iter()
-            .next()
-            .unwrap_or([0.0, 0.0]);
-        ops::scale_single_entity(world, circle.reference_key, 2.0, center);
-    }
-    ops::invoke_command(world, "Sketch.Scale");
+    scale_tool::open(world, false, false);
+    scale_tool::pick_circle(world);
+    scale_tool::enter(world, &["2"]);
+    scale_tool::apply_exact(world, 2.0);
 }
 
 #[then("the factor field clears and Scale remains open")]
 fn factor_clears_scale_open(world: &mut BddWorld) {
-    expect::panel_open(world, &["Scale"], true);
-    expect::field_value(world, "Factor", "");
+    scale_tool::is_blank(world);
 }
 
 #[then("the enlarged circle remains")]
 fn enlarged_circle_remains(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    scale_tool::is_closed(world);
+    rotate_state::is_at(world, 0);
 }
 
 #[when("the user measure it as a Curve")]
 fn measure_circle_as_curve(world: &mut BddWorld) {
     pick::look_at_sketch(world);
-    let target = ops::active_sketch_entities(world)
-        .into_iter()
-        .find(|e| e.kind == "circle")
-        .and_then(|c| {
-            let center = ops::entity_points_cm(&c).into_iter().next()?;
-            Some([center[0] + c.radius, center[1]])
-        });
-    if let Some(pt) = target {
-        measure_tool::select(world, &[Target::At(pt)]);
-    }
+    measure_tool::select(world, &[Target::CirclePerimeter]);
 }
 
 #[then("its diameter is 16.749 mm and radius is 8.375 mm")]
 fn measure_circle_dia_and_rad(world: &mut BddWorld) {
-    expect::text_shown(world, &["diameter", "16.749 mm", "radius", "8.375 mm"]);
+    measure_tool::reports(world, &["Diameter 16.749 mm", "Radius 8.375 mm"]);
 }
 
 #[then("its circumference is 52.619 mm and angle is 360.00 degrees")]
@@ -76,33 +55,36 @@ fn measure_circle_center_matches(world: &mut BddWorld) {
 
 #[then("the smaller and larger circle outlines appear respectively")]
 fn smaller_and_larger_appeared(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    rotate_state::is_at(world, 0);
 }
 
 #[given("the circle has a diameter of 16.749 mm")]
 fn circle_has_diameter_16_749(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    round_tool::has_radius(world, "circle", 16.749 / 2.0);
 }
 
 #[when("the user open Scale and select the circle")]
 fn open_scale_select_circle(world: &mut BddWorld) {
-    ops::run_transform(world, "scale", [1.5, 1.5], "");
+    scale_tool::open(world, false, false);
+    shift_tool::pick_round(world, "circle");
 }
 
 #[when("the user choose its center as the base point")]
 fn choose_circle_center_as_base(world: &mut BddWorld) {
-    ops::run_transform(world, "scale", [1.5, 1.5], "");
+    let center = shift_tool::center_of(world, "circle");
+    scale_tool::pick_base(world, center);
 }
 
 #[when("the user type 0 and click Apply")]
 fn type_0_and_apply(world: &mut BddWorld) {
-    ops::run_transform(world, "scale", [0.001, 0.001], "");
+    scale_tool::enter(world, &["0"]);
+    rotate_tool::apply(world);
 }
 
 #[then("the factor field clears and source selection resumes")]
 fn factor_clears_source_resumes(world: &mut BddWorld) {
-    expect::field_value(world, "Factor", "");
-    shift_tool::asks_for_geometry(world, "Scale");
+    scale_tool::is_blank(world);
+    shift_tool::asks_for_geometry(world, scale_tool::SCALE);
 }
 
 #[then("the circle outline remains absent")]
@@ -114,5 +96,5 @@ fn circle_outline_absent(world: &mut BddWorld) {
 #[then("the enlarged circle outline returns")]
 #[then("the enlarged circle outline returns for subsequent work")]
 fn enlarged_circle_outline_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    rotate_state::is_at(world, 0);
 }

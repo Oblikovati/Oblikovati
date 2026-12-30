@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The curvature comb of an ellipse on the screen, and the sliders of Curvature Settings (#4430).
+//! The curvature comb of an ellipse or a connector on the screen, and the sliders of Curvature Settings (#4430).
 
-use super::super::{dimensions_group::annotation, pick};
+use super::super::{
+    dimensions_group::annotation,
+    format_text_group::bridge_tool,
+    pick::{self, Target},
+    shared_asserts::distance,
+};
 use super::{ellipse_draw, ellipse_pick};
 use crate::{
     a11y::A11yNode,
@@ -21,13 +26,17 @@ const VISIBLE_COMB: usize = 60;
 const SAME_COMB: f64 = 0.05;
 /// The picture shows the area around the ellipse up to this part of its major radius.
 const COMB_AREA: f64 = 2.6;
+/// A green point this near to the vertical axis of the sketch can be a part of the axis.
+const AXIS_PIXELS: f64 = 3.0;
+/// The view of a connector is this number of times as large as its largest part.
+const CONNECTOR_VIEW: f64 = 4.0;
 /// The user moves a thumb to this part of its track.
 const ADVANCED: f64 = 0.7;
 const CHANGE_TIME: Duration = Duration::from_secs(4);
 
 /// The two sliders of the window, from top to bottom.
 #[derive(Clone, Copy, Debug)]
-pub(super) enum Slider {
+pub(in crate::steps::sketch) enum Slider {
     Upper,
     Lower,
 }
@@ -45,17 +54,33 @@ impl Slider {
     }
 }
 
+/// The middle of the curve with the comb, and its largest distance to the curve, in centimeters.
+fn curve_area(world: &BddWorld) -> ([f64; 2], f64) {
+    if !bridge_tool::has_noted_connector(world) {
+        return (
+            ellipse_draw::center(world),
+            ellipse_pick::oval(world).radii[0],
+        );
+    }
+    let places = bridge_tool::connector_places(world);
+    let middle = places[places.len() / 2];
+    let sizes = places.iter().map(|at| distance(*at, middle));
+    (middle, sizes.fold(0.0, f64::max))
+}
+
 /// The number of green points and their largest distance from the center, in pixels.
 type Comb = (usize, f64);
 
 fn comb(world: &mut BddWorld) -> Comb {
-    let oval = ellipse_pick::oval(world);
-    let center = ellipse_draw::center(world);
+    let (center, size) = curve_area(world);
     let [x, y] = pick::pixel_at(world, center);
-    let [end_x, end_y] = pick::pixel_at(world, [center[0] + oval.radii[0], center[1]]);
+    let [end_x, end_y] = pick::pixel_at(world, [center[0] + size, center[1]]);
     let radius = f64::from(end_x - x).hypot(f64::from(end_y - y));
     let reach = (radius * COMB_AREA) as i16;
-    let points = green_points(world, [x - reach, y - reach, 2 * reach, 2 * reach]);
+    let mut points = green_points(world, [x - reach, y - reach, 2 * reach, 2 * reach]);
+    // The vertical axis of the sketch is a green line.
+    let axis = f64::from(pick::pixel_at(world, [0.0; 2])[0] - x + reach);
+    points.retain(|[dx, _]| (dx - axis).abs() > AXIS_PIXELS);
     let far = points.iter().map(|[dx, dy]| {
         let from_center = [dx - f64::from(reach), dy - f64::from(reach)];
         from_center[0].hypot(from_center[1])
@@ -73,7 +98,7 @@ fn comb_becomes(world: &mut BddWorld, text: &str, wanted: impl Fn(Comb) -> bool)
     assert!(settled.is_some(), "comb: expected {text}, got {last:?}");
 }
 
-pub(super) fn is_visible(world: &mut BddWorld, visible: bool) {
+pub(in crate::steps::sketch) fn is_visible(world: &mut BddWorld, visible: bool) {
     let text = if visible { "a green comb" } else { "no comb" };
     comb_becomes(world, text, |(points, _)| {
         (points > VISIBLE_COMB) == visible
@@ -81,18 +106,29 @@ pub(super) fn is_visible(world: &mut BddWorld, visible: bool) {
 }
 
 /// Right-click the curve; its menu opens.
-pub(super) fn open_menu(world: &mut BddWorld) {
-    ellipse_pick::right_click_curve(world);
+pub(in crate::steps::sketch) fn open_menu(world: &mut BddWorld) {
+    if bridge_tool::has_noted_connector(world) {
+        let (middle, _) = curve_area(world);
+        pick::right_click(world, Target::At(middle));
+    } else {
+        ellipse_pick::right_click_curve(world);
+    }
     expect::text_shown(world, &[SHOW]);
 }
 
-pub(super) fn click_show(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn click_show(world: &mut BddWorld) {
     annotation::choose_row(world, SHOW);
 }
 
 /// Show the comb with the menu of the curve, and remember it.
-pub(super) fn show(world: &mut BddWorld) {
-    ellipse_pick::ready(world);
+pub(in crate::steps::sketch) fn show(world: &mut BddWorld) {
+    if bridge_tool::has_noted_connector(world) {
+        // The buttons around the view have green parts, thus the comb must have space in the view.
+        let (middle, size) = curve_area(world);
+        pick::look_at_area(world, middle, size * CONNECTOR_VIEW);
+    } else {
+        ellipse_pick::ready(world);
+    }
     is_visible(world, false);
     open_menu(world);
     click_show(world);
@@ -100,7 +136,7 @@ pub(super) fn show(world: &mut BddWorld) {
     note_comb(world);
 }
 
-pub(super) fn note_comb(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn note_comb(world: &mut BddWorld) {
     let now = serde_json::to_string(&comb(world)).expect("comb as JSON");
     world.sketch.kv.insert(COMB_BEFORE.into(), now);
 }
@@ -110,20 +146,20 @@ fn noted_comb(world: &BddWorld) -> Comb {
     serde_json::from_str(noted).expect("comb as JSON")
 }
 
-pub(super) fn is_denser(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn is_denser(world: &mut BddWorld) {
     let (before, _) = noted_comb(world);
     let text = format!("more green points than {before}");
     let least = before as f64 * (1.0 + SAME_COMB);
     comb_becomes(world, &text, |(points, _)| points as f64 > least);
 }
 
-pub(super) fn is_higher(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn is_higher(world: &mut BddWorld) {
     let (_, before) = noted_comb(world);
     let text = format!("green points farther than {before} pixels");
     comb_becomes(world, &text, |(_, far)| far > before * (1.0 + SAME_COMB));
 }
 
-pub(super) fn is_as_noted(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn is_as_noted(world: &mut BddWorld) {
     let (points, far) = noted_comb(world);
     let near = |now: f64, before: f64| (now - before).abs() <= before * SAME_COMB;
     let text = format!("the earlier comb {:?}", (points, far));
@@ -132,22 +168,22 @@ pub(super) fn is_as_noted(world: &mut BddWorld) {
     });
 }
 
-pub(super) fn open(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn open(world: &mut BddWorld) {
     open_menu(world);
     annotation::choose_row(world, SETUP);
     expect::panel_open(world, &[TITLE], true);
 }
 
-pub(super) fn click(world: &mut BddWorld, button: &str) {
+pub(in crate::steps::sketch) fn click(world: &mut BddWorld, button: &str) {
     let clicked = world.click_widget(button);
     clicked.unwrap_or_else(|cause| panic!("{TITLE}, button {button:?}: {cause}"));
 }
 
-pub(super) fn is_open(world: &BddWorld, open: bool) {
+pub(in crate::steps::sketch) fn is_open(world: &BddWorld, open: bool) {
     expect::panel_open(world, &[TITLE], open);
 }
 
-pub(super) fn can_apply(world: &BddWorld, enabled: bool) {
+pub(in crate::steps::sketch) fn can_apply(world: &BddWorld, enabled: bool) {
     expect::widget_enabled(world, &["OK", "Apply"], enabled);
 }
 
@@ -160,27 +196,27 @@ fn track(world: &BddWorld, slider: Slider) -> A11yNode {
     track.unwrap_or_else(|| panic!("slider {name:?}: expected in {TITLE}"))
 }
 
-pub(super) fn position(world: &BddWorld, slider: Slider) -> f64 {
+pub(in crate::steps::sketch) fn position(world: &BddWorld, slider: Slider) -> f64 {
     let shown = track(world, slider).value;
     let number = shown.parse();
     number.unwrap_or_else(|_| panic!("slider {slider:?}: expected a position, got {shown:?}"))
 }
 
 /// Remember the positions of both thumbs. The window must be open.
-pub(super) fn note_sliders(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn note_sliders(world: &mut BddWorld) {
     for slider in [Slider::Upper, Slider::Lower] {
         let at = position(world, slider).to_string();
         world.sketch.kv.insert(slider.key(), at);
     }
 }
 
-pub(super) fn noted(world: &BddWorld, slider: Slider) -> f64 {
+pub(in crate::steps::sketch) fn noted(world: &BddWorld, slider: Slider) -> f64 {
     let noted = world.sketch.kv.get(&slider.key());
     let noted = noted.and_then(|at| at.parse().ok());
     noted.unwrap_or_else(|| panic!("slider {slider:?}: expected a noted position"))
 }
 
-pub(super) fn is_as_noted_at(world: &BddWorld, slider: Slider) {
+pub(in crate::steps::sketch) fn is_as_noted_at(world: &BddWorld, slider: Slider) {
     let (now, before) = (position(world, slider), noted(world, slider));
     assert_eq!(now, before, "slider {slider:?}");
 }
@@ -193,7 +229,7 @@ fn click_track(world: &mut BddWorld, slider: Slider, part: f64) {
     world.click_at(at).expect("click the track");
 }
 
-pub(super) fn advance(world: &mut BddWorld, slider: Slider) {
+pub(in crate::steps::sketch) fn advance(world: &mut BddWorld, slider: Slider) {
     let before = position(world, slider);
     click_track(world, slider, ADVANCED);
     let moved = wait_for(CHANGE_TIME, || {
@@ -210,7 +246,7 @@ pub(super) fn advance(world: &mut BddWorld, slider: Slider) {
 }
 
 /// The thumb is where [`advance`] put it.
-pub(super) fn stays_advanced(world: &BddWorld, slider: Slider) {
+pub(in crate::steps::sketch) fn stays_advanced(world: &BddWorld, slider: Slider) {
     let key = format!("{}.advanced", slider.key());
     let wanted = world.sketch.kv.get(&key).expect("an advanced slider");
     assert_eq!(&position(world, slider).to_string(), wanted, "{slider:?}");
@@ -218,7 +254,7 @@ pub(super) fn stays_advanced(world: &BddWorld, slider: Slider) {
 
 /// Move the thumb to its noted position. A click can end one step beside it, thus the hand
 /// corrects the place, as a user does.
-pub(super) fn move_back(world: &mut BddWorld, slider: Slider) {
+pub(in crate::steps::sketch) fn move_back(world: &mut BddWorld, slider: Slider) {
     let wanted = noted(world, slider);
     let mut part = wanted / 100.0;
     for _ in 0..8 {

@@ -27,6 +27,10 @@ const CLICK_PIXELS: f64 = 2.0;
 /// The half of the larger axis of the ellipses in the fixtures of Copy and Move, in centimeters.
 /// The contract gives only the center of an ellipse.
 const ELLIPSE_RADIUS: f64 = 0.8;
+/// Two places nearer than this are one place for a click.
+const APART_PIXELS: f64 = 24.0;
+/// The view is this many times larger than a small displacement.
+const NEAR_VIEW: f64 = 12.0;
 /// The view is this many times larger than the geometry, thus the end points are in it.
 const VIEW_PART: f64 = 2.4;
 
@@ -184,12 +188,22 @@ pub(super) fn pick_base(world: &mut BddWorld, panel: &str, base: Place) {
 pub(super) fn pick_end(world: &mut BddWorld, by: Place) {
     let base = rotate_state::picks(world).center;
     let end = [base[0] + by[0], base[1] + by[1]];
-    let [from, to] = pick::pixels_at(world, &[base, end])[..] else {
-        panic!("base point and end point: expected two pixels");
-    };
-    let pixels = f64::from(to[0] - from[0]).hypot(f64::from(to[1] - from[1]));
+    let mut pixels = pixels_between(world, base, end);
+    if pixels < APART_PIXELS {
+        // The click would select the base point again, thus the user turns the mouse wheel.
+        let middle = [0, 1].map(|axis| (base[axis] + end[axis]) * 0.5);
+        pick::look_at_area(world, middle, distance(base, end) * NEAR_VIEW);
+        pixels = pixels_between(world, base, end);
+    }
     pick::click(world, Target::At(end));
     keep_shift(world, by, distance(by, [0.0; 2]) / pixels * CLICK_PIXELS);
+}
+
+pub(super) fn pixels_between(world: &BddWorld, from: Place, to: Place) -> f64 {
+    let [from, to] = pick::pixels_at(world, &[from, to])[..] else {
+        panic!("base point and end point: expected two pixels");
+    };
+    f64::from(to[0] - from[0]).hypot(f64::from(to[1] - from[1]))
 }
 
 /// Keep a displacement that a step gives with typed values.

@@ -206,23 +206,31 @@ fn is_part_feature_action(action: &Action) -> bool {
 }
 
 fn is_sketch_input_action(action: &Action) -> bool {
+    is_precise_input_action(action)
+        || matches!(
+            action,
+            Action::OpenInferenceScope
+                | Action::SetInferenceScope(_)
+                | Action::SetDocumentSketchSettings { .. }
+                | Action::ToggleCenterPointFormat
+                | Action::DismissConstraintDialog
+                | Action::MakeRefusedDimensionDriven
+                | Action::Line(_)
+                | Action::SketchPattern(_)
+                | Action::Offset(_)
+                | Action::SketchPickCue(_)
+                | Action::Measure(_)
+        )
+}
+
+fn is_precise_input_action(action: &Action) -> bool {
     matches!(
         action,
-        Action::OpenInferenceScope
-            | Action::OpenPreciseInput
+        Action::OpenPreciseInput
             | Action::ClosePreciseInput
             | Action::EnterPrecisePoint(_)
+            | Action::PreviewPrecisePoint(_)
             | Action::PreciseTriad(_)
-            | Action::SetInferenceScope(_)
-            | Action::SetDocumentSketchSettings { .. }
-            | Action::ToggleCenterPointFormat
-            | Action::DismissConstraintDialog
-            | Action::MakeRefusedDimensionDriven
-            | Action::Line(_)
-            | Action::SketchPattern(_)
-            | Action::Offset(_)
-            | Action::SketchPickCue(_)
-            | Action::Measure(_)
     )
 }
 

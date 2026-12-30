@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch stretch (dimension_steps part b) (#4306).
 
-use super::ops;
-use crate::steps::expect;
-use crate::steps::sketch::assertions;
-use crate::steps::sketch::dimensions_group::annotation;
-use crate::steps::sketch::trace;
+use super::{
+    ops, shift_tool,
+    stretch_tool::{self, STRETCH},
+};
+use crate::steps::{
+    expect,
+    sketch::{assertions, dimensions_group::annotation},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+
 use oblikovati_api::wire::AddDimensionArgs;
 
 fn add_line_distance_dimension(world: &mut BddWorld, pair_offset: usize) {
@@ -42,14 +46,13 @@ fn add_line_distance_dimension(world: &mut BddWorld, pair_offset: usize) {
 
 #[then("Stretch reaches endpoint entry without a dimensional question")]
 fn reaches_endpoint_no_dim_q(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    stretch_tool::is_at_end_point(world);
 }
 
 #[then("Stretch closes and the original visible diagonal and d150 remain")]
 fn stretch_closes_diag_d150_remain(world: &mut BddWorld) {
-    expect::panel_open(world, &["Stretch"], false);
-    trace::is_unchanged(world);
-    annotation::shown(world, &["98.766"]);
+    shift_tool::ended_unchanged(world, STRETCH);
+    annotation::shown(world, &["164.521"]);
 }
 
 #[given(

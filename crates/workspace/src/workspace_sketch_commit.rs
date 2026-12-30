@@ -5,7 +5,7 @@
 //! selected. Each commit is one undo step, and a refused commit makes none.
 
 use crate::{
-    host::sketch_rotate_dimensions::turned_dimension_updates,
+    host::{sketch_rotate_dimensions::turned_dimension_updates, sketch_stretch::stretch},
     open_document::OpenDocument,
     types::WorkspaceError,
     workspace_sketch_blocks::group_block,
@@ -176,10 +176,7 @@ pub(crate) fn place(
     let session = tool_session(state, document)?;
     let keeps_sizes = keeps_sizes_of(state, &tool);
     let (made, _) = state.edit_part(document, tool.undo_step_name(), |part| {
-        let (made, sizes) = match tool.turned_dimension_policy(values) {
-            Some(policy) => turn(part, sketch, (tool, values, &session), &policy)?,
-            None => draw(part, sketch, tool, values, &session)?,
-        };
+        let (made, sizes) = change(part, sketch, (tool, values, &session))?;
         for size in sizes.iter().filter(|_| keeps_sizes) {
             part.add_tool_sketch_dimension(sketch, size, over_constrained)?;
         }
@@ -228,6 +225,22 @@ fn name_steps(
     }
 }
 
+/// The entities that the tool made or changed, and the sizes that can become dimensions.
+fn change(
+    part: &mut PartDocument,
+    sketch: DocumentSketchId,
+    (tool, values, session): (SketchToolSlice, &PanelValues, &SketchWireSession),
+) -> Result<(Vec<u64>, Vec<AddDimensionArgs>), DomainError> {
+    match tool.turned_dimension_policy(values) {
+        Some(policy) if tool.kind() == SketchToolKind::Stretch => {
+            let made = stretch(part, sketch, (tool, values), &policy)?;
+            Ok((made, Vec::new()))
+        }
+        Some(policy) => turn(part, sketch, (tool, values, session), &policy),
+        None => draw(part, sketch, tool, values, session),
+    }
+}
+
 /// Do the work of the tool; returns its entities, and the typed sizes as their dimensions.
 fn draw(
     part: &mut PartDocument,
@@ -248,7 +261,7 @@ fn draw(
     })
 }
 
-/// Rotate, and give the dimensions their new values before the solver sees the new geometry;
+/// Rotate or scale, and give the dimensions their new values before the solver sees the new geometry;
 /// otherwise it turns the geometry back.
 fn turn(
     part: &mut PartDocument,
@@ -262,7 +275,9 @@ fn turn(
         let session = Some((session, sketch.0));
         tool.edit_sketch(values, &mut turned, parameters, ids, session)
     })?;
-    for (name, expression) in turned_dimension_updates(part, &turned, &made.0, policy)? {
+    for (name, expression) in
+        turned_dimension_updates(part, &turned, (&made.0, tool.kind()), policy)?
+    {
         part.set_parameter_expression(&name, &expression)?;
     }
     part.replace_sketch_geometry(sketch, turned)?;

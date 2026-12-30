@@ -30,6 +30,7 @@ mod component_placement;
 mod component_properties;
 mod constraint_settings;
 mod curve_overlay;
+mod cut_edges;
 mod deferred_drawings;
 mod desktop_open;
 pub mod display_host;
@@ -175,7 +176,7 @@ pub use updater_bridge::RuntimeUpdater;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub use wire_server::run_wire_stdio;
 
-use frame_state::RuntimeFrameState;
+use frame_state::{RuntimeFrameState, SceneStamp};
 use guid_source::DesktopGuidSource;
 use oblikovati_api::types::{
     ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, RibbonKey, ZERO_DOC_RIBBON,
@@ -266,11 +267,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn sync_display_from_workspace(&mut self) -> Result<bool, String> {
         self.sync_camera_from_workspace();
         self.follow_sketch_environment();
-        let clip_revision = self.workspace.live_clipping().1;
-        let stamp = self
-            .workspace
-            .active_document()
-            .map(|doc| (doc.id(), doc.generation(), clip_revision));
+        let stamp = self.scene_stamp();
         if stamp == self.frame.last_scene_stamp {
             self.follow_opened_marks();
             return Ok(false);
@@ -282,6 +279,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map_err(|e| e.to_string())?;
         self.apply_display_snapshot(snapshot);
         Ok(true)
+    }
+
+    /// The scene is new when one of these values is different.
+    fn scene_stamp(&self) -> Option<SceneStamp> {
+        let clip_revision = self.workspace.live_clipping().1;
+        let document = self.workspace.active_document()?;
+        let shown = (document.id(), document.generation(), clip_revision);
+        Some((shown, self.frame.edited_sketch))
     }
 
     /// Execute one complete desktop frame step (input routing -> workspace sync -> `GuiFrameEngine` -> events).

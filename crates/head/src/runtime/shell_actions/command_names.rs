@@ -222,7 +222,6 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Surface.SetPivot",
     "Surface.Subd",
     "View.MateGlyphs",
-    "View.SliceGraphics",
     "Work.Plane.Geom",
     "Work.Plane.Slice",
     "Work.Plane.Toggle",

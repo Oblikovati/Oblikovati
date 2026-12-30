@@ -81,19 +81,30 @@ impl<F: DocumentFiles> Workspace<F> {
         self.with_active_tool(|tool, values, _| tool.polygon_refusal(values))?
     }
 
-    /// True when the active sketch tool needs an answer about the relations of its geometry.
+    /// What the active sketch tool asks before it can change its geometry.
     ///
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// let ws = Workspace::new(MemoryDocumentFiles::default());
-    /// assert!(!ws.sketch_tool_asks_about_relations());
+    /// assert!(ws.sketch_tool_question().is_none());
     /// ```
-    pub fn sketch_tool_asks_about_relations(&self) -> bool {
-        let asks = self.with_active_tool(|tool, values, (sketch, _)| {
-            tool.asks_about_relations(values, sketch)
-        });
-        asks == Some(true)
+    pub fn sketch_tool_question(&self) -> Option<[&'static str; 2]> {
+        self.with_active_tool(|tool, values, (sketch, _)| tool.transform_question(values, sketch))?
+    }
+
+    /// The curves of the open sketch that the preview of the active tool stands for.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.replaced_tool_sources().is_empty());
+    /// ```
+    pub fn replaced_tool_sources(&self) -> Vec<u64> {
+        let sources =
+            self.with_active_tool(|tool, values, (_, sheet)| tool.replaced_sources(values, sheet));
+        sources.unwrap_or_default()
     }
 
     pub(crate) fn with_active_tool<R>(
@@ -117,5 +128,16 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn is_held_rotation(refusal: &str) -> bool {
         SketchToolSlice::is_held_rotation(refusal)
+    }
+
+    /// True when `refusal` tells that a relation or a dimension stopped a stretch.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(!Workspace::<MemoryDocumentFiles>::is_held_stretch("no open sketch"));
+    /// ```
+    pub fn is_held_stretch(refusal: &str) -> bool {
+        SketchToolSlice::is_held_stretch(refusal)
     }
 }

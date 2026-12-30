@@ -153,6 +153,7 @@ pub(super) const RULES: &str = "\
 ........#..... OpenPreciseInput
 ......###..... ClosePreciseInput
 ......#.#..... EnterPrecisePoint
+......###..... PreviewPrecisePoint
 ......#.#..... PreciseTriad
 ......#.#..... Line
 ......#.#..... SketchPattern

@@ -95,6 +95,7 @@ fn assert_exhaustive(action: &Action) {
         | Action::OpenPreciseInput
         | Action::ClosePreciseInput
         | Action::EnterPrecisePoint(_)
+        | Action::PreviewPrecisePoint(_)
         | Action::PreciseTriad(_)
         | Action::SetInferenceScope(_)
         | Action::SetDocumentSketchSettings { .. }

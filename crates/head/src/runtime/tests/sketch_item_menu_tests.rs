@@ -368,3 +368,26 @@ fn coincident_joint_and_line_offer_delete_coincident_and_repeat_coincident() {
         Some("Sketch.Coincident")
     );
 }
+
+/// Scenario "Choose a center or axis relation after offsetting an ellipse": the mark of the relation
+/// is on the axis, and a click on the center offers the relation.
+#[test]
+fn the_center_of_an_ellipse_offers_its_axis_relation() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = level_ellipse();
+    rt.start_command("Sketch.ShowAllConstraints")
+        .expect("marks");
+    frame(&mut rt);
+    let candidates = |rt: &mut Runtime, place| {
+        click(rt, place);
+        let cue = rt.build_frame_commands().sketch_pick_cue;
+        cue.map_or_else(Vec::new, |cue| cue.candidates)
+    };
+    let shown = candidates(&mut rt, CENTER);
+    assert_eq!(shown, ["1. Point (Sketch1)", "2. Constraint"]);
+    let shown = candidates(&mut rt, ON_CURVE);
+    assert!(
+        !shown.iter().any(|name| name.contains("Constraint")),
+        "{shown:?}"
+    );
+}

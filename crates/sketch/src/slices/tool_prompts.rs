@@ -106,8 +106,7 @@ fn later_modify_prompts(kind: SketchToolKind) -> &'static [&'static str] {
     match kind {
         K::Fillet | K::Chamfer | K::BridgeCurve => &["Select second curve"],
         K::TangentCircle => &["Select second line", "Select third line"],
-        K::Move | K::Stretch => MOVE_STEPS,
-        K::Scale => &["Specify the base point"],
+        K::Move => MOVE_STEPS,
         K::Mirror => &["Select the mirror line", "Press Enter to finish"],
         K::ProjectGeometry | K::Construction | K::CreateBlock | K::Format => MORE_GEOMETRY,
         _ => &[],

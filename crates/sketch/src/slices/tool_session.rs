@@ -15,6 +15,7 @@ use super::{
         CHAIN, MOUSE_POSITION, ON_CURVE, SketchToolRecipe, TANGENT_ARC, TYPED_ANGLE, TYPED_LENGTH,
     },
     tool_steps::{missing_picks, step_fields},
+    transform_policy::{keep_base_policies, takes_base_policy},
     transform_stage as stage,
 };
 use oblikovati_command_core::{
@@ -67,9 +68,7 @@ impl SketchInteractiveTool {
     /// Keys without a click go to the size of this step. A step without a size leaves them to the
     /// command aliases.
     fn takes_typed_size(&self) -> bool {
-        let waits_for_center =
-            self.kind() == SketchToolKind::Rotate && self.recipe.points.is_empty();
-        !waits_for_center
+        !stage::waits_for_center(&self.recipe)
             && meta_for(self.kind()).supports_dim_input
             && step_fields(&self.recipe).next().is_some()
     }
@@ -86,8 +85,9 @@ impl SketchInteractiveTool {
 
     /// A free position is of no use for this step. A click on empty space then keeps the prompt.
     fn needs_entity(&self) -> bool {
+        let has_no_base = self.picks.points == 0 || stage::needs_geometry(&self.recipe);
         offset_stage::takes_source(&self.recipe)
-            || (self.picks.points == 0 && !block_stage::takes_insertion(&self.recipe))
+            || (has_no_base && !block_stage::takes_insertion(&self.recipe))
     }
 
     fn add_point(&mut self, point: String) -> ToolStepOutcome {
@@ -101,7 +101,7 @@ impl SketchInteractiveTool {
             ));
         }
         if stage::has_center(&self.recipe) {
-            return self.proceed("The rotation has its center");
+            return self.proceed("The center is known");
         }
         if self.recipe.arc {
             return self.add_arc_end(&point);
@@ -116,6 +116,7 @@ impl SketchInteractiveTool {
         let point = self.with_typed_sizes(point);
         let first_field = step_fields(&self.recipe).map(|field| field.id).next();
         self.recipe.points.push(point);
+        keep_base_policies(&mut self.recipe);
         if step_fields(&self.recipe).map(|field| field.id).next() != first_field {
             self.typed_fields = 0;
         }
@@ -394,11 +395,13 @@ impl InteractiveTool for SketchInteractiveTool {
         if let (CHAIN, PanelValue::Selection(corners)) = (field_id, &value) {
             return self.continue_chain(corners.clone());
         }
-        // Each next copy starts at the same base point, and a pattern has its axis here.
-        let keeps_point = stage::is_copy_or_pattern(self.kind());
+        let keeps_point = stage::keeps_point(self.kind());
         if let ("points", true, PanelValue::Selection(points)) = (field_id, keeps_point, &value) {
             self.recipe.points.clone_from(points);
             return self.proceed("Point kept");
+        }
+        if takes_base_policy(&mut self.recipe, field_id, &value) {
+            return self.proceed("Policy kept");
         }
         if !has_panel_field(self, field_id) {
             return self.reject(format_args!(
