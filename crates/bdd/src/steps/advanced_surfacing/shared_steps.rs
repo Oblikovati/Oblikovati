@@ -121,6 +121,7 @@ fn given_trimmed_surface_circular_hole(world: &mut BddWorld) {
 #[given("an animated object")]
 fn given_animated_object(world: &mut BddWorld) {
     create_nurbs_primitive(world, "cube", "AnimObj1");
+    start_named_tool(world, "Set Keyframe");
 }
 
 #[given("an open scene and a separate geometry file")]
