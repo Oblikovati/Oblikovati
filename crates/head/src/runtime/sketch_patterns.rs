@@ -38,6 +38,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let is_grid = self.has_rectangular_pattern(id);
         let command = [CIRCULAR_PATTERN, RECTANGULAR_PATTERN][usize::from(is_grid)];
         drop(self.workspace.escape_command_line());
+        // Cancel keeps the pattern as it is now, and Redo after it must not change it (#4430).
+        self.workspace.forget_undone_changes();
         self.start_tool_with(command, values)?;
         self.frame.scene_dirty = true;
         self.show_sketch_tool_panel();

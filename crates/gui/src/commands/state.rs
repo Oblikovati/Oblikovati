@@ -41,6 +41,8 @@ pub struct GuiCommandState {
     pub sketch_item_place: Option<GuiSketchItemPlace>,
     /// The host provides the rectangular sketch-pattern command.
     pub sketch_pattern_available: bool,
+    /// The circle command that the user started last; the Circle button starts it again.
+    pub last_circle_tool: Option<crate::GuiSketchTool>,
     pub active_sketch: Option<oblikovati_foundation::DocumentSketchId>,
     /// The current sketch plane, used for the inclined-view hint of the status bar.
     pub active_sketch_plane: Option<oblikovati_viewport::ViewportPlaneFrame>,
@@ -148,6 +150,9 @@ pub struct GuiCommandState {
     pub selection_window: Option<crate::GuiSelectionWindow>,
     /// The start of the typed positions, while a sketch tool can take one.
     pub sketch_triad: Option<crate::GuiSketchTriad>,
+    /// The toolbar and the triad of 3D Transform.
+    pub spatial_transform:
+        Option<crate::declarative::sketch3d_panels::transform_bar::GuiTransformBar>,
     /// The report of the running Measure command.
     pub measure_panel: Option<crate::GuiMeasurePanel>,
     /// Projected by the frame, which owns the camera.

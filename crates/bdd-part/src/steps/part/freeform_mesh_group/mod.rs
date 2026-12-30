@@ -10,6 +10,7 @@ mod freeform_display;
 mod freeform_edges_a;
 mod freeform_edges_b;
 mod freeform_edit_align;
+mod freeform_match_edge;
 mod freeform_modify_a;
 mod freeform_modify_b;
 mod freeform_plane;
@@ -42,12 +43,18 @@ fn newest_form(world: &BddWorld) -> u64 {
 
 /// Select parts of the newest freeform body, such as `edge/0`. An empty name selects the body.
 fn select_on_form(world: &BddWorld, parts: &[&str]) {
+    select_on_form_with(world, parts, &[]);
+}
+
+/// Select parts of the newest freeform body together with `others`, such as an origin plane.
+fn select_on_form_with(world: &BddWorld, parts: &[&str], others: &[&str]) {
     let form = newest_form(world);
     let named = |part: &&str| match part.is_empty() {
         true => format!("freeform/{form}"),
         false => format!("freeform/{form}/{part}"),
     };
     let refs: Vec<String> = parts.iter().map(named).collect();
-    let refs: Vec<&str> = refs.iter().map(String::as_str).collect();
+    let mut refs: Vec<&str> = refs.iter().map(String::as_str).collect();
+    refs.extend_from_slice(others);
     select_refs(world, &refs);
 }

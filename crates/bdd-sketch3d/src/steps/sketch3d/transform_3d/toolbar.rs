@@ -1,15 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Setup, toolbar mode/space, and lifecycle steps for 3D Sketch -> 3D Transform (#4303).
 
+use super::triad;
 use crate::{
-    steps::sketch3d::shared_live::{
-        active_sketch3d_index, add_line_3d, assert_accessible_contains, assert_widget_visible,
-        click_viewport_offset, ensure_active_sketch3d, sketch3d_entities, status_text,
+    steps::{
+        drawing::panel_fields::{choose_in_open_list, open_options, wait_until_still},
+        expect,
+        sketch3d::shared_live::{
+            active_sketch3d_index, add_line_3d, click_viewport_offset, ensure_active_sketch3d,
+            sketch3d_entities, status_text,
+        },
     },
+    wait::wait_until_or_last,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::{types::SKETCH3_D_ENTITY_POINT, wire::AddSketch3DEntityArgs};
+use oblikovati_bdd_core::steps::sketch3d::shared_live::is_idle_text;
+
+const COMMAND_TIME: std::time::Duration = std::time::Duration::from_secs(5);
 
 pub(super) fn start_3d_transform(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
@@ -44,6 +53,7 @@ fn create_standalone_point(world: &mut BddWorld) {
         })
         .expect("sketch3d.addEntity(point)");
     world.sketch.entity_count = sketch3d_entities(world, sid).len();
+    triad::note_geometry(world);
 }
 
 #[given("a 3D sketch is being edited")]
@@ -65,13 +75,15 @@ fn transform_active_empty(world: &mut BddWorld) {
 #[given("no geometry is selected")]
 fn no_geometry_selected(world: &mut BddWorld) {
     click_viewport_offset(world, -120, -120);
+    expect::selected(world, 0);
+    triad::assert_absent(world, triad::TRIAD);
 }
 
 #[given("the toolbar Space value reads \"World\"")]
 #[then("the toolbar shows Space set to \"World\"")]
 #[then("Space is set to \"World\"")]
 fn toolbar_space_world(world: &mut BddWorld) {
-    assert_accessible_contains(world, "World");
+    expect::field_value(world, "Space", "World");
 }
 
 #[given("a visible sketch segment is available to select")]
@@ -95,7 +107,12 @@ fn transform_active_with_segment_selected(world: &mut BddWorld) {
 #[given("3D Transform was the most recently invoked command and is no longer active")]
 fn transform_was_last_command(world: &mut BddWorld) {
     start_3d_transform(world);
+    // A key that comes before the command starts does not end it.
+    let started = wait_until_or_last(COMMAND_TIME, || status_text(world), |it| !is_idle_text(it));
+    assert!(!is_idle_text(&started), "3D Transform: got {started:?}");
     world.tap_key("Escape").expect("cancel 3D Transform");
+    let ended = wait_until_or_last(COMMAND_TIME, || status_text(world), |it| is_idle_text(it));
+    assert!(is_idle_text(&ended), "end of 3D Transform: got {ended:?}");
 }
 
 #[given("the in-canvas toolbar shows its red X cancel control")]
@@ -104,8 +121,9 @@ fn transform_was_last_command(world: &mut BddWorld) {
 #[then("the in-canvas transform toolbar remains visible")]
 #[then("the transform command remains active")]
 fn toolbar_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Locate");
-    assert_widget_visible(world, "Orient");
+    for control in ["Mode", "Space", "Locate", "Orient", "Cancel"] {
+        triad::shown(world, control);
+    }
 }
 
 #[when("the user clicks 3D Transform in the 3D Sketch ribbon's Modify panel")]
@@ -115,63 +133,46 @@ fn click_3d_transform_ribbon(world: &mut BddWorld) {
 
 #[when("the user clicks the Mode dropdown")]
 fn click_mode_dropdown(world: &mut BddWorld) {
-    for label in ["All", "Translation", "Rotation"] {
-        if world.click_widget_with_role(label, "button").is_ok() {
-            return;
-        }
-    }
-    panic!("3D Transform Mode dropdown button not found");
+    open_options(world, "Mode");
 }
 
 #[when("the user clicks the Space dropdown")]
 fn click_space_dropdown(world: &mut BddWorld) {
-    for label in ["World", "View", "Local"] {
-        if world.click_widget_with_role(label, "button").is_ok() {
-            return;
-        }
-    }
-    panic!("3D Transform Space dropdown button not found");
+    open_options(world, "Space");
 }
 
 #[when("the user clicks \"Translation\"")]
 fn click_mode_translation(world: &mut BddWorld) {
-    world
-        .click_widget_with_role("Translation", "check box")
-        .expect("select Translation mode");
+    choose_in_open_list(world, "Translation");
 }
 
 #[when("the user clicks \"Rotation\"")]
 fn click_mode_rotation(world: &mut BddWorld) {
-    world
-        .click_widget_with_role("Rotation", "check box")
-        .expect("select Rotation mode");
+    choose_in_open_list(world, "Rotation");
 }
 
 #[when("the user clicks \"Local\"")]
 fn click_space_local(world: &mut BddWorld) {
-    world
-        .click_widget_with_role("Local", "check box")
-        .expect("select Local space");
+    choose_in_open_list(world, "Local");
 }
 
 #[when("the user clicks \"View\"")]
 fn click_space_view(world: &mut BddWorld) {
-    world
-        .click_widget_with_role("View", "check box")
-        .expect("select View space");
+    choose_in_open_list(world, "View");
 }
 
+/// The button shows a red X, and assistive tools read its name.
 #[when("the user clicks the red X control")]
 fn click_red_x_control(world: &mut BddWorld) {
     world
-        .click_widget_with_role("X", "button")
+        .click_widget_with_role("Cancel", "button")
         .expect("click red X cancel control");
 }
 
 #[then("the toolbar shows Mode set to \"All\"")]
 #[then("Mode is set to \"All\"")]
 fn toolbar_mode_all(world: &mut BddWorld) {
-    assert_accessible_contains(world, "All");
+    expect::field_value(world, "Mode", "All");
 }
 
 #[then("Locate and Orient are disabled before geometry is selected")]
@@ -189,62 +190,55 @@ fn locate_and_orient_controls_enabled(world: &mut BddWorld) {
 
 #[then("the status prompt reads \"Select 3D sketch entities\"")]
 fn status_prompt_select_entities(world: &mut BddWorld) {
-    let text = status_text(world);
-    assert!(
-        text.contains("Select 3D sketch entities"),
-        "expected 3D Transform entity prompt, got {text:?}"
-    );
+    expect::status(world, &["Select 3D sketch entities"]);
 }
 
 #[then("the status prompt reads \"Select a dimension to reference the parameter\"")]
 fn status_prompt_dim_ref(world: &mut BddWorld) {
-    let text = status_text(world);
-    assert!(
-        text.contains("Select a dimension to reference the parameter"),
-        "expected dimension reference prompt, got {text:?}"
-    );
+    expect::status(world, &["Select a dimension to reference the parameter"]);
 }
 
 #[then("the available modes include \"All\", \"Translation\", and \"Rotation\"")]
 fn modes_include_all_translation_rotation(world: &mut BddWorld) {
-    assert_accessible_contains(world, "All");
-    assert_accessible_contains(world, "Translation");
-    assert_accessible_contains(world, "Rotation");
+    for mode in ["All", "Translation", "Rotation"] {
+        wait_until_still(world, mode);
+    }
 }
 
 #[then("the toolbar Mode value reads \"Translation\"")]
 fn toolbar_mode_translation(world: &mut BddWorld) {
-    assert_accessible_contains(world, "Translation");
+    expect::field_value(world, "Mode", "Translation");
 }
 
 #[then("the toolbar Mode value reads \"Rotation\"")]
 fn toolbar_mode_rotation(world: &mut BddWorld) {
-    assert_accessible_contains(world, "Rotation");
+    expect::field_value(world, "Mode", "Rotation");
 }
 
 #[then("the available spaces include \"World\", \"View\", and \"Local\"")]
 fn spaces_include_world_view_local(world: &mut BddWorld) {
-    assert_accessible_contains(world, "World");
-    assert_accessible_contains(world, "View");
-    assert_accessible_contains(world, "Local");
+    for space in ["World", "View", "Local"] {
+        wait_until_still(world, space);
+    }
 }
 
 #[then("the toolbar Space value reads \"Local\"")]
 fn toolbar_space_local(world: &mut BddWorld) {
-    assert_accessible_contains(world, "Local");
+    expect::field_value(world, "Space", "Local");
 }
 
 #[then("the toolbar Space value reads \"View\"")]
 fn toolbar_space_view(world: &mut BddWorld) {
-    assert_accessible_contains(world, "View");
+    expect::field_value(world, "Space", "View");
 }
 
 #[then("the transform command ends")]
 #[then("the transform toolbar closes")]
 #[then("the transform command closes")]
 fn transform_closes(world: &mut BddWorld) {
-    assert!(
-        world.find_widget("Locate").is_err(),
-        "expected 3D Transform toolbar to close"
-    );
+    for control in ["Locate", "Orient", triad::TRIAD] {
+        triad::assert_absent(world, control);
+    }
+    let ended = wait_until_or_last(COMMAND_TIME, || status_text(world), |it| is_idle_text(it));
+    assert!(is_idle_text(&ended), "end of 3D Transform: got {ended:?}");
 }

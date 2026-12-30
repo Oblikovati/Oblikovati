@@ -4,6 +4,8 @@
 //! The active tool owns the selected items. An Assembly panel without a tool keeps them itself. A click finds the item that the window shows at the
 //! cursor, and a click that finds nothing changes nothing.
 
+mod end_face;
+
 use super::{DesktopRuntime, part_panels::point_hits_any_widget, viewport_pick::ViewLine};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind};
 use oblikovati_foundation::DocumentKind;
@@ -309,8 +311,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !edited.error.is_empty() {
             return Err(edited.error);
         }
+        let noted = self.note_curved_end(field);
         self.show_tool_panel();
-        Ok(())
+        noted
     }
 
     fn wanted_item(&self, kind: SelectorKind) -> &'static str {

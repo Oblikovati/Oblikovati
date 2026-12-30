@@ -196,7 +196,7 @@ fn match_edge_spec() -> PropertyPanelSpec {
             toggle("target_chain", "Target Chain", false),
             choice("continuity", "Continuity", &cont),
             text_input("tolerance", "Tolerance", "0.010 mm"),
-            note("achieved_tolerance", "Achieved Tolerance: not solved"),
+            note("achieved_tolerance", "Achieved Tolerance: N/A"),
         ],
     )
 }

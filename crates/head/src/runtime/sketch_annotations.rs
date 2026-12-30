@@ -41,6 +41,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn apply_sketch_annotations(&self, commands: &mut GuiCommandState) {
+        commands.spatial_transform = self.spatial_transform_bar();
         let marks = self.mark_projection();
         let chosen = marks.chosen.iter();
         commands.selected_sketch_dimensions = marks.open.map_or_else(Vec::new, |sketch| {

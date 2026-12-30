@@ -2,6 +2,7 @@
 //! Authored prism inputs, separate from kernel results and the complete extrude feature contract.
 mod boolean;
 mod end_condition;
+mod end_faces;
 mod error;
 mod extent;
 mod recipe;
@@ -19,6 +20,7 @@ pub use boolean::{
     parse_target_body_selectors, resolve_named_solid_ref_index,
 };
 pub use end_condition::ExtrudeEndCondition;
+pub use end_faces::{CurvedEnd, EndFaceUse};
 pub use error::{SketchPrismCause, SketchPrismError};
 pub use extent::{
     SketchPrismExtent, SurfaceExtrudeBound, SurfaceExtrudeBounds, ThroughAllDirection,
@@ -66,6 +68,7 @@ pub struct SketchPrismDefinition {
     flip_side_to_cut: bool,
     surface: bool,
     thin_feature: Option<ThinFeatureSpec>,
+    end_faces: EndFaceUse,
 }
 /// Placement of the extrusion span relative to the source sketch plane.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -76,6 +79,8 @@ pub enum SketchPrismDirection {
     Symmetric,
     Asymmetric,
 }
+type PrismSource = (DocumentSketchId, SketchPrismSelection, [DatumLength; 3]);
+
 impl SketchPrismDefinition {
     /// Validate authored identities and scalar sources before adoption.
     ///
@@ -97,8 +102,7 @@ impl SketchPrismDefinition {
         Ok(definition)
     }
 
-    fn empty(args: (DocumentSketchId, SketchPrismSelection, [DatumLength; 3])) -> Self {
-        let (sketch, selection, displacement) = args;
+    fn empty((sketch, selection, displacement): PrismSource) -> Self {
         Self {
             sketch,
             selection,
@@ -115,6 +119,7 @@ impl SketchPrismDefinition {
             flip_side_to_cut: false,
             surface: false,
             thin_feature: None,
+            end_faces: EndFaceUse::default(),
         }
     }
     /// Inspect the stable source sketch identity for owner incidence queries.
@@ -379,6 +384,7 @@ impl SketchPrismDefinition {
             && self.flip_side_to_cut == other.flip_side_to_cut
             && self.surface == other.surface
             && self.thin_feature == other.thin_feature
+            && self.end_faces == other.end_faces
             && self.same_scalars(other)
     }
 

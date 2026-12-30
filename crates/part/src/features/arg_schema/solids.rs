@@ -25,6 +25,8 @@ pub(crate) const EXTRUDE: ArgTable = ArgTable {
     ],
     boolean: &[
         "flipSideToCut",
+        "extendFace",
+        "alternateSolution",
         "reverseOffset",
         "reverseOffset2",
         "surface",

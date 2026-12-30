@@ -12,7 +12,7 @@ pub(crate) fn sketch_tool_flyout_button(
 ) {
     let alternate = alternate_sketch_tool(primary);
     let size = flyout_button_size(icons.appearance, alternate.is_some());
-    let action = GuiShellAction::PlaceSketchTool(primary);
+    let action = GuiShellAction::PlaceSketchTool(button_tool(state, primary));
     icons.command_button(ui, primary.label(), action, state, size, actions);
     // The arrow is a separate widget. Describe Line while its own button is the current item.
     if primary == GuiSketchTool::Line && ui.is_item_hovered() {
@@ -20,6 +20,14 @@ pub(crate) fn sketch_tool_flyout_button(
     }
     if let Some(alternate) = alternate {
         circular_tool_menu(ui, state, actions, [primary, alternate], icons, size[1]);
+    }
+}
+
+/// The tool that the button starts. Circle starts the variant that the user had last.
+fn button_tool(state: &GuiCommandState, primary: GuiSketchTool) -> GuiSketchTool {
+    match (primary, state.last_circle_tool) {
+        (GuiSketchTool::Circle, Some(last)) => last,
+        _ => primary,
     }
 }
 
@@ -112,5 +120,23 @@ fn circular_tool_choices(
         if ui.menu_row(choice.menu_label()) {
             actions.push(action);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{GuiCommandState, GuiSketchTool, button_tool};
+
+    #[test]
+    fn only_the_circle_button_starts_the_last_circle() {
+        let mut state = GuiCommandState::default();
+        let circle = GuiSketchTool::Circle;
+        assert_eq!(button_tool(&state, circle), circle);
+        state.last_circle_tool = Some(GuiSketchTool::TangentCircle);
+        assert_eq!(button_tool(&state, circle), GuiSketchTool::TangentCircle);
+        assert_eq!(
+            button_tool(&state, GuiSketchTool::Line),
+            GuiSketchTool::Line
+        );
     }
 }

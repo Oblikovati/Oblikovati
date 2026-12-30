@@ -24,7 +24,7 @@ impl RowSearch {
         ui.same_line();
         ui.set_next_item_width(-1.);
         ui.input_text("##parameter-search", &mut self.text).build();
-        ui.tell_field("Search parameters", &self.text);
+        ui.tell_field("Keyword", &self.text);
     }
 
     pub(super) fn admits(&self, row: &GuiParameterRow, section: &str) -> bool {

@@ -257,15 +257,17 @@ pub(super) fn create_bounded(world: &mut BddWorld, second: Bounded) {
     accept(world);
 }
 
-/// Select the ring around the sketch origin as the boundary: a click between its inner edge and
-/// the seed circle, on the other side of the origin.
+/// Select the ring around the sketch origin as the boundary: a click as far from the origin as the
+/// seed circle, an eighth of a turn below it. The copies are above the seed, and the panel covers
+/// the other side of the origin.
 ///
 /// # Example
 /// `circular_tool::pick_annular_boundary(world)`
 pub(super) fn pick_annular_boundary(world: &mut BddWorld) {
     let [x, y] = seed_center(world);
     ops::click_ui(world, "Boundary");
-    pick::click(world, Target::At([-x, -y]));
+    let half = std::f64::consts::FRAC_1_SQRT_2;
+    pick::click(world, Target::At([half * (x + y), half * (y - x)]));
 }
 
 /// Select the area in the lower of the circles as the boundary.

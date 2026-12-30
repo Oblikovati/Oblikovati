@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Edit Form and Align Form (#4305).
 
+use super::select_on_form;
 use crate::steps::expect;
 use crate::{
     steps::part::{
-        panel,
-        patterns_work_group::ops::select_refs,
-        preview_view,
+        panel, preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget, execute_part_command,
@@ -52,7 +51,7 @@ fn ff_edit_form_then_filter_label_and_prompt_identify_type(world: &mut BddWorld)
 #[given("the user opens Edit Form and selects a box face")]
 fn ff_edit_form_given_opens_edit_form_and_selects_box_face(world: &mut BddWorld) {
     click_part_widget(world, "Edit Form");
-    select_refs(world, &["freeform/0/face/0"]);
+    select_on_form(world, &["face/0"]);
 }
 
 #[when("the user chooses Translation, Rotation, or Scale")]

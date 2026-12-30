@@ -95,7 +95,7 @@ fn replace_count_with_zero(world: &mut BddWorld) {
 
 #[then("the count is red and additional previews disappear")]
 fn count_red_previews_gone(world: &mut BddWorld) {
-    expect::red_text(world, "Count");
+    ops::value_is_red(world, "Count", true);
     trace::is_unchanged(world);
 }
 

@@ -4,11 +4,13 @@
 
 use super::{DesktopRuntime, model_selection::ClickMode};
 use oblikovati_command_core::ModelItem;
-use oblikovati_gui::{GuiShellAction, GuiViewportMenuRow as Row};
+use oblikovati_gui::{GuiPickCueChoice, GuiShellAction, GuiViewportMenuRow as Row};
 use oblikovati_workspace::DocumentFiles;
 
 /// Select the faces that continue the selected ones without a corner.
 const SELECT_TANGENCIES: &str = "Select.Tangencies";
+/// Open the list of the items at the place of the selected face.
+const SELECT_OTHER: &str = "Select.Other";
 
 /// A face replaces the commands that have no use for it: Fillet needs an edge, and Revolve needs a
 /// profile. A command that the user put into the menu stays.
@@ -26,21 +28,24 @@ fn tangencies_row() -> Row {
 }
 
 fn select_other_row() -> Row {
-    Row::new("Select Other...", GuiShellAction::OpenSelectionFilter)
+    // The rules of the menus permit the action of the cue only in a sketch.
+    let action = GuiShellAction::RunCommand(SELECT_OTHER.into());
+    Row::new("Select Other...", action)
 }
 
 fn face_rows() -> Vec<Row> {
-    vec![
+    let own = [
         Row::new("New Sketch", GuiShellAction::Command("Sketch.Start2D")),
         select_other_row(),
         tangencies_row(),
         Row::new("Properties", GuiShellAction::OpenIProperties),
         Row::new("Export Face As...", GuiShellAction::Command("File.Export")),
-    ]
+    ];
+    own.into_iter().chain(view_rows()).collect()
 }
 
-/// The view commands that can use an edge.
-fn edge_rows() -> Vec<Row> {
+/// The view commands that can use a face or an edge.
+fn view_rows() -> Vec<Row> {
     vec![
         Row::new("Look At", GuiShellAction::LookAtSelection),
         Row::new("Home View", GuiShellAction::RunCommand("View.Home".into())),
@@ -54,16 +59,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return face_rows();
         }
         match self.selected_model_items() {
-            [only] if only.starts_with("edge:") => edge_rows(),
+            [only] if only.starts_with("edge:") => view_rows(),
             _ => Vec::new(),
         }
     }
 
-    /// Do Select Tangencies; false for each other command.
+    /// Do Select Tangencies or Select Other; false for each other command.
     pub(super) fn try_select_tangencies(&mut self, command: &str) -> Result<bool, String> {
-        if command != SELECT_TANGENCIES {
-            return Ok(false);
+        match command {
+            SELECT_TANGENCIES => self.select_tangencies()?,
+            SELECT_OTHER => self.use_sketch_pick_cue(GuiPickCueChoice::ShowList(true))?,
+            _ => return Ok(false),
         }
+        Ok(true)
+    }
+
+    fn select_tangencies(&mut self) -> Result<(), String> {
         let items = self.selected_model_items().iter();
         let is_face = |item: &&String| ModelItem::of(item).is_own_face();
         let faces: Vec<String> = items.filter(is_face).cloned().collect();
@@ -76,7 +87,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
         }
         self.report_model_selection();
-        Ok(true)
+        Ok(())
     }
 
     /// A flat face continues only into flat faces, and a curved face also into the flat ones.

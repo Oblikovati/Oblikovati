@@ -47,7 +47,7 @@ fn measure_circle(world: &mut BddWorld, other: impl Fn(Place, f64) -> Target) {
 
 #[then("the overlapping preview redistributes while -10 remains red")]
 fn then_neg_10_remains_red(world: &mut BddWorld) {
-    expect::red_text(world, "Column spacing");
+    ops::value_is_red(world, "Column spacing", true);
     panel_checks::number_is(world, "Column spacing", -10.0);
     tool::looks(world, ORIGIN, &[[0.0, -1.0], [0.0, -2.0]], Look::Copy);
 }

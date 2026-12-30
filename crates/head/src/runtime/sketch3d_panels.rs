@@ -59,9 +59,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         mode: ToolLaunchMode,
         escape_repl: bool,
     ) {
+        // The window opens a docked panel for each tool of the command line, thus 3D Transform
+        // does not keep its tool there.
+        let escape_repl = escape_repl || kind == Sketch3DPanelKind::Transform;
         self.dismiss_all_domain_panels(escape_repl);
-        let spec = self.sketch3d_spec(kind, mode);
-        self.shell.open_sketch3d_panel(kind, spec);
+        self.show_sketch3d_controls(kind, mode);
         self.sketch3d_panels.activate(kind);
         self.reset_guide_plane();
         self.frame.sketch3d_selector_explicit = false;
@@ -75,34 +77,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(kind) = self.sketch3d_panels.active_panel() else {
             return false;
         };
-        if self.try_handle_sketch3d_button_edit(kind, field_id) {
+        if self.edit_spatial_transform(field_id, &value)
+            || self.try_handle_sketch3d_button_edit(kind, field_id)
+        {
             return true;
         }
-        let panel = self.shell.property_panel_mut();
-        if panel.edit_field(field_id, value.clone()).is_none() {
+        if !self.set_shown_sketch3d_field(field_id, &value) {
             return true;
         }
-        panel.clear_diagnostics();
         self.sync_sketch3d_selection_field(field_id, &value);
         let text = panel_value_string(&value);
         self.sketch3d_panels.set_field(field_id, text.clone());
         self.update_sketch3d_field_status(kind, field_id, &text);
         self.forward_sketch3d_field_to_repl(kind, field_id, value);
         true
-    }
-
-    fn sync_sketch3d_selection_field(&mut self, field_id: &str, value: &PanelValue) {
-        let PanelValue::Selection(refs) = value else {
-            return;
-        };
-        let max_count = self
-            .shell
-            .property_panel()
-            .active_spec()
-            .and_then(|s| selector_slots(s).into_iter().find(|c| c.id == field_id))
-            .and_then(|c| c.max_count);
-        self.sketch3d_panels
-            .set_selector_picks(field_id, refs, max_count);
     }
 
     fn update_sketch3d_field_status(&mut self, kind: Sketch3DPanelKind, field: &str, text: &str) {
@@ -300,6 +288,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let by_selector = self.sketch3d_panels.all_selector_picks().clone();
         let triad_delta = self.current_sketch3d_triad_delta();
         let bundled = Sketch3DPicks::new(&by_selector);
+        let keep_open = keep_open && kind != Sketch3DPanelKind::Transform;
         let stay_open = keep_open || self.is_typed_dynamic_commit(kind, &bundled);
         let msg = match self.commit_sketch3d_panel_via_wire(kind, &bundled, triad_delta) {
             Ok(msg) => msg,

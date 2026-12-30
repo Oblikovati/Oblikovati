@@ -82,12 +82,17 @@ impl SketchInteractiveTool {
         self.proceed(message)
     }
 
+    /// A free position is of no use for this step. A click on empty space then keeps the prompt.
+    fn needs_entity(&self) -> bool {
+        self.picks.points == 0 && !block_stage::takes_insertion(&self.recipe)
+    }
+
     fn add_point(&mut self, point: String) -> ToolStepOutcome {
         if block_stage::takes_insertion(&self.recipe) {
             block_stage::set_insertion(&mut self.recipe, point);
             return self.proceed("Insertion point selected");
         }
-        if self.picks.points == 0 {
+        if self.needs_entity() {
             return self.reject(format_args!(
                 "expected a selected entity, got point {point:?}"
             ));
@@ -385,6 +390,10 @@ impl InteractiveTool for SketchInteractiveTool {
     fn on_viewport_pick(&mut self, pick: ToolPick) -> ToolStepOutcome {
         match pick {
             // The viewport gives sketch coordinates in centimetres.
+            ToolPick::Point2D(_) if self.needs_entity() => ToolStepOutcome::Continue {
+                prompt: self.prompt().into(),
+                message: None,
+            },
             ToolPick::Point2D([x, y]) => self.add_point(format!("{MOUSE_POSITION}{x} cm,{y} cm")),
             ToolPick::Point3D(point) => self.reject(format_args!(
                 "expected a point on the sketch plane, got 3D point {point:?}"

@@ -29,7 +29,7 @@ fn angle_zero_valid_not_distinct(world: &mut BddWorld) {
     // The unit without its last letter is a wrong value: wait until the panel has the full text.
     panel_checks::number_is(world, "Angle", 0.0);
     expect::widget_enabled(world, &["Apply"], true);
-    expect::normal_text(world, "Angle");
+    ops::value_is_red(world, "Angle", false);
     circular_preview::looks(world, [0.0; 2], &[45.0, 90.0, 135.0, 180.0], Look::Nothing);
 }
 

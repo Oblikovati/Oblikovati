@@ -26,6 +26,7 @@ pub struct ResolvedSketchPrism<'a> {
     /// The sweep makes the sides of the profile and no caps.
     pub surface: bool,
     pub thin_feature: Option<ResolvedThinFeature>,
+    pub end_faces: EndFaceUse,
 }
 impl<'a> ResolvedSketchPrism<'a> {
     /// The same inputs with one profile and one side; the caller sets the sweep.
@@ -46,6 +47,7 @@ impl<'a> ResolvedSketchPrism<'a> {
             flip_side_to_cut: false,
             surface: self.surface,
             thin_feature: self.thin_feature,
+            end_faces: self.end_faces,
         }
     }
 }
@@ -110,7 +112,7 @@ impl SketchPrismDefinition {
         let tapers = self.taper_angles(snapshot)?;
         let thin = self.resolve_thin_feature(snapshot)?;
         let plane = sketch.plane;
-        Ok(self.build_resolved_prism(sketch, (plane, [0., 0., 1.]), (tapers, None, thin)))
+        Ok(self.build_resolved_prism((sketch, plane, [0., 0., 1.]), (tapers, None, thin)))
     }
 
     fn resolve_current_sketch<'a>(
@@ -120,6 +122,7 @@ impl SketchPrismDefinition {
         resolver: &impl WorkPlaneResolver,
         target_span: impl FnMut(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
     ) -> Result<ResolvedSketchPrism<'a>, SketchPrismError> {
+        self.require_extended_faces()?;
         let mut disp = self.resolve_displacement(snapshot)?;
         let ([offset, depth], profile) =
             self.resolve_span((snapshot, sketch.plane), resolver, target_span, disp[2])?;
@@ -128,13 +131,12 @@ impl SketchPrismDefinition {
         let tapers = self.swept_tapers(self.taper_angles(snapshot)?);
         let neutral = tapers::neutral_distance(profile, depth, tapers);
         let thin = self.resolve_thin_feature(snapshot)?;
-        Ok(self.build_resolved_prism(sketch, (start, disp), (tapers, neutral, thin)))
+        Ok(self.build_resolved_prism((sketch, start, disp), (tapers, neutral, thin)))
     }
 
     fn build_resolved_prism<'a>(
         &'a self,
-        sketch: ResolvedDocumentSketch<'a>,
-        (sweep_start, displacement): (SketchPlane, [f64; 3]),
+        (sketch, sweep_start, displacement): (ResolvedDocumentSketch<'a>, SketchPlane, [f64; 3]),
         (tapers, neutral, thin_feature): ([f64; 2], Option<f64>, Option<ResolvedThinFeature>),
     ) -> ResolvedSketchPrism<'a> {
         ResolvedSketchPrism {
@@ -149,6 +151,7 @@ impl SketchPrismDefinition {
             flip_side_to_cut: self.flip_side_to_cut,
             surface: self.surface,
             thin_feature,
+            end_faces: self.end_faces,
         }
     }
     fn resolve_thin_feature(
@@ -193,6 +196,15 @@ impl SketchPrismDefinition {
             .map_err(|c| self.decline(c))?;
         let (offset, span) = self.normal_span(snapshot, depth)?;
         Ok(([start + offset, span], -offset))
+    }
+
+    /// A distance has no border. The caller then cuts the extrusion with the face itself.
+    fn require_extended_faces(&self) -> Result<(), SketchPrismError> {
+        if !self.end_faces.own_border {
+            return Ok(());
+        }
+        let message = "extrude without Extend Face: expected the shape of the face";
+        Err(self.decline(SketchPrismCause::Definition(message.into())))
     }
 
     fn resolve_bounded_extent(

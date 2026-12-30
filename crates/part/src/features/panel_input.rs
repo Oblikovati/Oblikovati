@@ -161,6 +161,11 @@ impl<'a> PanelInput<'a> {
         }
     }
 
+    /// The values that the panel has; example: `is_shown(field, input.values())`.
+    pub(crate) fn values(&self) -> &InitialPanelValues {
+        self.values
+    }
+
     /// Mark fields that have no meaning for the other choices of the user.
     pub(crate) fn not_applicable(&mut self, ids: &[&'static str]) {
         self.read.extend(ids);

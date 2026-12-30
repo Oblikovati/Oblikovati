@@ -47,7 +47,7 @@ fn given_open_polygon_inscribed_2(world: &mut BddWorld) {
 #[given("the side-count field shows 2 in red")]
 fn given_sides_shows_2_red(world: &mut BddWorld) {
     panel_checks::number_is(world, "Sides", 2.0);
-    expect::red_text(world, "Sides");
+    ops::value_is_red(world, "Sides", true);
 }
 
 #[given(
@@ -57,7 +57,7 @@ fn given_too_many_edges_failure_open(world: &mut BddWorld) {
     polygon_tool::open(world);
     polygon_tool::set_sides(world, "121");
     polygon_tool::place(world);
-    ops::click_ui(world, "OK");
+    ops::dismiss_range_message(world);
 }
 
 #[given("the recorded Create Polygon too-many-edges failure is open")]
@@ -73,7 +73,7 @@ fn given_rejected_two_sides_cancelled(world: &mut BddWorld) {
     polygon_tool::open(world);
     polygon_tool::set_sides(world, "2");
     polygon_tool::place(world);
-    ops::click_ui(world, "OK");
+    ops::dismiss_range_message(world);
     expect::text_shown(world, &["too few edges"]);
     ops::click_ui(world, "Cancel");
 }
@@ -110,7 +110,7 @@ fn when_enter_121_digits(world: &mut BddWorld) {
 fn when_enter_1_2_1_individually(world: &mut BddWorld) {
     ops::type_value(world, "12");
     panel_checks::number_is(world, "Sides", 12.0);
-    expect::normal_text(world, "Sides");
+    ops::value_is_red(world, "Sides", false);
     ops::type_value(world, "1");
 }
 
@@ -134,7 +134,7 @@ fn when_choose_center_and_distinct_second(world: &mut BddWorld) {
 #[when("the user dismiss the out-of-range dialog")]
 #[when("the user dismiss that dialog")]
 fn when_dismiss_range_dialog(world: &mut BddWorld) {
-    ops::click_ui(world, "OK");
+    ops::dismiss_range_message(world);
 }
 
 #[when("the user cancel the failure dialog")]

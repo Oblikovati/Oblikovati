@@ -19,6 +19,34 @@ pub fn catmull_clark_subdivide(cage: &SubdCage, levels: usize) -> Result<SubdCag
     Ok(current)
 }
 
+/// The cage after `levels`, and the vertices on the path that comes from `edge`.
+pub(super) fn subdivide_with_chain(
+    cage: &SubdCage,
+    levels: usize,
+    edge: [usize; 2],
+) -> Result<(SubdCage, Vec<usize>), SubdError> {
+    let (mut current, mut chain) = (cage.clone(), edge.to_vec());
+    for _ in 0..levels {
+        chain = refined_chain(&current, &chain)?;
+        current = subdivide_once(&current)?;
+    }
+    Ok((current, chain))
+}
+
+/// A vertex keeps its number, and the points of the edges come after those of the faces.
+fn refined_chain(cage: &SubdCage, chain: &[usize]) -> Result<Vec<usize>, SubdError> {
+    let base = cage.vertices.len() + cage.faces.len();
+    let edges = build_adjacency(cage).edge_faces;
+    let mut fine = vec![chain[0]];
+    for ends in chain.windows(2) {
+        let edge = canonical_edge(ends[0], ends[1]);
+        let at = edges.keys().position(|other| *other == edge);
+        let missing = || SubdError::InvalidCage(format!("vertices {ends:?}: expected an edge"));
+        fine.extend([base + at.ok_or_else(missing)?, ends[1]]);
+    }
+    Ok(fine)
+}
+
 struct CageAdjacency {
     edge_faces: BTreeMap<(usize, usize), Vec<usize>>,
     vertex_faces: Vec<Vec<usize>>,

@@ -13,13 +13,13 @@ use super::{
 };
 use crate::{
     kernel::SketchKernelService,
-    sketch::{PatternDefinition, Sketch2D, SketchEntityId},
+    sketch::{PatternDefinition, Sketch2D, SketchEntityId, SketchPatternBoundaryRegion},
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_parameters::ParameterSheet;
 use std::collections::{BTreeMap, BTreeSet};
 
-type PanelValues = BTreeMap<String, PanelValue>;
+pub(super) type PanelValues = BTreeMap<String, PanelValue>;
 
 /// A place on the sketch plane, and the reach of the click there.
 type Click = ([f64; 2], f64);
@@ -58,7 +58,7 @@ impl SketchToolSlice {
 }
 
 /// The fields that changed. A removed field is an empty field for the tool.
-fn changes(before: PanelValues, mut after: PanelValues) -> Vec<(String, PanelValue)> {
+pub(super) fn changes(before: PanelValues, mut after: PanelValues) -> Vec<(String, PanelValue)> {
     for id in before
         .keys()
         .filter(|id| !after.contains_key(*id))
@@ -81,7 +81,7 @@ fn take_click(
         PatternPick::Axis => return take_axis(recipe, point_at(sketch, click)),
         PatternPick::Occurrence => return toggle_occurrence(recipe, click, (sketch, sheet)),
         PatternPick::Direction(number) => (DIRECTIONS[number].vector, direction_at(sketch, click)),
-        PatternPick::Boundary => (REGION, regions_with(recipe, sketch, click)),
+        PatternPick::Boundary => return take_boundary(recipe, region_at(sketch, click)),
         PatternPick::BasePoint => (BASE, base_at(recipe, (sketch, sheet), click)),
     };
     keep(recipe, field, found);
@@ -103,14 +103,19 @@ fn direction_at(sketch: &Sketch2D, (at, radius): Click) -> Option<String> {
     Some(format!("{},{}", dx / length + 0.0, dy / length + 0.0))
 }
 
-/// The regions of the recipe and the one at the click. The same region is there only one time.
-fn regions_with(recipe: &SketchToolRecipe, sketch: &Sketch2D, click: Click) -> Option<String> {
-    let picked = region_at(sketch, click)?;
+fn take_boundary(recipe: &mut SketchToolRecipe, picked: Option<SketchPatternBoundaryRegion>) {
+    if let Some(region) = picked {
+        keep_region(recipe, region);
+    }
+}
+
+/// Add the region to the ones of the recipe. The same region is there only one time.
+pub(super) fn keep_region(recipe: &mut SketchToolRecipe, picked: SketchPatternBoundaryRegion) {
     let mut regions = regions_of(recipe).unwrap_or_default();
     if !regions.contains(&picked) {
         regions.push(picked);
     }
-    serde_json::to_string(&regions).ok()
+    keep(recipe, REGION, serde_json::to_string(&regions).ok());
 }
 
 /// The base point at the click. The copies of a grid have only the points of the seed.

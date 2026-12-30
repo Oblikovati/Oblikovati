@@ -43,7 +43,7 @@ fn enter_count_minus_2(world: &mut BddWorld) {
 
 #[then("the count turns red and added previews disappear")]
 fn count_red_added_previews_gone(world: &mut BddWorld) {
-    expect::red_text(world, "Count");
+    ops::value_is_red(world, "Count", true);
     let axis = circular_preview::interior_point(world);
     circular_preview::looks(world, axis, &[-48.0, 48.0], Look::Nothing);
 }

@@ -190,6 +190,11 @@ fn bisect_arc_interval(curve: &NurbsCurve3D, t_start: f64, mut hi: f64, rem: f64
 }
 
 pub(crate) fn closest_point_distance(curve: &NurbsCurve3D, target: [f64; 3], t_init: f64) -> f64 {
+    closest_point(curve, target, t_init).1
+}
+
+/// The parameter of the point nearest to `target` from `t_init` on, and its distance.
+pub(crate) fn closest_point(curve: &NurbsCurve3D, target: [f64; 3], t_init: f64) -> (f64, f64) {
     let (t0, t1) = curve.domain();
     let mut t = t_init.clamp(t0, t1);
     let mut best_d = vec3::dist(curve.eval(t), target);
@@ -207,5 +212,5 @@ pub(crate) fn closest_point_distance(curve: &NurbsCurve3D, target: [f64; 3], t_i
         }
         (best_d, t) = (next_d, t_next);
     }
-    best_d
+    (t, best_d)
 }

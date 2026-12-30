@@ -5,7 +5,7 @@
 mod attach;
 mod attach_strip;
 pub mod curve_edit;
-mod curve_math;
+pub(super) mod curve_math;
 mod detach;
 pub mod surface_align;
 mod surface_align_helpers;

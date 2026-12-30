@@ -13,6 +13,10 @@ const INTERSECTION_SECOND_PROMPT: &str = "Click to create 3D intersection curve 
 const PROJECT_DIRECTION_PROMPT: &str =
     "Select planar face, workplane, linear edge, sketch line or workaxis";
 const SILHOUETTE_EXCLUDE_PROMPT: &str = "Select faces to exclude";
+const NEXT_LINE_POINT_PROMPT: &str =
+    "Pick next point (Ctrl+R: Ortho Mode, Shift+Space: switch sketch plane)";
+const FACE_CURVE_PROMPT: &str =
+    "Select next point on face, snap vertex on face or double click to end spline.";
 const ERROR_EDIT_ID: &str = "errorEdit";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -109,6 +113,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(reference) = self.sketch3d_datum_reference(kind, feature) else {
             return false;
         };
+        if kind == Sketch3DPanelKind::Transform {
+            return self.take_transform_row(&reference);
+        }
         self.handle_sketch3d_viewport_pick(&reference, [0.0; 3]);
         true
     }
@@ -135,6 +142,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 reference.starts_with("origin/axis/") || reference.starts_with("origin/plane/")
             }
             Sketch3DPanelKind::IncludeGeometry => true,
+            Sketch3DPanelKind::Transform => return self.take_transform_row(reference),
             _ => false,
         };
         if !accepted {
@@ -184,10 +192,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.surface_curve_status_after_pick(kind, n)
             }
             K::HelicalCurve => helical_status_after_pick(kind, n),
-            K::Line if n >= 1 => {
-                "Pick next point (Ctrl+R: Ortho Mode, Shift+Space: switch sketch plane)".into()
-            }
+            K::Line if n >= 1 => NEXT_LINE_POINT_PROMPT.into(),
             K::Arc => self.arc_status_after_pick(n).into(),
+            K::CurveOnFace => FACE_CURVE_PROMPT.into(),
             _ => format!("{}: {n} selected", kind.title()),
         }
     }
@@ -429,6 +436,7 @@ pub(super) fn sketch3d_commit_status(
         {
             "Ready".into()
         }
+        Sketch3DPanelKind::CurveOnFace if keep_open => kind.prompt().into(),
         _ => msg,
     }
 }
@@ -457,12 +465,17 @@ fn datum_prefix_for_panel(kind: Sketch3DPanelKind, row_kind: &str) -> Option<&'s
     use Sketch3DPanelKind as K;
     match (kind, row_kind) {
         (
-            K::IntersectionCurve | K::SilhouetteCurve | K::ProjectToSurface | K::IncludeGeometry,
+            K::IntersectionCurve
+            | K::SilhouetteCurve
+            | K::ProjectToSurface
+            | K::IncludeGeometry
+            | K::Transform,
             "Work Plane",
         ) => Some("plane"),
-        (K::SilhouetteCurve | K::ProjectToSurface | K::IncludeGeometry, "Work Axis") => {
-            Some("axis")
-        }
+        (
+            K::SilhouetteCurve | K::ProjectToSurface | K::IncludeGeometry | K::Transform,
+            "Work Axis",
+        ) => Some("axis"),
         (K::IncludeGeometry, "Work Point") => Some("point"),
         _ => None,
     }

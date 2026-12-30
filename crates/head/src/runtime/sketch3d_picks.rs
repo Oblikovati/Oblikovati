@@ -17,6 +17,9 @@ use oblikovati_viewport::{
 };
 use oblikovati_workspace::DocumentFiles;
 
+#[path = "sketch3d_face_curve.rs"]
+pub(super) mod face_curve;
+
 /// The text that a selector shows for an item, and the position of the item.
 type SpatialPick = (String, [f64; 3]);
 
@@ -33,6 +36,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn route_sketch3d_input(&mut self, kind: Sketch3DPanelKind, input: &ViewportInput) -> bool {
+        if kind == Sketch3DPanelKind::Transform {
+            return self.route_spatial_transform(input);
+        }
         match input {
             ViewportInput::Motion { position, .. } => self.drag_sketch3d_triad(*position),
             ViewportInput::Button {
@@ -107,6 +113,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             return false;
         }
+        if kind == Sketch3DPanelKind::CurveOnFace && self.end_face_curve_at(position) {
+            return true;
+        }
         if let Err(reason) = self.apply_sketch3d_press(kind, position, modifiers) {
             self.status_message = reason;
         }
@@ -144,7 +153,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.handle_sketch3d_viewport_pick(&item, at);
         self.maybe_note_line_overlap_cue(kind, position, at);
-        Ok(())
+        self.start_face_curve_at(kind, &field.id, position)
     }
 
     fn maybe_note_line_overlap_cue(
@@ -257,7 +266,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .unwrap_or_default()
     }
 
-    fn pick_spatial_at(
+    pub(super) fn pick_spatial_at(
         &mut self,
         wanted: SelectorKind,
         position: [i32; 2],
@@ -283,6 +292,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let hit = on_face.ok_or("Fit Points: click on the target face")?;
         let [u, v] = hit.uv;
         Ok((format!("uv:{u},{v}"), hit.point))
+    }
+
+    /// The panel refuses a field that it does not have.
+    pub(super) fn set_shown_sketch3d_field(&mut self, field_id: &str, value: &PanelValue) -> bool {
+        let panel = self.shell.property_panel_mut();
+        let is_known = panel.edit_field(field_id, value.clone()).is_some();
+        if is_known {
+            panel.clear_diagnostics();
+        }
+        is_known
+    }
+
+    pub(super) fn sync_sketch3d_selection_field(&mut self, field_id: &str, value: &PanelValue) {
+        let PanelValue::Selection(refs) = value else {
+            return;
+        };
+        let max_count = self
+            .shell
+            .property_panel()
+            .active_spec()
+            .and_then(|s| {
+                super::sketch3d_panels_commit::selector_slots(s)
+                    .into_iter()
+                    .find(|c| c.id == field_id)
+            })
+            .and_then(|c| c.max_count);
+        self.sketch3d_panels
+            .set_selector_picks(field_id, refs, max_count);
     }
 
     /// The selected items in the text of a panel item; a point is its position.
