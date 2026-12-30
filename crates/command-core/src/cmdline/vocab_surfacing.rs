@@ -23,6 +23,7 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.Rebuild", "SURFREBUILD", &["REBUILDSURF"], CommandCategory::Surface, CommandContext::Part, "Rebuild a surface with target degree and span counts.", "SURFREBUILD (surface)"),
     CommandSpec::new("Surface.Fair", "SURFFAIR", &["FAIRSURF"], CommandCategory::Surface, CommandContext::Part, "Fair and smooth curvature distribution on a surface.", "SURFFAIR (surface)"),
     CommandSpec::new("Surface.Detach", "DETACH", &[], CommandCategory::Surface, CommandContext::Part, "Divide a curve or a surface at one parameter.", "DETACH (curve or surface)"),
+    CommandSpec::new("Surface.Attach", "ATTACH", &[], CommandCategory::Surface, CommandContext::Part, "Join two curves or two surfaces into one.", "ATTACH (curve or surface) (curve or surface)"),
     // Surface — Curves
     CommandSpec::new("Surface.CvCurve", "CVCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Draw a 3D NURBS curve by control vertices.", "CVCURVE 0,0,0 5,5,0 10,0,0"),
     CommandSpec::new("Surface.EditPointCurve", "EPCURVE", &["EDITPOINTCURVE"], CommandCategory::Surface, CommandContext::Part, "Draw a 3D NURBS curve through edit points.", "EPCURVE 0,0,0 5,5,0 10,0,0"),

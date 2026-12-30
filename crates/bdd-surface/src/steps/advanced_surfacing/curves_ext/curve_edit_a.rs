@@ -3,50 +3,23 @@
 
 use crate::{
     steps::advanced_surfacing::{
-        assertions::{assert_bodies_finite, assert_feature_healthy},
+        assertions::assert_feature_healthy,
         shared::{
-            add_named_feature, assert_live_ui_text, assert_min_features, click_ui_widget,
-            create_cv_curve, submit_line, submit_line_raw,
+            assert_live_ui_text, assert_min_features, click_ui_widget, create_cv_curve,
+            submit_line, submit_line_raw,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use serde_json::json;
 
-const JOIN_A: [[f64; 3]; 4] = [
-    [0.0, 0.0, 0.0],
-    [3.0, 0.0, 0.0],
-    [6.0, 0.0, 0.0],
-    [10.0, 0.0, 0.0],
-];
-const JOIN_B: [[f64; 3]; 4] = [
-    [10.0, 0.0, 0.0],
-    [13.0, 0.0, 0.0],
-    [16.0, 0.0, 0.0],
-    [20.0, 0.0, 0.0],
-];
-
-#[given("two curves whose ends nearly meet")]
-#[given("two curves whose ends are 1 mm apart and Position 0.1")]
-fn given_two_curves_nearly_meet(world: &mut BddWorld) {
-    create_cv_curve(world, "JoinA", &JOIN_A);
-    create_cv_curve(world, "JoinB", &JOIN_B);
-}
-
-#[when("I attach them")]
-fn when_attach_curves(world: &mut BddWorld) {
-    submit_line(world, "ATTACH JoinA JoinB");
-}
-
-#[then("one curve replaces them and passes through the joined end points")]
 #[then("two curves replace it, meeting at the former inflection point")]
 #[then("the curve becomes closed with connected end points")]
 #[then("each curve is split or trimmed where it crosses the plane")]
 #[then("each curve is split into four pieces at 0.25, 0.5 and 0.75")]
 fn then_curve_edit_a_valid(_world: &mut BddWorld) {
     crate::steps::expect::not_implemented(
-        "one curve replaces them and passes through the joined end points",
+        "two curves replace it, meeting at the former inflection point",
     );
 }
 
@@ -56,63 +29,9 @@ fn then_curve_extended_six_cvs(world: &mut BddWorld) {
     assert_min_features(world, 2);
 }
 
-#[then(regex = r#"^no join is made and the prompt reads "([^"]+)"$"#)]
 #[then(regex = r#"^it is not split and the prompt reads "([^"]+)"$"#)]
 fn then_prompt_matches(world: &mut BddWorld, expected: String) {
     assert_live_ui_text(world, &expected);
-}
-
-fn add_adjacent_patch(world: &mut BddWorld, name: &str, x0: f64, x1: f64) {
-    let xm = (x0 + x1) * 0.5;
-    add_named_feature(
-        world,
-        "networkSurface",
-        json!({
-            "uCurves": [
-                [[x0, 0.0, 0.0], [xm, 0.0, 0.0], [x1, 0.0, 0.0]],
-                [[x0, 5.0, 0.0], [xm, 5.0, 0.0], [x1, 5.0, 0.0]],
-                [[x0, 10.0, 0.0], [xm, 10.0, 0.0], [x1, 10.0, 0.0]]
-            ]
-        }),
-        name,
-    );
-}
-
-#[given("two untrimmed patches sharing an edge")]
-fn given_two_untrimmed_patches_sharing_edge(world: &mut BddWorld) {
-    add_adjacent_patch(world, "AttachP1", 0.0, 10.0);
-    add_adjacent_patch(world, "AttachP2", 10.0, 20.0);
-}
-
-#[when("I attach the patches")]
-fn when_attach_patches(world: &mut BddWorld) {
-    let surfaces: Vec<String> = world
-        .client()
-        .expect("wire client")
-        .work_surfaces()
-        .list()
-        .expect("work_surfaces.list")
-        .surfaces
-        .unwrap_or_default()
-        .into_iter()
-        .map(|s| s.ref_)
-        .collect();
-    add_named_feature(
-        world,
-        "stitch",
-        json!({
-            "surfaces": surfaces,
-            "tolerance": "0.1 mm",
-            "maintainAsSurface": true
-        }),
-        "AttachStitch1",
-    );
-}
-
-#[then("a single surface replaces the two patches")]
-fn then_single_surface_replaces_two(world: &mut BddWorld) {
-    assert_feature_healthy(world, "AttachStitch1");
-    assert_bodies_finite(world, 1);
 }
 
 #[given("an S-shaped curve with one inflection")]

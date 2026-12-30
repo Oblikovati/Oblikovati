@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Selection syncing, dynamic controls, preview rendering, and commit logic for Freeform panels (#4432).
 
+pub(super) mod preview;
 mod view_picks;
 
 use super::{DesktopRuntime, freeform_specs};
@@ -121,7 +122,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .active_selector()
             .map(str::to_owned);
         self.record_analysis_refs(refs);
-        self.frame.freeform_preview_drawn = false;
         let next_active = route_refs_into_spec(&mut spec, active.as_deref(), refs);
         self.update_freeform_selection_status(&spec);
         self.shell.update_property_panel(spec);
@@ -175,15 +175,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .property_panel_mut()
                 .set_active_selector(Some(sel_id));
         }
-    }
-
-    pub(super) fn refresh_freeform_preview(&mut self) -> Result<bool, String> {
-        self.drop_refs_of_other_document();
-        if self.frame.freeform_preview_drawn {
-            self.frame.freeform_preview_drawn = false;
-            self.show_accepted_scene()?;
-        }
-        Ok(false)
     }
 }
 

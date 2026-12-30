@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Add Distance and Thicken (#4305).
 
+use super::select_on_form;
 use crate::steps::expect;
 use crate::{
     steps::part::{
@@ -160,7 +161,7 @@ fn ff_thicken_given_thicken_is_open(world: &mut BddWorld) {
 
 #[when("the user selects the current freeform body")]
 fn ff_thicken_when_selects_current_freeform_body(world: &mut BddWorld) {
-    select_refs(world, &["freeform/0"]);
+    select_on_form(world, &[""]);
 }
 
 #[then("a preview appears and OK is enabled")]
