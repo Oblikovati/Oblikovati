@@ -1,25 +1,35 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 8) (#4306).
 
-use super::circular_tool::{Bounded, SIX_ON_FULL, SIX_ON_THIRD, Seed};
-use super::{circular_tool, ops};
+use super::circular_preview::{self, Look};
+use super::circular_tool::{self, Bounded, SIX_ON_FULL, SIX_ON_THIRD, Seed};
 use crate::steps::expect;
 use crate::steps::sketch::transforms_group::rotate_tool::set_option;
-use crate::steps::sketch::{assertions, panel_checks, shared_asserts, trace};
+use crate::steps::sketch::{panel_checks, shared_asserts, trace};
 use crate::world::BddWorld;
 use cucumber::gherkin::Step;
 use cucumber::{given, then, when};
 
 /// The scenario reads coordinates with three decimals.
 const NEAR_DEGREES: f64 = 0.1;
+const NEAR_CM: f64 = 0.0001;
 
 #[then("the displayed global center coordinates in millimeters are")]
 fn verify_global_centers_table(world: &mut BddWorld, step: &Step) {
-    assert!(
-        step.table.as_ref().is_some_and(|t| !t.rows.is_empty()),
-        "expected non-empty Gherkin table"
-    );
-    ops::assert_entities_present(world);
+    let table = step.table.as_ref().expect("the table of the centers");
+    let rows = shared_asserts::active_sketch_entities(world);
+    let circles = rows.iter().filter(|row| row.kind == "circle");
+    let centers: Vec<_> = circles.map(shared_asserts::entity_points_cm).collect();
+    assert_eq!(centers.len(), table.rows.len() - 1, "circles in the sketch");
+    for row in &table.rows[1..] {
+        // The sketch is on the YZ plane, thus its axes are Y and Z.
+        let wanted = [&row[1], &row[2]].map(|text| text.parse::<f64>().expect("a number") / 10.0);
+        let is_there = |at: &Vec<[f64; 2]>| shared_asserts::distance(at[0], wanted) < NEAR_CM;
+        assert!(
+            centers.iter().any(is_there),
+            "centers: expected one at {wanted:?} cm, got {centers:?}"
+        );
+    }
 }
 
 #[then("calculations from those coordinates support four approximately 45-degree intervals")]
@@ -33,10 +43,10 @@ fn verify_45_deg_intervals(world: &mut BddWorld) {
     );
 }
 
-/// The directions of the centers of all ellipses from the origin, in degrees and in order.
+/// The directions of the centers of all circles from the origin, in degrees and in order.
 fn center_directions(world: &BddWorld) -> Vec<f64> {
     let rows = shared_asserts::active_sketch_entities(world).into_iter();
-    let rows = rows.filter(|row| row.kind == "ellipse");
+    let rows = rows.filter(|row| row.kind == "circle");
     let direction = |[x, y]: [f64; 2]| y.atan2(x).to_degrees().rem_euclid(360.0);
     let centers = rows.filter_map(|row| shared_asserts::entity_points_cm(&row).first().copied());
     let mut turns: Vec<f64> = centers.map(direction).collect();
@@ -60,7 +70,7 @@ fn verify_first_and_last_opposites(world: &mut BddWorld) {
 #[then("the circular pattern browser entry and its geometry remain present")]
 fn pattern_browser_and_geometry_remain(world: &mut BddWorld) {
     panel_checks::browser_has(world, "Circular Pattern", true);
-    trace::has_result(world);
+    expect::sketch_has(world, "circle", 5);
 }
 
 #[given(
@@ -164,7 +174,17 @@ fn enable_symmetry(world: &mut BddWorld) {
 
 #[then("two direction arrows and preview circles on both sides of the seed direction appear")]
 fn two_arrows_and_both_sides(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    even_count_is_farther_at(world, 1.0);
+}
+
+/// Six copies on 120 degrees have steps of 24 degrees: two of them are on one side of the seed and
+/// three are on the side `farther`. The two at 48 degrees are inside the boundary.
+fn even_count_is_farther_at(world: &mut BddWorld, farther: f64) {
+    let axis = circular_preview::interior_point(world);
+    let crossing = [-24.0, 24.0, 72.0].map(|turn| turn * farther);
+    circular_preview::looks(world, axis, &crossing, Look::LeftOut);
+    circular_preview::looks(world, axis, &[-48.0, 48.0], Look::Copy);
+    circular_preview::looks(world, axis, &[-72.0 * farther], Look::Nothing);
 }
 
 #[when("Reverse is clicked")]
@@ -174,7 +194,7 @@ fn click_reverse(world: &mut BddWorld) {
 
 #[then("the farther even-count occurrence changes sides in the preview")]
 fn farther_even_occurrence_changes_sides(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    even_count_is_farther_at(world, -1.0);
 }
 
 #[then("span 120,00 deg and the selected symmetry control remain")]

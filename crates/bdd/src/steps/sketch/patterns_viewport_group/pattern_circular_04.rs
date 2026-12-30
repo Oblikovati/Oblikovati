@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 4) (#4306).
 
+use super::circular_preview::{self, Look};
 use super::circular_tool::{SIX_ON_FULL, Seed};
 use super::{circular_tool, ops};
 use crate::steps::expect;
@@ -76,7 +77,8 @@ fn set_4_180_assoc_fitted(world: &mut BddWorld) {
 
 #[then("four distinct circle positions span the half-turn about the selected center")]
 fn four_distinct_positions(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    trace::is_unchanged(world);
+    circular_preview::looks(world, [0.0; 2], &[0.0, 60.0, 120.0, 180.0], Look::Copy);
 }
 
 #[when("the user disable Fitted")]
@@ -86,7 +88,8 @@ fn disable_fitted(world: &mut BddWorld) {
 
 #[then("only two circle positions are visually distinguishable")]
 fn only_two_circle_positions(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    circular_preview::looks(world, [0.0; 2], &[0.0, 180.0], Look::Copy);
+    circular_preview::looks(world, [0.0; 2], &[60.0, 120.0], Look::Nothing);
 }
 
 #[when("the user reenable Fitted and reverse direction")]
@@ -97,7 +100,8 @@ fn reenable_fitted_and_reverse(world: &mut BddWorld) {
 
 #[then("four distinct positions span the opposite half-turn")]
 fn four_distinct_opposite_positions(world: &mut BddWorld) {
-    trace::has_new(world, "circle", 3);
+    circular_preview::looks(world, [0.0; 2], &[0.0, -60.0, -120.0, -180.0], Look::Copy);
+    circular_preview::looks(world, [0.0; 2], &[60.0, 120.0], Look::Nothing);
 }
 
 #[when("the user accept")]

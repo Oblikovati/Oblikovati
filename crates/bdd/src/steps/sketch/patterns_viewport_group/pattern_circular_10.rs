@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 10) (#4306).
 
+use super::circular_preview::{self, Look};
 use super::circular_tool::{Bounded, FIVE_ON_THIRD, Spread};
 use super::{circular_tool, ops};
 use crate::steps::expect;
 use crate::steps::sketch::transforms_group::rotate_tool::set_option;
-use crate::steps::sketch::{assertions, panel_checks, shared, trace, view_colors};
+use crate::steps::sketch::{panel_checks, shared, trace, view_colors};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -85,14 +86,21 @@ fn verify_5_120_preview(world: &mut BddWorld) {
 
 #[when("the user disable and reenable Symmetric")]
 fn disable_and_reenable_symmetric(world: &mut BddWorld) {
-    for on in [false, true] {
-        set_option(world, "Symmetric", on);
-    }
+    let axis = circular_preview::interior_point(world);
+    set_option(world, "Symmetric", false);
+    circular_preview::looks(world, axis, &[90.0], Look::LeftOut);
+    set_option(world, "Symmetric", true);
 }
 
 #[then("the circle distribution changes and returns")]
 fn circle_distribution_changes_and_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    five_on_both_sides(world);
+}
+
+/// The five copies cross the boundary or have the seed between them, from -60 to 60 degrees.
+fn five_on_both_sides(world: &mut BddWorld) {
+    let axis = circular_preview::interior_point(world);
+    circular_preview::looks(world, axis, &[-60.0, -30.0, 30.0, 60.0], Look::LeftOut);
 }
 
 #[when("the user toggle Reverse with Symmetric enabled")]
@@ -104,7 +112,7 @@ fn toggle_reverse_with_symmetric(world: &mut BddWorld) {
 
 #[then("the same five positions remain distinguishable in this trial")]
 fn same_five_positions_remain(world: &mut BddWorld) {
-    trace::has_new(world, "circle", 4);
+    five_on_both_sides(world);
 }
 
 #[when("the user accept and reopen")]
@@ -125,13 +133,15 @@ fn count_5_span_120_sym_reverse_cleared(world: &mut BddWorld) {
 fn cancel_inspection_undo_redo(world: &mut BddWorld) {
     circular_tool::cancel(world);
     ops::undo(world);
-    trace::is_reverted(world);
+    // The sketch has no circle for a copy that crosses the boundary, thus only the view tells.
+    let axis = circular_preview::interior_point(world);
+    circular_preview::looks(world, axis, &[-60.0, 60.0], Look::Nothing);
     ops::redo(world);
 }
 
 #[then("the prior fractional-angle appearance and accepted odd-count appearance return in turn")]
 fn prior_fractional_and_odd_count_return(world: &mut BddWorld) {
-    trace::came_back(world);
+    five_on_both_sides(world);
 }
 
 #[given(

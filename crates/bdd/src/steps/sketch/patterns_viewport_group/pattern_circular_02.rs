@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 2) (#4306).
 
+use super::circular_preview::{self, Look};
 use super::circular_tool::{self, Bounded, SIX_ON_FULL, Seed};
 use super::ops;
 use crate::steps::expect;
@@ -75,8 +76,10 @@ fn centroids_and_shaded_rectangle_remain(world: &mut BddWorld) {
 
 #[then("six green center markers appear")]
 fn six_center_markers_appear(world: &mut BddWorld) {
-    trace::has_new(world, "circle", 5);
-    expect::text_shown(world, &["Include Centroids"]);
+    // The copies come from the file, thus the trace of this session has them from its start.
+    expect::sketch_has(world, "circle", 6);
+    let axis = circular_preview::interior_point(world);
+    circular_preview::looks(world, axis, &[60.0, 120.0, 180.0, 240.0, 300.0], Look::Copy);
 }
 
 #[given(

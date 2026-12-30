@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 6) (#4306).
 
+use super::circular_preview::{self, Look};
 use super::circular_tool::Seed;
 use super::{circular_tool, ops};
 use crate::steps::expect;
-use crate::steps::sketch::{assertions, panel_checks, shared, trace, view_colors};
+use crate::steps::sketch::{panel_checks, shared, trace, view_colors};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -38,7 +39,12 @@ fn suppress_lower_endpoint(world: &mut BddWorld) {
 
 #[then("the selected occurrence has a dashed preview outline")]
 fn selected_occurrence_dashed(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    lower_end_looks(world, Look::LeftOut);
+}
+
+/// The last copy of a half turn about the origin.
+fn lower_end_looks(world: &mut BddWorld, look: Look) {
+    circular_preview::looks(world, [0.0; 2], &[180.0], look);
 }
 
 #[when("the user click OK and press Ctrl+Z followed directly by Ctrl+Y")]
@@ -89,7 +95,7 @@ fn click_dashed_occurrence(world: &mut BddWorld) {
 
 #[then("its preview becomes continuous")]
 fn preview_becomes_continuous(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    lower_end_looks(world, Look::Copy);
 }
 
 #[when("the user click OK and reopen Edit Pattern")]
@@ -100,7 +106,7 @@ fn ok_and_reopen(world: &mut BddWorld) {
 
 #[then("the occurrence still has a continuous preview outline")]
 fn occurrence_still_continuous(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    lower_end_looks(world, Look::Copy);
 }
 
 #[given(
@@ -140,7 +146,7 @@ fn editor_shows_5_180_assoc_fitted(world: &mut BddWorld) {
 
 #[then("the preview shows the restored lower endpoint occurrence with a continuous circle outline")]
 fn preview_shows_restored_continuous(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    lower_end_looks(world, Look::Copy);
 }
 
 #[given(

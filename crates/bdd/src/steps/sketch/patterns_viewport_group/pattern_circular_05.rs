@@ -12,6 +12,11 @@ use cucumber::{given, then, when};
 
 #[then("reopening retains 6 ul and 360,00 deg with Fitted cleared")]
 fn reopening_retains_6_360_unfitted(world: &mut BddWorld) {
+    circular_tool::edit(world, 1);
+    shows_6_360_unfitted(world);
+}
+
+fn shows_6_360_unfitted(world: &mut BddWorld) {
     expect::panel_open(world, &["Circular Pattern"], true);
     panel_checks::number_is(world, "Count", 6.0);
     panel_checks::number_is(world, "Angle", 360.0);
@@ -31,7 +36,7 @@ fn create_unfitted_line_pattern_and_reopen(world: &mut BddWorld) {
 
 #[given("the accepted line pattern has count6 and angle360 with Fitted cleared")]
 fn verify_unfitted_line_pattern_open(world: &mut BddWorld) {
-    reopening_retains_6_360_unfitted(world);
+    shows_6_360_unfitted(world);
 }
 
 #[when("Fitted is enabled and accepted")]
