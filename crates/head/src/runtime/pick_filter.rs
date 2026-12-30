@@ -144,6 +144,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.section_view_awaits_plane() {
             return self.section_plane_at(at);
         }
+        if self.model_measure_runs() {
+            return self.measured_item_at(at);
+        }
         let mut item = self.boxed_item_at(at);
         if item.is_none() {
             item = self.item_of_kinds(at)?;
@@ -153,10 +156,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn item_of_kinds(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
-        for kind in self.frame.pick_filter.active_kinds() {
+        let kinds = self.frame.pick_filter.active_kinds();
+        let takes_faces = kinds.contains(&GuiSelectionKind::Face);
+        for kind in kinds {
             let (selector, accepts) = pick_of(kind);
             let item = match kind {
                 GuiSelectionKind::SketchEntity => self.sketch_item_at(at)?,
+                GuiSelectionKind::WorkPlane if takes_faces => self.item_beside_plane(at)?,
                 _ => self.item_at(selector, at)?,
             };
             if let Some(item) = item.filter(|item| accepts(&ModelItem::of(item))) {
@@ -164,6 +170,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
         }
         Ok(None)
+    }
+
+    /// Measure has a size only for an edge and a face, thus a click ignores each other item.
+    fn measured_item_at(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
+        match self.item_at(SelectorKind::Edge, at)? {
+            Some(edge) => Ok(Some(edge)),
+            None => self.item_at(SelectorKind::Face, at),
+        }
+    }
+
+    /// The work plane at the pixel; or the face, also a curved one, that a plane only covers.
+    fn item_beside_plane(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
+        let plane = self.item_at(SelectorKind::WorkPlane, at)?;
+        if plane
+            .as_deref()
+            .is_none_or(|it| ModelItem::of(it).is_own_face())
+        {
+            return Ok(plane);
+        }
+        let first = self.item_at(SelectorKind::AnyEntity, at)?;
+        let covered = first.filter(|it| ModelItem::of(it).is_own_face());
+        Ok(covered.or(plane))
     }
 
     /// A face is before a work plane as the plane of a section view.

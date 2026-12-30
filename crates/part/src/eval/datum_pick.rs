@@ -21,9 +21,26 @@ struct PlaneHit {
 }
 
 impl EvaluatedPart {
-    /// The visible work plane or the planar face at the cursor. The border of a plane wins over
-    /// a face, and a face wins over the inner area of a plane that covers it.
+    /// The visible work plane or the planar face at the cursor.
     pub(super) fn plane_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
+        let face = self.planar_face_item(sight)?;
+        self.plane_or(sight, face)
+    }
+
+    /// The visible work plane or the face at the cursor. A user could not select a cylinder below
+    /// a work plane, because only a planar face was before the plane (#4432).
+    pub(super) fn surface_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
+        let face = self.face_item(sight)?;
+        self.plane_or(sight, face)
+    }
+
+    /// The border of a plane wins over `face`, and `face` wins over the inner area of a plane that
+    /// covers it.
+    fn plane_or(
+        &self,
+        sight: &Sight<'_>,
+        face: Option<String>,
+    ) -> Result<Option<String>, DomainError> {
         let front = self.nearest_pick(sight.part, sight.line, sight.spans)?;
         let front = front.map_or(f64::INFINITY, |pick| pick.hit.distance);
         let datums = self.shown_datums(sight.part);
@@ -34,7 +51,6 @@ impl EvaluatedPart {
         if let Some(index) = seen.iter().position(|hit| hit.on_border) {
             return Ok(Some(seen.swap_remove(index).reference));
         }
-        let face = self.planar_face_item(sight)?;
         Ok(face.or_else(|| seen.into_iter().next().map(|hit| hit.reference)))
     }
 
