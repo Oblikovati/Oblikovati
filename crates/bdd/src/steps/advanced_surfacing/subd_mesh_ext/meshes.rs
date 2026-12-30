@@ -14,7 +14,7 @@ use crate::{
 use serde_json::json;
 use std::{collections::BTreeMap, fmt::Write};
 
-pub(super) type Triangle = [Point3; 3];
+pub(crate) type Triangle = [Point3; 3];
 /// A corner of a mesh, in steps of 1e-5 cm: corners in the same place are the same corner.
 type Corner = [i64; 3];
 
@@ -25,7 +25,7 @@ const CORNER_STEPS_PER_CM: f64 = 1e5;
 ///
 /// # Example
 /// `let flat = grid([0.0; 2], [10.0; 2], 20, |_, _| 0.0, |_, _| true);`
-pub(super) fn grid(
+pub(crate) fn grid(
     low: [f64; 2],
     high: [f64; 2],
     cells: usize,
@@ -64,7 +64,7 @@ fn stl(triangles: &[Triangle]) -> String {
 ///
 /// # Example
 /// `add_mesh(world, "Scan", &grid([0.0; 2], [10.0; 2], 8, |_, _| 0.0, |_, _| true));`
-pub(super) fn add_mesh(world: &mut BddWorld, name: &str, triangles: &[Triangle]) {
+pub(crate) fn add_mesh(world: &mut BddWorld, name: &str, triangles: &[Triangle]) {
     let args = json!({ "path": stl(triangles), "solid": false });
     add_named_feature(world, "mesh", args, name);
 }
@@ -73,7 +73,7 @@ pub(super) fn add_mesh(world: &mut BddWorld, name: &str, triangles: &[Triangle])
 ///
 /// # Example
 /// `assert_eq!(triangles_of(world, "Scan").len(), 128);`
-pub(super) fn triangles_of(world: &BddWorld, name: &str) -> Vec<Triangle> {
+pub(crate) fn triangles_of(world: &BddWorld, name: &str) -> Vec<Triangle> {
     drawn_triangles(world, name).concat()
 }
 
@@ -85,7 +85,7 @@ fn corner(at: Point3) -> Corner {
 ///
 /// # Example
 /// `assert_eq!(borders(&triangles_of(world, "Scan")).len(), 1);`
-pub(super) fn borders(triangles: &[Triangle]) -> Vec<Vec<Point3>> {
+pub(crate) fn borders(triangles: &[Triangle]) -> Vec<Vec<Point3>> {
     let mut open: BTreeMap<Corner, (Corner, Point3)> = BTreeMap::new();
     let mut sides: BTreeMap<[Corner; 2], Point3> = BTreeMap::new();
     for triangle in triangles {
@@ -117,7 +117,7 @@ fn take_border(open: &mut BTreeMap<Corner, (Corner, Point3)>) -> Option<Vec<Poin
 ///
 /// # Example
 /// `let gap = distance_to(&triangles_of(world, "Scan"), [5.0, 5.0, 1.0]);`
-pub(super) fn distance_to(triangles: &[Triangle], at: Point3) -> f64 {
+pub(crate) fn distance_to(triangles: &[Triangle], at: Point3) -> f64 {
     let gaps = triangles
         .iter()
         .map(|triangle| distance_to_one(triangle, at));
@@ -153,7 +153,7 @@ fn distance_to_side([start, end]: [Point3; 2], at: Point3) -> f64 {
 ///
 /// # Example
 /// `let fold = fold_near(&triangles_of(world, "BaseSubD"), [5.0, 0.0, 10.0], 0.2);`
-pub(super) fn fold_near(triangles: &[Triangle], at: Point3, radius: f64) -> f64 {
+pub(crate) fn fold_near(triangles: &[Triangle], at: Point3, radius: f64) -> f64 {
     let near = triangles
         .iter()
         .filter(|triangle| distance_to_one(triangle, at) <= radius);
@@ -174,7 +174,7 @@ fn unit_normal([a, b, c]: &Triangle) -> Option<Point3> {
 ///
 /// # Example
 /// `let on_limit = nearest_corner(&triangles_of(world, "BaseSubD"), [5.0, 0.0, 10.0]);`
-pub(super) fn nearest_corner(triangles: &[Triangle], at: Point3) -> Point3 {
+pub(crate) fn nearest_corner(triangles: &[Triangle], at: Point3) -> Point3 {
     let closest = |a: &Point3, b: &Point3| distance(*a, at).total_cmp(&distance(*b, at));
     let nearest = triangles.iter().flatten().copied().min_by(closest);
     nearest.unwrap_or_else(|| panic!("expected triangles near {at:?} cm, got none"))
@@ -184,7 +184,7 @@ pub(super) fn nearest_corner(triangles: &[Triangle], at: Point3) -> Point3 {
 ///
 /// # Example
 /// `let normal = cross([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);`
-pub(super) fn cross(a: Point3, b: Point3) -> Point3 {
+pub(crate) fn cross(a: Point3, b: Point3) -> Point3 {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],

@@ -7,6 +7,8 @@ mod domain_checks;
 mod edit_panel;
 mod geometry_probe;
 mod joints;
+mod locator_text;
+mod section_view;
 pub(crate) mod shared;
 mod shared_steps;
 

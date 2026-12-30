@@ -7,7 +7,7 @@ pub(super) mod mesh_ops_a;
 mod mesh_ops_b;
 pub(super) mod mesh_ops_c;
 pub(super) mod mesh_repair;
-mod meshes;
+pub(super) mod meshes;
 mod subd_ops_a_1;
 mod subd_ops_a_2;
 mod subd_ops_b;

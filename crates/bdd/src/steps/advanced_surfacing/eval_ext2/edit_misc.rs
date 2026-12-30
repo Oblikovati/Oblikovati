@@ -1,35 +1,63 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Miscellaneous surface editing steps (#4304).
 
-use crate::steps::advanced_surfacing::assertions::assert_bodies_finite;
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_surface_patch, rebuild_live_document, tap_named_key, type_ui_text,
-};
 use crate::steps::advanced_surfacing::{
     audit::{
-        collections::body_box,
+        collections::{add_flat_patch, body_box},
+        drawn_panels::{click_panel, look_down_at, pixel_of},
         notes::{recall, remember},
     },
-    shared::{click_ui_widget, start_named_tool},
+    edit_panel::set_open_choice,
+    eval::blackbox::{ensure_surface_patch, tap_named_key, type_ui_text},
+    geometry_probe::{Point3, distance, feature_body, surface_at},
+    nav_pick::view_pick::{assert_drawn_picked, drag_places},
+    shared::{add_named_feature, click_ui_widget, start_named_tool},
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use serde_json::json;
+
+const EDITED: &str = "EditedSrf";
+const QUERY: &str = "Query Edit";
+const SKIN: &str = "QueriedSkin";
+/// Places in cm along Y of the two input curves of the skin.
+const SKIN_LINES: [f64; 2] = [0.0, 10.0];
+/// Middle in cm of the edited surface.
+const MIDDLE: Point3 = [5.0, 5.0, 0.0];
+/// Parameters of the middle of each side of a surface.
+const SIDES: [[f64; 2]; 4] = [[0.0, 0.5], [1.0, 0.5], [0.5, 0.0], [0.5, 1.0]];
+
+/// Point and unit normal at the middle of each side, one after the other.
+fn side_poses(world: &BddWorld) -> Vec<f64> {
+    let poses = SIDES.map(|uv| surface_at(world, EDITED, uv));
+    let numbers = poses.iter().flat_map(|(point, normal)| [point, normal]);
+    numbers.flatten().copied().collect()
+}
 
 #[given("a surface with Initial boundary constraint Position And Tangent")]
 fn given_surface_tangent_boundary(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_flat_patch(world, EDITED, [0.0, 10.0], [0.0, 10.0]);
+    start_named_tool(world, "Object Editor");
+    set_open_choice(world, "Initial boundary constraint", "Position And Tangent");
+    click_panel(world, EDITED);
+    let sides = side_poses(world);
+    remember(world, "sides", &sides);
 }
 
 #[when(regex = r#"^I drag an interior handle (\d+(?:\.\d+)?) mm$"#)]
-fn when_drag_interior_handle(world: &mut BddWorld, dz: f64) {
-    rebuild_live_document(world);
-    assert!(dz.is_finite(), "expected finite numeric parameter");
+fn when_drag_interior_handle(world: &mut BddWorld, by_mm: f64) {
+    look_down_at(world, MIDDLE);
+    drag_places(world, MIDDLE, [MIDDLE[0] + by_mm / 10.0, MIDDLE[1], 0.0]);
 }
 
 #[then("the surface edges keep their position and tangent")]
 fn then_surface_edges_keep_pos_tangent(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
+    let moved = distance(surface_at(world, EDITED, [0.5, 0.5]).0, MIDDLE);
+    assert!(moved > 0.05, "expected a moved interior, got {moved} cm");
+    let [before, after] = [recall(world, "sides"), side_poses(world)];
+    let is_kept = before.iter().zip(&after).all(|(a, b)| (a - b).abs() < 1e-4);
+    assert!(is_kept, "sides: expected {before:?}, got {after:?}");
 }
 
 /// Answer the prompt of the Patch Precision tool for the surface "BasePatch".
@@ -82,7 +110,9 @@ fn then_surface_shows_n_isoparms(world: &mut BddWorld, expected: u8) {
 
 #[given("a skin surface committed in the Model Browser")]
 fn given_skin_with_history(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    let lines = SKIN_LINES.map(|y| [0.0, 5.0, 10.0].map(|x| [x, y, 0.0]));
+    let args = json!({ "uCurves": lines });
+    add_named_feature(world, "networkSurface", args, SKIN);
 }
 
 #[given("a surface is present")]
@@ -92,27 +122,41 @@ fn given_surface_present(world: &mut BddWorld) {
 
 #[given("a surface with no construction history")]
 fn given_surface_no_history(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_flat_patch(world, EDITED, [0.0, 10.0], [0.0, 10.0]);
+    let key = feature_body(world, EDITED).key;
+    let args = json!({ "bodyKey": key });
+    add_named_feature(world, "convertToBaseFeature", args, "BaseSrf");
 }
 
 #[when("I query edit it")]
 fn when_query_edit(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    start_named_tool(world, QUERY);
+    click_panel(world, SKIN);
 }
 
+/// The alternate pick is a click with the right button.
 #[when("I query it with the alternate pick")]
 fn when_query_alternate_pick(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    start_named_tool(world, QUERY);
+    let [low, high] = body_box(world, "BasePatch");
+    let middle = std::array::from_fn(|axis| (low[axis] + high[axis]) / 2.0);
+    look_down_at(world, middle);
+    let clicked = world.right_click_at(pixel_of(world, middle));
+    clicked.unwrap_or_else(|e| panic!("right-click the surface at {middle:?} cm: {e}"));
 }
 
 #[when("I left-click it with Query Edit")]
 fn when_left_click_query_edit(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    start_named_tool(world, QUERY);
+    click_panel(world, "BaseSrf");
 }
 
 #[then("the skin options open with the surface's stored settings and its input curves highlighted")]
 fn then_skin_options_open(world: &mut BddWorld) {
     expect::panel_open(world, &["Skin"], true);
+    for y in SKIN_LINES {
+        assert_drawn_picked(world, [2.0, y, 0.0], true);
+    }
 }
 
 #[then("its degree, spans and other geometric information are reported")]
