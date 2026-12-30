@@ -7,13 +7,16 @@ use serde::Serialize;
 
 /// One API call: the method and its JSON body.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct WireRequest {
+pub(in crate::runtime) struct WireRequest {
     pub(super) method: &'static str,
     pub(super) body: Vec<u8>,
 }
 
 impl WireRequest {
-    pub(super) fn new(method: &'static str, args: &impl Serialize) -> Result<Self, String> {
+    pub(in crate::runtime) fn new(
+        method: &'static str,
+        args: &impl Serialize,
+    ) -> Result<Self, String> {
         let body = serde_json::to_vec(args)
             .map_err(|cause| format!("{method}: expected arguments that JSON can hold: {cause}"))?;
         Ok(Self { method, body })

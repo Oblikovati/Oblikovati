@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Contextual Freeform environment mode, display toggles, and command panels (#4432).
 
-use super::{DesktopRuntime, freeform_specs};
+use super::{DesktopRuntime, freeform_specs, shell_actions::body_visibility::VISIBLE};
 use oblikovati_api::wire::{
     CreaseFreeformEdgesArgs, FreeformConvertToNurbsArgs, FreeformGetCageArgs,
     FreeformGetCageResult, METHOD_FREEFORM_CONVERT_TO_NURBS, METHOD_FREEFORM_CREASE_EDGES,
@@ -56,15 +56,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn is_head_owned_contextual_panel(&self) -> bool {
         self.workspace.repl().active_tool().is_none()
             && self.shell.property_panel().active_spec().is_some_and(|s| {
-                s.command_id.starts_with("Freeform.") || s.command_id.starts_with("Analysis.")
+                s.command_id.starts_with("Freeform.")
+                    || s.command_id.starts_with("Analysis.")
+                    || s.command_id == VISIBLE
             })
+            || self.mirror_panel_is_open()
+            || self.object_look_panel_is_open()
     }
 
     pub(super) fn commit_head_owned_contextual_panel(&mut self, keep_open: bool) -> bool {
         if !self.is_head_owned_contextual_panel() {
             return false;
         }
-        if self.commit_analysis_panel(keep_open) {
+        if self.commit_visible_panel(keep_open).is_some()
+            || self.commit_mirror_panel(keep_open)
+            || self.commit_object_look_panel(keep_open)
+            || self.commit_analysis_panel(keep_open)
+        {
             return true;
         }
         self.commit_freeform_panel(keep_open)

@@ -71,8 +71,8 @@ fn then_near_clip_0001_mm(world: &mut BddWorld) {
 fn given_half_model(world: &mut BddWorld) {
     add_flat_patch(world, "HalfModel", [0.0, 10.0], [2.0, 8.0]);
     remember_places(world, "both-sides", &[BETWEEN, HALF, MIRRORED]);
-    remember_places(world, "half", &[BETWEEN, HALF]);
-    remember_places(world, "mirrored", &[BETWEEN, MIRRORED]);
+    remember_places(world, "half", &[HALF]);
+    remember_places(world, "mirrored", &[MIRRORED]);
 }
 
 #[given("View Both is on")]
@@ -101,7 +101,7 @@ fn when_flip_view(world: &mut BddWorld) {
     flip(world);
 }
 
-/// The camera target is free in each picture, thus only the last place is compared.
+/// The camera looks at the place itself, in this picture and in the kept one.
 fn assert_side(world: &mut BddWorld, key: &str, at: Point3, is_new: bool) {
     assert_marks(world, key, &[at], is_new);
 }

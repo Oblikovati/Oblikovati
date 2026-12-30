@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Work planes, work axes, work points, and the outline of the selected items (#4308).
 
-use super::{DesktopRuntime, placement_guides::ShownGuides};
+use super::{
+    DesktopRuntime,
+    curve_overlay::{Outline, ShownCurves},
+    object_looks::ShownLines,
+    placement_guides::ShownGuides,
+    view_mirror::ViewMirror,
+};
 use oblikovati_api::{
     types::{Rgba, TOKEN_PLANE_FAINT, TOKEN_PLANE_FILL, TOKEN_PLANE_SELECTED, ThemeToken},
     wire::ObjectVisibilityView,
@@ -19,6 +25,15 @@ const AXIS_COLOR: Rgba = Rgba {
     a: 0.9,
 };
 const AXIS_WIDTH: f32 = 1.5;
+/// The color of a curve, which is different from the axes, the sketches, and the selection. It has
+/// contrast with a dark and with a bright background.
+const CURVE_COLOR: Rgba = Rgba {
+    r: 0.1,
+    g: 0.55,
+    b: 0.9,
+    a: 1.0,
+};
+const BOX_WIDTH: f32 = 1.5;
 const SELECTED_WIDTH: f32 = 3.0;
 /// How much a selected plane covers the model behind it.
 const SELECTED_FILL: f32 = 0.3;
@@ -29,6 +44,9 @@ const CROSS_RATIO: f64 = 0.008;
 #[derive(Clone, Debug, PartialEq)]
 struct OverlayKey {
     document: Option<(DocumentId, u64)>,
+    curves: ShownCurves,
+    mirror: ViewMirror,
+    lines: ShownLines,
     selected: Vec<String>,
     /// The color and the items of the highlight sets of the add-ins.
     highlighted: Vec<(Rgba, Vec<String>)>,
@@ -85,6 +103,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let has_screen_size = self.frame.work_overlay.has_crosses || guides.is_some();
         OverlayKey {
             document: document.map(|document| (document.id(), document.generation())),
+            curves: self.shown_curves(),
+            mirror: self.view_mirror(),
+            lines: self.frame.object_looks.shown_lines(),
             selected: self.outlined_items(),
             highlighted: self.workspace.highlighted_items(),
             theme: self.frame.theme_revision,
@@ -135,15 +156,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.frame.in_sketch {
             self.add_workspace_datums(&mut overlay, &palette, cross)?;
         }
-        // The selection is the last one, thus its color wins on a common edge.
-        for (color, items) in &key.highlighted {
-            self.outline_items(&mut overlay, items, (color, cross));
-        }
-        self.outline_items(&mut overlay, &key.selected, (&palette.selected, cross));
+        overlay.add_curves(&self.curve_outlines(), &key.lines);
+        self.outline_picks(&mut overlay, key, (&palette.selected, cross));
         if let Some(guides) = &key.guides {
             guides.add_to(&mut overlay, self.current_camera.scale);
         }
-        Ok(overlay)
+        Ok(key.mirror.overlay(overlay))
+    }
+
+    /// The selection is the last one, thus its color wins on a common edge.
+    fn outline_picks(&mut self, overlay: &mut WorkOverlay, key: &OverlayKey, style: (&Rgba, f64)) {
+        for (color, items) in &key.highlighted {
+            self.outline_items(overlay, items, (color, style.1));
+        }
+        self.outline_items(overlay, &key.selected, style);
     }
 
     fn add_workspace_datums(
@@ -178,6 +204,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let datums = datums.map_err(|cause| cause.to_string())?;
         let style = (&palette, view_height * CROSS_RATIO);
         overlay.add_datums(&datums, self.workspace.object_visibility(), style);
+        if self.window_shows_front_document(window) {
+            let looks = self.frame.object_looks.shown_lines();
+            overlay.add_curves(&self.curve_outlines(), &looks);
+        }
         Ok(overlay)
     }
 
@@ -263,6 +293,30 @@ impl WorkOverlay {
                 self.lines.extend(arms.map(|arm| solid(arm, &AXIS_COLOR)));
             }
         }
+    }
+
+    fn add_curves(&mut self, curves: &[Outline], looks: &ShownLines) {
+        for (item, lines) in curves {
+            let is_template = looks.templates.contains(item);
+            let color = if is_template {
+                &looks.reference
+            } else {
+                &CURVE_COLOR
+            };
+            self.add_lines(lines, color, looks.curve_width);
+        }
+        self.add_lines(&looks.boxes, &CURVE_COLOR, BOX_WIDTH);
+    }
+
+    fn add_lines(&mut self, lines: &[[[f64; 3]; 2]], color: &Rgba, width: f32) {
+        let drawn = lines.iter().filter(|[start, end]| start != end);
+        self.lines.extend(drawn.map(|endpoints| ViewportDatumAxis {
+            endpoints: *endpoints,
+            color: color.clone(),
+            width,
+            // The view draws a line that is not selected as a center line, with dashes and dots.
+            selected: true,
+        }));
     }
 
     /// A selected plane is a surface, also when its own display is off. Four thin lines did not
