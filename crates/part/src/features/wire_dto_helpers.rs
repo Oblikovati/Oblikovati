@@ -367,12 +367,13 @@ pub(crate) fn parse_thin_feature_value(
 }
 
 fn parse_positive_thin_cm(doc: &PartDocument, raw: &str, key: &str) -> Result<f64, DomainError> {
-    let cm = parse_length_str_cm(doc, key, raw)?
-        .ok_or_else(|| wire_err(format!("{key} {raw:?}"), "finite positive length"))?;
-    if !cm.is_finite() || cm <= 0.0 {
-        return Err(wire_err(format!("{key} {raw:?}"), "finite positive length"));
-    }
-    Ok(cm)
+    // A new feature keeps its size in a parameter, and the user must see the given value.
+    let sizes = doc.parameters();
+    let size = sizes.find(raw).and_then(|id| sizes.get(id));
+    let given = size.map_or(raw, |size| size.source.as_str());
+    parse_length_str_cm(doc, key, raw)?
+        .filter(|cm| cm.is_finite() && *cm > 0.0)
+        .ok_or_else(|| wire_err(format!("{key} {given:?}"), "finite positive length"))
 }
 
 /// Resolve a closed profile or, when `allow_open` is true, an open sketch chain (#4361).
