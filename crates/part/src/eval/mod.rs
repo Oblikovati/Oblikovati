@@ -64,7 +64,6 @@ mod wrapped_cylinder;
 
 pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats};
 pub(crate) use face_wire::to_wire_edge_geometry;
-pub use origin_shapes::origin_item_reach;
 
 use crate::{
     document::{DerivedSources, PartDocument},

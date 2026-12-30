@@ -62,8 +62,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         use GuiBrowserChoice as C;
         match choice {
             C::DatumVisible { feature, visible } => self.show_datum(*feature, *visible),
-            C::PlaneAutoResize { .. } | C::PlaneGrounded { .. } | C::OriginAutoResize { .. } => {
-                self.run_plane_choice(choice)
+            C::PlaneAutoResize { .. } | C::PlaneGrounded { .. } => self.run_plane_choice(choice),
+            C::OriginAutoResize { item, automatic } => {
+                let changed = self.workspace.set_origin_auto_resize(*item, *automatic);
+                changed.map_err(|cause| cause.to_string())
             }
             C::ActivateIpartMember(m) => self.activate_ipart_member(*m),
             C::BodyVisible { key, visible } => self.show_body(key, *visible),
@@ -81,10 +83,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let (plane, change) = match choice {
             C::PlaneAutoResize { feature, automatic } => {
                 (self.datum_reference(*feature)?, resized(*automatic))
-            }
-            C::OriginAutoResize { item, automatic } => {
-                let changed = self.workspace.set_origin_auto_resize(*item, *automatic);
-                return changed.map_err(|cause| cause.to_string());
             }
             C::PlaneGrounded { feature, grounded } => {
                 (self.datum_reference(*feature)?, grounded_plane(*grounded))

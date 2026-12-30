@@ -72,6 +72,21 @@ fn a_coordinate_system_can_be_hidden_and_its_items_can_be_selected() {
     );
 }
 
+#[test]
+fn an_assembly_keeps_the_size_of_its_origin_items() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    call_wire(&mut rt, "documents.create", json!({"type": "assembly"}));
+    assert_eq!(browser(&mut rt).fixed_origin_items, Some([].into()));
+    let (item, automatic) = (OriginItem::YzPlane, false);
+    choose(
+        &mut rt,
+        GuiBrowserChoice::OriginAutoResize { item, automatic },
+    );
+    let fixed = browser(&mut rt).fixed_origin_items;
+    assert_eq!(fixed, Some([item].into()), "{}", rt.status_message);
+}
+
 /// The size that the view shows for the first work plane of the part.
 fn shown_width(rt: &mut Runtime, plane: DatumFeatureId) -> f64 {
     let shown = rt

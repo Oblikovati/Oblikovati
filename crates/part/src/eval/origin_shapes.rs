@@ -12,20 +12,29 @@ const ORIGIN_REACH: f64 = 6.0;
 /// An origin item goes past the model by this factor, thus its border stays visible.
 const REACH_PAST_MODEL: f64 = 1.1;
 
-/// Half the size of an origin plane or an origin axis, in centimeters. With `model`, the lowest
-/// and the highest corner of the shown bodies, the item covers the model on each side of the origin.
-///
-/// # Example
-/// ```
-/// use oblikovati_part::origin_item_reach;
-/// let model = [[0.0; 3], [20.0, 1.0, 1.0]];
-/// assert!(origin_item_reach(Some(model)) > 20.0);
-/// assert!(origin_item_reach(None) < 20.0);
-/// ```
-pub fn origin_item_reach(model: Option<[[f64; 3]; 2]>) -> f64 {
-    let coordinates = model.iter().flatten().flatten();
-    let farthest = coordinates.fold(0.0, |far: f64, value| far.max(value.abs()));
-    (farthest * REACH_PAST_MODEL).max(ORIGIN_REACH)
+impl PartDocument {
+    /// Half the size of an origin plane or an origin axis, in centimeters. With `model`, the
+    /// lowest and the highest corner of the shown bodies, the item covers the model on each side
+    /// of the origin.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::PartDocument;
+    /// let model = [[0.0; 3], [20.0, 1.0, 1.0]];
+    /// assert!(PartDocument::origin_item_reach(Some(model)) > 20.0);
+    /// assert!(PartDocument::origin_item_reach(None) < 20.0);
+    /// ```
+    pub fn origin_item_reach(model: Option<[[f64; 3]; 2]>) -> f64 {
+        let coordinates = model.iter().flatten().flatten();
+        let farthest = coordinates.fold(0.0, |far: f64, value| far.max(value.abs()));
+        (farthest * REACH_PAST_MODEL).max(ORIGIN_REACH)
+    }
+
+    /// The size that `item` has around `model`: an item with a constant size ignores the model.
+    fn shown_reach(&self, item: OriginItem, model: Option<[[f64; 3]; 2]>) -> f64 {
+        let follows = !self.origin_fixed_sizes().contains(&item);
+        Self::origin_item_reach(model.filter(|_| follows))
+    }
 }
 
 pub(super) fn origin_shapes(
@@ -34,23 +43,25 @@ pub(super) fn origin_shapes(
     model: Option<[[f64; 3]; 2]>,
 ) -> Vec<DatumShape> {
     let visible = |item| part.origin_visibility().is_visible(item);
-    let reach = |item| {
-        let follows = !part.origin_fixed_sizes().contains(&item);
-        origin_item_reach(model.filter(|_| follows))
-    };
     let scale = snapshot.parameters.units().working_scale();
     let planes = PLANES.into_iter().filter_map(|(item, name, frame)| {
-        let half = reach(item) / scale;
+        let half = part.shown_reach(item, model) / scale;
         let corners = ring(frame(), [[-half; 2], [half; 2]])?;
         Some((format!("origin/plane/{name}"), visible(item), corners))
     });
-    let axes = AXES.into_iter().map(|(item, name, direction)| {
-        let ends = [-reach(item), reach(item)].map(|at| direction.map(|part| part * at));
-        (format!("origin/axis/{name}"), visible(item), ends.to_vec())
-    });
     let center = visible(OriginItem::CenterPoint);
     let center = ("origin/point/center".to_owned(), center, vec![[0.0; 3]]);
+    let axes = axis_shapes(part, model);
     planes.chain(axes).chain([center]).collect()
+}
+
+fn axis_shapes(part: &PartDocument, model: Option<[[f64; 3]; 2]>) -> [DatumShape; 3] {
+    AXES.map(|(item, name, direction)| {
+        let half = part.shown_reach(item, model);
+        let ends = [-half, half].map(|at| direction.map(|cell| cell * at));
+        let visible = part.origin_visibility().is_visible(item);
+        (format!("origin/axis/{name}"), visible, ends.to_vec())
+    })
 }
 
 type OriginPlane = (OriginItem, &'static str, fn() -> SketchPlane);

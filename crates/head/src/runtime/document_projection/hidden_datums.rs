@@ -3,6 +3,7 @@
 //! Visibility row always had a mark and a second click could not show the item again (#4432).
 
 use crate::runtime::DesktopRuntime;
+use oblikovati_command_core::OriginItem;
 use oblikovati_foundation::DatumFeatureId;
 use oblikovati_gui::{GuiBrowserFeature, GuiModelBrowser};
 use oblikovati_workspace::DocumentFiles;
@@ -40,11 +41,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
     }
 
-    /// Only a part keeps the display settings of its work planes.
+    /// A part and an assembly keep the size of the origin items, and only a part tells the
+    /// display settings of its work planes.
     pub(super) fn read_plane_settings(&self, browser: &mut GuiModelBrowser) {
+        browser.fixed_origin_items = self.fixed_origin_items();
         let part = self.workspace.active_document().and_then(|it| it.as_part());
         let Some(part) = part else { return };
-        browser.fixed_origin_items = Some(part.document().origin_fixed_sizes().clone());
         let features = part.document().features();
         let rows = browser.features.iter();
         let planes = rows.filter(|row| row.kind == "Work Plane");
@@ -57,6 +59,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         browser.plane_auto_resize = automatic.collect();
         let grounded = settings.iter().filter(|(_, it)| it.grounded());
         browser.grounded_planes = grounded.map(|(id, _)| *id).collect();
+    }
+
+    fn fixed_origin_items(&self) -> Option<BTreeSet<OriginItem>> {
+        let document = self.workspace.active_document()?;
+        if let Some(part) = document.as_part() {
+            return Some(part.document().origin_fixed_sizes().clone());
+        }
+        let own = document.as_assembly()?.document();
+        Some(own.origin_fixed_sizes().clone())
     }
 
     /// An assembly tells only which work features it shows. A feature with a problem has no shape,

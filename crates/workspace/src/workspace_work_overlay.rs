@@ -46,7 +46,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.origin_item_reach(Some([[0.0; 3], [20.0; 3]])) > 20.0);
     /// ```
     pub fn origin_item_reach(&self, model: Option<[[f64; 3]; 2]>) -> f64 {
-        oblikovati_part::origin_item_reach(model)
+        PartDocument::origin_item_reach(model)
     }
 
     /// Let an origin plane or an origin axis of the active document follow the size of the model,
@@ -64,12 +64,19 @@ impl<F: DocumentFiles> Workspace<F> {
         item: OriginItem,
         automatic: bool,
     ) -> Result<(), WorkspaceError> {
+        const LABEL: &str = "Auto-Resize";
+        let change = |part: &mut PartDocument| part.set_origin_auto_resize(item, automatic);
+        if let Some(id) = self.active_assembly() {
+            let changed = self.edit_assembly(id, LABEL, |own| {
+                let mut part = own.lend_part()?;
+                change(&mut part);
+                own.take_back(&part)
+            });
+            return changed.map(|_| ());
+        }
         let id = self.picked_part()?;
-        let change = |part: &mut PartDocument| {
-            part.set_origin_auto_resize(item, automatic);
-            Ok(())
-        };
-        self.edit_part(id, "Auto-Resize", change).map(|_| ())
+        let changed = self.edit_part(id, LABEL, |part| Ok(change(part)));
+        changed.map(|_| ())
     }
 
     pub(crate) fn datums_of(&mut self, id: DocumentId) -> Result<Vec<DatumShape>, WorkspaceError> {
