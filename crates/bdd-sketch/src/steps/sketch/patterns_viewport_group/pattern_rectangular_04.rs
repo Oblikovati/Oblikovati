@@ -174,6 +174,6 @@ fn when_replace_dir1_spacing_0(world: &mut BddWorld) {
 
 #[then("the spacing field is red and additional preview circles disappear")]
 fn then_spacing_red_no_preview(world: &mut BddWorld) {
-    expect::red_text(world, "Column spacing");
+    ops::value_is_red(world, "Column spacing", true);
     tool::looks(world, ORIGIN, &[[1.0, 0.0], [2.0, 0.0]], Look::Nothing);
 }

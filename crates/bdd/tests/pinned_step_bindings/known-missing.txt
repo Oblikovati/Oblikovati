@@ -2,12 +2,8 @@ Given Extrusion1 is being edited
 Given Fillet1 is on a long top edge with radius driven by the extrusion distance minus 18 mm
 Given Loft1 is expanded in the Model browser
 Given Sketch3 is attached to the top planar face
-Given Work Plane1 at Z=10 mm is available as the parallel To reference
 Given a disposable copy of `fixtures/cad/loft/three-section-constrained.opd` is open with its three closed 2D sections visible
-Given a fresh copy of `fixtures/cad/extrusion/curved-planar-target-candidate.opd` is open
-Given a fresh copy of `fixtures/cad/extrusion/curved-termination-candidate.opd` is open
 Given a fresh copy of `fixtures/cad/extrusion/extrusion-base-circle.opd` is open in a new solid extrusion from its circular sketch
-Given a fresh copy of `fixtures/cad/extrusion/face-extension-candidate.opd` is open
 Given a fresh copy of `fixtures/cad/extrusion/open-profile-midplane-candidate.opd` is open
 Given a new empty metric part document
 Given fresh writable copies of `fixtures/cad/extrusion/assembly-extrusion-candidate.oad` and its adjacent `extrusion-rect-8mm.opd` component are in the same directory
@@ -16,9 +12,6 @@ Given its open line lies inside the block's mid-plane section with endpoints ext
 Given red freedom arrows are visible and Ready reports 4 dimensions needed
 Given the 3D rail sketch is unshared
 Given the assembly copy is open with Sketch1 visible and its rectangular profile selected
-Given the block's Z=0 face is laterally offset from the projected profile
-Given the extrusion direction is +X, perpendicular to the cylinder axis, so the profile crosses its wall twice
-Given the extrusion direction points toward the block's Z=0 face, which covers only part of the projected circle
 Given the initial extrusion distance is 20 mm and the fillet radius is 2 mm
 Given the loft is expanded in the model browser
 Given the profile lies on the component's XY face within its footprint
@@ -35,14 +28,7 @@ Given the user edits the sketch and projects both the base face and the reverse 
 Given the user ends Line and finishes the 3D sketch
 Given the user finishes the 3D sketch
 Given the user makes Sketch2 visible and starts Extrude
-Given the user makes Sketch2 visible and starts Extrude with its circular profile selected
-Given the user makes Sketch2 visible and starts Extrude with its rectangular profile selected
-Given the user selects New Solid and points the extrusion in the +X direction
-Given the user selects New Solid as the operation
-Given the user selects New Solid as the operation and makes Work Plane1 visible
-Given the user selects the cylindrical side as To and enables Alternate Solution
 Given the user starts a 3D sketch in Front view
-Then Alternate Solution is hidden
 Then Automatic Mapping is checked
 Then Closed Loop and Merge Tangent Faces are unchecked
 Then Cut is available and surface output is unavailable
@@ -74,7 +60,6 @@ Then the Sections list contains two separate "3D Sketch1" entries and "Click to 
 Then the arrows disappear while the rectangle and projected contours remain visible
 Then the browser retains Loft1 and Solid Bodies(1)
 Then the complete chain is highlighted in the viewport
-Then the complete profile terminates on the plane of that face
 Then the cut preview terminates at that reference
 Then the expanded loft still has a child entry for that sketch
 Then the expanded update details list Fillet1 and Sketch3 problems
@@ -83,14 +68,8 @@ Then the loft definition opens with three section rows and two rail rows
 Then the loft dialog closes and the 3D sketch remains visible
 Then the loft dialog closes and the developed part is visible
 Then the loft row is selected and the solid's edges are highlighted in the viewport
-Then the option to extend the face is active
-Then the preview can use the extended face as its boundary
 Then the preview follows the selected side of the profile to the solid boundary
-Then the preview is not clipped to the original face boundary
-Then the preview no longer uses the extended boundary
 Then the preview shows the rails curving through the changed middle profile
-Then the preview terminates on the farther side
-Then the preview terminates on the nearer side of the cylindrical face
 Then the preview uses the region closed by the profile and intersected part edges
 Then the separate 3D sketch entry disappears and its loft child remains
 Then the solid loft recomputes with a visibly narrower middle section
@@ -107,7 +86,6 @@ When the user cancels Loft
 When the user cancels the loft edit
 When the user chooses Cut and selects the component's opposite face at Z=8 mm as To
 When the user chooses Unshare
-When the user clears Alternate Solution
 When the user clears Match Shape
 When the user confirms a valid cylindrical extrusion
 When the user dismisses the menu and double-clicks Loft1
@@ -125,14 +103,9 @@ When the user opens the child sketch's context menu
 When the user opens the context menu on Loft1
 When the user opens the loft for editing
 When the user opens the same context menu and chooses Share Sketch
-When the user replaces To with the block's planar face at X=30 mm
 When the user selects Loft1 in the browser
 When the user selects an edge of the second loop
 When the user selects the Conditions tab
-When the user selects the From face and the To plane
 When the user selects the Transition tab
-When the user selects the cylinder face as To and enables Alternate Solution
-When the user selects the face as To and enables face extension
 When the user selects the open profile for solid extrusion
 When the user starts Extrude at assembly level
-When the user turns off face extension

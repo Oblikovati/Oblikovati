@@ -1,0 +1,270 @@
+schemaVersion: 3
+documentType: 1
+displayName: Annular boundary candidate
+partModelStates:
+  members:
+  - id: 1
+    name: Primary
+  active: 1
+  scope: SingleMember
+model:
+  planarSketches:
+    recipe:
+      version: 13
+      sketches:
+      - id: 1
+        name: Sketch1
+        visible: false
+        plane_origin: XY
+        point_projections:
+        - anchor: 1
+          reference: Origin
+        geometry:
+          version: 12
+          points:
+          - id: 1
+            position:
+            - 0.0
+            - 0.0
+          - id: 2
+            position:
+            - 0.0
+            - 0.0
+          - id: 4
+            position:
+            - 0.0
+            - 0.0
+          lines: []
+          circles:
+          - id: 3
+            center: 2
+            radius: 1.0
+          - id: 5
+            center: 4
+            radius: 0.5
+          arcs: []
+          ellipses: []
+          splines: []
+          offset_splines: []
+          defining_points:
+          - 2
+          - 4
+          constraints: []
+          entity_order:
+          - 1
+          - 3
+          - 5
+          construction_curves: []
+          centerlines: []
+          dimension_placements: []
+          reference_dimensions: []
+          dimension_limits: []
+      - id: 2
+        name: Sketch2
+        plane_feature: 2
+        point_projections:
+        - anchor: 6
+          reference: Origin
+        geometry:
+          version: 12
+          points:
+          - id: 6
+            position:
+            - 0.0
+            - 0.0
+          - id: 7
+            position:
+            - 0.75
+            - 0.0
+          lines: []
+          circles:
+          - id: 8
+            center: 7
+            radius: 0.1
+          arcs: []
+          ellipses: []
+          splines: []
+          offset_splines: []
+          defining_points:
+          - 7
+          constraints: []
+          entity_order:
+          - 6
+          - 8
+          construction_curves:
+          - 8
+          centerlines: []
+          dimension_placements: []
+          reference_dimensions: []
+          dimension_limits: []
+    sketchHighWater: 2
+    entityHighWater: 8
+    constraintHighWater: {}
+    dimensionNameOrdinals: {}
+  properties: []
+  units:
+    angle: deg
+    angleFormat: decimal
+    anglePrecision: '2'
+    area: mm^2
+    length: mm
+    lengthFormat: decimal
+    lengthPrecision: '3'
+    mass: kg
+    time: s
+    volume: mm^3
+  parameters: []
+  parameterGroups: []
+  parameterSettings:
+    linearStandardTolerance: ''
+    angularStandardTolerance: ''
+    useStandardTolerances: false
+    exportStandardTolerances: false
+    linearDimensionPrecision: 3
+    angularDimensionPrecision: 2
+    dimensionDisplayType: value
+    displayParameterAsExpression: false
+  derivedParameterTables: []
+  parameterIds: {}
+  parameterHighWater: 0
+  workPlanes:
+    recipe:
+      version: 16
+      features:
+      - id: 1
+        name: Extrusion1
+        definition:
+          version: 11
+          definition: !SketchPrism
+            version: 1
+            sketch: 1
+            selection:
+              outer:
+              - curve: 3
+                reversed: false
+              holes:
+              - - curve: 5
+                  reversed: true
+            displacement:
+            - !Constant 0.0
+            - !Constant 0.0
+            - !Constant 0.5
+        suppressed: false
+        condition: null
+        definition_reads:
+          keys:
+          - !Sketch 1
+          unattributed: false
+      - id: 2
+        name: Work Plane1
+        definition:
+          version: 1
+          definition: !Fixed
+            frame:
+              origin:
+              - 0.0
+              - 0.0
+              - 0.5
+              x_axis:
+              - 1.0
+              - 0.0
+              - 0.0
+              y_axis:
+              - 0.0
+              - 1.0
+              - 0.0
+            options:
+              version: 1
+              unit_deviation: 1e-9
+              angular_deviation: 1e-9
+        suppressed: false
+        condition: null
+        definition_reads:
+          keys: []
+          unattributed: false
+      end_of_part: null
+    featureHighWater: 2
+partDesignViews:
+  views:
+  - id: 1
+    name: Primary
+    built_in: true
+    active: true
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 0
+    camera: null
+    hidden_body_keys: []
+  - id: 2
+    name: Isometric
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10759
+    camera: null
+    hidden_body_keys: []
+  - id: 3
+    name: Front
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10764
+    camera: null
+    hidden_body_keys: []
+  - id: 4
+    name: Top
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10754
+    camera: null
+    hidden_body_keys: []
+  - id: 5
+    name: Right
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10755
+    camera: null
+    hidden_body_keys: []
+identity:
+  internalName: 7c518388-b0fc-4eab-93ef-ad291569f7dd
+  revisionId: e3f21131-edfe-429d-a931-03c5c8f70e99
+  databaseRevisionId: 5e3cd286-41ef-427c-824a-8049657a8446
+  saveCounter: 3
+  versionCreated: 0.1.0-dev
+  versionSaved: 0.1.0-dev
+  modelDigest: 02a2bb896586951c0889a7ab29ac98eb89635da68bbc458d7125b7b9b1f6e42e
+previewPicture:
+  width: 64
+  height: 36
+  rgb: ODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDODtDNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNztCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCNzpCoKaxh4yWh4yWh4yWh4yWh4yWh4yWh4yWNzpCNzpCNzpCNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBNjpBlZWWn6axhoyWYmdvhoyWhoyWYmdvhoyWhoyWNjpBNjpBNjpBNjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlANjlAn6axhoyWhoyWhoyWhoyWhoyWhoyWhoyWNjlANjlANjlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTlANTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NTg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/NDg/KioqKioqNDg/NDg/Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+Mzc+KioqKioqMzc+Mzc+MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9MzY9KioqKioqMzY9MzY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9MjY9KioqKioqMjY9MjY9MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MjU8MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7MTU7KioqKioqMTU7MTU7MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6tri6tri6tri6tri6tri6tri6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6MTQ6KioqKioqMTQ6MTQ6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6tri6tri6MDM6MDM6MDM6MDM6tri6tri6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6MDM6KioqKioqMDM6MDM6LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5tri6tri6LzM5LzM5LzM5LzM5tri6tri6LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzM5LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4tri6tri6tri6tri6tri6tri6tri6tri6LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LzI4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LjE4LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTE3LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LTA2LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC81LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80LC80Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ky40Ki0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKi0zKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwyKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKSwxKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswKCswJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJyovJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJykuJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJigtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJSgtJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsJCcsIyYrIyYrIyYrIyYrLJc7IyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyYrIyUpIyUpIyUpIyUpLJc6IyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIyUpIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoIiQoISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMnISMn

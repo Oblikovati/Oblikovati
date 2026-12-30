@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Add Distance and Thicken (#4305).
 
-use super::select_on_form;
+use super::{select_on_form, select_on_form_with};
 use crate::steps::expect;
 use crate::{
     steps::part::{
@@ -52,7 +52,7 @@ fn ff_add_distance_given_add_distance_open(world: &mut BddWorld) {
     "a freeform box point away from the YZ plane is selected and the YZ origin plane is selected as Plane"
 )]
 fn ff_add_distance_when_select_point_and_yz_plane(world: &mut BddWorld) {
-    select_refs(world, &["freeform/0/vertex/0", "origin/plane/yz"]);
+    select_on_form_with(world, &["vertex/0"], &["origin/plane/yz"]);
 }
 
 #[given(

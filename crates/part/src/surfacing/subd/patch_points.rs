@@ -25,6 +25,12 @@ const CORNERS: [([usize; 2], [isize; 2], [isize; 2]); 4] = [
     ([0, 3], [0, -1], [1, 0]),
 ];
 
+/// The border of the patches along an edge, and the directions from there across the edge.
+pub(super) struct Rim {
+    pub(super) places: [Point; 4],
+    pub(super) across: [Point; 4],
+}
+
 pub(super) struct PatchPoints<'a> {
     cage: &'a SubdCage,
     quads: Vec<[usize; 4]>,
@@ -97,6 +103,41 @@ impl<'a> PatchPoints<'a> {
             );
         }
         net
+    }
+
+    /// The control points along the border of the patches between two vertices, or nothing when no
+    /// edge connects them.
+    pub(super) fn rim(&self, from: usize, to: usize) -> Option<Rim> {
+        let edge = canonical_edge(from, to);
+        let faces = self.edge_faces.get(&edge)?;
+        let places = [
+            self.corner(from),
+            self.edge(from, to),
+            self.edge(to, from),
+            self.corner(to),
+        ];
+        let first = self.inner_row(*faces.first()?, from, to);
+        // The two sides of a smooth edge have one tangent plane; a sharp edge has one for each.
+        let other = match faces.as_slice() {
+            &[_, second] if !self.is_crease(edge) => self.inner_row(second, from, to),
+            _ => places,
+        };
+        let across = std::array::from_fn(|at| vec3::sub(first[at], other[at]));
+        Some(Rim { places, across })
+    }
+
+    /// The control points of a patch beside its border between two corners.
+    fn inner_row(&self, face: usize, from: usize, to: usize) -> [Point; 4] {
+        let quad = self.quads[face];
+        let middle = |vertex: usize| {
+            let at = quad.iter().position(|&id| id == vertex).unwrap_or(0);
+            self.middles[face][at]
+        };
+        let side = |vertex: usize, end: usize| {
+            let [a, b] = self.ends(face, vertex);
+            self.edge(vertex, if a == end { b } else { a })
+        };
+        [side(from, to), middle(from), middle(to), side(to, from)]
     }
 
     fn middle_points(&self, face: usize) -> [Point; 4] {

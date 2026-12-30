@@ -9,19 +9,17 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::{METHOD_TRANSACTION_ABORT, METHOD_TRANSACTION_BEGIN};
 use oblikovati_command_core::PropertyPanelSpec;
 use oblikovati_foundation::DocumentId;
-use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot, WorkspaceFaceMesh};
+use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
 use serde_json::json;
-use std::collections::BTreeMap;
 
-/// The linear color of the faces that the change makes, as for the panel of a part feature.
-const CHANGED_RGBA: [f32; 4] = [0.30, 0.72, 0.42, 1.0];
 /// The panels whose OK changes the shape of a body.
-const CHANGES_SHAPE: [&str; 5] = [
+const CHANGES_SHAPE: [&str; 6] = [
     "Freeform.Subdivide",
     "Freeform.Crease",
     "Freeform.Uncrease",
     "Freeform.Flatten",
     "Freeform.Thicken",
+    "Freeform.MatchEdge",
 ];
 
 /// Everything that can change the preview.
@@ -49,6 +47,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.freeform_preview.key != key {
             self.frame.freeform_preview.key.clone_from(&key);
             self.draw_freeform_preview(key.map(|key| key.panel))?;
+            // Match Edge writes its tolerance into the panel, and that is no new input.
+            self.frame.freeform_preview.key = self.freeform_preview_key();
         }
         Ok(has_input)
     }
@@ -91,11 +91,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<WorkspaceDisplaySnapshot, String> {
         let before = self.present_snapshot()?;
         self.call_freeform_wire(METHOD_TRANSACTION_BEGIN, &json!({ "label": "Preview" }))?;
-        let changed = self.dispatch_freeform_commit(panel);
+        let changed = match panel.command_id.as_str() {
+            "Freeform.MatchEdge" => self.preview_edge_match(panel),
+            _ => self.dispatch_freeform_commit(panel),
+        };
         let changed = changed.and_then(|_| self.present_snapshot());
         self.call_freeform_wire(METHOD_TRANSACTION_ABORT, &json!({}))?;
         let mut changed = changed?;
-        match tint_changes(&before.faces, &mut changed.faces) {
+        match changed.tint_added_faces(&before) {
             0 => Err("the change gives no new face".into()),
             _ => Ok(changed),
         }
@@ -106,17 +109,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let shown = shown.map_err(|cause| cause.to_string())?;
         shown.ok_or_else(|| "expected an open document".into())
     }
-}
-
-/// Give a color to each face that the model does not have in this form, and count these faces.
-fn tint_changes(before: &[WorkspaceFaceMesh], after: &mut [WorkspaceFaceMesh]) -> usize {
-    let known = before.iter().map(|face| (&face.face_key, &face.triangles));
-    let known: BTreeMap<_, _> = known.collect();
-    let is_new = |face: &&mut WorkspaceFaceMesh| {
-        !face.is_overlay && known.get(&face.face_key) != Some(&&face.triangles)
-    };
-    let new = after.iter_mut().filter(is_new);
-    new.map(|face| face.color = Some(CHANGED_RGBA)).count()
 }
 
 #[cfg(test)]

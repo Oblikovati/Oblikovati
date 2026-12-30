@@ -61,6 +61,7 @@ fn extrude_recipe(
     join_target: Option<Vec<u8>>,
 ) -> SketchPrismDefinition {
     SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
         version: 1,
         sketch,
         selection,

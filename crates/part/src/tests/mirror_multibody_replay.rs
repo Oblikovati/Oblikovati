@@ -106,6 +106,7 @@ fn build_cylinders_part(centers: &[[f64; 2]], radius: f64, height: f64) -> Docum
     .unwrap();
     for (idx, (sk_id, selection)) in selections.into_iter().enumerate() {
         let prism = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+            end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
             version: 1,
             sketch: DocumentSketchId(sk_id),
             selection,

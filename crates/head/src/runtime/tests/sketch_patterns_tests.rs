@@ -208,3 +208,23 @@ fn an_opened_file_tells_about_a_pattern_that_is_geometry_now() {
     frame(&mut rt);
     assert_eq!(notice(&rt), None);
 }
+
+/// The user undoes a change of the count, looks at the pattern, and cancels. Redo must not bring the
+/// larger count back after that.
+#[test]
+fn redo_does_nothing_after_a_cancelled_edit() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = with_pattern();
+    rt.finish_sketch_tool(false);
+    edit_first(&mut rt);
+    count(&mut rt, "5");
+    rt.finish_sketch_tool(false);
+    let with_five = entities(&mut rt, "line").len();
+    rt.builtin_undo().unwrap();
+    edit_first(&mut rt);
+    rt.escape_active_interaction();
+    drop(rt.builtin_redo());
+    assert_eq!(entities(&mut rt, "line").len(), with_five - 2);
+    edit_first(&mut rt);
+    assert_eq!(state(&rt, "sides"), "3 ul");
+}

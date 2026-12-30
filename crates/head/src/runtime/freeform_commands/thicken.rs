@@ -40,7 +40,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "flip": is_on(spec, "flip"),
         });
         let request = json!({ "kind": "freeformThicken", "args": args });
-        self.call_freeform_wire(METHOD_FEATURES_ADD, &request)?;
+        self.change_form(METHOD_FEATURES_ADD, &request)?;
         Ok(format!("Thickened freeform feature {id} by {thickness}"))
     }
 
@@ -74,7 +74,7 @@ fn border_name(spec: &PropertyPanelSpec) -> Result<&'static str, String> {
     border.ok_or_else(|| format!("Freeform.Thicken: type {chosen:?}, expected one of {TYPES:?}"))
 }
 
-fn shown_text<'a>(spec: &'a PropertyPanelSpec, field: &str) -> Option<&'a str> {
+pub(super) fn shown_text<'a>(spec: &'a PropertyPanelSpec, field: &str) -> Option<&'a str> {
     controls(spec).find_map(|control| match control {
         PanelControlSpec::TextInput { id, value, .. } if id == field => Some(value.as_str()),
         _ => None,

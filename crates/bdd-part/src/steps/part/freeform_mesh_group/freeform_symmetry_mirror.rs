@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Symmetry and Mirror (#4305).
 
+use super::{select_on_form, select_on_form_with};
 use crate::steps::expect;
 use crate::{
     steps::part::{
@@ -34,7 +35,7 @@ fn ff_symmetry_given_symmetry_dialog_awaiting_face1(world: &mut BddWorld) {
 
 #[when("a freeform face is selected")]
 fn ff_symmetry_when_freeform_face_selected(world: &mut BddWorld) {
-    select_refs(world, &["freeform/0/face/0"]);
+    select_on_form(world, &["face/0"]);
 }
 
 #[then("the dialog activates Face2")]
@@ -50,12 +51,12 @@ fn ff_symmetry_then_prompts_for_opposite_face(world: &mut BddWorld) {
 #[given("the first face selected for Face1 is the top face of the Box")]
 fn ff_symmetry_given_first_face_is_top_face(world: &mut BddWorld) {
     ff_symmetry_given_symmetry_dialog_awaiting_face1(world);
-    select_refs(world, &["freeform/0/face/0"]);
+    select_on_form(world, &["face/0"]);
 }
 
 #[when("an adjacent front face is selected for Face2")]
 fn ff_symmetry_when_adjacent_front_face_selected(world: &mut BddWorld) {
-    select_refs(world, &["freeform/0/face/1"]);
+    select_on_form(world, &["face/1"]);
 }
 
 #[then(
@@ -154,7 +155,7 @@ fn ff_mirror_then_weld_tolerance_disabled(world: &mut BddWorld) {
 #[given("the Mirror dialog is open with a freeform body and YZ origin plane selected")]
 fn ff_mirror_given_mirror_dialog_with_body_and_yz_plane(world: &mut BddWorld) {
     click_part_widget(world, "Mirror");
-    select_refs(world, &["freeform/0", "origin/plane/yz"]);
+    select_on_form_with(world, &[""], &["origin/plane/yz"]);
 }
 
 #[then("the dialog closes and mirrored geometry remains visible")]

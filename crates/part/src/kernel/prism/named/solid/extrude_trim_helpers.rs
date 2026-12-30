@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared geometry trimming, slab inversion (flip-side-to-cut), and bound helpers (#4224, #4228).
+mod face_trim;
 mod trim;
 
+pub(super) use face_trim::FaceTrim;
 pub(super) use trim::{
     bound_z_interval, build_bound_tool, collect_bound_z_range, split_and_select_solid,
     trim_directional_half,

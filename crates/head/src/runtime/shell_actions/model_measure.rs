@@ -5,13 +5,15 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_api::{
     json::EmptyObject,
     wire::{
-        METHOD_ANALYSIS_MEASURE, METHOD_MODEL_REFERENCE_KEYS, MeasureArgs, MeasureResult,
+        BodyFaceGeometryArgs, BodyFaceGeometryResult, METHOD_ANALYSIS_MEASURE,
+        METHOD_BODY_FACE_GEOMETRY, METHOD_MODEL_REFERENCE_KEYS, MeasureArgs, MeasureResult,
         ReferenceKeysResult,
     },
 };
 use oblikovati_foundation::DocumentId;
 use oblikovati_workspace::DocumentFiles;
 
+const MM_PER_CM: f64 = 10.0;
 const PROMPT: &str = "Measure: select a face or an edge";
 
 /// The running command, with the items that its report is about.
@@ -38,7 +40,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn model_measure_runs(&self) -> bool {
+    pub(in crate::runtime) fn model_measure_runs(&self) -> bool {
         let running = self.frame.model_measure.as_ref();
         running.is_some_and(|it| it.document == self.workspace.active_document_id())
     }
@@ -105,6 +107,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         rows.push(format!("Selection {}: {title}", index + 1));
         let size = self.measure_value(kind, item, None)?;
         rows.push(format!("{name} {size}"));
+        if kind == "area" {
+            self.append_cylinder_sizes(rows, item)?;
+        }
+        Ok(())
+    }
+
+    /// A cylinder also has a diameter and a radius; each other face adds nothing.
+    fn append_cylinder_sizes(&mut self, rows: &mut Vec<String>, face: &str) -> Result<(), String> {
+        let (body_index, face_key) = self.body_of(face)?;
+        let args = BodyFaceGeometryArgs {
+            body_index,
+            face_key,
+            ..BodyFaceGeometryArgs::default()
+        };
+        let found: BodyFaceGeometryResult = self.read_reply(METHOD_BODY_FACE_GEOMETRY, &args)?;
+        if found.surface.kind == "cylinder" {
+            let radius = found.surface.radius * MM_PER_CM;
+            rows.push(format!("Diameter {} mm", three_decimals(2.0 * radius)));
+            rows.push(format!("Radius {} mm", three_decimals(radius)));
+        }
         Ok(())
     }
 
@@ -124,7 +146,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ..MeasureArgs::default()
         };
         let found: MeasureResult = self.read_reply(METHOD_ANALYSIS_MEASURE, &args)?;
-        Ok(format!("{} {}", rounded(found.value), found.unit))
+        Ok(format!("{} {}", three_decimals(found.value), found.unit))
     }
 
     fn optional_second_key(
@@ -181,8 +203,7 @@ fn measure_refusal(items: &[String]) -> String {
     format!("Measure: expected one or two selected faces or edges, got {items:?}")
 }
 
-/// Three decimals, without zeros at the end.
-fn rounded(value: f64) -> String {
-    let text = format!("{value:.3}");
-    text.trim_end_matches('0').trim_end_matches('.').to_owned()
+/// The zeros stay: they tell the user how exact the size is (#4432).
+fn three_decimals(value: f64) -> String {
+    format!("{value:.3}")
 }

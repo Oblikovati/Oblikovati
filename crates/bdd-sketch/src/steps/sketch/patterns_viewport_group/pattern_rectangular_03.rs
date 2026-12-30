@@ -40,7 +40,7 @@ fn when_replace_dir1_count_zero(world: &mut BddWorld) {
 
 #[then("the count text is red and additional preview circles disappear")]
 fn then_count_red_no_preview(world: &mut BddWorld) {
-    expect::red_text(world, "Columns");
+    ops::value_is_red(world, "Columns", true);
     tool::looks(world, ORIGIN, &[[1.0, 0.0]], Look::Nothing);
 }
 
@@ -52,7 +52,7 @@ fn when_dismiss_modal(world: &mut BddWorld) {
 #[then("the pattern dialog remains open with invalid count selected")]
 fn then_dialog_remains_open(world: &mut BddWorld) {
     expect::panel_open(world, &[RECTANGULAR], true);
-    expect::red_text(world, "Columns");
+    ops::value_is_red(world, "Columns", true);
 }
 
 #[when("the user replace that selection with 3")]

@@ -136,24 +136,21 @@ pub(in super::super) fn build_bound_tool(
     h: &DocumentEditHistory,
     d: DocumentGuid,
     bound: &SurfaceExtrudeBound<'_, NamedSolid>,
-    half: f64,
+    face: FaceTrim,
 ) -> Result<Shape, String> {
-    build_bound_tool_ctx((h, d), bound, half)
+    build_bound_tool_ctx((h, d), bound, face)
 }
 
 fn build_bound_tool_ctx(
     (h, d): DocCtx<'_>,
     bound: &SurfaceExtrudeBound<'_, NamedSolid>,
-    half: f64,
+    face: FaceTrim,
 ) -> Result<Shape, String> {
     use SurfaceExtrudeBound as B;
     match bound {
-        B::Face(b, k) => Ok(extend_analytic_bound_face(
-            &b.named_face_shape(h, d, k)?,
-            half,
-        )),
-        B::OffsetFace { .. } => build_offset_bound_tool((h, d), bound, half),
-        B::Plane(o, n) => build_plane_bound_face(*o, *n, half),
+        B::Face(b, k) => Ok(face.tool_of(&b.named_face_shape(h, d, k)?)),
+        B::OffsetFace { .. } => build_offset_bound_tool((h, d), bound, face),
+        B::Plane(o, n) => build_plane_bound_face(*o, *n, face.half_size),
         B::UpToNext(b) | B::UpToBody(b) | B::ThroughAll(b) => b.native_shape(h, d).cloned(),
     }
 }
@@ -161,21 +158,21 @@ fn build_bound_tool_ctx(
 fn build_offset_bound_tool(
     ctx: DocCtx<'_>,
     bound: &SurfaceExtrudeBound<'_, NamedSolid>,
-    half: f64,
+    trim: FaceTrim,
 ) -> Result<Shape, String> {
     let (body, key, params) = unpack_offset_face(bound);
-    build_offset_face_tool(ctx, (body, key), params, half)
+    build_offset_face_tool(ctx, (body, key), params, trim)
 }
 
 fn build_offset_face_tool(
     (history, document): DocCtx<'_>,
     (body, key): (&NamedSolid, &[u8]),
     (translation, offset, reverse_offset): ([f64; 3], f64, bool),
-    half_size: f64,
+    trim: FaceTrim,
 ) -> Result<Shape, String> {
     let face = body.named_face_shape(history, document, key)?;
     let delta = effective_offset_translation(&face, translation, offset, reverse_offset);
-    translate_shape(&extend_analytic_bound_face(&face, half_size), delta)
+    translate_shape(&trim.tool_of(&face), delta)
 }
 
 fn build_plane_bound_face(
@@ -204,7 +201,7 @@ pub(in super::super) fn trim_directional_half(
     bound: &SurfaceExtrudeBound<'_, NamedSolid>,
     (o, n): AxisFrame,
     (lo, hi): (f64, f64),
-    (half, is_cut): (f64, bool),
+    (face, is_cut): (FaceTrim, bool),
 ) -> Result<Shape, String> {
     use SurfaceExtrudeBound as B;
     match bound {
@@ -212,7 +209,8 @@ pub(in super::super) fn trim_directional_half(
         B::UpToNext(b) => trim_up_to_next(over, b.native_shape(h, d)?, (o, n), (lo, hi), is_cut),
         B::UpToBody(b) => trim_up_to_body(over, b.native_shape(h, d)?, (o, n), (lo, hi), is_cut),
         B::Face(..) | B::OffsetFace { .. } | B::Plane(..) => {
-            split_keep_near_sketch(over, &[build_bound_tool(h, d, bound, half)?], o, n, lo, hi)
+            let tool = build_bound_tool(h, d, bound, face)?;
+            face.split(over, &[tool], (o, n), (lo, hi))
         }
     }
 }
@@ -341,12 +339,12 @@ fn score_split_solid(
     Some((p, s, solid))
 }
 
-fn split_prism_solids(over_prism: &Shape, tool_shapes: &[Shape]) -> Result<Vec<Shape>, String> {
+pub(super) fn split_prism_solids(swept: &Shape, faces: &[Shape]) -> Result<Vec<Shape>, String> {
     let mut splitter = BRepAlgoAPISplitter::new();
     let (mut arguments, mut tools) = (List::default(), List::default());
-    arguments.append(over_prism.clone());
-    for t in tool_shapes {
-        tools.append(t.clone());
+    arguments.append(swept.clone());
+    for face in faces {
+        tools.append(face.clone());
     }
     splitter.set_arguments(&arguments);
     splitter.set_tools(&tools);

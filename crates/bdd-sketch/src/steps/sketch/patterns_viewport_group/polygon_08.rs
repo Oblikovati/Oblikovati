@@ -36,7 +36,7 @@ fn when_reopen_polygon(world: &mut BddWorld) {
 #[then("12 appears black and 121 appears red")]
 fn then_12_black_121_red(world: &mut BddWorld) {
     panel_checks::number_is(world, "Sides", 121.0);
-    expect::red_text(world, "Sides");
+    ops::value_is_red(world, "Sides", true);
 }
 
 #[then("the size-point prompt is reached")]
@@ -88,13 +88,13 @@ fn then_center_prompt_and_121(world: &mut BddWorld) {
 #[then("six is displayed black")]
 fn then_six_black(world: &mut BddWorld) {
     panel_checks::number_is(world, "Sides", 6.0);
-    expect::normal_text(world, "Sides");
+    ops::value_is_red(world, "Sides", false);
 }
 
 #[then("120 is displayed black")]
 fn then_120_black(world: &mut BddWorld) {
     panel_checks::number_is(world, "Sides", 120.0);
-    expect::normal_text(world, "Sides");
+    ops::value_is_red(world, "Sides", false);
 }
 
 #[then("a densely segmented profile appears without a range or creation failure dialog")]

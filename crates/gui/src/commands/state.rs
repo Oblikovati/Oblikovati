@@ -41,6 +41,8 @@ pub struct GuiCommandState {
     pub sketch_item_place: Option<GuiSketchItemPlace>,
     /// The host provides the rectangular sketch-pattern command.
     pub sketch_pattern_available: bool,
+    /// The circle command that the user started last; the Circle button starts it again.
+    pub last_circle_tool: Option<crate::GuiSketchTool>,
     pub active_sketch: Option<oblikovati_foundation::DocumentSketchId>,
     /// The current sketch plane, used for the inclined-view hint of the status bar.
     pub active_sketch_plane: Option<oblikovati_viewport::ViewportPlaneFrame>,

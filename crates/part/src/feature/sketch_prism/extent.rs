@@ -123,21 +123,8 @@ impl SketchPrismDefinition {
     fn empty_for_extent(base: PrismExtentBase) -> Self {
         let (sketch, selection, direction) = base;
         Self {
-            sketch,
-            selection,
-            additional_outputs: Vec::new(),
-            displacement: [DatumLength::Constant(0.); 3],
             direction,
-            second_depth: None,
-            taper: None,
-            second_taper: None,
-            extent: None,
-            boolean_target: None,
-            additional_boolean_targets: Vec::new(),
-            auto_boolean: None,
-            flip_side_to_cut: false,
-            surface: false,
-            thin_feature: None,
+            ..Self::empty((sketch, selection, [DatumLength::Constant(0.); 3]))
         }
     }
 }

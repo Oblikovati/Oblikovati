@@ -101,6 +101,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.end_triad_pick_with_tool();
         self.show_block_geometry();
         self.tell_open_notes();
+        self.note_circle_tool();
         let key = self.preview_key();
         if key == self.frame.sketch_preview.key {
             return;
